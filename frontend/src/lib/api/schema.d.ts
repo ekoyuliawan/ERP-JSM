@@ -278,6 +278,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/manual-journals/{manualJournalId}/submit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengajukan Jurnal Umum DRAFT untuk diperiksa
+     * @description Menjalankan seluruh validasi Posting Engine tanpa menulis ke buku besar. Bila ada aturan yang dilanggar, 422 dengan kode Posting Engine; jurnal tetap DRAFT.
+     */
+    post: operations['submitManualJournal'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/manual-journals/{manualJournalId}/return-to-draft': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengembalikan Jurnal Umum SUBMITTED ke DRAFT
+     * @description Ditarik oleh pembuatnya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `manual_journal.submit` atau `manual_journal.post`.
+     */
+    post: operations['returnManualJournalToDraft'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -299,7 +339,9 @@ export interface components {
       | 'fiscal_period.read'
       | 'fiscal_period.update'
       | 'manual_journal.create'
-      | 'manual_journal.read';
+      | 'manual_journal.read'
+      | 'manual_journal.submit'
+      | 'manual_journal.post';
     /**
      * @description Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
      * @enum {string}
@@ -470,6 +512,10 @@ export interface components {
       /** @description `version` dari Periode Fiskal yang sedang ditutup atau dibuka kembali */
       version: number;
     };
+    ManualJournalTransitionRequest: {
+      /** @description `version` dari Jurnal Umum yang sedang diajukan atau dikembalikan */
+      version: number;
+    };
     UserRef: {
       /** Format: uuid */
       id: string;
@@ -619,6 +665,12 @@ export interface components {
       /** Format: date-time */
       updated_at: string;
       updated_by: components['schemas']['UserRef'];
+      /**
+       * Format: date-time
+       * @description Kapan diajukan; tidak ada selama DRAFT
+       */
+      submitted_at?: string;
+      submitted_by?: components['schemas']['UserRef'];
     };
     ManualJournalPage: {
       items: components['schemas']['ManualJournalSummary'][];
@@ -657,11 +709,18 @@ export interface components {
       | 'ORIGIN_REJECTED'
       | 'COMPANY_SETTINGS_VERSION_CONFLICT'
       | 'VERSION_CONFLICT'
-      | 'FISCAL_PERIOD_OUT_OF_ORDER';
+      | 'FISCAL_PERIOD_OUT_OF_ORDER'
+      | 'JOURNAL_UNBALANCED'
+      | 'ACCOUNT_NOT_POSTABLE'
+      | 'DIMENSION_REQUIRED'
+      | 'FISCAL_PERIOD_CLOSED'
+      | 'CURRENCY_NOT_SUPPORTED';
     FieldError: {
-      /** @description Nama field request yang tidak valid, misal `npwp`. */
+      /** @description Nama field yang tidak valid, misal `npwp`; baris memakai indeksnya, misal `lines.2.account_id`, dan `lines` untuk seluruh baris. */
       field: string;
       message: string;
+      /** @description Aturan Posting Engine yang dilanggar field ini; tidak ada untuk `VALIDATION_FAILED`. */
+      code?: components['schemas']['ErrorCode'];
     };
     /** @description Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil. */
     Problem: {
@@ -672,7 +731,7 @@ export interface components {
       detail?: string;
       instance?: string;
       code: components['schemas']['ErrorCode'];
-      /** @description Rincian per field, hanya untuk `VALIDATION_FAILED`. */
+      /** @description Rincian per field untuk `VALIDATION_FAILED` dan untuk penolakan Posting Engine; yang terakhir menyebut kodenya per field, dan `code` respons adalah kode rincian pertama. */
       errors?: components['schemas']['FieldError'][];
     };
   };
@@ -695,7 +754,7 @@ export interface components {
         'application/problem+json': components['schemas']['Problem'];
       };
     };
-    /** @description `VERSION_CONFLICT`: `version` sudah basi, atau Jurnal Umum bukan DRAFT lagi; keduanya berarti dokumen sudah diubah sejak dibaca. */
+    /** @description `VERSION_CONFLICT`: `version` sudah basi, atau status Jurnal Umum tidak lagi memungkinkan perubahan itu; keduanya berarti dokumen sudah diubah sejak dibaca. */
     ManualJournalConflict: {
       headers: {
         [name: string]: unknown;
@@ -724,6 +783,15 @@ export interface components {
     };
     /** @description `VALIDATION_FAILED`: input terbaca tetapi tidak valid; rinciannya per field di `errors` */
     ValidationFailed: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2 baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, atau `CURRENCY_NOT_SUPPORTED`. Setiap pelanggaran tercantum di `errors` beserta field dan kodenya. */
+    PostingRejected: {
       headers: {
         [name: string]: unknown;
       };
@@ -1395,6 +1463,70 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['ManualJournalConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  submitManualJournal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        manualJournalId: components['parameters']['ManualJournalId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ManualJournalTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Jurnal Umum yang sudah SUBMITTED */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ManualJournal'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['ManualJournalConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  returnManualJournalToDraft: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        manualJournalId: components['parameters']['ManualJournalId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ManualJournalTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Jurnal Umum yang kembali DRAFT */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ManualJournal'];
+        };
       };
       400: components['responses']['InvalidRequest'];
       401: components['responses']['Unauthenticated'];

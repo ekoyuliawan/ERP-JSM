@@ -26,7 +26,8 @@ WHERE j.id = @manual_journal_id;
 -- name: GetManualJournal :one
 SELECT id, draft_code, number, journal_date, description, external_reference, status,
        currency_code, exchange_rate::text AS exchange_rate, version,
-       created_at, created_by_user_id, updated_at, updated_by_user_id
+       created_at, created_by_user_id, updated_at, updated_by_user_id,
+       submitted_at, submitted_by_user_id
 FROM fin_manual_journals
 WHERE id = @id;
 
@@ -43,6 +44,18 @@ SELECT status, version
 FROM fin_manual_journals
 WHERE id = @id
 FOR UPDATE;
+
+-- name: ChangeManualJournalStatus :execrows
+-- Moves a journal from one status to another; submitted_at/by are set when it is submitted
+-- and cleared when it goes back to DRAFT.
+UPDATE fin_manual_journals SET
+    status               = @to_status,
+    submitted_at         = sqlc.narg(submitted_at),
+    submitted_by_user_id = sqlc.narg(submitted_by_user_id),
+    updated_at           = @now,
+    updated_by_user_id   = @by,
+    version              = version + 1
+WHERE id = @id AND version = @version AND status = @from_status;
 
 -- name: UpdateManualJournal :execrows
 UPDATE fin_manual_journals SET

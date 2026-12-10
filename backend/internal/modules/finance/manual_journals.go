@@ -114,10 +114,11 @@ func (s *service) UpdateManualJournal(ctx context.Context, by uuid.UUID, id uuid
 	if err != nil {
 		return ManualJournal{}, err
 	}
-	err = s.changeDraft(ctx, id, version, func(q *store.Queries, current int32) error {
+	err = s.changeJournal(ctx, id, version, ManualJournalStatusDraft, func(locked lockedJournal) error {
+		q := locked.q
 		rows, err := q.UpdateManualJournal(ctx, store.UpdateManualJournalParams{
 			ID:                id,
-			Version:           current,
+			Version:           locked.version,
 			JournalDate:       draft.JournalDate,
 			Description:       draft.Description,
 			ExternalReference: optionalText(draft.ExternalReference),
@@ -142,11 +143,11 @@ func (s *service) UpdateManualJournal(ctx context.Context, by uuid.UUID, id uuid
 }
 
 func (s *service) DeleteManualJournal(ctx context.Context, id uuid.UUID, version int) error {
-	if fields := versionErrors(version); len(fields) > 0 {
-		return &core.ValidationError{Fields: fields}
+	if err := requireVersion(version); err != nil {
+		return err
 	}
-	err := s.changeDraft(ctx, id, version, func(q *store.Queries, current int32) error {
-		rows, err := q.DeleteManualJournal(ctx, store.DeleteManualJournalParams{ID: id, Version: current})
+	err := s.changeJournal(ctx, id, version, ManualJournalStatusDraft, func(locked lockedJournal) error {
+		rows, err := locked.q.DeleteManualJournal(ctx, store.DeleteManualJournalParams{ID: id, Version: locked.version})
 		if err != nil {
 			return fmt.Errorf("delete manual journal: %w", err)
 		}
@@ -161,9 +162,17 @@ func (s *service) DeleteManualJournal(ctx context.Context, id uuid.UUID, version
 	return nil
 }
 
-// changeDraft runs change on a locked journal that is still a DRAFT at version. A journal
-// that has moved on from DRAFT has a newer version too, so both are the same conflict.
-func (s *service) changeDraft(ctx context.Context, id uuid.UUID, version int, change func(q *store.Queries, current int32) error) error {
+// lockedJournal is a journal locked FOR UPDATE in tx, at its current version.
+type lockedJournal struct {
+	tx      pgx.Tx
+	q       *store.Queries
+	version int32
+}
+
+// changeJournal runs change on a locked journal, provided it still has version and status.
+// A journal with another version or status was changed since it was read (moving on from a
+// status bumps its version too), which is ErrVersionConflict.
+func (s *service) changeJournal(ctx context.Context, id uuid.UUID, version int, status ManualJournalStatus, change func(locked lockedJournal) error) error {
 	// No stored version lies beyond int32, so such a version can only be stale.
 	if version > math.MaxInt32 {
 		return ErrVersionConflict
@@ -177,11 +186,99 @@ func (s *service) changeDraft(ctx context.Context, id uuid.UUID, version int, ch
 		if err != nil {
 			return fmt.Errorf("lock manual journal: %w", err)
 		}
-		if current.Version != int32(version) || ManualJournalStatus(current.Status) != ManualJournalStatusDraft {
+		if current.Version != int32(version) || ManualJournalStatus(current.Status) != status {
 			return ErrVersionConflict
 		}
-		return change(q, current.Version)
+		return change(lockedJournal{tx: tx, q: q, version: current.Version})
 	})
+}
+
+func (s *service) SubmitManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (ManualJournal, error) {
+	if err := requireVersion(version); err != nil {
+		return ManualJournal{}, err
+	}
+	err := s.changeJournal(ctx, id, version, ManualJournalStatusDraft, func(locked lockedJournal) error {
+		request, err := journalRequestOf(ctx, locked.q, id)
+		if err != nil {
+			return err
+		}
+		if err := s.checkJournal(ctx, locked.tx, request); err != nil {
+			return err
+		}
+		now := s.now()
+		return changeStatus(ctx, locked.q, store.ChangeManualJournalStatusParams{
+			ID: id, Version: locked.version, FromStatus: string(ManualJournalStatusDraft), ToStatus: string(ManualJournalStatusSubmitted),
+			SubmittedAt: &now, SubmittedByUserID: &by, Now: now, By: by,
+		})
+	})
+	if err != nil {
+		return ManualJournal{}, err
+	}
+	return s.ManualJournal(ctx, id)
+}
+
+func (s *service) ReturnManualJournalToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (ManualJournal, error) {
+	if err := requireVersion(version); err != nil {
+		return ManualJournal{}, err
+	}
+	err := s.changeJournal(ctx, id, version, ManualJournalStatusSubmitted, func(locked lockedJournal) error {
+		return changeStatus(ctx, locked.q, store.ChangeManualJournalStatusParams{
+			ID: id, Version: locked.version, FromStatus: string(ManualJournalStatusSubmitted), ToStatus: string(ManualJournalStatusDraft),
+			Now: s.now(), By: by,
+		})
+	})
+	if err != nil {
+		return ManualJournal{}, err
+	}
+	return s.ManualJournal(ctx, id)
+}
+
+func changeStatus(ctx context.Context, q *store.Queries, change store.ChangeManualJournalStatusParams) error {
+	rows, err := q.ChangeManualJournalStatus(ctx, change)
+	if err != nil {
+		return fmt.Errorf("move manual journal to %s: %w", change.ToStatus, err)
+	}
+	if rows == 0 {
+		return ErrVersionConflict
+	}
+	return nil
+}
+
+// journalRequestOf is the stored journal as the Posting Engine checks it.
+func journalRequestOf(ctx context.Context, q *store.Queries, id uuid.UUID) (JournalRequest, error) {
+	header, err := q.GetManualJournal(ctx, id)
+	if err != nil {
+		return JournalRequest{}, fmt.Errorf("read manual journal: %w", err)
+	}
+	rate, err := decimal.NewFromString(header.ExchangeRate)
+	if err != nil {
+		return JournalRequest{}, fmt.Errorf("read exchange rate: %w", err)
+	}
+	rows, err := q.ListManualJournalLines(ctx, id)
+	if err != nil {
+		return JournalRequest{}, fmt.Errorf("read manual journal lines: %w", err)
+	}
+	request := JournalRequest{
+		Date: header.JournalDate, CurrencyCode: header.CurrencyCode, ExchangeRate: rate,
+		Lines: make([]JournalRequestLine, 0, len(rows)),
+	}
+	for _, row := range rows {
+		amount, err := decimal.NewFromString(row.Amount)
+		if err != nil {
+			return JournalRequest{}, fmt.Errorf("read line amount: %w", err)
+		}
+		request.Lines = append(request.Lines, JournalRequestLine{
+			AccountID: row.AccountID, Side: JournalSide(row.Side), AmountTx: amount, CostCenterID: row.CostCenterID,
+		})
+	}
+	return request, nil
+}
+
+func requireVersion(version int) error {
+	if fields := versionErrors(version); len(fields) > 0 {
+		return &core.ValidationError{Fields: fields}
+	}
+	return nil
 }
 
 // versionErrors rejects a missing version: versions start at 1, so 0 means the client did
@@ -369,7 +466,11 @@ func (s *service) toManualJournal(ctx context.Context, row store.GetManualJourna
 	if err != nil {
 		return ManualJournal{}, fmt.Errorf("read exchange rate: %w", err)
 	}
-	users, err := s.core.UserRefs(ctx, []uuid.UUID{row.CreatedByUserID, row.UpdatedByUserID})
+	userIDs := []uuid.UUID{row.CreatedByUserID, row.UpdatedByUserID}
+	if row.SubmittedByUserID != nil {
+		userIDs = append(userIDs, *row.SubmittedByUserID)
+	}
+	users, err := s.core.UserRefs(ctx, userIDs)
 	if err != nil {
 		return ManualJournal{}, fmt.Errorf("resolve who changed the manual journal: %w", err)
 	}
@@ -399,6 +500,11 @@ func (s *service) toManualJournal(ctx context.Context, row store.GetManualJourna
 		CreatedBy:         users[row.CreatedByUserID],
 		UpdatedAt:         row.UpdatedAt,
 		UpdatedBy:         users[row.UpdatedByUserID],
+		SubmittedAt:       row.SubmittedAt,
+	}
+	if row.SubmittedByUserID != nil {
+		submitter := users[*row.SubmittedByUserID]
+		journal.SubmittedBy = &submitter
 	}
 	for _, l := range rows {
 		amount, err := decimal.NewFromString(l.Amount)

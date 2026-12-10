@@ -18,6 +18,8 @@ export const admin: Me = {
     'fiscal_period.update',
     'manual_journal.create',
     'manual_journal.read',
+    'manual_journal.submit',
+    'manual_journal.post',
   ],
 };
 
@@ -49,6 +51,18 @@ export const manualJournalReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e25',
   email: 'reviewer@jsm.co.id',
   permissions: ['manual_journal.read'],
+};
+
+export const manualJournalSubmitter: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e26',
+  email: 'akuntan@jsm.co.id',
+  permissions: ['manual_journal.read', 'manual_journal.create', 'manual_journal.submit'],
+};
+
+export const manualJournalReviewer: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e27',
+  email: 'pemeriksa@jsm.co.id',
+  permissions: ['manual_journal.read', 'manual_journal.post'],
 };
 
 export const warehouseStaff: Me = {

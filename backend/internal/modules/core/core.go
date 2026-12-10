@@ -44,6 +44,9 @@ type Service interface {
 	// CostCenterRefs resolves Cost Center ids, active or not, e.g. for journal lines another
 	// module shows. Ids of no Cost Center are absent from the result.
 	CostCenterRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]CostCenterRef, error)
+	// LockCostCenterRefs is CostCenterRefs inside the caller's tx, keeping each Cost Center as
+	// it is (FOR SHARE) until tx ends, so a check made on it cannot be undone meanwhile.
+	LockCostCenterRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]CostCenterRef, error)
 	// ActiveCostCenters lists the Cost Centers that may still be chosen, ordered by code.
 	ActiveCostCenters(ctx context.Context) ([]CostCenterRef, error)
 }

@@ -12,6 +12,27 @@ paths:
       responses:
         "204":
           description: ok
+  /guarded-by-any:
+    get:
+      operationId: guardedByAny
+      x-required-permission: [company_settings.read, company_settings.update]
+      responses:
+        "204":
+          description: ok
+  /empty-list:
+    get:
+      operationId: emptyList
+      x-required-permission: []
+      responses:
+        "204":
+          description: ok
+  /uncatalogued-in-list:
+    get:
+      operationId: uncataloguedInList
+      x-required-permission: [company_settings.read, inventory_items.read]
+      responses:
+        "204":
+          description: ok
   /unguarded:
     get:
       operationId: unguarded
@@ -51,4 +72,4 @@ components:
   schemas:
     Permission:
       type: string
-      enum: [company_settings.read]
+      enum: [company_settings.read, company_settings.update]

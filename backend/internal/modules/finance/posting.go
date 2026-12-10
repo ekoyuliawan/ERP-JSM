@@ -1,0 +1,205 @@
+package finance
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/shopspring/decimal"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/store"
+)
+
+// PostingCode names a Posting Engine rule. It is the stable error code a journal the
+// engine rejects carries, so callers map it to their own message.
+type PostingCode string
+
+const (
+	// PostingJournalUnbalanced: Debit and Kredit amount_base differ, or fewer than 2 lines.
+	PostingJournalUnbalanced PostingCode = "JOURNAL_UNBALANCED"
+	// PostingAccountNotPostable: the Account is a header, inactive, or missing.
+	PostingAccountNotPostable PostingCode = "ACCOUNT_NOT_POSTABLE"
+	// PostingDimensionRequired: the Account needs a Cost Center the line lacks, or the
+	// line's Cost Center is inactive.
+	PostingDimensionRequired PostingCode = "DIMENSION_REQUIRED"
+	// PostingFiscalPeriodClosed: the date has no Fiscal Period, or it is CLOSED.
+	PostingFiscalPeriodClosed PostingCode = "FISCAL_PERIOD_CLOSED"
+	// PostingCurrencyNotSupported: anything but the Base Currency at rate 1 (Slice 1).
+	PostingCurrencyNotSupported PostingCode = "CURRENCY_NOT_SUPPORTED"
+)
+
+// PostingViolation is one rule a journal breaks. Field names the offending part the way
+// the Manual Journal API does: "journal_date", "lines" (all lines), or "lines.<i>.<field>"
+// with the 0-based line index.
+type PostingViolation struct {
+	Code    PostingCode
+	Field   string
+	Message string
+}
+
+// PostingRejectedError lists every rule a journal breaks, the date and currency first,
+// then each line in order, then the balance.
+type PostingRejectedError struct {
+	Violations []PostingViolation
+}
+
+func (e *PostingRejectedError) Error() string {
+	codes := make([]string, 0, len(e.Violations))
+	for _, v := range e.Violations {
+		codes = append(codes, v.Field+" "+string(v.Code))
+	}
+	return "posting rejected: " + strings.Join(codes, ", ")
+}
+
+// JournalRequest is a journal as the Posting Engine checks it. The engine works out
+// amount_base itself from AmountTx and ExchangeRate; callers never send it.
+type JournalRequest struct {
+	Date         time.Time
+	CurrencyCode string
+	ExchangeRate decimal.Decimal
+	Lines        []JournalRequestLine
+}
+
+type JournalRequestLine struct {
+	AccountID    uuid.UUID
+	Side         JournalSide
+	AmountTx     decimal.Decimal
+	CostCenterID *uuid.UUID
+}
+
+// amountBase is a line's amount in the Base Currency, at the precision money is stored in.
+func amountBase(amountTx, rate decimal.Decimal) decimal.Decimal {
+	return amountTx.Mul(rate).Round(4)
+}
+
+// checkJournal runs every Posting Engine rule on req inside the caller's transaction tx,
+// writing nothing. The Fiscal Period, Accounts and Cost Centers it checks stay locked FOR
+// SHARE until tx ends, so none can be closed or deactivated under a journal that passed. It
+// answers a *PostingRejectedError when req breaks any rule.
+func (s *service) checkJournal(ctx context.Context, tx pgx.Tx, req JournalRequest) error {
+	q := s.q.WithTx(tx)
+	var violations []PostingViolation
+	// Read outside tx: the Base Currency is fixed at provisioning and never changes.
+	base, err := s.baseCurrency(ctx)
+	if err != nil {
+		return err
+	}
+	if req.CurrencyCode != base.Code || !req.ExchangeRate.Equal(decimal.NewFromInt(1)) {
+		violations = append(violations, PostingViolation{
+			Code: PostingCurrencyNotSupported, Field: "currency_code",
+			Message: fmt.Sprintf("hanya %s dengan kurs 1 yang dapat diposting", base.Code),
+		})
+	}
+	period, err := q.FiscalPeriodStatusOn(ctx, req.Date)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("find the fiscal period of %s: %w", req.Date.Format(time.DateOnly), err)
+	}
+	if errors.Is(err, pgx.ErrNoRows) || FiscalPeriodStatus(period) != FiscalPeriodOpen {
+		violations = append(violations, PostingViolation{
+			Code: PostingFiscalPeriodClosed, Field: "journal_date",
+			Message: fmt.Sprintf("tanggal %s tidak berada di Periode Fiskal yang terbuka", req.Date.Format(time.DateOnly)),
+		})
+	}
+	lineViolations, err := s.checkLines(ctx, tx, req.Lines)
+	if err != nil {
+		return err
+	}
+	violations = append(violations, lineViolations...)
+	if v, ok := balanceViolation(req); ok {
+		violations = append(violations, v)
+	}
+	if len(violations) > 0 {
+		return &PostingRejectedError{Violations: violations}
+	}
+	return nil
+}
+
+func (s *service) checkLines(ctx context.Context, tx pgx.Tx, lines []JournalRequestLine) ([]PostingViolation, error) {
+	accountIDs := make([]uuid.UUID, 0, len(lines))
+	var costCenterIDs []uuid.UUID
+	for _, l := range lines {
+		accountIDs = append(accountIDs, l.AccountID)
+		if l.CostCenterID != nil {
+			costCenterIDs = append(costCenterIDs, *l.CostCenterID)
+		}
+	}
+	rows, err := s.q.WithTx(tx).LockPostingAccounts(ctx, accountIDs)
+	if err != nil {
+		return nil, fmt.Errorf("read the accounts to post to: %w", err)
+	}
+	accounts := make(map[uuid.UUID]store.LockPostingAccountsRow, len(rows))
+	for _, row := range rows {
+		accounts[row.ID] = row
+	}
+	costCenters, err := s.core.LockCostCenterRefs(ctx, tx, costCenterIDs)
+	if err != nil {
+		return nil, fmt.Errorf("read the cost centers to post to: %w", err)
+	}
+	var violations []PostingViolation
+	for i, l := range lines {
+		at := func(field string) string { return fmt.Sprintf("lines.%d.%s", i, field) }
+		account, found := accounts[l.AccountID]
+		if message := accountProblem(account, found); message != "" {
+			violations = append(violations, PostingViolation{Code: PostingAccountNotPostable, Field: at("account_id"), Message: message})
+		}
+		if message := costCenterProblem(account, found, l.CostCenterID, costCenters); message != "" {
+			violations = append(violations, PostingViolation{Code: PostingDimensionRequired, Field: at("cost_center_id"), Message: message})
+		}
+	}
+	return violations, nil
+}
+
+func accountProblem(account store.LockPostingAccountsRow, found bool) string {
+	switch {
+	case !found:
+		return "Akun tidak ditemukan"
+	case !account.IsPostable:
+		return fmt.Sprintf("Akun %s adalah Akun Header; pilih salah satu Akun Detail di bawahnya", account.Code)
+	case !account.IsActive:
+		return fmt.Sprintf("Akun %s nonaktif", account.Code)
+	}
+	return ""
+}
+
+func costCenterProblem(account store.LockPostingAccountsRow, found bool, id *uuid.UUID, costCenters map[uuid.UUID]core.CostCenterRef) string {
+	if id == nil {
+		if found && account.IsCostCenterRequired {
+			return fmt.Sprintf("Akun %s mewajibkan Pusat Biaya", account.Code)
+		}
+		return ""
+	}
+	costCenter, ok := costCenters[*id]
+	switch {
+	case !ok:
+		return "Pusat Biaya tidak ditemukan"
+	case !costCenter.IsActive:
+		return fmt.Sprintf("Pusat Biaya %s nonaktif", costCenter.Code)
+	}
+	return ""
+}
+
+// balanceViolation compares Debit and Kredit in the Base Currency; a journal needs at least
+// two lines to balance.
+func balanceViolation(req JournalRequest) (PostingViolation, bool) {
+	if len(req.Lines) < 2 {
+		return PostingViolation{Code: PostingJournalUnbalanced, Field: "lines", Message: "jurnal membutuhkan minimal 2 baris"}, true
+	}
+	var debit, credit decimal.Decimal
+	for _, l := range req.Lines {
+		if l.Side == JournalSideDebit {
+			debit = debit.Add(amountBase(l.AmountTx, req.ExchangeRate))
+		} else {
+			credit = credit.Add(amountBase(l.AmountTx, req.ExchangeRate))
+		}
+	}
+	if debit.Equal(credit) {
+		return PostingViolation{}, false
+	}
+	// The totals themselves are left to the caller, which shows them formatted for the User.
+	return PostingViolation{Code: PostingJournalUnbalanced, Field: "lines", Message: "total Debit tidak sama dengan total Kredit"}, true
+}

@@ -149,12 +149,18 @@ UPDATE core_company_settings SET fiscal_year_start_month_locked = true
 RETURNING fiscal_year_start_month;
 
 -- name: ListCostCenterRefs :many
-SELECT id, code, name
+SELECT id, code, name, is_active
 FROM core_cost_centers
 WHERE id = ANY(@ids::uuid[]);
 
+-- name: LockCostCenterRefs :many
+SELECT id, code, name, is_active
+FROM core_cost_centers
+WHERE id = ANY(@ids::uuid[])
+FOR SHARE;
+
 -- name: ListActiveCostCenterRefs :many
-SELECT id, code, name
+SELECT id, code, name, is_active
 FROM core_cost_centers
 WHERE is_active
 ORDER BY lower(code);

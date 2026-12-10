@@ -89,17 +89,24 @@ export function linePath<Field extends LineField>(index: number, field: Field): 
   // String(index) of an integer index is what the template type stands for.
   return `lines.${String(index)}.${field}` as LinePath<Field>;
 }
-type FieldPath = 'journal_date' | 'description' | 'external_reference' | 'lines' | LinePath;
+/** The 1-based line a server error field such as "lines.2.amount" names, if it names one. */
+export function lineOfField(field: string): number | undefined {
+  const match = /^lines\.(\d+)\./.exec(field);
+  return match?.[1] === undefined ? undefined : Number(match[1]) + 1;
+}
+
+type FieldPath = 'journal_date' | 'description' | 'external_reference' | LinePath;
 
 /**
- * Every field a server error may name for a form with `lineCount` lines. The server names a
- * line field by its 0-based index ("lines.2.amount"), the same path react-hook-form uses.
+ * Every field the form shows a server error on, for a form with `lineCount` lines. The server
+ * names a line field by its 0-based index ("lines.2.amount"), the same path react-hook-form
+ * uses. An error on `lines` as a whole has no field of its own and shows above the form.
  */
 export function manualJournalFields(lineCount: number): FieldPath[] {
   const lines = Array.from({ length: lineCount }, (_, i) =>
     lineFields.map((field) => linePath(i, field)),
   ).flat();
-  return ['journal_date', 'description', 'external_reference', 'lines', ...lines];
+  return ['journal_date', 'description', 'external_reference', ...lines];
 }
 
 export function emptyLine(side: JournalSide = 'DEBIT'): ManualJournalLineValues {

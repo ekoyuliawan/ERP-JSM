@@ -3,12 +3,19 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type {
+  ErrorCode,
   ManualJournal,
   ManualJournalFormOptions,
   ManualJournalInput,
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { admin, manualJournalReader, signedInAs } from '../test/auth';
+import {
+  admin,
+  manualJournalReader,
+  manualJournalReviewer,
+  manualJournalSubmitter,
+  signedInAs,
+} from '../test/auth';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -87,6 +94,37 @@ async function choose(user: ReturnType<typeof userEvent.setup>, label: string, o
   }
   await user.click(target);
 }
+
+function rejected(errors: { field: string; code: ErrorCode; message: string }[]) {
+  return {
+    type: 'about:blank',
+    title: 'Unprocessable Entity',
+    status: 422,
+    code: errors[0]?.code ?? 'VALIDATION_FAILED',
+    errors,
+  };
+}
+
+function submitted(by: { id: string; email: string }, fields: Partial<ManualJournal> = {}) {
+  return journal({
+    status: 'SUBMITTED',
+    version: 4,
+    submitted_at: '2026-12-11T01:00:00Z',
+    submitted_by: { id: by.id, email: by.email },
+    ...fields,
+  });
+}
+
+/**
+ * A button that may have been busy before. Under jsdom AntD never finishes hiding its loading
+ * icon (labelled "loading"), so such a button is found by how its name ends.
+ */
+function settledButton(name: string): Promise<HTMLElement> {
+  return screen.findByRole('button', { name: (accessible) => accessible.endsWith(name) });
+}
+
+/** The status shown as a tag, apart from the same word labelling when it was submitted. */
+const statusTag = { selector: '.ant-tag' };
 
 function total(label: string): string | null {
   return screen.getByLabelText(label).textContent;
@@ -234,6 +272,85 @@ describe('Form Jurnal Umum', () => {
     expect(field(text.memoLabel, 1)).toHaveAccessibleDescription('paling banyak 500 karakter');
   });
 
+  it('menyimpan lalu mengajukan, dan menempatkan penolakan Posting Engine pada barisnya', async () => {
+    const creates: unknown[] = [];
+    const puts: unknown[] = [];
+    const submits: unknown[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveJournal(submitted(admin, { version: 3 })),
+      http.post('/api/v1/manual-journals', async ({ request, response }) => {
+        creates.push(await request.json());
+        return response(201).json(journal({ version: 1 }));
+      }),
+      http.put('/api/v1/manual-journals/{manualJournalId}', async ({ request, response }) => {
+        puts.push(await request.json());
+        return response(200).json(journal({ version: 2 }));
+      }),
+      http.post(
+        '/api/v1/manual-journals/{manualJournalId}/submit',
+        async ({ request, response }) => {
+          submits.push(await request.json());
+          if (submits.length === 1) {
+            return response(422).json(
+              rejected([
+                {
+                  field: 'lines.0.cost_center_id',
+                  code: 'DIMENSION_REQUIRED',
+                  message: 'Akun 1101 mewajibkan Pusat Biaya',
+                },
+                {
+                  field: 'lines',
+                  code: 'JOURNAL_UNBALANCED',
+                  message: 'total Debit tidak sama dengan total Kredit',
+                },
+              ]),
+            );
+          }
+          return response(200).json(submitted(admin, { version: 3 }));
+        },
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp('/finance/manual-journals/new');
+    await screen.findByRole('heading', { name: text.newTitle });
+
+    await user.type(screen.getByLabelText(text.descriptionLabel), 'Koreksi');
+    await choose(user, text.inLine(text.accountLabel, 1), text.refLabel('1101', 'Kas'));
+    await choose(user, text.inLine(text.accountLabel, 2), text.refLabel('4101', 'Pendapatan Jasa'));
+    await user.type(field(text.amountLabel, 1), '5');
+    await user.type(field(text.amountLabel, 2), '4');
+    await user.click(screen.getByRole('button', { name: text.saveAndSubmit }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('combobox', { name: text.inLine(text.costCenterLabel, 1) }),
+      ).toHaveAccessibleDescription('Akun 1101 mewajibkan Pusat Biaya');
+    });
+    expect(screen.getByText('total Debit tidak sama dengan total Kredit')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: text.newTitle })).toBeInTheDocument();
+
+    // The draft is saved already, so trying again updates it instead of creating another.
+    await user.click(await settledButton(text.saveAndSubmit));
+    await screen.findByRole('heading', { name: text.detailTitle('DRAFT-0007') });
+    expect(creates).toHaveLength(1);
+    expect(puts).toEqual([expect.objectContaining({ version: 1 })]);
+    expect(submits).toEqual([{ version: 1 }, { version: 2 }]);
+  });
+
+  it('hanya menawarkan simpan dan ajukan kepada pemegang manual_journal.submit', async () => {
+    server.use(
+      signedInAs({ ...manualJournalSubmitter, permissions: ['manual_journal.create'] }),
+      serveOptions,
+    );
+    renderApp('/finance/manual-journals/new');
+    await screen.findByRole('heading', { name: text.newTitle });
+
+    expect(screen.getByRole('button', { name: text.save })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.saveAndSubmit })).not.toBeInTheDocument();
+  });
+
   it('menambah dan menghapus baris', async () => {
     server.use(signedInAs(admin), serveOptions);
     const user = userEvent.setup();
@@ -337,7 +454,7 @@ describe('Detail Jurnal Umum', () => {
     await screen.findByRole('heading', { name: text.detailTitle('DRAFT-0007') });
 
     expect(screen.getByText(text.currencyValue('IDR', '1'))).toBeInTheDocument();
-    expect(screen.getByText(text.status.DRAFT)).toBeInTheDocument();
+    expect(screen.getByText(text.status.DRAFT, statusTag)).toBeInTheDocument();
     const salaryRow = screen.getByText(text.refLabel('6101', 'Beban Gaji')).closest('tr');
     if (salaryRow === null) {
       throw new Error('no salary line');
@@ -371,12 +488,148 @@ describe('Detail Jurnal Umum', () => {
     expect(deletes).toEqual([`${journalId}?version=3`]);
   });
 
-  it('menyembunyikan ubah dan hapus dari pembaca dan untuk Jurnal Umum yang bukan Draf', async () => {
+  it('menyembunyikan ubah, hapus, dan ajukan dari pembaca', async () => {
     server.use(signedInAs(manualJournalReader), serveJournal(journal()));
     renderApp(`/finance/manual-journals/${journalId}`);
     await screen.findByRole('heading', { name: text.detailTitle('DRAFT-0007') });
     expect(screen.queryByRole('link', { name: text.edit })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: text.delete })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.submit })).not.toBeInTheDocument();
+  });
+
+  it('mengajukan draf dengan version-nya lalu menampilkan pengajunya', async () => {
+    let current = journal();
+    const submits: unknown[] = [];
+    server.use(
+      signedInAs(manualJournalSubmitter),
+      http.get('/api/v1/manual-journals/{manualJournalId}', ({ response }) =>
+        response(200).json(current),
+      ),
+      http.post(
+        '/api/v1/manual-journals/{manualJournalId}/submit',
+        async ({ request, response }) => {
+          submits.push(await request.json());
+          current = submitted(manualJournalSubmitter);
+          return response(200).json(current);
+        },
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/finance/manual-journals/${journalId}`);
+    await screen.findByRole('heading', { name: text.detailTitle('DRAFT-0007') });
+    expect(screen.queryByRole('button', { name: text.returnToDraft })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.status.SUBMITTED, statusTag)).toBeInTheDocument();
+    expect(submits).toEqual([{ version: 3 }]);
+    expect(screen.getByText(/oleh akuntan@jsm\.co\.id/)).toBeInTheDocument();
+    // A submitted journal is no longer edited; its submitter may still take it back.
+    expect(screen.queryByRole('button', { name: text.submit })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: text.edit })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.delete })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: text.returnToDraft })).toBeInTheDocument();
+  });
+
+  it('menyebut setiap aturan Posting Engine yang dilanggar beserta barisnya', async () => {
+    server.use(
+      signedInAs(admin),
+      serveJournal(journal()),
+      http.post('/api/v1/manual-journals/{manualJournalId}/submit', ({ response }) =>
+        response(422).json(
+          rejected([
+            {
+              field: 'journal_date',
+              code: 'FISCAL_PERIOD_CLOSED',
+              message: 'tanggal 2026-12-10 tidak berada di Periode Fiskal yang terbuka',
+            },
+            {
+              field: 'lines.1.account_id',
+              code: 'ACCOUNT_NOT_POSTABLE',
+              message: 'Akun 1101 nonaktif',
+            },
+            {
+              field: 'lines',
+              code: 'JOURNAL_UNBALANCED',
+              message: 'total Debit tidak sama dengan total Kredit',
+            },
+          ]),
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/finance/manual-journals/${journalId}`);
+    await screen.findByRole('heading', { name: text.detailTitle('DRAFT-0007') });
+
+    await user.click(screen.getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.submitRejected)).toBeInTheDocument();
+    expect(
+      screen.getByText('tanggal 2026-12-10 tidak berada di Periode Fiskal yang terbuka'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(text.lineError(2, 'Akun 1101 nonaktif'))).toBeInTheDocument();
+    expect(screen.getByText('total Debit tidak sama dengan total Kredit')).toBeInTheDocument();
+    expect(screen.getByText(text.status.DRAFT, statusTag)).toBeInTheDocument();
+  });
+
+  it('mengembalikan Jurnal Umum yang diajukan ke Draf bagi pemeriksa', async () => {
+    let current = submitted(manualJournalSubmitter);
+    const returns: unknown[] = [];
+    server.use(
+      signedInAs(manualJournalReviewer),
+      http.get('/api/v1/manual-journals/{manualJournalId}', ({ response }) =>
+        response(200).json(current),
+      ),
+      http.post(
+        '/api/v1/manual-journals/{manualJournalId}/return-to-draft',
+        async ({ request, response }) => {
+          returns.push(await request.json());
+          current = journal({ version: 5 });
+          return response(200).json(current);
+        },
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/finance/manual-journals/${journalId}`);
+    await screen.findByText(text.status.SUBMITTED, statusTag);
+
+    await user.click(screen.getByRole('button', { name: text.returnToDraft }));
+
+    expect(await screen.findByText(text.status.DRAFT, statusTag)).toBeInTheDocument();
+    expect(returns).toEqual([{ version: 4 }]);
+    // Reviewing is not submitting: the reviewer cannot submit the draft again.
+    expect(screen.queryByRole('button', { name: text.submit })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.returnToDraft })).not.toBeInTheDocument();
+  });
+
+  it('tidak menawarkan kembalikan ke Draf kepada pembaca', async () => {
+    server.use(signedInAs(manualJournalReader), serveJournal(submitted(manualJournalSubmitter)));
+    renderApp(`/finance/manual-journals/${journalId}`);
+    await screen.findByText(text.status.SUBMITTED, statusTag);
+
+    expect(screen.queryByRole('button', { name: text.returnToDraft })).not.toBeInTheDocument();
+  });
+
+  it('melaporkan konflik bila Jurnal Umum sudah berubah sebelum dikembalikan', async () => {
+    server.use(
+      signedInAs(admin),
+      serveJournal(submitted(admin)),
+      http.post('/api/v1/manual-journals/{manualJournalId}/return-to-draft', ({ response }) =>
+        response(409).json({
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          code: 'VERSION_CONFLICT',
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/finance/manual-journals/${journalId}`);
+    await screen.findByText(text.status.SUBMITTED, statusTag);
+
+    await user.click(screen.getByRole('button', { name: text.returnToDraft }));
+
+    expect(await screen.findByText(text.conflict)).toBeInTheDocument();
   });
 
   it('tidak menawarkan ubah atau hapus untuk Jurnal Umum yang sudah diposting', async () => {
@@ -389,6 +642,8 @@ describe('Detail Jurnal Umum', () => {
 
     expect(screen.queryByRole('link', { name: text.edit })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: text.delete })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.submit })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.returnToDraft })).not.toBeInTheDocument();
   });
 
   it('memberi tahu bila Jurnal Umum tidak ditemukan', async () => {

@@ -5,7 +5,8 @@ info:
   description: >
     Kontrak tunggal antara backend Go dan frontend React (ADR 0001, spec-first).
     Setiap operation wajib memiliki tepat satu penanda akses:
-    `x-public`, `x-authenticated`, atau `x-required-permission`.
+    `x-public`, `x-authenticated`, atau `x-required-permission`. Nilai `x-required-permission`
+    berupa satu Permission, atau daftar Permission yang cukup dimiliki salah satunya.
 paths:
   /healthz:
     get:
@@ -585,6 +586,76 @@ paths:
           $ref: "#/components/responses/ManualJournalConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/manual-journals/{manualJournalId}/submit:
+    post:
+      operationId: submitManualJournal
+      summary: Mengajukan Jurnal Umum DRAFT untuk diperiksa
+      description: >
+        Menjalankan seluruh validasi Posting Engine tanpa menulis ke buku besar. Bila ada aturan
+        yang dilanggar, 422 dengan kode Posting Engine; jurnal tetap DRAFT.
+      x-required-permission: manual_journal.submit
+      parameters:
+        - $ref: "#/components/parameters/ManualJournalId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ManualJournalTransitionRequest"
+      responses:
+        "200":
+          description: Jurnal Umum yang sudah SUBMITTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManualJournal"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/ManualJournalConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/manual-journals/{manualJournalId}/return-to-draft:
+    post:
+      operationId: returnManualJournalToDraft
+      summary: Mengembalikan Jurnal Umum SUBMITTED ke DRAFT
+      description: >
+        Ditarik oleh pembuatnya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
+        `manual_journal.submit` atau `manual_journal.post`.
+      x-required-permission: [manual_journal.submit, manual_journal.post]
+      parameters:
+        - $ref: "#/components/parameters/ManualJournalId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ManualJournalTransitionRequest"
+      responses:
+        "200":
+          description: Jurnal Umum yang kembali DRAFT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManualJournal"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/ManualJournalConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
 components:
   parameters:
     ManualJournalId:
@@ -640,6 +711,8 @@ components:
         - fiscal_period.update
         - manual_journal.create
         - manual_journal.read
+        - manual_journal.submit
+        - manual_journal.post
       x-enum-varnames:
         - PermissionCompanySettingsRead
         - PermissionCompanySettingsUpdate
@@ -654,6 +727,8 @@ components:
         - PermissionFiscalPeriodUpdate
         - PermissionManualJournalCreate
         - PermissionManualJournalRead
+        - PermissionManualJournalSubmit
+        - PermissionManualJournalPost
     AccountType:
       description: >
         Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
@@ -953,6 +1028,13 @@ components:
       properties:
         version:
           description: "`version` dari Periode Fiskal yang sedang ditutup atau dibuka kembali"
+          type: integer
+    ManualJournalTransitionRequest:
+      type: object
+      required: [version]
+      properties:
+        version:
+          description: "`version` dari Jurnal Umum yang sedang diajukan atau dikembalikan"
           type: integer
     UserRef:
       type: object
@@ -1272,6 +1354,12 @@ components:
           format: date-time
         updated_by:
           $ref: "#/components/schemas/UserRef"
+        submitted_at:
+          description: Kapan diajukan; tidak ada selama DRAFT
+          type: string
+          format: date-time
+        submitted_by:
+          $ref: "#/components/schemas/UserRef"
     ManualJournalPage:
       type: object
       additionalProperties: false
@@ -1338,6 +1426,11 @@ components:
         - COMPANY_SETTINGS_VERSION_CONFLICT
         - VERSION_CONFLICT
         - FISCAL_PERIOD_OUT_OF_ORDER
+        - JOURNAL_UNBALANCED
+        - ACCOUNT_NOT_POSTABLE
+        - DIMENSION_REQUIRED
+        - FISCAL_PERIOD_CLOSED
+        - CURRENCY_NOT_SUPPORTED
       x-enum-varnames:
         - ErrorCodeInvalidRequest
         - ErrorCodeValidationFailed
@@ -1350,16 +1443,27 @@ components:
         - ErrorCodeCompanySettingsVersionConflict
         - ErrorCodeVersionConflict
         - ErrorCodeFiscalPeriodOutOfOrder
+        - ErrorCodeJournalUnbalanced
+        - ErrorCodeAccountNotPostable
+        - ErrorCodeDimensionRequired
+        - ErrorCodeFiscalPeriodClosed
+        - ErrorCodeCurrencyNotSupported
     FieldError:
       type: object
       additionalProperties: false
       required: [field, message]
       properties:
         field:
-          description: Nama field request yang tidak valid, misal `npwp`.
+          description: >
+            Nama field yang tidak valid, misal `npwp`; baris memakai indeksnya, misal
+            `lines.2.account_id`, dan `lines` untuk seluruh baris.
           type: string
         message:
           type: string
+        code:
+          description: Aturan Posting Engine yang dilanggar field ini; tidak ada untuk `VALIDATION_FAILED`.
+          allOf:
+            - $ref: "#/components/schemas/ErrorCode"
     Problem:
       description: Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
       type: object
@@ -1379,7 +1483,9 @@ components:
         code:
           $ref: "#/components/schemas/ErrorCode"
         errors:
-          description: Rincian per field, hanya untuk `VALIDATION_FAILED`.
+          description: >
+            Rincian per field untuk `VALIDATION_FAILED` dan untuk penolakan Posting Engine; yang
+            terakhir menyebut kodenya per field, dan `code` respons adalah kode rincian pertama.
           type: array
           items:
             $ref: "#/components/schemas/FieldError"
@@ -1398,8 +1504,8 @@ components:
             $ref: "#/components/schemas/Problem"
     ManualJournalConflict:
       description: >
-        `VERSION_CONFLICT`: `version` sudah basi, atau Jurnal Umum bukan DRAFT lagi; keduanya
-        berarti dokumen sudah diubah sejak dibaca.
+        `VERSION_CONFLICT`: `version` sudah basi, atau status Jurnal Umum tidak lagi memungkinkan
+        perubahan itu; keduanya berarti dokumen sudah diubah sejak dibaca.
       content:
         application/problem+json:
           schema:
@@ -1420,6 +1526,16 @@ components:
             $ref: "#/components/schemas/Problem"
     ValidationFailed:
       description: "`VALIDATION_FAILED`: input terbaca tetapi tidak valid; rinciannya per field di `errors`"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    PostingRejected:
+      description: >
+        Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2
+        baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, atau
+        `CURRENCY_NOT_SUPPORTED`. Setiap pelanggaran tercantum di `errors` beserta field dan
+        kodenya.
       content:
         application/problem+json:
           schema:

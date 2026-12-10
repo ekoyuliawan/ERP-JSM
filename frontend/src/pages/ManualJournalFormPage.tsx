@@ -16,8 +16,10 @@ import { ManualJournalUnavailable } from '../components/ManualJournalUnavailable
 import { RequirePermission } from '../components/RequirePermission';
 import { SaveErrors } from '../components/SaveErrors';
 import { TextField } from '../components/TextField';
+import { useMe } from '../hooks/useAuth';
 import {
   useCreateManualJournal,
+  useSubmitManualJournal,
   useManualJournal,
   useManualJournalFormOptions,
   useUpdateManualJournal,
@@ -44,6 +46,7 @@ import {
 } from '../lib/manualJournalForm';
 import { messages } from '../lib/messages';
 import { formatAmount, parseAmount } from '../lib/money';
+import { can } from '../lib/permissions';
 import { placeServerErrors } from '../lib/serverErrors';
 
 const text = messages.manualJournals;
@@ -145,12 +148,20 @@ interface ManualJournalFormProps {
 function ManualJournalForm({ options, journal }: ManualJournalFormProps) {
   const { token } = theme.useToken();
   const navigate = useNavigate();
+  const me = useMe();
   const create = useCreateManualJournal();
   const update = useUpdateManualJournal();
-  const save = journal === undefined ? create : update;
-  // The version this edit started from, even after the journal reloads, so a change saved by
-  // someone else meanwhile is reported as a conflict instead of being overwritten.
-  const [version] = useState(journal?.version);
+  const submit = useSubmitManualJournal();
+  // The journal as this form last saved it: the draft opened for editing, or the one its first
+  // save created, so saving again updates it. Its version is the one this edit started from,
+  // even after the journal reloads, so a change saved by someone else meanwhile is reported as
+  // a conflict instead of being overwritten.
+  const [saved, setSaved] = useState(
+    journal === undefined ? undefined : { id: journal.id, version: journal.version },
+  );
+  const save = saved === undefined ? create : update;
+  const busy = save.isPending || submit.isPending;
+  const canSubmit = me.data !== undefined && can(me.data, 'manual_journal.submit');
   const currency = journal?.currency ?? options.currency;
   const { control, handleSubmit, setError } = useForm<ManualJournalValues>({
     resolver: zodResolver(manualJournalSchema(currency)),
@@ -164,31 +175,39 @@ function ManualJournalForm({ options, journal }: ManualJournalFormProps) {
   const title = journal === undefined ? text.newTitle : text.editTitle(journal.draft_code);
   const fields = manualJournalFields(lines.fields.length);
 
-  const onSubmit = handleSubmit(async (values) => {
-    const body = manualJournalInput(values);
-    try {
-      const saved =
-        journal === undefined || version === undefined
-          ? await create.mutateAsync(body)
-          : await update.mutateAsync({ id: journal.id, version, body });
-      await navigate({
-        to: '/finance/manual-journals/$manualJournalId',
-        params: { manualJournalId: saved.id },
-      });
-    } catch (error) {
-      placeServerErrors(error, fields, setError);
-    }
-  });
+  // Saves the draft and, when asked, submits it too. A journal the Posting Engine rejects stays
+  // a saved draft here, each rule it breaks shown on the field or line it names.
+  const persist = (andSubmit: boolean) =>
+    handleSubmit(async (values) => {
+      const body = manualJournalInput(values);
+      submit.reset();
+      try {
+        let current =
+          saved === undefined
+            ? await create.mutateAsync(body)
+            : await update.mutateAsync({ ...saved, body });
+        setSaved({ id: current.id, version: current.version });
+        if (andSubmit) {
+          current = await submit.mutateAsync({ id: current.id, version: current.version });
+        }
+        await navigate({
+          to: '/finance/manual-journals/$manualJournalId',
+          params: { manualJournalId: current.id },
+        });
+      } catch (error) {
+        placeServerErrors(error, fields, setError);
+      }
+    });
 
   return (
     <Card title={<h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{title}</h1>}>
       <SaveErrors
-        error={save.error}
+        error={submit.error ?? save.error}
         fields={fields}
         conflictMessage={text.conflict}
-        failedMessage={text.saveFailed}
+        failedMessage={submit.error === null ? text.saveFailed : text.submitFailed}
       />
-      <Form layout="vertical" aria-label={title} onFinish={() => void onSubmit()} noValidate>
+      <Form layout="vertical" aria-label={title} onFinish={() => void persist(false)()} noValidate>
         <Flex gap={token.marginMD} wrap>
           <FormField
             control={control}
@@ -353,9 +372,19 @@ function ManualJournalForm({ options, journal }: ManualJournalFormProps) {
               {text.cancel}
             </Link>
           )}
-          <Button type="primary" htmlType="submit" loading={save.isPending}>
+          <Button
+            type={canSubmit ? 'default' : 'primary'}
+            htmlType="submit"
+            loading={save.isPending && !submit.isPending}
+            disabled={busy}
+          >
             {text.save}
           </Button>
+          {canSubmit && (
+            <Button type="primary" loading={busy} onClick={() => void persist(true)()}>
+              {text.saveAndSubmit}
+            </Button>
+          )}
         </Flex>
       </Form>
     </Card>

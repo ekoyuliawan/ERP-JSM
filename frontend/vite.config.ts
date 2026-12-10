@@ -21,6 +21,9 @@ export default defineConfig({
           include: ['src/**/*.test.{ts,tsx}'],
           environment: 'jsdom',
           setupFiles: ['./src/test/setup.ts'],
+          // Above asyncUtilTimeout (setup.ts), so a page test slowed by a busy run can still
+          // finish waiting for the page before the test itself times out.
+          testTimeout: 15_000,
         },
       },
       {

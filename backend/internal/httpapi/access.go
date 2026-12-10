@@ -35,8 +35,13 @@ const (
 )
 
 type accessRule struct {
-	kind       accessKind
-	permission core.Permission
+	kind accessKind
+	// permissions are the Permissions of an accessPermission rule; holding any one suffices.
+	permissions []core.Permission
+}
+
+func (rule accessRule) allows(user core.User) bool {
+	return slices.ContainsFunc(rule.permissions, user.Can)
 }
 
 // accessRules reads the access marker of every operation in the contract, keyed by
@@ -111,14 +116,11 @@ func accessRuleOf(op *openapi3.Operation, catalog []string) (accessRule, error) 
 	}
 	marker, value := found[0], op.Extensions[found[0]]
 	if marker == markerPermission {
-		permission, ok := value.(string)
-		if !ok || !permissionPattern.MatchString(permission) {
-			return accessRule{}, fmt.Errorf("%s harus berbentuk <resource>.<action>, bukan %v", marker, value)
+		permissions, err := requiredPermissions(value, catalog)
+		if err != nil {
+			return accessRule{}, err
 		}
-		if !slices.Contains(catalog, permission) {
-			return accessRule{}, fmt.Errorf("%s %q tidak ada di katalog Permission (components.schemas.Permission)", marker, permission)
-		}
-		return accessRule{kind: accessPermission, permission: core.Permission(permission)}, nil
+		return accessRule{kind: accessPermission, permissions: permissions}, nil
 	}
 	if value != true {
 		return accessRule{}, fmt.Errorf("%s harus bernilai true, bukan %v", marker, value)
@@ -127,6 +129,33 @@ func accessRuleOf(op *openapi3.Operation, catalog []string) (accessRule, error) 
 		return accessRule{kind: accessPublic}, nil
 	}
 	return accessRule{kind: accessAuthenticated}, nil
+}
+
+// requiredPermissions reads an x-required-permission value: one Permission, or a non-empty
+// list of Permissions of which any one is enough.
+func requiredPermissions(value any, catalog []string) ([]core.Permission, error) {
+	var names []any
+	switch v := value.(type) {
+	case string:
+		names = []any{v}
+	case []any:
+		names = v
+	}
+	if len(names) == 0 {
+		return nil, fmt.Errorf("%s harus satu Permission atau daftar Permission, bukan %v", markerPermission, value)
+	}
+	permissions := make([]core.Permission, 0, len(names))
+	for _, name := range names {
+		permission, ok := name.(string)
+		if !ok || !permissionPattern.MatchString(permission) {
+			return nil, fmt.Errorf("%s harus berbentuk <resource>.<action>, bukan %v", markerPermission, name)
+		}
+		if !slices.Contains(catalog, permission) {
+			return nil, fmt.Errorf("%s %q tidak ada di katalog Permission (components.schemas.Permission)", markerPermission, permission)
+		}
+		permissions = append(permissions, core.Permission(permission))
+	}
+	return permissions, nil
 }
 
 type sessionContextKey struct{}
@@ -170,7 +199,7 @@ func requireAccess(rules map[string]accessRule, authenticator core.Service) gen.
 				return
 			}
 			user, token, err := authenticate(r, authenticator)
-			if err == nil && rule.kind == accessPermission && !user.Can(rule.permission) {
+			if err == nil && rule.kind == accessPermission && !rule.allows(user) {
 				err = errPermissionDenied
 			}
 			if err != nil {
