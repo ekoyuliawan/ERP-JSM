@@ -11,8 +11,6 @@ interface TextFieldProps<
   /** Makes the input's id unique on the page, e.g. the form's subject ("company", "account"). */
   idPrefix: string;
   multiline?: boolean;
-  /** Disables this input alone; without it the input follows the surrounding Form. */
-  disabled?: boolean;
 }
 
 /**
@@ -23,7 +21,7 @@ interface TextFieldProps<
 export function TextField<
   Values extends FieldValues,
   Name extends FieldPathByValue<Values, string>,
->({ control, name, label, idPrefix, multiline = false, disabled }: TextFieldProps<Values, Name>) {
+>({ control, name, label, idPrefix, multiline = false }: TextFieldProps<Values, Name>) {
   const id = `${idPrefix}-${name}`;
   const helpId = `${id}-help`;
   return (
@@ -35,8 +33,6 @@ export function TextField<
         const inputProps = {
           ...field,
           id,
-          // Left out unless set, so a disabled Form still disables the input.
-          ...(disabled === undefined ? {} : { disabled }),
           'aria-invalid': help !== undefined,
           'aria-describedby': help === undefined ? undefined : helpId,
         };

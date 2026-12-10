@@ -83,7 +83,6 @@ type AccountChange struct {
 
 var (
 	ErrAccountNotFound = errors.New("akun tidak ditemukan")
-	// ErrVersionConflict means someone else saved the record after the version the change
-	// was based on.
-	ErrVersionConflict = errors.New("data sudah diubah orang lain")
+	// ErrVersionConflict is core's, so every module's conflict maps to VERSION_CONFLICT alike.
+	ErrVersionConflict = core.ErrVersionConflict
 )

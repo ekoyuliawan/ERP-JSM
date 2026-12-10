@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"errors"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
@@ -25,14 +24,14 @@ func (s *Server) ListCostCenters(ctx context.Context, request gen.ListCostCenter
 }
 
 func (s *Server) CreateCostCenter(ctx context.Context, request gen.CreateCostCenterRequestObject) (gen.CreateCostCenterResponseObject, error) {
-	current, ok := sessionFrom(ctx)
-	if !ok {
-		return nil, errors.New("permission-guarded operation reached without a session")
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
 	}
 	if request.Body == nil {
 		return nil, errMissingBody
 	}
-	created, err := s.core.CreateCostCenter(ctx, current.user.ID, core.NewCostCenter{Code: request.Body.Code, Name: request.Body.Name})
+	created, err := s.core.CreateCostCenter(ctx, user.ID, core.NewCostCenter{Code: request.Body.Code, Name: request.Body.Name})
 	if err != nil {
 		return nil, err
 	}
@@ -40,15 +39,15 @@ func (s *Server) CreateCostCenter(ctx context.Context, request gen.CreateCostCen
 }
 
 func (s *Server) UpdateCostCenter(ctx context.Context, request gen.UpdateCostCenterRequestObject) (gen.UpdateCostCenterResponseObject, error) {
-	current, ok := sessionFrom(ctx)
-	if !ok {
-		return nil, errors.New("permission-guarded operation reached without a session")
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
 	}
 	if request.Body == nil {
 		return nil, errMissingBody
 	}
 	body := request.Body
-	updated, err := s.core.UpdateCostCenter(ctx, current.user.ID, request.CostCenterId, core.CostCenterChange{
+	updated, err := s.core.UpdateCostCenter(ctx, user.ID, request.CostCenterId, core.CostCenterChange{
 		Name:     body.Name,
 		IsActive: body.IsActive,
 		Version:  body.Version,

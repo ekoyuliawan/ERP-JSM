@@ -41,7 +41,7 @@ func (s *service) CostCenters(ctx context.Context, filter CostCenterFilter, page
 		return nil
 	})
 	if err != nil {
-		return CostCenterPage{}, err
+		return CostCenterPage{}, fmt.Errorf("read cost center page: %w", err)
 	}
 	return result, nil
 }

@@ -17,25 +17,16 @@ import {
 } from 'antd';
 import { getRouteApi } from '@tanstack/react-router';
 import { useState } from 'react';
-import {
-  Controller,
-  type FieldValues,
-  type Path,
-  type UseFormSetError,
-  useForm,
-} from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 
 import { Forbidden } from '../components/Forbidden';
 import { RequirePermission } from '../components/RequirePermission';
+import { SaveErrors } from '../components/SaveErrors';
 import { TextField } from '../components/TextField';
 import { useMe } from '../hooks/useAuth';
 import { useCostCenters, useCreateCostCenter, useUpdateCostCenter } from '../hooks/useCostCenters';
 import type { CostCenter } from '../lib/api/client';
-import {
-  PermissionDeniedError,
-  ServerValidationError,
-  VersionConflictError,
-} from '../lib/api/errors';
+import { PermissionDeniedError } from '../lib/api/errors';
 import {
   type CostCenterChangeValues,
   type NewCostCenterValues,
@@ -44,6 +35,7 @@ import {
 } from '../lib/costCenterForm';
 import { costCenterPageSize, costCenterStatuses } from '../lib/costCenterSearch';
 import { messages } from '../lib/messages';
+import { placeServerErrors } from '../lib/serverErrors';
 import { can } from '../lib/permissions';
 
 const text = messages.costCenters;
@@ -202,42 +194,6 @@ interface DialogProps {
   onSaved: () => void;
 }
 
-// Server errors land on the field they name when the form has it; others show above it.
-function placeServerErrors<Values extends FieldValues>(
-  error: unknown,
-  fields: readonly Path<Values>[],
-  setError: UseFormSetError<Values>,
-) {
-  if (!(error instanceof ServerValidationError)) {
-    return;
-  }
-  for (const { field, message } of error.fields) {
-    const name = fields.find((candidate) => candidate === field);
-    if (name !== undefined) {
-      setError(name, { message });
-    }
-  }
-}
-
-function SaveErrors({ error, fields }: { error: Error | null; fields: readonly string[] }) {
-  const { token } = theme.useToken();
-  const style = { marginBottom: token.marginMD };
-  if (error === null) {
-    return null;
-  }
-  if (error instanceof VersionConflictError) {
-    return <Alert type="warning" showIcon style={style} title={text.conflict} />;
-  }
-  if (error instanceof ServerValidationError) {
-    return error.fields
-      .filter(({ field }) => !fields.includes(field))
-      .map(({ field, message }) => (
-        <Alert key={field} type="error" showIcon style={style} title={message} />
-      ));
-  }
-  return <Alert type="error" showIcon style={style} title={text.saveFailed} />;
-}
-
 const newCostCenterFields = ['code', 'name'] as const;
 
 function CostCenterCreator({ onClose, onSaved }: DialogProps) {
@@ -260,7 +216,12 @@ function CostCenterCreator({ onClose, onSaved }: DialogProps) {
 
   return (
     <Modal open title={text.addTitle} onCancel={onClose} footer={null} destroyOnHidden>
-      <SaveErrors error={create.error} fields={newCostCenterFields} />
+      <SaveErrors
+        error={create.error}
+        fields={newCostCenterFields}
+        conflictMessage={text.conflict}
+        failedMessage={text.saveFailed}
+      />
       <Form
         layout="vertical"
         aria-label={text.addTitle}
@@ -282,11 +243,11 @@ function CostCenterCreator({ onClose, onSaved }: DialogProps) {
 
 const costCenterChangeFields = ['name', 'is_active'] as const;
 
-function CostCenterEditor({
-  costCenter,
-  onClose,
-  onSaved,
-}: DialogProps & { costCenter: CostCenter }) {
+interface CostCenterEditorProps extends DialogProps {
+  costCenter: CostCenter;
+}
+
+function CostCenterEditor({ costCenter, onClose, onSaved }: CostCenterEditorProps) {
   const { token } = theme.useToken();
   const update = useUpdateCostCenter();
   const { control, handleSubmit, setError } = useForm<CostCenterChangeValues>({
@@ -310,7 +271,12 @@ function CostCenterEditor({
 
   return (
     <Modal open title={title} onCancel={onClose} footer={null} destroyOnHidden>
-      <SaveErrors error={update.error} fields={costCenterChangeFields} />
+      <SaveErrors
+        error={update.error}
+        fields={costCenterChangeFields}
+        conflictMessage={text.conflict}
+        failedMessage={text.saveFailed}
+      />
       <Form layout="vertical" aria-label={title} onFinish={() => void onSubmit()} noValidate>
         <Form.Item label={text.codeLabel} htmlFor="cost-center-code" extra={text.codeFixed}>
           <Input id="cost-center-code" value={costCenter.code} disabled />

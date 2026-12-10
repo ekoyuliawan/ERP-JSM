@@ -102,7 +102,8 @@ SELECT cc.id, cc.code, cc.name, cc.is_active, cc.version, cc.updated_at,
 FROM core_cost_centers cc
 JOIN core_users u ON u.id = cc.updated_by_user_id
 WHERE sqlc.narg(is_active)::boolean IS NULL OR cc.is_active = sqlc.narg(is_active)
-ORDER BY cc.code, cc.id
+-- Case-insensitive, like the uniqueness of codes.
+ORDER BY lower(cc.code), cc.id
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
 -- name: CountCostCenters :one

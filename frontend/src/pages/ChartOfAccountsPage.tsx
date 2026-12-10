@@ -21,6 +21,7 @@ import { type Control, Controller, type FieldPath, useForm } from 'react-hook-fo
 import { Forbidden } from '../components/Forbidden';
 import { TextField } from '../components/TextField';
 import { RequirePermission } from '../components/RequirePermission';
+import { SaveErrors } from '../components/SaveErrors';
 import { useAccounts, useCreateAccount, useUpdateAccount } from '../hooks/useAccounts';
 import { useMe } from '../hooks/useAuth';
 import {
@@ -35,12 +36,9 @@ import {
   toUpdateRequest,
 } from '../lib/accountForm';
 import type { Account, AccountTreeNode } from '../lib/api/client';
-import {
-  PermissionDeniedError,
-  ServerValidationError,
-  VersionConflictError,
-} from '../lib/api/errors';
+import { PermissionDeniedError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
+import { placeServerErrors } from '../lib/serverErrors';
 import { can } from '../lib/permissions';
 
 const text = messages.accounts;
@@ -236,39 +234,20 @@ function AccountEditor({ editing, tree, onClose, onSaved }: AccountEditorProps) 
       }
       onSaved();
     } catch (error) {
-      if (error instanceof ServerValidationError) {
-        for (const { field, message } of error.fields) {
-          const name = accountFormFields.find((candidate) => candidate === field);
-          if (name !== undefined) {
-            setError(name, { message });
-          }
-        }
-      }
+      placeServerErrors(error, accountFormFields, setError);
     }
   });
 
-  const unplacedErrors =
-    mutation.error instanceof ServerValidationError
-      ? mutation.error.fields.filter(
-          ({ field }) => !accountFormFields.some((candidate) => candidate === field),
-        )
-      : [];
-  const alertStyle = { marginBottom: token.marginMD };
   const title = editing === undefined ? text.addTitle : text.editTitle(editing.code);
 
   return (
     <Modal open title={title} onCancel={onClose} footer={null} destroyOnHidden>
-      {mutation.error instanceof VersionConflictError && (
-        <Alert type="warning" showIcon style={alertStyle} title={text.conflict} />
-      )}
-      {unplacedErrors.map(({ field, message }) => (
-        <Alert key={field} type="error" showIcon style={alertStyle} title={message} />
-      ))}
-      {mutation.isError &&
-        !(mutation.error instanceof VersionConflictError) &&
-        !(mutation.error instanceof ServerValidationError) && (
-          <Alert type="error" showIcon style={alertStyle} title={text.saveFailed} />
-        )}
+      <SaveErrors
+        error={mutation.error}
+        fields={accountFormFields}
+        conflictMessage={text.conflict}
+        failedMessage={text.saveFailed}
+      />
       <Form layout="vertical" aria-label={title} onFinish={() => void onSubmit()} noValidate>
         <TextField control={control} idPrefix="account" name="code" label={text.codeLabel} />
         <TextField control={control} idPrefix="account" name="name" label={text.nameLabel} />

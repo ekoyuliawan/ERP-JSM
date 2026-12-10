@@ -117,7 +117,7 @@ const listAccounts = `-- name: ListAccounts :many
 SELECT id, code, name, account_type, parent_id, is_postable, is_active,
        is_cost_center_required, is_project_required, version, updated_at, updated_by_user_id
 FROM fin_accounts
-ORDER BY code
+ORDER BY lower(code)
 `
 
 type ListAccountsRow struct {
@@ -136,6 +136,7 @@ type ListAccountsRow struct {
 }
 
 // Who changed an Account is resolved through core.Service, never by reading core's tables.
+// Case-insensitive, like the uniqueness of codes.
 func (q *Queries) ListAccounts(ctx context.Context) ([]ListAccountsRow, error) {
 	rows, err := q.db.Query(ctx, listAccounts)
 	if err != nil {

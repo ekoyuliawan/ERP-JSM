@@ -240,7 +240,7 @@ SELECT cc.id, cc.code, cc.name, cc.is_active, cc.version, cc.updated_at,
 FROM core_cost_centers cc
 JOIN core_users u ON u.id = cc.updated_by_user_id
 WHERE $1::boolean IS NULL OR cc.is_active = $1
-ORDER BY cc.code, cc.id
+ORDER BY lower(cc.code), cc.id
 LIMIT $3::integer OFFSET $2::bigint
 `
 
@@ -261,6 +261,7 @@ type ListCostCentersRow struct {
 	UpdatedByEmail string
 }
 
+// Case-insensitive, like the uniqueness of codes.
 func (q *Queries) ListCostCenters(ctx context.Context, arg ListCostCentersParams) ([]ListCostCentersRow, error) {
 	rows, err := q.db.Query(ctx, listCostCenters, arg.IsActive, arg.PageOffset, arg.PageSize)
 	if err != nil {

@@ -263,4 +263,42 @@ describe('Pusat Biaya', () => {
     expect(await within(dialog).findByText(text.conflict)).toBeInTheDocument();
     expect(sent).toEqual({ name: 'Telekomunikasi', is_active: true, version: 3 });
   });
+
+  it('setelah konflik, membuka ulang dialog memakai data dan version terbaru', async () => {
+    const sent: unknown[] = [];
+    const changedElsewhere = { ...telco, name: 'Telco Baru', version: 4 };
+    server.use(
+      http.put('/api/v1/cost-centers/{costCenterId}', async ({ request, response }) => {
+        sent.push(await request.json());
+        if (sent.length === 1) {
+          server.use(serveList([bpo, changedElsewhere]).handler);
+          return response(409).json({
+            type: 'about:blank',
+            title: 'Conflict',
+            status: 409,
+            code: 'VERSION_CONFLICT',
+          });
+        }
+        return response(200).json({ ...changedElsewhere, version: 5 });
+      }),
+    );
+    const { user } = await openCostCentersAs();
+
+    await user.click(within(row('TEL')).getByRole('button', { name: text.edit }));
+    let dialog = await screen.findByRole('dialog', { name: text.editTitle('TEL') });
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    expect(await within(dialog).findByText(text.conflict)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: text.cancel }));
+
+    await waitFor(() => {
+      expect(within(row('TEL')).getByText('Telco Baru')).toBeInTheDocument();
+    });
+    await user.click(within(row('TEL')).getByRole('button', { name: text.edit }));
+    dialog = await screen.findByRole('dialog', { name: text.editTitle('TEL') });
+    expect(within(dialog).getByLabelText(text.nameLabel)).toHaveValue('Telco Baru');
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent[1]).toEqual({ name: 'Telco Baru', is_active: false, version: 4 });
+  });
 });

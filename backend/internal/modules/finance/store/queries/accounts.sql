@@ -4,7 +4,8 @@
 SELECT id, code, name, account_type, parent_id, is_postable, is_active,
        is_cost_center_required, is_project_required, version, updated_at, updated_by_user_id
 FROM fin_accounts
-ORDER BY code;
+-- Case-insensitive, like the uniqueness of codes.
+ORDER BY lower(code);
 
 -- name: GetAccount :one
 SELECT id, code, name, account_type, parent_id, is_postable, is_active,

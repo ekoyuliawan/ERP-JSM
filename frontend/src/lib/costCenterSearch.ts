@@ -1,9 +1,10 @@
 import { z } from 'zod';
 
+import type { operations } from './api/schema';
+
 export const costCenterStatuses = ['all', 'active', 'inactive'] as const;
 export type CostCenterStatus = (typeof costCenterStatuses)[number];
 
-/** Rows per page; the API allows up to 200. */
 export const costCenterPageSize = 50;
 
 // A hand-edited or stale URL falls back to the first page of all Cost Centers instead of
@@ -18,11 +19,7 @@ export type CostCenterSearch = z.infer<typeof costCenterSearchSchema>;
 /** Left out of the URL, so a plain link and the first page of everything look the same. */
 export const costCenterSearchDefaults: CostCenterSearch = { page: 1, status: 'all' };
 
-export interface CostCenterListQuery {
-  page: number;
-  page_size: number;
-  is_active?: boolean;
-}
+type CostCenterListQuery = NonNullable<operations['listCostCenters']['parameters']['query']>;
 
 export function listQuery({ page, status }: CostCenterSearch): CostCenterListQuery {
   const query = { page, page_size: costCenterPageSize };

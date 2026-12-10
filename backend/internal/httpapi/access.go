@@ -136,6 +136,19 @@ type session struct {
 	token core.SessionToken
 }
 
+// errNoSession means an operation guarded by its access marker ran without a Session: a
+// wiring bug, so it is answered as an internal error.
+var errNoSession = errors.New("guarded operation reached without a session")
+
+// currentUser is the User of the Session that requireAccess attached to ctx.
+func currentUser(ctx context.Context) (core.User, error) {
+	s, ok := sessionFrom(ctx)
+	if !ok {
+		return core.User{}, errNoSession
+	}
+	return s.user, nil
+}
+
 func sessionFrom(ctx context.Context) (session, bool) {
 	s, ok := ctx.Value(sessionContextKey{}).(session)
 	return s, ok

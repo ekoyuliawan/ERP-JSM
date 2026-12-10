@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"errors"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
@@ -17,9 +16,9 @@ func (s *Server) ListAccounts(ctx context.Context, _ gen.ListAccountsRequestObje
 }
 
 func (s *Server) CreateAccount(ctx context.Context, request gen.CreateAccountRequestObject) (gen.CreateAccountResponseObject, error) {
-	current, ok := sessionFrom(ctx)
-	if !ok {
-		return nil, errors.New("permission-guarded operation reached without a session")
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
 	}
 	if request.Body == nil {
 		return nil, errMissingBody
@@ -38,7 +37,7 @@ func (s *Server) CreateAccount(ctx context.Context, request gen.CreateAccountReq
 	if body.IsProjectRequired != nil {
 		in.IsProjectRequired = *body.IsProjectRequired
 	}
-	account, err := s.finance.CreateAccount(ctx, current.user.ID, in)
+	account, err := s.finance.CreateAccount(ctx, user.ID, in)
 	if err != nil {
 		return nil, err
 	}
@@ -46,15 +45,15 @@ func (s *Server) CreateAccount(ctx context.Context, request gen.CreateAccountReq
 }
 
 func (s *Server) UpdateAccount(ctx context.Context, request gen.UpdateAccountRequestObject) (gen.UpdateAccountResponseObject, error) {
-	current, ok := sessionFrom(ctx)
-	if !ok {
-		return nil, errors.New("permission-guarded operation reached without a session")
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
 	}
 	if request.Body == nil {
 		return nil, errMissingBody
 	}
 	body := request.Body
-	account, err := s.finance.UpdateAccount(ctx, current.user.ID, request.AccountId, finance.AccountChange{
+	account, err := s.finance.UpdateAccount(ctx, user.ID, request.AccountId, finance.AccountChange{
 		Code:                 body.Code,
 		Name:                 body.Name,
 		Type:                 finance.AccountType(body.AccountType),

@@ -57,11 +57,13 @@ async function updateCostCenter({ id, body }: CostCenterUpdate): Promise<CostCen
 }
 
 // Saving can move a Cost Center between pages or out of a filter, so every page reloads.
+// A failed save reloads too: after a version conflict the list must show the newer data,
+// or reopening the dialog would send the same stale version again.
 export function useCreateCostCenter() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createCostCenter,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: costCentersQueryKey }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: costCentersQueryKey }),
   });
 }
 
@@ -69,6 +71,6 @@ export function useUpdateCostCenter() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: updateCostCenter,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: costCentersQueryKey }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: costCentersQueryKey }),
   });
 }
