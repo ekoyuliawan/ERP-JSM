@@ -188,6 +188,11 @@ func TestPostJournalRejectsWhatTheLedgerCannotHold(t *testing.T) {
 			change: func(r *finance.PostJournalRequest) { r.Lines[1].AmountTx = amount("-1500000.5") },
 			want:   "lines.1.amount_tx VALIDATION_FAILED",
 		},
+		{
+			name:   "no official number of the source document",
+			change: func(r *finance.PostJournalRequest) { r.SourceNumber = "" },
+			want:   "source_number VALIDATION_FAILED",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

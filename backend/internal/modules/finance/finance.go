@@ -67,6 +67,8 @@ type Service interface {
 	// could hold is a *core.ValidationError; one breaking a posting rule is a
 	// *PostingRejectedError.
 	PostJournal(ctx context.Context, tx pgx.Tx, req PostJournalRequest) (JournalEntry, error)
+	// JournalEntry reads a committed Journal Entry with its lines; ErrJournalEntryNotFound
+	// if none has id, as after the caller of PostJournal rolled back.
 	JournalEntry(ctx context.Context, id uuid.UUID) (JournalEntry, error)
 }
 
@@ -258,10 +260,7 @@ const JournalSourceManualJournal JournalSourceType = "MANUAL_JOURNAL"
 // JournalEntryKind tells a source document's own entry from the one reversing it.
 type JournalEntryKind string
 
-const (
-	JournalEntryOriginal JournalEntryKind = "ORIGINAL"
-	JournalEntryReversal JournalEntryKind = "REVERSAL"
-)
+const JournalEntryOriginal JournalEntryKind = "ORIGINAL"
 
 // JournalEntry is a ledger record, final from the moment the Posting Engine writes it. It
 // has no number of its own: it carries its source document's.

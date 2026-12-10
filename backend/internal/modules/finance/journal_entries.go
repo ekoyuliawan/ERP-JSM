@@ -14,7 +14,7 @@ import (
 )
 
 func (s *service) PostJournal(ctx context.Context, tx pgx.Tx, req PostJournalRequest) (JournalEntry, error) {
-	if fields := requestErrors(req.JournalRequest); len(fields) > 0 {
+	if fields := requestErrors(req); len(fields) > 0 {
 		return JournalEntry{}, &core.ValidationError{Fields: fields}
 	}
 	if err := s.checkJournal(ctx, tx, req.JournalRequest); err != nil {
@@ -53,12 +53,16 @@ func (s *service) PostJournal(ctx context.Context, tx pgx.Tx, req PostJournalReq
 	return s.readJournalEntry(ctx, q, id)
 }
 
-// requestErrors rejects what no ledger line can hold, whatever the posting rules: a side
-// other than Debit or Kredit, and an amount that is not positive or has more decimals than
-// its currency. An unknown currency is left to the CURRENCY_NOT_SUPPORTED rule.
-func requestErrors(req JournalRequest) []core.FieldError {
+// requestErrors rejects what no ledger can hold, whatever the posting rules: an entry without
+// its source document's official number (the caller takes it from the Document Sequence
+// first), a side other than Debit or Kredit, and an amount that is not positive or has more
+// decimals than its currency. An unknown currency is left to the CURRENCY_NOT_SUPPORTED rule.
+func requestErrors(req PostJournalRequest) []core.FieldError {
 	currency, currencyErr := currencyOf(req.CurrencyCode)
 	var fields []core.FieldError
+	if req.SourceNumber == "" {
+		fields = append(fields, core.FieldError{Field: "source_number", Message: "wajib diisi"})
+	}
 	for i, l := range req.Lines {
 		if l.Side != JournalSideDebit && l.Side != JournalSideCredit {
 			fields = append(fields, core.FieldError{Field: fmt.Sprintf("lines.%d.side", i), Message: "harus DEBIT atau CREDIT"})

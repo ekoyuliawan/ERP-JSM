@@ -513,8 +513,11 @@ func (s *service) ManualJournal(ctx context.Context, id uuid.UUID) (ManualJourna
 		return ManualJournal{}, fmt.Errorf("read manual journal: %w", err)
 	}
 	journal, err := s.toManualJournal(ctx, row, lines)
+	if err != nil {
+		return ManualJournal{}, err
+	}
 	journal.JournalEntry = entry
-	return journal, err
+	return journal, nil
 }
 
 func (s *service) toManualJournal(ctx context.Context, row store.GetManualJournalRow, rows []store.ListManualJournalLinesRow) (ManualJournal, error) {

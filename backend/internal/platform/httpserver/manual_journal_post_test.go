@@ -167,7 +167,7 @@ func TestPostChecksEveryRuleAgainAndConsumesNoNumberWhenRejected(t *testing.T) {
 	})
 	inJanuary := submittedDraft(t, srv.URL, admin, w, "2026-01-15")
 	withOvertime := mustTransitionJournal(t, srv.URL, admin, "submit", createManualJournal(t, srv.URL, admin,
-		journalBody("2026-01-20", "Lembur", line(overtime, "DEBIT", "10"), line(w.cash, "CREDIT", "10")))).manualJournal
+		journalBody("2026-02-20", "Lembur", line(overtime, "DEBIT", "10"), line(w.cash, "CREDIT", "10")))).manualJournal
 
 	// Since they were submitted, January closed and 6102 was deactivated.
 	january := mustTransition(t, srv.URL, admin, "close", w.year.Periods[0])
@@ -182,8 +182,8 @@ func TestPostChecksEveryRuleAgainAndConsumesNoNumberWhenRejected(t *testing.T) {
 		want    postingProblem
 	}{
 		"period closed since submit": {inJanuary, postingProblem{"FISCAL_PERIOD_CLOSED", []string{"journal_date FISCAL_PERIOD_CLOSED"}}},
-		"account deactivated since submit": {withOvertime, postingProblem{"FISCAL_PERIOD_CLOSED", []string{
-			"journal_date FISCAL_PERIOD_CLOSED", "lines.0.account_id ACCOUNT_NOT_POSTABLE",
+		"account deactivated since submit": {withOvertime, postingProblem{"ACCOUNT_NOT_POSTABLE", []string{
+			"lines.0.account_id ACCOUNT_NOT_POSTABLE",
 		}}},
 	}
 	for name, tc := range cases {

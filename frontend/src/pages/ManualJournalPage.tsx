@@ -311,7 +311,7 @@ function JournalDetail({ journal, actions }: JournalDetailProps) {
       />
       <TransitionErrors
         error={returnToDraft.error}
-        rejectedMessage={text.returnFailed}
+        rejectedMessage={text.returnRejected}
         failedMessage={text.returnFailed}
       />
       <Descriptions column={2} style={{ marginBottom: token.marginLG }}>

@@ -74,7 +74,9 @@ type JournalRequestLine struct {
 }
 
 // PostJournalRequest is a journal to write to the ledger, posted from the source document
-// SourceType/SourceID under its official number SourceNumber, on behalf of the User By.
+// SourceType/SourceID under its official number SourceNumber, on behalf of the User By. The
+// caller numbers its document from the Document Sequence in the same tx before posting; the
+// Posting Engine only checks and writes.
 type PostJournalRequest struct {
 	JournalRequest
 	SourceType   JournalSourceType
