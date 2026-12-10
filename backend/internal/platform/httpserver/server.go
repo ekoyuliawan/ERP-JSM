@@ -3,6 +3,7 @@
 package httpserver
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"net/http"
@@ -19,12 +20,17 @@ const apiPrefix = "/api/"
 
 type Deps struct {
 	API httpapi.Config
-	Web fs.FS
+	// AppOrigin is the only origin allowed to send state-changing requests (CSRF).
+	AppOrigin string
+	Web       fs.FS
 }
 
 func NewRouter(deps Deps) (http.Handler, error) {
+	if deps.AppOrigin == "" {
+		return nil, errors.New("origin aplikasi (ERP_APP_ORIGIN) wajib diisi agar request lintas situs dapat ditolak")
+	}
 	r := chi.NewRouter()
-	r.Use(middleware.RequestID, middleware.Recoverer)
+	r.Use(middleware.RequestID, middleware.Recoverer, requireAppOrigin(deps.AppOrigin))
 	if err := httpapi.Mount(r, deps.API); err != nil {
 		return nil, fmt.Errorf("mount API: %w", err)
 	}

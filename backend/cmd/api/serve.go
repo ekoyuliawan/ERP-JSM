@@ -31,7 +31,8 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 			Core:          core.New(pool, time.Now),
 			SecureCookies: cfg.SecureCookies,
 		},
-		Web: spa,
+		AppOrigin: cfg.AppOrigin,
+		Web:       spa,
 	})
 	if err != nil {
 		return fmt.Errorf("build router: %w", err)

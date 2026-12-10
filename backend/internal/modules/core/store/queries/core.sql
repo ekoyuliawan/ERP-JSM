@@ -18,21 +18,49 @@ RETURNING id;
 -- name: AssignRole :exec
 INSERT INTO core_user_roles (user_id, role_id) VALUES (@user_id, @role_id);
 
--- name: FindUserForLogin :one
-SELECT id, email, password_hash FROM core_users
-WHERE lower(email) = lower(@email);
+-- name: LockUserForLogin :one
+SELECT id, email, password_hash, is_active, locked_until FROM core_users
+WHERE lower(email) = lower(@email)
+FOR UPDATE;
+
+-- name: RecordFailedLogin :exec
+-- The failure that reaches the limit locks the User and starts a fresh count, so after
+-- the lock lifts the User again gets the full number of attempts.
+UPDATE core_users SET
+    failed_login_count = CASE WHEN failed_login_count + 1 >= @max_failures::int THEN 0
+                              ELSE failed_login_count + 1 END,
+    locked_until       = CASE WHEN failed_login_count + 1 >= @max_failures::int THEN @locked_until::timestamptz
+                              ELSE locked_until END
+WHERE id = @id;
+
+-- name: RecordSuccessfulLogin :exec
+UPDATE core_users SET failed_login_count = 0, locked_until = NULL
+WHERE id = @id;
 
 -- name: InsertSession :exec
 INSERT INTO core_sessions (token_hash, user_id, created_at, last_activity_at, expires_at)
 VALUES (@token_hash, @user_id, @created_at, @created_at, @expires_at);
 
--- name: FindSessionUser :one
-SELECT u.id, u.email
-FROM core_sessions s
-JOIN core_users u ON u.id = s.user_id
-WHERE s.token_hash = @token_hash
+-- name: TouchSession :one
+-- Validates a Session and slides its idle limit in one statement: only a Session that is
+-- not revoked, inside its absolute limit and active within the idle window is touched.
+UPDATE core_sessions s
+SET last_activity_at = @now
+FROM core_users u
+WHERE u.id = s.user_id
+  AND s.token_hash = @token_hash
   AND s.revoked_at IS NULL
-  AND s.expires_at > @now;
+  AND s.expires_at > @now
+  AND s.last_activity_at >= @idle_cutoff::timestamptz
+  AND u.is_active
+RETURNING u.id, u.email;
+
+-- name: DeactivateUser :execrows
+UPDATE core_users SET is_active = false WHERE id = @id;
+
+-- name: RevokeAllSessionsOfUser :exec
+UPDATE core_sessions SET revoked_at = @now::timestamptz
+WHERE user_id = @user_id AND revoked_at IS NULL;
 
 -- name: RevokeSession :exec
 UPDATE core_sessions SET revoked_at = @now::timestamptz

@@ -112,7 +112,8 @@ export interface components {
       | 'INTERNAL_ERROR'
       | 'UNAUTHENTICATED'
       | 'INVALID_CREDENTIALS'
-      | 'PERMISSION_DENIED';
+      | 'PERMISSION_DENIED'
+      | 'ORIGIN_REJECTED';
     FieldError: {
       /** @description Nama field request yang tidak valid, misal `npwp`. */
       field: string;
