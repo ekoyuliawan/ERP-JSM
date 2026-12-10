@@ -465,6 +465,45 @@ func (q *Queries) LockCostCenter(ctx context.Context, id uuid.UUID) (int32, erro
 	return version, err
 }
 
+const lockCostCenterRefs = `-- name: LockCostCenterRefs :many
+SELECT id, code, name, is_active
+FROM core_cost_centers
+WHERE id = ANY($1::uuid[])
+FOR SHARE
+`
+
+type LockCostCenterRefsRow struct {
+	ID       uuid.UUID
+	Code     string
+	Name     string
+	IsActive bool
+}
+
+func (q *Queries) LockCostCenterRefs(ctx context.Context, ids []uuid.UUID) ([]LockCostCenterRefsRow, error) {
+	rows, err := q.db.Query(ctx, lockCostCenterRefs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockCostCenterRefsRow
+	for rows.Next() {
+		var i LockCostCenterRefsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.IsActive,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockFiscalYearStartMonth = `-- name: LockFiscalYearStartMonth :one
 UPDATE core_company_settings SET fiscal_year_start_month_locked = true
 RETURNING fiscal_year_start_month

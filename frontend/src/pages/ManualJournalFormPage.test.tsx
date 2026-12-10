@@ -123,6 +123,9 @@ function settledButton(name: string): Promise<HTMLElement> {
   return screen.findByRole('button', { name: (accessible) => accessible.endsWith(name) });
 }
 
+/** The status shown as a tag, apart from the same word labelling when it was submitted. */
+const statusTag = { selector: '.ant-tag' };
+
 function total(label: string): string | null {
   return screen.getByLabelText(label).textContent;
 }
@@ -451,7 +454,7 @@ describe('Detail Jurnal Umum', () => {
     await screen.findByRole('heading', { name: text.detailTitle('DRAFT-0007') });
 
     expect(screen.getByText(text.currencyValue('IDR', '1'))).toBeInTheDocument();
-    expect(screen.getByText(text.status.DRAFT)).toBeInTheDocument();
+    expect(screen.getByText(text.status.DRAFT, statusTag)).toBeInTheDocument();
     const salaryRow = screen.getByText(text.refLabel('6101', 'Beban Gaji')).closest('tr');
     if (salaryRow === null) {
       throw new Error('no salary line');
@@ -518,7 +521,7 @@ describe('Detail Jurnal Umum', () => {
 
     await user.click(screen.getByRole('button', { name: text.submit }));
 
-    expect(await screen.findByText(text.status.SUBMITTED)).toBeInTheDocument();
+    expect(await screen.findByText(text.status.SUBMITTED, statusTag)).toBeInTheDocument();
     expect(submits).toEqual([{ version: 3 }]);
     expect(screen.getByText(/oleh akuntan@jsm\.co\.id/)).toBeInTheDocument();
     // A submitted journal is no longer edited; its submitter may still take it back.
@@ -566,7 +569,7 @@ describe('Detail Jurnal Umum', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(text.lineError(2, 'Akun 1101 nonaktif'))).toBeInTheDocument();
     expect(screen.getByText('total Debit tidak sama dengan total Kredit')).toBeInTheDocument();
-    expect(screen.getByText(text.status.DRAFT)).toBeInTheDocument();
+    expect(screen.getByText(text.status.DRAFT, statusTag)).toBeInTheDocument();
   });
 
   it('mengembalikan Jurnal Umum yang diajukan ke Draf bagi pemeriksa', async () => {
@@ -588,11 +591,11 @@ describe('Detail Jurnal Umum', () => {
     );
     const user = userEvent.setup();
     renderApp(`/finance/manual-journals/${journalId}`);
-    await screen.findByText(text.status.SUBMITTED);
+    await screen.findByText(text.status.SUBMITTED, statusTag);
 
     await user.click(screen.getByRole('button', { name: text.returnToDraft }));
 
-    expect(await screen.findByText(text.status.DRAFT)).toBeInTheDocument();
+    expect(await screen.findByText(text.status.DRAFT, statusTag)).toBeInTheDocument();
     expect(returns).toEqual([{ version: 4 }]);
     // Reviewing is not submitting: the reviewer cannot submit the draft again.
     expect(screen.queryByRole('button', { name: text.submit })).not.toBeInTheDocument();
@@ -602,7 +605,7 @@ describe('Detail Jurnal Umum', () => {
   it('tidak menawarkan kembalikan ke Draf kepada pembaca', async () => {
     server.use(signedInAs(manualJournalReader), serveJournal(submitted(manualJournalSubmitter)));
     renderApp(`/finance/manual-journals/${journalId}`);
-    await screen.findByText(text.status.SUBMITTED);
+    await screen.findByText(text.status.SUBMITTED, statusTag);
 
     expect(screen.queryByRole('button', { name: text.returnToDraft })).not.toBeInTheDocument();
   });
@@ -622,7 +625,7 @@ describe('Detail Jurnal Umum', () => {
     );
     const user = userEvent.setup();
     renderApp(`/finance/manual-journals/${journalId}`);
-    await screen.findByText(text.status.SUBMITTED);
+    await screen.findByText(text.status.SUBMITTED, statusTag);
 
     await user.click(screen.getByRole('button', { name: text.returnToDraft }));
 

@@ -219,7 +219,7 @@ export const messages = {
     saveAndSubmit: 'Simpan & ajukan',
     submit: 'Ajukan',
     returnToDraft: 'Kembalikan ke Draf',
-    submittedLabel: 'Pengajuan',
+    submittedLabel: 'Diajukan',
     submitRejected: 'Jurnal Umum belum dapat diajukan',
     lineError: (line: number, message: string) => `Baris ${String(line)}: ${message}`,
     submitFailed: 'Jurnal Umum gagal diajukan. Coba lagi beberapa saat lagi.',

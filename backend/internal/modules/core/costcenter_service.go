@@ -154,6 +154,21 @@ func (s *service) CostCenterRefs(ctx context.Context, ids []uuid.UUID) (map[uuid
 	return refs, nil
 }
 
+func (s *service) LockCostCenterRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]CostCenterRef, error) {
+	refs := map[uuid.UUID]CostCenterRef{}
+	if len(ids) == 0 {
+		return refs, nil
+	}
+	rows, err := s.q.WithTx(tx).LockCostCenterRefs(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("lock cost centers: %w", err)
+	}
+	for _, row := range rows {
+		refs[row.ID] = CostCenterRef(row)
+	}
+	return refs, nil
+}
+
 func (s *service) ActiveCostCenters(ctx context.Context) ([]CostCenterRef, error) {
 	rows, err := s.q.ListActiveCostCenterRefs(ctx)
 	if err != nil {

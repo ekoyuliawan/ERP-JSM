@@ -153,6 +153,12 @@ SELECT id, code, name, is_active
 FROM core_cost_centers
 WHERE id = ANY(@ids::uuid[]);
 
+-- name: LockCostCenterRefs :many
+SELECT id, code, name, is_active
+FROM core_cost_centers
+WHERE id = ANY(@ids::uuid[])
+FOR SHARE;
+
 -- name: ListActiveCostCenterRefs :many
 SELECT id, code, name, is_active
 FROM core_cost_centers

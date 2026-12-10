@@ -205,7 +205,7 @@ function ManualJournalForm({ options, journal }: ManualJournalFormProps) {
         error={submit.error ?? save.error}
         fields={fields}
         conflictMessage={text.conflict}
-        failedMessage={text.saveFailed}
+        failedMessage={submit.error === null ? text.saveFailed : text.submitFailed}
       />
       <Form layout="vertical" aria-label={title} onFinish={() => void persist(false)()} noValidate>
         <Flex gap={token.marginMD} wrap>

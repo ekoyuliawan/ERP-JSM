@@ -77,10 +77,14 @@ func amountBase(amountTx, rate decimal.Decimal) decimal.Decimal {
 	return amountTx.Mul(rate).Round(4)
 }
 
-// checkJournal runs every Posting Engine rule on req inside the caller's transaction q,
-// writing nothing. It answers a *PostingRejectedError when req breaks any rule.
-func (s *service) checkJournal(ctx context.Context, q *store.Queries, req JournalRequest) error {
+// checkJournal runs every Posting Engine rule on req inside the caller's transaction tx,
+// writing nothing. The Fiscal Period, Accounts and Cost Centers it checks stay locked FOR
+// SHARE until tx ends, so none can be closed or deactivated under a journal that passed. It
+// answers a *PostingRejectedError when req breaks any rule.
+func (s *service) checkJournal(ctx context.Context, tx pgx.Tx, req JournalRequest) error {
+	q := s.q.WithTx(tx)
 	var violations []PostingViolation
+	// Read outside tx: the Base Currency is fixed at provisioning and never changes.
 	base, err := s.baseCurrency(ctx)
 	if err != nil {
 		return err
@@ -101,7 +105,7 @@ func (s *service) checkJournal(ctx context.Context, q *store.Queries, req Journa
 			Message: fmt.Sprintf("tanggal %s tidak berada di Periode Fiskal yang terbuka", req.Date.Format(time.DateOnly)),
 		})
 	}
-	lineViolations, err := s.checkLines(ctx, q, req.Lines)
+	lineViolations, err := s.checkLines(ctx, tx, req.Lines)
 	if err != nil {
 		return err
 	}
@@ -115,8 +119,7 @@ func (s *service) checkJournal(ctx context.Context, q *store.Queries, req Journa
 	return nil
 }
 
-// checkLines checks each line's Account and Cost Center, in line order.
-func (s *service) checkLines(ctx context.Context, q *store.Queries, lines []JournalRequestLine) ([]PostingViolation, error) {
+func (s *service) checkLines(ctx context.Context, tx pgx.Tx, lines []JournalRequestLine) ([]PostingViolation, error) {
 	accountIDs := make([]uuid.UUID, 0, len(lines))
 	var costCenterIDs []uuid.UUID
 	for _, l := range lines {
@@ -125,15 +128,15 @@ func (s *service) checkLines(ctx context.Context, q *store.Queries, lines []Jour
 			costCenterIDs = append(costCenterIDs, *l.CostCenterID)
 		}
 	}
-	rows, err := q.ListPostingAccounts(ctx, accountIDs)
+	rows, err := s.q.WithTx(tx).LockPostingAccounts(ctx, accountIDs)
 	if err != nil {
 		return nil, fmt.Errorf("read the accounts to post to: %w", err)
 	}
-	accounts := make(map[uuid.UUID]store.ListPostingAccountsRow, len(rows))
+	accounts := make(map[uuid.UUID]store.LockPostingAccountsRow, len(rows))
 	for _, row := range rows {
 		accounts[row.ID] = row
 	}
-	costCenters, err := s.core.CostCenterRefs(ctx, costCenterIDs)
+	costCenters, err := s.core.LockCostCenterRefs(ctx, tx, costCenterIDs)
 	if err != nil {
 		return nil, fmt.Errorf("read the cost centers to post to: %w", err)
 	}
@@ -151,19 +154,19 @@ func (s *service) checkLines(ctx context.Context, q *store.Queries, lines []Jour
 	return violations, nil
 }
 
-func accountProblem(account store.ListPostingAccountsRow, found bool) string {
+func accountProblem(account store.LockPostingAccountsRow, found bool) string {
 	switch {
 	case !found:
 		return "Akun tidak ditemukan"
 	case !account.IsPostable:
-		return fmt.Sprintf("Akun %s adalah Akun induk; pilih salah satu Akun di bawahnya", account.Code)
+		return fmt.Sprintf("Akun %s adalah Akun Header; pilih salah satu Akun Detail di bawahnya", account.Code)
 	case !account.IsActive:
 		return fmt.Sprintf("Akun %s nonaktif", account.Code)
 	}
 	return ""
 }
 
-func costCenterProblem(account store.ListPostingAccountsRow, found bool, id *uuid.UUID, costCenters map[uuid.UUID]core.CostCenterRef) string {
+func costCenterProblem(account store.LockPostingAccountsRow, found bool, id *uuid.UUID, costCenters map[uuid.UUID]core.CostCenterRef) string {
 	if id == nil {
 		if found && account.IsCostCenterRequired {
 			return fmt.Sprintf("Akun %s mewajibkan Pusat Biaya", account.Code)

@@ -114,10 +114,11 @@ func (s *service) UpdateManualJournal(ctx context.Context, by uuid.UUID, id uuid
 	if err != nil {
 		return ManualJournal{}, err
 	}
-	err = s.changeDraft(ctx, id, version, func(q *store.Queries, current int32) error {
+	err = s.changeJournal(ctx, id, version, ManualJournalStatusDraft, func(locked lockedJournal) error {
+		q := locked.q
 		rows, err := q.UpdateManualJournal(ctx, store.UpdateManualJournalParams{
 			ID:                id,
-			Version:           current,
+			Version:           locked.version,
 			JournalDate:       draft.JournalDate,
 			Description:       draft.Description,
 			ExternalReference: optionalText(draft.ExternalReference),
@@ -145,8 +146,8 @@ func (s *service) DeleteManualJournal(ctx context.Context, id uuid.UUID, version
 	if err := requireVersion(version); err != nil {
 		return err
 	}
-	err := s.changeDraft(ctx, id, version, func(q *store.Queries, current int32) error {
-		rows, err := q.DeleteManualJournal(ctx, store.DeleteManualJournalParams{ID: id, Version: current})
+	err := s.changeJournal(ctx, id, version, ManualJournalStatusDraft, func(locked lockedJournal) error {
+		rows, err := locked.q.DeleteManualJournal(ctx, store.DeleteManualJournalParams{ID: id, Version: locked.version})
 		if err != nil {
 			return fmt.Errorf("delete manual journal: %w", err)
 		}
@@ -161,15 +162,17 @@ func (s *service) DeleteManualJournal(ctx context.Context, id uuid.UUID, version
 	return nil
 }
 
-// changeDraft runs change on a locked journal that is still a DRAFT at version. A journal
-// that has moved on from DRAFT has a newer version too, so both are the same conflict.
-func (s *service) changeDraft(ctx context.Context, id uuid.UUID, version int, change func(q *store.Queries, current int32) error) error {
-	return s.changeJournal(ctx, id, version, ManualJournalStatusDraft, change)
+// lockedJournal is a journal locked FOR UPDATE in tx, at its current version.
+type lockedJournal struct {
+	tx      pgx.Tx
+	q       *store.Queries
+	version int32
 }
 
-// changeJournal runs change on a locked journal, provided it still has version and status;
-// otherwise the journal was changed since it was read, which is ErrVersionConflict.
-func (s *service) changeJournal(ctx context.Context, id uuid.UUID, version int, status ManualJournalStatus, change func(q *store.Queries, current int32) error) error {
+// changeJournal runs change on a locked journal, provided it still has version and status.
+// A journal with another version or status was changed since it was read (moving on from a
+// status bumps its version too), which is ErrVersionConflict.
+func (s *service) changeJournal(ctx context.Context, id uuid.UUID, version int, status ManualJournalStatus, change func(locked lockedJournal) error) error {
 	// No stored version lies beyond int32, so such a version can only be stale.
 	if version > math.MaxInt32 {
 		return ErrVersionConflict
@@ -186,7 +189,7 @@ func (s *service) changeJournal(ctx context.Context, id uuid.UUID, version int, 
 		if current.Version != int32(version) || ManualJournalStatus(current.Status) != status {
 			return ErrVersionConflict
 		}
-		return change(q, current.Version)
+		return change(lockedJournal{tx: tx, q: q, version: current.Version})
 	})
 }
 
@@ -194,17 +197,17 @@ func (s *service) SubmitManualJournal(ctx context.Context, by uuid.UUID, id uuid
 	if err := requireVersion(version); err != nil {
 		return ManualJournal{}, err
 	}
-	err := s.changeJournal(ctx, id, version, ManualJournalStatusDraft, func(q *store.Queries, current int32) error {
-		request, err := journalRequestOf(ctx, q, id)
+	err := s.changeJournal(ctx, id, version, ManualJournalStatusDraft, func(locked lockedJournal) error {
+		request, err := journalRequestOf(ctx, locked.q, id)
 		if err != nil {
 			return err
 		}
-		if err := s.checkJournal(ctx, q, request); err != nil {
+		if err := s.checkJournal(ctx, locked.tx, request); err != nil {
 			return err
 		}
 		now := s.now()
-		return changeStatus(ctx, q, store.ChangeManualJournalStatusParams{
-			ID: id, Version: current, FromStatus: string(ManualJournalStatusDraft), ToStatus: string(ManualJournalStatusSubmitted),
+		return changeStatus(ctx, locked.q, store.ChangeManualJournalStatusParams{
+			ID: id, Version: locked.version, FromStatus: string(ManualJournalStatusDraft), ToStatus: string(ManualJournalStatusSubmitted),
 			SubmittedAt: &now, SubmittedByUserID: &by, Now: now, By: by,
 		})
 	})
@@ -218,9 +221,9 @@ func (s *service) ReturnManualJournalToDraft(ctx context.Context, by uuid.UUID, 
 	if err := requireVersion(version); err != nil {
 		return ManualJournal{}, err
 	}
-	err := s.changeJournal(ctx, id, version, ManualJournalStatusSubmitted, func(q *store.Queries, current int32) error {
-		return changeStatus(ctx, q, store.ChangeManualJournalStatusParams{
-			ID: id, Version: current, FromStatus: string(ManualJournalStatusSubmitted), ToStatus: string(ManualJournalStatusDraft),
+	err := s.changeJournal(ctx, id, version, ManualJournalStatusSubmitted, func(locked lockedJournal) error {
+		return changeStatus(ctx, locked.q, store.ChangeManualJournalStatusParams{
+			ID: id, Version: locked.version, FromStatus: string(ManualJournalStatusSubmitted), ToStatus: string(ManualJournalStatusDraft),
 			Now: s.now(), By: by,
 		})
 	})
@@ -271,7 +274,6 @@ func journalRequestOf(ctx context.Context, q *store.Queries, id uuid.UUID) (Jour
 	return request, nil
 }
 
-// requireVersion rejects a change that names no version to change.
 func requireVersion(version int) error {
 	if fields := versionErrors(version); len(fields) > 0 {
 		return &core.ValidationError{Fields: fields}

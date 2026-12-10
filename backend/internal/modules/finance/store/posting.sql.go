@@ -27,14 +27,15 @@ func (q *Queries) FiscalPeriodStatusOn(ctx context.Context, journalDate time.Tim
 	return status, err
 }
 
-const listPostingAccounts = `-- name: ListPostingAccounts :many
+const lockPostingAccounts = `-- name: LockPostingAccounts :many
 
 SELECT id, code, is_postable, is_active, is_cost_center_required
 FROM fin_accounts
 WHERE id = ANY($1::uuid[])
+FOR SHARE
 `
 
-type ListPostingAccountsRow struct {
+type LockPostingAccountsRow struct {
 	ID                   uuid.UUID
 	Code                 string
 	IsPostable           bool
@@ -43,15 +44,16 @@ type ListPostingAccountsRow struct {
 }
 
 // Reads the Posting Engine checks a journal against. They run in the caller's transaction.
-func (q *Queries) ListPostingAccounts(ctx context.Context, ids []uuid.UUID) ([]ListPostingAccountsRow, error) {
-	rows, err := q.db.Query(ctx, listPostingAccounts, ids)
+// FOR SHARE: an Account cannot be deactivated while a journal posting to it is being checked.
+func (q *Queries) LockPostingAccounts(ctx context.Context, ids []uuid.UUID) ([]LockPostingAccountsRow, error) {
+	rows, err := q.db.Query(ctx, lockPostingAccounts, ids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListPostingAccountsRow
+	var items []LockPostingAccountsRow
 	for rows.Next() {
-		var i ListPostingAccountsRow
+		var i LockPostingAccountsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Code,
