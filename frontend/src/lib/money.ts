@@ -24,10 +24,9 @@ export function sumAmounts(amounts: readonly string[]): string {
   return fromUnits(amounts.reduce((total, amount) => total + toUnits(amount), 0n));
 }
 
-/** The gap between two amounts, never negative. */
-export function differenceOf(a: string, b: string): string {
-  const gap = toUnits(a) - toUnits(b);
-  return fromUnits(gap < 0n ? -gap : gap);
+/** a - b, exactly. */
+export function subtractAmounts(a: string, b: string): string {
+  return fromUnits(toUnits(a) - toUnits(b));
 }
 
 /** How many decimals an amount really has: "10.50" has 1. */

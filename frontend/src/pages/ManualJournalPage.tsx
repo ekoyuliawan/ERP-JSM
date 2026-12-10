@@ -14,13 +14,14 @@ import {
 
 import { ButtonLink } from '../components/ButtonLink';
 import { Forbidden } from '../components/Forbidden';
+import { ManualJournalUnavailable } from '../components/ManualJournalUnavailable';
 import { ManualJournalStatusTag } from '../components/ManualJournalStatusTag';
 import { RequirePermission } from '../components/RequirePermission';
 import { useMe } from '../hooks/useAuth';
 import { useDeleteManualJournal, useManualJournal } from '../hooks/useManualJournals';
 import type { ManualJournal, ManualJournalLine } from '../lib/api/client';
 import { NotFoundError, PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
-import { formatDate } from '../lib/fiscalPeriods';
+import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { can } from '../lib/permissions';
@@ -47,7 +48,7 @@ function ManualJournalContent() {
   }
   if (query.isError) {
     return (
-      <JournalMissing
+      <ManualJournalUnavailable
         message={query.error instanceof NotFoundError ? text.notFound : text.loadFailed}
       />
     );
@@ -63,19 +64,10 @@ function ManualJournalContent() {
   return <JournalDetail journal={query.data} editable={editable} />;
 }
 
-/** Why a journal cannot be shown, with the way back to the list. */
-export function JournalMissing({ message }: { message: string }) {
-  const { token } = theme.useToken();
-  return (
-    <Flex vertical gap={token.marginMD}>
-      <Alert type="error" showIcon title={message} />
-      <Link to="/finance/manual-journals">{text.backToList}</Link>
-    </Flex>
-  );
-}
-
 /** A line with its 1-based place in the journal, which is also its row key. */
-type NumberedLine = ManualJournalLine & { no: number };
+interface NumberedLine extends ManualJournalLine {
+  no: number;
+}
 
 function lineColumns(journal: ManualJournal): TableColumnsType<NumberedLine> {
   const amountOn = (line: NumberedLine, side: ManualJournalLine['side']) =>
@@ -85,23 +77,23 @@ function lineColumns(journal: ManualJournal): TableColumnsType<NumberedLine> {
     {
       title: text.accountLabel,
       key: 'account',
-      render: (_, { account }) => text.accountOption(account.code, account.name),
+      render: (_, { account }) => text.refLabel(account.code, account.name),
     },
     {
       title: text.costCenterLabel,
       key: 'cost-center',
       render: (_, { cost_center }) =>
-        cost_center === undefined ? '' : text.accountOption(cost_center.code, cost_center.name),
+        cost_center === undefined ? '' : text.refLabel(cost_center.code, cost_center.name),
     },
     { title: text.memoLabel, dataIndex: 'memo', key: 'memo' },
     {
-      title: text.debit,
+      title: text.side.DEBIT,
       key: 'debit',
       align: 'right',
       render: (_, line) => amountOn(line, 'DEBIT'),
     },
     {
-      title: text.credit,
+      title: text.side.CREDIT,
       key: 'credit',
       align: 'right',
       render: (_, line) => amountOn(line, 'CREDIT'),

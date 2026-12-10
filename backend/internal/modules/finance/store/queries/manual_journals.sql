@@ -15,9 +15,13 @@ INSERT INTO fin_manual_journals (
 )
 RETURNING id;
 
--- name: InsertManualJournalLine :exec
-INSERT INTO fin_manual_journal_lines (manual_journal_id, line_no, account_id, side, amount_tx, cost_center_id, memo)
-VALUES (@manual_journal_id, @line_no, @account_id, @side, (sqlc.arg(amount)::text)::numeric, sqlc.narg(cost_center_id), sqlc.narg(memo));
+-- name: InsertManualJournalLine :execrows
+-- amount_base converts at the journal header's exchange_rate, so the two cannot disagree.
+INSERT INTO fin_manual_journal_lines (manual_journal_id, line_no, account_id, side, amount_tx, amount_base, cost_center_id, memo)
+SELECT j.id, @line_no, @account_id, @side, (sqlc.arg(amount)::text)::numeric,
+       round((sqlc.arg(amount)::text)::numeric * j.exchange_rate, 4), sqlc.narg(cost_center_id), sqlc.narg(memo)
+FROM fin_manual_journals j
+WHERE j.id = @manual_journal_id;
 
 -- name: GetManualJournal :one
 SELECT id, draft_code, number, journal_date, description, external_reference, status,

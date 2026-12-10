@@ -149,32 +149,39 @@ func (q *Queries) InsertManualJournal(ctx context.Context, arg InsertManualJourn
 	return id, err
 }
 
-const insertManualJournalLine = `-- name: InsertManualJournalLine :exec
-INSERT INTO fin_manual_journal_lines (manual_journal_id, line_no, account_id, side, amount_tx, cost_center_id, memo)
-VALUES ($1, $2, $3, $4, ($5::text)::numeric, $6, $7)
+const insertManualJournalLine = `-- name: InsertManualJournalLine :execrows
+INSERT INTO fin_manual_journal_lines (manual_journal_id, line_no, account_id, side, amount_tx, amount_base, cost_center_id, memo)
+SELECT j.id, $1, $2, $3, ($4::text)::numeric,
+       round(($4::text)::numeric * j.exchange_rate, 4), $5, $6
+FROM fin_manual_journals j
+WHERE j.id = $7
 `
 
 type InsertManualJournalLineParams struct {
-	ManualJournalID uuid.UUID
 	LineNo          int32
 	AccountID       uuid.UUID
 	Side            string
 	Amount          string
 	CostCenterID    *uuid.UUID
 	Memo            *string
+	ManualJournalID uuid.UUID
 }
 
-func (q *Queries) InsertManualJournalLine(ctx context.Context, arg InsertManualJournalLineParams) error {
-	_, err := q.db.Exec(ctx, insertManualJournalLine,
-		arg.ManualJournalID,
+// amount_base converts at the journal header's exchange_rate, so the two cannot disagree.
+func (q *Queries) InsertManualJournalLine(ctx context.Context, arg InsertManualJournalLineParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertManualJournalLine,
 		arg.LineNo,
 		arg.AccountID,
 		arg.Side,
 		arg.Amount,
 		arg.CostCenterID,
 		arg.Memo,
+		arg.ManualJournalID,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const listAccountRefs = `-- name: ListAccountRefs :many

@@ -62,7 +62,7 @@ func (s *service) ManualJournalFormOptions(ctx context.Context) (ManualJournalFo
 	}
 	costCenters, err := s.core.ActiveCostCenters(ctx)
 	if err != nil {
-		return ManualJournalFormOptions{}, err
+		return ManualJournalFormOptions{}, fmt.Errorf("list active cost centers: %w", err)
 	}
 	return ManualJournalFormOptions{Currency: currency, Accounts: accounts, CostCenters: costCenters}, nil
 }
@@ -195,7 +195,7 @@ func versionErrors(version int) []core.FieldError {
 
 func insertLines(ctx context.Context, q *store.Queries, journalID uuid.UUID, lines []ManualJournalDraftLine) error {
 	for i, l := range lines {
-		err := q.InsertManualJournalLine(ctx, store.InsertManualJournalLineParams{
+		rows, err := q.InsertManualJournalLine(ctx, store.InsertManualJournalLineParams{
 			ManualJournalID: journalID,
 			LineNo:          int32(i + 1), //nolint:gosec // checkDraft caps lines far below int32.
 			AccountID:       l.AccountID,
@@ -206,6 +206,9 @@ func insertLines(ctx context.Context, q *store.Queries, journalID uuid.UUID, lin
 		})
 		if err != nil {
 			return fmt.Errorf("insert manual journal line %d: %w", i+1, err)
+		}
+		if rows != 1 {
+			return fmt.Errorf("insert manual journal line %d: journal %s not found", i+1, journalID)
 		}
 	}
 	return nil
@@ -278,7 +281,6 @@ func appendTextErrors(fields []core.FieldError, field, value string, required bo
 	return fields
 }
 
-// amountError says what is wrong with a line amount, or "" when nothing is.
 func amountError(amount decimal.Decimal, currency Currency) string {
 	switch {
 	case !amount.IsPositive():
@@ -315,7 +317,7 @@ func (s *service) missingReferences(ctx context.Context, lines []ManualJournalDr
 	}
 	costCenters, err := s.core.CostCenterRefs(ctx, costCenterIDs)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("look up line cost centers: %w", err)
 	}
 	var fields []core.FieldError
 	for i, l := range lines {
@@ -361,7 +363,7 @@ func (s *service) ManualJournal(ctx context.Context, id uuid.UUID) (ManualJourna
 func (s *service) toManualJournal(ctx context.Context, row store.GetManualJournalRow, rows []store.ListManualJournalLinesRow) (ManualJournal, error) {
 	currency, err := currencyOf(row.CurrencyCode)
 	if err != nil {
-		return ManualJournal{}, err
+		return ManualJournal{}, fmt.Errorf("manual journal %s: %w", row.ID, err)
 	}
 	rate, err := decimal.NewFromString(row.ExchangeRate)
 	if err != nil {
@@ -379,7 +381,7 @@ func (s *service) toManualJournal(ctx context.Context, row store.GetManualJourna
 	}
 	costCenters, err := s.core.CostCenterRefs(ctx, costCenterIDs)
 	if err != nil {
-		return ManualJournal{}, err
+		return ManualJournal{}, fmt.Errorf("look up cost centers of manual journal %s: %w", row.ID, err)
 	}
 	journal := ManualJournal{
 		ID:                row.ID,
@@ -470,7 +472,7 @@ func (s *service) ManualJournals(ctx context.Context, filter ManualJournalFilter
 	for _, row := range rows {
 		item, err := toManualJournalSummary(row)
 		if err != nil {
-			return ManualJournalPage{}, err
+			return ManualJournalPage{}, fmt.Errorf("manual journal %s: %w", row.ID, err)
 		}
 		items = append(items, item)
 	}

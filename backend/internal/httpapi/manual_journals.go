@@ -116,7 +116,7 @@ func draftOf(date openapi_types.Date, description string, reference *string, lin
 	draft := finance.ManualJournalDraft{
 		JournalDate:       date.Time,
 		Description:       description,
-		ExternalReference: valueOf(reference),
+		ExternalReference: textOrEmpty(reference),
 		Lines:             make([]finance.ManualJournalDraftLine, 0, len(lines)),
 	}
 	for _, l := range lines {
@@ -125,7 +125,7 @@ func draftOf(date openapi_types.Date, description string, reference *string, lin
 			Side:         finance.JournalSide(l.Side),
 			Amount:       l.Amount,
 			CostCenterID: l.CostCenterId,
-			Memo:         valueOf(l.Memo),
+			Memo:         textOrEmpty(l.Memo),
 		})
 	}
 	return draft
@@ -186,7 +186,6 @@ func dateOf(d *openapi_types.Date) *time.Time {
 	return &d.Time
 }
 
-// optionalString leaves an empty text out of a response.
 func optionalString(s string) *string {
 	if s == "" {
 		return nil
@@ -194,7 +193,7 @@ func optionalString(s string) *string {
 	return &s
 }
 
-func valueOf(s *string) string {
+func textOrEmpty(s *string) string {
 	if s == nil {
 		return ""
 	}

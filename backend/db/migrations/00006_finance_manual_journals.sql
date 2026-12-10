@@ -47,6 +47,8 @@ CREATE TABLE fin_manual_journal_lines (
     account_id        UUID NOT NULL REFERENCES fin_accounts (id),
     side              TEXT NOT NULL CHECK (side IN ('DEBIT', 'CREDIT')),
     amount_tx         NUMERIC(20, 4) NOT NULL CHECK (amount_tx > 0),
+    -- amount_tx in the Base Currency at the header exchange_rate (ADR 0003).
+    amount_base       NUMERIC(20, 4) NOT NULL CHECK (amount_base > 0),
     cost_center_id    UUID REFERENCES core_cost_centers (id),
     -- The Project dimension has no master yet (spec Slice 1), so no line may name one.
     project_id        UUID CHECK (project_id IS NULL),

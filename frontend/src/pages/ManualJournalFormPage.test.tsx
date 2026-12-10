@@ -114,18 +114,14 @@ describe('Form Jurnal Umum', () => {
     await user.type(date, '2026-12-10');
     await user.type(screen.getByLabelText(text.descriptionLabel), 'Gaji Desember');
 
-    await choose(
-      user,
-      text.inLine(text.accountLabel, 1),
-      text.accountOption('4101', 'Pendapatan Jasa'),
-    );
+    await choose(user, text.inLine(text.accountLabel, 1), text.refLabel('4101', 'Pendapatan Jasa'));
     await user.type(field(text.amountLabel, 1), '1500000,5');
     await choose(
       user,
       text.inLine(text.costCenterLabel, 1),
-      text.accountOption('BPO', 'Business Process'),
+      text.refLabel('BPO', 'Business Process'),
     );
-    await choose(user, text.inLine(text.accountLabel, 2), text.accountOption('1101', 'Kas'));
+    await choose(user, text.inLine(text.accountLabel, 2), text.refLabel('1101', 'Kas'));
     await user.type(field(text.amountLabel, 2), '1.000.000');
     await user.tab();
 
@@ -134,7 +130,7 @@ describe('Form Jurnal Umum', () => {
     expect(total(text.totalDebitLabel)).toBe('1.500.000,50');
     expect(total(text.totalCreditLabel)).toBe('1.000.000,00');
     expect(total(text.differenceLabel)).toBe('500.000,50');
-    expect(screen.getByText(text.unbalanced)).toBeInTheDocument();
+    expect(screen.getByText(text.heavier(text.side.DEBIT))).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: text.save }));
 
@@ -158,6 +154,14 @@ describe('Form Jurnal Umum', () => {
     await screen.findByRole('heading', { name: text.newTitle });
 
     await user.type(field(text.amountLabel, 1), '0,1');
+    await user.type(field(text.amountLabel, 2), '0,35');
+    await user.tab();
+
+    // The difference says which side is heavier.
+    expect(total(text.differenceLabel)).toBe('0,25');
+    expect(screen.getByText(text.heavier(text.side.CREDIT))).toBeInTheDocument();
+
+    await user.clear(field(text.amountLabel, 2));
     await user.type(field(text.amountLabel, 2), '0,1');
     await user.tab();
 
@@ -216,12 +220,8 @@ describe('Form Jurnal Umum', () => {
     await screen.findByRole('heading', { name: text.newTitle });
 
     await user.type(screen.getByLabelText(text.descriptionLabel), 'Koreksi');
-    await choose(user, text.inLine(text.accountLabel, 1), text.accountOption('1101', 'Kas'));
-    await choose(
-      user,
-      text.inLine(text.accountLabel, 2),
-      text.accountOption('4101', 'Pendapatan Jasa'),
-    );
+    await choose(user, text.inLine(text.accountLabel, 1), text.refLabel('1101', 'Kas'));
+    await choose(user, text.inLine(text.accountLabel, 2), text.refLabel('4101', 'Pendapatan Jasa'));
     await user.type(field(text.amountLabel, 1), '5');
     await user.type(field(text.amountLabel, 2), '5');
     await user.click(screen.getByRole('button', { name: text.save }));
@@ -271,8 +271,20 @@ describe('Form Jurnal Umum', () => {
     // The draft's own lines show, including an account no longer offered (6101).
     expect(screen.getByLabelText(text.descriptionLabel)).toHaveValue('Gaji Desember');
     expect(field(text.amountLabel, 1)).toHaveValue('1.500.000,50');
-    expect(screen.getByTitle(text.accountOption('6101', 'Beban Gaji'))).toBeInTheDocument();
+    expect(screen.getByTitle(text.refLabel('6101', 'Beban Gaji'))).toBeInTheDocument();
     expect(field(text.memoLabel, 1)).toHaveValue('BPO');
+    // That account stays on its own line only: no other line may pick it.
+    await user.click(screen.getByRole('combobox', { name: text.inLine(text.accountLabel, 2) }));
+    const offered = (await screen.findAllByTitle(text.refLabel('1101', 'Kas'))).filter((element) =>
+      element.classList.contains('ant-select-item-option'),
+    );
+    expect(offered).toHaveLength(1);
+    expect(
+      screen
+        .queryAllByTitle(text.refLabel('6101', 'Beban Gaji'))
+        .filter((element) => element.classList.contains('ant-select-item-option')),
+    ).toHaveLength(0);
+    await user.keyboard('{Escape}');
 
     await user.clear(screen.getByLabelText(text.descriptionLabel));
     await user.type(screen.getByLabelText(text.descriptionLabel), 'Gaji Desember (revisi)');
@@ -326,12 +338,12 @@ describe('Detail Jurnal Umum', () => {
 
     expect(screen.getByText(text.currencyValue('IDR', '1'))).toBeInTheDocument();
     expect(screen.getByText(text.status.DRAFT)).toBeInTheDocument();
-    const salaryRow = screen.getByText(text.accountOption('6101', 'Beban Gaji')).closest('tr');
+    const salaryRow = screen.getByText(text.refLabel('6101', 'Beban Gaji')).closest('tr');
     if (salaryRow === null) {
       throw new Error('no salary line');
     }
     expect(
-      within(salaryRow).getByText(text.accountOption('BPO', 'Business Process')),
+      within(salaryRow).getByText(text.refLabel('BPO', 'Business Process')),
     ).toBeInTheDocument();
     expect(within(salaryRow).getAllByText('1.500.000,50')).toHaveLength(1);
     expect(screen.getAllByText('1.000.000,00')).toHaveLength(2);

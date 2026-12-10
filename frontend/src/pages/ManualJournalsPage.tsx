@@ -20,7 +20,7 @@ import { useMe } from '../hooks/useAuth';
 import { useManualJournals } from '../hooks/useManualJournals';
 import type { ManualJournalSummary } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
-import { formatDate } from '../lib/fiscalPeriods';
+import { formatDate } from '../lib/dates';
 import {
   type ManualJournalSearch,
   manualJournalPageSize,

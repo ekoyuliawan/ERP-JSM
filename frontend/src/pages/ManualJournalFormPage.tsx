@@ -12,6 +12,7 @@ import {
 } from 'react-hook-form';
 
 import { Forbidden } from '../components/Forbidden';
+import { ManualJournalUnavailable } from '../components/ManualJournalUnavailable';
 import { RequirePermission } from '../components/RequirePermission';
 import { SaveErrors } from '../components/SaveErrors';
 import { TextField } from '../components/TextField';
@@ -42,9 +43,8 @@ import {
   today,
 } from '../lib/manualJournalForm';
 import { messages } from '../lib/messages';
-import { differenceOf, formatAmount, parseAmount } from '../lib/money';
+import { formatAmount, parseAmount } from '../lib/money';
 import { placeServerErrors } from '../lib/serverErrors';
-import { JournalMissing } from './ManualJournalPage';
 
 const text = messages.manualJournals;
 const editRoute = getRouteApi('/shell/finance/manual-journals/$manualJournalId/edit');
@@ -63,7 +63,7 @@ function NewManualJournalContent() {
     return <Forbidden />;
   }
   if (options.isError) {
-    return <JournalMissing message={text.optionsFailed} />;
+    return <ManualJournalUnavailable message={text.optionsFailed} />;
   }
   if (options.data === undefined) {
     return <Loading />;
@@ -92,19 +92,19 @@ function EditManualJournalContent() {
   }
   if (journal.isError) {
     return (
-      <JournalMissing
+      <ManualJournalUnavailable
         message={journal.error instanceof NotFoundError ? text.notFound : text.loadFailed}
       />
     );
   }
   if (options.isError) {
-    return <JournalMissing message={text.optionsFailed} />;
+    return <ManualJournalUnavailable message={text.optionsFailed} />;
   }
   if (journal.data === undefined || options.data === undefined) {
     return <Loading />;
   }
   if (journal.data.status !== 'DRAFT') {
-    return <JournalMissing message={text.notDraft} />;
+    return <ManualJournalUnavailable message={text.notDraft} />;
   }
   // Keyed by id only: a reload after a conflict must not wipe what the User typed.
   return <ManualJournalForm key={journal.data.id} options={options.data} journal={journal.data} />;
@@ -118,19 +118,22 @@ function Loading() {
   );
 }
 
-/** Adds refs the journal already holds but the options leave out (since deactivated). */
-function withHeld<Ref extends { id: string }>(offered: Ref[], held: (Ref | undefined)[]): Ref[] {
-  const extra = held.filter(
-    (ref, index): ref is Ref =>
-      ref !== undefined &&
-      !offered.some(({ id }) => id === ref.id) &&
-      held.findIndex((other) => other?.id === ref.id) === index,
-  );
-  return [...offered, ...extra];
+type Ref = AccountRef | CostCenterRef;
+
+/**
+ * The choices for one line: what may be chosen now, plus the ref the line already holds when
+ * that is no longer offered (since deactivated), so an edit shows it without letting another
+ * line pick it.
+ */
+function lineOptions(offered: Ref[], held: Map<string, Ref>, value: string) {
+  const kept = held.get(value);
+  const refs =
+    kept === undefined || offered.some(({ id }) => id === value) ? offered : [...offered, kept];
+  return refs.map(({ id, code, name }) => ({ value: id, label: text.refLabel(code, name) }));
 }
 
-function refOptions(refs: (AccountRef | CostCenterRef)[]) {
-  return refs.map(({ id, code, name }) => ({ value: id, label: text.accountOption(code, name) }));
+function heldRefs(refs: (Ref | undefined)[]): Map<string, Ref> {
+  return new Map(refs.flatMap((ref) => (ref === undefined ? [] : [[ref.id, ref]])));
 }
 
 interface ManualJournalFormProps {
@@ -156,12 +159,8 @@ function ManualJournalForm({ options, journal }: ManualJournalFormProps) {
       journal === undefined ? newManualJournalValues(today()) : manualJournalValues(journal),
   });
   const lines = useFieldArray({ control, name: 'lines' });
-  const accountOptions = refOptions(
-    withHeld(options.accounts, journal?.lines.map((line) => line.account) ?? []),
-  );
-  const costCenterOptions = refOptions(
-    withHeld(options.cost_centers, journal?.lines.map((line) => line.cost_center) ?? []),
-  );
+  const heldAccounts = heldRefs(journal?.lines.map((line) => line.account) ?? []);
+  const heldCostCenters = heldRefs(journal?.lines.map((line) => line.cost_center) ?? []);
   const title = journal === undefined ? text.newTitle : text.editTitle(journal.draft_code);
   const fields = manualJournalFields(lines.fields.length);
 
@@ -191,7 +190,7 @@ function ManualJournalForm({ options, journal }: ManualJournalFormProps) {
       />
       <Form layout="vertical" aria-label={title} onFinish={() => void onSubmit()} noValidate>
         <Flex gap={token.marginMD} wrap>
-          <LineField
+          <FormField
             control={control}
             name="journal_date"
             label={text.dateLabel}
@@ -207,7 +206,7 @@ function ManualJournalForm({ options, journal }: ManualJournalFormProps) {
                 {...describedBy}
               />
             )}
-          </LineField>
+          </FormField>
           <Flex vertical flex={1}>
             <TextField
               control={control}
@@ -241,14 +240,14 @@ function ManualJournalForm({ options, journal }: ManualJournalFormProps) {
               <span style={{ lineHeight: `${String(token.controlHeight)}px`, minWidth: 24 }}>
                 {no}.
               </span>
-              <LineField control={control} name={linePath(index, 'account_id')}>
+              <FormField control={control} name={linePath(index, 'account_id')}>
                 {(field, describedBy) => (
                   <Select
                     aria-label={text.inLine(text.accountLabel, no)}
                     placeholder={text.accountLabel}
                     style={{ width: 280 }}
                     showSearch={{ optionFilterProp: 'label' }}
-                    options={accountOptions}
+                    options={lineOptions(options.accounts, heldAccounts, field.value)}
                     value={field.value === '' ? undefined : field.value}
                     onChange={(value?: string) => {
                       field.onChange(value ?? '');
@@ -257,22 +256,22 @@ function ManualJournalForm({ options, journal }: ManualJournalFormProps) {
                     {...describedBy}
                   />
                 )}
-              </LineField>
-              <LineField control={control} name={linePath(index, 'side')}>
+              </FormField>
+              <FormField control={control} name={linePath(index, 'side')}>
                 {(field) => (
                   <Select
                     aria-label={text.inLine(text.sideLabel, no)}
                     style={{ width: 110 }}
                     options={journalSides.map((side) => ({
                       value: side,
-                      label: side === 'DEBIT' ? text.debit : text.credit,
+                      label: text.side[side],
                     }))}
                     value={field.value}
                     onChange={field.onChange}
                   />
                 )}
-              </LineField>
-              <LineField control={control} name={linePath(index, 'amount')}>
+              </FormField>
+              <FormField control={control} name={linePath(index, 'amount')}>
                 {(field, describedBy) => (
                   <Input
                     aria-label={text.inLine(text.amountLabel, no)}
@@ -292,8 +291,8 @@ function ManualJournalForm({ options, journal }: ManualJournalFormProps) {
                     {...describedBy}
                   />
                 )}
-              </LineField>
-              <LineField control={control} name={linePath(index, 'cost_center_id')}>
+              </FormField>
+              <FormField control={control} name={linePath(index, 'cost_center_id')}>
                 {(field, describedBy) => (
                   <Select
                     aria-label={text.inLine(text.costCenterLabel, no)}
@@ -301,7 +300,7 @@ function ManualJournalForm({ options, journal }: ManualJournalFormProps) {
                     style={{ width: 220 }}
                     allowClear
                     showSearch={{ optionFilterProp: 'label' }}
-                    options={costCenterOptions}
+                    options={lineOptions(options.cost_centers, heldCostCenters, field.value)}
                     value={field.value === '' ? undefined : field.value}
                     onChange={(value?: string) => {
                       field.onChange(value ?? '');
@@ -309,8 +308,8 @@ function ManualJournalForm({ options, journal }: ManualJournalFormProps) {
                     {...describedBy}
                   />
                 )}
-              </LineField>
-              <LineField control={control} name={linePath(index, 'memo')}>
+              </FormField>
+              <FormField control={control} name={linePath(index, 'memo')}>
                 {(field, describedBy) => (
                   <Input
                     aria-label={text.inLine(text.memoLabel, no)}
@@ -322,7 +321,7 @@ function ManualJournalForm({ options, journal }: ManualJournalFormProps) {
                     {...describedBy}
                   />
                 )}
-              </LineField>
+              </FormField>
               <Button
                 aria-label={text.removeLine(no)}
                 onClick={() => {
@@ -371,7 +370,7 @@ interface BoundField<Name extends FieldPath<ManualJournalValues>> {
   onBlur: () => void;
 }
 
-interface LineFieldProps<Name extends FieldPath<ManualJournalValues>> {
+interface FormFieldProps<Name extends FieldPath<ManualJournalValues>> {
   control: Control<ManualJournalValues>;
   name: Name;
   label?: string;
@@ -386,13 +385,13 @@ interface LineFieldProps<Name extends FieldPath<ManualJournalValues>> {
  * A form field whose error (local or from the server) is linked to its input with
  * aria-describedby, as TextField does for plain text.
  */
-function LineField<Name extends FieldPath<ManualJournalValues>>({
+function FormField<Name extends FieldPath<ManualJournalValues>>({
   control,
   name,
   label,
   id,
   children,
-}: LineFieldProps<Name>) {
+}: FormFieldProps<Name>) {
   const helpId = `manual-journal-${name.replaceAll('.', '-')}-help`;
   return (
     <Controller
@@ -430,8 +429,7 @@ interface RunningTotalsProps {
 function RunningTotals({ control, minorUnit }: RunningTotalsProps) {
   const { token } = theme.useToken();
   const lines = useWatch({ control, name: 'lines' });
-  const { debit, credit } = lineTotals(lines);
-  const difference = differenceOf(debit, credit);
+  const { debit, credit, difference, heavier } = lineTotals(lines);
   const totals = [
     { id: 'manual-journal-total-debit', label: text.totalDebitLabel, amount: debit },
     { id: 'manual-journal-total-credit', label: text.totalCreditLabel, amount: credit },
@@ -450,10 +448,12 @@ function RunningTotals({ control, minorUnit }: RunningTotalsProps) {
           <output aria-labelledby={id}>{formatAmount(amount, minorUnit)}</output>
         </span>
       ))}
-      {difference === '0' && debit !== '0' ? (
-        <Tag color="success">{text.balanced}</Tag>
-      ) : (
+      {heavier !== null ? (
+        <Tag color="warning">{text.heavier(text.side[heavier])}</Tag>
+      ) : debit === '0' ? (
         <Tag color="warning">{text.unbalanced}</Tag>
+      ) : (
+        <Tag color="success">{text.balanced}</Tag>
       )}
     </Flex>
   );

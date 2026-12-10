@@ -2,13 +2,24 @@ import { z } from 'zod';
 
 import type { Currency, JournalSide, ManualJournal, ManualJournalInput } from './api/client';
 import { messages } from './messages';
-import { decimalPlaces, formatAmount, isPositive, parseAmount, sumAmounts } from './money';
+import {
+  decimalPlaces,
+  formatAmount,
+  isPositive,
+  parseAmount,
+  subtractAmounts,
+  sumAmounts,
+} from './money';
 
 const text = messages.manualJournals;
 
 export const journalSides = ['DEBIT', 'CREDIT'] as const satisfies readonly JournalSide[];
 
+// The same limits the server checks.
 const maxLines = 500;
+const maxDescriptionLength = 500;
+const maxReferenceLength = 100;
+const maxMemoLength = 500;
 
 /** A line as the form holds it: the amount as typed (id-ID), an unchosen id as "". */
 export interface ManualJournalLineValues {
@@ -47,11 +58,11 @@ export function manualJournalSchema({ code, minor_unit }: Currency) {
       .string()
       .trim()
       .min(1, { error: text.descriptionRequired })
-      .max(500, { error: text.tooLong(500) }),
+      .max(maxDescriptionLength, { error: text.tooLong(maxDescriptionLength) }),
     external_reference: z
       .string()
       .trim()
-      .max(100, { error: text.tooLong(100) }),
+      .max(maxReferenceLength, { error: text.tooLong(maxReferenceLength) }),
     lines: z
       .array(
         z.object({
@@ -62,7 +73,7 @@ export function manualJournalSchema({ code, minor_unit }: Currency) {
           memo: z
             .string()
             .trim()
-            .max(500, { error: text.tooLong(500) }),
+            .max(maxMemoLength, { error: text.tooLong(maxMemoLength) }),
         }),
       )
       .max(maxLines, { error: text.tooManyLines(maxLines) }),
@@ -135,14 +146,31 @@ export function manualJournalInput(values: ManualJournalValues): ManualJournalIn
   };
 }
 
+export interface LineTotals {
+  debit: string;
+  credit: string;
+  /** How far apart the sides are, never negative. */
+  difference: string;
+  /** The side with the larger total, or null when both are equal. */
+  heavier: JournalSide | null;
+}
+
 /** Running totals of the amounts typed so far; amounts not yet valid count as nothing. */
-export function lineTotals(lines: readonly ManualJournalLineValues[]) {
+export function lineTotals(lines: readonly ManualJournalLineValues[]): LineTotals {
   const amountsOn = (side: JournalSide) =>
     lines.flatMap((line) => {
       const amount = parseAmount(line.amount);
       return line.side === side && amount !== null ? [amount] : [];
     });
-  return { debit: sumAmounts(amountsOn('DEBIT')), credit: sumAmounts(amountsOn('CREDIT')) };
+  const debit = sumAmounts(amountsOn('DEBIT'));
+  const credit = sumAmounts(amountsOn('CREDIT'));
+  const gap = subtractAmounts(debit, credit);
+  if (gap === '0') {
+    return { debit, credit, difference: '0', heavier: null };
+  }
+  return gap.startsWith('-')
+    ? { debit, credit, difference: gap.slice(1), heavier: 'CREDIT' }
+    : { debit, credit, difference: gap, heavier: 'DEBIT' };
 }
 
 /** Today in the User's own calendar, as the API writes dates. */
