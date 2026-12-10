@@ -44,11 +44,12 @@ type accessRule struct {
 // every offending operation, unless each has exactly one well-formed marker, so an endpoint
 // can never be served without a deliberate access decision (coding-standards.md §2a).
 func accessRules(doc *openapi3.T) (map[string]accessRule, error) {
+	catalog := permissionCatalog(doc)
 	rules := map[string]accessRule{}
 	var problems []string
 	for path, item := range doc.Paths.Map() {
 		for method, op := range item.Operations() {
-			rule, err := accessRuleOf(op)
+			rule, err := accessRuleOf(op, catalog)
 			if err != nil {
 				problems = append(problems, fmt.Sprintf("%s %s: %v", method, path, err))
 				continue
@@ -68,7 +69,26 @@ func routeKey(method, pathTemplate string) string {
 	return method + " " + pathTemplate
 }
 
-func accessRuleOf(op *openapi3.Operation) (accessRule, error) {
+// permissionCatalog is the Permission enum of the contract. A required permission outside
+// it is a typo that would lock every User out of the operation, so it is rejected up front.
+func permissionCatalog(doc *openapi3.T) []string {
+	var catalog []string
+	if doc.Components == nil {
+		return catalog
+	}
+	schema, ok := doc.Components.Schemas["Permission"]
+	if !ok || schema.Value == nil {
+		return catalog
+	}
+	for _, value := range schema.Value.Enum {
+		if code, ok := value.(string); ok {
+			catalog = append(catalog, code)
+		}
+	}
+	return catalog
+}
+
+func accessRuleOf(op *openapi3.Operation, catalog []string) (accessRule, error) {
 	var found []string
 	for _, marker := range []string{markerPublic, markerAuthenticated, markerPermission} {
 		if _, ok := op.Extensions[marker]; ok {
@@ -84,6 +104,9 @@ func accessRuleOf(op *openapi3.Operation) (accessRule, error) {
 		permission, ok := value.(string)
 		if !ok || !permissionPattern.MatchString(permission) {
 			return accessRule{}, fmt.Errorf("%s harus berbentuk <resource>.<action>, bukan %v", marker, value)
+		}
+		if !slices.Contains(catalog, permission) {
+			return accessRule{}, fmt.Errorf("%s %q tidak ada di katalog Permission (components.schemas.Permission)", marker, permission)
 		}
 		return accessRule{kind: accessPermission, permission: core.Permission(permission)}, nil
 	}

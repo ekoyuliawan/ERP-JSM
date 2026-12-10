@@ -22,17 +22,12 @@ type Service interface {
 	Logout(ctx context.Context, token SessionToken) error
 	// DeactivateUser blocks a User from logging in and ends every Session they hold, at once.
 	DeactivateUser(ctx context.Context, userID uuid.UUID) error
-	// CompanySettings returns the identity of the company that owns this Instance.
 	CompanySettings(ctx context.Context) (CompanySettings, error)
 }
 
-// Permission is a code from the fixed catalog the application defines (ADR 0002).
+// Permission is a code from the fixed catalog the application defines (ADR 0002); the
+// catalog itself is the Permission enum of api/openapi.yaml.
 type Permission string
-
-const (
-	PermissionCompanySettingsRead   Permission = "company_settings.read"
-	PermissionCompanySettingsUpdate Permission = "company_settings.update"
-)
 
 type ProvisionInput struct {
 	LegalName        string

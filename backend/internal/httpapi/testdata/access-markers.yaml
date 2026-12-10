@@ -40,3 +40,15 @@ paths:
       responses:
         "204":
           description: ok
+  /uncatalogued:
+    get:
+      operationId: uncatalogued
+      x-required-permission: inventory_items.read
+      responses:
+        "204":
+          description: ok
+components:
+  schemas:
+    Permission:
+      type: string
+      enum: [company_settings.read]

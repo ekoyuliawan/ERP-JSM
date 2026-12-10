@@ -22,11 +22,12 @@ import type { Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
 
-// Entries the User has no Permission for are left out, not shown disabled.
+// Wide enough for the longest entry label without truncation.
 const sidebarWidth = 240;
 
 type MenuItems = NonNullable<MenuProps['items']>;
 
+// Entries the User has no Permission for are left out, not shown disabled.
 function navigationItems(me: Me): MenuItems {
   const items: MenuItems = [
     {
