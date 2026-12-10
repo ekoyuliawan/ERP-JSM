@@ -21,6 +21,18 @@ type Service interface {
 	// UpdateAccount replaces the editable fields of an Account, provided change.Version is
 	// still its current version; otherwise it fails with ErrVersionConflict.
 	UpdateAccount(ctx context.Context, by uuid.UUID, id uuid.UUID, change AccountChange) (Account, error)
+	// FiscalYears lists Fiscal Years newest first, each with its twelve Fiscal Periods.
+	FiscalYears(ctx context.Context, page core.Page) (FiscalYearPage, error)
+	// CreateFiscalYear adds the Fiscal Year whose first month falls in startYear, with its
+	// twelve OPEN Fiscal Periods. The first Fiscal Year may start in any year; every later
+	// one must follow the last without a gap.
+	CreateFiscalYear(ctx context.Context, by uuid.UUID, startYear int) (FiscalYear, error)
+	// CloseFiscalPeriod closes the earliest OPEN Fiscal Period, provided version is still
+	// its current version.
+	CloseFiscalPeriod(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (FiscalPeriod, error)
+	// ReopenFiscalPeriod reopens the latest CLOSED Fiscal Period, provided version is still
+	// its current version.
+	ReopenFiscalPeriod(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (FiscalPeriod, error)
 }
 
 // AccountType decides an Account's normal balance. A child always has its parent's type.
@@ -81,8 +93,52 @@ type AccountChange struct {
 	Version              int
 }
 
+// FiscalPeriodStatus says whether a Fiscal Period still accepts postings.
+type FiscalPeriodStatus string
+
+const (
+	FiscalPeriodOpen   FiscalPeriodStatus = "OPEN"
+	FiscalPeriodClosed FiscalPeriodStatus = "CLOSED"
+)
+
+type FiscalYear struct {
+	ID   uuid.UUID
+	Name string
+	// StartDate and EndDate are calendar dates, at midnight UTC.
+	StartDate time.Time
+	EndDate   time.Time
+	Periods   []FiscalPeriod
+}
+
+type FiscalPeriod struct {
+	ID        uuid.UUID
+	StartDate time.Time
+	EndDate   time.Time
+	Status    FiscalPeriodStatus
+	Version   int32
+	// LastClosed and LastReopened are nil until the period is first closed or reopened.
+	LastClosed   *StatusChange
+	LastReopened *StatusChange
+}
+
+// StatusChange records who changed a status, and when.
+type StatusChange struct {
+	At time.Time
+	By core.UserRef
+}
+
+type FiscalYearPage struct {
+	Items []FiscalYear
+	Total int64
+}
+
 var (
-	ErrAccountNotFound = errors.New("akun tidak ditemukan")
+	ErrAccountNotFound      = errors.New("akun tidak ditemukan")
+	ErrFiscalPeriodNotFound = errors.New("periode fiskal tidak ditemukan")
+	// CLOSED periods always run unbroken from the very first period, so only the period
+	// right after that run can be closed, and only its last period reopened.
+	ErrCloseOutOfOrder  = errors.New("hanya Periode Fiskal OPEN yang paling awal yang dapat ditutup")
+	ErrReopenOutOfOrder = errors.New("hanya Periode Fiskal CLOSED yang paling akhir yang dapat dibuka kembali")
 	// ErrVersionConflict is core's, so every module's conflict maps to VERSION_CONFLICT alike.
 	ErrVersionConflict = core.ErrVersionConflict
 )

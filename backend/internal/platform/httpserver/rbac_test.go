@@ -69,14 +69,16 @@ func permissionsOf(t *testing.T, baseURL string, cookie *http.Cookie) []string {
 }
 
 type companySettings struct {
-	LegalName        string  `json:"legal_name"`
-	NPWP             string  `json:"npwp"`
-	NITKU            *string `json:"nitku"`
-	Address          string  `json:"address"`
-	BaseCurrencyCode string  `json:"base_currency_code"`
-	Version          int     `json:"version"`
-	UpdatedAt        string  `json:"updated_at"`
-	UpdatedBy        *struct {
+	LegalName                  string  `json:"legal_name"`
+	NPWP                       string  `json:"npwp"`
+	NITKU                      *string `json:"nitku"`
+	Address                    string  `json:"address"`
+	BaseCurrencyCode           string  `json:"base_currency_code"`
+	FiscalYearStartMonth       int     `json:"fiscal_year_start_month"`
+	FiscalYearStartMonthLocked bool    `json:"fiscal_year_start_month_locked"`
+	Version                    int     `json:"version"`
+	UpdatedAt                  string  `json:"updated_at"`
+	UpdatedBy                  *struct {
 		Email string `json:"email"`
 	} `json:"updated_by"`
 }

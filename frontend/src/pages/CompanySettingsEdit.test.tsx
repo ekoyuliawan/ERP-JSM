@@ -15,6 +15,8 @@ const current: CompanySettings = {
   npwp: '0123456789012345',
   address: 'Jl. Industri No. 7, Bekasi',
   base_currency_code: 'IDR',
+  fiscal_year_start_month: 1,
+  fiscal_year_start_month_locked: false,
   version: 3,
   updated_at: '2026-12-01T02:00:00Z',
 };
@@ -60,6 +62,7 @@ describe('Pengaturan Perusahaan: mengubah', () => {
         npwp: current.npwp,
         nitku: '',
         address: 'Jl. Raya Cikarang No. 1',
+        fiscal_year_start_month: 1,
         version: current.version,
       },
     ]);
@@ -179,6 +182,51 @@ describe('Pengaturan Perusahaan: mengubah', () => {
     expect(screen.getByLabelText(text.addressLabel)).toBeEnabled();
     expect(screen.getByLabelText(text.baseCurrencyLabel)).toHaveAttribute('readonly');
     expect(screen.getByLabelText(text.baseCurrencyLabel)).toBeDisabled();
+  });
+
+  it('bulan awal Tahun Fiskal dapat diubah selama belum terkunci', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.put('/api/v1/company-settings', async ({ request, response }) => {
+        const body = await request.json();
+        sent.push(body);
+        return response(200).json({ ...current, ...body, version: current.version + 1 });
+      }),
+    );
+    const { user } = await openAsEditor();
+
+    const month = screen.getByRole('combobox', { name: text.fiscalYearStartMonthLabel });
+    expect(month).toBeEnabled();
+    await user.click(month);
+    await user.click(await screen.findByTitle('Juli'));
+    await user.click(screen.getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent).toEqual([expect.objectContaining({ fiscal_year_start_month: 7 })]);
+  });
+
+  it('bulan awal Tahun Fiskal tampil baca-saja setelah Periode Fiskal dibuat', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      signedInAs(admin),
+      serving({ ...current, fiscal_year_start_month: 4, fiscal_year_start_month_locked: true }),
+      http.put('/api/v1/company-settings', async ({ request, response }) => {
+        const body = await request.json();
+        sent.push(body);
+        return response(200).json({ ...current, version: current.version + 1 });
+      }),
+    );
+    renderApp('/settings/company');
+    const user = userEvent.setup();
+
+    const month = await screen.findByRole('combobox', { name: text.fiscalYearStartMonthLabel });
+    expect(month).toBeDisabled();
+    expect(month).toHaveAccessibleDescription(text.fiscalYearStartMonthLocked);
+    expect(screen.getByTitle('April')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent).toEqual([expect.objectContaining({ fiscal_year_start_month: 4 })]);
   });
 
   it('User dengan read saja tidak melihat tombol Simpan', async () => {

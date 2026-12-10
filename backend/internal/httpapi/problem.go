@@ -78,6 +78,12 @@ func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
 		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, core.ErrCostCenterNotFound.Error())
 	case errors.Is(err, finance.ErrAccountNotFound):
 		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrAccountNotFound.Error())
+	case errors.Is(err, finance.ErrFiscalPeriodNotFound):
+		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrFiscalPeriodNotFound.Error())
+	case errors.Is(err, finance.ErrCloseOutOfOrder):
+		WriteProblem(w, http.StatusConflict, gen.ErrorCodeFiscalPeriodOutOfOrder, finance.ErrCloseOutOfOrder.Error())
+	case errors.Is(err, finance.ErrReopenOutOfOrder):
+		WriteProblem(w, http.StatusConflict, gen.ErrorCodeFiscalPeriodOutOfOrder, finance.ErrReopenOutOfOrder.Error())
 	case errors.As(err, &invalid):
 		writeValidationProblem(w, invalid)
 	default:

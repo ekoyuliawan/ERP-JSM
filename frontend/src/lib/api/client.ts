@@ -18,6 +18,11 @@ export type CostCenter = components['schemas']['CostCenter'];
 export type CostCenterPage = components['schemas']['CostCenterPage'];
 export type CreateCostCenterRequest = components['schemas']['CreateCostCenterRequest'];
 export type UpdateCostCenterRequest = components['schemas']['UpdateCostCenterRequest'];
+export type FiscalYear = components['schemas']['FiscalYear'];
+export type FiscalPeriod = components['schemas']['FiscalPeriod'];
+export type FiscalYearPage = components['schemas']['FiscalYearPage'];
+export type CreateFiscalYearRequest = components['schemas']['CreateFiscalYearRequest'];
+export type ErrorCode = components['schemas']['ErrorCode'];
 
 const loginPath = '/api/v1/auth/login';
 

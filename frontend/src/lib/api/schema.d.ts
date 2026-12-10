@@ -160,6 +160,67 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/fiscal-years': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar Tahun Fiskal berhalaman, terbaru lebih dulu, masing-masing dengan 12 Periode Fiskal-nya */
+    get: operations['listFiscalYears'];
+    put?: never;
+    /**
+     * Membuat Tahun Fiskal beserta 12 Periode Fiskal bulanan berstatus OPEN
+     * @description Tahun Fiskal dimulai pada bulan awal di Company Settings, yang sejak itu terkunci. Tahun Fiskal pertama boleh dimulai di tahun berapa saja; berikutnya harus tepat menyambung Tahun Fiskal terakhir. Tahun Fiskal tidak pernah dihapus.
+     */
+    post: operations['createFiscalYear'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/fiscal-periods/{fiscalPeriodId}/close': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Menutup Periode Fiskal
+     * @description Hanya bila semua Periode Fiskal sebelumnya sudah CLOSED; bila belum, 409 `FISCAL_PERIOD_OUT_OF_ORDER`.
+     */
+    post: operations['closeFiscalPeriod'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/fiscal-periods/{fiscalPeriodId}/reopen': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Membuka kembali Periode Fiskal
+     * @description Hanya untuk Periode Fiskal CLOSED yang paling akhir; selain itu 409 `FISCAL_PERIOD_OUT_OF_ORDER`.
+     */
+    post: operations['reopenFiscalPeriod'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -176,7 +237,10 @@ export interface components {
       | 'account.update'
       | 'cost_center.create'
       | 'cost_center.read'
-      | 'cost_center.update';
+      | 'cost_center.update'
+      | 'fiscal_period.create'
+      | 'fiscal_period.read'
+      | 'fiscal_period.update';
     /**
      * @description Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
      * @enum {string}
@@ -279,6 +343,62 @@ export interface components {
       /** @description `version` dari Pusat Biaya yang sedang diubah */
       version: number;
     };
+    /**
+     * @description OPEN menerima posting; CLOSED menolak segala posting dan void.
+     * @enum {string}
+     */
+    FiscalPeriodStatus: 'OPEN' | 'CLOSED';
+    FiscalPeriod: {
+      /** Format: uuid */
+      id: string;
+      /** Format: date */
+      start_date: string;
+      /**
+       * Format: date
+       * @description Hari terakhir bulan Periode Fiskal ini
+       */
+      end_date: string;
+      status: components['schemas']['FiscalPeriodStatus'];
+      /** @description Penanda optimistic locking; wajib dikirim kembali saat menutup atau membuka kembali */
+      version: number;
+      /**
+       * Format: date-time
+       * @description Kapan terakhir ditutup; tidak ada bila belum pernah
+       */
+      closed_at?: string;
+      closed_by?: components['schemas']['UserRef'];
+      /**
+       * Format: date-time
+       * @description Kapan terakhir dibuka kembali; tidak ada bila belum pernah
+       */
+      reopened_at?: string;
+      reopened_by?: components['schemas']['UserRef'];
+    };
+    FiscalYear: {
+      /** Format: uuid */
+      id: string;
+      /** @description "TF 2026" bila dimulai Januari, "TF 2026/2027" bila non-kalender */
+      name: string;
+      /** Format: date */
+      start_date: string;
+      /** Format: date */
+      end_date: string;
+      /** @description 12 Periode Fiskal bulanan, berurutan dari yang paling awal */
+      periods: components['schemas']['FiscalPeriod'][];
+    };
+    FiscalYearPage: {
+      items: components['schemas']['FiscalYear'][];
+      /** @description Jumlah seluruh Tahun Fiskal, di semua halaman */
+      total: number;
+    };
+    CreateFiscalYearRequest: {
+      /** @description Tahun kalender bulan pertama Tahun Fiskal (1900–9998) */
+      start_year: number;
+    };
+    FiscalPeriodTransitionRequest: {
+      /** @description `version` dari Periode Fiskal yang sedang ditutup atau dibuka kembali */
+      version: number;
+    };
     UserRef: {
       /** Format: uuid */
       id: string;
@@ -293,6 +413,10 @@ export interface components {
       address: string;
       /** @description Ditetapkan saat Provisioning dan tidak pernah dapat diubah lewat aplikasi */
       base_currency_code: string;
+      /** @description Bulan awal Tahun Fiskal, 1 (Januari) sampai 12 (Desember) */
+      fiscal_year_start_month: number;
+      /** @description Benar sejak Periode Fiskal pertama dibuat; bulan awal tidak dapat diubah lagi */
+      fiscal_year_start_month_locked: boolean;
       /** @description Penanda optimistic locking; wajib dikirim kembali saat mengubah */
       version: number;
       /** Format: date-time */
@@ -307,6 +431,8 @@ export interface components {
       /** @description NITKU 22 digit; kosong atau tidak dikirim berarti tidak diisi */
       nitku?: string;
       address: string;
+      /** @description Bulan awal Tahun Fiskal (1–12); ditolak 422 bila berbeda setelah terkunci */
+      fiscal_year_start_month: number;
       /** @description `version` dari Company Settings yang sedang diubah */
       version: number;
     };
@@ -351,7 +477,8 @@ export interface components {
       | 'PERMISSION_DENIED'
       | 'ORIGIN_REJECTED'
       | 'COMPANY_SETTINGS_VERSION_CONFLICT'
-      | 'VERSION_CONFLICT';
+      | 'VERSION_CONFLICT'
+      | 'FISCAL_PERIOD_OUT_OF_ORDER';
     FieldError: {
       /** @description Nama field request yang tidak valid, misal `npwp`. */
       field: string;
@@ -382,6 +509,15 @@ export interface components {
     };
     /** @description `VERSION_CONFLICT`: `version` sudah basi, data telah diubah orang lain */
     VersionConflict: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description `VERSION_CONFLICT`: `version` sudah basi. `FISCAL_PERIOD_OUT_OF_ORDER`: urutan tutup/buka dilanggar (periode sebelumnya masih OPEN, atau bukan periode CLOSED terakhir). */
+    FiscalPeriodConflict: {
       headers: {
         [name: string]: unknown;
       };
@@ -436,6 +572,7 @@ export interface components {
     };
   };
   parameters: {
+    FiscalPeriodId: string;
     /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
     Page: number;
     /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
@@ -782,6 +919,127 @@ export interface operations {
       403: components['responses']['PermissionDenied'];
       404: components['responses']['NotFound'];
       409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  listFiscalYears: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman Tahun Fiskal beserta jumlah seluruhnya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FiscalYearPage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  createFiscalYear: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateFiscalYearRequest'];
+      };
+    };
+    responses: {
+      /** @description Tahun Fiskal yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FiscalYear'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  closeFiscalPeriod: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        fiscalPeriodId: components['parameters']['FiscalPeriodId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FiscalPeriodTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Periode Fiskal setelah statusnya berubah */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FiscalPeriod'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['FiscalPeriodConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  reopenFiscalPeriod: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        fiscalPeriodId: components['parameters']['FiscalPeriodId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FiscalPeriodTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Periode Fiskal setelah statusnya berubah */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FiscalPeriod'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['FiscalPeriodConflict'];
       422: components['responses']['ValidationFailed'];
     };
   };

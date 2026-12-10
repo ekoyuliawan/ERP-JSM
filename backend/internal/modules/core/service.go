@@ -290,6 +290,9 @@ func (s *service) UpdateCompanySettings(ctx context.Context, by uuid.UUID, chang
 	change = normalizeCompanySettingsChange(change)
 	fields := companyIdentityErrors(change.LegalName, change.NPWP, change.NITKU)
 	// Versions start at 1, so 0 means the client did not send the version it edited.
+	if change.FiscalYearStartMonth < int(time.January) || change.FiscalYearStartMonth > int(time.December) {
+		fields = append(fields, FieldError{Field: "fiscal_year_start_month", Message: "harus antara 1 dan 12"})
+	}
 	if change.Version < 1 {
 		fields = append(fields, FieldError{Field: "version", Message: "wajib diisi dengan version yang sedang diubah"})
 	}
@@ -307,14 +310,28 @@ func (s *service) UpdateCompanySettings(ctx context.Context, by uuid.UUID, chang
 	var settings CompanySettings
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
+		current, err := q.LockCompanySettings(ctx)
+		if err != nil {
+			return fmt.Errorf("lock company settings: %w", err)
+		}
+		if current.Version != int32(change.Version) {
+			return ErrCompanySettingsVersionConflict
+		}
+		if current.FiscalYearStartMonthLocked && int(current.FiscalYearStartMonth) != change.FiscalYearStartMonth {
+			return &ValidationError{Fields: []FieldError{{
+				Field:   "fiscal_year_start_month",
+				Message: "tidak dapat diubah karena Periode Fiskal sudah dibuat",
+			}}}
+		}
 		updated, err := q.UpdateCompanySettings(ctx, store.UpdateCompanySettingsParams{
-			LegalName:       change.LegalName,
-			Npwp:            change.NPWP,
-			Nitku:           nitku,
-			Address:         change.Address,
-			UpdatedAt:       s.now(),
-			UpdatedByUserID: &by,
-			Version:         int32(change.Version),
+			LegalName:            change.LegalName,
+			Npwp:                 change.NPWP,
+			Nitku:                nitku,
+			Address:              change.Address,
+			FiscalYearStartMonth: int16(change.FiscalYearStartMonth), //nolint:gosec // checked to be 1-12 above
+			UpdatedAt:            s.now(),
+			UpdatedByUserID:      &by,
+			Version:              int32(change.Version),
 		})
 		if err != nil {
 			return fmt.Errorf("update company settings: %w", err)
@@ -329,6 +346,14 @@ func (s *service) UpdateCompanySettings(ctx context.Context, by uuid.UUID, chang
 		return CompanySettings{}, fmt.Errorf("save company settings: %w", err)
 	}
 	return settings, nil
+}
+
+func (s *service) LockFiscalYearStart(ctx context.Context, tx pgx.Tx) (time.Month, error) {
+	month, err := s.q.WithTx(tx).LockFiscalYearStartMonth(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("lock fiscal year start month: %w", err)
+	}
+	return time.Month(month), nil
 }
 
 func normalizeCompanySettingsChange(change CompanySettingsChange) CompanySettingsChange {
@@ -361,13 +386,15 @@ func readCompanySettings(ctx context.Context, q *store.Queries) (CompanySettings
 		return CompanySettings{}, fmt.Errorf("read company settings: %w", err)
 	}
 	settings := CompanySettings{
-		LegalName:        row.LegalName,
-		NPWP:             row.Npwp,
-		NITKU:            row.Nitku,
-		Address:          row.Address,
-		BaseCurrencyCode: row.BaseCurrencyCode,
-		Version:          row.Version,
-		UpdatedAt:        row.UpdatedAt,
+		LegalName:                  row.LegalName,
+		NPWP:                       row.Npwp,
+		NITKU:                      row.Nitku,
+		Address:                    row.Address,
+		BaseCurrencyCode:           row.BaseCurrencyCode,
+		FiscalYearStartMonth:       time.Month(row.FiscalYearStartMonth),
+		FiscalYearStartMonthLocked: row.FiscalYearStartMonthLocked,
+		Version:                    row.Version,
+		UpdatedAt:                  row.UpdatedAt,
 	}
 	if row.UpdatedByID != nil && row.UpdatedByEmail != nil {
 		settings.UpdatedBy = &UserRef{ID: *row.UpdatedByID, Email: *row.UpdatedByEmail}
