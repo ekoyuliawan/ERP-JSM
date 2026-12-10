@@ -130,6 +130,12 @@ type StatusChange struct {
 type FiscalYearPage struct {
 	Items []FiscalYear
 	Total int64
+	// ClosablePeriod and ReopenablePeriod are the only periods that may change status, on
+	// whichever page they are; nil when none may.
+	ClosablePeriod   *uuid.UUID
+	ReopenablePeriod *uuid.UUID
+	// NextStartYear is the year the next Fiscal Year must start in; nil before the first.
+	NextStartYear *int
 }
 
 var (
@@ -137,8 +143,8 @@ var (
 	ErrFiscalPeriodNotFound = errors.New("periode fiskal tidak ditemukan")
 	// CLOSED periods always run unbroken from the very first period, so only the period
 	// right after that run can be closed, and only its last period reopened.
-	ErrCloseOutOfOrder  = errors.New("hanya Periode Fiskal OPEN yang paling awal yang dapat ditutup")
-	ErrReopenOutOfOrder = errors.New("hanya Periode Fiskal CLOSED yang paling akhir yang dapat dibuka kembali")
+	ErrCloseOutOfOrder  = errors.New("hanya Periode Fiskal Terbuka yang paling awal yang dapat ditutup")
+	ErrReopenOutOfOrder = errors.New("hanya Periode Fiskal Ditutup yang paling akhir yang dapat dibuka kembali")
 	// ErrVersionConflict is core's, so every module's conflict maps to VERSION_CONFLICT alike.
 	ErrVersionConflict = core.ErrVersionConflict
 )

@@ -149,7 +149,7 @@ func (s *Server) UpdateCompanySettings(ctx context.Context, request gen.UpdateCo
 		LegalName:            request.Body.LegalName,
 		NPWP:                 request.Body.Npwp,
 		Address:              request.Body.Address,
-		FiscalYearStartMonth: request.Body.FiscalYearStartMonth,
+		FiscalYearStartMonth: time.Month(request.Body.FiscalYearStartMonth),
 		Version:              request.Body.Version,
 	}
 	if request.Body.Nitku != nil {
@@ -175,9 +175,13 @@ func toCompanySettings(settings core.CompanySettings) gen.CompanySettings {
 		UpdatedAt:                  settings.UpdatedAt,
 	}
 	if by := settings.UpdatedBy; by != nil {
-		body.UpdatedBy = &gen.UserRef{Id: by.ID, Email: by.Email}
+		body.UpdatedBy = toUserRef(*by)
 	}
 	return body
+}
+
+func toUserRef(u core.UserRef) *gen.UserRef {
+	return &gen.UserRef{Id: u.ID, Email: u.Email}
 }
 
 func toMe(user core.User) gen.Me {

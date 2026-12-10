@@ -746,13 +746,32 @@ components:
         total:
           description: Jumlah seluruh Tahun Fiskal, di semua halaman
           type: integer
+        closable_period_id:
+          description: >
+            Satu-satunya Periode Fiskal yang dapat ditutup (OPEN yang paling awal), di halaman
+            mana pun ia berada; tidak ada bila semua periode sudah CLOSED
+          type: string
+          format: uuid
+        reopenable_period_id:
+          description: >
+            Satu-satunya Periode Fiskal yang dapat dibuka kembali (CLOSED yang paling akhir),
+            di halaman mana pun ia berada; tidak ada bila belum ada periode yang CLOSED
+          type: string
+          format: uuid
+        next_start_year:
+          description: >
+            Tahun mulai yang menyambung Tahun Fiskal terakhir; tidak ada bila belum ada
+            Tahun Fiskal (yang pertama boleh dimulai di tahun berapa saja)
+          type: integer
     CreateFiscalYearRequest:
       type: object
       required: [start_year]
       properties:
         start_year:
-          description: Tahun kalender bulan pertama Tahun Fiskal (1900–9998)
+          description: Tahun kalender bulan pertama Tahun Fiskal
           type: integer
+          minimum: 1900
+          maximum: 9998
     FiscalPeriodTransitionRequest:
       type: object
       required: [version]
@@ -799,6 +818,8 @@ components:
         fiscal_year_start_month:
           description: Bulan awal Tahun Fiskal, 1 (Januari) sampai 12 (Desember)
           type: integer
+          minimum: 1
+          maximum: 12
         fiscal_year_start_month_locked:
           description: Benar sejak Periode Fiskal pertama dibuat; bulan awal tidak dapat diubah lagi
           type: boolean
@@ -828,8 +849,10 @@ components:
         address:
           type: string
         fiscal_year_start_month:
-          description: Bulan awal Tahun Fiskal (1–12); ditolak 422 bila berbeda setelah terkunci
+          description: Bulan awal Tahun Fiskal; ditolak 422 bila berbeda setelah terkunci
           type: integer
+          minimum: 1
+          maximum: 12
         version:
           description: "`version` dari Company Settings yang sedang diubah"
           type: integer

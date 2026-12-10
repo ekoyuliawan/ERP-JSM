@@ -51,7 +51,7 @@ type CompanySettingsChange struct {
 	NITKU     string
 	Address   string
 	// FiscalYearStartMonth may only differ from the current month until it is locked.
-	FiscalYearStartMonth int
+	FiscalYearStartMonth time.Month
 	Version              int
 }
 

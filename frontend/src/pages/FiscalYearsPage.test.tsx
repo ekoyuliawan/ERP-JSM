@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import type { FiscalPeriod, FiscalYear } from '../lib/api/client';
+import type { FiscalPeriod, FiscalYear, FiscalYearPage } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, fiscalPeriodReader, signedInAs, warehouseStaff } from '../test/auth';
 import { renderApp } from '../test/renderApp';
@@ -55,23 +55,27 @@ function periodIn(year: FiscalYear, month: number): FiscalPeriod {
 const tf2025 = calendarYear(2025, 12);
 const tf2026 = calendarYear(2026, 2);
 
+/** TF 2026 and TF 2025 on one page: January 2025 to February 2026 are closed. */
+const bothYears: FiscalYearPage = {
+  items: [tf2026, tf2025],
+  total: 2,
+  closable_period_id: periodIn(tf2026, 3).id,
+  reopenable_period_id: periodIn(tf2026, 2).id,
+  next_start_year: 2027,
+};
+
 /** Serves a list and records the query string of every list request. */
-function serveYears(items: FiscalYear[], total = items.length) {
+function serveYears(page: FiscalYearPage) {
   const queries: URLSearchParams[] = [];
   const handler = http.get('/api/v1/fiscal-years', ({ request, response }) => {
     queries.push(new URL(request.url).searchParams);
-    return response(200).json({ items, total });
+    return response(200).json(page);
   });
   return { handler, queries };
 }
 
-async function openFiscalYearsAs(
-  me = admin,
-  path = '/finance/fiscal-years',
-  items = [tf2026, tf2025],
-  total?: number,
-) {
-  const list = serveYears(items, total);
+async function openFiscalYearsAs(me = admin, path = '/finance/fiscal-years', page = bothYears) {
+  const list = serveYears(page);
   server.use(signedInAs(me), list.handler);
   const user = userEvent.setup();
   renderApp(path);
@@ -209,6 +213,21 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     expect(await screen.findByText(text.conflict)).toBeInTheDocument();
   });
 
+  it('mengikuti server untuk periode yang dapat diubah dan tahun mulai berikutnya, di halaman mana pun', async () => {
+    // Page 2 holds only TF 2025, all closed; what may change and the newest year are on page 1.
+    await openFiscalYearsAs(admin, '/finance/fiscal-years?page=2', {
+      ...bothYears,
+      items: [tf2025],
+      total: 11,
+    });
+
+    expect(screen.queryByRole('button', { name: text.close })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.reopen })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: text.create }));
+    const dialog = await screen.findByRole('dialog', { name: text.createTitle });
+    expect(within(dialog).getByLabelText(text.startYearLabel)).toHaveValue('2027');
+  });
+
   it('membuat Tahun Fiskal yang menyambung tahun terakhir', async () => {
     let sent: unknown;
     server.use(
@@ -257,7 +276,10 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
   });
 
   it('menyimpan halaman di URL', async () => {
-    const { user, queries } = await openFiscalYearsAs(admin, '/finance/fiscal-years', [tf2026], 25);
+    const { user, queries } = await openFiscalYearsAs(admin, '/finance/fiscal-years', {
+      items: [tf2026],
+      total: 25,
+    });
 
     await user.click(within(screen.getByTitle('2')).getByRole('button'));
     await waitFor(() => {
@@ -267,7 +289,10 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
   });
 
   it('membuka halaman dari URL', async () => {
-    const opened = await openFiscalYearsAs(admin, '/finance/fiscal-years?page=3', [tf2026], 25);
+    const opened = await openFiscalYearsAs(admin, '/finance/fiscal-years?page=3', {
+      items: [tf2026],
+      total: 25,
+    });
     expect(lastQuery(opened.queries)).toEqual({ page: '3', page_size: '10' });
   });
 

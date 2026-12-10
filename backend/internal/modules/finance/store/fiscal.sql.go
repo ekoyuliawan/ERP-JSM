@@ -12,6 +12,23 @@ import (
 	"github.com/google/uuid"
 )
 
+const closableFiscalPeriod = `-- name: ClosableFiscalPeriod :one
+SELECT id
+FROM fin_fiscal_periods
+WHERE status = 'OPEN'
+ORDER BY start_date
+LIMIT 1
+`
+
+// CLOSED periods run unbroken from the very first period, so only the earliest OPEN one
+// may close.
+func (q *Queries) ClosableFiscalPeriod(ctx context.Context) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, closableFiscalPeriod)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const closeFiscalPeriod = `-- name: CloseFiscalPeriod :execrows
 UPDATE fin_fiscal_periods SET
     status            = 'CLOSED',
@@ -246,17 +263,15 @@ func (q *Queries) ListFiscalYears(ctx context.Context, arg ListFiscalYearsParams
 }
 
 const lockFiscalPeriods = `-- name: LockFiscalPeriods :many
-SELECT id, start_date, status, version
+SELECT id, version
 FROM fin_fiscal_periods
 ORDER BY start_date
 FOR UPDATE
 `
 
 type LockFiscalPeriodsRow struct {
-	ID        uuid.UUID
-	StartDate time.Time
-	Status    string
-	Version   int32
+	ID      uuid.UUID
+	Version int32
 }
 
 // Whether a period may be closed or reopened depends on the status of every other period,
@@ -270,12 +285,7 @@ func (q *Queries) LockFiscalPeriods(ctx context.Context) ([]LockFiscalPeriodsRow
 	var items []LockFiscalPeriodsRow
 	for rows.Next() {
 		var i LockFiscalPeriodsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.StartDate,
-			&i.Status,
-			&i.Version,
-		); err != nil {
+		if err := rows.Scan(&i.ID, &i.Version); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -313,4 +323,20 @@ func (q *Queries) ReopenFiscalPeriod(ctx context.Context, arg ReopenFiscalPeriod
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const reopenableFiscalPeriod = `-- name: ReopenableFiscalPeriod :one
+SELECT id
+FROM fin_fiscal_periods
+WHERE status = 'CLOSED'
+ORDER BY start_date DESC
+LIMIT 1
+`
+
+// ...and only the latest CLOSED one may reopen.
+func (q *Queries) ReopenableFiscalPeriod(ctx context.Context) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, reopenableFiscalPeriod)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }

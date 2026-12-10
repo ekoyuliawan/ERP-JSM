@@ -39,10 +39,8 @@ import {
 } from '../lib/api/errors';
 import {
   type NewFiscalYearValues,
-  changeablePeriods,
-  formatDate,
+  formatDateRange,
   newFiscalYearSchema,
-  nextStartYear,
   periodName,
 } from '../lib/fiscalPeriods';
 import { fiscalYearPageSize } from '../lib/fiscalYearSearch';
@@ -53,6 +51,31 @@ import { placeServerErrors } from '../lib/serverErrors';
 const text = messages.fiscalPeriods;
 const route = getRouteApi('/shell/finance/fiscal-years');
 const dateTimeFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' });
+
+/** What each change says, from its button to its outcome. */
+const changeText = {
+  close: {
+    action: text.close,
+    confirm: text.closeConfirm,
+    confirmHelp: text.closeConfirmHelp,
+    confirmOk: text.confirmClose,
+    done: text.closedDone,
+    outOfOrder: text.closeOutOfOrder,
+  },
+  reopen: {
+    action: text.reopen,
+    confirm: text.reopenConfirm,
+    confirmHelp: undefined,
+    confirmOk: text.confirmReopen,
+    done: text.reopenedDone,
+    outOfOrder: text.reopenOutOfOrder,
+  },
+} satisfies Record<FiscalPeriodChange, unknown>;
+
+const changes = ['close', 'reopen'] as const satisfies readonly FiscalPeriodChange[];
+
+/** The one period, if any, that each change may apply to. */
+type ChangeablePeriods = Record<FiscalPeriodChange, string | undefined>;
 
 export function FiscalYearsPage() {
   return (
@@ -88,15 +111,18 @@ function FiscalYearsContent() {
 
   const years = query.data.items;
   const canUpdate = can(me.data, 'fiscal_period.update');
-  const changeable = changeablePeriods(years);
+  // The server knows these across every page; this page may hold neither.
+  const changeable: ChangeablePeriods = {
+    close: query.data.closable_period_id,
+    reopen: query.data.reopenable_period_id,
+  };
   const change = (kind: FiscalPeriodChange, period: FiscalPeriod) => {
     setNotice(null);
     transition.mutate(
       { change: kind, period },
       {
         onSuccess: () => {
-          const name = periodName(period);
-          setNotice(kind === 'close' ? text.closedDone(name) : text.reopenedDone(name));
+          setNotice(changeText[kind].done(periodName(period)));
         },
       },
     );
@@ -137,8 +163,7 @@ function FiscalYearsContent() {
             key={year.id}
             year={year}
             canUpdate={canUpdate}
-            toClose={changeable.toClose}
-            toReopen={changeable.toReopen}
+            changeable={changeable}
             busy={transition.isPending}
             onChange={change}
           />
@@ -158,8 +183,8 @@ function FiscalYearsContent() {
       </Flex>
       {creating && (
         <FiscalYearCreator
-          // Only the first page holds the newest Fiscal Year, which the next one must follow.
-          startYear={nextStartYear(search.page === 1 ? years[0] : undefined)}
+          // The first Fiscal Year may start in any year; this one is a sensible start.
+          startYear={query.data.next_start_year ?? new Date().getFullYear()}
           onClose={() => {
             setCreating(false);
           }}
@@ -179,7 +204,7 @@ function isRejection(error: Error): boolean {
 
 function transitionFailure(error: Error, kind: FiscalPeriodChange): string {
   if (error instanceof FiscalPeriodOutOfOrderError) {
-    return kind === 'reopen' ? text.reopenOutOfOrder : text.closeOutOfOrder;
+    return changeText[kind].outOfOrder;
   }
   if (error instanceof VersionConflictError) {
     return text.conflict;
@@ -190,9 +215,7 @@ function transitionFailure(error: Error, kind: FiscalPeriodChange): string {
 interface FiscalYearSectionProps {
   year: FiscalYear;
   canUpdate: boolean;
-  /** Ids of the one period that may close and the one that may reopen, if any. */
-  toClose: string | undefined;
-  toReopen: string | undefined;
+  changeable: ChangeablePeriods;
   busy: boolean;
   onChange: (kind: FiscalPeriodChange, period: FiscalPeriod) => void;
 }
@@ -200,8 +223,7 @@ interface FiscalYearSectionProps {
 function FiscalYearSection({
   year,
   canUpdate,
-  toClose,
-  toReopen,
+  changeable,
   busy,
   onChange,
 }: FiscalYearSectionProps) {
@@ -211,7 +233,7 @@ function FiscalYearSection({
     {
       title: text.datesLabel,
       key: 'dates',
-      render: (_, period) => `${formatDate(period.start_date)} – ${formatDate(period.end_date)}`,
+      render: (_, period) => formatDateRange(period),
     },
     {
       title: text.statusLabel,
@@ -230,40 +252,26 @@ function FiscalYearSection({
       title: text.actionsLabel,
       key: 'actions',
       render: (_, period) => {
-        if (period.id === toClose) {
-          return (
-            <Popconfirm
-              title={text.closeConfirm(periodName(period))}
-              description={text.closeConfirmHelp}
-              okText={text.confirmClose}
-              cancelText={text.cancel}
-              onConfirm={() => {
-                onChange('close', period);
-              }}
-            >
-              <Button size="small" disabled={busy}>
-                {text.close}
-              </Button>
-            </Popconfirm>
-          );
+        const kind = changes.find((k) => changeable[k] === period.id);
+        if (kind === undefined) {
+          return null;
         }
-        if (period.id === toReopen) {
-          return (
-            <Popconfirm
-              title={text.reopenConfirm(periodName(period))}
-              okText={text.confirmReopen}
-              cancelText={text.cancel}
-              onConfirm={() => {
-                onChange('reopen', period);
-              }}
-            >
-              <Button size="small" disabled={busy}>
-                {text.reopen}
-              </Button>
-            </Popconfirm>
-          );
-        }
-        return null;
+        const copy = changeText[kind];
+        return (
+          <Popconfirm
+            title={copy.confirm(periodName(period))}
+            description={copy.confirmHelp}
+            okText={copy.confirmOk}
+            cancelText={text.cancel}
+            onConfirm={() => {
+              onChange(kind, period);
+            }}
+          >
+            <Button size="small" disabled={busy}>
+              {copy.action}
+            </Button>
+          </Popconfirm>
+        );
       },
     });
   }
@@ -273,9 +281,7 @@ function FiscalYearSection({
         <Typography.Title level={2} style={{ fontSize: token.fontSizeHeading5 }}>
           {year.name}
         </Typography.Title>
-        <Typography.Text type="secondary">
-          {`${formatDate(year.start_date)} – ${formatDate(year.end_date)}`}
-        </Typography.Text>
+        <Typography.Text type="secondary">{formatDateRange(year)}</Typography.Text>
       </Flex>
       <Table<FiscalPeriod>
         rowKey="id"

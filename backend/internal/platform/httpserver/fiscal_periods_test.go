@@ -33,8 +33,11 @@ type fiscalYear struct {
 }
 
 type fiscalYearPage struct {
-	Items []fiscalYear `json:"items"`
-	Total int          `json:"total"`
+	Items              []fiscalYear `json:"items"`
+	Total              int          `json:"total"`
+	ClosablePeriodID   string       `json:"closable_period_id"`
+	ReopenablePeriodID string       `json:"reopenable_period_id"`
+	NextStartYear      *int         `json:"next_start_year"`
 }
 
 func decodeInto[T any](t *testing.T, r response) T {
@@ -233,6 +236,38 @@ func TestPeriodsCloseInOrderAndOnlyTheLastClosedOneReopens(t *testing.T) {
 	listed := listFiscalYears(t, srv.URL, admin, "").Items[1].Periods
 	if listed[0].Status != "OPEN" || listed[0].ReopenedBy == nil || listed[1].ClosedBy == nil {
 		t.Errorf("listed TF 2024 = %s, want January and February reopened with their history", periodSpans(listed[:2]))
+	}
+}
+
+func TestEveryPageSaysWhichPeriodsMayChangeAndWhereTheNextYearStarts(t *testing.T) {
+	srv := newServer(t, provisionedInstance(t))
+	admin := login(t, srv.URL)
+	if empty := listFiscalYears(t, srv.URL, admin, ""); empty.ClosablePeriodID != "" || empty.ReopenablePeriodID != "" || empty.NextStartYear != nil {
+		t.Errorf("without Fiscal Years = %+v, want nothing to close or reopen and no next start year", empty)
+	}
+	if res := setFiscalYearStartMonth(t, srv.URL, admin, 4); res.status != http.StatusOK {
+		t.Fatalf("set start month April: status %d body %s", res.status, res.body)
+	}
+	oldest := createFiscalYear(t, srv.URL, admin, 2024).Periods
+	createFiscalYear(t, srv.URL, admin, 2025)
+
+	// The newest year alone is on the first page; the periods that may change are older.
+	page := listFiscalYears(t, srv.URL, admin, "?page=1&page_size=1")
+	if page.ClosablePeriodID != oldest[0].ID || page.ReopenablePeriodID != "" {
+		t.Errorf("before any close: closable %q reopenable %q, want %q and none", page.ClosablePeriodID, page.ReopenablePeriodID, oldest[0].ID)
+	}
+	if page.NextStartYear == nil || *page.NextStartYear != 2026 {
+		t.Errorf("next start year = %v, want 2026 (TF 2025/2026 ends March 2026)", page.NextStartYear)
+	}
+
+	mustTransition(t, srv.URL, admin, "close", oldest[0])
+	page = listFiscalYears(t, srv.URL, admin, "?page=2&page_size=1")
+	if page.ClosablePeriodID != oldest[1].ID || page.ReopenablePeriodID != oldest[0].ID {
+		t.Errorf("after closing April 2024: closable %q reopenable %q, want %q and %q",
+			page.ClosablePeriodID, page.ReopenablePeriodID, oldest[1].ID, oldest[0].ID)
+	}
+	if page.NextStartYear == nil || *page.NextStartYear != 2026 {
+		t.Errorf("next start year on page 2 = %v, want 2026", page.NextStartYear)
 	}
 }
 

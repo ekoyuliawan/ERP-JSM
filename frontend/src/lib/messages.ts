@@ -147,7 +147,7 @@ export const messages = {
     closedBy: (at: string, email: string) => `Ditutup ${at} oleh ${email}`,
     reopenedBy: (at: string, email: string) => `Dibuka kembali ${at} oleh ${email}`,
     closeOutOfOrder:
-      'Periode Fiskal ditutup berurutan: masih ada periode sebelumnya yang Terbuka. Daftar sudah dimuat ulang.',
+      'Hanya Periode Fiskal Terbuka yang paling awal yang dapat ditutup. Daftar sudah dimuat ulang.',
     reopenOutOfOrder:
       'Hanya Periode Fiskal yang terakhir ditutup yang dapat dibuka kembali. Daftar sudah dimuat ulang.',
     conflict: 'Periode Fiskal sudah diubah orang lain. Daftar sudah dimuat ulang; coba lagi.',

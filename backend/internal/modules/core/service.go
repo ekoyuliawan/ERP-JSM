@@ -289,10 +289,10 @@ func (s *service) CompanySettings(ctx context.Context) (CompanySettings, error) 
 func (s *service) UpdateCompanySettings(ctx context.Context, by uuid.UUID, change CompanySettingsChange) (CompanySettings, error) {
 	change = normalizeCompanySettingsChange(change)
 	fields := companyIdentityErrors(change.LegalName, change.NPWP, change.NITKU)
-	// Versions start at 1, so 0 means the client did not send the version it edited.
-	if change.FiscalYearStartMonth < int(time.January) || change.FiscalYearStartMonth > int(time.December) {
+	if change.FiscalYearStartMonth < time.January || change.FiscalYearStartMonth > time.December {
 		fields = append(fields, FieldError{Field: "fiscal_year_start_month", Message: "harus antara 1 dan 12"})
 	}
+	// Versions start at 1, so 0 means the client did not send the version it edited.
 	if change.Version < 1 {
 		fields = append(fields, FieldError{Field: "version", Message: "wajib diisi dengan version yang sedang diubah"})
 	}
@@ -317,7 +317,7 @@ func (s *service) UpdateCompanySettings(ctx context.Context, by uuid.UUID, chang
 		if current.Version != int32(change.Version) {
 			return ErrCompanySettingsVersionConflict
 		}
-		if current.FiscalYearStartMonthLocked && int(current.FiscalYearStartMonth) != change.FiscalYearStartMonth {
+		if current.FiscalYearStartMonthLocked && time.Month(current.FiscalYearStartMonth) != change.FiscalYearStartMonth {
 			return &ValidationError{Fields: []FieldError{{
 				Field:   "fiscal_year_start_month",
 				Message: "tidak dapat diubah karena Periode Fiskal sudah dibuat",

@@ -47,10 +47,27 @@ WHERE id = @id;
 -- name: LockFiscalPeriods :many
 -- Whether a period may be closed or reopened depends on the status of every other period,
 -- so both lock all periods, in date order, and so run one after another.
-SELECT id, start_date, status, version
+SELECT id, version
 FROM fin_fiscal_periods
 ORDER BY start_date
 FOR UPDATE;
+
+-- name: ClosableFiscalPeriod :one
+-- CLOSED periods run unbroken from the very first period, so only the earliest OPEN one
+-- may close.
+SELECT id
+FROM fin_fiscal_periods
+WHERE status = 'OPEN'
+ORDER BY start_date
+LIMIT 1;
+
+-- name: ReopenableFiscalPeriod :one
+-- ...and only the latest CLOSED one may reopen.
+SELECT id
+FROM fin_fiscal_periods
+WHERE status = 'CLOSED'
+ORDER BY start_date DESC
+LIMIT 1;
 
 -- name: CloseFiscalPeriod :execrows
 UPDATE fin_fiscal_periods SET

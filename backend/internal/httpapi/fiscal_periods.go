@@ -22,7 +22,13 @@ func (s *Server) ListFiscalYears(ctx context.Context, request gen.ListFiscalYear
 	for _, y := range page.Items {
 		items = append(items, toFiscalYear(y))
 	}
-	return gen.ListFiscalYears200JSONResponse{Items: items, Total: int(page.Total)}, nil
+	return gen.ListFiscalYears200JSONResponse{
+		Items:              items,
+		Total:              int(page.Total),
+		ClosablePeriodId:   page.ClosablePeriod,
+		ReopenablePeriodId: page.ReopenablePeriod,
+		NextStartYear:      page.NextStartYear,
+	}, nil
 }
 
 func (s *Server) CreateFiscalYear(ctx context.Context, request gen.CreateFiscalYearRequestObject) (gen.CreateFiscalYearResponseObject, error) {
@@ -94,11 +100,11 @@ func toFiscalPeriod(p finance.FiscalPeriod) gen.FiscalPeriod {
 	}
 	if c := p.LastClosed; c != nil {
 		body.ClosedAt = &c.At
-		body.ClosedBy = &gen.UserRef{Id: c.By.ID, Email: c.By.Email}
+		body.ClosedBy = toUserRef(c.By)
 	}
 	if r := p.LastReopened; r != nil {
 		body.ReopenedAt = &r.At
-		body.ReopenedBy = &gen.UserRef{Id: r.By.ID, Email: r.By.Email}
+		body.ReopenedBy = toUserRef(r.By)
 	}
 	return body
 }

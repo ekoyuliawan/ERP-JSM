@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { CreateFiscalYearRequest, FiscalPeriod, FiscalYear } from './api/client';
+import type { CreateFiscalYearRequest, FiscalPeriod } from './api/client';
 import { messages } from './messages';
 import { monthNames } from './months';
 
@@ -20,35 +20,20 @@ export function periodName(period: FiscalPeriod): string {
 
 const dateFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'UTC' });
 
-export function formatDate(date: string): string {
+function formatDate(date: string): string {
   const { year, month, day } = dateParts(date);
   return dateFormat.format(Date.UTC(year, month - 1, day));
 }
 
-/**
- * The only periods that may change status: closed periods run unbroken from the very first
- * one, so only the first OPEN period can close and only the last CLOSED one can reopen.
- * Years come newest first, as the API lists them.
- */
-export function changeablePeriods(years: FiscalYear[]): {
-  toClose: string | undefined;
-  toReopen: string | undefined;
-} {
-  const oldestFirst = years.toReversed().flatMap((year) => year.periods);
-  return {
-    toClose: oldestFirst.find((p) => p.status === 'OPEN')?.id,
-    toReopen: oldestFirst.findLast((p) => p.status === 'CLOSED')?.id,
-  };
-}
-
-/** The year a new Fiscal Year must start in to follow `newest`, or this year if none exists. */
-export function nextStartYear(newest: FiscalYear | undefined, today = new Date()): number {
-  if (newest === undefined) {
-    return today.getFullYear();
-  }
-  const { year, month } = dateParts(newest.end_date);
-  // The day after a Fiscal Year ends is the first of the next month.
-  return month === 12 ? year + 1 : year;
+/** "1 Apr 2026 – 31 Mar 2027", for a Fiscal Year or a Fiscal Period. */
+export function formatDateRange({
+  start_date,
+  end_date,
+}: {
+  start_date: string;
+  end_date: string;
+}) {
+  return `${formatDate(start_date)} – ${formatDate(end_date)}`;
 }
 
 export const newFiscalYearSchema = z.object({

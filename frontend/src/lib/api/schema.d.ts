@@ -390,9 +390,21 @@ export interface components {
       items: components['schemas']['FiscalYear'][];
       /** @description Jumlah seluruh Tahun Fiskal, di semua halaman */
       total: number;
+      /**
+       * Format: uuid
+       * @description Satu-satunya Periode Fiskal yang dapat ditutup (OPEN yang paling awal), di halaman mana pun ia berada; tidak ada bila semua periode sudah CLOSED
+       */
+      closable_period_id?: string;
+      /**
+       * Format: uuid
+       * @description Satu-satunya Periode Fiskal yang dapat dibuka kembali (CLOSED yang paling akhir), di halaman mana pun ia berada; tidak ada bila belum ada periode yang CLOSED
+       */
+      reopenable_period_id?: string;
+      /** @description Tahun mulai yang menyambung Tahun Fiskal terakhir; tidak ada bila belum ada Tahun Fiskal (yang pertama boleh dimulai di tahun berapa saja) */
+      next_start_year?: number;
     };
     CreateFiscalYearRequest: {
-      /** @description Tahun kalender bulan pertama Tahun Fiskal (1900–9998) */
+      /** @description Tahun kalender bulan pertama Tahun Fiskal */
       start_year: number;
     };
     FiscalPeriodTransitionRequest: {
@@ -431,7 +443,7 @@ export interface components {
       /** @description NITKU 22 digit; kosong atau tidak dikirim berarti tidak diisi */
       nitku?: string;
       address: string;
-      /** @description Bulan awal Tahun Fiskal (1–12); ditolak 422 bila berbeda setelah terkunci */
+      /** @description Bulan awal Tahun Fiskal; ditolak 422 bila berbeda setelah terkunci */
       fiscal_year_start_month: number;
       /** @description `version` dari Company Settings yang sedang diubah */
       version: number;
