@@ -146,10 +146,11 @@ func (s *Server) UpdateCompanySettings(ctx context.Context, request gen.UpdateCo
 		return nil, errMissingBody
 	}
 	change := core.CompanySettingsChange{
-		LegalName: request.Body.LegalName,
-		NPWP:      request.Body.Npwp,
-		Address:   request.Body.Address,
-		Version:   request.Body.Version,
+		LegalName:            request.Body.LegalName,
+		NPWP:                 request.Body.Npwp,
+		Address:              request.Body.Address,
+		FiscalYearStartMonth: time.Month(request.Body.FiscalYearStartMonth),
+		Version:              request.Body.Version,
 	}
 	if request.Body.Nitku != nil {
 		change.NITKU = *request.Body.Nitku
@@ -163,18 +164,24 @@ func (s *Server) UpdateCompanySettings(ctx context.Context, request gen.UpdateCo
 
 func toCompanySettings(settings core.CompanySettings) gen.CompanySettings {
 	body := gen.CompanySettings{
-		LegalName:        settings.LegalName,
-		Npwp:             settings.NPWP,
-		Nitku:            settings.NITKU,
-		Address:          settings.Address,
-		BaseCurrencyCode: settings.BaseCurrencyCode,
-		Version:          int(settings.Version),
-		UpdatedAt:        settings.UpdatedAt,
+		LegalName:                  settings.LegalName,
+		Npwp:                       settings.NPWP,
+		Nitku:                      settings.NITKU,
+		Address:                    settings.Address,
+		BaseCurrencyCode:           settings.BaseCurrencyCode,
+		FiscalYearStartMonth:       int(settings.FiscalYearStartMonth),
+		FiscalYearStartMonthLocked: settings.FiscalYearStartMonthLocked,
+		Version:                    int(settings.Version),
+		UpdatedAt:                  settings.UpdatedAt,
 	}
 	if by := settings.UpdatedBy; by != nil {
-		body.UpdatedBy = &gen.UserRef{Id: by.ID, Email: by.Email}
+		body.UpdatedBy = toUserRef(*by)
 	}
 	return body
+}
+
+func toUserRef(u core.UserRef) *gen.UserRef {
+	return &gen.UserRef{Id: u.ID, Email: u.Email}
 }
 
 func toMe(user core.User) gen.Me {

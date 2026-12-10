@@ -18,6 +18,7 @@ export const companySettingsFormSchema = z.object({
     .trim()
     .regex(/^([0-9]{22})?$/, { error: text.nitkuInvalid }),
   address: z.string().trim(),
+  fiscal_year_start_month: z.number().int().min(1).max(12),
   version: z.number().int(),
 }) satisfies z.ZodType<UpdateCompanySettingsRequest>;
 
@@ -35,7 +36,13 @@ export type MatchesRequest<Schema extends z.ZodType> = Exactly<
 // base_currency_code that must never be sent.
 export const formSchemaMatchesRequest: MatchesRequest<typeof companySettingsFormSchema> = true;
 
-export const editableFields = ['legal_name', 'npwp', 'nitku', 'address'] as const;
+export const editableFields = [
+  'legal_name',
+  'npwp',
+  'nitku',
+  'address',
+  'fiscal_year_start_month',
+] as const;
 
 function isEditableField(field: string): boolean {
   return editableFields.some((name) => name === field);
@@ -52,6 +59,7 @@ export function toFormValues(settings: CompanySettings): CompanySettingsFormValu
     npwp: settings.npwp,
     nitku: settings.nitku ?? '',
     address: settings.address,
+    fiscal_year_start_month: settings.fiscal_year_start_month,
     version: settings.version,
   };
 }

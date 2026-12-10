@@ -53,6 +53,7 @@ func (e AccountType) Valid() bool {
 // Defines values for ErrorCode.
 const (
 	ErrorCodeCompanySettingsVersionConflict ErrorCode = "COMPANY_SETTINGS_VERSION_CONFLICT"
+	ErrorCodeFiscalPeriodOutOfOrder         ErrorCode = "FISCAL_PERIOD_OUT_OF_ORDER"
 	ErrorCodeInternalError                  ErrorCode = "INTERNAL_ERROR"
 	ErrorCodeInvalidCredentials             ErrorCode = "INVALID_CREDENTIALS"
 	ErrorCodeInvalidRequest                 ErrorCode = "INVALID_REQUEST"
@@ -68,6 +69,8 @@ const (
 func (e ErrorCode) Valid() bool {
 	switch e {
 	case ErrorCodeCompanySettingsVersionConflict:
+		return true
+	case ErrorCodeFiscalPeriodOutOfOrder:
 		return true
 	case ErrorCodeInternalError:
 		return true
@@ -86,6 +89,24 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeValidationFailed:
 		return true
 	case ErrorCodeVersionConflict:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FiscalPeriodStatus.
+const (
+	FiscalPeriodStatusClosed FiscalPeriodStatus = "CLOSED"
+	FiscalPeriodStatusOpen   FiscalPeriodStatus = "OPEN"
+)
+
+// Valid indicates whether the value is a known member of the FiscalPeriodStatus enum.
+func (e FiscalPeriodStatus) Valid() bool {
+	switch e {
+	case FiscalPeriodStatusClosed:
+		return true
+	case FiscalPeriodStatusOpen:
 		return true
 	default:
 		return false
@@ -120,6 +141,9 @@ const (
 	PermissionCostCenterCreate      Permission = "cost_center.create"
 	PermissionCostCenterRead        Permission = "cost_center.read"
 	PermissionCostCenterUpdate      Permission = "cost_center.update"
+	PermissionFiscalPeriodCreate    Permission = "fiscal_period.create"
+	PermissionFiscalPeriodRead      Permission = "fiscal_period.read"
+	PermissionFiscalPeriodUpdate    Permission = "fiscal_period.update"
 )
 
 // Valid indicates whether the value is a known member of the Permission enum.
@@ -140,6 +164,12 @@ func (e Permission) Valid() bool {
 	case PermissionCostCenterRead:
 		return true
 	case PermissionCostCenterUpdate:
+		return true
+	case PermissionFiscalPeriodCreate:
+		return true
+	case PermissionFiscalPeriodRead:
+		return true
+	case PermissionFiscalPeriodUpdate:
 		return true
 	default:
 		return false
@@ -194,7 +224,13 @@ type CompanySettings struct {
 
 	// BaseCurrencyCode Ditetapkan saat Provisioning dan tidak pernah dapat diubah lewat aplikasi
 	BaseCurrencyCode string `json:"base_currency_code"`
-	LegalName        string `json:"legal_name"`
+
+	// FiscalYearStartMonth Bulan awal Tahun Fiskal, 1 (Januari) sampai 12 (Desember)
+	FiscalYearStartMonth int `json:"fiscal_year_start_month"`
+
+	// FiscalYearStartMonthLocked Benar sejak Periode Fiskal pertama dibuat; bulan awal tidak dapat diubah lagi
+	FiscalYearStartMonthLocked bool   `json:"fiscal_year_start_month_locked"`
+	LegalName                  string `json:"legal_name"`
 
 	// Nitku NITKU 22 digit; tidak ada bila belum diisi
 	Nitku *string `json:"nitku,omitempty"`
@@ -252,6 +288,12 @@ type CreateCostCenterRequest struct {
 	Name string `json:"name"`
 }
 
+// CreateFiscalYearRequest defines model for CreateFiscalYearRequest.
+type CreateFiscalYearRequest struct {
+	// StartYear Tahun kalender bulan pertama Tahun Fiskal
+	StartYear int `json:"start_year"`
+}
+
 // Decimal4 Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
 //
 // Example: 1250000.5000
@@ -270,6 +312,66 @@ type FieldError struct {
 	// Field Nama field request yang tidak valid, misal `npwp`.
 	Field   string `json:"field"`
 	Message string `json:"message"`
+}
+
+// FiscalPeriod defines model for FiscalPeriod.
+type FiscalPeriod struct {
+	// ClosedAt Kapan terakhir ditutup; tidak ada bila belum pernah
+	ClosedAt *time.Time `json:"closed_at,omitempty"`
+	ClosedBy *UserRef   `json:"closed_by,omitempty"`
+
+	// EndDate Hari terakhir bulan Periode Fiskal ini
+	EndDate openapi_types.Date `json:"end_date"`
+	Id      openapi_types.UUID `json:"id"`
+
+	// ReopenedAt Kapan terakhir dibuka kembali; tidak ada bila belum pernah
+	ReopenedAt *time.Time         `json:"reopened_at,omitempty"`
+	ReopenedBy *UserRef           `json:"reopened_by,omitempty"`
+	StartDate  openapi_types.Date `json:"start_date"`
+
+	// Status OPEN menerima posting; CLOSED menolak segala posting dan void.
+	Status FiscalPeriodStatus `json:"status"`
+
+	// Version Penanda optimistic locking; wajib dikirim kembali saat menutup atau membuka kembali
+	Version int `json:"version"`
+}
+
+// FiscalPeriodStatus OPEN menerima posting; CLOSED menolak segala posting dan void.
+type FiscalPeriodStatus string
+
+// FiscalPeriodTransitionRequest defines model for FiscalPeriodTransitionRequest.
+type FiscalPeriodTransitionRequest struct {
+	// Version `version` dari Periode Fiskal yang sedang ditutup atau dibuka kembali
+	Version int `json:"version"`
+}
+
+// FiscalYear defines model for FiscalYear.
+type FiscalYear struct {
+	EndDate openapi_types.Date `json:"end_date"`
+	Id      openapi_types.UUID `json:"id"`
+
+	// Name "TF 2026" bila dimulai Januari, "TF 2026/2027" bila non-kalender
+	Name string `json:"name"`
+
+	// Periods 12 Periode Fiskal bulanan, berurutan dari yang paling awal
+	Periods   []FiscalPeriod     `json:"periods"`
+	StartDate openapi_types.Date `json:"start_date"`
+}
+
+// FiscalYearPage defines model for FiscalYearPage.
+type FiscalYearPage struct {
+	// ClosablePeriodId Satu-satunya Periode Fiskal yang dapat ditutup (OPEN yang paling awal), di halaman mana pun ia berada; tidak ada bila semua periode sudah CLOSED
+	ClosablePeriodId *openapi_types.UUID `json:"closable_period_id,omitempty"`
+	Items            []FiscalYear        `json:"items"`
+
+	// NextStartYear Tahun mulai yang menyambung Tahun Fiskal terakhir; tidak ada bila belum ada Tahun Fiskal (yang pertama boleh dimulai di tahun berapa saja)
+	NextStartYear *int `json:"next_start_year,omitempty"`
+
+	// ReopenablePeriodId Satu-satunya Periode Fiskal yang dapat dibuka kembali (CLOSED yang paling akhir), di halaman mana pun ia berada; tidak ada bila belum ada periode yang CLOSED
+	ReopenablePeriodId *openapi_types.UUID `json:"reopenable_period_id,omitempty"`
+
+	// Total Jumlah seluruh Tahun Fiskal, di semua halaman
+	Total int `json:"total"`
 }
 
 // Health defines model for Health.
@@ -333,8 +435,11 @@ type UpdateAccountRequest struct {
 
 // UpdateCompanySettingsRequest Base Currency sengaja tidak ada di sini: ia ditetapkan saat Provisioning dan tidak dapat diubah lewat aplikasi. Field yang tidak dikenal diabaikan.
 type UpdateCompanySettingsRequest struct {
-	Address   string `json:"address"`
-	LegalName string `json:"legal_name"`
+	Address string `json:"address"`
+
+	// FiscalYearStartMonth Bulan awal Tahun Fiskal; ditolak 422 bila berbeda setelah terkunci
+	FiscalYearStartMonth int    `json:"fiscal_year_start_month"`
+	LegalName            string `json:"legal_name"`
 
 	// Nitku NITKU 22 digit; kosong atau tidak dikirim berarti tidak diisi
 	Nitku *string `json:"nitku,omitempty"`
@@ -361,11 +466,17 @@ type UserRef struct {
 	Id    openapi_types.UUID `json:"id"`
 }
 
+// FiscalPeriodId defines model for FiscalPeriodId.
+type FiscalPeriodId = openapi_types.UUID
+
 // Page defines model for Page.
 type Page = int
 
 // PageSize defines model for PageSize.
 type PageSize = int
+
+// FiscalPeriodConflict Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
+type FiscalPeriodConflict = Problem
 
 // InvalidRequest Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
 type InvalidRequest = Problem
@@ -397,6 +508,15 @@ type ListCostCentersParams struct {
 	IsActive *bool `form:"is_active,omitempty" json:"is_active,omitempty"`
 }
 
+// ListFiscalYearsParams defines parameters for ListFiscalYears.
+type ListFiscalYearsParams struct {
+	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
+	Page *Page `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+}
+
 // CreateAccountJSONRequestBody defines body for CreateAccount for application/json ContentType.
 type CreateAccountJSONRequestBody = CreateAccountRequest
 
@@ -414,6 +534,15 @@ type CreateCostCenterJSONRequestBody = CreateCostCenterRequest
 
 // UpdateCostCenterJSONRequestBody defines body for UpdateCostCenter for application/json ContentType.
 type UpdateCostCenterJSONRequestBody = UpdateCostCenterRequest
+
+// CloseFiscalPeriodJSONRequestBody defines body for CloseFiscalPeriod for application/json ContentType.
+type CloseFiscalPeriodJSONRequestBody = FiscalPeriodTransitionRequest
+
+// ReopenFiscalPeriodJSONRequestBody defines body for ReopenFiscalPeriod for application/json ContentType.
+type ReopenFiscalPeriodJSONRequestBody = FiscalPeriodTransitionRequest
+
+// CreateFiscalYearJSONRequestBody defines body for CreateFiscalYear for application/json ContentType.
+type CreateFiscalYearJSONRequestBody = CreateFiscalYearRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -447,6 +576,18 @@ type ServerInterface interface {
 	// UpdateCostCenter Mengubah nama atau status aktif Pusat Biaya, dengan optimistic locking
 	// (PUT /api/v1/cost-centers/{costCenterId})
 	UpdateCostCenter(w http.ResponseWriter, r *http.Request, costCenterId openapi_types.UUID)
+	// CloseFiscalPeriod Menutup Periode Fiskal
+	// (POST /api/v1/fiscal-periods/{fiscalPeriodId}/close)
+	CloseFiscalPeriod(w http.ResponseWriter, r *http.Request, fiscalPeriodId FiscalPeriodId)
+	// ReopenFiscalPeriod Membuka kembali Periode Fiskal
+	// (POST /api/v1/fiscal-periods/{fiscalPeriodId}/reopen)
+	ReopenFiscalPeriod(w http.ResponseWriter, r *http.Request, fiscalPeriodId FiscalPeriodId)
+	// ListFiscalYears Daftar Tahun Fiskal berhalaman, terbaru lebih dulu, masing-masing dengan 12 Periode Fiskal-nya
+	// (GET /api/v1/fiscal-years)
+	ListFiscalYears(w http.ResponseWriter, r *http.Request, params ListFiscalYearsParams)
+	// CreateFiscalYear Membuat Tahun Fiskal beserta 12 Periode Fiskal bulanan berstatus OPEN
+	// (POST /api/v1/fiscal-years)
+	CreateFiscalYear(w http.ResponseWriter, r *http.Request)
 	// GetMe Identitas User pemilik Session saat ini
 	// (GET /api/v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
@@ -515,6 +656,30 @@ func (_ Unimplemented) CreateCostCenter(w http.ResponseWriter, r *http.Request) 
 // UpdateCostCenter Mengubah nama atau status aktif Pusat Biaya, dengan optimistic locking
 // (PUT /api/v1/cost-centers/{costCenterId})
 func (_ Unimplemented) UpdateCostCenter(w http.ResponseWriter, r *http.Request, costCenterId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CloseFiscalPeriod Menutup Periode Fiskal
+// (POST /api/v1/fiscal-periods/{fiscalPeriodId}/close)
+func (_ Unimplemented) CloseFiscalPeriod(w http.ResponseWriter, r *http.Request, fiscalPeriodId FiscalPeriodId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReopenFiscalPeriod Membuka kembali Periode Fiskal
+// (POST /api/v1/fiscal-periods/{fiscalPeriodId}/reopen)
+func (_ Unimplemented) ReopenFiscalPeriod(w http.ResponseWriter, r *http.Request, fiscalPeriodId FiscalPeriodId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListFiscalYears Daftar Tahun Fiskal berhalaman, terbaru lebih dulu, masing-masing dengan 12 Periode Fiskal-nya
+// (GET /api/v1/fiscal-years)
+func (_ Unimplemented) ListFiscalYears(w http.ResponseWriter, r *http.Request, params ListFiscalYearsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateFiscalYear Membuat Tahun Fiskal beserta 12 Periode Fiskal bulanan berstatus OPEN
+// (POST /api/v1/fiscal-years)
+func (_ Unimplemented) CreateFiscalYear(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -748,6 +913,118 @@ func (siw *ServerInterfaceWrapper) UpdateCostCenter(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// CloseFiscalPeriod operation middleware
+func (siw *ServerInterfaceWrapper) CloseFiscalPeriod(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "fiscalPeriodId" -------------
+	var fiscalPeriodId FiscalPeriodId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fiscalPeriodId", chi.URLParam(r, "fiscalPeriodId"), &fiscalPeriodId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fiscalPeriodId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CloseFiscalPeriod(w, r, fiscalPeriodId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReopenFiscalPeriod operation middleware
+func (siw *ServerInterfaceWrapper) ReopenFiscalPeriod(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "fiscalPeriodId" -------------
+	var fiscalPeriodId FiscalPeriodId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fiscalPeriodId", chi.URLParam(r, "fiscalPeriodId"), &fiscalPeriodId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fiscalPeriodId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReopenFiscalPeriod(w, r, fiscalPeriodId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFiscalYears operation middleware
+func (siw *ServerInterfaceWrapper) ListFiscalYears(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListFiscalYearsParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFiscalYears(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateFiscalYear operation middleware
+func (siw *ServerInterfaceWrapper) CreateFiscalYear(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateFiscalYear(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMe operation middleware
 func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request) {
 
@@ -926,9 +1203,23 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/cost-centers/{costCenterId}", wrapper.UpdateCostCenter)
 	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/fiscal-years", wrapper.ListFiscalYears)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/fiscal-years", wrapper.CreateFiscalYear)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/fiscal-periods/{fiscalPeriodId}/close", wrapper.CloseFiscalPeriod)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/fiscal-periods/{fiscalPeriodId}/reopen", wrapper.ReopenFiscalPeriod)
+	})
 
 	return r
 }
+
+type FiscalPeriodConflictApplicationProblemPlusJSONResponse Problem
 
 type InvalidRequestApplicationProblemPlusJSONResponse Problem
 
@@ -1739,6 +2030,416 @@ func (response UpdateCostCenter422ApplicationProblemPlusJSONResponse) VisitUpdat
 	return err
 }
 
+type CloseFiscalPeriodRequestObject struct {
+	FiscalPeriodId FiscalPeriodId `json:"fiscalPeriodId"`
+	Body           *CloseFiscalPeriodJSONRequestBody
+}
+
+type CloseFiscalPeriodResponseObject interface {
+	VisitCloseFiscalPeriodResponse(w http.ResponseWriter) error
+}
+
+type CloseFiscalPeriod200JSONResponse FiscalPeriod
+
+func (response CloseFiscalPeriod200JSONResponse) VisitCloseFiscalPeriodResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseFiscalPeriod400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CloseFiscalPeriod400ApplicationProblemPlusJSONResponse) VisitCloseFiscalPeriodResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseFiscalPeriod401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response CloseFiscalPeriod401ApplicationProblemPlusJSONResponse) VisitCloseFiscalPeriodResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseFiscalPeriod403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response CloseFiscalPeriod403ApplicationProblemPlusJSONResponse) VisitCloseFiscalPeriodResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseFiscalPeriod404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CloseFiscalPeriod404ApplicationProblemPlusJSONResponse) VisitCloseFiscalPeriodResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseFiscalPeriod409ApplicationProblemPlusJSONResponse struct {
+	FiscalPeriodConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CloseFiscalPeriod409ApplicationProblemPlusJSONResponse) VisitCloseFiscalPeriodResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.FiscalPeriodConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseFiscalPeriod422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CloseFiscalPeriod422ApplicationProblemPlusJSONResponse) VisitCloseFiscalPeriodResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenFiscalPeriodRequestObject struct {
+	FiscalPeriodId FiscalPeriodId `json:"fiscalPeriodId"`
+	Body           *ReopenFiscalPeriodJSONRequestBody
+}
+
+type ReopenFiscalPeriodResponseObject interface {
+	VisitReopenFiscalPeriodResponse(w http.ResponseWriter) error
+}
+
+type ReopenFiscalPeriod200JSONResponse FiscalPeriod
+
+func (response ReopenFiscalPeriod200JSONResponse) VisitReopenFiscalPeriodResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenFiscalPeriod400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReopenFiscalPeriod400ApplicationProblemPlusJSONResponse) VisitReopenFiscalPeriodResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenFiscalPeriod401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ReopenFiscalPeriod401ApplicationProblemPlusJSONResponse) VisitReopenFiscalPeriodResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenFiscalPeriod403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ReopenFiscalPeriod403ApplicationProblemPlusJSONResponse) VisitReopenFiscalPeriodResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenFiscalPeriod404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReopenFiscalPeriod404ApplicationProblemPlusJSONResponse) VisitReopenFiscalPeriodResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenFiscalPeriod409ApplicationProblemPlusJSONResponse struct {
+	FiscalPeriodConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ReopenFiscalPeriod409ApplicationProblemPlusJSONResponse) VisitReopenFiscalPeriodResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.FiscalPeriodConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenFiscalPeriod422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ReopenFiscalPeriod422ApplicationProblemPlusJSONResponse) VisitReopenFiscalPeriodResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFiscalYearsRequestObject struct {
+	Params ListFiscalYearsParams
+}
+
+type ListFiscalYearsResponseObject interface {
+	VisitListFiscalYearsResponse(w http.ResponseWriter) error
+}
+
+type ListFiscalYears200JSONResponse FiscalYearPage
+
+func (response ListFiscalYears200JSONResponse) VisitListFiscalYearsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFiscalYears400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListFiscalYears400ApplicationProblemPlusJSONResponse) VisitListFiscalYearsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFiscalYears401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListFiscalYears401ApplicationProblemPlusJSONResponse) VisitListFiscalYearsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFiscalYears403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ListFiscalYears403ApplicationProblemPlusJSONResponse) VisitListFiscalYearsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFiscalYears422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ListFiscalYears422ApplicationProblemPlusJSONResponse) VisitListFiscalYearsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateFiscalYearRequestObject struct {
+	Body *CreateFiscalYearJSONRequestBody
+}
+
+type CreateFiscalYearResponseObject interface {
+	VisitCreateFiscalYearResponse(w http.ResponseWriter) error
+}
+
+type CreateFiscalYear201JSONResponse FiscalYear
+
+func (response CreateFiscalYear201JSONResponse) VisitCreateFiscalYearResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateFiscalYear400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateFiscalYear400ApplicationProblemPlusJSONResponse) VisitCreateFiscalYearResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateFiscalYear401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateFiscalYear401ApplicationProblemPlusJSONResponse) VisitCreateFiscalYearResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateFiscalYear403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateFiscalYear403ApplicationProblemPlusJSONResponse) VisitCreateFiscalYearResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateFiscalYear422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateFiscalYear422ApplicationProblemPlusJSONResponse) VisitCreateFiscalYearResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMeRequestObject struct {
 }
 
@@ -1843,6 +2544,18 @@ type StrictServerInterface interface {
 	// UpdateCostCenter Mengubah nama atau status aktif Pusat Biaya, dengan optimistic locking
 	// (PUT /api/v1/cost-centers/{costCenterId})
 	UpdateCostCenter(ctx context.Context, request UpdateCostCenterRequestObject) (UpdateCostCenterResponseObject, error)
+	// CloseFiscalPeriod Menutup Periode Fiskal
+	// (POST /api/v1/fiscal-periods/{fiscalPeriodId}/close)
+	CloseFiscalPeriod(ctx context.Context, request CloseFiscalPeriodRequestObject) (CloseFiscalPeriodResponseObject, error)
+	// ReopenFiscalPeriod Membuka kembali Periode Fiskal
+	// (POST /api/v1/fiscal-periods/{fiscalPeriodId}/reopen)
+	ReopenFiscalPeriod(ctx context.Context, request ReopenFiscalPeriodRequestObject) (ReopenFiscalPeriodResponseObject, error)
+	// ListFiscalYears Daftar Tahun Fiskal berhalaman, terbaru lebih dulu, masing-masing dengan 12 Periode Fiskal-nya
+	// (GET /api/v1/fiscal-years)
+	ListFiscalYears(ctx context.Context, request ListFiscalYearsRequestObject) (ListFiscalYearsResponseObject, error)
+	// CreateFiscalYear Membuat Tahun Fiskal beserta 12 Periode Fiskal bulanan berstatus OPEN
+	// (POST /api/v1/fiscal-years)
+	CreateFiscalYear(ctx context.Context, request CreateFiscalYearRequestObject) (CreateFiscalYearResponseObject, error)
 	// GetMe Identitas User pemilik Session saat ini
 	// (GET /api/v1/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
@@ -2181,6 +2894,129 @@ func (sh *strictHandler) UpdateCostCenter(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// CloseFiscalPeriod operation middleware
+func (sh *strictHandler) CloseFiscalPeriod(w http.ResponseWriter, r *http.Request, fiscalPeriodId FiscalPeriodId) {
+	var request CloseFiscalPeriodRequestObject
+
+	request.FiscalPeriodId = fiscalPeriodId
+
+	var body CloseFiscalPeriodJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CloseFiscalPeriod(ctx, request.(CloseFiscalPeriodRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CloseFiscalPeriod")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CloseFiscalPeriodResponseObject); ok {
+		if err := validResponse.VisitCloseFiscalPeriodResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReopenFiscalPeriod operation middleware
+func (sh *strictHandler) ReopenFiscalPeriod(w http.ResponseWriter, r *http.Request, fiscalPeriodId FiscalPeriodId) {
+	var request ReopenFiscalPeriodRequestObject
+
+	request.FiscalPeriodId = fiscalPeriodId
+
+	var body ReopenFiscalPeriodJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReopenFiscalPeriod(ctx, request.(ReopenFiscalPeriodRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReopenFiscalPeriod")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReopenFiscalPeriodResponseObject); ok {
+		if err := validResponse.VisitReopenFiscalPeriodResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListFiscalYears operation middleware
+func (sh *strictHandler) ListFiscalYears(w http.ResponseWriter, r *http.Request, params ListFiscalYearsParams) {
+	var request ListFiscalYearsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListFiscalYears(ctx, request.(ListFiscalYearsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListFiscalYears")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListFiscalYearsResponseObject); ok {
+		if err := validResponse.VisitListFiscalYearsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateFiscalYear operation middleware
+func (sh *strictHandler) CreateFiscalYear(w http.ResponseWriter, r *http.Request) {
+	var request CreateFiscalYearRequestObject
+
+	var body CreateFiscalYearJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateFiscalYear(ctx, request.(CreateFiscalYearRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateFiscalYear")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateFiscalYearResponseObject); ok {
+		if err := validResponse.VisitCreateFiscalYearResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetMe operation middleware
 func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 	var request GetMeRequestObject
@@ -2234,74 +3070,94 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"zfagmxmhZaJ6gTS0XzxwjGS5Wgso9vDwfwMA",
+	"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",
+	"/zsA",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

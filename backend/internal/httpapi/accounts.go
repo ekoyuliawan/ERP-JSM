@@ -91,6 +91,6 @@ func toAccount(a finance.Account) gen.Account {
 		IsProjectRequired:    a.IsProjectRequired,
 		Version:              int(a.Version),
 		UpdatedAt:            a.UpdatedAt,
-		UpdatedBy:            &gen.UserRef{Id: a.UpdatedBy.ID, Email: a.UpdatedBy.Email},
+		UpdatedBy:            toUserRef(a.UpdatedBy),
 	}
 }

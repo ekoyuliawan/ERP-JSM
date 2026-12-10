@@ -14,6 +14,8 @@ const settings: CompanySettings = {
   nitku: '0123456789012345000001',
   address: 'Jl. Industri No. 7, Bekasi',
   base_currency_code: 'IDR',
+  fiscal_year_start_month: 1,
+  fiscal_year_start_month_locked: false,
   version: 3,
   updated_at: '2026-12-01T02:00:00Z',
   updated_by: { id: admin.id, email: admin.email },

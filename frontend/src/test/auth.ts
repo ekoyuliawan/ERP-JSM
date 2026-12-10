@@ -13,6 +13,9 @@ export const admin: Me = {
     'cost_center.create',
     'cost_center.read',
     'cost_center.update',
+    'fiscal_period.create',
+    'fiscal_period.read',
+    'fiscal_period.update',
   ],
 };
 
@@ -32,6 +35,12 @@ export const costCenterReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e23',
   email: 'controller@jsm.co.id',
   permissions: ['cost_center.read'],
+};
+
+export const fiscalPeriodReader: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e24',
+  email: 'auditor.pajak@jsm.co.id',
+  permissions: ['fiscal_period.read'],
 };
 
 export const warehouseStaff: Me = {

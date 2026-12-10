@@ -1,5 +1,6 @@
 import {
   ApartmentOutlined,
+  CalendarOutlined,
   ClusterOutlined,
   DashboardOutlined,
   LogoutOutlined,
@@ -59,6 +60,13 @@ function navigationItems(me: Me): MenuItems {
       key: '/finance/cost-centers',
       icon: <ClusterOutlined aria-hidden />,
       label: <Link to="/finance/cost-centers">{messages.nav.costCenters}</Link>,
+    });
+  }
+  if (can(me, 'fiscal_period.read')) {
+    finance.push({
+      key: '/finance/fiscal-years',
+      icon: <CalendarOutlined aria-hidden />,
+      label: <Link to="/finance/fiscal-years">{messages.nav.fiscalYears}</Link>,
     });
   }
   // A group with no entry the User may open is left out altogether.

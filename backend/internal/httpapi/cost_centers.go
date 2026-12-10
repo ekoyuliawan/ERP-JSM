@@ -66,6 +66,6 @@ func toCostCenter(c core.CostCenter) gen.CostCenter {
 		IsActive:  c.IsActive,
 		Version:   int(c.Version),
 		UpdatedAt: c.UpdatedAt,
-		UpdatedBy: gen.UserRef{Id: c.UpdatedBy.ID, Email: c.UpdatedBy.Email},
+		UpdatedBy: *toUserRef(c.UpdatedBy),
 	}
 }

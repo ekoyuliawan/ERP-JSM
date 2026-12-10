@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 type Service interface {
@@ -26,6 +27,10 @@ type Service interface {
 	// UpdateCompanySettings applies change on behalf of the User by, provided change.Version
 	// is still the current version; otherwise it fails with ErrCompanySettingsVersionConflict.
 	UpdateCompanySettings(ctx context.Context, by uuid.UUID, change CompanySettingsChange) (CompanySettings, error)
+	// LockFiscalYearStart returns the first month of every Fiscal Year and fixes it for good
+	// (ADR 0008). finance calls it in the transaction that creates a Fiscal Year, so the
+	// month cannot change under that year nor after it.
+	LockFiscalYearStart(ctx context.Context, tx pgx.Tx) (time.Month, error)
 	// UserRefs resolves User ids to references, e.g. for another module showing who last
 	// changed its records. Ids of no User are absent from the result.
 	UserRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]UserRef, error)
@@ -45,7 +50,9 @@ type CompanySettingsChange struct {
 	NPWP      string
 	NITKU     string
 	Address   string
-	Version   int
+	// FiscalYearStartMonth may only differ from the current month until it is locked.
+	FiscalYearStartMonth time.Month
+	Version              int
 }
 
 // Permission is a code from the fixed catalog the application defines (ADR 0002); the
@@ -79,11 +86,14 @@ type UserRef struct {
 }
 
 type CompanySettings struct {
-	LegalName        string
-	NPWP             string
-	NITKU            *string
-	Address          string
-	BaseCurrencyCode string
+	LegalName            string
+	NPWP                 string
+	NITKU                *string
+	Address              string
+	BaseCurrencyCode     string
+	FiscalYearStartMonth time.Month
+	// FiscalYearStartMonthLocked is set once the first Fiscal Period exists (ADR 0008).
+	FiscalYearStartMonthLocked bool
 	// Version is the optimistic-locking token a change must send back.
 	Version   int32
 	UpdatedAt time.Time

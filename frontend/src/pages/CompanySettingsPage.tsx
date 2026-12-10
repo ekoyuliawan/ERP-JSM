@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, Button, Card, Flex, Form, Input, Spin, Typography, theme } from 'antd';
-import { useForm } from 'react-hook-form';
+import { Alert, Button, Card, Flex, Form, Input, Select, Spin, Typography, theme } from 'antd';
+import { type Control, Controller, useForm } from 'react-hook-form';
 
 import { Forbidden } from '../components/Forbidden';
 import { TextField } from '../components/TextField';
@@ -21,6 +21,7 @@ import {
   toFormValues,
 } from '../lib/companySettingsForm';
 import { messages } from '../lib/messages';
+import { monthOptions } from '../lib/months';
 import { can } from '../lib/permissions';
 
 const text = messages.companySettings;
@@ -169,6 +170,10 @@ function CompanySettingsForm({ settings, editable, saving, onSave }: CompanySett
       >
         <Input id="company-base-currency" value={settings.base_currency_code} readOnly disabled />
       </Form.Item>
+      <FiscalYearStartMonthField
+        control={control}
+        locked={settings.fiscal_year_start_month_locked}
+      />
       {editable && (
         <Form.Item>
           <Button type="primary" htmlType="submit" loading={saving}>
@@ -177,5 +182,48 @@ function CompanySettingsForm({ settings, editable, saving, onSave }: CompanySett
         </Form.Item>
       )}
     </Form>
+  );
+}
+
+interface FiscalYearStartMonthFieldProps {
+  control: Control<CompanySettingsFormValues>;
+  /** Once a Fiscal Period exists the month is shown but cannot change (ADR 0008). */
+  locked: boolean;
+}
+
+function FiscalYearStartMonthField({ control, locked }: FiscalYearStartMonthFieldProps) {
+  const id = 'company-fiscal-year-start-month';
+  const hintId = `${id}-hint`;
+  const helpId = `${id}-help`;
+  return (
+    <Controller
+      name="fiscal_year_start_month"
+      control={control}
+      render={({ field, fieldState }) => {
+        const help = fieldState.error?.message;
+        const describedBy = [locked ? hintId : '', help === undefined ? '' : helpId]
+          .filter((part) => part !== '')
+          .join(' ');
+        return (
+          <Form.Item
+            label={text.fiscalYearStartMonthLabel}
+            htmlFor={id}
+            validateStatus={help === undefined ? '' : 'error'}
+            help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
+            extra={locked ? <span id={hintId}>{text.fiscalYearStartMonthLocked}</span> : undefined}
+          >
+            <Select
+              id={id}
+              value={field.value}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+              options={monthOptions}
+              {...(locked ? { disabled: true } : {})}
+              aria-describedby={describedBy === '' ? undefined : describedBy}
+            />
+          </Form.Item>
+        );
+      }}
+    />
   );
 }

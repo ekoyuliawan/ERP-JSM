@@ -52,22 +52,25 @@ func (q *Queries) DeactivateUser(ctx context.Context, id uuid.UUID) (int64, erro
 }
 
 const getCompanySettings = `-- name: GetCompanySettings :one
-SELECT cs.legal_name, cs.npwp, cs.nitku, cs.address, cs.base_currency_code, cs.version, cs.updated_at,
+SELECT cs.legal_name, cs.npwp, cs.nitku, cs.address, cs.base_currency_code,
+       cs.fiscal_year_start_month, cs.fiscal_year_start_month_locked, cs.version, cs.updated_at,
        u.id AS updated_by_id, u.email AS updated_by_email
 FROM core_company_settings cs
 LEFT JOIN core_users u ON u.id = cs.updated_by_user_id
 `
 
 type GetCompanySettingsRow struct {
-	LegalName        string
-	Npwp             string
-	Nitku            *string
-	Address          string
-	BaseCurrencyCode string
-	Version          int32
-	UpdatedAt        time.Time
-	UpdatedByID      *uuid.UUID
-	UpdatedByEmail   *string
+	LegalName                  string
+	Npwp                       string
+	Nitku                      *string
+	Address                    string
+	BaseCurrencyCode           string
+	FiscalYearStartMonth       int16
+	FiscalYearStartMonthLocked bool
+	Version                    int32
+	UpdatedAt                  time.Time
+	UpdatedByID                *uuid.UUID
+	UpdatedByEmail             *string
 }
 
 func (q *Queries) GetCompanySettings(ctx context.Context) (GetCompanySettingsRow, error) {
@@ -79,6 +82,8 @@ func (q *Queries) GetCompanySettings(ctx context.Context) (GetCompanySettingsRow
 		&i.Nitku,
 		&i.Address,
 		&i.BaseCurrencyCode,
+		&i.FiscalYearStartMonth,
+		&i.FiscalYearStartMonthLocked,
 		&i.Version,
 		&i.UpdatedAt,
 		&i.UpdatedByID,
@@ -350,6 +355,25 @@ func (q *Queries) ListUserRefs(ctx context.Context, ids []uuid.UUID) ([]ListUser
 	return items, nil
 }
 
+const lockCompanySettings = `-- name: LockCompanySettings :one
+SELECT version, fiscal_year_start_month, fiscal_year_start_month_locked
+FROM core_company_settings
+FOR UPDATE
+`
+
+type LockCompanySettingsRow struct {
+	Version                    int32
+	FiscalYearStartMonth       int16
+	FiscalYearStartMonthLocked bool
+}
+
+func (q *Queries) LockCompanySettings(ctx context.Context) (LockCompanySettingsRow, error) {
+	row := q.db.QueryRow(ctx, lockCompanySettings)
+	var i LockCompanySettingsRow
+	err := row.Scan(&i.Version, &i.FiscalYearStartMonth, &i.FiscalYearStartMonthLocked)
+	return i, err
+}
+
 const lockCostCenter = `-- name: LockCostCenter :one
 SELECT version
 FROM core_cost_centers
@@ -362,6 +386,20 @@ func (q *Queries) LockCostCenter(ctx context.Context, id uuid.UUID) (int32, erro
 	var version int32
 	err := row.Scan(&version)
 	return version, err
+}
+
+const lockFiscalYearStartMonth = `-- name: LockFiscalYearStartMonth :one
+UPDATE core_company_settings SET fiscal_year_start_month_locked = true
+RETURNING fiscal_year_start_month
+`
+
+// Updating the row also locks it until the caller's transaction ends, so the month cannot
+// change while a Fiscal Year is being created from it.
+func (q *Queries) LockFiscalYearStartMonth(ctx context.Context) (int16, error) {
+	row := q.db.QueryRow(ctx, lockFiscalYearStartMonth)
+	var fiscal_year_start_month int16
+	err := row.Scan(&fiscal_year_start_month)
+	return fiscal_year_start_month, err
 }
 
 const lockUserForLogin = `-- name: LockUserForLogin :one
@@ -492,20 +530,22 @@ UPDATE core_company_settings SET
     npwp               = $2,
     nitku              = $3,
     address            = $4,
+    fiscal_year_start_month = $5,
     version            = version + 1,
-    updated_at         = $5,
-    updated_by_user_id = $6
-WHERE version = $7
+    updated_at         = $6,
+    updated_by_user_id = $7
+WHERE version = $8
 `
 
 type UpdateCompanySettingsParams struct {
-	LegalName       string
-	Npwp            string
-	Nitku           *string
-	Address         string
-	UpdatedAt       time.Time
-	UpdatedByUserID *uuid.UUID
-	Version         int32
+	LegalName            string
+	Npwp                 string
+	Nitku                *string
+	Address              string
+	FiscalYearStartMonth int16
+	UpdatedAt            time.Time
+	UpdatedByUserID      *uuid.UUID
+	Version              int32
 }
 
 // Optimistic locking: the row only changes when the caller saw the current version.
@@ -515,6 +555,7 @@ func (q *Queries) UpdateCompanySettings(ctx context.Context, arg UpdateCompanySe
 		arg.Npwp,
 		arg.Nitku,
 		arg.Address,
+		arg.FiscalYearStartMonth,
 		arg.UpdatedAt,
 		arg.UpdatedByUserID,
 		arg.Version,

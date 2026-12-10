@@ -1,4 +1,4 @@
-import type { FieldError } from './client';
+import type { ErrorCode, FieldError } from './client';
 
 /** The server refused the request: the User's Permissions changed after /me was loaded. */
 export class PermissionDeniedError extends Error {
@@ -13,6 +13,14 @@ export class VersionConflictError extends Error {
   constructor() {
     super('Data sudah diubah orang lain');
     this.name = 'VersionConflictError';
+  }
+}
+
+/** A Fiscal Period close or reopen broke the order periods are closed in. */
+export class FiscalPeriodOutOfOrderError extends Error {
+  constructor() {
+    super('Urutan tutup/buka Periode Fiskal dilanggar');
+    this.name = 'FiscalPeriodOutOfOrderError';
   }
 }
 
@@ -32,14 +40,16 @@ export class ServerValidationError extends Error {
  */
 export function failureOf(
   response: Response,
-  problem: { errors?: FieldError[] } | undefined,
+  problem: { code?: ErrorCode; errors?: FieldError[] } | undefined,
   subject: string,
 ): Error {
   switch (response.status) {
     case 403:
       return new PermissionDeniedError();
     case 409:
-      return new VersionConflictError();
+      return problem?.code === 'FISCAL_PERIOD_OUT_OF_ORDER'
+        ? new FiscalPeriodOutOfOrderError()
+        : new VersionConflictError();
     case 422:
       return new ServerValidationError(problem?.errors ?? []);
     default:

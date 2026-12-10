@@ -1,0 +1,303 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import type { FiscalPeriod, FiscalYear, FiscalYearPage } from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { admin, fiscalPeriodReader, signedInAs, warehouseStaff } from '../test/auth';
+import { renderApp } from '../test/renderApp';
+import { http, server } from '../test/server';
+
+const text = messages.fiscalPeriods;
+
+function pad(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+/** A calendar Fiscal Year whose first `closed` periods are CLOSED. */
+function calendarYear(year: number, closed: number): FiscalYear {
+  const periods: FiscalPeriod[] = Array.from({ length: 12 }, (_, i) => {
+    const month = i + 1;
+    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const isClosed = i < closed;
+    return {
+      id: `0190f1d2-0000-7000-8000-${String(year)}${pad(month)}000000`,
+      start_date: `${String(year)}-${pad(month)}-01`,
+      end_date: `${String(year)}-${pad(month)}-${pad(lastDay)}`,
+      status: isClosed ? 'CLOSED' : 'OPEN',
+      version: isClosed ? 2 : 1,
+      ...(isClosed
+        ? {
+            closed_at: `${String(year)}-${pad(month)}-28T03:00:00Z`,
+            closed_by: { id: admin.id, email: admin.email },
+          }
+        : {}),
+    };
+  });
+  return {
+    id: `0190f1d2-0000-7000-8000-${String(year)}00000000`,
+    name: `TF ${String(year)}`,
+    start_date: `${String(year)}-01-01`,
+    end_date: `${String(year)}-12-31`,
+    periods,
+  };
+}
+
+/** The period of `year` in its `month` (1-12), failing the test if there is none. */
+function periodIn(year: FiscalYear, month: number): FiscalPeriod {
+  const period = year.periods[month - 1];
+  if (period === undefined) {
+    throw new Error(`no period ${String(month)} in ${year.name}`);
+  }
+  return period;
+}
+
+const tf2025 = calendarYear(2025, 12);
+const tf2026 = calendarYear(2026, 2);
+
+/** TF 2026 and TF 2025 on one page: January 2025 to February 2026 are closed. */
+const bothYears: FiscalYearPage = {
+  items: [tf2026, tf2025],
+  total: 2,
+  closable_period_id: periodIn(tf2026, 3).id,
+  reopenable_period_id: periodIn(tf2026, 2).id,
+  next_start_year: 2027,
+};
+
+/** Serves a list and records the query string of every list request. */
+function serveYears(page: FiscalYearPage) {
+  const queries: URLSearchParams[] = [];
+  const handler = http.get('/api/v1/fiscal-years', ({ request, response }) => {
+    queries.push(new URL(request.url).searchParams);
+    return response(200).json(page);
+  });
+  return { handler, queries };
+}
+
+async function openFiscalYearsAs(me = admin, path = '/finance/fiscal-years', page = bothYears) {
+  const list = serveYears(page);
+  server.use(signedInAs(me), list.handler);
+  const user = userEvent.setup();
+  renderApp(path);
+  await screen.findByRole('heading', { name: text.title });
+  return { user, queries: list.queries };
+}
+
+function row(period: string): HTMLElement {
+  const tr = screen.getByText(period, { selector: 'td' }).closest('tr');
+  if (tr === null) {
+    throw new Error(`no row for ${period}`);
+  }
+  return tr;
+}
+
+function lastQuery(queries: URLSearchParams[]): Record<string, string> {
+  const last = queries.at(-1);
+  if (last === undefined) {
+    throw new Error('no list request');
+  }
+  return Object.fromEntries(last.entries());
+}
+
+const outOfOrder = {
+  type: 'about:blank',
+  title: 'Conflict',
+  status: 409,
+  code: 'FISCAL_PERIOD_OUT_OF_ORDER',
+} as const;
+
+describe('Tahun Fiskal & Periode Fiskal', () => {
+  it('menampilkan Tahun Fiskal terbaru lebih dulu dengan status dan riwayat tiap Periode Fiskal', async () => {
+    const { queries } = await openFiscalYearsAs();
+
+    expect(screen.getByRole('link', { name: messages.nav.fiscalYears })).toBeInTheDocument();
+    const years = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(years).toEqual(['TF 2026', 'TF 2025']);
+    expect(within(row('Januari 2026')).getByText(text.closed)).toBeInTheDocument();
+    expect(within(row('Januari 2026')).getByText(/oleh admin@jsm\.co\.id/)).toBeInTheDocument();
+    expect(within(row('Maret 2026')).getByText(text.open)).toBeInTheDocument();
+    expect(lastQuery(queries)).toEqual({ page: '1', page_size: '10' });
+  });
+
+  it('tidak tampil bagi User tanpa fiscal_period.read, dan rutenya menampilkan 403', async () => {
+    server.use(signedInAs(warehouseStaff));
+    renderApp('/finance/fiscal-years');
+
+    expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: messages.nav.fiscalYears })).not.toBeInTheDocument();
+  });
+
+  it('hanya menampilkan tombol buat, tutup, dan buka kembali kepada pemegang Permission-nya', async () => {
+    await openFiscalYearsAs(fiscalPeriodReader);
+
+    expect(within(row('Maret 2026')).getByText(text.open)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.create })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.close })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.reopen })).not.toBeInTheDocument();
+  });
+
+  it('menawarkan tutup hanya untuk periode Terbuka paling awal dan buka kembali hanya untuk yang terakhir ditutup', async () => {
+    await openFiscalYearsAs();
+
+    expect(screen.getAllByRole('button', { name: text.close })).toHaveLength(1);
+    expect(within(row('Maret 2026')).getByRole('button', { name: text.close })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: text.reopen })).toHaveLength(1);
+    expect(
+      within(row('Februari 2026')).getByRole('button', { name: text.reopen }),
+    ).toBeInTheDocument();
+  });
+
+  it('menutup periode dengan version-nya setelah dikonfirmasi, lalu memuat ulang daftar', async () => {
+    let sent: unknown;
+    const march = periodIn(tf2026, 3);
+    server.use(
+      http.post(
+        '/api/v1/fiscal-periods/{fiscalPeriodId}/close',
+        async ({ params, request, response }) => {
+          sent = { id: params.fiscalPeriodId, body: await request.json() };
+          return response(200).json({ ...march, status: 'CLOSED', version: 2 });
+        },
+      ),
+    );
+    const { user, queries } = await openFiscalYearsAs();
+    const before = queries.length;
+
+    await user.click(within(row('Maret 2026')).getByRole('button', { name: text.close }));
+    await user.click(await screen.findByRole('button', { name: text.confirmClose }));
+
+    expect(await screen.findByText(text.closedDone('Maret 2026'))).toBeInTheDocument();
+    expect(sent).toEqual({ id: march.id, body: { version: 1 } });
+    await waitFor(() => {
+      expect(queries.length).toBeGreaterThan(before);
+    });
+  });
+
+  it('membuka kembali periode terakhir yang ditutup dengan version-nya', async () => {
+    let sent: unknown;
+    const february = periodIn(tf2026, 2);
+    server.use(
+      http.post(
+        '/api/v1/fiscal-periods/{fiscalPeriodId}/reopen',
+        async ({ params, request, response }) => {
+          sent = { id: params.fiscalPeriodId, body: await request.json() };
+          return response(200).json({ ...february, status: 'OPEN', version: 3 });
+        },
+      ),
+    );
+    const { user } = await openFiscalYearsAs();
+
+    await user.click(within(row('Februari 2026')).getByRole('button', { name: text.reopen }));
+    await user.click(await screen.findByRole('button', { name: text.confirmReopen }));
+
+    expect(await screen.findByText(text.reopenedDone('Februari 2026'))).toBeInTheDocument();
+    expect(sent).toEqual({ id: february.id, body: { version: 2 } });
+  });
+
+  it('menjelaskan penolakan urutan tutup dan konflik version dari server', async () => {
+    server.use(
+      http.post('/api/v1/fiscal-periods/{fiscalPeriodId}/close', ({ response }) =>
+        response(409).json(outOfOrder),
+      ),
+      http.post('/api/v1/fiscal-periods/{fiscalPeriodId}/reopen', ({ response }) =>
+        response(409).json({ ...outOfOrder, code: 'VERSION_CONFLICT' }),
+      ),
+    );
+    const { user } = await openFiscalYearsAs();
+
+    await user.click(within(row('Maret 2026')).getByRole('button', { name: text.close }));
+    await user.click(await screen.findByRole('button', { name: text.confirmClose }));
+    expect(await screen.findByText(text.closeOutOfOrder)).toBeInTheDocument();
+
+    await user.click(within(row('Februari 2026')).getByRole('button', { name: text.reopen }));
+    await user.click(await screen.findByRole('button', { name: text.confirmReopen }));
+    expect(await screen.findByText(text.conflict)).toBeInTheDocument();
+  });
+
+  it('mengikuti server untuk periode yang dapat diubah dan tahun mulai berikutnya, di halaman mana pun', async () => {
+    // Page 2 holds only TF 2025, all closed; what may change and the newest year are on page 1.
+    await openFiscalYearsAs(admin, '/finance/fiscal-years?page=2', {
+      ...bothYears,
+      items: [tf2025],
+      total: 11,
+    });
+
+    expect(screen.queryByRole('button', { name: text.close })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.reopen })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: text.create }));
+    const dialog = await screen.findByRole('dialog', { name: text.createTitle });
+    expect(within(dialog).getByLabelText(text.startYearLabel)).toHaveValue('2027');
+  });
+
+  it('membuat Tahun Fiskal yang menyambung tahun terakhir', async () => {
+    let sent: unknown;
+    server.use(
+      http.post('/api/v1/fiscal-years', async ({ request, response }) => {
+        sent = await request.json();
+        return response(201).json(calendarYear(2027, 0));
+      }),
+    );
+    const { user } = await openFiscalYearsAs();
+
+    await user.click(screen.getByRole('button', { name: text.create }));
+    const dialog = await screen.findByRole('dialog', { name: text.createTitle });
+    expect(within(dialog).getByLabelText(text.startYearLabel)).toHaveValue('2027');
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.created('TF 2027'))).toBeInTheDocument();
+    expect(sent).toEqual({ start_year: 2027 });
+  });
+
+  it('menampilkan penolakan tahun mulai dari server di field-nya', async () => {
+    server.use(
+      http.post('/api/v1/fiscal-years', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          errors: [{ field: 'start_year', message: 'harus 2027 agar menyambung TF 2026' }],
+        }),
+      ),
+    );
+    const { user } = await openFiscalYearsAs();
+
+    await user.click(screen.getByRole('button', { name: text.create }));
+    const dialog = await screen.findByRole('dialog', { name: text.createTitle });
+    const startYear = within(dialog).getByLabelText(text.startYearLabel);
+    await user.clear(startYear);
+    await user.type(startYear, '2030');
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    await waitFor(() => {
+      expect(within(dialog).getByLabelText(text.startYearLabel)).toHaveAccessibleDescription(
+        'harus 2027 agar menyambung TF 2026',
+      );
+    });
+  });
+
+  it('menyimpan halaman di URL', async () => {
+    const { user, queries } = await openFiscalYearsAs(admin, '/finance/fiscal-years', {
+      items: [tf2026],
+      total: 25,
+    });
+
+    await user.click(within(screen.getByTitle('2')).getByRole('button'));
+    await waitFor(() => {
+      expect(lastQuery(queries)).toEqual({ page: '2', page_size: '10' });
+    });
+    expect(new URLSearchParams(window.location.search).get('page')).toBe('2');
+  });
+
+  it('membuka halaman dari URL', async () => {
+    const opened = await openFiscalYearsAs(admin, '/finance/fiscal-years?page=3', {
+      items: [tf2026],
+      total: 25,
+    });
+    expect(lastQuery(opened.queries)).toEqual({ page: '3', page_size: '10' });
+  });
+
+  it('halaman tidak valid di URL jatuh ke halaman 1', async () => {
+    const { queries } = await openFiscalYearsAs(admin, '/finance/fiscal-years?page=abc');
+    expect(lastQuery(queries)).toEqual({ page: '1', page_size: '10' });
+  });
+});

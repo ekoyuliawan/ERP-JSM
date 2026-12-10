@@ -9,20 +9,22 @@ import (
 )
 
 type companySettingsUpdate struct {
-	LegalName string `json:"legal_name"`
-	NPWP      string `json:"npwp"`
-	NITKU     string `json:"nitku,omitempty"`
-	Address   string `json:"address"`
-	Version   int    `json:"version"`
+	LegalName            string `json:"legal_name"`
+	NPWP                 string `json:"npwp"`
+	NITKU                string `json:"nitku,omitempty"`
+	Address              string `json:"address"`
+	FiscalYearStartMonth int    `json:"fiscal_year_start_month"`
+	Version              int    `json:"version"`
 }
 
 func validUpdate(version int) companySettingsUpdate {
 	return companySettingsUpdate{
-		LegalName: "PT Jaya Sentosa Makmur Tbk",
-		NPWP:      "0987654321098765",
-		NITKU:     "0987654321098765000002",
-		Address:   "Jl. Industri No. 7, Bekasi",
-		Version:   version,
+		LegalName:            "PT Jaya Sentosa Makmur Tbk",
+		NPWP:                 "0987654321098765",
+		NITKU:                "0987654321098765000002",
+		Address:              "Jl. Industri No. 7, Bekasi",
+		FiscalYearStartMonth: 1,
+		Version:              version,
 	}
 }
 
@@ -92,7 +94,7 @@ func TestUpdatingWithAStaleVersionIsAConflictAndChangesNothing(t *testing.T) {
 func TestInvalidInputIsRejectedWithAnErrorPerField(t *testing.T) {
 	srv := newServer(t, provisionedInstance(t))
 	cookie := login(t, srv.URL)
-	invalid := companySettingsUpdate{LegalName: "  ", NPWP: "01.234.567", NITKU: "123", Address: "Bekasi", Version: 1}
+	invalid := companySettingsUpdate{LegalName: "  ", NPWP: "01.234.567", NITKU: "123", Address: "Bekasi", FiscalYearStartMonth: 13, Version: 1}
 
 	res := call(t, http.MethodPut, srv.URL+"/api/v1/company-settings", invalid, cookie)
 
@@ -116,7 +118,7 @@ func TestInvalidInputIsRejectedWithAnErrorPerField(t *testing.T) {
 		fields = append(fields, e.Field)
 	}
 	slices.Sort(fields)
-	if want := []string{"legal_name", "nitku", "npwp"}; !slices.Equal(fields, want) {
+	if want := []string{"fiscal_year_start_month", "legal_name", "nitku", "npwp"}; !slices.Equal(fields, want) {
 		t.Errorf("fields = %v, want %v", fields, want)
 	}
 	if readSettings(t, srv.URL, cookie).Version != 1 {
@@ -142,7 +144,7 @@ func TestBaseCurrencyCannotBeChangedThroughTheAPI(t *testing.T) {
 	cookie := login(t, srv.URL)
 	body := map[string]any{
 		"legal_name": "PT Jaya Sentosa Makmur", "npwp": "0123456789012345", "address": "",
-		"version": 1, "base_currency_code": "USD",
+		"fiscal_year_start_month": 1, "version": 1, "base_currency_code": "USD",
 	}
 
 	res := call(t, http.MethodPut, srv.URL+"/api/v1/company-settings", body, cookie)

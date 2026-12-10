@@ -3,3 +3,22 @@
 //   sqlc v1.31.1
 
 package store
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
+
+type FinFiscalPeriod struct {
+	ID               uuid.UUID
+	FiscalYearID     uuid.UUID
+	StartDate        time.Time
+	EndDate          time.Time
+	Status           string
+	Version          int32
+	ClosedAt         *time.Time
+	ClosedByUserID   *uuid.UUID
+	ReopenedAt       *time.Time
+	ReopenedByUserID *uuid.UUID
+}

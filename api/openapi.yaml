@@ -301,8 +301,135 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/fiscal-years:
+    get:
+      operationId: listFiscalYears
+      summary: Daftar Tahun Fiskal berhalaman, terbaru lebih dulu, masing-masing dengan 12 Periode Fiskal-nya
+      x-required-permission: fiscal_period.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Satu halaman Tahun Fiskal beserta jumlah seluruhnya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FiscalYearPage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createFiscalYear
+      summary: Membuat Tahun Fiskal beserta 12 Periode Fiskal bulanan berstatus OPEN
+      description: >
+        Tahun Fiskal dimulai pada bulan awal di Company Settings, yang sejak itu terkunci.
+        Tahun Fiskal pertama boleh dimulai di tahun berapa saja; berikutnya harus tepat
+        menyambung Tahun Fiskal terakhir. Tahun Fiskal tidak pernah dihapus.
+      x-required-permission: fiscal_period.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFiscalYearRequest"
+      responses:
+        "201":
+          description: Tahun Fiskal yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FiscalYear"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/fiscal-periods/{fiscalPeriodId}/close:
+    post:
+      operationId: closeFiscalPeriod
+      summary: Menutup Periode Fiskal
+      description: >
+        Hanya bila semua Periode Fiskal sebelumnya sudah CLOSED; bila belum, 409 `FISCAL_PERIOD_OUT_OF_ORDER`.
+      x-required-permission: fiscal_period.update
+      parameters:
+        - $ref: "#/components/parameters/FiscalPeriodId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FiscalPeriodTransitionRequest"
+      responses:
+        "200":
+          description: Periode Fiskal setelah statusnya berubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FiscalPeriod"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/FiscalPeriodConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/fiscal-periods/{fiscalPeriodId}/reopen:
+    post:
+      operationId: reopenFiscalPeriod
+      summary: Membuka kembali Periode Fiskal
+      description: >
+        Hanya untuk Periode Fiskal CLOSED yang paling akhir; selain itu 409 `FISCAL_PERIOD_OUT_OF_ORDER`.
+      x-required-permission: fiscal_period.update
+      parameters:
+        - $ref: "#/components/parameters/FiscalPeriodId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FiscalPeriodTransitionRequest"
+      responses:
+        "200":
+          description: Periode Fiskal setelah statusnya berubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FiscalPeriod"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/FiscalPeriodConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
 components:
   parameters:
+    FiscalPeriodId:
+      name: fiscalPeriodId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     Page:
       name: page
       in: query
@@ -337,6 +464,9 @@ components:
         - cost_center.create
         - cost_center.read
         - cost_center.update
+        - fiscal_period.create
+        - fiscal_period.read
+        - fiscal_period.update
       x-enum-varnames:
         - PermissionCompanySettingsRead
         - PermissionCompanySettingsUpdate
@@ -346,6 +476,9 @@ components:
         - PermissionCostCenterCreate
         - PermissionCostCenterRead
         - PermissionCostCenterUpdate
+        - PermissionFiscalPeriodCreate
+        - PermissionFiscalPeriodRead
+        - PermissionFiscalPeriodUpdate
     AccountType:
       description: >
         Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
@@ -540,6 +673,112 @@ components:
         version:
           description: "`version` dari Pusat Biaya yang sedang diubah"
           type: integer
+    FiscalPeriodStatus:
+      description: OPEN menerima posting; CLOSED menolak segala posting dan void.
+      type: string
+      enum: [OPEN, CLOSED]
+      x-enum-varnames:
+        - FiscalPeriodStatusOpen
+        - FiscalPeriodStatusClosed
+    FiscalPeriod:
+      type: object
+      additionalProperties: false
+      required: [id, start_date, end_date, status, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        start_date:
+          type: string
+          format: date
+        end_date:
+          description: Hari terakhir bulan Periode Fiskal ini
+          type: string
+          format: date
+        status:
+          $ref: "#/components/schemas/FiscalPeriodStatus"
+        version:
+          description: Penanda optimistic locking; wajib dikirim kembali saat menutup atau membuka kembali
+          type: integer
+        closed_at:
+          description: Kapan terakhir ditutup; tidak ada bila belum pernah
+          type: string
+          format: date-time
+        closed_by:
+          $ref: "#/components/schemas/UserRef"
+        reopened_at:
+          description: Kapan terakhir dibuka kembali; tidak ada bila belum pernah
+          type: string
+          format: date-time
+        reopened_by:
+          $ref: "#/components/schemas/UserRef"
+    FiscalYear:
+      type: object
+      additionalProperties: false
+      required: [id, name, start_date, end_date, periods]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          description: '"TF 2026" bila dimulai Januari, "TF 2026/2027" bila non-kalender'
+          type: string
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        periods:
+          description: 12 Periode Fiskal bulanan, berurutan dari yang paling awal
+          type: array
+          items:
+            $ref: "#/components/schemas/FiscalPeriod"
+    FiscalYearPage:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FiscalYear"
+        total:
+          description: Jumlah seluruh Tahun Fiskal, di semua halaman
+          type: integer
+        closable_period_id:
+          description: >
+            Satu-satunya Periode Fiskal yang dapat ditutup (OPEN yang paling awal), di halaman
+            mana pun ia berada; tidak ada bila semua periode sudah CLOSED
+          type: string
+          format: uuid
+        reopenable_period_id:
+          description: >
+            Satu-satunya Periode Fiskal yang dapat dibuka kembali (CLOSED yang paling akhir),
+            di halaman mana pun ia berada; tidak ada bila belum ada periode yang CLOSED
+          type: string
+          format: uuid
+        next_start_year:
+          description: >
+            Tahun mulai yang menyambung Tahun Fiskal terakhir; tidak ada bila belum ada
+            Tahun Fiskal (yang pertama boleh dimulai di tahun berapa saja)
+          type: integer
+    CreateFiscalYearRequest:
+      type: object
+      required: [start_year]
+      properties:
+        start_year:
+          description: Tahun kalender bulan pertama Tahun Fiskal
+          type: integer
+          minimum: 1900
+          maximum: 9998
+    FiscalPeriodTransitionRequest:
+      type: object
+      required: [version]
+      properties:
+        version:
+          description: "`version` dari Periode Fiskal yang sedang ditutup atau dibuka kembali"
+          type: integer
     UserRef:
       type: object
       additionalProperties: false
@@ -553,7 +792,15 @@ components:
     CompanySettings:
       type: object
       additionalProperties: false
-      required: [legal_name, npwp, address, base_currency_code, version, updated_at]
+      required:
+        - legal_name
+        - npwp
+        - address
+        - base_currency_code
+        - fiscal_year_start_month
+        - fiscal_year_start_month_locked
+        - version
+        - updated_at
       properties:
         legal_name:
           type: string
@@ -568,6 +815,14 @@ components:
         base_currency_code:
           description: Ditetapkan saat Provisioning dan tidak pernah dapat diubah lewat aplikasi
           type: string
+        fiscal_year_start_month:
+          description: Bulan awal Tahun Fiskal, 1 (Januari) sampai 12 (Desember)
+          type: integer
+          minimum: 1
+          maximum: 12
+        fiscal_year_start_month_locked:
+          description: Benar sejak Periode Fiskal pertama dibuat; bulan awal tidak dapat diubah lagi
+          type: boolean
         version:
           description: Penanda optimistic locking; wajib dikirim kembali saat mengubah
           type: integer
@@ -581,7 +836,7 @@ components:
         Base Currency sengaja tidak ada di sini: ia ditetapkan saat Provisioning dan tidak
         dapat diubah lewat aplikasi. Field yang tidak dikenal diabaikan.
       type: object
-      required: [legal_name, npwp, address, version]
+      required: [legal_name, npwp, address, fiscal_year_start_month, version]
       properties:
         legal_name:
           type: string
@@ -593,6 +848,11 @@ components:
           type: string
         address:
           type: string
+        fiscal_year_start_month:
+          description: Bulan awal Tahun Fiskal; ditolak 422 bila berbeda setelah terkunci
+          type: integer
+          minimum: 1
+          maximum: 12
         version:
           description: "`version` dari Company Settings yang sedang diubah"
           type: integer
@@ -668,6 +928,7 @@ components:
         - ORIGIN_REJECTED
         - COMPANY_SETTINGS_VERSION_CONFLICT
         - VERSION_CONFLICT
+        - FISCAL_PERIOD_OUT_OF_ORDER
       x-enum-varnames:
         - ErrorCodeInvalidRequest
         - ErrorCodeValidationFailed
@@ -679,6 +940,7 @@ components:
         - ErrorCodeOriginRejected
         - ErrorCodeCompanySettingsVersionConflict
         - ErrorCodeVersionConflict
+        - ErrorCodeFiscalPeriodOutOfOrder
     FieldError:
       type: object
       additionalProperties: false
@@ -721,6 +983,14 @@ components:
             $ref: "#/components/schemas/Problem"
     VersionConflict:
       description: "`VERSION_CONFLICT`: `version` sudah basi, data telah diubah orang lain"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    FiscalPeriodConflict:
+      description: >
+        `VERSION_CONFLICT`: `version` sudah basi. `FISCAL_PERIOD_OUT_OF_ORDER`: urutan
+        tutup/buka dilanggar (periode sebelumnya masih OPEN, atau bukan periode CLOSED terakhir).
       content:
         application/problem+json:
           schema:

@@ -9,10 +9,12 @@ import {
 
 import { AppShell } from './components/AppShell';
 import { costCenterSearchDefaults, costCenterSearchSchema } from './lib/costCenterSearch';
+import { fiscalYearSearchDefaults, fiscalYearSearchSchema } from './lib/fiscalYearSearch';
 import { loginSearchSchema } from './lib/redirect';
 import { ChartOfAccountsPage } from './pages/ChartOfAccountsPage';
 import { CompanySettingsPage } from './pages/CompanySettingsPage';
 import { CostCentersPage } from './pages/CostCentersPage';
+import { FiscalYearsPage } from './pages/FiscalYearsPage';
 import { HealthPage } from './pages/HealthPage';
 import { LoginPage } from './pages/LoginPage';
 
@@ -65,6 +67,14 @@ const costCentersRoute = createRoute({
   component: CostCentersPage,
 });
 
+const fiscalYearsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/finance/fiscal-years',
+  validateSearch: fiscalYearSearchSchema,
+  search: { middlewares: [stripSearchParams(fiscalYearSearchDefaults)] },
+  component: FiscalYearsPage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
   shellRoute.addChildren([
@@ -72,6 +82,7 @@ const routeTree = rootRoute.addChildren([
     companySettingsRoute,
     chartOfAccountsRoute,
     costCentersRoute,
+    fiscalYearsRoute,
   ]),
 ]);
 
