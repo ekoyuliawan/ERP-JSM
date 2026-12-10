@@ -6,6 +6,7 @@ package core
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -21,7 +22,12 @@ type Service interface {
 	Logout(ctx context.Context, token SessionToken) error
 	// DeactivateUser blocks a User from logging in and ends every Session they hold, at once.
 	DeactivateUser(ctx context.Context, userID uuid.UUID) error
+	CompanySettings(ctx context.Context) (CompanySettings, error)
 }
+
+// Permission is a code from the fixed catalog the application defines (ADR 0002); the
+// catalog itself is the Permission enum of api/openapi.yaml.
+type Permission string
 
 type ProvisionInput struct {
 	LegalName        string
@@ -35,6 +41,31 @@ type ProvisionInput struct {
 type User struct {
 	ID    uuid.UUID
 	Email string
+	// Permissions are the effective Permissions: the union over all of the User's Roles.
+	Permissions []Permission
+}
+
+func (u User) Can(p Permission) bool {
+	return slices.Contains(u.Permissions, p)
+}
+
+// UserRef identifies a User without their access rights, e.g. who last changed a record.
+type UserRef struct {
+	ID    uuid.UUID
+	Email string
+}
+
+type CompanySettings struct {
+	LegalName        string
+	NPWP             string
+	NITKU            *string
+	Address          string
+	BaseCurrencyCode string
+	// Version is the optimistic-locking token a change must send back.
+	Version   int32
+	UpdatedAt time.Time
+	// UpdatedBy is nil while the settings are as Provisioning wrote them.
+	UpdatedBy *UserRef
 }
 
 // SessionToken is the secret a browser presents in its cookie. Only its hash is stored.

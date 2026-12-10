@@ -38,6 +38,42 @@ func (q *Queries) DeactivateUser(ctx context.Context, id uuid.UUID) (int64, erro
 	return result.RowsAffected(), nil
 }
 
+const getCompanySettings = `-- name: GetCompanySettings :one
+SELECT cs.legal_name, cs.npwp, cs.nitku, cs.address, cs.base_currency_code, cs.version, cs.updated_at,
+       u.id AS updated_by_id, u.email AS updated_by_email
+FROM core_company_settings cs
+LEFT JOIN core_users u ON u.id = cs.updated_by_user_id
+`
+
+type GetCompanySettingsRow struct {
+	LegalName        string
+	Npwp             string
+	Nitku            *string
+	Address          string
+	BaseCurrencyCode string
+	Version          int32
+	UpdatedAt        time.Time
+	UpdatedByID      *uuid.UUID
+	UpdatedByEmail   *string
+}
+
+func (q *Queries) GetCompanySettings(ctx context.Context) (GetCompanySettingsRow, error) {
+	row := q.db.QueryRow(ctx, getCompanySettings)
+	var i GetCompanySettingsRow
+	err := row.Scan(
+		&i.LegalName,
+		&i.Npwp,
+		&i.Nitku,
+		&i.Address,
+		&i.BaseCurrencyCode,
+		&i.Version,
+		&i.UpdatedAt,
+		&i.UpdatedByID,
+		&i.UpdatedByEmail,
+	)
+	return i, err
+}
+
 const grantEntireCatalog = `-- name: GrantEntireCatalog :exec
 INSERT INTO core_role_permissions (role_id, permission_code)
 SELECT $1, code FROM core_permissions
@@ -123,6 +159,34 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) (uuid.UU
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const listEffectivePermissions = `-- name: ListEffectivePermissions :many
+SELECT DISTINCT rp.permission_code
+FROM core_user_roles ur
+JOIN core_role_permissions rp ON rp.role_id = ur.role_id
+WHERE ur.user_id = $1
+ORDER BY rp.permission_code
+`
+
+func (q *Queries) ListEffectivePermissions(ctx context.Context, userID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listEffectivePermissions, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var permission_code string
+		if err := rows.Scan(&permission_code); err != nil {
+			return nil, err
+		}
+		items = append(items, permission_code)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockUserForLogin = `-- name: LockUserForLogin :one

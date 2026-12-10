@@ -1,15 +1,57 @@
-import { LogoutOutlined, UserOutlined } from '@ant-design/icons';
-import { Outlet, useNavigate } from '@tanstack/react-router';
-import { Button, Dropdown, Flex, Layout, Spin, Typography, theme } from 'antd';
+import {
+  DashboardOutlined,
+  LogoutOutlined,
+  SettingOutlined,
+  UserOutlined,
+} from '@ant-design/icons';
+import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
+import {
+  Button,
+  Dropdown,
+  Flex,
+  Layout,
+  Menu,
+  Spin,
+  Typography,
+  theme,
+  type MenuProps,
+} from 'antd';
 
 import { useLogout, useMe } from '../hooks/useAuth';
+import type { Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
+import { can } from '../lib/permissions';
+
+// Wide enough for the longest entry label without truncation.
+const sidebarWidth = 240;
+
+type MenuItems = NonNullable<MenuProps['items']>;
+
+// Entries the User has no Permission for are left out, not shown disabled.
+function navigationItems(me: Me): MenuItems {
+  const items: MenuItems = [
+    {
+      key: '/',
+      icon: <DashboardOutlined aria-hidden />,
+      label: <Link to="/">{messages.nav.health}</Link>,
+    },
+  ];
+  if (can(me, 'company_settings.read')) {
+    items.push({
+      key: '/settings/company',
+      icon: <SettingOutlined aria-hidden />,
+      label: <Link to="/settings/company">{messages.nav.companySettings}</Link>,
+    });
+  }
+  return items;
+}
 
 export function AppShell() {
   const { token } = theme.useToken();
   const me = useMe();
   const logout = useLogout();
   const navigate = useNavigate();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
 
   if (me.data === undefined) {
     return (
@@ -56,9 +98,14 @@ export function AppShell() {
           </Button>
         </Dropdown>
       </Layout.Header>
-      <Layout.Content style={{ padding: token.paddingLG }}>
-        <Outlet />
-      </Layout.Content>
+      <Layout>
+        <Layout.Sider theme="light" width={sidebarWidth} breakpoint="lg" collapsedWidth={0}>
+          <Menu mode="inline" selectedKeys={[pathname]} items={navigationItems(me.data)} />
+        </Layout.Sider>
+        <Layout.Content style={{ padding: token.paddingLG }}>
+          <Outlet />
+        </Layout.Content>
+      </Layout>
     </Layout>
   );
 }

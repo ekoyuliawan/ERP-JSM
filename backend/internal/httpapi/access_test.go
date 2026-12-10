@@ -39,7 +39,7 @@ func TestAccessMarkerCheckNamesEveryUnguardedOperation(t *testing.T) {
 		t.Fatal("a contract with unguarded operations must be rejected")
 	}
 
-	for _, path := range []string{"/unguarded", "/double", "/public-false", "/bad-permission"} {
+	for _, path := range []string{"/unguarded", "/double", "/public-false", "/bad-permission", "/uncatalogued"} {
 		if !strings.Contains(err.Error(), "GET "+path+":") {
 			t.Errorf("error does not name GET %s:\n%v", path, err)
 		}
