@@ -3,7 +3,7 @@ import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { UnauthenticatedError } from './api/client';
 
 interface QueryClientOptions {
-  retry?: number | false;
+  retry?: number | false | undefined;
   onUnauthenticated: () => void;
 }
 

@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 )
@@ -37,20 +39,24 @@ type Server struct {
 
 var _ gen.StrictServerInterface = (*Server)(nil)
 
-// NewHandler returns the API handler with every operation guarded by its access marker.
-// It fails when the embedded contract has an operation without a valid marker.
-func NewHandler(cfg Config) (gen.ServerInterface, error) {
+// Mount registers every API operation on r, guarded by its access marker. It fails when
+// the embedded contract has an operation without a valid marker.
+func Mount(r chi.Router, cfg Config) error {
 	spec, err := gen.GetSpec()
 	if err != nil {
-		return nil, fmt.Errorf("load embedded OpenAPI spec: %w", err)
+		return fmt.Errorf("load embedded OpenAPI spec: %w", err)
 	}
 	rules, err := accessRules(spec)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	server := &Server{database: cfg.Database, core: cfg.Core, secureCookies: cfg.SecureCookies}
-	middlewares := []gen.StrictMiddlewareFunc{requireAccess(rules, cfg.Core)}
-	return gen.NewStrictHandlerWithOptions(server, middlewares, StrictOptions()), nil
+	gen.HandlerWithOptions(gen.NewStrictHandlerWithOptions(server, nil, StrictOptions()), gen.ChiServerOptions{
+		BaseRouter:       r,
+		Middlewares:      []gen.MiddlewareFunc{requireAccess(rules, cfg.Core)},
+		ErrorHandlerFunc: ParamErrorHandler,
+	})
+	return nil
 }
 
 // GetHealth answers 503 with status "ok" when only the database is down: the process

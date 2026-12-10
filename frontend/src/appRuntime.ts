@@ -1,13 +1,19 @@
+import type { QueryClient } from '@tanstack/react-query';
+
 import { createAppQueryClient } from './lib/queryClient';
-import { createAppRouter } from './router';
+import { type AppRouter, createAppRouter } from './router';
 
 interface AppRuntimeOptions {
   retry?: number | false;
 }
 
-export type AppRuntime = ReturnType<typeof createAppRuntime>;
+/** The query cache and router of one running app; they share the lost-Session handling. */
+export interface AppRuntime {
+  queryClient: QueryClient;
+  router: AppRouter;
+}
 
-export function createAppRuntime({ retry }: AppRuntimeOptions = {}) {
+export function createAppRuntime({ retry }: AppRuntimeOptions = {}): AppRuntime {
   // Any lost Session lands here: drop everything cached for the old Session and send the
   // User to /login, remembering where they were.
   const onUnauthenticated = () => {
@@ -17,10 +23,7 @@ export function createAppRuntime({ retry }: AppRuntimeOptions = {}) {
       void router.navigate({ to: '/login', search: { redirect: href } });
     }
   };
-  const queryClient =
-    retry === undefined
-      ? createAppQueryClient({ onUnauthenticated })
-      : createAppQueryClient({ retry, onUnauthenticated });
+  const queryClient = createAppQueryClient({ retry, onUnauthenticated });
   const router = createAppRouter(queryClient);
   return { queryClient, router };
 }

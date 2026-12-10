@@ -140,8 +140,10 @@ func validateProvisionInput(in ProvisionInput) error {
 	return nil
 }
 
+// ISO 4217 X-codes are precious metals, fund units and test codes, not currencies a
+// company keeps its books in.
 func isISOCurrency(code string) bool {
-	if len(code) != 3 {
+	if len(code) != 3 || strings.HasPrefix(code, "X") {
 		return false
 	}
 	_, err := currency.ParseISO(code)

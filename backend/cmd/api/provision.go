@@ -62,7 +62,7 @@ func readAdminPassword(stdin io.Reader, stdout io.Writer) (string, error) {
 func promptPassword(tty *os.File, stdout io.Writer) (string, error) {
 	read := func(prompt string) (string, error) {
 		if _, err := fmt.Fprint(stdout, prompt); err != nil {
-			return "", err
+			return "", fmt.Errorf("write password prompt: %w", err)
 		}
 		b, err := term.ReadPassword(int(tty.Fd()))
 		_, _ = fmt.Fprintln(stdout)

@@ -3,6 +3,7 @@
 package httpserver
 
 import (
+	"fmt"
 	"io/fs"
 	"net/http"
 	"strings"
@@ -12,31 +13,21 @@ import (
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
-	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 )
 
 const apiPrefix = "/api/"
 
 type Deps struct {
-	Database      httpapi.DatabaseHealthChecker
-	Core          core.Service
-	SecureCookies bool
-	Web           fs.FS
+	API httpapi.Config
+	Web fs.FS
 }
 
 func NewRouter(deps Deps) (http.Handler, error) {
-	api, err := httpapi.NewHandler(httpapi.Config{
-		Database:      deps.Database,
-		Core:          deps.Core,
-		SecureCookies: deps.SecureCookies,
-	})
-	if err != nil {
-		return nil, err
-	}
-
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID, middleware.Recoverer)
-	gen.HandlerWithOptions(api, gen.ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: httpapi.ParamErrorHandler})
+	if err := httpapi.Mount(r, deps.API); err != nil {
+		return nil, fmt.Errorf("mount API: %w", err)
+	}
 
 	spa := spaHandler(deps.Web)
 	r.NotFound(func(w http.ResponseWriter, req *http.Request) {

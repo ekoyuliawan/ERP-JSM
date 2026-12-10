@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/config"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
@@ -22,16 +23,18 @@ const shutdownTimeout = 15 * time.Second
 func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 	spa, err := web.FS()
 	if err != nil {
-		return err
+		return fmt.Errorf("load embedded SPA: %w", err)
 	}
 	handler, err := httpserver.NewRouter(httpserver.Deps{
-		Database:      db.NewHealthChecker(pool),
-		Core:          core.New(pool, time.Now),
-		SecureCookies: cfg.SecureCookies,
-		Web:           spa,
+		API: httpapi.Config{
+			Database:      db.NewHealthChecker(pool),
+			Core:          core.New(pool, time.Now),
+			SecureCookies: cfg.SecureCookies,
+		},
+		Web: spa,
 	})
 	if err != nil {
-		return err
+		return fmt.Errorf("build router: %w", err)
 	}
 
 	srv := &http.Server{

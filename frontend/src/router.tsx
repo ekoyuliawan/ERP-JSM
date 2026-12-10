@@ -42,12 +42,14 @@ const indexRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([loginRoute, shellRoute.addChildren([indexRoute])]);
 
+export type AppRouter = ReturnType<typeof createAppRouter>;
+
 export function createAppRouter(queryClient: QueryClient) {
   return createRouter({ routeTree, context: { queryClient }, defaultPreloadStaleTime: 0 });
 }
 
 declare module '@tanstack/react-router' {
   interface Register {
-    router: ReturnType<typeof createAppRouter>;
+    router: AppRouter;
   }
 }

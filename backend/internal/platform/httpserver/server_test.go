@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/httpserver"
@@ -31,10 +32,12 @@ func TestMain(m *testing.M) {
 
 func depsFor(pool *pgxpool.Pool, secureCookies bool) httpserver.Deps {
 	return httpserver.Deps{
-		Database:      db.NewHealthChecker(pool),
-		Core:          core.New(pool, time.Now),
-		SecureCookies: secureCookies,
-		Web:           spa,
+		API: httpapi.Config{
+			Database:      db.NewHealthChecker(pool),
+			Core:          core.New(pool, time.Now),
+			SecureCookies: secureCookies,
+		},
+		Web: spa,
 	}
 }
 

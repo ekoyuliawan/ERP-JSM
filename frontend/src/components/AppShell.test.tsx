@@ -3,16 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { messages } from '../lib/messages';
-import { admin, healthy, signedIn, signedOut } from '../test/auth';
+import { admin, healthy, signedIn, signedOut, unauthenticated } from '../test/auth';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
-
-const unauthenticated = {
-  type: 'about:blank',
-  title: 'Unauthorized',
-  status: 401,
-  code: 'UNAUTHENTICATED',
-} as const;
 
 async function logout() {
   const user = userEvent.setup();

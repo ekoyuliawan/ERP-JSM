@@ -58,13 +58,12 @@ func Main(m *testing.M) int {
 	return code
 }
 
-// New returns a pool connected to a fresh database with every migration applied.
 func New(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	return newDatabase(t, templateDatabase)
 }
 
-// NewEmpty returns a pool connected to a fresh database without any migration applied.
+// NewEmpty is for testing migrations themselves; everything else wants New.
 func NewEmpty(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	return newDatabase(t, "template0")

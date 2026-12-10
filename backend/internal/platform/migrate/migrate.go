@@ -13,7 +13,6 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/db/migrations"
 )
 
-// Up applies every pending migration and returns how many were applied.
 func Up(ctx context.Context, pool *pgxpool.Pool) (int, error) {
 	sqlDB := stdlib.OpenDBFromPool(pool)
 	defer func() { _ = sqlDB.Close() }()

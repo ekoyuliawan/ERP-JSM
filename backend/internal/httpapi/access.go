@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/go-chi/chi/v5"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
@@ -41,7 +42,8 @@ type accessRule struct {
 	permission string
 }
 
-// accessRules reads the access marker of every operation in the contract. It fails, naming
+// accessRules reads the access marker of every operation in the contract, keyed by
+// "<METHOD> <path template>". It fails, naming
 // every offending operation, unless each has exactly one well-formed marker, so an endpoint
 // can never be served without a deliberate access decision (coding-standards.md §2a).
 func accessRules(doc *openapi3.T) (map[string]accessRule, error) {
@@ -54,7 +56,7 @@ func accessRules(doc *openapi3.T) (map[string]accessRule, error) {
 				problems = append(problems, fmt.Sprintf("%s %s: %v", method, path, err))
 				continue
 			}
-			rules[op.OperationID] = rule
+			rules[routeKey(method, path)] = rule
 		}
 	}
 	if len(problems) > 0 {
@@ -62,6 +64,11 @@ func accessRules(doc *openapi3.T) (map[string]accessRule, error) {
 		return nil, fmt.Errorf("penanda akses tidak valid:\n%s", strings.Join(problems, "\n"))
 	}
 	return rules, nil
+}
+
+// chi route patterns use the same {param} syntax as OpenAPI path templates.
+func routeKey(method, pathTemplate string) string {
+	return method + " " + pathTemplate
 }
 
 func accessRuleOf(op *openapi3.Operation) (accessRule, error) {
@@ -75,23 +82,21 @@ func accessRuleOf(op *openapi3.Operation) (accessRule, error) {
 		return accessRule{}, fmt.Errorf("butuh tepat satu dari %s, %s, %s; ditemukan %v",
 			markerPublic, markerAuthenticated, markerPermission, found)
 	}
-	value := op.Extensions[found[0]]
-	switch found[0] {
-	case markerPublic, markerAuthenticated:
-		if value != true {
-			return accessRule{}, fmt.Errorf("%s harus bernilai true, bukan %v", found[0], value)
-		}
-		if found[0] == markerPublic {
-			return accessRule{kind: accessPublic}, nil
-		}
-		return accessRule{kind: accessAuthenticated}, nil
-	default:
+	marker, value := found[0], op.Extensions[found[0]]
+	if marker == markerPermission {
 		permission, ok := value.(string)
 		if !ok || !permissionPattern.MatchString(permission) {
-			return accessRule{}, fmt.Errorf("%s harus berbentuk <resource>.<action>, bukan %v", markerPermission, value)
+			return accessRule{}, fmt.Errorf("%s harus berbentuk <resource>.<action>, bukan %v", marker, value)
 		}
 		return accessRule{kind: accessPermission, permission: permission}, nil
 	}
+	if value != true {
+		return accessRule{}, fmt.Errorf("%s harus bernilai true, bukan %v", marker, value)
+	}
+	if marker == markerPublic {
+		return accessRule{kind: accessPublic}, nil
+	}
+	return accessRule{kind: accessAuthenticated}, nil
 }
 
 type sessionContextKey struct{}
@@ -106,31 +111,41 @@ func sessionFrom(ctx context.Context) (session, bool) {
 	return s, ok
 }
 
-// requireAccess enforces each operation's access marker before its handler runs.
-func requireAccess(rules map[string]accessRule, authenticator core.Service) gen.StrictMiddlewareFunc {
-	return func(next gen.StrictHandlerFunc, operationID string) gen.StrictHandlerFunc {
-		rule, known := rules[operationID]
-		return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+// requireAccess runs as a per-route chi middleware, i.e. before the strict server decodes
+// the request body, so a request without a Session gets 401 even when its body is invalid.
+func requireAccess(rules map[string]accessRule, authenticator core.Service) gen.MiddlewareFunc {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			key := routeKey(r.Method, chi.RouteContext(r.Context()).RoutePattern())
+			rule, known := rules[key]
 			if !known {
-				return nil, fmt.Errorf("operation %s has no access rule", operationID)
+				writeErrorProblem(w, r, fmt.Errorf("route %s has no access rule", key))
+				return
 			}
 			if rule.kind == accessPublic {
-				return next(ctx, w, r, request)
+				next.ServeHTTP(w, r)
+				return
 			}
-			cookie, err := r.Cookie(SessionCookieName)
+			user, token, err := authenticate(r, authenticator)
+			if err == nil && rule.kind == accessPermission {
+				err = errPermissionDenied
+			}
 			if err != nil {
-				return nil, core.ErrUnauthenticated
+				writeErrorProblem(w, r, err)
+				return
 			}
-			token := core.SessionToken(cookie.Value)
-			user, err := authenticator.Authenticate(ctx, token)
-			if err != nil {
-				return nil, err
-			}
-			if rule.kind == accessPermission {
-				return nil, errPermissionDenied
-			}
-			ctx = context.WithValue(ctx, sessionContextKey{}, session{user: user, token: token})
-			return next(ctx, w, r, request)
-		}
+			ctx := context.WithValue(r.Context(), sessionContextKey{}, session{user: user, token: token})
+			next.ServeHTTP(w, r.WithContext(ctx))
+		})
 	}
+}
+
+func authenticate(r *http.Request, authenticator core.Service) (core.User, core.SessionToken, error) {
+	cookie, err := r.Cookie(SessionCookieName)
+	if err != nil {
+		return core.User{}, "", core.ErrUnauthenticated
+	}
+	token := core.SessionToken(cookie.Value)
+	user, err := authenticator.Authenticate(r.Context(), token)
+	return user, token, err
 }

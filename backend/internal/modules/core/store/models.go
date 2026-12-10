@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type CoreCompanySetting struct {
@@ -20,7 +19,7 @@ type CoreCompanySetting struct {
 	BaseCurrencyCode string
 	Version          int32
 	UpdatedAt        time.Time
-	UpdatedByUserID  pgtype.UUID
+	UpdatedByUserID  *uuid.UUID
 }
 
 type CorePermission struct {

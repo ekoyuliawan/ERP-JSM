@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { Alert, Button, Card, Flex, Form, Input, Typography } from 'antd';
+import { Alert, Button, Card, Flex, Form, Input, Typography, theme } from 'antd';
 import { Controller, useForm } from 'react-hook-form';
 
 import { InvalidCredentialsError, useLogin } from '../hooks/useAuth';
@@ -8,7 +8,10 @@ import type { LoginRequest } from '../lib/api/client';
 import { loginFormSchema } from '../lib/loginForm';
 import { messages } from '../lib/messages';
 
+const loginCardWidth = 380;
+
 export function LoginPage() {
+  const { token } = theme.useToken();
   const { redirect } = useSearch({ from: '/login' });
   const navigate = useNavigate();
   const login = useLogin();
@@ -27,13 +30,13 @@ export function LoginPage() {
 
   return (
     <Flex justify="center" align="center" style={{ minHeight: '100vh' }}>
-      <Card style={{ width: 380 }}>
+      <Card style={{ width: loginCardWidth }}>
         <Typography.Title level={3}>{messages.auth.title}</Typography.Title>
         {login.isError && (
           <Alert
             type="error"
             showIcon
-            style={{ marginBottom: 16 }}
+            style={{ marginBottom: token.marginMD }}
             title={
               login.error instanceof InvalidCredentialsError
                 ? messages.auth.invalidCredentials

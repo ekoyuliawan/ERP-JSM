@@ -1,8 +1,10 @@
 // Seluruh teks UI dipusatkan di sini agar kelak mudah dipindah ke library i18n.
+const appName = 'ERP-JSM';
+
 export const messages = {
-  appName: 'ERP-JSM',
+  appName,
   auth: {
-    title: 'Masuk ke ERP-JSM',
+    title: `Masuk ke ${appName}`,
     emailLabel: 'Email',
     passwordLabel: 'Password',
     submit: 'Masuk',
