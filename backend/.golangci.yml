@@ -1,5 +1,5 @@
-# Baseline only. Module isolation (depguard), the float ban (forbidigo), nolintlint and
-# gofumpt arrive with the guardrails ticket together with red fixtures that prove them.
+# Deterministic guardrails from coding-standards.md. Each rule is proven by a red fixture in
+# internal/guardrails/testdata/fixturemod (see internal/guardrails/guardrails_test.go).
 version: "2"
 linters:
   default: standard
@@ -7,9 +7,93 @@ linters:
     - errorlint
     - bodyclose
     - noctx
+    - depguard
+    - forbidigo
+    - nolintlint
+  settings:
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^float(32|64)$
+          msg: "float dilarang untuk uang/kurs/pajak/qty; gunakan shopspring/decimal (coding-standards.md §2)"
+        - pattern: ^strconv\.ParseFloat$
+          msg: "float dilarang; parse dengan decimal.NewFromString (coding-standards.md §2)"
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    depguard:
+      rules:
+        modules-no-httpserver:
+          files: ["**/internal/modules/**"]
+          deny:
+            - pkg: github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/httpserver
+              desc: "modul tidak boleh bergantung pada httpserver platform (coding-standards.md §2)"
+        modules-core:
+          files: ["**/internal/modules/core/**"]
+          deny:
+            - pkg: github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/
+              desc: "modul hanya boleh mengimpor root package (interface Service) modul finance, bukan sub-package-nya (coding-standards.md §2)"
+            - pkg: github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/procurement/
+              desc: "modul hanya boleh mengimpor root package (interface Service) modul procurement, bukan sub-package-nya (coding-standards.md §2)"
+            - pkg: github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales/
+              desc: "modul hanya boleh mengimpor root package (interface Service) modul sales, bukan sub-package-nya (coding-standards.md §2)"
+            - pkg: github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/inventory/
+              desc: "modul hanya boleh mengimpor root package (interface Service) modul inventory, bukan sub-package-nya (coding-standards.md §2)"
+        modules-finance:
+          files: ["**/internal/modules/finance/**"]
+          deny:
+            - pkg: github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core/
+              desc: "modul hanya boleh mengimpor root package (interface Service) modul core, bukan sub-package-nya (coding-standards.md §2)"
+            - pkg: github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/procurement/
+              desc: "modul hanya boleh mengimpor root package (interface Service) modul procurement, bukan sub-package-nya (coding-standards.md §2)"
+            - pkg: github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales/
+              desc: "modul hanya boleh mengimpor root package (interface Service) modul sales, bukan sub-package-nya (coding-standards.md §2)"
+            - pkg: github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/inventory/
+              desc: "modul hanya boleh mengimpor root package (interface Service) modul inventory, bukan sub-package-nya (coding-standards.md §2)"
+        modules-procurement:
+          files: ["**/internal/modules/procurement/**"]
+          deny:
+            - pkg: github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core/
+              desc: "modul hanya boleh mengimpor root package (interface Service) modul core, bukan sub-package-nya (coding-standards.md §2)"
+            - pkg: github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/
+              desc: "modul hanya boleh mengimpor root package (interface Service) modul finance, bukan sub-package-nya (coding-standards.md §2)"
+            - pkg: github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales/
+              desc: "modul hanya boleh mengimpor root package (interface Service) modul sales, bukan sub-package-nya (coding-standards.md §2)"
+            - pkg: github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/inventory/
+              desc: "modul hanya boleh mengimpor root package (interface Service) modul inventory, bukan sub-package-nya (coding-standards.md §2)"
+        modules-sales:
+          files: ["**/internal/modules/sales/**"]
+          deny:
+            - pkg: github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core/
+              desc: "modul hanya boleh mengimpor root package (interface Service) modul core, bukan sub-package-nya (coding-standards.md §2)"
+            - pkg: github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/
+              desc: "modul hanya boleh mengimpor root package (interface Service) modul finance, bukan sub-package-nya (coding-standards.md §2)"
+            - pkg: github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/procurement/
+              desc: "modul hanya boleh mengimpor root package (interface Service) modul procurement, bukan sub-package-nya (coding-standards.md §2)"
+            - pkg: github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/inventory/
+              desc: "modul hanya boleh mengimpor root package (interface Service) modul inventory, bukan sub-package-nya (coding-standards.md §2)"
+        modules-inventory:
+          files: ["**/internal/modules/inventory/**"]
+          deny:
+            - pkg: github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core/
+              desc: "modul hanya boleh mengimpor root package (interface Service) modul core, bukan sub-package-nya (coding-standards.md §2)"
+            - pkg: github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/
+              desc: "modul hanya boleh mengimpor root package (interface Service) modul finance, bukan sub-package-nya (coding-standards.md §2)"
+            - pkg: github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/procurement/
+              desc: "modul hanya boleh mengimpor root package (interface Service) modul procurement, bukan sub-package-nya (coding-standards.md §2)"
+            - pkg: github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales/
+              desc: "modul hanya boleh mengimpor root package (interface Service) modul sales, bukan sub-package-nya (coding-standards.md §2)"
+  exclusions:
+    rules:
+      # The float ban covers production code under internal/, not the CLI entrypoint.
+      - path-except: ^internal/
+        linters: [forbidigo]
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
 formatters:
   enable:
-    - gofmt
+    - gofumpt
     - goimports
   settings:
     goimports:

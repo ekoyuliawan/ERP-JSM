@@ -17,7 +17,32 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/go-chi/chi/v5"
 	"github.com/oapi-codegen/runtime"
+	"github.com/shopspring/decimal"
 )
+
+// Defines values for ErrorCode.
+const (
+	ErrorCodeInternalError    ErrorCode = "INTERNAL_ERROR"
+	ErrorCodeInvalidRequest   ErrorCode = "INVALID_REQUEST"
+	ErrorCodeNotFound         ErrorCode = "NOT_FOUND"
+	ErrorCodeValidationFailed ErrorCode = "VALIDATION_FAILED"
+)
+
+// Valid indicates whether the value is a known member of the ErrorCode enum.
+func (e ErrorCode) Valid() bool {
+	switch e {
+	case ErrorCodeInternalError:
+		return true
+	case ErrorCodeInvalidRequest:
+		return true
+	case ErrorCodeNotFound:
+		return true
+	case ErrorCodeValidationFailed:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for HealthStatus.
 const (
@@ -37,6 +62,26 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Decimal4 Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+//
+// Example: 1250000.5000
+type Decimal4 = decimal.Decimal
+
+// Decimal6 Kurs atau rasio pajak (NUMERIC(20,6)) sebagai string desimal, tidak pernah `number` (coding-standards.md §2a).
+//
+// Example: 0.916667
+type Decimal6 = decimal.Decimal
+
+// ErrorCode Kode error stabil yang dibaca mesin. Frontend memetakan kode ini ke pesan UI; kode baru ditambahkan bersama fitur yang memunculkannya, kode lama tidak pernah diubah.
+type ErrorCode string
+
+// FieldError defines model for FieldError.
+type FieldError struct {
+	// Field Nama field request yang tidak valid, misal `npwp`.
+	Field   string `json:"field"`
+	Message string `json:"message"`
+}
+
 // Health defines model for Health.
 type Health struct {
 	Database HealthStatus `json:"database"`
@@ -45,6 +90,20 @@ type Health struct {
 
 // HealthStatus defines model for HealthStatus.
 type HealthStatus string
+
+// Problem Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
+type Problem struct {
+	// Code Kode error stabil yang dibaca mesin. Frontend memetakan kode ini ke pesan UI; kode baru ditambahkan bersama fitur yang memunculkannya, kode lama tidak pernah diubah.
+	Code   ErrorCode `json:"code"`
+	Detail *string   `json:"detail,omitempty"`
+
+	// Errors Rincian per field, hanya untuk `VALIDATION_FAILED`.
+	Errors   *[]FieldError `json:"errors,omitempty"`
+	Instance *string       `json:"instance,omitempty"`
+	Status   int           `json:"status"`
+	Title    string        `json:"title"`
+	Type     string        `json:"type"`
+}
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -206,6 +265,8 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	return r
 }
 
+type ProblemApplicationProblemPlusJSONResponse Problem
+
 type GetHealthRequestObject struct {
 }
 
@@ -319,15 +380,27 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"vFLBbtRADP0Vy3BopdndlIpLbpVApSCkqj0C0jqJd9ebxDPMOIWyyr+jSbpse4MLp3mx4me/53fA2vfB",
-	"K6slLA+Y6h33NMEPTJ3tMqKmEROv1N1GHziacMJyQ11ih+FZ6YANGVWUOOPXkTdY4qvVacTqiX81k98b",
-	"2ZBwdJhm9E9do8PI3weJ3GD55UjhTjt8c2iPgbFEX+25tjzoBUV5QNahz92+RYeD0gNJR1X3vDlZFN3i",
-	"mAeKbvykk1MdJWRXsMRPXi1SCzbodksdkBpFgorqlrWBaw8NKWyiV8vfd0y1wdnVuzsoiuLCQQpcLzYS",
-	"k50v4Z5NKEB2lTI//KC9VNBzL520AsaBDBLZAIGVtCGgNnEqYf1zEYaqk3rtMqbBdqwmNRk3awdkNOT6",
-	"0bRF4NhLSuJ1vfyq6NDEuqz4/d3t4uP9Z7i6vUGHDxzTrLNYXiyL7KLPk4NgiZfLYnmJDgPZbjJ0tZsc",
-	"/pXxli0/f6TcNFjiNdtTtPL9UvCa5uy8KYr81JNLUyOF0OX1xetqn7yeEvp3SZlv9vJWV6GTlpJMJzlG",
-	"BRLvaMrH2+Lyfy5RcdxTRwpnc3zBt+dgbBTktJxJk8OVf9VtS8MU/TT0PcVHLHEOM7Q8iSAFei6x9cpt",
-	"OrGhw2NMsLQ48DiO4+8BAA==",
+	"vFZRU9w2EP4rO2oeYOozhhAyuT5kmHCklyYHPSAvIeXW1t5ZWJZUSSZQxr+n/6O/rCPL5A64JMNLXjyy",
+	"Vvq0++nbXd2yQtdGK1LeseEts+SMVo66n2Orc0l1GBZaeVI+DNEYKQr0QqstE1f8eum0CjZXlFRjGD2z",
+	"NGdD9svWEn8rWt3WHW7btgnj5AorTIBjQzayVlvgKLGGubY1epgevoFXuy9esrC6hwgnHFAhapS7YXwf",
+	"ZCIkCmhQLQA9NlA1qLzw6GBjcvZhNB2/2djJkt3NTXCU4wIFOG+FWgAnFyAT8IJjBYaswhJmqqlzsrME",
+	"cIG2t3GRNxJ9hQq0pBLe4RWedD7ARqG5UIuB86g4Wu7SmsN//+7gZnquWMLoGmsjiQ3Z9s6LLMuyNHxZ",
+	"wgx6TzZE8Nfg9fk5v91OtvfajfPzNP7stpuvn7GE+RsTdkenWcKuBws96Cd5ZCXt2Vm1DkRttO3u0KAv",
+	"2ZAthC+bPC10veVKbZwJgFs9RMd3D7P3mOQ/GusivRad0GDwEqt7BO89leAnMJelr7b39vZefoO13RXW",
+	"9n4+a52K32hOa2jTnIA6lTuPuZBwE3TKRY4FQk1OqBQObZduHGqqyWMQWRX2CSWgIjDkUMHZ+Lc4m6Nt",
+	"gAuPdY5lWJuTdVgjzIVvbMSvqW5U0cgKlbrBJG6UYdG9m+CiybHsyVZNzYaf2Hjycf/9+OBiOvrzbHRy",
+	"yhLW/e+fjo8mF4f74/ejA5awydHpxeHR2SSMx5PT0XSy//5iNJ0eTdnnddwH9MEVWoV1KDaflpyN1RVK",
+	"waf0d0POsxU2P4b5rvAcopDEV20T7Q91o+7NjVUQBspugn1uE3YoSPL4GyoZ5yKgoTy22pD1IrgyR+ko",
+	"YWZl6pbNw8Y1lSbSTJKDjf5GuiOpXRwJ1MKhhJkyX8wsfSTENmE1OYeLTiwPbG3CAq6wxANH0YvlhiWz",
+	"Or+kwgew3wmlL58YHkePOTr6UeWO4CcefePCYS6OnrTrQUw9RLL04dtRnXw97k6cumIJaxReoZCYS3os",
+	"tjZZ7WP3r28au12fj3eNBjZm3+pxs03gpBaoYFZoTrM+h1P2kNCiT/7v0bKsEl0b9CjkGgkkrPPOrfFe",
+	"qEKgCrkbNZhAieoGoVG+qWD2KE079QlP9Q9vbCVP2q+EorV4E/6FCgW6oLXeLiXRm4TytKAIJLxcvytO",
+	"hAjn2EgfTst144e5RFU9zpkHGuqsd/DJUlLdLTyWU9vFMNfrqrPyFivwjVosUAIqjxYhx6IK5fitBo4K",
+	"5nfleUpYeNjYP5hClmXbCThDxWAurPObKZyQF2ggyKJTEnzBS5GHUiykqAR4MujBoW/AkAodD7By5IYw",
+	"ux6YJpeimCVhjI0vSfkgSOKzJHbd2fXgjoKBIVsL54RWs1i7e6LZaHo8eHfyAfaPxyxhV2RdjDNLt9Ms",
+	"8K7DyUawIXueZunz2E7L7vq2yi7n/gnjBXUN8GsoY86G7C35vtgk99+NO1n2nTfj096K/Qlrnor7RooK",
+	"neiu5K54gKMSu4rxInv+M53IyV6iRAUbUX2gq03w5NGIpXOxLfiwVC0qbOKTtqlrtDdsyGJ5g4q6IFAB",
+	"roZYaUWVW6J1bTTKhA29baht2/b/AQA=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -25,13 +25,13 @@ func NewRouter(deps Deps) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID, middleware.Recoverer)
 
-	strict := gen.NewStrictHandler(httpapi.NewServer(deps.Database), nil)
-	gen.HandlerFromMux(strict, r)
+	strict := gen.NewStrictHandlerWithOptions(httpapi.NewServer(deps.Database), nil, httpapi.StrictOptions())
+	gen.HandlerWithOptions(strict, gen.ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: httpapi.ParamErrorHandler})
 
 	spa := spaHandler(deps.Web)
 	r.NotFound(func(w http.ResponseWriter, req *http.Request) {
 		if strings.HasPrefix(req.URL.Path, apiPrefix) {
-			http.NotFound(w, req)
+			httpapi.WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, "")
 			return
 		}
 		spa.ServeHTTP(w, req)

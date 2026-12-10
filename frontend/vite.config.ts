@@ -12,7 +12,23 @@ export default defineConfig({
     },
   },
   test: {
-    environment: 'jsdom',
-    setupFiles: ['./src/test/setup.ts'],
+    projects: [
+      {
+        test: {
+          name: 'app',
+          include: ['src/**/*.test.{ts,tsx}'],
+          environment: 'jsdom',
+          setupFiles: ['./src/test/setup.ts'],
+        },
+      },
+      {
+        extends: false,
+        test: {
+          name: 'guardrails',
+          include: ['guardrails/**/*.test.ts'],
+          environment: 'node',
+        },
+      },
+    ],
   },
 });
