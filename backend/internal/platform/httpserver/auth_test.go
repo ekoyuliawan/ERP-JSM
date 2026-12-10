@@ -1,0 +1,246 @@
+package httpserver_test
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"io"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/testdb"
+)
+
+const (
+	adminEmail    = "admin@jsm.co.id"
+	adminPassword = "kata-sandi-admin-yang-panjang"
+	sessionCookie = "erp_session"
+)
+
+type response struct {
+	status int
+	header http.Header
+	body   []byte
+}
+
+func (r response) cookie(t *testing.T, name string) *http.Cookie {
+	t.Helper()
+	for _, c := range (&http.Response{Header: r.header}).Cookies() {
+		if c.Name == name {
+			return c
+		}
+	}
+	t.Fatalf("response sets no %s cookie; headers %v", name, r.header)
+	return nil
+}
+
+func (r response) problemCode(t *testing.T) string {
+	t.Helper()
+	if ct := r.header.Get("Content-Type"); ct != "application/problem+json" {
+		t.Fatalf("content-type = %q, want application/problem+json; body %s", ct, r.body)
+	}
+	var problem struct {
+		Code string `json:"code"`
+	}
+	if err := json.Unmarshal(r.body, &problem); err != nil {
+		t.Fatalf("decode problem %s: %v", r.body, err)
+	}
+	return problem.Code
+}
+
+func call(t *testing.T, method, url string, body any, cookies ...*http.Cookie) response {
+	t.Helper()
+	var reader io.Reader
+	if body != nil {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reader = bytes.NewReader(raw)
+	}
+	req, err := http.NewRequestWithContext(context.Background(), method, url, reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	raw, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return response{status: res.StatusCode, header: res.Header, body: raw}
+}
+
+type loginRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+type me struct {
+	ID    string `json:"id"`
+	Email string `json:"email"`
+}
+
+func provisionedInstance(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	pool := testdb.New(t)
+	err := core.New(pool, time.Now).Provision(context.Background(), core.ProvisionInput{
+		LegalName:        "PT Jaya Sentosa Makmur",
+		NPWP:             "0123456789012345",
+		BaseCurrencyCode: "IDR",
+		AdminEmail:       adminEmail,
+		AdminPassword:    adminPassword,
+	})
+	if err != nil {
+		t.Fatalf("provision: %v", err)
+	}
+	return pool
+}
+
+func login(t *testing.T, baseURL string) *http.Cookie {
+	t.Helper()
+	res := call(t, http.MethodPost, baseURL+"/api/v1/auth/login", loginRequest{Email: adminEmail, Password: adminPassword})
+	if res.status != http.StatusOK {
+		t.Fatalf("login status = %d, want 200; body %s", res.status, res.body)
+	}
+	return res.cookie(t, sessionCookie)
+}
+
+func TestProvisionedAdminCanLoginAndSeeTheirIdentity(t *testing.T) {
+	srv := newServer(t, provisionedInstance(t))
+
+	res := call(t, http.MethodPost, srv.URL+"/api/v1/auth/login",
+		loginRequest{Email: "ADMIN@jsm.co.id", Password: adminPassword})
+
+	if res.status != http.StatusOK {
+		t.Fatalf("login status = %d, want 200; body %s", res.status, res.body)
+	}
+	var loggedIn me
+	if err := json.Unmarshal(res.body, &loggedIn); err != nil {
+		t.Fatal(err)
+	}
+	if loggedIn.Email != adminEmail || loggedIn.ID == "" {
+		t.Fatalf("login body = %+v, want the admin's identity", loggedIn)
+	}
+	cookie := res.cookie(t, sessionCookie)
+	if !cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteStrictMode || cookie.Path != "/" {
+		t.Fatalf("session cookie = %+v, want HttpOnly, Secure, SameSite=Strict, Path=/", cookie)
+	}
+
+	res = call(t, http.MethodGet, srv.URL+"/api/v1/me", nil, cookie)
+
+	if res.status != http.StatusOK {
+		t.Fatalf("/me status = %d, want 200; body %s", res.status, res.body)
+	}
+	var current me
+	if err := json.Unmarshal(res.body, &current); err != nil {
+		t.Fatal(err)
+	}
+	if current != loggedIn {
+		t.Fatalf("/me = %+v, want %+v", current, loggedIn)
+	}
+}
+
+func TestSessionCookieIsNotSecureWhenDisabledForPlainHTTP(t *testing.T) {
+	pool := provisionedInstance(t)
+	srv := newServerWithDeps(t, depsFor(pool, false))
+
+	if cookie := login(t, srv.URL); cookie.Secure {
+		t.Fatalf("session cookie = %+v, want no Secure attribute when SecureCookies is off", cookie)
+	}
+}
+
+func TestFailedLoginsAreIndistinguishable(t *testing.T) {
+	srv := newServer(t, provisionedInstance(t))
+
+	unknownEmail := call(t, http.MethodPost, srv.URL+"/api/v1/auth/login",
+		loginRequest{Email: "tidak-ada@jsm.co.id", Password: adminPassword})
+	wrongPassword := call(t, http.MethodPost, srv.URL+"/api/v1/auth/login",
+		loginRequest{Email: adminEmail, Password: "password-yang-salah"})
+
+	for name, res := range map[string]response{"unknown email": unknownEmail, "wrong password": wrongPassword} {
+		if res.status != http.StatusUnauthorized || res.problemCode(t) != "INVALID_CREDENTIALS" {
+			t.Fatalf("%s: status %d body %s, want 401 INVALID_CREDENTIALS", name, res.status, res.body)
+		}
+		if len(res.header.Values("Set-Cookie")) != 0 {
+			t.Fatalf("%s: a failed login must not set a cookie", name)
+		}
+	}
+	if !bytes.Equal(unknownEmail.body, wrongPassword.body) {
+		t.Fatalf("bodies differ:\nunknown email:  %s\nwrong password: %s", unknownEmail.body, wrongPassword.body)
+	}
+}
+
+func TestLogoutRevokesTheSession(t *testing.T) {
+	srv := newServer(t, provisionedInstance(t))
+	cookie := login(t, srv.URL)
+
+	res := call(t, http.MethodPost, srv.URL+"/api/v1/auth/logout", nil, cookie)
+
+	if res.status != http.StatusNoContent {
+		t.Fatalf("logout status = %d, want 204; body %s", res.status, res.body)
+	}
+	if cleared := res.cookie(t, sessionCookie); cleared.MaxAge >= 0 || cleared.Value != "" {
+		t.Fatalf("logout cookie = %+v, want it deleted", cleared)
+	}
+
+	res = call(t, http.MethodGet, srv.URL+"/api/v1/me", nil, cookie)
+
+	if res.status != http.StatusUnauthorized || res.problemCode(t) != "UNAUTHENTICATED" {
+		t.Fatalf("/me with a logged-out cookie: status %d body %s, want 401 UNAUTHENTICATED", res.status, res.body)
+	}
+}
+
+func TestAuthenticatedOperationsRejectRequestsWithoutAValidSession(t *testing.T) {
+	srv := newServer(t, provisionedInstance(t))
+	forged := &http.Cookie{Name: sessionCookie, Value: "token-karangan"}
+
+	cases := []struct {
+		name    string
+		method  string
+		path    string
+		cookies []*http.Cookie
+	}{
+		{"/me without a cookie", http.MethodGet, "/api/v1/me", nil},
+		{"/me with a forged cookie", http.MethodGet, "/api/v1/me", []*http.Cookie{forged}},
+		{"logout without a cookie", http.MethodPost, "/api/v1/auth/logout", nil},
+	}
+	for _, tc := range cases {
+		res := call(t, tc.method, srv.URL+tc.path, nil, tc.cookies...)
+		if res.status != http.StatusUnauthorized || res.problemCode(t) != "UNAUTHENTICATED" {
+			t.Errorf("%s: status %d body %s, want 401 UNAUTHENTICATED", tc.name, res.status, res.body)
+		}
+	}
+}
+
+func TestSessionTokenIsStoredOnlyAsItsHash(t *testing.T) {
+	pool := provisionedInstance(t)
+	srv := newServer(t, pool)
+	cookie := login(t, srv.URL)
+
+	var stored []byte
+	if err := pool.QueryRow(context.Background(), "SELECT token_hash FROM core_sessions").Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	want := sha256.Sum256([]byte(cookie.Value))
+	if !bytes.Equal(stored, want[:]) {
+		t.Fatalf("stored token_hash is not the SHA-256 of the cookie token")
+	}
+	if bytes.Contains(stored, []byte(cookie.Value)) {
+		t.Fatalf("the raw Session token must never be stored")
+	}
+}

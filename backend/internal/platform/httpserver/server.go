@@ -3,6 +3,7 @@
 package httpserver
 
 import (
+	"fmt"
 	"io/fs"
 	"net/http"
 	"strings"
@@ -17,16 +18,16 @@ import (
 const apiPrefix = "/api/"
 
 type Deps struct {
-	Database httpapi.DatabaseHealthChecker
-	Web      fs.FS
+	API httpapi.Config
+	Web fs.FS
 }
 
-func NewRouter(deps Deps) http.Handler {
+func NewRouter(deps Deps) (http.Handler, error) {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID, middleware.Recoverer)
-
-	strict := gen.NewStrictHandlerWithOptions(httpapi.NewServer(deps.Database), nil, httpapi.StrictOptions())
-	gen.HandlerWithOptions(strict, gen.ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: httpapi.ParamErrorHandler})
+	if err := httpapi.Mount(r, deps.API); err != nil {
+		return nil, fmt.Errorf("mount API: %w", err)
+	}
 
 	spa := spaHandler(deps.Web)
 	r.NotFound(func(w http.ResponseWriter, req *http.Request) {
@@ -36,7 +37,7 @@ func NewRouter(deps Deps) http.Handler {
 		}
 		spa.ServeHTTP(w, req)
 	})
-	return r
+	return r, nil
 }
 
 // spaHandler serves static assets and falls back to index.html so that client-side

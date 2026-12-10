@@ -17,15 +17,19 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/go-chi/chi/v5"
 	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 	"github.com/shopspring/decimal"
 )
 
 // Defines values for ErrorCode.
 const (
-	ErrorCodeInternalError    ErrorCode = "INTERNAL_ERROR"
-	ErrorCodeInvalidRequest   ErrorCode = "INVALID_REQUEST"
-	ErrorCodeNotFound         ErrorCode = "NOT_FOUND"
-	ErrorCodeValidationFailed ErrorCode = "VALIDATION_FAILED"
+	ErrorCodeInternalError      ErrorCode = "INTERNAL_ERROR"
+	ErrorCodeInvalidCredentials ErrorCode = "INVALID_CREDENTIALS"
+	ErrorCodeInvalidRequest     ErrorCode = "INVALID_REQUEST"
+	ErrorCodeNotFound           ErrorCode = "NOT_FOUND"
+	ErrorCodePermissionDenied   ErrorCode = "PERMISSION_DENIED"
+	ErrorCodeUnauthenticated    ErrorCode = "UNAUTHENTICATED"
+	ErrorCodeValidationFailed   ErrorCode = "VALIDATION_FAILED"
 )
 
 // Valid indicates whether the value is a known member of the ErrorCode enum.
@@ -33,9 +37,15 @@ func (e ErrorCode) Valid() bool {
 	switch e {
 	case ErrorCodeInternalError:
 		return true
+	case ErrorCodeInvalidCredentials:
+		return true
 	case ErrorCodeInvalidRequest:
 		return true
 	case ErrorCodeNotFound:
+		return true
+	case ErrorCodePermissionDenied:
+		return true
+	case ErrorCodeUnauthenticated:
 		return true
 	case ErrorCodeValidationFailed:
 		return true
@@ -91,6 +101,18 @@ type Health struct {
 // HealthStatus defines model for HealthStatus.
 type HealthStatus string
 
+// LoginRequest defines model for LoginRequest.
+type LoginRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+// Me defines model for Me.
+type Me struct {
+	Email string             `json:"email"`
+	Id    openapi_types.UUID `json:"id"`
+}
+
 // Problem Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
 type Problem struct {
 	// Code Kode error stabil yang dibaca mesin. Frontend memetakan kode ini ke pesan UI; kode baru ditambahkan bersama fitur yang memunculkannya, kode lama tidak pernah diubah.
@@ -105,8 +127,23 @@ type Problem struct {
 	Type     string        `json:"type"`
 }
 
+// Unauthenticated Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
+type Unauthenticated = Problem
+
+// LoginJSONRequestBody defines body for Login for application/json ContentType.
+type LoginJSONRequestBody = LoginRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// Login Login dengan email dan password, menerbitkan cookie Session
+	// (POST /api/v1/auth/login)
+	Login(w http.ResponseWriter, r *http.Request)
+	// Logout Mencabut Session saat ini di server
+	// (POST /api/v1/auth/logout)
+	Logout(w http.ResponseWriter, r *http.Request)
+	// GetMe Identitas User pemilik Session saat ini
+	// (GET /api/v1/me)
+	GetMe(w http.ResponseWriter, r *http.Request)
 	// GetHealth Status kesehatan aplikasi dan koneksi database
 	// (GET /healthz)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -114,6 +151,24 @@ type ServerInterface interface {
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
+
+// Login Login dengan email dan password, menerbitkan cookie Session
+// (POST /api/v1/auth/login)
+func (_ Unimplemented) Login(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Logout Mencabut Session saat ini di server
+// (POST /api/v1/auth/logout)
+func (_ Unimplemented) Logout(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMe Identitas User pemilik Session saat ini
+// (GET /api/v1/me)
+func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // GetHealth Status kesehatan aplikasi dan koneksi database
 // (GET /healthz)
@@ -129,6 +184,48 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// Login operation middleware
+func (siw *ServerInterfaceWrapper) Login(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Login(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// Logout operation middleware
+func (siw *ServerInterfaceWrapper) Logout(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Logout(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMe operation middleware
+func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetHealth operation middleware
 func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Request) {
@@ -261,11 +358,152 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/healthz", wrapper.GetHealth)
 	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/auth/login", wrapper.Login)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/auth/logout", wrapper.Logout)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/me", wrapper.GetMe)
+	})
 
 	return r
 }
 
 type ProblemApplicationProblemPlusJSONResponse Problem
+
+type UnauthenticatedApplicationProblemPlusJSONResponse Problem
+
+type LoginRequestObject struct {
+	Body *LoginJSONRequestBody
+}
+
+type LoginResponseObject interface {
+	VisitLoginResponse(w http.ResponseWriter) error
+}
+
+type Login200ResponseHeaders struct {
+	SetCookie string
+}
+
+type Login200JSONResponse struct {
+	Body    Me
+	Headers Login200ResponseHeaders
+}
+
+func (response Login200JSONResponse) VisitLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Set-Cookie: %w", err)
+		}
+		w.Header().Set("Set-Cookie", v)
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Login401ApplicationProblemPlusJSONResponse Problem
+
+func (response Login401ApplicationProblemPlusJSONResponse) VisitLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LogoutRequestObject struct {
+}
+
+type LogoutResponseObject interface {
+	VisitLogoutResponse(w http.ResponseWriter) error
+}
+
+type Logout204ResponseHeaders struct {
+	SetCookie string
+}
+
+type Logout204Response struct {
+	Headers Logout204ResponseHeaders
+}
+
+func (response Logout204Response) VisitLogoutResponse(w http.ResponseWriter) error {
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Set-Cookie: %w", err)
+		}
+		w.Header().Set("Set-Cookie", v)
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type Logout401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response Logout401ApplicationProblemPlusJSONResponse) VisitLogoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMeRequestObject struct {
+}
+
+type GetMeResponseObject interface {
+	VisitGetMeResponse(w http.ResponseWriter) error
+}
+
+type GetMe200JSONResponse Me
+
+func (response GetMe200JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMe401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetMe401ApplicationProblemPlusJSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type GetHealthRequestObject struct {
 }
@@ -304,6 +542,15 @@ func (response GetHealth503JSONResponse) VisitGetHealthResponse(w http.ResponseW
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// Login Login dengan email dan password, menerbitkan cookie Session
+	// (POST /api/v1/auth/login)
+	Login(ctx context.Context, request LoginRequestObject) (LoginResponseObject, error)
+	// Logout Mencabut Session saat ini di server
+	// (POST /api/v1/auth/logout)
+	Logout(ctx context.Context, request LogoutRequestObject) (LogoutResponseObject, error)
+	// GetMe Identitas User pemilik Session saat ini
+	// (GET /api/v1/me)
+	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
 	// GetHealth Status kesehatan aplikasi dan koneksi database
 	// (GET /healthz)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -351,6 +598,85 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
+// Login operation middleware
+func (sh *strictHandler) Login(w http.ResponseWriter, r *http.Request) {
+	var request LoginRequestObject
+
+	var body LoginJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.Login(ctx, request.(LoginRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Login")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LoginResponseObject); ok {
+		if err := validResponse.VisitLoginResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// Logout operation middleware
+func (sh *strictHandler) Logout(w http.ResponseWriter, r *http.Request) {
+	var request LogoutRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.Logout(ctx, request.(LogoutRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Logout")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LogoutResponseObject); ok {
+		if err := validResponse.VisitLogoutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMe operation middleware
+func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
+	var request GetMeRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMe(ctx, request.(GetMeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMeResponseObject); ok {
+		if err := validResponse.VisitGetMeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetHealth operation middleware
 func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 	var request GetHealthRequestObject
@@ -380,27 +706,35 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"vFZRU9w2EP4rO2oeYOozhhAyuT5kmHCklyYHPSAvIeXW1t5ZWJZUSSZQxr+n/6O/rCPL5A64JMNLXjyy",
-	"Vvq0++nbXd2yQtdGK1LeseEts+SMVo66n2Orc0l1GBZaeVI+DNEYKQr0QqstE1f8eum0CjZXlFRjGD2z",
-	"NGdD9svWEn8rWt3WHW7btgnj5AorTIBjQzayVlvgKLGGubY1epgevoFXuy9esrC6hwgnHFAhapS7YXwf",
-	"ZCIkCmhQLQA9NlA1qLzw6GBjcvZhNB2/2djJkt3NTXCU4wIFOG+FWgAnFyAT8IJjBYaswhJmqqlzsrME",
-	"cIG2t3GRNxJ9hQq0pBLe4RWedD7ARqG5UIuB86g4Wu7SmsN//+7gZnquWMLoGmsjiQ3Z9s6LLMuyNHxZ",
-	"wgx6TzZE8Nfg9fk5v91OtvfajfPzNP7stpuvn7GE+RsTdkenWcKuBws96Cd5ZCXt2Vm1DkRttO3u0KAv",
-	"2ZAthC+bPC10veVKbZwJgFs9RMd3D7P3mOQ/GusivRad0GDwEqt7BO89leAnMJelr7b39vZefoO13RXW",
-	"9n4+a52K32hOa2jTnIA6lTuPuZBwE3TKRY4FQk1OqBQObZduHGqqyWMQWRX2CSWgIjDkUMHZ+Lc4m6Nt",
-	"gAuPdY5lWJuTdVgjzIVvbMSvqW5U0cgKlbrBJG6UYdG9m+CiybHsyVZNzYaf2Hjycf/9+OBiOvrzbHRy",
-	"yhLW/e+fjo8mF4f74/ejA5awydHpxeHR2SSMx5PT0XSy//5iNJ0eTdnnddwH9MEVWoV1KDaflpyN1RVK",
-	"waf0d0POsxU2P4b5rvAcopDEV20T7Q91o+7NjVUQBspugn1uE3YoSPL4GyoZ5yKgoTy22pD1IrgyR+ko",
-	"YWZl6pbNw8Y1lSbSTJKDjf5GuiOpXRwJ1MKhhJkyX8wsfSTENmE1OYeLTiwPbG3CAq6wxANH0YvlhiWz",
-	"Or+kwgew3wmlL58YHkePOTr6UeWO4CcefePCYS6OnrTrQUw9RLL04dtRnXw97k6cumIJaxReoZCYS3os",
-	"tjZZ7WP3r28au12fj3eNBjZm3+pxs03gpBaoYFZoTrM+h1P2kNCiT/7v0bKsEl0b9CjkGgkkrPPOrfFe",
-	"qEKgCrkbNZhAieoGoVG+qWD2KE079QlP9Q9vbCVP2q+EorV4E/6FCgW6oLXeLiXRm4TytKAIJLxcvytO",
-	"hAjn2EgfTst144e5RFU9zpkHGuqsd/DJUlLdLTyWU9vFMNfrqrPyFivwjVosUAIqjxYhx6IK5fitBo4K",
-	"5nfleUpYeNjYP5hClmXbCThDxWAurPObKZyQF2ggyKJTEnzBS5GHUiykqAR4MujBoW/AkAodD7By5IYw",
-	"ux6YJpeimCVhjI0vSfkgSOKzJHbd2fXgjoKBIVsL54RWs1i7e6LZaHo8eHfyAfaPxyxhV2RdjDNLt9Ms",
-	"8K7DyUawIXueZunz2E7L7vq2yi7n/gnjBXUN8GsoY86G7C35vtgk99+NO1n2nTfj096K/Qlrnor7RooK",
-	"neiu5K54gKMSu4rxInv+M53IyV6iRAUbUX2gq03w5NGIpXOxLfiwVC0qbOKTtqlrtDdsyGJ5g4q6IFAB",
-	"roZYaUWVW6J1bTTKhA29baht2/b/AQA=",
+	"vFjbciO3Ef0VFOIHqTK8aFcrl+lKuRiR8tJZUQop+cVydnoGTQ40GGCCi3aVLX5P/iNflgIwvHOlkmut",
+	"FwmDBg66T1/Q4Beaq6pWEqU1tPeFajS1kgbDx7VWmcDKD3MlLUrrh1DXgudguZKdOq74671R0stMXmAF",
+	"fvSdxhnt0b901vidKDWdJe5isUgoQ5NrXns42qNDrZUmDARUZKZ0BZZMLs7JD6fvvqeLhN5KcLZAab0C",
+	"yF5Ts/R23L+9eT8c34zO+zfDQdojljMoCTAgUzSGK0keQc7JAwjOqEdoYP2pA8x5BeLUj7eBx1wAJ87v",
+	"BAuOlA6k5RYMORrfXg4no/OjN93k9PiYGMxgDpwYq7mcE4bGQyaNHjVqCQVJpasy1GlCYA66kTGeOQG2",
+	"BEmUwIL8Ag8wDTqQo1wxLuctY0Ey0My0K0b+9983cNy+kzSh+BmqWiDt0ZM377rdbrft/9KE1mAtam/B",
+	"v1o/3d2xLyfJydni6O6uHT9OF8c/fUcTah9rvzsqTRP6uTVXrWaSRVbaDTub0havaqWDX2uwBe3RObeF",
+	"y9q5qjqmULWpPWCngQh8NzBn+yT/w2kT6dVguCI13EO5RfDZSwl+AXPd9g8nZ2dn33+FtdMN1s5en7WQ",
+	"c+eK4QHaFEOCISeNhYyLGOGMZ5ADqdBw2SYXOqQgIxVWaMEHWen3cclJiaRGA5Lcjn6MsxloRxi3UGVQ",
+	"+LUZagMVkBm3Tkf8CisncydKkPIRkrhR+EVbnmDcZVA0ZEtX0d5vdDT+tf9hNPg4Gf7zdji9oQkN3/2b",
+	"0dX440V/9GE4oAkdX918vLi6HfvxaHwznIz7Hz4OJ5OrCU3oTqKHJRH0fDIc+Pn+hylN6PVwcjmaTj3w",
+	"YDgeDQf090N+85q1HkBLqNB4FVd8j2QoFRP8t0Nj6YYnfvXzoZBdABfINmVjZS+Uk1tzI+mDCkSY2BTs",
+	"Fsxk7/RzjczLQZhN6TXqioeiNkDJkdHfFwm94ChYPMOXW8a4VxHEtVY1asu9fTMQBhNab0x9oTO/8UDp",
+	"i35HwYiOJET/Ry8H9RJScQOCpLL+VKftvcxYJLRCY2AeondHtkiox+XaXxW/NVqsN6zdpbJ7zK0He48g",
+	"bPFC8xhYyMDgc9dLBJ9asM74w0wcvWjXjk0NRLLW4etWTVfHLbNFlTShTsIDcAGZwP0IXiT0g5pzuQzS",
+	"lxGDFXBxwDG+DhrzSWn2vNcixsaOQwZe4jfTjAedYvNBe9Q5zmjyjI5hSYQ8pN1GI7WdAJPYbjUldtnp",
+	"kKP0a61MekwYyjlIkuaKYdqU5TbdtS9v6vlTgbUu/KHbsV9jJGhnDmjPZc5B+nIcszghBchHIE5aV5J0",
+	"r/KG/OUWq2djfqPSLFaEgtbw6L+5NBZkjge1XSdVI+LS4hwjELfi8K444S2cgRPe8ZApZ3uZAFk+6/8g",
+	"XcIn66QMXtiPiEWwYaYOXbjSaiiJdXI+B0FAWtBAMshLf8P+rAgDSWbLG3eCkFty1B9MSLfbPUmIqTFv",
+	"zbg29rhNpmg51MSHRYgk8gnueeZvVy54yYnFGiwxYB2pUYJkQKA0aHok/dyqXSZ4niZ+vHWHpElspNLP",
+	"rSUFrXp1W6TxOm6IpsPJdeuX6SXpX49oQh9Qm2hnt33S7nrelT+55rRH37a77bexQyqC+zpQ887DScef",
+	"3hG+CPnZWsUqtLJqxGgv1iganYLG/l2xxyceBy97FGzVv8W26612GCY2nk1vut1vdvYlHnqLBI1841SA",
+	"4eJHkitVcly9Qhi3qDPu232a0AKBYUzfKdrWeVi7H3nn2xjpe2vrKykefQRMocIpt/i3qdU8t2EKc6cx",
+	"JYyTWivmSsPpLjHJhpG7+eONOu2evOoL7kAblyaEh/anbIpWKOKrV1OJEgSpwNVOkuUFRAwIKO5kfOK5",
+	"qgL9uHJKU50jDIP1roRUKJdu2fFY6BNjwjUhtUj2wl85+2T8e/leJB54b66jJIfMWcLW6jBeQO3MHw6a",
+	"0LwZx6AgJTIQ7hNoA380Lg65eWVeZ7ez3XbGJcpo3VI1A2DDi4RxYlA/oA6kb2PscV8Fm+d4gPGf0V4i",
+	"ffXUvzXYPJIMMv8vFsZvw9qIYfPTQzimjhfFHodPMleEVvM/T/HW9Nh/InfNCQf469eCl2B4CPtlz0wM",
+	"FhA6tXfdt6+pRIb6HgRIchRbBqLKY2LRQs3XysViZP1SOS/B7TgtdvWkxGAESAKbJpZKYmnWaAdKzWLx",
+	"/wEA",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

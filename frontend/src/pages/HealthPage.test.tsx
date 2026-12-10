@@ -2,12 +2,14 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { messages } from '../lib/messages';
+import { signedIn } from '../test/auth';
 import { http, server } from '../test/server';
 import { renderApp } from '../test/renderApp';
 
 describe('halaman status sistem', () => {
   it('menampilkan aplikasi dan database sehat', async () => {
     server.use(
+      signedIn,
       http.get('/healthz', ({ response }) => response(200).json({ status: 'ok', database: 'ok' })),
     );
 
@@ -19,6 +21,7 @@ describe('halaman status sistem', () => {
 
   it('menampilkan database tidak terjangkau saat API membalas 503', async () => {
     server.use(
+      signedIn,
       http.get('/healthz', ({ response }) =>
         response(503).json({ status: 'ok', database: 'unavailable' }),
       ),
@@ -36,7 +39,10 @@ describe('halaman status sistem', () => {
   });
 
   it('menampilkan pesan gagal saat backend tidak dapat dihubungi', async () => {
-    server.use(http.get('/healthz', () => Response.error()));
+    server.use(
+      signedIn,
+      http.get('/healthz', () => Response.error()),
+    );
 
     renderApp('/');
 

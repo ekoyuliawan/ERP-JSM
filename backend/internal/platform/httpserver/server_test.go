@@ -6,12 +6,16 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/httpserver"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/testdb"
@@ -22,9 +26,33 @@ var spa = fstest.MapFS{
 	"assets/app.js": {Data: []byte("console.log('app')")},
 }
 
+func TestMain(m *testing.M) {
+	os.Exit(testdb.Main(m))
+}
+
+func depsFor(pool *pgxpool.Pool, secureCookies bool) httpserver.Deps {
+	return httpserver.Deps{
+		API: httpapi.Config{
+			Database:      db.NewHealthChecker(pool),
+			Core:          core.New(pool, time.Now),
+			SecureCookies: secureCookies,
+		},
+		Web: spa,
+	}
+}
+
 func newServer(t *testing.T, pool *pgxpool.Pool) *httptest.Server {
 	t.Helper()
-	srv := httptest.NewServer(httpserver.NewRouter(httpserver.Deps{Database: db.NewHealthChecker(pool), Web: spa}))
+	return newServerWithDeps(t, depsFor(pool, true))
+}
+
+func newServerWithDeps(t *testing.T, deps httpserver.Deps) *httptest.Server {
+	t.Helper()
+	handler, err := httpserver.NewRouter(deps)
+	if err != nil {
+		t.Fatalf("build router: %v", err)
+	}
+	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
 	return srv
 }

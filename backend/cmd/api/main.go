@@ -1,89 +1,73 @@
-// Command api is the single ERP-JSM binary. Subcommands: serve.
+// Command api is the single ERP-JSM binary.
+//
+//	api serve       serve the API and the embedded SPA
+//	api migrate up  apply pending schema migrations (never done implicitly by serve)
+//	api provision   set up this Instance once (Company Settings, ADMINISTRATOR, first admin)
 package main
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
-	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
-	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/config"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
-	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/httpserver"
-	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/web"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/migrate"
 )
 
-const shutdownTimeout = 15 * time.Second
+const usage = "usage: api <serve | migrate up | provision [flags]>"
 
 func main() {
-	if err := run(os.Args[1:]); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	err := run(ctx, os.Args[1:], os.Stdin, os.Stdout)
+	stop()
+	if err != nil {
 		slog.Error("api", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run(args []string) error {
+func run(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("usage: api <serve>")
+		return errors.New(usage)
 	}
-	switch args[0] {
-	case "serve":
-		return serve()
-	default:
-		return fmt.Errorf("unknown subcommand %q; usage: api <serve>", args[0])
-	}
-}
-
-func serve() error {
 	cfg, err := config.Load()
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)
 	}
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
 	pool, err := db.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
 
-	spa, err := web.FS()
+	switch args[0] {
+	case "serve":
+		return serve(ctx, cfg, pool)
+	case "migrate":
+		return runMigrate(ctx, pool, args[1:], stdout)
+	case "provision":
+		return runProvision(ctx, pool, args[1:], stdin, stdout)
+	default:
+		return fmt.Errorf("unknown subcommand %q; %s", args[0], usage)
+	}
+}
+
+func runMigrate(ctx context.Context, pool *pgxpool.Pool, args []string, stdout io.Writer) error {
+	if len(args) != 1 || args[0] != "up" {
+		return errors.New("usage: api migrate up")
+	}
+	applied, err := migrate.Up(ctx, pool)
 	if err != nil {
 		return err
 	}
-
-	srv := &http.Server{
-		Addr:              cfg.HTTPAddr,
-		Handler:           httpserver.NewRouter(httpserver.Deps{Database: db.NewHealthChecker(pool), Web: spa}),
-		ReadHeaderTimeout: 10 * time.Second,
-	}
-
-	errCh := make(chan error, 1)
-	go func() {
-		slog.Info("serving", "addr", cfg.HTTPAddr)
-		errCh <- srv.ListenAndServe()
-	}()
-
-	select {
-	case err := <-errCh:
-		if errors.Is(err, http.ErrServerClosed) {
-			return nil
-		}
-		return fmt.Errorf("http server: %w", err)
-	case <-ctx.Done():
-	}
-
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
-	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
-		return fmt.Errorf("shutdown: %w", err)
-	}
-	return nil
+	_, err = fmt.Fprintf(stdout, "%d migrasi diterapkan\n", applied)
+	return err
 }

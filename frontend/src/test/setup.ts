@@ -17,6 +17,18 @@ Object.defineProperty(window, 'matchMedia', {
   }),
 });
 window.scrollTo = () => undefined;
+class NoopResizeObserver {
+  observe() {
+    return undefined;
+  }
+  unobserve() {
+    return undefined;
+  }
+  disconnect() {
+    return undefined;
+  }
+}
+Object.defineProperty(window, 'ResizeObserver', { writable: true, value: NoopResizeObserver });
 
 beforeAll(() => {
   server.listen({ onUnhandledFrame: 'error' });

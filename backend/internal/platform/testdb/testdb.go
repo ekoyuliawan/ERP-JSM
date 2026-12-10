@@ -1,50 +1,178 @@
-// Package testdb starts an isolated PostgreSQL 19 container for behaviour tests.
+// Package testdb gives behaviour tests a real, isolated PostgreSQL 19 database.
+//
+// One container is started per test package (see Main). The schema is migrated once into a
+// template database, and every test gets its own clone of it, so tests are isolated from
+// each other without paying for a container or a migration run per test.
 package testdb
 
 import (
 	"context"
+	"fmt"
+	"os"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/migrate"
 )
 
-const image = "postgres:19-alpine"
+const (
+	image            = "postgres:19-alpine"
+	adminDatabase    = "erp_admin"
+	templateDatabase = "erp_template"
+	setupTimeout     = 2 * time.Minute
+)
 
-// New starts a fresh database for the calling test and returns a pool connected to it.
-// The container is terminated when the test finishes.
+type cluster struct {
+	container *postgres.PostgresContainer
+	admin     *pgxpool.Pool
+	baseDSN   string
+}
+
+var (
+	startOnce sync.Once
+	shared    *cluster
+	errStart  error
+
+	// CREATE DATABASE ... TEMPLATE fails if another clone of the same template is in progress.
+	cloneMu sync.Mutex
+	counter atomic.Int64
+)
+
+// Main runs a package's tests and terminates the shared container afterwards. Use it from
+// TestMain in every package that calls New or NewEmpty: os.Exit(testdb.Main(m)).
+func Main(m *testing.M) int {
+	code := m.Run()
+	if shared != nil {
+		shared.admin.Close()
+		if err := testcontainers.TerminateContainer(shared.container); err != nil {
+			fmt.Fprintf(os.Stderr, "testdb: terminate container: %v\n", err)
+		}
+	}
+	return code
+}
+
 func New(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	ctx := context.Background()
+	return newDatabase(t, templateDatabase)
+}
+
+// NewEmpty is for testing migrations themselves; everything else wants New.
+func NewEmpty(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	return newDatabase(t, "template0")
+}
+
+func newDatabase(t *testing.T, template string) *pgxpool.Pool {
+	t.Helper()
+	c := start(t)
+	ctx, cancel := context.WithTimeout(context.Background(), setupTimeout)
+	defer cancel()
+
+	name := fmt.Sprintf("test_%d", counter.Add(1))
+	cloneMu.Lock()
+	_, err := c.admin.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{name}.Sanitize()+" TEMPLATE "+pgx.Identifier{template}.Sanitize())
+	cloneMu.Unlock()
+	if err != nil {
+		t.Fatalf("create test database: %v", err)
+	}
+
+	pool, err := c.connect(ctx, name)
+	if err != nil {
+		t.Fatalf("connect to test database: %v", err)
+	}
+	t.Cleanup(func() {
+		pool.Close()
+		dropCtx, dropCancel := context.WithTimeout(context.Background(), setupTimeout)
+		defer dropCancel()
+		if _, err := c.admin.Exec(dropCtx, "DROP DATABASE "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)"); err != nil {
+			t.Errorf("drop test database: %v", err)
+		}
+	})
+	return pool
+}
+
+func start(t *testing.T) *cluster {
+	t.Helper()
+	startOnce.Do(func() {
+		shared, errStart = startCluster()
+	})
+	if errStart != nil {
+		t.Fatalf("start test database: %v", errStart)
+	}
+	return shared
+}
+
+func startCluster() (*cluster, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), setupTimeout)
+	defer cancel()
 
 	ctr, err := postgres.Run(ctx, image,
-		postgres.WithDatabase("erp_test"),
+		postgres.WithDatabase(adminDatabase),
 		postgres.WithUsername("erp"),
 		postgres.WithPassword("erp"),
 		postgres.BasicWaitStrategies(),
 	)
-	testcontainers.CleanupContainer(t, ctr)
 	if err != nil {
-		t.Fatalf("start postgres container: %v", err)
+		if ctr != nil {
+			_ = testcontainers.TerminateContainer(ctr)
+		}
+		return nil, fmt.Errorf("start postgres container: %w", err)
 	}
-
 	dsn, err := ctr.ConnectionString(ctx, "sslmode=disable")
 	if err != nil {
-		t.Fatalf("postgres connection string: %v", err)
+		_ = testcontainers.TerminateContainer(ctr)
+		return nil, fmt.Errorf("postgres connection string: %w", err)
 	}
 
-	connectCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	pool, err := pgxpool.New(connectCtx, dsn)
+	c := &cluster{container: ctr, baseDSN: dsn}
+	if c.admin, err = c.connect(ctx, adminDatabase); err != nil {
+		_ = testcontainers.TerminateContainer(ctr)
+		return nil, err
+	}
+	if err := c.prepareTemplate(ctx); err != nil {
+		c.admin.Close()
+		_ = testcontainers.TerminateContainer(ctr)
+		return nil, err
+	}
+	return c, nil
+}
+
+func (c *cluster) prepareTemplate(ctx context.Context) error {
+	if _, err := c.admin.Exec(ctx, "CREATE DATABASE "+templateDatabase); err != nil {
+		return fmt.Errorf("create template database: %w", err)
+	}
+	pool, err := c.connect(ctx, templateDatabase)
 	if err != nil {
-		t.Fatalf("connect to postgres: %v", err)
+		return err
 	}
-	t.Cleanup(pool.Close)
+	// The template must have no open connections before it can be cloned.
+	defer pool.Close()
+	if _, err := migrate.Up(ctx, pool); err != nil {
+		return fmt.Errorf("migrate template database: %w", err)
+	}
+	return nil
+}
 
-	if err := pool.Ping(connectCtx); err != nil {
-		t.Fatalf("ping postgres: %v", err)
+func (c *cluster) connect(ctx context.Context, database string) (*pgxpool.Pool, error) {
+	cfg, err := pgxpool.ParseConfig(c.baseDSN)
+	if err != nil {
+		return nil, fmt.Errorf("parse test database DSN: %w", err)
 	}
-	return pool
+	cfg.ConnConfig.Database = database
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		return nil, fmt.Errorf("connect to %s: %w", database, err)
+	}
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("ping %s: %w", database, err)
+	}
+	return pool, nil
 }

@@ -1,0 +1,42 @@
+# Fixture for the access-marker contract test: one well-guarded operation and one
+# operation per way of getting the marker wrong.
+openapi: 3.0.3
+info:
+  title: access marker fixture
+  version: "0"
+paths:
+  /guarded:
+    get:
+      operationId: guarded
+      x-required-permission: company_settings.read
+      responses:
+        "204":
+          description: ok
+  /unguarded:
+    get:
+      operationId: unguarded
+      responses:
+        "204":
+          description: ok
+  /double:
+    get:
+      operationId: double
+      x-public: true
+      x-authenticated: true
+      responses:
+        "204":
+          description: ok
+  /public-false:
+    get:
+      operationId: publicFalse
+      x-public: false
+      responses:
+        "204":
+          description: ok
+  /bad-permission:
+    get:
+      operationId: badPermission
+      x-required-permission: company_settings.delete
+      responses:
+        "204":
+          description: ok
