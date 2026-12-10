@@ -43,7 +43,6 @@ func StrictOptions() gen.StrictHTTPServerOptions {
 	}
 }
 
-// ParamErrorHandler maps path/query parameter binding errors from the generated router.
 func ParamErrorHandler(w http.ResponseWriter, _ *http.Request, err error) {
 	WriteProblem(w, http.StatusBadRequest, gen.ErrorCodeInvalidRequest, err.Error())
 }

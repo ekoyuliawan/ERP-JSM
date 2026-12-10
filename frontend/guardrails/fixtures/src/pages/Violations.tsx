@@ -1,9 +1,10 @@
 // Red fixture: every line after a "// want: <rule>" marker must be reported by that rule,
 // and nothing else in this file may trip a guardrail rule.
-// want: no-restricted-imports
 import * as React from 'react';
-// want: no-restricted-imports
+// want: no-restricted-syntax
 import { useEffect } from 'react';
+// want: no-restricted-syntax
+import { useLayoutEffect as layoutEffect } from 'react';
 // want: no-restricted-imports
 import axios from 'axios';
 
@@ -32,6 +33,7 @@ export function Effectful() {
   // want: no-restricted-syntax
   React.useEffect(() => undefined, []);
   useEffect(() => undefined, []);
+  layoutEffect(() => undefined, []);
   return null;
 }
 

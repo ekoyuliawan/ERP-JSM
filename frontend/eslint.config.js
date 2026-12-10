@@ -1,26 +1,27 @@
 // Deterministic guardrails from coding-standards.md §3. Each restriction is proven by a red
 // fixture in guardrails/fixtures (see guardrails/eslint.test.ts).
 import js from '@eslint/js';
+import { defineConfig } from 'eslint/config';
 import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
-import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 const uiFiles = ['**/src/pages/**/*.{ts,tsx}', '**/src/components/**/*.{ts,tsx}'];
 const apiClientFiles = ['**/src/lib/api/**/*.{ts,tsx}'];
 
-const noAxios = {
-  name: 'axios',
-  message: 'Panggil API lewat typed OpenAPI client + hook react-query (coding-standards.md §3).',
-};
+const useApiClient =
+  'Panggil API lewat typed OpenAPI client + hook react-query (coding-standards.md §3).';
+const useCustomHook =
+  'Effect dilarang di pages/components; pindahkan sinkronisasi eksternal ke custom hook di src/hooks (coding-standards.md §3).';
+const effectHook = '/^use(Layout|Insertion)?Effect$/';
 
 const noFetchViaGlobalObject = {
   selector: "MemberExpression[object.name=/^(globalThis|window|self)$/][property.name='fetch']",
-  message: 'Panggil API lewat typed OpenAPI client + hook react-query (coding-standards.md §3).',
+  message: useApiClient,
 };
 
-// Type assertions and effects are confined to src/lib and src/hooks; UI code must validate
-// external data via Zod/OpenAPI types and keep external synchronisation in custom hooks.
+// coding-standards.md §3 forbids these only in pages/components: UI code validates external
+// data via Zod/OpenAPI types and keeps external synchronisation in custom hooks.
 const uiOnlySyntax = [
   {
     selector:
@@ -37,9 +38,12 @@ const uiOnlySyntax = [
     message: 'Non-null assertion `!` dilarang di pages/components (coding-standards.md §3).',
   },
   {
-    selector: "MemberExpression[object.name='React'][property.name=/^use(Layout)?Effect$/]",
-    message:
-      'useEffect dilarang di pages/components; pindahkan ke custom hook di src/hooks (coding-standards.md §3).',
+    selector: `ImportDeclaration[source.value='react'] > ImportSpecifier[imported.name=${effectHook}]`,
+    message: useCustomHook,
+  },
+  {
+    selector: `MemberExpression[object.name='React'][property.name=${effectHook}]`,
+    message: useCustomHook,
   },
 ];
 
@@ -62,36 +66,15 @@ export default defineConfig(
     },
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
-      'no-restricted-globals': [
-        'error',
-        {
-          name: 'fetch',
-          message:
-            'Panggil API lewat typed OpenAPI client + hook react-query (coding-standards.md §3).',
-        },
-      ],
+      'no-restricted-globals': ['error', { name: 'fetch', message: useApiClient }],
       'no-restricted-syntax': ['error', noFetchViaGlobalObject],
-      'no-restricted-imports': ['error', { paths: [noAxios] }],
+      'no-restricted-imports': ['error', { paths: [{ name: 'axios', message: useApiClient }] }],
     },
   },
   {
     files: uiFiles,
     rules: {
       'no-restricted-syntax': ['error', noFetchViaGlobalObject, ...uiOnlySyntax],
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [
-            noAxios,
-            {
-              name: 'react',
-              importNames: ['useEffect', 'useLayoutEffect'],
-              message:
-                'useEffect dilarang di pages/components; pindahkan ke custom hook di src/hooks (coding-standards.md §3).',
-            },
-          ],
-        },
-      ],
     },
   },
   {
