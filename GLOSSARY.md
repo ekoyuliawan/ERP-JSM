@@ -2,6 +2,8 @@
 
 Satu konsep, satu nama di Database, Go Struct, OpenAPI, dan React UI. Dilarang membuat sinonim baru (misal: jangan gunakan *Bill* untuk pelanggan, jangan gunakan *Cancel/Delete* untuk *Void*).
 
+Nama kanonik (judul tiap entri) dipakai di seluruh kode, termasuk kode React. Teks yang dibaca pengguna memakai **Label UI** berbahasa Indonesia yang tercatat di entrinya (`_Label UI_`); istilah tanpa Label UI ditampilkan dengan nama kanoniknya. Label UI juga hanya satu per konsep: terjemahan lain dilarang, dan label baru ditetapkan di glossary sebelum tampil di UI.
+
 ## Cross-Module Lifecycle
 - **Document Status:** Siklus hidup baku seluruh dokumen transaksi:
   - `DRAFT`: Sedang diedit (memakai kode sementara `DRAFT-xxxx`, belum berdampak ke stok/jurnal).
@@ -15,15 +17,15 @@ Satu konsep, satu nama di Database, Go Struct, OpenAPI, dan React UI. Dilarang m
 - **Provisioning:** Penyiapan awal satu **Instance** yang menetapkan **Company Settings**, **Base Currency**, Role `ADMINISTRATOR`, dan **User** administrator pertama sekaligus. Dilakukan tepat sekali per Instance.
 
 ## Core & Dimensions (`core_`)
-- **Company Settings (`core_company_settings`):** Identitas PT tunggal pemilik instance (nama legal, NPWP, NITKU, alamat, logo, `base_currency_code`). Tepat satu per instance. Pemetaan COA bukan bagian dari Company Settings, melainkan milik **Account Mapping**.
-- **Base Currency (`base_currency_code`):** Mata uang dasar pembukuan perusahaan, ditetapkan saat provisioning dan tidak dapat diubah lewat aplikasi.
+- **Company Settings (`core_company_settings`):** Identitas PT tunggal pemilik instance (nama legal, NPWP, NITKU, alamat, logo, `base_currency_code`). Tepat satu per instance. Pemetaan COA bukan bagian dari Company Settings, melainkan milik **Account Mapping**. _Label UI_: Pengaturan Perusahaan.
+- **Base Currency (`base_currency_code`):** Mata uang dasar pembukuan perusahaan, ditetapkan saat provisioning dan tidak dapat diubah lewat aplikasi. _Label UI_: Mata uang dasar.
 - **NPWP:** Nomor Pokok Wajib Pajak badan, format 16 digit.
 - **NITKU:** Nomor Identitas Tempat Kegiatan Usaha, format 22 digit, identitas lokasi/cabang wajib pajak untuk e-Faktur.
 
 ## Access Control (`core_`)
 - **User (`core_users`):** Orang yang login ke instance, diidentifikasi oleh email. Tidak pernah dihapus, hanya dinonaktifkan. _Hindari_: Account (bentrok dengan **Account / COA**), Member, Operator.
 - **Role (`core_roles`):** Kumpulan **Permission** bernama yang dikonfigurasi per instance dan diberikan ke **User** (satu User bisa memiliki banyak Role). Role sistem `ADMINISTRATOR` selalu ada. _Hindari_: Group, Jabatan.
-- **Permission (`core_permissions`):** Hak tunggal berbentuk `<resource>.<action>` (misal `company_settings.update`) dari katalog tetap yang didefinisikan aplikasi, bukan oleh klien. Aksi baku: `create`, `read`, `update`, `submit`, `approve`, `post`, `void`. `update` hanya berlaku untuk master data & konfigurasi; dokumen transaksi diedit hanya saat `DRAFT` di bawah `create`. _Hindari_: Privilege, Access Right.
+- **Permission (`core_permissions`):** Hak tunggal berbentuk `<resource>.<action>` (misal `company_settings.update`) dari katalog tetap yang didefinisikan aplikasi, bukan oleh klien. Aksi baku: `create`, `read`, `update`, `submit`, `approve`, `post`, `void`. `update` hanya berlaku untuk master data & konfigurasi; dokumen transaksi diedit hanya saat `DRAFT` di bawah `create`. _Hindari_: Privilege, Access Right. _Label UI_: Izin.
 - **Session (`core_sessions`):** Bukti login aktif seorang **User** yang dapat dicabut server kapan saja (logout atau User dinonaktifkan). _Hindari_: Token (sebagai istilah domain).
 - **Document Sequence (`core_document_sequences`):** Generator nomor urut dokumen resmi tanpa celah (*no-gap*) yang dikunci dengan `SELECT ... FOR UPDATE` saat transisi ke `APPROVED` atau `POSTED`.
 - **Cost Center (`core_cost_centers` / `cost_center_id`):** Dimensi unit organisasi atau divisi internal (misal: BPO, SysDev, Telco, GA/Backoffice).
