@@ -1,8 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, Button, Card, Flex, Form, Input, Spin, Typography, theme } from 'antd';
-import { type Control, Controller, useForm } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 
 import { Forbidden } from '../components/Forbidden';
+import { TextField } from '../components/TextField';
 import { RequirePermission } from '../components/RequirePermission';
 import { useMe } from '../hooks/useAuth';
 import { useCompanySettings, useUpdateCompanySettings } from '../hooks/useCompanySettings';
@@ -146,10 +147,21 @@ function CompanySettingsForm({ settings, editable, saving, onSave }: CompanySett
       onFinish={() => void onSubmit()}
       noValidate
     >
-      <TextField control={control} name="legal_name" label={text.legalNameLabel} />
-      <TextField control={control} name="npwp" label={text.npwpLabel} />
-      <TextField control={control} name="nitku" label={text.nitkuLabel} />
-      <TextField control={control} name="address" label={text.addressLabel} multiline />
+      <TextField
+        control={control}
+        idPrefix="company"
+        name="legal_name"
+        label={text.legalNameLabel}
+      />
+      <TextField control={control} idPrefix="company" name="npwp" label={text.npwpLabel} />
+      <TextField control={control} idPrefix="company" name="nitku" label={text.nitkuLabel} />
+      <TextField
+        control={control}
+        idPrefix="company"
+        name="address"
+        label={text.addressLabel}
+        multiline
+      />
       <Form.Item
         label={text.baseCurrencyLabel}
         htmlFor="company-base-currency"
@@ -165,44 +177,5 @@ function CompanySettingsForm({ settings, editable, saving, onSave }: CompanySett
         </Form.Item>
       )}
     </Form>
-  );
-}
-
-interface TextFieldProps {
-  control: Control<CompanySettingsFormValues>;
-  name: (typeof editableFields)[number];
-  label: string;
-  multiline?: boolean;
-}
-
-// The error is linked to its input with aria-describedby, so assistive technology (and
-// the tests) read it as that field's description.
-function TextField({ control, name, label, multiline = false }: TextFieldProps) {
-  const id = `company-${name}`;
-  const helpId = `${id}-help`;
-  return (
-    <Controller
-      name={name}
-      control={control}
-      render={({ field, fieldState }) => {
-        const help = fieldState.error?.message;
-        const inputProps = {
-          ...field,
-          id,
-          'aria-invalid': help !== undefined,
-          'aria-describedby': help === undefined ? undefined : helpId,
-        };
-        return (
-          <Form.Item
-            label={label}
-            htmlFor={id}
-            validateStatus={help === undefined ? '' : 'error'}
-            help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
-          >
-            {multiline ? <Input.TextArea {...inputProps} autoSize /> : <Input {...inputProps} />}
-          </Form.Item>
-        );
-      }}
-    />
   );
 }

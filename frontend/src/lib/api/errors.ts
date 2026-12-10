@@ -25,3 +25,24 @@ export class ServerValidationError extends Error {
     this.fields = fields;
   }
 }
+
+/**
+ * Turns a failed API response into the error the UI reacts to, so every hook maps the
+ * shared statuses the same way. `subject` names what was requested, for unexpected statuses.
+ */
+export function failureOf(
+  response: Response,
+  problem: { errors?: FieldError[] } | undefined,
+  subject: string,
+): Error {
+  switch (response.status) {
+    case 403:
+      return new PermissionDeniedError();
+    case 409:
+      return new VersionConflictError();
+    case 422:
+      return new ServerValidationError(problem?.errors ?? []);
+    default:
+      return new Error(`Status ${subject} tidak dikenali: ${String(response.status)}`);
+  }
+}

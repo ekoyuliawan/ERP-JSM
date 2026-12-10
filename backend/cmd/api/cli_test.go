@@ -37,7 +37,7 @@ func TestMigrateUpCreatesTheCoreSchema(t *testing.T) {
 		tables = append(tables, name)
 	}
 	want := []string{
-		"core_company_settings", "core_permissions", "core_role_permissions", "core_roles",
+		"core_company_settings", "core_cost_centers", "core_permissions", "core_role_permissions", "core_roles",
 		"core_sessions", "core_user_roles", "core_users",
 	}
 	if !slices.Equal(tables, want) {

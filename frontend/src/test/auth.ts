@@ -10,6 +10,9 @@ export const admin: Me = {
     'account.create',
     'account.read',
     'account.update',
+    'cost_center.create',
+    'cost_center.read',
+    'cost_center.update',
   ],
 };
 
@@ -23,6 +26,12 @@ export const accountReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e22',
   email: 'auditor@jsm.co.id',
   permissions: ['account.read'],
+};
+
+export const costCenterReader: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e23',
+  email: 'controller@jsm.co.id',
+  permissions: ['cost_center.read'],
 };
 
 export const warehouseStaff: Me = {

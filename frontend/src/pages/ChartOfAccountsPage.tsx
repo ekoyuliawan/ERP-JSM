@@ -6,7 +6,6 @@ import {
   Checkbox,
   Flex,
   Form,
-  Input,
   Modal,
   Radio,
   Select,
@@ -20,6 +19,7 @@ import { type ReactNode, useState } from 'react';
 import { type Control, Controller, type FieldPath, useForm } from 'react-hook-form';
 
 import { Forbidden } from '../components/Forbidden';
+import { TextField } from '../components/TextField';
 import { RequirePermission } from '../components/RequirePermission';
 import { useAccounts, useCreateAccount, useUpdateAccount } from '../hooks/useAccounts';
 import { useMe } from '../hooks/useAuth';
@@ -270,8 +270,8 @@ function AccountEditor({ editing, tree, onClose, onSaved }: AccountEditorProps) 
           <Alert type="error" showIcon style={alertStyle} title={text.saveFailed} />
         )}
       <Form layout="vertical" aria-label={title} onFinish={() => void onSubmit()} noValidate>
-        <TextField control={control} name="code" label={text.codeLabel} />
-        <TextField control={control} name="name" label={text.nameLabel} />
+        <TextField control={control} idPrefix="account" name="code" label={text.codeLabel} />
+        <TextField control={control} idPrefix="account" name="name" label={text.nameLabel} />
         <Field control={control} name="account_type" label={text.typeLabel}>
           {(field) => (
             <Radio.Group
@@ -382,43 +382,6 @@ function Field<Name extends FieldPath<AccountFormValues>>({
             help={help}
           >
             {children({ value: field.value, onChange: field.onChange })}
-          </Form.Item>
-        );
-      }}
-    />
-  );
-}
-
-interface TextFieldProps {
-  control: Control<AccountFormValues>;
-  name: 'code' | 'name';
-  label: string;
-}
-
-// The error is linked to its input with aria-describedby, so assistive technology (and
-// the tests) read it as that field's description.
-function TextField({ control, name, label }: TextFieldProps) {
-  const id = `account-${name}`;
-  const helpId = `${id}-help`;
-  return (
-    <Controller
-      name={name}
-      control={control}
-      render={({ field, fieldState }) => {
-        const help = fieldState.error?.message;
-        return (
-          <Form.Item
-            label={label}
-            htmlFor={id}
-            validateStatus={help === undefined ? '' : 'error'}
-            help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
-          >
-            <Input
-              {...field}
-              id={id}
-              aria-invalid={help !== undefined}
-              aria-describedby={help === undefined ? undefined : helpId}
-            />
           </Form.Item>
         );
       }}

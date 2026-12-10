@@ -29,6 +29,13 @@ type Service interface {
 	// UserRefs resolves User ids to references, e.g. for another module showing who last
 	// changed its records. Ids of no User are absent from the result.
 	UserRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]UserRef, error)
+	// CostCenters lists the Cost Centers matching filter, ordered by code, one page at a time.
+	CostCenters(ctx context.Context, filter CostCenterFilter, page Page) (CostCenterPage, error)
+	// CreateCostCenter adds an active Cost Center on behalf of the User by.
+	CreateCostCenter(ctx context.Context, by uuid.UUID, in NewCostCenter) (CostCenter, error)
+	// UpdateCostCenter applies change on behalf of the User by, provided change.Version is
+	// still current; otherwise it fails with ErrVersionConflict.
+	UpdateCostCenter(ctx context.Context, by uuid.UUID, id uuid.UUID, change CostCenterChange) (CostCenter, error)
 }
 
 // CompanySettingsChange is what a User may change. Base Currency is absent on purpose: it is
@@ -103,6 +110,10 @@ var (
 	// ErrCompanySettingsVersionConflict means someone else saved Company Settings after
 	// the version the change was based on.
 	ErrCompanySettingsVersionConflict = errors.New("company settings sudah diubah orang lain")
+	// ErrVersionConflict means someone else saved a record after the version a change was
+	// based on. Company Settings keep their own, older error.
+	ErrVersionConflict    = errors.New("data sudah diubah orang lain")
+	ErrCostCenterNotFound = errors.New("pusat biaya tidak ditemukan")
 )
 
 type FieldError struct {

@@ -211,7 +211,117 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/cost-centers:
+    get:
+      operationId: listCostCenters
+      summary: Daftar Pusat Biaya berhalaman, diurutkan menurut kode
+      x-required-permission: cost_center.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: is_active
+          in: query
+          description: Hanya Pusat Biaya aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Satu halaman Pusat Biaya beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CostCenterPage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createCostCenter
+      summary: Membuat Pusat Biaya baru yang langsung aktif
+      x-required-permission: cost_center.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCostCenterRequest"
+      responses:
+        "201":
+          description: Pusat Biaya yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CostCenter"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/cost-centers/{costCenterId}:
+    put:
+      operationId: updateCostCenter
+      summary: Mengubah nama atau status aktif Pusat Biaya, dengan optimistic locking
+      x-required-permission: cost_center.update
+      parameters:
+        - name: costCenterId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCostCenterRequest"
+      responses:
+        "200":
+          description: Pusat Biaya setelah diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CostCenter"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
 components:
+  parameters:
+    Page:
+      name: page
+      in: query
+      description: >
+        Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama
+        `page_size`; respons berbentuk `{ items, total }`.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: page_size
+      in: query
+      description: Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
   schemas:
     Permission:
       description: >
@@ -224,12 +334,18 @@ components:
         - account.create
         - account.read
         - account.update
+        - cost_center.create
+        - cost_center.read
+        - cost_center.update
       x-enum-varnames:
         - PermissionCompanySettingsRead
         - PermissionCompanySettingsUpdate
         - PermissionAccountCreate
         - PermissionAccountRead
         - PermissionAccountUpdate
+        - PermissionCostCenterCreate
+        - PermissionCostCenterRead
+        - PermissionCostCenterUpdate
     AccountType:
       description: >
         Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
@@ -368,6 +484,61 @@ components:
           type: boolean
         version:
           description: "`version` dari Akun yang sedang diubah"
+          type: integer
+    CostCenter:
+      type: object
+      additionalProperties: false
+      required: [id, code, name, is_active, version, updated_at, updated_by]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          description: Kode unik (tanpa membedakan huruf besar/kecil), tidak dapat diubah setelah dibuat
+          type: string
+        name:
+          type: string
+        is_active:
+          type: boolean
+        version:
+          description: Penanda optimistic locking; wajib dikirim kembali saat mengubah
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          $ref: "#/components/schemas/UserRef"
+    CostCenterPage:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CostCenter"
+        total:
+          description: Jumlah seluruh Pusat Biaya yang cocok dengan filter, di semua halaman
+          type: integer
+    CreateCostCenterRequest:
+      type: object
+      required: [code, name]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+    UpdateCostCenterRequest:
+      description: Kode tidak dapat diubah; Pusat Biaya tidak pernah dihapus, hanya dinonaktifkan.
+      type: object
+      required: [name, is_active, version]
+      properties:
+        name:
+          type: string
+        is_active:
+          type: boolean
+        version:
+          description: "`version` dari Pusat Biaya yang sedang diubah"
           type: integer
     UserRef:
       type: object
