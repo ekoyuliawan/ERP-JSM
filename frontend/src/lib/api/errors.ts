@@ -3,7 +3,7 @@ import type { FieldError } from './client';
 /** The server refused the request: the User's Permissions changed after /me was loaded. */
 export class PermissionDeniedError extends Error {
   constructor() {
-    super('Tidak memiliki Permission');
+    super('Tidak memiliki Izin');
     this.name = 'PermissionDeniedError';
   }
 }

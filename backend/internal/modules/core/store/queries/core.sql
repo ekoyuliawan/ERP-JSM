@@ -90,3 +90,8 @@ UPDATE core_company_settings SET
     updated_at         = @updated_at,
     updated_by_user_id = @updated_by_user_id
 WHERE version = @version;
+
+-- name: ListUserRefs :many
+SELECT id, email
+FROM core_users
+WHERE id = ANY(@ids::uuid[]);

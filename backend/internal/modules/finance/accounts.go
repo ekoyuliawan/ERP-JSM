@@ -30,11 +30,14 @@ func (s *service) Accounts(ctx context.Context) ([]AccountNode, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list accounts: %w", err)
 	}
+	accounts, err := s.toAccounts(ctx, rows)
+	if err != nil {
+		return nil, err
+	}
 	// Rows come ordered by code, so appending keeps every level ordered by code too.
 	children := map[uuid.UUID][]Account{}
 	var roots []Account
-	for _, row := range rows {
-		a := toAccount(row)
+	for _, a := range accounts {
 		if a.ParentID == nil {
 			roots = append(roots, a)
 			continue
@@ -67,7 +70,7 @@ func (s *service) CreateAccount(ctx context.Context, by uuid.UUID, in NewAccount
 		code: in.Code, name: in.Name, typ: in.Type, parentID: in.ParentID,
 		isActive: true, isProjectRequired: in.IsProjectRequired,
 	}
-	var created Account
+	var created store.ListAccountsRow
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		fields, err := shapeErrors(ctx, q, shape, nil)
@@ -101,7 +104,7 @@ func (s *service) CreateAccount(ctx context.Context, by uuid.UUID, in NewAccount
 	if err != nil {
 		return Account{}, fmt.Errorf("create account: %w", err)
 	}
-	return created, nil
+	return s.toAccount(ctx, created)
 }
 
 func (s *service) UpdateAccount(ctx context.Context, by uuid.UUID, id uuid.UUID, change AccountChange) (Account, error) {
@@ -116,7 +119,7 @@ func (s *service) UpdateAccount(ctx context.Context, by uuid.UUID, id uuid.UUID,
 	if change.Version > math.MaxInt32 {
 		return Account{}, ErrVersionConflict
 	}
-	var updated Account
+	var updated store.ListAccountsRow
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		current, err := q.LockAccount(ctx, id)
@@ -165,7 +168,7 @@ func (s *service) UpdateAccount(ctx context.Context, by uuid.UUID, id uuid.UUID,
 	if err != nil {
 		return Account{}, fmt.Errorf("save account: %w", err)
 	}
-	return updated, nil
+	return s.toAccount(ctx, updated)
 }
 
 // changeErrors adds the rules that only apply to an existing Account: its structure is
@@ -230,7 +233,7 @@ func shapeErrors(ctx context.Context, q *store.Queries, shape accountShape, self
 		return append(fields, *parentField), nil
 	}
 	if validType && string(shape.typ) != parent.AccountType {
-		fields = append(fields, core.FieldError{Field: "account_type", Message: "harus sama dengan tipe Akun induknya"})
+		fields = append(fields, core.FieldError{Field: "account_type", Message: "harus sama dengan tipe Akun Induk-nya"})
 	}
 	return fields, nil
 }
@@ -248,16 +251,16 @@ func lockParent(ctx context.Context, q *store.Queries, parentID uuid.UUID, self 
 	}
 	parent, err := q.LockAccount(ctx, parentID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return invalid("Akun induk tidak ditemukan")
+		return invalid("Akun Induk tidak ditemukan")
 	}
 	if err != nil {
 		return store.LockAccountRow{}, nil, fmt.Errorf("lock parent account: %w", err)
 	}
 	if parent.IsPostable {
-		return invalid("Akun induk harus Akun header, bukan Akun leaf")
+		return invalid("Akun Induk harus Akun Header, bukan Akun Detail")
 	}
 	if active && !parent.IsActive {
-		return invalid("Akun induk nonaktif")
+		return invalid("Akun Induk nonaktif")
 	}
 	return parent, nil, nil
 }
@@ -287,27 +290,52 @@ func duplicateCodeError() error {
 	return &core.ValidationError{Fields: []core.FieldError{{Field: "code", Message: "sudah dipakai Akun lain"}}}
 }
 
-func readAccount(ctx context.Context, q *store.Queries, id uuid.UUID) (Account, error) {
+func readAccount(ctx context.Context, q *store.Queries, id uuid.UUID) (store.ListAccountsRow, error) {
 	row, err := q.GetAccount(ctx, id)
 	if err != nil {
-		return Account{}, fmt.Errorf("read account: %w", err)
+		return store.ListAccountsRow{}, fmt.Errorf("read account: %w", err)
 	}
-	return toAccount(store.ListAccountsRow(row)), nil
+	return store.ListAccountsRow(row), nil
 }
 
-func toAccount(row store.ListAccountsRow) Account {
-	return Account{
-		ID:                   row.ID,
-		Code:                 row.Code,
-		Name:                 row.Name,
-		Type:                 AccountType(row.AccountType),
-		ParentID:             row.ParentID,
-		IsPostable:           row.IsPostable,
-		IsActive:             row.IsActive,
-		IsCostCenterRequired: row.IsCostCenterRequired,
-		IsProjectRequired:    row.IsProjectRequired,
-		Version:              row.Version,
-		UpdatedAt:            row.UpdatedAt,
-		UpdatedBy:            core.UserRef{ID: row.UpdatedByID, Email: row.UpdatedByEmail},
+func (s *service) toAccount(ctx context.Context, row store.ListAccountsRow) (Account, error) {
+	accounts, err := s.toAccounts(ctx, []store.ListAccountsRow{row})
+	if err != nil {
+		return Account{}, err
 	}
+	return accounts[0], nil
+}
+
+// toAccounts resolves who last changed each Account through core, in one call.
+func (s *service) toAccounts(ctx context.Context, rows []store.ListAccountsRow) ([]Account, error) {
+	ids := make([]uuid.UUID, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, row.UpdatedByUserID)
+	}
+	refs, err := s.core.UserRefs(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("resolve account editors: %w", err)
+	}
+	accounts := make([]Account, 0, len(rows))
+	for _, row := range rows {
+		by, ok := refs[row.UpdatedByUserID]
+		if !ok {
+			return nil, fmt.Errorf("account %s: editor %s is not a User", row.ID, row.UpdatedByUserID)
+		}
+		accounts = append(accounts, Account{
+			ID:                   row.ID,
+			Code:                 row.Code,
+			Name:                 row.Name,
+			Type:                 AccountType(row.AccountType),
+			ParentID:             row.ParentID,
+			IsPostable:           row.IsPostable,
+			IsActive:             row.IsActive,
+			IsCostCenterRequired: row.IsCostCenterRequired,
+			IsProjectRequired:    row.IsProjectRequired,
+			Version:              row.Version,
+			UpdatedAt:            row.UpdatedAt,
+			UpdatedBy:            by,
+		})
+	}
+	return accounts, nil
 }

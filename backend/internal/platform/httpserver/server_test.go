@@ -40,7 +40,7 @@ func depsFor(pool *pgxpool.Pool, service core.Service, secureCookies bool) https
 		API: httpapi.Config{
 			Database:      db.NewHealthChecker(pool),
 			Core:          service,
-			Finance:       finance.New(pool, time.Now),
+			Finance:       finance.New(pool, service, time.Now),
 			SecureCookies: secureCookies,
 		},
 		AppOrigin: appOrigin,

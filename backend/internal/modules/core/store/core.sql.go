@@ -189,6 +189,37 @@ func (q *Queries) ListEffectivePermissions(ctx context.Context, userID uuid.UUID
 	return items, nil
 }
 
+const listUserRefs = `-- name: ListUserRefs :many
+SELECT id, email
+FROM core_users
+WHERE id = ANY($1::uuid[])
+`
+
+type ListUserRefsRow struct {
+	ID    uuid.UUID
+	Email string
+}
+
+func (q *Queries) ListUserRefs(ctx context.Context, ids []uuid.UUID) ([]ListUserRefsRow, error) {
+	rows, err := q.db.Query(ctx, listUserRefs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUserRefsRow
+	for rows.Next() {
+		var i ListUserRefsRow
+		if err := rows.Scan(&i.ID, &i.Email); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockUserForLogin = `-- name: LockUserForLogin :one
 SELECT id, email, password_hash, is_active, locked_until FROM core_users
 WHERE lower(email) = lower($1)

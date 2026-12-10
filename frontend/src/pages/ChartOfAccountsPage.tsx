@@ -262,13 +262,7 @@ function AccountEditor({ editing, tree, onClose, onSaved }: AccountEditorProps) 
         <Alert type="warning" showIcon style={alertStyle} title={text.conflict} />
       )}
       {unplacedErrors.map(({ field, message }) => (
-        <Alert
-          key={field}
-          type="error"
-          showIcon
-          style={alertStyle}
-          title={`${field}: ${message}`}
-        />
+        <Alert key={field} type="error" showIcon style={alertStyle} title={message} />
       ))}
       {mutation.isError &&
         !(mutation.error instanceof VersionConflictError) &&

@@ -458,3 +458,18 @@ func TestAccountsRequireTheirPermissions(t *testing.T) {
 		t.Errorf("reader sees %s, want the whole tree", codes(tree.Items))
 	}
 }
+
+func TestTheProjectDimensionCannotBeSwitchedOnByEditingEither(t *testing.T) {
+	srv := newServer(t, provisionedInstance(t))
+	admin := login(t, srv.URL)
+	c := smallChart(t, srv.URL, admin)
+
+	body := changeOf(c.cash)
+	body["is_project_required"] = true
+	if got := updateAccount(t, srv.URL, admin, c.cash.ID, body).invalidFields(t); !slices.Equal(got, []string{"is_project_required"}) {
+		t.Errorf("invalid fields = %v, want [is_project_required]", got)
+	}
+	if got := listAccounts(t, srv.URL, admin).Items[0].Children[0].Account; got.IsProjectRequired || got.Version != c.cash.Version {
+		t.Errorf("Kas after rejected edit = %+v, want it unchanged", got)
+	}
+}

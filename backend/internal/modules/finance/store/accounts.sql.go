@@ -31,12 +31,10 @@ func (q *Queries) CountChildren(ctx context.Context, parentID *uuid.UUID) (Count
 }
 
 const getAccount = `-- name: GetAccount :one
-SELECT a.id, a.code, a.name, a.account_type, a.parent_id, a.is_postable, a.is_active,
-       a.is_cost_center_required, a.is_project_required, a.version, a.updated_at,
-       u.id AS updated_by_id, u.email AS updated_by_email
-FROM fin_accounts a
-JOIN core_users u ON u.id = a.updated_by_user_id
-WHERE a.id = $1
+SELECT id, code, name, account_type, parent_id, is_postable, is_active,
+       is_cost_center_required, is_project_required, version, updated_at, updated_by_user_id
+FROM fin_accounts
+WHERE id = $1
 `
 
 type GetAccountRow struct {
@@ -51,8 +49,7 @@ type GetAccountRow struct {
 	IsProjectRequired    bool
 	Version              int32
 	UpdatedAt            time.Time
-	UpdatedByID          uuid.UUID
-	UpdatedByEmail       string
+	UpdatedByUserID      uuid.UUID
 }
 
 func (q *Queries) GetAccount(ctx context.Context, id uuid.UUID) (GetAccountRow, error) {
@@ -70,8 +67,7 @@ func (q *Queries) GetAccount(ctx context.Context, id uuid.UUID) (GetAccountRow, 
 		&i.IsProjectRequired,
 		&i.Version,
 		&i.UpdatedAt,
-		&i.UpdatedByID,
-		&i.UpdatedByEmail,
+		&i.UpdatedByUserID,
 	)
 	return i, err
 }
@@ -117,12 +113,11 @@ func (q *Queries) InsertAccount(ctx context.Context, arg InsertAccountParams) (u
 }
 
 const listAccounts = `-- name: ListAccounts :many
-SELECT a.id, a.code, a.name, a.account_type, a.parent_id, a.is_postable, a.is_active,
-       a.is_cost_center_required, a.is_project_required, a.version, a.updated_at,
-       u.id AS updated_by_id, u.email AS updated_by_email
-FROM fin_accounts a
-JOIN core_users u ON u.id = a.updated_by_user_id
-ORDER BY a.code
+
+SELECT id, code, name, account_type, parent_id, is_postable, is_active,
+       is_cost_center_required, is_project_required, version, updated_at, updated_by_user_id
+FROM fin_accounts
+ORDER BY code
 `
 
 type ListAccountsRow struct {
@@ -137,10 +132,10 @@ type ListAccountsRow struct {
 	IsProjectRequired    bool
 	Version              int32
 	UpdatedAt            time.Time
-	UpdatedByID          uuid.UUID
-	UpdatedByEmail       string
+	UpdatedByUserID      uuid.UUID
 }
 
+// Who changed an Account is resolved through core.Service, never by reading core's tables.
 func (q *Queries) ListAccounts(ctx context.Context) ([]ListAccountsRow, error) {
 	rows, err := q.db.Query(ctx, listAccounts)
 	if err != nil {
@@ -162,8 +157,7 @@ func (q *Queries) ListAccounts(ctx context.Context) ([]ListAccountsRow, error) {
 			&i.IsProjectRequired,
 			&i.Version,
 			&i.UpdatedAt,
-			&i.UpdatedByID,
-			&i.UpdatedByEmail,
+			&i.UpdatedByUserID,
 		); err != nil {
 			return nil, err
 		}
