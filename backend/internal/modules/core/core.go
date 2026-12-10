@@ -47,6 +47,10 @@ type Service interface {
 	// LockCostCenterRefs is CostCenterRefs inside the caller's tx, keeping each Cost Center as
 	// it is (FOR SHARE) until tx ends, so a check made on it cannot be undone meanwhile.
 	LockCostCenterRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]CostCenterRef, error)
+	// NextDocumentNumber gives the next official number of documentType for a document dated
+	// documentDate, inside the caller's tx. The Document Sequence stays locked until tx ends,
+	// so numbers are gapless: a tx that rolls back leaves its number to the next one.
+	NextDocumentNumber(ctx context.Context, tx pgx.Tx, documentType DocumentType, documentDate time.Time) (string, error)
 	// ActiveCostCenters lists the Cost Centers that may still be chosen, ordered by code.
 	ActiveCostCenters(ctx context.Context) ([]CostCenterRef, error)
 }

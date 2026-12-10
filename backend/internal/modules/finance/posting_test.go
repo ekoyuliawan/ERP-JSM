@@ -1,0 +1,227 @@
+package finance_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/shopspring/decimal"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/testdb"
+)
+
+func TestMain(m *testing.M) {
+	os.Exit(testdb.Main(m))
+}
+
+// books is a provisioned IDR Instance with Fiscal Year 2026 and the Accounts 1101 Kas and
+// 6101 Beban Gaji, seen through the Service interfaces other modules use.
+type books struct {
+	pool           *pgxpool.Pool
+	core           core.Service
+	finance        finance.Service
+	by             uuid.UUID
+	cash, salaries finance.Account
+}
+
+func newBooks(t *testing.T) books {
+	t.Helper()
+	ctx := context.Background()
+	pool := testdb.New(t)
+	coreService := core.New(pool, time.Now)
+	const email, password = "admin@jsm.co.id", "correct horse battery staple"
+	err := coreService.Provision(ctx, core.ProvisionInput{
+		LegalName: "PT Jaya Sentosa Makmur", NPWP: "0123456789012345", BaseCurrencyCode: "IDR",
+		AdminEmail: email, AdminPassword: password,
+	})
+	if err != nil {
+		t.Fatalf("provision: %v", err)
+	}
+	session, err := coreService.Login(ctx, email, password)
+	if err != nil {
+		t.Fatalf("login: %v", err)
+	}
+	b := books{pool: pool, core: coreService, finance: finance.New(pool, coreService, time.Now), by: session.User.ID}
+	b.cash = b.mustCreateAccount(t, finance.NewAccount{Code: "1101", Name: "Kas", Type: finance.AccountTypeAsset, IsPostable: true})
+	b.salaries = b.mustCreateAccount(t, finance.NewAccount{Code: "6101", Name: "Beban Gaji", Type: finance.AccountTypeExpense, IsPostable: true})
+	if _, err := b.finance.CreateFiscalYear(ctx, b.by, 2026); err != nil {
+		t.Fatalf("create fiscal year 2026: %v", err)
+	}
+	return b
+}
+
+func (b books) mustCreateAccount(t *testing.T, in finance.NewAccount) finance.Account {
+	t.Helper()
+	a, err := b.finance.CreateAccount(context.Background(), b.by, in)
+	if err != nil {
+		t.Fatalf("create account %s: %v", in.Code, err)
+	}
+	return a
+}
+
+func amount(s string) decimal.Decimal {
+	return decimal.RequireFromString(s)
+}
+
+// salaryJournal pays 1.500.000,50 of salaries in cash on 31 March 2026, numbered number.
+func (b books) salaryJournal(number string) finance.PostJournalRequest {
+	return finance.PostJournalRequest{
+		JournalRequest: finance.JournalRequest{
+			Date:         time.Date(2026, time.March, 31, 0, 0, 0, 0, time.UTC),
+			CurrencyCode: "IDR",
+			ExchangeRate: decimal.NewFromInt(1),
+			Lines: []finance.JournalRequestLine{
+				{AccountID: b.salaries.ID, Side: finance.JournalSideDebit, AmountTx: amount("1500000.50"), Memo: "Gaji Maret"},
+				{AccountID: b.cash.ID, Side: finance.JournalSideCredit, AmountTx: amount("1500000.5")},
+			},
+		},
+		SourceType:   finance.JournalSourceManualJournal,
+		SourceID:     uuid.New(),
+		SourceNumber: number,
+		Description:  "Gaji Maret",
+		By:           b.by,
+	}
+}
+
+// postNumbered takes the next Manual Journal number for 31 March 2026 and posts the salary
+// journal under it, all in tx.
+func (b books) postNumbered(ctx context.Context, tx pgx.Tx) (finance.JournalEntry, error) {
+	number, err := b.core.NextDocumentNumber(ctx, tx, core.DocumentTypeManualJournal, time.Date(2026, time.March, 31, 0, 0, 0, 0, time.UTC))
+	if err != nil {
+		return finance.JournalEntry{}, fmt.Errorf("next number: %w", err)
+	}
+	return b.finance.PostJournal(ctx, tx, b.salaryJournal(number))
+}
+
+func TestAJournalEntryPostedInTheCallersTransactionGoesWithItsRollback(t *testing.T) {
+	ctx := context.Background()
+	b := newBooks(t)
+	errCallerFailed := errors.New("the caller failed after posting")
+
+	var undone finance.JournalEntry
+	err := pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
+		var err error
+		if undone, err = b.postNumbered(ctx, tx); err != nil {
+			return err
+		}
+		return errCallerFailed
+	})
+	if !errors.Is(err, errCallerFailed) {
+		t.Fatalf("caller's transaction = %v, want it to fail after posting", err)
+	}
+	if undone.SourceNumber != "JV/2026/03/0001" {
+		t.Fatalf("rolled-back entry was numbered %q, want JV/2026/03/0001", undone.SourceNumber)
+	}
+	if _, err := b.finance.JournalEntry(ctx, undone.ID); !errors.Is(err, finance.ErrJournalEntryNotFound) {
+		t.Errorf("rolled-back Journal Entry read = %v, want ErrJournalEntryNotFound", err)
+	}
+
+	var kept finance.JournalEntry
+	err = pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
+		var err error
+		kept, err = b.postNumbered(ctx, tx)
+		return err
+	})
+	if err != nil {
+		t.Fatalf("post and commit: %v", err)
+	}
+	// The rolled-back post used up no number.
+	if kept.SourceNumber != "JV/2026/03/0001" {
+		t.Errorf("committed entry numbered %q, want JV/2026/03/0001 again", kept.SourceNumber)
+	}
+	stored, err := b.finance.JournalEntry(ctx, kept.ID)
+	if err != nil {
+		t.Fatalf("read committed Journal Entry: %v", err)
+	}
+	var lines []string
+	for _, l := range stored.Lines {
+		lines = append(lines, fmt.Sprintf("%s %s %s@%s %s=%s %q", l.Account.Code, l.Side, l.CurrencyCode, l.ExchangeRate, l.AmountTx, l.AmountBase, l.Memo))
+	}
+	want := []string{`6101 DEBIT IDR@1 1500000.5=1500000.5 "Gaji Maret"`, `1101 CREDIT IDR@1 1500000.5=1500000.5 ""`}
+	if !slices.Equal(lines, want) {
+		t.Errorf("stored lines = %q, want %q", lines, want)
+	}
+	if stored.Kind != finance.JournalEntryOriginal || stored.SourceType != finance.JournalSourceManualJournal ||
+		stored.Description != "Gaji Maret" || stored.CreatedBy.ID != b.by {
+		t.Errorf("stored entry = kind %s source %s %q by %s", stored.Kind, stored.SourceType, stored.Description, stored.CreatedBy.ID)
+	}
+}
+
+func TestPostJournalRejectsWhatTheLedgerCannotHold(t *testing.T) {
+	ctx := context.Background()
+	b := newBooks(t)
+
+	cases := []struct {
+		name   string
+		change func(*finance.PostJournalRequest)
+		want   string
+	}{
+		{
+			name:   "a currency other than the Base Currency",
+			change: func(r *finance.PostJournalRequest) { r.CurrencyCode = "USD" },
+			want:   "currency_code CURRENCY_NOT_SUPPORTED",
+		},
+		{
+			name:   "the Base Currency at a rate other than 1",
+			change: func(r *finance.PostJournalRequest) { r.ExchangeRate = amount("16250") },
+			want:   "currency_code CURRENCY_NOT_SUPPORTED",
+		},
+		{
+			name: "more decimals than the currency has",
+			change: func(r *finance.PostJournalRequest) {
+				r.Lines[0].AmountTx, r.Lines[1].AmountTx = amount("10.001"), amount("10.001")
+			},
+			want: "lines.0.amount_tx VALIDATION_FAILED, lines.1.amount_tx VALIDATION_FAILED",
+		},
+		{
+			name:   "an amount that is not positive",
+			change: func(r *finance.PostJournalRequest) { r.Lines[1].AmountTx = amount("-1500000.5") },
+			want:   "lines.1.amount_tx VALIDATION_FAILED",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := b.salaryJournal("JV/2026/03/0001")
+			tc.change(&req)
+			err := pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
+				_, err := b.finance.PostJournal(ctx, tx, req)
+				return err
+			})
+			if got := rejection(err); got != tc.want {
+				t.Errorf("rejection = %q (%v), want %q", got, err, tc.want)
+			}
+		})
+	}
+}
+
+// rejection renders why PostJournal refused, as "field CODE, ...".
+func rejection(err error) string {
+	var (
+		rejected *finance.PostingRejectedError
+		invalid  *core.ValidationError
+		parts    []string
+	)
+	switch {
+	case errors.As(err, &rejected):
+		for _, v := range rejected.Violations {
+			parts = append(parts, v.Field+" "+string(v.Code))
+		}
+	case errors.As(err, &invalid):
+		for _, f := range invalid.Fields {
+			parts = append(parts, f.Field+" VALIDATION_FAILED")
+		}
+	default:
+		return fmt.Sprintf("not rejected: %v", err)
+	}
+	return strings.Join(parts, ", ")
+}

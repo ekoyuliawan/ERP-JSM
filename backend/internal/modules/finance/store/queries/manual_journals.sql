@@ -27,7 +27,7 @@ WHERE j.id = @manual_journal_id;
 SELECT id, draft_code, number, journal_date, description, external_reference, status,
        currency_code, exchange_rate::text AS exchange_rate, version,
        created_at, created_by_user_id, updated_at, updated_by_user_id,
-       submitted_at, submitted_by_user_id
+       submitted_at, submitted_by_user_id, posted_at, posted_by_user_id, journal_entry_id
 FROM fin_manual_journals
 WHERE id = @id;
 
@@ -56,6 +56,19 @@ UPDATE fin_manual_journals SET
     updated_by_user_id   = @by,
     version              = version + 1
 WHERE id = @id AND version = @version AND status = @from_status;
+
+-- name: PostManualJournal :execrows
+-- A SUBMITTED journal gets its official number and the Journal Entry posting made.
+UPDATE fin_manual_journals SET
+    status             = 'POSTED',
+    number             = sqlc.arg(number)::text,
+    posted_at          = sqlc.arg(now)::timestamptz,
+    posted_by_user_id  = sqlc.arg(by)::uuid,
+    journal_entry_id   = sqlc.arg(journal_entry_id)::uuid,
+    updated_at         = @now,
+    updated_by_user_id = @by,
+    version            = version + 1
+WHERE id = @id AND version = @version AND status = 'SUBMITTED';
 
 -- name: UpdateManualJournal :execrows
 UPDATE fin_manual_journals SET

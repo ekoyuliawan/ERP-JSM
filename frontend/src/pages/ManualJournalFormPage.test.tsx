@@ -115,6 +115,50 @@ function submitted(by: { id: string; email: string }, fields: Partial<ManualJour
   });
 }
 
+/** The journal posted by the reviewer: numbered, with the Journal Entry it wrote. */
+function posted(): ManualJournal {
+  return submitted(manualJournalSubmitter, {
+    status: 'POSTED',
+    number: 'JV/2026/12/0001',
+    version: 5,
+    posted_at: '2026-12-11T02:00:00Z',
+    posted_by: { id: manualJournalReviewer.id, email: manualJournalReviewer.email },
+    total_credit: '1500000.5',
+    lines: [
+      { account: salaries, side: 'DEBIT', amount: '1500000.5', cost_center: bpo, memo: 'BPO' },
+      { account: cash, side: 'CREDIT', amount: '1500000.5' },
+    ],
+    journal_entry: {
+      id: '0190f1d2-0000-7000-8000-00000000e001',
+      entry_date: '2026-12-10',
+      entry_kind: 'ORIGINAL',
+      source_type: 'MANUAL_JOURNAL',
+      source_number: 'JV/2026/12/0001',
+      description: 'Gaji Desember',
+      lines: [
+        {
+          account: salaries,
+          side: 'DEBIT',
+          currency_code: 'IDR',
+          exchange_rate: '1',
+          amount_tx: '1500000.5',
+          amount_base: '1500000.5',
+          cost_center: bpo,
+          memo: 'BPO',
+        },
+        {
+          account: cash,
+          side: 'CREDIT',
+          currency_code: 'IDR',
+          exchange_rate: '1',
+          amount_tx: '1500000.5',
+          amount_base: '1500000.5',
+        },
+      ],
+    },
+  });
+}
+
 /**
  * A button that may have been busy before. Under jsdom AntD never finishes hiding its loading
  * icon (labelled "loading"), so such a button is found by how its name ends.
@@ -632,18 +676,107 @@ describe('Detail Jurnal Umum', () => {
     expect(await screen.findByText(text.conflict)).toBeInTheDocument();
   });
 
-  it('tidak menawarkan ubah atau hapus untuk Jurnal Umum yang sudah diposting', async () => {
+  it('mem-posting Jurnal Umum yang diajukan dengan version-nya lalu menampilkan nomor dan Entri Jurnalnya', async () => {
+    let current = submitted(manualJournalSubmitter);
+    const posts: unknown[] = [];
     server.use(
-      signedInAs(admin),
-      serveJournal(journal({ status: 'POSTED', number: 'JU/2026/12/0001' })),
+      signedInAs(manualJournalReviewer),
+      http.get('/api/v1/manual-journals/{manualJournalId}', ({ response }) =>
+        response(200).json(current),
+      ),
+      http.post('/api/v1/manual-journals/{manualJournalId}/post', async ({ request, response }) => {
+        posts.push(await request.json());
+        current = posted();
+        return response(200).json(current);
+      }),
     );
+    const user = userEvent.setup();
     renderApp(`/finance/manual-journals/${journalId}`);
-    await screen.findByRole('heading', { name: text.detailTitle('JU/2026/12/0001') });
+    await screen.findByText(text.status.SUBMITTED, statusTag);
+    expect(screen.queryByRole('heading', { name: text.journalEntryTitle })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: text.post }));
+
+    expect(
+      await screen.findByRole('heading', { name: text.detailTitle('JV/2026/12/0001') }),
+    ).toBeInTheDocument();
+    expect(posts).toEqual([{ version: 4 }]);
+    expect(screen.getByText(text.status.POSTED, statusTag)).toBeInTheDocument();
+    expect(screen.getByText(/oleh pemeriksa@jsm\.co\.id/)).toBeInTheDocument();
+    const entry = screen.getByRole('region', { name: text.journalEntryTitle });
+    const salaryRow = within(entry).getByText(text.refLabel('6101', 'Beban Gaji')).closest('tr');
+    const cashRow = within(entry).getByText(text.refLabel('1101', 'Kas')).closest('tr');
+    if (salaryRow === null || cashRow === null) {
+      throw new Error('no journal entry lines');
+    }
+    expect(
+      within(salaryRow).getByText(text.refLabel('BPO', 'Business Process')),
+    ).toBeInTheDocument();
+    expect(within(salaryRow).getByText('1.500.000,50')).toBeInTheDocument();
+    expect(within(cashRow).getByText('1.500.000,50')).toBeInTheDocument();
+    // A posted journal is final: nothing more to do to it here.
+    expect(screen.queryByRole('button', { name: text.post })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.returnToDraft })).not.toBeInTheDocument();
+  });
+
+  it('hanya menawarkan Posting kepada pemegang manual_journal.post untuk Jurnal Umum yang diajukan', async () => {
+    server.use(signedInAs(manualJournalSubmitter), serveJournal(submitted(manualJournalSubmitter)));
+    const { unmount } = renderApp(`/finance/manual-journals/${journalId}`);
+    await screen.findByText(text.status.SUBMITTED, statusTag);
+    expect(screen.queryByRole('button', { name: text.post })).not.toBeInTheDocument();
+    unmount();
+
+    server.use(signedInAs(manualJournalReviewer), serveJournal(journal()));
+    renderApp(`/finance/manual-journals/${journalId}`);
+    await screen.findByRole('heading', { name: text.detailTitle('DRAFT-0007') });
+    expect(screen.queryByRole('button', { name: text.post })).not.toBeInTheDocument();
+  });
+
+  it('menyebut aturan yang dilanggar saat posting dan membiarkan Jurnal Umum tetap diajukan', async () => {
+    server.use(
+      signedInAs(manualJournalReviewer),
+      serveJournal(submitted(manualJournalSubmitter)),
+      http.post('/api/v1/manual-journals/{manualJournalId}/post', ({ response }) =>
+        response(422).json(
+          rejected([
+            {
+              field: 'journal_date',
+              code: 'FISCAL_PERIOD_CLOSED',
+              message: 'tanggal 2026-12-10 tidak berada di Periode Fiskal yang terbuka',
+            },
+            {
+              field: 'lines.0.account_id',
+              code: 'ACCOUNT_NOT_POSTABLE',
+              message: 'Akun 6101 nonaktif',
+            },
+          ]),
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/finance/manual-journals/${journalId}`);
+    await screen.findByText(text.status.SUBMITTED, statusTag);
+
+    await user.click(screen.getByRole('button', { name: text.post }));
+
+    expect(await screen.findByText(text.postRejected)).toBeInTheDocument();
+    expect(
+      screen.getByText('tanggal 2026-12-10 tidak berada di Periode Fiskal yang terbuka'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(text.lineError(1, 'Akun 6101 nonaktif'))).toBeInTheDocument();
+    expect(screen.getByText(text.status.SUBMITTED, statusTag)).toBeInTheDocument();
+  });
+
+  it('tidak menawarkan ubah atau hapus untuk Jurnal Umum yang sudah diposting', async () => {
+    server.use(signedInAs(admin), serveJournal(posted()));
+    renderApp(`/finance/manual-journals/${journalId}`);
+    await screen.findByRole('heading', { name: text.detailTitle('JV/2026/12/0001') });
 
     expect(screen.queryByRole('link', { name: text.edit })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: text.delete })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: text.submit })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: text.returnToDraft })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.post })).not.toBeInTheDocument();
   });
 
   it('memberi tahu bila Jurnal Umum tidak ditemukan', async () => {

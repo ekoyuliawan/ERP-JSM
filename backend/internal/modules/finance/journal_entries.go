@@ -1,0 +1,165 @@
+package finance
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/shopspring/decimal"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/store"
+)
+
+func (s *service) PostJournal(ctx context.Context, tx pgx.Tx, req PostJournalRequest) (JournalEntry, error) {
+	if fields := requestErrors(req.JournalRequest); len(fields) > 0 {
+		return JournalEntry{}, &core.ValidationError{Fields: fields}
+	}
+	if err := s.checkJournal(ctx, tx, req.JournalRequest); err != nil {
+		return JournalEntry{}, err
+	}
+	q := s.q.WithTx(tx)
+	id, err := q.InsertJournalEntry(ctx, store.InsertJournalEntryParams{
+		EntryDate:    req.Date,
+		SourceType:   string(req.SourceType),
+		SourceID:     req.SourceID,
+		SourceNumber: req.SourceNumber,
+		Description:  req.Description,
+		Now:          s.now(),
+		By:           req.By,
+	})
+	if err != nil {
+		return JournalEntry{}, fmt.Errorf("write journal entry: %w", err)
+	}
+	for i, l := range req.Lines {
+		err := q.InsertJournalEntryLine(ctx, store.InsertJournalEntryLineParams{
+			JournalEntryID: id,
+			LineNo:         int32(i + 1), //nolint:gosec // A journal has far fewer lines than int32 holds.
+			AccountID:      l.AccountID,
+			Side:           string(l.Side),
+			CurrencyCode:   req.CurrencyCode,
+			ExchangeRate:   req.ExchangeRate.String(),
+			AmountTx:       l.AmountTx.String(),
+			AmountBase:     amountBase(l.AmountTx, req.ExchangeRate).String(),
+			CostCenterID:   l.CostCenterID,
+			Memo:           optionalText(l.Memo),
+		})
+		if err != nil {
+			return JournalEntry{}, fmt.Errorf("write journal entry line %d: %w", i+1, err)
+		}
+	}
+	return s.readJournalEntry(ctx, q, id)
+}
+
+// requestErrors rejects what no ledger line can hold, whatever the posting rules: a side
+// other than Debit or Kredit, and an amount that is not positive or has more decimals than
+// its currency. An unknown currency is left to the CURRENCY_NOT_SUPPORTED rule.
+func requestErrors(req JournalRequest) []core.FieldError {
+	currency, currencyErr := currencyOf(req.CurrencyCode)
+	var fields []core.FieldError
+	for i, l := range req.Lines {
+		if l.Side != JournalSideDebit && l.Side != JournalSideCredit {
+			fields = append(fields, core.FieldError{Field: fmt.Sprintf("lines.%d.side", i), Message: "harus DEBIT atau CREDIT"})
+		}
+		message := ""
+		if currencyErr == nil {
+			message = amountError(l.AmountTx, currency)
+		} else if !l.AmountTx.IsPositive() {
+			message = "harus lebih dari 0"
+		}
+		if message != "" {
+			fields = append(fields, core.FieldError{Field: fmt.Sprintf("lines.%d.amount_tx", i), Message: message})
+		}
+	}
+	return fields
+}
+
+func (s *service) JournalEntry(ctx context.Context, id uuid.UUID) (JournalEntry, error) {
+	var entry JournalEntry
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		var err error
+		entry, err = s.readJournalEntry(ctx, s.q.WithTx(tx), id)
+		return err
+	})
+	if err != nil {
+		return JournalEntry{}, fmt.Errorf("read journal entry: %w", err)
+	}
+	return entry, nil
+}
+
+// readJournalEntry reads a Journal Entry with its lines through q, which may be the
+// transaction that wrote it.
+func (s *service) readJournalEntry(ctx context.Context, q *store.Queries, id uuid.UUID) (JournalEntry, error) {
+	row, err := q.GetJournalEntry(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return JournalEntry{}, ErrJournalEntryNotFound
+	}
+	if err != nil {
+		return JournalEntry{}, fmt.Errorf("read journal entry %s: %w", id, err)
+	}
+	rows, err := q.ListJournalEntryLines(ctx, id)
+	if err != nil {
+		return JournalEntry{}, fmt.Errorf("read journal entry lines: %w", err)
+	}
+	users, err := s.core.UserRefs(ctx, []uuid.UUID{row.CreatedByUserID})
+	if err != nil {
+		return JournalEntry{}, fmt.Errorf("resolve who posted journal entry %s: %w", id, err)
+	}
+	var costCenterIDs []uuid.UUID
+	for _, l := range rows {
+		if l.CostCenterID != nil {
+			costCenterIDs = append(costCenterIDs, *l.CostCenterID)
+		}
+	}
+	costCenters, err := s.core.CostCenterRefs(ctx, costCenterIDs)
+	if err != nil {
+		return JournalEntry{}, fmt.Errorf("look up cost centers of journal entry %s: %w", id, err)
+	}
+	entry := JournalEntry{
+		ID:           row.ID,
+		EntryDate:    row.EntryDate,
+		Kind:         JournalEntryKind(row.EntryKind),
+		SourceType:   JournalSourceType(row.SourceType),
+		SourceID:     row.SourceID,
+		SourceNumber: row.SourceNumber,
+		Description:  row.Description,
+		Lines:        make([]JournalEntryLine, 0, len(rows)),
+		CreatedAt:    row.CreatedAt,
+		CreatedBy:    users[row.CreatedByUserID],
+	}
+	for _, l := range rows {
+		line, err := journalEntryLineOf(l, costCenters)
+		if err != nil {
+			return JournalEntry{}, fmt.Errorf("read journal entry %s: %w", id, err)
+		}
+		entry.Lines = append(entry.Lines, line)
+	}
+	return entry, nil
+}
+
+func journalEntryLineOf(row store.ListJournalEntryLinesRow, costCenters map[uuid.UUID]core.CostCenterRef) (JournalEntryLine, error) {
+	var amounts [3]decimal.Decimal
+	for i, text := range [3]string{row.ExchangeRate, row.AmountTx, row.AmountBase} {
+		value, err := decimal.NewFromString(text)
+		if err != nil {
+			return JournalEntryLine{}, fmt.Errorf("read line amount %q: %w", text, err)
+		}
+		amounts[i] = value
+	}
+	line := JournalEntryLine{
+		Account:      AccountRef{ID: row.AccountID, Code: row.AccountCode, Name: row.AccountName},
+		Side:         JournalSide(row.Side),
+		CurrencyCode: row.CurrencyCode,
+		ExchangeRate: amounts[0],
+		AmountTx:     amounts[1],
+		AmountBase:   amounts[2],
+		Memo:         textOf(row.Memo),
+	}
+	if row.CostCenterID != nil {
+		ref := costCenters[*row.CostCenterID]
+		line.CostCenter = &ref
+	}
+	return line, nil
+}

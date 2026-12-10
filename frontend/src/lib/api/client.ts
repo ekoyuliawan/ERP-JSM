@@ -34,6 +34,8 @@ export type JournalSide = components['schemas']['JournalSide'];
 export type AccountRef = components['schemas']['AccountRef'];
 export type CostCenterRef = components['schemas']['CostCenterRef'];
 export type ManualJournalLine = components['schemas']['ManualJournalLine'];
+export type JournalEntry = components['schemas']['JournalEntry'];
+export type JournalEntryLine = components['schemas']['JournalEntryLine'];
 export type Currency = components['schemas']['Currency'];
 
 const loginPath = '/api/v1/auth/login';

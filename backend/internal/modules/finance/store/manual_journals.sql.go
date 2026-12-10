@@ -109,7 +109,7 @@ const getManualJournal = `-- name: GetManualJournal :one
 SELECT id, draft_code, number, journal_date, description, external_reference, status,
        currency_code, exchange_rate::text AS exchange_rate, version,
        created_at, created_by_user_id, updated_at, updated_by_user_id,
-       submitted_at, submitted_by_user_id
+       submitted_at, submitted_by_user_id, posted_at, posted_by_user_id, journal_entry_id
 FROM fin_manual_journals
 WHERE id = $1
 `
@@ -131,6 +131,9 @@ type GetManualJournalRow struct {
 	UpdatedByUserID   uuid.UUID
 	SubmittedAt       *time.Time
 	SubmittedByUserID *uuid.UUID
+	PostedAt          *time.Time
+	PostedByUserID    *uuid.UUID
+	JournalEntryID    *uuid.UUID
 }
 
 func (q *Queries) GetManualJournal(ctx context.Context, id uuid.UUID) (GetManualJournalRow, error) {
@@ -153,6 +156,9 @@ func (q *Queries) GetManualJournal(ctx context.Context, id uuid.UUID) (GetManual
 		&i.UpdatedByUserID,
 		&i.SubmittedAt,
 		&i.SubmittedByUserID,
+		&i.PostedAt,
+		&i.PostedByUserID,
+		&i.JournalEntryID,
 	)
 	return i, err
 }
@@ -448,6 +454,44 @@ func (q *Queries) NextManualJournalDraftNumber(ctx context.Context) (int64, erro
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const postManualJournal = `-- name: PostManualJournal :execrows
+UPDATE fin_manual_journals SET
+    status             = 'POSTED',
+    number             = $1::text,
+    posted_at          = $2::timestamptz,
+    posted_by_user_id  = $3::uuid,
+    journal_entry_id   = $4::uuid,
+    updated_at         = $2,
+    updated_by_user_id = $3,
+    version            = version + 1
+WHERE id = $5 AND version = $6 AND status = 'SUBMITTED'
+`
+
+type PostManualJournalParams struct {
+	Number         string
+	Now            time.Time
+	By             uuid.UUID
+	JournalEntryID uuid.UUID
+	ID             uuid.UUID
+	Version        int32
+}
+
+// A SUBMITTED journal gets its official number and the Journal Entry posting made.
+func (q *Queries) PostManualJournal(ctx context.Context, arg PostManualJournalParams) (int64, error) {
+	result, err := q.db.Exec(ctx, postManualJournal,
+		arg.Number,
+		arg.Now,
+		arg.By,
+		arg.JournalEntryID,
+		arg.ID,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateManualJournal = `-- name: UpdateManualJournal :execrows

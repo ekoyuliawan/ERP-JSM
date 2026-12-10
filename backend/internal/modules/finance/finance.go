@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
@@ -54,6 +55,19 @@ type Service interface {
 	// ReturnManualJournalToDraft sends a SUBMITTED journal back to DRAFT, withdrawn by its
 	// submitter or rejected by its reviewer.
 	ReturnManualJournalToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (ManualJournal, error)
+	// PostManualJournal posts a SUBMITTED journal in one transaction: every Posting Engine
+	// rule is checked again, the journal takes the next official number for its date, and
+	// the Posting Engine writes its Journal Entry. A journal breaking any rule stays
+	// SUBMITTED and the error is a *PostingRejectedError.
+	PostManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (ManualJournal, error)
+
+	// PostJournal is the Posting Engine: it checks req against every rule and writes it as an
+	// ORIGINAL Journal Entry, all inside the caller's tx, so the entry commits or rolls back
+	// with the caller's own changes. It works out amount_base itself. A request no ledger
+	// could hold is a *core.ValidationError; one breaking a posting rule is a
+	// *PostingRejectedError.
+	PostJournal(ctx context.Context, tx pgx.Tx, req PostJournalRequest) (JournalEntry, error)
+	JournalEntry(ctx context.Context, id uuid.UUID) (JournalEntry, error)
 }
 
 // AccountType decides an Account's normal balance. A child always has its parent's type.
@@ -230,6 +244,50 @@ type ManualJournal struct {
 	// SubmittedAt and SubmittedBy are set from submit until the journal returns to DRAFT.
 	SubmittedAt *time.Time
 	SubmittedBy *core.UserRef
+	// PostedAt, PostedBy and JournalEntry are set once the journal is POSTED.
+	PostedAt     *time.Time
+	PostedBy     *core.UserRef
+	JournalEntry *JournalEntry
+}
+
+// JournalSourceType names the kind of source document a Journal Entry was posted from.
+type JournalSourceType string
+
+const JournalSourceManualJournal JournalSourceType = "MANUAL_JOURNAL"
+
+// JournalEntryKind tells a source document's own entry from the one reversing it.
+type JournalEntryKind string
+
+const (
+	JournalEntryOriginal JournalEntryKind = "ORIGINAL"
+	JournalEntryReversal JournalEntryKind = "REVERSAL"
+)
+
+// JournalEntry is a ledger record, final from the moment the Posting Engine writes it. It
+// has no number of its own: it carries its source document's.
+type JournalEntry struct {
+	ID           uuid.UUID
+	EntryDate    time.Time
+	Kind         JournalEntryKind
+	SourceType   JournalSourceType
+	SourceID     uuid.UUID
+	SourceNumber string
+	Description  string
+	Lines        []JournalEntryLine
+	CreatedAt    time.Time
+	CreatedBy    core.UserRef
+}
+
+type JournalEntryLine struct {
+	Account      AccountRef
+	Side         JournalSide
+	CurrencyCode string
+	ExchangeRate decimal.Decimal
+	AmountTx     decimal.Decimal
+	// AmountBase is AmountTx in the Base Currency, as the Posting Engine worked it out.
+	AmountBase decimal.Decimal
+	CostCenter *core.CostCenterRef
+	Memo       string
 }
 
 type ManualJournalLine struct {
@@ -277,6 +335,7 @@ type ManualJournalFormOptions struct {
 
 var (
 	ErrManualJournalNotFound = errors.New("jurnal umum tidak ditemukan")
+	ErrJournalEntryNotFound  = errors.New("entri jurnal tidak ditemukan")
 	ErrAccountNotFound       = errors.New("akun tidak ditemukan")
 	ErrFiscalPeriodNotFound  = errors.New("periode fiskal tidak ditemukan")
 	// CLOSED periods always run unbroken from the very first period, so only the period

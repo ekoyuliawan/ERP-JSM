@@ -198,11 +198,11 @@ func (s *service) SubmitManualJournal(ctx context.Context, by uuid.UUID, id uuid
 		return ManualJournal{}, err
 	}
 	err := s.changeJournal(ctx, id, version, ManualJournalStatusDraft, func(locked lockedJournal) error {
-		request, err := journalRequestOf(ctx, locked.q, id)
+		request, err := postingRequestOf(ctx, locked.q, id)
 		if err != nil {
 			return err
 		}
-		if err := s.checkJournal(ctx, locked.tx, request); err != nil {
+		if err := s.checkJournal(ctx, locked.tx, request.JournalRequest); err != nil {
 			return err
 		}
 		now := s.now()
@@ -210,6 +210,42 @@ func (s *service) SubmitManualJournal(ctx context.Context, by uuid.UUID, id uuid
 			ID: id, Version: locked.version, FromStatus: string(ManualJournalStatusDraft), ToStatus: string(ManualJournalStatusSubmitted),
 			SubmittedAt: &now, SubmittedByUserID: &by, Now: now, By: by,
 		})
+	})
+	if err != nil {
+		return ManualJournal{}, err
+	}
+	return s.ManualJournal(ctx, id)
+}
+
+func (s *service) PostManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (ManualJournal, error) {
+	if err := requireVersion(version); err != nil {
+		return ManualJournal{}, err
+	}
+	err := s.changeJournal(ctx, id, version, ManualJournalStatusSubmitted, func(locked lockedJournal) error {
+		request, err := postingRequestOf(ctx, locked.q, id)
+		if err != nil {
+			return err
+		}
+		// The number is taken in this transaction: if posting fails, it is given back.
+		request.SourceNumber, err = s.core.NextDocumentNumber(ctx, locked.tx, core.DocumentTypeManualJournal, request.Date)
+		if err != nil {
+			return fmt.Errorf("number manual journal: %w", err)
+		}
+		request.By = by
+		entry, err := s.PostJournal(ctx, locked.tx, request)
+		if err != nil {
+			return err
+		}
+		rows, err := locked.q.PostManualJournal(ctx, store.PostManualJournalParams{
+			ID: id, Version: locked.version, Number: request.SourceNumber, JournalEntryID: entry.ID, Now: s.now(), By: by,
+		})
+		if err != nil {
+			return fmt.Errorf("mark manual journal posted: %w", err)
+		}
+		if rows == 0 {
+			return ErrVersionConflict
+		}
+		return nil
 	})
 	if err != nil {
 		return ManualJournal{}, err
@@ -244,34 +280,50 @@ func changeStatus(ctx context.Context, q *store.Queries, change store.ChangeManu
 	return nil
 }
 
-// journalRequestOf is the stored journal as the Posting Engine checks it.
-func journalRequestOf(ctx context.Context, q *store.Queries, id uuid.UUID) (JournalRequest, error) {
+// postingRequestOf is the stored journal as the Posting Engine posts it, still without the
+// official number and the User posting it.
+func postingRequestOf(ctx context.Context, q *store.Queries, id uuid.UUID) (PostJournalRequest, error) {
 	header, err := q.GetManualJournal(ctx, id)
 	if err != nil {
-		return JournalRequest{}, fmt.Errorf("read manual journal: %w", err)
+		return PostJournalRequest{}, fmt.Errorf("read manual journal: %w", err)
 	}
 	rate, err := decimal.NewFromString(header.ExchangeRate)
 	if err != nil {
-		return JournalRequest{}, fmt.Errorf("read exchange rate: %w", err)
+		return PostJournalRequest{}, fmt.Errorf("read exchange rate: %w", err)
 	}
 	rows, err := q.ListManualJournalLines(ctx, id)
 	if err != nil {
-		return JournalRequest{}, fmt.Errorf("read manual journal lines: %w", err)
+		return PostJournalRequest{}, fmt.Errorf("read manual journal lines: %w", err)
 	}
-	request := JournalRequest{
-		Date: header.JournalDate, CurrencyCode: header.CurrencyCode, ExchangeRate: rate,
-		Lines: make([]JournalRequestLine, 0, len(rows)),
+	request := PostJournalRequest{
+		JournalRequest: JournalRequest{
+			Date: header.JournalDate, CurrencyCode: header.CurrencyCode, ExchangeRate: rate,
+			Lines: make([]JournalRequestLine, 0, len(rows)),
+		},
+		SourceType:  JournalSourceManualJournal,
+		SourceID:    id,
+		Description: header.Description,
 	}
 	for _, row := range rows {
 		amount, err := decimal.NewFromString(row.Amount)
 		if err != nil {
-			return JournalRequest{}, fmt.Errorf("read line amount: %w", err)
+			return PostJournalRequest{}, fmt.Errorf("read line amount: %w", err)
 		}
 		request.Lines = append(request.Lines, JournalRequestLine{
-			AccountID: row.AccountID, Side: JournalSide(row.Side), AmountTx: amount, CostCenterID: row.CostCenterID,
+			AccountID: row.AccountID, Side: JournalSide(row.Side), AmountTx: amount,
+			CostCenterID: row.CostCenterID, Memo: textOf(row.Memo),
 		})
 	}
 	return request, nil
+}
+
+// userRefOf is the User id names among users, or nil when id is.
+func userRefOf(users map[uuid.UUID]core.UserRef, id *uuid.UUID) *core.UserRef {
+	if id == nil {
+		return nil
+	}
+	ref := users[*id]
+	return &ref
 }
 
 func requireVersion(version int) error {
@@ -434,6 +486,7 @@ func (s *service) ManualJournal(ctx context.Context, id uuid.UUID) (ManualJourna
 	var (
 		row   store.GetManualJournalRow
 		lines []store.ListManualJournalLinesRow
+		entry *JournalEntry
 	)
 	// One snapshot, so the header and its lines are of the same save.
 	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
@@ -449,12 +502,19 @@ func (s *service) ManualJournal(ctx context.Context, id uuid.UUID) (ManualJourna
 		if lines, err = q.ListManualJournalLines(ctx, id); err != nil {
 			return fmt.Errorf("read manual journal lines: %w", err)
 		}
-		return nil
+		if row.JournalEntryID == nil {
+			return nil
+		}
+		posted, err := s.readJournalEntry(ctx, q, *row.JournalEntryID)
+		entry = &posted
+		return err
 	})
 	if err != nil {
 		return ManualJournal{}, fmt.Errorf("read manual journal: %w", err)
 	}
-	return s.toManualJournal(ctx, row, lines)
+	journal, err := s.toManualJournal(ctx, row, lines)
+	journal.JournalEntry = entry
+	return journal, err
 }
 
 func (s *service) toManualJournal(ctx context.Context, row store.GetManualJournalRow, rows []store.ListManualJournalLinesRow) (ManualJournal, error) {
@@ -467,8 +527,10 @@ func (s *service) toManualJournal(ctx context.Context, row store.GetManualJourna
 		return ManualJournal{}, fmt.Errorf("read exchange rate: %w", err)
 	}
 	userIDs := []uuid.UUID{row.CreatedByUserID, row.UpdatedByUserID}
-	if row.SubmittedByUserID != nil {
-		userIDs = append(userIDs, *row.SubmittedByUserID)
+	for _, id := range []*uuid.UUID{row.SubmittedByUserID, row.PostedByUserID} {
+		if id != nil {
+			userIDs = append(userIDs, *id)
+		}
 	}
 	users, err := s.core.UserRefs(ctx, userIDs)
 	if err != nil {
@@ -501,10 +563,9 @@ func (s *service) toManualJournal(ctx context.Context, row store.GetManualJourna
 		UpdatedAt:         row.UpdatedAt,
 		UpdatedBy:         users[row.UpdatedByUserID],
 		SubmittedAt:       row.SubmittedAt,
-	}
-	if row.SubmittedByUserID != nil {
-		submitter := users[*row.SubmittedByUserID]
-		journal.SubmittedBy = &submitter
+		SubmittedBy:       userRefOf(users, row.SubmittedByUserID),
+		PostedAt:          row.PostedAt,
+		PostedBy:          userRefOf(users, row.PostedByUserID),
 	}
 	for _, l := range rows {
 		amount, err := decimal.NewFromString(l.Amount)

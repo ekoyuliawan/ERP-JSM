@@ -127,6 +127,21 @@ func (s *Server) SubmitManualJournal(ctx context.Context, request gen.SubmitManu
 	return gen.SubmitManualJournal200JSONResponse(toManualJournal(submitted)), nil
 }
 
+func (s *Server) PostManualJournal(ctx context.Context, request gen.PostManualJournalRequestObject) (gen.PostManualJournalResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	posted, err := s.finance.PostManualJournal(ctx, user.ID, request.ManualJournalId, request.Body.Version)
+	if err != nil {
+		return nil, err
+	}
+	return gen.PostManualJournal200JSONResponse(toManualJournal(posted)), nil
+}
+
 func (s *Server) ReturnManualJournalToDraft(ctx context.Context, request gen.ReturnManualJournalToDraftRequestObject) (gen.ReturnManualJournalToDraftResponseObject, error) {
 	user, err := currentUser(ctx)
 	if err != nil {
@@ -195,11 +210,48 @@ func toManualJournal(j finance.ManualJournal) gen.ManualJournal {
 		UpdatedAt:         j.UpdatedAt,
 		UpdatedBy:         *toUserRef(j.UpdatedBy),
 		SubmittedAt:       j.SubmittedAt,
+		PostedAt:          j.PostedAt,
 	}
 	if j.SubmittedBy != nil {
 		journal.SubmittedBy = toUserRef(*j.SubmittedBy)
 	}
+	if j.PostedBy != nil {
+		journal.PostedBy = toUserRef(*j.PostedBy)
+	}
+	if j.JournalEntry != nil {
+		entry := toJournalEntry(*j.JournalEntry)
+		journal.JournalEntry = &entry
+	}
 	return journal
+}
+
+func toJournalEntry(e finance.JournalEntry) gen.JournalEntry {
+	lines := make([]gen.JournalEntryLine, 0, len(e.Lines))
+	for _, l := range e.Lines {
+		line := gen.JournalEntryLine{
+			Account:      toAccountRef(l.Account),
+			Side:         gen.JournalSide(l.Side),
+			CurrencyCode: l.CurrencyCode,
+			ExchangeRate: l.ExchangeRate,
+			AmountTx:     l.AmountTx,
+			AmountBase:   l.AmountBase,
+			Memo:         optionalString(l.Memo),
+		}
+		if l.CostCenter != nil {
+			ref := toCostCenterRef(*l.CostCenter)
+			line.CostCenter = &ref
+		}
+		lines = append(lines, line)
+	}
+	return gen.JournalEntry{
+		Id:           e.ID,
+		EntryDate:    openapi_types.Date{Time: e.EntryDate},
+		EntryKind:    gen.JournalEntryEntryKind(e.Kind),
+		SourceType:   string(e.SourceType),
+		SourceNumber: e.SourceNumber,
+		Description:  e.Description,
+		Lines:        lines,
+	}
 }
 
 func toCurrency(c finance.Currency) gen.Currency {

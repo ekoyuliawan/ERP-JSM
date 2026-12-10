@@ -656,6 +656,44 @@ paths:
           $ref: "#/components/responses/ManualJournalConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/manual-journals/{manualJournalId}/post:
+    post:
+      operationId: postManualJournal
+      summary: Mem-post Jurnal Umum SUBMITTED ke buku besar
+      description: >
+        Dalam satu transaksi: seluruh aturan Posting Engine diperiksa ulang, Jurnal Umum
+        mendapat nomor resmi tanpa celah dari Document Sequence menurut tanggalnya
+        (`JV/{YYYY}/{MM}/{SEQ:4}`), lalu Posting Engine menulis Entri Jurnalnya. Bila ada
+        aturan yang dilanggar, 422 dengan kode Posting Engine; jurnal tetap SUBMITTED dan
+        tidak ada nomor yang terpakai.
+      x-required-permission: manual_journal.post
+      parameters:
+        - $ref: "#/components/parameters/ManualJournalId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ManualJournalTransitionRequest"
+      responses:
+        "200":
+          description: Jurnal Umum yang sudah POSTED, dengan nomor resmi dan Entri Jurnalnya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManualJournal"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/ManualJournalConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
 components:
   parameters:
     ManualJournalId:
@@ -1360,6 +1398,69 @@ components:
           format: date-time
         submitted_by:
           $ref: "#/components/schemas/UserRef"
+        posted_at:
+          description: Kapan di-post; hanya ada sejak POSTED
+          type: string
+          format: date-time
+        posted_by:
+          $ref: "#/components/schemas/UserRef"
+        journal_entry:
+          $ref: "#/components/schemas/JournalEntry"
+    JournalEntry:
+      description: >
+        Entri Jurnal: catatan buku besar yang final sejak dibuat Posting Engine. Tidak punya
+        nomor sendiri; memakai nomor resmi dokumen sumbernya.
+      type: object
+      additionalProperties: false
+      required: [id, entry_date, entry_kind, source_type, source_number, description, lines]
+      properties:
+        id:
+          type: string
+          format: uuid
+        entry_date:
+          type: string
+          format: date
+        entry_kind:
+          type: string
+          enum: [ORIGINAL, REVERSAL]
+          x-enum-varnames:
+            - JournalEntryKindOriginal
+            - JournalEntryKindReversal
+        source_type:
+          description: Jenis dokumen sumber, misal `MANUAL_JOURNAL`
+          type: string
+        source_number:
+          description: Nomor resmi dokumen sumber
+          type: string
+        description:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/JournalEntryLine"
+    JournalEntryLine:
+      type: object
+      additionalProperties: false
+      required: [account, side, currency_code, exchange_rate, amount_tx, amount_base]
+      properties:
+        account:
+          $ref: "#/components/schemas/AccountRef"
+        side:
+          $ref: "#/components/schemas/JournalSide"
+        currency_code:
+          type: string
+        exchange_rate:
+          $ref: "#/components/schemas/Decimal6"
+        amount_tx:
+          $ref: "#/components/schemas/Decimal4"
+        amount_base:
+          description: Nominal dalam Base Currency, dihitung Posting Engine
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        cost_center:
+          $ref: "#/components/schemas/CostCenterRef"
+        memo:
+          type: string
     ManualJournalPage:
       type: object
       additionalProperties: false

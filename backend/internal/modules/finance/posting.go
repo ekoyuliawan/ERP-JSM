@@ -70,6 +70,18 @@ type JournalRequestLine struct {
 	Side         JournalSide
 	AmountTx     decimal.Decimal
 	CostCenterID *uuid.UUID
+	Memo         string
+}
+
+// PostJournalRequest is a journal to write to the ledger, posted from the source document
+// SourceType/SourceID under its official number SourceNumber, on behalf of the User By.
+type PostJournalRequest struct {
+	JournalRequest
+	SourceType   JournalSourceType
+	SourceID     uuid.UUID
+	SourceNumber string
+	Description  string
+	By           uuid.UUID
 }
 
 // amountBase is a line's amount in the Base Currency, at the precision money is stored in.

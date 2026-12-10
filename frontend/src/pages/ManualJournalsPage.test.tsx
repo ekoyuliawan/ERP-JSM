@@ -94,6 +94,16 @@ describe('Daftar Jurnal Umum', () => {
     expect(lastQuery(queries)).toEqual({ page: '1', page_size: '50' });
   });
 
+  it('menampilkan nomor resmi untuk Jurnal Umum yang sudah diposting', async () => {
+    const postedRent = summary({ ...rent, status: 'POSTED', number: 'JV/2026/12/0001' });
+    await openListAs(admin, '/finance/manual-journals', [salaries, postedRent]);
+
+    const posted = within(row('JV/2026/12/0001'));
+    expect(posted.getByRole('link', { name: 'JV/2026/12/0001' })).toBeInTheDocument();
+    expect(posted.getByText(text.status.POSTED)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'DRAFT-0001' })).not.toBeInTheDocument();
+  });
+
   it('tidak tampil bagi User tanpa manual_journal.read, dan rutenya menampilkan 403', async () => {
     server.use(signedInAs(warehouseStaff));
     renderApp('/finance/manual-journals');

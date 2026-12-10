@@ -21,10 +21,17 @@ import { useMe } from '../hooks/useAuth';
 import {
   useDeleteManualJournal,
   useManualJournal,
+  usePostManualJournal,
   useReturnManualJournalToDraft,
   useSubmitManualJournal,
 } from '../hooks/useManualJournals';
-import type { Me, ManualJournal, ManualJournalLine } from '../lib/api/client';
+import type {
+  JournalEntry,
+  JournalEntryLine,
+  Me,
+  ManualJournal,
+  ManualJournalLine,
+} from '../lib/api/client';
 import {
   NotFoundError,
   PermissionDeniedError,
@@ -81,16 +88,17 @@ interface JournalActions {
   submittable: boolean;
   /** Sent back by its submitter, or by the reviewer who would otherwise post it. */
   returnable: boolean;
+  postable: boolean;
 }
 
 function actionsOn(journal: ManualJournal, me: Me): JournalActions {
   const draft = journal.status === 'DRAFT';
+  const submitted = journal.status === 'SUBMITTED';
   return {
     editable: draft && can(me, 'manual_journal.create'),
     submittable: draft && can(me, 'manual_journal.submit'),
-    returnable:
-      journal.status === 'SUBMITTED' &&
-      (can(me, 'manual_journal.submit') || can(me, 'manual_journal.post')),
+    returnable: submitted && (can(me, 'manual_journal.submit') || can(me, 'manual_journal.post')),
+    postable: submitted && can(me, 'manual_journal.post'),
   };
 }
 
@@ -131,6 +139,68 @@ function lineColumns(journal: ManualJournal): TableColumnsType<NumberedLine> {
   ];
 }
 
+/** A Journal Entry line with its 1-based place in the entry, which is also its row key. */
+interface NumberedEntryLine extends JournalEntryLine {
+  no: number;
+}
+
+function entryLineColumns(minorUnit: number): TableColumnsType<NumberedEntryLine> {
+  const amountOn = (line: NumberedEntryLine, side: JournalEntryLine['side']) =>
+    line.side === side ? formatAmount(line.amount_base, minorUnit) : '';
+  return [
+    { title: text.lineNumberLabel, dataIndex: 'no', key: 'no' },
+    {
+      title: text.accountLabel,
+      key: 'account',
+      render: (_, { account }) => text.refLabel(account.code, account.name),
+    },
+    {
+      title: text.costCenterLabel,
+      key: 'cost-center',
+      render: (_, { cost_center }) =>
+        cost_center === undefined ? '' : text.refLabel(cost_center.code, cost_center.name),
+    },
+    { title: text.memoLabel, dataIndex: 'memo', key: 'memo' },
+    {
+      title: text.side.DEBIT,
+      key: 'debit',
+      align: 'right',
+      render: (_, line) => amountOn(line, 'DEBIT'),
+    },
+    {
+      title: text.side.CREDIT,
+      key: 'credit',
+      align: 'right',
+      render: (_, line) => amountOn(line, 'CREDIT'),
+    },
+  ];
+}
+
+interface JournalEntrySectionProps {
+  entry: JournalEntry;
+  /** Decimals of the Base Currency, which every amount_base is in. */
+  minorUnit: number;
+}
+
+/** The ledger record the Posting Engine wrote for the journal; final, so only ever shown. */
+function JournalEntrySection({ entry, minorUnit }: JournalEntrySectionProps) {
+  const { token } = theme.useToken();
+  return (
+    <section aria-labelledby="journal-entry-title" style={{ marginTop: token.marginLG }}>
+      <h2 id="journal-entry-title" style={{ fontSize: token.fontSizeHeading5 }}>
+        {text.journalEntryTitle}
+      </h2>
+      <p style={{ color: token.colorTextSecondary }}>{text.journalEntryHelp}</p>
+      <Table<NumberedEntryLine>
+        rowKey="no"
+        columns={entryLineColumns(minorUnit)}
+        dataSource={entry.lines.map((line, index) => ({ ...line, no: index + 1 }))}
+        pagination={false}
+      />
+    </section>
+  );
+}
+
 interface JournalDetailProps {
   journal: ManualJournal;
   actions: JournalActions;
@@ -142,6 +212,7 @@ function JournalDetail({ journal, actions }: JournalDetailProps) {
   const remove = useDeleteManualJournal();
   const submit = useSubmitManualJournal();
   const returnToDraft = useReturnManualJournalToDraft();
+  const post = usePostManualJournal();
   const current = { id: journal.id, version: journal.version };
   const minorUnit = journal.currency.minor_unit;
   const title = text.detailTitle(journal.number ?? journal.draft_code);
@@ -173,11 +244,24 @@ function JournalDetail({ journal, actions }: JournalDetailProps) {
               {text.submit}
             </Button>
           )}
+          {actions.postable && (
+            <Button
+              type="primary"
+              loading={post.isPending}
+              onClick={() => {
+                returnToDraft.reset();
+                post.mutate(current);
+              }}
+            >
+              {text.post}
+            </Button>
+          )}
           {actions.returnable && (
             <Button
               loading={returnToDraft.isPending}
               onClick={() => {
                 submit.reset();
+                post.reset();
                 returnToDraft.mutate(current);
               }}
             >
@@ -215,8 +299,21 @@ function JournalDetail({ journal, actions }: JournalDetailProps) {
           title={remove.error instanceof VersionConflictError ? text.conflict : text.deleteFailed}
         />
       )}
-      <TransitionErrors error={submit.error} failedMessage={text.submitFailed} />
-      <TransitionErrors error={returnToDraft.error} failedMessage={text.returnFailed} />
+      <TransitionErrors
+        error={submit.error}
+        rejectedMessage={text.submitRejected}
+        failedMessage={text.submitFailed}
+      />
+      <TransitionErrors
+        error={post.error}
+        rejectedMessage={text.postRejected}
+        failedMessage={text.postFailed}
+      />
+      <TransitionErrors
+        error={returnToDraft.error}
+        rejectedMessage={text.returnFailed}
+        failedMessage={text.returnFailed}
+      />
       <Descriptions column={2} style={{ marginBottom: token.marginLG }}>
         <Descriptions.Item label={text.codeLabel}>{journal.draft_code}</Descriptions.Item>
         {journal.number !== undefined && (
@@ -251,6 +348,11 @@ function JournalDetail({ journal, actions }: JournalDetailProps) {
             )}
           </Descriptions.Item>
         )}
+        {journal.posted_at !== undefined && journal.posted_by !== undefined && (
+          <Descriptions.Item label={text.postedLabel}>
+            {text.byAt(dateTimeFormat.format(new Date(journal.posted_at)), journal.posted_by.email)}
+          </Descriptions.Item>
+        )}
       </Descriptions>
       <Table<NumberedLine>
         rowKey="no"
@@ -271,12 +373,17 @@ function JournalDetail({ journal, actions }: JournalDetailProps) {
           </Table.Summary.Row>
         )}
       />
+      {journal.journal_entry !== undefined && (
+        <JournalEntrySection entry={journal.journal_entry} minorUnit={minorUnit} />
+      )}
     </Card>
   );
 }
 
 interface TransitionErrorsProps {
   error: Error | null;
+  /** Titles the list of rules the journal breaks. */
+  rejectedMessage: string;
   failedMessage: string;
 }
 
@@ -284,7 +391,7 @@ interface TransitionErrorsProps {
  * Why a status change failed. A journal the Posting Engine rejects lists every rule it breaks,
  * each with the line it is on.
  */
-function TransitionErrors({ error, failedMessage }: TransitionErrorsProps) {
+function TransitionErrors({ error, rejectedMessage, failedMessage }: TransitionErrorsProps) {
   const { token } = theme.useToken();
   const style = { marginBottom: token.marginMD };
   if (error === null) {
@@ -299,7 +406,7 @@ function TransitionErrors({ error, failedMessage }: TransitionErrorsProps) {
         type="error"
         showIcon
         style={style}
-        title={text.submitRejected}
+        title={rejectedMessage}
         description={
           <ul style={{ margin: 0, paddingInlineStart: token.paddingLG }}>
             {error.fields.map(({ field, message }) => {
