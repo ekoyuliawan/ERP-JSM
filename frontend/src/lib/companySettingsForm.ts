@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { CompanySettings, UpdateCompanySettingsRequest } from './api/client';
+import type { CompanySettings, FieldError, UpdateCompanySettingsRequest } from './api/client';
 import { messages } from './messages';
 
 const text = messages.companySettings;
@@ -23,7 +23,28 @@ export const companySettingsFormSchema = z.object({
 
 export type CompanySettingsFormValues = z.infer<typeof companySettingsFormSchema>;
 
+type Exactly<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+
+/** `true` only when a schema produces exactly the request's fields, no fewer and no more. */
+export type MatchesRequest<Schema extends z.ZodType> = Exactly<
+  z.output<Schema>,
+  Required<UpdateCompanySettingsRequest>
+>;
+
+// `satisfies` above catches missing or retyped fields; this catches extra ones, such as a
+// base_currency_code that must never be sent.
+export const formSchemaMatchesRequest: MatchesRequest<typeof companySettingsFormSchema> = true;
+
 export const editableFields = ['legal_name', 'npwp', 'nitku', 'address'] as const;
+
+function isEditableField(field: string): boolean {
+  return editableFields.some((name) => name === field);
+}
+
+/** Server field errors the form has no input for; they are shown above the form instead. */
+export function errorsWithoutField(fields: FieldError[]): FieldError[] {
+  return fields.filter(({ field }) => !isEditableField(field));
+}
 
 export function toFormValues(settings: CompanySettings): CompanySettingsFormValues {
   return {

@@ -79,6 +79,11 @@ describe('Pengaturan Perusahaan: mengubah', () => {
     await user.clear(screen.getByLabelText(text.npwpLabel));
     await user.type(screen.getByLabelText(text.npwpLabel), '012345678901234');
     await user.type(screen.getByLabelText(text.nitkuLabel), '123');
+    await user.tab();
+
+    // Shown as soon as the field is left, before anything is saved.
+    expect(screen.getByLabelText(text.nitkuLabel)).toHaveAccessibleDescription(text.nitkuInvalid);
+
     await user.click(screen.getByRole('button', { name: text.submit }));
 
     expect(await screen.findByLabelText(text.npwpLabel)).toHaveAccessibleDescription(
@@ -115,6 +120,27 @@ describe('Pengaturan Perusahaan: mengubah', () => {
     expect(screen.getByLabelText(text.addressLabel)).not.toHaveAccessibleDescription(
       'NPWP tidak terdaftar di DJP',
     );
+  });
+
+  it('error server tanpa field di form tetap ditampilkan', async () => {
+    server.use(
+      http.put('/api/v1/company-settings', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          errors: [{ field: 'version', message: 'wajib diisi dengan version yang sedang diubah' }],
+        }),
+      ),
+    );
+    const { user } = await openAsEditor();
+
+    await user.click(screen.getByRole('button', { name: text.submit }));
+
+    expect(
+      await screen.findByText('wajib diisi dengan version yang sedang diubah', { exact: false }),
+    ).toBeInTheDocument();
   });
 
   it('409 menampilkan pesan konflik dan muat ulang mengambil data terbaru', async () => {

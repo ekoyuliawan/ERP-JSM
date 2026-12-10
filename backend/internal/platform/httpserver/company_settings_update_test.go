@@ -1,6 +1,7 @@
 package httpserver_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"slices"
@@ -123,6 +124,19 @@ func TestInvalidInputIsRejectedWithAnErrorPerField(t *testing.T) {
 	}
 }
 
+func TestAChangeWithoutVersionIsAValidationErrorNotAConflict(t *testing.T) {
+	srv := newServer(t, provisionedInstance(t))
+	cookie := login(t, srv.URL)
+	body := map[string]any{"legal_name": "PT Jaya Sentosa Makmur", "npwp": "0123456789012345", "address": ""}
+
+	res := call(t, http.MethodPut, srv.URL+"/api/v1/company-settings", body, cookie)
+
+	if res.status != http.StatusUnprocessableEntity || res.problemCode(t) != "VALIDATION_FAILED" ||
+		!bytes.Contains(res.body, []byte(`"field":"version"`)) {
+		t.Fatalf("status %d body %s, want 422 VALIDATION_FAILED naming version", res.status, res.body)
+	}
+}
+
 func TestBaseCurrencyCannotBeChangedThroughTheAPI(t *testing.T) {
 	srv := newServer(t, provisionedInstance(t))
 	cookie := login(t, srv.URL)
@@ -131,8 +145,11 @@ func TestBaseCurrencyCannotBeChangedThroughTheAPI(t *testing.T) {
 		"version": 1, "base_currency_code": "USD",
 	}
 
-	call(t, http.MethodPut, srv.URL+"/api/v1/company-settings", body, cookie)
+	res := call(t, http.MethodPut, srv.URL+"/api/v1/company-settings", body, cookie)
 
+	if res.status != http.StatusOK {
+		t.Fatalf("status %d, want 200 with base_currency_code ignored; body %s", res.status, res.body)
+	}
 	if got := readSettings(t, srv.URL, cookie).BaseCurrencyCode; got != "IDR" {
 		t.Errorf("base currency = %s, want IDR", got)
 	}

@@ -288,11 +288,16 @@ func (s *service) CompanySettings(ctx context.Context) (CompanySettings, error) 
 
 func (s *service) UpdateCompanySettings(ctx context.Context, by uuid.UUID, change CompanySettingsChange) (CompanySettings, error) {
 	change = normalizeCompanySettingsChange(change)
-	if err := validateCompanySettingsChange(change); err != nil {
-		return CompanySettings{}, err
+	fields := companyIdentityErrors(change.LegalName, change.NPWP, change.NITKU)
+	// Versions start at 1, so 0 means the client did not send the version it edited.
+	if change.Version < 1 {
+		fields = append(fields, FieldError{Field: "version", Message: "wajib diisi dengan version yang sedang diubah"})
 	}
-	// No stored version lies outside int32, so such a version can only be stale.
-	if change.Version < 1 || change.Version > math.MaxInt32 {
+	if len(fields) > 0 {
+		return CompanySettings{}, &ValidationError{Fields: fields}
+	}
+	// No stored version lies beyond int32, so such a version can only be stale.
+	if change.Version > math.MaxInt32 {
 		return CompanySettings{}, ErrCompanySettingsVersionConflict
 	}
 	var nitku *string
@@ -321,7 +326,7 @@ func (s *service) UpdateCompanySettings(ctx context.Context, by uuid.UUID, chang
 		return err
 	})
 	if err != nil {
-		return CompanySettings{}, err
+		return CompanySettings{}, fmt.Errorf("save company settings: %w", err)
 	}
 	return settings, nil
 }
@@ -332,13 +337,6 @@ func normalizeCompanySettingsChange(change CompanySettingsChange) CompanySetting
 	change.NITKU = strings.TrimSpace(change.NITKU)
 	change.Address = strings.TrimSpace(change.Address)
 	return change
-}
-
-func validateCompanySettingsChange(change CompanySettingsChange) error {
-	if fields := companyIdentityErrors(change.LegalName, change.NPWP, change.NITKU); len(fields) > 0 {
-		return &ValidationError{Fields: fields}
-	}
-	return nil
 }
 
 // companyIdentityErrors holds the rules Provisioning and later changes share, so the two

@@ -17,7 +17,6 @@ export class PermissionDeniedError extends Error {
   }
 }
 
-/** Someone else saved Company Settings after the version this change was based on. */
 export class VersionConflictError extends Error {
   constructor() {
     super('Company Settings sudah diubah orang lain');
@@ -25,7 +24,6 @@ export class VersionConflictError extends Error {
   }
 }
 
-/** The server rejected individual fields (VALIDATION_FAILED). */
 export class ServerValidationError extends Error {
   readonly fields: FieldError[];
 

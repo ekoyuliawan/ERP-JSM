@@ -31,6 +31,8 @@ type Config struct {
 	SecureCookies bool
 }
 
+var errMissingBody = errors.New("body request wajib diisi")
+
 type Server struct {
 	database      DatabaseHealthChecker
 	core          core.Service
@@ -138,7 +140,7 @@ func (s *Server) UpdateCompanySettings(ctx context.Context, request gen.UpdateCo
 		return nil, errors.New("permission-guarded operation reached without a session")
 	}
 	if request.Body == nil {
-		return nil, &core.ValidationError{Fields: []core.FieldError{{Field: "body", Message: "wajib diisi"}}}
+		return nil, errMissingBody
 	}
 	change := core.CompanySettingsChange{
 		LegalName: request.Body.LegalName,

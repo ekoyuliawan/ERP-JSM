@@ -15,17 +15,20 @@ const problemContentType = "application/problem+json"
 // WriteProblem writes an RFC 9457 error body. Every API error path goes through here so
 // the frontend can rely on `code` instead of parsing messages (coding-standards.md §2a).
 func WriteProblem(w http.ResponseWriter, status int, code gen.ErrorCode, detail string) {
-	problem := gen.Problem{
-		Type:   "about:blank",
-		Title:  http.StatusText(status),
-		Status: status,
-		Code:   code,
-	}
+	problem := newProblem(status, code)
 	if detail != "" {
 		problem.Detail = &detail
 	}
+	writeProblemBody(w, problem)
+}
+
+func newProblem(status int, code gen.ErrorCode) gen.Problem {
+	return gen.Problem{Type: "about:blank", Title: http.StatusText(status), Status: status, Code: code}
+}
+
+func writeProblemBody(w http.ResponseWriter, problem gen.Problem) {
 	w.Header().Set("Content-Type", problemContentType)
-	w.WriteHeader(status)
+	w.WriteHeader(problem.Status)
 	if err := json.NewEncoder(w).Encode(problem); err != nil {
 		slog.Error("write problem response", "error", err)
 	}
@@ -38,18 +41,9 @@ func writeValidationProblem(w http.ResponseWriter, invalid *core.ValidationError
 	for _, f := range invalid.Fields {
 		fields = append(fields, gen.FieldError{Field: f.Field, Message: f.Message})
 	}
-	w.Header().Set("Content-Type", problemContentType)
-	w.WriteHeader(http.StatusUnprocessableEntity)
-	err := json.NewEncoder(w).Encode(gen.Problem{
-		Type:   "about:blank",
-		Title:  http.StatusText(http.StatusUnprocessableEntity),
-		Status: http.StatusUnprocessableEntity,
-		Code:   gen.ErrorCodeValidationFailed,
-		Errors: &fields,
-	})
-	if err != nil {
-		slog.Error("write problem response", "error", err)
-	}
+	problem := newProblem(http.StatusUnprocessableEntity, gen.ErrorCodeValidationFailed)
+	problem.Errors = &fields
+	writeProblemBody(w, problem)
 }
 
 // StrictOptions maps the generated server's decode and handler errors to problem+json.
@@ -71,6 +65,8 @@ func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
 		WriteProblem(w, http.StatusUnauthorized, gen.ErrorCodeUnauthenticated, "")
 	case errors.Is(err, core.ErrInvalidCredentials):
 		WriteProblem(w, http.StatusUnauthorized, gen.ErrorCodeInvalidCredentials, core.ErrInvalidCredentials.Error())
+	case errors.Is(err, errMissingBody):
+		WriteProblem(w, http.StatusBadRequest, gen.ErrorCodeInvalidRequest, errMissingBody.Error())
 	case errors.Is(err, errPermissionDenied):
 		WriteProblem(w, http.StatusForbidden, gen.ErrorCodePermissionDenied, "")
 	case errors.Is(err, core.ErrCompanySettingsVersionConflict):

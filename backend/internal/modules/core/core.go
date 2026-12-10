@@ -35,8 +35,7 @@ type CompanySettingsChange struct {
 	NPWP      string
 	NITKU     string
 	Address   string
-	// Version is the version the User saw before editing.
-	Version int
+	Version   int
 }
 
 // Permission is a code from the fixed catalog the application defines (ADR 0002); the

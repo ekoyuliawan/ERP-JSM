@@ -17,6 +17,7 @@ import {
   type CompanySettingsFormValues,
   companySettingsFormSchema,
   editableFields,
+  errorsWithoutField,
   toFormValues,
 } from '../lib/companySettingsForm';
 import { messages } from '../lib/messages';
@@ -71,6 +72,16 @@ function CompanySettingsContent() {
           action={<Button onClick={reload}>{text.reload}</Button>}
         />
       )}
+      {update.error instanceof ServerValidationError &&
+        errorsWithoutField(update.error.fields).map(({ field, message }) => (
+          <Alert
+            key={field}
+            type="error"
+            showIcon
+            style={alertStyle}
+            title={`${field}: ${message}`}
+          />
+        ))}
       {update.isError &&
         !(update.error instanceof VersionConflictError) &&
         !(update.error instanceof ServerValidationError) && (
@@ -107,6 +118,8 @@ interface CompanySettingsFormProps {
 function CompanySettingsForm({ settings, editable, saving, onSave }: CompanySettingsFormProps) {
   const { control, handleSubmit, setError } = useForm<CompanySettingsFormValues>({
     resolver: zodResolver(companySettingsFormSchema),
+    // Validate as soon as a field is left, then on every keystroke while it is invalid.
+    mode: 'onTouched',
     defaultValues: toFormValues(settings),
   });
 
