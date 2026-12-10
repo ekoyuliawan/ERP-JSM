@@ -20,7 +20,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Health"
         "503":
-          description: Aplikasi berjalan tetapi database tidak terjangkau
+          description: Aplikasi berjalan (status ok) tetapi database tidak terjangkau
           content:
             application/json:
               schema:

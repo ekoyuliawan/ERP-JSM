@@ -3,6 +3,4 @@
 // sub-packages (store, httpapi) are private to the module.
 package core
 
-// Service is the module's public surface. It grows one use case at a time, starting with
-// Provisioning and authentication in the next slice.
 type Service interface{}

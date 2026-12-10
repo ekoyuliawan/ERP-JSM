@@ -58,7 +58,7 @@ export interface operations {
           'application/json': components['schemas']['Health'];
         };
       };
-      /** @description Aplikasi berjalan tetapi database tidak terjangkau */
+      /** @description Aplikasi berjalan (status ok) tetapi database tidak terjangkau */
       503: {
         headers: {
           [name: string]: unknown;

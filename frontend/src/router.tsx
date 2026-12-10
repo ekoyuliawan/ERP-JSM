@@ -1,12 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
-import {
-  Outlet,
-  createRootRouteWithContext,
-  createRoute,
-  createRouter,
-} from '@tanstack/react-router';
-import { Layout } from 'antd';
+import { createRootRouteWithContext, createRoute, createRouter } from '@tanstack/react-router';
 
+import { AppLayout } from './components/AppLayout';
 import { HealthPage } from './pages/HealthPage';
 
 export interface RouterContext {
@@ -14,13 +9,7 @@ export interface RouterContext {
 }
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
-  component: () => (
-    <Layout style={{ minHeight: '100vh' }}>
-      <Layout.Content style={{ padding: 24 }}>
-        <Outlet />
-      </Layout.Content>
-    </Layout>
-  ),
+  component: AppLayout,
 });
 
 const indexRoute = createRoute({

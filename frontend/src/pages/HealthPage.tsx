@@ -1,10 +1,15 @@
-import { Alert, Card, Descriptions, Spin, Tag } from 'antd';
+import { Alert, Card, Descriptions, Flex, Spin, Tag } from 'antd';
 
 import { useHealth } from '../hooks/useHealth';
 import type { Health } from '../lib/api/client';
 import { messages } from '../lib/messages';
 
-function StatusTag({ status, testId }: { status: Health['status']; testId: string }) {
+interface StatusTagProps {
+  status: Health['status'];
+  testId: string;
+}
+
+function StatusTag({ status, testId }: StatusTagProps) {
   return (
     <Tag color={status === 'ok' ? 'success' : 'error'} data-testid={testId}>
       {messages.health.statusLabel[status]}
@@ -22,22 +27,24 @@ export function HealthPage() {
     return <Alert type="error" showIcon title={messages.health.unreachable} />;
   }
 
-  const healthy = health.data.status === 'ok';
+  const healthy = health.data.status === 'ok' && health.data.database === 'ok';
   return (
     <Card title={messages.health.title}>
-      <Alert
-        type={healthy ? 'success' : 'error'}
-        showIcon
-        title={healthy ? messages.health.healthy : messages.health.unhealthy}
-      />
-      <Descriptions column={1} style={{ marginTop: 16 }}>
-        <Descriptions.Item label={messages.health.applicationLabel}>
-          <StatusTag status={health.data.status} testId="health-application" />
-        </Descriptions.Item>
-        <Descriptions.Item label={messages.health.databaseLabel}>
-          <StatusTag status={health.data.database} testId="health-database" />
-        </Descriptions.Item>
-      </Descriptions>
+      <Flex vertical gap="middle">
+        <Alert
+          type={healthy ? 'success' : 'error'}
+          showIcon
+          title={healthy ? messages.health.healthy : messages.health.unhealthy}
+        />
+        <Descriptions column={1}>
+          <Descriptions.Item label={messages.health.applicationLabel}>
+            <StatusTag status={health.data.status} testId="health-application" />
+          </Descriptions.Item>
+          <Descriptions.Item label={messages.health.databaseLabel}>
+            <StatusTag status={health.data.database} testId="health-database" />
+          </Descriptions.Item>
+        </Descriptions>
+      </Flex>
     </Card>
   );
 }

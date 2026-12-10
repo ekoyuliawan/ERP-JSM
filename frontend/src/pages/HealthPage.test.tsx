@@ -20,7 +20,7 @@ describe('halaman status sistem', () => {
   it('menampilkan database tidak terjangkau saat API membalas 503', async () => {
     server.use(
       http.get('/healthz', ({ response }) =>
-        response(503).json({ status: 'unavailable', database: 'unavailable' }),
+        response(503).json({ status: 'ok', database: 'unavailable' }),
       ),
     );
 
@@ -29,6 +29,9 @@ describe('halaman status sistem', () => {
     expect(await screen.findByText(messages.health.unhealthy)).toBeInTheDocument();
     expect(screen.getByTestId('health-database')).toHaveTextContent(
       messages.health.statusLabel.unavailable,
+    );
+    expect(screen.getByTestId('health-application')).toHaveTextContent(
+      messages.health.statusLabel.ok,
     );
   });
 

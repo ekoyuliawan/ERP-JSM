@@ -17,15 +17,15 @@ import (
 const apiPrefix = "/api/"
 
 type Deps struct {
-	DB  httpapi.Pinger
-	Web fs.FS
+	Database httpapi.DatabaseHealthChecker
+	Web      fs.FS
 }
 
 func NewRouter(deps Deps) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID, middleware.Recoverer)
 
-	strict := gen.NewStrictHandler(httpapi.NewServer(deps.DB), nil)
+	strict := gen.NewStrictHandler(httpapi.NewServer(deps.Database), nil)
 	gen.HandlerFromMux(strict, r)
 
 	spa := spaHandler(deps.Web)

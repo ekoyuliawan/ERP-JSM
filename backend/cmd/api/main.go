@@ -61,7 +61,7 @@ func serve() error {
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           httpserver.NewRouter(httpserver.Deps{DB: db.NewHealthChecker(pool), Web: spa}),
+		Handler:           httpserver.NewRouter(httpserver.Deps{Database: db.NewHealthChecker(pool), Web: spa}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

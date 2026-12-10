@@ -4,6 +4,7 @@ package httpapi
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
@@ -11,28 +12,30 @@ import (
 
 const healthCheckTimeout = 2 * time.Second
 
-// Pinger reports whether the database is reachable.
-type Pinger interface {
+type DatabaseHealthChecker interface {
 	Ping(ctx context.Context) error
 }
 
-// Server satisfies gen.StrictServerInterface.
 type Server struct {
-	db Pinger
+	database DatabaseHealthChecker
 }
 
 var _ gen.StrictServerInterface = (*Server)(nil)
 
-func NewServer(db Pinger) *Server {
-	return &Server{db: db}
+func NewServer(database DatabaseHealthChecker) *Server {
+	return &Server{database: database}
 }
 
+// GetHealth answers 503 with status "ok" when only the database is down: the process
+// itself is serving, so the container healthcheck still fails but the UI can tell
+// "application up, database unreachable" apart from "application unreachable".
 func (s *Server) GetHealth(ctx context.Context, _ gen.GetHealthRequestObject) (gen.GetHealthResponseObject, error) {
 	ctx, cancel := context.WithTimeout(ctx, healthCheckTimeout)
 	defer cancel()
 
-	if err := s.db.Ping(ctx); err != nil {
-		return gen.GetHealth503JSONResponse{Status: gen.Unavailable, Database: gen.Unavailable}, nil
+	if err := s.database.Ping(ctx); err != nil {
+		slog.WarnContext(ctx, "database health check failed", "error", err)
+		return gen.GetHealth503JSONResponse{Status: gen.Ok, Database: gen.Unavailable}, nil
 	}
 	return gen.GetHealth200JSONResponse{Status: gen.Ok, Database: gen.Ok}, nil
 }

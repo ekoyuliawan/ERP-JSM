@@ -24,7 +24,7 @@ var spa = fstest.MapFS{
 
 func newServer(t *testing.T, pool *pgxpool.Pool) *httptest.Server {
 	t.Helper()
-	srv := httptest.NewServer(httpserver.NewRouter(httpserver.Deps{DB: db.NewHealthChecker(pool), Web: spa}))
+	srv := httptest.NewServer(httpserver.NewRouter(httpserver.Deps{Database: db.NewHealthChecker(pool), Web: spa}))
 	t.Cleanup(srv.Close)
 	return srv
 }
@@ -94,7 +94,7 @@ func TestHealthzReportsUnavailableWhenDatabaseUnreachable(t *testing.T) {
 	if status != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d, want 503; body %s", status, body)
 	}
-	if got := decodeHealth(t, body); got != (health{Status: "unavailable", Database: "unavailable"}) {
+	if got := decodeHealth(t, body); got != (health{Status: "ok", Database: "unavailable"}) {
 		t.Fatalf("health = %+v", got)
 	}
 }
