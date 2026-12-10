@@ -9,7 +9,7 @@ Nama kanonik (judul tiap entri) dipakai di seluruh kode, termasuk kode React. Te
   - `DRAFT`: Sedang diedit (memakai kode sementara `DRAFT-xxxx`, belum berdampak ke stok/jurnal).
   - `SUBMITTED`: Menunggu persetujuan (*Maker-Checker*).
   - `APPROVED`: Disetujui pada dokumen komitmen non-jurnal (`Purchase Order`, `Sales Order`) dan mendapat nomor resmi.
-  - `POSTED`: Disahkan pada dokumen akuntansi/stok (`Goods Receipt`, `AP Bill`, `Delivery Order`, `Sales Invoice`, `Payment`, `Internal Goods Issue`, `Journal Entry`), mendapat nomor resmi, dan membentuk mutasi stok/jurnal atomik.
+  - `POSTED`: Disahkan pada dokumen akuntansi/stok (`Goods Receipt`, `AP Bill`, `Delivery Order`, `Sales Invoice`, `Payment`, `Internal Goods Issue`, `Manual Journal`), mendapat nomor resmi, dan membentuk mutasi stok/jurnal atomik.
   - `VOIDED`: Dibatalkan setelah `APPROVED`/`POSTED` (otomatis membentuk jurnal/stok pembalik tanpa menghapus baris data).
 
 ## Deployment
@@ -17,7 +17,7 @@ Nama kanonik (judul tiap entri) dipakai di seluruh kode, termasuk kode React. Te
 - **Provisioning:** Penyiapan awal satu **Instance** yang menetapkan **Company Settings**, **Base Currency**, Role `ADMINISTRATOR`, dan **User** administrator pertama sekaligus. Dilakukan tepat sekali per Instance.
 
 ## Core & Dimensions (`core_`)
-- **Company Settings (`core_company_settings`):** Identitas PT tunggal pemilik instance (nama legal, NPWP, NITKU, alamat, logo, `base_currency_code`). Tepat satu per instance. Pemetaan COA bukan bagian dari Company Settings, melainkan milik **Account Mapping**. _Label UI_: Pengaturan Perusahaan.
+- **Company Settings (`core_company_settings`):** Identitas PT tunggal pemilik instance (nama legal, NPWP, NITKU, alamat, logo, `base_currency_code`, bulan awal **Fiscal Year**). Tepat satu per instance. Pemetaan COA bukan bagian dari Company Settings, melainkan milik **Account Mapping**. _Label UI_: Pengaturan Perusahaan.
 - **Base Currency (`base_currency_code`):** Mata uang dasar pembukuan perusahaan, ditetapkan saat provisioning dan tidak dapat diubah lewat aplikasi. _Label UI_: Mata uang dasar.
 - **NPWP:** Nomor Pokok Wajib Pajak badan, format 16 digit.
 - **NITKU:** Nomor Identitas Tempat Kegiatan Usaha, format 22 digit, identitas lokasi/cabang wajib pajak untuk e-Faktur.
@@ -27,8 +27,8 @@ Nama kanonik (judul tiap entri) dipakai di seluruh kode, termasuk kode React. Te
 - **Role (`core_roles`):** Kumpulan **Permission** bernama yang dikonfigurasi per instance dan diberikan ke **User** (satu User bisa memiliki banyak Role). Role sistem `ADMINISTRATOR` selalu ada. _Hindari_: Group, Jabatan.
 - **Permission (`core_permissions`):** Hak tunggal berbentuk `<resource>.<action>` (misal `company_settings.update`) dari katalog tetap yang didefinisikan aplikasi, bukan oleh klien. Aksi baku: `create`, `read`, `update`, `submit`, `approve`, `post`, `void`. `update` hanya berlaku untuk master data & konfigurasi; dokumen transaksi diedit hanya saat `DRAFT` di bawah `create`. _Hindari_: Privilege, Access Right. _Label UI_: Izin.
 - **Session (`core_sessions`):** Bukti login aktif seorang **User** yang dapat dicabut server kapan saja (logout atau User dinonaktifkan). _Hindari_: Token (sebagai istilah domain).
-- **Document Sequence (`core_document_sequences`):** Generator nomor urut dokumen resmi tanpa celah (*no-gap*) yang dikunci dengan `SELECT ... FOR UPDATE` saat transisi ke `APPROVED` atau `POSTED`.
-- **Cost Center (`core_cost_centers` / `cost_center_id`):** Dimensi unit organisasi atau divisi internal (misal: BPO, SysDev, Telco, GA/Backoffice).
+- **Document Sequence (`core_document_sequences`):** Generator nomor urut dokumen resmi tanpa celah (*no-gap*) per jenis dokumen dan periode reset, yang dikunci dengan `SELECT ... FOR UPDATE` saat transisi ke `APPROVED` atau `POSTED`. Format dan aturan reset (`NEVER`, `YEARLY`, `MONTHLY`, menurut kalender) disimpan di database (token `{YYYY}`, `{MM}`, `{SEQ:n}`); nomor mengikuti tanggal dokumen, bukan waktu transisi.
+- **Cost Center (`core_cost_centers` / `cost_center_id`):** Dimensi unit organisasi atau divisi internal (misal: BPO, SysDev, Telco, GA/Backoffice). Tidak pernah dihapus, hanya dinonaktifkan. _Label UI_: Pusat Biaya.
 - **Project (`core_projects` / `project_id`):** Dimensi kontrak layanan atau proyek klien B2B (terhubung ke `customer_id`) untuk pelacakan Laba-Rugi per proyek.
 - **Item (`core_items` / `item_type`):** Master katalog barang/jasa yang terbagi menjadi 3 tipe mutlak:
   - `SERVICE`: Jasa non-stok (`is_stockable = false`; BPO, Manpower, Telco, Milestone SysDev, atau item Unearned Revenue).
@@ -36,11 +36,14 @@ Nama kanonik (judul tiap entri) dipakai di seluruh kode, termasuk kode React. Te
   - `TRADE_GOOD`: Barang dagang untuk dijual ke pelanggan (`is_stockable = true`).
 
 ## Finance & Accounting (`fin_`)
-- **Account / COA (`fin_accounts`):** Bagan akun hirarkis. Hanya akun leaf (`is_postable = true`) yang boleh menerima jurnal. Memiliki flag validasi `is_cost_center_required` dan `is_project_required`.
-- **Fiscal Period (`fin_fiscal_periods`):** Periode akuntansi bulanan berstatus `OPEN` atau `CLOSED`. Periode `CLOSED` menolak keras segala aksi posting dan void.
-- **Posting Engine (`finance.PostingEngine`):** Service domain tunggal pembuat `JournalEntry` yang dipanggil secara sinkron di dalam `pgx.Tx` milik transaksi sumber.
+- **Account / COA (`fin_accounts`):** Bagan akun hirarkis berkode bebas (tanpa aturan prefix). Setiap akun memiliki `account_type` (`ASSET`, `LIABILITY`, `EQUITY`, `REVENUE`, `EXPENSE`) yang sama dengan induknya dan menentukan saldo normal. Hanya akun leaf (`is_postable = true`) yang aktif yang boleh menerima jurnal; akun header boleh punya anak, akun leaf tidak. Akun tidak pernah dihapus, hanya dinonaktifkan. Memiliki flag validasi `is_cost_center_required` dan `is_project_required`. _Label UI_: Akun (satu akun), Bagan Akun (seluruh COA).
+- **Fiscal Year:** Tahun buku perusahaan: 12 **Fiscal Period** berurutan yang dimulai pada bulan awal yang tercatat di **Company Settings** (default Januari; boleh non-kalender). Bulan awal hanya dapat diubah selama belum ada Fiscal Period. Fiscal Year pertama bebas dipilih; berikutnya dibuat berurutan ke depan tanpa celah, dan tidak pernah dihapus. _Label UI_: Tahun Fiskal.
+- **Fiscal Period (`fin_fiscal_periods`):** Periode akuntansi bulanan berstatus `OPEN` atau `CLOSED`, dibuat 12 sekaligus per **Fiscal Year**. Periode `CLOSED` menolak keras segala aksi posting dan void; periode ditutup berurutan (semua periode sebelumnya harus sudah `CLOSED`), dan hanya periode `CLOSED` terakhir yang dapat dibuka kembali. Tanggal tanpa Fiscal Period juga tidak dapat menerima posting. _Label UI_: Periode Fiskal.
+- **Posting Engine (`finance.PostingEngine`):** Service domain tunggal pembuat **Journal Entry** yang dipanggil secara sinkron di dalam `pgx.Tx` milik dokumen sumber (misal **Manual Journal**, `Goods Receipt`, `Sales Invoice`).
 - **Account Mapping (`fin_account_mappings`):** Tabel pemetaan kode kejadian bisnis (`GRIR_CLEARING`, `AR_TRADE`, `AP_TRADE`, `PPN_IN`, `PPN_OUT`, `PPH23_PREPAID`, `PPH23_PAYABLE`) ke `account_id`.
-- **Journal Entry (`fin_journal_entries` & `fin_journal_entry_lines`):** Catatan buku besar berpasangan (*double-entry*) yang wajib memenuhi `SUM(debit_base) == SUM(credit_base)`.
+- **Journal Entry (`fin_journal_entries` & `fin_journal_entry_lines`):** Catatan buku besar berpasangan (*double-entry*) yang hanya dibuat oleh **Posting Engine** dan sudah final sejak dibuat (tidak punya status `DRAFT`, tidak pernah diubah atau dihapus). Tiap baris memiliki `side` (`DEBIT`/`CREDIT`) dan nilai positif `amount_tx`/`amount_base`; total `amount_base` sisi debit wajib sama dengan sisi kredit. Merujuk dokumen sumbernya dan memakai nomor resmi dokumen itu, tanpa nomor sendiri. _Hindari_: Draft Journal. _Label UI_: Entri Jurnal.
+- **Reversing Journal Entry:** **Journal Entry** yang membalik seluruh baris Journal Entry lain (sisi ditukar) pada tanggal void, dibuat oleh **Posting Engine** saat dokumen sumbernya menjadi `VOIDED`. Journal Entry asli tidak berubah; satu Journal Entry hanya dapat dibalik sekali, dan Reversing Journal Entry sendiri tidak dapat dibalik. Karena mencerminkan baris yang dulu sah, pembalikan tetap berlaku walau akun atau Cost Center-nya kini nonaktif; hanya Fiscal Period `OPEN` pada tanggal void yang tetap disyaratkan. _Label UI_: Jurnal Pembalik.
+- **Manual Journal (`fin_manual_journals` & `fin_manual_journal_lines`):** Dokumen sumber jurnal yang diinput langsung oleh User (koreksi, saldo awal *Go-Live*) dengan siklus `DRAFT → SUBMITTED → POSTED → VOIDED`; saat `POSTED` membentuk **Journal Entry** lewat **Posting Engine**. _Hindari_: Manual General Journal, Journal Voucher. _Label UI_: Jurnal Umum.
 - **Amount Tx vs Amount Base (`amount_tx`, `amount_base`):** `amount_tx` adalah nilai dalam mata uang dokumen (`currency_code`); `amount_base` adalah nilai dalam mata uang dasar perusahaan (IDR) hasil konversi dengan `exchange_rate`.
 - **Tax Code (`fin_tax_codes`):** Master aturan pajak baris transaksi yang mengatur rasio **DPP Nilai Lain** (misal `11/12`), tarif PPN, dan tarif pemotongan PPh 23.
 - **Withholding Certificate (`fin_withholding_certificates`):** Catatan Bukti Potong PPh (seperti PPh 23) dengan nomor dokumen pajak, tanggal, dan status `PENDING` atau `RECEIVED`.

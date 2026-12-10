@@ -81,14 +81,17 @@ describe('Pengaturan Perusahaan: mengubah', () => {
     await user.type(screen.getByLabelText(text.nitkuLabel), '123');
     await user.tab();
 
-    // Shown as soon as the field is left, before anything is saved.
-    expect(screen.getByLabelText(text.nitkuLabel)).toHaveAccessibleDescription(text.nitkuInvalid);
+    // Shown as soon as the field is left, before anything is saved. The resolver
+    // validates asynchronously, so wait for the message instead of asserting at once.
+    await waitFor(() => {
+      expect(screen.getByLabelText(text.nitkuLabel)).toHaveAccessibleDescription(text.nitkuInvalid);
+    });
 
     await user.click(screen.getByRole('button', { name: text.submit }));
 
-    expect(await screen.findByLabelText(text.npwpLabel)).toHaveAccessibleDescription(
-      text.npwpInvalid,
-    );
+    await waitFor(() => {
+      expect(screen.getByLabelText(text.npwpLabel)).toHaveAccessibleDescription(text.npwpInvalid);
+    });
     expect(screen.getByLabelText(text.nitkuLabel)).toHaveAccessibleDescription(text.nitkuInvalid);
     expect(screen.getByLabelText(text.legalNameLabel)).toHaveAccessibleDescription(
       text.legalNameRequired,
