@@ -1,8 +1,30 @@
-import createClient from 'openapi-fetch';
+import createClient, { type Middleware } from 'openapi-fetch';
 
 import type { components, paths } from './schema';
 
 export type Health = components['schemas']['Health'];
+export type Me = components['schemas']['Me'];
+export type LoginRequest = components['schemas']['LoginRequest'];
+
+const loginPath = '/api/v1/auth/login';
+
+/** Thrown for any API 401 except a failed login: the Session is gone and the User must sign in again. */
+export class UnauthenticatedError extends Error {
+  constructor() {
+    super('Session tidak valid');
+    this.name = 'UnauthenticatedError';
+  }
+}
+
+// A failed login is also a 401, but it is an answer for the login form, not a lost Session.
+const rejectLostSession: Middleware = {
+  onResponse({ response, schemaPath }) {
+    if (response.status === 401 && schemaPath !== loginPath) {
+      throw new UnauthenticatedError();
+    }
+    return undefined;
+  },
+};
 
 // The SPA is always served from the same origin as the API (ADR 0002 / ADR 0006).
 // `fetch` is resolved per request rather than captured at import time, so interceptors
@@ -11,3 +33,4 @@ export const api = createClient<paths>({
   baseUrl: window.location.origin,
   fetch: (request) => globalThis.fetch(request),
 });
+api.use(rejectLostSession);

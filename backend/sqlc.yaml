@@ -1,6 +1,24 @@
-# Modules add their own entry (schema: db/migrations, out: internal/modules/<module>/store)
-# when they get their first table.
+# Each module owns its queries and its generated store; the schema is the shared, centrally
+# ordered goose migrations.
 version: "2"
+overrides:
+  go:
+    overrides:
+      - db_type: uuid
+        go_type: github.com/google/uuid.UUID
+      - db_type: timestamptz
+        go_type: time.Time
+      - db_type: timestamptz
+        nullable: true
+        go_type:
+          import: time
+          type: Time
+          pointer: true
+      - db_type: text
+        nullable: true
+        go_type:
+          type: string
+          pointer: true
 sql:
   - engine: postgresql
     schema: db/migrations
@@ -9,4 +27,12 @@ sql:
       go:
         package: dbq
         out: internal/platform/db/dbq
+        sql_package: pgx/v5
+  - engine: postgresql
+    schema: db/migrations
+    queries: internal/modules/core/store/queries
+    gen:
+      go:
+        package: store
+        out: internal/modules/core/store
         sql_package: pgx/v5

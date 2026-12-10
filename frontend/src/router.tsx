@@ -1,24 +1,46 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { createRootRouteWithContext, createRoute, createRouter } from '@tanstack/react-router';
+import {
+  Outlet,
+  createRootRouteWithContext,
+  createRoute,
+  createRouter,
+} from '@tanstack/react-router';
 
-import { AppLayout } from './components/AppLayout';
+import { AppShell } from './components/AppShell';
+import { loginSearchSchema } from './lib/redirect';
 import { HealthPage } from './pages/HealthPage';
+import { LoginPage } from './pages/LoginPage';
 
 export interface RouterContext {
   queryClient: QueryClient;
 }
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
-  component: AppLayout,
+  component: Outlet,
+});
+
+const loginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/login',
+  validateSearch: loginSearchSchema,
+  component: LoginPage,
+});
+
+// Every route under the shell requires a Session; the shell loads /me and a 401 there
+// sends the User to /login.
+const shellRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: 'shell',
+  component: AppShell,
 });
 
 const indexRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => shellRoute,
   path: '/',
   component: HealthPage,
 });
 
-const routeTree = rootRoute.addChildren([indexRoute]);
+const routeTree = rootRoute.addChildren([loginRoute, shellRoute.addChildren([indexRoute])]);
 
 export function createAppRouter(queryClient: QueryClient) {
   return createRouter({ routeTree, context: { queryClient }, defaultPreloadStaleTime: 0 });

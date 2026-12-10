@@ -1,11 +1,28 @@
-import { QueryClient } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 
-interface QueryDefaults {
-  retry?: boolean | number;
+import { UnauthenticatedError } from './api/client';
+
+interface QueryClientOptions {
+  retry?: number | false;
+  onUnauthenticated: () => void;
 }
 
-export function createAppQueryClient({ retry = 1 }: QueryDefaults = {}) {
+export function createAppQueryClient({ retry = 1, onUnauthenticated }: QueryClientOptions) {
+  const handleError = (error: Error) => {
+    if (error instanceof UnauthenticatedError) {
+      onUnauthenticated();
+    }
+  };
   return new QueryClient({
-    defaultOptions: { queries: { retry, refetchOnWindowFocus: false } },
+    queryCache: new QueryCache({ onError: handleError }),
+    mutationCache: new MutationCache({ onError: handleError }),
+    defaultOptions: {
+      queries: {
+        // Retrying cannot bring a lost Session back.
+        retry: (failureCount, error) =>
+          !(error instanceof UnauthenticatedError) && retry !== false && failureCount < retry,
+        refetchOnWindowFocus: false,
+      },
+    },
   });
 }

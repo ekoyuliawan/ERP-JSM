@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { App } from './App';
-import { createAppQueryClient } from './lib/queryClient';
+import { createAppRuntime } from './appRuntime';
 
 const container = document.getElementById('root');
 if (container === null) {
@@ -11,6 +11,6 @@ if (container === null) {
 
 createRoot(container).render(
   <StrictMode>
-    <App queryClient={createAppQueryClient()} />
+    <App runtime={createAppRuntime()} />
   </StrictMode>,
 );

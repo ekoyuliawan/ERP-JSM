@@ -12,21 +12,31 @@ import (
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 )
 
 const apiPrefix = "/api/"
 
 type Deps struct {
-	Database httpapi.DatabaseHealthChecker
-	Web      fs.FS
+	Database      httpapi.DatabaseHealthChecker
+	Core          core.Service
+	SecureCookies bool
+	Web           fs.FS
 }
 
-func NewRouter(deps Deps) http.Handler {
+func NewRouter(deps Deps) (http.Handler, error) {
+	api, err := httpapi.NewHandler(httpapi.Config{
+		Database:      deps.Database,
+		Core:          deps.Core,
+		SecureCookies: deps.SecureCookies,
+	})
+	if err != nil {
+		return nil, err
+	}
+
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID, middleware.Recoverer)
-
-	strict := gen.NewStrictHandlerWithOptions(httpapi.NewServer(deps.Database), nil, httpapi.StrictOptions())
-	gen.HandlerWithOptions(strict, gen.ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: httpapi.ParamErrorHandler})
+	gen.HandlerWithOptions(api, gen.ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: httpapi.ParamErrorHandler})
 
 	spa := spaHandler(deps.Web)
 	r.NotFound(func(w http.ResponseWriter, req *http.Request) {
@@ -36,7 +46,7 @@ func NewRouter(deps Deps) http.Handler {
 		}
 		spa.ServeHTTP(w, req)
 	})
-	return r
+	return r, nil
 }
 
 // spaHandler serves static assets and falls back to index.html so that client-side

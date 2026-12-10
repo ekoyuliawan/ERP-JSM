@@ -21,10 +21,70 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/auth/login': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Login dengan email dan password, menerbitkan cookie Session */
+    post: operations['login'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/auth/logout': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Mencabut Session saat ini di server */
+    post: operations['logout'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/me': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Identitas User pemilik Session saat ini */
+    get: operations['getMe'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    LoginRequest: {
+      email: string;
+      password: string;
+    };
+    Me: {
+      /** Format: uuid */
+      id: string;
+      email: string;
+    };
     /** @enum {string} */
     HealthStatus: 'ok' | 'unavailable';
     Health: {
@@ -45,7 +105,14 @@ export interface components {
      * @description Kode error stabil yang dibaca mesin. Frontend memetakan kode ini ke pesan UI; kode baru ditambahkan bersama fitur yang memunculkannya, kode lama tidak pernah diubah.
      * @enum {string}
      */
-    ErrorCode: 'INVALID_REQUEST' | 'VALIDATION_FAILED' | 'NOT_FOUND' | 'INTERNAL_ERROR';
+    ErrorCode:
+      | 'INVALID_REQUEST'
+      | 'VALIDATION_FAILED'
+      | 'NOT_FOUND'
+      | 'INTERNAL_ERROR'
+      | 'UNAUTHENTICATED'
+      | 'INVALID_CREDENTIALS'
+      | 'PERMISSION_DENIED';
     FieldError: {
       /** @description Nama field request yang tidak valid, misal `npwp`. */
       field: string;
@@ -65,6 +132,15 @@ export interface components {
     };
   };
   responses: {
+    /** @description `UNAUTHENTICATED`: tidak ada Session yang valid */
+    Unauthenticated: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
     /** @description Error dalam format RFC 9457 */
     Problem: {
       headers: {
@@ -109,6 +185,83 @@ export interface operations {
           'application/json': components['schemas']['Health'];
         };
       };
+    };
+  };
+  login: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['LoginRequest'];
+      };
+    };
+    responses: {
+      /** @description Login berhasil; cookie Session diterbitkan */
+      200: {
+        headers: {
+          /** @description Cookie Session `HttpOnly`, `SameSite=Strict`, `Secure` di produksi */
+          'Set-Cookie': string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Me'];
+        };
+      };
+      /** @description `INVALID_CREDENTIALS`, identik untuk email tidak dikenal maupun password salah */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  logout: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Session dicabut dan cookie dihapus */
+      204: {
+        headers: {
+          /** @description Cookie Session yang sudah kedaluwarsa */
+          'Set-Cookie': string;
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['Unauthenticated'];
+    };
+  };
+  getMe: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description User yang sedang login */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Me'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
     };
   };
 }

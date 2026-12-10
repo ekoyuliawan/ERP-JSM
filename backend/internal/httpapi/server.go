@@ -4,26 +4,53 @@ package httpapi
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
+	"net/http"
 	"time"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 )
 
-const healthCheckTimeout = 2 * time.Second
+const (
+	healthCheckTimeout = 2 * time.Second
+	SessionCookieName  = "erp_session"
+)
 
 type DatabaseHealthChecker interface {
 	Ping(ctx context.Context) error
 }
 
+type Config struct {
+	Database      DatabaseHealthChecker
+	Core          core.Service
+	SecureCookies bool
+}
+
 type Server struct {
-	database DatabaseHealthChecker
+	database      DatabaseHealthChecker
+	core          core.Service
+	secureCookies bool
 }
 
 var _ gen.StrictServerInterface = (*Server)(nil)
 
-func NewServer(database DatabaseHealthChecker) *Server {
-	return &Server{database: database}
+// NewHandler returns the API handler with every operation guarded by its access marker.
+// It fails when the embedded contract has an operation without a valid marker.
+func NewHandler(cfg Config) (gen.ServerInterface, error) {
+	spec, err := gen.GetSpec()
+	if err != nil {
+		return nil, fmt.Errorf("load embedded OpenAPI spec: %w", err)
+	}
+	rules, err := accessRules(spec)
+	if err != nil {
+		return nil, err
+	}
+	server := &Server{database: cfg.Database, core: cfg.Core, secureCookies: cfg.SecureCookies}
+	middlewares := []gen.StrictMiddlewareFunc{requireAccess(rules, cfg.Core)}
+	return gen.NewStrictHandlerWithOptions(server, middlewares, StrictOptions()), nil
 }
 
 // GetHealth answers 503 with status "ok" when only the database is down: the process
@@ -38,4 +65,59 @@ func (s *Server) GetHealth(ctx context.Context, _ gen.GetHealthRequestObject) (g
 		return gen.GetHealth503JSONResponse{Status: gen.Ok, Database: gen.Unavailable}, nil
 	}
 	return gen.GetHealth200JSONResponse{Status: gen.Ok, Database: gen.Ok}, nil
+}
+
+func (s *Server) Login(ctx context.Context, request gen.LoginRequestObject) (gen.LoginResponseObject, error) {
+	if request.Body == nil {
+		return nil, core.ErrInvalidCredentials
+	}
+	result, err := s.core.Login(ctx, request.Body.Email, request.Body.Password)
+	if err != nil {
+		return nil, err
+	}
+	return gen.Login200JSONResponse{
+		Body:    toMe(result.User),
+		Headers: gen.Login200ResponseHeaders{SetCookie: s.sessionCookie(string(result.Token), result.ExpiresAt, 0)},
+	}, nil
+}
+
+func (s *Server) Logout(ctx context.Context, _ gen.LogoutRequestObject) (gen.LogoutResponseObject, error) {
+	current, ok := sessionFrom(ctx)
+	if !ok {
+		return nil, core.ErrUnauthenticated
+	}
+	if err := s.core.Logout(ctx, current.token); err != nil {
+		return nil, err
+	}
+	return gen.Logout204Response{
+		Headers: gen.Logout204ResponseHeaders{SetCookie: s.sessionCookie("", time.Time{}, -1)},
+	}, nil
+}
+
+func (s *Server) GetMe(ctx context.Context, _ gen.GetMeRequestObject) (gen.GetMeResponseObject, error) {
+	current, ok := sessionFrom(ctx)
+	if !ok {
+		return nil, errors.New("authenticated operation reached without a session")
+	}
+	return gen.GetMe200JSONResponse(toMe(current.user)), nil
+}
+
+// sessionCookie is HttpOnly so scripts cannot read the token and SameSite=Strict so other
+// sites cannot send it (ADR 0006). maxAge -1 deletes the cookie.
+func (s *Server) sessionCookie(value string, expires time.Time, maxAge int) string {
+	cookie := http.Cookie{
+		Name:     SessionCookieName,
+		Value:    value,
+		Path:     "/",
+		Expires:  expires,
+		MaxAge:   maxAge,
+		HttpOnly: true,
+		Secure:   s.secureCookies,
+		SameSite: http.SameSiteStrictMode,
+	}
+	return cookie.String()
+}
+
+func toMe(user core.User) gen.Me {
+	return gen.Me{Id: user.ID, Email: user.Email}
 }

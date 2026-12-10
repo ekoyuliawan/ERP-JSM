@@ -1,22 +1,20 @@
-import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { App as AntdApp, ConfigProvider } from 'antd';
 import idID from 'antd/locale/id_ID';
-import { useState } from 'react';
 
-import { createAppRouter } from './router';
+import type { AppRuntime } from './appRuntime';
 
 interface AppProps {
-  queryClient: QueryClient;
+  runtime: AppRuntime;
 }
 
-export function App({ queryClient }: AppProps) {
-  const [router] = useState(() => createAppRouter(queryClient));
+export function App({ runtime }: AppProps) {
   return (
     <ConfigProvider locale={idID}>
       <AntdApp>
-        <QueryClientProvider client={queryClient}>
-          <RouterProvider router={router} />
+        <QueryClientProvider client={runtime.queryClient}>
+          <RouterProvider router={runtime.router} />
         </QueryClientProvider>
       </AntdApp>
     </ConfigProvider>

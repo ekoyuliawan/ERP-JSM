@@ -2,10 +2,12 @@ package httpapi
 
 import (
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 )
 
 const problemContentType = "application/problem+json"
@@ -36,10 +38,22 @@ func StrictOptions() gen.StrictHTTPServerOptions {
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
 			WriteProblem(w, http.StatusBadRequest, gen.ErrorCodeInvalidRequest, err.Error())
 		},
-		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-			slog.ErrorContext(r.Context(), "api handler failed", "path", r.URL.Path, "error", err)
-			WriteProblem(w, http.StatusInternalServerError, gen.ErrorCodeInternalError, "")
-		},
+		ResponseErrorHandlerFunc: writeErrorProblem,
+	}
+}
+
+// writeErrorProblem is the single place where domain errors become HTTP statuses.
+func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case errors.Is(err, core.ErrUnauthenticated):
+		WriteProblem(w, http.StatusUnauthorized, gen.ErrorCodeUnauthenticated, "")
+	case errors.Is(err, core.ErrInvalidCredentials):
+		WriteProblem(w, http.StatusUnauthorized, gen.ErrorCodeInvalidCredentials, core.ErrInvalidCredentials.Error())
+	case errors.Is(err, errPermissionDenied):
+		WriteProblem(w, http.StatusForbidden, gen.ErrorCodePermissionDenied, "")
+	default:
+		slog.ErrorContext(r.Context(), "api handler failed", "path", r.URL.Path, "error", err)
+		WriteProblem(w, http.StatusInternalServerError, gen.ErrorCodeInternalError, "")
 	}
 }
 
