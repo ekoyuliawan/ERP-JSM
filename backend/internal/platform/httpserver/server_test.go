@@ -16,6 +16,7 @@ import (
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/httpserver"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/testdb"
@@ -39,6 +40,7 @@ func depsFor(pool *pgxpool.Pool, service core.Service, secureCookies bool) https
 		API: httpapi.Config{
 			Database:      db.NewHealthChecker(pool),
 			Core:          service,
+			Finance:       finance.New(pool, service, time.Now),
 			SecureCookies: secureCookies,
 		},
 		AppOrigin: appOrigin,

@@ -69,6 +69,16 @@ func routeKey(method, pathTemplate string) string {
 	return method + " " + pathTemplate
 }
 
+// PermissionCatalog is every Permission the application defines: the Permission enum of
+// the embedded contract. Migrations must seed exactly these into core_permissions.
+func PermissionCatalog() ([]string, error) {
+	spec, err := gen.GetSpec()
+	if err != nil {
+		return nil, fmt.Errorf("load embedded OpenAPI spec: %w", err)
+	}
+	return permissionCatalog(spec), nil
+}
+
 // permissionCatalog is the Permission enum of the contract. A required permission outside
 // it is a typo that would lock every User out of the operation, so it is rejected up front.
 func permissionCatalog(doc *openapi3.T) []string {

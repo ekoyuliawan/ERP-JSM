@@ -8,6 +8,7 @@ import {
 
 import { AppShell } from './components/AppShell';
 import { loginSearchSchema } from './lib/redirect';
+import { ChartOfAccountsPage } from './pages/ChartOfAccountsPage';
 import { CompanySettingsPage } from './pages/CompanySettingsPage';
 import { HealthPage } from './pages/HealthPage';
 import { LoginPage } from './pages/LoginPage';
@@ -47,9 +48,15 @@ const companySettingsRoute = createRoute({
   component: CompanySettingsPage,
 });
 
+const chartOfAccountsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/finance/accounts',
+  component: ChartOfAccountsPage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
-  shellRoute.addChildren([indexRoute, companySettingsRoute]),
+  shellRoute.addChildren([indexRoute, companySettingsRoute, chartOfAccountsRoute]),
 ]);
 
 export type AppRouter = ReturnType<typeof createAppRouter>;

@@ -4,13 +4,25 @@ import { http } from './server';
 export const admin: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e1f',
   email: 'admin@jsm.co.id',
-  permissions: ['company_settings.read', 'company_settings.update'],
+  permissions: [
+    'company_settings.read',
+    'company_settings.update',
+    'account.create',
+    'account.read',
+    'account.update',
+  ],
 };
 
 export const settingsReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e20',
   email: 'keuangan@jsm.co.id',
   permissions: ['company_settings.read'],
+};
+
+export const accountReader: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e22',
+  email: 'auditor@jsm.co.id',
+  permissions: ['account.read'],
 };
 
 export const warehouseStaff: Me = {

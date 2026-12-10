@@ -1,0 +1,51 @@
+-- Who changed an Account is resolved through core.Service, never by reading core's tables.
+
+-- name: ListAccounts :many
+SELECT id, code, name, account_type, parent_id, is_postable, is_active,
+       is_cost_center_required, is_project_required, version, updated_at, updated_by_user_id
+FROM fin_accounts
+ORDER BY code;
+
+-- name: GetAccount :one
+SELECT id, code, name, account_type, parent_id, is_postable, is_active,
+       is_cost_center_required, is_project_required, version, updated_at, updated_by_user_id
+FROM fin_accounts
+WHERE id = @id;
+
+-- name: LockAccount :one
+-- Locking the Account a change hangs off serialises it against concurrent changes to that
+-- same Account, e.g. a child being added while the parent is turned into a leaf.
+SELECT id, account_type, parent_id, is_postable, is_active, version
+FROM fin_accounts
+WHERE id = @id
+FOR UPDATE;
+
+-- name: CountChildren :one
+SELECT count(*) AS total, count(*) FILTER (WHERE is_active) AS active
+FROM fin_accounts
+WHERE parent_id = @parent_id;
+
+-- name: InsertAccount :one
+INSERT INTO fin_accounts (
+    code, name, account_type, parent_id, is_postable, is_cost_center_required,
+    is_project_required, created_at, created_by_user_id, updated_at, updated_by_user_id
+) VALUES (
+    @code, @name, @account_type, @parent_id, @is_postable, @is_cost_center_required,
+    @is_project_required, @now, @by, @now, @by
+)
+RETURNING id;
+
+-- name: UpdateAccount :execrows
+UPDATE fin_accounts SET
+    code = @code,
+    name = @name,
+    account_type = @account_type,
+    parent_id = @parent_id,
+    is_postable = @is_postable,
+    is_active = @is_active,
+    is_cost_center_required = @is_cost_center_required,
+    is_project_required = @is_project_required,
+    version = version + 1,
+    updated_at = @now,
+    updated_by_user_id = @by
+WHERE id = @id AND version = @version;

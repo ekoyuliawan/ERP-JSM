@@ -26,6 +26,9 @@ type Service interface {
 	// UpdateCompanySettings applies change on behalf of the User by, provided change.Version
 	// is still the current version; otherwise it fails with ErrCompanySettingsVersionConflict.
 	UpdateCompanySettings(ctx context.Context, by uuid.UUID, change CompanySettingsChange) (CompanySettings, error)
+	// UserRefs resolves User ids to references, e.g. for another module showing who last
+	// changed its records. Ids of no User are absent from the result.
+	UserRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]UserRef, error)
 }
 
 // CompanySettingsChange is what a User may change. Base Currency is absent on purpose: it is

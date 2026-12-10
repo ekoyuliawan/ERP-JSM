@@ -90,6 +90,41 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/accounts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Seluruh Bagan Akun sebagai satu pohon, tanpa pagination */
+    get: operations['listAccounts'];
+    put?: never;
+    /** Membuat Akun header atau leaf baru */
+    post: operations['createAccount'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/accounts/{accountId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Mengubah Akun (termasuk menonaktifkan), dengan optimistic locking */
+    put: operations['updateAccount'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -98,7 +133,85 @@ export interface components {
      * @description Katalog Permission tetap yang didefinisikan aplikasi (ADR 0002), berformat `<resource>.<action>`.
      * @enum {string}
      */
-    Permission: 'company_settings.read' | 'company_settings.update';
+    Permission:
+      | 'company_settings.read'
+      | 'company_settings.update'
+      | 'account.create'
+      | 'account.read'
+      | 'account.update';
+    /**
+     * @description Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
+     * @enum {string}
+     */
+    AccountType: 'ASSET' | 'LIABILITY' | 'EQUITY' | 'REVENUE' | 'EXPENSE';
+    Account: {
+      /** Format: uuid */
+      id: string;
+      /** @description Kode bebas yang unik (tanpa membedakan huruf besar/kecil) */
+      code: string;
+      name: string;
+      account_type: components['schemas']['AccountType'];
+      /**
+       * Format: uuid
+       * @description Akun header induk; tidak ada untuk Akun akar
+       */
+      parent_id?: string;
+      /** @description `true` untuk Akun leaf yang dapat menerima jurnal, `false` untuk Akun header */
+      is_postable: boolean;
+      is_active: boolean;
+      is_cost_center_required: boolean;
+      /** @description Selalu `false` sampai master Project tersedia */
+      is_project_required: boolean;
+      /** @description Penanda optimistic locking; wajib dikirim kembali saat mengubah */
+      version: number;
+      /** Format: date-time */
+      updated_at: string;
+      updated_by?: components['schemas']['UserRef'];
+    };
+    AccountTreeNode: {
+      account: components['schemas']['Account'];
+      children: components['schemas']['AccountTreeNode'][];
+    };
+    AccountTree: {
+      /** @description Akun akar, masing-masing dengan seluruh keturunannya */
+      items: components['schemas']['AccountTreeNode'][];
+    };
+    /** @description Akun baru selalu aktif. */
+    CreateAccountRequest: {
+      code: string;
+      name: string;
+      account_type: components['schemas']['AccountType'];
+      /**
+       * Format: uuid
+       * @description Akun header aktif bertipe sama; tidak dikirim untuk Akun akar
+       */
+      parent_id?: string;
+      is_postable: boolean;
+      /** @default false */
+      is_cost_center_required: boolean;
+      /**
+       * @description Ditolak bila `true` sampai master Project tersedia
+       * @default false
+       */
+      is_project_required: boolean;
+    };
+    /** @description Mengganti seluruh field Akun yang dapat diubah. `account_type`, `parent_id`, dan `is_postable` ditolak bila berubah setelah Akun punya anak. */
+    UpdateAccountRequest: {
+      code: string;
+      name: string;
+      account_type: components['schemas']['AccountType'];
+      /**
+       * Format: uuid
+       * @description Tidak dikirim berarti Akun akar
+       */
+      parent_id?: string;
+      is_postable: boolean;
+      is_active: boolean;
+      is_cost_center_required: boolean;
+      is_project_required: boolean;
+      /** @description `version` dari Akun yang sedang diubah */
+      version: number;
+    };
     UserRef: {
       /** Format: uuid */
       id: string;
@@ -170,7 +283,8 @@ export interface components {
       | 'INVALID_CREDENTIALS'
       | 'PERMISSION_DENIED'
       | 'ORIGIN_REJECTED'
-      | 'COMPANY_SETTINGS_VERSION_CONFLICT';
+      | 'COMPANY_SETTINGS_VERSION_CONFLICT'
+      | 'VERSION_CONFLICT';
     FieldError: {
       /** @description Nama field request yang tidak valid, misal `npwp`. */
       field: string;
@@ -190,6 +304,24 @@ export interface components {
     };
   };
   responses: {
+    /** @description `NOT_FOUND`: resource yang dirujuk path tidak ada */
+    NotFound: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description `VERSION_CONFLICT`: `version` sudah basi, data telah diubah orang lain */
+    VersionConflict: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
     /** @description `INVALID_REQUEST`: body atau parameter tidak dapat dibaca */
     InvalidRequest: {
       headers: {
@@ -405,6 +537,88 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  listAccounts: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Akun-akun akar beserta keturunannya, diurutkan menurut kode di tiap tingkat */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AccountTree'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  createAccount: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateAccountRequest'];
+      };
+    };
+    responses: {
+      /** @description Akun yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Account'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  updateAccount: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        accountId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateAccountRequest'];
+      };
+    };
+    responses: {
+      /** @description Akun setelah diubah */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Account'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
       422: components['responses']['ValidationFailed'];
     };
   };

@@ -43,4 +43,17 @@ sql:
       go:
         package: store
         out: internal/modules/core/store
+        # Only structs for tables this module's queries use are generated. Queries must still
+        # touch only the module's own tables; other modules are reached through their Service.
+        omit_unused_structs: true
+        sql_package: pgx/v5
+  - engine: postgresql
+    schema: db/migrations
+    queries: internal/modules/finance/store/queries
+    gen:
+      go:
+        package: store
+        out: internal/modules/finance/store
+        # Same rule as core: fin_* tables only; Users are resolved through core.Service.
+        omit_unused_structs: true
         sql_package: pgx/v5

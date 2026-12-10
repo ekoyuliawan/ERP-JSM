@@ -14,6 +14,7 @@ import (
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 )
 
 const (
@@ -28,6 +29,7 @@ type DatabaseHealthChecker interface {
 type Config struct {
 	Database      DatabaseHealthChecker
 	Core          core.Service
+	Finance       finance.Service
 	SecureCookies bool
 }
 
@@ -36,6 +38,7 @@ var errMissingBody = errors.New("body request wajib diisi")
 type Server struct {
 	database      DatabaseHealthChecker
 	core          core.Service
+	finance       finance.Service
 	secureCookies bool
 }
 
@@ -52,7 +55,7 @@ func Mount(r chi.Router, cfg Config) error {
 	if err != nil {
 		return err
 	}
-	server := &Server{database: cfg.Database, core: cfg.Core, secureCookies: cfg.SecureCookies}
+	server := &Server{database: cfg.Database, core: cfg.Core, finance: cfg.Finance, secureCookies: cfg.SecureCookies}
 	gen.HandlerWithOptions(gen.NewStrictHandlerWithOptions(server, nil, StrictOptions()), gen.ChiServerOptions{
 		BaseRouter:       r,
 		Middlewares:      []gen.MiddlewareFunc{requireAccess(rules, cfg.Core)},

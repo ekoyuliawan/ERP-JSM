@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/testdb"
 )
@@ -67,15 +68,20 @@ func TestProvisionSetsUpTheInstanceOnce(t *testing.T) {
 	if err := provision(t, pool, provisionArgs(), adminPassword); err != nil {
 		t.Fatalf("first provision: %v", err)
 	}
+	catalog, err := httpapi.PermissionCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The ADMINISTRATOR Role holds the entire catalog the contract defines.
 	want := map[string]int{
-		"core_company_settings": 1, "core_roles": 1, "core_role_permissions": 2,
+		"core_company_settings": 1, "core_roles": 1, "core_role_permissions": len(catalog),
 		"core_users": 1, "core_user_roles": 1,
 	}
 	if got := countRows(t, pool); !maps.Equal(got, want) {
 		t.Fatalf("rows after provision = %v, want %v", got, want)
 	}
 
-	err := provision(t, pool, provisionArgs("--legal-name", "PT Lain", "--admin-email", "lain@jsm.co.id"), adminPassword)
+	err = provision(t, pool, provisionArgs("--legal-name", "PT Lain", "--admin-email", "lain@jsm.co.id"), adminPassword)
 	if !errors.Is(err, core.ErrAlreadyProvisioned) {
 		t.Fatalf("second provision error = %v, want ErrAlreadyProvisioned", err)
 	}

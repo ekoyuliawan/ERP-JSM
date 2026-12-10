@@ -9,6 +9,11 @@ export type Permission = components['schemas']['Permission'];
 export type CompanySettings = components['schemas']['CompanySettings'];
 export type UpdateCompanySettingsRequest = components['schemas']['UpdateCompanySettingsRequest'];
 export type FieldError = components['schemas']['FieldError'];
+export type Account = components['schemas']['Account'];
+export type AccountType = components['schemas']['AccountType'];
+export type AccountTreeNode = components['schemas']['AccountTreeNode'];
+export type CreateAccountRequest = components['schemas']['CreateAccountRequest'];
+export type UpdateAccountRequest = components['schemas']['UpdateAccountRequest'];
 
 const loginPath = '/api/v1/auth/login';
 

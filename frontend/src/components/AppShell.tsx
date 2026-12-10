@@ -1,4 +1,5 @@
 import {
+  ApartmentOutlined,
   DashboardOutlined,
   LogoutOutlined,
   SettingOutlined,
@@ -41,6 +42,21 @@ function navigationItems(me: Me): MenuItems {
       key: '/settings/company',
       icon: <SettingOutlined aria-hidden />,
       label: <Link to="/settings/company">{messages.nav.companySettings}</Link>,
+    });
+  }
+  // Grouped modules come after the ungrouped entries, so no entry looks like part of a group.
+  if (can(me, 'account.read')) {
+    items.push({
+      type: 'group',
+      key: 'finance',
+      label: messages.nav.finance,
+      children: [
+        {
+          key: '/finance/accounts',
+          icon: <ApartmentOutlined aria-hidden />,
+          label: <Link to="/finance/accounts">{messages.nav.chartOfAccounts}</Link>,
+        },
+      ],
     });
   }
   return items;

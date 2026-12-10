@@ -413,3 +413,15 @@ func hashToken(token SessionToken) []byte {
 	sum := sha256.Sum256([]byte(token))
 	return sum[:]
 }
+
+func (s *service) UserRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]UserRef, error) {
+	rows, err := s.q.ListUserRefs(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("list user refs: %w", err)
+	}
+	refs := make(map[uuid.UUID]UserRef, len(rows))
+	for _, row := range rows {
+		refs[row.ID] = UserRef{ID: row.ID, Email: row.Email}
+	}
+	return refs, nil
+}

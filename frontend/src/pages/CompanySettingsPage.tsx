@@ -5,14 +5,13 @@ import { type Control, Controller, useForm } from 'react-hook-form';
 import { Forbidden } from '../components/Forbidden';
 import { RequirePermission } from '../components/RequirePermission';
 import { useMe } from '../hooks/useAuth';
+import { useCompanySettings, useUpdateCompanySettings } from '../hooks/useCompanySettings';
+import type { CompanySettings } from '../lib/api/client';
 import {
   PermissionDeniedError,
   ServerValidationError,
   VersionConflictError,
-  useCompanySettings,
-  useUpdateCompanySettings,
-} from '../hooks/useCompanySettings';
-import type { CompanySettings } from '../lib/api/client';
+} from '../lib/api/errors';
 import {
   type CompanySettingsFormValues,
   companySettingsFormSchema,

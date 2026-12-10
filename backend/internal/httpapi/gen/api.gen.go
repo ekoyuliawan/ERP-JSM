@@ -22,6 +22,33 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+// Defines values for AccountType.
+const (
+	AccountTypeAsset     AccountType = "ASSET"
+	AccountTypeEquity    AccountType = "EQUITY"
+	AccountTypeExpense   AccountType = "EXPENSE"
+	AccountTypeLiability AccountType = "LIABILITY"
+	AccountTypeRevenue   AccountType = "REVENUE"
+)
+
+// Valid indicates whether the value is a known member of the AccountType enum.
+func (e AccountType) Valid() bool {
+	switch e {
+	case AccountTypeAsset:
+		return true
+	case AccountTypeEquity:
+		return true
+	case AccountTypeExpense:
+		return true
+	case AccountTypeLiability:
+		return true
+	case AccountTypeRevenue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ErrorCode.
 const (
 	ErrorCodeCompanySettingsVersionConflict ErrorCode = "COMPANY_SETTINGS_VERSION_CONFLICT"
@@ -33,6 +60,7 @@ const (
 	ErrorCodePermissionDenied               ErrorCode = "PERMISSION_DENIED"
 	ErrorCodeUnauthenticated                ErrorCode = "UNAUTHENTICATED"
 	ErrorCodeValidationFailed               ErrorCode = "VALIDATION_FAILED"
+	ErrorCodeVersionConflict                ErrorCode = "VERSION_CONFLICT"
 )
 
 // Valid indicates whether the value is a known member of the ErrorCode enum.
@@ -55,6 +83,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeUnauthenticated:
 		return true
 	case ErrorCodeValidationFailed:
+		return true
+	case ErrorCodeVersionConflict:
 		return true
 	default:
 		return false
@@ -81,6 +111,9 @@ func (e HealthStatus) Valid() bool {
 
 // Defines values for Permission.
 const (
+	PermissionAccountCreate         Permission = "account.create"
+	PermissionAccountRead           Permission = "account.read"
+	PermissionAccountUpdate         Permission = "account.update"
 	PermissionCompanySettingsRead   Permission = "company_settings.read"
 	PermissionCompanySettingsUpdate Permission = "company_settings.update"
 )
@@ -88,6 +121,12 @@ const (
 // Valid indicates whether the value is a known member of the Permission enum.
 func (e Permission) Valid() bool {
 	switch e {
+	case PermissionAccountCreate:
+		return true
+	case PermissionAccountRead:
+		return true
+	case PermissionAccountUpdate:
+		return true
 	case PermissionCompanySettingsRead:
 		return true
 	case PermissionCompanySettingsUpdate:
@@ -96,6 +135,48 @@ func (e Permission) Valid() bool {
 		return false
 	}
 }
+
+// Account defines model for Account.
+type Account struct {
+	// AccountType Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
+	AccountType AccountType `json:"account_type"`
+
+	// Code Kode bebas yang unik (tanpa membedakan huruf besar/kecil)
+	Code                 string             `json:"code"`
+	Id                   openapi_types.UUID `json:"id"`
+	IsActive             bool               `json:"is_active"`
+	IsCostCenterRequired bool               `json:"is_cost_center_required"`
+
+	// IsPostable `true` untuk Akun leaf yang dapat menerima jurnal, `false` untuk Akun header
+	IsPostable bool `json:"is_postable"`
+
+	// IsProjectRequired Selalu `false` sampai master Project tersedia
+	IsProjectRequired bool   `json:"is_project_required"`
+	Name              string `json:"name"`
+
+	// ParentId Akun header induk; tidak ada untuk Akun akar
+	ParentId  *openapi_types.UUID `json:"parent_id,omitempty"`
+	UpdatedAt time.Time           `json:"updated_at"`
+	UpdatedBy *UserRef            `json:"updated_by,omitempty"`
+
+	// Version Penanda optimistic locking; wajib dikirim kembali saat mengubah
+	Version int `json:"version"`
+}
+
+// AccountTree defines model for AccountTree.
+type AccountTree struct {
+	// Items Akun akar, masing-masing dengan seluruh keturunannya
+	Items []AccountTreeNode `json:"items"`
+}
+
+// AccountTreeNode defines model for AccountTreeNode.
+type AccountTreeNode struct {
+	Account  Account           `json:"account"`
+	Children []AccountTreeNode `json:"children"`
+}
+
+// AccountType Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
+type AccountType string
 
 // CompanySettings defines model for CompanySettings.
 type CompanySettings struct {
@@ -115,6 +196,22 @@ type CompanySettings struct {
 
 	// Version Penanda optimistic locking; wajib dikirim kembali saat mengubah
 	Version int `json:"version"`
+}
+
+// CreateAccountRequest Akun baru selalu aktif.
+type CreateAccountRequest struct {
+	// AccountType Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
+	AccountType          AccountType `json:"account_type"`
+	Code                 string      `json:"code"`
+	IsCostCenterRequired *bool       `json:"is_cost_center_required,omitempty"`
+	IsPostable           bool        `json:"is_postable"`
+
+	// IsProjectRequired Ditolak bila `true` sampai master Project tersedia
+	IsProjectRequired *bool  `json:"is_project_required,omitempty"`
+	Name              string `json:"name"`
+
+	// ParentId Akun header aktif bertipe sama; tidak dikirim untuk Akun akar
+	ParentId *openapi_types.UUID `json:"parent_id,omitempty"`
 }
 
 // Decimal4 Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
@@ -178,6 +275,24 @@ type Problem struct {
 	Type     string        `json:"type"`
 }
 
+// UpdateAccountRequest Mengganti seluruh field Akun yang dapat diubah. `account_type`, `parent_id`, dan `is_postable` ditolak bila berubah setelah Akun punya anak.
+type UpdateAccountRequest struct {
+	// AccountType Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
+	AccountType          AccountType `json:"account_type"`
+	Code                 string      `json:"code"`
+	IsActive             bool        `json:"is_active"`
+	IsCostCenterRequired bool        `json:"is_cost_center_required"`
+	IsPostable           bool        `json:"is_postable"`
+	IsProjectRequired    bool        `json:"is_project_required"`
+	Name                 string      `json:"name"`
+
+	// ParentId Tidak dikirim berarti Akun akar
+	ParentId *openapi_types.UUID `json:"parent_id,omitempty"`
+
+	// Version `version` dari Akun yang sedang diubah
+	Version int `json:"version"`
+}
+
 // UpdateCompanySettingsRequest Base Currency sengaja tidak ada di sini: ia ditetapkan saat Provisioning dan tidak dapat diubah lewat aplikasi. Field yang tidak dikenal diabaikan.
 type UpdateCompanySettingsRequest struct {
 	Address   string `json:"address"`
@@ -202,6 +317,9 @@ type UserRef struct {
 // InvalidRequest Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
 type InvalidRequest = Problem
 
+// NotFound Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
+type NotFound = Problem
+
 // PermissionDenied Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
 type PermissionDenied = Problem
 
@@ -211,6 +329,15 @@ type Unauthenticated = Problem
 // ValidationFailed Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
 type ValidationFailed = Problem
 
+// VersionConflict Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
+type VersionConflict = Problem
+
+// CreateAccountJSONRequestBody defines body for CreateAccount for application/json ContentType.
+type CreateAccountJSONRequestBody = CreateAccountRequest
+
+// UpdateAccountJSONRequestBody defines body for UpdateAccount for application/json ContentType.
+type UpdateAccountJSONRequestBody = UpdateAccountRequest
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
 
@@ -219,6 +346,15 @@ type UpdateCompanySettingsJSONRequestBody = UpdateCompanySettingsRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListAccounts Seluruh Bagan Akun sebagai satu pohon, tanpa pagination
+	// (GET /api/v1/accounts)
+	ListAccounts(w http.ResponseWriter, r *http.Request)
+	// CreateAccount Membuat Akun header atau leaf baru
+	// (POST /api/v1/accounts)
+	CreateAccount(w http.ResponseWriter, r *http.Request)
+	// UpdateAccount Mengubah Akun (termasuk menonaktifkan), dengan optimistic locking
+	// (PUT /api/v1/accounts/{accountId})
+	UpdateAccount(w http.ResponseWriter, r *http.Request, accountId openapi_types.UUID)
 	// Login Login dengan email dan password, menerbitkan cookie Session
 	// (POST /api/v1/auth/login)
 	Login(w http.ResponseWriter, r *http.Request)
@@ -241,6 +377,24 @@ type ServerInterface interface {
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
+
+// ListAccounts Seluruh Bagan Akun sebagai satu pohon, tanpa pagination
+// (GET /api/v1/accounts)
+func (_ Unimplemented) ListAccounts(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateAccount Membuat Akun header atau leaf baru
+// (POST /api/v1/accounts)
+func (_ Unimplemented) CreateAccount(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateAccount Mengubah Akun (termasuk menonaktifkan), dengan optimistic locking
+// (PUT /api/v1/accounts/{accountId})
+func (_ Unimplemented) UpdateAccount(w http.ResponseWriter, r *http.Request, accountId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // Login Login dengan email dan password, menerbitkan cookie Session
 // (POST /api/v1/auth/login)
@@ -286,6 +440,60 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListAccounts operation middleware
+func (siw *ServerInterfaceWrapper) ListAccounts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAccounts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAccount operation middleware
+func (siw *ServerInterfaceWrapper) CreateAccount(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAccount(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAccount operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAccount(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "accountId" -------------
+	var accountId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "accountId", chi.URLParam(r, "accountId"), &accountId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "accountId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAccount(w, r, accountId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // Login operation middleware
 func (siw *ServerInterfaceWrapper) Login(w http.ResponseWriter, r *http.Request) {
@@ -503,11 +711,22 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/company-settings", wrapper.UpdateCompanySettings)
 	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/accounts", wrapper.ListAccounts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/accounts", wrapper.CreateAccount)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/accounts/{accountId}", wrapper.UpdateAccount)
+	})
 
 	return r
 }
 
 type InvalidRequestApplicationProblemPlusJSONResponse Problem
+
+type NotFoundApplicationProblemPlusJSONResponse Problem
 
 type PermissionDeniedApplicationProblemPlusJSONResponse Problem
 
@@ -516,6 +735,266 @@ type ProblemApplicationProblemPlusJSONResponse Problem
 type UnauthenticatedApplicationProblemPlusJSONResponse Problem
 
 type ValidationFailedApplicationProblemPlusJSONResponse Problem
+
+type VersionConflictApplicationProblemPlusJSONResponse Problem
+
+type ListAccountsRequestObject struct {
+}
+
+type ListAccountsResponseObject interface {
+	VisitListAccountsResponse(w http.ResponseWriter) error
+}
+
+type ListAccounts200JSONResponse AccountTree
+
+func (response ListAccounts200JSONResponse) VisitListAccountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAccounts401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAccounts401ApplicationProblemPlusJSONResponse) VisitListAccountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAccounts403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAccounts403ApplicationProblemPlusJSONResponse) VisitListAccountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAccountRequestObject struct {
+	Body *CreateAccountJSONRequestBody
+}
+
+type CreateAccountResponseObject interface {
+	VisitCreateAccountResponse(w http.ResponseWriter) error
+}
+
+type CreateAccount201JSONResponse Account
+
+func (response CreateAccount201JSONResponse) VisitCreateAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAccount400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAccount400ApplicationProblemPlusJSONResponse) VisitCreateAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAccount401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAccount401ApplicationProblemPlusJSONResponse) VisitCreateAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAccount403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAccount403ApplicationProblemPlusJSONResponse) VisitCreateAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAccount422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAccount422ApplicationProblemPlusJSONResponse) VisitCreateAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAccountRequestObject struct {
+	AccountId openapi_types.UUID `json:"accountId"`
+	Body      *UpdateAccountJSONRequestBody
+}
+
+type UpdateAccountResponseObject interface {
+	VisitUpdateAccountResponse(w http.ResponseWriter) error
+}
+
+type UpdateAccount200JSONResponse Account
+
+func (response UpdateAccount200JSONResponse) VisitUpdateAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAccount400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAccount400ApplicationProblemPlusJSONResponse) VisitUpdateAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAccount401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAccount401ApplicationProblemPlusJSONResponse) VisitUpdateAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAccount403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAccount403ApplicationProblemPlusJSONResponse) VisitUpdateAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAccount404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAccount404ApplicationProblemPlusJSONResponse) VisitUpdateAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAccount409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAccount409ApplicationProblemPlusJSONResponse) VisitUpdateAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAccount422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAccount422ApplicationProblemPlusJSONResponse) VisitUpdateAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type LoginRequestObject struct {
 	Body *LoginJSONRequestBody
@@ -837,6 +1316,15 @@ func (response GetHealth503JSONResponse) VisitGetHealthResponse(w http.ResponseW
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// ListAccounts Seluruh Bagan Akun sebagai satu pohon, tanpa pagination
+	// (GET /api/v1/accounts)
+	ListAccounts(ctx context.Context, request ListAccountsRequestObject) (ListAccountsResponseObject, error)
+	// CreateAccount Membuat Akun header atau leaf baru
+	// (POST /api/v1/accounts)
+	CreateAccount(ctx context.Context, request CreateAccountRequestObject) (CreateAccountResponseObject, error)
+	// UpdateAccount Mengubah Akun (termasuk menonaktifkan), dengan optimistic locking
+	// (PUT /api/v1/accounts/{accountId})
+	UpdateAccount(ctx context.Context, request UpdateAccountRequestObject) (UpdateAccountResponseObject, error)
 	// Login Login dengan email dan password, menerbitkan cookie Session
 	// (POST /api/v1/auth/login)
 	Login(ctx context.Context, request LoginRequestObject) (LoginResponseObject, error)
@@ -897,6 +1385,94 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// ListAccounts operation middleware
+func (sh *strictHandler) ListAccounts(w http.ResponseWriter, r *http.Request) {
+	var request ListAccountsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAccounts(ctx, request.(ListAccountsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAccounts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAccountsResponseObject); ok {
+		if err := validResponse.VisitListAccountsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAccount operation middleware
+func (sh *strictHandler) CreateAccount(w http.ResponseWriter, r *http.Request) {
+	var request CreateAccountRequestObject
+
+	var body CreateAccountJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateAccount(ctx, request.(CreateAccountRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAccount")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAccountResponseObject); ok {
+		if err := validResponse.VisitCreateAccountResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAccount operation middleware
+func (sh *strictHandler) UpdateAccount(w http.ResponseWriter, r *http.Request, accountId openapi_types.UUID) {
+	var request UpdateAccountRequestObject
+
+	request.AccountId = accountId
+
+	var body UpdateAccountJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateAccount(ctx, request.(UpdateAccountRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAccount")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAccountResponseObject); ok {
+		if err := validResponse.VisitUpdateAccountResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // Login operation middleware
@@ -1062,48 +1638,64 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"vpvLEnRK1Btvwn37kZjozW4tadhy+d8BAA==",
+	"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",
+	"vwEA",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
