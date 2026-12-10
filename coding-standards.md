@@ -1,0 +1,22 @@
+# Coding Standards (Deterministic Guardrails)
+
+## 1. Prinsip Umum, Arsitektur & Testing
+- **Anti-Comment Bloat:** Dilarang menulis komentar yang hanya mengulang nama fungsi/variabel. Tulis komentar HANYA untuk menjelaskan alasan (*why*) dari invariant bisnis, aturan pajak/akuntansi, atau query SQL kompleks.
+- **Deep Modules:** Ekspos interface `Service` publik yang sempit pada setiap modul (`core`, `finance`, `procurement`, `sales`, `inventory`). Sembunyikan struct hasil generate SQLC dan detail validasi di dalam internal modul.
+- **Behaviour-Driven Tests:** Tulis test terhadap interface publik modul dan invariant bisnis nyata (terutama keseimbangan jurnal Debit == Kredit dan valuasi stok WMA), bukan menguji detail implementasi internal.
+- **Latest API Verification:** Sebelum menggunakan API `Vite 8`, `Ant Design v6`, atau `Zod v4`, wajib verifikasi dokumentasi terbaru via MCP `context7`.
+
+## 2. Go Backend (`Go 1.27` + `SQLC` + `pgx/v5`)
+- **Zero Float for Money, Tax, Rate & Qty:** DILARANG KERAS menggunakan `float32` atau `float64` untuk uang, kurs, pajak, atau kuantitas stok. Wajib gunakan `shopspring/decimal` di Go, `NUMERIC(20,4)` untuk nominal uang/kuantitas, dan `NUMERIC(20,6)` untuk `exchange_rate` / rasio pajak di PostgreSQL.
+- **Strict Module Isolation (`depguard`):** Package di dalam `internal/modules/<module_A>` DILARANG mengimpor `internal/modules/<module_B>/store`. Operasi lintas modul wajib memanggil Go interface modul tujuan dengan meneruskan `pgx.Tx` yang sama.
+- **Immutable Posted Records & Ledgers:** DILARANG mengeksekusi SQL `DELETE` pada tabel buku besar (`fin_journal_*`, `inv_stock_ledger`) maupun dokumen bisnis yang sudah berstatus `SUBMITTED`/`APPROVED`/`POSTED`. Gunakan transisi status `VOIDED` atau jurnal pembalik (*reversing entry*). Penghapusan baris item (`*_lines`) hanya diizinkan saat dokumen induk masih berstatus `DRAFT`.
+- **Row-Level Locking:** Setiap mutasi saldo stok (`inv_warehouse_stocks`) dan penomoran resmi dokumen (`core_document_sequences`) di dalam `pgx.Tx` wajib mengunci baris dengan `SELECT ... FOR UPDATE`.
+- **Explicit Error Wrapping:** Bungkus error dengan konteks menggunakan `fmt.Errorf("...: %w", err)` dan petakan domain error secara eksplisit ke HTTP status code standar.
+
+## 3. React TypeScript Frontend (`React 19` + `Vite 8` + `AntD v6` + `Zod v4`)
+- **Strict Typing:** DILARANG menggunakan `any` (`@typescript-eslint/no-explicit-any: error`).
+- **No Unsafe Type Assertions:** DILARANG menggunakan type assertion (`as SomeType`) atau non-null assertion (`!`) di `src/pages/` dan `src/components/` (pengecualian hanya untuk `as const` dan shared utilities di `src/lib/`). Validasi data eksternal wajib lewat `Zod v4` atau tipe OpenAPI.
+- **Interface Extends:** Utamakan `interface X extends Y` untuk komposisi objek; hindari type intersection (`&`) berlapis.
+- **No Raw Fetch & Magic Search Params:** DILARANG memanggil `fetch`/`axios` langsung di komponen (wajib lewat typed OpenAPI client + custom hook `@tanstack/react-query`). Gunakan typed helper/schema untuk URL search params pada filter tabel, bukan magic string `useSearchParams` mentah.
+- **No Direct `useEffect` in UI:** DILARANG memanggil `useEffect` di dalam `src/pages/` atau `src/components/`. Isolasi sinkronisasi eksternal di dalam custom hook di `src/hooks/`.
+- **AntD v6 Pure CSS Variables:** Gunakan token `ConfigProvider` Ant Design v6 berbasis CSS Variables; dilarang mengimpor CSS legacy v4/v5.
