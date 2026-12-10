@@ -1,0 +1,17 @@
+# Baseline only. Module isolation (depguard), the float ban (forbidigo), nolintlint and
+# gofumpt arrive with the guardrails ticket together with red fixtures that prove them.
+version: "2"
+linters:
+  default: standard
+  enable:
+    - errorlint
+    - bodyclose
+    - noctx
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/ekoyuliawan/ERP-JSM/backend
