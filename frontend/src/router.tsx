@@ -10,6 +10,7 @@ import {
 import { AppShell } from './components/AppShell';
 import { costCenterSearchDefaults, costCenterSearchSchema } from './lib/costCenterSearch';
 import { fiscalYearSearchDefaults, fiscalYearSearchSchema } from './lib/fiscalYearSearch';
+import { manualJournalSearchDefaults, manualJournalSearchSchema } from './lib/manualJournalSearch';
 import { loginSearchSchema } from './lib/redirect';
 import { ChartOfAccountsPage } from './pages/ChartOfAccountsPage';
 import { CompanySettingsPage } from './pages/CompanySettingsPage';
@@ -17,6 +18,9 @@ import { CostCentersPage } from './pages/CostCentersPage';
 import { FiscalYearsPage } from './pages/FiscalYearsPage';
 import { HealthPage } from './pages/HealthPage';
 import { LoginPage } from './pages/LoginPage';
+import { EditManualJournalPage, NewManualJournalPage } from './pages/ManualJournalFormPage';
+import { ManualJournalPage } from './pages/ManualJournalPage';
+import { ManualJournalsPage } from './pages/ManualJournalsPage';
 
 export interface RouterContext {
   queryClient: QueryClient;
@@ -75,6 +79,32 @@ const fiscalYearsRoute = createRoute({
   component: FiscalYearsPage,
 });
 
+const manualJournalsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/finance/manual-journals',
+  validateSearch: manualJournalSearchSchema,
+  search: { middlewares: [stripSearchParams(manualJournalSearchDefaults)] },
+  component: ManualJournalsPage,
+});
+
+const newManualJournalRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/finance/manual-journals/new',
+  component: NewManualJournalPage,
+});
+
+const manualJournalRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/finance/manual-journals/$manualJournalId',
+  component: ManualJournalPage,
+});
+
+const editManualJournalRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/finance/manual-journals/$manualJournalId/edit',
+  component: EditManualJournalPage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
   shellRoute.addChildren([
@@ -83,6 +113,10 @@ const routeTree = rootRoute.addChildren([
     chartOfAccountsRoute,
     costCentersRoute,
     fiscalYearsRoute,
+    manualJournalsRoute,
+    newManualJournalRoute,
+    manualJournalRoute,
+    editManualJournalRoute,
   ]),
 ]);
 

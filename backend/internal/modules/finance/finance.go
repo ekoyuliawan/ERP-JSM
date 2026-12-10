@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 )
@@ -33,6 +34,19 @@ type Service interface {
 	// ReopenFiscalPeriod reopens the latest CLOSED Fiscal Period, provided version is still
 	// its current version.
 	ReopenFiscalPeriod(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (FiscalPeriod, error)
+	// ManualJournals lists the Manual Journals matching filter, latest journal date first.
+	ManualJournals(ctx context.Context, filter ManualJournalFilter, page core.Page) (ManualJournalPage, error)
+	ManualJournal(ctx context.Context, id uuid.UUID) (ManualJournal, error)
+	// ManualJournalFormOptions is what a Manual Journal line may choose from.
+	ManualJournalFormOptions(ctx context.Context) (ManualJournalFormOptions, error)
+	// CreateManualJournal saves draft as a new DRAFT Manual Journal in the Base Currency at
+	// rate 1. A draft need not balance yet; the Posting Engine's rules apply at submit.
+	CreateManualJournal(ctx context.Context, by uuid.UUID, draft ManualJournalDraft) (ManualJournal, error)
+	// UpdateManualJournal replaces the header and every line of a DRAFT, provided version is
+	// still its current version; otherwise it fails with ErrVersionConflict.
+	UpdateManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, draft ManualJournalDraft, version int) (ManualJournal, error)
+	// DeleteManualJournal deletes a DRAFT and its lines, provided version is still current.
+	DeleteManualJournal(ctx context.Context, id uuid.UUID, version int) error
 }
 
 // AccountType decides an Account's normal balance. A child always has its parent's type.
@@ -138,9 +152,123 @@ type FiscalYearPage struct {
 	NextStartYear *int
 }
 
+// ManualJournalStatus is where a Manual Journal is in DRAFT → SUBMITTED → POSTED → VOIDED.
+type ManualJournalStatus string
+
+const (
+	ManualJournalStatusDraft     ManualJournalStatus = "DRAFT"
+	ManualJournalStatusSubmitted ManualJournalStatus = "SUBMITTED"
+	ManualJournalStatusPosted    ManualJournalStatus = "POSTED"
+	ManualJournalStatusVoided    ManualJournalStatus = "VOIDED"
+)
+
+// JournalSide is which side of the ledger a line's positive amount goes to (ADR 0007).
+type JournalSide string
+
+const (
+	JournalSideDebit  JournalSide = "DEBIT"
+	JournalSideCredit JournalSide = "CREDIT"
+)
+
+// Currency is an ISO 4217 currency with its minor unit: how many decimals an amount in it
+// may carry.
+type Currency struct {
+	Code      string
+	MinorUnit int
+}
+
+// AccountRef identifies an Account where a journal line names it.
+type AccountRef struct {
+	ID   uuid.UUID
+	Code string
+	Name string
+}
+
+// ManualJournalDraft is everything a User writes on a Manual Journal; saving it replaces
+// the header and all lines. An empty ExternalReference or Memo means none.
+type ManualJournalDraft struct {
+	JournalDate       time.Time
+	Description       string
+	ExternalReference string
+	Lines             []ManualJournalDraftLine
+}
+
+type ManualJournalDraftLine struct {
+	AccountID    uuid.UUID
+	Side         JournalSide
+	Amount       decimal.Decimal
+	CostCenterID *uuid.UUID
+	Memo         string
+}
+
+type ManualJournal struct {
+	ID        uuid.UUID
+	DraftCode string
+	// Number is the official number, nil until the journal is POSTED.
+	Number            *string
+	JournalDate       time.Time
+	Description       string
+	ExternalReference string
+	Status            ManualJournalStatus
+	Currency          Currency
+	ExchangeRate      decimal.Decimal
+	Lines             []ManualJournalLine
+	TotalDebit        decimal.Decimal
+	TotalCredit       decimal.Decimal
+	Version           int32
+	CreatedAt         time.Time
+	CreatedBy         core.UserRef
+	UpdatedAt         time.Time
+	UpdatedBy         core.UserRef
+}
+
+type ManualJournalLine struct {
+	Account    AccountRef
+	Side       JournalSide
+	Amount     decimal.Decimal
+	CostCenter *core.CostCenterRef
+	Memo       string
+}
+
+// ManualJournalSummary is a Manual Journal as a list shows it, without its lines.
+type ManualJournalSummary struct {
+	ID                uuid.UUID
+	DraftCode         string
+	Number            *string
+	JournalDate       time.Time
+	Description       string
+	ExternalReference string
+	Status            ManualJournalStatus
+	Currency          Currency
+	TotalDebit        decimal.Decimal
+	TotalCredit       decimal.Decimal
+}
+
+// ManualJournalFilter keeps only journals with Status, dated from DateFrom to DateTo
+// inclusive; a nil field does not filter.
+type ManualJournalFilter struct {
+	Status   *ManualJournalStatus
+	DateFrom *time.Time
+	DateTo   *time.Time
+}
+
+type ManualJournalPage struct {
+	Items []ManualJournalSummary
+	Total int64
+}
+
+// ManualJournalFormOptions are the Base Currency, the Accounts a line may post to (active
+// leaves) and the Cost Centers it may name (active), both ordered by code.
+type ManualJournalFormOptions struct {
+	Currency    Currency
+	Accounts    []AccountRef
+	CostCenters []core.CostCenterRef
+}
+
 var (
-	ErrAccountNotFound      = errors.New("akun tidak ditemukan")
-	ErrFiscalPeriodNotFound = errors.New("periode fiskal tidak ditemukan")
+	ErrManualJournalNotFound = errors.New("jurnal umum tidak ditemukan")
+	ErrAccountNotFound       = errors.New("akun tidak ditemukan")
+	ErrFiscalPeriodNotFound  = errors.New("periode fiskal tidak ditemukan")
 	// CLOSED periods always run unbroken from the very first period, so only the period
 	// right after that run can be closed, and only its last period reopened.
 	ErrCloseOutOfOrder  = errors.New("hanya Periode Fiskal Terbuka yang paling awal yang dapat ditutup")

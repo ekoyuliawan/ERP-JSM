@@ -23,6 +23,18 @@ export type FiscalPeriod = components['schemas']['FiscalPeriod'];
 export type FiscalYearPage = components['schemas']['FiscalYearPage'];
 export type CreateFiscalYearRequest = components['schemas']['CreateFiscalYearRequest'];
 export type ErrorCode = components['schemas']['ErrorCode'];
+export type ManualJournal = components['schemas']['ManualJournal'];
+export type ManualJournalSummary = components['schemas']['ManualJournalSummary'];
+export type ManualJournalPage = components['schemas']['ManualJournalPage'];
+export type ManualJournalInput = components['schemas']['ManualJournalInput'];
+export type ManualJournalLineInput = components['schemas']['ManualJournalLineInput'];
+export type ManualJournalStatus = components['schemas']['ManualJournalStatus'];
+export type ManualJournalFormOptions = components['schemas']['ManualJournalFormOptions'];
+export type JournalSide = components['schemas']['JournalSide'];
+export type AccountRef = components['schemas']['AccountRef'];
+export type CostCenterRef = components['schemas']['CostCenterRef'];
+export type ManualJournalLine = components['schemas']['ManualJournalLine'];
+export type Currency = components['schemas']['Currency'];
 
 const loginPath = '/api/v1/auth/login';
 

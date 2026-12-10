@@ -11,6 +11,7 @@ Nama kanonik (judul tiap entri) dipakai di seluruh kode, termasuk kode React. Te
   - `APPROVED`: Disetujui pada dokumen komitmen non-jurnal (`Purchase Order`, `Sales Order`) dan mendapat nomor resmi.
   - `POSTED`: Disahkan pada dokumen akuntansi/stok (`Goods Receipt`, `AP Bill`, `Delivery Order`, `Sales Invoice`, `Payment`, `Internal Goods Issue`, `Manual Journal`), mendapat nomor resmi, dan membentuk mutasi stok/jurnal atomik.
   - `VOIDED`: Dibatalkan setelah `APPROVED`/`POSTED` (otomatis membentuk jurnal/stok pembalik tanpa menghapus baris data).
+  - _Label UI_: Draf (`DRAFT`), Diajukan (`SUBMITTED`), Disetujui (`APPROVED`), Diposting (`POSTED`), Dibatalkan (`VOIDED`).
 
 ## Deployment
 - **Instance:** Satu deployment ERP khusus untuk satu klien B2B (satu aplikasi + satu database), dimiliki tepat satu **Company Settings**. _Hindari_: Tenant.
@@ -44,7 +45,8 @@ Nama kanonik (judul tiap entri) dipakai di seluruh kode, termasuk kode React. Te
 - **Journal Entry (`fin_journal_entries` & `fin_journal_entry_lines`):** Catatan buku besar berpasangan (*double-entry*) yang hanya dibuat oleh **Posting Engine** dan sudah final sejak dibuat (tidak punya status `DRAFT`, tidak pernah diubah atau dihapus). Tiap baris memiliki `side` (`DEBIT`/`CREDIT`) dan nilai positif `amount_tx`/`amount_base`; total `amount_base` sisi debit wajib sama dengan sisi kredit. Merujuk dokumen sumbernya dan memakai nomor resmi dokumen itu, tanpa nomor sendiri. _Hindari_: Draft Journal. _Label UI_: Entri Jurnal.
 - **Reversing Journal Entry:** **Journal Entry** yang membalik seluruh baris Journal Entry lain (sisi ditukar) pada tanggal void, dibuat oleh **Posting Engine** saat dokumen sumbernya menjadi `VOIDED`. Journal Entry asli tidak berubah; satu Journal Entry hanya dapat dibalik sekali, dan Reversing Journal Entry sendiri tidak dapat dibalik. Karena mencerminkan baris yang dulu sah, pembalikan tetap berlaku walau akun atau Cost Center-nya kini nonaktif; hanya Fiscal Period `OPEN` pada tanggal void yang tetap disyaratkan. _Label UI_: Jurnal Pembalik.
 - **Manual Journal (`fin_manual_journals` & `fin_manual_journal_lines`):** Dokumen sumber jurnal yang diinput langsung oleh User (koreksi, saldo awal *Go-Live*) dengan siklus `DRAFT → SUBMITTED → POSTED → VOIDED`; saat `POSTED` membentuk **Journal Entry** lewat **Posting Engine**. _Hindari_: Manual General Journal, Journal Voucher. _Label UI_: Jurnal Umum.
-- **Amount Tx vs Amount Base (`amount_tx`, `amount_base`):** `amount_tx` adalah nilai dalam mata uang dokumen (`currency_code`); `amount_base` adalah nilai dalam mata uang dasar perusahaan (IDR) hasil konversi dengan `exchange_rate`.
+- **Amount Tx vs Amount Base (`amount_tx`, `amount_base`):** `amount_tx` adalah nilai dalam mata uang dokumen (`currency_code`); `amount_base` adalah nilai dalam mata uang dasar perusahaan (IDR) hasil konversi dengan `exchange_rate`. _Label UI_: Nominal (`amount_tx`), Kurs (`exchange_rate`).
+- **Side (`side`):** Sisi sebuah baris jurnal, `DEBIT` atau `CREDIT`. _Label UI_: Sisi; Debit (`DEBIT`), Kredit (`CREDIT`).
 - **Tax Code (`fin_tax_codes`):** Master aturan pajak baris transaksi yang mengatur rasio **DPP Nilai Lain** (misal `11/12`), tarif PPN, dan tarif pemotongan PPh 23.
 - **Withholding Certificate (`fin_withholding_certificates`):** Catatan Bukti Potong PPh (seperti PPh 23) dengan nomor dokumen pajak, tanggal, dan status `PENDING` atau `RECEIVED`.
 

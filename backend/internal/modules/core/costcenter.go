@@ -18,6 +18,13 @@ type CostCenter struct {
 	UpdatedBy UserRef
 }
 
+// CostCenterRef identifies a Cost Center where another record names it.
+type CostCenterRef struct {
+	ID   uuid.UUID
+	Code string
+	Name string
+}
+
 type CostCenterFilter struct {
 	// IsActive, when set, keeps only Cost Centers with that status.
 	IsActive *bool

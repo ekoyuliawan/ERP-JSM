@@ -76,6 +76,8 @@ func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
 		WriteProblem(w, http.StatusConflict, gen.ErrorCodeVersionConflict, core.ErrVersionConflict.Error())
 	case errors.Is(err, core.ErrCostCenterNotFound):
 		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, core.ErrCostCenterNotFound.Error())
+	case errors.Is(err, finance.ErrManualJournalNotFound):
+		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrManualJournalNotFound.Error())
 	case errors.Is(err, finance.ErrAccountNotFound):
 		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrAccountNotFound.Error())
 	case errors.Is(err, finance.ErrFiscalPeriodNotFound):

@@ -1,0 +1,99 @@
+-- Amounts and rates cross the boundary as text, so no float ever holds them; the service
+-- parses them into decimals. Who created or changed a journal, and Cost Center codes, are
+-- resolved through core.Service.
+
+-- name: NextManualJournalDraftNumber :one
+SELECT nextval('fin_manual_journal_draft_seq')::bigint;
+
+-- name: InsertManualJournal :one
+INSERT INTO fin_manual_journals (
+    draft_code, journal_date, description, external_reference, currency_code, exchange_rate,
+    created_at, created_by_user_id, updated_at, updated_by_user_id
+) VALUES (
+    @draft_code, @journal_date, @description, sqlc.narg(external_reference), @currency_code,
+    (sqlc.arg(exchange_rate)::text)::numeric, @now, @by, @now, @by
+)
+RETURNING id;
+
+-- name: InsertManualJournalLine :execrows
+-- amount_base converts at the journal header's exchange_rate, so the two cannot disagree.
+INSERT INTO fin_manual_journal_lines (manual_journal_id, line_no, account_id, side, amount_tx, amount_base, cost_center_id, memo)
+SELECT j.id, @line_no, @account_id, @side, (sqlc.arg(amount)::text)::numeric,
+       round((sqlc.arg(amount)::text)::numeric * j.exchange_rate, 4), sqlc.narg(cost_center_id), sqlc.narg(memo)
+FROM fin_manual_journals j
+WHERE j.id = @manual_journal_id;
+
+-- name: GetManualJournal :one
+SELECT id, draft_code, number, journal_date, description, external_reference, status,
+       currency_code, exchange_rate::text AS exchange_rate, version,
+       created_at, created_by_user_id, updated_at, updated_by_user_id
+FROM fin_manual_journals
+WHERE id = @id;
+
+-- name: ListManualJournalLines :many
+SELECT l.account_id, a.code AS account_code, a.name AS account_name, l.side,
+       l.amount_tx::text AS amount, l.cost_center_id, l.memo
+FROM fin_manual_journal_lines l
+JOIN fin_accounts a ON a.id = l.account_id
+WHERE l.manual_journal_id = @manual_journal_id
+ORDER BY l.line_no;
+
+-- name: LockManualJournal :one
+SELECT status, version
+FROM fin_manual_journals
+WHERE id = @id
+FOR UPDATE;
+
+-- name: UpdateManualJournal :execrows
+UPDATE fin_manual_journals SET
+    journal_date       = @journal_date,
+    description        = @description,
+    external_reference = sqlc.narg(external_reference),
+    updated_at         = @now,
+    updated_by_user_id = @by,
+    version            = version + 1
+WHERE id = @id AND version = @version AND status = 'DRAFT';
+
+-- name: DeleteManualJournalLines :exec
+-- Lines may only be deleted while their journal is a DRAFT (ADR 0003).
+DELETE FROM fin_manual_journal_lines l
+USING fin_manual_journals j
+WHERE l.manual_journal_id = j.id AND j.id = @manual_journal_id AND j.status = 'DRAFT';
+
+-- name: DeleteManualJournal :execrows
+-- Only a DRAFT is deleted; its lines go with it (ON DELETE CASCADE).
+DELETE FROM fin_manual_journals
+WHERE id = @id AND version = @version AND status = 'DRAFT';
+
+-- name: ListManualJournals :many
+SELECT j.id, j.draft_code, j.number, j.journal_date, j.description, j.external_reference,
+       j.status, j.currency_code,
+       round(coalesce(sum(l.amount_tx) FILTER (WHERE l.side = 'DEBIT'), 0), 4)::text AS total_debit,
+       round(coalesce(sum(l.amount_tx) FILTER (WHERE l.side = 'CREDIT'), 0), 4)::text AS total_credit
+FROM fin_manual_journals j
+LEFT JOIN fin_manual_journal_lines l ON l.manual_journal_id = j.id
+WHERE (sqlc.narg(status)::text IS NULL OR j.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(date_from)::date IS NULL OR j.journal_date >= sqlc.narg(date_from)::date)
+  AND (sqlc.narg(date_to)::date IS NULL OR j.journal_date <= sqlc.narg(date_to)::date)
+GROUP BY j.id
+ORDER BY j.journal_date DESC, j.created_at DESC, j.id DESC
+LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
+
+-- name: CountManualJournals :one
+SELECT count(*)
+FROM fin_manual_journals j
+WHERE (sqlc.narg(status)::text IS NULL OR j.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(date_from)::date IS NULL OR j.journal_date >= sqlc.narg(date_from)::date)
+  AND (sqlc.narg(date_to)::date IS NULL OR j.journal_date <= sqlc.narg(date_to)::date);
+
+-- name: ListAccountRefs :many
+SELECT id, code, name
+FROM fin_accounts
+WHERE id = ANY(@ids::uuid[]);
+
+-- name: ListPostableAccountRefs :many
+-- The Accounts a journal line may name: active leaves, by code as the Chart of Accounts lists them.
+SELECT id, code, name
+FROM fin_accounts
+WHERE is_postable AND is_active
+ORDER BY lower(code);

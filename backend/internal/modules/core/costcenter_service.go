@@ -139,6 +139,33 @@ func (s *service) UpdateCostCenter(ctx context.Context, by uuid.UUID, id uuid.UU
 	return updated, nil
 }
 
+func (s *service) CostCenterRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]CostCenterRef, error) {
+	refs := map[uuid.UUID]CostCenterRef{}
+	if len(ids) == 0 {
+		return refs, nil
+	}
+	rows, err := s.q.ListCostCenterRefs(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("resolve cost centers: %w", err)
+	}
+	for _, row := range rows {
+		refs[row.ID] = CostCenterRef(row)
+	}
+	return refs, nil
+}
+
+func (s *service) ActiveCostCenters(ctx context.Context) ([]CostCenterRef, error) {
+	rows, err := s.q.ListActiveCostCenterRefs(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list active cost centers: %w", err)
+	}
+	refs := make([]CostCenterRef, 0, len(rows))
+	for _, row := range rows {
+		refs = append(refs, CostCenterRef(row))
+	}
+	return refs, nil
+}
+
 func isDuplicateCostCenterCode(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == uniqueViolation && pgErr.ConstraintName == costCenterCodeKey

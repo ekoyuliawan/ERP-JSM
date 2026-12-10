@@ -421,8 +421,179 @@ paths:
           $ref: "#/components/responses/FiscalPeriodConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/manual-journals:
+    get:
+      operationId: listManualJournals
+      summary: Daftar Jurnal Umum berhalaman, tanggal jurnal terbaru lebih dulu
+      x-required-permission: manual_journal.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: status
+          in: query
+          description: Hanya Jurnal Umum berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/ManualJournalStatus"
+        - name: date_from
+          in: query
+          description: Tanggal jurnal paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: Tanggal jurnal paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Satu halaman Jurnal Umum beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManualJournalPage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createManualJournal
+      summary: Membuat Jurnal Umum DRAFT dengan kode sementara DRAFT-xxxx
+      description: >
+        Draft boleh belum seimbang; aturan Posting Engine baru diperiksa saat submit. Mata
+        uangnya Base Currency dengan kurs 1.
+      x-required-permission: manual_journal.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ManualJournalInput"
+      responses:
+        "201":
+          description: Jurnal Umum DRAFT yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManualJournal"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/manual-journals/form-options:
+    get:
+      operationId: getManualJournalFormOptions
+      summary: Pilihan untuk form Jurnal Umum (mata uang, Akun leaf aktif, Pusat Biaya aktif)
+      x-required-permission: manual_journal.create
+      responses:
+        "200":
+          description: Pilihan yang dapat dipakai di baris Jurnal Umum
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManualJournalFormOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/manual-journals/{manualJournalId}:
+    get:
+      operationId: getManualJournal
+      summary: Detail satu Jurnal Umum beserta barisnya
+      x-required-permission: manual_journal.read
+      parameters:
+        - $ref: "#/components/parameters/ManualJournalId"
+      responses:
+        "200":
+          description: Jurnal Umum yang diminta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManualJournal"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: updateManualJournal
+      summary: Mengganti header dan seluruh baris Jurnal Umum DRAFT, dengan optimistic locking
+      x-required-permission: manual_journal.create
+      parameters:
+        - $ref: "#/components/parameters/ManualJournalId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateManualJournalRequest"
+      responses:
+        "200":
+          description: Jurnal Umum setelah diganti
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManualJournal"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/ManualJournalConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      operationId: deleteManualJournal
+      summary: Menghapus Jurnal Umum DRAFT beserta barisnya, dengan optimistic locking
+      x-required-permission: manual_journal.create
+      parameters:
+        - $ref: "#/components/parameters/ManualJournalId"
+        - name: version
+          in: query
+          required: true
+          description: "`version` dari Jurnal Umum yang sedang dihapus"
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Jurnal Umum dan barisnya sudah dihapus
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/ManualJournalConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
 components:
   parameters:
+    ManualJournalId:
+      name: manualJournalId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     FiscalPeriodId:
       name: fiscalPeriodId
       in: path
@@ -467,6 +638,8 @@ components:
         - fiscal_period.create
         - fiscal_period.read
         - fiscal_period.update
+        - manual_journal.create
+        - manual_journal.read
       x-enum-varnames:
         - PermissionCompanySettingsRead
         - PermissionCompanySettingsUpdate
@@ -479,6 +652,8 @@ components:
         - PermissionFiscalPeriodCreate
         - PermissionFiscalPeriodRead
         - PermissionFiscalPeriodUpdate
+        - PermissionManualJournalCreate
+        - PermissionManualJournalRead
     AccountType:
       description: >
         Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
@@ -892,6 +1067,240 @@ components:
           $ref: "#/components/schemas/HealthStatus"
         database:
           $ref: "#/components/schemas/HealthStatus"
+    ManualJournalStatus:
+      description: >
+        Siklus Jurnal Umum DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat
+        diedit atau dihapus.
+      type: string
+      enum: [DRAFT, SUBMITTED, POSTED, VOIDED]
+      x-enum-varnames:
+        - ManualJournalStatusDraft
+        - ManualJournalStatusSubmitted
+        - ManualJournalStatusPosted
+        - ManualJournalStatusVoided
+    JournalSide:
+      type: string
+      enum: [DEBIT, CREDIT]
+      x-enum-varnames:
+        - JournalSideDebit
+        - JournalSideCredit
+    Currency:
+      type: object
+      additionalProperties: false
+      required: [code, minor_unit]
+      properties:
+        code:
+          description: Kode ISO 4217
+          type: string
+        minor_unit:
+          description: Jumlah desimal yang bermakna menurut ISO 4217 (IDR 2); nominal dengan desimal lebih banyak ditolak
+          type: integer
+    AccountRef:
+      type: object
+      additionalProperties: false
+      required: [id, code, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+    CostCenterRef:
+      type: object
+      additionalProperties: false
+      required: [id, code, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+    ManualJournalLineInput:
+      type: object
+      required: [account_id, side, amount]
+      properties:
+        account_id:
+          type: string
+          format: uuid
+        side:
+          $ref: "#/components/schemas/JournalSide"
+        amount:
+          description: Nominal dalam mata uang jurnal; lebih dari 0, desimal tidak melebihi minor unit-nya
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        cost_center_id:
+          type: string
+          format: uuid
+        memo:
+          type: string
+    ManualJournalInput:
+      description: >
+        Header dan seluruh baris Jurnal Umum. Error per baris memakai field
+        `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.amount`.
+      type: object
+      required: [journal_date, description, lines]
+      properties:
+        journal_date:
+          type: string
+          format: date
+        description:
+          type: string
+        external_reference:
+          description: Referensi eksternal opsional, misal nomor dokumen pendukung
+          type: string
+        lines:
+          description: Boleh belum seimbang selama DRAFT; paling banyak 500 baris
+          type: array
+          items:
+            $ref: "#/components/schemas/ManualJournalLineInput"
+    UpdateManualJournalRequest:
+      allOf:
+        - $ref: "#/components/schemas/ManualJournalInput"
+        - type: object
+          required: [version]
+          properties:
+            version:
+              description: "`version` dari Jurnal Umum yang sedang diubah"
+              type: integer
+    ManualJournalLine:
+      type: object
+      additionalProperties: false
+      required: [account, side, amount]
+      properties:
+        account:
+          $ref: "#/components/schemas/AccountRef"
+        side:
+          $ref: "#/components/schemas/JournalSide"
+        amount:
+          $ref: "#/components/schemas/Decimal4"
+        cost_center:
+          $ref: "#/components/schemas/CostCenterRef"
+        memo:
+          type: string
+    ManualJournalSummary:
+      type: object
+      additionalProperties: false
+      required: [id, draft_code, journal_date, description, status, currency, total_debit, total_credit]
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          description: Kode sementara DRAFT-xxxx, diberikan saat dibuat
+          type: string
+        number:
+          description: Nomor resmi; baru ada setelah POSTED
+          type: string
+        journal_date:
+          type: string
+          format: date
+        description:
+          type: string
+        external_reference:
+          type: string
+        status:
+          $ref: "#/components/schemas/ManualJournalStatus"
+        currency:
+          $ref: "#/components/schemas/Currency"
+        total_debit:
+          $ref: "#/components/schemas/Decimal4"
+        total_credit:
+          $ref: "#/components/schemas/Decimal4"
+    ManualJournal:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - draft_code
+        - journal_date
+        - description
+        - status
+        - currency
+        - exchange_rate
+        - lines
+        - total_debit
+        - total_credit
+        - version
+        - created_at
+        - created_by
+        - updated_at
+        - updated_by
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          type: string
+        number:
+          type: string
+        journal_date:
+          type: string
+          format: date
+        description:
+          type: string
+        external_reference:
+          type: string
+        status:
+          $ref: "#/components/schemas/ManualJournalStatus"
+        currency:
+          $ref: "#/components/schemas/Currency"
+        exchange_rate:
+          description: Kurs ke Base Currency; selalu 1 karena Slice 1 hanya menerima Base Currency
+          allOf:
+            - $ref: "#/components/schemas/Decimal6"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/ManualJournalLine"
+        total_debit:
+          $ref: "#/components/schemas/Decimal4"
+        total_credit:
+          $ref: "#/components/schemas/Decimal4"
+        version:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        created_by:
+          $ref: "#/components/schemas/UserRef"
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          $ref: "#/components/schemas/UserRef"
+    ManualJournalPage:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ManualJournalSummary"
+        total:
+          description: Jumlah seluruh Jurnal Umum yang cocok dengan filter, di semua halaman
+          type: integer
+    ManualJournalFormOptions:
+      type: object
+      additionalProperties: false
+      required: [currency, accounts, cost_centers]
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        accounts:
+          description: Akun leaf yang aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountRef"
+        cost_centers:
+          description: Pusat Biaya yang aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/CostCenterRef"
     Decimal4:
       description: >
         Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah
@@ -983,6 +1392,14 @@ components:
             $ref: "#/components/schemas/Problem"
     VersionConflict:
       description: "`VERSION_CONFLICT`: `version` sudah basi, data telah diubah orang lain"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    ManualJournalConflict:
+      description: >
+        `VERSION_CONFLICT`: `version` sudah basi, atau Jurnal Umum bukan DRAFT lagi; keduanya
+        berarti dokumen sudah diubah sejak dibaca.
       content:
         application/problem+json:
           schema:

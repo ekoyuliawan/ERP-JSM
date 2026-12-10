@@ -24,6 +24,14 @@ export class FiscalPeriodOutOfOrderError extends Error {
   }
 }
 
+/** What the request named does not exist, e.g. a deleted draft. */
+export class NotFoundError extends Error {
+  constructor() {
+    super('Tidak ditemukan');
+    this.name = 'NotFoundError';
+  }
+}
+
 export class ServerValidationError extends Error {
   readonly fields: FieldError[];
 
@@ -46,6 +54,8 @@ export function failureOf(
   switch (response.status) {
     case 403:
       return new PermissionDeniedError();
+    case 404:
+      return new NotFoundError();
     case 409:
       return problem?.code === 'FISCAL_PERIOD_OUT_OF_ORDER'
         ? new FiscalPeriodOutOfOrderError()
