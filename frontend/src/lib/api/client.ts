@@ -14,6 +14,10 @@ export type AccountType = components['schemas']['AccountType'];
 export type AccountTreeNode = components['schemas']['AccountTreeNode'];
 export type CreateAccountRequest = components['schemas']['CreateAccountRequest'];
 export type UpdateAccountRequest = components['schemas']['UpdateAccountRequest'];
+export type CostCenter = components['schemas']['CostCenter'];
+export type CostCenterPage = components['schemas']['CostCenterPage'];
+export type CreateCostCenterRequest = components['schemas']['CreateCostCenterRequest'];
+export type UpdateCostCenterRequest = components['schemas']['UpdateCostCenterRequest'];
 
 const loginPath = '/api/v1/auth/login';
 

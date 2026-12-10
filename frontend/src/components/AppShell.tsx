@@ -1,5 +1,6 @@
 import {
   ApartmentOutlined,
+  ClusterOutlined,
   DashboardOutlined,
   LogoutOutlined,
   SettingOutlined,
@@ -45,19 +46,24 @@ function navigationItems(me: Me): MenuItems {
     });
   }
   // Grouped modules come after the ungrouped entries, so no entry looks like part of a group.
+  const finance: MenuItems = [];
   if (can(me, 'account.read')) {
-    items.push({
-      type: 'group',
-      key: 'finance',
-      label: messages.nav.finance,
-      children: [
-        {
-          key: '/finance/accounts',
-          icon: <ApartmentOutlined aria-hidden />,
-          label: <Link to="/finance/accounts">{messages.nav.chartOfAccounts}</Link>,
-        },
-      ],
+    finance.push({
+      key: '/finance/accounts',
+      icon: <ApartmentOutlined aria-hidden />,
+      label: <Link to="/finance/accounts">{messages.nav.chartOfAccounts}</Link>,
     });
+  }
+  if (can(me, 'cost_center.read')) {
+    finance.push({
+      key: '/finance/cost-centers',
+      icon: <ClusterOutlined aria-hidden />,
+      label: <Link to="/finance/cost-centers">{messages.nav.costCenters}</Link>,
+    });
+  }
+  // A group with no entry the User may open is left out altogether.
+  if (finance.length > 0) {
+    items.push({ type: 'group', key: 'finance', label: messages.nav.finance, children: finance });
   }
   return items;
 }

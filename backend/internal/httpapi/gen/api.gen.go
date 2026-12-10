@@ -8,6 +8,7 @@ import (
 	"compress/flate"
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -116,6 +117,9 @@ const (
 	PermissionAccountUpdate         Permission = "account.update"
 	PermissionCompanySettingsRead   Permission = "company_settings.read"
 	PermissionCompanySettingsUpdate Permission = "company_settings.update"
+	PermissionCostCenterCreate      Permission = "cost_center.create"
+	PermissionCostCenterRead        Permission = "cost_center.read"
+	PermissionCostCenterUpdate      Permission = "cost_center.update"
 )
 
 // Valid indicates whether the value is a known member of the Permission enum.
@@ -130,6 +134,12 @@ func (e Permission) Valid() bool {
 	case PermissionCompanySettingsRead:
 		return true
 	case PermissionCompanySettingsUpdate:
+		return true
+	case PermissionCostCenterCreate:
+		return true
+	case PermissionCostCenterRead:
+		return true
+	case PermissionCostCenterUpdate:
 		return true
 	default:
 		return false
@@ -198,6 +208,28 @@ type CompanySettings struct {
 	Version int `json:"version"`
 }
 
+// CostCenter defines model for CostCenter.
+type CostCenter struct {
+	// Code Kode unik (tanpa membedakan huruf besar/kecil), tidak dapat diubah setelah dibuat
+	Code      string             `json:"code"`
+	Id        openapi_types.UUID `json:"id"`
+	IsActive  bool               `json:"is_active"`
+	Name      string             `json:"name"`
+	UpdatedAt time.Time          `json:"updated_at"`
+	UpdatedBy UserRef            `json:"updated_by"`
+
+	// Version Penanda optimistic locking; wajib dikirim kembali saat mengubah
+	Version int `json:"version"`
+}
+
+// CostCenterPage defines model for CostCenterPage.
+type CostCenterPage struct {
+	Items []CostCenter `json:"items"`
+
+	// Total Jumlah seluruh Pusat Biaya yang cocok dengan filter, di semua halaman
+	Total int `json:"total"`
+}
+
 // CreateAccountRequest Akun baru selalu aktif.
 type CreateAccountRequest struct {
 	// AccountType Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
@@ -212,6 +244,12 @@ type CreateAccountRequest struct {
 
 	// ParentId Akun header aktif bertipe sama; tidak dikirim untuk Akun akar
 	ParentId *openapi_types.UUID `json:"parent_id,omitempty"`
+}
+
+// CreateCostCenterRequest defines model for CreateCostCenterRequest.
+type CreateCostCenterRequest struct {
+	Code string `json:"code"`
+	Name string `json:"name"`
 }
 
 // Decimal4 Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
@@ -308,11 +346,26 @@ type UpdateCompanySettingsRequest struct {
 	Version int `json:"version"`
 }
 
+// UpdateCostCenterRequest Kode tidak dapat diubah; Pusat Biaya tidak pernah dihapus, hanya dinonaktifkan.
+type UpdateCostCenterRequest struct {
+	IsActive bool   `json:"is_active"`
+	Name     string `json:"name"`
+
+	// Version `version` dari Pusat Biaya yang sedang diubah
+	Version int `json:"version"`
+}
+
 // UserRef defines model for UserRef.
 type UserRef struct {
 	Email string             `json:"email"`
 	Id    openapi_types.UUID `json:"id"`
 }
+
+// Page defines model for Page.
+type Page = int
+
+// PageSize defines model for PageSize.
+type PageSize = int
 
 // InvalidRequest Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
 type InvalidRequest = Problem
@@ -332,6 +385,18 @@ type ValidationFailed = Problem
 // VersionConflict Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
 type VersionConflict = Problem
 
+// ListCostCentersParams defines parameters for ListCostCenters.
+type ListCostCentersParams struct {
+	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
+	Page *Page `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// IsActive Hanya Pusat Biaya aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
+	IsActive *bool `form:"is_active,omitempty" json:"is_active,omitempty"`
+}
+
 // CreateAccountJSONRequestBody defines body for CreateAccount for application/json ContentType.
 type CreateAccountJSONRequestBody = CreateAccountRequest
 
@@ -343,6 +408,12 @@ type LoginJSONRequestBody = LoginRequest
 
 // UpdateCompanySettingsJSONRequestBody defines body for UpdateCompanySettings for application/json ContentType.
 type UpdateCompanySettingsJSONRequestBody = UpdateCompanySettingsRequest
+
+// CreateCostCenterJSONRequestBody defines body for CreateCostCenter for application/json ContentType.
+type CreateCostCenterJSONRequestBody = CreateCostCenterRequest
+
+// UpdateCostCenterJSONRequestBody defines body for UpdateCostCenter for application/json ContentType.
+type UpdateCostCenterJSONRequestBody = UpdateCostCenterRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -367,6 +438,15 @@ type ServerInterface interface {
 	// UpdateCompanySettings Mengubah identitas PT, dengan optimistic locking
 	// (PUT /api/v1/company-settings)
 	UpdateCompanySettings(w http.ResponseWriter, r *http.Request)
+	// ListCostCenters Daftar Pusat Biaya berhalaman, diurutkan menurut kode
+	// (GET /api/v1/cost-centers)
+	ListCostCenters(w http.ResponseWriter, r *http.Request, params ListCostCentersParams)
+	// CreateCostCenter Membuat Pusat Biaya baru yang langsung aktif
+	// (POST /api/v1/cost-centers)
+	CreateCostCenter(w http.ResponseWriter, r *http.Request)
+	// UpdateCostCenter Mengubah nama atau status aktif Pusat Biaya, dengan optimistic locking
+	// (PUT /api/v1/cost-centers/{costCenterId})
+	UpdateCostCenter(w http.ResponseWriter, r *http.Request, costCenterId openapi_types.UUID)
 	// GetMe Identitas User pemilik Session saat ini
 	// (GET /api/v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
@@ -417,6 +497,24 @@ func (_ Unimplemented) GetCompanySettings(w http.ResponseWriter, r *http.Request
 // UpdateCompanySettings Mengubah identitas PT, dengan optimistic locking
 // (PUT /api/v1/company-settings)
 func (_ Unimplemented) UpdateCompanySettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListCostCenters Daftar Pusat Biaya berhalaman, diurutkan menurut kode
+// (GET /api/v1/cost-centers)
+func (_ Unimplemented) ListCostCenters(w http.ResponseWriter, r *http.Request, params ListCostCentersParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateCostCenter Membuat Pusat Biaya baru yang langsung aktif
+// (POST /api/v1/cost-centers)
+func (_ Unimplemented) CreateCostCenter(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateCostCenter Mengubah nama atau status aktif Pusat Biaya, dengan optimistic locking
+// (PUT /api/v1/cost-centers/{costCenterId})
+func (_ Unimplemented) UpdateCostCenter(w http.ResponseWriter, r *http.Request, costCenterId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -542,6 +640,105 @@ func (siw *ServerInterfaceWrapper) UpdateCompanySettings(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateCompanySettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCostCenters operation middleware
+func (siw *ServerInterfaceWrapper) ListCostCenters(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCostCentersParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "is_active" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "is_active", r.URL.Query(), &params.IsActive, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "is_active"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "is_active", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCostCenters(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCostCenter operation middleware
+func (siw *ServerInterfaceWrapper) CreateCostCenter(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCostCenter(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateCostCenter operation middleware
+func (siw *ServerInterfaceWrapper) UpdateCostCenter(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "costCenterId" -------------
+	var costCenterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "costCenterId", chi.URLParam(r, "costCenterId"), &costCenterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "costCenterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateCostCenter(w, r, costCenterId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -719,6 +916,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/accounts/{accountId}", wrapper.UpdateAccount)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/cost-centers", wrapper.ListCostCenters)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/cost-centers", wrapper.CreateCostCenter)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/cost-centers/{costCenterId}", wrapper.UpdateCostCenter)
 	})
 
 	return r
@@ -1242,6 +1448,297 @@ func (response UpdateCompanySettings422ApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type ListCostCentersRequestObject struct {
+	Params ListCostCentersParams
+}
+
+type ListCostCentersResponseObject interface {
+	VisitListCostCentersResponse(w http.ResponseWriter) error
+}
+
+type ListCostCenters200JSONResponse CostCenterPage
+
+func (response ListCostCenters200JSONResponse) VisitListCostCentersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCostCenters400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListCostCenters400ApplicationProblemPlusJSONResponse) VisitListCostCentersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCostCenters401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCostCenters401ApplicationProblemPlusJSONResponse) VisitListCostCentersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCostCenters403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCostCenters403ApplicationProblemPlusJSONResponse) VisitListCostCentersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCostCenters422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCostCenters422ApplicationProblemPlusJSONResponse) VisitListCostCentersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCostCenterRequestObject struct {
+	Body *CreateCostCenterJSONRequestBody
+}
+
+type CreateCostCenterResponseObject interface {
+	VisitCreateCostCenterResponse(w http.ResponseWriter) error
+}
+
+type CreateCostCenter201JSONResponse CostCenter
+
+func (response CreateCostCenter201JSONResponse) VisitCreateCostCenterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCostCenter400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCostCenter400ApplicationProblemPlusJSONResponse) VisitCreateCostCenterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCostCenter401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCostCenter401ApplicationProblemPlusJSONResponse) VisitCreateCostCenterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCostCenter403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCostCenter403ApplicationProblemPlusJSONResponse) VisitCreateCostCenterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCostCenter422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCostCenter422ApplicationProblemPlusJSONResponse) VisitCreateCostCenterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCostCenterRequestObject struct {
+	CostCenterId openapi_types.UUID `json:"costCenterId"`
+	Body         *UpdateCostCenterJSONRequestBody
+}
+
+type UpdateCostCenterResponseObject interface {
+	VisitUpdateCostCenterResponse(w http.ResponseWriter) error
+}
+
+type UpdateCostCenter200JSONResponse CostCenter
+
+func (response UpdateCostCenter200JSONResponse) VisitUpdateCostCenterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCostCenter400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCostCenter400ApplicationProblemPlusJSONResponse) VisitUpdateCostCenterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCostCenter401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCostCenter401ApplicationProblemPlusJSONResponse) VisitUpdateCostCenterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCostCenter403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCostCenter403ApplicationProblemPlusJSONResponse) VisitUpdateCostCenterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCostCenter404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCostCenter404ApplicationProblemPlusJSONResponse) VisitUpdateCostCenterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCostCenter409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCostCenter409ApplicationProblemPlusJSONResponse) VisitUpdateCostCenterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCostCenter422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCostCenter422ApplicationProblemPlusJSONResponse) VisitUpdateCostCenterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMeRequestObject struct {
 }
 
@@ -1337,6 +1834,15 @@ type StrictServerInterface interface {
 	// UpdateCompanySettings Mengubah identitas PT, dengan optimistic locking
 	// (PUT /api/v1/company-settings)
 	UpdateCompanySettings(ctx context.Context, request UpdateCompanySettingsRequestObject) (UpdateCompanySettingsResponseObject, error)
+	// ListCostCenters Daftar Pusat Biaya berhalaman, diurutkan menurut kode
+	// (GET /api/v1/cost-centers)
+	ListCostCenters(ctx context.Context, request ListCostCentersRequestObject) (ListCostCentersResponseObject, error)
+	// CreateCostCenter Membuat Pusat Biaya baru yang langsung aktif
+	// (POST /api/v1/cost-centers)
+	CreateCostCenter(ctx context.Context, request CreateCostCenterRequestObject) (CreateCostCenterResponseObject, error)
+	// UpdateCostCenter Mengubah nama atau status aktif Pusat Biaya, dengan optimistic locking
+	// (PUT /api/v1/cost-centers/{costCenterId})
+	UpdateCostCenter(ctx context.Context, request UpdateCostCenterRequestObject) (UpdateCostCenterResponseObject, error)
 	// GetMe Identitas User pemilik Session saat ini
 	// (GET /api/v1/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
@@ -1585,6 +2091,96 @@ func (sh *strictHandler) UpdateCompanySettings(w http.ResponseWriter, r *http.Re
 	}
 }
 
+// ListCostCenters operation middleware
+func (sh *strictHandler) ListCostCenters(w http.ResponseWriter, r *http.Request, params ListCostCentersParams) {
+	var request ListCostCentersRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCostCenters(ctx, request.(ListCostCentersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCostCenters")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCostCentersResponseObject); ok {
+		if err := validResponse.VisitListCostCentersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateCostCenter operation middleware
+func (sh *strictHandler) CreateCostCenter(w http.ResponseWriter, r *http.Request) {
+	var request CreateCostCenterRequestObject
+
+	var body CreateCostCenterJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateCostCenter(ctx, request.(CreateCostCenterRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateCostCenter")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateCostCenterResponseObject); ok {
+		if err := validResponse.VisitCreateCostCenterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateCostCenter operation middleware
+func (sh *strictHandler) UpdateCostCenter(w http.ResponseWriter, r *http.Request, costCenterId openapi_types.UUID) {
+	var request UpdateCostCenterRequestObject
+
+	request.CostCenterId = costCenterId
+
+	var body UpdateCostCenterJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateCostCenter(ctx, request.(UpdateCostCenterRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateCostCenter")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateCostCenterResponseObject); ok {
+		if err := validResponse.VisitUpdateCostCenterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetMe operation middleware
 func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 	var request GetMeRequestObject
@@ -1638,64 +2234,74 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"vwEA",
+	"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",
+	"zfagmxmhZaJ6gTS0XzxwjGS5Wgso9vDwfwMA",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

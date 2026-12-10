@@ -125,6 +125,41 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/cost-centers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar Pusat Biaya berhalaman, diurutkan menurut kode */
+    get: operations['listCostCenters'];
+    put?: never;
+    /** Membuat Pusat Biaya baru yang langsung aktif */
+    post: operations['createCostCenter'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/cost-centers/{costCenterId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Mengubah nama atau status aktif Pusat Biaya, dengan optimistic locking */
+    put: operations['updateCostCenter'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -138,7 +173,10 @@ export interface components {
       | 'company_settings.update'
       | 'account.create'
       | 'account.read'
-      | 'account.update';
+      | 'account.update'
+      | 'cost_center.create'
+      | 'cost_center.read'
+      | 'cost_center.update';
     /**
      * @description Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
      * @enum {string}
@@ -210,6 +248,35 @@ export interface components {
       is_cost_center_required: boolean;
       is_project_required: boolean;
       /** @description `version` dari Akun yang sedang diubah */
+      version: number;
+    };
+    CostCenter: {
+      /** Format: uuid */
+      id: string;
+      /** @description Kode unik (tanpa membedakan huruf besar/kecil), tidak dapat diubah setelah dibuat */
+      code: string;
+      name: string;
+      is_active: boolean;
+      /** @description Penanda optimistic locking; wajib dikirim kembali saat mengubah */
+      version: number;
+      /** Format: date-time */
+      updated_at: string;
+      updated_by: components['schemas']['UserRef'];
+    };
+    CostCenterPage: {
+      items: components['schemas']['CostCenter'][];
+      /** @description Jumlah seluruh Pusat Biaya yang cocok dengan filter, di semua halaman */
+      total: number;
+    };
+    CreateCostCenterRequest: {
+      code: string;
+      name: string;
+    };
+    /** @description Kode tidak dapat diubah; Pusat Biaya tidak pernah dihapus, hanya dinonaktifkan. */
+    UpdateCostCenterRequest: {
+      name: string;
+      is_active: boolean;
+      /** @description `version` dari Pusat Biaya yang sedang diubah */
       version: number;
     };
     UserRef: {
@@ -368,7 +435,12 @@ export interface components {
       };
     };
   };
-  parameters: never;
+  parameters: {
+    /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+    Page: number;
+    /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+    PageSize: number;
+  };
   requestBodies: never;
   headers: never;
   pathItems: never;
@@ -612,6 +684,97 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['Account'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  listCostCenters: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya Pusat Biaya aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim */
+        is_active?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman Pusat Biaya beserta jumlah seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CostCenterPage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  createCostCenter: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateCostCenterRequest'];
+      };
+    };
+    responses: {
+      /** @description Pusat Biaya yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CostCenter'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  updateCostCenter: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        costCenterId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateCostCenterRequest'];
+      };
+    };
+    responses: {
+      /** @description Pusat Biaya setelah diubah */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CostCenter'];
         };
       };
       400: components['responses']['InvalidRequest'];

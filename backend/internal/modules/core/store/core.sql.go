@@ -26,6 +26,19 @@ func (q *Queries) AssignRole(ctx context.Context, arg AssignRoleParams) error {
 	return err
 }
 
+const countCostCenters = `-- name: CountCostCenters :one
+SELECT count(*)
+FROM core_cost_centers
+WHERE $1::boolean IS NULL OR is_active = $1
+`
+
+func (q *Queries) CountCostCenters(ctx context.Context, isActive *bool) (int64, error) {
+	row := q.db.QueryRow(ctx, countCostCenters, isActive)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deactivateUser = `-- name: DeactivateUser :execrows
 UPDATE core_users SET is_active = false WHERE id = $1
 `
@@ -74,6 +87,41 @@ func (q *Queries) GetCompanySettings(ctx context.Context) (GetCompanySettingsRow
 	return i, err
 }
 
+const getCostCenter = `-- name: GetCostCenter :one
+SELECT cc.id, cc.code, cc.name, cc.is_active, cc.version, cc.updated_at,
+       u.id AS updated_by_id, u.email AS updated_by_email
+FROM core_cost_centers cc
+JOIN core_users u ON u.id = cc.updated_by_user_id
+WHERE cc.id = $1
+`
+
+type GetCostCenterRow struct {
+	ID             uuid.UUID
+	Code           string
+	Name           string
+	IsActive       bool
+	Version        int32
+	UpdatedAt      time.Time
+	UpdatedByID    uuid.UUID
+	UpdatedByEmail string
+}
+
+func (q *Queries) GetCostCenter(ctx context.Context, id uuid.UUID) (GetCostCenterRow, error) {
+	row := q.db.QueryRow(ctx, getCostCenter, id)
+	var i GetCostCenterRow
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.IsActive,
+		&i.Version,
+		&i.UpdatedAt,
+		&i.UpdatedByID,
+		&i.UpdatedByEmail,
+	)
+	return i, err
+}
+
 const grantEntireCatalog = `-- name: GrantEntireCatalog :exec
 INSERT INTO core_role_permissions (role_id, permission_code)
 SELECT $1, code FROM core_permissions
@@ -106,6 +154,31 @@ func (q *Queries) InsertCompanySettings(ctx context.Context, arg InsertCompanySe
 		arg.UpdatedAt,
 	)
 	return err
+}
+
+const insertCostCenter = `-- name: InsertCostCenter :one
+INSERT INTO core_cost_centers (code, name, created_at, created_by_user_id, updated_at, updated_by_user_id)
+VALUES ($1, $2, $3, $4, $3, $4)
+RETURNING id
+`
+
+type InsertCostCenterParams struct {
+	Code string
+	Name string
+	Now  time.Time
+	By   uuid.UUID
+}
+
+func (q *Queries) InsertCostCenter(ctx context.Context, arg InsertCostCenterParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, insertCostCenter,
+		arg.Code,
+		arg.Name,
+		arg.Now,
+		arg.By,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const insertSession = `-- name: InsertSession :exec
@@ -159,6 +232,63 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) (uuid.UU
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const listCostCenters = `-- name: ListCostCenters :many
+SELECT cc.id, cc.code, cc.name, cc.is_active, cc.version, cc.updated_at,
+       u.id AS updated_by_id, u.email AS updated_by_email
+FROM core_cost_centers cc
+JOIN core_users u ON u.id = cc.updated_by_user_id
+WHERE $1::boolean IS NULL OR cc.is_active = $1
+ORDER BY lower(cc.code), cc.id
+LIMIT $3::integer OFFSET $2::bigint
+`
+
+type ListCostCentersParams struct {
+	IsActive   *bool
+	PageOffset int64
+	PageSize   int32
+}
+
+type ListCostCentersRow struct {
+	ID             uuid.UUID
+	Code           string
+	Name           string
+	IsActive       bool
+	Version        int32
+	UpdatedAt      time.Time
+	UpdatedByID    uuid.UUID
+	UpdatedByEmail string
+}
+
+// Case-insensitive, like the uniqueness of codes.
+func (q *Queries) ListCostCenters(ctx context.Context, arg ListCostCentersParams) ([]ListCostCentersRow, error) {
+	rows, err := q.db.Query(ctx, listCostCenters, arg.IsActive, arg.PageOffset, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCostCentersRow
+	for rows.Next() {
+		var i ListCostCentersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.IsActive,
+			&i.Version,
+			&i.UpdatedAt,
+			&i.UpdatedByID,
+			&i.UpdatedByEmail,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listEffectivePermissions = `-- name: ListEffectivePermissions :many
@@ -218,6 +348,20 @@ func (q *Queries) ListUserRefs(ctx context.Context, ids []uuid.UUID) ([]ListUser
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockCostCenter = `-- name: LockCostCenter :one
+SELECT version
+FROM core_cost_centers
+WHERE id = $1
+FOR UPDATE
+`
+
+func (q *Queries) LockCostCenter(ctx context.Context, id uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, lockCostCenter, id)
+	var version int32
+	err := row.Scan(&version)
+	return version, err
 }
 
 const lockUserForLogin = `-- name: LockUserForLogin :one
@@ -373,6 +517,37 @@ func (q *Queries) UpdateCompanySettings(ctx context.Context, arg UpdateCompanySe
 		arg.Address,
 		arg.UpdatedAt,
 		arg.UpdatedByUserID,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateCostCenter = `-- name: UpdateCostCenter :execrows
+UPDATE core_cost_centers
+SET name = $1, is_active = $2, version = version + 1,
+    updated_at = $3, updated_by_user_id = $4
+WHERE id = $5 AND version = $6
+`
+
+type UpdateCostCenterParams struct {
+	Name     string
+	IsActive bool
+	Now      time.Time
+	By       uuid.UUID
+	ID       uuid.UUID
+	Version  int32
+}
+
+func (q *Queries) UpdateCostCenter(ctx context.Context, arg UpdateCostCenterParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateCostCenter,
+		arg.Name,
+		arg.IsActive,
+		arg.Now,
+		arg.By,
+		arg.ID,
 		arg.Version,
 	)
 	if err != nil {

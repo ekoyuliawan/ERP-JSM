@@ -4,12 +4,15 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  stripSearchParams,
 } from '@tanstack/react-router';
 
 import { AppShell } from './components/AppShell';
+import { costCenterSearchDefaults, costCenterSearchSchema } from './lib/costCenterSearch';
 import { loginSearchSchema } from './lib/redirect';
 import { ChartOfAccountsPage } from './pages/ChartOfAccountsPage';
 import { CompanySettingsPage } from './pages/CompanySettingsPage';
+import { CostCentersPage } from './pages/CostCentersPage';
 import { HealthPage } from './pages/HealthPage';
 import { LoginPage } from './pages/LoginPage';
 
@@ -54,9 +57,22 @@ const chartOfAccountsRoute = createRoute({
   component: ChartOfAccountsPage,
 });
 
+const costCentersRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/finance/cost-centers',
+  validateSearch: costCenterSearchSchema,
+  search: { middlewares: [stripSearchParams(costCenterSearchDefaults)] },
+  component: CostCentersPage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
-  shellRoute.addChildren([indexRoute, companySettingsRoute, chartOfAccountsRoute]),
+  shellRoute.addChildren([
+    indexRoute,
+    companySettingsRoute,
+    chartOfAccountsRoute,
+    costCentersRoute,
+  ]),
 ]);
 
 export type AppRouter = ReturnType<typeof createAppRouter>;

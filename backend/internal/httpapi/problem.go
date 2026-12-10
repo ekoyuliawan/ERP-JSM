@@ -72,8 +72,10 @@ func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
 		WriteProblem(w, http.StatusForbidden, gen.ErrorCodePermissionDenied, "")
 	case errors.Is(err, core.ErrCompanySettingsVersionConflict):
 		WriteProblem(w, http.StatusConflict, gen.ErrorCodeCompanySettingsVersionConflict, core.ErrCompanySettingsVersionConflict.Error())
-	case errors.Is(err, finance.ErrVersionConflict):
-		WriteProblem(w, http.StatusConflict, gen.ErrorCodeVersionConflict, finance.ErrVersionConflict.Error())
+	case errors.Is(err, core.ErrVersionConflict):
+		WriteProblem(w, http.StatusConflict, gen.ErrorCodeVersionConflict, core.ErrVersionConflict.Error())
+	case errors.Is(err, core.ErrCostCenterNotFound):
+		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, core.ErrCostCenterNotFound.Error())
 	case errors.Is(err, finance.ErrAccountNotFound):
 		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrAccountNotFound.Error())
 	case errors.As(err, &invalid):

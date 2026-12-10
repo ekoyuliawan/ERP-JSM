@@ -95,3 +95,42 @@ WHERE version = @version;
 SELECT id, email
 FROM core_users
 WHERE id = ANY(@ids::uuid[]);
+
+-- name: ListCostCenters :many
+SELECT cc.id, cc.code, cc.name, cc.is_active, cc.version, cc.updated_at,
+       u.id AS updated_by_id, u.email AS updated_by_email
+FROM core_cost_centers cc
+JOIN core_users u ON u.id = cc.updated_by_user_id
+WHERE sqlc.narg(is_active)::boolean IS NULL OR cc.is_active = sqlc.narg(is_active)
+-- Case-insensitive, like the uniqueness of codes.
+ORDER BY lower(cc.code), cc.id
+LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
+
+-- name: CountCostCenters :one
+SELECT count(*)
+FROM core_cost_centers
+WHERE sqlc.narg(is_active)::boolean IS NULL OR is_active = sqlc.narg(is_active);
+
+-- name: GetCostCenter :one
+SELECT cc.id, cc.code, cc.name, cc.is_active, cc.version, cc.updated_at,
+       u.id AS updated_by_id, u.email AS updated_by_email
+FROM core_cost_centers cc
+JOIN core_users u ON u.id = cc.updated_by_user_id
+WHERE cc.id = @id;
+
+-- name: InsertCostCenter :one
+INSERT INTO core_cost_centers (code, name, created_at, created_by_user_id, updated_at, updated_by_user_id)
+VALUES (@code, @name, @now, @by, @now, @by)
+RETURNING id;
+
+-- name: LockCostCenter :one
+SELECT version
+FROM core_cost_centers
+WHERE id = @id
+FOR UPDATE;
+
+-- name: UpdateCostCenter :execrows
+UPDATE core_cost_centers
+SET name = @name, is_active = @is_active, version = version + 1,
+    updated_at = @now, updated_by_user_id = @by
+WHERE id = @id AND version = @version;
