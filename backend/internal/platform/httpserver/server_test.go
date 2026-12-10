@@ -1,0 +1,131 @@
+package httpserver_test
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/httpserver"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/testdb"
+)
+
+var spa = fstest.MapFS{
+	"index.html":    {Data: []byte("<!doctype html><title>ERP-JSM</title>")},
+	"assets/app.js": {Data: []byte("console.log('app')")},
+}
+
+func newServer(t *testing.T, pool *pgxpool.Pool) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(httpserver.NewRouter(httpserver.Deps{Database: db.NewHealthChecker(pool), Web: spa}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func get(t *testing.T, url string) (status int, body string) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	raw, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.StatusCode, string(raw)
+}
+
+type health struct {
+	Status   string `json:"status"`
+	Database string `json:"database"`
+}
+
+func decodeHealth(t *testing.T, body string) health {
+	t.Helper()
+	var h health
+	if err := json.Unmarshal([]byte(body), &h); err != nil {
+		t.Fatalf("decode health %q: %v", body, err)
+	}
+	return h
+}
+
+func TestHealthzReportsOKWhenDatabaseReachable(t *testing.T) {
+	srv := newServer(t, testdb.New(t))
+
+	status, body := get(t, srv.URL+"/healthz")
+
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body %s", status, body)
+	}
+	if got := decodeHealth(t, body); got != (health{Status: "ok", Database: "ok"}) {
+		t.Fatalf("health = %+v", got)
+	}
+}
+
+// unreachableDB is a lazily-connecting pool pointed at a closed port; routes that never
+// touch the database use it so they don't need a container.
+func unreachableDB(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	pool, err := pgxpool.New(context.Background(), "postgres://erp:erp@127.0.0.1:1/erp?sslmode=disable&connect_timeout=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	return pool
+}
+
+func TestHealthzReportsUnavailableWhenDatabaseUnreachable(t *testing.T) {
+	srv := newServer(t, unreachableDB(t))
+
+	status, body := get(t, srv.URL+"/healthz")
+
+	if status != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want 503; body %s", status, body)
+	}
+	if got := decodeHealth(t, body); got != (health{Status: "ok", Database: "unavailable"}) {
+		t.Fatalf("health = %+v", got)
+	}
+}
+
+func TestServesSPAFromSameOrigin(t *testing.T) {
+	srv := newServer(t, unreachableDB(t))
+
+	cases := []struct {
+		path, wantBody string
+	}{
+		{"/", "<title>ERP-JSM</title>"},
+		{"/assets/app.js", "console.log('app')"},
+		{"/settings/company", "<title>ERP-JSM</title>"},
+	}
+	for _, tc := range cases {
+		status, body := get(t, srv.URL+tc.path)
+		if status != http.StatusOK || !strings.Contains(body, tc.wantBody) {
+			t.Errorf("GET %s = %d %q, want 200 containing %q", tc.path, status, body, tc.wantBody)
+		}
+	}
+}
+
+func TestUnknownAPIPathIsNotFoundInsteadOfSPA(t *testing.T) {
+	srv := newServer(t, unreachableDB(t))
+
+	status, body := get(t, srv.URL+"/api/v1/does-not-exist")
+
+	if status != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", status)
+	}
+	if strings.Contains(body, "<title>ERP-JSM</title>") {
+		t.Fatalf("unknown API path must not fall back to the SPA")
+	}
+}

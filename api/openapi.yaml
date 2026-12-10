@@ -1,0 +1,41 @@
+openapi: 3.0.3
+info:
+  title: ERP-JSM API
+  version: 0.1.0
+  description: >
+    Kontrak tunggal antara backend Go dan frontend React (ADR 0001, spec-first).
+    Setiap operation wajib memiliki tepat satu penanda akses:
+    `x-public`, `x-authenticated`, atau `x-required-permission`.
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      summary: Status kesehatan aplikasi dan koneksi database
+      x-public: true
+      responses:
+        "200":
+          description: Aplikasi dan database sehat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        "503":
+          description: Aplikasi berjalan (status ok) tetapi database tidak terjangkau
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+components:
+  schemas:
+    HealthStatus:
+      type: string
+      enum: [ok, unavailable]
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status, database]
+      properties:
+        status:
+          $ref: "#/components/schemas/HealthStatus"
+        database:
+          $ref: "#/components/schemas/HealthStatus"
