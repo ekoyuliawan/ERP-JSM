@@ -41,6 +41,11 @@ type Service interface {
 	// UpdateCostCenter applies change on behalf of the User by, provided change.Version is
 	// still current; otherwise it fails with ErrVersionConflict.
 	UpdateCostCenter(ctx context.Context, by uuid.UUID, id uuid.UUID, change CostCenterChange) (CostCenter, error)
+	// CostCenterRefs resolves Cost Center ids, active or not, e.g. for journal lines another
+	// module shows. Ids of no Cost Center are absent from the result.
+	CostCenterRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]CostCenterRef, error)
+	// ActiveCostCenters lists the Cost Centers that may still be chosen, ordered by code.
+	ActiveCostCenters(ctx context.Context) ([]CostCenterRef, error)
 }
 
 // CompanySettingsChange is what a User may change. Base Currency is absent on purpose: it is

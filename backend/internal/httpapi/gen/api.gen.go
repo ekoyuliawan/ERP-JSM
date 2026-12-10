@@ -131,6 +131,48 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for JournalSide.
+const (
+	JournalSideCredit JournalSide = "CREDIT"
+	JournalSideDebit  JournalSide = "DEBIT"
+)
+
+// Valid indicates whether the value is a known member of the JournalSide enum.
+func (e JournalSide) Valid() bool {
+	switch e {
+	case JournalSideCredit:
+		return true
+	case JournalSideDebit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ManualJournalStatus.
+const (
+	ManualJournalStatusDraft     ManualJournalStatus = "DRAFT"
+	ManualJournalStatusPosted    ManualJournalStatus = "POSTED"
+	ManualJournalStatusSubmitted ManualJournalStatus = "SUBMITTED"
+	ManualJournalStatusVoided    ManualJournalStatus = "VOIDED"
+)
+
+// Valid indicates whether the value is a known member of the ManualJournalStatus enum.
+func (e ManualJournalStatus) Valid() bool {
+	switch e {
+	case ManualJournalStatusDraft:
+		return true
+	case ManualJournalStatusPosted:
+		return true
+	case ManualJournalStatusSubmitted:
+		return true
+	case ManualJournalStatusVoided:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Permission.
 const (
 	PermissionAccountCreate         Permission = "account.create"
@@ -144,6 +186,8 @@ const (
 	PermissionFiscalPeriodCreate    Permission = "fiscal_period.create"
 	PermissionFiscalPeriodRead      Permission = "fiscal_period.read"
 	PermissionFiscalPeriodUpdate    Permission = "fiscal_period.update"
+	PermissionManualJournalCreate   Permission = "manual_journal.create"
+	PermissionManualJournalRead     Permission = "manual_journal.read"
 )
 
 // Valid indicates whether the value is a known member of the Permission enum.
@@ -170,6 +214,10 @@ func (e Permission) Valid() bool {
 	case PermissionFiscalPeriodRead:
 		return true
 	case PermissionFiscalPeriodUpdate:
+		return true
+	case PermissionManualJournalCreate:
+		return true
+	case PermissionManualJournalRead:
 		return true
 	default:
 		return false
@@ -201,6 +249,13 @@ type Account struct {
 
 	// Version Penanda optimistic locking; wajib dikirim kembali saat mengubah
 	Version int `json:"version"`
+}
+
+// AccountRef defines model for AccountRef.
+type AccountRef struct {
+	Code string             `json:"code"`
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
 }
 
 // AccountTree defines model for AccountTree.
@@ -266,6 +321,13 @@ type CostCenterPage struct {
 	Total int `json:"total"`
 }
 
+// CostCenterRef defines model for CostCenterRef.
+type CostCenterRef struct {
+	Code string             `json:"code"`
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+}
+
 // CreateAccountRequest Akun baru selalu aktif.
 type CreateAccountRequest struct {
 	// AccountType Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
@@ -292,6 +354,15 @@ type CreateCostCenterRequest struct {
 type CreateFiscalYearRequest struct {
 	// StartYear Tahun kalender bulan pertama Tahun Fiskal
 	StartYear int `json:"start_year"`
+}
+
+// Currency defines model for Currency.
+type Currency struct {
+	// Code Kode ISO 4217
+	Code string `json:"code"`
+
+	// MinorUnit Jumlah desimal yang bermakna menurut ISO 4217 (IDR 2); nominal dengan desimal lebih banyak ditolak
+	MinorUnit int `json:"minor_unit"`
 }
 
 // Decimal4 Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
@@ -383,10 +454,136 @@ type Health struct {
 // HealthStatus defines model for HealthStatus.
 type HealthStatus string
 
+// JournalSide defines model for JournalSide.
+type JournalSide string
+
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
+}
+
+// ManualJournal defines model for ManualJournal.
+type ManualJournal struct {
+	CreatedAt   time.Time `json:"created_at"`
+	CreatedBy   UserRef   `json:"created_by"`
+	Currency    Currency  `json:"currency"`
+	Description string    `json:"description"`
+	DraftCode   string    `json:"draft_code"`
+
+	// ExchangeRate Kurs ke Base Currency; selalu 1 karena Slice 1 hanya menerima Base Currency
+	ExchangeRate      Decimal6            `json:"exchange_rate"`
+	ExternalReference *string             `json:"external_reference,omitempty"`
+	Id                openapi_types.UUID  `json:"id"`
+	JournalDate       openapi_types.Date  `json:"journal_date"`
+	Lines             []ManualJournalLine `json:"lines"`
+	Number            *string             `json:"number,omitempty"`
+
+	// Status Siklus Jurnal Umum DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diedit atau dihapus.
+	Status ManualJournalStatus `json:"status"`
+
+	// TotalCredit Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	TotalCredit Decimal4 `json:"total_credit"`
+
+	// TotalDebit Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	TotalDebit Decimal4  `json:"total_debit"`
+	UpdatedAt  time.Time `json:"updated_at"`
+	UpdatedBy  UserRef   `json:"updated_by"`
+	Version    int       `json:"version"`
+}
+
+// ManualJournalFormOptions defines model for ManualJournalFormOptions.
+type ManualJournalFormOptions struct {
+	// Accounts Akun leaf yang aktif, urut kode
+	Accounts []AccountRef `json:"accounts"`
+
+	// CostCenters Pusat Biaya yang aktif, urut kode
+	CostCenters []CostCenterRef `json:"cost_centers"`
+	Currency    Currency        `json:"currency"`
+}
+
+// ManualJournalInput Header dan seluruh baris Jurnal Umum. Error per baris memakai field `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.amount`.
+type ManualJournalInput struct {
+	Description string `json:"description"`
+
+	// ExternalReference Referensi eksternal opsional, misal nomor dokumen pendukung
+	ExternalReference *string            `json:"external_reference,omitempty"`
+	JournalDate       openapi_types.Date `json:"journal_date"`
+
+	// Lines Boleh belum seimbang selama DRAFT; paling banyak 500 baris
+	Lines []ManualJournalLineInput `json:"lines"`
+}
+
+// ManualJournalLine defines model for ManualJournalLine.
+type ManualJournalLine struct {
+	Account AccountRef `json:"account"`
+
+	// Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Amount     Decimal4       `json:"amount"`
+	CostCenter *CostCenterRef `json:"cost_center,omitempty"`
+	Memo       *string        `json:"memo,omitempty"`
+	Side       JournalSide    `json:"side"`
+}
+
+// ManualJournalLineInput defines model for ManualJournalLineInput.
+type ManualJournalLineInput struct {
+	AccountId openapi_types.UUID `json:"account_id"`
+
+	// Amount Nominal dalam mata uang jurnal; lebih dari 0, desimal tidak melebihi minor unit-nya
+	Amount       Decimal4            `json:"amount"`
+	CostCenterId *openapi_types.UUID `json:"cost_center_id,omitempty"`
+	Memo         *string             `json:"memo,omitempty"`
+	Side         JournalSide         `json:"side"`
+}
+
+// ManualJournalPage defines model for ManualJournalPage.
+type ManualJournalPage struct {
+	Items []ManualJournalSummary `json:"items"`
+
+	// Total Jumlah seluruh Jurnal Umum yang cocok dengan filter, di semua halaman
+	Total int `json:"total"`
+}
+
+// ManualJournalStatus Siklus Jurnal Umum DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diedit atau dihapus.
+type ManualJournalStatus string
+
+// ManualJournalSummary defines model for ManualJournalSummary.
+type ManualJournalSummary struct {
+	Currency    Currency `json:"currency"`
+	Description string   `json:"description"`
+
+	// DraftCode Kode sementara DRAFT-xxxx, diberikan saat dibuat
+	DraftCode         string             `json:"draft_code"`
+	ExternalReference *string            `json:"external_reference,omitempty"`
+	Id                openapi_types.UUID `json:"id"`
+	JournalDate       openapi_types.Date `json:"journal_date"`
+
+	// Number Nomor resmi; baru ada setelah POSTED
+	Number *string `json:"number,omitempty"`
+
+	// Status Siklus Jurnal Umum DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diedit atau dihapus.
+	Status ManualJournalStatus `json:"status"`
+
+	// TotalCredit Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	TotalCredit Decimal4 `json:"total_credit"`
+
+	// TotalDebit Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	TotalDebit Decimal4 `json:"total_debit"`
 }
 
 // Me defines model for Me.
@@ -460,6 +657,21 @@ type UpdateCostCenterRequest struct {
 	Version int `json:"version"`
 }
 
+// UpdateManualJournalRequest defines model for UpdateManualJournalRequest.
+type UpdateManualJournalRequest struct {
+	Description string `json:"description"`
+
+	// ExternalReference Referensi eksternal opsional, misal nomor dokumen pendukung
+	ExternalReference *string            `json:"external_reference,omitempty"`
+	JournalDate       openapi_types.Date `json:"journal_date"`
+
+	// Lines Boleh belum seimbang selama DRAFT; paling banyak 500 baris
+	Lines []ManualJournalLineInput `json:"lines"`
+
+	// Version `version` dari Jurnal Umum yang sedang diubah
+	Version int `json:"version"`
+}
+
 // UserRef defines model for UserRef.
 type UserRef struct {
 	Email string             `json:"email"`
@@ -468,6 +680,9 @@ type UserRef struct {
 
 // FiscalPeriodId defines model for FiscalPeriodId.
 type FiscalPeriodId = openapi_types.UUID
+
+// ManualJournalId defines model for ManualJournalId.
+type ManualJournalId = openapi_types.UUID
 
 // Page defines model for Page.
 type Page = int
@@ -480,6 +695,9 @@ type FiscalPeriodConflict = Problem
 
 // InvalidRequest Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
 type InvalidRequest = Problem
+
+// ManualJournalConflict Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
+type ManualJournalConflict = Problem
 
 // NotFound Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
 type NotFound = Problem
@@ -517,6 +735,30 @@ type ListFiscalYearsParams struct {
 	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
 }
 
+// ListManualJournalsParams defines parameters for ListManualJournals.
+type ListManualJournalsParams struct {
+	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
+	Page *Page `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// Status Hanya Jurnal Umum berstatus ini; semua status bila tidak dikirim
+	Status *ManualJournalStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// DateFrom Tanggal jurnal paling awal yang ikut (inklusif)
+	DateFrom *openapi_types.Date `form:"date_from,omitempty" json:"date_from,omitempty"`
+
+	// DateTo Tanggal jurnal paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+	DateTo *openapi_types.Date `form:"date_to,omitempty" json:"date_to,omitempty"`
+}
+
+// DeleteManualJournalParams defines parameters for DeleteManualJournal.
+type DeleteManualJournalParams struct {
+	// Version `version` dari Jurnal Umum yang sedang dihapus
+	Version int `form:"version" json:"version"`
+}
+
 // CreateAccountJSONRequestBody defines body for CreateAccount for application/json ContentType.
 type CreateAccountJSONRequestBody = CreateAccountRequest
 
@@ -543,6 +785,12 @@ type ReopenFiscalPeriodJSONRequestBody = FiscalPeriodTransitionRequest
 
 // CreateFiscalYearJSONRequestBody defines body for CreateFiscalYear for application/json ContentType.
 type CreateFiscalYearJSONRequestBody = CreateFiscalYearRequest
+
+// CreateManualJournalJSONRequestBody defines body for CreateManualJournal for application/json ContentType.
+type CreateManualJournalJSONRequestBody = ManualJournalInput
+
+// UpdateManualJournalJSONRequestBody defines body for UpdateManualJournal for application/json ContentType.
+type UpdateManualJournalJSONRequestBody = UpdateManualJournalRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -588,6 +836,24 @@ type ServerInterface interface {
 	// CreateFiscalYear Membuat Tahun Fiskal beserta 12 Periode Fiskal bulanan berstatus OPEN
 	// (POST /api/v1/fiscal-years)
 	CreateFiscalYear(w http.ResponseWriter, r *http.Request)
+	// ListManualJournals Daftar Jurnal Umum berhalaman, tanggal jurnal terbaru lebih dulu
+	// (GET /api/v1/manual-journals)
+	ListManualJournals(w http.ResponseWriter, r *http.Request, params ListManualJournalsParams)
+	// CreateManualJournal Membuat Jurnal Umum DRAFT dengan kode sementara DRAFT-xxxx
+	// (POST /api/v1/manual-journals)
+	CreateManualJournal(w http.ResponseWriter, r *http.Request)
+	// GetManualJournalFormOptions Pilihan untuk form Jurnal Umum (mata uang, Akun leaf aktif, Pusat Biaya aktif)
+	// (GET /api/v1/manual-journals/form-options)
+	GetManualJournalFormOptions(w http.ResponseWriter, r *http.Request)
+	// DeleteManualJournal Menghapus Jurnal Umum DRAFT beserta barisnya, dengan optimistic locking
+	// (DELETE /api/v1/manual-journals/{manualJournalId})
+	DeleteManualJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId, params DeleteManualJournalParams)
+	// GetManualJournal Detail satu Jurnal Umum beserta barisnya
+	// (GET /api/v1/manual-journals/{manualJournalId})
+	GetManualJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId)
+	// UpdateManualJournal Mengganti header dan seluruh baris Jurnal Umum DRAFT, dengan optimistic locking
+	// (PUT /api/v1/manual-journals/{manualJournalId})
+	UpdateManualJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId)
 	// GetMe Identitas User pemilik Session saat ini
 	// (GET /api/v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
@@ -680,6 +946,42 @@ func (_ Unimplemented) ListFiscalYears(w http.ResponseWriter, r *http.Request, p
 // CreateFiscalYear Membuat Tahun Fiskal beserta 12 Periode Fiskal bulanan berstatus OPEN
 // (POST /api/v1/fiscal-years)
 func (_ Unimplemented) CreateFiscalYear(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListManualJournals Daftar Jurnal Umum berhalaman, tanggal jurnal terbaru lebih dulu
+// (GET /api/v1/manual-journals)
+func (_ Unimplemented) ListManualJournals(w http.ResponseWriter, r *http.Request, params ListManualJournalsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateManualJournal Membuat Jurnal Umum DRAFT dengan kode sementara DRAFT-xxxx
+// (POST /api/v1/manual-journals)
+func (_ Unimplemented) CreateManualJournal(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetManualJournalFormOptions Pilihan untuk form Jurnal Umum (mata uang, Akun leaf aktif, Pusat Biaya aktif)
+// (GET /api/v1/manual-journals/form-options)
+func (_ Unimplemented) GetManualJournalFormOptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteManualJournal Menghapus Jurnal Umum DRAFT beserta barisnya, dengan optimistic locking
+// (DELETE /api/v1/manual-journals/{manualJournalId})
+func (_ Unimplemented) DeleteManualJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId, params DeleteManualJournalParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetManualJournal Detail satu Jurnal Umum beserta barisnya
+// (GET /api/v1/manual-journals/{manualJournalId})
+func (_ Unimplemented) GetManualJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateManualJournal Mengganti header dan seluruh baris Jurnal Umum DRAFT, dengan optimistic locking
+// (PUT /api/v1/manual-journals/{manualJournalId})
+func (_ Unimplemented) UpdateManualJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1025,6 +1327,213 @@ func (siw *ServerInterfaceWrapper) CreateFiscalYear(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListManualJournals operation middleware
+func (siw *ServerInterfaceWrapper) ListManualJournals(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListManualJournalsParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_from", r.URL.Query(), &params.DateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_to", r.URL.Query(), &params.DateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListManualJournals(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateManualJournal operation middleware
+func (siw *ServerInterfaceWrapper) CreateManualJournal(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateManualJournal(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetManualJournalFormOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetManualJournalFormOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetManualJournalFormOptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteManualJournal operation middleware
+func (siw *ServerInterfaceWrapper) DeleteManualJournal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "manualJournalId" -------------
+	var manualJournalId ManualJournalId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "manualJournalId", chi.URLParam(r, "manualJournalId"), &manualJournalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "manualJournalId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteManualJournalParams
+
+	// ------------- Required query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "version", r.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteManualJournal(w, r, manualJournalId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetManualJournal operation middleware
+func (siw *ServerInterfaceWrapper) GetManualJournal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "manualJournalId" -------------
+	var manualJournalId ManualJournalId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "manualJournalId", chi.URLParam(r, "manualJournalId"), &manualJournalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "manualJournalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetManualJournal(w, r, manualJournalId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateManualJournal operation middleware
+func (siw *ServerInterfaceWrapper) UpdateManualJournal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "manualJournalId" -------------
+	var manualJournalId ManualJournalId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "manualJournalId", chi.URLParam(r, "manualJournalId"), &manualJournalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "manualJournalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateManualJournal(w, r, manualJournalId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMe operation middleware
 func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request) {
 
@@ -1215,6 +1724,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/fiscal-periods/{fiscalPeriodId}/reopen", wrapper.ReopenFiscalPeriod)
 	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/manual-journals", wrapper.ListManualJournals)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/manual-journals", wrapper.CreateManualJournal)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/manual-journals/form-options", wrapper.GetManualJournalFormOptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/manual-journals/{manualJournalId}", wrapper.DeleteManualJournal)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/manual-journals/{manualJournalId}", wrapper.GetManualJournal)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/manual-journals/{manualJournalId}", wrapper.UpdateManualJournal)
+	})
 
 	return r
 }
@@ -1222,6 +1749,8 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 type FiscalPeriodConflictApplicationProblemPlusJSONResponse Problem
 
 type InvalidRequestApplicationProblemPlusJSONResponse Problem
+
+type ManualJournalConflictApplicationProblemPlusJSONResponse Problem
 
 type NotFoundApplicationProblemPlusJSONResponse Problem
 
@@ -2440,6 +2969,549 @@ func (response CreateFiscalYear422ApplicationProblemPlusJSONResponse) VisitCreat
 	return err
 }
 
+type ListManualJournalsRequestObject struct {
+	Params ListManualJournalsParams
+}
+
+type ListManualJournalsResponseObject interface {
+	VisitListManualJournalsResponse(w http.ResponseWriter) error
+}
+
+type ListManualJournals200JSONResponse ManualJournalPage
+
+func (response ListManualJournals200JSONResponse) VisitListManualJournalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListManualJournals400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListManualJournals400ApplicationProblemPlusJSONResponse) VisitListManualJournalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListManualJournals401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListManualJournals401ApplicationProblemPlusJSONResponse) VisitListManualJournalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListManualJournals403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ListManualJournals403ApplicationProblemPlusJSONResponse) VisitListManualJournalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListManualJournals422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ListManualJournals422ApplicationProblemPlusJSONResponse) VisitListManualJournalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateManualJournalRequestObject struct {
+	Body *CreateManualJournalJSONRequestBody
+}
+
+type CreateManualJournalResponseObject interface {
+	VisitCreateManualJournalResponse(w http.ResponseWriter) error
+}
+
+type CreateManualJournal201JSONResponse ManualJournal
+
+func (response CreateManualJournal201JSONResponse) VisitCreateManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateManualJournal400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateManualJournal400ApplicationProblemPlusJSONResponse) VisitCreateManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateManualJournal401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateManualJournal401ApplicationProblemPlusJSONResponse) VisitCreateManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateManualJournal403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateManualJournal403ApplicationProblemPlusJSONResponse) VisitCreateManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateManualJournal422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateManualJournal422ApplicationProblemPlusJSONResponse) VisitCreateManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetManualJournalFormOptionsRequestObject struct {
+}
+
+type GetManualJournalFormOptionsResponseObject interface {
+	VisitGetManualJournalFormOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetManualJournalFormOptions200JSONResponse ManualJournalFormOptions
+
+func (response GetManualJournalFormOptions200JSONResponse) VisitGetManualJournalFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetManualJournalFormOptions401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetManualJournalFormOptions401ApplicationProblemPlusJSONResponse) VisitGetManualJournalFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetManualJournalFormOptions403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetManualJournalFormOptions403ApplicationProblemPlusJSONResponse) VisitGetManualJournalFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteManualJournalRequestObject struct {
+	ManualJournalId ManualJournalId `json:"manualJournalId"`
+	Params          DeleteManualJournalParams
+}
+
+type DeleteManualJournalResponseObject interface {
+	VisitDeleteManualJournalResponse(w http.ResponseWriter) error
+}
+
+type DeleteManualJournal204Response struct {
+}
+
+func (response DeleteManualJournal204Response) VisitDeleteManualJournalResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteManualJournal400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteManualJournal400ApplicationProblemPlusJSONResponse) VisitDeleteManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteManualJournal401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteManualJournal401ApplicationProblemPlusJSONResponse) VisitDeleteManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteManualJournal403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteManualJournal403ApplicationProblemPlusJSONResponse) VisitDeleteManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteManualJournal404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteManualJournal404ApplicationProblemPlusJSONResponse) VisitDeleteManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteManualJournal409ApplicationProblemPlusJSONResponse struct {
+	ManualJournalConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteManualJournal409ApplicationProblemPlusJSONResponse) VisitDeleteManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ManualJournalConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteManualJournal422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteManualJournal422ApplicationProblemPlusJSONResponse) VisitDeleteManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetManualJournalRequestObject struct {
+	ManualJournalId ManualJournalId `json:"manualJournalId"`
+}
+
+type GetManualJournalResponseObject interface {
+	VisitGetManualJournalResponse(w http.ResponseWriter) error
+}
+
+type GetManualJournal200JSONResponse ManualJournal
+
+func (response GetManualJournal200JSONResponse) VisitGetManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetManualJournal400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetManualJournal400ApplicationProblemPlusJSONResponse) VisitGetManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetManualJournal401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetManualJournal401ApplicationProblemPlusJSONResponse) VisitGetManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetManualJournal403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetManualJournal403ApplicationProblemPlusJSONResponse) VisitGetManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetManualJournal404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetManualJournal404ApplicationProblemPlusJSONResponse) VisitGetManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateManualJournalRequestObject struct {
+	ManualJournalId ManualJournalId `json:"manualJournalId"`
+	Body            *UpdateManualJournalJSONRequestBody
+}
+
+type UpdateManualJournalResponseObject interface {
+	VisitUpdateManualJournalResponse(w http.ResponseWriter) error
+}
+
+type UpdateManualJournal200JSONResponse ManualJournal
+
+func (response UpdateManualJournal200JSONResponse) VisitUpdateManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateManualJournal400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateManualJournal400ApplicationProblemPlusJSONResponse) VisitUpdateManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateManualJournal401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateManualJournal401ApplicationProblemPlusJSONResponse) VisitUpdateManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateManualJournal403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateManualJournal403ApplicationProblemPlusJSONResponse) VisitUpdateManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateManualJournal404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateManualJournal404ApplicationProblemPlusJSONResponse) VisitUpdateManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateManualJournal409ApplicationProblemPlusJSONResponse struct {
+	ManualJournalConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateManualJournal409ApplicationProblemPlusJSONResponse) VisitUpdateManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ManualJournalConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateManualJournal422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateManualJournal422ApplicationProblemPlusJSONResponse) VisitUpdateManualJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMeRequestObject struct {
 }
 
@@ -2556,6 +3628,24 @@ type StrictServerInterface interface {
 	// CreateFiscalYear Membuat Tahun Fiskal beserta 12 Periode Fiskal bulanan berstatus OPEN
 	// (POST /api/v1/fiscal-years)
 	CreateFiscalYear(ctx context.Context, request CreateFiscalYearRequestObject) (CreateFiscalYearResponseObject, error)
+	// ListManualJournals Daftar Jurnal Umum berhalaman, tanggal jurnal terbaru lebih dulu
+	// (GET /api/v1/manual-journals)
+	ListManualJournals(ctx context.Context, request ListManualJournalsRequestObject) (ListManualJournalsResponseObject, error)
+	// CreateManualJournal Membuat Jurnal Umum DRAFT dengan kode sementara DRAFT-xxxx
+	// (POST /api/v1/manual-journals)
+	CreateManualJournal(ctx context.Context, request CreateManualJournalRequestObject) (CreateManualJournalResponseObject, error)
+	// GetManualJournalFormOptions Pilihan untuk form Jurnal Umum (mata uang, Akun leaf aktif, Pusat Biaya aktif)
+	// (GET /api/v1/manual-journals/form-options)
+	GetManualJournalFormOptions(ctx context.Context, request GetManualJournalFormOptionsRequestObject) (GetManualJournalFormOptionsResponseObject, error)
+	// DeleteManualJournal Menghapus Jurnal Umum DRAFT beserta barisnya, dengan optimistic locking
+	// (DELETE /api/v1/manual-journals/{manualJournalId})
+	DeleteManualJournal(ctx context.Context, request DeleteManualJournalRequestObject) (DeleteManualJournalResponseObject, error)
+	// GetManualJournal Detail satu Jurnal Umum beserta barisnya
+	// (GET /api/v1/manual-journals/{manualJournalId})
+	GetManualJournal(ctx context.Context, request GetManualJournalRequestObject) (GetManualJournalResponseObject, error)
+	// UpdateManualJournal Mengganti header dan seluruh baris Jurnal Umum DRAFT, dengan optimistic locking
+	// (PUT /api/v1/manual-journals/{manualJournalId})
+	UpdateManualJournal(ctx context.Context, request UpdateManualJournalRequestObject) (UpdateManualJournalResponseObject, error)
 	// GetMe Identitas User pemilik Session saat ini
 	// (GET /api/v1/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
@@ -3017,6 +4107,173 @@ func (sh *strictHandler) CreateFiscalYear(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// ListManualJournals operation middleware
+func (sh *strictHandler) ListManualJournals(w http.ResponseWriter, r *http.Request, params ListManualJournalsParams) {
+	var request ListManualJournalsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListManualJournals(ctx, request.(ListManualJournalsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListManualJournals")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListManualJournalsResponseObject); ok {
+		if err := validResponse.VisitListManualJournalsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateManualJournal operation middleware
+func (sh *strictHandler) CreateManualJournal(w http.ResponseWriter, r *http.Request) {
+	var request CreateManualJournalRequestObject
+
+	var body CreateManualJournalJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateManualJournal(ctx, request.(CreateManualJournalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateManualJournal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateManualJournalResponseObject); ok {
+		if err := validResponse.VisitCreateManualJournalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetManualJournalFormOptions operation middleware
+func (sh *strictHandler) GetManualJournalFormOptions(w http.ResponseWriter, r *http.Request) {
+	var request GetManualJournalFormOptionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetManualJournalFormOptions(ctx, request.(GetManualJournalFormOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetManualJournalFormOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetManualJournalFormOptionsResponseObject); ok {
+		if err := validResponse.VisitGetManualJournalFormOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteManualJournal operation middleware
+func (sh *strictHandler) DeleteManualJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId, params DeleteManualJournalParams) {
+	var request DeleteManualJournalRequestObject
+
+	request.ManualJournalId = manualJournalId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteManualJournal(ctx, request.(DeleteManualJournalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteManualJournal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteManualJournalResponseObject); ok {
+		if err := validResponse.VisitDeleteManualJournalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetManualJournal operation middleware
+func (sh *strictHandler) GetManualJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId) {
+	var request GetManualJournalRequestObject
+
+	request.ManualJournalId = manualJournalId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetManualJournal(ctx, request.(GetManualJournalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetManualJournal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetManualJournalResponseObject); ok {
+		if err := validResponse.VisitGetManualJournalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateManualJournal operation middleware
+func (sh *strictHandler) UpdateManualJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId) {
+	var request UpdateManualJournalRequestObject
+
+	request.ManualJournalId = manualJournalId
+
+	var body UpdateManualJournalJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateManualJournal(ctx, request.(UpdateManualJournalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateManualJournal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateManualJournalResponseObject); ok {
+		if err := validResponse.VisitUpdateManualJournalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetMe operation middleware
 func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 	var request GetMeRequestObject
@@ -3070,94 +4327,118 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"7H3rctvGkv+rTOF/Pkj1hyhKcZy1VFunZIlKmMiSDillNxV7ySYxIscABshcZCsuPc++xz7ZVs/gzgEv",
-	"isScs/GXRAQwg56evv66B/7iTZM4TTjlSnpHX7wUBMRUUWF+nTM5heiaCpYE/QCvMO4deSmoued7HGLq",
-	"HXl39Yd8T9DfNBM08I6U0NT35HROY8DRd4mIQXlHntYMn1QPKc4glWB85j0++t41zCg+GVA5FSxVLMEX",
-	"XiZxIsgcIoiB+yTWETASgGDkgOwE9A50pMjBbof8lPB7yiUjksYaSAB3CgSZUFGMnVAhIQYyTmFGR5L9",
-	"TsfHRFCZJlzizQnlSodk/IUwRWPpE5UoiMjjuPOee75d/2+aioeSATiTV11mRpF3dOB7MeMs1rH5O1su",
-	"44rOqCjWO2S/O9b8o44jmBsqSEqL1Zfr/bbrkxhCidOTw253t0POGIk0LhgUSBIwlUQQkleHh50lpBsm",
-	"uOn/tut7MXy2Czjsdlcs59H3Mk7SBfE5TfhdxKYKr08Trig3f0KaRmwKuOb9VCSTiMb//6NEBnypEPQ3",
-	"Qe+8I+//7ZfCum/vyv1rO8q+vs7C8c+9wbB/dTk6vbo8v+if3oyPyPieCskSPiZSBzAnE5CsQ8bn/eHp",
-	"ycXoujfoX52Nrm5vRlfno6vBWW8wPiJaaAWcKK10uj/RIZCARcBnMxBkJzXLo0TSCY10zB+AxCDZnFxd",
-	"9y59Ago0wTGc5E+eXlwNe2dEUQHhnIldlKxH3+vze4hYMKC/aSq3y6f+5c8nF/2z0aD3j9veENk0SYIH",
-	"S3thEYhiAYQkgBQUCdgEpoBkXybqPNE82CrBl1c3o/Or28uz8REqb6LFlJIH4DMSMKE/6pCgjcoohsAQ",
-	"ek1FzCTu/RnljG6X4Ove4F1/aITxrHfZ7yHht7JgakxjFrGQkZLIfDnyAQSoEIyM5K/YIuk9IRJBArQ+",
-	"xNpvMjg/JW9effsdUnTLQas55QoJ2DJTby9Pbm9+6F3e9E9PbgxLiw0nQ1rholEspPZn/MOQcw4s2jK5",
-	"RsdOblAGzk/6F4ZgxlOt0BSgOhFFFaQsW4Uh+pgIxqcMONoVdAN3jEYBCRgZU9wYOTbLsjbtn9nG+iQA",
-	"hStEpxYwPYE5SQRuTgSMG1+YvQ2JOZlOE51RHwQM3wXRtUhSKhSj0ju6g0hS30srl754YEeNrGNavqTs",
-	"DTf46KPvTZPA4YN/QnM9oROQVo40ZyHZUcBTQJWd0ADQsM+10HdkQiWI/ZBOWbS7GNv4HgvWCIF8j8kR",
-	"TBW7N+RkdydJElFrAZgcTROpRlPKFRWjMtZqeThNpIJJ5FjcGKOzMdEm3jkJNScRhbvM7BgjH1NOBYuB",
-	"fNSCQ+STsWF7bcycQkCF57e8XSQf6VTVyKxTMaQRRLqYWUKcAkMPih7n2g5H/ZA0YOB8jQ1lvixyMgVB",
-	"uRoxx1srpBPGAx0eV0xHZXUQAq5t5abpNEDrNwJV22O8uKdYTJeNmTysklV0FAN6h4MyzVpc0TXlwAMg",
-	"SapYzKRiUxIl05Dx2TH5BB/ZhAQsZILFJKTxBCJGJNgtnqEues7otNy2Xz2zcKMmGcv9ur7Vpa0qx+1C",
-	"65aRcpU1xn4oSEwmOADZkWuxoHRDW2Gi+xbBwF33TRTHZ3v2fySgfAacSBppoeckpEoLzY1d9vxytnVM",
-	"jqD0Evn4WCwIhICHRY6bSVcs+zIJNl06lMZ1DXKNdZyzKBCU1xj3nEvNSaq8atm6M/te37obllKjtcfG",
-	"cKES44ZBFCSEo0ZGnUypOYREWrszQbaklJicMNtjYxD4A9iMj3JMd371TobD3o3nexf9k7f9i/7NL57v",
-	"9f5xa/8Y9H7uXd728NJ/Xvcuhz3vQ1Pjfe/zHs61dw8C9UeaScsFnUhJkQGVSxcMJixi6qF+ufebXrg2",
-	"oPeUa9p48HNKuaTeh0ffO03iFPjDkCrF+ExuKjJBIKiUTjM7AUlHUy0E5dOHkduRnjET2tgNAYWG/Z6h",
-	"ihvVAp5Z35QKDvPM+2RBQkQ/gSKQRiwEyVyG1AIQowcKYiQVCDWKE67mi1S81RFwAp8gIjcw15ycMxmi",
-	"XzsgOz8C1yDYbu6BDg7JzhmV6OTFrldJgw8Ol2fBrfSM0B67XOBbykEQST9CSK6zHNFShgxRRjLZRIM6",
-	"JpNyBfVszLIKZszpIiM6g2jU6ig5U6F2oC79m59uyeEhCdiMqaqHnLAIiEl3ScCYe1d4+il1zHn9H9dk",
-	"AgFwnxy8tjP/RR1qZVMybvmFnjm1ql3SV8rcBi71NJHq1PjpDW3EkhB67bjZd4m1pHnWgErwcqF1q378",
-	"NaO7agDnlJ7aIpeLUg7rPiVAWyvgKF+1GGv4nsFwWyHWPKa71hIUecvgAWwWNE2mSZhHBXcsUlT4JMjB",
-	"5QyQXYO3ZgE5FU5GCQqKZp67AgA6YtMJCJ0HLxAqdtfxmpx7hjTYpTptaWeBFmfbuDIN3SBTrM+8EFMY",
-	"eNs4oyyZ/RPSR7MJtTgy95S5Sm6cTzbkZ+2kq120SvWoSJfbfC86cjeDlhDZToetCPxCoZ0O673QkTlC",
-	"fBO1hRBRjqy30VAeI1VDumrA9ubNm3+rhmxvut2CvjaVrRDhWswZnbIYoleO+IZhaUqj9TDoeaiBK6ZA",
-	"kp3L23e9Qf9057Drv9rdxXoBzIARy08SUIlT+vVIeMw1BqBjnwAWG3K5woUjJEySiM7Jj3APQ0MD2Zkm",
-	"ASatUqG7EIHsxAH5n/8+hN0smfkMcYpa6B0cftvtdrsd/K+Hwq4UFbiC/9r7+/v3wZcD/+D148779x37",
-	"49Xj7t//5rlymlmyl10MLFc6GXeqd/dYnCbC7jZgaO7NmJrrSWeaxPtynqQyxQn3synMfmTTvHbEFFpI",
-	"y14BkiUkBQydqwx+vSmDN+Bct/Pm4PXr19+1cO1VhWuvt881A9eftodiBjUmaDBYlJcYDPYcU8l4h5wL",
-	"AxwHGKdRZcK0EMcxzkhISUolcHLbP7ZXjTcKmIJ4AnN8Ni+v3jGlhZ0/prHmUx2FBizx7UB0nY2kzwR7",
-	"9Zy7UZfyfG8BQ/d8rygGeb7Xv7zpDS5PLka9weBq4Pleo0ZgHrGTng56Z3j95GLo+d5CgcbzvatB//v+",
-	"5WjQ+7F3aseeXr27Prn8ZTTs3dz0L78fjproN5K4eKm9urgmTlDsaqNIWNnvhdJG5V5Ro/OrM6HoQmQu",
-	"VG80Kzr+wttPBQ3wPkSyenehwFa5dyXYjPEBRQtav9MAJpqljOoK229VK81XWl3dXYmACgN8nGPBxC5y",
-	"swDUVFocFt6KN1ZhhN0FK+aVoo1PYiYhImPM6sYdV3oQUymzmHi5X7VUlANc7qi6+k2TtiiRRWbTMBeQ",
-	"Ai+q1KjlWP9ugQGsEldDm6XZUfbajZIjyoMRTrpI6Q8gWEmojQoaQArjrEncH0gkBU1Sytflm+kYyPKy",
-	"52Ff8f6NGGiDmpyFK3khFSi9MvGqyt7QjniZRBaFzzp9RBAqLF0zua2sviJLxTJLmldp2LDgS31p2O9R",
-	"lswwKDeryro9YspNtiIR9SluG+zzPmFBp+L1cCL0NWbgmg5ikcCrlHLPRfmp0b3MNpY3bwRwacxGa2je",
-	"uqtlwdc0ZTV0z5hHSQP8X2ZF7EYGbLN9XL1Dv2RpwwYWsGpWnss+5ClTnUvvvZtzctg9fP3es7ofMNvJ",
-	"lmHPPime2D/sHn6XP8YTvpfnPK632b4ih0QeHDa3wtjGrA0u62oyO2a2KIUIRRLR5XVLWjXP4wBeNjI5",
-	"Lq3Nkt425c2XvlwinoA+oYPCnHpk3+BEAYag9J4EpbE3wyXzOYppRX7HGIgmp3cNopQ398XAgaSaE4ae",
-	"QUAACw7Dgk9F15lpsLCmwoTOq0HQjXC1ilo5tpfTz2q0OmG3Up4lA/wB4onms1q+XrjLFv+IP2vP71g+",
-	"Zqn/xOTBuToFjCjzLHIwBSLhI+y+dwF1uSd9tp2u2jOyk5n+2pabjr9N97xkQr7vZs5Ntn09CLReFnsJ",
-	"qPMHCpGab6iNASjAgsgqabWTl2HIeiFMfdQiEmTDg4KG9lWVkUHuypPQ8z3N4R5Y1IDoyq25SGas6nQ3",
-	"cV4xsKgFvZTyUyKC1RmGnaMywrXAd/TZKFvTh6ZFNildYWR+k9A7igisT2aAZqXSozFIIkpMX6VptVzX",
-	"p5Vzr+7QQMoL/lUIdrGwMq8jZ1AQJbNq+6cpmOcITUDvGGeSIcSSl8LJzsnZgHS73cNd488tR8n4ve52",
-	"v5nmXbHmF+3YizDF99lL4zrUMrVp+EhmeXhHULA1ocZ1W/MpgejOVND6hWxk/rMYUCkglIOqF4tXlpeK",
-	"wVmB09q/cnj9cjZB/WI2xXpxdLkBDVxiYKduvX+bE1o+kdVWTgVtubMwZ3bdMVcJ4Dumq6L7ELTcckxa",
-	"688XdNnthYmrN7OpP9QblOsSPsiOWFj8Me8gJjvjtu7U8W5eeRtjbWGcYZaL5a68cLFMp0tU1DSwqjbb",
-	"ZKhz2JuBbcItO3B9MgcMBmxtx9Ha21k/hC7wKUeExbhUwKfuykzp3hYDG8VU5B6liu6prLrmwSTR6mgS",
-	"AQ9XRuXmbj59JXs2u+Aye1Y4VtU231E8TsEVK6y3hdhM1awWYhmUmIyrZbCxT8ZFtW7sm6R6XCmMjYuj",
-	"MFk0JWp9BeYdqYntgENo7eJWSqov1ei7doX1ecqhN7VyJ8awQrHNGmjXhRZKeSgAhfUaHLbcudquCQt+",
-	"pUUj3oKk5DRrACISTeFHqCQGGJwzzo4wbQjWa69b0lfXIcYOVaHsgIWUQ0QCBhPAyMOpGEsaA/9oX95x",
-	"9QRbobrYPFSorqIi1HzKNmvQe552uDCRSV7mVU4NyK++SIfcuhqTyRvJBe5J2rO8V629LW0ddXB0Jjjq",
-	"losSfFxr2GnUEueQapk76YDxhJs+DZTiBRl+alvY2nBos69oQ+Yv6cdy8jVD/Lear7UnRosk4sOM3yWu",
-	"neZKQEiUxmggIsAVCCATmIaUB+T7xBizu7xEPaAwVUUadOATmdLp3h0TUu12UOAZpAQXaaLLrL5QHLVT",
-	"FGVJgtIkzaoSEEoqj8j4816qJxGbYmDxea9WDh1nRzrHn/fyBe+VmV+WVGXBl9cbXO/9OHxHTq77lU3D",
-	"FoKDThd5a8CnlHlH3jedbucb21IwNxuyDynbvz/Yz1yVuTajRj2KJeGZbO+CSXWSP9Q4gXvY7S45DLbZ",
-	"IbDqWQvHQTD0zHuQ+3zs6qRCQe2gBCJKiDqjn8KKjtDKdgMEaCshJWigQjBS/Kp70EZQscL9ZqnajPtm",
-	"9biFSjUuR+o4BvFgzySZEPQtYPphQo6imcSISzJPuE9sP2sKM8YNP01G6RAK76ieGmMwlUjHTtbaALOD",
-	"9FSqt0nw8Gy76Gw1fKzrrxKaPi5I0sFzS1KbFFkjmbWWmJZfs6/d1fva6I7Yvhj53qvDw9UDF3o16vL3",
-	"DgucoEitzRCNjjmgh4xZQ9QyiARnbpqS/S/ZX/3gEYlNtUMYa3mbMUzllyF+dX4Iopj0D30D4sPLyL0z",
-	"DV1L7rtbk/uy0d0EBv9KUt99tXpg0YVkBrxZQ00aDT/Ppl62K97q146iIgapQ1OiL8JErNFY+GmxVWEN",
-	"7ctAx5r2aTXfjxDrNzrn9ACmFPBClr9WZtiy5L9zhgyGIvt1FsmiYzJNkpDR4uh+wPBcPMNwwfM9awcN",
-	"ZUOq9k7Ns4sh5Gl9jvEPSqVXPHrAUG4IMR0yRf99qASbKnOJTrUwABFJRRLo0KRq7daraa0eS23b+tc6",
-	"Kg2MY58w05IXZoikib0biXwMGsuMeZ2HSIhg/p43tMNuSib7dpoAylG+bXGx29LYMaMXNnLORMoh/olW",
-	"S+Uf7y9I4ivXwfFcSqYw0YoEJTlZ+vdkobFJmqmshzSASH8CIeGpcrGhFW6aKru6nDQD7zDObG1W3Juy",
-	"ViNFWeR9VsTZk5XTn85c4nuqmgdFX9AqNF/lEPYF9CJnwJ+dI/QDmjX2X9+Q1OaUpJ+j9e0Owl1nw5Sg",
-	"PQhzbclLRUgt8OSW/cWTJONfOHp6s1UHsrKL/YnfcHnm8IxVVOxp0Vhb8bpuG6Xas/D+coylRCrlYjrk",
-	"WnH5yL7pQHv013rOfA4On202OZvmowqWaE+e7dijb7s2Q8wjWLKTfVFl9zjDKez5RQuj1+Dqlk/DVeHG",
-	"BT9XwKM2XXsxK1A7P+oQZWzMKhqpqrzJ4aeP9f6mtmOdfzWE4cx+GLHOsfIjiW6YbqmiNbo4VmBc5c6+",
-	"KMy1WFzYMtJVWadDehcKA18xr7pIIjserH/hM6lN/6Rid2sKogMBqxr7/S/TYndWA2E1iV2NhVWn/ueF",
-	"w56oH90/QT++YmPbxcY4xGBDCtvik0UblS15aki20NxXVVBbSt7L+vr3v9Q/Lvy4bw6OVfEDV5BU6ZNv",
-	"NGtXPtJa7Zw/rrRZ++RV983SD8LaGl/DrSFdtdMQm4aIjW8tv5TiLz/ys2X1rx8fcRiA5u5ZG2Alkj8U",
-	"rVxfzYHzU8vPZxPMAZb6bizRcWf/7SZabk9lrFJzi3Q2ZKTtzMWx+WgK44Qp/SQNHxiavqr4VxX/P6ni",
-	"tSO1z6/q2Bu2HF4pT5ptA1758OIiXxw8XAVb1M61uXEL/gB/UYSiwZwSojCfzBbYEjFhcxLoSLd8sXXh",
-	"EOye/WTrehLdBDNcxxsz6vLjh6k5tle2tAaLPZh+3geI361Bh5T3sXbqC17/fOMx/mChVmgy5yC0zPrb",
-	"Vh24bLzR1UbpjHcbn3N6URhn8atRW4ZxKut0aHONgV9xHIvjOK1a64F0lN4sz8y+frCeejognpi2upnv",
-	"qXpHva23OZh/56Ha+GubQJ6nQlzWIc1r8kpks168tEo8N6dXf1/Gt+zY7gvyLnuDqzcqP/AYmM8V2GO4",
-	"RNK51a5vu99sk4gJFR8BjftOJrBJuJv/ww0FcdaMKnwUO1p1s8HUjgypWUT1TGdgvrfFaSjL2RxtFY+P",
-	"/zsA",
+	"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",
+	"cciL1Rw9RA8P/zcA",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

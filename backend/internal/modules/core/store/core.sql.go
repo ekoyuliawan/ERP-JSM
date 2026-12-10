@@ -239,6 +239,71 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) (uuid.UU
 	return id, err
 }
 
+const listActiveCostCenterRefs = `-- name: ListActiveCostCenterRefs :many
+SELECT id, code, name
+FROM core_cost_centers
+WHERE is_active
+ORDER BY lower(code)
+`
+
+type ListActiveCostCenterRefsRow struct {
+	ID   uuid.UUID
+	Code string
+	Name string
+}
+
+func (q *Queries) ListActiveCostCenterRefs(ctx context.Context) ([]ListActiveCostCenterRefsRow, error) {
+	rows, err := q.db.Query(ctx, listActiveCostCenterRefs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListActiveCostCenterRefsRow
+	for rows.Next() {
+		var i ListActiveCostCenterRefsRow
+		if err := rows.Scan(&i.ID, &i.Code, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCostCenterRefs = `-- name: ListCostCenterRefs :many
+SELECT id, code, name
+FROM core_cost_centers
+WHERE id = ANY($1::uuid[])
+`
+
+type ListCostCenterRefsRow struct {
+	ID   uuid.UUID
+	Code string
+	Name string
+}
+
+func (q *Queries) ListCostCenterRefs(ctx context.Context, ids []uuid.UUID) ([]ListCostCenterRefsRow, error) {
+	rows, err := q.db.Query(ctx, listCostCenterRefs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCostCenterRefsRow
+	for rows.Next() {
+		var i ListCostCenterRefsRow
+		if err := rows.Scan(&i.ID, &i.Code, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCostCenters = `-- name: ListCostCenters :many
 SELECT cc.id, cc.code, cc.name, cc.is_active, cc.version, cc.updated_at,
        u.id AS updated_by_id, u.email AS updated_by_email

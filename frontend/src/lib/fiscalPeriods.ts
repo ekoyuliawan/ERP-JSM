@@ -20,7 +20,8 @@ export function periodName(period: FiscalPeriod): string {
 
 const dateFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'UTC' });
 
-function formatDate(date: string): string {
+/** "10 Des 2026", for an API date. */
+export function formatDate(date: string): string {
   const { year, month, day } = dateParts(date);
   return dateFormat.format(Date.UTC(year, month - 1, day));
 }

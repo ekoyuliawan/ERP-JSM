@@ -1,5 +1,6 @@
 import {
   ApartmentOutlined,
+  BookOutlined,
   CalendarOutlined,
   ClusterOutlined,
   DashboardOutlined,
@@ -69,11 +70,24 @@ function navigationItems(me: Me): MenuItems {
       label: <Link to="/finance/fiscal-years">{messages.nav.fiscalYears}</Link>,
     });
   }
+  if (can(me, 'manual_journal.read')) {
+    finance.push({
+      key: '/finance/manual-journals',
+      icon: <BookOutlined aria-hidden />,
+      label: <Link to="/finance/manual-journals">{messages.nav.manualJournals}</Link>,
+    });
+  }
   // A group with no entry the User may open is left out altogether.
   if (finance.length > 0) {
     items.push({ type: 'group', key: 'finance', label: messages.nav.finance, children: finance });
   }
   return items;
+}
+
+/** The menu entry a page belongs to: its own, or the entry its path is nested under. */
+function selectedKey(pathname: string): string {
+  const section = /^\/finance\/[^/]+/.exec(pathname);
+  return section?.[0] ?? pathname;
 }
 
 export function AppShell() {
@@ -130,7 +144,11 @@ export function AppShell() {
       </Layout.Header>
       <Layout>
         <Layout.Sider theme="light" width={sidebarWidth} breakpoint="lg" collapsedWidth={0}>
-          <Menu mode="inline" selectedKeys={[pathname]} items={navigationItems(me.data)} />
+          <Menu
+            mode="inline"
+            selectedKeys={[selectedKey(pathname)]}
+            items={navigationItems(me.data)}
+          />
         </Layout.Sider>
         <Layout.Content style={{ padding: token.paddingLG }}>
           <Outlet />

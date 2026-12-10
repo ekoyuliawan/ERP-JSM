@@ -221,6 +221,63 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/manual-journals': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar Jurnal Umum berhalaman, tanggal jurnal terbaru lebih dulu */
+    get: operations['listManualJournals'];
+    put?: never;
+    /**
+     * Membuat Jurnal Umum DRAFT dengan kode sementara DRAFT-xxxx
+     * @description Draft boleh belum seimbang; aturan Posting Engine baru diperiksa saat submit. Mata uangnya Base Currency dengan kurs 1.
+     */
+    post: operations['createManualJournal'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/manual-journals/form-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan untuk form Jurnal Umum (mata uang, Akun leaf aktif, Pusat Biaya aktif) */
+    get: operations['getManualJournalFormOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/manual-journals/{manualJournalId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Detail satu Jurnal Umum beserta barisnya */
+    get: operations['getManualJournal'];
+    /** Mengganti header dan seluruh baris Jurnal Umum DRAFT, dengan optimistic locking */
+    put: operations['updateManualJournal'];
+    post?: never;
+    /** Menghapus Jurnal Umum DRAFT beserta barisnya, dengan optimistic locking */
+    delete: operations['deleteManualJournal'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -240,7 +297,9 @@ export interface components {
       | 'cost_center.update'
       | 'fiscal_period.create'
       | 'fiscal_period.read'
-      | 'fiscal_period.update';
+      | 'fiscal_period.update'
+      | 'manual_journal.create'
+      | 'manual_journal.read';
     /**
      * @description Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
      * @enum {string}
@@ -466,6 +525,114 @@ export interface components {
       database: components['schemas']['HealthStatus'];
     };
     /**
+     * @description Siklus Jurnal Umum DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diedit atau dihapus.
+     * @enum {string}
+     */
+    ManualJournalStatus: 'DRAFT' | 'SUBMITTED' | 'POSTED' | 'VOIDED';
+    /** @enum {string} */
+    JournalSide: 'DEBIT' | 'CREDIT';
+    Currency: {
+      /** @description Kode ISO 4217 */
+      code: string;
+      /** @description Jumlah desimal yang bermakna menurut ISO 4217 (IDR 2); nominal dengan desimal lebih banyak ditolak */
+      minor_unit: number;
+    };
+    AccountRef: {
+      /** Format: uuid */
+      id: string;
+      code: string;
+      name: string;
+    };
+    CostCenterRef: {
+      /** Format: uuid */
+      id: string;
+      code: string;
+      name: string;
+    };
+    ManualJournalLineInput: {
+      /** Format: uuid */
+      account_id: string;
+      side: components['schemas']['JournalSide'];
+      /** @description Nominal dalam mata uang jurnal; lebih dari 0, desimal tidak melebihi minor unit-nya */
+      amount: components['schemas']['Decimal4'];
+      /** Format: uuid */
+      cost_center_id?: string;
+      memo?: string;
+    };
+    /** @description Header dan seluruh baris Jurnal Umum. Error per baris memakai field `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.amount`. */
+    ManualJournalInput: {
+      /** Format: date */
+      journal_date: string;
+      description: string;
+      /** @description Referensi eksternal opsional, misal nomor dokumen pendukung */
+      external_reference?: string;
+      /** @description Boleh belum seimbang selama DRAFT; paling banyak 500 baris */
+      lines: components['schemas']['ManualJournalLineInput'][];
+    };
+    UpdateManualJournalRequest: components['schemas']['ManualJournalInput'] & {
+      /** @description `version` dari Jurnal Umum yang sedang diubah */
+      version: number;
+    };
+    ManualJournalLine: {
+      account: components['schemas']['AccountRef'];
+      side: components['schemas']['JournalSide'];
+      amount: components['schemas']['Decimal4'];
+      cost_center?: components['schemas']['CostCenterRef'];
+      memo?: string;
+    };
+    ManualJournalSummary: {
+      /** Format: uuid */
+      id: string;
+      /** @description Kode sementara DRAFT-xxxx, diberikan saat dibuat */
+      draft_code: string;
+      /** @description Nomor resmi; baru ada setelah POSTED */
+      number?: string;
+      /** Format: date */
+      journal_date: string;
+      description: string;
+      external_reference?: string;
+      status: components['schemas']['ManualJournalStatus'];
+      currency: components['schemas']['Currency'];
+      total_debit: components['schemas']['Decimal4'];
+      total_credit: components['schemas']['Decimal4'];
+    };
+    ManualJournal: {
+      /** Format: uuid */
+      id: string;
+      draft_code: string;
+      number?: string;
+      /** Format: date */
+      journal_date: string;
+      description: string;
+      external_reference?: string;
+      status: components['schemas']['ManualJournalStatus'];
+      currency: components['schemas']['Currency'];
+      /** @description Kurs ke Base Currency; selalu 1 karena Slice 1 hanya menerima Base Currency */
+      exchange_rate: components['schemas']['Decimal6'];
+      lines: components['schemas']['ManualJournalLine'][];
+      total_debit: components['schemas']['Decimal4'];
+      total_credit: components['schemas']['Decimal4'];
+      version: number;
+      /** Format: date-time */
+      created_at: string;
+      created_by: components['schemas']['UserRef'];
+      /** Format: date-time */
+      updated_at: string;
+      updated_by: components['schemas']['UserRef'];
+    };
+    ManualJournalPage: {
+      items: components['schemas']['ManualJournalSummary'][];
+      /** @description Jumlah seluruh Jurnal Umum yang cocok dengan filter, di semua halaman */
+      total: number;
+    };
+    ManualJournalFormOptions: {
+      currency: components['schemas']['Currency'];
+      /** @description Akun leaf yang aktif, urut kode */
+      accounts: components['schemas']['AccountRef'][];
+      /** @description Pusat Biaya yang aktif, urut kode */
+      cost_centers: components['schemas']['CostCenterRef'][];
+    };
+    /**
      * @description Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
      * @example 1250000.5000
      */
@@ -521,6 +688,15 @@ export interface components {
     };
     /** @description `VERSION_CONFLICT`: `version` sudah basi, data telah diubah orang lain */
     VersionConflict: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description `VERSION_CONFLICT`: `version` sudah basi, atau Jurnal Umum bukan DRAFT lagi; keduanya berarti dokumen sudah diubah sejak dibaca. */
+    ManualJournalConflict: {
       headers: {
         [name: string]: unknown;
       };
@@ -584,6 +760,7 @@ export interface components {
     };
   };
   parameters: {
+    ManualJournalId: string;
     FiscalPeriodId: string;
     /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
     Page: number;
@@ -1052,6 +1229,178 @@ export interface operations {
       403: components['responses']['PermissionDenied'];
       404: components['responses']['NotFound'];
       409: components['responses']['FiscalPeriodConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  listManualJournals: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya Jurnal Umum berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['ManualJournalStatus'];
+        /** @description Tanggal jurnal paling awal yang ikut (inklusif) */
+        date_from?: string;
+        /** @description Tanggal jurnal paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
+        date_to?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman Jurnal Umum beserta jumlah seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ManualJournalPage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  createManualJournal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ManualJournalInput'];
+      };
+    };
+    responses: {
+      /** @description Jurnal Umum DRAFT yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ManualJournal'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getManualJournalFormOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan yang dapat dipakai di baris Jurnal Umum */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ManualJournalFormOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  getManualJournal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        manualJournalId: components['parameters']['ManualJournalId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Jurnal Umum yang diminta */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ManualJournal'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  updateManualJournal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        manualJournalId: components['parameters']['ManualJournalId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateManualJournalRequest'];
+      };
+    };
+    responses: {
+      /** @description Jurnal Umum setelah diganti */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ManualJournal'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['ManualJournalConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  deleteManualJournal: {
+    parameters: {
+      query: {
+        /** @description `version` dari Jurnal Umum yang sedang dihapus */
+        version: number;
+      };
+      header?: never;
+      path: {
+        manualJournalId: components['parameters']['ManualJournalId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Jurnal Umum dan barisnya sudah dihapus */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['ManualJournalConflict'];
       422: components['responses']['ValidationFailed'];
     };
   };

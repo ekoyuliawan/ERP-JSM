@@ -1,8 +1,12 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 
 import { server } from './server';
+
+// The first render in each file evaluates AntD and every page while the other files run in
+// parallel, which can pass the 1s default under load; a real failure still fails, only later.
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom lacks these browser APIs; AntD's responsive components and the router call them.
 Object.defineProperty(window, 'matchMedia', {
