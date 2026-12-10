@@ -12,6 +12,47 @@ import (
 	"github.com/google/uuid"
 )
 
+const changeManualJournalStatus = `-- name: ChangeManualJournalStatus :execrows
+UPDATE fin_manual_journals SET
+    status               = $1,
+    submitted_at         = $2,
+    submitted_by_user_id = $3,
+    updated_at           = $4,
+    updated_by_user_id   = $5,
+    version              = version + 1
+WHERE id = $6 AND version = $7 AND status = $8
+`
+
+type ChangeManualJournalStatusParams struct {
+	ToStatus          string
+	SubmittedAt       *time.Time
+	SubmittedByUserID *uuid.UUID
+	Now               time.Time
+	By                uuid.UUID
+	ID                uuid.UUID
+	Version           int32
+	FromStatus        string
+}
+
+// Moves a journal from one status to another; submitted_at/by are set when it is submitted
+// and cleared when it goes back to DRAFT.
+func (q *Queries) ChangeManualJournalStatus(ctx context.Context, arg ChangeManualJournalStatusParams) (int64, error) {
+	result, err := q.db.Exec(ctx, changeManualJournalStatus,
+		arg.ToStatus,
+		arg.SubmittedAt,
+		arg.SubmittedByUserID,
+		arg.Now,
+		arg.By,
+		arg.ID,
+		arg.Version,
+		arg.FromStatus,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const countManualJournals = `-- name: CountManualJournals :one
 SELECT count(*)
 FROM fin_manual_journals j
@@ -67,7 +108,8 @@ func (q *Queries) DeleteManualJournalLines(ctx context.Context, manualJournalID 
 const getManualJournal = `-- name: GetManualJournal :one
 SELECT id, draft_code, number, journal_date, description, external_reference, status,
        currency_code, exchange_rate::text AS exchange_rate, version,
-       created_at, created_by_user_id, updated_at, updated_by_user_id
+       created_at, created_by_user_id, updated_at, updated_by_user_id,
+       submitted_at, submitted_by_user_id
 FROM fin_manual_journals
 WHERE id = $1
 `
@@ -87,6 +129,8 @@ type GetManualJournalRow struct {
 	CreatedByUserID   uuid.UUID
 	UpdatedAt         time.Time
 	UpdatedByUserID   uuid.UUID
+	SubmittedAt       *time.Time
+	SubmittedByUserID *uuid.UUID
 }
 
 func (q *Queries) GetManualJournal(ctx context.Context, id uuid.UUID) (GetManualJournalRow, error) {
@@ -107,6 +151,8 @@ func (q *Queries) GetManualJournal(ctx context.Context, id uuid.UUID) (GetManual
 		&i.CreatedByUserID,
 		&i.UpdatedAt,
 		&i.UpdatedByUserID,
+		&i.SubmittedAt,
+		&i.SubmittedByUserID,
 	)
 	return i, err
 }

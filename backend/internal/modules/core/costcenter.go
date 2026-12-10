@@ -23,6 +23,8 @@ type CostCenterRef struct {
 	ID   uuid.UUID
 	Code string
 	Name string
+	// IsActive is whether a journal line may still name this Cost Center.
+	IsActive bool
 }
 
 type CostCenterFilter struct {

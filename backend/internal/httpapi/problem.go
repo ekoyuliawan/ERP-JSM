@@ -47,6 +47,23 @@ func writeValidationProblem(w http.ResponseWriter, invalid *core.ValidationError
 	writeProblemBody(w, problem)
 }
 
+// writePostingProblem answers a journal the Posting Engine rejected: the code of its first
+// violation, and every violation with its own code next to the field it names.
+func writePostingProblem(w http.ResponseWriter, rejected *finance.PostingRejectedError) {
+	fields := make([]gen.FieldError, 0, len(rejected.Violations))
+	for _, v := range rejected.Violations {
+		code := gen.ErrorCode(v.Code)
+		fields = append(fields, gen.FieldError{Field: v.Field, Message: v.Message, Code: &code})
+	}
+	code := gen.ErrorCodeValidationFailed
+	if len(fields) > 0 {
+		code = *fields[0].Code
+	}
+	problem := newProblem(http.StatusUnprocessableEntity, code)
+	problem.Errors = &fields
+	writeProblemBody(w, problem)
+}
+
 // StrictOptions maps the generated server's decode and handler errors to problem+json.
 // Handler errors are logged but never echoed, so internal details don't leak to clients.
 func StrictOptions() gen.StrictHTTPServerOptions {
@@ -60,7 +77,10 @@ func StrictOptions() gen.StrictHTTPServerOptions {
 
 // writeErrorProblem is the single place where domain errors become HTTP statuses.
 func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
-	var invalid *core.ValidationError
+	var (
+		invalid  *core.ValidationError
+		rejected *finance.PostingRejectedError
+	)
 	switch {
 	case errors.Is(err, core.ErrUnauthenticated):
 		WriteProblem(w, http.StatusUnauthorized, gen.ErrorCodeUnauthenticated, "")
@@ -88,6 +108,8 @@ func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
 		WriteProblem(w, http.StatusConflict, gen.ErrorCodeFiscalPeriodOutOfOrder, finance.ErrReopenOutOfOrder.Error())
 	case errors.As(err, &invalid):
 		writeValidationProblem(w, invalid)
+	case errors.As(err, &rejected):
+		writePostingProblem(w, rejected)
 	default:
 		slog.ErrorContext(r.Context(), "api handler failed", "path", r.URL.Path, "error", err)
 		WriteProblem(w, http.StatusInternalServerError, gen.ErrorCodeInternalError, "")

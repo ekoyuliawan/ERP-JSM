@@ -240,16 +240,17 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) (uuid.UU
 }
 
 const listActiveCostCenterRefs = `-- name: ListActiveCostCenterRefs :many
-SELECT id, code, name
+SELECT id, code, name, is_active
 FROM core_cost_centers
 WHERE is_active
 ORDER BY lower(code)
 `
 
 type ListActiveCostCenterRefsRow struct {
-	ID   uuid.UUID
-	Code string
-	Name string
+	ID       uuid.UUID
+	Code     string
+	Name     string
+	IsActive bool
 }
 
 func (q *Queries) ListActiveCostCenterRefs(ctx context.Context) ([]ListActiveCostCenterRefsRow, error) {
@@ -261,7 +262,12 @@ func (q *Queries) ListActiveCostCenterRefs(ctx context.Context) ([]ListActiveCos
 	var items []ListActiveCostCenterRefsRow
 	for rows.Next() {
 		var i ListActiveCostCenterRefsRow
-		if err := rows.Scan(&i.ID, &i.Code, &i.Name); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.IsActive,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -273,15 +279,16 @@ func (q *Queries) ListActiveCostCenterRefs(ctx context.Context) ([]ListActiveCos
 }
 
 const listCostCenterRefs = `-- name: ListCostCenterRefs :many
-SELECT id, code, name
+SELECT id, code, name, is_active
 FROM core_cost_centers
 WHERE id = ANY($1::uuid[])
 `
 
 type ListCostCenterRefsRow struct {
-	ID   uuid.UUID
-	Code string
-	Name string
+	ID       uuid.UUID
+	Code     string
+	Name     string
+	IsActive bool
 }
 
 func (q *Queries) ListCostCenterRefs(ctx context.Context, ids []uuid.UUID) ([]ListCostCenterRefsRow, error) {
@@ -293,7 +300,12 @@ func (q *Queries) ListCostCenterRefs(ctx context.Context, ids []uuid.UUID) ([]Li
 	var items []ListCostCenterRefsRow
 	for rows.Next() {
 		var i ListCostCenterRefsRow
-		if err := rows.Scan(&i.ID, &i.Code, &i.Name); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.IsActive,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

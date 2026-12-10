@@ -44,9 +44,13 @@ async function fetchManualJournal(id: string): Promise<ManualJournal> {
   throw failureOf(response, error, 'Jurnal Umum');
 }
 
+function detailKey(id: string) {
+  return [...manualJournalsQueryKey, 'detail', id] as const;
+}
+
 export function useManualJournal(id: string) {
   return useQuery({
-    queryKey: [...manualJournalsQueryKey, 'detail', id],
+    queryKey: detailKey(id),
     queryFn: () => fetchManualJournal(id),
     retry: false,
   });
@@ -76,9 +80,13 @@ async function createManualJournal(body: ManualJournalInput): Promise<ManualJour
   throw failureOf(response, error, 'simpan Jurnal Umum');
 }
 
-export interface ManualJournalUpdate {
+/** One journal as of the version the User last saw; a change to it carries that version. */
+export interface ManualJournalVersion {
   id: string;
   version: number;
+}
+
+export interface ManualJournalUpdate extends ManualJournalVersion {
   body: ManualJournalInput;
 }
 
@@ -97,18 +105,35 @@ async function updateManualJournal({
   throw failureOf(response, error, 'simpan Jurnal Umum');
 }
 
-interface ManualJournalDeletion {
-  id: string;
-  version: number;
-}
-
-async function deleteManualJournal({ id, version }: ManualJournalDeletion): Promise<void> {
+async function deleteManualJournal({ id, version }: ManualJournalVersion): Promise<void> {
   const { error, response } = await api.DELETE('/api/v1/manual-journals/{manualJournalId}', {
     params: { path: { manualJournalId: id }, query: { version } },
   });
   if (response.status !== 204) {
     throw failureOf(response, error, 'hapus Jurnal Umum');
   }
+}
+
+async function submitManualJournal({ id, version }: ManualJournalVersion) {
+  const { data, error, response } = await api.POST(
+    '/api/v1/manual-journals/{manualJournalId}/submit',
+    { params: { path: { manualJournalId: id } }, body: { version } },
+  );
+  if (data !== undefined) {
+    return data;
+  }
+  throw failureOf(response, error, 'ajukan Jurnal Umum');
+}
+
+async function returnManualJournalToDraft({ id, version }: ManualJournalVersion) {
+  const { data, error, response } = await api.POST(
+    '/api/v1/manual-journals/{manualJournalId}/return-to-draft',
+    { params: { path: { manualJournalId: id } }, body: { version } },
+  );
+  if (data !== undefined) {
+    return data;
+  }
+  throw failureOf(response, error, 'kembalikan Jurnal Umum ke Draf');
 }
 
 // Every change can move a journal between pages and filters, so lists and details reload.
@@ -131,6 +156,32 @@ export function useUpdateManualJournal() {
   return useManualJournalMutation(updateManualJournal);
 }
 
+// A status change answers with the journal as it now is, so its detail is updated in place
+// rather than reloaded; reloading first would show a page that no longer fits the journal
+// (such as its edit form) before the caller moves on. A failed change reloads everything, so a
+// version conflict shows the newer data.
+function useManualJournalTransition(fn: (at: ManualJournalVersion) => Promise<ManualJournal>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (journal) => {
+      queryClient.setQueryData(detailKey(journal.id), journal);
+      void queryClient.invalidateQueries({ queryKey: [...manualJournalsQueryKey, 'list'] });
+    },
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: manualJournalsQueryKey });
+    },
+  });
+}
+
+export function useSubmitManualJournal() {
+  return useManualJournalTransition(submitManualJournal);
+}
+
+export function useReturnManualJournalToDraft() {
+  return useManualJournalTransition(returnManualJournalToDraft);
+}
+
 // After a delete the journal is gone: its detail is dropped rather than reloaded (which would
 // only answer 404 while the page navigates away), and the lists reload. A failed delete
 // reloads everything, so a version conflict shows the newer data.
@@ -139,7 +190,7 @@ export function useDeleteManualJournal() {
   return useMutation({
     mutationFn: deleteManualJournal,
     onSuccess: (_, { id }) => {
-      queryClient.removeQueries({ queryKey: [...manualJournalsQueryKey, 'detail', id] });
+      queryClient.removeQueries({ queryKey: detailKey(id) });
       void queryClient.invalidateQueries({ queryKey: [...manualJournalsQueryKey, 'list'] });
     },
     onError: () => {

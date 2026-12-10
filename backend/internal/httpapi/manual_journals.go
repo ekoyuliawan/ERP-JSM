@@ -112,6 +112,36 @@ func (s *Server) DeleteManualJournal(ctx context.Context, request gen.DeleteManu
 	return gen.DeleteManualJournal204Response{}, nil
 }
 
+func (s *Server) SubmitManualJournal(ctx context.Context, request gen.SubmitManualJournalRequestObject) (gen.SubmitManualJournalResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	submitted, err := s.finance.SubmitManualJournal(ctx, user.ID, request.ManualJournalId, request.Body.Version)
+	if err != nil {
+		return nil, err
+	}
+	return gen.SubmitManualJournal200JSONResponse(toManualJournal(submitted)), nil
+}
+
+func (s *Server) ReturnManualJournalToDraft(ctx context.Context, request gen.ReturnManualJournalToDraftRequestObject) (gen.ReturnManualJournalToDraftResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	returned, err := s.finance.ReturnManualJournalToDraft(ctx, user.ID, request.ManualJournalId, request.Body.Version)
+	if err != nil {
+		return nil, err
+	}
+	return gen.ReturnManualJournalToDraft200JSONResponse(toManualJournal(returned)), nil
+}
+
 func draftOf(date openapi_types.Date, description string, reference *string, lines []gen.ManualJournalLineInput) finance.ManualJournalDraft {
 	draft := finance.ManualJournalDraft{
 		JournalDate:       date.Time,
@@ -146,7 +176,7 @@ func toManualJournal(j finance.ManualJournal) gen.ManualJournal {
 		}
 		lines = append(lines, line)
 	}
-	return gen.ManualJournal{
+	journal := gen.ManualJournal{
 		Id:                j.ID,
 		DraftCode:         j.DraftCode,
 		Number:            j.Number,
@@ -164,7 +194,12 @@ func toManualJournal(j finance.ManualJournal) gen.ManualJournal {
 		CreatedBy:         *toUserRef(j.CreatedBy),
 		UpdatedAt:         j.UpdatedAt,
 		UpdatedBy:         *toUserRef(j.UpdatedBy),
+		SubmittedAt:       j.SubmittedAt,
 	}
+	if j.SubmittedBy != nil {
+		journal.SubmittedBy = toUserRef(*j.SubmittedBy)
+	}
+	return journal
 }
 
 func toCurrency(c finance.Currency) gen.Currency {

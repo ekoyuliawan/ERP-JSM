@@ -47,6 +47,13 @@ type Service interface {
 	UpdateManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, draft ManualJournalDraft, version int) (ManualJournal, error)
 	// DeleteManualJournal deletes a DRAFT and its lines, provided version is still current.
 	DeleteManualJournal(ctx context.Context, id uuid.UUID, version int) error
+	// SubmitManualJournal moves a DRAFT to SUBMITTED once it passes every Posting Engine
+	// rule, writing nothing to the ledger. A journal breaking any rule stays a DRAFT and
+	// the error is a *PostingRejectedError naming every violation.
+	SubmitManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (ManualJournal, error)
+	// ReturnManualJournalToDraft sends a SUBMITTED journal back to DRAFT, withdrawn by its
+	// submitter or rejected by its reviewer.
+	ReturnManualJournalToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (ManualJournal, error)
 }
 
 // AccountType decides an Account's normal balance. A child always has its parent's type.
@@ -220,6 +227,9 @@ type ManualJournal struct {
 	CreatedBy         core.UserRef
 	UpdatedAt         time.Time
 	UpdatedBy         core.UserRef
+	// SubmittedAt and SubmittedBy are set from submit until the journal returns to DRAFT.
+	SubmittedAt *time.Time
+	SubmittedBy *core.UserRef
 }
 
 type ManualJournalLine struct {

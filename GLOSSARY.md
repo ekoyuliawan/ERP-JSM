@@ -12,6 +12,7 @@ Nama kanonik (judul tiap entri) dipakai di seluruh kode, termasuk kode React. Te
   - `POSTED`: Disahkan pada dokumen akuntansi/stok (`Goods Receipt`, `AP Bill`, `Delivery Order`, `Sales Invoice`, `Payment`, `Internal Goods Issue`, `Manual Journal`), mendapat nomor resmi, dan membentuk mutasi stok/jurnal atomik.
   - `VOIDED`: Dibatalkan setelah `APPROVED`/`POSTED` (otomatis membentuk jurnal/stok pembalik tanpa menghapus baris data).
   - _Label UI_: Draf (`DRAFT`), Diajukan (`SUBMITTED`), Disetujui (`APPROVED`), Diposting (`POSTED`), Dibatalkan (`VOIDED`).
+  - _Label UI_ aksi: Ajukan (`DRAFT → SUBMITTED`), Kembalikan ke Draf (`SUBMITTED → DRAFT`, ditarik pengaju atau ditolak pemeriksa).
 
 ## Deployment
 - **Instance:** Satu deployment ERP khusus untuk satu klien B2B (satu aplikasi + satu database), dimiliki tepat satu **Company Settings**. _Hindari_: Tenant.
