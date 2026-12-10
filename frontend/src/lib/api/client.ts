@@ -7,6 +7,8 @@ export type Me = components['schemas']['Me'];
 export type LoginRequest = components['schemas']['LoginRequest'];
 export type Permission = components['schemas']['Permission'];
 export type CompanySettings = components['schemas']['CompanySettings'];
+export type UpdateCompanySettingsRequest = components['schemas']['UpdateCompanySettingsRequest'];
+export type FieldError = components['schemas']['FieldError'];
 
 const loginPath = '/api/v1/auth/login';
 

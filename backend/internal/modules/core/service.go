@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"math"
 	"net/mail"
 	"regexp"
 	"strings"
@@ -116,18 +117,9 @@ func normalizeProvisionInput(in ProvisionInput) ProvisionInput {
 }
 
 func validateProvisionInput(in ProvisionInput) error {
-	var fields []FieldError
+	fields := companyIdentityErrors(in.LegalName, in.NPWP, in.NITKU)
 	add := func(field, message string) {
 		fields = append(fields, FieldError{Field: field, Message: message})
-	}
-	if in.LegalName == "" {
-		add("legal_name", "wajib diisi")
-	}
-	if !npwpPattern.MatchString(in.NPWP) {
-		add("npwp", "harus 16 digit angka")
-	}
-	if in.NITKU != "" && !nitkuPattern.MatchString(in.NITKU) {
-		add("nitku", "harus 22 digit angka")
 	}
 	if !isISOCurrency(in.BaseCurrencyCode) {
 		add("base_currency_code", "harus kode mata uang ISO 4217, misal IDR")
@@ -291,7 +283,82 @@ func effectivePermissions(ctx context.Context, q *store.Queries, userID uuid.UUI
 }
 
 func (s *service) CompanySettings(ctx context.Context) (CompanySettings, error) {
-	row, err := s.q.GetCompanySettings(ctx)
+	return readCompanySettings(ctx, s.q)
+}
+
+func (s *service) UpdateCompanySettings(ctx context.Context, by uuid.UUID, change CompanySettingsChange) (CompanySettings, error) {
+	change = normalizeCompanySettingsChange(change)
+	if err := validateCompanySettingsChange(change); err != nil {
+		return CompanySettings{}, err
+	}
+	// No stored version lies outside int32, so such a version can only be stale.
+	if change.Version < 1 || change.Version > math.MaxInt32 {
+		return CompanySettings{}, ErrCompanySettingsVersionConflict
+	}
+	var nitku *string
+	if change.NITKU != "" {
+		nitku = &change.NITKU
+	}
+	var settings CompanySettings
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		updated, err := q.UpdateCompanySettings(ctx, store.UpdateCompanySettingsParams{
+			LegalName:       change.LegalName,
+			Npwp:            change.NPWP,
+			Nitku:           nitku,
+			Address:         change.Address,
+			UpdatedAt:       s.now(),
+			UpdatedByUserID: &by,
+			Version:         int32(change.Version),
+		})
+		if err != nil {
+			return fmt.Errorf("update company settings: %w", err)
+		}
+		if updated == 0 {
+			return ErrCompanySettingsVersionConflict
+		}
+		settings, err = readCompanySettings(ctx, q)
+		return err
+	})
+	if err != nil {
+		return CompanySettings{}, err
+	}
+	return settings, nil
+}
+
+func normalizeCompanySettingsChange(change CompanySettingsChange) CompanySettingsChange {
+	change.LegalName = strings.TrimSpace(change.LegalName)
+	change.NPWP = strings.TrimSpace(change.NPWP)
+	change.NITKU = strings.TrimSpace(change.NITKU)
+	change.Address = strings.TrimSpace(change.Address)
+	return change
+}
+
+func validateCompanySettingsChange(change CompanySettingsChange) error {
+	if fields := companyIdentityErrors(change.LegalName, change.NPWP, change.NITKU); len(fields) > 0 {
+		return &ValidationError{Fields: fields}
+	}
+	return nil
+}
+
+// companyIdentityErrors holds the rules Provisioning and later changes share, so the two
+// can never disagree on what a valid company identity is.
+func companyIdentityErrors(legalName, npwp, nitku string) []FieldError {
+	var fields []FieldError
+	if legalName == "" {
+		fields = append(fields, FieldError{Field: "legal_name", Message: "wajib diisi"})
+	}
+	if !npwpPattern.MatchString(npwp) {
+		fields = append(fields, FieldError{Field: "npwp", Message: "harus 16 digit angka"})
+	}
+	if nitku != "" && !nitkuPattern.MatchString(nitku) {
+		fields = append(fields, FieldError{Field: "nitku", Message: "harus 22 digit angka"})
+	}
+	return fields
+}
+
+func readCompanySettings(ctx context.Context, q *store.Queries) (CompanySettings, error) {
+	row, err := q.GetCompanySettings(ctx)
 	if err != nil {
 		return CompanySettings{}, fmt.Errorf("read company settings: %w", err)
 	}

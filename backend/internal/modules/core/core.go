@@ -23,6 +23,20 @@ type Service interface {
 	// DeactivateUser blocks a User from logging in and ends every Session they hold, at once.
 	DeactivateUser(ctx context.Context, userID uuid.UUID) error
 	CompanySettings(ctx context.Context) (CompanySettings, error)
+	// UpdateCompanySettings applies change on behalf of the User by, provided change.Version
+	// is still the current version; otherwise it fails with ErrCompanySettingsVersionConflict.
+	UpdateCompanySettings(ctx context.Context, by uuid.UUID, change CompanySettingsChange) (CompanySettings, error)
+}
+
+// CompanySettingsChange is what a User may change. Base Currency is absent on purpose: it is
+// fixed at Provisioning. An empty NITKU means the company has none.
+type CompanySettingsChange struct {
+	LegalName string
+	NPWP      string
+	NITKU     string
+	Address   string
+	// Version is the version the User saw before editing.
+	Version int
 }
 
 // Permission is a code from the fixed catalog the application defines (ADR 0002); the
@@ -84,6 +98,9 @@ var (
 	ErrInvalidCredentials = errors.New("email atau password salah")
 	ErrUnauthenticated    = errors.New("session tidak valid")
 	ErrUserNotFound       = errors.New("user tidak ditemukan")
+	// ErrCompanySettingsVersionConflict means someone else saved Company Settings after
+	// the version the change was based on.
+	ErrCompanySettingsVersionConflict = errors.New("company settings sudah diubah orang lain")
 )
 
 type FieldError struct {

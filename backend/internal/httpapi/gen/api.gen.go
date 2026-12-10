@@ -24,19 +24,22 @@ import (
 
 // Defines values for ErrorCode.
 const (
-	ErrorCodeInternalError      ErrorCode = "INTERNAL_ERROR"
-	ErrorCodeInvalidCredentials ErrorCode = "INVALID_CREDENTIALS"
-	ErrorCodeInvalidRequest     ErrorCode = "INVALID_REQUEST"
-	ErrorCodeNotFound           ErrorCode = "NOT_FOUND"
-	ErrorCodeOriginRejected     ErrorCode = "ORIGIN_REJECTED"
-	ErrorCodePermissionDenied   ErrorCode = "PERMISSION_DENIED"
-	ErrorCodeUnauthenticated    ErrorCode = "UNAUTHENTICATED"
-	ErrorCodeValidationFailed   ErrorCode = "VALIDATION_FAILED"
+	ErrorCodeCompanySettingsVersionConflict ErrorCode = "COMPANY_SETTINGS_VERSION_CONFLICT"
+	ErrorCodeInternalError                  ErrorCode = "INTERNAL_ERROR"
+	ErrorCodeInvalidCredentials             ErrorCode = "INVALID_CREDENTIALS"
+	ErrorCodeInvalidRequest                 ErrorCode = "INVALID_REQUEST"
+	ErrorCodeNotFound                       ErrorCode = "NOT_FOUND"
+	ErrorCodeOriginRejected                 ErrorCode = "ORIGIN_REJECTED"
+	ErrorCodePermissionDenied               ErrorCode = "PERMISSION_DENIED"
+	ErrorCodeUnauthenticated                ErrorCode = "UNAUTHENTICATED"
+	ErrorCodeValidationFailed               ErrorCode = "VALIDATION_FAILED"
 )
 
 // Valid indicates whether the value is a known member of the ErrorCode enum.
 func (e ErrorCode) Valid() bool {
 	switch e {
+	case ErrorCodeCompanySettingsVersionConflict:
+		return true
 	case ErrorCodeInternalError:
 		return true
 	case ErrorCodeInvalidCredentials:
@@ -175,11 +178,29 @@ type Problem struct {
 	Type     string        `json:"type"`
 }
 
+// UpdateCompanySettingsRequest Base Currency sengaja tidak ada di sini: ia ditetapkan saat Provisioning dan tidak dapat diubah lewat aplikasi. Field yang tidak dikenal diabaikan.
+type UpdateCompanySettingsRequest struct {
+	Address   string `json:"address"`
+	LegalName string `json:"legal_name"`
+
+	// Nitku NITKU 22 digit; kosong atau tidak dikirim berarti tidak diisi
+	Nitku *string `json:"nitku,omitempty"`
+
+	// Npwp NPWP badan, 16 digit
+	Npwp string `json:"npwp"`
+
+	// Version `version` dari Company Settings yang sedang diubah
+	Version int `json:"version"`
+}
+
 // UserRef defines model for UserRef.
 type UserRef struct {
 	Email string             `json:"email"`
 	Id    openapi_types.UUID `json:"id"`
 }
+
+// InvalidRequest Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
+type InvalidRequest = Problem
 
 // PermissionDenied Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
 type PermissionDenied = Problem
@@ -187,8 +208,14 @@ type PermissionDenied = Problem
 // Unauthenticated Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
 type Unauthenticated = Problem
 
+// ValidationFailed Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
+type ValidationFailed = Problem
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
+
+// UpdateCompanySettingsJSONRequestBody defines body for UpdateCompanySettings for application/json ContentType.
+type UpdateCompanySettingsJSONRequestBody = UpdateCompanySettingsRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -201,6 +228,9 @@ type ServerInterface interface {
 	// GetCompanySettings Identitas PT pemilik Instance
 	// (GET /api/v1/company-settings)
 	GetCompanySettings(w http.ResponseWriter, r *http.Request)
+	// UpdateCompanySettings Mengubah identitas PT, dengan optimistic locking
+	// (PUT /api/v1/company-settings)
+	UpdateCompanySettings(w http.ResponseWriter, r *http.Request)
 	// GetMe Identitas User pemilik Session saat ini
 	// (GET /api/v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
@@ -227,6 +257,12 @@ func (_ Unimplemented) Logout(w http.ResponseWriter, r *http.Request) {
 // GetCompanySettings Identitas PT pemilik Instance
 // (GET /api/v1/company-settings)
 func (_ Unimplemented) GetCompanySettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateCompanySettings Mengubah identitas PT, dengan optimistic locking
+// (PUT /api/v1/company-settings)
+func (_ Unimplemented) UpdateCompanySettings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -284,6 +320,20 @@ func (siw *ServerInterfaceWrapper) GetCompanySettings(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetCompanySettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateCompanySettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateCompanySettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateCompanySettings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -450,15 +500,22 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/company-settings", wrapper.GetCompanySettings)
 	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/company-settings", wrapper.UpdateCompanySettings)
+	})
 
 	return r
 }
+
+type InvalidRequestApplicationProblemPlusJSONResponse Problem
 
 type PermissionDeniedApplicationProblemPlusJSONResponse Problem
 
 type ProblemApplicationProblemPlusJSONResponse Problem
 
 type UnauthenticatedApplicationProblemPlusJSONResponse Problem
+
+type ValidationFailedApplicationProblemPlusJSONResponse Problem
 
 type LoginRequestObject struct {
 	Body *LoginJSONRequestBody
@@ -606,6 +663,106 @@ func (response GetCompanySettings403ApplicationProblemPlusJSONResponse) VisitGet
 	return err
 }
 
+type UpdateCompanySettingsRequestObject struct {
+	Body *UpdateCompanySettingsJSONRequestBody
+}
+
+type UpdateCompanySettingsResponseObject interface {
+	VisitUpdateCompanySettingsResponse(w http.ResponseWriter) error
+}
+
+type UpdateCompanySettings200JSONResponse CompanySettings
+
+func (response UpdateCompanySettings200JSONResponse) VisitUpdateCompanySettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCompanySettings400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCompanySettings400ApplicationProblemPlusJSONResponse) VisitUpdateCompanySettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCompanySettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCompanySettings401ApplicationProblemPlusJSONResponse) VisitUpdateCompanySettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCompanySettings403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCompanySettings403ApplicationProblemPlusJSONResponse) VisitUpdateCompanySettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCompanySettings409ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateCompanySettings409ApplicationProblemPlusJSONResponse) VisitUpdateCompanySettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCompanySettings422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCompanySettings422ApplicationProblemPlusJSONResponse) VisitUpdateCompanySettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMeRequestObject struct {
 }
 
@@ -689,6 +846,9 @@ type StrictServerInterface interface {
 	// GetCompanySettings Identitas PT pemilik Instance
 	// (GET /api/v1/company-settings)
 	GetCompanySettings(ctx context.Context, request GetCompanySettingsRequestObject) (GetCompanySettingsResponseObject, error)
+	// UpdateCompanySettings Mengubah identitas PT, dengan optimistic locking
+	// (PUT /api/v1/company-settings)
+	UpdateCompanySettings(ctx context.Context, request UpdateCompanySettingsRequestObject) (UpdateCompanySettingsResponseObject, error)
 	// GetMe Identitas User pemilik Session saat ini
 	// (GET /api/v1/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
@@ -818,6 +978,37 @@ func (sh *strictHandler) GetCompanySettings(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// UpdateCompanySettings operation middleware
+func (sh *strictHandler) UpdateCompanySettings(w http.ResponseWriter, r *http.Request) {
+	var request UpdateCompanySettingsRequestObject
+
+	var body UpdateCompanySettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateCompanySettings(ctx, request.(UpdateCompanySettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateCompanySettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateCompanySettingsResponseObject); ok {
+		if err := validResponse.VisitUpdateCompanySettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetMe operation middleware
 func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 	var request GetMeRequestObject
@@ -871,43 +1062,48 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"hrywWPx/AA==",
+	"xFn/cts28n8VDL79I54vJcuO606Vuem4spyqjWWfZOfm5twzl8RK2pAEWQB04uvoee497sluAFASJdJ2",
+	"nEl8/2gogAD2xwf72V3+yeM8K3KJ0mje/5Mr1EUuNbo/I3kHKYkJ/lGiNnYkzqVB6R6hKFKKwVAu9wuV",
+	"Rylm//9B59LO6XiBGdin7xTOeJ//3/7mmH0/q/cv/Sq+XC4DLlDHigq7He/zcDR+f/JudHo7Gf71eji9",
+	"CvssysU9AwMlK0BBhgYVMyQgYQIKMExQBDHwZcAvUWWkNeXyFCWheFHBL4eT89F0OroY354Ox6Phadhn",
+	"13ota4YZpZQQ2wjJ7kHOmSB9DwpMAtLpUB3xgqIPlcoVE5BCxma5ysCwydmA/Xj0/Q9WomsJpVmgNFaA",
+	"Fzbq9fjk+uqX4fhqNDi5cib11gQBbIo1Kzq8Wmnf2wcnzhlQ+sLiOuieXFkMnJ2M3jmBSRalYQaVRSkz",
+	"aKCgSgsn9BumSMYEUt4DK1CxGWEqmCAWonWMDrk9qTreSjfIswLk/RSNITl3QyAEWSEgvVR5gcqQvcgz",
+	"SDUGvKgNuVcVavdo7gvkfa6NIjm3xotA421cKoUyvr+Nc4H2tW0lT8npkIBkGsCwS5XfkXUEWTCDrHQr",
+	"UElYrK9oGcGCpfgRDIMipQQ08aApQIpzSG8lZNgqnySTlE2RxqOr367Z4SETNCfzpoaRiFJgEaZlxgRR",
+	"+5my+Fi07Hn5t0sWgQAZsINjv3Pb6rIQ9lbcgoOXvz68z+1gx1CGj62J7p8Cmw0gE5zZRXeoNOWyKekl",
+	"SpACWF4YykgbilmaxwnJ+Rv2ET5QxAQlpChjCWYRpOT9lqGcW69sBCRpcI7KwU3hHyUpe33+UXdKZa1g",
+	"jaJWzGyE3bLP7+uT8ugDxsZqdYoxZZAetTiAUiBW2svtgn9SgjRkQLNX4+vz4WQ0eHXYC4729pjGCOZA",
+	"zBuYCdR2y2AbiKEsswhVGDCYw5pAKCpTF3pZnuKC/Qp3MHUysFdxLkjOO9pY4yqhu5lg//n3Iex1b6xe",
+	"+AmyIrXKHBx+3+v1el37ywNegDGorAb/7Px0cyP+PAgOjpevbm66/s/Rcu+n7xqoCPinzjzvVIPCW6Vb",
+	"Wac+26GsyJUDWwFmwft8TmZRRt04z/b1Ii90YTfcr7Zwzqy2OW4a+bdSaW9eBZpyVsAHSLYMfPxcAz/D",
+	"cr3ujwfHx8c/PGC1o5rVjl/eao4WB60x8LdcIHPRmWkDEaUrKncxPkNNssvOlKMdYakfDViQJXYdSWIJ",
+	"sgI1SHY9euNHI1AlE2Qgi2Bh341QaciAzciUyu+fYVbKuEwTRxaBX5jal7Zjrou2lbFlmdk7vJNW8YA3",
+	"uIoHfHxxdXt2cT22z6Px1XAyPnl3O5xMLiY84Dtc7F7xmw4mw1M7fvJuygPeSIR4wC8mo7ej8e1k+Otw",
+	"4NcOLs4vT8Z/v50Or65G47fT2/fDiVszuBifvRsNrvjvbd62+nTuQNlopK1iay/t5Kw1/zVSgtrcODdn",
+	"eSm3xkbSQhFSN1Cf2M2EgsbpA4XCzkOq67ONxLQ2d6FoTnKCNiJuz+zw/HsfUwe5nKUUG/77MuBnNlfw",
+	"cj4vC3BJRkvQ9YizCYjyhvTIq+UrActIQ8pCywRht43fMtQa5m0UvsMsXorNgjaG+AUhNYtnqifAgCWm",
+	"p/jVbz41YEptD9P+6VmrdnSqtgg2Mjys1XR93Oqe5onlTAl3QClEKTZvwTLg73KHmHVx9gzDYAaUtuZW",
+	"BWj9MVfiaa/5PWor2hQ8x68mGYmt1KosSbShrlhfMt2WJK0mGc4wMTQL2ByiUs5BMo1pqcoFm+QpMlem",
+	"ucqNB5wMZk/CYbM3X67lAqXgvmE6J/nafjWB20xY27fJQGAgzef1atKl5SsiEjgjSZosk6wSbvbq5HTC",
+	"er3e4V5g6aWq9cKbstd7HSvUealidP+w6wchtuf5oXCbUWIfnW51FZ66CsFq1xj3GeBnhvONPjvRb+J3",
+	"f3D+ujplu4TeNtrE9zgq5l7VuOxV+FBVGO4xgQ4ioU1sw4rtu3wXvKtS6TGYbPIJVziah+DupGuB8MSX",
+	"iZsaMWALsEVjKU2ZsJbis/u5CK7RSAPBASepDci4vSTbRMzdKiLghkzavsoPWA1nUKbGnhblpelHKcik",
+	"ebl3bpGbXW0fbCKu80LbTfLgaCBqHUC3Df0zaGSDqqJh2gLgA9SKSkFMk6Q+I/v8WdXwI2Vwlznr13lW",
+	"UIISUiYIIrBX2N+8z6/jv04ZneQ6X1Vfa8FcIRmhAmVoPfpNKusHC96wmgmZAEWscitb+dVbUqPwkfBr",
+	"1LgrUVqxVZXoL8p2D9NKU8Slu8KzvK2MkUZBwkwp53NIGUgDClgEcWLrlre5Q/BsVcdMEGKzJpGDgOkC",
+	"486MlDZ7XWt+goJZJV0grXoP676nQXsFNJiSFVXHAhKNus/CT52ijFKKw8A+b+XYYeDxF37qrBTubHiz",
+	"oqQqzvDh5LLz6/ScnVyOak6zdeZBt2dtm9uTC+J9/rrb6772defCOWQfCtq/O9i3p++nNsGyo0XuA8Ra",
+	"q5HgfZ9/ce8C1ObnXNw/0mZ8XntxK7dbbjvaqBLdQK1Vf9jrfbWzz7Gtq+kksld+AZrSNyzO84Rw3X61",
+	"EVBF5PrXAV8gCPTsNUXTGbh3m8gbbO8R/mJMcSHTe4uAKWQ4JYN/mRpFsXFDGJcKQxt5C5WLMnHxZtsw",
+	"QU3J3dtilTrqHfxPPmTUiuMwYOTKw6TibHdld4J+BmVRSrZKrpmGFBY30jeByywDdb92SpWc+G0EbFYF",
+	"tr23csuOx1zi5S9cBall0IB/XppH8W/nG0hs6eJtUBJDVBomNuIIWkBR6i8GjQ/zpYAFS1BAWn4EpeFL",
+	"cdHm5rV6+7uV/7YzzlF67VaiuVSAJLlUAdWdqyV2IlvT9lXm3NG1xv4cW+z/Fs3uN4BvGBV2j2oBe4OC",
+	"VwbgX2xgu+710+sanZVtz4wEVk3jyytWeCpio1U+a33Swiq8/0BxY4vMssUfrenlN+KHR1PZF+aLL0IG",
+	"GkzXTUrv597Tft7p7r08rOzCH1+UQJ7skIZ9tkmFfSCMQFPABBhgdTOzXNlgmQK5FsXR4eHTJmh0TRsx",
+	"z30+YlS7YsGKkZrfop5z2aqOQT02ZvhYNDxH/uJpkfu2Xy81fNL4dRhlE7fcMavItcsvj7LKwrUY//WY",
+	"3are6je0XXVCi/1OVl0pmxKseqVM4wLc9f6+9/olhYhQfYAUJHvluwksT/ZWH+vXwvlEzdhX5TyBcsdp",
+	"vpvLEnRK1Btvwn37kZjozW4tadhy+d8BAA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

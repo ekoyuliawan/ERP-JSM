@@ -31,6 +31,27 @@ func WriteProblem(w http.ResponseWriter, status int, code gen.ErrorCode, detail 
 	}
 }
 
+// writeValidationProblem names every invalid field by its request field name, so the
+// client can show each message next to the input it belongs to.
+func writeValidationProblem(w http.ResponseWriter, invalid *core.ValidationError) {
+	fields := make([]gen.FieldError, 0, len(invalid.Fields))
+	for _, f := range invalid.Fields {
+		fields = append(fields, gen.FieldError{Field: f.Field, Message: f.Message})
+	}
+	w.Header().Set("Content-Type", problemContentType)
+	w.WriteHeader(http.StatusUnprocessableEntity)
+	err := json.NewEncoder(w).Encode(gen.Problem{
+		Type:   "about:blank",
+		Title:  http.StatusText(http.StatusUnprocessableEntity),
+		Status: http.StatusUnprocessableEntity,
+		Code:   gen.ErrorCodeValidationFailed,
+		Errors: &fields,
+	})
+	if err != nil {
+		slog.Error("write problem response", "error", err)
+	}
+}
+
 // StrictOptions maps the generated server's decode and handler errors to problem+json.
 // Handler errors are logged but never echoed, so internal details don't leak to clients.
 func StrictOptions() gen.StrictHTTPServerOptions {
@@ -44,6 +65,7 @@ func StrictOptions() gen.StrictHTTPServerOptions {
 
 // writeErrorProblem is the single place where domain errors become HTTP statuses.
 func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
+	var invalid *core.ValidationError
 	switch {
 	case errors.Is(err, core.ErrUnauthenticated):
 		WriteProblem(w, http.StatusUnauthorized, gen.ErrorCodeUnauthenticated, "")
@@ -51,6 +73,10 @@ func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
 		WriteProblem(w, http.StatusUnauthorized, gen.ErrorCodeInvalidCredentials, core.ErrInvalidCredentials.Error())
 	case errors.Is(err, errPermissionDenied):
 		WriteProblem(w, http.StatusForbidden, gen.ErrorCodePermissionDenied, "")
+	case errors.Is(err, core.ErrCompanySettingsVersionConflict):
+		WriteProblem(w, http.StatusConflict, gen.ErrorCodeCompanySettingsVersionConflict, core.ErrCompanySettingsVersionConflict.Error())
+	case errors.As(err, &invalid):
+		writeValidationProblem(w, invalid)
 	default:
 		slog.ErrorContext(r.Context(), "api handler failed", "path", r.URL.Path, "error", err)
 		WriteProblem(w, http.StatusInternalServerError, gen.ErrorCodeInternalError, "")

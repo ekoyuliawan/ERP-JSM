@@ -16,5 +16,5 @@
     "noFallthroughCasesInSwitch": true,
     "strict": true
   },
-  "include": ["vite.config.ts", "guardrails/*.test.ts"]
+  "include": ["vite.config.ts", "playwright.config.ts", "guardrails/*.test.ts", "e2e/**/*.ts"]
 }

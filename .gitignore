@@ -1,3 +1,6 @@
 # Production SPA build copied into the Go embed directory (kept empty in git).
 backend/internal/platform/web/dist/*
 !backend/internal/platform/web/dist/.gitkeep
+# Playwright output.
+frontend/playwright-report/
+frontend/test-results/

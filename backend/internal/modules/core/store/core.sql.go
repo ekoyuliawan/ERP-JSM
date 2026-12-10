@@ -310,3 +310,42 @@ func (q *Queries) TouchSession(ctx context.Context, arg TouchSessionParams) (Tou
 	err := row.Scan(&i.ID, &i.Email)
 	return i, err
 }
+
+const updateCompanySettings = `-- name: UpdateCompanySettings :execrows
+UPDATE core_company_settings SET
+    legal_name         = $1,
+    npwp               = $2,
+    nitku              = $3,
+    address            = $4,
+    version            = version + 1,
+    updated_at         = $5,
+    updated_by_user_id = $6
+WHERE version = $7
+`
+
+type UpdateCompanySettingsParams struct {
+	LegalName       string
+	Npwp            string
+	Nitku           *string
+	Address         string
+	UpdatedAt       time.Time
+	UpdatedByUserID *uuid.UUID
+	Version         int32
+}
+
+// Optimistic locking: the row only changes when the caller saw the current version.
+func (q *Queries) UpdateCompanySettings(ctx context.Context, arg UpdateCompanySettingsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateCompanySettings,
+		arg.LegalName,
+		arg.Npwp,
+		arg.Nitku,
+		arg.Address,
+		arg.UpdatedAt,
+		arg.UpdatedByUserID,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
