@@ -8,7 +8,15 @@
 
 ## 2. Go Backend (`Go 1.27` + `SQLC` + `pgx/v5`)
 - **Zero Float for Money, Tax, Rate & Qty:** DILARANG KERAS menggunakan `float32` atau `float64` untuk uang, kurs, pajak, atau kuantitas stok. Wajib gunakan `shopspring/decimal` di Go, `NUMERIC(20,4)` untuk nominal uang/kuantitas, dan `NUMERIC(20,6)` untuk `exchange_rate` / rasio pajak di PostgreSQL.
-- **Strict Module Isolation (`depguard`):** Package di dalam `internal/modules/<module_A>` DILARANG mengimpor `internal/modules/<module_B>/store`. Operasi lintas modul wajib memanggil Go interface modul tujuan dengan meneruskan `pgx.Tx` yang sama.
+- **Float Ban Enforcement (`forbidigo`):** `float32`, `float64`, dan `strconv.ParseFloat` dilarang di seluruh `backend/internal/**`. Pengecualian hanya lewat `//nolint:forbidigo // <alasan>`; `nolintlint` menolak `nolint` tanpa alasan.
+- **Strict Module Isolation (`depguard`):** Package di dalam `internal/modules/<module_A>` hanya boleh mengimpor root package (interface `Service`) `internal/modules/<module_B>`, DILARANG mengimpor sub-package-nya (`store`, `httpapi`, dll.). Modul juga DILARANG mengimpor `internal/platform/httpserver`. Operasi lintas modul wajib memanggil Go interface modul tujuan dengan meneruskan `pgx.Tx` yang sama.
+
+## 2a. Kontrak API (`api/openapi.yaml`)
+- **Spec-First:** Ubah `api/openapi.yaml` dulu, lalu generate ulang server Go dan tipe frontend. Hasil generate tidak boleh diedit tangan.
+- **Decimal sebagai String:** Uang, kuantitas, kurs, dan rasio pajak dikirim sebagai `string` (`$ref: Decimal4` / `Decimal6`), tidak pernah `number`.
+- **Setiap Operation Dijaga:** Tiap operation wajib punya tepat satu penanda akses: `x-public: true`, `x-authenticated: true`, atau `x-required-permission: <resource>.<action>`. Test Go gagal bila ada operation tanpa penanda atau dengan lebih dari satu.
+- **Error RFC 9457:** Respons error memakai `application/problem+json` dengan field `code` stabil (misal `PERMISSION_DENIED`, `VALIDATION_FAILED`).
+- **Optimistic Locking:** Update master data & konfigurasi wajib mengirim `version`; ketidakcocokan menghasilkan 409.
 - **Immutable Posted Records & Ledgers:** DILARANG mengeksekusi SQL `DELETE` pada tabel buku besar (`fin_journal_*`, `inv_stock_ledger`) maupun dokumen bisnis yang sudah berstatus `SUBMITTED`/`APPROVED`/`POSTED`. Gunakan transisi status `VOIDED` atau jurnal pembalik (*reversing entry*). Penghapusan baris item (`*_lines`) hanya diizinkan saat dokumen induk masih berstatus `DRAFT`.
 - **Row-Level Locking:** Setiap mutasi saldo stok (`inv_warehouse_stocks`) dan penomoran resmi dokumen (`core_document_sequences`) di dalam `pgx.Tx` wajib mengunci baris dengan `SELECT ... FOR UPDATE`.
 - **Explicit Error Wrapping:** Bungkus error dengan konteks menggunakan `fmt.Errorf("...: %w", err)` dan petakan domain error secara eksplisit ke HTTP status code standar.

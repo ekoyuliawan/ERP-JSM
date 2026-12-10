@@ -7,7 +7,7 @@ ERP digunakan terlebih dahulu untuk operasional internal PT Jaring Synergi Mandi
 - **Single-Tenant Dedicated Instance:** 1 Klien = 1 Go Application Container + 1 Database PostgreSQL terpisah tanpa kolom `tenant_id`.
 - **100% Config-Driven:** Identitas PT, NPWP, logo, `base_currency_code`, aturan pajak, format nomor dokumen (`core_document_sequences`), serta pemetaan COA otomatis (`fin_account_mappings`) wajib disimpan di database.
 - **No-Gap Document Numbering:** Dokumen berstatus `DRAFT` memakai kode sementara (`DRAFT-xxxx`). Nomor resmi baru di-generate secara atomik (`SELECT ... FOR UPDATE` pada `core_document_sequences`) di dalam `pgx.Tx` saat status berubah menjadi `APPROVED` atau `POSTED`.
-- **RBAC & Lifecycle MVP:** Gunakan RBAC berbasis permission granular (`create`, `read`, `submit`, `approve`, `post`, `void`) dengan siklus 1-tahap: `DRAFT -> SUBMITTED -> APPROVED` (dokumen komitmen PO/SO) atau `POSTED` (dokumen akuntansi/stok) `-> VOIDED`.
+- **RBAC & Lifecycle MVP:** Gunakan RBAC berbasis permission granular (`create`, `read`, `update`, `submit`, `approve`, `post`, `void`; `update` khusus master data & konfigurasi, karena dokumen transaksi hanya boleh diedit saat `DRAFT`). Katalog permission ditetapkan oleh kode aplikasi, sedangkan Role dan penugasannya dikonfigurasi per instance. Siklus dokumen 1-tahap: `DRAFT -> SUBMITTED -> APPROVED` (dokumen komitmen PO/SO) atau `POSTED` (dokumen akuntansi/stok) `-> VOIDED`.
 
 ## Alternatif yang ditolak
 - **Multi-Tenant SaaS (`tenant_id`):** Menambah overhead indeks/filter di setiap query dan risiko kebocoran data keuangan lintas perusahaan.
