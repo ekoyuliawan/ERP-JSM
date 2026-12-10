@@ -82,7 +82,7 @@ func TestFifthConsecutiveFailureLocksTheUserWithTheSameGenericAnswer(t *testing.
 		t.Fatalf("correct password while locked: status %d body %s, want 401 INVALID_CREDENTIALS", res.status, res.body)
 	}
 	if !bytes.Equal(res.body, wrongPassword.body) {
-		t.Fatalf("a locked account must answer exactly like a wrong password:\nlocked: %s\nwrong:  %s", res.body, wrongPassword.body)
+		t.Fatalf("a locked User must be answered exactly like a wrong password:\nlocked: %s\nwrong:  %s", res.body, wrongPassword.body)
 	}
 
 	h.clock.Advance(15*time.Minute - time.Second)
@@ -133,13 +133,19 @@ func (h hardenedInstance) sessionCookie(t *testing.T) *http.Cookie {
 
 func TestSessionIdleForMoreThanEightHoursIsRejected(t *testing.T) {
 	h := newHardenedInstance(t)
-	cookie := h.sessionCookie(t)
+	idleExactlyEightHours := h.sessionCookie(t)
+	idleLonger := h.sessionCookie(t)
 
 	h.clock.Advance(8 * time.Hour)
-	res := h.me(t, cookie)
+	if res := h.me(t, idleExactlyEightHours); res.status != http.StatusOK {
+		t.Fatalf("after exactly 8h idle: status %d, want 200 (only more than 8h is rejected)", res.status)
+	}
+
+	h.clock.Advance(time.Second)
+	res := h.me(t, idleLonger)
 
 	if res.status != http.StatusUnauthorized || res.problemCode(t) != "UNAUTHENTICATED" {
-		t.Fatalf("after 8h idle: status %d body %s, want 401 UNAUTHENTICATED", res.status, res.body)
+		t.Fatalf("after 8h 1s idle: status %d body %s, want 401 UNAUTHENTICATED", res.status, res.body)
 	}
 }
 
@@ -254,5 +260,29 @@ func TestSafeRequestsNeedNoOrigin(t *testing.T) {
 	}
 	if res := send(t, http.MethodHead, srv.URL+"/", nil); res.status != http.StatusOK {
 		t.Errorf("HEAD / without Origin: status %d, want 200", res.status)
+	}
+}
+
+func TestAParallelBurstOfGuessesLocksTheUserWithoutErrors(t *testing.T) {
+	h := newHardenedInstance(t)
+	const burst = 10
+
+	statuses := make(chan int, burst)
+	var wg sync.WaitGroup
+	for range burst {
+		wg.Go(func() {
+			statuses <- h.login(t, "password-yang-salah").status
+		})
+	}
+	wg.Wait()
+	close(statuses)
+	for status := range statuses {
+		if status != http.StatusUnauthorized {
+			t.Fatalf("a guess in a parallel burst answered %d, want 401", status)
+		}
+	}
+
+	if res := h.login(t, adminPassword); res.status != http.StatusUnauthorized {
+		t.Fatalf("correct password right after the burst: status %d, want 401 (locked)", res.status)
 	}
 }

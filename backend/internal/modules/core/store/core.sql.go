@@ -38,32 +38,6 @@ func (q *Queries) DeactivateUser(ctx context.Context, id uuid.UUID) (int64, erro
 	return result.RowsAffected(), nil
 }
 
-const findUserForLogin = `-- name: FindUserForLogin :one
-SELECT id, email, password_hash, is_active, locked_until FROM core_users
-WHERE lower(email) = lower($1)
-`
-
-type FindUserForLoginRow struct {
-	ID           uuid.UUID
-	Email        string
-	PasswordHash string
-	IsActive     bool
-	LockedUntil  *time.Time
-}
-
-func (q *Queries) FindUserForLogin(ctx context.Context, email string) (FindUserForLoginRow, error) {
-	row := q.db.QueryRow(ctx, findUserForLogin, email)
-	var i FindUserForLoginRow
-	err := row.Scan(
-		&i.ID,
-		&i.Email,
-		&i.PasswordHash,
-		&i.IsActive,
-		&i.LockedUntil,
-	)
-	return i, err
-}
-
 const grantEntireCatalog = `-- name: GrantEntireCatalog :exec
 INSERT INTO core_role_permissions (role_id, permission_code)
 SELECT $1, code FROM core_permissions
@@ -151,6 +125,33 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) (uuid.UU
 	return id, err
 }
 
+const lockUserForLogin = `-- name: LockUserForLogin :one
+SELECT id, email, password_hash, is_active, locked_until FROM core_users
+WHERE lower(email) = lower($1)
+FOR UPDATE
+`
+
+type LockUserForLoginRow struct {
+	ID           uuid.UUID
+	Email        string
+	PasswordHash string
+	IsActive     bool
+	LockedUntil  *time.Time
+}
+
+func (q *Queries) LockUserForLogin(ctx context.Context, email string) (LockUserForLoginRow, error) {
+	row := q.db.QueryRow(ctx, lockUserForLogin, email)
+	var i LockUserForLoginRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.IsActive,
+		&i.LockedUntil,
+	)
+	return i, err
+}
+
 const recordFailedLogin = `-- name: RecordFailedLogin :exec
 UPDATE core_users SET
     failed_login_count = CASE WHEN failed_login_count + 1 >= $1::int THEN 0
@@ -221,7 +222,7 @@ WHERE u.id = s.user_id
   AND s.token_hash = $2
   AND s.revoked_at IS NULL
   AND s.expires_at > $1
-  AND s.last_activity_at > $3::timestamptz
+  AND s.last_activity_at >= $3::timestamptz
   AND u.is_active
 RETURNING u.id, u.email
 `

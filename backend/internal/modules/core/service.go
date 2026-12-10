@@ -161,73 +161,94 @@ func isPlainEmail(email string) bool {
 	return err == nil && addr.Address == email
 }
 
+// Login holds a row lock on the User for the whole attempt, so concurrent guesses are
+// checked one after another: a burst of parallel requests cannot get more than
+// maxLoginFailures password checks in before the lock is recorded.
 func (s *service) Login(ctx context.Context, email, password string) (LoginResult, error) {
+	var result LoginResult
+	var rejected bool
+	// A rejected attempt still commits, because its failure count must be kept.
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var err error
+		result, rejected, err = s.attemptLogin(ctx, s.q.WithTx(tx), strings.TrimSpace(email), password)
+		return err
+	})
+	if err != nil {
+		return LoginResult{}, err
+	}
+	if rejected {
+		return LoginResult{}, ErrInvalidCredentials
+	}
+	return result, nil
+}
+
+func (s *service) attemptLogin(ctx context.Context, q *store.Queries, email, password string) (LoginResult, bool, error) {
 	now := s.now()
-	user, err := s.q.FindUserForLogin(ctx, strings.TrimSpace(email))
+	user, err := q.LockUserForLogin(ctx, email)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return LoginResult{}, rejectWithoutUser(password)
+		return LoginResult{}, true, spendDummyHash(password)
 	}
 	if err != nil {
-		return LoginResult{}, fmt.Errorf("find user: %w", err)
+		return LoginResult{}, false, fmt.Errorf("find user: %w", err)
 	}
 	// A locked User is answered exactly like a wrong password, after the same hashing
-	// work, so neither the response nor its timing reveals the lock (ADR 0006).
+	// work, so neither the response nor its timing reveals the lock.
 	if user.LockedUntil != nil && now.Before(*user.LockedUntil) {
-		return LoginResult{}, rejectWithoutUser(password)
+		return LoginResult{}, true, spendDummyHash(password)
 	}
 
 	ok, err := verifyPassword(password, user.PasswordHash)
 	if err != nil {
-		return LoginResult{}, fmt.Errorf("verify password of user %s: %w", user.ID, err)
-	}
-	if ok && !user.IsActive {
-		return LoginResult{}, ErrInvalidCredentials
+		return LoginResult{}, false, fmt.Errorf("verify password of user %s: %w", user.ID, err)
 	}
 	if !ok {
-		err := s.q.RecordFailedLogin(ctx, store.RecordFailedLoginParams{
+		err := q.RecordFailedLogin(ctx, store.RecordFailedLoginParams{
 			ID:          user.ID,
 			MaxFailures: maxLoginFailures,
 			LockedUntil: now.Add(lockoutDuration),
 		})
 		if err != nil {
-			return LoginResult{}, fmt.Errorf("record failed login: %w", err)
+			return LoginResult{}, false, fmt.Errorf("record failed login: %w", err)
 		}
-		return LoginResult{}, ErrInvalidCredentials
+		return LoginResult{}, true, nil
 	}
-	if err := s.q.RecordSuccessfulLogin(ctx, user.ID); err != nil {
-		return LoginResult{}, fmt.Errorf("record successful login: %w", err)
+	if !user.IsActive {
+		return LoginResult{}, true, nil
+	}
+	if err := q.RecordSuccessfulLogin(ctx, user.ID); err != nil {
+		return LoginResult{}, false, fmt.Errorf("record successful login: %w", err)
 	}
 
 	token, err := newSessionToken()
 	if err != nil {
-		return LoginResult{}, err
+		return LoginResult{}, false, err
 	}
 	expiresAt := now.Add(sessionLifetime)
-	err = s.q.InsertSession(ctx, store.InsertSessionParams{
+	err = q.InsertSession(ctx, store.InsertSessionParams{
 		TokenHash: hashToken(token),
 		UserID:    user.ID,
 		CreatedAt: now,
 		ExpiresAt: expiresAt,
 	})
 	if err != nil {
-		return LoginResult{}, fmt.Errorf("create session: %w", err)
+		return LoginResult{}, false, fmt.Errorf("create session: %w", err)
 	}
 	return LoginResult{
 		Token:     token,
 		ExpiresAt: expiresAt,
 		User:      User{ID: user.ID, Email: user.Email},
-	}, nil
+	}, false, nil
 }
 
-// rejectWithoutUser spends the same hashing time as a real password check before
-// answering ErrInvalidCredentials, for requests that never reach a password comparison.
-func rejectWithoutUser(password string) error {
+// spendDummyHash costs the same time as a real password check, for login attempts that
+// are rejected without comparing a password (unknown email, locked User).
+func spendDummyHash(password string) error {
 	hash, err := dummyHash()
 	if err != nil {
-		return err
+		return fmt.Errorf("prepare dummy password hash: %w", err)
 	}
 	_, _ = verifyPassword(password, hash)
-	return ErrInvalidCredentials
+	return nil
 }
 
 func (s *service) Authenticate(ctx context.Context, token SessionToken) (User, error) {

@@ -18,9 +18,10 @@ RETURNING id;
 -- name: AssignRole :exec
 INSERT INTO core_user_roles (user_id, role_id) VALUES (@user_id, @role_id);
 
--- name: FindUserForLogin :one
+-- name: LockUserForLogin :one
 SELECT id, email, password_hash, is_active, locked_until FROM core_users
-WHERE lower(email) = lower(@email);
+WHERE lower(email) = lower(@email)
+FOR UPDATE;
 
 -- name: RecordFailedLogin :exec
 -- The failure that reaches the limit locks the User and starts a fresh count, so after
@@ -50,7 +51,7 @@ WHERE u.id = s.user_id
   AND s.token_hash = @token_hash
   AND s.revoked_at IS NULL
   AND s.expires_at > @now
-  AND s.last_activity_at > @idle_cutoff::timestamptz
+  AND s.last_activity_at >= @idle_cutoff::timestamptz
   AND u.is_active
 RETURNING u.id, u.email;
 

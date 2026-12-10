@@ -7,7 +7,7 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
 )
 
-// requireAppOrigin is the CSRF defence (ADR 0006): browsers attach Origin to every
+// requireAppOrigin is the CSRF defence: browsers attach Origin to every
 // non-GET request, so a state-changing request whose Origin is missing or not exactly the
 // app's own was not sent by this app's pages. SameSite=Strict is the second layer.
 func requireAppOrigin(appOrigin string) func(http.Handler) http.Handler {
