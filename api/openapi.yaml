@@ -102,6 +102,37 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/PermissionDenied"
+    put:
+      operationId: updateCompanySettings
+      summary: Mengubah identitas PT, dengan optimistic locking
+      x-required-permission: company_settings.update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCompanySettingsRequest"
+      responses:
+        "200":
+          description: Company Settings setelah diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanySettings"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          description: "`COMPANY_SETTINGS_VERSION_CONFLICT`: `version` sudah basi, data telah diubah orang lain"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
 components:
   schemas:
     Permission:
@@ -151,6 +182,26 @@ components:
           format: date-time
         updated_by:
           $ref: "#/components/schemas/UserRef"
+    UpdateCompanySettingsRequest:
+      description: >
+        Base Currency sengaja tidak ada di sini: ia ditetapkan saat Provisioning dan tidak
+        dapat diubah lewat aplikasi. Field yang tidak dikenal diabaikan.
+      type: object
+      required: [legal_name, npwp, address, version]
+      properties:
+        legal_name:
+          type: string
+        npwp:
+          description: NPWP badan, 16 digit
+          type: string
+        nitku:
+          description: NITKU 22 digit; kosong atau tidak dikirim berarti tidak diisi
+          type: string
+        address:
+          type: string
+        version:
+          description: "`version` dari Company Settings yang sedang diubah"
+          type: integer
     LoginRequest:
       type: object
       additionalProperties: false
@@ -221,6 +272,7 @@ components:
         - INVALID_CREDENTIALS
         - PERMISSION_DENIED
         - ORIGIN_REJECTED
+        - COMPANY_SETTINGS_VERSION_CONFLICT
       x-enum-varnames:
         - ErrorCodeInvalidRequest
         - ErrorCodeValidationFailed
@@ -230,6 +282,7 @@ components:
         - ErrorCodeInvalidCredentials
         - ErrorCodePermissionDenied
         - ErrorCodeOriginRejected
+        - ErrorCodeCompanySettingsVersionConflict
     FieldError:
       type: object
       additionalProperties: false
@@ -264,6 +317,18 @@ components:
           items:
             $ref: "#/components/schemas/FieldError"
   responses:
+    InvalidRequest:
+      description: "`INVALID_REQUEST`: body atau parameter tidak dapat dibaca"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    ValidationFailed:
+      description: "`VALIDATION_FAILED`: input terbaca tetapi tidak valid; rinciannya per field di `errors`"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     PermissionDenied:
       description: "`PERMISSION_DENIED`: User tidak memiliki Permission yang disyaratkan"
       content:

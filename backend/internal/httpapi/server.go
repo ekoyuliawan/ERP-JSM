@@ -31,6 +31,8 @@ type Config struct {
 	SecureCookies bool
 }
 
+var errMissingBody = errors.New("body request wajib diisi")
+
 type Server struct {
 	database      DatabaseHealthChecker
 	core          core.Service
@@ -129,6 +131,34 @@ func (s *Server) GetCompanySettings(ctx context.Context, _ gen.GetCompanySetting
 	if err != nil {
 		return nil, err
 	}
+	return gen.GetCompanySettings200JSONResponse(toCompanySettings(settings)), nil
+}
+
+func (s *Server) UpdateCompanySettings(ctx context.Context, request gen.UpdateCompanySettingsRequestObject) (gen.UpdateCompanySettingsResponseObject, error) {
+	current, ok := sessionFrom(ctx)
+	if !ok {
+		return nil, errors.New("permission-guarded operation reached without a session")
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	change := core.CompanySettingsChange{
+		LegalName: request.Body.LegalName,
+		NPWP:      request.Body.Npwp,
+		Address:   request.Body.Address,
+		Version:   request.Body.Version,
+	}
+	if request.Body.Nitku != nil {
+		change.NITKU = *request.Body.Nitku
+	}
+	settings, err := s.core.UpdateCompanySettings(ctx, current.user.ID, change)
+	if err != nil {
+		return nil, err
+	}
+	return gen.UpdateCompanySettings200JSONResponse(toCompanySettings(settings)), nil
+}
+
+func toCompanySettings(settings core.CompanySettings) gen.CompanySettings {
 	body := gen.CompanySettings{
 		LegalName:        settings.LegalName,
 		Npwp:             settings.NPWP,
@@ -141,7 +171,7 @@ func (s *Server) GetCompanySettings(ctx context.Context, _ gen.GetCompanySetting
 	if by := settings.UpdatedBy; by != nil {
 		body.UpdatedBy = &gen.UserRef{Id: by.ID, Email: by.Email}
 	}
-	return gen.GetCompanySettings200JSONResponse(body), nil
+	return body
 }
 
 func toMe(user core.User) gen.Me {

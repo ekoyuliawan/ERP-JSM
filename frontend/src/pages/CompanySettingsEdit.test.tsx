@@ -1,0 +1,188 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import type { CompanySettings } from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { admin, settingsReader, signedInAs } from '../test/auth';
+import { renderApp } from '../test/renderApp';
+import { http, server } from '../test/server';
+
+const text = messages.companySettings;
+
+const current: CompanySettings = {
+  legal_name: 'PT Jaya Sentosa Makmur',
+  npwp: '0123456789012345',
+  address: 'Jl. Industri No. 7, Bekasi',
+  base_currency_code: 'IDR',
+  version: 3,
+  updated_at: '2026-12-01T02:00:00Z',
+};
+
+function serving(settings: CompanySettings) {
+  return http.get('/api/v1/company-settings', ({ response }) => response(200).json(settings));
+}
+
+async function openAsEditor() {
+  server.use(signedInAs(admin), serving(current));
+  renderApp('/settings/company');
+  const user = userEvent.setup();
+  const address = await screen.findByLabelText(text.addressLabel);
+  return { user, address };
+}
+
+describe('Pengaturan Perusahaan: mengubah', () => {
+  it('User dengan update menyimpan perubahan dan melihat nilai barunya', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.put('/api/v1/company-settings', async ({ request, response }) => {
+        const body = await request.json();
+        sent.push(body);
+        return response(200).json({
+          ...current,
+          address: body.address,
+          version: current.version + 1,
+          updated_by: { id: admin.id, email: admin.email },
+        });
+      }),
+    );
+    const { user, address } = await openAsEditor();
+
+    await user.clear(address);
+    await user.type(address, 'Jl. Raya Cikarang No. 1');
+    await user.click(screen.getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(screen.getByLabelText(text.addressLabel)).toHaveValue('Jl. Raya Cikarang No. 1');
+    expect(sent).toEqual([
+      {
+        legal_name: current.legal_name,
+        npwp: current.npwp,
+        nitku: '',
+        address: 'Jl. Raya Cikarang No. 1',
+        version: current.version,
+      },
+    ]);
+  });
+
+  it('validasi langsung menahan input tidak valid tanpa mengirim request', async () => {
+    let requests = 0;
+    server.use(
+      http.put('/api/v1/company-settings', ({ response }) => {
+        requests += 1;
+        return response(200).json(current);
+      }),
+    );
+    const { user } = await openAsEditor();
+
+    await user.clear(screen.getByLabelText(text.legalNameLabel));
+    await user.clear(screen.getByLabelText(text.npwpLabel));
+    await user.type(screen.getByLabelText(text.npwpLabel), '012345678901234');
+    await user.type(screen.getByLabelText(text.nitkuLabel), '123');
+    await user.tab();
+
+    // Shown as soon as the field is left, before anything is saved.
+    expect(screen.getByLabelText(text.nitkuLabel)).toHaveAccessibleDescription(text.nitkuInvalid);
+
+    await user.click(screen.getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByLabelText(text.npwpLabel)).toHaveAccessibleDescription(
+      text.npwpInvalid,
+    );
+    expect(screen.getByLabelText(text.nitkuLabel)).toHaveAccessibleDescription(text.nitkuInvalid);
+    expect(screen.getByLabelText(text.legalNameLabel)).toHaveAccessibleDescription(
+      text.legalNameRequired,
+    );
+    expect(requests).toBe(0);
+  });
+
+  it('error VALIDATION_FAILED dari server muncul di field yang bersangkutan', async () => {
+    server.use(
+      http.put('/api/v1/company-settings', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          errors: [{ field: 'npwp', message: 'NPWP tidak terdaftar di DJP' }],
+        }),
+      ),
+    );
+    const { user } = await openAsEditor();
+
+    await user.click(screen.getByRole('button', { name: text.submit }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(text.npwpLabel)).toHaveAccessibleDescription(
+        'NPWP tidak terdaftar di DJP',
+      );
+    });
+    expect(screen.getByLabelText(text.addressLabel)).not.toHaveAccessibleDescription(
+      'NPWP tidak terdaftar di DJP',
+    );
+  });
+
+  it('error server tanpa field di form tetap ditampilkan', async () => {
+    server.use(
+      http.put('/api/v1/company-settings', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          errors: [{ field: 'version', message: 'wajib diisi dengan version yang sedang diubah' }],
+        }),
+      ),
+    );
+    const { user } = await openAsEditor();
+
+    await user.click(screen.getByRole('button', { name: text.submit }));
+
+    expect(
+      await screen.findByText('wajib diisi dengan version yang sedang diubah', { exact: false }),
+    ).toBeInTheDocument();
+  });
+
+  it('409 menampilkan pesan konflik dan muat ulang mengambil data terbaru', async () => {
+    server.use(
+      http.put('/api/v1/company-settings', ({ response }) =>
+        response(409).json({
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          code: 'COMPANY_SETTINGS_VERSION_CONFLICT',
+        }),
+      ),
+    );
+    const { user, address } = await openAsEditor();
+    await user.clear(address);
+    await user.type(address, 'Perubahan saya');
+
+    await user.click(screen.getByRole('button', { name: text.submit }));
+    expect(await screen.findByText(text.conflict)).toBeInTheDocument();
+
+    server.use(serving({ ...current, address: 'Alamat dari rekan kerja', version: 4 }));
+    await user.click(screen.getByRole('button', { name: text.reload }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(text.addressLabel)).toHaveValue('Alamat dari rekan kerja');
+    });
+    expect(screen.queryByText(text.conflict)).not.toBeInTheDocument();
+  });
+
+  it('Base Currency tetap read-only saat form dapat diubah', async () => {
+    await openAsEditor();
+
+    expect(screen.getByLabelText(text.addressLabel)).toBeEnabled();
+    expect(screen.getByLabelText(text.baseCurrencyLabel)).toHaveAttribute('readonly');
+    expect(screen.getByLabelText(text.baseCurrencyLabel)).toBeDisabled();
+  });
+
+  it('User dengan read saja tidak melihat tombol Simpan', async () => {
+    server.use(signedInAs(settingsReader), serving(current));
+    renderApp('/settings/company');
+
+    expect(await screen.findByLabelText(text.addressLabel)).toBeDisabled();
+    expect(screen.queryByRole('button', { name: text.submit })).not.toBeInTheDocument();
+  });
+});

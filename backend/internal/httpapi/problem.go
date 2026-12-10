@@ -15,20 +15,35 @@ const problemContentType = "application/problem+json"
 // WriteProblem writes an RFC 9457 error body. Every API error path goes through here so
 // the frontend can rely on `code` instead of parsing messages (coding-standards.md §2a).
 func WriteProblem(w http.ResponseWriter, status int, code gen.ErrorCode, detail string) {
-	problem := gen.Problem{
-		Type:   "about:blank",
-		Title:  http.StatusText(status),
-		Status: status,
-		Code:   code,
-	}
+	problem := newProblem(status, code)
 	if detail != "" {
 		problem.Detail = &detail
 	}
+	writeProblemBody(w, problem)
+}
+
+func newProblem(status int, code gen.ErrorCode) gen.Problem {
+	return gen.Problem{Type: "about:blank", Title: http.StatusText(status), Status: status, Code: code}
+}
+
+func writeProblemBody(w http.ResponseWriter, problem gen.Problem) {
 	w.Header().Set("Content-Type", problemContentType)
-	w.WriteHeader(status)
+	w.WriteHeader(problem.Status)
 	if err := json.NewEncoder(w).Encode(problem); err != nil {
 		slog.Error("write problem response", "error", err)
 	}
+}
+
+// writeValidationProblem names every invalid field by its request field name, so the
+// client can show each message next to the input it belongs to.
+func writeValidationProblem(w http.ResponseWriter, invalid *core.ValidationError) {
+	fields := make([]gen.FieldError, 0, len(invalid.Fields))
+	for _, f := range invalid.Fields {
+		fields = append(fields, gen.FieldError{Field: f.Field, Message: f.Message})
+	}
+	problem := newProblem(http.StatusUnprocessableEntity, gen.ErrorCodeValidationFailed)
+	problem.Errors = &fields
+	writeProblemBody(w, problem)
 }
 
 // StrictOptions maps the generated server's decode and handler errors to problem+json.
@@ -44,13 +59,20 @@ func StrictOptions() gen.StrictHTTPServerOptions {
 
 // writeErrorProblem is the single place where domain errors become HTTP statuses.
 func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
+	var invalid *core.ValidationError
 	switch {
 	case errors.Is(err, core.ErrUnauthenticated):
 		WriteProblem(w, http.StatusUnauthorized, gen.ErrorCodeUnauthenticated, "")
 	case errors.Is(err, core.ErrInvalidCredentials):
 		WriteProblem(w, http.StatusUnauthorized, gen.ErrorCodeInvalidCredentials, core.ErrInvalidCredentials.Error())
+	case errors.Is(err, errMissingBody):
+		WriteProblem(w, http.StatusBadRequest, gen.ErrorCodeInvalidRequest, errMissingBody.Error())
 	case errors.Is(err, errPermissionDenied):
 		WriteProblem(w, http.StatusForbidden, gen.ErrorCodePermissionDenied, "")
+	case errors.Is(err, core.ErrCompanySettingsVersionConflict):
+		WriteProblem(w, http.StatusConflict, gen.ErrorCodeCompanySettingsVersionConflict, core.ErrCompanySettingsVersionConflict.Error())
+	case errors.As(err, &invalid):
+		writeValidationProblem(w, invalid)
 	default:
 		slog.ErrorContext(r.Context(), "api handler failed", "path", r.URL.Path, "error", err)
 		WriteProblem(w, http.StatusInternalServerError, gen.ErrorCodeInternalError, "")

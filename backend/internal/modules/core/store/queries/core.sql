@@ -78,3 +78,15 @@ SELECT cs.legal_name, cs.npwp, cs.nitku, cs.address, cs.base_currency_code, cs.v
        u.id AS updated_by_id, u.email AS updated_by_email
 FROM core_company_settings cs
 LEFT JOIN core_users u ON u.id = cs.updated_by_user_id;
+
+-- name: UpdateCompanySettings :execrows
+-- Optimistic locking: the row only changes when the caller saw the current version.
+UPDATE core_company_settings SET
+    legal_name         = @legal_name,
+    npwp               = @npwp,
+    nitku              = @nitku,
+    address            = @address,
+    version            = version + 1,
+    updated_at         = @updated_at,
+    updated_by_user_id = @updated_by_user_id
+WHERE version = @version;

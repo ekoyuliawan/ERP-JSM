@@ -81,7 +81,8 @@ export interface paths {
     };
     /** Identitas PT pemilik Instance */
     get: operations['getCompanySettings'];
-    put?: never;
+    /** Mengubah identitas PT, dengan optimistic locking */
+    put: operations['updateCompanySettings'];
     post?: never;
     delete?: never;
     options?: never;
@@ -117,6 +118,17 @@ export interface components {
       /** Format: date-time */
       updated_at: string;
       updated_by?: components['schemas']['UserRef'];
+    };
+    /** @description Base Currency sengaja tidak ada di sini: ia ditetapkan saat Provisioning dan tidak dapat diubah lewat aplikasi. Field yang tidak dikenal diabaikan. */
+    UpdateCompanySettingsRequest: {
+      legal_name: string;
+      /** @description NPWP badan, 16 digit */
+      npwp: string;
+      /** @description NITKU 22 digit; kosong atau tidak dikirim berarti tidak diisi */
+      nitku?: string;
+      address: string;
+      /** @description `version` dari Company Settings yang sedang diubah */
+      version: number;
     };
     LoginRequest: {
       email: string;
@@ -157,7 +169,8 @@ export interface components {
       | 'UNAUTHENTICATED'
       | 'INVALID_CREDENTIALS'
       | 'PERMISSION_DENIED'
-      | 'ORIGIN_REJECTED';
+      | 'ORIGIN_REJECTED'
+      | 'COMPANY_SETTINGS_VERSION_CONFLICT';
     FieldError: {
       /** @description Nama field request yang tidak valid, misal `npwp`. */
       field: string;
@@ -177,6 +190,24 @@ export interface components {
     };
   };
   responses: {
+    /** @description `INVALID_REQUEST`: body atau parameter tidak dapat dibaca */
+    InvalidRequest: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description `VALIDATION_FAILED`: input terbaca tetapi tidak valid; rinciannya per field di `errors` */
+    ValidationFailed: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
     /** @description `PERMISSION_DENIED`: User tidak memiliki Permission yang disyaratkan */
     PermissionDenied: {
       headers: {
@@ -338,6 +369,43 @@ export interface operations {
       };
       401: components['responses']['Unauthenticated'];
       403: components['responses']['PermissionDenied'];
+    };
+  };
+  updateCompanySettings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateCompanySettingsRequest'];
+      };
+    };
+    responses: {
+      /** @description Company Settings setelah diubah */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CompanySettings'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      /** @description `COMPANY_SETTINGS_VERSION_CONFLICT`: `version` sudah basi, data telah diubah orang lain */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      422: components['responses']['ValidationFailed'];
     };
   };
 }

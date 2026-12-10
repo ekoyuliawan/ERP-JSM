@@ -48,7 +48,16 @@ const uiOnlySyntax = [
 ];
 
 export default defineConfig(
-  { ignores: ['dist', 'coverage', 'src/lib/api/schema.d.ts', 'guardrails/fixtures/**'] },
+  {
+    ignores: [
+      'dist',
+      'coverage',
+      'playwright-report',
+      'test-results',
+      'src/lib/api/schema.d.ts',
+      'guardrails/fixtures/**',
+    ],
+  },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
