@@ -1,8 +1,29 @@
+import type { Me } from '../lib/api/client';
 import { http } from './server';
 
-export const admin = { id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e1f', email: 'admin@jsm.co.id' };
+export const admin: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e1f',
+  email: 'admin@jsm.co.id',
+  permissions: ['company_settings.read', 'company_settings.update'],
+};
 
-export const signedIn = http.get('/api/v1/me', ({ response }) => response(200).json(admin));
+export const settingsReader: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e20',
+  email: 'keuangan@jsm.co.id',
+  permissions: ['company_settings.read'],
+};
+
+export const warehouseStaff: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e21',
+  email: 'gudang@jsm.co.id',
+  permissions: [],
+};
+
+export function signedInAs(me: Me) {
+  return http.get('/api/v1/me', ({ response }) => response(200).json(me));
+}
+
+export const signedIn = signedInAs(admin);
 
 export const unauthenticated = {
   type: 'about:blank',

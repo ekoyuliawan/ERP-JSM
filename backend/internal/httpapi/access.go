@@ -24,9 +24,6 @@ const (
 
 var permissionPattern = regexp.MustCompile(`^[a-z][a-z_]*\.(create|read|update|submit|approve|post|void)$`)
 
-// errPermissionDenied is returned for every x-required-permission operation until the
-// first such operation ships together with the permission check (ticket #6): denying is
-// the only safe default for an operation whose permission cannot be verified yet.
 var errPermissionDenied = errors.New("permission denied")
 
 type accessKind int
@@ -39,7 +36,7 @@ const (
 
 type accessRule struct {
 	kind       accessKind
-	permission string
+	permission core.Permission
 }
 
 // accessRules reads the access marker of every operation in the contract, keyed by
@@ -88,7 +85,7 @@ func accessRuleOf(op *openapi3.Operation) (accessRule, error) {
 		if !ok || !permissionPattern.MatchString(permission) {
 			return accessRule{}, fmt.Errorf("%s harus berbentuk <resource>.<action>, bukan %v", marker, value)
 		}
-		return accessRule{kind: accessPermission, permission: permission}, nil
+		return accessRule{kind: accessPermission, permission: core.Permission(permission)}, nil
 	}
 	if value != true {
 		return accessRule{}, fmt.Errorf("%s harus bernilai true, bukan %v", marker, value)
@@ -127,7 +124,7 @@ func requireAccess(rules map[string]accessRule, authenticator core.Service) gen.
 				return
 			}
 			user, token, err := authenticate(r, authenticator)
-			if err == nil && rule.kind == accessPermission {
+			if err == nil && rule.kind == accessPermission && !user.Can(rule.permission) {
 				err = errPermissionDenied
 			}
 			if err != nil {

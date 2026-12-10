@@ -72,10 +72,52 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/company-settings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Identitas PT pemilik Instance */
+    get: operations['getCompanySettings'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /**
+     * @description Katalog Permission tetap yang didefinisikan aplikasi (ADR 0002), berformat `<resource>.<action>`.
+     * @enum {string}
+     */
+    Permission: 'company_settings.read' | 'company_settings.update';
+    UserRef: {
+      /** Format: uuid */
+      id: string;
+      email: string;
+    };
+    CompanySettings: {
+      legal_name: string;
+      /** @description NPWP badan, 16 digit */
+      npwp: string;
+      /** @description NITKU 22 digit; tidak ada bila belum diisi */
+      nitku?: string;
+      address: string;
+      /** @description Ditetapkan saat Provisioning dan tidak pernah dapat diubah lewat aplikasi */
+      base_currency_code: string;
+      /** @description Penanda optimistic locking; wajib dikirim kembali saat mengubah */
+      version: number;
+      /** Format: date-time */
+      updated_at: string;
+      updated_by?: components['schemas']['UserRef'];
+    };
     LoginRequest: {
       email: string;
       password: string;
@@ -84,6 +126,8 @@ export interface components {
       /** Format: uuid */
       id: string;
       email: string;
+      /** @description Permission efektif, gabungan seluruh Role milik User */
+      permissions: components['schemas']['Permission'][];
     };
     /** @enum {string} */
     HealthStatus: 'ok' | 'unavailable';
@@ -133,6 +177,15 @@ export interface components {
     };
   };
   responses: {
+    /** @description `PERMISSION_DENIED`: User tidak memiliki Permission yang disyaratkan */
+    PermissionDenied: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
     /** @description `UNAUTHENTICATED`: tidak ada Session yang valid */
     Unauthenticated: {
       headers: {
@@ -263,6 +316,28 @@ export interface operations {
         };
       };
       401: components['responses']['Unauthenticated'];
+    };
+  };
+  getCompanySettings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Company Settings saat ini */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CompanySettings'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
     };
   };
 }

@@ -65,3 +65,16 @@ WHERE user_id = @user_id AND revoked_at IS NULL;
 -- name: RevokeSession :exec
 UPDATE core_sessions SET revoked_at = @now::timestamptz
 WHERE token_hash = @token_hash AND revoked_at IS NULL;
+
+-- name: ListEffectivePermissions :many
+SELECT DISTINCT rp.permission_code
+FROM core_user_roles ur
+JOIN core_role_permissions rp ON rp.role_id = ur.role_id
+WHERE ur.user_id = @user_id
+ORDER BY rp.permission_code;
+
+-- name: GetCompanySettings :one
+SELECT cs.legal_name, cs.npwp, cs.nitku, cs.address, cs.base_currency_code, cs.version, cs.updated_at,
+       u.id AS updated_by_id, u.email AS updated_by_email
+FROM core_company_settings cs
+LEFT JOIN core_users u ON u.id = cs.updated_by_user_id;

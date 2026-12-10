@@ -218,6 +218,10 @@ func (s *service) attemptLogin(ctx context.Context, q *store.Queries, email, pas
 	if err := q.RecordSuccessfulLogin(ctx, user.ID); err != nil {
 		return LoginResult{}, false, fmt.Errorf("record successful login: %w", err)
 	}
+	permissions, err := effectivePermissions(ctx, q, user.ID)
+	if err != nil {
+		return LoginResult{}, false, err
+	}
 
 	token, err := newSessionToken()
 	if err != nil {
@@ -236,7 +240,7 @@ func (s *service) attemptLogin(ctx context.Context, q *store.Queries, email, pas
 	return LoginResult{
 		Token:     token,
 		ExpiresAt: expiresAt,
-		User:      User{ID: user.ID, Email: user.Email},
+		User:      User{ID: user.ID, Email: user.Email, Permissions: permissions},
 	}, false, nil
 }
 
@@ -267,7 +271,43 @@ func (s *service) Authenticate(ctx context.Context, token SessionToken) (User, e
 	if err != nil {
 		return User{}, fmt.Errorf("find session: %w", err)
 	}
-	return User{ID: row.ID, Email: row.Email}, nil
+	permissions, err := effectivePermissions(ctx, s.q, row.ID)
+	if err != nil {
+		return User{}, err
+	}
+	return User{ID: row.ID, Email: row.Email, Permissions: permissions}, nil
+}
+
+func effectivePermissions(ctx context.Context, q *store.Queries, userID uuid.UUID) ([]Permission, error) {
+	codes, err := q.ListEffectivePermissions(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list permissions of user %s: %w", userID, err)
+	}
+	permissions := make([]Permission, 0, len(codes))
+	for _, code := range codes {
+		permissions = append(permissions, Permission(code))
+	}
+	return permissions, nil
+}
+
+func (s *service) CompanySettings(ctx context.Context) (CompanySettings, error) {
+	row, err := s.q.GetCompanySettings(ctx)
+	if err != nil {
+		return CompanySettings{}, fmt.Errorf("read company settings: %w", err)
+	}
+	settings := CompanySettings{
+		LegalName:        row.LegalName,
+		NPWP:             row.Npwp,
+		NITKU:            row.Nitku,
+		Address:          row.Address,
+		BaseCurrencyCode: row.BaseCurrencyCode,
+		Version:          row.Version,
+		UpdatedAt:        row.UpdatedAt,
+	}
+	if row.UpdatedByID != nil && row.UpdatedByEmail != nil {
+		settings.UpdatedBy = &UserRef{ID: *row.UpdatedByID, Email: *row.UpdatedByEmail}
+	}
+	return settings, nil
 }
 
 func (s *service) Logout(ctx context.Context, token SessionToken) error {

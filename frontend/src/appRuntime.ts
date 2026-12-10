@@ -18,10 +18,15 @@ export function createAppRuntime({ retry }: AppRuntimeOptions = {}): AppRuntime 
   // User to /login, remembering where they were.
   const onUnauthenticated = () => {
     const { pathname, href } = router.state.location;
-    queryClient.clear();
-    if (pathname !== '/login') {
-      void router.navigate({ to: '/login', search: { redirect: href } });
+    if (pathname === '/login') {
+      queryClient.clear();
+      return;
     }
+    // Clear only once the shell has gone: its still-mounted queries would otherwise
+    // refetch straight back into the emptied cache.
+    void router.navigate({ to: '/login', search: { redirect: href } }).then(() => {
+      queryClient.clear();
+    });
   };
   const queryClient = createAppQueryClient({ retry, onUnauthenticated });
   const router = createAppRouter(queryClient);

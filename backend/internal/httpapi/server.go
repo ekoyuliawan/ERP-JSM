@@ -124,6 +124,30 @@ func (s *Server) sessionCookie(value string, expires time.Time, maxAge int) stri
 	return cookie.String()
 }
 
+func (s *Server) GetCompanySettings(ctx context.Context, _ gen.GetCompanySettingsRequestObject) (gen.GetCompanySettingsResponseObject, error) {
+	settings, err := s.core.CompanySettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	body := gen.CompanySettings{
+		LegalName:        settings.LegalName,
+		Npwp:             settings.NPWP,
+		Nitku:            settings.NITKU,
+		Address:          settings.Address,
+		BaseCurrencyCode: settings.BaseCurrencyCode,
+		Version:          int(settings.Version),
+		UpdatedAt:        settings.UpdatedAt,
+	}
+	if by := settings.UpdatedBy; by != nil {
+		body.UpdatedBy = &gen.UserRef{Id: by.ID, Email: by.Email}
+	}
+	return gen.GetCompanySettings200JSONResponse(body), nil
+}
+
 func toMe(user core.User) gen.Me {
-	return gen.Me{Id: user.ID, Email: user.Email}
+	permissions := make([]gen.Permission, 0, len(user.Permissions))
+	for _, p := range user.Permissions {
+		permissions = append(permissions, gen.Permission(p))
+	}
+	return gen.Me{Id: user.ID, Email: user.Email, Permissions: permissions}
 }

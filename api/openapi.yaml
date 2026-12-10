@@ -86,8 +86,71 @@ paths:
                 $ref: "#/components/schemas/Me"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+  /api/v1/company-settings:
+    get:
+      operationId: getCompanySettings
+      summary: Identitas PT pemilik Instance
+      x-required-permission: company_settings.read
+      responses:
+        "200":
+          description: Company Settings saat ini
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanySettings"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
 components:
   schemas:
+    Permission:
+      description: >
+        Katalog Permission tetap yang didefinisikan aplikasi (ADR 0002), berformat
+        `<resource>.<action>`.
+      type: string
+      enum:
+        - company_settings.read
+        - company_settings.update
+      x-enum-varnames:
+        - PermissionCompanySettingsRead
+        - PermissionCompanySettingsUpdate
+    UserRef:
+      type: object
+      additionalProperties: false
+      required: [id, email]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+    CompanySettings:
+      type: object
+      additionalProperties: false
+      required: [legal_name, npwp, address, base_currency_code, version, updated_at]
+      properties:
+        legal_name:
+          type: string
+        npwp:
+          description: NPWP badan, 16 digit
+          type: string
+        nitku:
+          description: NITKU 22 digit; tidak ada bila belum diisi
+          type: string
+        address:
+          type: string
+        base_currency_code:
+          description: Ditetapkan saat Provisioning dan tidak pernah dapat diubah lewat aplikasi
+          type: string
+        version:
+          description: Penanda optimistic locking; wajib dikirim kembali saat mengubah
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          $ref: "#/components/schemas/UserRef"
     LoginRequest:
       type: object
       additionalProperties: false
@@ -100,13 +163,18 @@ components:
     Me:
       type: object
       additionalProperties: false
-      required: [id, email]
+      required: [id, email, permissions]
       properties:
         id:
           type: string
           format: uuid
         email:
           type: string
+        permissions:
+          description: Permission efektif, gabungan seluruh Role milik User
+          type: array
+          items:
+            $ref: "#/components/schemas/Permission"
     HealthStatus:
       type: string
       enum: [ok, unavailable]
@@ -196,6 +264,12 @@ components:
           items:
             $ref: "#/components/schemas/FieldError"
   responses:
+    PermissionDenied:
+      description: "`PERMISSION_DENIED`: User tidak memiliki Permission yang disyaratkan"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     Unauthenticated:
       description: "`UNAUTHENTICATED`: tidak ada Session yang valid"
       content:

@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/go-chi/chi/v5"
@@ -75,6 +76,44 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for Permission.
+const (
+	PermissionCompanySettingsRead   Permission = "company_settings.read"
+	PermissionCompanySettingsUpdate Permission = "company_settings.update"
+)
+
+// Valid indicates whether the value is a known member of the Permission enum.
+func (e Permission) Valid() bool {
+	switch e {
+	case PermissionCompanySettingsRead:
+		return true
+	case PermissionCompanySettingsUpdate:
+		return true
+	default:
+		return false
+	}
+}
+
+// CompanySettings defines model for CompanySettings.
+type CompanySettings struct {
+	Address string `json:"address"`
+
+	// BaseCurrencyCode Ditetapkan saat Provisioning dan tidak pernah dapat diubah lewat aplikasi
+	BaseCurrencyCode string `json:"base_currency_code"`
+	LegalName        string `json:"legal_name"`
+
+	// Nitku NITKU 22 digit; tidak ada bila belum diisi
+	Nitku *string `json:"nitku,omitempty"`
+
+	// Npwp NPWP badan, 16 digit
+	Npwp      string    `json:"npwp"`
+	UpdatedAt time.Time `json:"updated_at"`
+	UpdatedBy *UserRef  `json:"updated_by,omitempty"`
+
+	// Version Penanda optimistic locking; wajib dikirim kembali saat mengubah
+	Version int `json:"version"`
+}
+
 // Decimal4 Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
 //
 // Example: 1250000.5000
@@ -114,7 +153,13 @@ type LoginRequest struct {
 type Me struct {
 	Email string             `json:"email"`
 	Id    openapi_types.UUID `json:"id"`
+
+	// Permissions Permission efektif, gabungan seluruh Role milik User
+	Permissions []Permission `json:"permissions"`
 }
+
+// Permission Katalog Permission tetap yang didefinisikan aplikasi (ADR 0002), berformat `<resource>.<action>`.
+type Permission string
 
 // Problem Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
 type Problem struct {
@@ -130,6 +175,15 @@ type Problem struct {
 	Type     string        `json:"type"`
 }
 
+// UserRef defines model for UserRef.
+type UserRef struct {
+	Email string             `json:"email"`
+	Id    openapi_types.UUID `json:"id"`
+}
+
+// PermissionDenied Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
+type PermissionDenied = Problem
+
 // Unauthenticated Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
 type Unauthenticated = Problem
 
@@ -144,6 +198,9 @@ type ServerInterface interface {
 	// Logout Mencabut Session saat ini di server
 	// (POST /api/v1/auth/logout)
 	Logout(w http.ResponseWriter, r *http.Request)
+	// GetCompanySettings Identitas PT pemilik Instance
+	// (GET /api/v1/company-settings)
+	GetCompanySettings(w http.ResponseWriter, r *http.Request)
 	// GetMe Identitas User pemilik Session saat ini
 	// (GET /api/v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
@@ -164,6 +221,12 @@ func (_ Unimplemented) Login(w http.ResponseWriter, r *http.Request) {
 // Logout Mencabut Session saat ini di server
 // (POST /api/v1/auth/logout)
 func (_ Unimplemented) Logout(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCompanySettings Identitas PT pemilik Instance
+// (GET /api/v1/company-settings)
+func (_ Unimplemented) GetCompanySettings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -207,6 +270,20 @@ func (siw *ServerInterfaceWrapper) Logout(w http.ResponseWriter, r *http.Request
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.Logout(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCompanySettings operation middleware
+func (siw *ServerInterfaceWrapper) GetCompanySettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCompanySettings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -370,9 +447,14 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/me", wrapper.GetMe)
 	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/company-settings", wrapper.GetCompanySettings)
+	})
 
 	return r
 }
+
+type PermissionDeniedApplicationProblemPlusJSONResponse Problem
 
 type ProblemApplicationProblemPlusJSONResponse Problem
 
@@ -471,6 +553,59 @@ func (response Logout401ApplicationProblemPlusJSONResponse) VisitLogoutResponse(
 	return err
 }
 
+type GetCompanySettingsRequestObject struct {
+}
+
+type GetCompanySettingsResponseObject interface {
+	VisitGetCompanySettingsResponse(w http.ResponseWriter) error
+}
+
+type GetCompanySettings200JSONResponse CompanySettings
+
+func (response GetCompanySettings200JSONResponse) VisitGetCompanySettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCompanySettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCompanySettings401ApplicationProblemPlusJSONResponse) VisitGetCompanySettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCompanySettings403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCompanySettings403ApplicationProblemPlusJSONResponse) VisitGetCompanySettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMeRequestObject struct {
 }
 
@@ -551,6 +686,9 @@ type StrictServerInterface interface {
 	// Logout Mencabut Session saat ini di server
 	// (POST /api/v1/auth/logout)
 	Logout(ctx context.Context, request LogoutRequestObject) (LogoutResponseObject, error)
+	// GetCompanySettings Identitas PT pemilik Instance
+	// (GET /api/v1/company-settings)
+	GetCompanySettings(ctx context.Context, request GetCompanySettingsRequestObject) (GetCompanySettingsResponseObject, error)
 	// GetMe Identitas User pemilik Session saat ini
 	// (GET /api/v1/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
@@ -656,6 +794,30 @@ func (sh *strictHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetCompanySettings operation middleware
+func (sh *strictHandler) GetCompanySettings(w http.ResponseWriter, r *http.Request) {
+	var request GetCompanySettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCompanySettings(ctx, request.(GetCompanySettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCompanySettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCompanySettingsResponseObject); ok {
+		if err := validResponse.VisitGetCompanySettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetMe operation middleware
 func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 	var request GetMeRequestObject
@@ -709,35 +871,43 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"xaqelBiUAElgXcVSSSzNCm1PqpnP/z8A",
+	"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",
+	"hrywWPx/AA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

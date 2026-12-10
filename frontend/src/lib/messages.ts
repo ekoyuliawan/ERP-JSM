@@ -14,6 +14,26 @@ export const messages = {
     invalidCredentials: 'Email atau password salah',
     loginFailed: 'Login gagal. Coba lagi beberapa saat lagi.',
   },
+  nav: {
+    health: 'Status Sistem',
+    companySettings: 'Pengaturan Perusahaan',
+  },
+  forbidden: {
+    title: '403',
+    description: 'Anda tidak memiliki izin untuk membuka halaman ini.',
+  },
+  companySettings: {
+    title: 'Pengaturan Perusahaan',
+    legalNameLabel: 'Nama legal',
+    npwpLabel: 'NPWP',
+    nitkuLabel: 'NITKU',
+    addressLabel: 'Alamat',
+    baseCurrencyLabel: 'Mata uang dasar',
+    baseCurrencyHelp: 'Ditetapkan saat Provisioning dan tidak dapat diubah.',
+    loadFailed: 'Pengaturan Perusahaan gagal dimuat. Coba lagi beberapa saat lagi.',
+    updatedBy: (at: string, email: string) => `Terakhir diubah ${at} oleh ${email}`,
+    provisionedAt: (at: string) => `Ditetapkan saat Provisioning, ${at}`,
+  },
   health: {
     title: 'Status Sistem',
     healthy: 'Aplikasi dan database berjalan normal',
