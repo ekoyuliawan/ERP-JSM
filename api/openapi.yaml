@@ -133,6 +133,84 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/accounts:
+    get:
+      operationId: listAccounts
+      summary: Seluruh Bagan Akun sebagai satu pohon, tanpa pagination
+      x-required-permission: account.read
+      responses:
+        "200":
+          description: Akun-akun akar beserta keturunannya, diurutkan menurut kode di tiap tingkat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountTree"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+    post:
+      operationId: createAccount
+      summary: Membuat Akun header atau leaf baru
+      x-required-permission: account.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAccountRequest"
+      responses:
+        "201":
+          description: Akun yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/accounts/{accountId}:
+    put:
+      operationId: updateAccount
+      summary: Mengubah Akun (termasuk menonaktifkan), dengan optimistic locking
+      x-required-permission: account.update
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAccountRequest"
+      responses:
+        "200":
+          description: Akun setelah diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
 components:
   schemas:
     Permission:
@@ -143,9 +221,154 @@ components:
       enum:
         - company_settings.read
         - company_settings.update
+        - account.create
+        - account.read
+        - account.update
       x-enum-varnames:
         - PermissionCompanySettingsRead
         - PermissionCompanySettingsUpdate
+        - PermissionAccountCreate
+        - PermissionAccountRead
+        - PermissionAccountUpdate
+    AccountType:
+      description: >
+        Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
+      type: string
+      enum: [ASSET, LIABILITY, EQUITY, REVENUE, EXPENSE]
+      x-enum-varnames:
+        - AccountTypeAsset
+        - AccountTypeLiability
+        - AccountTypeEquity
+        - AccountTypeRevenue
+        - AccountTypeExpense
+    Account:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - code
+        - name
+        - account_type
+        - is_postable
+        - is_active
+        - is_cost_center_required
+        - is_project_required
+        - version
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          description: Kode bebas yang unik (tanpa membedakan huruf besar/kecil)
+          type: string
+        name:
+          type: string
+        account_type:
+          $ref: "#/components/schemas/AccountType"
+        parent_id:
+          description: Akun header induk; tidak ada untuk Akun akar
+          type: string
+          format: uuid
+        is_postable:
+          description: "`true` untuk Akun leaf yang dapat menerima jurnal, `false` untuk Akun header"
+          type: boolean
+        is_active:
+          type: boolean
+        is_cost_center_required:
+          type: boolean
+        is_project_required:
+          description: Selalu `false` sampai master Project tersedia
+          type: boolean
+        version:
+          description: Penanda optimistic locking; wajib dikirim kembali saat mengubah
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          $ref: "#/components/schemas/UserRef"
+    AccountTreeNode:
+      type: object
+      additionalProperties: false
+      required: [account, children]
+      properties:
+        account:
+          $ref: "#/components/schemas/Account"
+        children:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountTreeNode"
+    AccountTree:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          description: Akun akar, masing-masing dengan seluruh keturunannya
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountTreeNode"
+    CreateAccountRequest:
+      description: Akun baru selalu aktif.
+      type: object
+      required: [code, name, account_type, is_postable]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        account_type:
+          $ref: "#/components/schemas/AccountType"
+        parent_id:
+          description: Akun header aktif bertipe sama; tidak dikirim untuk Akun akar
+          type: string
+          format: uuid
+        is_postable:
+          type: boolean
+        is_cost_center_required:
+          type: boolean
+          default: false
+        is_project_required:
+          description: Ditolak bila `true` sampai master Project tersedia
+          type: boolean
+          default: false
+    UpdateAccountRequest:
+      description: >
+        Mengganti seluruh field Akun yang dapat diubah. `account_type`, `parent_id`, dan
+        `is_postable` ditolak bila berubah setelah Akun punya anak.
+      type: object
+      required:
+        - code
+        - name
+        - account_type
+        - is_postable
+        - is_active
+        - is_cost_center_required
+        - is_project_required
+        - version
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        account_type:
+          $ref: "#/components/schemas/AccountType"
+        parent_id:
+          description: Tidak dikirim berarti Akun akar
+          type: string
+          format: uuid
+        is_postable:
+          type: boolean
+        is_active:
+          type: boolean
+        is_cost_center_required:
+          type: boolean
+        is_project_required:
+          type: boolean
+        version:
+          description: "`version` dari Akun yang sedang diubah"
+          type: integer
     UserRef:
       type: object
       additionalProperties: false
@@ -273,6 +496,7 @@ components:
         - PERMISSION_DENIED
         - ORIGIN_REJECTED
         - COMPANY_SETTINGS_VERSION_CONFLICT
+        - VERSION_CONFLICT
       x-enum-varnames:
         - ErrorCodeInvalidRequest
         - ErrorCodeValidationFailed
@@ -283,6 +507,7 @@ components:
         - ErrorCodePermissionDenied
         - ErrorCodeOriginRejected
         - ErrorCodeCompanySettingsVersionConflict
+        - ErrorCodeVersionConflict
     FieldError:
       type: object
       additionalProperties: false
@@ -317,6 +542,18 @@ components:
           items:
             $ref: "#/components/schemas/FieldError"
   responses:
+    NotFound:
+      description: "`NOT_FOUND`: resource yang dirujuk path tidak ada"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    VersionConflict:
+      description: "`VERSION_CONFLICT`: `version` sudah basi, data telah diubah orang lain"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     InvalidRequest:
       description: "`INVALID_REQUEST`: body atau parameter tidak dapat dibaca"
       content:

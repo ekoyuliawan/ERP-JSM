@@ -12,6 +12,7 @@ import (
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/config"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/httpserver"
@@ -29,6 +30,7 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 		API: httpapi.Config{
 			Database:      db.NewHealthChecker(pool),
 			Core:          core.New(pool, time.Now),
+			Finance:       finance.New(pool, time.Now),
 			SecureCookies: cfg.SecureCookies,
 		},
 		AppOrigin: cfg.AppOrigin,

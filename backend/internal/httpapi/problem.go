@@ -8,6 +8,7 @@ import (
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 )
 
 const problemContentType = "application/problem+json"
@@ -71,6 +72,10 @@ func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
 		WriteProblem(w, http.StatusForbidden, gen.ErrorCodePermissionDenied, "")
 	case errors.Is(err, core.ErrCompanySettingsVersionConflict):
 		WriteProblem(w, http.StatusConflict, gen.ErrorCodeCompanySettingsVersionConflict, core.ErrCompanySettingsVersionConflict.Error())
+	case errors.Is(err, finance.ErrVersionConflict):
+		WriteProblem(w, http.StatusConflict, gen.ErrorCodeVersionConflict, finance.ErrVersionConflict.Error())
+	case errors.Is(err, finance.ErrAccountNotFound):
+		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrAccountNotFound.Error())
 	case errors.As(err, &invalid):
 		writeValidationProblem(w, invalid)
 	default:

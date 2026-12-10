@@ -43,4 +43,16 @@ sql:
       go:
         package: store
         out: internal/modules/core/store
+        # Each module sees only the tables its own queries use, never another module's.
+        omit_unused_structs: true
+        sql_package: pgx/v5
+  - engine: postgresql
+    schema: db/migrations
+    queries: internal/modules/finance/store/queries
+    gen:
+      go:
+        package: store
+        out: internal/modules/finance/store
+        # finance shares the schema with core but must only see its own tables.
+        omit_unused_structs: true
         sql_package: pgx/v5

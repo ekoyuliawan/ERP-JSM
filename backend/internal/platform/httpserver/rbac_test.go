@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi"
 )
 
 // grantUser creates a User with the admin's password holding one Role per entry in roles,
@@ -122,9 +124,14 @@ func TestMeListsTheEffectivePermissionsOfAllRoles(t *testing.T) {
 	grantUser(t, pool, "gudang@jsm.co.id", map[string][]string{"Staf Gudang": nil})
 	srv := newServer(t, pool)
 	both := []string{"company_settings.read", "company_settings.update"}
+	catalog, err := httpapi.PermissionCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(catalog)
 
-	if got := permissionsOf(t, srv.URL, login(t, srv.URL)); !slices.Equal(got, both) {
-		t.Errorf("admin permissions = %v, want the whole catalog %v", got, both)
+	if got := permissionsOf(t, srv.URL, login(t, srv.URL)); !slices.Equal(got, catalog) {
+		t.Errorf("admin permissions = %v, want the whole catalog %v", got, catalog)
 	}
 	if got := permissionsOf(t, srv.URL, loginAs(t, srv.URL, "keuangan@jsm.co.id")); !slices.Equal(got, both) {
 		t.Errorf("two-role User permissions = %v, want the union %v", got, both)

@@ -1,0 +1,313 @@
+package finance
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/store"
+)
+
+const (
+	uniqueViolation    = "23505"
+	accountCodeKey     = "fin_accounts_code_key"
+	msgProjectNotReady = "dimensi Project belum tersedia sampai master Project dibuat"
+)
+
+var accountTypes = []AccountType{
+	AccountTypeAsset, AccountTypeLiability, AccountTypeEquity, AccountTypeRevenue, AccountTypeExpense,
+}
+
+func (s *service) Accounts(ctx context.Context) ([]AccountNode, error) {
+	rows, err := s.q.ListAccounts(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list accounts: %w", err)
+	}
+	// Rows come ordered by code, so appending keeps every level ordered by code too.
+	children := map[uuid.UUID][]Account{}
+	var roots []Account
+	for _, row := range rows {
+		a := toAccount(row)
+		if a.ParentID == nil {
+			roots = append(roots, a)
+			continue
+		}
+		children[*a.ParentID] = append(children[*a.ParentID], a)
+	}
+	return buildNodes(roots, children), nil
+}
+
+func buildNodes(accounts []Account, children map[uuid.UUID][]Account) []AccountNode {
+	nodes := make([]AccountNode, 0, len(accounts))
+	for _, a := range accounts {
+		nodes = append(nodes, AccountNode{Account: a, Children: buildNodes(children[a.ID], children)})
+	}
+	return nodes
+}
+
+// accountShape is what both a new Account and a change to one must satisfy.
+type accountShape struct {
+	code, name        string
+	typ               AccountType
+	parentID          *uuid.UUID
+	isActive          bool
+	isProjectRequired bool
+}
+
+func (s *service) CreateAccount(ctx context.Context, by uuid.UUID, in NewAccount) (Account, error) {
+	in.Code, in.Name = strings.TrimSpace(in.Code), strings.TrimSpace(in.Name)
+	shape := accountShape{
+		code: in.Code, name: in.Name, typ: in.Type, parentID: in.ParentID,
+		isActive: true, isProjectRequired: in.IsProjectRequired,
+	}
+	var created Account
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		fields, err := shapeErrors(ctx, q, shape, nil)
+		if err != nil {
+			return err
+		}
+		if len(fields) > 0 {
+			return &core.ValidationError{Fields: fields}
+		}
+		now := s.now()
+		id, err := q.InsertAccount(ctx, store.InsertAccountParams{
+			Code:                 in.Code,
+			Name:                 in.Name,
+			AccountType:          string(in.Type),
+			ParentID:             in.ParentID,
+			IsPostable:           in.IsPostable,
+			IsCostCenterRequired: in.IsCostCenterRequired,
+			IsProjectRequired:    in.IsProjectRequired,
+			Now:                  now,
+			By:                   by,
+		})
+		if isDuplicateCode(err) {
+			return duplicateCodeError()
+		}
+		if err != nil {
+			return fmt.Errorf("insert account: %w", err)
+		}
+		created, err = readAccount(ctx, q, id)
+		return err
+	})
+	if err != nil {
+		return Account{}, fmt.Errorf("create account: %w", err)
+	}
+	return created, nil
+}
+
+func (s *service) UpdateAccount(ctx context.Context, by uuid.UUID, id uuid.UUID, change AccountChange) (Account, error) {
+	change.Code, change.Name = strings.TrimSpace(change.Code), strings.TrimSpace(change.Name)
+	// Versions start at 1, so 0 means the client did not send the version it edited.
+	if change.Version < 1 {
+		return Account{}, &core.ValidationError{Fields: []core.FieldError{
+			{Field: "version", Message: "wajib diisi dengan version yang sedang diubah"},
+		}}
+	}
+	// No stored version lies beyond int32, so such a version can only be stale.
+	if change.Version > math.MaxInt32 {
+		return Account{}, ErrVersionConflict
+	}
+	var updated Account
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		current, err := q.LockAccount(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrAccountNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("lock account: %w", err)
+		}
+		if current.Version != int32(change.Version) {
+			return ErrVersionConflict
+		}
+		fields, err := s.changeErrors(ctx, q, current, change)
+		if err != nil {
+			return err
+		}
+		if len(fields) > 0 {
+			return &core.ValidationError{Fields: fields}
+		}
+		rows, err := q.UpdateAccount(ctx, store.UpdateAccountParams{
+			ID:                   id,
+			Code:                 change.Code,
+			Name:                 change.Name,
+			AccountType:          string(change.Type),
+			ParentID:             change.ParentID,
+			IsPostable:           change.IsPostable,
+			IsActive:             change.IsActive,
+			IsCostCenterRequired: change.IsCostCenterRequired,
+			IsProjectRequired:    change.IsProjectRequired,
+			Now:                  s.now(),
+			By:                   by,
+			Version:              int32(change.Version),
+		})
+		if isDuplicateCode(err) {
+			return duplicateCodeError()
+		}
+		if err != nil {
+			return fmt.Errorf("update account: %w", err)
+		}
+		if rows == 0 {
+			return ErrVersionConflict
+		}
+		updated, err = readAccount(ctx, q, id)
+		return err
+	})
+	if err != nil {
+		return Account{}, fmt.Errorf("save account: %w", err)
+	}
+	return updated, nil
+}
+
+// changeErrors adds the rules that only apply to an existing Account: its structure is
+// fixed once it has children, and a header cannot go inactive above active children.
+func (s *service) changeErrors(ctx context.Context, q *store.Queries, current store.LockAccountRow, change AccountChange) ([]core.FieldError, error) {
+	fields, err := shapeErrors(ctx, q, accountShape{
+		code: change.Code, name: change.Name, typ: change.Type, parentID: change.ParentID,
+		isActive: change.IsActive, isProjectRequired: change.IsProjectRequired,
+	}, &current.ID)
+	if err != nil {
+		return nil, err
+	}
+	children, err := q.CountChildren(ctx, &current.ID)
+	if err != nil {
+		return nil, fmt.Errorf("count child accounts: %w", err)
+	}
+	if children.Total > 0 {
+		const locked = "tidak dapat diubah karena Akun sudah punya anak"
+		if string(change.Type) != current.AccountType {
+			fields = append(fields, core.FieldError{Field: "account_type", Message: locked})
+		}
+		if !sameParent(change.ParentID, current.ParentID) {
+			fields = append(fields, core.FieldError{Field: "parent_id", Message: locked})
+		}
+		if change.IsPostable != current.IsPostable {
+			fields = append(fields, core.FieldError{Field: "is_postable", Message: locked})
+		}
+	}
+	if !change.IsActive && children.Active > 0 {
+		fields = append(fields, core.FieldError{
+			Field: "is_active", Message: "nonaktifkan dulu seluruh Akun anak yang masih aktif",
+		})
+	}
+	return fields, nil
+}
+
+// shapeErrors checks an Account against the hierarchy. self is the Account being changed,
+// or nil for a new one.
+func shapeErrors(ctx context.Context, q *store.Queries, shape accountShape, self *uuid.UUID) ([]core.FieldError, error) {
+	var fields []core.FieldError
+	if shape.code == "" {
+		fields = append(fields, core.FieldError{Field: "code", Message: "wajib diisi"})
+	}
+	if shape.name == "" {
+		fields = append(fields, core.FieldError{Field: "name", Message: "wajib diisi"})
+	}
+	validType := isAccountType(shape.typ)
+	if !validType {
+		fields = append(fields, core.FieldError{Field: "account_type", Message: "harus salah satu dari ASSET, LIABILITY, EQUITY, REVENUE, EXPENSE"})
+	}
+	if shape.isProjectRequired {
+		fields = append(fields, core.FieldError{Field: "is_project_required", Message: msgProjectNotReady})
+	}
+	if shape.parentID == nil {
+		return fields, nil
+	}
+	parent, parentField, err := lockParent(ctx, q, *shape.parentID, self, shape.isActive)
+	if err != nil {
+		return nil, err
+	}
+	if parentField != nil {
+		return append(fields, *parentField), nil
+	}
+	if validType && string(shape.typ) != parent.AccountType {
+		fields = append(fields, core.FieldError{Field: "account_type", Message: "harus sama dengan tipe Akun induknya"})
+	}
+	return fields, nil
+}
+
+// lockParent locks the would-be parent, so it cannot become a leaf or go inactive while
+// this Account is being placed under it, and says why it cannot be the parent, if so.
+func lockParent(ctx context.Context, q *store.Queries, parentID uuid.UUID, self *uuid.UUID, active bool) (store.LockAccountRow, *core.FieldError, error) {
+	invalid := func(message string) (store.LockAccountRow, *core.FieldError, error) {
+		return store.LockAccountRow{}, &core.FieldError{Field: "parent_id", Message: message}, nil
+	}
+	// An Account with descendants has children, and those lock its parent (changeErrors),
+	// so placing an Account under itself is the only cycle that can still be attempted.
+	if self != nil && parentID == *self {
+		return invalid("Akun tidak dapat menjadi induk dirinya sendiri")
+	}
+	parent, err := q.LockAccount(ctx, parentID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return invalid("Akun induk tidak ditemukan")
+	}
+	if err != nil {
+		return store.LockAccountRow{}, nil, fmt.Errorf("lock parent account: %w", err)
+	}
+	if parent.IsPostable {
+		return invalid("Akun induk harus Akun header, bukan Akun leaf")
+	}
+	if active && !parent.IsActive {
+		return invalid("Akun induk nonaktif")
+	}
+	return parent, nil, nil
+}
+
+func isAccountType(t AccountType) bool {
+	for _, known := range accountTypes {
+		if t == known {
+			return true
+		}
+	}
+	return false
+}
+
+func sameParent(a, b *uuid.UUID) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+func isDuplicateCode(err error) bool {
+	pgErr, ok := errors.AsType[*pgconn.PgError](err)
+	return ok && pgErr.Code == uniqueViolation && pgErr.ConstraintName == accountCodeKey
+}
+
+func duplicateCodeError() error {
+	return &core.ValidationError{Fields: []core.FieldError{{Field: "code", Message: "sudah dipakai Akun lain"}}}
+}
+
+func readAccount(ctx context.Context, q *store.Queries, id uuid.UUID) (Account, error) {
+	row, err := q.GetAccount(ctx, id)
+	if err != nil {
+		return Account{}, fmt.Errorf("read account: %w", err)
+	}
+	return toAccount(store.ListAccountsRow(row)), nil
+}
+
+func toAccount(row store.ListAccountsRow) Account {
+	return Account{
+		ID:                   row.ID,
+		Code:                 row.Code,
+		Name:                 row.Name,
+		Type:                 AccountType(row.AccountType),
+		ParentID:             row.ParentID,
+		IsPostable:           row.IsPostable,
+		IsActive:             row.IsActive,
+		IsCostCenterRequired: row.IsCostCenterRequired,
+		IsProjectRequired:    row.IsProjectRequired,
+		Version:              row.Version,
+		UpdatedAt:            row.UpdatedAt,
+		UpdatedBy:            core.UserRef{ID: row.UpdatedByID, Email: row.UpdatedByEmail},
+	}
+}

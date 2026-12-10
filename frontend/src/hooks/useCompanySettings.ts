@@ -1,38 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { api, type CompanySettings, type UpdateCompanySettingsRequest } from '../lib/api/client';
 import {
-  api,
-  type CompanySettings,
-  type FieldError,
-  type UpdateCompanySettingsRequest,
-} from '../lib/api/client';
+  PermissionDeniedError,
+  ServerValidationError,
+  VersionConflictError,
+} from '../lib/api/errors';
 
 const companySettingsQueryKey = ['company-settings'] as const;
-
-/** The server refused the request: the User's Permissions changed after /me was loaded. */
-export class PermissionDeniedError extends Error {
-  constructor() {
-    super('Tidak memiliki Permission');
-    this.name = 'PermissionDeniedError';
-  }
-}
-
-export class VersionConflictError extends Error {
-  constructor() {
-    super('Company Settings sudah diubah orang lain');
-    this.name = 'VersionConflictError';
-  }
-}
-
-export class ServerValidationError extends Error {
-  readonly fields: FieldError[];
-
-  constructor(fields: FieldError[]) {
-    super('Input ditolak server');
-    this.name = 'ServerValidationError';
-    this.fields = fields;
-  }
-}
 
 async function fetchCompanySettings(): Promise<CompanySettings> {
   const { data, response } = await api.GET('/api/v1/company-settings');
