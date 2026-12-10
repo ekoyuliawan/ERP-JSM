@@ -21,6 +21,9 @@ import (
 const shutdownTimeout = 15 * time.Second
 
 func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
+	if cfg.AppOrigin == "" {
+		return errors.New("ERP_APP_ORIGIN wajib diisi untuk serve, misal https://erp.pt.co.id")
+	}
 	spa, err := web.FS()
 	if err != nil {
 		return fmt.Errorf("load embedded SPA: %w", err)
@@ -31,7 +34,8 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 			Core:          core.New(pool, time.Now),
 			SecureCookies: cfg.SecureCookies,
 		},
-		Web: spa,
+		AppOrigin: cfg.AppOrigin,
+		Web:       spa,
 	})
 	if err != nil {
 		return fmt.Errorf("build router: %w", err)

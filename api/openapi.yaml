@@ -152,6 +152,7 @@ components:
         - UNAUTHENTICATED
         - INVALID_CREDENTIALS
         - PERMISSION_DENIED
+        - ORIGIN_REJECTED
       x-enum-varnames:
         - ErrorCodeInvalidRequest
         - ErrorCodeValidationFailed
@@ -160,6 +161,7 @@ components:
         - ErrorCodeUnauthenticated
         - ErrorCodeInvalidCredentials
         - ErrorCodePermissionDenied
+        - ErrorCodeOriginRejected
     FieldError:
       type: object
       additionalProperties: false

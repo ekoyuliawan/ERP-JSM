@@ -19,6 +19,8 @@ type Service interface {
 	// Authenticate resolves a Session token to its User, or fails with ErrUnauthenticated.
 	Authenticate(ctx context.Context, token SessionToken) (User, error)
 	Logout(ctx context.Context, token SessionToken) error
+	// DeactivateUser blocks a User from logging in and ends every Session they hold, at once.
+	DeactivateUser(ctx context.Context, userID uuid.UUID) error
 }
 
 type ProvisionInput struct {
@@ -50,6 +52,7 @@ var (
 	// was wrong, so login responses cannot be used to discover registered emails.
 	ErrInvalidCredentials = errors.New("email atau password salah")
 	ErrUnauthenticated    = errors.New("session tidak valid")
+	ErrUserNotFound       = errors.New("user tidak ditemukan")
 )
 
 type FieldError struct {

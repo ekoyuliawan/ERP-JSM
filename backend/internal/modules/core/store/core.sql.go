@@ -26,34 +26,20 @@ func (q *Queries) AssignRole(ctx context.Context, arg AssignRoleParams) error {
 	return err
 }
 
-const findSessionUser = `-- name: FindSessionUser :one
-SELECT u.id, u.email
-FROM core_sessions s
-JOIN core_users u ON u.id = s.user_id
-WHERE s.token_hash = $1
-  AND s.revoked_at IS NULL
-  AND s.expires_at > $2
+const deactivateUser = `-- name: DeactivateUser :execrows
+UPDATE core_users SET is_active = false WHERE id = $1
 `
 
-type FindSessionUserParams struct {
-	TokenHash []byte
-	Now       time.Time
-}
-
-type FindSessionUserRow struct {
-	ID    uuid.UUID
-	Email string
-}
-
-func (q *Queries) FindSessionUser(ctx context.Context, arg FindSessionUserParams) (FindSessionUserRow, error) {
-	row := q.db.QueryRow(ctx, findSessionUser, arg.TokenHash, arg.Now)
-	var i FindSessionUserRow
-	err := row.Scan(&i.ID, &i.Email)
-	return i, err
+func (q *Queries) DeactivateUser(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deactivateUser, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const findUserForLogin = `-- name: FindUserForLogin :one
-SELECT id, email, password_hash FROM core_users
+SELECT id, email, password_hash, is_active, locked_until FROM core_users
 WHERE lower(email) = lower($1)
 `
 
@@ -61,12 +47,20 @@ type FindUserForLoginRow struct {
 	ID           uuid.UUID
 	Email        string
 	PasswordHash string
+	IsActive     bool
+	LockedUntil  *time.Time
 }
 
 func (q *Queries) FindUserForLogin(ctx context.Context, email string) (FindUserForLoginRow, error) {
 	row := q.db.QueryRow(ctx, findUserForLogin, email)
 	var i FindUserForLoginRow
-	err := row.Scan(&i.ID, &i.Email, &i.PasswordHash)
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.IsActive,
+		&i.LockedUntil,
+	)
 	return i, err
 }
 
@@ -157,6 +151,53 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) (uuid.UU
 	return id, err
 }
 
+const recordFailedLogin = `-- name: RecordFailedLogin :exec
+UPDATE core_users SET
+    failed_login_count = CASE WHEN failed_login_count + 1 >= $1::int THEN 0
+                              ELSE failed_login_count + 1 END,
+    locked_until       = CASE WHEN failed_login_count + 1 >= $1::int THEN $2::timestamptz
+                              ELSE locked_until END
+WHERE id = $3
+`
+
+type RecordFailedLoginParams struct {
+	MaxFailures int32
+	LockedUntil time.Time
+	ID          uuid.UUID
+}
+
+// The failure that reaches the limit locks the User and starts a fresh count, so after
+// the lock lifts the User again gets the full number of attempts.
+func (q *Queries) RecordFailedLogin(ctx context.Context, arg RecordFailedLoginParams) error {
+	_, err := q.db.Exec(ctx, recordFailedLogin, arg.MaxFailures, arg.LockedUntil, arg.ID)
+	return err
+}
+
+const recordSuccessfulLogin = `-- name: RecordSuccessfulLogin :exec
+UPDATE core_users SET failed_login_count = 0, locked_until = NULL
+WHERE id = $1
+`
+
+func (q *Queries) RecordSuccessfulLogin(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, recordSuccessfulLogin, id)
+	return err
+}
+
+const revokeAllSessionsOfUser = `-- name: RevokeAllSessionsOfUser :exec
+UPDATE core_sessions SET revoked_at = $1::timestamptz
+WHERE user_id = $2 AND revoked_at IS NULL
+`
+
+type RevokeAllSessionsOfUserParams struct {
+	Now    time.Time
+	UserID uuid.UUID
+}
+
+func (q *Queries) RevokeAllSessionsOfUser(ctx context.Context, arg RevokeAllSessionsOfUserParams) error {
+	_, err := q.db.Exec(ctx, revokeAllSessionsOfUser, arg.Now, arg.UserID)
+	return err
+}
+
 const revokeSession = `-- name: RevokeSession :exec
 UPDATE core_sessions SET revoked_at = $1::timestamptz
 WHERE token_hash = $2 AND revoked_at IS NULL
@@ -170,4 +211,37 @@ type RevokeSessionParams struct {
 func (q *Queries) RevokeSession(ctx context.Context, arg RevokeSessionParams) error {
 	_, err := q.db.Exec(ctx, revokeSession, arg.Now, arg.TokenHash)
 	return err
+}
+
+const touchSession = `-- name: TouchSession :one
+UPDATE core_sessions s
+SET last_activity_at = $1
+FROM core_users u
+WHERE u.id = s.user_id
+  AND s.token_hash = $2
+  AND s.revoked_at IS NULL
+  AND s.expires_at > $1
+  AND s.last_activity_at > $3::timestamptz
+  AND u.is_active
+RETURNING u.id, u.email
+`
+
+type TouchSessionParams struct {
+	Now        time.Time
+	TokenHash  []byte
+	IdleCutoff time.Time
+}
+
+type TouchSessionRow struct {
+	ID    uuid.UUID
+	Email string
+}
+
+// Validates a Session and slides its idle limit in one statement: only a Session that is
+// not revoked, inside its absolute limit and active within the idle window is touched.
+func (q *Queries) TouchSession(ctx context.Context, arg TouchSessionParams) (TouchSessionRow, error) {
+	row := q.db.QueryRow(ctx, touchSession, arg.Now, arg.TokenHash, arg.IdleCutoff)
+	var i TouchSessionRow
+	err := row.Scan(&i.ID, &i.Email)
+	return i, err
 }

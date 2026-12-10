@@ -30,20 +30,25 @@ func TestMain(m *testing.M) {
 	os.Exit(testdb.Main(m))
 }
 
-func depsFor(pool *pgxpool.Pool, secureCookies bool) httpserver.Deps {
+// appOrigin is the origin the test server is configured with; call sends it on every
+// request, like a browser on the real origin would.
+const appOrigin = "https://erp.test"
+
+func depsFor(pool *pgxpool.Pool, service core.Service, secureCookies bool) httpserver.Deps {
 	return httpserver.Deps{
 		API: httpapi.Config{
 			Database:      db.NewHealthChecker(pool),
-			Core:          core.New(pool, time.Now),
+			Core:          service,
 			SecureCookies: secureCookies,
 		},
-		Web: spa,
+		AppOrigin: appOrigin,
+		Web:       spa,
 	}
 }
 
 func newServer(t *testing.T, pool *pgxpool.Pool) *httptest.Server {
 	t.Helper()
-	return newServerWithDeps(t, depsFor(pool, true))
+	return newServerWithDeps(t, depsFor(pool, core.New(pool, time.Now), true))
 }
 
 func newServerWithDeps(t *testing.T, deps httpserver.Deps) *httptest.Server {

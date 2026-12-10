@@ -22,6 +22,7 @@ services:
     build: .
     environment:
       ERP_DATABASE_URL: postgres://erp:erp@db:5432/erp?sslmode=disable
+      ERP_APP_ORIGIN: http://localhost:8080
     ports:
       - "8080:8080"
     depends_on:

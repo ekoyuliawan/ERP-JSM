@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -24,6 +25,9 @@ import (
 const (
 	administratorRole = "ADMINISTRATOR"
 	sessionLifetime   = 7 * 24 * time.Hour
+	sessionIdleLimit  = 8 * time.Hour
+	maxLoginFailures  = 5
+	lockoutDuration   = 15 * time.Minute
 	sessionTokenBytes = 32
 	passwordMinChars  = 12
 	passwordMaxChars  = 128
@@ -158,32 +162,46 @@ func isPlainEmail(email string) bool {
 }
 
 func (s *service) Login(ctx context.Context, email, password string) (LoginResult, error) {
+	now := s.now()
 	user, err := s.q.FindUserForLogin(ctx, strings.TrimSpace(email))
 	if errors.Is(err, pgx.ErrNoRows) {
-		hash, hashErr := dummyHash()
-		if hashErr != nil {
-			return LoginResult{}, hashErr
-		}
-		_, _ = verifyPassword(password, hash)
-		return LoginResult{}, ErrInvalidCredentials
+		return LoginResult{}, rejectWithoutUser(password)
 	}
 	if err != nil {
 		return LoginResult{}, fmt.Errorf("find user: %w", err)
+	}
+	// A locked User is answered exactly like a wrong password, after the same hashing
+	// work, so neither the response nor its timing reveals the lock (ADR 0006).
+	if user.LockedUntil != nil && now.Before(*user.LockedUntil) {
+		return LoginResult{}, rejectWithoutUser(password)
 	}
 
 	ok, err := verifyPassword(password, user.PasswordHash)
 	if err != nil {
 		return LoginResult{}, fmt.Errorf("verify password of user %s: %w", user.ID, err)
 	}
-	if !ok {
+	if ok && !user.IsActive {
 		return LoginResult{}, ErrInvalidCredentials
+	}
+	if !ok {
+		err := s.q.RecordFailedLogin(ctx, store.RecordFailedLoginParams{
+			ID:          user.ID,
+			MaxFailures: maxLoginFailures,
+			LockedUntil: now.Add(lockoutDuration),
+		})
+		if err != nil {
+			return LoginResult{}, fmt.Errorf("record failed login: %w", err)
+		}
+		return LoginResult{}, ErrInvalidCredentials
+	}
+	if err := s.q.RecordSuccessfulLogin(ctx, user.ID); err != nil {
+		return LoginResult{}, fmt.Errorf("record successful login: %w", err)
 	}
 
 	token, err := newSessionToken()
 	if err != nil {
 		return LoginResult{}, err
 	}
-	now := s.now()
 	expiresAt := now.Add(sessionLifetime)
 	err = s.q.InsertSession(ctx, store.InsertSessionParams{
 		TokenHash: hashToken(token),
@@ -201,11 +219,27 @@ func (s *service) Login(ctx context.Context, email, password string) (LoginResul
 	}, nil
 }
 
+// rejectWithoutUser spends the same hashing time as a real password check before
+// answering ErrInvalidCredentials, for requests that never reach a password comparison.
+func rejectWithoutUser(password string) error {
+	hash, err := dummyHash()
+	if err != nil {
+		return err
+	}
+	_, _ = verifyPassword(password, hash)
+	return ErrInvalidCredentials
+}
+
 func (s *service) Authenticate(ctx context.Context, token SessionToken) (User, error) {
 	if token == "" {
 		return User{}, ErrUnauthenticated
 	}
-	row, err := s.q.FindSessionUser(ctx, store.FindSessionUserParams{TokenHash: hashToken(token), Now: s.now()})
+	now := s.now()
+	row, err := s.q.TouchSession(ctx, store.TouchSessionParams{
+		TokenHash:  hashToken(token),
+		Now:        now,
+		IdleCutoff: now.Add(-sessionIdleLimit),
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, ErrUnauthenticated
 	}
@@ -221,6 +255,24 @@ func (s *service) Logout(ctx context.Context, token SessionToken) error {
 		return fmt.Errorf("revoke session: %w", err)
 	}
 	return nil
+}
+
+func (s *service) DeactivateUser(ctx context.Context, userID uuid.UUID) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		updated, err := q.DeactivateUser(ctx, userID)
+		if err != nil {
+			return fmt.Errorf("deactivate user %s: %w", userID, err)
+		}
+		if updated == 0 {
+			return fmt.Errorf("deactivate user %s: %w", userID, ErrUserNotFound)
+		}
+		err = q.RevokeAllSessionsOfUser(ctx, store.RevokeAllSessionsOfUserParams{UserID: userID, Now: s.now()})
+		if err != nil {
+			return fmt.Errorf("revoke sessions of user %s: %w", userID, err)
+		}
+		return nil
+	})
 }
 
 func newSessionToken() (SessionToken, error) {
