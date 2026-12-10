@@ -31,8 +31,50 @@ export interface components {
       status: components['schemas']['HealthStatus'];
       database: components['schemas']['HealthStatus'];
     };
+    /**
+     * @description Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+     * @example 1250000.5000
+     */
+    Decimal4: string;
+    /**
+     * @description Kurs atau rasio pajak (NUMERIC(20,6)) sebagai string desimal, tidak pernah `number` (coding-standards.md §2a).
+     * @example 0.916667
+     */
+    Decimal6: string;
+    /**
+     * @description Kode error stabil yang dibaca mesin. Frontend memetakan kode ini ke pesan UI; kode baru ditambahkan bersama fitur yang memunculkannya, kode lama tidak pernah diubah.
+     * @enum {string}
+     */
+    ErrorCode: 'INVALID_REQUEST' | 'VALIDATION_FAILED' | 'NOT_FOUND' | 'INTERNAL_ERROR';
+    FieldError: {
+      /** @description Nama field request yang tidak valid, misal `npwp`. */
+      field: string;
+      message: string;
+    };
+    /** @description Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil. */
+    Problem: {
+      /** @default about:blank */
+      type: string;
+      title: string;
+      status: number;
+      detail?: string;
+      instance?: string;
+      code: components['schemas']['ErrorCode'];
+      /** @description Rincian per field, hanya untuk `VALIDATION_FAILED`. */
+      errors?: components['schemas']['FieldError'][];
+    };
   };
-  responses: never;
+  responses: {
+    /** @description Error dalam format RFC 9457 */
+    Problem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+  };
   parameters: never;
   requestBodies: never;
   headers: never;

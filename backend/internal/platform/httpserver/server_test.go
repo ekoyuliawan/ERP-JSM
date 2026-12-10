@@ -31,6 +31,12 @@ func newServer(t *testing.T, pool *pgxpool.Pool) *httptest.Server {
 
 func get(t *testing.T, url string) (status int, body string) {
 	t.Helper()
+	status, _, body = getWithContentType(t, url)
+	return status, body
+}
+
+func getWithContentType(t *testing.T, url string) (status int, contentType, body string) {
+	t.Helper()
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -44,7 +50,7 @@ func get(t *testing.T, url string) (status int, body string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return res.StatusCode, string(raw)
+	return res.StatusCode, res.Header.Get("Content-Type"), string(raw)
 }
 
 type health struct {
@@ -120,12 +126,26 @@ func TestServesSPAFromSameOrigin(t *testing.T) {
 func TestUnknownAPIPathIsNotFoundInsteadOfSPA(t *testing.T) {
 	srv := newServer(t, unreachableDB(t))
 
-	status, body := get(t, srv.URL+"/api/v1/does-not-exist")
+	status, contentType, body := getWithContentType(t, srv.URL+"/api/v1/does-not-exist")
 
 	if status != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", status)
 	}
 	if strings.Contains(body, "<title>ERP-JSM</title>") {
 		t.Fatalf("unknown API path must not fall back to the SPA")
+	}
+	if contentType != "application/problem+json" {
+		t.Fatalf("content-type = %q, want application/problem+json", contentType)
+	}
+	var problem struct {
+		Status int    `json:"status"`
+		Code   string `json:"code"`
+		Title  string `json:"title"`
+	}
+	if err := json.Unmarshal([]byte(body), &problem); err != nil {
+		t.Fatalf("decode problem %q: %v", body, err)
+	}
+	if problem.Status != http.StatusNotFound || problem.Code != "NOT_FOUND" || problem.Title == "" {
+		t.Fatalf("problem = %+v, want status 404, code NOT_FOUND and a title", problem)
 	}
 }

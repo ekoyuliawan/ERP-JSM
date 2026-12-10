@@ -6,3 +6,6 @@ generate:
   strict-server: true
   embedded-spec: true
 output: api.gen.go
+output-options:
+  # Shared conventions (Decimal4/6, Problem) must be generated before any operation uses them.
+  skip-prune: true
