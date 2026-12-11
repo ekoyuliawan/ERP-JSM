@@ -108,7 +108,6 @@ export const messages = {
     reportLineLabel: 'Pos Laporan',
     reportLineRequired: 'Pilih Pos Laporan',
     unmapped: 'Belum dipetakan',
-    unmappedFilter: 'Belum dipetakan',
     emptyUnmapped: 'Semua Akun Detail sudah dipetakan ke Pos Laporan.',
     activeLabel: 'Aktif',
     statusLabel: 'Status',

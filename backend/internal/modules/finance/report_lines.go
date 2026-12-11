@@ -71,7 +71,6 @@ func (s *service) ReportLines() []ReportLine {
 	return append([]ReportLine(nil), reportLines...)
 }
 
-// reportLineOf finds a code in the catalog.
 func reportLineOf(code ReportLineCode) (ReportLine, bool) {
 	for _, line := range reportLines {
 		if line.Code == code {

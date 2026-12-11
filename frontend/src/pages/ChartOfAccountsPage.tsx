@@ -36,6 +36,7 @@ import {
   accountFormSchemaFor,
   accountTypes,
   accountValues,
+  findReportLine,
   newAccountValues,
   parentOptions,
   reportLineOptions,
@@ -90,7 +91,7 @@ function ChartOfAccountsContent() {
   const navigate = route.useNavigate();
   // The editor always places an Account in the whole chart, even while the list is filtered.
   const chart = useAccounts();
-  const query = useAccounts({ unmapped: search.unmapped });
+  const listed = useAccounts({ unmapped: search.unmapped });
   const catalog = useReportLines();
   const [editor, setEditor] = useState<Editor | null>(null);
   const [saved, setSaved] = useState(false);
@@ -98,14 +99,14 @@ function ChartOfAccountsContent() {
   // header that gains its first child, or appears after the page opened, open by default.
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
 
-  if (query.error instanceof PermissionDeniedError) {
+  if (listed.error instanceof PermissionDeniedError) {
     return <Forbidden />;
   }
-  if (query.isError || chart.isError || catalog.isError) {
+  if (listed.isError || chart.isError || catalog.isError) {
     return <Alert type="error" showIcon title={text.loadFailed} />;
   }
   if (
-    query.data === undefined ||
+    listed.data === undefined ||
     chart.data === undefined ||
     catalog.data === undefined ||
     me.data === undefined
@@ -117,7 +118,7 @@ function ChartOfAccountsContent() {
     );
   }
 
-  const rows = toRows(query.data);
+  const rows = toRows(listed.data);
   const canCreate = can(me.data, 'account.create');
   const canUpdate = can(me.data, 'account.update');
   const open = (next: Editor) => {
@@ -198,7 +199,7 @@ function ChartOfAccountsContent() {
           void navigate({ search: { unmapped: event.target.checked } });
         }}
       >
-        {text.unmappedFilter}
+        {text.unmapped}
       </Checkbox>
       <Table<AccountRow>
         columns={columns}
@@ -243,7 +244,7 @@ function ReportLineCell({ account, catalog }: { account: Account; catalog: Repor
   if (!account.is_postable) {
     return null;
   }
-  const line = catalog.find(({ code }) => code === account.report_line);
+  const line = findReportLine(catalog, account.report_line);
   return line === undefined ? <Tag color="warning">{text.unmapped}</Tag> : line.label;
 }
 

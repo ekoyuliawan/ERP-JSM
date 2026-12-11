@@ -3,10 +3,13 @@ package httpserver_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
 	"testing"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type reportLine struct {
@@ -254,5 +257,33 @@ func TestTheUnmappedFilterKeepsOnlyUnmappedAkunDetailAndTheirHeaders(t *testing.
 	}
 	if got, want := codes(listAccounts(t, srv.URL, admin).Items), "1000(1100(1101,1102),1201),2000(2101),3000"; got != want {
 		t.Fatalf("full tree = %s, want %s", got, want)
+	}
+}
+
+// The database holds the same line as the service, for writes that bypass it.
+func TestTheDatabaseRejectsAReportLineThatDoesNotFit(t *testing.T) {
+	pool := provisionedInstance(t)
+	srv := newServer(t, pool)
+	admin := login(t, srv.URL)
+	assets := createAccount(t, srv.URL, admin, map[string]any{
+		"code": "1000", "name": "Aset", "account_type": "ASSET", "is_postable": false,
+	})
+	cash := createAccount(t, srv.URL, admin, map[string]any{
+		"code": "1101", "name": "Kas", "account_type": "ASSET", "is_postable": true,
+		"parent_id": assets.ID, "report_line": "CASH_AND_CASH_EQUIVALENTS",
+	})
+
+	cases := []struct{ name, id, line string }{
+		{"outside the catalog", cash.ID, "GOODWILL"},
+		{"of another type", cash.ID, "TRADE_PAYABLES"},
+		{"on an Akun Header", assets.ID, "CASH_AND_CASH_EQUIVALENTS"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := pool.Exec(context.Background(), "UPDATE fin_accounts SET report_line = $2 WHERE id = $1", c.id, c.line)
+			if pgErr, ok := errors.AsType[*pgconn.PgError](err); !ok || pgErr.Code != "23514" {
+				t.Fatalf("setting %s on %s: err %v, want a CHECK violation", c.line, c.id, err)
+			}
+		})
 	}
 }

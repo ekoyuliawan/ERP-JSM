@@ -1032,6 +1032,7 @@ components:
       required: [items]
       properties:
         items:
+          description: Urutan array adalah urutan tampilan Pos di laporan
           type: array
           items:
             $ref: "#/components/schemas/ReportLine"

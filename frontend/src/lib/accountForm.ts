@@ -94,16 +94,23 @@ function parentOf(values: AccountFormValues): { parent_id?: string } {
   return values.parent_id === '' ? {} : { parent_id: values.parent_id };
 }
 
+export function findReportLine(
+  catalog: readonly ReportLine[],
+  code: string | undefined,
+): ReportLine | undefined {
+  return catalog.find((line) => line.code === code);
+}
+
 // Only an Akun Detail has a Report Line; a header never sends one.
-function reportLineOf(
+function reportLinePayload(
   values: AccountFormValues,
   catalog: readonly ReportLine[],
 ): { report_line?: ReportLineCode } {
-  const line = catalog.find(({ code }) => code === values.report_line);
+  const line = findReportLine(catalog, values.report_line);
   return values.is_postable && line !== undefined ? { report_line: line.code } : {};
 }
 
-/** The Report Lines an Account of the given type may be mapped to, in catalog order. */
+// Kept in catalog order, which is the order the statements show them in.
 export function reportLineOptions(catalog: readonly ReportLine[], type: AccountType | undefined) {
   return catalog
     .filter(({ account_type }) => account_type === type)
@@ -124,7 +131,7 @@ export function toCreateRequest(
     ...parentOf(values),
     is_cost_center_required: values.is_cost_center_required,
     is_project_required: false,
-    ...reportLineOf(values, catalog),
+    ...reportLinePayload(values, catalog),
   };
 }
 
@@ -142,7 +149,7 @@ export function toUpdateRequest(
     is_active: values.is_active,
     is_cost_center_required: values.is_cost_center_required,
     is_project_required: account.is_project_required,
-    ...reportLineOf(values, catalog),
+    ...reportLinePayload(values, catalog),
     version: account.version,
   };
 }

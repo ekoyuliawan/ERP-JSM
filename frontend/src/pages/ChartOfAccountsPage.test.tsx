@@ -501,7 +501,7 @@ describe('Pos Laporan di Bagan Akun', () => {
     const { router } = renderApp('/finance/accounts');
     await screen.findByRole('heading', { name: text.title });
 
-    await user.click(screen.getByRole('checkbox', { name: text.unmappedFilter }));
+    await user.click(screen.getByRole('checkbox', { name: text.unmapped }));
 
     await waitFor(() => {
       expect(screen.queryByText('1101', { selector: 'td, td *' })).not.toBeInTheDocument();

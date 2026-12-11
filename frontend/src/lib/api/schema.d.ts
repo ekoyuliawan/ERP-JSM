@@ -524,6 +524,7 @@ export interface components {
       account_type: components['schemas']['AccountType'];
     };
     ReportLineCatalog: {
+      /** @description Urutan array adalah urutan tampilan Pos di laporan */
       items: components['schemas']['ReportLine'][];
     };
     Account: {
