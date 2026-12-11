@@ -109,31 +109,37 @@ const getManualJournal = `-- name: GetManualJournal :one
 SELECT id, draft_code, number, journal_date, description, external_reference, status,
        currency_code, exchange_rate::text AS exchange_rate, version,
        created_at, created_by_user_id, updated_at, updated_by_user_id,
-       submitted_at, submitted_by_user_id, posted_at, posted_by_user_id, journal_entry_id
+       submitted_at, submitted_by_user_id, posted_at, posted_by_user_id, journal_entry_id,
+       voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id
 FROM fin_manual_journals
 WHERE id = $1
 `
 
 type GetManualJournalRow struct {
-	ID                uuid.UUID
-	DraftCode         string
-	Number            *string
-	JournalDate       time.Time
-	Description       string
-	ExternalReference *string
-	Status            string
-	CurrencyCode      string
-	ExchangeRate      string
-	Version           int32
-	CreatedAt         time.Time
-	CreatedByUserID   uuid.UUID
-	UpdatedAt         time.Time
-	UpdatedByUserID   uuid.UUID
-	SubmittedAt       *time.Time
-	SubmittedByUserID *uuid.UUID
-	PostedAt          *time.Time
-	PostedByUserID    *uuid.UUID
-	JournalEntryID    *uuid.UUID
+	ID                     uuid.UUID
+	DraftCode              string
+	Number                 *string
+	JournalDate            time.Time
+	Description            string
+	ExternalReference      *string
+	Status                 string
+	CurrencyCode           string
+	ExchangeRate           string
+	Version                int32
+	CreatedAt              time.Time
+	CreatedByUserID        uuid.UUID
+	UpdatedAt              time.Time
+	UpdatedByUserID        uuid.UUID
+	SubmittedAt            *time.Time
+	SubmittedByUserID      *uuid.UUID
+	PostedAt               *time.Time
+	PostedByUserID         *uuid.UUID
+	JournalEntryID         *uuid.UUID
+	VoidedAt               *time.Time
+	VoidedByUserID         *uuid.UUID
+	VoidDate               *time.Time
+	VoidReason             *string
+	ReversalJournalEntryID *uuid.UUID
 }
 
 func (q *Queries) GetManualJournal(ctx context.Context, id uuid.UUID) (GetManualJournalRow, error) {
@@ -159,6 +165,11 @@ func (q *Queries) GetManualJournal(ctx context.Context, id uuid.UUID) (GetManual
 		&i.PostedAt,
 		&i.PostedByUserID,
 		&i.JournalEntryID,
+		&i.VoidedAt,
+		&i.VoidedByUserID,
+		&i.VoidDate,
+		&i.VoidReason,
+		&i.ReversalJournalEntryID,
 	)
 	return i, err
 }
@@ -522,6 +533,47 @@ func (q *Queries) UpdateManualJournal(ctx context.Context, arg UpdateManualJourn
 		arg.ExternalReference,
 		arg.Now,
 		arg.By,
+		arg.ID,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const voidManualJournal = `-- name: VoidManualJournal :execrows
+UPDATE fin_manual_journals SET
+    status                    = 'VOIDED',
+    voided_at                 = $1::timestamptz,
+    voided_by_user_id         = $2::uuid,
+    void_date                 = $3::date,
+    void_reason               = $4::text,
+    reversal_journal_entry_id = $5::uuid,
+    updated_at                = $1,
+    updated_by_user_id        = $2,
+    version                   = version + 1
+WHERE id = $6 AND version = $7 AND status = 'POSTED'
+`
+
+type VoidManualJournalParams struct {
+	Now                    time.Time
+	By                     uuid.UUID
+	VoidDate               time.Time
+	VoidReason             string
+	ReversalJournalEntryID uuid.UUID
+	ID                     uuid.UUID
+	Version                int32
+}
+
+// A POSTED journal records its void and the Reversing Journal Entry that undid it.
+func (q *Queries) VoidManualJournal(ctx context.Context, arg VoidManualJournalParams) (int64, error) {
+	result, err := q.db.Exec(ctx, voidManualJournal,
+		arg.Now,
+		arg.By,
+		arg.VoidDate,
+		arg.VoidReason,
+		arg.ReversalJournalEntryID,
 		arg.ID,
 		arg.Version,
 	)

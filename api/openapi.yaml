@@ -694,6 +694,46 @@ paths:
           $ref: "#/components/responses/ManualJournalConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/manual-journals/{manualJournalId}/void:
+    post:
+      operationId: voidManualJournal
+      summary: Mem-void Jurnal Umum POSTED dengan Jurnal Pembalik
+      description: >
+        Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang
+        menukar sisi setiap baris Entri Jurnal asli, lalu Jurnal Umum menjadi VOIDED. Entri
+        Jurnal asli tidak berubah. Tanggal void harus berada di Periode Fiskal yang terbuka
+        (`FISCAL_PERIOD_CLOSED`) dan tidak lebih awal dari tanggal jurnal; alasan wajib
+        (`VALIDATION_FAILED`). Akun dan Pusat Biaya yang kini nonaktif tidak menghalangi void,
+        begitu pula periode jurnal asli yang sudah ditutup. Jurnal Umum hanya dapat di-void
+        sekali.
+      x-required-permission: manual_journal.void
+      parameters:
+        - $ref: "#/components/parameters/ManualJournalId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ManualJournalVoidRequest"
+      responses:
+        "200":
+          description: Jurnal Umum yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManualJournal"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/ManualJournalConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/reports/general-ledger/options:
     get:
       operationId: getGeneralLedgerOptions
@@ -854,6 +894,7 @@ components:
         - manual_journal.read
         - manual_journal.submit
         - manual_journal.post
+        - manual_journal.void
         - journal_entry.read
       x-enum-varnames:
         - PermissionCompanySettingsRead
@@ -871,6 +912,7 @@ components:
         - PermissionManualJournalRead
         - PermissionManualJournalSubmit
         - PermissionManualJournalPost
+        - PermissionManualJournalVoid
         - PermissionJournalEntryRead
     AccountType:
       description: >
@@ -1172,6 +1214,20 @@ components:
         version:
           description: "`version` dari Periode Fiskal yang sedang ditutup atau dibuka kembali"
           type: integer
+    ManualJournalVoidRequest:
+      type: object
+      required: [version, void_date, reason]
+      properties:
+        version:
+          description: "`version` dari Jurnal Umum POSTED yang di-void"
+          type: integer
+        void_date:
+          description: Tanggal Jurnal Pembalik; default di klien adalah hari ini
+          type: string
+          format: date
+        reason:
+          description: Alasan void, wajib diisi
+          type: string
     ManualJournalTransitionRequest:
       type: object
       required: [version]
@@ -1511,6 +1567,22 @@ components:
           $ref: "#/components/schemas/UserRef"
         journal_entry:
           $ref: "#/components/schemas/JournalEntry"
+        voided_at:
+          description: Kapan di-void; hanya ada sejak VOIDED
+          type: string
+          format: date-time
+        voided_by:
+          $ref: "#/components/schemas/UserRef"
+        void_date:
+          description: Tanggal void, yaitu tanggal Jurnal Pembalik
+          type: string
+          format: date
+        void_reason:
+          type: string
+        reversal_journal_entry:
+          description: Jurnal Pembalik; hanya ada sejak VOIDED
+          allOf:
+            - $ref: "#/components/schemas/JournalEntry"
     JournalEntry:
       description: >
         Entri Jurnal: catatan buku besar yang final sejak dibuat Posting Engine. Tidak punya
@@ -1539,6 +1611,10 @@ components:
           type: string
         description:
           type: string
+        reverses_journal_entry_id:
+          description: Entri Jurnal yang dibalik; hanya ada pada `REVERSAL`
+          type: string
+          format: uuid
         lines:
           type: array
           items:
@@ -1802,6 +1878,7 @@ components:
         - DIMENSION_REQUIRED
         - FISCAL_PERIOD_CLOSED
         - CURRENCY_NOT_SUPPORTED
+        - JOURNAL_ENTRY_NOT_REVERSIBLE
       x-enum-varnames:
         - ErrorCodeInvalidRequest
         - ErrorCodeValidationFailed
@@ -1819,6 +1896,7 @@ components:
         - ErrorCodeDimensionRequired
         - ErrorCodeFiscalPeriodClosed
         - ErrorCodeCurrencyNotSupported
+        - ErrorCodeJournalEntryNotReversible
     FieldError:
       type: object
       additionalProperties: false
@@ -1906,7 +1984,8 @@ components:
         Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2
         baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, atau
         `CURRENCY_NOT_SUPPORTED`. Setiap pelanggaran tercantum di `errors` beserta field dan
-        kodenya.
+        kodenya. Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau
+        tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`.
       content:
         application/problem+json:
           schema:

@@ -142,6 +142,23 @@ func (s *Server) PostManualJournal(ctx context.Context, request gen.PostManualJo
 	return gen.PostManualJournal200JSONResponse(toManualJournal(posted)), nil
 }
 
+func (s *Server) VoidManualJournal(ctx context.Context, request gen.VoidManualJournalRequestObject) (gen.VoidManualJournalResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	voided, err := s.finance.VoidManualJournal(ctx, user.ID, request.ManualJournalId, request.Body.Version, finance.ManualJournalVoid{
+		Date: request.Body.VoidDate.Time, Reason: request.Body.Reason,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return gen.VoidManualJournal200JSONResponse(toManualJournal(voided)), nil
+}
+
 func (s *Server) ReturnManualJournalToDraft(ctx context.Context, request gen.ReturnManualJournalToDraftRequestObject) (gen.ReturnManualJournalToDraftResponseObject, error) {
 	user, err := currentUser(ctx)
 	if err != nil {
@@ -211,6 +228,8 @@ func toManualJournal(j finance.ManualJournal) gen.ManualJournal {
 		UpdatedBy:         *toUserRef(j.UpdatedBy),
 		SubmittedAt:       j.SubmittedAt,
 		PostedAt:          j.PostedAt,
+		VoidedAt:          j.VoidedAt,
+		VoidReason:        optionalString(j.VoidReason),
 	}
 	if j.SubmittedBy != nil {
 		journal.SubmittedBy = toUserRef(*j.SubmittedBy)
@@ -218,9 +237,19 @@ func toManualJournal(j finance.ManualJournal) gen.ManualJournal {
 	if j.PostedBy != nil {
 		journal.PostedBy = toUserRef(*j.PostedBy)
 	}
+	if j.VoidedBy != nil {
+		journal.VoidedBy = toUserRef(*j.VoidedBy)
+	}
+	if j.VoidDate != nil {
+		journal.VoidDate = &openapi_types.Date{Time: *j.VoidDate}
+	}
 	if j.JournalEntry != nil {
 		entry := toJournalEntry(*j.JournalEntry)
 		journal.JournalEntry = &entry
+	}
+	if j.ReversalEntry != nil {
+		reversal := toJournalEntry(*j.ReversalEntry)
+		journal.ReversalJournalEntry = &reversal
 	}
 	return journal
 }
@@ -244,13 +273,14 @@ func toJournalEntry(e finance.JournalEntry) gen.JournalEntry {
 		lines = append(lines, line)
 	}
 	return gen.JournalEntry{
-		Id:           e.ID,
-		EntryDate:    openapi_types.Date{Time: e.EntryDate},
-		EntryKind:    gen.JournalEntryEntryKind(e.Kind),
-		SourceType:   string(e.SourceType),
-		SourceNumber: e.SourceNumber,
-		Description:  e.Description,
-		Lines:        lines,
+		Id:                     e.ID,
+		EntryDate:              openapi_types.Date{Time: e.EntryDate},
+		EntryKind:              gen.JournalEntryEntryKind(e.Kind),
+		SourceType:             string(e.SourceType),
+		SourceNumber:           e.SourceNumber,
+		Description:            e.Description,
+		ReversesJournalEntryId: e.ReversesJournalEntryID,
+		Lines:                  lines,
 	}
 }
 

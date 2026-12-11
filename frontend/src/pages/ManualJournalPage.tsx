@@ -1,3 +1,4 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, getRouteApi, useNavigate } from '@tanstack/react-router';
 import {
   Alert,
@@ -5,18 +6,24 @@ import {
   Card,
   Descriptions,
   Flex,
+  Form,
+  Input,
+  Modal,
   Popconfirm,
   Spin,
   Table,
   theme,
   type TableColumnsType,
 } from 'antd';
+import { useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
 
 import { ButtonLink } from '../components/ButtonLink';
 import { Forbidden } from '../components/Forbidden';
 import { ManualJournalUnavailable } from '../components/ManualJournalUnavailable';
 import { ManualJournalStatusTag } from '../components/ManualJournalStatusTag';
 import { RequirePermission } from '../components/RequirePermission';
+import { SaveErrors } from '../components/SaveErrors';
 import { useMe } from '../hooks/useAuth';
 import {
   useDeleteManualJournal,
@@ -24,6 +31,7 @@ import {
   usePostManualJournal,
   useReturnManualJournalToDraft,
   useSubmitManualJournal,
+  useVoidManualJournal,
 } from '../hooks/useManualJournals';
 import type {
   JournalEntry,
@@ -39,10 +47,12 @@ import {
   VersionConflictError,
 } from '../lib/api/errors';
 import { formatDate } from '../lib/dates';
-import { lineOfField } from '../lib/manualJournalForm';
+import { lineOfField, today } from '../lib/manualJournalForm';
+import { type VoidValues, voidFields, voidSchema } from '../lib/manualJournalVoid';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { can } from '../lib/permissions';
+import { placeServerErrors } from '../lib/serverErrors';
 
 const text = messages.manualJournals;
 const route = getRouteApi('/shell/finance/manual-journals/$manualJournalId');
@@ -89,6 +99,8 @@ interface JournalActions {
   /** Sent back by its submitter, or by the reviewer who would otherwise post it. */
   returnable: boolean;
   postable: boolean;
+  /** Only a POSTED journal is voided, and only once. */
+  voidable: boolean;
 }
 
 function actionsOn(journal: ManualJournal, me: Me): JournalActions {
@@ -99,6 +111,7 @@ function actionsOn(journal: ManualJournal, me: Me): JournalActions {
     submittable: draft && can(me, 'manual_journal.submit'),
     returnable: submitted && (can(me, 'manual_journal.submit') || can(me, 'manual_journal.post')),
     postable: submitted && can(me, 'manual_journal.post'),
+    voidable: journal.status === 'POSTED' && can(me, 'manual_journal.void'),
   };
 }
 
@@ -177,20 +190,27 @@ function entryLineColumns(minorUnit: number): TableColumnsType<NumberedEntryLine
 }
 
 interface JournalEntrySectionProps {
+  /** Ids the section's heading, which names it. */
+  id: string;
+  title: string;
+  help: string;
   entry: JournalEntry;
   /** Decimals of the Base Currency, which every amount_base is in. */
   minorUnit: number;
 }
 
-/** The ledger record the Posting Engine wrote for the journal; final, so only ever shown. */
-function JournalEntrySection({ entry, minorUnit }: JournalEntrySectionProps) {
+/**
+ * A ledger record the Posting Engine wrote for the journal, at posting or at void; final, so
+ * only ever shown.
+ */
+function JournalEntrySection({ id, title, help, entry, minorUnit }: JournalEntrySectionProps) {
   const { token } = theme.useToken();
   return (
-    <section aria-labelledby="journal-entry-title" style={{ marginTop: token.marginLG }}>
-      <h2 id="journal-entry-title" style={{ fontSize: token.fontSizeHeading5 }}>
-        {text.journalEntryTitle}
+    <section aria-labelledby={id} style={{ marginTop: token.marginLG }}>
+      <h2 id={id} style={{ fontSize: token.fontSizeHeading5 }}>
+        {title}
       </h2>
-      <p style={{ color: token.colorTextSecondary }}>{text.journalEntryHelp}</p>
+      <p style={{ color: token.colorTextSecondary }}>{help}</p>
       <Table<NumberedEntryLine>
         rowKey="no"
         columns={entryLineColumns(minorUnit)}
@@ -213,6 +233,7 @@ function JournalDetail({ journal, actions }: JournalDetailProps) {
   const submit = useSubmitManualJournal();
   const returnToDraft = useReturnManualJournalToDraft();
   const post = usePostManualJournal();
+  const [voiding, setVoiding] = useState(false);
   const current = { id: journal.id, version: journal.version };
   const minorUnit = journal.currency.minor_unit;
   const title = text.detailTitle(journal.number ?? journal.draft_code);
@@ -254,6 +275,16 @@ function JournalDetail({ journal, actions }: JournalDetailProps) {
               }}
             >
               {text.post}
+            </Button>
+          )}
+          {actions.voidable && (
+            <Button
+              danger
+              onClick={() => {
+                setVoiding(true);
+              }}
+            >
+              {text.void}
             </Button>
           )}
           {actions.returnable && (
@@ -353,6 +384,21 @@ function JournalDetail({ journal, actions }: JournalDetailProps) {
             {text.byAt(dateTimeFormat.format(new Date(journal.posted_at)), journal.posted_by.email)}
           </Descriptions.Item>
         )}
+        {journal.voided_at !== undefined && journal.voided_by !== undefined && (
+          <Descriptions.Item label={text.voidedLabel}>
+            {text.byAt(dateTimeFormat.format(new Date(journal.voided_at)), journal.voided_by.email)}
+          </Descriptions.Item>
+        )}
+        {journal.void_date !== undefined && (
+          <Descriptions.Item label={text.voidDateLabel}>
+            {formatDate(journal.void_date)}
+          </Descriptions.Item>
+        )}
+        {journal.void_reason !== undefined && (
+          <Descriptions.Item label={text.voidReasonShownLabel}>
+            {journal.void_reason}
+          </Descriptions.Item>
+        )}
       </Descriptions>
       <Table<NumberedLine>
         rowKey="no"
@@ -374,9 +420,126 @@ function JournalDetail({ journal, actions }: JournalDetailProps) {
         )}
       />
       {journal.journal_entry !== undefined && (
-        <JournalEntrySection entry={journal.journal_entry} minorUnit={minorUnit} />
+        <JournalEntrySection
+          id="journal-entry-title"
+          title={text.journalEntryTitle}
+          help={text.journalEntryHelp}
+          entry={journal.journal_entry}
+          minorUnit={minorUnit}
+        />
+      )}
+      {journal.reversal_journal_entry !== undefined && (
+        <JournalEntrySection
+          id="reversal-entry-title"
+          title={text.reversalTitle}
+          help={text.reversalHelp(formatDate(journal.reversal_journal_entry.entry_date))}
+          entry={journal.reversal_journal_entry}
+          minorUnit={minorUnit}
+        />
+      )}
+      {voiding && (
+        <VoidDialog
+          journal={journal}
+          onClose={() => {
+            setVoiding(false);
+          }}
+        />
       )}
     </Card>
+  );
+}
+
+interface VoidDialogProps {
+  journal: ManualJournal;
+  onClose: () => void;
+}
+
+/** Asks for the void date (today unless changed) and the reason, then voids the journal. */
+function VoidDialog({ journal, onClose }: VoidDialogProps) {
+  const { token } = theme.useToken();
+  const voidJournal = useVoidManualJournal();
+  const { control, handleSubmit, setError } = useForm<VoidValues>({
+    resolver: zodResolver(voidSchema),
+    mode: 'onTouched',
+    defaultValues: { void_date: today(), reason: '' },
+  });
+
+  const onSubmit = handleSubmit(async (values) => {
+    try {
+      await voidJournal.mutateAsync({ id: journal.id, version: journal.version, ...values });
+      onClose();
+    } catch (error) {
+      placeServerErrors(error, voidFields, setError);
+    }
+  });
+
+  const title = text.voidTitle(journal.number ?? journal.draft_code);
+  return (
+    <Modal open title={title} onCancel={onClose} footer={null} destroyOnHidden>
+      <p style={{ color: token.colorTextSecondary }}>{text.voidHelp}</p>
+      <SaveErrors
+        error={voidJournal.error}
+        fields={voidFields}
+        conflictMessage={text.conflict}
+        failedMessage={text.voidFailed}
+      />
+      <Form layout="vertical" aria-label={title} onFinish={() => void onSubmit()} noValidate>
+        <Controller
+          name="void_date"
+          control={control}
+          render={({ field, fieldState }) => {
+            const id = 'void-date';
+            const help = fieldState.error?.message;
+            return (
+              <Form.Item
+                label={text.voidDateLabel}
+                htmlFor={id}
+                validateStatus={help === undefined ? '' : 'error'}
+                help={help === undefined ? undefined : <span id={`${id}-help`}>{help}</span>}
+              >
+                <Input
+                  id={id}
+                  type="date"
+                  {...field}
+                  aria-invalid={help !== undefined}
+                  aria-describedby={help === undefined ? undefined : `${id}-help`}
+                />
+              </Form.Item>
+            );
+          }}
+        />
+        <Controller
+          name="reason"
+          control={control}
+          render={({ field, fieldState }) => {
+            const id = 'void-reason';
+            const help = fieldState.error?.message;
+            return (
+              <Form.Item
+                label={text.voidReasonLabel}
+                htmlFor={id}
+                validateStatus={help === undefined ? '' : 'error'}
+                help={help === undefined ? undefined : <span id={`${id}-help`}>{help}</span>}
+              >
+                <Input.TextArea
+                  id={id}
+                  rows={3}
+                  {...field}
+                  aria-invalid={help !== undefined}
+                  aria-describedby={help === undefined ? undefined : `${id}-help`}
+                />
+              </Form.Item>
+            );
+          }}
+        />
+        <Flex justify="end" gap={token.marginSM}>
+          <Button onClick={onClose}>{text.cancel}</Button>
+          <Button type="primary" danger htmlType="submit" loading={voidJournal.isPending}>
+            {text.confirmVoid}
+          </Button>
+        </Flex>
+      </Form>
+    </Modal>
   );
 }
 

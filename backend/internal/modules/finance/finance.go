@@ -60,6 +60,12 @@ type Service interface {
 	// the Posting Engine writes its Journal Entry. A journal breaking any rule stays
 	// SUBMITTED and the error is a *PostingRejectedError.
 	PostManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (ManualJournal, error)
+	// VoidManualJournal voids a POSTED journal in one transaction: ReverseJournal writes the
+	// Reversing Journal Entry of its Journal Entry on void.Date, and the journal becomes
+	// VOIDED. A void the ledger refuses leaves the journal POSTED: a *core.ValidationError
+	// for a missing reason or a date before the journal, a *PostingRejectedError for a date
+	// outside an OPEN Fiscal Period.
+	VoidManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void ManualJournalVoid) (ManualJournal, error)
 
 	// PostJournal is the Posting Engine: it checks req against every rule and writes it as an
 	// ORIGINAL Journal Entry, all inside the caller's tx, so the entry commits or rolls back
@@ -67,6 +73,14 @@ type Service interface {
 	// id, to read with JournalEntry once tx commits. A request no ledger could hold is a
 	// *core.ValidationError; one breaking a posting rule is a *PostingRejectedError.
 	PostJournal(ctx context.Context, tx pgx.Tx, req PostJournalRequest) (uuid.UUID, error)
+	// ReverseJournal is the Posting Engine undoing a Journal Entry: inside the caller's tx it
+	// writes a REVERSAL entry on req.Date with every line of the original, sides swapped,
+	// under the original's source document and number. The original is never changed. The
+	// date must fall in an OPEN Fiscal Period (*PostingRejectedError, FISCAL_PERIOD_CLOSED)
+	// on or after the original's date, and a reason is required (*core.ValidationError);
+	// Accounts and Cost Centers deactivated since do not matter. An entry is reversed at
+	// most once (ErrJournalEntryAlreadyReversed) and a reversal never (ErrJournalEntryIsReversal).
+	ReverseJournal(ctx context.Context, tx pgx.Tx, req ReverseJournalRequest) (uuid.UUID, error)
 	// JournalEntry reads a committed Journal Entry with its lines; ErrJournalEntryNotFound
 	// if none has id, as after the caller of PostJournal rolled back.
 	JournalEntry(ctx context.Context, id uuid.UUID) (JournalEntry, error)
@@ -258,6 +272,19 @@ type ManualJournal struct {
 	PostedAt     *time.Time
 	PostedBy     *core.UserRef
 	JournalEntry *JournalEntry
+	// The void trail and the Jurnal Pembalik exist only once the journal is VOIDED.
+	VoidedAt      *time.Time
+	VoidedBy      *core.UserRef
+	VoidDate      *time.Time
+	VoidReason    string
+	ReversalEntry *JournalEntry
+}
+
+// ManualJournalVoid is what voiding a journal asks for: the date of its Reversing Journal
+// Entry and why it is voided.
+type ManualJournalVoid struct {
+	Date   time.Time
+	Reason string
 }
 
 // JournalSourceType names the kind of source document a Journal Entry was posted from.
@@ -268,7 +295,10 @@ const JournalSourceManualJournal JournalSourceType = "MANUAL_JOURNAL"
 // JournalEntryKind tells a source document's own entry from the one reversing it.
 type JournalEntryKind string
 
-const JournalEntryOriginal JournalEntryKind = "ORIGINAL"
+const (
+	JournalEntryOriginal JournalEntryKind = "ORIGINAL"
+	JournalEntryReversal JournalEntryKind = "REVERSAL"
+)
 
 // JournalEntry is a ledger record, final from the moment the Posting Engine writes it. It
 // has no number of its own: it carries its source document's.
@@ -280,9 +310,11 @@ type JournalEntry struct {
 	SourceID     uuid.UUID
 	SourceNumber string
 	Description  string
-	Lines        []JournalEntryLine
-	CreatedAt    time.Time
-	CreatedBy    core.UserRef
+	// ReversesJournalEntryID is the entry a REVERSAL undoes; nil on an ORIGINAL.
+	ReversesJournalEntryID *uuid.UUID
+	Lines                  []JournalEntryLine
+	CreatedAt              time.Time
+	CreatedBy              core.UserRef
 }
 
 type JournalEntryLine struct {
@@ -343,8 +375,12 @@ type ManualJournalFormOptions struct {
 var (
 	ErrManualJournalNotFound = errors.New("jurnal umum tidak ditemukan")
 	ErrJournalEntryNotFound  = errors.New("entri jurnal tidak ditemukan")
-	ErrAccountNotFound       = errors.New("akun tidak ditemukan")
-	ErrFiscalPeriodNotFound  = errors.New("periode fiskal tidak ditemukan")
+	// ErrJournalEntryAlreadyReversed and ErrJournalEntryIsReversal: an entry is reversed at
+	// most once, and a Reversing Journal Entry itself never.
+	ErrJournalEntryAlreadyReversed = errors.New("entri jurnal ini sudah dibalik")
+	ErrJournalEntryIsReversal      = errors.New("jurnal pembalik tidak dapat dibalik")
+	ErrAccountNotFound             = errors.New("akun tidak ditemukan")
+	ErrFiscalPeriodNotFound        = errors.New("periode fiskal tidak ditemukan")
 	// CLOSED periods always run unbroken from the very first period, so only the period
 	// right after that run can be closed, and only its last period reopened.
 	ErrCloseOutOfOrder  = errors.New("hanya Periode Fiskal Terbuka yang paling awal yang dapat ditutup")

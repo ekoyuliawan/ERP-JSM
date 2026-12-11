@@ -8,6 +8,7 @@ import {
   Input,
   Select,
   Table,
+  Tag,
   Typography,
   theme,
   type TableColumnsType,
@@ -59,17 +60,22 @@ function lineColumns(minorUnit: number): TableColumnsType<NumberedLine> {
     {
       title: text.sourceNumberLabel,
       key: 'source',
-      render: (_, line) =>
-        line.source_type === 'MANUAL_JOURNAL' ? (
-          <Link
-            to="/finance/manual-journals/$manualJournalId"
-            params={{ manualJournalId: line.source_id }}
-          >
-            {line.source_number}
-          </Link>
-        ) : (
-          line.source_number
-        ),
+      // A Jurnal Pembalik carries the number of the journal it reverses, and links to it.
+      render: (_, line) => (
+        <Flex gap="small" align="center" wrap>
+          {line.source_type === 'MANUAL_JOURNAL' ? (
+            <Link
+              to="/finance/manual-journals/$manualJournalId"
+              params={{ manualJournalId: line.source_id }}
+            >
+              {line.source_number}
+            </Link>
+          ) : (
+            line.source_number
+          )}
+          {line.entry_kind === 'REVERSAL' && <Tag color="warning">{text.reversal}</Tag>}
+        </Flex>
+      ),
     },
     // The journal's description, and beneath it the line's own memo when it has one.
     {

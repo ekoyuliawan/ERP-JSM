@@ -22,3 +22,16 @@ type FinFiscalPeriod struct {
 	ReopenedAt       *time.Time
 	ReopenedByUserID *uuid.UUID
 }
+
+type FinJournalEntry struct {
+	ID                     uuid.UUID
+	EntryDate              time.Time
+	SourceType             string
+	SourceID               uuid.UUID
+	SourceNumber           string
+	EntryKind              string
+	ReversesJournalEntryID *uuid.UUID
+	Description            string
+	CreatedAt              time.Time
+	CreatedByUserID        uuid.UUID
+}

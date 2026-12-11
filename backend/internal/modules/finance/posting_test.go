@@ -237,3 +237,86 @@ func rejection(err error) string {
 	}
 	return strings.Join(parts, ", ")
 }
+
+// mustPost posts the salary journal as number and returns its Journal Entry's id.
+func (b books) mustPost(t *testing.T, number string) uuid.UUID {
+	t.Helper()
+	var id uuid.UUID
+	err := pgx.BeginFunc(context.Background(), b.pool, func(tx pgx.Tx) error {
+		var err error
+		id, err = b.finance.PostJournal(context.Background(), tx, b.salaryJournal(number))
+		return err
+	})
+	if err != nil {
+		t.Fatalf("post %s: %v", number, err)
+	}
+	return id
+}
+
+func (b books) reverse(id uuid.UUID, reason string) (uuid.UUID, error) {
+	var reversal uuid.UUID
+	err := pgx.BeginFunc(context.Background(), b.pool, func(tx pgx.Tx) error {
+		var err error
+		reversal, err = b.finance.ReverseJournal(context.Background(), tx, finance.ReverseJournalRequest{
+			JournalEntryID: id, Date: time.Date(2026, time.April, 2, 0, 0, 0, 0, time.UTC), Reason: reason, By: b.by,
+		})
+		return err
+	})
+	return reversal, err
+}
+
+func TestAJournalEntryIsReversedOnceInTheCallersTransactionAndAReversalNever(t *testing.T) {
+	ctx := context.Background()
+	b := newBooks(t)
+	original := b.mustPost(t, "JV/2026/03/0001")
+	errCallerFailed := errors.New("the caller failed after reversing")
+
+	// A reversal goes with its caller's rollback, leaving the entry free to reverse later.
+	var undone uuid.UUID
+	err := pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
+		var err error
+		undone, err = b.finance.ReverseJournal(ctx, tx, finance.ReverseJournalRequest{
+			JournalEntryID: original, Date: time.Date(2026, time.April, 1, 0, 0, 0, 0, time.UTC), Reason: "Batal", By: b.by,
+		})
+		if err != nil {
+			return err
+		}
+		return errCallerFailed
+	})
+	if !errors.Is(err, errCallerFailed) {
+		t.Fatalf("reverse then fail: %v, want the caller's error", err)
+	}
+	if _, err := b.finance.JournalEntry(ctx, undone); !errors.Is(err, finance.ErrJournalEntryNotFound) {
+		t.Errorf("rolled-back reversal read back: %v, want ErrJournalEntryNotFound", err)
+	}
+
+	reversal, err := b.reverse(original, "Salah Akun")
+	if err != nil {
+		t.Fatalf("reverse: %v", err)
+	}
+	stored, err := b.finance.JournalEntry(ctx, reversal)
+	if err != nil {
+		t.Fatalf("read reversal: %v", err)
+	}
+	var lines []string
+	for _, l := range stored.Lines {
+		lines = append(lines, fmt.Sprintf("%s %s %s", l.Account.Code, l.Side, l.AmountBase))
+	}
+	got := fmt.Sprintf("%s %s %s %s %v", stored.EntryDate.Format(time.DateOnly), stored.Kind, stored.SourceNumber, stored.Description, lines)
+	if got != "2026-04-02 REVERSAL JV/2026/03/0001 Salah Akun [6101 CREDIT 1500000.5 1101 DEBIT 1500000.5]" {
+		t.Errorf("reversal = %s", got)
+	}
+	if stored.ReversesJournalEntryID == nil || *stored.ReversesJournalEntryID != original {
+		t.Errorf("reversal reverses %v, want %s", stored.ReversesJournalEntryID, original)
+	}
+
+	if _, err := b.reverse(original, "Lagi"); !errors.Is(err, finance.ErrJournalEntryAlreadyReversed) {
+		t.Errorf("reverse the original again: %v, want ErrJournalEntryAlreadyReversed", err)
+	}
+	if _, err := b.reverse(reversal, "Balik lagi"); !errors.Is(err, finance.ErrJournalEntryIsReversal) {
+		t.Errorf("reverse the reversal: %v, want ErrJournalEntryIsReversal", err)
+	}
+	if _, err := b.reverse(uuid.New(), "Batal"); !errors.Is(err, finance.ErrJournalEntryNotFound) {
+		t.Errorf("reverse no entry: %v, want ErrJournalEntryNotFound", err)
+	}
+}

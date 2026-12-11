@@ -86,6 +86,15 @@ type PostJournalRequest struct {
 	By           uuid.UUID
 }
 
+// ReverseJournalRequest is a Journal Entry to reverse on Date, on behalf of the User By.
+// Reason, trimmed, becomes the description of the Reversing Journal Entry.
+type ReverseJournalRequest struct {
+	JournalEntryID uuid.UUID
+	Date           time.Time
+	Reason         string
+	By             uuid.UUID
+}
+
 // amountBase is a line's amount in the Base Currency, at the precision money is stored in.
 func amountBase(amountTx, rate decimal.Decimal) decimal.Decimal {
 	return amountTx.Mul(rate).Round(4)
@@ -113,15 +122,10 @@ func (s *service) checkJournal(ctx context.Context, tx pgx.Tx, req JournalReques
 			Message: fmt.Sprintf("hanya %s dengan kurs 1 yang dapat diposting", base.Code),
 		})
 	}
-	period, err := q.FiscalPeriodStatusOn(ctx, req.Date)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return fmt.Errorf("find the fiscal period of %s: %w", req.Date.Format(time.DateOnly), err)
-	}
-	if errors.Is(err, pgx.ErrNoRows) || FiscalPeriodStatus(period) != FiscalPeriodOpen {
-		violations = append(violations, PostingViolation{
-			Code: PostingFiscalPeriodClosed, Field: "journal_date",
-			Message: fmt.Sprintf("tanggal %s tidak berada di Periode Fiskal yang terbuka", req.Date.Format(time.DateOnly)),
-		})
+	if v, ok, err := periodViolation(ctx, q, req.Date, "journal_date"); err != nil {
+		return err
+	} else if ok {
+		violations = append(violations, v)
 	}
 	lineViolations, err := s.checkLines(ctx, tx, req.Lines)
 	if err != nil {
@@ -135,6 +139,22 @@ func (s *service) checkJournal(ctx context.Context, tx pgx.Tx, req JournalReques
 		return &PostingRejectedError{Violations: violations}
 	}
 	return nil
+}
+
+// periodViolation is the FISCAL_PERIOD_CLOSED rule for date, reported on field: the date
+// must fall in an OPEN Fiscal Period, which then stays locked FOR SHARE until the tx ends.
+func periodViolation(ctx context.Context, q *store.Queries, date time.Time, field string) (PostingViolation, bool, error) {
+	period, err := q.FiscalPeriodStatusOn(ctx, date)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return PostingViolation{}, false, fmt.Errorf("find the fiscal period of %s: %w", date.Format(time.DateOnly), err)
+	}
+	if errors.Is(err, pgx.ErrNoRows) || FiscalPeriodStatus(period) != FiscalPeriodOpen {
+		return PostingViolation{
+			Code: PostingFiscalPeriodClosed, Field: field,
+			Message: fmt.Sprintf("tanggal %s tidak berada di Periode Fiskal yang terbuka", date.Format(time.DateOnly)),
+		}, true, nil
+	}
+	return PostingViolation{}, false, nil
 }
 
 func (s *service) checkLines(ctx context.Context, tx pgx.Tx, lines []JournalRequestLine) ([]PostingViolation, error) {

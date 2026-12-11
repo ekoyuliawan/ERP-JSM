@@ -338,6 +338,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/manual-journals/{manualJournalId}/void': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mem-void Jurnal Umum POSTED dengan Jurnal Pembalik
+     * @description Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar sisi setiap baris Entri Jurnal asli, lalu Jurnal Umum menjadi VOIDED. Entri Jurnal asli tidak berubah. Tanggal void harus berada di Periode Fiskal yang terbuka (`FISCAL_PERIOD_CLOSED`) dan tidak lebih awal dari tanggal jurnal; alasan wajib (`VALIDATION_FAILED`). Akun dan Pusat Biaya yang kini nonaktif tidak menghalangi void, begitu pula periode jurnal asli yang sudah ditutup. Jurnal Umum hanya dapat di-void sekali.
+     */
+    post: operations['voidManualJournal'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/reports/general-ledger/options': {
     parameters: {
       query?: never;
@@ -419,6 +439,7 @@ export interface components {
       | 'manual_journal.read'
       | 'manual_journal.submit'
       | 'manual_journal.post'
+      | 'manual_journal.void'
       | 'journal_entry.read';
     /**
      * @description Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
@@ -590,6 +611,17 @@ export interface components {
       /** @description `version` dari Periode Fiskal yang sedang ditutup atau dibuka kembali */
       version: number;
     };
+    ManualJournalVoidRequest: {
+      /** @description `version` dari Jurnal Umum POSTED yang di-void */
+      version: number;
+      /**
+       * Format: date
+       * @description Tanggal Jurnal Pembalik; default di klien adalah hari ini
+       */
+      void_date: string;
+      /** @description Alasan void, wajib diisi */
+      reason: string;
+    };
     ManualJournalTransitionRequest: {
       /** @description `version` dari Jurnal Umum yang sedang diajukan atau dikembalikan */
       version: number;
@@ -756,6 +788,20 @@ export interface components {
       posted_at?: string;
       posted_by?: components['schemas']['UserRef'];
       journal_entry?: components['schemas']['JournalEntry'];
+      /**
+       * Format: date-time
+       * @description Kapan di-void; hanya ada sejak VOIDED
+       */
+      voided_at?: string;
+      voided_by?: components['schemas']['UserRef'];
+      /**
+       * Format: date
+       * @description Tanggal void, yaitu tanggal Jurnal Pembalik
+       */
+      void_date?: string;
+      void_reason?: string;
+      /** @description Jurnal Pembalik; hanya ada sejak VOIDED */
+      reversal_journal_entry?: components['schemas']['JournalEntry'];
     };
     /** @description Entri Jurnal: catatan buku besar yang final sejak dibuat Posting Engine. Tidak punya nomor sendiri; memakai nomor resmi dokumen sumbernya. */
     JournalEntry: {
@@ -770,6 +816,11 @@ export interface components {
       /** @description Nomor resmi dokumen sumber */
       source_number: string;
       description: string;
+      /**
+       * Format: uuid
+       * @description Entri Jurnal yang dibalik; hanya ada pada `REVERSAL`
+       */
+      reverses_journal_entry_id?: string;
       lines: components['schemas']['JournalEntryLine'][];
     };
     JournalEntryLine: {
@@ -906,7 +957,8 @@ export interface components {
       | 'ACCOUNT_NOT_POSTABLE'
       | 'DIMENSION_REQUIRED'
       | 'FISCAL_PERIOD_CLOSED'
-      | 'CURRENCY_NOT_SUPPORTED';
+      | 'CURRENCY_NOT_SUPPORTED'
+      | 'JOURNAL_ENTRY_NOT_REVERSIBLE';
     FieldError: {
       /** @description Nama field yang tidak valid, misal `npwp`; baris memakai indeksnya, misal `lines.2.account_id`, dan `lines` untuk seluruh baris. */
       field: string;
@@ -982,7 +1034,7 @@ export interface components {
         'application/problem+json': components['schemas']['Problem'];
       };
     };
-    /** @description Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2 baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, atau `CURRENCY_NOT_SUPPORTED`. Setiap pelanggaran tercantum di `errors` beserta field dan kodenya. */
+    /** @description Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2 baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, atau `CURRENCY_NOT_SUPPORTED`. Setiap pelanggaran tercantum di `errors` beserta field dan kodenya. Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`. */
     PostingRejected: {
       headers: {
         [name: string]: unknown;
@@ -1748,6 +1800,38 @@ export interface operations {
     };
     responses: {
       /** @description Jurnal Umum yang sudah POSTED, dengan nomor resmi dan Entri Jurnalnya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ManualJournal'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['ManualJournalConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  voidManualJournal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        manualJournalId: components['parameters']['ManualJournalId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ManualJournalVoidRequest'];
+      };
+    };
+    responses: {
+      /** @description Jurnal Umum yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya */
       200: {
         headers: {
           [name: string]: unknown;

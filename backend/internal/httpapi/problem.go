@@ -102,6 +102,12 @@ func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
 		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrAccountNotFound.Error())
 	case errors.Is(err, finance.ErrFiscalPeriodNotFound):
 		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrFiscalPeriodNotFound.Error())
+	case errors.Is(err, finance.ErrJournalEntryNotFound):
+		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrJournalEntryNotFound.Error())
+	case errors.Is(err, finance.ErrJournalEntryAlreadyReversed):
+		WriteProblem(w, http.StatusConflict, gen.ErrorCodeJournalEntryNotReversible, finance.ErrJournalEntryAlreadyReversed.Error())
+	case errors.Is(err, finance.ErrJournalEntryIsReversal):
+		WriteProblem(w, http.StatusConflict, gen.ErrorCodeJournalEntryNotReversible, finance.ErrJournalEntryIsReversal.Error())
 	case errors.Is(err, finance.ErrCloseOutOfOrder):
 		WriteProblem(w, http.StatusConflict, gen.ErrorCodeFiscalPeriodOutOfOrder, finance.ErrCloseOutOfOrder.Error())
 	case errors.Is(err, finance.ErrReopenOutOfOrder):

@@ -25,7 +25,8 @@ VALUES (@journal_entry_id, @line_no, @account_id, @side, @currency_code, (sqlc.a
         (sqlc.arg(amount_tx)::text)::numeric, (sqlc.arg(amount_base)::text)::numeric, sqlc.narg(cost_center_id), sqlc.narg(memo));
 
 -- name: GetJournalEntry :one
-SELECT id, entry_date, source_type, source_id, source_number, entry_kind, description, created_at, created_by_user_id
+SELECT id, entry_date, source_type, source_id, source_number, entry_kind, reverses_journal_entry_id, description,
+       created_at, created_by_user_id
 FROM fin_journal_entries
 WHERE id = @id;
 
@@ -40,3 +41,30 @@ ORDER BY l.line_no;
 
 -- name: AccountHasJournalEntryLines :one
 SELECT EXISTS (SELECT 1 FROM fin_journal_entry_lines WHERE account_id = @account_id);
+
+-- name: LockJournalEntryToReverse :one
+-- FOR NO KEY UPDATE: two reversals of one entry queue up here, so the second sees the first.
+-- It leaves the entry itself unchanged: the ledger is append-only.
+SELECT e.entry_date, e.entry_kind,
+       EXISTS (SELECT 1 FROM fin_journal_entries r WHERE r.reverses_journal_entry_id = e.id) AS reversed
+FROM fin_journal_entries e
+WHERE e.id = @id
+FOR NO KEY UPDATE;
+
+-- name: InsertReversalJournalEntry :one
+-- The Reversing Journal Entry carries its original's source document and number.
+INSERT INTO fin_journal_entries (entry_date, source_type, source_id, source_number, entry_kind, reverses_journal_entry_id,
+                                 description, created_at, created_by_user_id)
+SELECT @entry_date, o.source_type, o.source_id, o.source_number, 'REVERSAL', o.id, @description, @now, @by
+FROM fin_journal_entries o
+WHERE o.id = @reverses_journal_entry_id
+RETURNING id;
+
+-- name: InsertReversalJournalEntryLines :exec
+-- Every line of the original with its side swapped, amounts copied exactly as posted.
+INSERT INTO fin_journal_entry_lines (journal_entry_id, line_no, account_id, side, currency_code, exchange_rate, amount_tx,
+                                     amount_base, cost_center_id, project_id, memo)
+SELECT @journal_entry_id, o.line_no, o.account_id, CASE o.side WHEN 'DEBIT' THEN 'CREDIT' ELSE 'DEBIT' END,
+       o.currency_code, o.exchange_rate, o.amount_tx, o.amount_base, o.cost_center_id, o.project_id, o.memo
+FROM fin_journal_entry_lines o
+WHERE o.journal_entry_id = @reverses_journal_entry_id;

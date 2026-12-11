@@ -20,6 +20,7 @@ export const admin: Me = {
     'manual_journal.read',
     'manual_journal.submit',
     'manual_journal.post',
+    'manual_journal.void',
     'journal_entry.read',
   ],
 };
