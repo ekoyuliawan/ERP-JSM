@@ -44,7 +44,7 @@ import {
   toUpdateRequest,
 } from '../lib/accountForm';
 import type { Account, AccountTreeNode, ReportLine } from '../lib/api/client';
-import { PermissionDeniedError } from '../lib/api/errors';
+import { AccountMappedError, PermissionDeniedError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
 import { placeServerErrors } from '../lib/serverErrors';
 import { can } from '../lib/permissions';
@@ -289,12 +289,16 @@ function AccountEditor({ editing, tree, catalog, onClose, onSaved }: AccountEdit
 
   return (
     <Modal open title={title} onCancel={onClose} footer={null} destroyOnHidden>
-      <SaveErrors
-        error={mutation.error}
-        fields={accountFormFields}
-        conflictMessage={text.conflict}
-        failedMessage={text.saveFailed}
-      />
+      {mutation.error instanceof AccountMappedError ? (
+        <Alert type="error" showIcon style={{ marginBottom: token.marginMD }} title={text.mapped} />
+      ) : (
+        <SaveErrors
+          error={mutation.error}
+          fields={accountFormFields}
+          conflictMessage={text.conflict}
+          failedMessage={text.saveFailed}
+        />
+      )}
       <Form layout="vertical" aria-label={title} onFinish={() => void onSubmit()} noValidate>
         <TextField control={control} idPrefix="account" name="code" label={text.codeLabel} />
         <TextField control={control} idPrefix="account" name="name" label={text.nameLabel} />

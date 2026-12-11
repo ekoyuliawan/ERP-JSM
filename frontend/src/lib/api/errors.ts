@@ -32,6 +32,14 @@ export class FiscalPeriodHasPendingDocumentsError extends Error {
   }
 }
 
+/** The change would leave an Account unfit for the event code it is mapped to. */
+export class AccountMappedError extends Error {
+  constructor() {
+    super('Akun sedang dipakai di Pemetaan Akun');
+    this.name = 'AccountMappedError';
+  }
+}
+
 /** What the request named does not exist, e.g. a deleted draft. */
 export class NotFoundError extends Error {
   constructor() {
@@ -70,6 +78,8 @@ export function failureOf(
           return new FiscalPeriodOutOfOrderError();
         case 'FISCAL_PERIOD_HAS_PENDING_DOCUMENTS':
           return new FiscalPeriodHasPendingDocumentsError();
+        case 'ACCOUNT_MAPPED':
+          return new AccountMappedError();
         default:
           return new VersionConflictError();
       }

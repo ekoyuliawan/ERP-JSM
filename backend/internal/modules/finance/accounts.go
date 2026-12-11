@@ -149,6 +149,9 @@ func (s *service) UpdateAccount(ctx context.Context, by uuid.UUID, id uuid.UUID,
 		if len(fields) > 0 {
 			return &core.ValidationError{Fields: fields}
 		}
+		if err := guardMappedAccount(ctx, q, id, change); err != nil {
+			return err
+		}
 		rows, err := q.UpdateAccount(ctx, store.UpdateAccountParams{
 			ID:                   id,
 			Code:                 change.Code,

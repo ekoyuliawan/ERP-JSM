@@ -22,7 +22,15 @@ export const admin: Me = {
     'manual_journal.post',
     'manual_journal.void',
     'journal_entry.read',
+    'account_mapping.read',
+    'account_mapping.update',
   ],
+};
+
+export const accountMappingReader: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e29',
+  email: 'auditor.mapping@jsm.co.id',
+  permissions: ['account_mapping.read'],
 };
 
 export const reportReader: Me = {

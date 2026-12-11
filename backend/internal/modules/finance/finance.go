@@ -27,6 +27,11 @@ type Service interface {
 	UpdateAccount(ctx context.Context, by uuid.UUID, id uuid.UUID, change AccountChange) (Account, error)
 	// ReportLines is the fixed Report Line (Pos Laporan) catalog, in display order.
 	ReportLines() []ReportLine
+	// AccountMappings lists every event code of the Account Mapping catalog, mapped or not.
+	AccountMappings(ctx context.Context) ([]AccountMapping, error)
+	// MapAccount points code at accountID, provided version is still the mapping's current
+	// version (0 while unmapped) and the Account fits what code demands.
+	MapAccount(ctx context.Context, by uuid.UUID, code AccountMappingCode, accountID uuid.UUID, version int) (AccountMapping, error)
 	// FiscalYears lists Fiscal Years newest first, each with its twelve Fiscal Periods.
 	FiscalYears(ctx context.Context, page core.Page) (FiscalYearPage, error)
 	// CreateFiscalYear adds the Fiscal Year whose first month falls in startYear, with its

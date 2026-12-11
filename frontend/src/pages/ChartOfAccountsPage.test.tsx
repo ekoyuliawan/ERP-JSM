@@ -340,6 +340,27 @@ describe('Bagan Akun', () => {
     });
   });
 
+  it('menjelaskan bila Akun yang sedang dipetakan tidak boleh dinonaktifkan', async () => {
+    server.use(
+      http.put('/api/v1/accounts/{accountId}', ({ response }) =>
+        response(409).json({
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          code: 'ACCOUNT_MAPPED',
+        }),
+      ),
+    );
+    const { user } = await openChartAs();
+
+    await user.click(within(row('1101')).getByRole('button', { name: text.edit }));
+    const dialog = await screen.findByRole('dialog', { name: text.editTitle('1101') });
+    await user.click(within(dialog).getByRole('checkbox', { name: text.activeLabel }));
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await within(dialog).findByText(text.mapped)).toBeInTheDocument();
+  });
+
   it('setelah konflik, membuka ulang dialog memakai data dan version terbaru', async () => {
     const sent: unknown[] = [];
     const changedElsewhere = { ...cash, name: 'Kas Kecil', version: 2 };

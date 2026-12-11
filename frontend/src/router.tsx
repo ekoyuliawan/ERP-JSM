@@ -19,6 +19,7 @@ import {
   trialBalanceSearchDefaults,
   trialBalanceSearchSchema,
 } from './lib/reportSearch';
+import { AccountMappingsPage } from './pages/AccountMappingsPage';
 import { ChartOfAccountsPage } from './pages/ChartOfAccountsPage';
 import { CompanySettingsPage } from './pages/CompanySettingsPage';
 import { CostCentersPage } from './pages/CostCentersPage';
@@ -72,6 +73,12 @@ const chartOfAccountsRoute = createRoute({
   validateSearch: accountSearchSchema,
   search: { middlewares: [stripSearchParams(accountSearchDefaults)] },
   component: ChartOfAccountsPage,
+});
+
+const accountMappingsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/finance/account-mappings',
+  component: AccountMappingsPage,
 });
 
 const costCentersRoute = createRoute({
@@ -146,6 +153,7 @@ const routeTree = rootRoute.addChildren([
     editManualJournalRoute,
     generalLedgerRoute,
     trialBalanceRoute,
+    accountMappingsRoute,
   ]),
 ]);
 
