@@ -39,26 +39,15 @@ func (q *Queries) FiscalPeriodStatusOn(ctx context.Context, journalDate time.Tim
 }
 
 const getJournalEntry = `-- name: GetJournalEntry :one
-SELECT id, entry_date, source_type, source_id, source_number, entry_kind, description, created_at, created_by_user_id
+SELECT id, entry_date, source_type, source_id, source_number, entry_kind, reverses_journal_entry_id, description,
+       created_at, created_by_user_id
 FROM fin_journal_entries
 WHERE id = $1
 `
 
-type GetJournalEntryRow struct {
-	ID              uuid.UUID
-	EntryDate       time.Time
-	SourceType      string
-	SourceID        uuid.UUID
-	SourceNumber    string
-	EntryKind       string
-	Description     string
-	CreatedAt       time.Time
-	CreatedByUserID uuid.UUID
-}
-
-func (q *Queries) GetJournalEntry(ctx context.Context, id uuid.UUID) (GetJournalEntryRow, error) {
+func (q *Queries) GetJournalEntry(ctx context.Context, id uuid.UUID) (FinJournalEntry, error) {
 	row := q.db.QueryRow(ctx, getJournalEntry, id)
-	var i GetJournalEntryRow
+	var i FinJournalEntry
 	err := row.Scan(
 		&i.ID,
 		&i.EntryDate,
@@ -66,6 +55,7 @@ func (q *Queries) GetJournalEntry(ctx context.Context, id uuid.UUID) (GetJournal
 		&i.SourceID,
 		&i.SourceNumber,
 		&i.EntryKind,
+		&i.ReversesJournalEntryID,
 		&i.Description,
 		&i.CreatedAt,
 		&i.CreatedByUserID,
@@ -139,6 +129,57 @@ func (q *Queries) InsertJournalEntryLine(ctx context.Context, arg InsertJournalE
 	return err
 }
 
+const insertReversalJournalEntry = `-- name: InsertReversalJournalEntry :one
+INSERT INTO fin_journal_entries (entry_date, source_type, source_id, source_number, entry_kind, reverses_journal_entry_id,
+                                 description, created_at, created_by_user_id)
+SELECT $1, o.source_type, o.source_id, o.source_number, 'REVERSAL', o.id, $2, $3, $4
+FROM fin_journal_entries o
+WHERE o.id = $5
+RETURNING id
+`
+
+type InsertReversalJournalEntryParams struct {
+	EntryDate              time.Time
+	Description            string
+	Now                    time.Time
+	By                     uuid.UUID
+	ReversesJournalEntryID uuid.UUID
+}
+
+// The Reversing Journal Entry carries its original's source document and number.
+func (q *Queries) InsertReversalJournalEntry(ctx context.Context, arg InsertReversalJournalEntryParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, insertReversalJournalEntry,
+		arg.EntryDate,
+		arg.Description,
+		arg.Now,
+		arg.By,
+		arg.ReversesJournalEntryID,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const insertReversalJournalEntryLines = `-- name: InsertReversalJournalEntryLines :exec
+INSERT INTO fin_journal_entry_lines (journal_entry_id, line_no, account_id, side, currency_code, exchange_rate, amount_tx,
+                                     amount_base, cost_center_id, project_id, memo)
+SELECT $1, o.line_no, o.account_id, CASE o.side WHEN 'DEBIT' THEN 'CREDIT' ELSE 'DEBIT' END,
+       o.currency_code, o.exchange_rate, o.amount_tx, o.amount_base, o.cost_center_id, o.project_id, o.memo
+FROM fin_journal_entry_lines o
+WHERE o.journal_entry_id = $2
+`
+
+type InsertReversalJournalEntryLinesParams struct {
+	JournalEntryID         uuid.UUID
+	ReversesJournalEntryID uuid.UUID
+}
+
+// Every line of the original with its side swapped, amounts copied exactly as posted.
+func (q *Queries) InsertReversalJournalEntryLines(ctx context.Context, arg InsertReversalJournalEntryLinesParams) error {
+	_, err := q.db.Exec(ctx, insertReversalJournalEntryLines, arg.JournalEntryID, arg.ReversesJournalEntryID)
+	return err
+}
+
 const listJournalEntryLines = `-- name: ListJournalEntryLines :many
 SELECT l.account_id, a.code AS account_code, a.name AS account_name, l.side, l.currency_code,
        l.exchange_rate::text AS exchange_rate, l.amount_tx::text AS amount_tx,
@@ -191,6 +232,29 @@ func (q *Queries) ListJournalEntryLines(ctx context.Context, journalEntryID uuid
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockJournalEntryToReverse = `-- name: LockJournalEntryToReverse :one
+SELECT e.entry_date, e.entry_kind,
+       EXISTS (SELECT 1 FROM fin_journal_entries r WHERE r.reverses_journal_entry_id = e.id) AS reversed
+FROM fin_journal_entries e
+WHERE e.id = $1
+FOR NO KEY UPDATE
+`
+
+type LockJournalEntryToReverseRow struct {
+	EntryDate time.Time
+	EntryKind string
+	Reversed  bool
+}
+
+// FOR NO KEY UPDATE: two reversals of one entry queue up here, so the second sees the first.
+// It leaves the entry itself unchanged: the ledger is append-only.
+func (q *Queries) LockJournalEntryToReverse(ctx context.Context, id uuid.UUID) (LockJournalEntryToReverseRow, error) {
+	row := q.db.QueryRow(ctx, lockJournalEntryToReverse, id)
+	var i LockJournalEntryToReverseRow
+	err := row.Scan(&i.EntryDate, &i.EntryKind, &i.Reversed)
+	return i, err
 }
 
 const lockPostingAccounts = `-- name: LockPostingAccounts :many

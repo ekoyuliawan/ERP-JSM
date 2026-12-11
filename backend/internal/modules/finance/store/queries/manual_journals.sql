@@ -27,7 +27,8 @@ WHERE j.id = @manual_journal_id;
 SELECT id, draft_code, number, journal_date, description, external_reference, status,
        currency_code, exchange_rate::text AS exchange_rate, version,
        created_at, created_by_user_id, updated_at, updated_by_user_id,
-       submitted_at, submitted_by_user_id, posted_at, posted_by_user_id, journal_entry_id
+       submitted_at, submitted_by_user_id, posted_at, posted_by_user_id, journal_entry_id,
+       voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id
 FROM fin_manual_journals
 WHERE id = @id;
 
@@ -69,6 +70,20 @@ UPDATE fin_manual_journals SET
     updated_by_user_id = @by,
     version            = version + 1
 WHERE id = @id AND version = @version AND status = 'SUBMITTED';
+
+-- name: VoidManualJournal :execrows
+-- A POSTED journal records its void and the Reversing Journal Entry that undid it.
+UPDATE fin_manual_journals SET
+    status                    = 'VOIDED',
+    voided_at                 = sqlc.arg(now)::timestamptz,
+    voided_by_user_id         = sqlc.arg(by)::uuid,
+    void_date                 = sqlc.arg(void_date)::date,
+    void_reason               = sqlc.arg(void_reason)::text,
+    reversal_journal_entry_id = sqlc.arg(reversal_journal_entry_id)::uuid,
+    updated_at                = @now,
+    updated_by_user_id        = @by,
+    version                   = version + 1
+WHERE id = @id AND version = @version AND status = 'POSTED';
 
 -- name: UpdateManualJournal :execrows
 UPDATE fin_manual_journals SET

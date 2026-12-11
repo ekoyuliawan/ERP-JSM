@@ -128,6 +128,40 @@ describe('Buku Besar', () => {
     expect(ledger.queries.at(-1)).toMatchObject({ account_id: cash.id, page: '1' });
   });
 
+  it('menandai baris Jurnal Pembalik dan merujuk Jurnal Umum yang dibaliknya', async () => {
+    const [february, rentLine] = cashLedger.items;
+    if (february === undefined || rentLine === undefined) {
+      throw new Error('cash ledger fixture changed');
+    }
+    // The rent journal voided on 6 March: its reversal puts the cash back.
+    const reversal = {
+      ...rentLine,
+      entry_date: '2026-03-06',
+      entry_kind: 'REVERSAL' as const,
+      description: 'Salah Akun',
+      side: 'DEBIT' as const,
+      balance: { amount: '12500000.5', side: 'DEBIT' as const },
+    };
+    const ledger = serveLedger({ ...cashLedger, items: [february, rentLine, reversal], total: 3 });
+    server.use(signedInAs(reportReader), serveOptions, ledger.handler);
+    renderApp(
+      `/finance/general-ledger?account_id=${cash.id}&date_from=2026-02-01&date_to=2026-03-31`,
+    );
+
+    const reversalRow = (await screen.findByText('Salah Akun')).closest('tr');
+    if (reversalRow === null) {
+      throw new Error('no reversal row');
+    }
+    const marked = within(reversalRow);
+    expect(marked.getByText(text.reversal)).toBeInTheDocument();
+    expect(marked.getByRole('link', { name: 'JV/2026/03/0001' })).toHaveAttribute(
+      'href',
+      `/finance/manual-journals/${rentJournalId}`,
+    );
+    // Only the reversal is marked; the line it reverses is not.
+    expect(screen.getAllByText(text.reversal)).toHaveLength(1);
+  });
+
   it('menyaring per Pusat Biaya dan mengisi rentang bulan ini bila tanggal kosong', async () => {
     const ledger = serveLedger({ ...cashLedger, cost_center: bpo });
     server.use(signedInAs(admin), serveOptions, ledger.handler);

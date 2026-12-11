@@ -28,6 +28,8 @@ type journalEntry struct {
 	SourceNumber string             `json:"source_number"`
 	Description  string             `json:"description"`
 	Lines        []journalEntryLine `json:"lines"`
+	// ReversesJournalEntryID is set on a REVERSAL only.
+	ReversesJournalEntryID string `json:"reverses_journal_entry_id"`
 }
 
 type postedJournal struct {

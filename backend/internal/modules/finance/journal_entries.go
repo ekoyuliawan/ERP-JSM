@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
+	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -53,6 +56,56 @@ func (s *service) PostJournal(ctx context.Context, tx pgx.Tx, req PostJournalReq
 	return id, nil
 }
 
+func (s *service) ReverseJournal(ctx context.Context, tx pgx.Tx, req ReverseJournalRequest) (uuid.UUID, error) {
+	q := s.q.WithTx(tx)
+	original, err := q.LockJournalEntryToReverse(ctx, req.JournalEntryID)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return uuid.Nil, ErrJournalEntryNotFound
+	case err != nil:
+		return uuid.Nil, fmt.Errorf("lock journal entry to reverse: %w", err)
+	case JournalEntryKind(original.EntryKind) == JournalEntryReversal:
+		return uuid.Nil, ErrJournalEntryIsReversal
+	case original.Reversed:
+		return uuid.Nil, ErrJournalEntryAlreadyReversed
+	}
+	reason := strings.TrimSpace(req.Reason)
+	var fields []core.FieldError
+	switch {
+	case reason == "":
+		fields = append(fields, core.FieldError{Field: "reason", Message: "wajib diisi"})
+	case utf8.RuneCountInString(reason) > maxDescriptionLength:
+		fields = append(fields, core.FieldError{Field: "reason", Message: fmt.Sprintf("maksimal %d karakter", maxDescriptionLength)})
+	}
+	if req.Date.Before(original.EntryDate) {
+		fields = append(fields, core.FieldError{
+			Field: "void_date", Message: "tidak boleh sebelum tanggal jurnal " + original.EntryDate.Format(time.DateOnly),
+		})
+	}
+	if len(fields) > 0 {
+		return uuid.Nil, &core.ValidationError{Fields: fields}
+	}
+	// Only the date is checked: the original's Accounts and Cost Centers were valid when it
+	// was posted, and undoing it must stay possible after they are deactivated.
+	if v, ok, err := periodViolation(ctx, q, req.Date, "void_date"); err != nil {
+		return uuid.Nil, err
+	} else if ok {
+		return uuid.Nil, &PostingRejectedError{Violations: []PostingViolation{v}}
+	}
+	id, err := q.InsertReversalJournalEntry(ctx, store.InsertReversalJournalEntryParams{
+		EntryDate: req.Date, Description: reason, Now: s.now(), By: req.By, ReversesJournalEntryID: req.JournalEntryID,
+	})
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("write reversing journal entry: %w", err)
+	}
+	if err := q.InsertReversalJournalEntryLines(ctx, store.InsertReversalJournalEntryLinesParams{
+		JournalEntryID: id, ReversesJournalEntryID: req.JournalEntryID,
+	}); err != nil {
+		return uuid.Nil, fmt.Errorf("write reversing journal entry lines: %w", err)
+	}
+	return id, nil
+}
+
 // requestErrors rejects what no ledger can hold, whatever the posting rules: an entry without
 // its source document's official number (the caller takes it from the Document Sequence
 // first), a side other than Debit or Kredit, and an amount that is not positive or has more
@@ -97,7 +150,7 @@ func (s *service) JournalEntry(ctx context.Context, id uuid.UUID) (JournalEntry,
 // journalEntryRecord is a Journal Entry as stored, before the Users and Cost Centers it
 // names are looked up in core.
 type journalEntryRecord struct {
-	header store.GetJournalEntryRow
+	header store.FinJournalEntry
 	lines  []store.ListJournalEntryLinesRow
 }
 
@@ -137,16 +190,17 @@ func (s *service) toJournalEntry(ctx context.Context, record journalEntryRecord)
 		return JournalEntry{}, fmt.Errorf("look up cost centers of journal entry %s: %w", id, err)
 	}
 	entry := JournalEntry{
-		ID:           row.ID,
-		EntryDate:    row.EntryDate,
-		Kind:         JournalEntryKind(row.EntryKind),
-		SourceType:   JournalSourceType(row.SourceType),
-		SourceID:     row.SourceID,
-		SourceNumber: row.SourceNumber,
-		Description:  row.Description,
-		Lines:        make([]JournalEntryLine, 0, len(rows)),
-		CreatedAt:    row.CreatedAt,
-		CreatedBy:    users[row.CreatedByUserID],
+		ID:                     row.ID,
+		EntryDate:              row.EntryDate,
+		Kind:                   JournalEntryKind(row.EntryKind),
+		SourceType:             JournalSourceType(row.SourceType),
+		SourceID:               row.SourceID,
+		SourceNumber:           row.SourceNumber,
+		Description:            row.Description,
+		Lines:                  make([]JournalEntryLine, 0, len(rows)),
+		CreatedAt:              row.CreatedAt,
+		CreatedBy:              users[row.CreatedByUserID],
+		ReversesJournalEntryID: row.ReversesJournalEntryID,
 	}
 	for _, l := range rows {
 		line, err := journalEntryLineOf(l, costCenters)

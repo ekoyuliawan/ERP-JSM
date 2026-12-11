@@ -147,6 +147,23 @@ async function postManualJournal({ id, version }: ManualJournalVersion) {
   throw failureOf(response, error, 'posting Jurnal Umum');
 }
 
+/** Voiding a POSTED journal: the date of its Jurnal Pembalik and why. */
+export interface ManualJournalVoid extends ManualJournalVersion {
+  void_date: string;
+  reason: string;
+}
+
+async function voidManualJournal({ id, version, void_date, reason }: ManualJournalVoid) {
+  const { data, error, response } = await api.POST(
+    '/api/v1/manual-journals/{manualJournalId}/void',
+    { params: { path: { manualJournalId: id } }, body: { version, void_date, reason } },
+  );
+  if (data !== undefined) {
+    return data;
+  }
+  throw failureOf(response, error, 'void Jurnal Umum');
+}
+
 // Every change can move a journal between pages and filters, so lists and details reload.
 // A failed change reloads too, so a version conflict shows the newer data.
 function useManualJournalMutation<Variables, Result>(
@@ -171,7 +188,9 @@ export function useUpdateManualJournal() {
 // rather than reloaded; reloading first would show a page that no longer fits the journal
 // (such as its edit form) before the caller moves on. A failed change reloads everything, so a
 // version conflict shows the newer data.
-function useManualJournalTransition(fn: (at: ManualJournalVersion) => Promise<ManualJournal>) {
+function useManualJournalTransition<Change extends ManualJournalVersion>(
+  fn: (change: Change) => Promise<ManualJournal>,
+) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: fn,
@@ -195,6 +214,10 @@ export function useReturnManualJournalToDraft() {
 
 export function usePostManualJournal() {
   return useManualJournalTransition(postManualJournal);
+}
+
+export function useVoidManualJournal() {
+  return useManualJournalTransition(voidManualJournal);
 }
 
 // After a delete the journal is gone: its detail is dropped rather than reloaded (which would

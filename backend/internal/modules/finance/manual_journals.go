@@ -253,6 +253,42 @@ func (s *service) PostManualJournal(ctx context.Context, by uuid.UUID, id uuid.U
 	return s.ManualJournal(ctx, id)
 }
 
+func (s *service) VoidManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void ManualJournalVoid) (ManualJournal, error) {
+	if err := requireVersion(version); err != nil {
+		return ManualJournal{}, err
+	}
+	err := s.changeJournal(ctx, id, version, ManualJournalStatusPosted, func(locked lockedJournal) error {
+		header, err := locked.q.GetManualJournal(ctx, id)
+		if err != nil {
+			return fmt.Errorf("read manual journal: %w", err)
+		}
+		if header.JournalEntryID == nil {
+			return fmt.Errorf("posted manual journal %s has no journal entry", id)
+		}
+		reversalID, err := s.ReverseJournal(ctx, locked.tx, ReverseJournalRequest{
+			JournalEntryID: *header.JournalEntryID, Date: void.Date, Reason: void.Reason, By: by,
+		})
+		if err != nil {
+			return err
+		}
+		rows, err := locked.q.VoidManualJournal(ctx, store.VoidManualJournalParams{
+			Now: s.now(), By: by, VoidDate: void.Date, VoidReason: strings.TrimSpace(void.Reason),
+			ReversalJournalEntryID: reversalID, ID: id, Version: locked.version,
+		})
+		if err != nil {
+			return fmt.Errorf("mark manual journal voided: %w", err)
+		}
+		if rows == 0 {
+			return ErrVersionConflict
+		}
+		return nil
+	})
+	if err != nil {
+		return ManualJournal{}, err
+	}
+	return s.ManualJournal(ctx, id)
+}
+
 func (s *service) ReturnManualJournalToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (ManualJournal, error) {
 	if err := requireVersion(version); err != nil {
 		return ManualJournal{}, err
@@ -484,9 +520,9 @@ func (s *service) missingReferences(ctx context.Context, lines []ManualJournalDr
 
 func (s *service) ManualJournal(ctx context.Context, id uuid.UUID) (ManualJournal, error) {
 	var (
-		row   store.GetManualJournalRow
-		lines []store.ListManualJournalLinesRow
-		entry *journalEntryRecord
+		row             store.GetManualJournalRow
+		lines           []store.ListManualJournalLinesRow
+		entry, reversal *journalEntryRecord
 	)
 	// One snapshot, so the header and its lines are of the same save.
 	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
@@ -502,26 +538,49 @@ func (s *service) ManualJournal(ctx context.Context, id uuid.UUID) (ManualJourna
 		if lines, err = q.ListManualJournalLines(ctx, id); err != nil {
 			return fmt.Errorf("read manual journal lines: %w", err)
 		}
-		if row.JournalEntryID == nil {
-			return nil
+		if entry, err = readOptionalJournalEntry(ctx, q, row.JournalEntryID); err != nil {
+			return err
 		}
-		posted, err := readJournalEntry(ctx, q, *row.JournalEntryID)
-		entry = &posted
+		reversal, err = readOptionalJournalEntry(ctx, q, row.ReversalJournalEntryID)
 		return err
 	})
 	if err != nil {
 		return ManualJournal{}, fmt.Errorf("read manual journal: %w", err)
 	}
 	journal, err := s.toManualJournal(ctx, row, lines)
-	if err != nil || entry == nil {
-		return journal, err
-	}
-	posted, err := s.toJournalEntry(ctx, *entry)
 	if err != nil {
 		return ManualJournal{}, err
 	}
-	journal.JournalEntry = &posted
+	if journal.JournalEntry, err = s.toOptionalJournalEntry(ctx, entry); err != nil {
+		return ManualJournal{}, err
+	}
+	if journal.ReversalEntry, err = s.toOptionalJournalEntry(ctx, reversal); err != nil {
+		return ManualJournal{}, err
+	}
 	return journal, nil
+}
+
+// readOptionalJournalEntry reads the Journal Entry id names, if it names one.
+func readOptionalJournalEntry(ctx context.Context, q *store.Queries, id *uuid.UUID) (*journalEntryRecord, error) {
+	if id == nil {
+		return nil, nil //nolint:nilnil // No entry is not an error: the journal is not that far yet.
+	}
+	record, err := readJournalEntry(ctx, q, *id)
+	if err != nil {
+		return nil, err
+	}
+	return &record, nil
+}
+
+func (s *service) toOptionalJournalEntry(ctx context.Context, record *journalEntryRecord) (*JournalEntry, error) {
+	if record == nil {
+		return nil, nil //nolint:nilnil // No record, no entry.
+	}
+	entry, err := s.toJournalEntry(ctx, *record)
+	if err != nil {
+		return nil, err
+	}
+	return &entry, nil
 }
 
 func (s *service) toManualJournal(ctx context.Context, row store.GetManualJournalRow, rows []store.ListManualJournalLinesRow) (ManualJournal, error) {
@@ -534,7 +593,7 @@ func (s *service) toManualJournal(ctx context.Context, row store.GetManualJourna
 		return ManualJournal{}, fmt.Errorf("read exchange rate: %w", err)
 	}
 	userIDs := []uuid.UUID{row.CreatedByUserID, row.UpdatedByUserID}
-	for _, id := range []*uuid.UUID{row.SubmittedByUserID, row.PostedByUserID} {
+	for _, id := range []*uuid.UUID{row.SubmittedByUserID, row.PostedByUserID, row.VoidedByUserID} {
 		if id != nil {
 			userIDs = append(userIDs, *id)
 		}
@@ -573,6 +632,10 @@ func (s *service) toManualJournal(ctx context.Context, row store.GetManualJourna
 		SubmittedBy:       userRefOf(users, row.SubmittedByUserID),
 		PostedAt:          row.PostedAt,
 		PostedBy:          userRefOf(users, row.PostedByUserID),
+		VoidedAt:          row.VoidedAt,
+		VoidedBy:          userRefOf(users, row.VoidedByUserID),
+		VoidDate:          row.VoidDate,
+		VoidReason:        textOf(row.VoidReason),
 	}
 	for _, l := range rows {
 		amount, err := decimal.NewFromString(l.Amount)
