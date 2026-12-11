@@ -13,7 +13,7 @@ export const voidSchema = z.object({
     .string()
     .trim()
     .min(1, { error: text.voidReasonRequired })
-    .max(maxReasonLength, { error: text.voidReasonTooLong }),
+    .max(maxReasonLength, { error: text.tooLong(maxReasonLength) }),
 });
 
 export type VoidValues = z.infer<typeof voidSchema>;

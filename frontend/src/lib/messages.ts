@@ -275,7 +275,6 @@ export const messages = {
     voidDateRequired: 'Tanggal void wajib diisi',
     voidReasonLabel: 'Alasan',
     voidReasonRequired: 'Alasan wajib diisi',
-    voidReasonTooLong: 'Alasan maksimal 500 karakter',
     confirmVoid: 'Void Jurnal Umum',
     voidFailed: 'Jurnal Umum gagal di-void. Coba lagi beberapa saat lagi.',
     voidedLabel: 'Dibatalkan',

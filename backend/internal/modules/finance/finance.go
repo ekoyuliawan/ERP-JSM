@@ -272,7 +272,7 @@ type ManualJournal struct {
 	PostedAt     *time.Time
 	PostedBy     *core.UserRef
 	JournalEntry *JournalEntry
-	// VoidedAt, VoidedBy, VoidDate, VoidReason and ReversalEntry are set once it is VOIDED.
+	// The void trail and the Jurnal Pembalik exist only once the journal is VOIDED.
 	VoidedAt      *time.Time
 	VoidedBy      *core.UserRef
 	VoidDate      *time.Time
