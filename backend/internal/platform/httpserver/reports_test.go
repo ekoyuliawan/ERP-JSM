@@ -1,0 +1,343 @@
+package httpserver_test
+
+import (
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+)
+
+type balance struct {
+	Amount string `json:"amount"`
+	Side   string `json:"side"`
+}
+
+func (b balance) String() string {
+	if b.Side == "" {
+		return b.Amount
+	}
+	return b.Amount + " " + b.Side
+}
+
+type generalLedgerLine struct {
+	EntryDate    string  `json:"entry_date"`
+	SourceType   string  `json:"source_type"`
+	SourceID     string  `json:"source_id"`
+	SourceNumber string  `json:"source_number"`
+	EntryKind    string  `json:"entry_kind"`
+	Description  string  `json:"description"`
+	Memo         string  `json:"memo"`
+	CostCenter   *ref    `json:"cost_center"`
+	Side         string  `json:"side"`
+	Amount       string  `json:"amount"`
+	Balance      balance `json:"balance"`
+}
+
+type generalLedger struct {
+	Account        ref                 `json:"account"`
+	Currency       currency            `json:"currency"`
+	CostCenter     *ref                `json:"cost_center"`
+	DateFrom       string              `json:"date_from"`
+	DateTo         string              `json:"date_to"`
+	OpeningBalance balance             `json:"opening_balance"`
+	ClosingBalance balance             `json:"closing_balance"`
+	Items          []generalLedgerLine `json:"items"`
+	Total          int                 `json:"total"`
+}
+
+// ledgerSummary renders lines as "2026-02-10 JV/2026/02/0001 Jasa Februari/- DEBIT 2500000.5 = 12500000.5 DEBIT; ".
+func ledgerSummary(lines []generalLedgerLine) string {
+	var b strings.Builder
+	for _, l := range lines {
+		memo := l.Memo
+		if memo == "" {
+			memo = "-"
+		}
+		fmt.Fprintf(&b, "%s %s %s/%s %s %s = %s; ", l.EntryDate, l.SourceNumber, l.Description, memo, l.Side, l.Amount, l.Balance)
+	}
+	return b.String()
+}
+
+type trialBalanceAmounts struct {
+	OpeningDebit  string `json:"opening_debit"`
+	OpeningCredit string `json:"opening_credit"`
+	Debit         string `json:"debit"`
+	Credit        string `json:"credit"`
+	ClosingDebit  string `json:"closing_debit"`
+	ClosingCredit string `json:"closing_credit"`
+}
+
+func (a trialBalanceAmounts) String() string {
+	return fmt.Sprintf("%s/%s %s/%s %s/%s", a.OpeningDebit, a.OpeningCredit, a.Debit, a.Credit, a.ClosingDebit, a.ClosingCredit)
+}
+
+type trialBalanceRow struct {
+	Account ref `json:"account"`
+	trialBalanceAmounts
+}
+
+type trialBalance struct {
+	Currency currency            `json:"currency"`
+	DateFrom string              `json:"date_from"`
+	DateTo   string              `json:"date_to"`
+	Rows     []trialBalanceRow   `json:"rows"`
+	Totals   trialBalanceAmounts `json:"totals"`
+}
+
+func (tb trialBalance) rows() []string {
+	rows := make([]string, 0, len(tb.Rows))
+	for _, r := range tb.Rows {
+		rows = append(rows, r.Account.Code+" "+r.String())
+	}
+	return rows
+}
+
+// postedBooks is the journal world with 3101 Ekuitas Saldo Awal, an unused 1102 Bank, and
+// five posted journals worked out by hand:
+//
+//	JV/2026/01/0001 2026-01-02 Saldo awal     Kas D 10.000.000      / Ekuitas K 10.000.000
+//	JV/2026/02/0001 2026-02-10 Jasa Februari  Kas D 2.500.000,50    / Pendapatan K 2.500.000,50
+//	JV/2026/03/0001 2026-03-05 Sewa Maret     Sewa (BPO) D 1.000.000 / Kas K 1.000.000
+//	JV/2026/03/0002 2026-03-20 Gaji Maret     Gaji D 3.000.000      / Kas K 3.000.000
+//	JV/2026/04/0001 2026-04-01 Jasa April     Kas D 750.000         / Pendapatan K 750.000
+//
+// plus a journal dated 2026-03-10 that is only submitted, so it is not in the ledger.
+type postedBooks struct {
+	journalWorld
+	equity, bank account
+}
+
+func newPostedBooks(t *testing.T, baseURL string, cookie *http.Cookie) postedBooks {
+	t.Helper()
+	w := newJournalWorld(t, baseURL, cookie)
+	b := postedBooks{
+		journalWorld: w,
+		equity: createAccount(t, baseURL, cookie, map[string]any{
+			"code": "3101", "name": "Ekuitas Saldo Awal", "account_type": "EQUITY", "is_postable": true,
+		}),
+		bank: createAccount(t, baseURL, cookie, map[string]any{
+			"code": "1102", "name": "Bank", "account_type": "ASSET", "is_postable": true, "parent_id": w.assets.ID,
+		}),
+	}
+	post := func(date, description string, lines ...map[string]any) {
+		draft := createManualJournal(t, baseURL, cookie, journalBody(date, description, lines...))
+		mustPostJournal(t, baseURL, cookie, mustTransitionJournal(t, baseURL, cookie, "submit", draft).manualJournal)
+	}
+	post("2026-01-02", "Saldo awal", line(w.cash, "DEBIT", "10000000"), line(b.equity, "CREDIT", "10000000"))
+	post("2026-02-10", "Jasa Februari", line(w.cash, "DEBIT", "2500000.50"), line(w.revenue, "CREDIT", "2500000.5"))
+	rent := withCostCenter(line(w.rent, "DEBIT", "1000000"), w.bpo)
+	rent["memo"] = "Sewa kantor"
+	post("2026-03-05", "Sewa Maret", rent, line(w.cash, "CREDIT", "1000000"))
+	post("2026-03-20", "Gaji Maret", line(w.salaries, "DEBIT", "3000000"), line(w.cash, "CREDIT", "3000000"))
+	post("2026-04-01", "Jasa April", line(w.cash, "DEBIT", "750000"), line(w.revenue, "CREDIT", "750000"))
+	mustTransitionJournal(t, baseURL, cookie, "submit", createManualJournal(t, baseURL, cookie, journalBody("2026-03-10", "Belum diposting",
+		line(w.cash, "DEBIT", "999"), line(w.revenue, "CREDIT", "999"))))
+	return b
+}
+
+func getReport(t *testing.T, baseURL string, cookie *http.Cookie, path string) response {
+	t.Helper()
+	return call(t, http.MethodGet, baseURL+"/api/v1/reports/"+path, nil, cookie)
+}
+
+func mustGeneralLedger(t *testing.T, baseURL string, cookie *http.Cookie, query string) generalLedger {
+	t.Helper()
+	res := getReport(t, baseURL, cookie, "general-ledger?"+query)
+	if res.status != http.StatusOK {
+		t.Fatalf("general ledger %s: status %d body %s, want 200", query, res.status, res.body)
+	}
+	return decodeInto[generalLedger](t, res)
+}
+
+func mustTrialBalance(t *testing.T, baseURL string, cookie *http.Cookie, query string) trialBalance {
+	t.Helper()
+	res := getReport(t, baseURL, cookie, "trial-balance?"+query)
+	if res.status != http.StatusOK {
+		t.Fatalf("trial balance %s: status %d body %s, want 200", query, res.status, res.body)
+	}
+	return decodeInto[trialBalance](t, res)
+}
+
+func TestTheGeneralLedgerRunsAnAccountsBalanceAcrossPages(t *testing.T) {
+	pool := provisionedInstance(t)
+	grantUser(t, pool, "akuntan@jsm.co.id", map[string][]string{"Pembaca Laporan": {"journal_entry.read"}})
+	srv := newServer(t, pool)
+	b := newPostedBooks(t, srv.URL, login(t, srv.URL))
+	reader := loginAs(t, srv.URL, "akuntan@jsm.co.id")
+	cash := "account_id=" + b.cash.ID + "&date_from=2026-02-01&date_to=2026-03-31"
+
+	whole := mustGeneralLedger(t, srv.URL, reader, cash)
+
+	if whole.Account.Code != "1101" || whole.Currency.Code != "IDR" || whole.DateFrom != "2026-02-01" || whole.DateTo != "2026-03-31" {
+		t.Errorf("ledger = %s %s %s..%s, want 1101 in IDR for 2026-02-01..2026-03-31", whole.Account.Code, whole.Currency.Code, whole.DateFrom, whole.DateTo)
+	}
+	if got := whole.OpeningBalance.String(); got != "10000000 DEBIT" {
+		t.Errorf("opening balance = %s, want 10000000 DEBIT", got)
+	}
+	want := "2026-02-10 JV/2026/02/0001 Jasa Februari/- DEBIT 2500000.5 = 12500000.5 DEBIT; " +
+		"2026-03-05 JV/2026/03/0001 Sewa Maret/- CREDIT 1000000 = 11500000.5 DEBIT; " +
+		"2026-03-20 JV/2026/03/0002 Gaji Maret/- CREDIT 3000000 = 8500000.5 DEBIT; "
+	if got := ledgerSummary(whole.Items); got != want || whole.Total != 3 {
+		t.Errorf("lines (total %d) =\n%s\nwant (total 3)\n%s", whole.Total, got, want)
+	}
+	if got := whole.ClosingBalance.String(); got != "8500000.5 DEBIT" {
+		t.Errorf("closing balance = %s, want 8500000.5 DEBIT", got)
+	}
+	if l := whole.Items[0]; l.SourceType != "MANUAL_JOURNAL" || l.SourceID == "" || l.EntryKind != "ORIGINAL" {
+		t.Errorf("first line source = %s %q %s, want an ORIGINAL entry of a MANUAL_JOURNAL", l.SourceType, l.SourceID, l.EntryKind)
+	}
+
+	// The running balance carries over from the page before.
+	second := mustGeneralLedger(t, srv.URL, reader, cash+"&page=2&page_size=2")
+	if got := ledgerSummary(second.Items); got != "2026-03-20 JV/2026/03/0002 Gaji Maret/- CREDIT 3000000 = 8500000.5 DEBIT; " || second.Total != 3 {
+		t.Errorf("page 2 (total %d) = %s, want only the salary line at 8500000.5 DEBIT", second.Total, got)
+	}
+	if second.OpeningBalance.String() != "10000000 DEBIT" || second.ClosingBalance.String() != "8500000.5 DEBIT" {
+		t.Errorf("page 2 opening %s closing %s, want those of the whole range", second.OpeningBalance, second.ClosingBalance)
+	}
+
+	// A Kredit-normal Account runs a Kredit balance from zero.
+	revenue := mustGeneralLedger(t, srv.URL, reader, "account_id="+b.revenue.ID+"&date_from=2026-01-01&date_to=2026-12-31")
+	if got := revenue.OpeningBalance.String() + " | " + ledgerSummary(revenue.Items); got != "0 | "+
+		"2026-02-10 JV/2026/02/0001 Jasa Februari/- CREDIT 2500000.5 = 2500000.5 CREDIT; "+
+		"2026-04-01 JV/2026/04/0001 Jasa April/- CREDIT 750000 = 3250000.5 CREDIT; " {
+		t.Errorf("revenue ledger = %s", got)
+	}
+
+	// The Cost Center filter keeps only that Cost Center's lines, the opening balance too.
+	rent := mustGeneralLedger(t, srv.URL, reader, "account_id="+b.rent.ID+"&date_from=2026-01-01&date_to=2026-12-31&cost_center_id="+b.bpo.ID)
+	if got := ledgerSummary(rent.Items); got != "2026-03-05 JV/2026/03/0001 Sewa Maret/Sewa kantor DEBIT 1000000 = 1000000 DEBIT; " ||
+		rent.CostCenter == nil || rent.CostCenter.Code != "BPO" || rent.Items[0].CostCenter == nil {
+		t.Errorf("rent ledger for BPO = %s (cost center %v)", got, rent.CostCenter)
+	}
+	cashOfBPO := mustGeneralLedger(t, srv.URL, reader, cash+"&cost_center_id="+b.bpo.ID)
+	if cashOfBPO.Total != 0 || cashOfBPO.OpeningBalance.String() != "0" || cashOfBPO.ClosingBalance.String() != "0" {
+		t.Errorf("cash ledger for BPO = total %d, %s..%s, want nothing", cashOfBPO.Total, cashOfBPO.OpeningBalance, cashOfBPO.ClosingBalance)
+	}
+}
+
+func TestTheTrialBalanceListsEveryLeafWithABalanceAndAlwaysBalances(t *testing.T) {
+	pool := provisionedInstance(t)
+	grantUser(t, pool, "akuntan@jsm.co.id", map[string][]string{"Pembaca Laporan": {"journal_entry.read"}})
+	srv := newServer(t, pool)
+	newPostedBooks(t, srv.URL, login(t, srv.URL))
+	reader := loginAs(t, srv.URL, "akuntan@jsm.co.id")
+
+	march := mustTrialBalance(t, srv.URL, reader, "date_from=2026-03-01&date_to=2026-03-31")
+
+	// Opening Debit/Kredit, then March's Debit/Kredit, then closing Debit/Kredit. 1102 Bank
+	// has nothing yet and headers never hold a balance, so neither is listed.
+	want := []string{
+		"1101 12500000.5/0 0/4000000 8500000.5/0",
+		"3101 0/10000000 0/0 0/10000000",
+		"4101 0/2500000.5 0/0 0/2500000.5",
+		"6101 0/0 3000000/0 3000000/0",
+		"6201 0/0 1000000/0 1000000/0",
+	}
+	if got := march.rows(); !slices.Equal(got, want) {
+		t.Errorf("March rows =\n%q\nwant\n%q", got, want)
+	}
+	if got := march.Totals.String(); got != "12500000.5/12500000.5 4000000/4000000 12500000.5/12500000.5" {
+		t.Errorf("March totals = %s, want every Debit equal to its Kredit", got)
+	}
+	if march.Currency.Code != "IDR" || march.DateFrom != "2026-03-01" || march.DateTo != "2026-03-31" {
+		t.Errorf("trial balance = %s for %s..%s", march.Currency.Code, march.DateFrom, march.DateTo)
+	}
+
+	// Without closing entries (Slice 1), Pendapatan and Beban carry on into the next year.
+	nextYear := mustTrialBalance(t, srv.URL, reader, "date_from=2027-01-01&date_to=2027-01-31")
+	want = []string{
+		"1101 9250000.5/0 0/0 9250000.5/0",
+		"3101 0/10000000 0/0 0/10000000",
+		"4101 0/3250000.5 0/0 0/3250000.5",
+		"6101 3000000/0 0/0 3000000/0",
+		"6201 1000000/0 0/0 1000000/0",
+	}
+	if got := nextYear.rows(); !slices.Equal(got, want) {
+		t.Errorf("January 2027 rows =\n%q\nwant\n%q", got, want)
+	}
+	if got := nextYear.Totals.String(); got != "13250000.5/13250000.5 0/0 13250000.5/13250000.5" {
+		t.Errorf("January 2027 totals = %s", got)
+	}
+}
+
+func TestReportsRejectARangeOrFilterTheyCannotReport(t *testing.T) {
+	srv := newServer(t, provisionedInstance(t))
+	admin := login(t, srv.URL)
+	w := newJournalWorld(t, srv.URL, admin)
+	const unknown = "0190f1d2-0000-7000-8000-000000000000"
+	march := "&date_from=2026-03-01&date_to=2026-03-31"
+
+	cases := map[string]struct {
+		path  string
+		field string
+	}{
+		"ledger range ending before it starts":  {"general-ledger?account_id=" + w.cash.ID + "&date_from=2026-03-31&date_to=2026-03-01", "date_to"},
+		"ledger of no Account":                  {"general-ledger?account_id=" + unknown + march, "account_id"},
+		"ledger of no Cost Center":              {"general-ledger?account_id=" + w.cash.ID + march + "&cost_center_id=" + unknown, "cost_center_id"},
+		"trial balance ending before it starts": {"trial-balance?date_from=2026-03-31&date_to=2026-03-01", "date_to"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			res := getReport(t, srv.URL, admin, tc.path)
+			if res.status != http.StatusUnprocessableEntity || !slices.Equal(res.invalidFields(t), []string{tc.field}) {
+				t.Errorf("status %d body %s, want 422 on %s", res.status, res.body, tc.field)
+			}
+		})
+	}
+	if res := getReport(t, srv.URL, admin, "general-ledger?date_from=2026-03-01&date_to=2026-03-31"); res.status != http.StatusBadRequest {
+		t.Errorf("ledger without account_id: status %d, want 400", res.status)
+	}
+}
+
+func TestTheGeneralLedgerOffersEveryLeafAndCostCenterToFilterBy(t *testing.T) {
+	pool := provisionedInstance(t)
+	grantUser(t, pool, "akuntan@jsm.co.id", map[string][]string{"Pembaca Laporan": {"journal_entry.read"}})
+	srv := newServer(t, pool)
+	admin := login(t, srv.URL)
+	w := newJournalWorld(t, srv.URL, admin)
+	// An inactive leaf still has a ledger worth reading.
+	body := changeOf(w.salaries)
+	body["is_active"] = false
+	if res := updateAccount(t, srv.URL, admin, w.salaries.ID, body); res.status != http.StatusOK {
+		t.Fatalf("deactivate 6101: status %d body %s", res.status, res.body)
+	}
+
+	res := getReport(t, srv.URL, loginAs(t, srv.URL, "akuntan@jsm.co.id"), "general-ledger/options")
+	if res.status != http.StatusOK {
+		t.Fatalf("options: status %d body %s", res.status, res.body)
+	}
+	options := decodeInto[struct {
+		Accounts    []ref `json:"accounts"`
+		CostCenters []ref `json:"cost_centers"`
+	}](t, res)
+	var codes []string
+	for _, a := range options.Accounts {
+		codes = append(codes, a.Code)
+	}
+	if want := []string{"1101", "4101", "6101", "6201"}; !slices.Equal(codes, want) {
+		t.Errorf("accounts = %v, want the leaves %v", codes, want)
+	}
+	if len(options.CostCenters) != 1 || options.CostCenters[0].Code != "BPO" {
+		t.Errorf("cost centers = %v, want BPO", options.CostCenters)
+	}
+}
+
+func TestReportsNeedJournalEntryRead(t *testing.T) {
+	pool := provisionedInstance(t)
+	grantUser(t, pool, "akuntan@jsm.co.id", map[string][]string{"Akuntan": {"manual_journal.read", "account.read"}})
+	srv := newServer(t, pool)
+	w := newJournalWorld(t, srv.URL, login(t, srv.URL))
+	accountant := loginAs(t, srv.URL, "akuntan@jsm.co.id")
+
+	for _, path := range []string{
+		"general-ledger?account_id=" + w.cash.ID + "&date_from=2026-03-01&date_to=2026-03-31",
+		"general-ledger/options",
+		"trial-balance?date_from=2026-03-01&date_to=2026-03-31",
+	} {
+		if res := getReport(t, srv.URL, accountant, path); res.status != http.StatusForbidden || res.problemCode(t) != "PERMISSION_DENIED" {
+			t.Errorf("%s without journal_entry.read: status %d body %s, want 403", path, res.status, res.body)
+		}
+	}
+}

@@ -1,9 +1,11 @@
 import {
   ApartmentOutlined,
   BookOutlined,
+  CalculatorOutlined,
   CalendarOutlined,
   ClusterOutlined,
   DashboardOutlined,
+  FileSearchOutlined,
   LogoutOutlined,
   SettingOutlined,
   UserOutlined,
@@ -76,6 +78,20 @@ function navigationItems(me: Me): MenuItems {
       icon: <BookOutlined aria-hidden />,
       label: <Link to="/finance/manual-journals">{messages.nav.manualJournals}</Link>,
     });
+  }
+  if (can(me, 'journal_entry.read')) {
+    finance.push(
+      {
+        key: '/finance/general-ledger',
+        icon: <FileSearchOutlined aria-hidden />,
+        label: <Link to="/finance/general-ledger">{messages.nav.generalLedger}</Link>,
+      },
+      {
+        key: '/finance/trial-balance',
+        icon: <CalculatorOutlined aria-hidden />,
+        label: <Link to="/finance/trial-balance">{messages.nav.trialBalance}</Link>,
+      },
+    );
   }
   // A group with no entry the User may open is left out altogether.
   if (finance.length > 0) {

@@ -1,0 +1,83 @@
+import { z } from 'zod';
+
+import type { operations } from './api/schema';
+
+export const generalLedgerPageSize = 50;
+
+// An empty date means the default of the report (see reportRange). A hand-edited or stale
+// URL falls back to that default instead of failing the page.
+const dateBound = z
+  .union([z.iso.date(), z.literal('')])
+  .default('')
+  .catch('');
+
+const optionalId = z
+  .union([z.uuid(), z.literal('')])
+  .default('')
+  .catch('');
+
+export const trialBalanceSearchSchema = z.object({ date_from: dateBound, date_to: dateBound });
+
+export type TrialBalanceSearch = z.infer<typeof trialBalanceSearchSchema>;
+
+export const trialBalanceSearchDefaults: TrialBalanceSearch = { date_from: '', date_to: '' };
+
+export const generalLedgerSearchSchema = trialBalanceSearchSchema.extend({
+  account_id: optionalId,
+  cost_center_id: optionalId,
+  page: z.number().int().min(1).default(1).catch(1),
+});
+
+export type GeneralLedgerSearch = z.infer<typeof generalLedgerSearchSchema>;
+
+/** Left out of the URL, so a plain link and the default report look the same. */
+export const generalLedgerSearchDefaults: GeneralLedgerSearch = {
+  ...trialBalanceSearchDefaults,
+  account_id: '',
+  cost_center_id: '',
+  page: 1,
+};
+
+function isoDate(year: number, month: number, day: number): string {
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/**
+ * The dates a report covers: those in the URL, or else from the first of today's month up to
+ * today, in the User's own calendar.
+ */
+export function reportRange(
+  { date_from, date_to }: TrialBalanceSearch,
+  today: Date,
+): { date_from: string; date_to: string } {
+  const year = today.getFullYear();
+  const month = today.getMonth() + 1;
+  return {
+    date_from: date_from === '' ? isoDate(year, month, 1) : date_from,
+    date_to: date_to === '' ? isoDate(year, month, today.getDate()) : date_to,
+  };
+}
+
+/** ISO dates compare correctly as text. */
+export function isRangeValid(range: { date_from: string; date_to: string }): boolean {
+  return range.date_from <= range.date_to;
+}
+
+export type GeneralLedgerQuery = operations['getGeneralLedger']['parameters']['query'];
+export type TrialBalanceQuery = operations['getTrialBalance']['parameters']['query'];
+
+export function generalLedgerQuery(
+  search: GeneralLedgerSearch,
+  range: { date_from: string; date_to: string },
+): GeneralLedgerQuery {
+  const query: GeneralLedgerQuery = {
+    account_id: search.account_id,
+    ...range,
+    page: search.page,
+    page_size: generalLedgerPageSize,
+  };
+  if (search.cost_center_id !== '') {
+    query.cost_center_id = search.cost_center_id;
+  }
+  return query;
+}

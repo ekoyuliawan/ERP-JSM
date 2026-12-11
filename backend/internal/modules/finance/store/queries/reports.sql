@@ -1,0 +1,73 @@
+-- Reports read posted Journal Entry lines only: the ledger holds nothing else. A line's
+-- signed amount is +amount_base on the Debit side and -amount_base on the Kredit side, so a
+-- positive sum is a Debit balance.
+
+-- name: ListLedgerAccountRefs :many
+-- Every leaf, active or not: an inactive Account still has a ledger worth reading.
+SELECT id, code, name
+FROM fin_accounts
+WHERE is_postable
+ORDER BY lower(code);
+
+-- name: GetLedgerAccountRef :one
+SELECT id, code, name
+FROM fin_accounts
+WHERE id = @id;
+
+-- name: LedgerBalances :one
+-- The opening balance (lines before date_from) and the movement in the range, with the
+-- number of lines in the range.
+SELECT coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
+                    FILTER (WHERE e.entry_date < @date_from), 0)::text AS opening,
+       coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
+                    FILTER (WHERE e.entry_date >= @date_from), 0)::text AS movement,
+       count(*) FILTER (WHERE e.entry_date >= @date_from) AS lines
+FROM fin_journal_entry_lines l
+JOIN fin_journal_entries e ON e.id = l.journal_entry_id
+WHERE l.account_id = @account_id
+  AND e.entry_date <= @date_to
+  AND (sqlc.narg(cost_center_id)::uuid IS NULL OR l.cost_center_id = sqlc.narg(cost_center_id));
+
+-- name: ListLedgerLines :many
+-- One page of the range's lines in posting order, each with the movement of the range up
+-- to and including it. The window runs over the whole range before the page is cut, so the
+-- running balance is right on every page.
+WITH ranged AS (
+    SELECT e.entry_date, e.created_at, e.id AS journal_entry_id, l.line_no,
+           e.source_type, e.source_id, e.source_number, e.entry_kind, e.description,
+           l.memo, l.cost_center_id, l.side, l.amount_base,
+           sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
+               OVER (ORDER BY e.entry_date, e.created_at, e.id, l.line_no
+                     ROWS UNBOUNDED PRECEDING) AS movement_to_date
+    FROM fin_journal_entry_lines l
+    JOIN fin_journal_entries e ON e.id = l.journal_entry_id
+    WHERE l.account_id = @account_id
+      AND e.entry_date BETWEEN @date_from AND @date_to
+      AND (sqlc.narg(cost_center_id)::uuid IS NULL OR l.cost_center_id = sqlc.narg(cost_center_id))
+)
+SELECT entry_date, source_type, source_id, source_number, entry_kind, description, memo,
+       cost_center_id, side, amount_base::text AS amount, movement_to_date::text AS movement_to_date
+FROM ranged
+ORDER BY entry_date, created_at, journal_entry_id, line_no
+LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
+
+-- name: TrialBalance :many
+-- Per Account: the opening balance (signed) and the range's Debit and Kredit movements,
+-- for every Account with lines up to date_to. Accounts whose opening is zero and that did
+-- not move in the range are left out.
+SELECT a.id, a.code, a.name, totals.opening::text AS opening, totals.debit::text AS debit,
+       totals.credit::text AS credit
+FROM (
+    SELECT l.account_id,
+           coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
+                        FILTER (WHERE e.entry_date < @date_from), 0) AS opening,
+           coalesce(sum(l.amount_base) FILTER (WHERE e.entry_date >= @date_from AND l.side = 'DEBIT'), 0) AS debit,
+           coalesce(sum(l.amount_base) FILTER (WHERE e.entry_date >= @date_from AND l.side = 'CREDIT'), 0) AS credit
+    FROM fin_journal_entry_lines l
+    JOIN fin_journal_entries e ON e.id = l.journal_entry_id
+    WHERE e.entry_date <= @date_to
+    GROUP BY l.account_id
+) totals
+JOIN fin_accounts a ON a.id = totals.account_id
+WHERE totals.opening <> 0 OR totals.debit <> 0 OR totals.credit <> 0
+ORDER BY lower(a.code);

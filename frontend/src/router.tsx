@@ -12,15 +12,23 @@ import { costCenterSearchDefaults, costCenterSearchSchema } from './lib/costCent
 import { fiscalYearSearchDefaults, fiscalYearSearchSchema } from './lib/fiscalYearSearch';
 import { manualJournalSearchDefaults, manualJournalSearchSchema } from './lib/manualJournalSearch';
 import { loginSearchSchema } from './lib/redirect';
+import {
+  generalLedgerSearchDefaults,
+  generalLedgerSearchSchema,
+  trialBalanceSearchDefaults,
+  trialBalanceSearchSchema,
+} from './lib/reportSearch';
 import { ChartOfAccountsPage } from './pages/ChartOfAccountsPage';
 import { CompanySettingsPage } from './pages/CompanySettingsPage';
 import { CostCentersPage } from './pages/CostCentersPage';
 import { FiscalYearsPage } from './pages/FiscalYearsPage';
+import { GeneralLedgerPage } from './pages/GeneralLedgerPage';
 import { HealthPage } from './pages/HealthPage';
 import { LoginPage } from './pages/LoginPage';
 import { EditManualJournalPage, NewManualJournalPage } from './pages/ManualJournalFormPage';
 import { ManualJournalPage } from './pages/ManualJournalPage';
 import { ManualJournalsPage } from './pages/ManualJournalsPage';
+import { TrialBalancePage } from './pages/TrialBalancePage';
 
 export interface RouterContext {
   queryClient: QueryClient;
@@ -105,6 +113,22 @@ const editManualJournalRoute = createRoute({
   component: EditManualJournalPage,
 });
 
+const generalLedgerRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/finance/general-ledger',
+  validateSearch: generalLedgerSearchSchema,
+  search: { middlewares: [stripSearchParams(generalLedgerSearchDefaults)] },
+  component: GeneralLedgerPage,
+});
+
+const trialBalanceRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/finance/trial-balance',
+  validateSearch: trialBalanceSearchSchema,
+  search: { middlewares: [stripSearchParams(trialBalanceSearchDefaults)] },
+  component: TrialBalancePage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
   shellRoute.addChildren([
@@ -117,6 +141,8 @@ const routeTree = rootRoute.addChildren([
     newManualJournalRoute,
     manualJournalRoute,
     editManualJournalRoute,
+    generalLedgerRoute,
+    trialBalanceRoute,
   ]),
 ]);
 

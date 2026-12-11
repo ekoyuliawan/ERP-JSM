@@ -70,6 +70,14 @@ type Service interface {
 	// JournalEntry reads a committed Journal Entry with its lines; ErrJournalEntryNotFound
 	// if none has id, as after the caller of PostJournal rolled back.
 	JournalEntry(ctx context.Context, id uuid.UUID) (JournalEntry, error)
+
+	// GeneralLedger is the Buku Besar: one page of an Account's lines in a range, each with
+	// its running balance from the opening balance before the range.
+	GeneralLedger(ctx context.Context, filter GeneralLedgerFilter, page core.Page) (GeneralLedger, error)
+	GeneralLedgerOptions(ctx context.Context) (GeneralLedgerOptions, error)
+	// TrialBalance is the Neraca Saldo of a range. Without closing entries yet, Pendapatan
+	// and Beban balances run on from the very first line rather than from each Fiscal Year.
+	TrialBalance(ctx context.Context, r ReportRange) (TrialBalance, error)
 }
 
 // AccountType decides an Account's normal balance. A child always has its parent's type.

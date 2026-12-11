@@ -694,8 +694,111 @@ paths:
           $ref: "#/components/responses/ManualJournalConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/reports/general-ledger/options:
+    get:
+      operationId: getGeneralLedgerOptions
+      summary: Pilihan filter Buku Besar
+      x-required-permission: journal_entry.read
+      responses:
+        "200":
+          description: Akun dan Pusat Biaya yang dapat dipilih
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeneralLedgerOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/reports/general-ledger:
+    get:
+      operationId: getGeneralLedger
+      summary: Buku Besar satu Akun dalam rentang tanggal, dengan saldo berjalan
+      description: >
+        Baris Entri Jurnal Akun itu dalam rentang tanggal, urut tanggal lalu urutan posting,
+        berhalaman. Setiap baris membawa saldo berjalan sejak saldo awal (seluruh baris
+        sebelum `date_from`), sehingga saldo tetap benar di halaman mana pun. Saldo Akun
+        Pendapatan dan Beban terakumulasi sejak awal: Slice 1 belum punya jurnal penutup.
+      x-required-permission: journal_entry.read
+      parameters:
+        - name: account_id
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/ReportDateFrom"
+        - $ref: "#/components/parameters/ReportDateTo"
+        - name: cost_center_id
+          in: query
+          description: Hanya baris Pusat Biaya ini, termasuk untuk saldo awalnya
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Satu halaman Buku Besar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeneralLedger"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/reports/trial-balance:
+    get:
+      operationId: getTrialBalance
+      summary: Neraca Saldo per Akun leaf untuk rentang tanggal
+      description: >
+        Satu baris per Akun leaf yang punya saldo atau mutasi: Saldo Awal (sebelum
+        `date_from`), Mutasi Debit dan Kredit dalam rentang, dan Saldo Akhir. Setiap saldo
+        tampil di kolom Debit atau Kredit menurut arahnya, sehingga total Debit selalu sama
+        dengan total Kredit. Saldo Akun Pendapatan dan Beban terakumulasi sejak awal: Slice 1
+        belum punya jurnal penutup.
+      x-required-permission: journal_entry.read
+      parameters:
+        - $ref: "#/components/parameters/ReportDateFrom"
+        - $ref: "#/components/parameters/ReportDateTo"
+      responses:
+        "200":
+          description: Neraca Saldo rentang itu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrialBalance"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
 components:
   parameters:
+    ReportDateFrom:
+      name: date_from
+      in: query
+      required: true
+      description: Tanggal awal laporan (inklusif)
+      schema:
+        type: string
+        format: date
+    ReportDateTo:
+      name: date_to
+      in: query
+      required: true
+      description: Tanggal akhir laporan (inklusif); tidak boleh sebelum date_from (422)
+      schema:
+        type: string
+        format: date
     ManualJournalId:
       name: manualJournalId
       in: path
@@ -751,6 +854,7 @@ components:
         - manual_journal.read
         - manual_journal.submit
         - manual_journal.post
+        - journal_entry.read
       x-enum-varnames:
         - PermissionCompanySettingsRead
         - PermissionCompanySettingsUpdate
@@ -767,6 +871,7 @@ components:
         - PermissionManualJournalRead
         - PermissionManualJournalSubmit
         - PermissionManualJournalPost
+        - PermissionJournalEntryRead
     AccountType:
       description: >
         Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
@@ -1490,6 +1595,171 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CostCenterRef"
+    GeneralLedgerOptions:
+      type: object
+      additionalProperties: false
+      required: [accounts, cost_centers]
+      properties:
+        accounts:
+          description: Seluruh Akun leaf, aktif atau tidak, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountRef"
+        cost_centers:
+          description: Seluruh Pusat Biaya, aktif atau tidak, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/CostCenterRef"
+    Balance:
+      description: >
+        Saldo menurut arahnya. `side` tidak ada bila saldonya nol.
+      type: object
+      additionalProperties: false
+      required: [amount]
+      properties:
+        amount:
+          $ref: "#/components/schemas/Decimal4"
+        side:
+          $ref: "#/components/schemas/JournalSide"
+    GeneralLedger:
+      type: object
+      additionalProperties: false
+      required: [account, currency, date_from, date_to, opening_balance, closing_balance, items, total]
+      properties:
+        account:
+          $ref: "#/components/schemas/AccountRef"
+        currency:
+          description: Base Currency, mata uang seluruh nominal laporan
+          allOf:
+            - $ref: "#/components/schemas/Currency"
+        cost_center:
+          $ref: "#/components/schemas/CostCenterRef"
+        date_from:
+          type: string
+          format: date
+        date_to:
+          type: string
+          format: date
+        opening_balance:
+          description: Saldo dari seluruh baris sebelum date_from
+          allOf:
+            - $ref: "#/components/schemas/Balance"
+        closing_balance:
+          description: Saldo setelah baris terakhir dalam rentang
+          allOf:
+            - $ref: "#/components/schemas/Balance"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GeneralLedgerLine"
+        total:
+          description: Jumlah seluruh baris dalam rentang
+          type: integer
+    GeneralLedgerLine:
+      type: object
+      additionalProperties: false
+      required: [entry_date, source_type, source_id, source_number, entry_kind, description, side, amount, balance]
+      properties:
+        entry_date:
+          type: string
+          format: date
+        source_type:
+          description: Jenis dokumen sumber, misal `MANUAL_JOURNAL`
+          type: string
+        source_id:
+          type: string
+          format: uuid
+        source_number:
+          description: Nomor resmi dokumen sumber
+          type: string
+        entry_kind:
+          type: string
+          enum: [ORIGINAL, REVERSAL]
+          x-enum-varnames:
+            - GeneralLedgerLineEntryKindOriginal
+            - GeneralLedgerLineEntryKindReversal
+        description:
+          description: Deskripsi Entri Jurnal
+          type: string
+        memo:
+          description: Keterangan baris
+          type: string
+        cost_center:
+          $ref: "#/components/schemas/CostCenterRef"
+        side:
+          $ref: "#/components/schemas/JournalSide"
+        amount:
+          description: Nominal dalam Base Currency
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        balance:
+          description: Saldo berjalan setelah baris ini
+          allOf:
+            - $ref: "#/components/schemas/Balance"
+    TrialBalanceAmounts:
+      type: object
+      additionalProperties: false
+      required: [opening_debit, opening_credit, debit, credit, closing_debit, closing_credit]
+      properties:
+        opening_debit:
+          $ref: "#/components/schemas/Decimal4"
+        opening_credit:
+          $ref: "#/components/schemas/Decimal4"
+        debit:
+          description: Mutasi Debit dalam rentang
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        credit:
+          description: Mutasi Kredit dalam rentang
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        closing_debit:
+          $ref: "#/components/schemas/Decimal4"
+        closing_credit:
+          $ref: "#/components/schemas/Decimal4"
+    TrialBalanceRow:
+      type: object
+      additionalProperties: false
+      required: [account, opening_debit, opening_credit, debit, credit, closing_debit, closing_credit]
+      properties:
+        account:
+          $ref: "#/components/schemas/AccountRef"
+        opening_debit:
+          $ref: "#/components/schemas/Decimal4"
+        opening_credit:
+          $ref: "#/components/schemas/Decimal4"
+        debit:
+          $ref: "#/components/schemas/Decimal4"
+        credit:
+          $ref: "#/components/schemas/Decimal4"
+        closing_debit:
+          $ref: "#/components/schemas/Decimal4"
+        closing_credit:
+          $ref: "#/components/schemas/Decimal4"
+    TrialBalance:
+      type: object
+      additionalProperties: false
+      required: [currency, date_from, date_to, rows, totals]
+      properties:
+        currency:
+          description: Base Currency, mata uang seluruh nominal laporan
+          allOf:
+            - $ref: "#/components/schemas/Currency"
+        date_from:
+          type: string
+          format: date
+        date_to:
+          type: string
+          format: date
+        rows:
+          description: Akun leaf yang punya saldo atau mutasi, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/TrialBalanceRow"
+        totals:
+          description: Jumlah tiap kolom; setiap Debit sama dengan Kredit pasangannya
+          allOf:
+            - $ref: "#/components/schemas/TrialBalanceAmounts"
     Decimal4:
       description: >
         Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah

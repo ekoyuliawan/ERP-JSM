@@ -56,6 +56,9 @@ type Service interface {
 	NextDocumentNumber(ctx context.Context, tx pgx.Tx, documentType DocumentType, documentDate time.Time) (string, error)
 	// ActiveCostCenters lists the Cost Centers that may still be chosen, ordered by code.
 	ActiveCostCenters(ctx context.Context) ([]CostCenterRef, error)
+	// AllCostCenters lists every Cost Center, active or not, ordered by code, e.g. to filter
+	// what was recorded under one that is no longer used.
+	AllCostCenters(ctx context.Context) ([]CostCenterRef, error)
 }
 
 // CompanySettingsChange is what a User may change. Base Currency is absent on purpose: it is
