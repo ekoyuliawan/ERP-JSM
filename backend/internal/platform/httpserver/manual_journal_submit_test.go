@@ -73,7 +73,7 @@ func newJournalWorld(t *testing.T, baseURL string, cookie *http.Cookie) journalW
 	t.Helper()
 	c := newJournalChart(t, baseURL, cookie)
 	rent := createAccount(t, baseURL, cookie, map[string]any{
-		"code": "6201", "name": "Beban Sewa", "account_type": "EXPENSE", "is_postable": true,
+		"code": "6201", "name": "Beban Sewa", "account_type": "EXPENSE", "is_postable": true, "report_line": "GENERAL_AND_ADMINISTRATIVE_EXPENSES",
 		"is_cost_center_required": true,
 	})
 	return journalWorld{journalChart: c, rent: rent, year: createFiscalYear(t, baseURL, cookie, 2026)}
@@ -123,7 +123,7 @@ func TestSubmitRejectsWhatThePostingEngineWouldWithAStableCodePerLine(t *testing
 	admin := login(t, srv.URL)
 	w := newJournalWorld(t, srv.URL, admin)
 	inactive := createAccount(t, srv.URL, admin, map[string]any{
-		"code": "6102", "name": "Beban Lembur", "account_type": "EXPENSE", "is_postable": true,
+		"code": "6102", "name": "Beban Lembur", "account_type": "EXPENSE", "is_postable": true, "report_line": "GENERAL_AND_ADMINISTRATIVE_EXPENSES",
 	})
 	closedCC := createCostCenter(t, srv.URL, admin, "TEL", "Telco")
 	january := mustTransition(t, srv.URL, admin, "close", w.year.Periods[0])

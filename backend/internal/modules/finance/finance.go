@@ -17,13 +17,16 @@ import (
 )
 
 type Service interface {
-	// Accounts returns the whole Chart of Accounts as a tree, ordered by code at each level.
-	Accounts(ctx context.Context) ([]AccountNode, error)
+	// Accounts returns the Chart of Accounts as a tree, ordered by code at each level: the
+	// whole of it, or only what filter keeps.
+	Accounts(ctx context.Context, filter AccountFilter) ([]AccountNode, error)
 	// CreateAccount adds an active Account on behalf of the User by.
 	CreateAccount(ctx context.Context, by uuid.UUID, in NewAccount) (Account, error)
 	// UpdateAccount replaces the editable fields of an Account, provided change.Version is
 	// still its current version; otherwise it fails with ErrVersionConflict.
 	UpdateAccount(ctx context.Context, by uuid.UUID, id uuid.UUID, change AccountChange) (Account, error)
+	// ReportLines is the fixed Report Line (Pos Laporan) catalog, in display order.
+	ReportLines() []ReportLine
 	// FiscalYears lists Fiscal Years newest first, each with its twelve Fiscal Periods.
 	FiscalYears(ctx context.Context, page core.Page) (FiscalYearPage, error)
 	// CreateFiscalYear adds the Fiscal Year whose first month falls in startYear, with its
@@ -119,6 +122,7 @@ type Account struct {
 	IsActive             bool
 	IsCostCenterRequired bool
 	IsProjectRequired    bool
+	ReportLine           *ReportLineCode
 	// Version is the optimistic-locking token a change must send back.
 	Version   int32
 	UpdatedAt time.Time
@@ -138,6 +142,7 @@ type NewAccount struct {
 	IsPostable           bool
 	IsCostCenterRequired bool
 	IsProjectRequired    bool
+	ReportLine           *ReportLineCode
 }
 
 // AccountChange is every editable field of an Account; the change replaces all of them.
@@ -150,6 +155,7 @@ type AccountChange struct {
 	IsActive             bool
 	IsCostCenterRequired bool
 	IsProjectRequired    bool
+	ReportLine           *ReportLineCode
 	Version              int
 }
 
@@ -398,4 +404,10 @@ type FiscalPeriodHasPendingDocumentsError struct {
 
 func (e *FiscalPeriodHasPendingDocumentsError) Error() string {
 	return fmt.Sprintf("Periode Fiskal masih memuat %d Jurnal Umum berstatus Diajukan; posting atau kembalikan ke Draf dulu", e.ManualJournals)
+}
+
+// AccountFilter narrows the Chart of Accounts tree. The zero value keeps every Account.
+type AccountFilter struct {
+	// Unmapped keeps only Akun Detail without a Report Line, with the headers above them.
+	Unmapped bool
 }

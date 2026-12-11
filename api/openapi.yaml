@@ -139,6 +139,15 @@ paths:
       operationId: listAccounts
       summary: Seluruh Bagan Akun sebagai satu pohon, tanpa pagination
       x-required-permission: account.read
+      parameters:
+        - name: unmapped
+          in: query
+          description: >
+            `true` hanya menyisakan Akun Detail tanpa Pos Laporan beserta Akun Header di
+            atasnya, sehingga bentuk pohonnya tetap terbaca.
+          schema:
+            type: boolean
+            default: false
       responses:
         "200":
           description: Akun-akun akar beserta keturunannya, diurutkan menurut kode di tiap tingkat
@@ -212,6 +221,22 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/report-lines:
+    get:
+      operationId: listReportLines
+      summary: Katalog tetap Pos Laporan (SAK EP) dalam urutan tampilan
+      x-required-permission: account.read
+      responses:
+        "200":
+          description: Seluruh Pos Laporan; katalog ditetapkan aplikasi, bukan klien
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportLineCatalog"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
   /api/v1/cost-centers:
     get:
       operationId: listCostCenters
@@ -927,6 +952,89 @@ components:
         - AccountTypeEquity
         - AccountTypeRevenue
         - AccountTypeExpense
+    ReportLineCode:
+      description: >
+        Kode Pos Laporan dari katalog tetap aplikasi (lihat `listReportLines`).
+      type: string
+      enum:
+        - CASH_AND_CASH_EQUIVALENTS
+        - TRADE_RECEIVABLES
+        - OTHER_RECEIVABLES
+        - INVENTORIES
+        - PREPAID_EXPENSES
+        - PREPAID_TAXES
+        - OTHER_CURRENT_ASSETS
+        - PROPERTY_AND_EQUIPMENT
+        - INTANGIBLE_ASSETS
+        - INVESTMENT_PROPERTY
+        - LONG_TERM_INVESTMENTS
+        - DEFERRED_TAX_ASSETS
+        - OTHER_NON_CURRENT_ASSETS
+        - TRADE_PAYABLES
+        - OTHER_PAYABLES
+        - TAXES_PAYABLE
+        - ACCRUED_EXPENSES
+        - UNEARNED_REVENUE
+        - SHORT_TERM_LOANS
+        - OTHER_CURRENT_LIABILITIES
+        - LONG_TERM_LOANS
+        - EMPLOYEE_BENEFIT_LIABILITIES
+        - DEFERRED_TAX_LIABILITIES
+        - OTHER_NON_CURRENT_LIABILITIES
+        - SHARE_CAPITAL
+        - ADDITIONAL_PAID_IN_CAPITAL
+        - RETAINED_EARNINGS
+        - OTHER_EQUITY
+        - REVENUE
+        - COST_OF_REVENUE
+        - SELLING_EXPENSES
+        - GENERAL_AND_ADMINISTRATIVE_EXPENSES
+        - OTHER_INCOME
+        - OTHER_EXPENSES
+        - FINANCE_COSTS
+        - INCOME_TAX_EXPENSE
+    ReportLineGroup:
+      description: Kelompok laporan tempat sebuah Pos Laporan berada.
+      type: string
+      enum:
+        - CURRENT_ASSET
+        - NON_CURRENT_ASSET
+        - CURRENT_LIABILITY
+        - NON_CURRENT_LIABILITY
+        - EQUITY
+        - PROFIT_AND_LOSS
+      x-enum-varnames:
+        - ReportLineGroupCurrentAsset
+        - ReportLineGroupNonCurrentAsset
+        - ReportLineGroupCurrentLiability
+        - ReportLineGroupNonCurrentLiability
+        - ReportLineGroupEquity
+        - ReportLineGroupProfitAndLoss
+    ReportLine:
+      type: object
+      additionalProperties: false
+      required: [code, label, group, account_type]
+      properties:
+        code:
+          $ref: "#/components/schemas/ReportLineCode"
+        label:
+          description: Label UI Pos, sama dengan yang dipakai laporan dan ekspor
+          type: string
+        group:
+          $ref: "#/components/schemas/ReportLineGroup"
+        account_type:
+          description: Satu-satunya tipe Akun yang boleh dipetakan ke Pos ini
+          allOf:
+            - $ref: "#/components/schemas/AccountType"
+    ReportLineCatalog:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportLine"
     Account:
       type: object
       additionalProperties: false
@@ -966,6 +1074,12 @@ components:
         is_project_required:
           description: Selalu `false` sampai master Project tersedia
           type: boolean
+        report_line:
+          description: >
+            Pos Laporan Akun Detail. Tidak ada untuk Akun Header, dan untuk Akun Detail yang
+            belum dipetakan.
+          allOf:
+            - $ref: "#/components/schemas/ReportLineCode"
         version:
           description: Penanda optimistic locking; wajib dikirim kembali saat mengubah
           type: integer
@@ -1019,6 +1133,11 @@ components:
           description: Ditolak bila `true` sampai master Project tersedia
           type: boolean
           default: false
+        report_line:
+          description: >
+            Wajib untuk Akun Detail dan harus sesuai `account_type`; ditolak untuk Akun Header.
+          allOf:
+            - $ref: "#/components/schemas/ReportLineCode"
     UpdateAccountRequest:
       description: >
         Mengganti seluruh field Akun yang dapat diubah. `account_type`, `parent_id`, dan
@@ -1052,6 +1171,12 @@ components:
           type: boolean
         is_project_required:
           type: boolean
+        report_line:
+          description: >
+            Harus sesuai `account_type`; ditolak untuk Akun Header. Wajib untuk Akun Detail,
+            kecuali Akun Detail lama yang memang belum dipetakan tetap boleh tanpa Pos.
+          allOf:
+            - $ref: "#/components/schemas/ReportLineCode"
         version:
           description: "`version` dari Akun yang sedang diubah"
           type: integer

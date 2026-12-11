@@ -5,6 +5,8 @@ import type {
   AccountTreeNode,
   AccountType,
   CreateAccountRequest,
+  ReportLine,
+  ReportLineCode,
   UpdateAccountRequest,
 } from './api/client';
 import { messages } from './messages';
@@ -28,9 +30,28 @@ export const accountFormSchema = z.object({
   parent_id: z.string(),
   is_active: z.boolean(),
   is_cost_center_required: z.boolean(),
+  // '' stands for "no Report Line": an Akun Header, or an Akun Detail not mapped yet.
+  report_line: z.string(),
 });
 
 export type AccountFormValues = z.infer<typeof accountFormSchema>;
+
+/** An Akun Detail from before Report Lines existed may be saved still unmapped. */
+function mayStayUnmapped(editing: Account | undefined): boolean {
+  return editing !== undefined && editing.is_postable && editing.report_line === undefined;
+}
+
+/**
+ * The form's rules for a new Account (editing undefined) or a change to one: an Akun
+ * Detail needs a Report Line, unless it is one that never had any.
+ */
+export function accountFormSchemaFor(editing: Account | undefined) {
+  return accountFormSchema.superRefine((values, ctx) => {
+    if (values.is_postable && values.report_line === '' && !mayStayUnmapped(editing)) {
+      ctx.addIssue({ code: 'custom', path: ['report_line'], message: text.reportLineRequired });
+    }
+  });
+}
 
 /** Fields the form has an input for; server errors on any other field are shown above it. */
 export const accountFormFields = [
@@ -41,6 +62,7 @@ export const accountFormFields = [
   'parent_id',
   'is_active',
   'is_cost_center_required',
+  'report_line',
 ] as const satisfies readonly (keyof AccountFormValues)[];
 
 export function newAccountValues(): Partial<AccountFormValues> {
@@ -51,6 +73,7 @@ export function newAccountValues(): Partial<AccountFormValues> {
     parent_id: '',
     is_active: true,
     is_cost_center_required: false,
+    report_line: '',
   };
 }
 
@@ -63,6 +86,7 @@ export function accountValues(account: Account): AccountFormValues {
     parent_id: account.parent_id ?? '',
     is_active: account.is_active,
     is_cost_center_required: account.is_cost_center_required,
+    report_line: account.report_line ?? '',
   };
 }
 
@@ -70,9 +94,28 @@ function parentOf(values: AccountFormValues): { parent_id?: string } {
   return values.parent_id === '' ? {} : { parent_id: values.parent_id };
 }
 
+// Only an Akun Detail has a Report Line; a header never sends one.
+function reportLineOf(
+  values: AccountFormValues,
+  catalog: readonly ReportLine[],
+): { report_line?: ReportLineCode } {
+  const line = catalog.find(({ code }) => code === values.report_line);
+  return values.is_postable && line !== undefined ? { report_line: line.code } : {};
+}
+
+/** The Report Lines an Account of the given type may be mapped to, in catalog order. */
+export function reportLineOptions(catalog: readonly ReportLine[], type: AccountType | undefined) {
+  return catalog
+    .filter(({ account_type }) => account_type === type)
+    .map(({ code, label }) => ({ value: code, label }));
+}
+
 // The Project dimension cannot be switched on until Projects exist, so a new Account never
 // asks for it.
-export function toCreateRequest(values: AccountFormValues): CreateAccountRequest {
+export function toCreateRequest(
+  values: AccountFormValues,
+  catalog: readonly ReportLine[],
+): CreateAccountRequest {
   return {
     code: values.code,
     name: values.name,
@@ -81,10 +124,15 @@ export function toCreateRequest(values: AccountFormValues): CreateAccountRequest
     ...parentOf(values),
     is_cost_center_required: values.is_cost_center_required,
     is_project_required: false,
+    ...reportLineOf(values, catalog),
   };
 }
 
-export function toUpdateRequest(values: AccountFormValues, account: Account): UpdateAccountRequest {
+export function toUpdateRequest(
+  values: AccountFormValues,
+  account: Account,
+  catalog: readonly ReportLine[],
+): UpdateAccountRequest {
   return {
     code: values.code,
     name: values.name,
@@ -94,6 +142,7 @@ export function toUpdateRequest(values: AccountFormValues, account: Account): Up
     is_active: values.is_active,
     is_cost_center_required: values.is_cost_center_required,
     is_project_required: account.is_project_required,
+    ...reportLineOf(values, catalog),
     version: account.version,
   };
 }

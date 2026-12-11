@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import type { Account, AccountTreeNode } from '../lib/api/client';
+import type { Account, AccountTreeNode, ReportLine } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { accountReader, admin, signedInAs, warehouseStaff } from '../test/auth';
 import { renderApp } from '../test/renderApp';
@@ -35,6 +35,7 @@ const cash = account({
   code: '1101',
   name: 'Kas',
   parent_id: assets.id,
+  report_line: 'CASH_AND_CASH_EQUIVALENTS',
 });
 const expenses = account({
   id: '0190f1d2-0000-7000-8000-000000006000',
@@ -50,12 +51,50 @@ function node(a: Account, children: AccountTreeNode[] = []): AccountTreeNode {
 
 const chart: AccountTreeNode[] = [node(assets, [node(cash)]), node(expenses)];
 
+// Part of the catalog, enough for every type the tests pick.
+const reportLines: ReportLine[] = [
+  {
+    code: 'CASH_AND_CASH_EQUIVALENTS',
+    label: 'Kas dan setara kas',
+    group: 'CURRENT_ASSET',
+    account_type: 'ASSET',
+  },
+  {
+    code: 'TRADE_RECEIVABLES',
+    label: 'Piutang usaha',
+    group: 'CURRENT_ASSET',
+    account_type: 'ASSET',
+  },
+  {
+    code: 'TRADE_PAYABLES',
+    label: 'Utang usaha',
+    group: 'CURRENT_LIABILITY',
+    account_type: 'LIABILITY',
+  },
+  {
+    code: 'COST_OF_REVENUE',
+    label: 'Beban pokok pendapatan',
+    group: 'PROFIT_AND_LOSS',
+    account_type: 'EXPENSE',
+  },
+  {
+    code: 'GENERAL_AND_ADMINISTRATIVE_EXPENSES',
+    label: 'Beban umum dan administrasi',
+    group: 'PROFIT_AND_LOSS',
+    account_type: 'EXPENSE',
+  },
+];
+
 function serveChart(items: AccountTreeNode[]) {
   return http.get('/api/v1/accounts', ({ response }) => response(200).json({ items }));
 }
 
+const serveReportLines = http.get('/api/v1/report-lines', ({ response }) =>
+  response(200).json({ items: reportLines }),
+);
+
 async function openChartAs(me = admin, items = chart) {
-  server.use(signedInAs(me), serveChart(items));
+  server.use(signedInAs(me), serveReportLines, serveChart(items));
   const user = userEvent.setup();
   renderApp('/finance/accounts');
   await screen.findByRole('heading', { name: text.title });
@@ -138,6 +177,8 @@ describe('Bagan Akun', () => {
     await user.click(within(dialog).getByRole('radio', { name: text.kind.detail }));
     await user.click(within(dialog).getByRole('combobox', { name: text.parentLabel }));
     await user.click(await screen.findByTitle('1000 · Aset'));
+    await user.click(within(dialog).getByRole('combobox', { name: text.reportLineLabel }));
+    await user.click(await screen.findByTitle('Kas dan setara kas'));
     await user.click(within(dialog).getByRole('checkbox', { name: text.costCenterRequiredLabel }));
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
@@ -150,6 +191,7 @@ describe('Bagan Akun', () => {
       parent_id: assets.id,
       is_cost_center_required: true,
       is_project_required: false,
+      report_line: 'CASH_AND_CASH_EQUIVALENTS',
     });
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: text.addTitle })).not.toBeInTheDocument();
@@ -198,6 +240,8 @@ describe('Bagan Akun', () => {
     await user.click(within(dialog).getByRole('radio', { name: text.type.EXPENSE }));
     await user.click(within(dialog).getByRole('combobox', { name: text.parentLabel }));
     await user.click(await screen.findByTitle('6000 · Beban Usaha'));
+    await user.click(within(dialog).getByRole('combobox', { name: text.reportLineLabel }));
+    await user.click(await screen.findByTitle('Beban umum dan administrasi'));
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
     expect(await screen.findByText('6101', { selector: 'td, td *' })).toBeVisible();
@@ -247,6 +291,8 @@ describe('Bagan Akun', () => {
     await user.type(within(dialog).getByLabelText(text.codeLabel), '1000');
     await user.type(within(dialog).getByLabelText(text.nameLabel), 'Aset Lain');
     await user.click(within(dialog).getByRole('radio', { name: text.type.ASSET }));
+    await user.click(within(dialog).getByRole('combobox', { name: text.reportLineLabel }));
+    await user.click(await screen.findByTitle('Piutang usaha'));
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
     await waitFor(() => {
@@ -289,6 +335,7 @@ describe('Bagan Akun', () => {
       is_active: false,
       is_cost_center_required: false,
       is_project_required: false,
+      report_line: 'CASH_AND_CASH_EQUIVALENTS',
       version: 1,
     });
   });
@@ -328,5 +375,139 @@ describe('Bagan Akun', () => {
 
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
     expect(sent[1]).toMatchObject({ name: 'Kas Kecil', version: 2 });
+  });
+});
+
+describe('Pos Laporan di Bagan Akun', () => {
+  // An Akun Detail from before Report Lines existed, never mapped.
+  const legacyBank = account({
+    id: '0190f1d2-0000-7000-8000-000000001102',
+    code: '1102',
+    name: 'Bank',
+    parent_id: assets.id,
+  });
+  const withLegacy: AccountTreeNode[] = [
+    node(assets, [node(cash), node(legacyBank)]),
+    node(expenses),
+  ];
+
+  it('menampilkan Pos tiap Akun Detail dan menandai yang belum dipetakan', async () => {
+    await openChartAs(admin, withLegacy);
+
+    expect(within(row('1101')).getByText('Kas dan setara kas')).toBeInTheDocument();
+    expect(within(row('1102')).getByText(text.unmapped)).toBeInTheDocument();
+    expect(within(row('1000')).queryByText(text.unmapped)).not.toBeInTheDocument();
+  });
+
+  it('mewajibkan Pos untuk Akun Detail baru dan hanya menawarkan Pos sesuai tipenya', async () => {
+    let sent: unknown;
+    server.use(
+      http.post('/api/v1/accounts', async ({ request, response }) => {
+        sent = await request.json();
+        return response(201).json(account({ id: legacyBank.id, code: '6101', name: 'Beban Gaji' }));
+      }),
+    );
+    const { user } = await openChartAs();
+
+    await user.click(screen.getByRole('button', { name: text.add }));
+    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+    await user.type(within(dialog).getByLabelText(text.codeLabel), '6101');
+    await user.type(within(dialog).getByLabelText(text.nameLabel), 'Beban Gaji');
+    await user.click(within(dialog).getByRole('radio', { name: text.type.EXPENSE }));
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await within(dialog).findByText(text.reportLineRequired)).toBeInTheDocument();
+    const reportLine = within(dialog).getByRole('combobox', { name: text.reportLineLabel });
+    expect(sent).toBeUndefined();
+
+    await user.click(reportLine);
+    expect(await screen.findByTitle('Beban pokok pendapatan')).toBeInTheDocument();
+    expect(screen.queryByTitle('Utang usaha')).not.toBeInTheDocument();
+    await user.click(screen.getByTitle('Beban umum dan administrasi'));
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent).toMatchObject({
+      code: '6101',
+      account_type: 'EXPENSE',
+      is_postable: true,
+      report_line: 'GENERAL_AND_ADMINISTRATIVE_EXPENSES',
+    });
+  });
+
+  it('tidak meminta Pos untuk Akun Header', async () => {
+    let sent: unknown;
+    server.use(
+      http.post('/api/v1/accounts', async ({ request, response }) => {
+        sent = await request.json();
+        return response(201).json(
+          account({ id: legacyBank.id, code: '2000', name: 'Liabilitas', is_postable: false }),
+        );
+      }),
+    );
+    const { user } = await openChartAs();
+
+    await user.click(screen.getByRole('button', { name: text.add }));
+    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+    await user.type(within(dialog).getByLabelText(text.codeLabel), '2000');
+    await user.type(within(dialog).getByLabelText(text.nameLabel), 'Liabilitas');
+    await user.click(within(dialog).getByRole('radio', { name: text.type.LIABILITY }));
+    await user.click(within(dialog).getByRole('radio', { name: text.kind.header }));
+
+    expect(
+      within(dialog).queryByRole('combobox', { name: text.reportLineLabel }),
+    ).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent).not.toHaveProperty('report_line');
+  });
+
+  it('membiarkan Akun Detail lama tetap tanpa Pos saat diubah', async () => {
+    let sent: unknown;
+    server.use(
+      http.put('/api/v1/accounts/{accountId}', async ({ request, response }) => {
+        sent = await request.json();
+        return response(200).json({ ...legacyBank, name: 'Bank BCA', version: 2 });
+      }),
+    );
+    const { user } = await openChartAs(admin, withLegacy);
+
+    await user.click(within(row('1102')).getByRole('button', { name: text.edit }));
+    const dialog = await screen.findByRole('dialog', { name: text.editTitle('1102') });
+    const name = within(dialog).getByLabelText(text.nameLabel);
+    await user.clear(name);
+    await user.type(name, 'Bank BCA');
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent).toMatchObject({ name: 'Bank BCA', version: 1 });
+    expect(sent).not.toHaveProperty('report_line');
+  });
+
+  it('menyaring Bagan Akun ke Akun Detail yang belum dipetakan lewat URL', async () => {
+    const asked: string[] = [];
+    server.use(
+      signedInAs(admin),
+      serveReportLines,
+      http.get('/api/v1/accounts', ({ query, response }) => {
+        asked.push(query.get('unmapped') ?? 'false');
+        const items =
+          query.get('unmapped') === 'true' ? [node(assets, [node(legacyBank)])] : withLegacy;
+        return response(200).json({ items });
+      }),
+    );
+    const user = userEvent.setup();
+    const { router } = renderApp('/finance/accounts');
+    await screen.findByRole('heading', { name: text.title });
+
+    await user.click(screen.getByRole('checkbox', { name: text.unmappedFilter }));
+
+    await waitFor(() => {
+      expect(screen.queryByText('1101', { selector: 'td, td *' })).not.toBeInTheDocument();
+    });
+    expect(within(row('1102')).getByText(text.unmapped)).toBeInTheDocument();
+    expect(router.state.location.search).toEqual({ unmapped: true });
+    expect(asked).toEqual(['false', 'true']);
   });
 });

@@ -125,6 +125,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/report-lines': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Katalog tetap Pos Laporan (SAK EP) dalam urutan tampilan */
+    get: operations['listReportLines'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/cost-centers': {
     parameters: {
       query?: never;
@@ -446,6 +463,69 @@ export interface components {
      * @enum {string}
      */
     AccountType: 'ASSET' | 'LIABILITY' | 'EQUITY' | 'REVENUE' | 'EXPENSE';
+    /**
+     * @description Kode Pos Laporan dari katalog tetap aplikasi (lihat `listReportLines`).
+     * @enum {string}
+     */
+    ReportLineCode:
+      | 'CASH_AND_CASH_EQUIVALENTS'
+      | 'TRADE_RECEIVABLES'
+      | 'OTHER_RECEIVABLES'
+      | 'INVENTORIES'
+      | 'PREPAID_EXPENSES'
+      | 'PREPAID_TAXES'
+      | 'OTHER_CURRENT_ASSETS'
+      | 'PROPERTY_AND_EQUIPMENT'
+      | 'INTANGIBLE_ASSETS'
+      | 'INVESTMENT_PROPERTY'
+      | 'LONG_TERM_INVESTMENTS'
+      | 'DEFERRED_TAX_ASSETS'
+      | 'OTHER_NON_CURRENT_ASSETS'
+      | 'TRADE_PAYABLES'
+      | 'OTHER_PAYABLES'
+      | 'TAXES_PAYABLE'
+      | 'ACCRUED_EXPENSES'
+      | 'UNEARNED_REVENUE'
+      | 'SHORT_TERM_LOANS'
+      | 'OTHER_CURRENT_LIABILITIES'
+      | 'LONG_TERM_LOANS'
+      | 'EMPLOYEE_BENEFIT_LIABILITIES'
+      | 'DEFERRED_TAX_LIABILITIES'
+      | 'OTHER_NON_CURRENT_LIABILITIES'
+      | 'SHARE_CAPITAL'
+      | 'ADDITIONAL_PAID_IN_CAPITAL'
+      | 'RETAINED_EARNINGS'
+      | 'OTHER_EQUITY'
+      | 'REVENUE'
+      | 'COST_OF_REVENUE'
+      | 'SELLING_EXPENSES'
+      | 'GENERAL_AND_ADMINISTRATIVE_EXPENSES'
+      | 'OTHER_INCOME'
+      | 'OTHER_EXPENSES'
+      | 'FINANCE_COSTS'
+      | 'INCOME_TAX_EXPENSE';
+    /**
+     * @description Kelompok laporan tempat sebuah Pos Laporan berada.
+     * @enum {string}
+     */
+    ReportLineGroup:
+      | 'CURRENT_ASSET'
+      | 'NON_CURRENT_ASSET'
+      | 'CURRENT_LIABILITY'
+      | 'NON_CURRENT_LIABILITY'
+      | 'EQUITY'
+      | 'PROFIT_AND_LOSS';
+    ReportLine: {
+      code: components['schemas']['ReportLineCode'];
+      /** @description Label UI Pos, sama dengan yang dipakai laporan dan ekspor */
+      label: string;
+      group: components['schemas']['ReportLineGroup'];
+      /** @description Satu-satunya tipe Akun yang boleh dipetakan ke Pos ini */
+      account_type: components['schemas']['AccountType'];
+    };
+    ReportLineCatalog: {
+      items: components['schemas']['ReportLine'][];
+    };
     Account: {
       /** Format: uuid */
       id: string;
@@ -464,6 +544,8 @@ export interface components {
       is_cost_center_required: boolean;
       /** @description Selalu `false` sampai master Project tersedia */
       is_project_required: boolean;
+      /** @description Pos Laporan Akun Detail. Tidak ada untuk Akun Header, dan untuk Akun Detail yang belum dipetakan. */
+      report_line?: components['schemas']['ReportLineCode'];
       /** @description Penanda optimistic locking; wajib dikirim kembali saat mengubah */
       version: number;
       /** Format: date-time */
@@ -496,6 +578,8 @@ export interface components {
        * @default false
        */
       is_project_required: boolean;
+      /** @description Wajib untuk Akun Detail dan harus sesuai `account_type`; ditolak untuk Akun Header. */
+      report_line?: components['schemas']['ReportLineCode'];
     };
     /** @description Mengganti seluruh field Akun yang dapat diubah. `account_type`, `parent_id`, dan `is_postable` ditolak bila berubah setelah Akun punya anak. */
     UpdateAccountRequest: {
@@ -511,6 +595,8 @@ export interface components {
       is_active: boolean;
       is_cost_center_required: boolean;
       is_project_required: boolean;
+      /** @description Harus sesuai `account_type`; ditolak untuk Akun Header. Wajib untuk Akun Detail, kecuali Akun Detail lama yang memang belum dipetakan tetap boleh tanpa Pos. */
+      report_line?: components['schemas']['ReportLineCode'];
       /** @description `version` dari Akun yang sedang diubah */
       version: number;
     };
@@ -1257,7 +1343,10 @@ export interface operations {
   };
   listAccounts: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description `true` hanya menyisakan Akun Detail tanpa Pos Laporan beserta Akun Header di atasnya, sehingga bentuk pohonnya tetap terbaca. */
+        unmapped?: boolean;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -1335,6 +1424,28 @@ export interface operations {
       404: components['responses']['NotFound'];
       409: components['responses']['VersionConflict'];
       422: components['responses']['ValidationFailed'];
+    };
+  };
+  listReportLines: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Seluruh Pos Laporan; katalog ditetapkan aplikasi, bukan klien */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReportLineCatalog'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
     };
   };
   listCostCenters: {

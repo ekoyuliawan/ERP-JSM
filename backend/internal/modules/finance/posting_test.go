@@ -52,8 +52,8 @@ func newBooks(t *testing.T) books {
 		t.Fatalf("login: %v", err)
 	}
 	b := books{pool: pool, core: coreService, finance: finance.New(pool, coreService, time.Now), by: session.User.ID}
-	b.cash = b.mustCreateAccount(t, finance.NewAccount{Code: "1101", Name: "Kas", Type: finance.AccountTypeAsset, IsPostable: true})
-	b.salaries = b.mustCreateAccount(t, finance.NewAccount{Code: "6101", Name: "Beban Gaji", Type: finance.AccountTypeExpense, IsPostable: true})
+	b.cash = b.mustCreateAccount(t, finance.NewAccount{Code: "1101", Name: "Kas", Type: finance.AccountTypeAsset, IsPostable: true, ReportLine: reportLine("CASH_AND_CASH_EQUIVALENTS")})
+	b.salaries = b.mustCreateAccount(t, finance.NewAccount{Code: "6101", Name: "Beban Gaji", Type: finance.AccountTypeExpense, IsPostable: true, ReportLine: reportLine("GENERAL_AND_ADMINISTRATIVE_EXPENSES")})
 	if _, err := b.finance.CreateFiscalYear(ctx, b.by, 2026); err != nil {
 		t.Fatalf("create fiscal year 2026: %v", err)
 	}
@@ -324,4 +324,8 @@ func TestAJournalEntryIsReversedOnceInTheCallersTransactionAndAReversalNever(t *
 	if _, err := b.reverse(uuid.New(), "Batal"); !errors.Is(err, finance.ErrJournalEntryNotFound) {
 		t.Errorf("reverse no entry: %v, want ErrJournalEntryNotFound", err)
 	}
+}
+
+func reportLine(code finance.ReportLineCode) *finance.ReportLineCode {
+	return &code
 }

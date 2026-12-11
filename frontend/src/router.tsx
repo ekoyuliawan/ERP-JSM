@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-router';
 
 import { AppShell } from './components/AppShell';
+import { accountSearchDefaults, accountSearchSchema } from './lib/accountSearch';
 import { costCenterSearchDefaults, costCenterSearchSchema } from './lib/costCenterSearch';
 import { fiscalYearSearchDefaults, fiscalYearSearchSchema } from './lib/fiscalYearSearch';
 import { manualJournalSearchDefaults, manualJournalSearchSchema } from './lib/manualJournalSearch';
@@ -68,6 +69,8 @@ const companySettingsRoute = createRoute({
 const chartOfAccountsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/finance/accounts',
+  validateSearch: accountSearchSchema,
+  search: { middlewares: [stripSearchParams(accountSearchDefaults)] },
   component: ChartOfAccountsPage,
 });
 

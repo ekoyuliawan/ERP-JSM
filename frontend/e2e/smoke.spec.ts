@@ -91,6 +91,9 @@ test('Bagan Akun, Tahun Fiskal, Jurnal Umum diajukan lalu diposting, Neraca Sald
     if (parent !== undefined) {
       await choose(accounts.parentLabel, parent);
     }
+    if (kind === 'detail') {
+      await search(accounts.reportLineLabel, 'Kas dan setara kas');
+    }
     await dialog.getByRole('button', { name: accounts.submit }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText(name, { exact: true })).toBeVisible();

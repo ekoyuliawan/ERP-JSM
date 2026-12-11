@@ -17,6 +17,7 @@ type account struct {
 	IsActive             bool    `json:"is_active"`
 	IsCostCenterRequired bool    `json:"is_cost_center_required"`
 	IsProjectRequired    bool    `json:"is_project_required"`
+	ReportLine           *string `json:"report_line"`
 	Version              int     `json:"version"`
 	UpdatedAt            string  `json:"updated_at"`
 	UpdatedBy            *struct {
@@ -91,13 +92,13 @@ func TestAccountantBuildsAChartOfAccountsTree(t *testing.T) {
 		"code": "1000", "name": "Aset", "account_type": "ASSET", "is_postable": false,
 	})
 	cash := createAccount(t, srv.URL, admin, map[string]any{
-		"code": "1101", "name": "Kas", "account_type": "ASSET", "is_postable": true, "parent_id": assets.ID,
+		"code": "1101", "name": "Kas", "account_type": "ASSET", "is_postable": true, "report_line": "CASH_AND_CASH_EQUIVALENTS", "parent_id": assets.ID,
 	})
 	createAccount(t, srv.URL, admin, map[string]any{
-		"code": "1100", "name": "Kas & Setara Kas", "account_type": "ASSET", "is_postable": true, "parent_id": assets.ID,
+		"code": "1100", "name": "Kas & Setara Kas", "account_type": "ASSET", "is_postable": true, "report_line": "CASH_AND_CASH_EQUIVALENTS", "parent_id": assets.ID,
 	})
 	createAccount(t, srv.URL, admin, map[string]any{
-		"code": "6101", "name": "Beban Gaji", "account_type": "EXPENSE", "is_postable": true,
+		"code": "6101", "name": "Beban Gaji", "account_type": "EXPENSE", "is_postable": true, "report_line": "GENERAL_AND_ADMINISTRATIVE_EXPENSES",
 		"parent_id": expenses.ID, "is_cost_center_required": true,
 	})
 
@@ -152,7 +153,7 @@ func TestAnAccountBreakingTheHierarchyRulesIsRejectedPerField(t *testing.T) {
 		"code": "1000", "name": "Aset", "account_type": "ASSET", "is_postable": false,
 	})
 	cash := createAccount(t, srv.URL, admin, map[string]any{
-		"code": "1101", "name": "Kas", "account_type": "ASSET", "is_postable": true, "parent_id": assets.ID,
+		"code": "1101", "name": "Kas", "account_type": "ASSET", "is_postable": true, "report_line": "CASH_AND_CASH_EQUIVALENTS", "parent_id": assets.ID,
 	})
 	missing := "0190f1d2-7a3b-7c4d-8e5f-000000000000"
 
@@ -163,7 +164,7 @@ func TestAnAccountBreakingTheHierarchyRulesIsRejectedPerField(t *testing.T) {
 	}{
 		{
 			"blank code and name",
-			map[string]any{"code": " ", "name": "", "account_type": "ASSET", "is_postable": true},
+			map[string]any{"code": " ", "name": "", "account_type": "ASSET", "is_postable": true, "report_line": "CASH_AND_CASH_EQUIVALENTS"},
 			[]string{"code", "name"},
 		},
 		{
@@ -178,22 +179,22 @@ func TestAnAccountBreakingTheHierarchyRulesIsRejectedPerField(t *testing.T) {
 		},
 		{
 			"parent that does not exist",
-			map[string]any{"code": "1102", "name": "Bank", "account_type": "ASSET", "is_postable": true, "parent_id": missing},
+			map[string]any{"code": "1102", "name": "Bank", "account_type": "ASSET", "is_postable": true, "report_line": "CASH_AND_CASH_EQUIVALENTS", "parent_id": missing},
 			[]string{"parent_id"},
 		},
 		{
 			"child under a leaf",
-			map[string]any{"code": "1101.1", "name": "Kas Kecil", "account_type": "ASSET", "is_postable": true, "parent_id": cash.ID},
+			map[string]any{"code": "1101.1", "name": "Kas Kecil", "account_type": "ASSET", "is_postable": true, "report_line": "CASH_AND_CASH_EQUIVALENTS", "parent_id": cash.ID},
 			[]string{"parent_id"},
 		},
 		{
 			"type differing from the parent",
-			map[string]any{"code": "1200", "name": "Hutang", "account_type": "LIABILITY", "is_postable": true, "parent_id": assets.ID},
+			map[string]any{"code": "1200", "name": "Hutang", "account_type": "LIABILITY", "is_postable": true, "report_line": "OTHER_PAYABLES", "parent_id": assets.ID},
 			[]string{"account_type"},
 		},
 		{
 			"Project dimension before Projects exist",
-			map[string]any{"code": "1103", "name": "Bank", "account_type": "ASSET", "is_postable": true, "parent_id": assets.ID, "is_project_required": true},
+			map[string]any{"code": "1103", "name": "Bank", "account_type": "ASSET", "is_postable": true, "report_line": "CASH_AND_CASH_EQUIVALENTS", "parent_id": assets.ID, "is_project_required": true},
 			[]string{"is_project_required"},
 		},
 	}
@@ -226,7 +227,7 @@ func TestAChildCannotBeAddedUnderAnInactiveHeader(t *testing.T) {
 	}
 
 	res = call(t, http.MethodPost, srv.URL+"/api/v1/accounts", map[string]any{
-		"code": "1101", "name": "Kas", "account_type": "ASSET", "is_postable": true, "parent_id": assets.ID,
+		"code": "1101", "name": "Kas", "account_type": "ASSET", "is_postable": true, "report_line": "CASH_AND_CASH_EQUIVALENTS", "parent_id": assets.ID,
 	}, admin)
 	if got := res.invalidFields(t); !slices.Equal(got, []string{"parent_id"}) {
 		t.Fatalf("invalid fields = %v, want [parent_id]", got)
@@ -239,6 +240,9 @@ func changeOf(a account) map[string]any {
 		"code": a.Code, "name": a.Name, "account_type": a.AccountType, "is_postable": a.IsPostable,
 		"is_active": a.IsActive, "is_cost_center_required": a.IsCostCenterRequired,
 		"is_project_required": a.IsProjectRequired, "version": a.Version,
+	}
+	if a.ReportLine != nil {
+		body["report_line"] = *a.ReportLine
 	}
 	if a.ParentID != nil {
 		body["parent_id"] = *a.ParentID
@@ -262,7 +266,7 @@ func smallChart(t *testing.T, baseURL string, cookie *http.Cookie) chart {
 		"code": "1000", "name": "Aset", "account_type": "ASSET", "is_postable": false,
 	})
 	cash := createAccount(t, baseURL, cookie, map[string]any{
-		"code": "1101", "name": "Kas", "account_type": "ASSET", "is_postable": true, "parent_id": assets.ID,
+		"code": "1101", "name": "Kas", "account_type": "ASSET", "is_postable": true, "report_line": "CASH_AND_CASH_EQUIVALENTS", "parent_id": assets.ID,
 	})
 	liabilities := createAccount(t, baseURL, cookie, map[string]any{
 		"code": "2000", "name": "Liabilitas", "account_type": "LIABILITY", "is_postable": false,
@@ -336,6 +340,7 @@ func TestTheStructureOfAnAccountWithChildrenIsLocked(t *testing.T) {
 
 	body := changeOf(c.assets)
 	body["account_type"], body["is_postable"], body["parent_id"] = "LIABILITY", true, c.liabilities.ID
+	body["report_line"] = "OTHER_PAYABLES"
 	if got, want := updateAccount(t, srv.URL, admin, c.assets.ID, body).invalidFields(t),
 		[]string{"account_type", "is_postable", "parent_id"}; !slices.Equal(got, want) {
 		t.Errorf("restructuring a header with children: invalid fields = %v, want %v", got, want)
@@ -350,7 +355,7 @@ func TestTheStructureOfAnAccountWithChildrenIsLocked(t *testing.T) {
 
 	// A childless header may still be restructured, e.g. into a leaf of another type.
 	body = changeOf(c.liabilities)
-	body["account_type"], body["is_postable"] = "EQUITY", true
+	body["account_type"], body["is_postable"], body["report_line"] = "EQUITY", true, "OTHER_EQUITY"
 	if res := updateAccount(t, srv.URL, admin, c.liabilities.ID, body); res.status != http.StatusOK {
 		t.Errorf("restructuring a childless header: status %d body %s, want 200", res.status, res.body)
 	}

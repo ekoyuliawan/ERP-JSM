@@ -15,33 +15,41 @@ import {
   theme,
   type TableColumnsType,
 } from 'antd';
+import { getRouteApi } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
-import { type Control, Controller, type FieldPath, useForm } from 'react-hook-form';
+import { type Control, Controller, type FieldPath, useForm, useWatch } from 'react-hook-form';
 
 import { Forbidden } from '../components/Forbidden';
 import { TextField } from '../components/TextField';
 import { RequirePermission } from '../components/RequirePermission';
 import { SaveErrors } from '../components/SaveErrors';
-import { useAccounts, useCreateAccount, useUpdateAccount } from '../hooks/useAccounts';
+import {
+  useAccounts,
+  useCreateAccount,
+  useReportLines,
+  useUpdateAccount,
+} from '../hooks/useAccounts';
 import { useMe } from '../hooks/useAuth';
 import {
   type AccountFormValues,
   accountFormFields,
-  accountFormSchema,
+  accountFormSchemaFor,
   accountTypes,
   accountValues,
   newAccountValues,
   parentOptions,
+  reportLineOptions,
   toCreateRequest,
   toUpdateRequest,
 } from '../lib/accountForm';
-import type { Account, AccountTreeNode } from '../lib/api/client';
+import type { Account, AccountTreeNode, ReportLine } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
 import { placeServerErrors } from '../lib/serverErrors';
 import { can } from '../lib/permissions';
 
 const text = messages.accounts;
+const route = getRouteApi('/shell/finance/accounts');
 
 export function ChartOfAccountsPage() {
   return (
@@ -78,7 +86,12 @@ function parentKeys(rows: AccountRow[]): string[] {
 function ChartOfAccountsContent() {
   const { token } = theme.useToken();
   const me = useMe();
-  const query = useAccounts();
+  const search = route.useSearch();
+  const navigate = route.useNavigate();
+  // The editor always places an Account in the whole chart, even while the list is filtered.
+  const chart = useAccounts();
+  const query = useAccounts({ unmapped: search.unmapped });
+  const catalog = useReportLines();
   const [editor, setEditor] = useState<Editor | null>(null);
   const [saved, setSaved] = useState(false);
   // Headers the User folded. Remembering the folded ones rather than the open ones keeps a
@@ -88,10 +101,15 @@ function ChartOfAccountsContent() {
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
   }
-  if (query.isError) {
+  if (query.isError || chart.isError || catalog.isError) {
     return <Alert type="error" showIcon title={text.loadFailed} />;
   }
-  if (query.data === undefined || me.data === undefined) {
+  if (
+    query.data === undefined ||
+    chart.data === undefined ||
+    catalog.data === undefined ||
+    me.data === undefined
+  ) {
     return (
       <Flex justify="center">
         <Spin />
@@ -119,6 +137,11 @@ function ChartOfAccountsContent() {
       title: text.kindLabel,
       key: 'kind',
       render: (_, { account }) => (account.is_postable ? text.kind.detail : text.kind.header),
+    },
+    {
+      title: text.reportLineLabel,
+      key: 'report_line',
+      render: (_, { account }) => <ReportLineCell account={account} catalog={catalog.data} />,
     },
     {
       title: text.statusLabel,
@@ -168,6 +191,15 @@ function ChartOfAccountsContent() {
           title={text.saved}
         />
       )}
+      <Checkbox
+        style={{ marginBottom: token.marginMD }}
+        checked={search.unmapped}
+        onChange={(event) => {
+          void navigate({ search: { unmapped: event.target.checked } });
+        }}
+      >
+        {text.unmappedFilter}
+      </Checkbox>
       <Table<AccountRow>
         columns={columns}
         dataSource={rows}
@@ -186,13 +218,14 @@ function ChartOfAccountsContent() {
           },
         }}
         pagination={false}
-        locale={{ emptyText: text.empty }}
+        locale={{ emptyText: search.unmapped ? text.emptyUnmapped : text.empty }}
       />
       {editor !== null && (
         <AccountEditor
           key={editor.mode === 'edit' ? editor.account.id : 'new'}
           editing={editor.mode === 'edit' ? editor.account : undefined}
-          tree={query.data}
+          tree={chart.data}
+          catalog={catalog.data}
           onClose={() => {
             setEditor(null);
           }}
@@ -206,21 +239,30 @@ function ChartOfAccountsContent() {
   );
 }
 
+function ReportLineCell({ account, catalog }: { account: Account; catalog: ReportLine[] }) {
+  if (!account.is_postable) {
+    return null;
+  }
+  const line = catalog.find(({ code }) => code === account.report_line);
+  return line === undefined ? <Tag color="warning">{text.unmapped}</Tag> : line.label;
+}
+
 interface AccountEditorProps {
   // Absent when a new Account is being added.
   editing: Account | undefined;
   tree: AccountTreeNode[];
+  catalog: ReportLine[];
   onClose: () => void;
   onSaved: () => void;
 }
 
-function AccountEditor({ editing, tree, onClose, onSaved }: AccountEditorProps) {
+function AccountEditor({ editing, tree, catalog, onClose, onSaved }: AccountEditorProps) {
   const { token } = theme.useToken();
   const create = useCreateAccount();
   const update = useUpdateAccount();
   const mutation = editing === undefined ? create : update;
-  const { control, handleSubmit, setError } = useForm<AccountFormValues>({
-    resolver: zodResolver(accountFormSchema),
+  const { control, handleSubmit, setError, setValue } = useForm<AccountFormValues>({
+    resolver: zodResolver(accountFormSchemaFor(editing)),
     mode: 'onTouched',
     defaultValues: editing === undefined ? newAccountValues() : accountValues(editing),
   });
@@ -228,9 +270,12 @@ function AccountEditor({ editing, tree, onClose, onSaved }: AccountEditorProps) 
   const onSubmit = handleSubmit(async (values) => {
     try {
       if (editing === undefined) {
-        await create.mutateAsync(toCreateRequest(values));
+        await create.mutateAsync(toCreateRequest(values, catalog));
       } else {
-        await update.mutateAsync({ id: editing.id, body: toUpdateRequest(values, editing) });
+        await update.mutateAsync({
+          id: editing.id,
+          body: toUpdateRequest(values, editing, catalog),
+        });
       }
       onSaved();
     } catch (error) {
@@ -239,6 +284,7 @@ function AccountEditor({ editing, tree, onClose, onSaved }: AccountEditorProps) 
   });
 
   const title = editing === undefined ? text.addTitle : text.editTitle(editing.code);
+  const [accountType, isPostable] = useWatch({ control, name: ['account_type', 'is_postable'] });
 
   return (
     <Modal open title={title} onCancel={onClose} footer={null} destroyOnHidden>
@@ -260,6 +306,8 @@ function AccountEditor({ editing, tree, onClose, onSaved }: AccountEditorProps) 
                 const picked = accountTypes.find((type) => type === event.target.value);
                 if (picked !== undefined) {
                   field.onChange(picked);
+                  // A Report Line belongs to one type, so a new type starts over.
+                  setValue('report_line', '');
                 }
               }}
               options={accountTypes.map((type) => ({ value: type, label: text.type[type] }))}
@@ -280,6 +328,24 @@ function AccountEditor({ editing, tree, onClose, onSaved }: AccountEditorProps) 
             />
           )}
         </Field>
+        {isPostable && (
+          <Field
+            control={control}
+            name="report_line"
+            label={text.reportLineLabel}
+            htmlFor="account-report-line"
+          >
+            {(field) => (
+              <Select
+                id="account-report-line"
+                value={field.value === '' ? null : field.value}
+                onChange={field.onChange}
+                showSearch={{ optionFilterProp: 'label' }}
+                options={reportLineOptions(catalog, accountType)}
+              />
+            )}
+          </Field>
+        )}
         <Field control={control} name="parent_id" label={text.parentLabel} htmlFor="account-parent">
           {(field) => (
             <Select

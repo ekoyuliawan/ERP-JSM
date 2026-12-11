@@ -25,7 +25,7 @@ var accountTypes = []AccountType{
 	AccountTypeAsset, AccountTypeLiability, AccountTypeEquity, AccountTypeRevenue, AccountTypeExpense,
 }
 
-func (s *service) Accounts(ctx context.Context) ([]AccountNode, error) {
+func (s *service) Accounts(ctx context.Context, filter AccountFilter) ([]AccountNode, error) {
 	rows, err := s.q.ListAccounts(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list accounts: %w", err)
@@ -44,7 +44,11 @@ func (s *service) Accounts(ctx context.Context) ([]AccountNode, error) {
 		}
 		children[*a.ParentID] = append(children[*a.ParentID], a)
 	}
-	return buildNodes(roots, children), nil
+	nodes := buildNodes(roots, children)
+	if filter.Unmapped {
+		return unmappedOnly(nodes), nil
+	}
+	return nodes, nil
 }
 
 func buildNodes(accounts []Account, children map[uuid.UUID][]Account) []AccountNode {
@@ -62,6 +66,10 @@ type accountShape struct {
 	parentID          *uuid.UUID
 	isActive          bool
 	isProjectRequired bool
+	isPostable        bool
+	reportLine        *ReportLineCode
+	// mayStayUnmapped lets an Akun Detail that predates Report Lines keep having none.
+	mayStayUnmapped bool
 }
 
 func (s *service) CreateAccount(ctx context.Context, by uuid.UUID, in NewAccount) (Account, error) {
@@ -69,6 +77,7 @@ func (s *service) CreateAccount(ctx context.Context, by uuid.UUID, in NewAccount
 	shape := accountShape{
 		code: in.Code, name: in.Name, typ: in.Type, parentID: in.ParentID,
 		isActive: true, isProjectRequired: in.IsProjectRequired,
+		isPostable: in.IsPostable, reportLine: in.ReportLine,
 	}
 	var created store.ListAccountsRow
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -89,6 +98,7 @@ func (s *service) CreateAccount(ctx context.Context, by uuid.UUID, in NewAccount
 			IsPostable:           in.IsPostable,
 			IsCostCenterRequired: in.IsCostCenterRequired,
 			IsProjectRequired:    in.IsProjectRequired,
+			ReportLine:           (*string)(in.ReportLine),
 			Now:                  now,
 			By:                   by,
 		})
@@ -149,6 +159,7 @@ func (s *service) UpdateAccount(ctx context.Context, by uuid.UUID, id uuid.UUID,
 			IsActive:             change.IsActive,
 			IsCostCenterRequired: change.IsCostCenterRequired,
 			IsProjectRequired:    change.IsProjectRequired,
+			ReportLine:           (*string)(change.ReportLine),
 			Now:                  s.now(),
 			By:                   by,
 			Version:              int32(change.Version),
@@ -177,6 +188,8 @@ func (s *service) changeErrors(ctx context.Context, q *store.Queries, current st
 	fields, err := shapeErrors(ctx, q, accountShape{
 		code: change.Code, name: change.Name, typ: change.Type, parentID: change.ParentID,
 		isActive: change.IsActive, isProjectRequired: change.IsProjectRequired,
+		isPostable: change.IsPostable, reportLine: change.ReportLine,
+		mayStayUnmapped: current.IsPostable && current.ReportLine == nil,
 	}, &current.ID)
 	if err != nil {
 		return nil, err
@@ -237,6 +250,9 @@ func shapeErrors(ctx context.Context, q *store.Queries, shape accountShape, self
 	if shape.isProjectRequired {
 		fields = append(fields, core.FieldError{Field: "is_project_required", Message: msgProjectNotReady})
 	}
+	if message := reportLineError(shape, validType); message != "" {
+		fields = append(fields, core.FieldError{Field: "report_line", Message: message})
+	}
 	if shape.parentID == nil {
 		return fields, nil
 	}
@@ -278,6 +294,29 @@ func lockParent(ctx context.Context, q *store.Queries, parentID uuid.UUID, self 
 		return invalid("Akun Induk nonaktif")
 	}
 	return parent, nil, nil
+}
+
+// reportLineError says why an Account cannot have the Report Line it was given, if so:
+// only an Akun Detail has one, it must fit the Account's type, and a new Akun Detail (or a
+// header turned into one) must have one.
+func reportLineError(shape accountShape, validType bool) string {
+	if shape.reportLine == nil {
+		if shape.isPostable && !shape.mayStayUnmapped {
+			return "wajib diisi untuk Akun Detail"
+		}
+		return ""
+	}
+	if !shape.isPostable {
+		return "Akun Header tidak memiliki Pos Laporan"
+	}
+	line, ok := reportLineOf(*shape.reportLine)
+	if !ok {
+		return "bukan Pos Laporan yang dikenal"
+	}
+	if validType && line.AccountType != shape.typ {
+		return "tidak sesuai tipe Akun"
+	}
+	return ""
 }
 
 func isAccountType(t AccountType) bool {
@@ -347,10 +386,30 @@ func (s *service) toAccounts(ctx context.Context, rows []store.ListAccountsRow) 
 			IsActive:             row.IsActive,
 			IsCostCenterRequired: row.IsCostCenterRequired,
 			IsProjectRequired:    row.IsProjectRequired,
+			ReportLine:           (*ReportLineCode)(row.ReportLine),
 			Version:              row.Version,
 			UpdatedAt:            row.UpdatedAt,
 			UpdatedBy:            by,
 		})
 	}
 	return accounts, nil
+}
+
+// unmappedOnly prunes a tree to the Akun Detail without a Report Line, keeping the headers
+// above them so the tree still reads as the Chart of Accounts.
+func unmappedOnly(nodes []AccountNode) []AccountNode {
+	var kept []AccountNode
+	for _, node := range nodes {
+		if node.Account.IsPostable {
+			if node.Account.ReportLine == nil {
+				kept = append(kept, node)
+			}
+			continue
+		}
+		if children := unmappedOnly(node.Children); len(children) > 0 {
+			node.Children = children
+			kept = append(kept, node)
+		}
+	}
+	return kept
 }

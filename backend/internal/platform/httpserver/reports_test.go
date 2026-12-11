@@ -114,10 +114,10 @@ func newPostedBooks(t *testing.T, baseURL string, cookie *http.Cookie) postedBoo
 	b := postedBooks{
 		journalWorld: w,
 		equity: createAccount(t, baseURL, cookie, map[string]any{
-			"code": "3101", "name": "Ekuitas Saldo Awal", "account_type": "EQUITY", "is_postable": true,
+			"code": "3101", "name": "Ekuitas Saldo Awal", "account_type": "EQUITY", "is_postable": true, "report_line": "OTHER_EQUITY",
 		}),
 		bank: createAccount(t, baseURL, cookie, map[string]any{
-			"code": "1102", "name": "Bank", "account_type": "ASSET", "is_postable": true, "parent_id": w.assets.ID,
+			"code": "1102", "name": "Bank", "account_type": "ASSET", "is_postable": true, "report_line": "CASH_AND_CASH_EQUIVALENTS", "parent_id": w.assets.ID,
 		}),
 	}
 	post := func(date, description string, lines ...map[string]any) {

@@ -7,8 +7,9 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 )
 
-func (s *Server) ListAccounts(ctx context.Context, _ gen.ListAccountsRequestObject) (gen.ListAccountsResponseObject, error) {
-	nodes, err := s.finance.Accounts(ctx)
+func (s *Server) ListAccounts(ctx context.Context, request gen.ListAccountsRequestObject) (gen.ListAccountsResponseObject, error) {
+	filter := finance.AccountFilter{Unmapped: request.Params.Unmapped != nil && *request.Params.Unmapped}
+	nodes, err := s.finance.Accounts(ctx, filter)
 	if err != nil {
 		return nil, err
 	}
@@ -30,6 +31,7 @@ func (s *Server) CreateAccount(ctx context.Context, request gen.CreateAccountReq
 		Type:       finance.AccountType(body.AccountType),
 		ParentID:   body.ParentId,
 		IsPostable: body.IsPostable,
+		ReportLine: (*finance.ReportLineCode)(body.ReportLine),
 	}
 	if body.IsCostCenterRequired != nil {
 		in.IsCostCenterRequired = *body.IsCostCenterRequired
@@ -62,6 +64,7 @@ func (s *Server) UpdateAccount(ctx context.Context, request gen.UpdateAccountReq
 		IsActive:             body.IsActive,
 		IsCostCenterRequired: body.IsCostCenterRequired,
 		IsProjectRequired:    body.IsProjectRequired,
+		ReportLine:           (*finance.ReportLineCode)(body.ReportLine),
 		Version:              body.Version,
 	})
 	if err != nil {
@@ -89,8 +92,23 @@ func toAccount(a finance.Account) gen.Account {
 		IsActive:             a.IsActive,
 		IsCostCenterRequired: a.IsCostCenterRequired,
 		IsProjectRequired:    a.IsProjectRequired,
+		ReportLine:           (*gen.ReportLineCode)(a.ReportLine),
 		Version:              int(a.Version),
 		UpdatedAt:            a.UpdatedAt,
 		UpdatedBy:            toUserRef(a.UpdatedBy),
 	}
+}
+
+func (s *Server) ListReportLines(_ context.Context, _ gen.ListReportLinesRequestObject) (gen.ListReportLinesResponseObject, error) {
+	lines := s.finance.ReportLines()
+	items := make([]gen.ReportLine, 0, len(lines))
+	for _, line := range lines {
+		items = append(items, gen.ReportLine{
+			Code:        gen.ReportLineCode(line.Code),
+			Label:       line.Label,
+			Group:       gen.ReportLineGroup(line.Group),
+			AccountType: gen.AccountType(line.AccountType),
+		})
+	}
+	return gen.ListReportLines200JSONResponse{Items: items}, nil
 }
