@@ -24,6 +24,14 @@ export class FiscalPeriodOutOfOrderError extends Error {
   }
 }
 
+/** A Fiscal Period to close still holds documents waiting to be posted on a date in it. */
+export class FiscalPeriodHasPendingDocumentsError extends Error {
+  constructor() {
+    super('Periode Fiskal masih memuat dokumen yang menunggu posting');
+    this.name = 'FiscalPeriodHasPendingDocumentsError';
+  }
+}
+
 /** What the request named does not exist, e.g. a deleted draft. */
 export class NotFoundError extends Error {
   constructor() {
@@ -57,9 +65,14 @@ export function failureOf(
     case 404:
       return new NotFoundError();
     case 409:
-      return problem?.code === 'FISCAL_PERIOD_OUT_OF_ORDER'
-        ? new FiscalPeriodOutOfOrderError()
-        : new VersionConflictError();
+      switch (problem?.code) {
+        case 'FISCAL_PERIOD_OUT_OF_ORDER':
+          return new FiscalPeriodOutOfOrderError();
+        case 'FISCAL_PERIOD_HAS_PENDING_DOCUMENTS':
+          return new FiscalPeriodHasPendingDocumentsError();
+        default:
+          return new VersionConflictError();
+      }
     case 422:
       return new ServerValidationError(problem?.errors ?? []);
     default:

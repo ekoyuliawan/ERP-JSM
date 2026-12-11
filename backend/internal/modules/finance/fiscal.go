@@ -169,6 +169,15 @@ func (s *service) CloseFiscalPeriod(ctx context.Context, by uuid.UUID, id uuid.U
 		if err := mustBe(id, ErrCloseOutOfOrder)(optionalID(q.ClosableFiscalPeriod(ctx))); err != nil {
 			return 0, err
 		}
+		// Every period is locked, and a submit holds its period FOR SHARE while it checks the
+		// date, so no journal can be submitted into this period between the count and the close.
+		pending, err := q.CountPendingManualJournalsInFiscalPeriod(ctx, id)
+		if err != nil {
+			return 0, fmt.Errorf("count journals awaiting posting: %w", err)
+		}
+		if pending > 0 {
+			return 0, &FiscalPeriodHasPendingDocumentsError{ManualJournals: pending}
+		}
 		return q.CloseFiscalPeriod(ctx, store.CloseFiscalPeriodParams{ID: id, Now: s.now(), By: by, Version: int32(version)}) //nolint:gosec // transitionFiscalPeriod bounds version to int32.
 	})
 }

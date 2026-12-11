@@ -193,6 +193,29 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     expect(sent).toEqual({ id: february.id, body: { version: 2 } });
   });
 
+  it('menolak menutup Periode Fiskal yang masih memuat Jurnal Umum Diajukan dan menautkan daftarnya', async () => {
+    server.use(
+      http.post('/api/v1/fiscal-periods/{fiscalPeriodId}/close', ({ response }) =>
+        response(409).json({
+          ...outOfOrder,
+          code: 'FISCAL_PERIOD_HAS_PENDING_DOCUMENTS',
+          detail: 'Periode Fiskal masih memuat 2 Jurnal Umum berstatus Diajukan',
+        }),
+      ),
+    );
+    const { user } = await openFiscalYearsAs();
+
+    await user.click(within(row('Maret 2026')).getByRole('button', { name: text.close }));
+    await user.click(await screen.findByRole('button', { name: text.confirmClose }));
+
+    expect(await screen.findByText(text.closePending('Maret 2026'))).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: text.pendingJournalsLink })).toHaveAttribute(
+      'href',
+      '/finance/manual-journals?status=SUBMITTED&date_from=2026-03-01&date_to=2026-03-31',
+    );
+    expect(within(row('Maret 2026')).getByText(text.open)).toBeInTheDocument();
+  });
+
   it('menjelaskan penolakan urutan tutup dan konflik version dari server', async () => {
     server.use(
       http.post('/api/v1/fiscal-periods/{fiscalPeriodId}/close', ({ response }) =>

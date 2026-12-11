@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -320,5 +321,38 @@ func TestFiscalPeriodsRequireTheirPermissions(t *testing.T) {
 	}
 	if page := listFiscalYears(t, srv.URL, reader, ""); page.Total != 1 || page.Items[0].Periods[0].Status != "OPEN" {
 		t.Errorf("reader sees %+v, want TF 2024 with January still OPEN", page)
+	}
+}
+
+// A period cannot close over a Jurnal Umum still waiting to be posted in it: the reviewer
+// could then neither post it nor see why. Drafts do not wait on anyone, so they do not hold
+// a close back, and neither does a pending journal of another period.
+func TestAPeriodDoesNotCloseWhileAJournalDatedInItAwaitsPosting(t *testing.T) {
+	srv := newServer(t, provisionedInstance(t))
+	admin := login(t, srv.URL)
+	w := newJournalWorld(t, srv.URL, admin)
+	jan, feb := w.year.Periods[0], w.year.Periods[1]
+	pending := submittedDraft(t, srv.URL, admin, w, "2026-01-31")
+	createManualJournal(t, srv.URL, admin, journalBody("2026-01-15", "Draf Januari",
+		line(w.salaries, "DEBIT", "10"), line(w.cash, "CREDIT", "10")))
+	submittedDraft(t, srv.URL, admin, w, "2026-02-01")
+
+	res := transitionPeriod(t, srv.URL, admin, "close", jan)
+	if res.status != http.StatusConflict || res.problemCode(t) != "FISCAL_PERIOD_HAS_PENDING_DOCUMENTS" {
+		t.Fatalf("close January over a submitted journal: status %d body %s, want 409 FISCAL_PERIOD_HAS_PENDING_DOCUMENTS", res.status, res.body)
+	}
+	if detail := decodeInto[struct{ Detail string }](t, res).Detail; !strings.Contains(detail, "1 Jurnal Umum") {
+		t.Errorf("detail = %q, want it to count the 1 Jurnal Umum awaiting posting", detail)
+	}
+	if got := listFiscalYears(t, srv.URL, admin, "").Items[0].Periods[0]; got.Status != "OPEN" || got.Version != jan.Version {
+		t.Errorf("January after the refused close = %s v%d, want still OPEN at v%d", got.Status, got.Version, jan.Version)
+	}
+
+	mustTransitionJournal(t, srv.URL, admin, "return-to-draft", pending)
+	if jan = mustTransition(t, srv.URL, admin, "close", jan); jan.Status != "CLOSED" {
+		t.Errorf("January once its journal is back to draft = %s, want CLOSED", jan.Status)
+	}
+	if res := transitionPeriod(t, srv.URL, admin, "close", feb); res.status != http.StatusConflict {
+		t.Errorf("close February over its submitted journal: status %d, want 409", res.status)
 	}
 }

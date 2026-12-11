@@ -192,7 +192,7 @@ export interface paths {
     put?: never;
     /**
      * Menutup Periode Fiskal
-     * @description Hanya bila semua Periode Fiskal sebelumnya sudah CLOSED; bila belum, 409 `FISCAL_PERIOD_OUT_OF_ORDER`.
+     * @description Hanya bila semua Periode Fiskal sebelumnya sudah CLOSED; bila belum, 409 `FISCAL_PERIOD_OUT_OF_ORDER`. Ditolak 409 `FISCAL_PERIOD_HAS_PENDING_DOCUMENTS` selama masih ada Jurnal Umum SUBMITTED bertanggal di periode itu; Draf tidak menahan penutupan.
      */
     post: operations['closeFiscalPeriod'];
     delete?: never;
@@ -958,7 +958,8 @@ export interface components {
       | 'DIMENSION_REQUIRED'
       | 'FISCAL_PERIOD_CLOSED'
       | 'CURRENCY_NOT_SUPPORTED'
-      | 'JOURNAL_ENTRY_NOT_REVERSIBLE';
+      | 'JOURNAL_ENTRY_NOT_REVERSIBLE'
+      | 'FISCAL_PERIOD_HAS_PENDING_DOCUMENTS';
     FieldError: {
       /** @description Nama field yang tidak valid, misal `npwp`; baris memakai indeksnya, misal `lines.2.account_id`, dan `lines` untuk seluruh baris. */
       field: string;
@@ -1007,7 +1008,7 @@ export interface components {
         'application/problem+json': components['schemas']['Problem'];
       };
     };
-    /** @description `VERSION_CONFLICT`: `version` sudah basi. `FISCAL_PERIOD_OUT_OF_ORDER`: urutan tutup/buka dilanggar (periode sebelumnya masih OPEN, atau bukan periode CLOSED terakhir). */
+    /** @description `VERSION_CONFLICT`: `version` sudah basi. `FISCAL_PERIOD_OUT_OF_ORDER`: urutan tutup/buka dilanggar (periode sebelumnya masih OPEN, atau bukan periode CLOSED terakhir). `FISCAL_PERIOD_HAS_PENDING_DOCUMENTS`: periode yang akan ditutup masih memuat dokumen yang menunggu posting; `detail` menyebut jumlahnya. */
     FiscalPeriodConflict: {
       headers: {
         [name: string]: unknown;

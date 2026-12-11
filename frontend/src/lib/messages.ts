@@ -187,6 +187,9 @@ export const messages = {
       'Hanya Periode Fiskal Terbuka yang paling awal yang dapat ditutup. Daftar sudah dimuat ulang.',
     reopenOutOfOrder:
       'Hanya Periode Fiskal yang terakhir ditutup yang dapat dibuka kembali. Daftar sudah dimuat ulang.',
+    closePending: (period: string) =>
+      `Periode Fiskal ${period} belum dapat ditutup: masih ada Jurnal Umum berstatus Diajukan bertanggal di dalamnya. Posting atau kembalikan ke Draf dulu, lalu tutup lagi.`,
+    pendingJournalsLink: 'Lihat Jurnal Umum Diajukan',
     conflict: 'Periode Fiskal sudah diubah orang lain. Daftar sudah dimuat ulang; coba lagi.',
     changeFailed: 'Status Periode Fiskal gagal diubah. Coba lagi beberapa saat lagi.',
     total: (total: number) => `${String(total)} Tahun Fiskal`,

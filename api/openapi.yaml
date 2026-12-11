@@ -360,6 +360,8 @@ paths:
       summary: Menutup Periode Fiskal
       description: >
         Hanya bila semua Periode Fiskal sebelumnya sudah CLOSED; bila belum, 409 `FISCAL_PERIOD_OUT_OF_ORDER`.
+        Ditolak 409 `FISCAL_PERIOD_HAS_PENDING_DOCUMENTS` selama masih ada Jurnal Umum SUBMITTED
+        bertanggal di periode itu; Draf tidak menahan penutupan.
       x-required-permission: fiscal_period.update
       parameters:
         - $ref: "#/components/parameters/FiscalPeriodId"
@@ -1879,6 +1881,7 @@ components:
         - FISCAL_PERIOD_CLOSED
         - CURRENCY_NOT_SUPPORTED
         - JOURNAL_ENTRY_NOT_REVERSIBLE
+        - FISCAL_PERIOD_HAS_PENDING_DOCUMENTS
       x-enum-varnames:
         - ErrorCodeInvalidRequest
         - ErrorCodeValidationFailed
@@ -1897,6 +1900,7 @@ components:
         - ErrorCodeFiscalPeriodClosed
         - ErrorCodeCurrencyNotSupported
         - ErrorCodeJournalEntryNotReversible
+        - ErrorCodeFiscalPeriodHasPendingDocuments
     FieldError:
       type: object
       additionalProperties: false
@@ -1963,6 +1967,8 @@ components:
       description: >
         `VERSION_CONFLICT`: `version` sudah basi. `FISCAL_PERIOD_OUT_OF_ORDER`: urutan
         tutup/buka dilanggar (periode sebelumnya masih OPEN, atau bukan periode CLOSED terakhir).
+        `FISCAL_PERIOD_HAS_PENDING_DOCUMENTS`: periode yang akan ditutup masih memuat dokumen
+        yang menunggu posting; `detail` menyebut jumlahnya.
       content:
         application/problem+json:
           schema:

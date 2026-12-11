@@ -6,6 +6,7 @@ package finance
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -388,3 +389,13 @@ var (
 	// ErrVersionConflict is core's, so every module's conflict maps to VERSION_CONFLICT alike.
 	ErrVersionConflict = core.ErrVersionConflict
 )
+
+// FiscalPeriodHasPendingDocumentsError refuses to close a Fiscal Period that still holds
+// documents waiting to be posted on a date in it: once CLOSED, the period would refuse them.
+type FiscalPeriodHasPendingDocumentsError struct {
+	ManualJournals int64
+}
+
+func (e *FiscalPeriodHasPendingDocumentsError) Error() string {
+	return fmt.Sprintf("Periode Fiskal masih memuat %d Jurnal Umum berstatus Diajukan; posting atau kembalikan ke Draf dulu", e.ManualJournals)
+}

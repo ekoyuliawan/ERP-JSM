@@ -196,6 +196,11 @@ func TestPostJournalRejectsWhatTheLedgerCannotHold(t *testing.T) {
 			want:   "lines.1.amount_tx VALIDATION_FAILED",
 		},
 		{
+			name:   "a date outside every OPEN Fiscal Period",
+			change: func(r *finance.PostJournalRequest) { r.Date = time.Date(2025, time.December, 31, 0, 0, 0, 0, time.UTC) },
+			want:   "journal_date FISCAL_PERIOD_CLOSED",
+		},
+		{
 			name:   "no official number of the source document",
 			change: func(r *finance.PostJournalRequest) { r.SourceNumber = "" },
 			want:   "source_number VALIDATION_FAILED",
