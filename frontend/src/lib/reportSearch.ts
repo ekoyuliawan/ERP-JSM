@@ -38,6 +38,12 @@ export const generalLedgerSearchDefaults: GeneralLedgerSearch = {
   page: 1,
 };
 
+/** The dates a report covers, both inclusive, as ISO dates. */
+export interface ReportRange {
+  date_from: string;
+  date_to: string;
+}
+
 function isoDate(year: number, month: number, day: number): string {
   return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
@@ -46,10 +52,7 @@ function isoDate(year: number, month: number, day: number): string {
  * The dates a report covers: those in the URL, or else from the first of today's month up to
  * today, in the User's own calendar.
  */
-export function reportRange(
-  { date_from, date_to }: TrialBalanceSearch,
-  today: Date,
-): { date_from: string; date_to: string } {
+export function reportRange({ date_from, date_to }: TrialBalanceSearch, today: Date): ReportRange {
   const year = today.getFullYear();
   const month = today.getMonth() + 1;
   return {
@@ -59,7 +62,7 @@ export function reportRange(
 }
 
 /** ISO dates compare correctly as text. */
-export function isRangeValid(range: { date_from: string; date_to: string }): boolean {
+export function isRangeValid(range: ReportRange): boolean {
   return range.date_from <= range.date_to;
 }
 
@@ -68,7 +71,7 @@ export type TrialBalanceQuery = operations['getTrialBalance']['parameters']['que
 
 export function generalLedgerQuery(
   search: GeneralLedgerSearch,
-  range: { date_from: string; date_to: string },
+  range: ReportRange,
 ): GeneralLedgerQuery {
   const query: GeneralLedgerQuery = {
     account_id: search.account_id,

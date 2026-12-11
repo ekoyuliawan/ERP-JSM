@@ -71,11 +71,18 @@ function lineColumns(minorUnit: number): TableColumnsType<NumberedLine> {
           line.source_number
         ),
     },
-    // A line's own memo says more than its journal's description.
+    // The journal's description, and beneath it the line's own memo when it has one.
     {
       title: text.descriptionLabel,
       key: 'description',
-      render: (_, line) => line.memo ?? line.description,
+      render: (_, line) => (
+        <Flex vertical>
+          <span>{line.description}</span>
+          {line.memo !== undefined && (
+            <Typography.Text type="secondary">{line.memo}</Typography.Text>
+          )}
+        </Flex>
+      ),
     },
     {
       title: text.costCenterLabel,

@@ -123,12 +123,14 @@ var zeroAmounts = TrialBalanceAmounts{
 	ClosingDebit: decimal.Zero, ClosingCredit: decimal.Zero,
 }
 
-// sides splits a signed balance into its Debit and Kredit columns.
-func sides(signed decimal.Decimal) (debit, credit decimal.Decimal) {
-	if signed.IsNegative() {
-		return decimal.Zero, signed.Neg()
+// debitCredit splits a signed balance into the Debit and Kredit columns of a report: one of
+// them holds the balance, the other is zero.
+func debitCredit(signed decimal.Decimal) (debit, credit decimal.Decimal) {
+	b := balanceOf(signed)
+	if b.Side == JournalSideCredit {
+		return decimal.Zero, b.Amount
 	}
-	return signed, decimal.Zero
+	return b.Amount, decimal.Zero
 }
 
 func (s *service) GeneralLedgerOptions(ctx context.Context) (GeneralLedgerOptions, error) {
@@ -175,15 +177,19 @@ func (s *service) GeneralLedger(ctx context.Context, filter GeneralLedgerFilter,
 	err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		account, err := q.GetLedgerAccountRef(ctx, filter.AccountID)
-		if errors.Is(err, pgx.ErrNoRows) {
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
 			fields = append([]core.FieldError{{Field: "account_id", Message: "Akun tidak ditemukan"}}, fields...)
-		} else if err != nil {
+		case err != nil:
 			return fmt.Errorf("read account: %w", err)
+		case !account.IsPostable:
+			// Only a leaf is posted to; a header sums its leaves and has no ledger of its own.
+			fields = append([]core.FieldError{{Field: "account_id", Message: "harus Akun Detail, bukan Akun Header"}}, fields...)
 		}
 		if len(fields) > 0 {
 			return &core.ValidationError{Fields: fields}
 		}
-		ledger.Account = AccountRef(account)
+		ledger.Account = AccountRef{ID: account.ID, Code: account.Code, Name: account.Name}
 		if totals, err = q.LedgerBalances(ctx, store.LedgerBalancesParams{
 			AccountID: filter.AccountID, DateFrom: filter.Range.From, DateTo: filter.Range.To, CostCenterID: filter.CostCenterID,
 		}); err != nil {
@@ -264,17 +270,16 @@ func (s *service) TrialBalance(ctx context.Context, r ReportRange) (TrialBalance
 	}
 	report := TrialBalance{Currency: currency, Range: r, Rows: make([]TrialBalanceRow, 0, len(rows)), Totals: zeroAmounts}
 	for _, row := range rows {
-		var amounts [3]decimal.Decimal
-		for i, text := range [3]string{row.Opening, row.Debit, row.Credit} {
-			if amounts[i], err = decimal.NewFromString(text); err != nil {
-				return TrialBalance{}, fmt.Errorf("read trial balance of account %s: %w", row.Code, err)
-			}
+		opening, errOpening := decimal.NewFromString(row.Opening)
+		debit, errDebit := decimal.NewFromString(row.Debit)
+		credit, errCredit := decimal.NewFromString(row.Credit)
+		if err := errors.Join(errOpening, errDebit, errCredit); err != nil {
+			return TrialBalance{}, fmt.Errorf("read trial balance of account %s: %w", row.Code, err)
 		}
-		opening, debit, credit := amounts[0], amounts[1], amounts[2]
 		var line TrialBalanceAmounts
-		line.OpeningDebit, line.OpeningCredit = sides(opening)
+		line.OpeningDebit, line.OpeningCredit = debitCredit(opening)
 		line.Debit, line.Credit = debit, credit
-		line.ClosingDebit, line.ClosingCredit = sides(opening.Add(debit).Sub(credit))
+		line.ClosingDebit, line.ClosingCredit = debitCredit(opening.Add(debit).Sub(credit))
 		report.Rows = append(report.Rows, TrialBalanceRow{
 			Account:             AccountRef{ID: row.ID, Code: row.Code, Name: row.Name},
 			TrialBalanceAmounts: line,

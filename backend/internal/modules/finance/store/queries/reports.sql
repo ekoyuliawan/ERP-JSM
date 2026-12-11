@@ -10,7 +10,7 @@ WHERE is_postable
 ORDER BY lower(code);
 
 -- name: GetLedgerAccountRef :one
-SELECT id, code, name
+SELECT id, code, name, is_postable
 FROM fin_accounts
 WHERE id = @id;
 

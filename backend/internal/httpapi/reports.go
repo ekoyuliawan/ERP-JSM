@@ -93,16 +93,16 @@ func (s *Server) GetTrialBalance(ctx context.Context, request gen.GetTrialBalanc
 			ClosingCredit: r.ClosingCredit,
 		})
 	}
-	t := report.Totals
+	totals := report.Totals
 	return gen.GetTrialBalance200JSONResponse{
 		Currency: toCurrency(report.Currency),
 		DateFrom: openapi_types.Date{Time: report.Range.From},
 		DateTo:   openapi_types.Date{Time: report.Range.To},
 		Rows:     rows,
 		Totals: gen.TrialBalanceAmounts{
-			OpeningDebit: t.OpeningDebit, OpeningCredit: t.OpeningCredit,
-			Debit: t.Debit, Credit: t.Credit,
-			ClosingDebit: t.ClosingDebit, ClosingCredit: t.ClosingCredit,
+			OpeningDebit: totals.OpeningDebit, OpeningCredit: totals.OpeningCredit,
+			Debit: totals.Debit, Credit: totals.Credit,
+			ClosingDebit: totals.ClosingDebit, ClosingCredit: totals.ClosingCredit,
 		},
 	}, nil
 }

@@ -275,6 +275,7 @@ func TestReportsRejectARangeOrFilterTheyCannotReport(t *testing.T) {
 	}{
 		"ledger range ending before it starts":  {"general-ledger?account_id=" + w.cash.ID + "&date_from=2026-03-31&date_to=2026-03-01", "date_to"},
 		"ledger of no Account":                  {"general-ledger?account_id=" + unknown + march, "account_id"},
+		"ledger of a header Account":            {"general-ledger?account_id=" + w.assets.ID + march, "account_id"},
 		"ledger of no Cost Center":              {"general-ledger?account_id=" + w.cash.ID + march + "&cost_center_id=" + unknown, "cost_center_id"},
 		"trial balance ending before it starts": {"trial-balance?date_from=2026-03-31&date_to=2026-03-01", "date_to"},
 	}

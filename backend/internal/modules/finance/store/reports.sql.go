@@ -13,21 +13,27 @@ import (
 )
 
 const getLedgerAccountRef = `-- name: GetLedgerAccountRef :one
-SELECT id, code, name
+SELECT id, code, name, is_postable
 FROM fin_accounts
 WHERE id = $1
 `
 
 type GetLedgerAccountRefRow struct {
-	ID   uuid.UUID
-	Code string
-	Name string
+	ID         uuid.UUID
+	Code       string
+	Name       string
+	IsPostable bool
 }
 
 func (q *Queries) GetLedgerAccountRef(ctx context.Context, id uuid.UUID) (GetLedgerAccountRefRow, error) {
 	row := q.db.QueryRow(ctx, getLedgerAccountRef, id)
 	var i GetLedgerAccountRefRow
-	err := row.Scan(&i.ID, &i.Code, &i.Name)
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.IsPostable,
+	)
 	return i, err
 }
 

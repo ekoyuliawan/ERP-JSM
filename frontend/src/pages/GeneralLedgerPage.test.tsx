@@ -99,8 +99,9 @@ describe('Buku Besar', () => {
     expect(february.getByText('Jasa Februari')).toBeInTheDocument();
     expect(february.getByText('2.500.000,50')).toBeInTheDocument();
     expect(february.getByText('12.500.000,50 D')).toBeInTheDocument();
-    // A line's own memo says more than its journal's description.
+    // The journal's description, and beneath it the line's own memo when it has one.
     const march = within(row('JV/2026/03/0001'));
+    expect(march.getByText('Sewa Maret')).toBeInTheDocument();
     expect(march.getByText('Sewa kantor')).toBeInTheDocument();
     expect(march.getByText(text.refLabel('BPO', 'Business Process'))).toBeInTheDocument();
     expect(march.getByText('4.000.000,00')).toBeInTheDocument();
