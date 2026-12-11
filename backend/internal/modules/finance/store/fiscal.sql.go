@@ -69,6 +69,21 @@ func (q *Queries) CountFiscalYears(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countPendingManualJournalsInFiscalPeriod = `-- name: CountPendingManualJournalsInFiscalPeriod :one
+SELECT count(*)
+FROM fin_manual_journals j
+JOIN fin_fiscal_periods p ON j.journal_date BETWEEN p.start_date AND p.end_date
+WHERE p.id = $1 AND j.status = 'SUBMITTED'
+`
+
+// A SUBMITTED journal waits to be posted on its date, which a CLOSED period would refuse.
+func (q *Queries) CountPendingManualJournalsInFiscalPeriod(ctx context.Context, fiscalPeriodID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countPendingManualJournalsInFiscalPeriod, fiscalPeriodID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const getFiscalPeriod = `-- name: GetFiscalPeriod :one
 SELECT id, fiscal_year_id, start_date, end_date, status, version,
        closed_at, closed_by_user_id, reopened_at, reopened_by_user_id

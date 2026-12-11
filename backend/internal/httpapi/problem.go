@@ -80,6 +80,7 @@ func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
 	var (
 		invalid  *core.ValidationError
 		rejected *finance.PostingRejectedError
+		pending  *finance.FiscalPeriodHasPendingDocumentsError
 	)
 	switch {
 	case errors.Is(err, core.ErrUnauthenticated):
@@ -112,6 +113,8 @@ func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
 		WriteProblem(w, http.StatusConflict, gen.ErrorCodeFiscalPeriodOutOfOrder, finance.ErrCloseOutOfOrder.Error())
 	case errors.Is(err, finance.ErrReopenOutOfOrder):
 		WriteProblem(w, http.StatusConflict, gen.ErrorCodeFiscalPeriodOutOfOrder, finance.ErrReopenOutOfOrder.Error())
+	case errors.As(err, &pending):
+		WriteProblem(w, http.StatusConflict, gen.ErrorCodeFiscalPeriodHasPendingDocuments, pending.Error())
 	case errors.As(err, &invalid):
 		writeValidationProblem(w, invalid)
 	case errors.As(err, &rejected):

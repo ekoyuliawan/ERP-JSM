@@ -167,23 +167,22 @@ func TestPostChecksEveryRuleAgainAndConsumesNoNumberWhenRejected(t *testing.T) {
 	overtime := createAccount(t, srv.URL, admin, map[string]any{
 		"code": "6102", "name": "Beban Lembur", "account_type": "EXPENSE", "is_postable": true,
 	})
-	inJanuary := submittedDraft(t, srv.URL, admin, w, "2026-01-15")
 	withOvertime := mustTransitionJournal(t, srv.URL, admin, "submit", createManualJournal(t, srv.URL, admin,
 		journalBody("2026-02-20", "Lembur", line(overtime, "DEBIT", "10"), line(w.cash, "CREDIT", "10")))).manualJournal
 
-	// Since they were submitted, January closed and 6102 was deactivated.
-	january := mustTransition(t, srv.URL, admin, "close", w.year.Periods[0])
+	// Since it was submitted, 6102 was deactivated. (Its period cannot have closed since: a
+	// period refuses to close over a journal awaiting posting.)
 	change := changeOf(overtime)
 	change["is_active"] = false
-	if res := updateAccount(t, srv.URL, admin, overtime.ID, change); res.status != http.StatusOK {
-		t.Fatalf("deactivate 6102: status %d body %s", res.status, res.body)
+	deactivated := updateAccount(t, srv.URL, admin, overtime.ID, change)
+	if deactivated.status != http.StatusOK {
+		t.Fatalf("deactivate 6102: status %d body %s", deactivated.status, deactivated.body)
 	}
 
 	cases := map[string]struct {
 		journal manualJournal
 		want    postingProblem
 	}{
-		"period closed since submit": {inJanuary, postingProblem{"FISCAL_PERIOD_CLOSED", []string{"journal_date FISCAL_PERIOD_CLOSED"}}},
 		"account deactivated since submit": {withOvertime, postingProblem{"ACCOUNT_NOT_POSTABLE", []string{
 			"lines.0.account_id ACCOUNT_NOT_POSTABLE",
 		}}},
@@ -205,13 +204,15 @@ func TestPostChecksEveryRuleAgainAndConsumesNoNumberWhenRejected(t *testing.T) {
 		})
 	}
 
-	// January's rejected posts used up no number: the first January number is still free.
-	if res := transitionPeriod(t, srv.URL, admin, "reopen", january); res.status != http.StatusOK {
-		t.Fatalf("reopen January: status %d body %s", res.status, res.body)
+	// The rejected post used up no number: the first February number is still free.
+	change["is_active"] = true
+	change["version"] = deactivated.account(t).Version
+	if res := updateAccount(t, srv.URL, admin, overtime.ID, change); res.status != http.StatusOK {
+		t.Fatalf("reactivate 6102: status %d body %s", res.status, res.body)
 	}
-	reread := decodeInto[manualJournal](t, getManualJournal(t, srv.URL, admin, inJanuary.ID))
-	if got := numberOf(mustPostJournal(t, srv.URL, admin, reread)); got != "JV/2026/01/0001" {
-		t.Errorf("first January number = %s, want JV/2026/01/0001", got)
+	reread := decodeInto[manualJournal](t, getManualJournal(t, srv.URL, admin, withOvertime.ID))
+	if got := numberOf(mustPostJournal(t, srv.URL, admin, reread)); got != "JV/2026/02/0001" {
+		t.Errorf("first February number = %s, want JV/2026/02/0001", got)
 	}
 }
 

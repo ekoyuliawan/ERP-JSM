@@ -17,7 +17,7 @@ import {
   theme,
   type TableColumnsType,
 } from 'antd';
-import { getRouteApi } from '@tanstack/react-router';
+import { Link, getRouteApi } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 
@@ -33,6 +33,7 @@ import {
 } from '../hooks/useFiscalYears';
 import type { FiscalPeriod, FiscalYear } from '../lib/api/client';
 import {
+  FiscalPeriodHasPendingDocumentsError,
   FiscalPeriodOutOfOrderError,
   PermissionDeniedError,
   VersionConflictError,
@@ -152,7 +153,12 @@ function FiscalYearsContent() {
           type={isRejection(transition.error) ? 'warning' : 'error'}
           showIcon
           style={alertStyle}
-          title={transitionFailure(transition.error, transition.variables.change)}
+          title={transitionFailure(transition.error, transition.variables)}
+          description={
+            transition.error instanceof FiscalPeriodHasPendingDocumentsError ? (
+              <PendingJournalsLink period={transition.variables.period} />
+            ) : undefined
+          }
         />
       )}
       {years.length === 0 ? (
@@ -199,17 +205,44 @@ function FiscalYearsContent() {
 }
 
 function isRejection(error: Error): boolean {
-  return error instanceof FiscalPeriodOutOfOrderError || error instanceof VersionConflictError;
+  return (
+    error instanceof FiscalPeriodOutOfOrderError ||
+    error instanceof FiscalPeriodHasPendingDocumentsError ||
+    error instanceof VersionConflictError
+  );
 }
 
-function transitionFailure(error: Error, kind: FiscalPeriodChange): string {
+function transitionFailure(
+  error: Error,
+  { change, period }: { change: FiscalPeriodChange; period: FiscalPeriod },
+): string {
   if (error instanceof FiscalPeriodOutOfOrderError) {
-    return changeText[kind].outOfOrder;
+    return changeText[change].outOfOrder;
+  }
+  if (error instanceof FiscalPeriodHasPendingDocumentsError) {
+    return text.closePending(periodName(period));
   }
   if (error instanceof VersionConflictError) {
     return text.conflict;
   }
   return text.changeFailed;
+}
+
+/** The Jurnal Umum still waiting to be posted in period, which hold its close back. */
+function PendingJournalsLink({ period }: { period: FiscalPeriod }) {
+  return (
+    <Link
+      to="/finance/manual-journals"
+      search={{
+        page: 1,
+        status: 'SUBMITTED',
+        date_from: period.start_date,
+        date_to: period.end_date,
+      }}
+    >
+      {text.pendingJournalsLink}
+    </Link>
+  );
 }
 
 interface FiscalYearSectionProps {
