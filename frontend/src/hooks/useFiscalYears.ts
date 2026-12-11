@@ -42,7 +42,7 @@ async function createFiscalYear(body: CreateFiscalYearRequest): Promise<FiscalYe
 
 export type FiscalPeriodChange = 'close' | 'reopen';
 
-interface FiscalPeriodTransition {
+export interface FiscalPeriodTransition {
   change: FiscalPeriodChange;
   period: FiscalPeriod;
 }

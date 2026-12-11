@@ -27,6 +27,7 @@ import { SaveErrors } from '../components/SaveErrors';
 import { useMe } from '../hooks/useAuth';
 import {
   type FiscalPeriodChange,
+  type FiscalPeriodTransition,
   useCreateFiscalYear,
   useFiscalYears,
   useTransitionFiscalPeriod,
@@ -212,10 +213,7 @@ function isRejection(error: Error): boolean {
   );
 }
 
-function transitionFailure(
-  error: Error,
-  { change, period }: { change: FiscalPeriodChange; period: FiscalPeriod },
-): string {
+function transitionFailure(error: Error, { change, period }: FiscalPeriodTransition): string {
   if (error instanceof FiscalPeriodOutOfOrderError) {
     return changeText[change].outOfOrder;
   }
