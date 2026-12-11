@@ -119,26 +119,6 @@ func (q *Queries) ListMappableAccounts(ctx context.Context, arg ListMappableAcco
 	return items, nil
 }
 
-const lockAccountMapping = `-- name: LockAccountMapping :one
-SELECT code, account_id, version
-FROM fin_account_mappings
-WHERE code = $1
-FOR UPDATE
-`
-
-type LockAccountMappingRow struct {
-	Code      string
-	AccountID uuid.UUID
-	Version   int32
-}
-
-func (q *Queries) LockAccountMapping(ctx context.Context, code string) (LockAccountMappingRow, error) {
-	row := q.db.QueryRow(ctx, lockAccountMapping, code)
-	var i LockAccountMappingRow
-	err := row.Scan(&i.Code, &i.AccountID, &i.Version)
-	return i, err
-}
-
 const mappingCodesOfAccount = `-- name: MappingCodesOfAccount :many
 SELECT code FROM fin_account_mappings WHERE account_id = $1
 `

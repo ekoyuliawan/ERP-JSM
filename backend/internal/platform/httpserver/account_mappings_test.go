@@ -180,8 +180,8 @@ func TestTheMappedRetainedEarningsAccountCannotBecomeUnfit(t *testing.T) {
 	}
 	renamed := changeOf(c.retained)
 	renamed["name"] = "Saldo Laba Ditahan"
-	res := updateAccount(t, srv.URL, admin, c.retained.ID, renamed)
-	if res.status != http.StatusOK {
+	renamedRes := updateAccount(t, srv.URL, admin, c.retained.ID, renamed)
+	if res := renamedRes; res.status != http.StatusOK {
 		t.Fatalf("rename the mapped Account: status %d body %s, want 200", res.status, res.body)
 	}
 
@@ -189,7 +189,7 @@ func TestTheMappedRetainedEarningsAccountCannotBecomeUnfit(t *testing.T) {
 	if res := mapAccount(t, srv.URL, admin, "RETAINED_EARNINGS", c.otherRetained.ID, 1); res.status != http.StatusOK {
 		t.Fatalf("move: status %d body %s", res.status, res.body)
 	}
-	retained := res.account(t)
+	retained := renamedRes.account(t)
 	freed := changeOf(retained)
 	freed["is_active"] = false
 	if res := updateAccount(t, srv.URL, admin, retained.ID, freed); res.status != http.StatusOK {

@@ -89,7 +89,7 @@ export const messages = {
   accountMappings: {
     title: 'Pemetaan Akun',
     loadFailed: 'Pemetaan Akun gagal dimuat. Coba lagi beberapa saat lagi.',
-    unmapped: 'Belum dipetakan',
+    unmapped: 'Belum ditunjuk',
     placeholder: 'Pilih Akun',
     noCandidates: 'Belum ada Akun yang memenuhi syarat.',
     submit: 'Simpan',

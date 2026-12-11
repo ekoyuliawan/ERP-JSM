@@ -3,12 +3,6 @@ SELECT m.code, m.account_id, a.code AS account_code, a.name AS account_name, m.v
 FROM fin_account_mappings m
 JOIN fin_accounts a ON a.id = m.account_id;
 
--- name: LockAccountMapping :one
-SELECT code, account_id, version
-FROM fin_account_mappings
-WHERE code = @code
-FOR UPDATE;
-
 -- name: InsertAccountMapping :execrows
 -- ON CONFLICT DO NOTHING lets a concurrent first mapping lose as a version conflict
 -- (no row written) instead of a unique violation.

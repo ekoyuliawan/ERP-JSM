@@ -24,6 +24,8 @@ const AccountMappingRetainedEarnings AccountMappingCode = "RETAINED_EARNINGS"
 type mappableAccount struct {
 	accountType AccountType
 	reportLine  ReportLineCode
+	// requirement says the same in the UI's words, for the field error of a refused target.
+	requirement string
 }
 
 // accountMappingCodes is the catalog in display order, each with what it demands.
@@ -31,7 +33,10 @@ var accountMappingCodes = []struct {
 	code   AccountMappingCode
 	demand mappableAccount
 }{
-	{AccountMappingRetainedEarnings, mappableAccount{AccountTypeEquity, "RETAINED_EARNINGS"}},
+	{AccountMappingRetainedEarnings, mappableAccount{
+		AccountTypeEquity, "RETAINED_EARNINGS",
+		`harus Akun Detail aktif bertipe Ekuitas dengan Pos Laporan "Saldo laba"`,
+	}},
 }
 
 func demandOf(code AccountMappingCode) (mappableAccount, bool) {
@@ -120,7 +125,7 @@ func (s *service) MapAccount(ctx context.Context, by uuid.UUID, code AccountMapp
 			target.IsActive, (*ReportLineCode)(target.ReportLine)) {
 			return &core.ValidationError{Fields: []core.FieldError{{
 				Field:   "account_id",
-				Message: fmt.Sprintf("harus Akun Detail aktif bertipe %s dengan Pos Laporan %s", demand.accountType, demand.reportLine),
+				Message: demand.requirement,
 			}}}
 		}
 		var rows int64
