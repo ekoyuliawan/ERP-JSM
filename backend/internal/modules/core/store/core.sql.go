@@ -289,6 +289,44 @@ func (q *Queries) ListActiveCostCenterRefs(ctx context.Context) ([]ListActiveCos
 	return items, nil
 }
 
+const listAllCostCenterRefs = `-- name: ListAllCostCenterRefs :many
+SELECT id, code, name, is_active
+FROM core_cost_centers
+ORDER BY lower(code)
+`
+
+type ListAllCostCenterRefsRow struct {
+	ID       uuid.UUID
+	Code     string
+	Name     string
+	IsActive bool
+}
+
+func (q *Queries) ListAllCostCenterRefs(ctx context.Context) ([]ListAllCostCenterRefsRow, error) {
+	rows, err := q.db.Query(ctx, listAllCostCenterRefs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAllCostCenterRefsRow
+	for rows.Next() {
+		var i ListAllCostCenterRefsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.IsActive,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCostCenterRefs = `-- name: ListCostCenterRefs :many
 SELECT id, code, name, is_active
 FROM core_cost_centers

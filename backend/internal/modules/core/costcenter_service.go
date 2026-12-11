@@ -181,6 +181,18 @@ func (s *service) ActiveCostCenters(ctx context.Context) ([]CostCenterRef, error
 	return refs, nil
 }
 
+func (s *service) AllCostCenters(ctx context.Context) ([]CostCenterRef, error) {
+	rows, err := s.q.ListAllCostCenterRefs(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list cost centers: %w", err)
+	}
+	refs := make([]CostCenterRef, 0, len(rows))
+	for _, row := range rows {
+		refs = append(refs, CostCenterRef(row))
+	}
+	return refs, nil
+}
+
 func isDuplicateCostCenterCode(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == uniqueViolation && pgErr.ConstraintName == costCenterCodeKey

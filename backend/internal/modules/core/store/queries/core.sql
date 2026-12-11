@@ -182,3 +182,8 @@ RETURNING last_value;
 
 -- name: GetBaseCurrencyCode :one
 SELECT base_currency_code FROM core_company_settings;
+
+-- name: ListAllCostCenterRefs :many
+SELECT id, code, name, is_active
+FROM core_cost_centers
+ORDER BY lower(code);

@@ -1,0 +1,165 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import type { GeneralLedger, GeneralLedgerOptions } from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { admin, reportReader, warehouseStaff, signedInAs } from '../test/auth';
+import { renderApp } from '../test/renderApp';
+import { http, server } from '../test/server';
+
+const text = messages.reports;
+const idr = { code: 'IDR', minor_unit: 2 };
+const cash = { id: '0190f1d2-0000-7000-8000-0000000a1101', code: '1101', name: 'Kas' };
+const rent = { id: '0190f1d2-0000-7000-8000-0000000a6201', code: '6201', name: 'Beban Sewa' };
+const bpo = { id: '0190f1d2-0000-7000-8000-00000000c001', code: 'BPO', name: 'Business Process' };
+const rentJournalId = '0190f1d2-0000-7000-8000-00000000a003';
+
+const options: GeneralLedgerOptions = { accounts: [cash, rent], cost_centers: [bpo] };
+
+// The cash ledger of February and March 2026, worked out by hand.
+const cashLedger: GeneralLedger = {
+  account: cash,
+  currency: idr,
+  date_from: '2026-02-01',
+  date_to: '2026-03-31',
+  opening_balance: { amount: '10000000', side: 'DEBIT' },
+  closing_balance: { amount: '8500000.5', side: 'DEBIT' },
+  total: 2,
+  items: [
+    {
+      entry_date: '2026-02-10',
+      source_type: 'MANUAL_JOURNAL',
+      source_id: '0190f1d2-0000-7000-8000-00000000a002',
+      source_number: 'JV/2026/02/0001',
+      entry_kind: 'ORIGINAL',
+      description: 'Jasa Februari',
+      side: 'DEBIT',
+      amount: '2500000.5',
+      balance: { amount: '12500000.5', side: 'DEBIT' },
+    },
+    {
+      entry_date: '2026-03-05',
+      source_type: 'MANUAL_JOURNAL',
+      source_id: rentJournalId,
+      source_number: 'JV/2026/03/0001',
+      entry_kind: 'ORIGINAL',
+      description: 'Sewa Maret',
+      memo: 'Sewa kantor',
+      cost_center: bpo,
+      side: 'CREDIT',
+      amount: '4000000',
+      balance: { amount: '8500000.5', side: 'DEBIT' },
+    },
+  ],
+};
+
+const serveOptions = http.get('/api/v1/reports/general-ledger/options', ({ response }) =>
+  response(200).json(options),
+);
+
+function serveLedger(ledger: GeneralLedger) {
+  const queries: Record<string, string>[] = [];
+  const handler = http.get('/api/v1/reports/general-ledger', ({ request, response }) => {
+    queries.push(Object.fromEntries(new URL(request.url).searchParams.entries()));
+    return response(200).json(ledger);
+  });
+  return { handler, queries };
+}
+
+function row(sourceNumber: string): HTMLElement {
+  const tr = screen.getByRole('link', { name: sourceNumber }).closest('tr');
+  if (tr === null) {
+    throw new Error(`no row for ${sourceNumber}`);
+  }
+  return tr;
+}
+
+describe('Buku Besar', () => {
+  it('menampilkan saldo awal, baris dengan saldo berjalan, dan saldo akhir di menu Keuangan', async () => {
+    const ledger = serveLedger(cashLedger);
+    server.use(signedInAs(reportReader), serveOptions, ledger.handler);
+    renderApp(
+      `/finance/general-ledger?account_id=${cash.id}&date_from=2026-02-01&date_to=2026-03-31`,
+    );
+
+    await screen.findByRole('link', { name: 'JV/2026/02/0001' });
+    expect(screen.getByRole('link', { name: messages.nav.generalLedger })).toBeInTheDocument();
+    expect(ledger.queries.at(-1)).toEqual({
+      account_id: cash.id,
+      date_from: '2026-02-01',
+      date_to: '2026-03-31',
+      page: '1',
+      page_size: '50',
+    });
+    expect(screen.getByLabelText(text.openingBalance)).toHaveTextContent('10.000.000,00 D');
+    expect(screen.getByLabelText(text.closingBalance)).toHaveTextContent('8.500.000,50 D');
+    const february = within(row('JV/2026/02/0001'));
+    expect(february.getByText('10 Feb 2026')).toBeInTheDocument();
+    expect(february.getByText('Jasa Februari')).toBeInTheDocument();
+    expect(february.getByText('2.500.000,50')).toBeInTheDocument();
+    expect(february.getByText('12.500.000,50 D')).toBeInTheDocument();
+    // The journal's description, and beneath it the line's own memo when it has one.
+    const march = within(row('JV/2026/03/0001'));
+    expect(march.getByText('Sewa Maret')).toBeInTheDocument();
+    expect(march.getByText('Sewa kantor')).toBeInTheDocument();
+    expect(march.getByText(text.refLabel('BPO', 'Business Process'))).toBeInTheDocument();
+    expect(march.getByText('4.000.000,00')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'JV/2026/03/0001' })).toHaveAttribute(
+      'href',
+      `/finance/manual-journals/${rentJournalId}`,
+    );
+    expect(screen.getByText(text.cumulativeNote)).toBeInTheDocument();
+  });
+
+  it('meminta Akun lebih dulu, lalu memuat Buku Besar Akun yang dipilih', async () => {
+    const ledger = serveLedger(cashLedger);
+    server.use(signedInAs(admin), serveOptions, ledger.handler);
+    const user = userEvent.setup();
+    renderApp('/finance/general-ledger?date_from=2026-02-01&date_to=2026-03-31');
+
+    expect(await screen.findByText(text.chooseAccount)).toBeInTheDocument();
+    expect(ledger.queries).toHaveLength(0);
+
+    await user.click(screen.getByRole('combobox', { name: text.accountLabel }));
+    await user.click(await screen.findByTitle(text.refLabel('1101', 'Kas')));
+
+    await screen.findByRole('link', { name: 'JV/2026/02/0001' });
+    expect(ledger.queries.at(-1)).toMatchObject({ account_id: cash.id, page: '1' });
+  });
+
+  it('menyaring per Pusat Biaya dan mengisi rentang bulan ini bila tanggal kosong', async () => {
+    const ledger = serveLedger({ ...cashLedger, cost_center: bpo });
+    server.use(signedInAs(admin), serveOptions, ledger.handler);
+    renderApp(`/finance/general-ledger?account_id=${rent.id}&cost_center_id=${bpo.id}`);
+
+    await screen.findByRole('link', { name: 'JV/2026/03/0001' });
+    const query = ledger.queries.at(-1);
+    expect(query).toMatchObject({ account_id: rent.id, cost_center_id: bpo.id });
+    expect(query?.date_from).toMatch(/^\d{4}-\d{2}-01$/);
+    expect(query?.date_to).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('menolak rentang tanggal yang terbalik tanpa memanggil server', async () => {
+    const ledger = serveLedger(cashLedger);
+    server.use(signedInAs(admin), serveOptions, ledger.handler);
+    renderApp(
+      `/finance/general-ledger?account_id=${cash.id}&date_from=2026-03-31&date_to=2026-03-01`,
+    );
+
+    expect(await screen.findByText(text.invalidRange)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(ledger.queries).toHaveLength(0);
+    });
+  });
+
+  it('tidak tampil bagi User tanpa journal_entry.read, dan rutenya menampilkan 403', async () => {
+    server.use(signedInAs(warehouseStaff));
+    renderApp('/finance/general-ledger');
+
+    expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: messages.nav.generalLedger }),
+    ).not.toBeInTheDocument();
+  });
+});

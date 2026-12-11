@@ -338,6 +338,63 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/reports/general-ledger/options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan filter Buku Besar */
+    get: operations['getGeneralLedgerOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/reports/general-ledger': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Buku Besar satu Akun dalam rentang tanggal, dengan saldo berjalan
+     * @description Baris Entri Jurnal Akun itu dalam rentang tanggal, urut tanggal lalu urutan posting, berhalaman. Setiap baris membawa saldo berjalan sejak saldo awal (seluruh baris sebelum `date_from`), sehingga saldo tetap benar di halaman mana pun. Saldo Akun Pendapatan dan Beban terakumulasi sejak awal: Slice 1 belum punya jurnal penutup.
+     */
+    get: operations['getGeneralLedger'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/reports/trial-balance': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Neraca Saldo per Akun leaf untuk rentang tanggal
+     * @description Satu baris per Akun leaf yang punya saldo atau mutasi: Saldo Awal (sebelum `date_from`), Mutasi Debit dan Kredit dalam rentang, dan Saldo Akhir. Setiap saldo tampil di kolom Debit atau Kredit menurut arahnya, sehingga total Debit selalu sama dengan total Kredit. Saldo Akun Pendapatan dan Beban terakumulasi sejak awal: Slice 1 belum punya jurnal penutup.
+     */
+    get: operations['getTrialBalance'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -361,7 +418,8 @@ export interface components {
       | 'manual_journal.create'
       | 'manual_journal.read'
       | 'manual_journal.submit'
-      | 'manual_journal.post';
+      | 'manual_journal.post'
+      | 'journal_entry.read';
     /**
      * @description Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
      * @enum {string}
@@ -737,6 +795,87 @@ export interface components {
       /** @description Pusat Biaya yang aktif, urut kode */
       cost_centers: components['schemas']['CostCenterRef'][];
     };
+    GeneralLedgerOptions: {
+      /** @description Seluruh Akun leaf, aktif atau tidak, urut kode */
+      accounts: components['schemas']['AccountRef'][];
+      /** @description Seluruh Pusat Biaya, aktif atau tidak, urut kode */
+      cost_centers: components['schemas']['CostCenterRef'][];
+    };
+    /** @description Saldo menurut arahnya. `side` tidak ada bila saldonya nol. */
+    Balance: {
+      amount: components['schemas']['Decimal4'];
+      side?: components['schemas']['JournalSide'];
+    };
+    GeneralLedger: {
+      account: components['schemas']['AccountRef'];
+      /** @description Base Currency, mata uang seluruh nominal laporan */
+      currency: components['schemas']['Currency'];
+      cost_center?: components['schemas']['CostCenterRef'];
+      /** Format: date */
+      date_from: string;
+      /** Format: date */
+      date_to: string;
+      /** @description Saldo dari seluruh baris sebelum date_from */
+      opening_balance: components['schemas']['Balance'];
+      /** @description Saldo setelah baris terakhir dalam rentang */
+      closing_balance: components['schemas']['Balance'];
+      items: components['schemas']['GeneralLedgerLine'][];
+      /** @description Jumlah seluruh baris dalam rentang */
+      total: number;
+    };
+    GeneralLedgerLine: {
+      /** Format: date */
+      entry_date: string;
+      /** @description Jenis dokumen sumber, misal `MANUAL_JOURNAL` */
+      source_type: string;
+      /** Format: uuid */
+      source_id: string;
+      /** @description Nomor resmi dokumen sumber */
+      source_number: string;
+      /** @enum {string} */
+      entry_kind: 'ORIGINAL' | 'REVERSAL';
+      /** @description Deskripsi Entri Jurnal */
+      description: string;
+      /** @description Keterangan baris */
+      memo?: string;
+      cost_center?: components['schemas']['CostCenterRef'];
+      side: components['schemas']['JournalSide'];
+      /** @description Nominal dalam Base Currency */
+      amount: components['schemas']['Decimal4'];
+      /** @description Saldo berjalan setelah baris ini */
+      balance: components['schemas']['Balance'];
+    };
+    TrialBalanceAmounts: {
+      opening_debit: components['schemas']['Decimal4'];
+      opening_credit: components['schemas']['Decimal4'];
+      /** @description Mutasi Debit dalam rentang */
+      debit: components['schemas']['Decimal4'];
+      /** @description Mutasi Kredit dalam rentang */
+      credit: components['schemas']['Decimal4'];
+      closing_debit: components['schemas']['Decimal4'];
+      closing_credit: components['schemas']['Decimal4'];
+    };
+    TrialBalanceRow: {
+      account: components['schemas']['AccountRef'];
+      opening_debit: components['schemas']['Decimal4'];
+      opening_credit: components['schemas']['Decimal4'];
+      debit: components['schemas']['Decimal4'];
+      credit: components['schemas']['Decimal4'];
+      closing_debit: components['schemas']['Decimal4'];
+      closing_credit: components['schemas']['Decimal4'];
+    };
+    TrialBalance: {
+      /** @description Base Currency, mata uang seluruh nominal laporan */
+      currency: components['schemas']['Currency'];
+      /** Format: date */
+      date_from: string;
+      /** Format: date */
+      date_to: string;
+      /** @description Akun leaf yang punya saldo atau mutasi, urut kode */
+      rows: components['schemas']['TrialBalanceRow'][];
+      /** @description Jumlah tiap kolom; setiap Debit sama dengan Kredit pasangannya */
+      totals: components['schemas']['TrialBalanceAmounts'];
+    };
     /**
      * @description Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
      * @example 1250000.5000
@@ -881,6 +1020,10 @@ export interface components {
     };
   };
   parameters: {
+    /** @description Tanggal awal laporan (inklusif) */
+    ReportDateFrom: string;
+    /** @description Tanggal akhir laporan (inklusif); tidak boleh sebelum date_from (422) */
+    ReportDateTo: string;
     ManualJournalId: string;
     FiscalPeriodId: string;
     /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
@@ -1619,6 +1762,93 @@ export interface operations {
       404: components['responses']['NotFound'];
       409: components['responses']['ManualJournalConflict'];
       422: components['responses']['PostingRejected'];
+    };
+  };
+  getGeneralLedgerOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Akun dan Pusat Biaya yang dapat dipilih */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['GeneralLedgerOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  getGeneralLedger: {
+    parameters: {
+      query: {
+        account_id: string;
+        /** @description Tanggal awal laporan (inklusif) */
+        date_from: components['parameters']['ReportDateFrom'];
+        /** @description Tanggal akhir laporan (inklusif); tidak boleh sebelum date_from (422) */
+        date_to: components['parameters']['ReportDateTo'];
+        /** @description Hanya baris Pusat Biaya ini, termasuk untuk saldo awalnya */
+        cost_center_id?: string;
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman Buku Besar */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['GeneralLedger'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getTrialBalance: {
+    parameters: {
+      query: {
+        /** @description Tanggal awal laporan (inklusif) */
+        date_from: components['parameters']['ReportDateFrom'];
+        /** @description Tanggal akhir laporan (inklusif); tidak boleh sebelum date_from (422) */
+        date_to: components['parameters']['ReportDateTo'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Neraca Saldo rentang itu */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TrialBalance'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
     };
   };
 }

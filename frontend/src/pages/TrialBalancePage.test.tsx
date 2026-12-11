@@ -1,0 +1,169 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import type { TrialBalance, TrialBalanceRow } from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { reportReader, warehouseStaff, signedInAs } from '../test/auth';
+import { renderApp } from '../test/renderApp';
+import { http, server } from '../test/server';
+
+const text = messages.reports;
+
+function account(code: string, name: string) {
+  return { id: `0190f1d2-0000-7000-8000-0000000a${code}`, code, name };
+}
+
+function trialBalanceRow(
+  code: string,
+  name: string,
+  amounts: Omit<TrialBalanceRow, 'account'>,
+): TrialBalanceRow {
+  return { account: account(code, name), ...amounts };
+}
+
+// March 2026, worked out by hand: opening Kas 12.500.000,50 against Ekuitas and Pendapatan,
+// then Gaji and Sewa paid from Kas.
+const march: TrialBalance = {
+  currency: { code: 'IDR', minor_unit: 2 },
+  date_from: '2026-03-01',
+  date_to: '2026-03-31',
+  rows: [
+    trialBalanceRow('1101', 'Kas', {
+      opening_debit: '12500000.5',
+      opening_credit: '0',
+      debit: '0',
+      credit: '4000000',
+      closing_debit: '8500000.5',
+      closing_credit: '0',
+    }),
+    trialBalanceRow('3101', 'Ekuitas Saldo Awal', {
+      opening_debit: '0',
+      opening_credit: '10000000',
+      debit: '0',
+      credit: '0',
+      closing_debit: '0',
+      closing_credit: '10000000',
+    }),
+    trialBalanceRow('6101', 'Beban Gaji', {
+      opening_debit: '0',
+      opening_credit: '0',
+      debit: '3000000',
+      credit: '0',
+      closing_debit: '3000000',
+      closing_credit: '0',
+    }),
+  ],
+  totals: {
+    opening_debit: '12500000.5',
+    opening_credit: '10000000',
+    debit: '3000000',
+    credit: '4000000',
+    closing_debit: '11500000.5',
+    closing_credit: '10000000',
+  },
+};
+
+function serveTrialBalance(report: TrialBalance) {
+  const queries: Record<string, string>[] = [];
+  const handler = http.get('/api/v1/reports/trial-balance', ({ request, response }) => {
+    queries.push(Object.fromEntries(new URL(request.url).searchParams.entries()));
+    return response(200).json(report);
+  });
+  return { handler, queries };
+}
+
+/** The text of each cell in the row of the Account labelled code — name. */
+function cells(code: string, name: string): string[] {
+  const tr = screen.getByText(text.refLabel(code, name)).closest('tr');
+  if (tr === null) {
+    throw new Error(`no row for ${code}`);
+  }
+  return within(tr)
+    .getAllByRole('cell')
+    .map((cell) => cell.textContent);
+}
+
+describe('Neraca Saldo', () => {
+  it('menampilkan saldo awal, mutasi, dan saldo akhir per Akun di menu Keuangan', async () => {
+    const report = serveTrialBalance(march);
+    server.use(signedInAs(reportReader), report.handler);
+    renderApp('/finance/trial-balance?date_from=2026-03-01&date_to=2026-03-31');
+
+    await screen.findByText(text.refLabel('1101', 'Kas'));
+    expect(screen.getByRole('link', { name: messages.nav.trialBalance })).toBeInTheDocument();
+    expect(report.queries.at(-1)).toEqual({ date_from: '2026-03-01', date_to: '2026-03-31' });
+    // A zero sits blank, so each balance stands in its own column.
+    expect(cells('1101', 'Kas')).toEqual([
+      '1101 — Kas',
+      '12.500.000,50',
+      '',
+      '',
+      '4.000.000,00',
+      '8.500.000,50',
+      '',
+    ]);
+    expect(cells('3101', 'Ekuitas Saldo Awal')).toEqual([
+      '3101 — Ekuitas Saldo Awal',
+      '',
+      '10.000.000,00',
+      '',
+      '',
+      '',
+      '10.000.000,00',
+    ]);
+    expect(screen.getByText(text.cumulativeNote)).toBeInTheDocument();
+  });
+
+  it('menandai total yang seimbang dan yang tidak', async () => {
+    const balanced: TrialBalance = {
+      ...march,
+      rows: march.rows.slice(0, 2),
+      totals: {
+        opening_debit: '12500000.5',
+        opening_credit: '12500000.5',
+        debit: '4000000',
+        credit: '4000000',
+        closing_debit: '12500000.5',
+        closing_credit: '12500000.5',
+      },
+    };
+    server.use(signedInAs(reportReader), serveTrialBalance(balanced).handler);
+    const { unmount } = renderApp('/finance/trial-balance?date_from=2026-03-01&date_to=2026-03-31');
+
+    const totals = within(await screen.findByLabelText(text.totalLabel));
+    expect(totals.getAllByText('12.500.000,50')).toHaveLength(4);
+    expect(totals.getAllByText('4.000.000,00')).toHaveLength(2);
+    expect(screen.getByText(text.balanced)).toBeInTheDocument();
+    unmount();
+
+    server.use(serveTrialBalance(march).handler);
+    renderApp('/finance/trial-balance?date_from=2026-03-01&date_to=2026-03-31');
+    expect(await screen.findByText(text.unbalanced)).toBeInTheDocument();
+  });
+
+  it('mengisi rentang bulan ini bila tanggal kosong, dan menolak rentang terbalik', async () => {
+    const report = serveTrialBalance(march);
+    server.use(signedInAs(reportReader), report.handler);
+    const { unmount } = renderApp('/finance/trial-balance');
+
+    await screen.findByText(text.refLabel('1101', 'Kas'));
+    expect(report.queries.at(-1)?.date_from).toMatch(/^\d{4}-\d{2}-01$/);
+    unmount();
+
+    const reversed = serveTrialBalance(march);
+    server.use(reversed.handler);
+    renderApp('/finance/trial-balance?date_from=2026-03-31&date_to=2026-03-01');
+    expect(await screen.findByText(text.invalidRange)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(reversed.queries).toHaveLength(0);
+    });
+  });
+
+  it('tidak tampil bagi User tanpa journal_entry.read, dan rutenya menampilkan 403', async () => {
+    server.use(signedInAs(warehouseStaff));
+    renderApp('/finance/trial-balance');
+
+    expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: messages.nav.trialBalance })).not.toBeInTheDocument();
+  });
+});

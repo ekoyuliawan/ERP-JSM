@@ -20,7 +20,14 @@ export const admin: Me = {
     'manual_journal.read',
     'manual_journal.submit',
     'manual_journal.post',
+    'journal_entry.read',
   ],
+};
+
+export const reportReader: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e28',
+  email: 'pembaca@jsm.co.id',
+  permissions: ['journal_entry.read'],
 };
 
 export const settingsReader: Me = {

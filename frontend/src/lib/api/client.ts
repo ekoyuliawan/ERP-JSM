@@ -37,6 +37,12 @@ export type ManualJournalLine = components['schemas']['ManualJournalLine'];
 export type JournalEntry = components['schemas']['JournalEntry'];
 export type JournalEntryLine = components['schemas']['JournalEntryLine'];
 export type Currency = components['schemas']['Currency'];
+export type Balance = components['schemas']['Balance'];
+export type GeneralLedger = components['schemas']['GeneralLedger'];
+export type GeneralLedgerLine = components['schemas']['GeneralLedgerLine'];
+export type GeneralLedgerOptions = components['schemas']['GeneralLedgerOptions'];
+export type TrialBalance = components['schemas']['TrialBalance'];
+export type TrialBalanceRow = components['schemas']['TrialBalanceRow'];
 
 const loginPath = '/api/v1/auth/login';
 
