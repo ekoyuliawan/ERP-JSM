@@ -318,6 +318,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/manual-journals/{manualJournalId}/post': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mem-post Jurnal Umum SUBMITTED ke buku besar
+     * @description Dalam satu transaksi: seluruh aturan Posting Engine diperiksa ulang, Jurnal Umum mendapat nomor resmi tanpa celah dari Document Sequence menurut tanggalnya (`JV/{YYYY}/{MM}/{SEQ:4}`), lalu Posting Engine menulis Entri Jurnalnya. Bila ada aturan yang dilanggar, 422 dengan kode Posting Engine; jurnal tetap SUBMITTED dan tidak ada nomor yang terpakai.
+     */
+    post: operations['postManualJournal'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -671,6 +691,39 @@ export interface components {
        */
       submitted_at?: string;
       submitted_by?: components['schemas']['UserRef'];
+      /**
+       * Format: date-time
+       * @description Kapan di-post; hanya ada sejak POSTED
+       */
+      posted_at?: string;
+      posted_by?: components['schemas']['UserRef'];
+      journal_entry?: components['schemas']['JournalEntry'];
+    };
+    /** @description Entri Jurnal: catatan buku besar yang final sejak dibuat Posting Engine. Tidak punya nomor sendiri; memakai nomor resmi dokumen sumbernya. */
+    JournalEntry: {
+      /** Format: uuid */
+      id: string;
+      /** Format: date */
+      entry_date: string;
+      /** @enum {string} */
+      entry_kind: 'ORIGINAL' | 'REVERSAL';
+      /** @description Jenis dokumen sumber, misal `MANUAL_JOURNAL` */
+      source_type: string;
+      /** @description Nomor resmi dokumen sumber */
+      source_number: string;
+      description: string;
+      lines: components['schemas']['JournalEntryLine'][];
+    };
+    JournalEntryLine: {
+      account: components['schemas']['AccountRef'];
+      side: components['schemas']['JournalSide'];
+      currency_code: string;
+      exchange_rate: components['schemas']['Decimal6'];
+      amount_tx: components['schemas']['Decimal4'];
+      /** @description Nominal dalam Base Currency, dihitung Posting Engine */
+      amount_base: components['schemas']['Decimal4'];
+      cost_center?: components['schemas']['CostCenterRef'];
+      memo?: string;
     };
     ManualJournalPage: {
       items: components['schemas']['ManualJournalSummary'][];
@@ -1534,6 +1587,38 @@ export interface operations {
       404: components['responses']['NotFound'];
       409: components['responses']['ManualJournalConflict'];
       422: components['responses']['ValidationFailed'];
+    };
+  };
+  postManualJournal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        manualJournalId: components['parameters']['ManualJournalId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ManualJournalTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Jurnal Umum yang sudah POSTED, dengan nomor resmi dan Entri Jurnalnya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ManualJournal'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['ManualJournalConflict'];
+      422: components['responses']['PostingRejected'];
     };
   };
 }

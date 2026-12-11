@@ -164,3 +164,21 @@ SELECT id, code, name, is_active
 FROM core_cost_centers
 WHERE is_active
 ORDER BY lower(code);
+
+-- name: LockDocumentSequence :one
+-- FOR UPDATE: numbers of one document type are given one at a time, so none is skipped or
+-- given twice; a transaction that rolls back gives its number back.
+SELECT format, reset_rule
+FROM core_document_sequences
+WHERE document_type = @document_type
+FOR UPDATE;
+
+-- name: NextDocumentSequenceValue :one
+INSERT INTO core_document_sequence_counters (document_type, period_key, last_value)
+VALUES (@document_type, @period_key, 1)
+ON CONFLICT (document_type, period_key)
+DO UPDATE SET last_value = core_document_sequence_counters.last_value + 1
+RETURNING last_value;
+
+-- name: GetBaseCurrencyCode :one
+SELECT base_currency_code FROM core_company_settings;

@@ -12,6 +12,17 @@ import (
 	"github.com/google/uuid"
 )
 
+const accountHasJournalEntryLines = `-- name: AccountHasJournalEntryLines :one
+SELECT EXISTS (SELECT 1 FROM fin_journal_entry_lines WHERE account_id = $1)
+`
+
+func (q *Queries) AccountHasJournalEntryLines(ctx context.Context, accountID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, accountHasJournalEntryLines, accountID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const fiscalPeriodStatusOn = `-- name: FiscalPeriodStatusOn :one
 SELECT status
 FROM fin_fiscal_periods
@@ -25,6 +36,161 @@ func (q *Queries) FiscalPeriodStatusOn(ctx context.Context, journalDate time.Tim
 	var status string
 	err := row.Scan(&status)
 	return status, err
+}
+
+const getJournalEntry = `-- name: GetJournalEntry :one
+SELECT id, entry_date, source_type, source_id, source_number, entry_kind, description, created_at, created_by_user_id
+FROM fin_journal_entries
+WHERE id = $1
+`
+
+type GetJournalEntryRow struct {
+	ID              uuid.UUID
+	EntryDate       time.Time
+	SourceType      string
+	SourceID        uuid.UUID
+	SourceNumber    string
+	EntryKind       string
+	Description     string
+	CreatedAt       time.Time
+	CreatedByUserID uuid.UUID
+}
+
+func (q *Queries) GetJournalEntry(ctx context.Context, id uuid.UUID) (GetJournalEntryRow, error) {
+	row := q.db.QueryRow(ctx, getJournalEntry, id)
+	var i GetJournalEntryRow
+	err := row.Scan(
+		&i.ID,
+		&i.EntryDate,
+		&i.SourceType,
+		&i.SourceID,
+		&i.SourceNumber,
+		&i.EntryKind,
+		&i.Description,
+		&i.CreatedAt,
+		&i.CreatedByUserID,
+	)
+	return i, err
+}
+
+const insertJournalEntry = `-- name: InsertJournalEntry :one
+INSERT INTO fin_journal_entries (entry_date, source_type, source_id, source_number, entry_kind, description, created_at, created_by_user_id)
+VALUES ($1, $2, $3, $4, 'ORIGINAL', $5, $6, $7)
+RETURNING id
+`
+
+type InsertJournalEntryParams struct {
+	EntryDate    time.Time
+	SourceType   string
+	SourceID     uuid.UUID
+	SourceNumber string
+	Description  string
+	Now          time.Time
+	By           uuid.UUID
+}
+
+func (q *Queries) InsertJournalEntry(ctx context.Context, arg InsertJournalEntryParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, insertJournalEntry,
+		arg.EntryDate,
+		arg.SourceType,
+		arg.SourceID,
+		arg.SourceNumber,
+		arg.Description,
+		arg.Now,
+		arg.By,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const insertJournalEntryLine = `-- name: InsertJournalEntryLine :exec
+INSERT INTO fin_journal_entry_lines (journal_entry_id, line_no, account_id, side, currency_code, exchange_rate, amount_tx, amount_base, cost_center_id, memo)
+VALUES ($1, $2, $3, $4, $5, ($6::text)::numeric,
+        ($7::text)::numeric, ($8::text)::numeric, $9, $10)
+`
+
+type InsertJournalEntryLineParams struct {
+	JournalEntryID uuid.UUID
+	LineNo         int32
+	AccountID      uuid.UUID
+	Side           string
+	CurrencyCode   string
+	ExchangeRate   string
+	AmountTx       string
+	AmountBase     string
+	CostCenterID   *uuid.UUID
+	Memo           *string
+}
+
+func (q *Queries) InsertJournalEntryLine(ctx context.Context, arg InsertJournalEntryLineParams) error {
+	_, err := q.db.Exec(ctx, insertJournalEntryLine,
+		arg.JournalEntryID,
+		arg.LineNo,
+		arg.AccountID,
+		arg.Side,
+		arg.CurrencyCode,
+		arg.ExchangeRate,
+		arg.AmountTx,
+		arg.AmountBase,
+		arg.CostCenterID,
+		arg.Memo,
+	)
+	return err
+}
+
+const listJournalEntryLines = `-- name: ListJournalEntryLines :many
+SELECT l.account_id, a.code AS account_code, a.name AS account_name, l.side, l.currency_code,
+       l.exchange_rate::text AS exchange_rate, l.amount_tx::text AS amount_tx,
+       l.amount_base::text AS amount_base, l.cost_center_id, l.memo
+FROM fin_journal_entry_lines l
+JOIN fin_accounts a ON a.id = l.account_id
+WHERE l.journal_entry_id = $1
+ORDER BY l.line_no
+`
+
+type ListJournalEntryLinesRow struct {
+	AccountID    uuid.UUID
+	AccountCode  string
+	AccountName  string
+	Side         string
+	CurrencyCode string
+	ExchangeRate string
+	AmountTx     string
+	AmountBase   string
+	CostCenterID *uuid.UUID
+	Memo         *string
+}
+
+func (q *Queries) ListJournalEntryLines(ctx context.Context, journalEntryID uuid.UUID) ([]ListJournalEntryLinesRow, error) {
+	rows, err := q.db.Query(ctx, listJournalEntryLines, journalEntryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListJournalEntryLinesRow
+	for rows.Next() {
+		var i ListJournalEntryLinesRow
+		if err := rows.Scan(
+			&i.AccountID,
+			&i.AccountCode,
+			&i.AccountName,
+			&i.Side,
+			&i.CurrencyCode,
+			&i.ExchangeRate,
+			&i.AmountTx,
+			&i.AmountBase,
+			&i.CostCenterID,
+			&i.Memo,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockPostingAccounts = `-- name: LockPostingAccounts :many

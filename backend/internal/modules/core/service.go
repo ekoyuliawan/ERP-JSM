@@ -356,6 +356,14 @@ func (s *service) LockFiscalYearStart(ctx context.Context, tx pgx.Tx) (time.Mont
 	return time.Month(month), nil
 }
 
+func (s *service) BaseCurrencyCode(ctx context.Context, tx pgx.Tx) (string, error) {
+	code, err := s.q.WithTx(tx).GetBaseCurrencyCode(ctx)
+	if err != nil {
+		return "", fmt.Errorf("read base currency: %w", err)
+	}
+	return code, nil
+}
+
 func normalizeCompanySettingsChange(change CompanySettingsChange) CompanySettingsChange {
 	change.LegalName = strings.TrimSpace(change.LegalName)
 	change.NPWP = strings.TrimSpace(change.NPWP)

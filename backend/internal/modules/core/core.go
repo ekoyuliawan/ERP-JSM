@@ -31,6 +31,9 @@ type Service interface {
 	// (ADR 0008). finance calls it in the transaction that creates a Fiscal Year, so the
 	// month cannot change under that year nor after it.
 	LockFiscalYearStart(ctx context.Context, tx pgx.Tx) (time.Month, error)
+	// BaseCurrencyCode reads the Base Currency inside the caller's tx, for a module that
+	// needs it while its own tx is open and must not wait for a second connection.
+	BaseCurrencyCode(ctx context.Context, tx pgx.Tx) (string, error)
 	// UserRefs resolves User ids to references, e.g. for another module showing who last
 	// changed its records. Ids of no User are absent from the result.
 	UserRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]UserRef, error)
@@ -47,6 +50,10 @@ type Service interface {
 	// LockCostCenterRefs is CostCenterRefs inside the caller's tx, keeping each Cost Center as
 	// it is (FOR SHARE) until tx ends, so a check made on it cannot be undone meanwhile.
 	LockCostCenterRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]CostCenterRef, error)
+	// NextDocumentNumber gives the next official number of documentType for a document dated
+	// documentDate, inside the caller's tx. The Document Sequence stays locked until tx ends,
+	// so numbers are gapless: a tx that rolls back leaves its number to the next one.
+	NextDocumentNumber(ctx context.Context, tx pgx.Tx, documentType DocumentType, documentDate time.Time) (string, error)
 	// ActiveCostCenters lists the Cost Centers that may still be chosen, ordered by code.
 	ActiveCostCenters(ctx context.Context) ([]CostCenterRef, error)
 }

@@ -136,6 +136,17 @@ async function returnManualJournalToDraft({ id, version }: ManualJournalVersion)
   throw failureOf(response, error, 'kembalikan Jurnal Umum ke Draf');
 }
 
+async function postManualJournal({ id, version }: ManualJournalVersion) {
+  const { data, error, response } = await api.POST(
+    '/api/v1/manual-journals/{manualJournalId}/post',
+    { params: { path: { manualJournalId: id } }, body: { version } },
+  );
+  if (data !== undefined) {
+    return data;
+  }
+  throw failureOf(response, error, 'posting Jurnal Umum');
+}
+
 // Every change can move a journal between pages and filters, so lists and details reload.
 // A failed change reloads too, so a version conflict shows the newer data.
 function useManualJournalMutation<Variables, Result>(
@@ -180,6 +191,10 @@ export function useSubmitManualJournal() {
 
 export function useReturnManualJournalToDraft() {
   return useManualJournalTransition(returnManualJournalToDraft);
+}
+
+export function usePostManualJournal() {
+  return useManualJournalTransition(postManualJournal);
 }
 
 // After a delete the journal is gone: its detail is dropped rather than reloaded (which would

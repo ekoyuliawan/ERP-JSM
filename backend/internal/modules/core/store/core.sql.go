@@ -51,6 +51,17 @@ func (q *Queries) DeactivateUser(ctx context.Context, id uuid.UUID) (int64, erro
 	return result.RowsAffected(), nil
 }
 
+const getBaseCurrencyCode = `-- name: GetBaseCurrencyCode :one
+SELECT base_currency_code FROM core_company_settings
+`
+
+func (q *Queries) GetBaseCurrencyCode(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, getBaseCurrencyCode)
+	var base_currency_code string
+	err := row.Scan(&base_currency_code)
+	return base_currency_code, err
+}
+
 const getCompanySettings = `-- name: GetCompanySettings :one
 SELECT cs.legal_name, cs.npwp, cs.nitku, cs.address, cs.base_currency_code,
        cs.fiscal_year_start_month, cs.fiscal_year_start_month_locked, cs.version, cs.updated_at,
@@ -504,6 +515,27 @@ func (q *Queries) LockCostCenterRefs(ctx context.Context, ids []uuid.UUID) ([]Lo
 	return items, nil
 }
 
+const lockDocumentSequence = `-- name: LockDocumentSequence :one
+SELECT format, reset_rule
+FROM core_document_sequences
+WHERE document_type = $1
+FOR UPDATE
+`
+
+type LockDocumentSequenceRow struct {
+	Format    string
+	ResetRule string
+}
+
+// FOR UPDATE: numbers of one document type are given one at a time, so none is skipped or
+// given twice; a transaction that rolls back gives its number back.
+func (q *Queries) LockDocumentSequence(ctx context.Context, documentType string) (LockDocumentSequenceRow, error) {
+	row := q.db.QueryRow(ctx, lockDocumentSequence, documentType)
+	var i LockDocumentSequenceRow
+	err := row.Scan(&i.Format, &i.ResetRule)
+	return i, err
+}
+
 const lockFiscalYearStartMonth = `-- name: LockFiscalYearStartMonth :one
 UPDATE core_company_settings SET fiscal_year_start_month_locked = true
 RETURNING fiscal_year_start_month
@@ -543,6 +575,26 @@ func (q *Queries) LockUserForLogin(ctx context.Context, email string) (LockUserF
 		&i.LockedUntil,
 	)
 	return i, err
+}
+
+const nextDocumentSequenceValue = `-- name: NextDocumentSequenceValue :one
+INSERT INTO core_document_sequence_counters (document_type, period_key, last_value)
+VALUES ($1, $2, 1)
+ON CONFLICT (document_type, period_key)
+DO UPDATE SET last_value = core_document_sequence_counters.last_value + 1
+RETURNING last_value
+`
+
+type NextDocumentSequenceValueParams struct {
+	DocumentType string
+	PeriodKey    string
+}
+
+func (q *Queries) NextDocumentSequenceValue(ctx context.Context, arg NextDocumentSequenceValueParams) (int32, error) {
+	row := q.db.QueryRow(ctx, nextDocumentSequenceValue, arg.DocumentType, arg.PeriodKey)
+	var last_value int32
+	err := row.Scan(&last_value)
+	return last_value, err
 }
 
 const recordFailedLogin = `-- name: RecordFailedLogin :exec

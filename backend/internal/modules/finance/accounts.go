@@ -185,8 +185,12 @@ func (s *service) changeErrors(ctx context.Context, q *store.Queries, current st
 	if err != nil {
 		return nil, fmt.Errorf("count child accounts: %w", err)
 	}
-	if children.Total > 0 {
-		const locked = "tidak dapat diubah karena Akun sudah punya anak"
+	posted, err := q.AccountHasJournalEntryLines(ctx, current.ID)
+	if err != nil {
+		return nil, fmt.Errorf("look for journal entry lines of the account: %w", err)
+	}
+	// What an Account means is fixed once it has children or anything posted to it.
+	if locked := structureLock(children.Total > 0, posted); locked != "" {
 		if string(change.Type) != current.AccountType {
 			fields = append(fields, core.FieldError{Field: "account_type", Message: locked})
 		}
@@ -203,6 +207,17 @@ func (s *service) changeErrors(ctx context.Context, q *store.Queries, current st
 		})
 	}
 	return fields, nil
+}
+
+// structureLock is why an Account's type, parent and kind may no longer change, if they may not.
+func structureLock(hasChildren, hasJournalEntryLines bool) string {
+	switch {
+	case hasChildren:
+		return "tidak dapat diubah karena Akun sudah punya anak"
+	case hasJournalEntryLines:
+		return "tidak dapat diubah karena Akun sudah punya baris Entri Jurnal"
+	}
+	return ""
 }
 
 // shapeErrors checks an Account against the hierarchy. self is the Account being changed,
