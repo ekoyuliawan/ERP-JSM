@@ -165,7 +165,7 @@ func TestPostChecksEveryRuleAgainAndConsumesNoNumberWhenRejected(t *testing.T) {
 	admin := login(t, srv.URL)
 	w := newJournalWorld(t, srv.URL, admin)
 	overtime := createAccount(t, srv.URL, admin, map[string]any{
-		"code": "6102", "name": "Beban Lembur", "account_type": "EXPENSE", "is_postable": true,
+		"code": "6102", "name": "Beban Lembur", "account_type": "EXPENSE", "is_postable": true, "report_line": "GENERAL_AND_ADMINISTRATIVE_EXPENSES",
 	})
 	withOvertime := mustTransitionJournal(t, srv.URL, admin, "submit", createManualJournal(t, srv.URL, admin,
 		journalBody("2026-02-20", "Lembur", line(overtime, "DEBIT", "10"), line(w.cash, "CREDIT", "10")))).manualJournal
@@ -274,9 +274,9 @@ func TestAnAccountWithJournalEntryLinesKeepsItsTypeParentAndKind(t *testing.T) {
 		field string
 		apply func(map[string]any)
 	}{
-		{"account_type", func(c map[string]any) { c["account_type"] = "REVENUE" }},
+		{"account_type", func(c map[string]any) { c["account_type"], c["report_line"] = "REVENUE", "REVENUE" }},
 		{"parent_id", func(c map[string]any) { c["parent_id"] = expenses.ID }},
-		{"is_postable", func(c map[string]any) { c["is_postable"] = false }},
+		{"is_postable", func(c map[string]any) { c["is_postable"] = false; delete(c, "report_line") }},
 	}
 	for i, tc := range changes {
 		change := changeOf(w.salaries)
@@ -288,7 +288,7 @@ func TestAnAccountWithJournalEntryLinesKeepsItsTypeParentAndKind(t *testing.T) {
 
 		// The same change to an Account nothing was posted to is still allowed.
 		unposted := createAccount(t, srv.URL, admin, map[string]any{
-			"code": fmt.Sprintf("610%d", i+2), "name": "Beban Lain", "account_type": "EXPENSE", "is_postable": true,
+			"code": fmt.Sprintf("610%d", i+2), "name": "Beban Lain", "account_type": "EXPENSE", "is_postable": true, "report_line": "GENERAL_AND_ADMINISTRATIVE_EXPENSES",
 		})
 		change = changeOf(unposted)
 		tc.apply(change)

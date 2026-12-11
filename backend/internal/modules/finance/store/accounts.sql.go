@@ -32,7 +32,7 @@ func (q *Queries) CountChildren(ctx context.Context, parentID *uuid.UUID) (Count
 
 const getAccount = `-- name: GetAccount :one
 SELECT id, code, name, account_type, parent_id, is_postable, is_active,
-       is_cost_center_required, is_project_required, version, updated_at, updated_by_user_id
+       is_cost_center_required, is_project_required, report_line, version, updated_at, updated_by_user_id
 FROM fin_accounts
 WHERE id = $1
 `
@@ -47,6 +47,7 @@ type GetAccountRow struct {
 	IsActive             bool
 	IsCostCenterRequired bool
 	IsProjectRequired    bool
+	ReportLine           *string
 	Version              int32
 	UpdatedAt            time.Time
 	UpdatedByUserID      uuid.UUID
@@ -65,6 +66,7 @@ func (q *Queries) GetAccount(ctx context.Context, id uuid.UUID) (GetAccountRow, 
 		&i.IsActive,
 		&i.IsCostCenterRequired,
 		&i.IsProjectRequired,
+		&i.ReportLine,
 		&i.Version,
 		&i.UpdatedAt,
 		&i.UpdatedByUserID,
@@ -75,10 +77,10 @@ func (q *Queries) GetAccount(ctx context.Context, id uuid.UUID) (GetAccountRow, 
 const insertAccount = `-- name: InsertAccount :one
 INSERT INTO fin_accounts (
     code, name, account_type, parent_id, is_postable, is_cost_center_required,
-    is_project_required, created_at, created_by_user_id, updated_at, updated_by_user_id
+    is_project_required, report_line, created_at, created_by_user_id, updated_at, updated_by_user_id
 ) VALUES (
     $1, $2, $3, $4, $5, $6,
-    $7, $8, $9, $8, $9
+    $7, $8, $9, $10, $9, $10
 )
 RETURNING id
 `
@@ -91,6 +93,7 @@ type InsertAccountParams struct {
 	IsPostable           bool
 	IsCostCenterRequired bool
 	IsProjectRequired    bool
+	ReportLine           *string
 	Now                  time.Time
 	By                   uuid.UUID
 }
@@ -104,6 +107,7 @@ func (q *Queries) InsertAccount(ctx context.Context, arg InsertAccountParams) (u
 		arg.IsPostable,
 		arg.IsCostCenterRequired,
 		arg.IsProjectRequired,
+		arg.ReportLine,
 		arg.Now,
 		arg.By,
 	)
@@ -115,7 +119,7 @@ func (q *Queries) InsertAccount(ctx context.Context, arg InsertAccountParams) (u
 const listAccounts = `-- name: ListAccounts :many
 
 SELECT id, code, name, account_type, parent_id, is_postable, is_active,
-       is_cost_center_required, is_project_required, version, updated_at, updated_by_user_id
+       is_cost_center_required, is_project_required, report_line, version, updated_at, updated_by_user_id
 FROM fin_accounts
 ORDER BY lower(code)
 `
@@ -130,6 +134,7 @@ type ListAccountsRow struct {
 	IsActive             bool
 	IsCostCenterRequired bool
 	IsProjectRequired    bool
+	ReportLine           *string
 	Version              int32
 	UpdatedAt            time.Time
 	UpdatedByUserID      uuid.UUID
@@ -156,6 +161,7 @@ func (q *Queries) ListAccounts(ctx context.Context) ([]ListAccountsRow, error) {
 			&i.IsActive,
 			&i.IsCostCenterRequired,
 			&i.IsProjectRequired,
+			&i.ReportLine,
 			&i.Version,
 			&i.UpdatedAt,
 			&i.UpdatedByUserID,
@@ -171,7 +177,7 @@ func (q *Queries) ListAccounts(ctx context.Context) ([]ListAccountsRow, error) {
 }
 
 const lockAccount = `-- name: LockAccount :one
-SELECT id, account_type, parent_id, is_postable, is_active, version
+SELECT id, account_type, parent_id, is_postable, is_active, report_line, version
 FROM fin_accounts
 WHERE id = $1
 FOR UPDATE
@@ -183,6 +189,7 @@ type LockAccountRow struct {
 	ParentID    *uuid.UUID
 	IsPostable  bool
 	IsActive    bool
+	ReportLine  *string
 	Version     int32
 }
 
@@ -197,6 +204,7 @@ func (q *Queries) LockAccount(ctx context.Context, id uuid.UUID) (LockAccountRow
 		&i.ParentID,
 		&i.IsPostable,
 		&i.IsActive,
+		&i.ReportLine,
 		&i.Version,
 	)
 	return i, err
@@ -212,10 +220,11 @@ UPDATE fin_accounts SET
     is_active = $6,
     is_cost_center_required = $7,
     is_project_required = $8,
+    report_line = $9,
     version = version + 1,
-    updated_at = $9,
-    updated_by_user_id = $10
-WHERE id = $11 AND version = $12
+    updated_at = $10,
+    updated_by_user_id = $11
+WHERE id = $12 AND version = $13
 `
 
 type UpdateAccountParams struct {
@@ -227,6 +236,7 @@ type UpdateAccountParams struct {
 	IsActive             bool
 	IsCostCenterRequired bool
 	IsProjectRequired    bool
+	ReportLine           *string
 	Now                  time.Time
 	By                   uuid.UUID
 	ID                   uuid.UUID
@@ -243,6 +253,7 @@ func (q *Queries) UpdateAccount(ctx context.Context, arg UpdateAccountParams) (i
 		arg.IsActive,
 		arg.IsCostCenterRequired,
 		arg.IsProjectRequired,
+		arg.ReportLine,
 		arg.Now,
 		arg.By,
 		arg.ID,

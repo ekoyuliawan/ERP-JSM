@@ -56,10 +56,10 @@ type journalChart struct {
 func newJournalChart(t *testing.T, baseURL string, cookie *http.Cookie) journalChart {
 	t.Helper()
 	revenue := createAccount(t, baseURL, cookie, map[string]any{
-		"code": "4101", "name": "Pendapatan Jasa", "account_type": "REVENUE", "is_postable": true,
+		"code": "4101", "name": "Pendapatan Jasa", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE",
 	})
 	salaries := createAccount(t, baseURL, cookie, map[string]any{
-		"code": "6101", "name": "Beban Gaji", "account_type": "EXPENSE", "is_postable": true,
+		"code": "6101", "name": "Beban Gaji", "account_type": "EXPENSE", "is_postable": true, "report_line": "GENERAL_AND_ADMINISTRATIVE_EXPENSES",
 	})
 	return journalChart{
 		chart:    smallChart(t, baseURL, cookie),
