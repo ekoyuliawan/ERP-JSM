@@ -63,10 +63,10 @@ type Service interface {
 
 	// PostJournal is the Posting Engine: it checks req against every rule and writes it as an
 	// ORIGINAL Journal Entry, all inside the caller's tx, so the entry commits or rolls back
-	// with the caller's own changes. It works out amount_base itself. A request no ledger
-	// could hold is a *core.ValidationError; one breaking a posting rule is a
-	// *PostingRejectedError.
-	PostJournal(ctx context.Context, tx pgx.Tx, req PostJournalRequest) (JournalEntry, error)
+	// with the caller's own changes. It works out amount_base itself and returns the entry's
+	// id, to read with JournalEntry once tx commits. A request no ledger could hold is a
+	// *core.ValidationError; one breaking a posting rule is a *PostingRejectedError.
+	PostJournal(ctx context.Context, tx pgx.Tx, req PostJournalRequest) (uuid.UUID, error)
 	// JournalEntry reads a committed Journal Entry with its lines; ErrJournalEntryNotFound
 	// if none has id, as after the caller of PostJournal rolled back.
 	JournalEntry(ctx context.Context, id uuid.UUID) (JournalEntry, error)

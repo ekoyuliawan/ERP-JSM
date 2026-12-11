@@ -13,12 +13,12 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/store"
 )
 
-func (s *service) PostJournal(ctx context.Context, tx pgx.Tx, req PostJournalRequest) (JournalEntry, error) {
+func (s *service) PostJournal(ctx context.Context, tx pgx.Tx, req PostJournalRequest) (uuid.UUID, error) {
 	if fields := requestErrors(req); len(fields) > 0 {
-		return JournalEntry{}, &core.ValidationError{Fields: fields}
+		return uuid.Nil, &core.ValidationError{Fields: fields}
 	}
 	if err := s.checkJournal(ctx, tx, req.JournalRequest); err != nil {
-		return JournalEntry{}, err
+		return uuid.Nil, err
 	}
 	q := s.q.WithTx(tx)
 	id, err := q.InsertJournalEntry(ctx, store.InsertJournalEntryParams{
@@ -31,7 +31,7 @@ func (s *service) PostJournal(ctx context.Context, tx pgx.Tx, req PostJournalReq
 		By:           req.By,
 	})
 	if err != nil {
-		return JournalEntry{}, fmt.Errorf("write journal entry: %w", err)
+		return uuid.Nil, fmt.Errorf("write journal entry: %w", err)
 	}
 	for i, l := range req.Lines {
 		err := q.InsertJournalEntryLine(ctx, store.InsertJournalEntryLineParams{
@@ -47,10 +47,10 @@ func (s *service) PostJournal(ctx context.Context, tx pgx.Tx, req PostJournalReq
 			Memo:           optionalText(l.Memo),
 		})
 		if err != nil {
-			return JournalEntry{}, fmt.Errorf("write journal entry line %d: %w", i+1, err)
+			return uuid.Nil, fmt.Errorf("write journal entry line %d: %w", i+1, err)
 		}
 	}
-	return s.readJournalEntry(ctx, q, id)
+	return id, nil
 }
 
 // requestErrors rejects what no ledger can hold, whatever the posting rules: an entry without
@@ -81,32 +81,47 @@ func requestErrors(req PostJournalRequest) []core.FieldError {
 }
 
 func (s *service) JournalEntry(ctx context.Context, id uuid.UUID) (JournalEntry, error) {
-	var entry JournalEntry
+	var record journalEntryRecord
+	// One snapshot, so the header and its lines are read together.
 	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
 		var err error
-		entry, err = s.readJournalEntry(ctx, s.q.WithTx(tx), id)
+		record, err = readJournalEntry(ctx, s.q.WithTx(tx), id)
 		return err
 	})
 	if err != nil {
 		return JournalEntry{}, fmt.Errorf("read journal entry: %w", err)
 	}
-	return entry, nil
+	return s.toJournalEntry(ctx, record)
 }
 
-// readJournalEntry reads a Journal Entry with its lines through q, which may be the
-// transaction that wrote it.
-func (s *service) readJournalEntry(ctx context.Context, q *store.Queries, id uuid.UUID) (JournalEntry, error) {
-	row, err := q.GetJournalEntry(ctx, id)
+// journalEntryRecord is a Journal Entry as stored, before the Users and Cost Centers it
+// names are looked up in core.
+type journalEntryRecord struct {
+	header store.GetJournalEntryRow
+	lines  []store.ListJournalEntryLinesRow
+}
+
+// readJournalEntry reads a Journal Entry with its lines through q.
+func readJournalEntry(ctx context.Context, q *store.Queries, id uuid.UUID) (journalEntryRecord, error) {
+	header, err := q.GetJournalEntry(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return JournalEntry{}, ErrJournalEntryNotFound
+		return journalEntryRecord{}, ErrJournalEntryNotFound
 	}
 	if err != nil {
-		return JournalEntry{}, fmt.Errorf("read journal entry %s: %w", id, err)
+		return journalEntryRecord{}, fmt.Errorf("read journal entry %s: %w", id, err)
 	}
-	rows, err := q.ListJournalEntryLines(ctx, id)
+	lines, err := q.ListJournalEntryLines(ctx, id)
 	if err != nil {
-		return JournalEntry{}, fmt.Errorf("read journal entry lines: %w", err)
+		return journalEntryRecord{}, fmt.Errorf("read journal entry lines: %w", err)
 	}
+	return journalEntryRecord{header: header, lines: lines}, nil
+}
+
+// toJournalEntry looks up the Users and Cost Centers record names. It takes connections of
+// its own, so it runs after the transaction that read record has ended: holding one
+// connection while waiting for another deadlocks once every connection does the same.
+func (s *service) toJournalEntry(ctx context.Context, record journalEntryRecord) (JournalEntry, error) {
+	row, rows, id := record.header, record.lines, record.header.ID
 	users, err := s.core.UserRefs(ctx, []uuid.UUID{row.CreatedByUserID})
 	if err != nil {
 		return JournalEntry{}, fmt.Errorf("resolve who posted journal entry %s: %w", id, err)

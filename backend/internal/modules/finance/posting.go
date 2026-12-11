@@ -98,8 +98,12 @@ func amountBase(amountTx, rate decimal.Decimal) decimal.Decimal {
 func (s *service) checkJournal(ctx context.Context, tx pgx.Tx, req JournalRequest) error {
 	q := s.q.WithTx(tx)
 	var violations []PostingViolation
-	// Read outside tx: the Base Currency is fixed at provisioning and never changes.
-	base, err := s.baseCurrency(ctx)
+	// Read in tx: a caller holding locks in tx must not wait for another connection.
+	code, err := s.core.BaseCurrencyCode(ctx, tx)
+	if err != nil {
+		return err
+	}
+	base, err := currencyOf(code)
 	if err != nil {
 		return err
 	}

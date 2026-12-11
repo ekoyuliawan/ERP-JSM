@@ -232,12 +232,12 @@ func (s *service) PostManualJournal(ctx context.Context, by uuid.UUID, id uuid.U
 			return fmt.Errorf("number manual journal: %w", err)
 		}
 		request.By = by
-		entry, err := s.PostJournal(ctx, locked.tx, request)
+		entryID, err := s.PostJournal(ctx, locked.tx, request)
 		if err != nil {
 			return err
 		}
 		rows, err := locked.q.PostManualJournal(ctx, store.PostManualJournalParams{
-			ID: id, Version: locked.version, Number: request.SourceNumber, JournalEntryID: entry.ID, Now: s.now(), By: by,
+			ID: id, Version: locked.version, Number: request.SourceNumber, JournalEntryID: entryID, Now: s.now(), By: by,
 		})
 		if err != nil {
 			return fmt.Errorf("mark manual journal posted: %w", err)
@@ -486,7 +486,7 @@ func (s *service) ManualJournal(ctx context.Context, id uuid.UUID) (ManualJourna
 	var (
 		row   store.GetManualJournalRow
 		lines []store.ListManualJournalLinesRow
-		entry *JournalEntry
+		entry *journalEntryRecord
 	)
 	// One snapshot, so the header and its lines are of the same save.
 	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
@@ -505,7 +505,7 @@ func (s *service) ManualJournal(ctx context.Context, id uuid.UUID) (ManualJourna
 		if row.JournalEntryID == nil {
 			return nil
 		}
-		posted, err := s.readJournalEntry(ctx, q, *row.JournalEntryID)
+		posted, err := readJournalEntry(ctx, q, *row.JournalEntryID)
 		entry = &posted
 		return err
 	})
@@ -513,10 +513,14 @@ func (s *service) ManualJournal(ctx context.Context, id uuid.UUID) (ManualJourna
 		return ManualJournal{}, fmt.Errorf("read manual journal: %w", err)
 	}
 	journal, err := s.toManualJournal(ctx, row, lines)
+	if err != nil || entry == nil {
+		return journal, err
+	}
+	posted, err := s.toJournalEntry(ctx, *entry)
 	if err != nil {
 		return ManualJournal{}, err
 	}
-	journal.JournalEntry = entry
+	journal.JournalEntry = &posted
 	return journal, nil
 }
 

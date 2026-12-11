@@ -31,6 +31,9 @@ type Service interface {
 	// (ADR 0008). finance calls it in the transaction that creates a Fiscal Year, so the
 	// month cannot change under that year nor after it.
 	LockFiscalYearStart(ctx context.Context, tx pgx.Tx) (time.Month, error)
+	// BaseCurrencyCode reads the Base Currency inside the caller's tx, for a module that
+	// needs it while its own tx is open and must not wait for a second connection.
+	BaseCurrencyCode(ctx context.Context, tx pgx.Tx) (string, error)
 	// UserRefs resolves User ids to references, e.g. for another module showing who last
 	// changed its records. Ids of no User are absent from the result.
 	UserRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]UserRef, error)

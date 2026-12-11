@@ -166,6 +166,9 @@ func (c *cluster) connect(ctx context.Context, database string) (*pgxpool.Pool, 
 		return nil, fmt.Errorf("parse test database DSN: %w", err)
 	}
 	cfg.ConnConfig.Database = database
+	// As few connections as pgxpool gives a 2-CPU machine such as CI, so code that waits for a
+	// second connection while holding one deadlocks here too instead of only in CI.
+	cfg.MaxConns = 4
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("connect to %s: %w", database, err)

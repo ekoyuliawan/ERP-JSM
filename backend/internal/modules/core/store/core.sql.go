@@ -51,6 +51,17 @@ func (q *Queries) DeactivateUser(ctx context.Context, id uuid.UUID) (int64, erro
 	return result.RowsAffected(), nil
 }
 
+const getBaseCurrencyCode = `-- name: GetBaseCurrencyCode :one
+SELECT base_currency_code FROM core_company_settings
+`
+
+func (q *Queries) GetBaseCurrencyCode(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, getBaseCurrencyCode)
+	var base_currency_code string
+	err := row.Scan(&base_currency_code)
+	return base_currency_code, err
+}
+
 const getCompanySettings = `-- name: GetCompanySettings :one
 SELECT cs.legal_name, cs.npwp, cs.nitku, cs.address, cs.base_currency_code,
        cs.fiscal_year_start_month, cs.fiscal_year_start_month_locked, cs.version, cs.updated_at,

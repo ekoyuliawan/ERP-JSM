@@ -179,3 +179,6 @@ VALUES (@document_type, @period_key, 1)
 ON CONFLICT (document_type, period_key)
 DO UPDATE SET last_value = core_document_sequence_counters.last_value + 1
 RETURNING last_value;
+
+-- name: GetBaseCurrencyCode :one
+SELECT base_currency_code FROM core_company_settings;

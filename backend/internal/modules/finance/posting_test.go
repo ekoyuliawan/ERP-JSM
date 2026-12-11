@@ -93,14 +93,21 @@ func (b books) salaryJournal(number string) finance.PostJournalRequest {
 	}
 }
 
+// posting is a Journal Entry written by PostJournal and the number it was posted under.
+type posting struct {
+	id     uuid.UUID
+	number string
+}
+
 // postNumbered takes the next Manual Journal number for 31 March 2026 and posts the salary
 // journal under it, all in tx.
-func (b books) postNumbered(ctx context.Context, tx pgx.Tx) (finance.JournalEntry, error) {
+func (b books) postNumbered(ctx context.Context, tx pgx.Tx) (posting, error) {
 	number, err := b.core.NextDocumentNumber(ctx, tx, core.DocumentTypeManualJournal, time.Date(2026, time.March, 31, 0, 0, 0, 0, time.UTC))
 	if err != nil {
-		return finance.JournalEntry{}, fmt.Errorf("next number: %w", err)
+		return posting{}, fmt.Errorf("next number: %w", err)
 	}
-	return b.finance.PostJournal(ctx, tx, b.salaryJournal(number))
+	id, err := b.finance.PostJournal(ctx, tx, b.salaryJournal(number))
+	return posting{id: id, number: number}, err
 }
 
 func TestAJournalEntryPostedInTheCallersTransactionGoesWithItsRollback(t *testing.T) {
@@ -108,7 +115,7 @@ func TestAJournalEntryPostedInTheCallersTransactionGoesWithItsRollback(t *testin
 	b := newBooks(t)
 	errCallerFailed := errors.New("the caller failed after posting")
 
-	var undone finance.JournalEntry
+	var undone posting
 	err := pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
 		var err error
 		if undone, err = b.postNumbered(ctx, tx); err != nil {
@@ -119,14 +126,14 @@ func TestAJournalEntryPostedInTheCallersTransactionGoesWithItsRollback(t *testin
 	if !errors.Is(err, errCallerFailed) {
 		t.Fatalf("caller's transaction = %v, want it to fail after posting", err)
 	}
-	if undone.SourceNumber != "JV/2026/03/0001" {
-		t.Fatalf("rolled-back entry was numbered %q, want JV/2026/03/0001", undone.SourceNumber)
+	if undone.number != "JV/2026/03/0001" {
+		t.Fatalf("rolled-back entry was numbered %q, want JV/2026/03/0001", undone.number)
 	}
-	if _, err := b.finance.JournalEntry(ctx, undone.ID); !errors.Is(err, finance.ErrJournalEntryNotFound) {
+	if _, err := b.finance.JournalEntry(ctx, undone.id); !errors.Is(err, finance.ErrJournalEntryNotFound) {
 		t.Errorf("rolled-back Journal Entry read = %v, want ErrJournalEntryNotFound", err)
 	}
 
-	var kept finance.JournalEntry
+	var kept posting
 	err = pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
 		var err error
 		kept, err = b.postNumbered(ctx, tx)
@@ -136,10 +143,7 @@ func TestAJournalEntryPostedInTheCallersTransactionGoesWithItsRollback(t *testin
 		t.Fatalf("post and commit: %v", err)
 	}
 	// The rolled-back post used up no number.
-	if kept.SourceNumber != "JV/2026/03/0001" {
-		t.Errorf("committed entry numbered %q, want JV/2026/03/0001 again", kept.SourceNumber)
-	}
-	stored, err := b.finance.JournalEntry(ctx, kept.ID)
+	stored, err := b.finance.JournalEntry(ctx, kept.id)
 	if err != nil {
 		t.Fatalf("read committed Journal Entry: %v", err)
 	}
@@ -150,6 +154,9 @@ func TestAJournalEntryPostedInTheCallersTransactionGoesWithItsRollback(t *testin
 	want := []string{`6101 DEBIT IDR@1 1500000.5=1500000.5 "Gaji Maret"`, `1101 CREDIT IDR@1 1500000.5=1500000.5 ""`}
 	if !slices.Equal(lines, want) {
 		t.Errorf("stored lines = %q, want %q", lines, want)
+	}
+	if stored.SourceNumber != "JV/2026/03/0001" {
+		t.Errorf("committed entry numbered %q, want JV/2026/03/0001 again", stored.SourceNumber)
 	}
 	if stored.Kind != finance.JournalEntryOriginal || stored.SourceType != finance.JournalSourceManualJournal ||
 		stored.Description != "Gaji Maret" || stored.CreatedBy.ID != b.by {
