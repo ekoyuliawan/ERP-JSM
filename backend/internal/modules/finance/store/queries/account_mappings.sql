@@ -24,3 +24,9 @@ SELECT id, code, name
 FROM fin_accounts
 WHERE is_postable AND is_active AND account_type = @account_type AND report_line = @report_line
 ORDER BY lower(code);
+
+-- name: MappedAccount :one
+SELECT a.id, a.code, a.name
+FROM fin_account_mappings m
+JOIN fin_accounts a ON a.id = m.account_id
+WHERE m.code = @code;

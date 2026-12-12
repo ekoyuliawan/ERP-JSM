@@ -941,6 +941,56 @@ paths:
           $ref: "#/components/responses/PermissionDenied"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/reports/balance-sheet:
+    get:
+      operationId: getBalanceSheet
+      summary: Neraca per tanggal
+      description: >
+        Baris berurutan: kelompok Aset Lancar, Aset Tidak Lancar, Liabilitas Jangka Pendek,
+        Liabilitas Jangka Panjang, dan Ekuitas, masing-masing judul, Pos Laporan beserta Akun
+        Detail-nya, dan subtotal; baris "belum dipetakan" per tipe; Laba Tahun Berjalan;
+        Total Aset; dan Total Liabilitas dan Ekuitas, yang selalu sama. Aset positif bila
+        bersaldo Debit, Liabilitas dan Ekuitas bila bersaldo Kredit. Jurnal Penutup Tahun
+        Fiskal `as_of` tidak dihitung; laba tahun-tahun lalu yang belum ditutup masuk ke Saldo
+        laba pada Akun Laba Ditahan. Pos dan Akun yang nol di semua kolom tidak dikirim.
+      x-required-permission: financial_report.read
+      parameters:
+        - name: as_of
+          in: query
+          required: true
+          description: Tanggal posisi Neraca; harus berada di sebuah Tahun Fiskal
+          schema:
+            type: string
+            format: date
+        - name: compare
+          in: query
+          description: >
+            Tambahkan kolom pembanding per hari terakhir Tahun Fiskal sebelumnya; tetap null
+            bila tahun itu tidak ada
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: Neraca per tanggal itu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BalanceSheet"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          description: "`ACCOUNT_MAPPING_MISSING`: Akun Laba Ditahan (`RETAINED_EARNINGS`) belum dipetakan"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
 components:
   parameters:
     ReportDateFrom:
@@ -2137,7 +2187,7 @@ components:
       type: string
       enum: [REPORT_LINE, UNMAPPED, SUBTOTAL]
       x-enum-varnames: [ProfitAndLossRowKindReportLine, ProfitAndLossRowKindUnmapped, ProfitAndLossRowKindSubtotal]
-    ProfitAndLossAccount:
+    ReportAccount:
       type: object
       additionalProperties: false
       required: [account, amount, comparative_amount]
@@ -2176,7 +2226,7 @@ components:
           description: Akun Detail di dalam baris, urut kode; kosong untuk subtotal
           type: array
           items:
-            $ref: "#/components/schemas/ProfitAndLossAccount"
+            $ref: "#/components/schemas/ReportAccount"
     ProfitAndLoss:
       type: object
       additionalProperties: false
@@ -2210,6 +2260,79 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ProfitAndLossRow"
+    BalanceSheetRowKind:
+      description: >
+        `HEADING`: judul kelompok, tanpa nilai. `REPORT_LINE`: satu Pos Laporan. `UNMAPPED`:
+        Akun satu tipe yang belum punya Pos. `CURRENT_YEAR_PROFIT`: Laba Tahun Berjalan.
+        `SUBTOTAL`: jumlah kelompok. `TOTAL`: Total Aset atau Total Liabilitas dan Ekuitas.
+      type: string
+      enum: [HEADING, REPORT_LINE, UNMAPPED, CURRENT_YEAR_PROFIT, SUBTOTAL, TOTAL]
+      x-enum-varnames:
+        - BalanceSheetRowKindHeading
+        - BalanceSheetRowKindReportLine
+        - BalanceSheetRowKindUnmapped
+        - BalanceSheetRowKindCurrentYearProfit
+        - BalanceSheetRowKindSubtotal
+        - BalanceSheetRowKindTotal
+    BalanceSheetRow:
+      type: object
+      additionalProperties: false
+      required: [kind, code, label, amount, comparative_amount, accounts]
+      properties:
+        kind:
+          $ref: "#/components/schemas/BalanceSheetRowKind"
+        code:
+          description: >
+            Kode kelompok untuk `HEADING`; kode Pos Laporan untuk `REPORT_LINE`;
+            `UNMAPPED_ASSET`/`UNMAPPED_LIABILITY`/`UNMAPPED_EQUITY`; `CURRENT_YEAR_PROFIT`;
+            `TOTAL_CURRENT_ASSETS` dan seterusnya untuk subtotal dan total
+          type: string
+        label:
+          type: string
+        amount:
+          description: Nilai per `as_of`; null untuk `HEADING`
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        comparative_amount:
+          description: Nilai pembanding; null untuk `HEADING` dan bila tanpa pembanding
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        accounts:
+          description: Akun Detail di dalam baris, urut kode; kosong selain Pos dan belum dipetakan
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportAccount"
+    BalanceSheet:
+      type: object
+      additionalProperties: false
+      required: [currency, as_of, fiscal_year_start, comparative_as_of, has_unmapped, rows]
+      properties:
+        currency:
+          description: Base Currency, mata uang seluruh nominal laporan
+          allOf:
+            - $ref: "#/components/schemas/Currency"
+        as_of:
+          type: string
+          format: date
+        fiscal_year_start:
+          description: Hari pertama Tahun Fiskal `as_of`, awal rentang Buku Besar tiap Akun
+          type: string
+          format: date
+        comparative_as_of:
+          description: Hari terakhir Tahun Fiskal sebelumnya; null bila tanpa pembanding atau tahun itu tidak ada
+          type: string
+          format: date
+          nullable: true
+        has_unmapped:
+          description: Ada baris `UNMAPPED`, yaitu nilai Akun yang belum punya Pos Laporan
+          type: boolean
+        rows:
+          description: Baris dalam urutan tampilan Neraca
+          type: array
+          items:
+            $ref: "#/components/schemas/BalanceSheetRow"
     Decimal4:
       description: >
         Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah
@@ -2255,6 +2378,7 @@ components:
         - JOURNAL_ENTRY_NOT_REVERSIBLE
         - FISCAL_PERIOD_HAS_PENDING_DOCUMENTS
         - ACCOUNT_MAPPED
+        - ACCOUNT_MAPPING_MISSING
       x-enum-varnames:
         - ErrorCodeInvalidRequest
         - ErrorCodeValidationFailed
@@ -2275,6 +2399,7 @@ components:
         - ErrorCodeJournalEntryNotReversible
         - ErrorCodeFiscalPeriodHasPendingDocuments
         - ErrorCodeAccountMapped
+        - ErrorCodeAccountMappingMissing
     FieldError:
       type: object
       additionalProperties: false

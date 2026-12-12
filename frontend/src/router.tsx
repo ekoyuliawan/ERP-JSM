@@ -14,6 +14,8 @@ import { fiscalYearSearchDefaults, fiscalYearSearchSchema } from './lib/fiscalYe
 import { manualJournalSearchDefaults, manualJournalSearchSchema } from './lib/manualJournalSearch';
 import { loginSearchSchema } from './lib/redirect';
 import {
+  balanceSheetSearchDefaults,
+  balanceSheetSearchSchema,
   generalLedgerSearchDefaults,
   generalLedgerSearchSchema,
   profitAndLossSearchDefaults,
@@ -22,6 +24,7 @@ import {
   trialBalanceSearchSchema,
 } from './lib/reportSearch';
 import { AccountMappingsPage } from './pages/AccountMappingsPage';
+import { BalanceSheetPage } from './pages/BalanceSheetPage';
 import { ChartOfAccountsPage } from './pages/ChartOfAccountsPage';
 import { CompanySettingsPage } from './pages/CompanySettingsPage';
 import { CostCentersPage } from './pages/CostCentersPage';
@@ -134,6 +137,14 @@ const generalLedgerRoute = createRoute({
   component: GeneralLedgerPage,
 });
 
+const balanceSheetRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/finance/balance-sheet',
+  validateSearch: balanceSheetSearchSchema,
+  search: { middlewares: [stripSearchParams(balanceSheetSearchDefaults)] },
+  component: BalanceSheetPage,
+});
+
 const profitAndLossRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/finance/profit-and-loss',
@@ -166,6 +177,7 @@ const routeTree = rootRoute.addChildren([
     trialBalanceRoute,
     accountMappingsRoute,
     profitAndLossRoute,
+    balanceSheetRoute,
   ]),
 ]);
 

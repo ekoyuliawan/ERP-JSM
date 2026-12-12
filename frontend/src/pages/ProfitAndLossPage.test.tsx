@@ -204,7 +204,7 @@ describe('Laporan Laba Rugi', () => {
     expect(queries.at(-1)).toEqual({ date_from: '2025-04-01', date_to: '2026-02-15' });
   });
 
-  it('berada di grup menu Laporan bersama Neraca Saldo dan Buku Besar', async () => {
+  it('berada di grup menu Laporan bersama Neraca, Neraca Saldo, dan Buku Besar', async () => {
     await openReportAs(admin, q1);
 
     // A menu group is its title followed by its entries, in one list item.
@@ -216,7 +216,12 @@ describe('Laporan Laba Rugi', () => {
       within(group)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual([messages.nav.profitAndLoss, messages.nav.trialBalance, messages.nav.generalLedger]);
+    ).toEqual([
+      messages.nav.profitAndLoss,
+      messages.nav.balanceSheet,
+      messages.nav.trialBalance,
+      messages.nav.generalLedger,
+    ]);
   });
 
   it('tidak tampil bagi User tanpa financial_report.read, dan rutenya menampilkan 403', async () => {

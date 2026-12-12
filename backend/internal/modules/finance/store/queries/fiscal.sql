@@ -91,3 +91,16 @@ UPDATE fin_fiscal_periods SET
     reopened_by_user_id = sqlc.arg(by)::uuid,
     version             = version + 1
 WHERE id = @id AND version = @version;
+
+-- name: FiscalYearOn :one
+SELECT start_date, end_date
+FROM fin_fiscal_years
+WHERE @day::date BETWEEN start_date AND end_date;
+
+-- name: FiscalYearBefore :one
+-- The Fiscal Year that ends last before day.
+SELECT start_date, end_date
+FROM fin_fiscal_years
+WHERE end_date < @day::date
+ORDER BY end_date DESC
+LIMIT 1;

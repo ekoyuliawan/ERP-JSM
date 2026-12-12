@@ -51,7 +51,7 @@ func (a ReportAmounts) sub(b ReportAmounts) ReportAmounts {
 // unmappedCode is the code of the row holding the Accounts of accountType without a Report Line.
 func unmappedCode(accountType AccountType) string { return "UNMAPPED_" + string(accountType) }
 
-type ProfitAndLossAccount struct {
+type ReportAccount struct {
 	Account AccountRef
 	ReportAmounts
 }
@@ -62,7 +62,7 @@ type ProfitAndLossRow struct {
 	Label string
 	ReportAmounts
 	// Accounts are the Akun Detail of a Report Line or Unmapped row, ordered by code.
-	Accounts []ProfitAndLossAccount
+	Accounts []ReportAccount
 }
 
 type ProfitAndLoss struct {
@@ -150,7 +150,7 @@ func (s *service) ProfitAndLoss(ctx context.Context, filter ProfitAndLossFilter)
 	}
 
 	// Accounts by the code of the row they belong to: a Report Line, or an Unmapped row.
-	byRow := map[string][]ProfitAndLossAccount{}
+	byRow := map[string][]ReportAccount{}
 	for _, row := range rows {
 		current, errCurrent := decimal.NewFromString(row.Current)
 		comparative, errComparative := decimal.NewFromString(row.Comparative)
@@ -165,7 +165,7 @@ func (s *service) ProfitAndLoss(ctx context.Context, filter ProfitAndLossFilter)
 		if row.ReportLine != nil {
 			code = *row.ReportLine
 		}
-		byRow[code] = append(byRow[code], ProfitAndLossAccount{
+		byRow[code] = append(byRow[code], ReportAccount{
 			Account:       AccountRef{ID: row.ID, Code: row.Code, Name: row.Name},
 			ReportAmounts: ReportAmounts{Amount: current, Comparative: comparative},
 		})

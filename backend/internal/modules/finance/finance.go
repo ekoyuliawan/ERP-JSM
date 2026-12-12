@@ -104,6 +104,7 @@ type Service interface {
 	// ProfitAndLoss is the Laba Rugi by function for filter: Report Lines with their Accounts,
 	// the Unmapped rows, and the subtotals.
 	ProfitAndLoss(ctx context.Context, filter ProfitAndLossFilter) (ProfitAndLoss, error)
+	BalanceSheet(ctx context.Context, filter BalanceSheetFilter) (BalanceSheet, error)
 }
 
 // AccountType decides an Account's normal balance. A child always has its parent's type.
@@ -305,7 +306,12 @@ type ManualJournalVoid struct {
 // JournalSourceType names the kind of source document a Journal Entry was posted from.
 type JournalSourceType string
 
-const JournalSourceManualJournal JournalSourceType = "MANUAL_JOURNAL"
+const (
+	JournalSourceManualJournal JournalSourceType = "MANUAL_JOURNAL"
+	// JournalSourceClosingEntry is a Jurnal Penutup (ADR 0010): the Neraca leaves out those of
+	// the Fiscal Year it reports.
+	JournalSourceClosingEntry JournalSourceType = "CLOSING_ENTRY"
+)
 
 // JournalEntryKind tells a source document's own entry from the one reversing it.
 type JournalEntryKind string

@@ -1,27 +1,14 @@
-import { Link, getRouteApi } from '@tanstack/react-router';
-import {
-  Alert,
-  Button,
-  Card,
-  Checkbox,
-  Form,
-  Input,
-  Select,
-  Table,
-  theme,
-  type TableColumnsType,
-} from 'antd';
-import { useState } from 'react';
+import { getRouteApi } from '@tanstack/react-router';
+import { Alert, Card, Checkbox, Form, Input, Select, theme } from 'antd';
 
 import { Forbidden } from '../components/Forbidden';
 import { RequirePermission } from '../components/RequirePermission';
+import { StatementTable, UnmappedWarning } from '../components/StatementTable';
 import { useMe } from '../hooks/useAuth';
 import { useGeneralLedgerOptions, useProfitAndLoss } from '../hooks/useReports';
-import type { AccountRef, ProfitAndLoss, ProfitAndLossRow } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { formatStatementAmount } from '../lib/money';
 import { can } from '../lib/permissions';
 import {
   type ProfitAndLossSearch,
@@ -42,47 +29,6 @@ export function ProfitAndLossPage() {
   );
 }
 
-/** A row of the statement table: a report row, or one Account inside it. */
-interface StatementRow {
-  key: string;
-  kind: ProfitAndLossRow['kind'] | 'ACCOUNT';
-  label: string;
-  account?: AccountRef;
-  amount: string;
-  comparative: string | null;
-  /** Whether the row holds Accounts that can be shown under it. */
-  openable: boolean;
-}
-
-/** The report's rows, each opened one followed by its Accounts. */
-function statementRows(report: ProfitAndLoss, opened: ReadonlySet<string>): StatementRow[] {
-  return report.rows.flatMap((row) => {
-    const reportRow: StatementRow = {
-      key: row.code,
-      kind: row.kind,
-      label: row.label,
-      amount: row.amount,
-      comparative: row.comparative_amount,
-      openable: row.accounts.length > 0,
-    };
-    if (!opened.has(row.code)) {
-      return [reportRow];
-    }
-    return [
-      reportRow,
-      ...row.accounts.map(({ account, amount, comparative_amount }): StatementRow => ({
-        key: `${row.code}/${account.id}`,
-        kind: 'ACCOUNT',
-        label: text.refLabel(account.code, account.name),
-        account,
-        amount,
-        comparative: comparative_amount,
-        openable: false,
-      })),
-    ];
-  });
-}
-
 function rangeTitle({ date_from, date_to }: ReportRange): string {
   return `${formatDate(date_from)} – ${formatDate(date_to)}`;
 }
@@ -93,7 +39,6 @@ function ProfitAndLossContent() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const options = useGeneralLedgerOptions();
-  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const range = fiscalYearToDate(search, new Date(), me.data?.fiscal_year_start_month ?? 1);
   const rangeValid = isRangeValid(range);
   const report = useProfitAndLoss(
@@ -108,84 +53,9 @@ function ProfitAndLossContent() {
   const refine = (change: Partial<ProfitAndLossSearch>) => {
     void navigate({ search: (prev) => ({ ...prev, ...change }) });
   };
-  const toggle = (key: string) => {
-    setOpened((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(key)) {
-        next.add(key);
-      }
-      return next;
-    });
-  };
   const data = rangeValid ? report.data : undefined;
   const minorUnit = data?.currency.minor_unit ?? 0;
   const ledgerReadable = me.data !== undefined && can(me.data, 'journal_entry.read');
-  const strong = (row: StatementRow, content: string) =>
-    row.kind === 'SUBTOTAL' ? <strong>{content}</strong> : content;
-
-  const columns: TableColumnsType<StatementRow> = [
-    {
-      title: text.descriptionLabel,
-      key: 'label',
-      render: (_, row) => {
-        if (row.account !== undefined) {
-          // Indented under the Report Line it belongs to.
-          return (
-            <span style={{ paddingLeft: token.marginLG }}>
-              {ledgerReadable ? (
-                <Link
-                  to="/finance/general-ledger"
-                  search={{
-                    account_id: row.account.id,
-                    ...range,
-                    cost_center_id: search.cost_center_id,
-                    page: 1,
-                  }}
-                >
-                  {row.label}
-                </Link>
-              ) : (
-                row.label
-              )}
-            </span>
-          );
-        }
-        if (row.openable) {
-          return (
-            <Button
-              type="link"
-              style={{ padding: 0 }}
-              aria-expanded={opened.has(row.key)}
-              onClick={() => {
-                toggle(row.key);
-              }}
-            >
-              {row.label}
-            </Button>
-          );
-        }
-        return strong(row, row.label);
-      },
-    },
-    {
-      title: data === undefined ? '' : rangeTitle(data),
-      key: 'amount',
-      align: 'right',
-      render: (_, row) => strong(row, formatStatementAmount(row.amount, minorUnit)),
-    },
-  ];
-  if (data?.comparative != null) {
-    columns.push({
-      title: rangeTitle(data.comparative),
-      key: 'comparative',
-      align: 'right',
-      render: (_, row) =>
-        row.comparative === null
-          ? ''
-          : strong(row, formatStatementAmount(row.comparative, minorUnit)),
-    });
-  }
-
   return (
     <Card
       title={
@@ -258,25 +128,14 @@ function ProfitAndLossContent() {
           title={text.loadFailed}
         />
       )}
-      {data?.has_unmapped === true && (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: token.marginMD }}
-          title={text.unmappedWarning}
-          action={
-            <Link to="/finance/accounts" search={{ unmapped: true }}>
-              {text.unmappedLink}
-            </Link>
-          }
-        />
-      )}
-      <Table<StatementRow>
-        rowKey="key"
-        columns={columns}
-        dataSource={data === undefined ? [] : statementRows(data, opened)}
+      {data?.has_unmapped === true && <UnmappedWarning />}
+      <StatementTable
+        rows={data?.rows ?? []}
+        minorUnit={minorUnit}
+        amountTitle={data === undefined ? '' : rangeTitle(data)}
+        comparativeTitle={data?.comparative == null ? undefined : rangeTitle(data.comparative)}
+        ledger={ledgerReadable ? { ...range, cost_center_id: search.cost_center_id } : undefined}
         loading={report.isFetching}
-        pagination={false}
       />
     </Card>
   );

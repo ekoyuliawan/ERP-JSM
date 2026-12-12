@@ -12,6 +12,73 @@ import (
 	"github.com/google/uuid"
 )
 
+const balanceSheetTotals = `-- name: BalanceSheetTotals :many
+SELECT a.id, a.code, a.name, a.account_type, a.report_line,
+       totals.before_year::text AS before_year, totals.in_year::text AS in_year
+FROM (
+    SELECT l.account_id,
+           coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
+                        FILTER (WHERE e.entry_date < $1), 0) AS before_year,
+           coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
+                        FILTER (WHERE e.entry_date >= $1), 0) AS in_year
+    FROM fin_journal_entry_lines l
+    JOIN fin_journal_entries e ON e.id = l.journal_entry_id
+    WHERE e.entry_date <= $2
+      AND NOT (e.source_type = $3 AND e.entry_date >= $1)
+    GROUP BY l.account_id
+) totals
+JOIN fin_accounts a ON a.id = totals.account_id
+WHERE totals.before_year <> 0 OR totals.in_year <> 0
+ORDER BY lower(a.code)
+`
+
+type BalanceSheetTotalsParams struct {
+	YearStart         time.Time
+	AsOf              time.Time
+	ClosingSourceType string
+}
+
+type BalanceSheetTotalsRow struct {
+	ID          uuid.UUID
+	Code        string
+	Name        string
+	AccountType string
+	ReportLine  *string
+	BeforeYear  string
+	InYear      string
+}
+
+// Per Account: its signed sum (Debit positive) before year_start and from year_start up to
+// as_of. A Closing Entry dated in the Fiscal Year being reported is left out, so the year's
+// profit stays visible; those of earlier years count like any other entry.
+func (q *Queries) BalanceSheetTotals(ctx context.Context, arg BalanceSheetTotalsParams) ([]BalanceSheetTotalsRow, error) {
+	rows, err := q.db.Query(ctx, balanceSheetTotals, arg.YearStart, arg.AsOf, arg.ClosingSourceType)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BalanceSheetTotalsRow
+	for rows.Next() {
+		var i BalanceSheetTotalsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.AccountType,
+			&i.ReportLine,
+			&i.BeforeYear,
+			&i.InYear,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getLedgerAccountRef = `-- name: GetLedgerAccountRef :one
 SELECT id, code, name, is_postable
 FROM fin_accounts

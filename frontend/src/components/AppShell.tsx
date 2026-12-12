@@ -1,5 +1,6 @@
 import {
   ApartmentOutlined,
+  BankOutlined,
   BookOutlined,
   CalculatorOutlined,
   CalendarOutlined,
@@ -94,11 +95,18 @@ function navigationItems(me: Me): MenuItems {
   }
   const reports: MenuItems = [];
   if (can(me, 'financial_report.read')) {
-    reports.push({
-      key: '/finance/profit-and-loss',
-      icon: <LineChartOutlined aria-hidden />,
-      label: <Link to="/finance/profit-and-loss">{messages.nav.profitAndLoss}</Link>,
-    });
+    reports.push(
+      {
+        key: '/finance/profit-and-loss',
+        icon: <LineChartOutlined aria-hidden />,
+        label: <Link to="/finance/profit-and-loss">{messages.nav.profitAndLoss}</Link>,
+      },
+      {
+        key: '/finance/balance-sheet',
+        icon: <BankOutlined aria-hidden />,
+        label: <Link to="/finance/balance-sheet">{messages.nav.balanceSheet}</Link>,
+      },
+    );
   }
   if (can(me, 'journal_entry.read')) {
     reports.push(

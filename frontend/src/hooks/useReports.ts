@@ -3,12 +3,14 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   api,
   type GeneralLedger,
+  type BalanceSheet,
   type GeneralLedgerOptions,
   type ProfitAndLoss,
   type TrialBalance,
 } from '../lib/api/client';
 import { failureOf } from '../lib/api/errors';
 import type {
+  BalanceSheetQuery,
   GeneralLedgerQuery,
   ProfitAndLossQuery,
   TrialBalanceQuery,
@@ -90,6 +92,25 @@ export function useProfitAndLoss(query: ProfitAndLossQuery, enabled: boolean) {
     queryKey: [...reportsQueryKey, 'profit-and-loss', query],
     queryFn: () => fetchProfitAndLoss(query),
     enabled,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
+async function fetchBalanceSheet(query: BalanceSheetQuery): Promise<BalanceSheet> {
+  const { data, error, response } = await api.GET('/api/v1/reports/balance-sheet', {
+    params: { query },
+  });
+  if (data !== undefined) {
+    return data;
+  }
+  throw failureOf(response, error, 'Neraca');
+}
+
+export function useBalanceSheet(query: BalanceSheetQuery) {
+  return useQuery({
+    queryKey: [...reportsQueryKey, 'balance-sheet', query],
+    queryFn: () => fetchBalanceSheet(query),
     placeholderData: keepPreviousData,
     retry: false,
   });
