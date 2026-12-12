@@ -873,6 +873,41 @@ paths:
           $ref: "#/components/responses/PermissionDenied"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/reports/general-ledger/export:
+    get:
+      operationId: exportGeneralLedger
+      summary: Buku Besar satu Akun sebagai file Excel, seluruh baris rentang
+      description: >
+        Parameter dan izin sama seperti Buku Besar, tanpa halaman: file memuat kop, baris Saldo
+        Awal, seluruh baris rentang, dan baris Saldo Akhir. Ditolak 422 hanya bila barisnya
+        melebihi batas baris Excel.
+      x-required-permission: journal_entry.read
+      parameters:
+        - name: account_id
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/ReportDateFrom"
+        - $ref: "#/components/parameters/ReportDateTo"
+        - name: cost_center_id
+          in: query
+          description: Hanya baris Pusat Biaya ini, termasuk untuk saldo awalnya
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          $ref: "#/components/responses/ReportExport"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/reports/trial-balance:
     get:
       operationId: getTrialBalance
@@ -894,6 +929,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TrialBalance"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/reports/trial-balance/export:
+    get:
+      operationId: exportTrialBalance
+      summary: Neraca Saldo sebagai file Excel
+      description: Parameter dan izin sama seperti Neraca Saldo; file memuat kop dan baris Total.
+      x-required-permission: journal_entry.read
+      parameters:
+        - $ref: "#/components/parameters/ReportDateFrom"
+        - $ref: "#/components/parameters/ReportDateTo"
+      responses:
+        "200":
+          $ref: "#/components/responses/ReportExport"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "401":
@@ -2451,6 +2506,22 @@ components:
           items:
             $ref: "#/components/schemas/FieldError"
   responses:
+    ReportExport:
+      description: >
+        Laporan sebagai xlsx: kop (nama legal, NPWP, judul, rentang, Pusat Biaya bila disaring,
+        "Dicetak <waktu> oleh <User>"), lalu tabelnya. Nilai uang berupa sel numerik berformat
+        ribuan, dua desimal, negatif dalam kurung.
+      headers:
+        Content-Disposition:
+          description: '`attachment; filename="<Nama-Laporan>_<dari>_<sampai>.xlsx"`'
+          required: true
+          schema:
+            type: string
+      content:
+        application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+          schema:
+            type: string
+            format: binary
     NotFound:
       description: "`NOT_FOUND`: resource yang dirujuk path tidak ada"
       content:

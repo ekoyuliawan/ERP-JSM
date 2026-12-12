@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"iter"
 	"time"
 
 	"github.com/google/uuid"
@@ -150,12 +151,70 @@ func (s *service) GeneralLedgerOptions(ctx context.Context) (GeneralLedgerOption
 }
 
 func (s *service) GeneralLedger(ctx context.Context, filter GeneralLedgerFilter, page core.Page) (GeneralLedger, error) {
+	var ledger GeneralLedger
+	err := s.readLedger(ctx, filter, func(q *store.Queries, head GeneralLedger, opening decimal.Decimal) error {
+		rows, err := q.ListLedgerLines(ctx, ledgerPage(filter, page))
+		if err != nil {
+			return fmt.Errorf("list ledger lines: %w", err)
+		}
+		head.Items, err = s.ledgerLines(ctx, opening, rows)
+		ledger = head
+		return err
+	})
+	return ledger, err
+}
+
+// ledgerExportBatch is how many lines GeneralLedgerAll reads at a time; tests shrink it.
+var ledgerExportBatch = 5000
+
+func (s *service) GeneralLedgerAll(
+	ctx context.Context, filter GeneralLedgerFilter, write func(GeneralLedger, iter.Seq2[GeneralLedgerLine, error]) error,
+) error {
+	return s.readLedger(ctx, filter, func(q *store.Queries, head GeneralLedger, opening decimal.Decimal) error {
+		return write(head, func(yield func(GeneralLedgerLine, error) bool) {
+			for page := (core.Page{Number: 1, Size: ledgerExportBatch}); ; page.Number++ {
+				rows, err := q.ListLedgerLines(ctx, ledgerPage(filter, page))
+				if err != nil {
+					yield(GeneralLedgerLine{}, fmt.Errorf("list ledger lines: %w", err))
+					return
+				}
+				lines, err := s.ledgerLines(ctx, opening, rows)
+				if err != nil {
+					yield(GeneralLedgerLine{}, err)
+					return
+				}
+				for _, l := range lines {
+					if !yield(l, nil) {
+						return
+					}
+				}
+				if len(rows) < page.Size {
+					return
+				}
+			}
+		})
+	})
+}
+
+func ledgerPage(filter GeneralLedgerFilter, page core.Page) store.ListLedgerLinesParams {
+	return store.ListLedgerLinesParams{
+		AccountID: filter.AccountID, DateFrom: filter.Range.From, DateTo: filter.Range.To, CostCenterID: filter.CostCenterID,
+		PageOffset: page.Offset(),
+		PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+	}
+}
+
+// readLedger checks filter, then hands read the ledger without its lines, and its signed
+// opening balance (Debit positive), in one snapshot so lines, balances and count agree.
+func (s *service) readLedger(
+	ctx context.Context, filter GeneralLedgerFilter, read func(q *store.Queries, head GeneralLedger, opening decimal.Decimal) error,
+) error {
 	fields := filter.Range.errors()
 	ledger := GeneralLedger{Range: filter.Range}
 	if filter.CostCenterID != nil {
 		refs, err := s.core.CostCenterRefs(ctx, []uuid.UUID{*filter.CostCenterID})
 		if err != nil {
-			return GeneralLedger{}, fmt.Errorf("look up cost center: %w", err)
+			return fmt.Errorf("look up cost center: %w", err)
 		}
 		if ref, ok := refs[*filter.CostCenterID]; ok {
 			ledger.CostCenter = &ref
@@ -165,16 +224,11 @@ func (s *service) GeneralLedger(ctx context.Context, filter GeneralLedgerFilter,
 	}
 	currency, err := s.baseCurrency(ctx)
 	if err != nil {
-		return GeneralLedger{}, err
+		return err
 	}
 	ledger.Currency = currency
 
-	var (
-		totals store.LedgerBalancesRow
-		rows   []store.ListLedgerLinesRow
-	)
-	// One snapshot, so the page, the balances and the count agree.
-	err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+	return pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		account, err := q.GetLedgerAccountRef(ctx, filter.AccountID)
 		switch {
@@ -190,38 +244,27 @@ func (s *service) GeneralLedger(ctx context.Context, filter GeneralLedgerFilter,
 			return &core.ValidationError{Fields: fields}
 		}
 		ledger.Account = AccountRef{ID: account.ID, Code: account.Code, Name: account.Name}
-		if totals, err = q.LedgerBalances(ctx, store.LedgerBalancesParams{
+		totals, err := q.LedgerBalances(ctx, store.LedgerBalancesParams{
 			AccountID: filter.AccountID, DateFrom: filter.Range.From, DateTo: filter.Range.To, CostCenterID: filter.CostCenterID,
-		}); err != nil {
-			return fmt.Errorf("sum ledger: %w", err)
-		}
-		rows, err = q.ListLedgerLines(ctx, store.ListLedgerLinesParams{
-			AccountID: filter.AccountID, DateFrom: filter.Range.From, DateTo: filter.Range.To, CostCenterID: filter.CostCenterID,
-			PageOffset: page.Offset(),
-			PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		})
 		if err != nil {
-			return fmt.Errorf("list ledger lines: %w", err)
+			return fmt.Errorf("sum ledger: %w", err)
 		}
-		return nil
+		opening, err := decimal.NewFromString(totals.Opening)
+		if err != nil {
+			return fmt.Errorf("read opening balance: %w", err)
+		}
+		movement, err := decimal.NewFromString(totals.Movement)
+		if err != nil {
+			return fmt.Errorf("read ledger movement: %w", err)
+		}
+		ledger.Opening, ledger.Closing, ledger.Total = balanceOf(opening), balanceOf(opening.Add(movement)), totals.Lines
+		return read(q, ledger, opening)
 	})
-	if err != nil {
-		return GeneralLedger{}, err
-	}
-	return s.toGeneralLedger(ctx, ledger, totals, rows)
 }
 
-func (s *service) toGeneralLedger(ctx context.Context, ledger GeneralLedger, totals store.LedgerBalancesRow, rows []store.ListLedgerLinesRow) (GeneralLedger, error) {
-	opening, err := decimal.NewFromString(totals.Opening)
-	if err != nil {
-		return GeneralLedger{}, fmt.Errorf("read opening balance: %w", err)
-	}
-	movement, err := decimal.NewFromString(totals.Movement)
-	if err != nil {
-		return GeneralLedger{}, fmt.Errorf("read ledger movement: %w", err)
-	}
-	ledger.Opening, ledger.Closing, ledger.Total = balanceOf(opening), balanceOf(opening.Add(movement)), totals.Lines
-
+// ledgerLines reads rows, each balance running on from opening.
+func (s *service) ledgerLines(ctx context.Context, opening decimal.Decimal, rows []store.ListLedgerLinesRow) ([]GeneralLedgerLine, error) {
 	var costCenterIDs []uuid.UUID
 	for _, row := range rows {
 		if row.CostCenterID != nil {
@@ -230,17 +273,17 @@ func (s *service) toGeneralLedger(ctx context.Context, ledger GeneralLedger, tot
 	}
 	costCenters, err := s.core.CostCenterRefs(ctx, costCenterIDs)
 	if err != nil {
-		return GeneralLedger{}, fmt.Errorf("look up cost centers of ledger lines: %w", err)
+		return nil, fmt.Errorf("look up cost centers of ledger lines: %w", err)
 	}
-	ledger.Items = make([]GeneralLedgerLine, 0, len(rows))
+	lines := make([]GeneralLedgerLine, 0, len(rows))
 	for _, row := range rows {
 		amount, err := decimal.NewFromString(row.Amount)
 		if err != nil {
-			return GeneralLedger{}, fmt.Errorf("read ledger line amount: %w", err)
+			return nil, fmt.Errorf("read ledger line amount: %w", err)
 		}
 		toDate, err := decimal.NewFromString(row.MovementToDate)
 		if err != nil {
-			return GeneralLedger{}, fmt.Errorf("read running balance: %w", err)
+			return nil, fmt.Errorf("read running balance: %w", err)
 		}
 		line := GeneralLedgerLine{
 			EntryDate: row.EntryDate, SourceType: JournalSourceType(row.SourceType), SourceID: row.SourceID,
@@ -251,9 +294,9 @@ func (s *service) toGeneralLedger(ctx context.Context, ledger GeneralLedger, tot
 			ref := costCenters[*row.CostCenterID]
 			line.CostCenter = &ref
 		}
-		ledger.Items = append(ledger.Items, line)
+		lines = append(lines, line)
 	}
-	return ledger, nil
+	return lines, nil
 }
 
 func (s *service) TrialBalance(ctx context.Context, r ReportRange) (TrialBalance, error) {

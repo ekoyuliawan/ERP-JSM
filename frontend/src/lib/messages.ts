@@ -31,6 +31,9 @@ export const messages = {
   },
   reports: {
     generalLedgerTitle: 'Buku Besar',
+    exportExcel: 'Excel',
+    exportFailed: 'Ekspor Excel gagal. Coba lagi beberapa saat lagi.',
+    exportRejected: (reason: string) => `Ekspor Excel ditolak: ${reason}`,
     trialBalanceTitle: 'Neraca Saldo',
     profitAndLossTitle: 'Laporan Laba Rugi',
     balanceSheetTitle: 'Neraca',

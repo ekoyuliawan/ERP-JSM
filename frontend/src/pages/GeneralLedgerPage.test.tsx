@@ -6,6 +6,7 @@ import type { GeneralLedger, GeneralLedgerOptions } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, reportReader, warehouseStaff, signedInAs } from '../test/auth';
 import { renderApp } from '../test/renderApp';
+import { captureDownloads, xlsxResponse } from '../test/downloads';
 import { http, server } from '../test/server';
 
 const text = messages.reports;
@@ -110,6 +111,47 @@ describe('Buku Besar', () => {
       `/finance/manual-journals/${rentJournalId}`,
     );
     expect(screen.getByText(text.cumulativeNote)).toBeInTheDocument();
+  });
+
+  it('mengunduh seluruh Buku Besar filter yang tampil sebagai Excel, tanpa halaman', async () => {
+    const exports: Record<string, string>[] = [];
+    server.use(
+      signedInAs(reportReader),
+      serveOptions,
+      serveLedger(cashLedger).handler,
+      http.get('/api/v1/reports/general-ledger/export', ({ request, response }) => {
+        exports.push(Object.fromEntries(new URL(request.url).searchParams.entries()));
+        return response.untyped(xlsxResponse('Buku-Besar_2026-02-01_2026-03-31.xlsx'));
+      }),
+    );
+    const saved = captureDownloads();
+    const user = userEvent.setup();
+    renderApp(
+      `/finance/general-ledger?account_id=${cash.id}&date_from=2026-02-01&date_to=2026-03-31&cost_center_id=${bpo.id}&page=2`,
+    );
+    await screen.findByRole('link', { name: 'JV/2026/02/0001' });
+
+    await user.click(screen.getByRole('button', { name: text.exportExcel }));
+
+    await waitFor(() => {
+      expect(saved).toEqual(['Buku-Besar_2026-02-01_2026-03-31.xlsx']);
+    });
+    expect(exports).toEqual([
+      {
+        account_id: cash.id,
+        date_from: '2026-02-01',
+        date_to: '2026-03-31',
+        cost_center_id: bpo.id,
+      },
+    ]);
+  });
+
+  it('tidak menawarkan Excel sebelum Akun dipilih', async () => {
+    server.use(signedInAs(reportReader), serveOptions);
+    renderApp('/finance/general-ledger');
+    await screen.findByLabelText(text.accountLabel);
+
+    expect(screen.getByRole('button', { name: text.exportExcel })).toBeDisabled();
   });
 
   it('meminta Akun lebih dulu, lalu memuat Buku Besar Akun yang dipilih', async () => {

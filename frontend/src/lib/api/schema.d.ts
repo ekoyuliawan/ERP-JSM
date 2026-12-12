@@ -446,6 +446,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/reports/general-ledger/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Buku Besar satu Akun sebagai file Excel, seluruh baris rentang
+     * @description Parameter dan izin sama seperti Buku Besar, tanpa halaman: file memuat kop, baris Saldo Awal, seluruh baris rentang, dan baris Saldo Akhir. Ditolak 422 hanya bila barisnya melebihi batas baris Excel.
+     */
+    get: operations['exportGeneralLedger'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/reports/trial-balance': {
     parameters: {
       query?: never;
@@ -458,6 +478,26 @@ export interface paths {
      * @description Satu baris per Akun leaf yang punya saldo atau mutasi: Saldo Awal (sebelum `date_from`), Mutasi Debit dan Kredit dalam rentang, dan Saldo Akhir. Setiap saldo tampil di kolom Debit atau Kredit menurut arahnya, sehingga total Debit selalu sama dengan total Kredit. Saldo Akun Pendapatan dan Beban terakumulasi sejak awal: Slice 1 belum punya jurnal penutup.
      */
     get: operations['getTrialBalance'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/reports/trial-balance/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Neraca Saldo sebagai file Excel
+     * @description Parameter dan izin sama seperti Neraca Saldo; file memuat kop dan baris Total.
+     */
+    get: operations['exportTrialBalance'];
     put?: never;
     post?: never;
     delete?: never;
@@ -1256,6 +1296,17 @@ export interface components {
     };
   };
   responses: {
+    /** @description Laporan sebagai xlsx: kop (nama legal, NPWP, judul, rentang, Pusat Biaya bila disaring, "Dicetak <waktu> oleh <User>"), lalu tabelnya. Nilai uang berupa sel numerik berformat ribuan, dua desimal, negatif dalam kurung. */
+    ReportExport: {
+      headers: {
+        /** @description `attachment; filename="<Nama-Laporan>_<dari>_<sampai>.xlsx"` */
+        'Content-Disposition': string;
+        [name: string]: unknown;
+      };
+      content: {
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': string;
+      };
+    };
     /** @description `NOT_FOUND`: resource yang dirujuk path tidak ada */
     NotFound: {
       headers: {
@@ -2269,6 +2320,30 @@ export interface operations {
       422: components['responses']['ValidationFailed'];
     };
   };
+  exportGeneralLedger: {
+    parameters: {
+      query: {
+        account_id: string;
+        /** @description Tanggal awal laporan (inklusif) */
+        date_from: components['parameters']['ReportDateFrom'];
+        /** @description Tanggal akhir laporan (inklusif); tidak boleh sebelum date_from (422) */
+        date_to: components['parameters']['ReportDateTo'];
+        /** @description Hanya baris Pusat Biaya ini, termasuk untuk saldo awalnya */
+        cost_center_id?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ReportExport'];
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
   getTrialBalance: {
     parameters: {
       query: {
@@ -2292,6 +2367,27 @@ export interface operations {
           'application/json': components['schemas']['TrialBalance'];
         };
       };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  exportTrialBalance: {
+    parameters: {
+      query: {
+        /** @description Tanggal awal laporan (inklusif) */
+        date_from: components['parameters']['ReportDateFrom'];
+        /** @description Tanggal akhir laporan (inklusif); tidak boleh sebelum date_from (422) */
+        date_to: components['parameters']['ReportDateTo'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ReportExport'];
       400: components['responses']['InvalidRequest'];
       401: components['responses']['Unauthenticated'];
       403: components['responses']['PermissionDenied'];

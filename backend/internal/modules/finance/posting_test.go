@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"iter"
 	"os"
 	"slices"
 	"strings"
@@ -445,4 +446,42 @@ func (b books) mustCloseJanuary(t *testing.T) time.Time {
 		t.Fatalf("close January: %v", err)
 	}
 	return time.Date(2026, time.January, 15, 0, 0, 0, 0, time.UTC)
+}
+
+func TestTheWholeGeneralLedgerRunsItsBalanceAcrossBatches(t *testing.T) {
+	ctx := context.Background()
+	b := newBooks(t)
+	for i := range 5 {
+		b.mustPost(t, fmt.Sprintf("JV/2026/03/%04d", i+1))
+	}
+	finance.ReadLedgersInBatchesOf(t, 2)
+
+	var got []string
+	err := b.finance.GeneralLedgerAll(ctx, finance.GeneralLedgerFilter{
+		AccountID: b.cash.ID,
+		Range:     finance.ReportRange{From: time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC), To: time.Date(2026, time.December, 31, 0, 0, 0, 0, time.UTC)},
+	}, func(ledger finance.GeneralLedger, lines iter.Seq2[finance.GeneralLedgerLine, error]) error {
+		got = append(got, fmt.Sprintf("%d lines", ledger.Total))
+		for l, err := range lines {
+			if err != nil {
+				return err
+			}
+			got = append(got, l.SourceNumber+" "+l.Balance.Amount.String()+" "+string(l.Balance.Side))
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("read ledger: %v", err)
+	}
+	want := []string{
+		"5 lines",
+		"JV/2026/03/0001 1500000.5 CREDIT",
+		"JV/2026/03/0002 3000001 CREDIT",
+		"JV/2026/03/0003 4500001.5 CREDIT",
+		"JV/2026/03/0004 6000002 CREDIT",
+		"JV/2026/03/0005 7500002.5 CREDIT",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("ledger =\n%q\nwant\n%q", got, want)
+	}
 }

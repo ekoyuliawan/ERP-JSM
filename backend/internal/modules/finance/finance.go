@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"iter"
 	"time"
 
 	"github.com/google/uuid"
@@ -97,6 +98,9 @@ type Service interface {
 	// GeneralLedger is the Buku Besar: one page of an Account's lines in a range, each with
 	// its running balance from the opening balance before the range.
 	GeneralLedger(ctx context.Context, filter GeneralLedgerFilter, page core.Page) (GeneralLedger, error)
+	// GeneralLedgerAll is the whole Buku Besar of filter, without pages, in one snapshot: write
+	// gets the ledger without Items, then every line in order, for as long as it reads them.
+	GeneralLedgerAll(ctx context.Context, filter GeneralLedgerFilter, write func(GeneralLedger, iter.Seq2[GeneralLedgerLine, error]) error) error
 	GeneralLedgerOptions(ctx context.Context) (GeneralLedgerOptions, error)
 	// TrialBalance is the Neraca Saldo of a range. Without closing entries yet, Pendapatan
 	// and Beban balances run on from the very first line rather than from each Fiscal Year.

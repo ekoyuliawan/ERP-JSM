@@ -1,9 +1,11 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Card, Form, Input, Table, Tag, theme, type TableColumnsType } from 'antd';
+import { Alert, Card, Flex, Form, Input, Table, Tag, theme, type TableColumnsType } from 'antd';
 
+import { ExcelExportButton } from '../components/ExcelExportButton';
 import { Forbidden } from '../components/Forbidden';
 import { RequirePermission } from '../components/RequirePermission';
 import { useTrialBalance } from '../hooks/useReports';
+import { exportTrialBalance } from '../hooks/useReportExports';
 import type { TrialBalance, TrialBalanceRow } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
@@ -84,12 +86,15 @@ function TrialBalanceContent() {
         <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.trialBalanceTitle}</h1>
       }
       extra={
-        data !== undefined &&
-        (isBalanced(data.totals) ? (
-          <Tag color="success">{text.balanced}</Tag>
-        ) : (
-          <Tag color="error">{text.unbalanced}</Tag>
-        ))
+        <Flex align="center" gap="small">
+          {data !== undefined &&
+            (isBalanced(data.totals) ? (
+              <Tag color="success">{text.balanced}</Tag>
+            ) : (
+              <Tag color="error">{text.unbalanced}</Tag>
+            ))}
+          <ExcelExportButton download={() => exportTrialBalance(range)} disabled={!rangeValid} />
+        </Flex>
       }
     >
       <Form layout="inline" style={{ marginBottom: token.marginMD }}>
