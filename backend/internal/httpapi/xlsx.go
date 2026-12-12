@@ -21,6 +21,16 @@ const (
 	dateFormat  = "dd-mm-yyyy"
 	// excelDigits is how many significant digits Excel keeps of a number; excelize writes no more.
 	excelDigits = 15
+	// a4 is Excel's paper size code for A4.
+	a4 = 9
+)
+
+// orientation is how a sheet sits on its printed page.
+type orientation string
+
+const (
+	portrait  orientation = "portrait"
+	landscape orientation = "landscape"
 )
 
 // column is one column of a report's table: its heading and its width in characters.
@@ -51,11 +61,21 @@ type reportHeader struct {
 }
 
 func (h reportHeader) lines() []string {
-	lines := []string{h.company.LegalName, "NPWP " + h.company.NPWP, h.title, h.period}
+	lines := []string{h.company.LegalName, "NPWP " + h.company.NPWP, h.title, h.period, currencyNote(h.company.BaseCurrencyCode)}
 	if h.costCenter != nil {
 		lines = append(lines, "Pusat Biaya "+h.costCenter.Code+" "+h.costCenter.Name)
 	}
 	return append(lines, "Dicetak "+dateLabel(h.printedAt)+h.printedAt.Format(" 15:04")+" oleh "+h.printedBy)
+}
+
+// currencyNote names the currency of the report's amounts, as an Indonesian financial
+// statement does under its title: "(Dinyatakan dalam Rupiah)".
+func currencyNote(code string) string {
+	name := code
+	if code == "IDR" {
+		name = "Rupiah"
+	}
+	return "(Dinyatakan dalam " + name + ")"
 }
 
 // rowsTaken counts the rows of the header and of the empty row after it.
@@ -64,15 +84,29 @@ func (h reportHeader) rowsTaken() int {
 }
 
 // newReportSheet starts a workbook whose one sheet is named sheetName, writes header, and
-// heads the table with columns.
-func newReportSheet(sheetName string, header reportHeader, columns []column) (*reportSheet, error) {
+// heads the table with columns. The sheet prints on A4 in layout, one page wide, with the
+// table's heading row repeated on every page.
+func newReportSheet(sheetName string, header reportHeader, columns []column, layout orientation) (*reportSheet, error) {
 	f := excelize.NewFile()
 	if err := f.SetSheetName(f.GetSheetName(0), sheetName); err != nil {
 		return nil, fmt.Errorf("name sheet: %w", err)
 	}
 	// A Pos sits above the Accounts folded under it.
-	if err := f.SetSheetProps(sheetName, &excelize.SheetPropsOptions{OutlineSummaryBelow: new(false)}); err != nil {
-		return nil, fmt.Errorf("place outline summaries: %w", err)
+	if err := f.SetSheetProps(sheetName, &excelize.SheetPropsOptions{OutlineSummaryBelow: new(false), FitToPage: new(true)}); err != nil {
+		return nil, fmt.Errorf("set sheet properties: %w", err)
+	}
+	if err := f.SetPageLayout(sheetName, &excelize.PageLayoutOptions{
+		Size: new(a4), Orientation: new(string(layout)), FitToWidth: new(1), FitToHeight: new(0),
+	}); err != nil {
+		return nil, fmt.Errorf("lay out the printed page: %w", err)
+	}
+	heading := header.rowsTaken() + 1
+	if err := f.SetDefinedName(&excelize.DefinedName{
+		Name:     "_xlnm.Print_Titles",
+		RefersTo: fmt.Sprintf("'%s'!$%d:$%d", sheetName, heading, heading),
+		Scope:    sheetName,
+	}); err != nil {
+		return nil, fmt.Errorf("repeat the heading row: %w", err)
 	}
 	stream, err := f.NewStreamWriter(sheetName)
 	if err != nil {

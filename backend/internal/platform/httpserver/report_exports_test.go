@@ -129,6 +129,7 @@ func TestTheTrialBalanceExportsToExcelWithAKopAndNumericCells(t *testing.T) {
 
 	book := mustExport(t, srv.URL, reader, "trial-balance/export?date_from=2026-03-01&date_to=2026-03-31")
 
+	book.checkPrintLayout(t, "landscape")
 	if book.filename != "Neraca-Saldo_2026-03-01_2026-03-31.xlsx" {
 		t.Errorf("filename = %q, want Neraca-Saldo_2026-03-01_2026-03-31.xlsx", book.filename)
 	}
@@ -137,6 +138,7 @@ func TestTheTrialBalanceExportsToExcelWithAKopAndNumericCells(t *testing.T) {
 		"NPWP 0123456789012345",
 		"Neraca Saldo",
 		"1 Maret 2026 s.d. 31 Maret 2026",
+		"(Dinyatakan dalam Rupiah)",
 	}, "akuntan@jsm.co.id")
 	want := []string{
 		"Kode Akun | Nama Akun | Saldo Awal Debit | Saldo Awal Kredit | Mutasi Debit | Mutasi Kredit | Saldo Akhir Debit | Saldo Akhir Kredit",
@@ -151,8 +153,8 @@ func TestTheTrialBalanceExportsToExcelWithAKopAndNumericCells(t *testing.T) {
 		t.Errorf("table =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 	// 1101's opening Debit, written as the exact decimal.
-	if got := book.number(t, "C8"); got != "12500000.5" {
-		t.Errorf("C8 = %q, want 12500000.5", got)
+	if got := book.number(t, "C9"); got != "12500000.5" {
+		t.Errorf("C9 = %q, want 12500000.5", got)
 	}
 }
 
@@ -174,6 +176,7 @@ func TestTheGeneralLedgerExportsEveryLineOfTheRange(t *testing.T) {
 
 	rent := mustExport(t, srv.URL, reader, "general-ledger/export?account_id="+b.rent.ID+"&date_from=2026-01-01&date_to=2026-12-31&cost_center_id="+b.bpo.ID)
 
+	rent.checkPrintLayout(t, "landscape")
 	if rent.filename != "Buku-Besar_2026-01-01_2026-12-31.xlsx" {
 		t.Errorf("filename = %q, want Buku-Besar_2026-01-01_2026-12-31.xlsx", rent.filename)
 	}
@@ -182,6 +185,7 @@ func TestTheGeneralLedgerExportsEveryLineOfTheRange(t *testing.T) {
 		"NPWP 0123456789012345",
 		"Buku Besar 6201 Beban Sewa",
 		"1 Januari 2026 s.d. 31 Desember 2026",
+		"(Dinyatakan dalam Rupiah)",
 		"Pusat Biaya BPO Business Process Outsourcing",
 	}, "akuntan@jsm.co.id")
 	want := []string{
@@ -193,8 +197,8 @@ func TestTheGeneralLedgerExportsEveryLineOfTheRange(t *testing.T) {
 	if got := rent.table(t); !slices.Equal(got, want) {
 		t.Errorf("table =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	if got := rent.number(t, "F10"); got != "1000000" {
-		t.Errorf("F10 = %q, want 1000000", got)
+	if got := rent.number(t, "F11"); got != "1000000" {
+		t.Errorf("F11 = %q, want 1000000", got)
 	}
 
 	cash := mustExport(t, srv.URL, reader, "general-ledger/export?account_id="+b.cash.ID+"&date_from=2026-03-01&date_to=2026-03-31")
@@ -224,4 +228,39 @@ func TestExportsRejectWhatTheirReportRejects(t *testing.T) {
 			t.Errorf("%s: status %d body %s, want 422", path, res.status, res.body)
 		}
 	}
+}
+
+// checkPrintLayout checks that the sheet prints on A4 in orientation, one page wide, with the
+// table's heading row repeated on every page.
+func (w workbook) checkPrintLayout(t *testing.T, orientation string) {
+	t.Helper()
+	layout, err := w.file.GetPageLayout(w.sheet)
+	if err != nil {
+		t.Fatalf("read page layout: %v", err)
+	}
+	const a4 = 9
+	if layout.Size == nil || *layout.Size != a4 || layout.Orientation == nil || *layout.Orientation != orientation {
+		t.Errorf("paper %v orientation %v, want A4 (%d) %s", deref(layout.Size), deref(layout.Orientation), a4, orientation)
+	}
+	if layout.FitToWidth == nil || *layout.FitToWidth != 1 || layout.FitToHeight == nil || *layout.FitToHeight != 0 {
+		t.Errorf("fit to %v wide by %v tall, want 1 wide and as tall as needed", deref(layout.FitToWidth), deref(layout.FitToHeight))
+	}
+	if props, err := w.file.GetSheetProps(w.sheet); err != nil || props.FitToPage == nil || !*props.FitToPage {
+		t.Errorf("fit to page = %v (%v), want true", props.FitToPage, err)
+	}
+	heading := len(w.kop(t)) + 2
+	want := fmt.Sprintf("'%s'!$%d:$%d", w.sheet, heading, heading)
+	names := w.file.GetDefinedName()
+	if !slices.ContainsFunc(names, func(n excelize.DefinedName) bool {
+		return n.Name == "_xlnm.Print_Titles" && n.Scope == w.sheet && n.RefersTo == want
+	}) {
+		t.Errorf("defined names %+v, want _xlnm.Print_Titles of %s refers to %s", names, w.sheet, want)
+	}
+}
+
+func deref[T any](p *T) any {
+	if p == nil {
+		return nil
+	}
+	return *p
 }

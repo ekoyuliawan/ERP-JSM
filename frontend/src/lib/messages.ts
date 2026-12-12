@@ -37,6 +37,8 @@ export const messages = {
     print: 'Cetak',
     printNpwp: (npwp: string) => `NPWP ${npwp}`,
     printAsOf: (date: string) => `Per ${date}`,
+    // Under the title, as Indonesian financial statements name their currency.
+    printCurrency: (code: string) => `(Dinyatakan dalam ${code === 'IDR' ? 'Rupiah' : code})`,
     printCostCenter: (code: string, name: string) => `Pusat Biaya ${code} ${name}`,
     printedBy: (at: string, email: string) => `Dicetak ${at} oleh ${email}`,
     // CSS content of the margin box under each printed page.

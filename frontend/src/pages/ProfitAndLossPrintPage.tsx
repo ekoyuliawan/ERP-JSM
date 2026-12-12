@@ -42,6 +42,7 @@ function ProfitAndLossPrint() {
       title={text.profitAndLossTitle}
       period={formatLongRange(range)}
       costCenter={data?.cost_center}
+      currencyCode={data?.currency.code}
       orientation="portrait"
     >
       {!rangeValid && <Alert type="warning" showIcon title={text.invalidRange} />}

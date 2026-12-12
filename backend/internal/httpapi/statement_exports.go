@@ -105,7 +105,7 @@ func newStatementSheet(sheetName string, header reportHeader, periods []string) 
 	for _, p := range periods {
 		columns = append(columns, column{p, 24})
 	}
-	sheet, err := newReportSheet(sheetName, header, columns)
+	sheet, err := newReportSheet(sheetName, header, columns, portrait)
 	if err != nil {
 		return nil, err
 	}

@@ -246,6 +246,7 @@ describe('Neraca Saldo tercetak', () => {
       `NPWP ${company.npwp}`,
       'Neraca Saldo',
       '1 Maret 2026 s.d. 31 Maret 2026',
+      '(Dinyatakan dalam Rupiah)',
       'Dicetak 12 Desember 2026 09:05 oleh pembaca@jsm.co.id',
     ]);
     expect(cells('1101', 'Kas')).toEqual([
