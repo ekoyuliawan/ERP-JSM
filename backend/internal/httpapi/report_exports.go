@@ -64,7 +64,7 @@ func (s *Server) ExportTrialBalance(ctx context.Context, request gen.ExportTrial
 	if err := sheet.trialBalanceRow([]any{nil, "Total"}, report.Totals); err != nil {
 		return nil, err
 	}
-	file, err := sheet.finish("Neraca-Saldo", r)
+	file, err := sheet.finish(rangeFilename("Neraca-Saldo", r))
 	if err != nil {
 		return nil, err
 	}
@@ -137,7 +137,7 @@ func (s *Server) ExportGeneralLedger(ctx context.Context, request gen.ExportGene
 		if err := sheet.balanceRow("Saldo Akhir", ledger.Closing); err != nil {
 			return err
 		}
-		file, err = sheet.finish("Buku-Besar", ledger.Range)
+		file, err = sheet.finish(rangeFilename("Buku-Besar", ledger.Range))
 		return err
 	})
 	if err != nil {

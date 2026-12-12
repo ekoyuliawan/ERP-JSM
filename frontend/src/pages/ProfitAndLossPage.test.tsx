@@ -6,6 +6,7 @@ import type { Me, ProfitAndLoss, ProfitAndLossRow } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, financialReportReader, reportReader, signedInAs } from '../test/auth';
 import { renderApp } from '../test/renderApp';
+import { captureDownloads, xlsxResponse } from '../test/downloads';
 import { http, server } from '../test/server';
 
 const text = messages.reports;
@@ -232,5 +233,29 @@ describe('Laporan Laba Rugi', () => {
     expect(
       screen.queryByRole('link', { name: messages.nav.profitAndLoss }),
     ).not.toBeInTheDocument();
+  });
+
+  it('mengunduh Laporan Laba Rugi yang tampil, dengan pembanding dan Pusat Biaya, sebagai Excel', async () => {
+    const exports: Record<string, string>[] = [];
+    server.use(
+      http.get('/api/v1/reports/profit-and-loss/export', ({ request, response }) => {
+        exports.push(Object.fromEntries(new URL(request.url).searchParams.entries()));
+        return response.untyped(xlsxResponse('Laporan-Laba-Rugi_2026-01-01_2026-03-31.xlsx'));
+      }),
+    );
+    const saved = captureDownloads();
+    const { user } = await openReportAs(
+      financialReportReader,
+      `${q1}&compare=true&cost_center_id=${bpo.id}`,
+    );
+
+    await user.click(screen.getByRole('button', { name: text.exportExcel }));
+
+    await waitFor(() => {
+      expect(saved).toEqual(['Laporan-Laba-Rugi_2026-01-01_2026-03-31.xlsx']);
+    });
+    expect(exports).toEqual([
+      { date_from: '2026-01-01', date_to: '2026-03-31', cost_center_id: bpo.id, compare: 'true' },
+    ]);
   });
 });

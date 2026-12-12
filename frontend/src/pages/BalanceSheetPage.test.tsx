@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,6 +6,7 @@ import type { BalanceSheet, BalanceSheetRow, Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, financialReportReader, reportReader, signedInAs } from '../test/auth';
 import { renderApp } from '../test/renderApp';
+import { captureDownloads, xlsxResponse } from '../test/downloads';
 import { http, server } from '../test/server';
 
 const text = messages.reports;
@@ -238,5 +239,27 @@ describe('Neraca', () => {
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: messages.nav.balanceSheet })).not.toBeInTheDocument();
+  });
+
+  it('mengunduh Neraca yang tampil, dengan pembanding, sebagai Excel', async () => {
+    const exports: Record<string, string>[] = [];
+    server.use(
+      http.get('/api/v1/reports/balance-sheet/export', ({ request, response }) => {
+        exports.push(Object.fromEntries(new URL(request.url).searchParams.entries()));
+        return response.untyped(xlsxResponse('Neraca_2027-03-31.xlsx'));
+      }),
+    );
+    const saved = captureDownloads();
+    const { user } = await openBalanceSheetAs(
+      financialReportReader,
+      '/finance/balance-sheet?as_of=2027-03-31&compare=true',
+    );
+
+    await user.click(screen.getByRole('button', { name: messages.reports.exportExcel }));
+
+    await waitFor(() => {
+      expect(saved).toEqual(['Neraca_2027-03-31.xlsx']);
+    });
+    expect(exports).toEqual([{ as_of: '2027-03-31', compare: 'true' }]);
   });
 });

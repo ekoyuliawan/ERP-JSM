@@ -1,10 +1,12 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { Alert, Card, Checkbox, Form, Input, Select, theme } from 'antd';
 
+import { ExcelExportButton } from '../components/ExcelExportButton';
 import { Forbidden } from '../components/Forbidden';
 import { RequirePermission } from '../components/RequirePermission';
 import { StatementTable, UnmappedWarning } from '../components/StatementTable';
 import { useMe } from '../hooks/useAuth';
+import { exportProfitAndLoss } from '../hooks/useReportExports';
 import { useGeneralLedgerOptions, useProfitAndLoss } from '../hooks/useReports';
 import { PermissionDeniedError } from '../lib/api/errors';
 import { formatDate } from '../lib/dates';
@@ -41,10 +43,8 @@ function ProfitAndLossContent() {
   const options = useGeneralLedgerOptions();
   const range = fiscalYearToDate(search, new Date(), me.data?.fiscal_year_start_month ?? 1);
   const rangeValid = isRangeValid(range);
-  const report = useProfitAndLoss(
-    profitAndLossQuery(search, range),
-    rangeValid && me.data !== undefined,
-  );
+  const query = profitAndLossQuery(search, range);
+  const report = useProfitAndLoss(query, rangeValid && me.data !== undefined);
 
   if (report.error instanceof PermissionDeniedError) {
     return <Forbidden />;
@@ -60,6 +60,12 @@ function ProfitAndLossContent() {
     <Card
       title={
         <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.profitAndLossTitle}</h1>
+      }
+      extra={
+        <ExcelExportButton
+          download={() => exportProfitAndLoss(query)}
+          disabled={data === undefined}
+        />
       }
     >
       <Form layout="inline" style={{ marginBottom: token.marginMD, rowGap: token.marginSM }}>

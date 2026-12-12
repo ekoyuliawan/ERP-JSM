@@ -506,6 +506,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/reports/profit-and-loss/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Laporan Laba Rugi sebagai file Excel
+     * @description Parameter dan izin sama seperti Laporan Laba Rugi. Baris Akun berada satu level outline di bawah Pos-nya sehingga dapat dilipat menjadi ringkasan; kop menyebut Pusat Biaya bila difilter.
+     */
+    get: operations['exportProfitAndLoss'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/reports/balance-sheet/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Neraca sebagai file Excel
+     * @description Parameter dan izin sama seperti Neraca. Baris Akun berada satu level outline di bawah Pos-nya sehingga dapat dilipat menjadi ringkasan.
+     */
+    get: operations['exportBalanceSheet'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/reports/profit-and-loss': {
     parameters: {
       query?: never;
@@ -2391,6 +2431,61 @@ export interface operations {
       400: components['responses']['InvalidRequest'];
       401: components['responses']['Unauthenticated'];
       403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  exportProfitAndLoss: {
+    parameters: {
+      query: {
+        /** @description Tanggal awal laporan (inklusif) */
+        date_from: components['parameters']['ReportDateFrom'];
+        /** @description Tanggal akhir laporan (inklusif); tidak boleh sebelum date_from (422) */
+        date_to: components['parameters']['ReportDateTo'];
+        /** @description Hanya baris Entri Jurnal ber-Pusat Biaya ini */
+        cost_center_id?: string;
+        /** @description Tambahkan kolom pembanding untuk rentang yang sama satu tahun sebelumnya */
+        compare?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ReportExport'];
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  exportBalanceSheet: {
+    parameters: {
+      query: {
+        /** @description Tanggal posisi Neraca; harus berada di sebuah Tahun Fiskal */
+        as_of: string;
+        /** @description Tambahkan kolom pembanding per hari terakhir Tahun Fiskal sebelumnya */
+        compare?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ReportExport'];
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      /** @description `ACCOUNT_MAPPING_MISSING`: Akun Laba Ditahan (`RETAINED_EARNINGS`) belum dipetakan */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
       422: components['responses']['ValidationFailed'];
     };
   };
