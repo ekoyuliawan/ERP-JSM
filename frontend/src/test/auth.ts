@@ -4,6 +4,7 @@ import { http } from './server';
 export const admin: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e1f',
   email: 'admin@jsm.co.id',
+  fiscal_year_start_month: 1,
   permissions: [
     'company_settings.read',
     'company_settings.update',
@@ -24,66 +25,77 @@ export const admin: Me = {
     'journal_entry.read',
     'account_mapping.read',
     'account_mapping.update',
+    'financial_report.read',
   ],
 };
 
 export const accountMappingReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e29',
   email: 'auditor.mapping@jsm.co.id',
+  fiscal_year_start_month: 1,
   permissions: ['account_mapping.read'],
 };
 
 export const reportReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e28',
   email: 'pembaca@jsm.co.id',
+  fiscal_year_start_month: 1,
   permissions: ['journal_entry.read'],
 };
 
 export const settingsReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e20',
   email: 'keuangan@jsm.co.id',
+  fiscal_year_start_month: 1,
   permissions: ['company_settings.read'],
 };
 
 export const accountReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e22',
   email: 'auditor@jsm.co.id',
+  fiscal_year_start_month: 1,
   permissions: ['account.read'],
 };
 
 export const costCenterReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e23',
   email: 'controller@jsm.co.id',
+  fiscal_year_start_month: 1,
   permissions: ['cost_center.read'],
 };
 
 export const fiscalPeriodReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e24',
   email: 'auditor.pajak@jsm.co.id',
+  fiscal_year_start_month: 1,
   permissions: ['fiscal_period.read'],
 };
 
 export const manualJournalReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e25',
   email: 'reviewer@jsm.co.id',
+  fiscal_year_start_month: 1,
   permissions: ['manual_journal.read'],
 };
 
 export const manualJournalSubmitter: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e26',
   email: 'akuntan@jsm.co.id',
+  fiscal_year_start_month: 1,
   permissions: ['manual_journal.read', 'manual_journal.create', 'manual_journal.submit'],
 };
 
 export const manualJournalReviewer: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e27',
   email: 'pemeriksa@jsm.co.id',
+  fiscal_year_start_month: 1,
   permissions: ['manual_journal.read', 'manual_journal.post'],
 };
 
 export const warehouseStaff: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e21',
   email: 'gudang@jsm.co.id',
+  fiscal_year_start_month: 1,
   permissions: [],
 };
 
@@ -107,3 +119,10 @@ export const signedOut = http.get('/api/v1/me', ({ response }) =>
 export const healthy = http.get('/healthz', ({ response }) =>
   response(200).json({ status: 'ok', database: 'ok' }),
 );
+
+export const financialReportReader: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e30',
+  email: 'direktur@jsm.co.id',
+  fiscal_year_start_month: 1,
+  permissions: ['financial_report.read'],
+};

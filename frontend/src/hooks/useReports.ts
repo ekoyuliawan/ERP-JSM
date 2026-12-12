@@ -4,10 +4,15 @@ import {
   api,
   type GeneralLedger,
   type GeneralLedgerOptions,
+  type ProfitAndLoss,
   type TrialBalance,
 } from '../lib/api/client';
 import { failureOf } from '../lib/api/errors';
-import type { GeneralLedgerQuery, TrialBalanceQuery } from '../lib/reportSearch';
+import type {
+  GeneralLedgerQuery,
+  ProfitAndLossQuery,
+  TrialBalanceQuery,
+} from '../lib/reportSearch';
 
 // Reports read the ledger, which posting changes, so they sit apart from other caches.
 const reportsQueryKey = ['reports'] as const;
@@ -64,6 +69,26 @@ export function useTrialBalance(query: TrialBalanceQuery, enabled: boolean) {
   return useQuery({
     queryKey: [...reportsQueryKey, 'trial-balance', query],
     queryFn: () => fetchTrialBalance(query),
+    enabled,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
+async function fetchProfitAndLoss(query: ProfitAndLossQuery): Promise<ProfitAndLoss> {
+  const { data, error, response } = await api.GET('/api/v1/reports/profit-and-loss', {
+    params: { query },
+  });
+  if (data !== undefined) {
+    return data;
+  }
+  throw failureOf(response, error, 'Laporan Laba Rugi');
+}
+
+export function useProfitAndLoss(query: ProfitAndLossQuery, enabled: boolean) {
+  return useQuery({
+    queryKey: [...reportsQueryKey, 'profit-and-loss', query],
+    queryFn: () => fetchProfitAndLoss(query),
     enabled,
     placeholderData: keepPreviousData,
     retry: false,

@@ -16,6 +16,8 @@ import { loginSearchSchema } from './lib/redirect';
 import {
   generalLedgerSearchDefaults,
   generalLedgerSearchSchema,
+  profitAndLossSearchDefaults,
+  profitAndLossSearchSchema,
   trialBalanceSearchDefaults,
   trialBalanceSearchSchema,
 } from './lib/reportSearch';
@@ -30,6 +32,7 @@ import { LoginPage } from './pages/LoginPage';
 import { EditManualJournalPage, NewManualJournalPage } from './pages/ManualJournalFormPage';
 import { ManualJournalPage } from './pages/ManualJournalPage';
 import { ManualJournalsPage } from './pages/ManualJournalsPage';
+import { ProfitAndLossPage } from './pages/ProfitAndLossPage';
 import { TrialBalancePage } from './pages/TrialBalancePage';
 
 export interface RouterContext {
@@ -131,6 +134,14 @@ const generalLedgerRoute = createRoute({
   component: GeneralLedgerPage,
 });
 
+const profitAndLossRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/finance/profit-and-loss',
+  validateSearch: profitAndLossSearchSchema,
+  search: { middlewares: [stripSearchParams(profitAndLossSearchDefaults)] },
+  component: ProfitAndLossPage,
+});
+
 const trialBalanceRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/finance/trial-balance',
@@ -154,6 +165,7 @@ const routeTree = rootRoute.addChildren([
     generalLedgerRoute,
     trialBalanceRoute,
     accountMappingsRoute,
+    profitAndLossRoute,
   ]),
 ]);
 

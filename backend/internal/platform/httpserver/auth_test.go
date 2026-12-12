@@ -94,6 +94,8 @@ type loginRequest struct {
 type me struct {
 	ID    string `json:"id"`
 	Email string `json:"email"`
+	// FiscalYearStartMonth lets reports start their default range at the Fiscal Year.
+	FiscalYearStartMonth int `json:"fiscal_year_start_month"`
 }
 
 func provisionedInstance(t *testing.T) *pgxpool.Pool {
@@ -153,6 +155,9 @@ func TestProvisionedAdminCanLoginAndSeeTheirIdentity(t *testing.T) {
 	}
 	if current != loggedIn {
 		t.Fatalf("/me = %+v, want %+v", current, loggedIn)
+	}
+	if current.FiscalYearStartMonth != 1 {
+		t.Errorf("/me fiscal_year_start_month = %d, want 1, the default of a new Instance", current.FiscalYearStartMonth)
 	}
 }
 

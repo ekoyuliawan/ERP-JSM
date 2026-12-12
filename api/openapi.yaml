@@ -814,8 +814,8 @@ paths:
   /api/v1/reports/general-ledger/options:
     get:
       operationId: getGeneralLedgerOptions
-      summary: Pilihan filter Buku Besar
-      x-required-permission: journal_entry.read
+      summary: Pilihan filter Buku Besar dan laporan keuangan (Akun leaf dan Pusat Biaya)
+      x-required-permission: [journal_entry.read, financial_report.read]
       responses:
         "200":
           description: Akun dan Pusat Biaya yang dapat dipilih
@@ -890,6 +890,49 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TrialBalance"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/reports/profit-and-loss:
+    get:
+      operationId: getProfitAndLoss
+      summary: Laporan Laba Rugi berdasarkan fungsi untuk rentang tanggal
+      description: >
+        Baris berurutan: Pos Laporan Laba Rugi beserta Akun Detail-nya, baris "belum
+        dipetakan" per tipe, dan empat subtotal (Laba (Rugi) Bruto, Usaha, Sebelum Pajak,
+        Bersih). Pendapatan positif bila bersaldo Kredit, Beban positif bila bersaldo Debit,
+        subtotal positif bila laba. Rentang boleh melewati batas Tahun Fiskal. Pos dan Akun
+        yang nol di semua kolom tidak dikirim; subtotal selalu dikirim.
+      x-required-permission: financial_report.read
+      parameters:
+        - $ref: "#/components/parameters/ReportDateFrom"
+        - $ref: "#/components/parameters/ReportDateTo"
+        - name: cost_center_id
+          in: query
+          description: Hanya baris Entri Jurnal ber-Pusat Biaya ini
+          schema:
+            type: string
+            format: uuid
+        - name: compare
+          in: query
+          description: >
+            Tambahkan kolom pembanding untuk rentang yang sama satu tahun sebelumnya
+            (29 Februari menjadi 28 Februari)
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: Laporan Laba Rugi rentang itu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfitAndLoss"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "401":
@@ -975,6 +1018,7 @@ components:
         - journal_entry.read
         - account_mapping.read
         - account_mapping.update
+        - financial_report.read
       x-enum-varnames:
         - PermissionCompanySettingsRead
         - PermissionCompanySettingsUpdate
@@ -995,6 +1039,7 @@ components:
         - PermissionJournalEntryRead
         - PermissionAccountMappingRead
         - PermissionAccountMappingUpdate
+        - PermissionFinancialReportRead
     AccountType:
       description: >
         Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
@@ -1555,7 +1600,7 @@ components:
     Me:
       type: object
       additionalProperties: false
-      required: [id, email, permissions]
+      required: [id, email, permissions, fiscal_year_start_month]
       properties:
         id:
           type: string
@@ -1567,6 +1612,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Permission"
+        fiscal_year_start_month:
+          description: >
+            Bulan pertama Tahun Fiskal perusahaan (1-12), agar laporan dapat memulai rentang
+            bawaannya dari awal Tahun Fiskal berjalan tanpa izin Pengaturan Perusahaan
+          type: integer
+          minimum: 1
+          maximum: 12
     HealthStatus:
       type: string
       enum: [ok, unavailable]
@@ -2067,6 +2119,97 @@ components:
           description: Jumlah tiap kolom; setiap Debit sama dengan Kredit pasangannya
           allOf:
             - $ref: "#/components/schemas/TrialBalanceAmounts"
+    ReportRange:
+      type: object
+      additionalProperties: false
+      required: [date_from, date_to]
+      properties:
+        date_from:
+          type: string
+          format: date
+        date_to:
+          type: string
+          format: date
+    ProfitAndLossRowKind:
+      description: >
+        `REPORT_LINE`: satu Pos Laporan. `UNMAPPED`: Akun satu tipe yang belum punya Pos.
+        `SUBTOTAL`: laba berjalan dari semua baris di atasnya.
+      type: string
+      enum: [REPORT_LINE, UNMAPPED, SUBTOTAL]
+      x-enum-varnames: [ProfitAndLossRowKindReportLine, ProfitAndLossRowKindUnmapped, ProfitAndLossRowKindSubtotal]
+    ProfitAndLossAccount:
+      type: object
+      additionalProperties: false
+      required: [account, amount, comparative_amount]
+      properties:
+        account:
+          $ref: "#/components/schemas/AccountRef"
+        amount:
+          $ref: "#/components/schemas/Decimal4"
+        comparative_amount:
+          description: Nilai rentang pembanding; null bila tanpa pembanding
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+    ProfitAndLossRow:
+      type: object
+      additionalProperties: false
+      required: [kind, code, label, amount, comparative_amount, accounts]
+      properties:
+        kind:
+          $ref: "#/components/schemas/ProfitAndLossRowKind"
+        code:
+          description: >
+            Kode Pos Laporan untuk `REPORT_LINE`; `UNMAPPED_REVENUE`/`UNMAPPED_EXPENSE`;
+            `GROSS_PROFIT`, `OPERATING_PROFIT`, `PROFIT_BEFORE_TAX`, atau `NET_PROFIT`
+          type: string
+        label:
+          type: string
+        amount:
+          $ref: "#/components/schemas/Decimal4"
+        comparative_amount:
+          description: Nilai rentang pembanding; null bila tanpa pembanding
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        accounts:
+          description: Akun Detail di dalam baris, urut kode; kosong untuk subtotal
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfitAndLossAccount"
+    ProfitAndLoss:
+      type: object
+      additionalProperties: false
+      required: [currency, date_from, date_to, comparative, cost_center, has_unmapped, rows]
+      properties:
+        currency:
+          description: Base Currency, mata uang seluruh nominal laporan
+          allOf:
+            - $ref: "#/components/schemas/Currency"
+        date_from:
+          type: string
+          format: date
+        date_to:
+          type: string
+          format: date
+        comparative:
+          description: Rentang pembanding; null bila tanpa pembanding
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/ReportRange"
+        cost_center:
+          description: Pusat Biaya yang disaring; null bila semua
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/CostCenterRef"
+        has_unmapped:
+          description: Ada baris `UNMAPPED`, yaitu nilai Akun yang belum punya Pos Laporan
+          type: boolean
+        rows:
+          description: Baris dalam urutan tampilan Laporan Laba Rugi berdasarkan fungsi
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfitAndLossRow"
     Decimal4:
       description: >
         Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah

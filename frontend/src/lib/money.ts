@@ -68,3 +68,9 @@ export function parseAmount(text: string): string | null {
   const decimals = fraction.replace(/0+$/, '');
   return decimals === '' ? digits : `${digits}.${decimals}`;
 }
+
+/** formatAmount, with a negative amount in parentheses as financial statements show it. */
+export function formatStatementAmount(amount: string, minorUnit: number): string {
+  const formatted = formatAmount(amount, minorUnit);
+  return formatted.startsWith('-') ? `(${formatted.slice(1)})` : formatted;
+}

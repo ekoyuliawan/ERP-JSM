@@ -71,3 +71,27 @@ FROM (
 JOIN fin_accounts a ON a.id = totals.account_id
 WHERE totals.opening <> 0 OR totals.debit <> 0 OR totals.credit <> 0
 ORDER BY lower(a.code);
+
+-- name: ProfitAndLossTotals :many
+-- Per Revenue or Expense Account: its signed sum (Debit positive) in the range and in the
+-- comparative range, which is NULL when there is none. Accounts that moved in neither are
+-- left out.
+SELECT a.id, a.code, a.name, a.account_type, a.report_line, totals.current::text AS current,
+       totals.comparative::text AS comparative
+FROM (
+    SELECT l.account_id,
+           coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
+                        FILTER (WHERE e.entry_date BETWEEN @date_from AND @date_to), 0) AS current,
+           coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
+                        FILTER (WHERE e.entry_date BETWEEN sqlc.narg(compare_from) AND sqlc.narg(compare_to)), 0) AS comparative
+    FROM fin_journal_entry_lines l
+    JOIN fin_journal_entries e ON e.id = l.journal_entry_id
+    WHERE (e.entry_date BETWEEN @date_from AND @date_to
+           OR e.entry_date BETWEEN sqlc.narg(compare_from) AND sqlc.narg(compare_to))
+      AND (sqlc.narg(cost_center_id)::uuid IS NULL OR l.cost_center_id = sqlc.narg(cost_center_id))
+    GROUP BY l.account_id
+) totals
+JOIN fin_accounts a ON a.id = totals.account_id
+WHERE a.account_type IN ('REVENUE', 'EXPENSE')
+  AND (totals.current <> 0 OR totals.comparative <> 0)
+ORDER BY lower(a.code);

@@ -18,6 +18,8 @@ export const messages = {
     health: 'Status Sistem',
     companySettings: 'Pengaturan Perusahaan',
     finance: 'Keuangan',
+    reports: 'Laporan',
+    profitAndLoss: 'Laporan Laba Rugi',
     chartOfAccounts: 'Bagan Akun',
     costCenters: 'Pusat Biaya',
     fiscalYears: 'Tahun Fiskal',
@@ -29,6 +31,11 @@ export const messages = {
   reports: {
     generalLedgerTitle: 'Buku Besar',
     trialBalanceTitle: 'Neraca Saldo',
+    profitAndLossTitle: 'Laporan Laba Rugi',
+    compareLabel: 'Bandingkan dengan tahun lalu',
+    unmappedWarning:
+      'Sebagian Akun Pendapatan atau Beban belum dipetakan ke Pos Laporan, sehingga nilainya tampil di baris "belum dipetakan".',
+    unmappedLink: 'Petakan di Bagan Akun',
     accountLabel: 'Akun',
     costCenterLabel: 'Pusat Biaya',
     allCostCenters: 'Semua Pusat Biaya',

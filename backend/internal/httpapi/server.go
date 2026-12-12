@@ -86,8 +86,12 @@ func (s *Server) Login(ctx context.Context, request gen.LoginRequestObject) (gen
 	if err != nil {
 		return nil, err
 	}
+	me, err := s.me(ctx, result.User)
+	if err != nil {
+		return nil, err
+	}
 	return gen.Login200JSONResponse{
-		Body:    toMe(result.User),
+		Body:    me,
 		Headers: gen.Login200ResponseHeaders{SetCookie: s.sessionCookie(string(result.Token), result.ExpiresAt, 0)},
 	}, nil
 }
@@ -110,7 +114,11 @@ func (s *Server) GetMe(ctx context.Context, _ gen.GetMeRequestObject) (gen.GetMe
 	if err != nil {
 		return nil, err
 	}
-	return gen.GetMe200JSONResponse(toMe(user)), nil
+	me, err := s.me(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetMe200JSONResponse(me), nil
 }
 
 // sessionCookie is HttpOnly so scripts cannot read the token and SameSite=Strict so other
@@ -184,10 +192,18 @@ func toUserRef(u core.UserRef) *gen.UserRef {
 	return &gen.UserRef{Id: u.ID, Email: u.Email}
 }
 
-func toMe(user core.User) gen.Me {
+// me is the signed-in User, with the company facts every page may need.
+func (s *Server) me(ctx context.Context, user core.User) (gen.Me, error) {
 	permissions := make([]gen.Permission, 0, len(user.Permissions))
 	for _, p := range user.Permissions {
 		permissions = append(permissions, gen.Permission(p))
 	}
-	return gen.Me{Id: user.ID, Email: user.Email, Permissions: permissions}
+	settings, err := s.core.CompanySettings(ctx)
+	if err != nil {
+		return gen.Me{}, fmt.Errorf("read company settings: %w", err)
+	}
+	return gen.Me{
+		Id: user.ID, Email: user.Email, Permissions: permissions,
+		FiscalYearStartMonth: int(settings.FiscalYearStartMonth),
+	}, nil
 }

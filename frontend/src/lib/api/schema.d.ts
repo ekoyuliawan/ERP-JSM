@@ -416,7 +416,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Pilihan filter Buku Besar */
+    /** Pilihan filter Buku Besar dan laporan keuangan (Akun leaf dan Pusat Biaya) */
     get: operations['getGeneralLedgerOptions'];
     put?: never;
     post?: never;
@@ -466,6 +466,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/reports/profit-and-loss': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Laporan Laba Rugi berdasarkan fungsi untuk rentang tanggal
+     * @description Baris berurutan: Pos Laporan Laba Rugi beserta Akun Detail-nya, baris "belum dipetakan" per tipe, dan empat subtotal (Laba (Rugi) Bruto, Usaha, Sebelum Pajak, Bersih). Pendapatan positif bila bersaldo Kredit, Beban positif bila bersaldo Debit, subtotal positif bila laba. Rentang boleh melewati batas Tahun Fiskal. Pos dan Akun yang nol di semua kolom tidak dikirim; subtotal selalu dikirim.
+     */
+    get: operations['getProfitAndLoss'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -493,7 +513,8 @@ export interface components {
       | 'manual_journal.void'
       | 'journal_entry.read'
       | 'account_mapping.read'
-      | 'account_mapping.update';
+      | 'account_mapping.update'
+      | 'financial_report.read';
     /**
      * @description Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
      * @enum {string}
@@ -819,6 +840,8 @@ export interface components {
       email: string;
       /** @description Permission efektif, gabungan seluruh Role milik User */
       permissions: components['schemas']['Permission'][];
+      /** @description Bulan pertama Tahun Fiskal perusahaan (1-12), agar laporan dapat memulai rentang bawaannya dari awal Tahun Fiskal berjalan tanpa izin Pengaturan Perusahaan */
+      fiscal_year_start_month: number;
     };
     /** @enum {string} */
     HealthStatus: 'ok' | 'unavailable';
@@ -1072,6 +1095,50 @@ export interface components {
       rows: components['schemas']['TrialBalanceRow'][];
       /** @description Jumlah tiap kolom; setiap Debit sama dengan Kredit pasangannya */
       totals: components['schemas']['TrialBalanceAmounts'];
+    };
+    ReportRange: {
+      /** Format: date */
+      date_from: string;
+      /** Format: date */
+      date_to: string;
+    };
+    /**
+     * @description `REPORT_LINE`: satu Pos Laporan. `UNMAPPED`: Akun satu tipe yang belum punya Pos. `SUBTOTAL`: laba berjalan dari semua baris di atasnya.
+     * @enum {string}
+     */
+    ProfitAndLossRowKind: 'REPORT_LINE' | 'UNMAPPED' | 'SUBTOTAL';
+    ProfitAndLossAccount: {
+      account: components['schemas']['AccountRef'];
+      amount: components['schemas']['Decimal4'];
+      /** @description Nilai rentang pembanding; null bila tanpa pembanding */
+      comparative_amount: components['schemas']['Decimal4'] | null;
+    };
+    ProfitAndLossRow: {
+      kind: components['schemas']['ProfitAndLossRowKind'];
+      /** @description Kode Pos Laporan untuk `REPORT_LINE`; `UNMAPPED_REVENUE`/`UNMAPPED_EXPENSE`; `GROSS_PROFIT`, `OPERATING_PROFIT`, `PROFIT_BEFORE_TAX`, atau `NET_PROFIT` */
+      code: string;
+      label: string;
+      amount: components['schemas']['Decimal4'];
+      /** @description Nilai rentang pembanding; null bila tanpa pembanding */
+      comparative_amount: components['schemas']['Decimal4'] | null;
+      /** @description Akun Detail di dalam baris, urut kode; kosong untuk subtotal */
+      accounts: components['schemas']['ProfitAndLossAccount'][];
+    };
+    ProfitAndLoss: {
+      /** @description Base Currency, mata uang seluruh nominal laporan */
+      currency: components['schemas']['Currency'];
+      /** Format: date */
+      date_from: string;
+      /** Format: date */
+      date_to: string;
+      /** @description Rentang pembanding; null bila tanpa pembanding */
+      comparative: components['schemas']['ReportRange'] | null;
+      /** @description Pusat Biaya yang disaring; null bila semua */
+      cost_center: components['schemas']['CostCenterRef'] | null;
+      /** @description Ada baris `UNMAPPED`, yaitu nilai Akun yang belum punya Pos Laporan */
+      has_unmapped: boolean;
+      /** @description Baris dalam urutan tampilan Laporan Laba Rugi berdasarkan fungsi */
+      rows: components['schemas']['ProfitAndLossRow'][];
     };
     /**
      * @description Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
@@ -2162,6 +2229,39 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['TrialBalance'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getProfitAndLoss: {
+    parameters: {
+      query: {
+        /** @description Tanggal awal laporan (inklusif) */
+        date_from: components['parameters']['ReportDateFrom'];
+        /** @description Tanggal akhir laporan (inklusif); tidak boleh sebelum date_from (422) */
+        date_to: components['parameters']['ReportDateTo'];
+        /** @description Hanya baris Entri Jurnal ber-Pusat Biaya ini */
+        cost_center_id?: string;
+        /** @description Tambahkan kolom pembanding untuk rentang yang sama satu tahun sebelumnya (29 Februari menjadi 28 Februari) */
+        compare?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Laporan Laba Rugi rentang itu */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProfitAndLoss'];
         };
       };
       400: components['responses']['InvalidRequest'];

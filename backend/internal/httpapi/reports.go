@@ -4,6 +4,7 @@ import (
 	"context"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
+	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
@@ -114,4 +115,54 @@ func toBalance(b finance.Balance) gen.Balance {
 		balance.Side = &side
 	}
 	return balance
+}
+
+func (s *Server) GetProfitAndLoss(ctx context.Context, request gen.GetProfitAndLossRequestObject) (gen.GetProfitAndLossResponseObject, error) {
+	params := request.Params
+	report, err := s.finance.ProfitAndLoss(ctx, finance.ProfitAndLossFilter{
+		Range:        finance.ReportRange{From: params.DateFrom.Time, To: params.DateTo.Time},
+		CostCenterID: params.CostCenterId,
+		Compare:      params.Compare != nil && *params.Compare,
+	})
+	if err != nil {
+		return nil, err
+	}
+	// The comparative figure is reported only when there is a comparative range.
+	comparative := func(a finance.ReportAmounts) *decimal.Decimal {
+		if report.Comparative == nil {
+			return nil
+		}
+		return &a.Comparative
+	}
+	rows := make([]gen.ProfitAndLossRow, 0, len(report.Rows))
+	for _, r := range report.Rows {
+		accounts := make([]gen.ProfitAndLossAccount, 0, len(r.Accounts))
+		for _, a := range r.Accounts {
+			accounts = append(accounts, gen.ProfitAndLossAccount{
+				Account: toAccountRef(a.Account), Amount: a.Amount, ComparativeAmount: comparative(a.ReportAmounts),
+			})
+		}
+		rows = append(rows, gen.ProfitAndLossRow{
+			Kind: gen.ProfitAndLossRowKind(r.Kind), Code: r.Code, Label: r.Label,
+			Amount: r.Amount, ComparativeAmount: comparative(r.ReportAmounts), Accounts: accounts,
+		})
+	}
+	response := gen.GetProfitAndLoss200JSONResponse{
+		Currency:    toCurrency(report.Currency),
+		DateFrom:    openapi_types.Date{Time: report.Range.From},
+		DateTo:      openapi_types.Date{Time: report.Range.To},
+		HasUnmapped: report.HasUnmapped,
+		Rows:        rows,
+	}
+	if report.Comparative != nil {
+		response.Comparative = &gen.ReportRange{
+			DateFrom: openapi_types.Date{Time: report.Comparative.From},
+			DateTo:   openapi_types.Date{Time: report.Comparative.To},
+		}
+	}
+	if report.CostCenter != nil {
+		ref := toCostCenterRef(*report.CostCenter)
+		response.CostCenter = &ref
+	}
+	return response, nil
 }

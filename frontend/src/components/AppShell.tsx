@@ -6,6 +6,7 @@ import {
   ClusterOutlined,
   DashboardOutlined,
   FileSearchOutlined,
+  LineChartOutlined,
   LinkOutlined,
   LogoutOutlined,
   SettingOutlined,
@@ -80,20 +81,6 @@ function navigationItems(me: Me): MenuItems {
       label: <Link to="/finance/manual-journals">{messages.nav.manualJournals}</Link>,
     });
   }
-  if (can(me, 'journal_entry.read')) {
-    finance.push(
-      {
-        key: '/finance/general-ledger',
-        icon: <FileSearchOutlined aria-hidden />,
-        label: <Link to="/finance/general-ledger">{messages.nav.generalLedger}</Link>,
-      },
-      {
-        key: '/finance/trial-balance',
-        icon: <CalculatorOutlined aria-hidden />,
-        label: <Link to="/finance/trial-balance">{messages.nav.trialBalance}</Link>,
-      },
-    );
-  }
   if (can(me, 'account_mapping.read')) {
     finance.push({
       key: '/finance/account-mappings',
@@ -104,6 +91,31 @@ function navigationItems(me: Me): MenuItems {
   // A group with no entry the User may open is left out altogether.
   if (finance.length > 0) {
     items.push({ type: 'group', key: 'finance', label: messages.nav.finance, children: finance });
+  }
+  const reports: MenuItems = [];
+  if (can(me, 'financial_report.read')) {
+    reports.push({
+      key: '/finance/profit-and-loss',
+      icon: <LineChartOutlined aria-hidden />,
+      label: <Link to="/finance/profit-and-loss">{messages.nav.profitAndLoss}</Link>,
+    });
+  }
+  if (can(me, 'journal_entry.read')) {
+    reports.push(
+      {
+        key: '/finance/trial-balance',
+        icon: <CalculatorOutlined aria-hidden />,
+        label: <Link to="/finance/trial-balance">{messages.nav.trialBalance}</Link>,
+      },
+      {
+        key: '/finance/general-ledger',
+        icon: <FileSearchOutlined aria-hidden />,
+        label: <Link to="/finance/general-ledger">{messages.nav.generalLedger}</Link>,
+      },
+    );
+  }
+  if (reports.length > 0) {
+    items.push({ type: 'group', key: 'reports', label: messages.nav.reports, children: reports });
   }
   return items;
 }
