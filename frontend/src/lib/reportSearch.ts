@@ -130,3 +130,28 @@ export function profitAndLossQuery(
   }
   return query;
 }
+
+export const balanceSheetSearchSchema = z.object({
+  as_of: dateBound,
+  compare: z.boolean().default(false).catch(false),
+});
+
+export type BalanceSheetSearch = z.infer<typeof balanceSheetSearchSchema>;
+
+export const balanceSheetSearchDefaults: BalanceSheetSearch = { as_of: '', compare: false };
+
+export type BalanceSheetQuery = operations['getBalanceSheet']['parameters']['query'];
+
+/** The Neraca's date is the one in the URL, or else today in the User's own calendar. */
+export function balanceSheetQuery(search: BalanceSheetSearch, today: Date): BalanceSheetQuery {
+  const query: BalanceSheetQuery = {
+    as_of:
+      search.as_of === ''
+        ? isoDate(today.getFullYear(), today.getMonth() + 1, today.getDate())
+        : search.as_of,
+  };
+  if (search.compare) {
+    query.compare = true;
+  }
+  return query;
+}

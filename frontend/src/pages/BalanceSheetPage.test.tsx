@@ -1,0 +1,242 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import type { BalanceSheet, BalanceSheetRow, Me } from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { admin, financialReportReader, reportReader, signedInAs } from '../test/auth';
+import { renderApp } from '../test/renderApp';
+import { http, server } from '../test/server';
+
+const text = messages.reports;
+
+function account(code: string, name: string) {
+  return { id: `0190f1d2-0000-7000-8000-0000000b${code}`, code, name };
+}
+
+const cash = account('1101', 'Kas');
+const loan = account('2501', 'Pinjaman Bank');
+const retained = account('3201', 'Laba Ditahan');
+
+function row(
+  kind: BalanceSheetRow['kind'],
+  code: string,
+  label: string,
+  amount: string | null,
+  comparative: string | null,
+  accounts: BalanceSheetRow['accounts'] = [],
+): BalanceSheetRow {
+  return { kind, code, label, amount, comparative_amount: comparative, accounts };
+}
+
+// March 2027 against the end of 2026, worked out by hand: a loss so far this year.
+const march: BalanceSheet = {
+  currency: { code: 'IDR', minor_unit: 2 },
+  as_of: '2027-03-31',
+  fiscal_year_start: '2027-01-01',
+  comparative_as_of: '2026-12-31',
+  has_unmapped: false,
+  rows: [
+    row('HEADING', 'CURRENT_ASSET', 'Aset Lancar', null, null),
+    row('REPORT_LINE', 'CASH_AND_CASH_EQUIVALENTS', 'Kas dan setara kas', '78000000', '80000000', [
+      { account: cash, amount: '78000000', comparative_amount: '80000000' },
+    ]),
+    row('SUBTOTAL', 'TOTAL_CURRENT_ASSETS', 'Jumlah Aset Lancar', '78000000', '80000000'),
+    row('TOTAL', 'TOTAL_ASSETS', 'Total Aset', '78000000', '80000000'),
+    row('HEADING', 'NON_CURRENT_LIABILITY', 'Liabilitas Jangka Panjang', null, null),
+    row('REPORT_LINE', 'LONG_TERM_LOANS', 'Pinjaman jangka panjang', '30000000', '30000000', [
+      { account: loan, amount: '30000000', comparative_amount: '30000000' },
+    ]),
+    row(
+      'SUBTOTAL',
+      'TOTAL_NON_CURRENT_LIABILITIES',
+      'Jumlah Liabilitas Jangka Panjang',
+      '30000000',
+      '30000000',
+    ),
+    row('HEADING', 'EQUITY', 'Ekuitas', null, null),
+    row('REPORT_LINE', 'RETAINED_EARNINGS', 'Saldo laba', '50000000', '45000000', [
+      { account: retained, amount: '50000000', comparative_amount: '45000000' },
+    ]),
+    row(
+      'CURRENT_YEAR_PROFIT',
+      'CURRENT_YEAR_PROFIT',
+      'Laba Tahun Berjalan',
+      '-2000000.5',
+      '5000000',
+    ),
+    row('SUBTOTAL', 'TOTAL_EQUITY', 'Jumlah Ekuitas', '47999999.5', '50000000'),
+    row(
+      'TOTAL',
+      'TOTAL_LIABILITIES_AND_EQUITY',
+      'Total Liabilitas dan Ekuitas',
+      '77999999.5',
+      '80000000',
+    ),
+  ],
+};
+
+function serveBalanceSheet(report: BalanceSheet) {
+  const queries: Record<string, string>[] = [];
+  const handler = http.get('/api/v1/reports/balance-sheet', ({ request, response }) => {
+    queries.push(Object.fromEntries(new URL(request.url).searchParams.entries()));
+    return response(200).json(report);
+  });
+  return { handler, queries };
+}
+
+/** The text of each cell in the row whose first cell reads label. */
+function cells(label: string): string[] {
+  const tr = screen.getByText(label).closest('tr');
+  if (tr === null) {
+    throw new Error(`no row for ${label}`);
+  }
+  return within(tr)
+    .getAllByRole('cell')
+    .map((cell) => cell.textContent);
+}
+
+async function openBalanceSheetAs(me: Me, path: string, report = march) {
+  const served = serveBalanceSheet(report);
+  server.use(signedInAs(me), served.handler);
+  const user = userEvent.setup();
+  renderApp(path);
+  await screen.findByText('Total Liabilitas dan Ekuitas');
+  return { user, queries: served.queries };
+}
+
+const ledgerAndReportReader: Me = {
+  ...reportReader,
+  permissions: [...reportReader.permissions, 'financial_report.read'],
+};
+
+describe('Neraca', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('menyusun kelompok, Laba Tahun Berjalan, dan total dengan pembanding akhir tahun lalu', async () => {
+    const { queries } = await openBalanceSheetAs(
+      financialReportReader,
+      '/finance/balance-sheet?as_of=2027-03-31&compare=true',
+    );
+
+    expect(queries.at(-1)).toEqual({ as_of: '2027-03-31', compare: 'true' });
+    expect(screen.getByRole('columnheader', { name: '31 Mar 2027' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: '31 Des 2026' })).toBeInTheDocument();
+    expect(cells('Aset Lancar')).toEqual(['Aset Lancar', '', '']);
+    expect(cells('Laba Tahun Berjalan')).toEqual([
+      'Laba Tahun Berjalan',
+      '(2.000.000,50)',
+      '5.000.000,00',
+    ]);
+    expect(cells('Total Aset')).toEqual(['Total Aset', '78.000.000,00', '80.000.000,00']);
+  });
+
+  it('menautkan Akun ke Buku Besar dari awal Tahun Fiskal sampai tanggal Neraca', async () => {
+    const { user } = await openBalanceSheetAs(
+      ledgerAndReportReader,
+      '/finance/balance-sheet?as_of=2027-03-31',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Pinjaman jangka panjang' }));
+
+    const link = await screen.findByRole('link', { name: text.refLabel('2501', 'Pinjaman Bank') });
+    const href = new URL(link.getAttribute('href') ?? '', 'http://localhost');
+    expect(href.pathname).toBe('/finance/general-ledger');
+    expect(Object.fromEntries(href.searchParams.entries())).toEqual({
+      account_id: loan.id,
+      date_from: '2027-01-01',
+      date_to: '2027-03-31',
+    });
+  });
+
+  it('memperingatkan Akun yang belum dipetakan', async () => {
+    await openBalanceSheetAs(admin, '/finance/balance-sheet?as_of=2027-03-31', {
+      ...march,
+      has_unmapped: true,
+    });
+
+    const warning = screen.getByRole('alert');
+    expect(within(warning).getByText(text.balanceSheetUnmappedWarning)).toBeInTheDocument();
+    expect(within(warning).getByRole('link', { name: text.unmappedLink })).toHaveAttribute(
+      'href',
+      '/finance/accounts?unmapped=true',
+    );
+  });
+
+  it('menunjukkan jalan ke Pemetaan Akun bila Akun Laba Ditahan belum ditunjuk', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/reports/balance-sheet', ({ response }) =>
+        response(409).json({
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          code: 'ACCOUNT_MAPPING_MISSING',
+          detail: 'Pemetaan Akun RETAINED_EARNINGS belum ditunjuk',
+        }),
+      ),
+    );
+    renderApp('/finance/balance-sheet?as_of=2027-03-31');
+
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText(text.retainedEarningsUnmapped)).toBeInTheDocument();
+    const link = within(alert).getByRole('link', { name: text.accountMappingsLink });
+    expect(link).toHaveAttribute('href', '/finance/account-mappings');
+  });
+
+  it('menampilkan penolakan tanggal di luar Tahun Fiskal pada field tanggal', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/reports/balance-sheet', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          errors: [{ field: 'as_of', message: 'tidak berada di Tahun Fiskal mana pun' }],
+        }),
+      ),
+    );
+    renderApp('/finance/balance-sheet?as_of=2024-12-31');
+
+    expect(await screen.findByText('tidak berada di Tahun Fiskal mana pun')).toBeInTheDocument();
+    expect(screen.getByLabelText(text.asOfLabel)).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('memakai hari ini sebagai tanggal bawaan', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2027, 2, 31, 10, 0));
+    const { queries } = await openBalanceSheetAs(financialReportReader, '/finance/balance-sheet');
+
+    expect(queries.at(-1)).toEqual({ as_of: '2027-03-31' });
+  });
+
+  it('berada di grup menu Laporan setelah Laporan Laba Rugi', async () => {
+    await openBalanceSheetAs(admin, '/finance/balance-sheet?as_of=2027-03-31');
+
+    const group = screen.getByText(messages.nav.reports).closest('li');
+    if (group === null) {
+      throw new Error('no Laporan group');
+    }
+    expect(
+      within(group)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual([
+      messages.nav.profitAndLoss,
+      messages.nav.balanceSheet,
+      messages.nav.trialBalance,
+      messages.nav.generalLedger,
+    ]);
+  });
+
+  it('tidak tampil bagi User tanpa financial_report.read, dan rutenya menampilkan 403', async () => {
+    server.use(signedInAs(reportReader));
+    renderApp('/finance/balance-sheet');
+
+    expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: messages.nav.balanceSheet })).not.toBeInTheDocument();
+  });
+});

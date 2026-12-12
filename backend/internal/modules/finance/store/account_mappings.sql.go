@@ -119,6 +119,26 @@ func (q *Queries) ListMappableAccounts(ctx context.Context, arg ListMappableAcco
 	return items, nil
 }
 
+const mappedAccount = `-- name: MappedAccount :one
+SELECT a.id, a.code, a.name
+FROM fin_account_mappings m
+JOIN fin_accounts a ON a.id = m.account_id
+WHERE m.code = $1
+`
+
+type MappedAccountRow struct {
+	ID   uuid.UUID
+	Code string
+	Name string
+}
+
+func (q *Queries) MappedAccount(ctx context.Context, code string) (MappedAccountRow, error) {
+	row := q.db.QueryRow(ctx, mappedAccount, code)
+	var i MappedAccountRow
+	err := row.Scan(&i.ID, &i.Code, &i.Name)
+	return i, err
+}
+
 const mappingCodesOfAccount = `-- name: MappingCodesOfAccount :many
 SELECT code FROM fin_account_mappings WHERE account_id = $1
 `

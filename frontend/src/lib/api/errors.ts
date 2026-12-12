@@ -40,6 +40,14 @@ export class AccountMappedError extends Error {
   }
 }
 
+/** A report or close needs an Account Mapping no one has made yet. */
+export class AccountMappingMissingError extends Error {
+  constructor() {
+    super('Pemetaan Akun belum ditunjuk');
+    this.name = 'AccountMappingMissingError';
+  }
+}
+
 /** What the request named does not exist, e.g. a deleted draft. */
 export class NotFoundError extends Error {
   constructor() {
@@ -80,6 +88,8 @@ export function failureOf(
           return new FiscalPeriodHasPendingDocumentsError();
         case 'ACCOUNT_MAPPED':
           return new AccountMappedError();
+        case 'ACCOUNT_MAPPING_MISSING':
+          return new AccountMappingMissingError();
         default:
           return new VersionConflictError();
       }

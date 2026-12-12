@@ -20,6 +20,7 @@ export const messages = {
     finance: 'Keuangan',
     reports: 'Laporan',
     profitAndLoss: 'Laporan Laba Rugi',
+    balanceSheet: 'Neraca',
     chartOfAccounts: 'Bagan Akun',
     costCenters: 'Pusat Biaya',
     fiscalYears: 'Tahun Fiskal',
@@ -32,9 +33,17 @@ export const messages = {
     generalLedgerTitle: 'Buku Besar',
     trialBalanceTitle: 'Neraca Saldo',
     profitAndLossTitle: 'Laporan Laba Rugi',
+    balanceSheetTitle: 'Neraca',
+    asOfLabel: 'Per tanggal',
+    compareYearEndLabel: 'Bandingkan dengan akhir Tahun Fiskal sebelumnya',
+    retainedEarningsUnmapped:
+      'Neraca belum dapat disusun karena Akun Laba Ditahan belum ditunjuk di Pemetaan Akun.',
+    accountMappingsLink: 'Buka Pemetaan Akun',
     compareLabel: 'Bandingkan dengan tahun lalu',
     unmappedWarning:
       'Sebagian Akun Pendapatan atau Beban belum dipetakan ke Pos Laporan, sehingga nilainya tampil di baris "belum dipetakan".',
+    balanceSheetUnmappedWarning:
+      'Sebagian Akun Aset, Liabilitas, atau Ekuitas belum dipetakan ke Pos Laporan, sehingga nilainya tampil di baris "belum dipetakan".',
     unmappedLink: 'Petakan di Bagan Akun',
     accountLabel: 'Akun',
     costCenterLabel: 'Pusat Biaya',

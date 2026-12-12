@@ -136,15 +136,9 @@ func (s *Server) GetProfitAndLoss(ctx context.Context, request gen.GetProfitAndL
 	}
 	rows := make([]gen.ProfitAndLossRow, 0, len(report.Rows))
 	for _, r := range report.Rows {
-		accounts := make([]gen.ProfitAndLossAccount, 0, len(r.Accounts))
-		for _, a := range r.Accounts {
-			accounts = append(accounts, gen.ProfitAndLossAccount{
-				Account: toAccountRef(a.Account), Amount: a.Amount, ComparativeAmount: comparative(a.ReportAmounts),
-			})
-		}
 		rows = append(rows, gen.ProfitAndLossRow{
 			Kind: gen.ProfitAndLossRowKind(r.Kind), Code: r.Code, Label: r.Label,
-			Amount: r.Amount, ComparativeAmount: comparative(r.ReportAmounts), Accounts: accounts,
+			Amount: r.Amount, ComparativeAmount: comparative(r.ReportAmounts), Accounts: toReportAccounts(r.Accounts, comparative),
 		})
 	}
 	response := gen.GetProfitAndLoss200JSONResponse{
@@ -163,6 +157,57 @@ func (s *Server) GetProfitAndLoss(ctx context.Context, request gen.GetProfitAndL
 	if report.CostCenter != nil {
 		ref := toCostCenterRef(*report.CostCenter)
 		response.CostCenter = &ref
+	}
+	return response, nil
+}
+
+func toReportAccounts(accounts []finance.ReportAccount, comparative func(finance.ReportAmounts) *decimal.Decimal) []gen.ReportAccount {
+	out := make([]gen.ReportAccount, 0, len(accounts))
+	for _, a := range accounts {
+		out = append(out, gen.ReportAccount{
+			Account: toAccountRef(a.Account), Amount: a.Amount, ComparativeAmount: comparative(a.ReportAmounts),
+		})
+	}
+	return out
+}
+
+func (s *Server) GetBalanceSheet(ctx context.Context, request gen.GetBalanceSheetRequestObject) (gen.GetBalanceSheetResponseObject, error) {
+	params := request.Params
+	report, err := s.finance.BalanceSheet(ctx, finance.BalanceSheetFilter{
+		AsOf:    params.AsOf.Time,
+		Compare: params.Compare != nil && *params.Compare,
+	})
+	if err != nil {
+		return nil, err
+	}
+	// The comparative figure is reported only when there is a Fiscal Year to compare with.
+	comparative := func(a finance.ReportAmounts) *decimal.Decimal {
+		if report.ComparativeAsOf == nil {
+			return nil
+		}
+		return &a.Comparative
+	}
+	rows := make([]gen.BalanceSheetRow, 0, len(report.Rows))
+	for _, r := range report.Rows {
+		row := gen.BalanceSheetRow{
+			Kind: gen.BalanceSheetRowKind(r.Kind), Code: r.Code, Label: r.Label,
+			Accounts: toReportAccounts(r.Accounts, comparative),
+		}
+		// A heading carries no figures.
+		if r.Kind != finance.BalanceSheetHeading {
+			row.Amount, row.ComparativeAmount = &r.Amount, comparative(r.ReportAmounts)
+		}
+		rows = append(rows, row)
+	}
+	response := gen.GetBalanceSheet200JSONResponse{
+		Currency:        toCurrency(report.Currency),
+		AsOf:            openapi_types.Date{Time: report.AsOf},
+		FiscalYearStart: openapi_types.Date{Time: report.FiscalYearStart},
+		HasUnmapped:     report.HasUnmapped,
+		Rows:            rows,
+	}
+	if report.ComparativeAsOf != nil {
+		response.ComparativeAsOf = &openapi_types.Date{Time: *report.ComparativeAsOf}
 	}
 	return response, nil
 }

@@ -84,6 +84,45 @@ func (q *Queries) CountPendingManualJournalsInFiscalPeriod(ctx context.Context, 
 	return count, err
 }
 
+const fiscalYearBefore = `-- name: FiscalYearBefore :one
+SELECT start_date, end_date
+FROM fin_fiscal_years
+WHERE end_date < $1::date
+ORDER BY end_date DESC
+LIMIT 1
+`
+
+type FiscalYearBeforeRow struct {
+	StartDate time.Time
+	EndDate   time.Time
+}
+
+// The Fiscal Year that ends last before day.
+func (q *Queries) FiscalYearBefore(ctx context.Context, day time.Time) (FiscalYearBeforeRow, error) {
+	row := q.db.QueryRow(ctx, fiscalYearBefore, day)
+	var i FiscalYearBeforeRow
+	err := row.Scan(&i.StartDate, &i.EndDate)
+	return i, err
+}
+
+const fiscalYearOn = `-- name: FiscalYearOn :one
+SELECT start_date, end_date
+FROM fin_fiscal_years
+WHERE $1::date BETWEEN start_date AND end_date
+`
+
+type FiscalYearOnRow struct {
+	StartDate time.Time
+	EndDate   time.Time
+}
+
+func (q *Queries) FiscalYearOn(ctx context.Context, day time.Time) (FiscalYearOnRow, error) {
+	row := q.db.QueryRow(ctx, fiscalYearOn, day)
+	var i FiscalYearOnRow
+	err := row.Scan(&i.StartDate, &i.EndDate)
+	return i, err
+}
+
 const getFiscalPeriod = `-- name: GetFiscalPeriod :one
 SELECT id, fiscal_year_id, start_date, end_date, status, version,
        closed_at, closed_by_user_id, reopened_at, reopened_by_user_id

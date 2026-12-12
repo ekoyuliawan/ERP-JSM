@@ -95,3 +95,25 @@ JOIN fin_accounts a ON a.id = totals.account_id
 WHERE a.account_type IN ('REVENUE', 'EXPENSE')
   AND (totals.current <> 0 OR totals.comparative <> 0)
 ORDER BY lower(a.code);
+
+-- name: BalanceSheetTotals :many
+-- Per Account: its signed sum (Debit positive) before year_start and from year_start up to
+-- as_of. A Closing Entry dated in the Fiscal Year being reported is left out, so the year's
+-- profit stays visible; those of earlier years count like any other entry.
+SELECT a.id, a.code, a.name, a.account_type, a.report_line,
+       totals.before_year::text AS before_year, totals.in_year::text AS in_year
+FROM (
+    SELECT l.account_id,
+           coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
+                        FILTER (WHERE e.entry_date < @year_start), 0) AS before_year,
+           coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
+                        FILTER (WHERE e.entry_date >= @year_start), 0) AS in_year
+    FROM fin_journal_entry_lines l
+    JOIN fin_journal_entries e ON e.id = l.journal_entry_id
+    WHERE e.entry_date <= @as_of
+      AND NOT (e.source_type = @closing_source_type AND e.entry_date >= @year_start)
+    GROUP BY l.account_id
+) totals
+JOIN fin_accounts a ON a.id = totals.account_id
+WHERE totals.before_year <> 0 OR totals.in_year <> 0
+ORDER BY lower(a.code);

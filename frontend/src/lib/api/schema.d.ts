@@ -486,6 +486,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/reports/balance-sheet': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Neraca per tanggal
+     * @description Baris berurutan: kelompok Aset Lancar, Aset Tidak Lancar, Liabilitas Jangka Pendek, Liabilitas Jangka Panjang, dan Ekuitas, masing-masing judul, Pos Laporan beserta Akun Detail-nya, dan subtotal; baris "belum dipetakan" per tipe; Laba Tahun Berjalan; Total Aset; dan Total Liabilitas dan Ekuitas, yang selalu sama. Aset positif bila bersaldo Debit, Liabilitas dan Ekuitas bila bersaldo Kredit. Jurnal Penutup Tahun Fiskal `as_of` tidak dihitung; laba tahun-tahun lalu yang belum ditutup masuk ke Saldo laba pada Akun Laba Ditahan. Pos dan Akun yang nol di semua kolom tidak dikirim.
+     */
+    get: operations['getBalanceSheet'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1107,7 +1127,7 @@ export interface components {
      * @enum {string}
      */
     ProfitAndLossRowKind: 'REPORT_LINE' | 'UNMAPPED' | 'SUBTOTAL';
-    ProfitAndLossAccount: {
+    ReportAccount: {
       account: components['schemas']['AccountRef'];
       amount: components['schemas']['Decimal4'];
       /** @description Nilai rentang pembanding; null bila tanpa pembanding */
@@ -1122,7 +1142,7 @@ export interface components {
       /** @description Nilai rentang pembanding; null bila tanpa pembanding */
       comparative_amount: components['schemas']['Decimal4'] | null;
       /** @description Akun Detail di dalam baris, urut kode; kosong untuk subtotal */
-      accounts: components['schemas']['ProfitAndLossAccount'][];
+      accounts: components['schemas']['ReportAccount'][];
     };
     ProfitAndLoss: {
       /** @description Base Currency, mata uang seluruh nominal laporan */
@@ -1139,6 +1159,44 @@ export interface components {
       has_unmapped: boolean;
       /** @description Baris dalam urutan tampilan Laporan Laba Rugi berdasarkan fungsi */
       rows: components['schemas']['ProfitAndLossRow'][];
+    };
+    /**
+     * @description `HEADING`: judul kelompok, tanpa nilai. `REPORT_LINE`: satu Pos Laporan. `UNMAPPED`: Akun satu tipe yang belum punya Pos. `CURRENT_YEAR_PROFIT`: Laba Tahun Berjalan. `SUBTOTAL`: jumlah kelompok. `TOTAL`: Total Aset atau Total Liabilitas dan Ekuitas.
+     * @enum {string}
+     */
+    BalanceSheetRowKind:
+      'HEADING' | 'REPORT_LINE' | 'UNMAPPED' | 'CURRENT_YEAR_PROFIT' | 'SUBTOTAL' | 'TOTAL';
+    BalanceSheetRow: {
+      kind: components['schemas']['BalanceSheetRowKind'];
+      /** @description Kode kelompok untuk `HEADING`; kode Pos Laporan untuk `REPORT_LINE`; `UNMAPPED_ASSET`/`UNMAPPED_LIABILITY`/`UNMAPPED_EQUITY`; `CURRENT_YEAR_PROFIT`; `TOTAL_CURRENT_ASSETS` dan seterusnya untuk subtotal dan total */
+      code: string;
+      label: string;
+      /** @description Nilai per `as_of`; null untuk `HEADING` */
+      amount: components['schemas']['Decimal4'] | null;
+      /** @description Nilai pembanding; null untuk `HEADING` dan bila tanpa pembanding */
+      comparative_amount: components['schemas']['Decimal4'] | null;
+      /** @description Akun Detail di dalam baris, urut kode; kosong selain Pos dan belum dipetakan */
+      accounts: components['schemas']['ReportAccount'][];
+    };
+    BalanceSheet: {
+      /** @description Base Currency, mata uang seluruh nominal laporan */
+      currency: components['schemas']['Currency'];
+      /** Format: date */
+      as_of: string;
+      /**
+       * Format: date
+       * @description Hari pertama Tahun Fiskal `as_of`, awal rentang Buku Besar tiap Akun
+       */
+      fiscal_year_start: string;
+      /**
+       * Format: date
+       * @description Hari terakhir Tahun Fiskal sebelumnya; null bila tanpa pembanding atau tahun itu tidak ada
+       */
+      comparative_as_of: string | null;
+      /** @description Ada baris `UNMAPPED`, yaitu nilai Akun yang belum punya Pos Laporan */
+      has_unmapped: boolean;
+      /** @description Baris dalam urutan tampilan Neraca */
+      rows: components['schemas']['BalanceSheetRow'][];
     };
     /**
      * @description Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
@@ -1173,7 +1231,8 @@ export interface components {
       | 'CURRENCY_NOT_SUPPORTED'
       | 'JOURNAL_ENTRY_NOT_REVERSIBLE'
       | 'FISCAL_PERIOD_HAS_PENDING_DOCUMENTS'
-      | 'ACCOUNT_MAPPED';
+      | 'ACCOUNT_MAPPED'
+      | 'ACCOUNT_MAPPING_MISSING';
     FieldError: {
       /** @description Nama field yang tidak valid, misal `npwp`; baris memakai indeksnya, misal `lines.2.account_id`, dan `lines` untuk seluruh baris. */
       field: string;
@@ -2267,6 +2326,44 @@ export interface operations {
       400: components['responses']['InvalidRequest'];
       401: components['responses']['Unauthenticated'];
       403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getBalanceSheet: {
+    parameters: {
+      query: {
+        /** @description Tanggal posisi Neraca; harus berada di sebuah Tahun Fiskal */
+        as_of: string;
+        /** @description Tambahkan kolom pembanding per hari terakhir Tahun Fiskal sebelumnya; tetap null bila tahun itu tidak ada */
+        compare?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Neraca per tanggal itu */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BalanceSheet'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      /** @description `ACCOUNT_MAPPING_MISSING`: Akun Laba Ditahan (`RETAINED_EARNINGS`) belum dipetakan */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
       422: components['responses']['ValidationFailed'];
     };
   };
