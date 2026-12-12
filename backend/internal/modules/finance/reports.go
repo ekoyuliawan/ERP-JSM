@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
@@ -172,11 +173,33 @@ func (s *service) GeneralLedgerAll(
 ) error {
 	return s.readLedger(ctx, filter, func(q *store.Queries, head GeneralLedger, opening decimal.Decimal) error {
 		return write(head, func(yield func(GeneralLedgerLine, error) bool) {
-			for page := (core.Page{Number: 1, Size: ledgerExportBatch}); ; page.Number++ {
-				rows, err := q.ListLedgerLines(ctx, ledgerPage(filter, page))
+			params := store.LedgerLinesAfterParams{
+				AccountID: filter.AccountID, DateFrom: filter.Range.From, DateTo: filter.Range.To, CostCenterID: filter.CostCenterID,
+				BatchSize: int32(ledgerExportBatch), //nolint:gosec // a small constant.
+			}
+			movement := decimal.Zero
+			for {
+				batch, err := q.LedgerLinesAfter(ctx, params)
 				if err != nil {
 					yield(GeneralLedgerLine{}, fmt.Errorf("list ledger lines: %w", err))
 					return
+				}
+				rows := make([]store.ListLedgerLinesRow, 0, len(batch))
+				for _, row := range batch {
+					amount, err := decimal.NewFromString(row.Amount)
+					if err != nil {
+						yield(GeneralLedgerLine{}, fmt.Errorf("read ledger line amount: %w", err))
+						return
+					}
+					if row.Side == string(JournalSideCredit) {
+						amount = amount.Neg()
+					}
+					movement = movement.Add(amount)
+					rows = append(rows, store.ListLedgerLinesRow{
+						EntryDate: row.EntryDate, SourceType: row.SourceType, SourceID: row.SourceID, SourceNumber: row.SourceNumber,
+						EntryKind: row.EntryKind, Description: row.Description, Memo: row.Memo, CostCenterID: row.CostCenterID,
+						Side: row.Side, Amount: row.Amount, MovementToDate: movement.String(),
+					})
 				}
 				lines, err := s.ledgerLines(ctx, opening, rows)
 				if err != nil {
@@ -188,9 +211,12 @@ func (s *service) GeneralLedgerAll(
 						return
 					}
 				}
-				if len(rows) < page.Size {
+				if len(batch) < ledgerExportBatch {
 					return
 				}
+				last := batch[len(batch)-1]
+				params.AfterDate, params.AfterCreatedAt, params.AfterJournalEntryID = &last.EntryDate, &last.CreatedAt, &last.JournalEntryID
+				params.AfterLineNo = pgtype.Int4{Int32: last.LineNo, Valid: true}
 			}
 		})
 	})

@@ -1,10 +1,8 @@
 import { FileExcelOutlined } from '@ant-design/icons';
-import { useMutation } from '@tanstack/react-query';
 import { Button, Flex, Typography } from 'antd';
 
-import type { ReportFile } from '../hooks/useReportExports';
+import { type ReportFile, useExcelExport } from '../hooks/useReportExports';
 import { ServerValidationError } from '../lib/api/errors';
-import { saveFile } from '../lib/download';
 import { messages } from '../lib/messages';
 
 const text = messages.reports;
@@ -17,12 +15,7 @@ interface ExcelExportButtonProps {
 
 /** Downloads the report on the page as an xlsx the server builds. */
 export function ExcelExportButton({ download, disabled }: ExcelExportButtonProps) {
-  const exported = useMutation({
-    mutationFn: download,
-    onSuccess: ({ blob, filename }) => {
-      saveFile(blob, filename);
-    },
-  });
+  const exported = useExcelExport(download);
   // The server explains a range it cannot export, such as one past Excel's row limit.
   const reason =
     exported.error instanceof ServerValidationError

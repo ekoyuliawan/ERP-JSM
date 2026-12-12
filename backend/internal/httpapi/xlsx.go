@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"fmt"
 	"mime"
+	"strings"
 	"time"
 
 	"github.com/shopspring/decimal"
 	"github.com/xuri/excelize/v2"
 
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 )
@@ -17,10 +19,18 @@ const (
 	// moneyFormat shows thousands, two decimals, and a negative in parentheses.
 	moneyFormat = "#,##0.00;(#,##0.00)"
 	dateFormat  = "dd-mm-yyyy"
+	// excelDigits is how many significant digits Excel keeps of a number; excelize writes no more.
+	excelDigits = 15
 )
 
-// reportSheet streams one report into a workbook of a single sheet: its kop, an empty row,
-// then the table.
+// column is one column of a report's table: its heading and its width in characters.
+type column struct {
+	label string
+	width float64 //nolint:forbidigo // a width in characters, not money.
+}
+
+// reportSheet streams one report into a workbook of a single sheet: its header, an empty
+// row, then the table.
 type reportSheet struct {
 	file   *excelize.File
 	stream *excelize.StreamWriter
@@ -29,33 +39,33 @@ type reportSheet struct {
 	money, date, bold int
 }
 
-// reportKop is what heads every exported report (spec Ekspor Excel).
-type reportKop struct {
+// reportHeader is what heads every exported report, the kop in spec Ekspor Excel.
+type reportHeader struct {
 	company core.CompanySettings
 	title   string
-	// period is the range or the date, as words.
+	// period is the range or the date, in words.
 	period     string
 	costCenter *core.CostCenterRef
 	printedAt  time.Time
 	printedBy  string
 }
 
-func (k reportKop) lines() []string {
-	lines := []string{k.company.LegalName, "NPWP " + k.company.NPWP, k.title, k.period}
-	if k.costCenter != nil {
-		lines = append(lines, "Pusat Biaya "+k.costCenter.Code+" "+k.costCenter.Name)
+func (h reportHeader) lines() []string {
+	lines := []string{h.company.LegalName, "NPWP " + h.company.NPWP, h.title, h.period}
+	if h.costCenter != nil {
+		lines = append(lines, "Pusat Biaya "+h.costCenter.Code+" "+h.costCenter.Name)
 	}
-	return append(lines, "Dicetak "+longDate(k.printedAt)+k.printedAt.Format(" 15:04")+" oleh "+k.printedBy)
+	return append(lines, "Dicetak "+dateLabel(h.printedAt)+h.printedAt.Format(" 15:04")+" oleh "+h.printedBy)
 }
 
-// kopRows is how many rows the kop and the empty row after it take.
-func (k reportKop) rows() int {
-	return len(k.lines()) + 1
+// rowsTaken counts the rows of the header and of the empty row after it.
+func (h reportHeader) rowsTaken() int {
+	return len(h.lines()) + 1
 }
 
-// newReportSheet starts a workbook whose sheet is named sheetName, with columns as wide as
-// widths, and writes kop.
-func newReportSheet(sheetName string, widths []float64, kop reportKop) (*reportSheet, error) { //nolint:forbidigo // column widths are in characters, not money.
+// newReportSheet starts a workbook whose one sheet is named sheetName, writes header, and
+// heads the table with columns.
+func newReportSheet(sheetName string, header reportHeader, columns []column) (*reportSheet, error) {
 	f := excelize.NewFile()
 	if err := f.SetSheetName(f.GetSheetName(0), sheetName); err != nil {
 		return nil, fmt.Errorf("name sheet: %w", err)
@@ -79,13 +89,16 @@ func newReportSheet(sheetName string, widths []float64, kop reportKop) (*reportS
 			return nil, fmt.Errorf("add style: %w", err)
 		}
 	}
-	for i, width := range widths {
-		if err := stream.SetColWidth(i+1, i+1, width); err != nil {
+	labels := make([]string, 0, len(columns))
+	for i, c := range columns {
+		if err := stream.SetColWidth(i+1, i+1, c.width); err != nil {
 			return nil, fmt.Errorf("size column %d: %w", i+1, err)
 		}
+		labels = append(labels, c.label)
 	}
-	for i, line := range kop.lines() {
+	for i, line := range header.lines() {
 		style := 0
+		// The company and the title stand out.
 		if i == 0 || i == 2 {
 			style = s.bold
 		}
@@ -94,10 +107,13 @@ func newReportSheet(sheetName string, widths []float64, kop reportKop) (*reportS
 		}
 	}
 	s.row++
+	if err := s.write(labelCells(labels...), excelize.RowOpts{StyleID: s.bold}); err != nil {
+		return nil, err
+	}
 	return s, nil
 }
 
-// write puts cells on the next row; nil leaves a cell empty.
+// write puts cells on the next row; a nil cell stays empty.
 func (s *reportSheet) write(cells []any, opts ...excelize.RowOpts) error {
 	s.row++
 	ref, err := excelize.CoordinatesToCellName(1, s.row)
@@ -110,12 +126,7 @@ func (s *reportSheet) write(cells []any, opts ...excelize.RowOpts) error {
 	return nil
 }
 
-// heading writes a row of bold labels.
-func (s *reportSheet) heading(labels ...string) error {
-	return s.write(texts(labels...), excelize.RowOpts{StyleID: s.bold})
-}
-
-func texts(labels ...string) []any {
+func labelCells(labels ...string) []any {
 	cells := make([]any, 0, len(labels))
 	for _, l := range labels {
 		cells = append(cells, l)
@@ -123,38 +134,48 @@ func texts(labels ...string) []any {
 	return cells
 }
 
-// amount is a money cell holding d. Excel keeps every number as an IEEE 754 double, which
-// the cell's text is read into, so d is written as the double whose shortest decimal is d,
-// and refused when there is none: then Excel could not hold d exactly either.
-func (s *reportSheet) amount(d decimal.Decimal) (excelize.Cell, error) {
+// moneyCell holds d as Excel holds every number: a double, which excelize writes with at most
+// 15 significant digits. The streaming writer takes no other numeric form, so this is the one
+// place money becomes a float, and only when that double writes back as exactly d; otherwise
+// the export is refused rather than rounded.
+func (s *reportSheet) moneyCell(d decimal.Decimal) (excelize.Cell, error) {
 	f, _ := d.Float64()
-	if !decimal.NewFromFloat(f).Equal(d) {
-		return excelize.Cell{}, fmt.Errorf("amount %s does not fit an Excel number exactly", d)
+	if significantDigits(d) > excelDigits || !decimal.NewFromFloat(f).Equal(d) {
+		return excelize.Cell{}, &core.ValidationError{Fields: []core.FieldError{{
+			Message: fmt.Sprintf("nilai %s melebihi %d digit yang dapat ditampung Excel", d, excelDigits),
+		}}}
 	}
 	return excelize.Cell{StyleID: s.money, Value: f}, nil
 }
 
-func (s *reportSheet) day(t time.Time) excelize.Cell {
+// significantDigits counts d's digits, leading and trailing zeros aside.
+func significantDigits(d decimal.Decimal) int {
+	digits := strings.TrimRight(strings.TrimLeft(d.Abs().Coefficient().String(), "0"), "0")
+	return max(len(digits), 1)
+}
+
+func (s *reportSheet) dateCell(t time.Time) excelize.Cell {
 	return excelize.Cell{StyleID: s.date, Value: t}
 }
 
-// bytes ends the sheet and returns the workbook.
-func (s *reportSheet) bytes() (*bytes.Buffer, error) {
+// finish ends the sheet and answers with the workbook as an attachment named
+// `<report>_<from>_<to>.xlsx`.
+func (s *reportSheet) finish(report string, r finance.ReportRange) (gen.ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse, error) {
+	var none gen.ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse
 	defer func() { _ = s.file.Close() }()
 	if err := s.stream.Flush(); err != nil {
-		return nil, fmt.Errorf("finish sheet: %w", err)
+		return none, fmt.Errorf("finish sheet: %w", err)
 	}
-	buf, err := s.file.WriteToBuffer()
+	book, err := s.file.WriteToBuffer()
 	if err != nil {
-		return nil, fmt.Errorf("write workbook: %w", err)
+		return none, fmt.Errorf("write workbook: %w", err)
 	}
-	return buf, nil
-}
-
-// exportFilename is `<Nama-Laporan>_<from>_<to>.xlsx`, as an attachment.
-func exportDisposition(report string, r finance.ReportRange) string {
 	name := fmt.Sprintf("%s_%s_%s.xlsx", report, r.From.Format(time.DateOnly), r.To.Format(time.DateOnly))
-	return mime.FormatMediaType("attachment", map[string]string{"filename": name})
+	return gen.ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse{
+		Body:          bytes.NewReader(book.Bytes()),
+		Headers:       gen.ReportExportResponseHeaders{ContentDisposition: mime.FormatMediaType("attachment", map[string]string{"filename": name})},
+		ContentLength: int64(book.Len()),
+	}, nil
 }
 
 var monthNames = [...]string{
@@ -162,16 +183,17 @@ var monthNames = [...]string{
 	"Juli", "Agustus", "September", "Oktober", "November", "Desember",
 }
 
-// longDate is "1 Maret 2026".
-func longDate(t time.Time) string {
+// dateLabel is "1 Maret 2026".
+func dateLabel(t time.Time) string {
 	return fmt.Sprintf("%d %s %d", t.Day(), monthNames[t.Month()-1], t.Year())
 }
 
-func rangeWords(r finance.ReportRange) string {
-	return longDate(r.From) + " s.d. " + longDate(r.To)
+// rangeLabel is "1 Maret 2026 s.d. 31 Maret 2026".
+func rangeLabel(r finance.ReportRange) string {
+	return dateLabel(r.From) + " s.d. " + dateLabel(r.To)
 }
 
-func sideWord(side finance.JournalSide) string {
+func sideLabel(side finance.JournalSide) string {
 	switch side {
 	case finance.JournalSideDebit:
 		return "Debit"

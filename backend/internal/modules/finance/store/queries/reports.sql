@@ -119,3 +119,22 @@ FROM (
 JOIN fin_accounts a ON a.id = totals.account_id
 WHERE totals.before_year <> 0 OR totals.in_year <> 0
 ORDER BY lower(a.code);
+
+-- name: LedgerLinesAfter :many
+-- The range's lines in posting order, batch_size at a time, from just after the line the
+-- cursor names (from the first without one). The whole Buku Besar reads it batch after
+-- batch, running the balance itself, so no batch reads the lines before it again.
+SELECT e.entry_date, e.created_at, e.id AS journal_entry_id, l.line_no,
+       e.source_type, e.source_id, e.source_number, e.entry_kind, e.description,
+       l.memo, l.cost_center_id, l.side, l.amount_base::text AS amount
+FROM fin_journal_entry_lines l
+JOIN fin_journal_entries e ON e.id = l.journal_entry_id
+WHERE l.account_id = @account_id
+  AND e.entry_date BETWEEN @date_from AND @date_to
+  AND (sqlc.narg(cost_center_id)::uuid IS NULL OR l.cost_center_id = sqlc.narg(cost_center_id))
+  AND (sqlc.narg(after_date)::date IS NULL
+       OR (e.entry_date, e.created_at, e.id, l.line_no)
+          > (sqlc.narg(after_date)::date, sqlc.narg(after_created_at)::timestamptz,
+             sqlc.narg(after_journal_entry_id)::uuid, sqlc.narg(after_line_no)::integer))
+ORDER BY e.entry_date, e.created_at, e.id, l.line_no
+LIMIT sqlc.arg(batch_size)::integer;

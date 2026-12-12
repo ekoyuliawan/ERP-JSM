@@ -11,5 +11,8 @@ export function saveFile(blob: Blob, filename: string): void {
   link.href = url;
   link.download = filename;
   link.click();
-  URL.revokeObjectURL(url);
+  // Revoked once the click has handed the file over; revoking at once may cancel it.
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 0);
 }

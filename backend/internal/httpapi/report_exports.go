@@ -14,21 +14,32 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 )
 
-// newKop heads an export of title over period for the User of ctx, printed now in the
-// container's time zone.
-func (s *Server) newKop(ctx context.Context, title, period string, costCenter *core.CostCenterRef) (reportKop, error) {
+// newReportHeader heads an export of title over period for the User of ctx, printed now in
+// the container's time zone.
+func (s *Server) newReportHeader(ctx context.Context, title, period string, costCenter *core.CostCenterRef) (reportHeader, error) {
 	user, err := currentUser(ctx)
 	if err != nil {
-		return reportKop{}, err
+		return reportHeader{}, err
 	}
 	company, err := s.core.CompanySettings(ctx)
 	if err != nil {
-		return reportKop{}, err
+		return reportHeader{}, err
 	}
-	return reportKop{
+	return reportHeader{
 		company: company, title: title, period: period, costCenter: costCenter,
 		printedAt: time.Now(), printedBy: user.Email,
 	}, nil
+}
+
+var trialBalanceColumns = []column{
+	{"Kode Akun", 12},
+	{"Nama Akun", 36},
+	{"Saldo Awal Debit", 18},
+	{"Saldo Awal Kredit", 18},
+	{"Mutasi Debit", 18},
+	{"Mutasi Kredit", 18},
+	{"Saldo Akhir Debit", 18},
+	{"Saldo Akhir Kredit", 18},
 }
 
 func (s *Server) ExportTrialBalance(ctx context.Context, request gen.ExportTrialBalanceRequestObject) (gen.ExportTrialBalanceResponseObject, error) {
@@ -37,49 +48,54 @@ func (s *Server) ExportTrialBalance(ctx context.Context, request gen.ExportTrial
 	if err != nil {
 		return nil, err
 	}
-	kop, err := s.newKop(ctx, "Neraca Saldo", rangeWords(r), nil)
+	header, err := s.newReportHeader(ctx, "Neraca Saldo", rangeLabel(r), nil)
 	if err != nil {
 		return nil, err
 	}
-	sheet, err := newReportSheet("Neraca Saldo", []float64{12, 36, 18, 18, 18, 18, 18, 18}, kop) //nolint:forbidigo // column widths, not money.
+	sheet, err := newReportSheet("Neraca Saldo", header, trialBalanceColumns)
 	if err != nil {
 		return nil, err
-	}
-	err = sheet.heading("Kode Akun", "Nama Akun", "Saldo Awal Debit", "Saldo Awal Kredit",
-		"Mutasi Debit", "Mutasi Kredit", "Saldo Akhir Debit", "Saldo Akhir Kredit")
-	if err != nil {
-		return nil, err
-	}
-	writeAmounts := func(lead []any, a finance.TrialBalanceAmounts, opts ...excelize.RowOpts) error {
-		cells := lead
-		for _, d := range []decimal.Decimal{a.OpeningDebit, a.OpeningCredit, a.Debit, a.Credit, a.ClosingDebit, a.ClosingCredit} {
-			cell, err := sheet.amount(d)
-			if err != nil {
-				return err
-			}
-			cells = append(cells, cell)
-		}
-		return sheet.write(cells, opts...)
 	}
 	for _, row := range report.Rows {
-		if err := writeAmounts(texts(row.Account.Code, row.Account.Name), row.TrialBalanceAmounts); err != nil {
+		if err := sheet.trialBalanceRow(labelCells(row.Account.Code, row.Account.Name), row.TrialBalanceAmounts); err != nil {
 			return nil, err
 		}
 	}
-	if err := writeAmounts([]any{nil, "Total"}, report.Totals); err != nil {
+	if err := sheet.trialBalanceRow([]any{nil, "Total"}, report.Totals); err != nil {
 		return nil, err
 	}
-	book, err := sheet.bytes()
+	file, err := sheet.finish("Neraca-Saldo", r)
 	if err != nil {
 		return nil, err
 	}
 	return gen.ExportTrialBalance200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse{
-		ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse: gen.ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse{
-			Body:          book,
-			Headers:       gen.ReportExportResponseHeaders{ContentDisposition: exportDisposition("Neraca-Saldo", r)},
-			ContentLength: int64(book.Len()),
-		},
+		ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse: file,
 	}, nil
+}
+
+// trialBalanceRow writes lead, then a's six columns.
+func (s *reportSheet) trialBalanceRow(lead []any, a finance.TrialBalanceAmounts) error {
+	cells := lead
+	for _, d := range []decimal.Decimal{a.OpeningDebit, a.OpeningCredit, a.Debit, a.Credit, a.ClosingDebit, a.ClosingCredit} {
+		cell, err := s.moneyCell(d)
+		if err != nil {
+			return err
+		}
+		cells = append(cells, cell)
+	}
+	return s.write(cells)
+}
+
+var generalLedgerColumns = []column{
+	{"Tanggal", 12},
+	{"Nomor", 18},
+	{"Keterangan", 36},
+	{"Memo", 28},
+	{"Pusat Biaya", 12},
+	{"Debit", 18},
+	{"Kredit", 18},
+	{"Saldo", 18},
+	{"Posisi", 10},
 }
 
 func (s *Server) ExportGeneralLedger(ctx context.Context, request gen.ExportGeneralLedgerRequestObject) (gen.ExportGeneralLedgerResponseObject, error) {
@@ -89,25 +105,22 @@ func (s *Server) ExportGeneralLedger(ctx context.Context, request gen.ExportGene
 		Range:        finance.ReportRange{From: params.DateFrom.Time, To: params.DateTo.Time},
 		CostCenterID: params.CostCenterId,
 	}
-	var sheet *reportSheet
+	var file gen.ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse
 	err := s.finance.GeneralLedgerAll(ctx, filter, func(ledger finance.GeneralLedger, lines iter.Seq2[finance.GeneralLedgerLine, error]) error {
-		kop, err := s.newKop(ctx, "Buku Besar "+ledger.Account.Code+" "+ledger.Account.Name, rangeWords(ledger.Range), ledger.CostCenter)
+		header, err := s.newReportHeader(ctx, "Buku Besar "+ledger.Account.Code+" "+ledger.Account.Name, rangeLabel(ledger.Range), ledger.CostCenter)
 		if err != nil {
 			return err
 		}
-		// The kop, the heading, the opening row, every line and the closing row.
-		if rows := int64(kop.rows()) + 3 + ledger.Total; rows > excelize.TotalRows {
+		// The header, the table's heading, the opening row, every line and the closing row.
+		if rows := int64(header.rowsTaken()) + 3 + ledger.Total; rows > excelize.TotalRows {
 			return &core.ValidationError{Fields: []core.FieldError{{
 				Field: "date_to",
 				Message: fmt.Sprintf("Buku Besar rentang ini butuh %d baris, melebihi batas Excel %d baris; persempit rentangnya",
 					rows, excelize.TotalRows),
 			}}}
 		}
-		sheet, err = newReportSheet("Buku Besar", []float64{12, 18, 36, 28, 12, 18, 18, 18, 10}, kop) //nolint:forbidigo // column widths, not money.
+		sheet, err := newReportSheet("Buku Besar", header, generalLedgerColumns)
 		if err != nil {
-			return err
-		}
-		if err := sheet.heading("Tanggal", "Nomor", "Keterangan", "Memo", "Pusat Biaya", "Debit", "Kredit", "Saldo", "Posisi"); err != nil {
 			return err
 		}
 		if err := sheet.balanceRow("Saldo Awal", ledger.Opening); err != nil {
@@ -121,43 +134,39 @@ func (s *Server) ExportGeneralLedger(ctx context.Context, request gen.ExportGene
 				return err
 			}
 		}
-		return sheet.balanceRow("Saldo Akhir", ledger.Closing)
+		if err := sheet.balanceRow("Saldo Akhir", ledger.Closing); err != nil {
+			return err
+		}
+		file, err = sheet.finish("Buku-Besar", ledger.Range)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	book, err := sheet.bytes()
-	if err != nil {
-		return nil, err
-	}
 	return gen.ExportGeneralLedger200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse{
-		ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse: gen.ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse{
-			Body:          book,
-			Headers:       gen.ReportExportResponseHeaders{ContentDisposition: exportDisposition("Buku-Besar", filter.Range)},
-			ContentLength: int64(book.Len()),
-		},
+		ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse: file,
 	}, nil
 }
 
-// balanceRow is the opening or closing row of a ledger: a label and the balance.
+// balanceRow is the opening or closing row of a ledger: its label and the balance.
 func (s *reportSheet) balanceRow(label string, b finance.Balance) error {
-	amount, err := s.amount(b.Amount)
+	amount, err := s.moneyCell(b.Amount)
 	if err != nil {
 		return err
 	}
 	cells := []any{nil, nil, label, nil, nil, nil, nil, amount}
-	if side := sideWord(b.Side); side != "" {
+	if side := sideLabel(b.Side); side != "" {
 		cells = append(cells, side)
 	}
 	return s.write(cells, excelize.RowOpts{StyleID: s.bold})
 }
 
 func (s *reportSheet) ledgerLine(l finance.GeneralLedgerLine) error {
-	amount, err := s.amount(l.Amount)
+	amount, err := s.moneyCell(l.Amount)
 	if err != nil {
 		return err
 	}
-	balance, err := s.amount(l.Balance.Amount)
+	balance, err := s.moneyCell(l.Balance.Amount)
 	if err != nil {
 		return err
 	}
@@ -173,5 +182,5 @@ func (s *reportSheet) ledgerLine(l finance.GeneralLedgerLine) error {
 	} else {
 		credit = amount
 	}
-	return s.write([]any{s.day(l.EntryDate), l.SourceNumber, l.Description, memo, costCenter, debit, credit, balance, sideWord(l.Balance.Side)})
+	return s.write([]any{s.dateCell(l.EntryDate), l.SourceNumber, l.Description, memo, costCenter, debit, credit, balance, sideLabel(l.Balance.Side)})
 }

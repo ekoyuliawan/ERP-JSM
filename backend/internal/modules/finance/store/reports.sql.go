@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const balanceSheetTotals = `-- name: BalanceSheetTotals :many
@@ -142,6 +143,98 @@ func (q *Queries) LedgerBalances(ctx context.Context, arg LedgerBalancesParams) 
 	var i LedgerBalancesRow
 	err := row.Scan(&i.Opening, &i.Movement, &i.Lines)
 	return i, err
+}
+
+const ledgerLinesAfter = `-- name: LedgerLinesAfter :many
+SELECT e.entry_date, e.created_at, e.id AS journal_entry_id, l.line_no,
+       e.source_type, e.source_id, e.source_number, e.entry_kind, e.description,
+       l.memo, l.cost_center_id, l.side, l.amount_base::text AS amount
+FROM fin_journal_entry_lines l
+JOIN fin_journal_entries e ON e.id = l.journal_entry_id
+WHERE l.account_id = $1
+  AND e.entry_date BETWEEN $2 AND $3
+  AND ($4::uuid IS NULL OR l.cost_center_id = $4)
+  AND ($5::date IS NULL
+       OR (e.entry_date, e.created_at, e.id, l.line_no)
+          > ($5::date, $6::timestamptz,
+             $7::uuid, $8::integer))
+ORDER BY e.entry_date, e.created_at, e.id, l.line_no
+LIMIT $9::integer
+`
+
+type LedgerLinesAfterParams struct {
+	AccountID           uuid.UUID
+	DateFrom            time.Time
+	DateTo              time.Time
+	CostCenterID        *uuid.UUID
+	AfterDate           *time.Time
+	AfterCreatedAt      *time.Time
+	AfterJournalEntryID *uuid.UUID
+	AfterLineNo         pgtype.Int4
+	BatchSize           int32
+}
+
+type LedgerLinesAfterRow struct {
+	EntryDate      time.Time
+	CreatedAt      time.Time
+	JournalEntryID uuid.UUID
+	LineNo         int32
+	SourceType     string
+	SourceID       uuid.UUID
+	SourceNumber   string
+	EntryKind      string
+	Description    string
+	Memo           *string
+	CostCenterID   *uuid.UUID
+	Side           string
+	Amount         string
+}
+
+// The range's lines in posting order, batch_size at a time, from just after the line the
+// cursor names (from the first without one). The whole Buku Besar reads it batch after
+// batch, running the balance itself, so no batch reads the lines before it again.
+func (q *Queries) LedgerLinesAfter(ctx context.Context, arg LedgerLinesAfterParams) ([]LedgerLinesAfterRow, error) {
+	rows, err := q.db.Query(ctx, ledgerLinesAfter,
+		arg.AccountID,
+		arg.DateFrom,
+		arg.DateTo,
+		arg.CostCenterID,
+		arg.AfterDate,
+		arg.AfterCreatedAt,
+		arg.AfterJournalEntryID,
+		arg.AfterLineNo,
+		arg.BatchSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LedgerLinesAfterRow
+	for rows.Next() {
+		var i LedgerLinesAfterRow
+		if err := rows.Scan(
+			&i.EntryDate,
+			&i.CreatedAt,
+			&i.JournalEntryID,
+			&i.LineNo,
+			&i.SourceType,
+			&i.SourceID,
+			&i.SourceNumber,
+			&i.EntryKind,
+			&i.Description,
+			&i.Memo,
+			&i.CostCenterID,
+			&i.Side,
+			&i.Amount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listLedgerAccountRefs = `-- name: ListLedgerAccountRefs :many
