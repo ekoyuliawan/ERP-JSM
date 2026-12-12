@@ -1,10 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type { TrialBalance, TrialBalanceRow } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { reportReader, warehouseStaff, signedInAs } from '../test/auth';
 import { renderApp } from '../test/renderApp';
+import { captureDownloads, xlsxResponse } from '../test/downloads';
 import { http, server } from '../test/server';
 
 const text = messages.reports;
@@ -112,6 +114,48 @@ describe('Neraca Saldo', () => {
       '10.000.000,00',
     ]);
     expect(screen.getByText(text.cumulativeNote)).toBeInTheDocument();
+  });
+
+  it('mengunduh Neraca Saldo rentang yang tampil sebagai Excel', async () => {
+    const exports: Record<string, string>[] = [];
+    server.use(
+      signedInAs(reportReader),
+      serveTrialBalance(march).handler,
+      http.get('/api/v1/reports/trial-balance/export', ({ request, response }) => {
+        exports.push(Object.fromEntries(new URL(request.url).searchParams.entries()));
+        return response.untyped(xlsxResponse('Neraca-Saldo_2026-03-01_2026-03-31.xlsx'));
+      }),
+    );
+    const saved = captureDownloads();
+    const user = userEvent.setup();
+    renderApp('/finance/trial-balance?date_from=2026-03-01&date_to=2026-03-31');
+    await screen.findByText(text.refLabel('1101', 'Kas'));
+
+    await user.click(screen.getByRole('button', { name: text.exportExcel }));
+
+    await waitFor(() => {
+      expect(saved).toEqual(['Neraca-Saldo_2026-03-01_2026-03-31.xlsx']);
+    });
+    expect(exports).toEqual([{ date_from: '2026-03-01', date_to: '2026-03-31' }]);
+  });
+
+  it('memberi tahu bila ekspor Excel gagal', async () => {
+    server.use(
+      signedInAs(reportReader),
+      serveTrialBalance(march).handler,
+      http.get('/api/v1/reports/trial-balance/export', ({ response }) =>
+        response.untyped(new Response(null, { status: 500 })),
+      ),
+    );
+    const saved = captureDownloads();
+    const user = userEvent.setup();
+    renderApp('/finance/trial-balance?date_from=2026-03-01&date_to=2026-03-31');
+    await screen.findByText(text.refLabel('1101', 'Kas'));
+
+    await user.click(screen.getByRole('button', { name: text.exportExcel }));
+
+    expect(await screen.findByText(text.exportFailed)).toBeInTheDocument();
+    expect(saved).toEqual([]);
   });
 
   it('menandai total yang seimbang dan yang tidak', async () => {

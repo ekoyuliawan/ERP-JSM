@@ -15,6 +15,10 @@ import (
 	"os/signal"
 	"syscall"
 
+	// The time zone database, so TZ (e.g. Asia/Jakarta, for the time an export is printed) works
+	// on an image without one.
+	_ "time/tzdata"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/config"

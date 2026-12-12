@@ -13,3 +13,10 @@ func AsClosingRetained(l JournalRequestLine) JournalRequestLine {
 	l.closing = closingRetained
 	return l
 }
+
+// ReadLedgersInBatchesOf makes GeneralLedgerAll read size lines at a time until the test ends.
+func ReadLedgersInBatchesOf(t interface{ Cleanup(func()) }, size int) {
+	was := ledgerExportBatch
+	ledgerExportBatch = size
+	t.Cleanup(func() { ledgerExportBatch = was })
+}

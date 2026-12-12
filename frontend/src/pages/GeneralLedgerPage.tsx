@@ -14,9 +14,11 @@ import {
   type TableColumnsType,
 } from 'antd';
 
+import { ExcelExportButton } from '../components/ExcelExportButton';
 import { Forbidden } from '../components/Forbidden';
 import { RequirePermission } from '../components/RequirePermission';
 import { useGeneralLedger, useGeneralLedgerOptions } from '../hooks/useReports';
+import { exportGeneralLedger } from '../hooks/useReportExports';
 import type { Balance, GeneralLedger, GeneralLedgerLine } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
 import { formatDate } from '../lib/dates';
@@ -24,6 +26,7 @@ import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import {
   type GeneralLedgerSearch,
+  generalLedgerFilter,
   generalLedgerPageSize,
   generalLedgerQuery,
   isRangeValid,
@@ -143,6 +146,12 @@ function GeneralLedgerContent() {
     <Card
       title={
         <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.generalLedgerTitle}</h1>
+      }
+      extra={
+        <ExcelExportButton
+          download={() => exportGeneralLedger(generalLedgerFilter(search, range))}
+          disabled={!chosen || !rangeValid}
+        />
       }
     >
       <Form layout="inline" style={{ marginBottom: token.marginMD, rowGap: token.marginSM }}>

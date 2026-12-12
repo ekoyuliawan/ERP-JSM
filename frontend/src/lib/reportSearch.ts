@@ -69,20 +69,29 @@ export function isRangeValid(range: ReportRange): boolean {
 export type GeneralLedgerQuery = operations['getGeneralLedger']['parameters']['query'];
 export type TrialBalanceQuery = operations['getTrialBalance']['parameters']['query'];
 
+export type GeneralLedgerFilter = operations['exportGeneralLedger']['parameters']['query'];
+
+/** What the Buku Besar on screen shows, whichever page: the Excel export takes all of it. */
+export function generalLedgerFilter(
+  search: GeneralLedgerSearch,
+  range: ReportRange,
+): GeneralLedgerFilter {
+  const filter: GeneralLedgerFilter = { account_id: search.account_id, ...range };
+  if (search.cost_center_id !== '') {
+    filter.cost_center_id = search.cost_center_id;
+  }
+  return filter;
+}
+
 export function generalLedgerQuery(
   search: GeneralLedgerSearch,
   range: ReportRange,
 ): GeneralLedgerQuery {
-  const query: GeneralLedgerQuery = {
-    account_id: search.account_id,
-    ...range,
+  return {
+    ...generalLedgerFilter(search, range),
     page: search.page,
     page_size: generalLedgerPageSize,
   };
-  if (search.cost_center_id !== '') {
-    query.cost_center_id = search.cost_center_id;
-  }
-  return query;
 }
 
 export const profitAndLossSearchSchema = trialBalanceSearchSchema.extend({

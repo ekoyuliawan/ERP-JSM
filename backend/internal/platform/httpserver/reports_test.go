@@ -336,6 +336,8 @@ func TestReportsNeedJournalEntryRead(t *testing.T) {
 		"general-ledger?account_id=" + w.cash.ID + "&date_from=2026-03-01&date_to=2026-03-31",
 		"general-ledger/options",
 		"trial-balance?date_from=2026-03-01&date_to=2026-03-31",
+		"general-ledger/export?account_id=" + w.cash.ID + "&date_from=2026-03-01&date_to=2026-03-31",
+		"trial-balance/export?date_from=2026-03-01&date_to=2026-03-31",
 	} {
 		if res := getReport(t, srv.URL, accountant, path); res.status != http.StatusForbidden || res.problemCode(t) != "PERMISSION_DENIED" {
 			t.Errorf("%s without journal_entry.read: status %d body %s, want 403", path, res.status, res.body)
