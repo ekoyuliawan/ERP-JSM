@@ -205,5 +205,6 @@ func (s *Server) me(ctx context.Context, user core.User) (gen.Me, error) {
 	return gen.Me{
 		Id: user.ID, Email: user.Email, Permissions: permissions,
 		FiscalYearStartMonth: int(settings.FiscalYearStartMonth),
+		Company:              gen.CompanyHeading{LegalName: settings.LegalName, Npwp: settings.NPWP},
 	}, nil
 }

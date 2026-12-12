@@ -1,0 +1,44 @@
+import { getRouteApi } from '@tanstack/react-router';
+import { Alert } from 'antd';
+
+import { Forbidden } from '../components/Forbidden';
+import { PrintedReport } from '../components/PrintedReport';
+import { RequirePermission } from '../components/RequirePermission';
+import { TrialBalanceTable } from '../components/TrialBalanceTable';
+import { useTrialBalance } from '../hooks/useReports';
+import { PermissionDeniedError } from '../lib/api/errors';
+import { formatLongRange } from '../lib/dates';
+import { messages } from '../lib/messages';
+import { isRangeValid, reportRange } from '../lib/reportSearch';
+
+const text = messages.reports;
+const route = getRouteApi('/print/finance/trial-balance');
+
+export function TrialBalancePrintPage() {
+  return (
+    <RequirePermission permission="journal_entry.read">
+      <TrialBalancePrint />
+    </RequirePermission>
+  );
+}
+
+function TrialBalancePrint() {
+  const range = reportRange(route.useSearch(), new Date());
+  const rangeValid = isRangeValid(range);
+  const report = useTrialBalance(range, rangeValid);
+
+  if (report.error instanceof PermissionDeniedError) {
+    return <Forbidden />;
+  }
+  return (
+    <PrintedReport
+      title={text.trialBalanceTitle}
+      period={formatLongRange(range)}
+      orientation="landscape"
+    >
+      {!rangeValid && <Alert type="warning" showIcon title={text.invalidRange} />}
+      {report.isError && <Alert type="error" showIcon title={text.loadFailed} />}
+      <TrialBalanceTable data={rangeValid ? report.data : undefined} loading={report.isFetching} />
+    </PrintedReport>
+  );
+}

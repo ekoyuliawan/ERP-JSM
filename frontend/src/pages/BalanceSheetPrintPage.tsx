@@ -1,0 +1,67 @@
+import { getRouteApi } from '@tanstack/react-router';
+import { Alert } from 'antd';
+
+import { Forbidden } from '../components/Forbidden';
+import { PrintedReport } from '../components/PrintedReport';
+import { RequirePermission } from '../components/RequirePermission';
+import { StatementTable } from '../components/StatementTable';
+import { useBalanceSheet } from '../hooks/useReports';
+import {
+  AccountMappingMissingError,
+  PermissionDeniedError,
+  ServerValidationError,
+} from '../lib/api/errors';
+import { formatDate, formatLongDate } from '../lib/dates';
+import { messages } from '../lib/messages';
+import { balanceSheetQuery } from '../lib/reportSearch';
+
+const text = messages.reports;
+const route = getRouteApi('/print/finance/balance-sheet');
+
+export function BalanceSheetPrintPage() {
+  return (
+    <RequirePermission permission="financial_report.read">
+      <BalanceSheetPrint />
+    </RequirePermission>
+  );
+}
+
+/** Why the report cannot be printed, as the User can act on it. */
+function failure(error: Error): string {
+  if (error instanceof AccountMappingMissingError) {
+    return text.retainedEarningsUnmapped;
+  }
+  if (error instanceof ServerValidationError) {
+    return error.fields.map((f) => f.message).join('; ');
+  }
+  return text.loadFailed;
+}
+
+function BalanceSheetPrint() {
+  const query = balanceSheetQuery(route.useSearch(), new Date());
+  const report = useBalanceSheet(query);
+
+  if (report.error instanceof PermissionDeniedError) {
+    return <Forbidden />;
+  }
+  const data = report.data;
+  return (
+    <PrintedReport
+      title={text.balanceSheetTitle}
+      period={`Per ${formatLongDate(query.as_of)}`}
+      orientation="portrait"
+    >
+      {report.error !== null && <Alert type="error" showIcon title={failure(report.error)} />}
+      <StatementTable
+        printed
+        rows={data?.rows ?? []}
+        minorUnit={data?.currency.minor_unit ?? 0}
+        amountTitle={data === undefined ? '' : formatDate(data.as_of)}
+        comparativeTitle={
+          data?.comparative_as_of == null ? undefined : formatDate(data.comparative_as_of)
+        }
+        loading={report.isFetching}
+      />
+    </PrintedReport>
+  );
+}

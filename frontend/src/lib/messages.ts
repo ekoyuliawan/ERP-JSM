@@ -34,6 +34,7 @@ export const messages = {
     exportExcel: 'Excel',
     exportFailed: 'Ekspor Excel gagal. Coba lagi beberapa saat lagi.',
     exportRejected: (reason: string) => `Ekspor Excel ditolak: ${reason}`,
+    print: 'Cetak',
     trialBalanceTitle: 'Neraca Saldo',
     profitAndLossTitle: 'Laporan Laba Rugi',
     balanceSheetTitle: 'Neraca',

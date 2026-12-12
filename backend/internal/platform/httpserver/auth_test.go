@@ -96,6 +96,11 @@ type me struct {
 	Email string `json:"email"`
 	// FiscalYearStartMonth lets reports start their default range at the Fiscal Year.
 	FiscalYearStartMonth int `json:"fiscal_year_start_month"`
+	// Company heads printed reports for Users without company_settings.read.
+	Company struct {
+		LegalName string `json:"legal_name"`
+		NPWP      string `json:"npwp"`
+	} `json:"company"`
 }
 
 func provisionedInstance(t *testing.T) *pgxpool.Pool {
@@ -158,6 +163,9 @@ func TestProvisionedAdminCanLoginAndSeeTheirIdentity(t *testing.T) {
 	}
 	if current.FiscalYearStartMonth != 1 {
 		t.Errorf("/me fiscal_year_start_month = %d, want 1, the default of a new Instance", current.FiscalYearStartMonth)
+	}
+	if current.Company.LegalName != "PT Jaya Sentosa Makmur" || current.Company.NPWP != "0123456789012345" {
+		t.Errorf("/me company = %+v, want the provisioned legal name and NPWP", current.Company)
 	}
 }
 

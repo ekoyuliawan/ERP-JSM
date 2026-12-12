@@ -4,9 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { BalanceSheet, BalanceSheetRow, Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { admin, financialReportReader, reportReader, signedInAs } from '../test/auth';
+import { admin, company, financialReportReader, reportReader, signedInAs } from '../test/auth';
 import { renderApp } from '../test/renderApp';
 import { captureDownloads, xlsxResponse } from '../test/downloads';
+import { kopLines, linkSearch, pageRule } from '../test/print';
 import { http, server } from '../test/server';
 
 const text = messages.reports;
@@ -261,5 +262,47 @@ describe('Neraca', () => {
       expect(saved).toEqual(['Neraca_2027-03-31.xlsx']);
     });
     expect(exports).toEqual([{ as_of: '2027-03-31', compare: 'true' }]);
+  });
+});
+
+describe('Neraca tercetak', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('dibuka dari tombol Cetak dengan tanggal dan pembanding yang tampil', async () => {
+    await openBalanceSheetAs(
+      financialReportReader,
+      '/finance/balance-sheet?as_of=2027-03-31&compare=true',
+    );
+
+    expect(linkSearch(screen.getByRole('link', { name: text.print }))).toEqual({
+      path: '/print/finance/balance-sheet',
+      as_of: '2027-03-31',
+      compare: 'true',
+    });
+  });
+
+  it('mencetak kop per tanggal, kelompok, dan total di A4 tegak', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2027, 3, 2, 14, 30));
+    server.use(signedInAs(financialReportReader), serveBalanceSheet(march).handler);
+    renderApp('/print/finance/balance-sheet?as_of=2027-03-31&compare=true');
+    await screen.findByText('Total Liabilitas dan Ekuitas');
+
+    expect(kopLines()).toEqual([
+      company.legal_name,
+      `NPWP ${company.npwp}`,
+      'Neraca',
+      'Per 31 Maret 2027',
+      `Dicetak 2 April 2027 14:30 oleh ${financialReportReader.email}`,
+    ]);
+    expect(cells(text.refLabel('1101', 'Kas'))).toEqual([
+      text.refLabel('1101', 'Kas'),
+      '78.000.000,00',
+      '80.000.000,00',
+    ]);
+    expect(cells('Total Aset')).toEqual(['Total Aset', '78.000.000,00', '80.000.000,00']);
+    expect(pageRule()).toContain('size: A4 portrait');
   });
 });

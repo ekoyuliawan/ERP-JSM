@@ -1,12 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { TrialBalance, TrialBalanceRow } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { reportReader, warehouseStaff, signedInAs } from '../test/auth';
+import { company, reportReader, warehouseStaff, signedInAs } from '../test/auth';
 import { renderApp } from '../test/renderApp';
 import { captureDownloads, xlsxResponse } from '../test/downloads';
+import { kopLines, linkSearch, pageRule } from '../test/print';
 import { http, server } from '../test/server';
 
 const text = messages.reports;
@@ -209,5 +210,57 @@ describe('Neraca Saldo', () => {
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: messages.nav.trialBalance })).not.toBeInTheDocument();
+  });
+});
+
+describe('Neraca Saldo tercetak', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('dibuka dari tombol Cetak dengan rentang yang tampil', async () => {
+    server.use(signedInAs(reportReader), serveTrialBalance(march).handler);
+    renderApp('/finance/trial-balance?date_from=2026-03-01&date_to=2026-03-31');
+    await screen.findByText(text.refLabel('1101', 'Kas'));
+
+    expect(linkSearch(screen.getByRole('link', { name: text.print }))).toEqual({
+      path: '/print/finance/trial-balance',
+      date_from: '2026-03-01',
+      date_to: '2026-03-31',
+    });
+  });
+
+  it('mencetak kop dan angkanya di A4 mendatar tanpa chrome aplikasi', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 12, 9, 5));
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    server.use(signedInAs(reportReader), serveTrialBalance(march).handler);
+    const user = userEvent.setup();
+    renderApp('/print/finance/trial-balance?date_from=2026-03-01&date_to=2026-03-31');
+    await screen.findByText(text.refLabel('1101', 'Kas'));
+
+    // The reader holds journal_entry.read alone, not company_settings.read.
+    expect(kopLines()).toEqual([
+      company.legal_name,
+      `NPWP ${company.npwp}`,
+      'Neraca Saldo',
+      '1 Maret 2026 s.d. 31 Maret 2026',
+      'Dicetak 12 Desember 2026 09:05 oleh pembaca@jsm.co.id',
+    ]);
+    expect(cells('1101', 'Kas')).toEqual([
+      '1101 — Kas',
+      '12.500.000,50',
+      '',
+      '',
+      '4.000.000,00',
+      '8.500.000,50',
+      '',
+    ]);
+    expect(pageRule()).toContain('size: A4 landscape');
+    expect(screen.queryByText(messages.appName)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: text.print }));
+    expect(print).toHaveBeenCalledOnce();
   });
 });

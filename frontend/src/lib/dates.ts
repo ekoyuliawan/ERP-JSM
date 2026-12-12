@@ -11,3 +11,33 @@ export function formatDate(date: string): string {
   const { year, month, day } = dateParts(date);
   return dateFormat.format(Date.UTC(year, month - 1, day));
 }
+
+const longDateFormat = new Intl.DateTimeFormat('id-ID', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** "1 Maret 2026", for an API date, as a printed report's kop writes it. */
+export function formatLongDate(date: string): string {
+  const { year, month, day } = dateParts(date);
+  return longDateFormat.format(Date.UTC(year, month - 1, day));
+}
+
+/** "1 Maret 2026 s.d. 31 Maret 2026". */
+export function formatLongRange({ date_from, date_to }: { date_from: string; date_to: string }) {
+  return `${formatLongDate(date_from)} s.d. ${formatLongDate(date_to)}`;
+}
+
+/** "1 Jan 2026 – 31 Mar 2026", a statement's column heading. */
+export function formatRange({ date_from, date_to }: { date_from: string; date_to: string }) {
+  return `${formatDate(date_from)} – ${formatDate(date_to)}`;
+}
+
+/** "12 Desember 2026 09:05", the local moment a report was printed. */
+export function formatPrintedAt(moment: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const day = `${String(moment.getFullYear())}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}`;
+  return `${formatLongDate(day)} ${pad(moment.getHours())}:${pad(moment.getMinutes())}`;
+}

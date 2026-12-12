@@ -82,6 +82,8 @@ interface StatementTableProps {
   amountTitle: string;
   /** Title of the comparative column; without it there is no such column. */
   comparativeTitle?: string | undefined;
+  /** Printed: every Report Line open, nothing to click. */
+  printed?: boolean;
   /** Where Accounts link to in the Buku Besar; without it they are plain text. */
   ledger?: LedgerScope | undefined;
   loading: boolean;
@@ -97,10 +99,12 @@ export function StatementTable({
   amountTitle,
   comparativeTitle,
   ledger,
+  printed = false,
   loading,
 }: StatementTableProps) {
   const { token } = theme.useToken();
-  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const [chosen, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const opened = printed ? new Set(rows.map((row) => row.code)) : chosen;
   const toggle = (key: string) => {
     setOpened((prev) => {
       const next = new Set(prev);
@@ -143,7 +147,7 @@ export function StatementTable({
             </span>
           );
         }
-        if (row.openable) {
+        if (row.openable && !printed) {
           return (
             <Button
               type="link"
