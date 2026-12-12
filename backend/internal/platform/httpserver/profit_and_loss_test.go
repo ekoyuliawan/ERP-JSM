@@ -254,3 +254,28 @@ func TestTheProfitAndLossRejectsWhatItCannotReport(t *testing.T) {
 		t.Errorf("filter options with financial_report.read: status %d, want 200", res.status)
 	}
 }
+
+func TestAReportLineWhoseAccountsCancelOutIsNotReported(t *testing.T) {
+	srv := newServer(t, provisionedInstance(t))
+	admin := login(t, srv.URL)
+	createFiscalYear(t, srv.URL, admin, 2026)
+	c := newJournalChart(t, srv.URL, admin)
+	returns := createAccount(t, srv.URL, admin, map[string]any{
+		"code": "4102", "name": "Retur Pendapatan", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE",
+	})
+	draft := createManualJournal(t, srv.URL, admin, journalBody("2026-02-01", "Jasa lalu diretur",
+		line(c.revenue, "CREDIT", "500000"), line(returns, "DEBIT", "500000")))
+	mustPostJournal(t, srv.URL, admin, mustTransitionJournal(t, srv.URL, admin, "submit", draft).manualJournal)
+
+	report := mustProfitAndLoss(t, srv.URL, admin, "date_from=2026-01-01&date_to=2026-03-31")
+
+	want := []string{
+		"SUBTOTAL · GROSS_PROFIT · Laba (Rugi) Bruto · 0",
+		"SUBTOTAL · OPERATING_PROFIT · Laba (Rugi) Usaha · 0",
+		"SUBTOTAL · PROFIT_BEFORE_TAX · Laba (Rugi) Sebelum Pajak · 0",
+		"SUBTOTAL · NET_PROFIT · Laba (Rugi) Bersih · 0",
+	}
+	if got := report.lines(); !slices.Equal(got, want) {
+		t.Errorf("report =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}

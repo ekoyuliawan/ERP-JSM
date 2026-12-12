@@ -40,6 +40,17 @@ type ReportAmounts struct {
 
 func (a ReportAmounts) isZero() bool { return a.Amount.IsZero() && a.Comparative.IsZero() }
 
+func (a ReportAmounts) add(b ReportAmounts) ReportAmounts {
+	return ReportAmounts{Amount: a.Amount.Add(b.Amount), Comparative: a.Comparative.Add(b.Comparative)}
+}
+
+func (a ReportAmounts) sub(b ReportAmounts) ReportAmounts {
+	return ReportAmounts{Amount: a.Amount.Sub(b.Amount), Comparative: a.Comparative.Sub(b.Comparative)}
+}
+
+// unmappedCode is the code of the row holding the Accounts of accountType without a Report Line.
+func unmappedCode(accountType AccountType) string { return "UNMAPPED_" + string(accountType) }
+
 type ProfitAndLossAccount struct {
 	Account AccountRef
 	ReportAmounts
@@ -88,8 +99,8 @@ var profitAndLossLayout = []profitAndLossStep{
 	{kind: ProfitAndLossReportLine, code: "FINANCE_COSTS"},
 	// Unclassified figures count like other income and expense: they are in the profit before
 	// tax, so the bottom line never depends on whether every Account is mapped.
-	{kind: ProfitAndLossUnmapped, code: "UNMAPPED_REVENUE", label: "Pendapatan belum dipetakan", accountType: AccountTypeRevenue},
-	{kind: ProfitAndLossUnmapped, code: "UNMAPPED_EXPENSE", label: "Beban belum dipetakan", accountType: AccountTypeExpense},
+	{kind: ProfitAndLossUnmapped, code: unmappedCode(AccountTypeRevenue), label: "Pendapatan belum dipetakan", accountType: AccountTypeRevenue},
+	{kind: ProfitAndLossUnmapped, code: unmappedCode(AccountTypeExpense), label: "Beban belum dipetakan", accountType: AccountTypeExpense},
 	{kind: ProfitAndLossSubtotal, code: "PROFIT_BEFORE_TAX", label: "Laba (Rugi) Sebelum Pajak"},
 	{kind: ProfitAndLossReportLine, code: "INCOME_TAX_EXPENSE"},
 	{kind: ProfitAndLossSubtotal, code: "NET_PROFIT", label: "Laba (Rugi) Bersih"},
@@ -150,7 +161,7 @@ func (s *service) ProfitAndLoss(ctx context.Context, filter ProfitAndLossFilter)
 		if accountType == AccountTypeRevenue {
 			current, comparative = current.Neg(), comparative.Neg()
 		}
-		code := "UNMAPPED_" + row.AccountType
+		code := unmappedCode(AccountType(row.AccountType))
 		if row.ReportLine != nil {
 			code = *row.ReportLine
 		}
@@ -174,16 +185,16 @@ func (s *service) ProfitAndLoss(ctx context.Context, filter ProfitAndLossFilter)
 		}
 		row.ReportAmounts = ReportAmounts{Amount: decimal.Zero, Comparative: decimal.Zero}
 		for _, a := range row.Accounts {
-			row.Amount, row.Comparative = row.Amount.Add(a.Amount), row.Comparative.Add(a.Comparative)
+			row.ReportAmounts = row.add(a.ReportAmounts)
 		}
-		// Rows and Accounts that are zero in every column are not reported.
-		if row.isZero() && len(row.Accounts) == 0 {
+		// A row zero in every column is not reported, even when its Accounts cancel out.
+		if row.isZero() {
 			continue
 		}
 		if accountType == AccountTypeRevenue {
-			profit.Amount, profit.Comparative = profit.Amount.Add(row.Amount), profit.Comparative.Add(row.Comparative)
+			profit = profit.add(row.ReportAmounts)
 		} else {
-			profit.Amount, profit.Comparative = profit.Amount.Sub(row.Amount), profit.Comparative.Sub(row.Comparative)
+			profit = profit.sub(row.ReportAmounts)
 		}
 		report.HasUnmapped = report.HasUnmapped || step.kind == ProfitAndLossUnmapped
 		report.Rows = append(report.Rows, row)
