@@ -218,7 +218,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          $ref: "#/components/responses/VersionConflict"
+          $ref: "#/components/responses/AccountConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
   /api/v1/report-lines:
@@ -237,6 +237,56 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/PermissionDenied"
+  /api/v1/account-mappings:
+    get:
+      operationId: listAccountMappings
+      summary: Setiap kode kejadian Pemetaan Akun, beserta Akun yang dipetakan dan yang boleh dipilih
+      x-required-permission: account_mapping.read
+      responses:
+        "200":
+          description: Seluruh kode kejadian dalam urutan tampilan, sudah dipetakan maupun belum
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountMappingList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/account-mappings/{code}:
+    put:
+      operationId: updateAccountMapping
+      summary: Memetakan kode kejadian ke Akun, dengan optimistic locking
+      x-required-permission: account_mapping.update
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/AccountMappingCode"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAccountMappingRequest"
+      responses:
+        "200":
+          description: Pemetaan setelah diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountMapping"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/cost-centers:
     get:
       operationId: listCostCenters
@@ -923,6 +973,8 @@ components:
         - manual_journal.post
         - manual_journal.void
         - journal_entry.read
+        - account_mapping.read
+        - account_mapping.update
       x-enum-varnames:
         - PermissionCompanySettingsRead
         - PermissionCompanySettingsUpdate
@@ -941,6 +993,8 @@ components:
         - PermissionManualJournalPost
         - PermissionManualJournalVoid
         - PermissionJournalEntryRead
+        - PermissionAccountMappingRead
+        - PermissionAccountMappingUpdate
     AccountType:
       description: >
         Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
@@ -1036,6 +1090,55 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ReportLine"
+    AccountMappingCode:
+      description: >
+        Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS`
+        (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`.
+      type: string
+      enum: [RETAINED_EARNINGS]
+      x-enum-varnames: [AccountMappingCodeRetainedEarnings]
+    AccountMapping:
+      type: object
+      additionalProperties: false
+      required: [code, account, candidates, version]
+      properties:
+        code:
+          $ref: "#/components/schemas/AccountMappingCode"
+        account:
+          description: Akun yang dipetakan; null selama belum dipetakan
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/AccountRef"
+        candidates:
+          description: Akun yang sah dipilih untuk kode ini sekarang, diurutkan menurut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountRef"
+        version:
+          description: 0 selama belum dipetakan; kirim kembali saat mengubah
+          type: integer
+          minimum: 0
+    AccountMappingList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountMapping"
+    UpdateAccountMappingRequest:
+      type: object
+      additionalProperties: false
+      required: [account_id, version]
+      properties:
+        account_id:
+          type: string
+          format: uuid
+        version:
+          description: version pemetaan yang sedang diubah; 0 bila belum pernah dipetakan
+          type: integer
+          minimum: 0
     Account:
       type: object
       additionalProperties: false
@@ -2008,6 +2111,7 @@ components:
         - CURRENCY_NOT_SUPPORTED
         - JOURNAL_ENTRY_NOT_REVERSIBLE
         - FISCAL_PERIOD_HAS_PENDING_DOCUMENTS
+        - ACCOUNT_MAPPED
       x-enum-varnames:
         - ErrorCodeInvalidRequest
         - ErrorCodeValidationFailed
@@ -2027,6 +2131,7 @@ components:
         - ErrorCodeCurrencyNotSupported
         - ErrorCodeJournalEntryNotReversible
         - ErrorCodeFiscalPeriodHasPendingDocuments
+        - ErrorCodeAccountMapped
     FieldError:
       type: object
       additionalProperties: false
@@ -2095,6 +2200,15 @@ components:
         tutup/buka dilanggar (periode sebelumnya masih OPEN, atau bukan periode CLOSED terakhir).
         `FISCAL_PERIOD_HAS_PENDING_DOCUMENTS`: periode yang akan ditutup masih memuat dokumen
         yang menunggu posting; `detail` menyebut jumlahnya.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    AccountConflict:
+      description: >
+        `VERSION_CONFLICT`: `version` sudah basi. `ACCOUNT_MAPPED`: Akun sedang dipetakan di
+        Pemetaan Akun dan perubahan ini (menonaktifkan, mengganti Pos, tipe, atau jenisnya)
+        membuatnya tidak lagi sah untuk kode kejadian itu.
       content:
         application/problem+json:
           schema:

@@ -101,6 +101,10 @@ func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
 		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrManualJournalNotFound.Error())
 	case errors.Is(err, finance.ErrAccountNotFound):
 		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrAccountNotFound.Error())
+	case errors.Is(err, finance.ErrAccountMappingNotFound):
+		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrAccountMappingNotFound.Error())
+	case errors.Is(err, finance.ErrAccountMapped):
+		WriteProblem(w, http.StatusConflict, gen.ErrorCodeAccountMapped, finance.ErrAccountMapped.Error())
 	case errors.Is(err, finance.ErrFiscalPeriodNotFound):
 		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrFiscalPeriodNotFound.Error())
 	case errors.Is(err, finance.ErrJournalEntryNotFound):

@@ -24,6 +24,7 @@ export const messages = {
     manualJournals: 'Jurnal Umum',
     generalLedger: 'Buku Besar',
     trialBalance: 'Neraca Saldo',
+    accountMappings: 'Pemetaan Akun',
   },
   reports: {
     generalLedgerTitle: 'Buku Besar',
@@ -85,6 +86,24 @@ export const messages = {
     updatedBy: (at: string, email: string) => `Terakhir diubah ${at} oleh ${email}`,
     provisionedAt: (at: string) => `Ditetapkan saat Provisioning, ${at}`,
   },
+  accountMappings: {
+    title: 'Pemetaan Akun',
+    loadFailed: 'Pemetaan Akun gagal dimuat. Coba lagi beberapa saat lagi.',
+    unmapped: 'Belum ditunjuk',
+    placeholder: 'Pilih Akun',
+    noCandidates: 'Belum ada Akun yang memenuhi syarat.',
+    submit: 'Simpan',
+    saved: 'Pemetaan Akun tersimpan.',
+    saveFailed: 'Pemetaan Akun gagal disimpan. Coba lagi beberapa saat lagi.',
+    conflict:
+      'Pemetaan Akun sudah diubah orang lain. Muat ulang halaman untuk melihat versi terbaru.',
+    codes: {
+      RETAINED_EARNINGS: {
+        label: 'Laba Ditahan',
+        hint: 'Akun Detail aktif bertipe Ekuitas dengan Pos Laporan "Saldo laba". Laba tahun berjalan ditutup ke Akun ini.',
+      },
+    },
+  },
   accounts: {
     title: 'Bagan Akun',
     loadFailed: 'Bagan Akun gagal dimuat. Coba lagi beberapa saat lagi.',
@@ -109,6 +128,8 @@ export const messages = {
     reportLineRequired: 'Pilih Pos Laporan',
     unmapped: 'Belum dipetakan',
     emptyUnmapped: 'Semua Akun Detail sudah dipetakan ke Pos Laporan.',
+    mapped:
+      'Akun ini sedang dipakai di Pemetaan Akun. Pindahkan pemetaannya ke Akun lain lebih dulu sebelum menonaktifkan Akun ini atau mengganti Pos Laporan, tipe, maupun jenisnya.',
     activeLabel: 'Aktif',
     statusLabel: 'Status',
     actionsLabel: 'Aksi',

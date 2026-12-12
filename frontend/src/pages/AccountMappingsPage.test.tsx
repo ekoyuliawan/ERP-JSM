@@ -1,0 +1,113 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import type { AccountMapping } from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { accountMappingReader, admin, signedInAs, warehouseStaff } from '../test/auth';
+import { renderApp } from '../test/renderApp';
+import { http, server } from '../test/server';
+
+const text = messages.accountMappings;
+
+const retained = { id: '0190f1d2-0000-7000-8000-00000000a201', code: '3201', name: 'Laba Ditahan' };
+const reserved = {
+  id: '0190f1d2-0000-7000-8000-00000000a202',
+  code: '3202',
+  name: 'Laba Ditahan Dicadangkan',
+};
+
+const unmapped: AccountMapping = {
+  code: 'RETAINED_EARNINGS',
+  account: null,
+  candidates: [retained, reserved],
+  version: 0,
+};
+
+const mapped: AccountMapping = { ...unmapped, account: retained, version: 1 };
+
+async function openMappingsAs(me = admin, mapping = unmapped) {
+  server.use(
+    signedInAs(me),
+    http.get('/api/v1/account-mappings', ({ response }) =>
+      response(200).json({ items: [mapping] }),
+    ),
+  );
+  const user = userEvent.setup();
+  renderApp('/finance/account-mappings');
+  await screen.findByRole('heading', { name: text.title });
+  return { user };
+}
+
+describe('Pemetaan Akun', () => {
+  it('menunjuk Akun Laba Ditahan dari Akun yang sah saja', async () => {
+    let sent: unknown;
+    server.use(
+      http.put('/api/v1/account-mappings/{code}', async ({ request, response }) => {
+        sent = await request.json();
+        return response(200).json({ ...unmapped, account: reserved, version: 1 });
+      }),
+    );
+    const { user } = await openMappingsAs();
+
+    const form = screen.getByRole('form', { name: text.codes.RETAINED_EARNINGS.label });
+    expect(within(form).getByText(text.unmapped)).toBeInTheDocument();
+    await user.click(
+      within(form).getByRole('combobox', { name: text.codes.RETAINED_EARNINGS.label }),
+    );
+    expect(await screen.findByTitle('3201 · Laba Ditahan')).toBeInTheDocument();
+    expect(screen.getAllByRole('option')).toHaveLength(2);
+    await user.click(screen.getByTitle('3202 · Laba Ditahan Dicadangkan'));
+    await user.click(within(form).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent).toEqual({ account_id: reserved.id, version: 0 });
+  });
+
+  it('memberi tahu bila pemetaan sudah diubah orang lain', async () => {
+    server.use(
+      http.put('/api/v1/account-mappings/{code}', ({ response }) =>
+        response(409).json({
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          code: 'VERSION_CONFLICT',
+        }),
+      ),
+    );
+    const { user } = await openMappingsAs(admin, mapped);
+
+    const form = screen.getByRole('form', { name: text.codes.RETAINED_EARNINGS.label });
+    await user.click(
+      within(form).getByRole('combobox', { name: text.codes.RETAINED_EARNINGS.label }),
+    );
+    await user.click(await screen.findByTitle('3202 · Laba Ditahan Dicadangkan'));
+    await user.click(within(form).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.conflict)).toBeInTheDocument();
+  });
+
+  it('menampilkan pemetaan tanpa pemilih bagi yang hanya boleh membaca', async () => {
+    await openMappingsAs(accountMappingReader, mapped);
+
+    const form = screen.getByRole('form', { name: text.codes.RETAINED_EARNINGS.label });
+    expect(within(form).getByText('3201 · Laba Ditahan')).toBeInTheDocument();
+    expect(within(form).queryByRole('combobox')).not.toBeInTheDocument();
+    expect(within(form).queryByRole('button', { name: text.submit })).not.toBeInTheDocument();
+  });
+
+  it('muncul di menu Keuangan hanya bagi yang punya izin', async () => {
+    await openMappingsAs();
+    expect(screen.getByRole('link', { name: messages.nav.accountMappings })).toBeInTheDocument();
+  });
+
+  it('menolak halaman bagi yang tidak punya izin', async () => {
+    server.use(signedInAs(warehouseStaff));
+    renderApp('/finance/account-mappings');
+
+    expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: messages.nav.accountMappings }),
+    ).not.toBeInTheDocument();
+  });
+});

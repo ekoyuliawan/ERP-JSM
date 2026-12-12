@@ -142,6 +142,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/account-mappings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Setiap kode kejadian Pemetaan Akun, beserta Akun yang dipetakan dan yang boleh dipilih */
+    get: operations['listAccountMappings'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/account-mappings/{code}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Memetakan kode kejadian ke Akun, dengan optimistic locking */
+    put: operations['updateAccountMapping'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/cost-centers': {
     parameters: {
       query?: never;
@@ -457,7 +491,9 @@ export interface components {
       | 'manual_journal.submit'
       | 'manual_journal.post'
       | 'manual_journal.void'
-      | 'journal_entry.read';
+      | 'journal_entry.read'
+      | 'account_mapping.read'
+      | 'account_mapping.update';
     /**
      * @description Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
      * @enum {string}
@@ -526,6 +562,29 @@ export interface components {
     ReportLineCatalog: {
       /** @description Urutan array adalah urutan tampilan Pos di laporan */
       items: components['schemas']['ReportLine'][];
+    };
+    /**
+     * @description Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`.
+     * @enum {string}
+     */
+    AccountMappingCode: 'RETAINED_EARNINGS';
+    AccountMapping: {
+      code: components['schemas']['AccountMappingCode'];
+      /** @description Akun yang dipetakan; null selama belum dipetakan */
+      account: components['schemas']['AccountRef'] | null;
+      /** @description Akun yang sah dipilih untuk kode ini sekarang, diurutkan menurut kode */
+      candidates: components['schemas']['AccountRef'][];
+      /** @description 0 selama belum dipetakan; kirim kembali saat mengubah */
+      version: number;
+    };
+    AccountMappingList: {
+      items: components['schemas']['AccountMapping'][];
+    };
+    UpdateAccountMappingRequest: {
+      /** Format: uuid */
+      account_id: string;
+      /** @description version pemetaan yang sedang diubah; 0 bila belum pernah dipetakan */
+      version: number;
     };
     Account: {
       /** Format: uuid */
@@ -1046,7 +1105,8 @@ export interface components {
       | 'FISCAL_PERIOD_CLOSED'
       | 'CURRENCY_NOT_SUPPORTED'
       | 'JOURNAL_ENTRY_NOT_REVERSIBLE'
-      | 'FISCAL_PERIOD_HAS_PENDING_DOCUMENTS';
+      | 'FISCAL_PERIOD_HAS_PENDING_DOCUMENTS'
+      | 'ACCOUNT_MAPPED';
     FieldError: {
       /** @description Nama field yang tidak valid, misal `npwp`; baris memakai indeksnya, misal `lines.2.account_id`, dan `lines` untuk seluruh baris. */
       field: string;
@@ -1097,6 +1157,15 @@ export interface components {
     };
     /** @description `VERSION_CONFLICT`: `version` sudah basi. `FISCAL_PERIOD_OUT_OF_ORDER`: urutan tutup/buka dilanggar (periode sebelumnya masih OPEN, atau bukan periode CLOSED terakhir). `FISCAL_PERIOD_HAS_PENDING_DOCUMENTS`: periode yang akan ditutup masih memuat dokumen yang menunggu posting; `detail` menyebut jumlahnya. */
     FiscalPeriodConflict: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description `VERSION_CONFLICT`: `version` sudah basi. `ACCOUNT_MAPPED`: Akun sedang dipetakan di Pemetaan Akun dan perubahan ini (menonaktifkan, mengganti Pos, tipe, atau jenisnya) membuatnya tidak lagi sah untuk kode kejadian itu. */
+    AccountConflict: {
       headers: {
         [name: string]: unknown;
       };
@@ -1423,7 +1492,7 @@ export interface operations {
       401: components['responses']['Unauthenticated'];
       403: components['responses']['PermissionDenied'];
       404: components['responses']['NotFound'];
-      409: components['responses']['VersionConflict'];
+      409: components['responses']['AccountConflict'];
       422: components['responses']['ValidationFailed'];
     };
   };
@@ -1447,6 +1516,59 @@ export interface operations {
       };
       401: components['responses']['Unauthenticated'];
       403: components['responses']['PermissionDenied'];
+    };
+  };
+  listAccountMappings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Seluruh kode kejadian dalam urutan tampilan, sudah dipetakan maupun belum */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AccountMappingList'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  updateAccountMapping: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        code: components['schemas']['AccountMappingCode'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateAccountMappingRequest'];
+      };
+    };
+    responses: {
+      /** @description Pemetaan setelah diubah */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AccountMapping'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
     };
   };
   listCostCenters: {

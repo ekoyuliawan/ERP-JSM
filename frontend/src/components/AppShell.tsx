@@ -6,6 +6,7 @@ import {
   ClusterOutlined,
   DashboardOutlined,
   FileSearchOutlined,
+  LinkOutlined,
   LogoutOutlined,
   SettingOutlined,
   UserOutlined,
@@ -92,6 +93,13 @@ function navigationItems(me: Me): MenuItems {
         label: <Link to="/finance/trial-balance">{messages.nav.trialBalance}</Link>,
       },
     );
+  }
+  if (can(me, 'account_mapping.read')) {
+    finance.push({
+      key: '/finance/account-mappings',
+      icon: <LinkOutlined aria-hidden />,
+      label: <Link to="/finance/account-mappings">{messages.nav.accountMappings}</Link>,
+    });
   }
   // A group with no entry the User may open is left out altogether.
   if (finance.length > 0) {
