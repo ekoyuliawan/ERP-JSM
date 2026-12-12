@@ -185,6 +185,8 @@ type FiscalYear struct {
 	StartDate time.Time
 	EndDate   time.Time
 	Periods   []FiscalPeriod
+	// ClosingEntryNumbers are the Jurnal Penutup posted for the year, oldest first.
+	ClosingEntryNumbers []string
 }
 
 type FiscalPeriod struct {

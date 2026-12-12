@@ -138,7 +138,7 @@ func (s *service) ProfitAndLoss(ctx context.Context, filter ProfitAndLossFilter)
 	}
 	report.Currency = currency
 
-	params := store.ProfitAndLossTotalsParams{DateFrom: filter.Range.From, DateTo: filter.Range.To, CostCenterID: filter.CostCenterID}
+	params := store.ProfitAndLossTotalsParams{DateFrom: filter.Range.From, DateTo: filter.Range.To, CostCenterID: filter.CostCenterID, ClosingSourceType: string(JournalSourceClosingEntry)}
 	if filter.Compare {
 		earlier := ReportRange{From: oneYearEarlier(filter.Range.From), To: oneYearEarlier(filter.Range.To)}
 		report.Comparative = &earlier

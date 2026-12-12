@@ -17,7 +17,10 @@ import (
 // DocumentType names a kind of document that gets official numbers from a Document Sequence.
 type DocumentType string
 
-const DocumentTypeManualJournal DocumentType = "MANUAL_JOURNAL"
+const (
+	DocumentTypeManualJournal DocumentType = "MANUAL_JOURNAL"
+	DocumentTypeClosingEntry  DocumentType = "CLOSING_ENTRY"
+)
 
 // ErrDocumentSequenceMissing means no Document Sequence is set up for a document type.
 var ErrDocumentSequenceMissing = errors.New("document sequence missing")

@@ -34,6 +34,7 @@ import {
 } from '../hooks/useFiscalYears';
 import type { FiscalPeriod, FiscalYear } from '../lib/api/client';
 import {
+  AccountMappingMissingError,
   FiscalPeriodHasPendingDocumentsError,
   FiscalPeriodOutOfOrderError,
   PermissionDeniedError,
@@ -158,6 +159,8 @@ function FiscalYearsContent() {
           description={
             transition.error instanceof FiscalPeriodHasPendingDocumentsError ? (
               <PendingJournalsLink period={transition.variables.period} />
+            ) : transition.error instanceof AccountMappingMissingError ? (
+              <Link to="/finance/account-mappings">{text.accountMappingsLink}</Link>
             ) : undefined
           }
         />
@@ -207,6 +210,7 @@ function FiscalYearsContent() {
 
 function isRejection(error: Error): boolean {
   return (
+    error instanceof AccountMappingMissingError ||
     error instanceof FiscalPeriodOutOfOrderError ||
     error instanceof FiscalPeriodHasPendingDocumentsError ||
     error instanceof VersionConflictError
@@ -219,6 +223,9 @@ function transitionFailure(error: Error, { change, period }: FiscalPeriodTransit
   }
   if (error instanceof FiscalPeriodHasPendingDocumentsError) {
     return text.closePending(periodName(period));
+  }
+  if (error instanceof AccountMappingMissingError) {
+    return text.closeRetainedEarningsUnmapped;
   }
   if (error instanceof VersionConflictError) {
     return text.conflict;
@@ -313,6 +320,11 @@ function FiscalYearSection({
           {year.name}
         </Typography.Title>
         <Typography.Text type="secondary">{formatDateRange(year)}</Typography.Text>
+        {year.closing_entry_numbers.length > 0 && (
+          <Typography.Text type="secondary">
+            {text.closingEntries(year.closing_entry_numbers)}
+          </Typography.Text>
+        )}
       </Flex>
       <Table<FiscalPeriod>
         rowKey="id"

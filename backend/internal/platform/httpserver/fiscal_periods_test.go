@@ -26,11 +26,12 @@ type userRef struct {
 }
 
 type fiscalYear struct {
-	ID        string         `json:"id"`
-	Name      string         `json:"name"`
-	StartDate string         `json:"start_date"`
-	EndDate   string         `json:"end_date"`
-	Periods   []fiscalPeriod `json:"periods"`
+	ID                  string         `json:"id"`
+	Name                string         `json:"name"`
+	StartDate           string         `json:"start_date"`
+	EndDate             string         `json:"end_date"`
+	Periods             []fiscalPeriod `json:"periods"`
+	ClosingEntryNumbers []string       `json:"closing_entry_numbers"`
 }
 
 type fiscalYearPage struct {

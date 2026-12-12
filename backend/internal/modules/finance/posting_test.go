@@ -329,3 +329,87 @@ func TestAJournalEntryIsReversedOnceInTheCallersTransactionAndAReversalNever(t *
 func reportLine(code finance.ReportLineCode) *finance.ReportLineCode {
 	return &code
 }
+
+// closingJournal is the salary journal with both lines marked as closing balances.
+func (b books) closingJournal() finance.PostJournalRequest {
+	req := b.salaryJournal("JP/2026/01")
+	req.SourceType = finance.JournalSourceClosingEntry
+	for i := range req.Lines {
+		req.Lines[i].ClosesBalance = true
+	}
+	return req
+}
+
+func TestALineClosingABalanceMayNameWhatWasDeactivatedButStillObeysTheLedger(t *testing.T) {
+	ctx := context.Background()
+	b := newBooks(t)
+	ops, err := b.core.CreateCostCenter(ctx, b.by, core.NewCostCenter{Code: "OPS", Name: "Operasional"})
+	if err != nil {
+		t.Fatalf("create cost center: %v", err)
+	}
+	if _, err := b.core.UpdateCostCenter(ctx, b.by, ops.ID, core.CostCenterChange{Name: ops.Name, IsActive: false, Version: int(ops.Version)}); err != nil {
+		t.Fatalf("deactivate OPS: %v", err)
+	}
+	// Beban Gaji now wants a Cost Center and is retired.
+	if _, err := b.finance.UpdateAccount(ctx, b.by, b.salaries.ID, finance.AccountChange{
+		Code: "6101", Name: "Beban Gaji", Type: finance.AccountTypeExpense, IsPostable: true,
+		IsCostCenterRequired: true, ReportLine: reportLine("GENERAL_AND_ADMINISTRATIVE_EXPENSES"), Version: int(b.salaries.Version),
+	}); err != nil {
+		t.Fatalf("retire 6101: %v", err)
+	}
+	header := b.mustCreateAccount(t, finance.NewAccount{Code: "6000", Name: "Beban", Type: finance.AccountTypeExpense})
+
+	cases := []struct {
+		name   string
+		change func(*finance.PostJournalRequest)
+		want   string
+	}{
+		{
+			name:   "unbalanced",
+			change: func(r *finance.PostJournalRequest) { r.Lines[1].AmountTx = amount("1") },
+			want:   "lines JOURNAL_UNBALANCED",
+		},
+		{
+			name:   "a header Account",
+			change: func(r *finance.PostJournalRequest) { r.Lines[0].AccountID = header.ID },
+			want:   "lines.0.account_id ACCOUNT_NOT_POSTABLE",
+		},
+		{
+			name:   "a date outside every OPEN Fiscal Period",
+			change: func(r *finance.PostJournalRequest) { r.Date = time.Date(2025, time.December, 31, 0, 0, 0, 0, time.UTC) },
+			want:   "journal_date FISCAL_PERIOD_CLOSED",
+		},
+		{
+			name: "only the closing lines are spared: an ordinary line on a retired Account is not",
+			change: func(r *finance.PostJournalRequest) {
+				r.Lines[0].ClosesBalance = false
+			},
+			want: "lines.0.account_id ACCOUNT_NOT_POSTABLE, lines.0.cost_center_id DIMENSION_REQUIRED",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := b.closingJournal()
+			tc.change(&req)
+			err := pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
+				_, err := b.finance.PostJournal(ctx, tx, req)
+				return err
+			})
+			if got := rejection(err); got != tc.want {
+				t.Errorf("rejection = %q (%v), want %q", got, err, tc.want)
+			}
+		})
+	}
+
+	t.Run("a retired Account, an inactive Cost Center, and none where one is now required", func(t *testing.T) {
+		req := b.closingJournal()
+		req.Lines[1].CostCenterID = &ops.ID
+		err := pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
+			_, err := b.finance.PostJournal(ctx, tx, req)
+			return err
+		})
+		if err != nil {
+			t.Errorf("post closing lines: %v, want posted", err)
+		}
+	})
+}

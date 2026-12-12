@@ -87,6 +87,8 @@ func toFiscalYear(y finance.FiscalYear) gen.FiscalYear {
 		StartDate: openapi_types.Date{Time: y.StartDate},
 		EndDate:   openapi_types.Date{Time: y.EndDate},
 		Periods:   periods,
+		// An empty list, never null, for a year without one.
+		ClosingEntryNumbers: append([]string{}, y.ClosingEntryNumbers...),
 	}
 }
 

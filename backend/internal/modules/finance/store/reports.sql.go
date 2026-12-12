@@ -281,7 +281,9 @@ FROM (
     JOIN fin_journal_entries e ON e.id = l.journal_entry_id
     WHERE (e.entry_date BETWEEN $1 AND $2
            OR e.entry_date BETWEEN $3 AND $4)
-      AND ($5::uuid IS NULL OR l.cost_center_id = $5)
+      -- A Jurnal Penutup only moves the year's profit to Laba Ditahan.
+      AND e.source_type <> $5
+      AND ($6::uuid IS NULL OR l.cost_center_id = $6)
     GROUP BY l.account_id
 ) totals
 JOIN fin_accounts a ON a.id = totals.account_id
@@ -291,11 +293,12 @@ ORDER BY lower(a.code)
 `
 
 type ProfitAndLossTotalsParams struct {
-	DateFrom     time.Time
-	DateTo       time.Time
-	CompareFrom  *time.Time
-	CompareTo    *time.Time
-	CostCenterID *uuid.UUID
+	DateFrom          time.Time
+	DateTo            time.Time
+	CompareFrom       *time.Time
+	CompareTo         *time.Time
+	ClosingSourceType string
+	CostCenterID      *uuid.UUID
 }
 
 type ProfitAndLossTotalsRow struct {
@@ -317,6 +320,7 @@ func (q *Queries) ProfitAndLossTotals(ctx context.Context, arg ProfitAndLossTota
 		arg.DateTo,
 		arg.CompareFrom,
 		arg.CompareTo,
+		arg.ClosingSourceType,
 		arg.CostCenterID,
 	)
 	if err != nil {
