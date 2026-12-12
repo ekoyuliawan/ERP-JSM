@@ -1,15 +1,15 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Card, Flex, Form, Input, Table, Tag, theme, type TableColumnsType } from 'antd';
+import { Alert, Card, Flex, Form, Input, Tag, theme } from 'antd';
 
 import { ExcelExportButton } from '../components/ExcelExportButton';
 import { Forbidden } from '../components/Forbidden';
+import { PrintLink } from '../components/PrintLink';
 import { RequirePermission } from '../components/RequirePermission';
+import { isBalanced, TrialBalanceTable } from '../components/TrialBalanceTable';
 import { useTrialBalance } from '../hooks/useReports';
 import { exportTrialBalance } from '../hooks/useReportExports';
-import type { TrialBalance, TrialBalanceRow } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
-import { formatAmount, isPositive, subtractAmounts } from '../lib/money';
 import { type TrialBalanceSearch, isRangeValid, reportRange } from '../lib/reportSearch';
 
 const text = messages.reports;
@@ -21,45 +21,6 @@ export function TrialBalancePage() {
       <TrialBalanceContent />
     </RequirePermission>
   );
-}
-
-type Amounts = TrialBalance['totals'];
-type AmountKey = keyof Amounts;
-
-/** Each pair of columns, Debit first, under the heading it belongs to. */
-const columnPairs: { title: string; debit: AmountKey; credit: AmountKey }[] = [
-  { title: text.openingGroup, debit: 'opening_debit', credit: 'opening_credit' },
-  { title: text.movementGroup, debit: 'debit', credit: 'credit' },
-  { title: text.closingGroup, debit: 'closing_debit', credit: 'closing_credit' },
-];
-
-const amountKeys = columnPairs.flatMap(({ debit, credit }) => [debit, credit]);
-
-function isBalanced(totals: Amounts): boolean {
-  return columnPairs.every(
-    ({ debit, credit }) => subtractAmounts(totals[debit], totals[credit]) === '0',
-  );
-}
-
-function columns(minorUnit: number): TableColumnsType<TrialBalanceRow> {
-  // A zero sits blank, so each balance stands out in the column of its side.
-  const amount = (key: AmountKey) => (_: unknown, row: TrialBalanceRow) =>
-    isPositive(row[key]) ? formatAmount(row[key], minorUnit) : '';
-  return [
-    {
-      title: text.accountLabel,
-      key: 'account',
-      render: (_, { account }) => text.refLabel(account.code, account.name),
-    },
-    ...columnPairs.map(({ title, debit, credit }) => ({
-      title,
-      key: title,
-      children: [
-        { title: text.debit, key: debit, align: 'right' as const, render: amount(debit) },
-        { title: text.credit, key: credit, align: 'right' as const, render: amount(credit) },
-      ],
-    })),
-  ];
 }
 
 function TrialBalanceContent() {
@@ -78,7 +39,6 @@ function TrialBalanceContent() {
     void navigate({ search: (prev) => ({ ...prev, [bound]: value }) });
   };
   const data = rangeValid ? report.data : undefined;
-  const minorUnit = data?.currency.minor_unit ?? 0;
 
   return (
     <Card
@@ -94,6 +54,7 @@ function TrialBalanceContent() {
               <Tag color="error">{text.unbalanced}</Tag>
             ))}
           <ExcelExportButton download={() => exportTrialBalance(range)} disabled={!rangeValid} />
+          <PrintLink to="/print/finance/trial-balance" search={search} disabled={!rangeValid} />
         </Flex>
       }
     >
@@ -141,29 +102,7 @@ function TrialBalanceContent() {
           title={text.loadFailed}
         />
       )}
-      <Table<TrialBalanceRow>
-        rowKey={(row) => row.account.id}
-        bordered
-        columns={columns(minorUnit)}
-        dataSource={data?.rows}
-        loading={report.isFetching}
-        locale={{ emptyText: text.trialBalanceEmpty }}
-        pagination={false}
-        summary={() =>
-          data !== undefined && (
-            <Table.Summary.Row aria-label={text.totalLabel}>
-              <Table.Summary.Cell index={0}>
-                <strong>{text.totalLabel}</strong>
-              </Table.Summary.Cell>
-              {amountKeys.map((key, i) => (
-                <Table.Summary.Cell key={key} index={i + 1} align="right">
-                  <strong>{formatAmount(data.totals[key], minorUnit)}</strong>
-                </Table.Summary.Cell>
-              ))}
-            </Table.Summary.Row>
-          )
-        }
-      />
+      <TrialBalanceTable data={data} loading={report.isFetching} />
     </Card>
   );
 }

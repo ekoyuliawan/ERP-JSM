@@ -1,10 +1,14 @@
 import type { Me } from '../lib/api/client';
 import { http } from './server';
 
+/** The Instance every test User belongs to, as the kop of a printed report names it. */
+export const company = { legal_name: 'PT Jaya Sentosa Makmur', npwp: '0123456789012345' };
+
 export const admin: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e1f',
   email: 'admin@jsm.co.id',
   fiscal_year_start_month: 1,
+  company,
   permissions: [
     'company_settings.read',
     'company_settings.update',
@@ -33,6 +37,7 @@ export const accountMappingReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e29',
   email: 'auditor.mapping@jsm.co.id',
   fiscal_year_start_month: 1,
+  company,
   permissions: ['account_mapping.read'],
 };
 
@@ -40,6 +45,7 @@ export const reportReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e28',
   email: 'pembaca@jsm.co.id',
   fiscal_year_start_month: 1,
+  company,
   permissions: ['journal_entry.read'],
 };
 
@@ -47,6 +53,7 @@ export const settingsReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e20',
   email: 'keuangan@jsm.co.id',
   fiscal_year_start_month: 1,
+  company,
   permissions: ['company_settings.read'],
 };
 
@@ -54,6 +61,7 @@ export const accountReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e22',
   email: 'auditor@jsm.co.id',
   fiscal_year_start_month: 1,
+  company,
   permissions: ['account.read'],
 };
 
@@ -61,6 +69,7 @@ export const costCenterReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e23',
   email: 'controller@jsm.co.id',
   fiscal_year_start_month: 1,
+  company,
   permissions: ['cost_center.read'],
 };
 
@@ -68,6 +77,7 @@ export const fiscalPeriodReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e24',
   email: 'auditor.pajak@jsm.co.id',
   fiscal_year_start_month: 1,
+  company,
   permissions: ['fiscal_period.read'],
 };
 
@@ -75,6 +85,7 @@ export const manualJournalReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e25',
   email: 'reviewer@jsm.co.id',
   fiscal_year_start_month: 1,
+  company,
   permissions: ['manual_journal.read'],
 };
 
@@ -82,6 +93,7 @@ export const manualJournalSubmitter: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e26',
   email: 'akuntan@jsm.co.id',
   fiscal_year_start_month: 1,
+  company,
   permissions: ['manual_journal.read', 'manual_journal.create', 'manual_journal.submit'],
 };
 
@@ -89,6 +101,7 @@ export const manualJournalReviewer: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e27',
   email: 'pemeriksa@jsm.co.id',
   fiscal_year_start_month: 1,
+  company,
   permissions: ['manual_journal.read', 'manual_journal.post'],
 };
 
@@ -96,6 +109,7 @@ export const warehouseStaff: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e21',
   email: 'gudang@jsm.co.id',
   fiscal_year_start_month: 1,
+  company,
   permissions: [],
 };
 
@@ -124,5 +138,6 @@ export const financialReportReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e30',
   email: 'direktur@jsm.co.id',
   fiscal_year_start_month: 1,
+  company,
   permissions: ['financial_report.read'],
 };

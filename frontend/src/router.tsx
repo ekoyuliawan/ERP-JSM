@@ -25,6 +25,7 @@ import {
 } from './lib/reportSearch';
 import { AccountMappingsPage } from './pages/AccountMappingsPage';
 import { BalanceSheetPage } from './pages/BalanceSheetPage';
+import { BalanceSheetPrintPage } from './pages/BalanceSheetPrintPage';
 import { ChartOfAccountsPage } from './pages/ChartOfAccountsPage';
 import { CompanySettingsPage } from './pages/CompanySettingsPage';
 import { CostCentersPage } from './pages/CostCentersPage';
@@ -36,7 +37,9 @@ import { EditManualJournalPage, NewManualJournalPage } from './pages/ManualJourn
 import { ManualJournalPage } from './pages/ManualJournalPage';
 import { ManualJournalsPage } from './pages/ManualJournalsPage';
 import { ProfitAndLossPage } from './pages/ProfitAndLossPage';
+import { ProfitAndLossPrintPage } from './pages/ProfitAndLossPrintPage';
 import { TrialBalancePage } from './pages/TrialBalancePage';
+import { TrialBalancePrintPage } from './pages/TrialBalancePrintPage';
 
 export interface RouterContext {
   queryClient: QueryClient;
@@ -161,8 +164,41 @@ const trialBalanceRoute = createRoute({
   component: TrialBalancePage,
 });
 
+// A printed report stands alone, without the shell: its own page laid out for the print
+// dialog. A 401 still sends the User to /login.
+const printRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/print',
+  component: Outlet,
+});
+
+const trialBalancePrintRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/finance/trial-balance',
+  validateSearch: trialBalanceSearchSchema,
+  search: { middlewares: [stripSearchParams(trialBalanceSearchDefaults)] },
+  component: TrialBalancePrintPage,
+});
+
+const profitAndLossPrintRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/finance/profit-and-loss',
+  validateSearch: profitAndLossSearchSchema,
+  search: { middlewares: [stripSearchParams(profitAndLossSearchDefaults)] },
+  component: ProfitAndLossPrintPage,
+});
+
+const balanceSheetPrintRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/finance/balance-sheet',
+  validateSearch: balanceSheetSearchSchema,
+  search: { middlewares: [stripSearchParams(balanceSheetSearchDefaults)] },
+  component: BalanceSheetPrintPage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
+  printRoute.addChildren([trialBalancePrintRoute, profitAndLossPrintRoute, balanceSheetPrintRoute]),
   shellRoute.addChildren([
     indexRoute,
     companySettingsRoute,

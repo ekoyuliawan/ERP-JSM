@@ -1788,7 +1788,7 @@ components:
     Me:
       type: object
       additionalProperties: false
-      required: [id, email, permissions, fiscal_year_start_month]
+      required: [id, email, permissions, fiscal_year_start_month, company]
       properties:
         id:
           type: string
@@ -1807,6 +1807,20 @@ components:
           type: integer
           minimum: 1
           maximum: 12
+        company:
+          $ref: "#/components/schemas/CompanyHeading"
+    CompanyHeading:
+      description: >
+        Identitas perusahaan untuk kop laporan cetak, tersedia bagi setiap User tanpa izin
+        Pengaturan Perusahaan
+      type: object
+      additionalProperties: false
+      required: [legal_name, npwp]
+      properties:
+        legal_name:
+          type: string
+        npwp:
+          type: string
     HealthStatus:
       type: string
       enum: [ok, unavailable]

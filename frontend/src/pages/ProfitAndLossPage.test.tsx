@@ -4,9 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Me, ProfitAndLoss, ProfitAndLossRow } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { admin, financialReportReader, reportReader, signedInAs } from '../test/auth';
+import { admin, company, financialReportReader, reportReader, signedInAs } from '../test/auth';
 import { renderApp } from '../test/renderApp';
 import { captureDownloads, xlsxResponse } from '../test/downloads';
+import { kopLines, linkSearch, pageRule } from '../test/print';
 import { http, server } from '../test/server';
 
 const text = messages.reports;
@@ -257,5 +258,66 @@ describe('Laporan Laba Rugi', () => {
     expect(exports).toEqual([
       { date_from: '2026-01-01', date_to: '2026-03-31', cost_center_id: bpo.id, compare: 'true' },
     ]);
+  });
+});
+
+describe('Laporan Laba Rugi tercetak', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('dibuka dari tombol Cetak dengan rentang, pembanding, dan Pusat Biaya yang tampil', async () => {
+    await openReportAs(financialReportReader, `${q1}&compare=true&cost_center_id=${bpo.id}`);
+
+    expect(linkSearch(screen.getByRole('link', { name: text.print }))).toEqual({
+      path: '/print/finance/profit-and-loss',
+      date_from: '2026-01-01',
+      date_to: '2026-03-31',
+      cost_center_id: bpo.id,
+      compare: 'true',
+    });
+  });
+
+  it('mencetak kop dengan Pusat Biaya, Pos beserta Akunnya, di A4 tegak', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 12, 9, 5));
+    const served = serveProfitAndLoss({ ...quarter, cost_center: bpo });
+    server.use(signedInAs(financialReportReader), served.handler, serveOptions);
+    renderApp(
+      `/print/finance/profit-and-loss?date_from=2026-01-01&date_to=2026-03-31&compare=true&cost_center_id=${bpo.id}`,
+    );
+    await screen.findByText('Laba (Rugi) Bersih');
+
+    expect(served.queries.at(-1)).toEqual({
+      date_from: '2026-01-01',
+      date_to: '2026-03-31',
+      cost_center_id: bpo.id,
+      compare: 'true',
+    });
+    expect(kopLines()).toEqual([
+      company.legal_name,
+      `NPWP ${company.npwp}`,
+      'Laporan Laba Rugi',
+      '1 Januari 2026 s.d. 31 Maret 2026',
+      'Pusat Biaya BPO Business Process Outsourcing',
+      `Dicetak 12 Desember 2026 09:05 oleh ${financialReportReader.email}`,
+    ]);
+    // Every Report Line is printed open, its Accounts under it.
+    expect(cells(text.refLabel('6101', 'Beban Gaji'))).toEqual([
+      text.refLabel('6101', 'Beban Gaji'),
+      '2.450.000,50',
+      '3.000.000,00',
+    ]);
+    expect(cells('Laba (Rugi) Bersih')).toEqual([
+      'Laba (Rugi) Bersih',
+      '(150.000,50)',
+      '5.000.000,00',
+    ]);
+    expect(pageRule()).toContain('size: A4 portrait');
+    expect(
+      screen.queryByRole('button', { name: 'Beban umum dan administrasi' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(messages.appName)).not.toBeInTheDocument();
   });
 });

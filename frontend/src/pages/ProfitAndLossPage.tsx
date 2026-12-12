@@ -1,20 +1,20 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Card, Checkbox, Form, Input, Select, theme } from 'antd';
+import { Alert, Card, Checkbox, Form, Input, Flex, Select, theme } from 'antd';
 
 import { ExcelExportButton } from '../components/ExcelExportButton';
 import { Forbidden } from '../components/Forbidden';
+import { PrintLink } from '../components/PrintLink';
 import { RequirePermission } from '../components/RequirePermission';
 import { StatementTable, UnmappedWarning } from '../components/StatementTable';
 import { useMe } from '../hooks/useAuth';
 import { exportProfitAndLoss } from '../hooks/useReportExports';
 import { useGeneralLedgerOptions, useProfitAndLoss } from '../hooks/useReports';
 import { PermissionDeniedError } from '../lib/api/errors';
-import { formatDate } from '../lib/dates';
+import { formatRange } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
 import {
   type ProfitAndLossSearch,
-  type ReportRange,
   fiscalYearToDate,
   isRangeValid,
   profitAndLossQuery,
@@ -29,10 +29,6 @@ export function ProfitAndLossPage() {
       <ProfitAndLossContent />
     </RequirePermission>
   );
-}
-
-function rangeTitle({ date_from, date_to }: ReportRange): string {
-  return `${formatDate(date_from)} – ${formatDate(date_to)}`;
 }
 
 function ProfitAndLossContent() {
@@ -62,10 +58,17 @@ function ProfitAndLossContent() {
         <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.profitAndLossTitle}</h1>
       }
       extra={
-        <ExcelExportButton
-          download={() => exportProfitAndLoss(query)}
-          disabled={data === undefined}
-        />
+        <Flex align="center" gap="small">
+          <ExcelExportButton
+            download={() => exportProfitAndLoss(query)}
+            disabled={data === undefined}
+          />
+          <PrintLink
+            to="/print/finance/profit-and-loss"
+            search={search}
+            disabled={data === undefined}
+          />
+        </Flex>
       }
     >
       <Form layout="inline" style={{ marginBottom: token.marginMD, rowGap: token.marginSM }}>
@@ -138,8 +141,8 @@ function ProfitAndLossContent() {
       <StatementTable
         rows={data?.rows ?? []}
         minorUnit={minorUnit}
-        amountTitle={data === undefined ? '' : rangeTitle(data)}
-        comparativeTitle={data?.comparative == null ? undefined : rangeTitle(data.comparative)}
+        amountTitle={data === undefined ? '' : formatRange(data)}
+        comparativeTitle={data?.comparative == null ? undefined : formatRange(data.comparative)}
         ledger={ledgerReadable ? { ...range, cost_center_id: search.cost_center_id } : undefined}
         loading={report.isFetching}
       />

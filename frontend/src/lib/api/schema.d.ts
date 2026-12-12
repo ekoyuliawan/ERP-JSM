@@ -944,6 +944,12 @@ export interface components {
       permissions: components['schemas']['Permission'][];
       /** @description Bulan pertama Tahun Fiskal perusahaan (1-12), agar laporan dapat memulai rentang bawaannya dari awal Tahun Fiskal berjalan tanpa izin Pengaturan Perusahaan */
       fiscal_year_start_month: number;
+      company: components['schemas']['CompanyHeading'];
+    };
+    /** @description Identitas perusahaan untuk kop laporan cetak, tersedia bagi setiap User tanpa izin Pengaturan Perusahaan */
+    CompanyHeading: {
+      legal_name: string;
+      npwp: string;
     };
     /** @enum {string} */
     HealthStatus: 'ok' | 'unavailable';
