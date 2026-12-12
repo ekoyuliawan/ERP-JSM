@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages.ts';
+import { monthNames } from '../src/lib/months.ts';
 
 const adminEmail = process.env.E2E_ADMIN_EMAIL ?? 'admin@e2e.test';
 const adminPassword = process.env.E2E_ADMIN_PASSWORD ?? 'e2e-password-yang-panjang';
@@ -20,6 +21,11 @@ const today = [
   String(now.getMonth() + 1).padStart(2, '0'),
   String(now.getDate()).padStart(2, '0'),
 ].join('-');
+
+/** The first and last day of a calendar year, as the API writes dates. */
+function yearRange(y: number) {
+  return { first: `${String(y)}-01-01`, last: `${String(y)}-12-31` };
+}
 
 async function login(page: Page) {
   await page.goto('/login');
@@ -57,11 +63,10 @@ interface NewAccount {
   type: keyof typeof messages.accounts.type;
   kind: 'header' | 'detail';
   parent?: string;
-  /** The Report Line of an Akun Detail. */
   reportLine?: string;
 }
 
-/** Adds an Account from the Chart of Accounts, which the page must show. */
+/** Adds an Account; the Chart of Accounts must be open. */
 async function addAccount(page: Page, account: NewAccount) {
   const text = messages.accounts;
   await page.getByRole('button', { name: text.add }).click();
@@ -113,7 +118,6 @@ async function postJournal(
   await expect(page.getByRole('heading', { name: text.journalEntryTitle })).toBeVisible();
 }
 
-/** The table row that holds label, to read its figures. */
 function rowOf(page: Page, label: string) {
   return page.getByRole('row').filter({ has: page.getByText(label, { exact: true }) });
 }
@@ -257,40 +261,30 @@ test('Pos Laporan, Laba Ditahan, Laba Rugi dan Neraca, tutup tahun, Jurnal Penut
     { account: journals.refLabel('9111', 'Kas Kecil Smoke'), amount: '1200000,25' },
   );
 
-  await page.goto(
-    `/finance/profit-and-loss?date_from=${String(year)}-01-01&date_to=${String(year)}-12-31`,
-  );
+  // CI provisions the default Fiscal Year: January to December.
+  const thisYear = yearRange(year);
+  const nextYear = yearRange(year + 1);
+
+  await page.goto(`/finance/profit-and-loss?date_from=${thisYear.first}&date_to=${thisYear.last}`);
   await expect(rowOf(page, 'Pendapatan')).toContainText('5.000.000,50');
   await expect(rowOf(page, 'Beban umum dan administrasi')).toContainText('1.200.000,25');
   await expect(rowOf(page, 'Laba (Rugi) Bersih')).toContainText('3.800.000,25');
 
-  // The Neraca at the end of the year, before and after it is closed.
-  const yearEnd = `/finance/balance-sheet?as_of=${String(year)}-12-31`;
-  const checkYearEnd = async () => {
-    await page.goto(yearEnd);
+  // The Neraca at the end of the year, the same before and after the year is closed: its
+  // own Jurnal Penutup is left out, so the profit stays Laba Tahun Berjalan and no Saldo
+  // laba appears.
+  const expectYearEndBalanceSheet = async () => {
+    await page.goto(`/finance/balance-sheet?as_of=${thisYear.last}`);
     await expect(rowOf(page, 'Kas dan setara kas')).toContainText('3.800.000,25');
     await expect(rowOf(page, 'Laba Tahun Berjalan')).toContainText('3.800.000,25');
     await expect(rowOf(page, 'Total Aset')).toContainText('3.800.000,25');
     await expect(rowOf(page, 'Total Liabilitas dan Ekuitas')).toContainText('3.800.000,25');
+    await expect(page.getByText('Saldo laba', { exact: true })).toHaveCount(0);
   };
-  await checkYearEnd();
+  await expectYearEndBalanceSheet();
 
   await page.getByRole('link', { name: messages.nav.fiscalYears }).click();
-  const months = [
-    'Januari',
-    'Februari',
-    'Maret',
-    'April',
-    'Mei',
-    'Juni',
-    'Juli',
-    'Agustus',
-    'September',
-    'Oktober',
-    'November',
-    'Desember',
-  ];
-  for (const month of months) {
+  for (const month of monthNames) {
     const period = `${month} ${String(year)}`;
     await rowOf(page, period).getByRole('button', { name: periods.close }).click();
     // Each confirmation stays in the page, hidden, once used.
@@ -303,19 +297,33 @@ test('Pos Laporan, Laba Ditahan, Laba Rugi dan Neraca, tutup tahun, Jurnal Penut
   }
   await expect(page.getByText(periods.closingEntries([`JP/${String(year)}/01`]))).toBeVisible();
 
-  await checkYearEnd();
+  await expectYearEndBalanceSheet();
 
   // Next year opens with Revenue and Expense closed into Laba Ditahan: a Trial Balance
-  // lists only Accounts with a balance or a movement.
-  await page.goto(
-    `/finance/trial-balance?date_from=${String(year + 1)}-01-01&date_to=${String(year + 1)}-01-31`,
-  );
-  await expect(rowOf(page, reports.refLabel('9301', 'Laba Ditahan Smoke'))).toContainText(
+  // lists only Accounts with a balance or a movement. Columns: Akun, then Debit and Kredit
+  // of the opening balance, the movement, and the closing balance.
+  const january = { from: nextYear.first, to: `${String(year + 1)}-01-31` };
+  await page.goto(`/finance/trial-balance?date_from=${january.from}&date_to=${january.to}`);
+  const retainedEarnings = reports.refLabel('9301', 'Laba Ditahan Smoke');
+  await expect(rowOf(page, retainedEarnings).getByRole('cell')).toHaveText([
+    retainedEarnings,
+    '',
     '3.800.000,25',
-  );
-  await expect(rowOf(page, reports.refLabel('9111', 'Kas Kecil Smoke'))).toContainText(
+    '',
+    '',
+    '',
     '3.800.000,25',
-  );
+  ]);
+  const pettyCash = reports.refLabel('9111', 'Kas Kecil Smoke');
+  await expect(rowOf(page, pettyCash).getByRole('cell')).toHaveText([
+    pettyCash,
+    '3.800.000,25',
+    '',
+    '',
+    '',
+    '3.800.000,25',
+    '',
+  ]);
   await expect(page.getByText(reports.refLabel('9401', 'Pendapatan Smoke'))).toHaveCount(0);
   await expect(page.getByText(reports.refLabel('9601', 'Beban Smoke'))).toHaveCount(0);
   await expect(page.getByText(reports.balanced, { exact: true })).toBeVisible();
@@ -324,9 +332,7 @@ test('Pos Laporan, Laba Ditahan, Laba Rugi dan Neraca, tutup tahun, Jurnal Penut
     page.waitForEvent('download'),
     page.getByRole('button', { name: reports.exportExcel }).click(),
   ]);
-  expect(download.suggestedFilename()).toBe(
-    `Neraca-Saldo_${String(year + 1)}-01-01_${String(year + 1)}-01-31.xlsx`,
-  );
+  expect(download.suggestedFilename()).toBe(`Neraca-Saldo_${january.from}_${january.to}.xlsx`);
   // An xlsx is a zip archive.
   const book = await readFile(await download.path());
   expect(book.subarray(0, 2).toString()).toBe('PK');
