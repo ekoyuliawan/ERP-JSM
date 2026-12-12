@@ -2,15 +2,22 @@ import { Link } from '@tanstack/react-router';
 import { Alert, Button, Table, theme, type TableColumnsType } from 'antd';
 import { useState } from 'react';
 
-import type { AccountRef, ReportAccount } from '../lib/api/client';
+import type {
+  AccountRef,
+  BalanceSheetRow,
+  ProfitAndLossRow,
+  ReportAccount,
+} from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { formatStatementAmount } from '../lib/money';
 
 const text = messages.reports;
 
+type StatementRowKind = ProfitAndLossRow['kind'] | BalanceSheetRow['kind'];
+
 /** A row of a financial statement as the API sends it: Laporan Laba Rugi or Neraca. */
 export interface StatementSourceRow {
-  kind: string;
+  kind: StatementRowKind;
   code: string;
   label: string;
   /** Null for a heading, which carries no figures. */
@@ -20,7 +27,7 @@ export interface StatementSourceRow {
 }
 
 /** Rows whose figures are sums of the rows above them, shown in bold. */
-const emphasised: ReadonlySet<string> = new Set(['HEADING', 'SUBTOTAL', 'TOTAL']);
+const emphasised: ReadonlySet<TableRow['kind']> = new Set(['HEADING', 'SUBTOTAL', 'TOTAL']);
 
 /** The Buku Besar an Account links to: the statement's dates, and its Cost Center if any. */
 export interface LedgerScope {
@@ -31,7 +38,7 @@ export interface LedgerScope {
 
 interface TableRow {
   key: string;
-  kind: string;
+  kind: StatementRowKind | 'ACCOUNT';
   label: string;
   account?: AccountRef;
   amount: string | null;
@@ -181,14 +188,14 @@ export function StatementTable({
 }
 
 /** Warns that some figures sit on no Report Line, linking to the Accounts that need one. */
-export function UnmappedWarning() {
+export function UnmappedWarning({ message }: { message: string }) {
   const { token } = theme.useToken();
   return (
     <Alert
       type="warning"
       showIcon
       style={{ marginBottom: token.marginMD }}
-      title={text.unmappedWarning}
+      title={message}
       action={
         <Link to="/finance/accounts" search={{ unmapped: true }}>
           {text.unmappedLink}

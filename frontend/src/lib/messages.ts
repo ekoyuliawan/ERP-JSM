@@ -42,6 +42,8 @@ export const messages = {
     compareLabel: 'Bandingkan dengan tahun lalu',
     unmappedWarning:
       'Sebagian Akun Pendapatan atau Beban belum dipetakan ke Pos Laporan, sehingga nilainya tampil di baris "belum dipetakan".',
+    balanceSheetUnmappedWarning:
+      'Sebagian Akun Aset, Liabilitas, atau Ekuitas belum dipetakan ke Pos Laporan, sehingga nilainya tampil di baris "belum dipetakan".',
     unmappedLink: 'Petakan di Bagan Akun',
     accountLabel: 'Akun',
     costCenterLabel: 'Pusat Biaya',

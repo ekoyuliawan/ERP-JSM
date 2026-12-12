@@ -128,7 +128,7 @@ function ProfitAndLossContent() {
           title={text.loadFailed}
         />
       )}
-      {data?.has_unmapped === true && <UnmappedWarning />}
+      {data?.has_unmapped === true && <UnmappedWarning message={text.unmappedWarning} />}
       <StatementTable
         rows={data?.rows ?? []}
         minorUnit={minorUnit}

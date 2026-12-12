@@ -72,6 +72,10 @@ func (e *AccountMappingMissingError) Error() string {
 	return fmt.Sprintf("Pemetaan Akun %s belum ditunjuk; tunjuk Akunnya di halaman Pemetaan Akun", e.Code)
 }
 
+// retainedEarningsLine is Saldo laba. The Account mapped to RETAINED_EARNINGS must sit on it
+// (see accountMappingCodes), so the profit not yet closed is shown under that Account.
+const retainedEarningsLine ReportLineCode = "RETAINED_EARNINGS"
+
 type balanceSheetStep struct {
 	kind  BalanceSheetRowKind
 	code  string
@@ -90,7 +94,7 @@ var balanceSheetLayout = func() []balanceSheetStep {
 				continue
 			}
 			steps = append(steps, balanceSheetStep{kind: BalanceSheetReportLine, code: string(line.Code), label: line.Label})
-			if line.Code == "RETAINED_EARNINGS" {
+			if line.Code == retainedEarningsLine {
 				steps = append(steps, balanceSheetStep{kind: BalanceSheetCurrentYearProfit, code: "CURRENT_YEAR_PROFIT", label: "Laba Tahun Berjalan"})
 			}
 		}
@@ -123,6 +127,13 @@ type balanceColumn struct {
 	currentYearProfit decimal.Decimal
 }
 
+func newBalanceColumn() balanceColumn {
+	return balanceColumn{
+		byRow: map[string]map[uuid.UUID]decimal.Decimal{}, refs: map[uuid.UUID]AccountRef{},
+		currentYearProfit: decimal.Zero,
+	}
+}
+
 func (c balanceColumn) add(row string, ref AccountRef, amount decimal.Decimal) {
 	if c.byRow[row] == nil {
 		c.byRow[row] = map[uuid.UUID]decimal.Decimal{}
@@ -141,10 +152,7 @@ func (s *service) balancesOn(ctx context.Context, asOf, yearStart time.Time, ret
 	if err != nil {
 		return balanceColumn{}, fmt.Errorf("sum balance sheet: %w", err)
 	}
-	column := balanceColumn{
-		byRow: map[string]map[uuid.UUID]decimal.Decimal{}, refs: map[uuid.UUID]AccountRef{},
-		currentYearProfit: decimal.Zero,
-	}
+	column := newBalanceColumn()
 	unclosedProfit := decimal.Zero
 	for _, row := range rows {
 		before, errBefore := decimal.NewFromString(row.BeforeYear)
@@ -174,7 +182,7 @@ func (s *service) balancesOn(ctx context.Context, asOf, yearStart time.Time, ret
 		column.add(code, AccountRef{ID: row.ID, Code: row.Code, Name: row.Name}, balance)
 	}
 	if !unclosedProfit.IsZero() {
-		column.add("RETAINED_EARNINGS", retained, unclosedProfit)
+		column.add(string(retainedEarningsLine), retained, unclosedProfit)
 	}
 	return column, nil
 }
@@ -207,7 +215,7 @@ func (s *service) BalanceSheet(ctx context.Context, filter BalanceSheetFilter) (
 	if err != nil {
 		return BalanceSheet{}, err
 	}
-	comparative := balanceColumn{byRow: map[string]map[uuid.UUID]decimal.Decimal{}, refs: map[uuid.UUID]AccountRef{}, currentYearProfit: decimal.Zero}
+	comparative := newBalanceColumn()
 	if filter.Compare {
 		before, err := s.q.FiscalYearBefore(ctx, year.StartDate)
 		switch {

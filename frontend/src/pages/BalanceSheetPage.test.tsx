@@ -158,6 +158,7 @@ describe('Neraca', () => {
     });
 
     const warning = screen.getByRole('alert');
+    expect(within(warning).getByText(text.balanceSheetUnmappedWarning)).toBeInTheDocument();
     expect(within(warning).getByRole('link', { name: text.unmappedLink })).toHaveAttribute(
       'href',
       '/finance/accounts?unmapped=true',
@@ -183,6 +184,25 @@ describe('Neraca', () => {
     expect(within(alert).getByText(text.retainedEarningsUnmapped)).toBeInTheDocument();
     const link = within(alert).getByRole('link', { name: text.accountMappingsLink });
     expect(link).toHaveAttribute('href', '/finance/account-mappings');
+  });
+
+  it('menampilkan penolakan tanggal di luar Tahun Fiskal pada field tanggal', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/reports/balance-sheet', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          errors: [{ field: 'as_of', message: 'tidak berada di Tahun Fiskal mana pun' }],
+        }),
+      ),
+    );
+    renderApp('/finance/balance-sheet?as_of=2024-12-31');
+
+    expect(await screen.findByText('tidak berada di Tahun Fiskal mana pun')).toBeInTheDocument();
+    expect(screen.getByLabelText(text.asOfLabel)).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('memakai hari ini sebagai tanggal bawaan', async () => {

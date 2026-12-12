@@ -104,6 +104,8 @@ type Service interface {
 	// ProfitAndLoss is the Laba Rugi by function for filter: Report Lines with their Accounts,
 	// the Unmapped rows, and the subtotals.
 	ProfitAndLoss(ctx context.Context, filter ProfitAndLossFilter) (ProfitAndLoss, error)
+	// BalanceSheet is the Neraca on one day, with Laba Tahun Berjalan and the profit not yet
+	// closed, so it always balances.
 	BalanceSheet(ctx context.Context, filter BalanceSheetFilter) (BalanceSheet, error)
 }
 

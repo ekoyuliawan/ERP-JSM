@@ -6,7 +6,11 @@ import { RequirePermission } from '../components/RequirePermission';
 import { StatementTable, UnmappedWarning } from '../components/StatementTable';
 import { useMe } from '../hooks/useAuth';
 import { useBalanceSheet } from '../hooks/useReports';
-import { AccountMappingMissingError, PermissionDeniedError } from '../lib/api/errors';
+import {
+  AccountMappingMissingError,
+  PermissionDeniedError,
+  ServerValidationError,
+} from '../lib/api/errors';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
@@ -39,6 +43,11 @@ function BalanceSheetContent() {
     void navigate({ search: (prev) => ({ ...prev, ...change }) });
   };
   const data = report.data;
+  // A date outside every Fiscal Year is refused on the date field.
+  const asOfError =
+    report.error instanceof ServerValidationError
+      ? report.error.fields.find((f) => f.field === 'as_of')?.message
+      : undefined;
   const ledgerReadable = me.data !== undefined && can(me.data, 'journal_entry.read');
 
   return (
@@ -48,9 +57,15 @@ function BalanceSheetContent() {
       }
     >
       <Form layout="inline" style={{ marginBottom: token.marginMD, rowGap: token.marginSM }}>
-        <Form.Item label={text.asOfLabel} htmlFor="balance-sheet-as-of">
+        <Form.Item
+          label={text.asOfLabel}
+          htmlFor="balance-sheet-as-of"
+          validateStatus={asOfError === undefined ? '' : 'error'}
+          help={asOfError}
+        >
           <Input
             id="balance-sheet-as-of"
+            aria-invalid={asOfError !== undefined}
             type="date"
             value={query.as_of}
             onChange={(event) => {
@@ -78,7 +93,8 @@ function BalanceSheetContent() {
           action={<Link to="/finance/account-mappings">{text.accountMappingsLink}</Link>}
         />
       ) : (
-        report.isError && (
+        report.isError &&
+        asOfError === undefined && (
           <Alert
             type="error"
             showIcon
@@ -87,7 +103,9 @@ function BalanceSheetContent() {
           />
         )
       )}
-      {data?.has_unmapped === true && <UnmappedWarning />}
+      {data?.has_unmapped === true && (
+        <UnmappedWarning message={text.balanceSheetUnmappedWarning} />
+      )}
       <StatementTable
         rows={data?.rows ?? []}
         minorUnit={data?.currency.minor_unit ?? 0}
