@@ -52,7 +52,7 @@ func (s *Server) ExportTrialBalance(ctx context.Context, request gen.ExportTrial
 	if err != nil {
 		return nil, err
 	}
-	sheet, err := newReportSheet("Neraca Saldo", header, trialBalanceColumns)
+	sheet, err := newReportSheet("Neraca Saldo", header, trialBalanceColumns, landscape)
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +119,7 @@ func (s *Server) ExportGeneralLedger(ctx context.Context, request gen.ExportGene
 					rows, excelize.TotalRows),
 			}}}
 		}
-		sheet, err := newReportSheet("Buku Besar", header, generalLedgerColumns)
+		sheet, err := newReportSheet("Buku Besar", header, generalLedgerColumns, landscape)
 		if err != nil {
 			return err
 		}

@@ -32,11 +32,12 @@ func TestTheProfitAndLossExportsItsLinesFoldedUnderTheirReportLines(t *testing.T
 
 	book := mustExport(t, srv.URL, admin, "profit-and-loss/export?date_from=2026-01-01&date_to=2026-03-31&compare=true")
 
+	book.checkPrintLayout(t, "portrait")
 	if book.filename != "Laporan-Laba-Rugi_2026-01-01_2026-03-31.xlsx" {
 		t.Errorf("filename = %q", book.filename)
 	}
 	checkKop(t, book.kop(t), []string{
-		"PT Jaya Sentosa Makmur", "NPWP 0123456789012345", "Laporan Laba Rugi", "1 Januari 2026 s.d. 31 Maret 2026",
+		"PT Jaya Sentosa Makmur", "NPWP 0123456789012345", "Laporan Laba Rugi", "1 Januari 2026 s.d. 31 Maret 2026", "(Dinyatakan dalam Rupiah)",
 	}, adminEmail)
 	want := []string{
 		"Pos / Akun | 1 Januari 2026 s.d. 31 Maret 2026 | 1 Januari 2025 s.d. 31 Maret 2025",
@@ -67,14 +68,14 @@ func TestTheProfitAndLossExportsItsLinesFoldedUnderTheirReportLines(t *testing.T
 	if props, err := book.file.GetSheetProps(book.sheet); err != nil || props.OutlineSummaryBelow == nil || *props.OutlineSummaryBelow {
 		t.Errorf("outline summary below = %v (%v), want false: a Pos folds the Accounts under it", props.OutlineSummaryBelow, err)
 	}
-	// Laba (Rugi) Bersih, the 20th row under the heading on row 7, as the exact decimal.
-	if got := book.number(t, "B27"); got != "2949999.75" {
-		t.Errorf("B27 = %q, want 2949999.75", got)
+	// Laba (Rugi) Bersih, the 20th row under the heading on row 8, as the exact decimal.
+	if got := book.number(t, "B28"); got != "2949999.75" {
+		t.Errorf("B28 = %q, want 2949999.75", got)
 	}
 
 	bpo := mustExport(t, srv.URL, admin, "profit-and-loss/export?date_from=2026-01-01&date_to=2026-03-31&cost_center_id="+b.bpo.ID)
 	checkKop(t, bpo.kop(t), []string{
-		"PT Jaya Sentosa Makmur", "NPWP 0123456789012345", "Laporan Laba Rugi", "1 Januari 2026 s.d. 31 Maret 2026",
+		"PT Jaya Sentosa Makmur", "NPWP 0123456789012345", "Laporan Laba Rugi", "1 Januari 2026 s.d. 31 Maret 2026", "(Dinyatakan dalam Rupiah)",
 		"Pusat Biaya BPO Business Process Outsourcing",
 	}, adminEmail)
 	table := bpo.outline(t)
@@ -97,11 +98,12 @@ func TestTheBalanceSheetExportsItsGroupsSubtotalsAndTotals(t *testing.T) {
 
 	book := mustExport(t, srv.URL, admin, "balance-sheet/export?as_of=2027-03-31&compare=true")
 
+	book.checkPrintLayout(t, "portrait")
 	if book.filename != "Neraca_2027-03-31.xlsx" {
 		t.Errorf("filename = %q, want Neraca_2027-03-31.xlsx", book.filename)
 	}
 	checkKop(t, book.kop(t), []string{
-		"PT Jaya Sentosa Makmur", "NPWP 0123456789012345", "Neraca", "Per 31 Maret 2027",
+		"PT Jaya Sentosa Makmur", "NPWP 0123456789012345", "Neraca", "Per 31 Maret 2027", "(Dinyatakan dalam Rupiah)",
 	}, adminEmail)
 	want := []string{
 		"Pos / Akun | 31 Maret 2027 | 31 Desember 2026",
@@ -138,9 +140,9 @@ func TestTheBalanceSheetExportsItsGroupsSubtotalsAndTotals(t *testing.T) {
 	if got := book.outline(t); !slices.Equal(got, want) {
 		t.Errorf("table =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	// Total Liabilitas dan Ekuitas, the 29th row under the heading on row 7, as the exact decimal.
-	if got := book.number(t, "B36"); got != "111499999.5" {
-		t.Errorf("B36 = %q, want 111499999.5", got)
+	// Total Liabilitas dan Ekuitas, the 29th row under the heading on row 8, as the exact decimal.
+	if got := book.number(t, "B37"); got != "111499999.5" {
+		t.Errorf("B37 = %q, want 111499999.5", got)
 	}
 }
 

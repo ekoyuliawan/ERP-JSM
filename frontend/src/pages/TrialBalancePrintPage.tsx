@@ -34,6 +34,7 @@ function TrialBalancePrint() {
     <PrintedReport
       title={text.trialBalanceTitle}
       period={formatLongRange(range)}
+      currencyCode={rangeValid ? report.data?.currency.code : undefined}
       orientation="landscape"
     >
       {!rangeValid && <Alert type="warning" showIcon title={text.invalidRange} />}
