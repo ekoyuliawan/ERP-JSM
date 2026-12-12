@@ -18,9 +18,10 @@ import {
   type TableColumnsType,
 } from 'antd';
 import { Link, getRouteApi } from '@tanstack/react-router';
-import { useState } from 'react';
+import { type CSSProperties, type ReactNode, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 
+import { AccountMappingsLink } from '../components/AccountMappingsLink';
 import { Forbidden } from '../components/Forbidden';
 import { RequirePermission } from '../components/RequirePermission';
 import { SaveErrors } from '../components/SaveErrors';
@@ -34,6 +35,7 @@ import {
 } from '../hooks/useFiscalYears';
 import type { FiscalPeriod, FiscalYear } from '../lib/api/client';
 import {
+  AccountMappingMissingError,
   FiscalPeriodHasPendingDocumentsError,
   FiscalPeriodOutOfOrderError,
   PermissionDeniedError,
@@ -150,16 +152,10 @@ function FiscalYearsContent() {
     >
       {notice !== null && <Alert type="success" showIcon style={alertStyle} title={notice} />}
       {transition.isError && (
-        <Alert
-          type={isRejection(transition.error) ? 'warning' : 'error'}
-          showIcon
+        <TransitionFailure
+          error={transition.error}
+          transition={transition.variables}
           style={alertStyle}
-          title={transitionFailure(transition.error, transition.variables)}
-          description={
-            transition.error instanceof FiscalPeriodHasPendingDocumentsError ? (
-              <PendingJournalsLink period={transition.variables.period} />
-            ) : undefined
-          }
         />
       )}
       {years.length === 0 ? (
@@ -205,25 +201,35 @@ function FiscalYearsContent() {
   );
 }
 
-function isRejection(error: Error): boolean {
-  return (
-    error instanceof FiscalPeriodOutOfOrderError ||
-    error instanceof FiscalPeriodHasPendingDocumentsError ||
-    error instanceof VersionConflictError
+/** Why a close or reopen was refused, and where to go about it. */
+function TransitionFailure({
+  error,
+  transition: { change, period },
+  style,
+}: {
+  error: Error;
+  transition: FiscalPeriodTransition;
+  style: CSSProperties;
+}) {
+  const rejection = (title: string, action?: ReactNode) => (
+    <Alert type="warning" showIcon style={style} title={title} description={action} />
   );
-}
-
-function transitionFailure(error: Error, { change, period }: FiscalPeriodTransition): string {
   if (error instanceof FiscalPeriodOutOfOrderError) {
-    return changeText[change].outOfOrder;
+    return rejection(changeText[change].outOfOrder);
   }
   if (error instanceof FiscalPeriodHasPendingDocumentsError) {
-    return text.closePending(periodName(period));
+    return rejection(
+      text.closePending(periodName(period)),
+      <PendingJournalsLink period={period} />,
+    );
+  }
+  if (error instanceof AccountMappingMissingError) {
+    return rejection(text.closeRetainedEarningsUnmapped, <AccountMappingsLink />);
   }
   if (error instanceof VersionConflictError) {
-    return text.conflict;
+    return rejection(text.conflict);
   }
-  return text.changeFailed;
+  return <Alert type="error" showIcon style={style} title={text.changeFailed} />;
 }
 
 /** The Jurnal Umum still waiting to be posted in period, which hold its close back. */
@@ -313,6 +319,11 @@ function FiscalYearSection({
           {year.name}
         </Typography.Title>
         <Typography.Text type="secondary">{formatDateRange(year)}</Typography.Text>
+        {year.closing_entry_numbers.length > 0 && (
+          <Typography.Text type="secondary">
+            {text.closingEntries(year.closing_entry_numbers)}
+          </Typography.Text>
+        )}
       </Flex>
       <Table<FiscalPeriod>
         rowKey="id"

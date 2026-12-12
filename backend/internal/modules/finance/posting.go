@@ -71,6 +71,9 @@ type JournalRequestLine struct {
 	AmountTx     decimal.Decimal
 	CostCenterID *uuid.UUID
 	Memo         string
+	// closing is the line's part in a Closing Entry. Only this package sets it, so
+	// PostJournal checks every other module's lines in full.
+	closing closingRole
 }
 
 // PostJournalRequest is a journal to write to the ledger, posted from the source document
@@ -182,8 +185,15 @@ func (s *service) checkLines(ctx context.Context, tx pgx.Tx, lines []JournalRequ
 	for i, l := range lines {
 		at := func(field string) string { return fmt.Sprintf("lines.%d.%s", i, field) }
 		account, found := accounts[l.AccountID]
-		if message := accountProblem(account, found); message != "" {
+		problem := accountProblem
+		if l.closing == closingBalance {
+			problem = leafProblem
+		}
+		if message := problem(account, found); message != "" {
 			violations = append(violations, PostingViolation{Code: PostingAccountNotPostable, Field: at("account_id"), Message: message})
+		}
+		if l.closing != closingNone {
+			continue
 		}
 		if message := costCenterProblem(account, found, l.CostCenterID, costCenters); message != "" {
 			violations = append(violations, PostingViolation{Code: PostingDimensionRequired, Field: at("cost_center_id"), Message: message})
@@ -192,13 +202,36 @@ func (s *service) checkLines(ctx context.Context, tx pgx.Tx, lines []JournalRequ
 	return violations, nil
 }
 
-func accountProblem(account store.LockPostingAccountsRow, found bool) string {
+// closingRole is the part a line plays in a Closing Entry (ADR 0010).
+type closingRole uint8
+
+const (
+	closingNone closingRole = iota
+	// closingBalance zeroes a Revenue or Expense balance posted earlier. Like a reversal, it may
+	// name an Account or Cost Center deactivated since and needs no Cost Center its Account
+	// requires now; the Account must still be a leaf.
+	closingBalance
+	// closingRetained is the counter line to the RETAINED_EARNINGS Account, which must be
+	// active, and carries no Cost Center even where the Account asks for one.
+	closingRetained
+)
+
+// leafProblem is what keeps any line off an Account: it is missing or a header (not a leaf).
+func leafProblem(account store.LockPostingAccountsRow, found bool) string {
 	switch {
 	case !found:
 		return "Akun tidak ditemukan"
 	case !account.IsPostable:
 		return fmt.Sprintf("Akun %s adalah Akun Header; pilih salah satu Akun Detail di bawahnya", account.Code)
-	case !account.IsActive:
+	}
+	return ""
+}
+
+func accountProblem(account store.LockPostingAccountsRow, found bool) string {
+	if message := leafProblem(account, found); message != "" {
+		return message
+	}
+	if !account.IsActive {
 		return fmt.Sprintf("Akun %s nonaktif", account.Code)
 	}
 	return ""

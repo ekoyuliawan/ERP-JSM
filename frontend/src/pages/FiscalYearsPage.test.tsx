@@ -14,8 +14,12 @@ function pad(n: number): string {
   return String(n).padStart(2, '0');
 }
 
-/** A calendar Fiscal Year whose first `closed` periods are CLOSED. */
-function calendarYear(year: number, closed: number): FiscalYear {
+/** A calendar Fiscal Year whose first `closed` periods are CLOSED, with its Jurnal Penutup. */
+function calendarYear(
+  year: number,
+  closed: number,
+  closingEntryNumbers: string[] = [],
+): FiscalYear {
   const periods: FiscalPeriod[] = Array.from({ length: 12 }, (_, i) => {
     const month = i + 1;
     const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -40,6 +44,7 @@ function calendarYear(year: number, closed: number): FiscalYear {
     start_date: `${String(year)}-01-01`,
     end_date: `${String(year)}-12-31`,
     periods,
+    closing_entry_numbers: closingEntryNumbers,
   };
 }
 
@@ -52,7 +57,8 @@ function periodIn(year: FiscalYear, month: number): FiscalPeriod {
   return period;
 }
 
-const tf2025 = calendarYear(2025, 12);
+// December was reopened, posted to and closed again.
+const tf2025 = calendarYear(2025, 12, ['JP/2025/01', 'JP/2025/02']);
 const tf2026 = calendarYear(2026, 2);
 
 /** TF 2026 and TF 2025 on one page: January 2025 to February 2026 are closed. */
@@ -213,6 +219,66 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
       'href',
       '/finance/manual-journals?status=SUBMITTED&date_from=2026-03-01&date_to=2026-03-31',
     );
+    expect(within(row('Maret 2026')).getByText(text.open)).toBeInTheDocument();
+  });
+
+  it('menampilkan nomor Jurnal Penutup milik tiap Tahun Fiskal', async () => {
+    await openFiscalYearsAs();
+
+    expect(screen.getByText(text.closingEntries(['JP/2025/01', 'JP/2025/02']))).toBeInTheDocument();
+    expect(screen.getAllByText(/^Jurnal Penutup/)).toHaveLength(1);
+  });
+
+  it('menampilkan nomor Jurnal Penutup yang terbentuk setelah periode terakhir ditutup', async () => {
+    const open = calendarYear(2026, 11);
+    const december = periodIn(open, 12);
+    let closed = false;
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/fiscal-years', ({ response }) =>
+        response(200).json({
+          items: [closed ? calendarYear(2026, 12, ['JP/2026/01']) : open],
+          total: 1,
+          ...(closed ? {} : { closable_period_id: december.id }),
+          reopenable_period_id: december.id,
+          next_start_year: 2027,
+        }),
+      ),
+      http.post('/api/v1/fiscal-periods/{fiscalPeriodId}/close', ({ response }) => {
+        closed = true;
+        return response(200).json({ ...december, status: 'CLOSED', version: 2 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/finance/fiscal-years');
+    await screen.findByRole('heading', { name: text.title });
+    expect(screen.queryByText(/^Jurnal Penutup/)).not.toBeInTheDocument();
+
+    await user.click(within(row('Desember 2026')).getByRole('button', { name: text.close }));
+    await user.click(await screen.findByRole('button', { name: text.confirmClose }));
+
+    expect(await screen.findByText(text.closingEntries(['JP/2026/01']))).toBeInTheDocument();
+  });
+
+  it('menolak menutup periode terakhir selama Laba Ditahan belum dipetakan dan menautkan Pemetaan Akun', async () => {
+    server.use(
+      http.post('/api/v1/fiscal-periods/{fiscalPeriodId}/close', ({ response }) =>
+        response(409).json({
+          ...outOfOrder,
+          code: 'ACCOUNT_MAPPING_MISSING',
+          detail: 'Pemetaan Akun RETAINED_EARNINGS belum ditunjuk',
+        }),
+      ),
+    );
+    const { user } = await openFiscalYearsAs();
+
+    await user.click(within(row('Maret 2026')).getByRole('button', { name: text.close }));
+    await user.click(await screen.findByRole('button', { name: text.confirmClose }));
+
+    expect(await screen.findByText(text.closeRetainedEarningsUnmapped)).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: messages.reports.accountMappingsLink }),
+    ).toHaveAttribute('href', '/finance/account-mappings');
     expect(within(row('Maret 2026')).getByText(text.open)).toBeInTheDocument();
   });
 

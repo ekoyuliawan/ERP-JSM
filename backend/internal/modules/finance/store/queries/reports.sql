@@ -88,6 +88,8 @@ FROM (
     JOIN fin_journal_entries e ON e.id = l.journal_entry_id
     WHERE (e.entry_date BETWEEN @date_from AND @date_to
            OR e.entry_date BETWEEN sqlc.narg(compare_from) AND sqlc.narg(compare_to))
+      -- A Closing Entry only moves the year's profit to the RETAINED_EARNINGS Account.
+      AND e.source_type <> @closing_source_type
       AND (sqlc.narg(cost_center_id)::uuid IS NULL OR l.cost_center_id = sqlc.narg(cost_center_id))
     GROUP BY l.account_id
 ) totals

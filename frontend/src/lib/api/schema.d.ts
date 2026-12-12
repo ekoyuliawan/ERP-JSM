@@ -243,7 +243,7 @@ export interface paths {
     put?: never;
     /**
      * Menutup Periode Fiskal
-     * @description Hanya bila semua Periode Fiskal sebelumnya sudah CLOSED; bila belum, 409 `FISCAL_PERIOD_OUT_OF_ORDER`. Ditolak 409 `FISCAL_PERIOD_HAS_PENDING_DOCUMENTS` selama masih ada Jurnal Umum SUBMITTED bertanggal di periode itu; Draf tidak menahan penutupan.
+     * @description Hanya bila semua Periode Fiskal sebelumnya sudah CLOSED; bila belum, 409 `FISCAL_PERIOD_OUT_OF_ORDER`. Ditolak 409 `FISCAL_PERIOD_HAS_PENDING_DOCUMENTS` selama masih ada Jurnal Umum SUBMITTED bertanggal di periode itu; Draf tidak menahan penutupan. Menutup periode terakhir Tahun Fiskal memposting Jurnal Penutup (`JP/{YYYY}/{SEQ:2}`, bertanggal hari terakhirnya) yang menolkan sisa saldo setiap Akun Pendapatan dan Beban per Pusat Biaya ke Akun Laba Ditahan, kecuali bila tidak ada sisa. Ditolak 409 `ACCOUNT_MAPPING_MISSING` bila `RETAINED_EARNINGS` belum dipetakan; tidak ada yang berubah.
      */
     post: operations['closeFiscalPeriod'];
     delete?: never;
@@ -772,6 +772,8 @@ export interface components {
       end_date: string;
       /** @description 12 Periode Fiskal bulanan, berurutan dari yang paling awal */
       periods: components['schemas']['FiscalPeriod'][];
+      /** @description Nomor Jurnal Penutup tahun ini, urut dari yang paling awal; kosong bila belum ada */
+      closing_entry_numbers: string[];
     };
     FiscalYearPage: {
       items: components['schemas']['FiscalYear'][];

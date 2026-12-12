@@ -4,6 +4,8 @@ Tutup tahun bukan aksi tersendiri. Saat Fiscal Period terakhir sebuah Fiscal Yea
 
 Membuka kembali periode terakhir tidak membatalkan Closing Entry. Penutupan berikutnya memposting Closing Entry tambahan hanya untuk sisa saldo yang muncul selama periode terbuka. Bila tidak ada sisa, tidak ada dokumen dan tidak ada nomor yang terpakai. Setiap Closing Entry adalah dokumen sistem sendiri bernomor `JP/{YYYY}/{SEQ:2}`, sehingga aturan "satu Journal Entry `ORIGINAL` per dokumen sumber" tetap utuh.
 
+Posting Engine memeriksa Closing Entry seperti jurnal lain (seimbang, Akun Detail, Fiscal Period `OPEN`), kecuali dua hal. Baris yang menolkan saldo boleh menyebut Akun atau Cost Center yang kini nonaktif dan tidak perlu Cost Center yang kini diwajibkan Akunnya, karena baris itu hanya menolkan saldo yang dulu sah, seperti Reversing Journal Entry. Baris lawan ke `RETAINED_EARNINGS` tidak membawa Cost Center walau Akunnya mewajibkannya, tetapi Akunnya harus aktif. Pengecualian ini hanya dapat dipasang dari dalam modul `finance`; `PostJournal` untuk modul lain tetap memeriksa semuanya.
+
 Karena tahun boleh belum ditutup saat tahun berikutnya sudah berjalan, Balance Sheet tidak bergantung pada Closing Entry. Laba Tahun Berjalan dihitung dari awal Fiscal Year tanggal laporan tanpa Closing Entry tahun itu, dan laba tahun-tahun sebelumnya yang belum ditutup digabung ke Saldo laba. Akibatnya Balance Sheet akhir tahun bernilai sama sebelum dan sesudah tutup tahun. Profit and Loss tidak pernah memuat Closing Entry.
 
 ## Considered Options
