@@ -1,3 +1,5 @@
+import type { ReportRange } from './reportSearch';
+
 /** Splits an API date ("2026-03-01") without going through a time zone. */
 export function dateParts(date: string): { year: number; month: number; day: number } {
   const [year = 0, month = 1, day = 1] = date.split('-').map(Number);
@@ -26,12 +28,12 @@ export function formatLongDate(date: string): string {
 }
 
 /** "1 Maret 2026 s.d. 31 Maret 2026". */
-export function formatLongRange({ date_from, date_to }: { date_from: string; date_to: string }) {
+export function formatLongRange({ date_from, date_to }: ReportRange): string {
   return `${formatLongDate(date_from)} s.d. ${formatLongDate(date_to)}`;
 }
 
 /** "1 Jan 2026 – 31 Mar 2026", a statement's column heading. */
-export function formatRange({ date_from, date_to }: { date_from: string; date_to: string }) {
+export function formatRange({ date_from, date_to }: ReportRange): string {
   return `${formatDate(date_from)} – ${formatDate(date_to)}`;
 }
 

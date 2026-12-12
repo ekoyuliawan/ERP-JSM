@@ -1,10 +1,9 @@
-import { PrinterOutlined } from '@ant-design/icons';
 import { getRouteApi } from '@tanstack/react-router';
 import { Alert, Card, Checkbox, Form, Input, Flex, Select, theme } from 'antd';
 
-import { ButtonLink } from '../components/ButtonLink';
 import { ExcelExportButton } from '../components/ExcelExportButton';
 import { Forbidden } from '../components/Forbidden';
+import { PrintLink } from '../components/PrintLink';
 import { RequirePermission } from '../components/RequirePermission';
 import { StatementTable, UnmappedWarning } from '../components/StatementTable';
 import { useMe } from '../hooks/useAuth';
@@ -64,15 +63,11 @@ function ProfitAndLossContent() {
             download={() => exportProfitAndLoss(query)}
             disabled={data === undefined}
           />
-          <ButtonLink
+          <PrintLink
             to="/print/finance/profit-and-loss"
             search={search}
-            target="_blank"
-            icon={<PrinterOutlined aria-hidden />}
             disabled={data === undefined}
-          >
-            {text.print}
-          </ButtonLink>
+          />
         </Flex>
       }
     >

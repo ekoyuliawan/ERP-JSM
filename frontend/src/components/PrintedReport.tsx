@@ -41,7 +41,7 @@ export function PrintedReport({
     @page {
       size: A4 ${orientation};
       margin: 15mm 12mm 18mm;
-      @bottom-right { content: "Halaman " counter(page) " dari " counter(pages); font-size: 9pt; }
+      @bottom-right { content: ${text.printPageNumber}; font-size: 9pt; }
     }
     @media print { .printed-report-controls { display: none !important; } }
   `;
@@ -74,19 +74,13 @@ export function PrintedReport({
         <div style={{ fontSize: token.fontSizeLG, fontWeight: token.fontWeightStrong }}>
           {me.data.company.legal_name}
         </div>
-        <div>NPWP {me.data.company.npwp}</div>
+        <div>{text.printNpwp(me.data.company.npwp)}</div>
         <h1 style={{ fontSize: token.fontSizeHeading4, margin: `${String(token.marginSM)}px 0 0` }}>
           {title}
         </h1>
         <div>{period}</div>
-        {costCenter != null && (
-          <div>
-            Pusat Biaya {costCenter.code} {costCenter.name}
-          </div>
-        )}
-        <div>
-          Dicetak {formatPrintedAt(printedAt)} oleh {me.data.email}
-        </div>
+        {costCenter != null && <div>{text.printCostCenter(costCenter.code, costCenter.name)}</div>}
+        <div>{text.printedBy(formatPrintedAt(printedAt), me.data.email)}</div>
       </header>
       {children}
     </div>

@@ -103,10 +103,10 @@ export function StatementTable({
   loading,
 }: StatementTableProps) {
   const { token } = theme.useToken();
-  const [chosen, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const opened = printed ? new Set(rows.map((row) => row.code)) : chosen;
   const toggle = (key: string) => {
-    setOpened((prev) => {
+    setChosen((prev) => {
       const next = new Set(prev);
       if (!next.delete(key)) {
         next.add(key);

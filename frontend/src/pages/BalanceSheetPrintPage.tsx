@@ -48,7 +48,7 @@ function BalanceSheetPrint() {
   return (
     <PrintedReport
       title={text.balanceSheetTitle}
-      period={`Per ${formatLongDate(query.as_of)}`}
+      period={text.printAsOf(formatLongDate(query.as_of))}
       orientation="portrait"
     >
       {report.error !== null && <Alert type="error" showIcon title={failure(report.error)} />}

@@ -35,6 +35,12 @@ export const messages = {
     exportFailed: 'Ekspor Excel gagal. Coba lagi beberapa saat lagi.',
     exportRejected: (reason: string) => `Ekspor Excel ditolak: ${reason}`,
     print: 'Cetak',
+    printNpwp: (npwp: string) => `NPWP ${npwp}`,
+    printAsOf: (date: string) => `Per ${date}`,
+    printCostCenter: (code: string, name: string) => `Pusat Biaya ${code} ${name}`,
+    printedBy: (at: string, email: string) => `Dicetak ${at} oleh ${email}`,
+    // CSS content of the margin box under each printed page.
+    printPageNumber: '"Halaman " counter(page) " dari " counter(pages)',
     trialBalanceTitle: 'Neraca Saldo',
     profitAndLossTitle: 'Laporan Laba Rugi',
     balanceSheetTitle: 'Neraca',

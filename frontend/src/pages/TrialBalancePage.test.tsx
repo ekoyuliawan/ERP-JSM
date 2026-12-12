@@ -258,6 +258,11 @@ describe('Neraca Saldo tercetak', () => {
       '',
     ]);
     expect(pageRule()).toContain('size: A4 landscape');
+    // The button that prints is not printed.
+    expect(pageRule()).toMatch(/@media print { .printed-report-controls { display: none/);
+    expect(
+      screen.getByRole('button', { name: text.print }).closest('.printed-report-controls'),
+    ).not.toBeNull();
     expect(screen.queryByText(messages.appName)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: text.print }));

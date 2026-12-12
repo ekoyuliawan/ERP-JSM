@@ -1,11 +1,10 @@
-import { PrinterOutlined } from '@ant-design/icons';
 import { getRouteApi } from '@tanstack/react-router';
 import { Alert, Card, Checkbox, Form, Input, Flex, theme } from 'antd';
 
 import { AccountMappingsLink } from '../components/AccountMappingsLink';
-import { ButtonLink } from '../components/ButtonLink';
 import { ExcelExportButton } from '../components/ExcelExportButton';
 import { Forbidden } from '../components/Forbidden';
+import { PrintLink } from '../components/PrintLink';
 import { RequirePermission } from '../components/RequirePermission';
 import { StatementTable, UnmappedWarning } from '../components/StatementTable';
 import { useMe } from '../hooks/useAuth';
@@ -66,15 +65,11 @@ function BalanceSheetContent() {
             download={() => exportBalanceSheet(query)}
             disabled={data === undefined}
           />
-          <ButtonLink
+          <PrintLink
             to="/print/finance/balance-sheet"
             search={search}
-            target="_blank"
-            icon={<PrinterOutlined aria-hidden />}
             disabled={data === undefined}
-          >
-            {text.print}
-          </ButtonLink>
+          />
         </Flex>
       }
     >

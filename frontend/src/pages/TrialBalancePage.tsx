@@ -1,10 +1,9 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { PrinterOutlined } from '@ant-design/icons';
 import { Alert, Card, Flex, Form, Input, Tag, theme } from 'antd';
 
 import { ExcelExportButton } from '../components/ExcelExportButton';
-import { ButtonLink } from '../components/ButtonLink';
 import { Forbidden } from '../components/Forbidden';
+import { PrintLink } from '../components/PrintLink';
 import { RequirePermission } from '../components/RequirePermission';
 import { isBalanced, TrialBalanceTable } from '../components/TrialBalanceTable';
 import { useTrialBalance } from '../hooks/useReports';
@@ -55,15 +54,7 @@ function TrialBalanceContent() {
               <Tag color="error">{text.unbalanced}</Tag>
             ))}
           <ExcelExportButton download={() => exportTrialBalance(range)} disabled={!rangeValid} />
-          <ButtonLink
-            to="/print/finance/trial-balance"
-            search={search}
-            target="_blank"
-            icon={<PrinterOutlined aria-hidden />}
-            disabled={!rangeValid}
-          >
-            {text.print}
-          </ButtonLink>
+          <PrintLink to="/print/finance/trial-balance" search={search} disabled={!rangeValid} />
         </Flex>
       }
     >
