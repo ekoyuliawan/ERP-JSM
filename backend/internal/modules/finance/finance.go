@@ -185,7 +185,7 @@ type FiscalYear struct {
 	StartDate time.Time
 	EndDate   time.Time
 	Periods   []FiscalPeriod
-	// ClosingEntryNumbers are the Jurnal Penutup posted for the year, oldest first.
+	// ClosingEntryNumbers are the Closing Entries posted for the year, oldest first.
 	ClosingEntryNumbers []string
 }
 
@@ -312,7 +312,7 @@ type JournalSourceType string
 
 const (
 	JournalSourceManualJournal JournalSourceType = "MANUAL_JOURNAL"
-	// JournalSourceClosingEntry is a Jurnal Penutup (ADR 0010): the Neraca leaves out those of
+	// JournalSourceClosingEntry is a Closing Entry (ADR 0010): the Neraca leaves out those of
 	// the Fiscal Year it reports.
 	JournalSourceClosingEntry JournalSourceType = "CLOSING_ENTRY"
 )

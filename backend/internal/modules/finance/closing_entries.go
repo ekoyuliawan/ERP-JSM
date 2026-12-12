@@ -13,11 +13,11 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/store"
 )
 
-// closeYearOf posts the Jurnal Penutup when fiscalPeriodID is the last period of its Fiscal
+// closeYearOf posts the Closing Entry when fiscalPeriodID is the last period of its Fiscal
 // Year, in tx and before the period closes, so its date is still open (ADR 0003, ADR 0010).
 // It zeroes what is left on every Revenue and Expense Account per Cost Center into the
-// Account mapped to RETAINED_EARNINGS. The balances already count any earlier Jurnal
-// Penutup, so closing again posts only what is new, and nothing at all when nothing is left.
+// Account mapped to RETAINED_EARNINGS. The balances already count any earlier Closing Entry,
+// so closing again posts only what is new, and nothing at all when nothing is left.
 func (s *service) closeYearOf(ctx context.Context, tx pgx.Tx, by, fiscalPeriodID uuid.UUID) error {
 	q := s.q.WithTx(tx)
 	year, err := q.ClosingYearOfPeriod(ctx, fiscalPeriodID)
@@ -27,6 +27,8 @@ func (s *service) closeYearOf(ctx context.Context, tx pgx.Tx, by, fiscalPeriodID
 	if err != nil {
 		return fmt.Errorf("find the fiscal year the period ends: %w", err)
 	}
+	// A mapping only takes, and keeps, an active Account (guardMappedAccount); the Posting
+	// Engine checks it again on the counter line.
 	retained, err := q.MappedAccount(ctx, string(AccountMappingRetainedEarnings))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &AccountMappingMissingError{Code: AccountMappingRetainedEarnings}
@@ -46,7 +48,7 @@ func (s *service) closeYearOf(ctx context.Context, tx pgx.Tx, by, fiscalPeriodID
 		return err
 	}
 
-	code, err := s.core.BaseCurrencyCode(ctx, tx)
+	baseCurrency, err := s.core.BaseCurrencyCode(ctx, tx)
 	if err != nil {
 		return err
 	}
@@ -54,15 +56,14 @@ func (s *service) closeYearOf(ctx context.Context, tx pgx.Tx, by, fiscalPeriodID
 	if err != nil {
 		return fmt.Errorf("number closing entry: %w", err)
 	}
-	id, err := q.InsertClosingEntry(ctx, store.InsertClosingEntryParams{
-		FiscalYearID: year.ID, ClosingNumber: number, ClosingDate: year.EndDate, Now: s.now(), By: by,
-	})
+	// Known before posting: the Journal Entry names it as its source.
+	id, err := uuid.NewV7()
 	if err != nil {
-		return fmt.Errorf("write closing entry: %w", err)
+		return fmt.Errorf("make closing entry id: %w", err)
 	}
-	_, err = s.PostJournal(ctx, tx, PostJournalRequest{
+	journalEntryID, err := s.PostJournal(ctx, tx, PostJournalRequest{
 		JournalRequest: JournalRequest{
-			Date: year.EndDate, CurrencyCode: code, ExchangeRate: decimal.NewFromInt(1), Lines: lines,
+			Date: year.EndDate, CurrencyCode: baseCurrency, ExchangeRate: decimal.NewFromInt(1), Lines: lines,
 		},
 		SourceType:   JournalSourceClosingEntry,
 		SourceID:     id,
@@ -73,11 +74,19 @@ func (s *service) closeYearOf(ctx context.Context, tx pgx.Tx, by, fiscalPeriodID
 	if err != nil {
 		return fmt.Errorf("post closing entry %s: %w", number, err)
 	}
+	err = q.InsertClosingEntry(ctx, store.InsertClosingEntryParams{
+		ID: id, Number: number, FiscalYearID: year.ID, EntryDate: year.EndDate,
+		JournalEntryID: journalEntryID, Now: s.now(), By: by,
+	})
+	if err != nil {
+		return fmt.Errorf("write closing entry %s: %w", number, err)
+	}
 	return nil
 }
 
-// closingLines puts each balance on the other side, then the net into Laba Ditahan without a
-// Cost Center: Kredit for a profit, Debit for a loss, and no line when the year broke even.
+// closingLines puts each balance on the other side, then the net into the RETAINED_EARNINGS
+// Account without a Cost Center: Credit for a profit, Debit for a loss, and no line when the
+// year broke even.
 func closingLines(balances []store.ClosingBalancesRow, retainedID uuid.UUID) ([]JournalRequestLine, error) {
 	lines := make([]JournalRequestLine, 0, len(balances)+1)
 	// Debit positive, so a profit leaves it negative.
@@ -93,14 +102,17 @@ func closingLines(balances []store.ClosingBalancesRow, retainedID uuid.UUID) ([]
 			side = JournalSideDebit
 		}
 		lines = append(lines, JournalRequestLine{
-			AccountID: b.AccountID, Side: side, AmountTx: balance.Abs(), CostCenterID: b.CostCenterID, ClosesBalance: true,
+			AccountID: b.AccountID, Side: side, AmountTx: balance.Abs(), CostCenterID: b.CostCenterID, closing: closingBalance,
 		})
 	}
+	retained := JournalRequestLine{AccountID: retainedID, AmountTx: net.Abs(), closing: closingRetained}
 	switch {
 	case net.IsNegative():
-		lines = append(lines, JournalRequestLine{AccountID: retainedID, Side: JournalSideCredit, AmountTx: net.Neg()})
+		retained.Side = JournalSideCredit
 	case net.IsPositive():
-		lines = append(lines, JournalRequestLine{AccountID: retainedID, Side: JournalSideDebit, AmountTx: net})
+		retained.Side = JournalSideDebit
+	default:
+		return lines, nil
 	}
-	return lines, nil
+	return append(lines, retained), nil
 }

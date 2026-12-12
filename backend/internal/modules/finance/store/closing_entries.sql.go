@@ -31,7 +31,7 @@ type ClosingBalancesRow struct {
 }
 
 // Per Revenue or Expense Account and Cost Center: its signed balance (Debit positive) up to
-// day, Jurnal Penutup included, so what an earlier one closed is no longer there.
+// day, Closing Entries included, so what an earlier one closed is no longer there.
 func (q *Queries) ClosingBalances(ctx context.Context, day time.Time) ([]ClosingBalancesRow, error) {
 	rows, err := q.db.Query(ctx, closingBalances, day)
 	if err != nil {
@@ -73,43 +73,44 @@ func (q *Queries) ClosingYearOfPeriod(ctx context.Context, fiscalPeriodID uuid.U
 	return i, err
 }
 
-const insertClosingEntry = `-- name: InsertClosingEntry :one
-INSERT INTO fin_closing_entries (fiscal_year_id, closing_number, closing_date, created_at, created_by_user_id)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id
+const insertClosingEntry = `-- name: InsertClosingEntry :exec
+INSERT INTO fin_closing_entries (id, number, fiscal_year_id, entry_date, journal_entry_id, created_at, created_by_user_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 `
 
 type InsertClosingEntryParams struct {
-	FiscalYearID  uuid.UUID
-	ClosingNumber string
-	ClosingDate   time.Time
-	Now           time.Time
-	By            uuid.UUID
+	ID             uuid.UUID
+	Number         string
+	FiscalYearID   uuid.UUID
+	EntryDate      time.Time
+	JournalEntryID uuid.UUID
+	Now            time.Time
+	By             uuid.UUID
 }
 
-func (q *Queries) InsertClosingEntry(ctx context.Context, arg InsertClosingEntryParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, insertClosingEntry,
+func (q *Queries) InsertClosingEntry(ctx context.Context, arg InsertClosingEntryParams) error {
+	_, err := q.db.Exec(ctx, insertClosingEntry,
+		arg.ID,
+		arg.Number,
 		arg.FiscalYearID,
-		arg.ClosingNumber,
-		arg.ClosingDate,
+		arg.EntryDate,
+		arg.JournalEntryID,
 		arg.Now,
 		arg.By,
 	)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
+	return err
 }
 
 const listClosingEntriesOfYears = `-- name: ListClosingEntriesOfYears :many
-SELECT fiscal_year_id, closing_number
+SELECT fiscal_year_id, number
 FROM fin_closing_entries
 WHERE fiscal_year_id = ANY($1::uuid[])
-ORDER BY created_at, closing_number
+ORDER BY created_at, number
 `
 
 type ListClosingEntriesOfYearsRow struct {
-	FiscalYearID  uuid.UUID
-	ClosingNumber string
+	FiscalYearID uuid.UUID
+	Number       string
 }
 
 func (q *Queries) ListClosingEntriesOfYears(ctx context.Context, fiscalYearIds []uuid.UUID) ([]ListClosingEntriesOfYearsRow, error) {
@@ -121,7 +122,7 @@ func (q *Queries) ListClosingEntriesOfYears(ctx context.Context, fiscalYearIds [
 	var items []ListClosingEntriesOfYearsRow
 	for rows.Next() {
 		var i ListClosingEntriesOfYearsRow
-		if err := rows.Scan(&i.FiscalYearID, &i.ClosingNumber); err != nil {
+		if err := rows.Scan(&i.FiscalYearID, &i.Number); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

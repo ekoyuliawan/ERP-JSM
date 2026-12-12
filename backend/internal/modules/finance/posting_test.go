@@ -330,17 +330,27 @@ func reportLine(code finance.ReportLineCode) *finance.ReportLineCode {
 	return &code
 }
 
-// closingJournal is the salary journal with both lines marked as closing balances.
+// closingJournal is the salary journal as a Closing Entry would post it: both lines zero a
+// balance.
 func (b books) closingJournal() finance.PostJournalRequest {
 	req := b.salaryJournal("JP/2026/01")
 	req.SourceType = finance.JournalSourceClosingEntry
-	for i := range req.Lines {
-		req.Lines[i].ClosesBalance = true
+	for i, l := range req.Lines {
+		req.Lines[i] = finance.AsClosingBalance(l)
 	}
 	return req
 }
 
-func TestALineClosingABalanceMayNameWhatWasDeactivatedButStillObeysTheLedger(t *testing.T) {
+// post runs PostJournal in a transaction of its own.
+func (b books) post(req finance.PostJournalRequest) error {
+	ctx := context.Background()
+	return pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
+		_, err := b.finance.PostJournal(ctx, tx, req)
+		return err
+	})
+}
+
+func TestAClosingEntryMayNameWhatWasDeactivatedButStillObeysTheLedger(t *testing.T) {
 	ctx := context.Background()
 	b := newBooks(t)
 	ops, err := b.core.CreateCostCenter(ctx, b.by, core.NewCostCenter{Code: "OPS", Name: "Operasional"})
@@ -358,6 +368,12 @@ func TestALineClosingABalanceMayNameWhatWasDeactivatedButStillObeysTheLedger(t *
 		t.Fatalf("retire 6101: %v", err)
 	}
 	header := b.mustCreateAccount(t, finance.NewAccount{Code: "6000", Name: "Beban", Type: finance.AccountTypeExpense})
+	// Laba Ditahan asks for a Cost Center, which the counter line never carries.
+	retained := b.mustCreateAccount(t, finance.NewAccount{
+		Code: "3201", Name: "Laba Ditahan", Type: finance.AccountTypeEquity, IsPostable: true,
+		IsCostCenterRequired: true, ReportLine: reportLine("RETAINED_EARNINGS"),
+	})
+	january := b.mustCloseJanuary(t)
 
 	cases := []struct {
 		name   string
@@ -375,41 +391,58 @@ func TestALineClosingABalanceMayNameWhatWasDeactivatedButStillObeysTheLedger(t *
 			want:   "lines.0.account_id ACCOUNT_NOT_POSTABLE",
 		},
 		{
-			name:   "a date outside every OPEN Fiscal Period",
-			change: func(r *finance.PostJournalRequest) { r.Date = time.Date(2025, time.December, 31, 0, 0, 0, 0, time.UTC) },
+			name:   "a date in a CLOSED Fiscal Period",
+			change: func(r *finance.PostJournalRequest) { r.Date = january },
 			want:   "journal_date FISCAL_PERIOD_CLOSED",
 		},
 		{
 			name: "only the closing lines are spared: an ordinary line on a retired Account is not",
 			change: func(r *finance.PostJournalRequest) {
-				r.Lines[0].ClosesBalance = false
+				r.Lines[0] = b.salaryJournal("").Lines[0]
 			},
 			want: "lines.0.account_id ACCOUNT_NOT_POSTABLE, lines.0.cost_center_id DIMENSION_REQUIRED",
+		},
+		{
+			name: "the counter line needs an active Account",
+			change: func(r *finance.PostJournalRequest) {
+				r.Lines[0] = finance.AsClosingRetained(b.salaryJournal("").Lines[0])
+			},
+			want: "lines.0.account_id ACCOUNT_NOT_POSTABLE",
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			req := b.closingJournal()
 			tc.change(&req)
-			err := pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
-				_, err := b.finance.PostJournal(ctx, tx, req)
-				return err
-			})
-			if got := rejection(err); got != tc.want {
-				t.Errorf("rejection = %q (%v), want %q", got, err, tc.want)
+			if got := rejection(b.post(req)); got != tc.want {
+				t.Errorf("rejection = %q, want %q", got, tc.want)
 			}
 		})
 	}
 
-	t.Run("a retired Account, an inactive Cost Center, and none where one is now required", func(t *testing.T) {
+	t.Run("a retired Account, an inactive Cost Center, none where one is now required, and a counter line without one", func(t *testing.T) {
 		req := b.closingJournal()
-		req.Lines[1].CostCenterID = &ops.ID
-		err := pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
-			_, err := b.finance.PostJournal(ctx, tx, req)
-			return err
+		req.Lines[0].CostCenterID = &ops.ID
+		req.Lines[1] = finance.AsClosingRetained(finance.JournalRequestLine{
+			AccountID: retained.ID, Side: finance.JournalSideCredit, AmountTx: amount("1500000.5"),
 		})
-		if err != nil {
+		if err := b.post(req); err != nil {
 			t.Errorf("post closing lines: %v, want posted", err)
 		}
 	})
+}
+
+// mustCloseJanuary closes January 2026 and returns a day in it.
+func (b books) mustCloseJanuary(t *testing.T) time.Time {
+	t.Helper()
+	ctx := context.Background()
+	years, err := b.finance.FiscalYears(ctx, core.Page{Number: 1, Size: 10})
+	if err != nil || len(years.Items) != 1 {
+		t.Fatalf("list fiscal years: %v, %d years", err, len(years.Items))
+	}
+	january := years.Items[0].Periods[0]
+	if _, err := b.finance.CloseFiscalPeriod(ctx, b.by, january.ID, int(january.Version)); err != nil {
+		t.Fatalf("close January: %v", err)
+	}
+	return time.Date(2026, time.January, 15, 0, 0, 0, 0, time.UTC)
 }

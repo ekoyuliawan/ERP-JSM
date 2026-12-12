@@ -232,8 +232,7 @@ export const messages = {
       `Periode Fiskal ${period} belum dapat ditutup: masih ada Jurnal Umum berstatus Diajukan bertanggal di dalamnya. Posting atau kembalikan ke Draf dulu, lalu tutup lagi.`,
     pendingJournalsLink: 'Lihat Jurnal Umum Diajukan',
     closeRetainedEarningsUnmapped:
-      'Periode terakhir Tahun Fiskal belum dapat ditutup karena Akun Laba Ditahan belum ditunjuk: Jurnal Penutup tidak tahu ke mana laba disalurkan.',
-    accountMappingsLink: 'Buka Pemetaan Akun',
+      'Periode terakhir Tahun Fiskal belum dapat ditutup karena Akun Laba Ditahan belum dipetakan: Jurnal Penutup memindahkan laba tahun ini ke Akun itu.',
     closingEntries: (numbers: string[]) => `Jurnal Penutup: ${numbers.join(', ')}`,
     conflict: 'Periode Fiskal sudah diubah orang lain. Daftar sudah dimuat ulang; coba lagi.',
     changeFailed: 'Status Periode Fiskal gagal diubah. Coba lagi beberapa saat lagi.',

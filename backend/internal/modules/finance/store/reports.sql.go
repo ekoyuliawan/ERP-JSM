@@ -281,7 +281,7 @@ FROM (
     JOIN fin_journal_entries e ON e.id = l.journal_entry_id
     WHERE (e.entry_date BETWEEN $1 AND $2
            OR e.entry_date BETWEEN $3 AND $4)
-      -- A Jurnal Penutup only moves the year's profit to Laba Ditahan.
+      -- A Closing Entry only moves the year's profit to the RETAINED_EARNINGS Account.
       AND e.source_type <> $5
       AND ($6::uuid IS NULL OR l.cost_center_id = $6)
     GROUP BY l.account_id

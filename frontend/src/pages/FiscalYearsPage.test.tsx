@@ -229,6 +229,37 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     expect(screen.getAllByText(/^Jurnal Penutup/)).toHaveLength(1);
   });
 
+  it('menampilkan nomor Jurnal Penutup yang terbentuk setelah periode terakhir ditutup', async () => {
+    const open = calendarYear(2026, 11);
+    const december = periodIn(open, 12);
+    let closed = false;
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/fiscal-years', ({ response }) =>
+        response(200).json({
+          items: [closed ? calendarYear(2026, 12, ['JP/2026/01']) : open],
+          total: 1,
+          ...(closed ? {} : { closable_period_id: december.id }),
+          reopenable_period_id: december.id,
+          next_start_year: 2027,
+        }),
+      ),
+      http.post('/api/v1/fiscal-periods/{fiscalPeriodId}/close', ({ response }) => {
+        closed = true;
+        return response(200).json({ ...december, status: 'CLOSED', version: 2 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/finance/fiscal-years');
+    await screen.findByRole('heading', { name: text.title });
+    expect(screen.queryByText(/^Jurnal Penutup/)).not.toBeInTheDocument();
+
+    await user.click(within(row('Desember 2026')).getByRole('button', { name: text.close }));
+    await user.click(await screen.findByRole('button', { name: text.confirmClose }));
+
+    expect(await screen.findByText(text.closingEntries(['JP/2026/01']))).toBeInTheDocument();
+  });
+
   it('menolak menutup periode terakhir selama Laba Ditahan belum dipetakan dan menautkan Pemetaan Akun', async () => {
     server.use(
       http.post('/api/v1/fiscal-periods/{fiscalPeriodId}/close', ({ response }) =>
@@ -245,10 +276,9 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     await user.click(await screen.findByRole('button', { name: text.confirmClose }));
 
     expect(await screen.findByText(text.closeRetainedEarningsUnmapped)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: text.accountMappingsLink })).toHaveAttribute(
-      'href',
-      '/finance/account-mappings',
-    );
+    expect(
+      screen.getByRole('link', { name: messages.reports.accountMappingsLink }),
+    ).toHaveAttribute('href', '/finance/account-mappings');
     expect(within(row('Maret 2026')).getByText(text.open)).toBeInTheDocument();
   });
 

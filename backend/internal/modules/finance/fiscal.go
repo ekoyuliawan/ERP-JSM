@@ -23,10 +23,10 @@ const (
 
 func (s *service) FiscalYears(ctx context.Context, page core.Page) (FiscalYearPage, error) {
 	var (
-		years   []store.ListFiscalYearsRow
-		periods []store.FinFiscalPeriod
-		closing []store.ListClosingEntriesOfYearsRow
-		out     FiscalYearPage
+		years          []store.ListFiscalYearsRow
+		periods        []store.FinFiscalPeriod
+		closingEntries []store.ListClosingEntriesOfYearsRow
+		out            FiscalYearPage
 	)
 	// One snapshot, so the total, the periods and what may change next all agree.
 	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
@@ -64,7 +64,7 @@ func (s *service) FiscalYears(ctx context.Context, page core.Page) (FiscalYearPa
 		if periods, err = q.ListFiscalPeriodsOfYears(ctx, ids); err != nil {
 			return fmt.Errorf("list fiscal periods: %w", err)
 		}
-		if closing, err = q.ListClosingEntriesOfYears(ctx, ids); err != nil {
+		if closingEntries, err = q.ListClosingEntriesOfYears(ctx, ids); err != nil {
 			return fmt.Errorf("list closing entries: %w", err)
 		}
 		return nil
@@ -72,7 +72,7 @@ func (s *service) FiscalYears(ctx context.Context, page core.Page) (FiscalYearPa
 	if err != nil {
 		return FiscalYearPage{}, fmt.Errorf("read fiscal year page: %w", err)
 	}
-	if out.Items, err = s.toFiscalYears(ctx, years, periods, closing); err != nil {
+	if out.Items, err = s.toFiscalYears(ctx, years, periods, closingEntries); err != nil {
 		return FiscalYearPage{}, err
 	}
 	return out, nil
@@ -182,7 +182,7 @@ func (s *service) CloseFiscalPeriod(ctx context.Context, by uuid.UUID, id uuid.U
 		if pending > 0 {
 			return 0, &FiscalPeriodHasPendingDocumentsError{ManualJournals: pending}
 		}
-		// While the period is still open, so the Jurnal Penutup dated in it may post.
+		// While the period is still open, so the Closing Entry dated in it may post.
 		if err := s.closeYearOf(ctx, tx, by, id); err != nil {
 			return 0, err
 		}
@@ -267,9 +267,9 @@ func (s *service) transitionFiscalPeriod(
 	return periods[0], nil
 }
 
-// toFiscalYears attaches each year's periods, ordered by date, and Jurnal Penutup, oldest first.
+// toFiscalYears attaches each year's periods, ordered by date, and Closing Entries, oldest first.
 func (s *service) toFiscalYears(
-	ctx context.Context, years []store.ListFiscalYearsRow, rows []store.FinFiscalPeriod, closing []store.ListClosingEntriesOfYearsRow,
+	ctx context.Context, years []store.ListFiscalYearsRow, rows []store.FinFiscalPeriod, closingEntries []store.ListClosingEntriesOfYearsRow,
 ) ([]FiscalYear, error) {
 	periods, err := s.toFiscalPeriods(ctx, rows)
 	if err != nil {
@@ -280,8 +280,8 @@ func (s *service) toFiscalYears(
 		byYear[row.FiscalYearID] = append(byYear[row.FiscalYearID], periods[i])
 	}
 	numbers := map[uuid.UUID][]string{}
-	for _, c := range closing {
-		numbers[c.FiscalYearID] = append(numbers[c.FiscalYearID], c.ClosingNumber)
+	for _, c := range closingEntries {
+		numbers[c.FiscalYearID] = append(numbers[c.FiscalYearID], c.Number)
 	}
 	out := make([]FiscalYear, 0, len(years))
 	for _, y := range years {

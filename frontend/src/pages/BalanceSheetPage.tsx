@@ -1,6 +1,7 @@
-import { Link, getRouteApi } from '@tanstack/react-router';
+import { getRouteApi } from '@tanstack/react-router';
 import { Alert, Card, Checkbox, Form, Input, theme } from 'antd';
 
+import { AccountMappingsLink } from '../components/AccountMappingsLink';
 import { Forbidden } from '../components/Forbidden';
 import { RequirePermission } from '../components/RequirePermission';
 import { StatementTable, UnmappedWarning } from '../components/StatementTable';
@@ -90,7 +91,7 @@ function BalanceSheetContent() {
           showIcon
           style={{ marginBottom: token.marginMD }}
           title={text.retainedEarningsUnmapped}
-          action={<Link to="/finance/account-mappings">{text.accountMappingsLink}</Link>}
+          action={<AccountMappingsLink />}
         />
       ) : (
         report.isError &&
