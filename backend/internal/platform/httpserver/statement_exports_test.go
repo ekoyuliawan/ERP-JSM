@@ -64,6 +64,9 @@ func TestTheProfitAndLossExportsItsLinesFoldedUnderTheirReportLines(t *testing.T
 	if got := book.outline(t); !slices.Equal(got, want) {
 		t.Errorf("table =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
+	if props, err := book.file.GetSheetProps(book.sheet); err != nil || props.OutlineSummaryBelow == nil || *props.OutlineSummaryBelow {
+		t.Errorf("outline summary below = %v (%v), want false: a Pos folds the Accounts under it", props.OutlineSummaryBelow, err)
+	}
 	// Laba (Rugi) Bersih, the 20th row under the heading on row 7, as the exact decimal.
 	if got := book.number(t, "B27"); got != "2949999.75" {
 		t.Errorf("B27 = %q, want 2949999.75", got)
@@ -134,6 +137,10 @@ func TestTheBalanceSheetExportsItsGroupsSubtotalsAndTotals(t *testing.T) {
 	}
 	if got := book.outline(t); !slices.Equal(got, want) {
 		t.Errorf("table =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	// Total Liabilitas dan Ekuitas, the 29th row under the heading on row 7, as the exact decimal.
+	if got := book.number(t, "B36"); got != "111499999.5" {
+		t.Errorf("B36 = %q, want 111499999.5", got)
 	}
 }
 

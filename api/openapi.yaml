@@ -2587,7 +2587,7 @@ components:
         ribuan, dua desimal, negatif dalam kurung.
       headers:
         Content-Disposition:
-          description: '`attachment; filename="<Nama-Laporan>_<dari>_<sampai>.xlsx"`'
+          description: '`attachment; filename="<Nama-Laporan>_<dari>_<sampai>.xlsx"`, atau `<Nama-Laporan>_<tanggal>.xlsx` untuk laporan per tanggal seperti Neraca'
           required: true
           schema:
             type: string

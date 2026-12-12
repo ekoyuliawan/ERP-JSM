@@ -167,6 +167,11 @@ func rangeFilename(report string, r finance.ReportRange) string {
 	return fmt.Sprintf("%s_%s_%s.xlsx", report, r.From.Format(time.DateOnly), r.To.Format(time.DateOnly))
 }
 
+// asOfFilename names the file of report on day: `<report>_<day>.xlsx`.
+func asOfFilename(report string, day time.Time) string {
+	return report + "_" + day.Format(time.DateOnly) + ".xlsx"
+}
+
 // finish ends the sheet and answers with the workbook as an attachment named filename.
 func (s *reportSheet) finish(filename string) (gen.ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse, error) {
 	var none gen.ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse

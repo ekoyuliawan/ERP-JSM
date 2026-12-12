@@ -1339,7 +1339,7 @@ export interface components {
     /** @description Laporan sebagai xlsx: kop (nama legal, NPWP, judul, rentang, Pusat Biaya bila disaring, "Dicetak <waktu> oleh <User>"), lalu tabelnya. Nilai uang berupa sel numerik berformat ribuan, dua desimal, negatif dalam kurung. */
     ReportExport: {
       headers: {
-        /** @description `attachment; filename="<Nama-Laporan>_<dari>_<sampai>.xlsx"` */
+        /** @description `attachment; filename="<Nama-Laporan>_<dari>_<sampai>.xlsx"`, atau `<Nama-Laporan>_<tanggal>.xlsx` untuk laporan per tanggal seperti Neraca */
         'Content-Disposition': string;
         [name: string]: unknown;
       };

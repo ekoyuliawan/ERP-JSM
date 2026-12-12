@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"time"
 
 	"github.com/shopspring/decimal"
 	"github.com/xuri/excelize/v2"
@@ -11,21 +10,12 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 )
 
-// statementColumns are a Pos or Akun, then one figure for each period.
-func statementColumns(periods ...string) []column {
-	columns := []column{{"Pos / Akun", 44}}
-	for _, p := range periods {
-		columns = append(columns, column{p, 24})
-	}
-	return columns
-}
-
 func (s *Server) ExportProfitAndLoss(ctx context.Context, request gen.ExportProfitAndLossRequestObject) (gen.ExportProfitAndLossResponseObject, error) {
 	params := request.Params
 	report, err := s.finance.ProfitAndLoss(ctx, finance.ProfitAndLossFilter{
 		Range:        finance.ReportRange{From: params.DateFrom.Time, To: params.DateTo.Time},
 		CostCenterID: params.CostCenterId,
-		Compare:      params.Compare != nil && *params.Compare,
+		Compare:      requested(params.Compare),
 	})
 	if err != nil {
 		return nil, err
@@ -38,17 +28,16 @@ func (s *Server) ExportProfitAndLoss(ctx context.Context, request gen.ExportProf
 	if report.Comparative != nil {
 		periods = append(periods, rangeLabel(*report.Comparative))
 	}
-	sheet, err := newReportSheet("Laporan Laba Rugi", header, statementColumns(periods...))
+	sheet, err := newStatementSheet("Laporan Laba Rugi", header, periods)
 	if err != nil {
 		return nil, err
 	}
-	compared := report.Comparative != nil
 	for _, row := range report.Rows {
 		var opts excelize.RowOpts
 		if row.Kind == finance.ProfitAndLossSubtotal {
 			opts.StyleID = sheet.bold
 		}
-		if err := sheet.reportLine(row.Label, row.ReportAmounts, row.Accounts, compared, opts); err != nil {
+		if err := sheet.reportLine(row.Label, row.ReportAmounts, row.Accounts, opts); err != nil {
 			return nil, err
 		}
 	}
@@ -65,7 +54,7 @@ func (s *Server) ExportBalanceSheet(ctx context.Context, request gen.ExportBalan
 	params := request.Params
 	report, err := s.finance.BalanceSheet(ctx, finance.BalanceSheetFilter{
 		AsOf:    params.AsOf.Time,
-		Compare: params.Compare != nil && *params.Compare,
+		Compare: requested(params.Compare),
 	})
 	if err != nil {
 		return nil, err
@@ -78,25 +67,24 @@ func (s *Server) ExportBalanceSheet(ctx context.Context, request gen.ExportBalan
 	if report.ComparativeAsOf != nil {
 		periods = append(periods, dateLabel(*report.ComparativeAsOf))
 	}
-	sheet, err := newReportSheet("Neraca", header, statementColumns(periods...))
+	sheet, err := newStatementSheet("Neraca", header, periods)
 	if err != nil {
 		return nil, err
 	}
-	compared := report.ComparativeAsOf != nil
 	for _, row := range report.Rows {
 		switch row.Kind {
 		case finance.BalanceSheetHeading:
 			err = sheet.write([]any{row.Label}, excelize.RowOpts{StyleID: sheet.bold})
 		case finance.BalanceSheetSubtotal, finance.BalanceSheetTotal:
-			err = sheet.reportLine(row.Label, row.ReportAmounts, row.Accounts, compared, excelize.RowOpts{StyleID: sheet.bold})
+			err = sheet.reportLine(row.Label, row.ReportAmounts, row.Accounts, excelize.RowOpts{StyleID: sheet.bold})
 		default:
-			err = sheet.reportLine(row.Label, row.ReportAmounts, row.Accounts, compared, excelize.RowOpts{})
+			err = sheet.reportLine(row.Label, row.ReportAmounts, row.Accounts, excelize.RowOpts{})
 		}
 		if err != nil {
 			return nil, err
 		}
 	}
-	file, err := sheet.finish("Neraca_" + report.AsOf.Format(time.DateOnly) + ".xlsx")
+	file, err := sheet.finish(asOfFilename("Neraca", report.AsOf))
 	if err != nil {
 		return nil, err
 	}
@@ -105,30 +93,42 @@ func (s *Server) ExportBalanceSheet(ctx context.Context, request gen.ExportBalan
 	}, nil
 }
 
-// reportLine writes a row of a financial statement and, one outline level under it so a
-// reader can fold them away, its Accounts.
-func (s *reportSheet) reportLine(
-	label string, a finance.ReportAmounts, accounts []finance.ReportAccount, compared bool, opts excelize.RowOpts,
-) error {
-	if err := s.statementFigures(label, a, compared, opts); err != nil {
+// statementSheet is a financial statement's table: a Pos or Akun, then one figure for each
+// period, the second being the comparative one when there is one.
+type statementSheet struct {
+	*reportSheet
+	periods int
+}
+
+func newStatementSheet(sheetName string, header reportHeader, periods []string) (*statementSheet, error) {
+	columns := []column{{"Pos / Akun", 44}}
+	for _, p := range periods {
+		columns = append(columns, column{p, 24})
+	}
+	sheet, err := newReportSheet(sheetName, header, columns)
+	if err != nil {
+		return nil, err
+	}
+	return &statementSheet{reportSheet: sheet, periods: len(periods)}, nil
+}
+
+// reportLine writes a row of the statement and, one outline level under it so a reader can
+// fold them away, its Accounts.
+func (s *statementSheet) reportLine(label string, a finance.ReportAmounts, accounts []finance.ReportAccount, opts excelize.RowOpts) error {
+	if err := s.figures(label, a, opts); err != nil {
 		return err
 	}
 	for _, acc := range accounts {
-		if err := s.statementFigures(acc.Account.Code+" "+acc.Account.Name, acc.ReportAmounts, compared, excelize.RowOpts{OutlineLevel: 1}); err != nil {
+		if err := s.figures(acc.Account.Code+" "+acc.Account.Name, acc.ReportAmounts, excelize.RowOpts{OutlineLevel: 1}); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// statementFigures writes label, its figure, and the comparative one when compared.
-func (s *reportSheet) statementFigures(label string, a finance.ReportAmounts, compared bool, opts excelize.RowOpts) error {
-	figures := []decimal.Decimal{a.Amount}
-	if compared {
-		figures = append(figures, a.Comparative)
-	}
+func (s *statementSheet) figures(label string, a finance.ReportAmounts, opts excelize.RowOpts) error {
 	cells := []any{label}
-	for _, d := range figures {
+	for _, d := range []decimal.Decimal{a.Amount, a.Comparative}[:s.periods] {
 		cell, err := s.moneyCell(d)
 		if err != nil {
 			return err

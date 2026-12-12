@@ -122,7 +122,7 @@ func (s *Server) GetProfitAndLoss(ctx context.Context, request gen.GetProfitAndL
 	report, err := s.finance.ProfitAndLoss(ctx, finance.ProfitAndLossFilter{
 		Range:        finance.ReportRange{From: params.DateFrom.Time, To: params.DateTo.Time},
 		CostCenterID: params.CostCenterId,
-		Compare:      params.Compare != nil && *params.Compare,
+		Compare:      requested(params.Compare),
 	})
 	if err != nil {
 		return nil, err
@@ -175,7 +175,7 @@ func (s *Server) GetBalanceSheet(ctx context.Context, request gen.GetBalanceShee
 	params := request.Params
 	report, err := s.finance.BalanceSheet(ctx, finance.BalanceSheetFilter{
 		AsOf:    params.AsOf.Time,
-		Compare: params.Compare != nil && *params.Compare,
+		Compare: requested(params.Compare),
 	})
 	if err != nil {
 		return nil, err
@@ -210,4 +210,9 @@ func (s *Server) GetBalanceSheet(ctx context.Context, request gen.GetBalanceShee
 		response.ComparativeAsOf = &openapi_types.Date{Time: *report.ComparativeAsOf}
 	}
 	return response, nil
+}
+
+// requested reads an optional boolean query parameter, false when absent.
+func requested(flag *bool) bool {
+	return flag != nil && *flag
 }
