@@ -2,10 +2,12 @@ import { getRouteApi } from '@tanstack/react-router';
 import { Alert, Card, Checkbox, Form, Input, theme } from 'antd';
 
 import { AccountMappingsLink } from '../components/AccountMappingsLink';
+import { ExcelExportButton } from '../components/ExcelExportButton';
 import { Forbidden } from '../components/Forbidden';
 import { RequirePermission } from '../components/RequirePermission';
 import { StatementTable, UnmappedWarning } from '../components/StatementTable';
 import { useMe } from '../hooks/useAuth';
+import { exportBalanceSheet } from '../hooks/useReportExports';
 import { useBalanceSheet } from '../hooks/useReports';
 import {
   AccountMappingMissingError,
@@ -55,6 +57,12 @@ function BalanceSheetContent() {
     <Card
       title={
         <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.balanceSheetTitle}</h1>
+      }
+      extra={
+        <ExcelExportButton
+          download={() => exportBalanceSheet(query)}
+          disabled={data === undefined}
+        />
       }
     >
       <Form layout="inline" style={{ marginBottom: token.marginMD, rowGap: token.marginSM }}>

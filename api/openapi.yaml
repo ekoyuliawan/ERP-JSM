@@ -957,6 +957,80 @@ paths:
           $ref: "#/components/responses/PermissionDenied"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/reports/profit-and-loss/export:
+    get:
+      operationId: exportProfitAndLoss
+      summary: Laporan Laba Rugi sebagai file Excel
+      description: >
+        Parameter dan izin sama seperti Laporan Laba Rugi. Baris Akun berada satu level
+        outline di bawah Pos-nya sehingga dapat dilipat menjadi ringkasan; kop menyebut Pusat
+        Biaya bila difilter.
+      x-required-permission: financial_report.read
+      parameters:
+        - $ref: "#/components/parameters/ReportDateFrom"
+        - $ref: "#/components/parameters/ReportDateTo"
+        - name: cost_center_id
+          in: query
+          description: Hanya baris Entri Jurnal ber-Pusat Biaya ini
+          schema:
+            type: string
+            format: uuid
+        - name: compare
+          in: query
+          description: Tambahkan kolom pembanding untuk rentang yang sama satu tahun sebelumnya
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          $ref: "#/components/responses/ReportExport"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/reports/balance-sheet/export:
+    get:
+      operationId: exportBalanceSheet
+      summary: Neraca sebagai file Excel
+      description: >
+        Parameter dan izin sama seperti Neraca. Baris Akun berada satu level outline di bawah
+        Pos-nya sehingga dapat dilipat menjadi ringkasan.
+      x-required-permission: financial_report.read
+      parameters:
+        - name: as_of
+          in: query
+          required: true
+          description: Tanggal posisi Neraca; harus berada di sebuah Tahun Fiskal
+          schema:
+            type: string
+            format: date
+        - name: compare
+          in: query
+          description: Tambahkan kolom pembanding per hari terakhir Tahun Fiskal sebelumnya
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          $ref: "#/components/responses/ReportExport"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          description: "`ACCOUNT_MAPPING_MISSING`: Akun Laba Ditahan (`RETAINED_EARNINGS`) belum dipetakan"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/reports/profit-and-loss:
     get:
       operationId: getProfitAndLoss
@@ -2513,7 +2587,7 @@ components:
         ribuan, dua desimal, negatif dalam kurung.
       headers:
         Content-Disposition:
-          description: '`attachment; filename="<Nama-Laporan>_<dari>_<sampai>.xlsx"`'
+          description: '`attachment; filename="<Nama-Laporan>_<dari>_<sampai>.xlsx"`, atau `<Nama-Laporan>_<tanggal>.xlsx` untuk laporan per tanggal seperti Neraca'
           required: true
           schema:
             type: string

@@ -3,7 +3,12 @@ import { useMutation } from '@tanstack/react-query';
 import { api } from '../lib/api/client';
 import { failureOf } from '../lib/api/errors';
 import { filenameOf, saveFile } from '../lib/download';
-import type { GeneralLedgerFilter, TrialBalanceQuery } from '../lib/reportSearch';
+import type {
+  BalanceSheetQuery,
+  GeneralLedgerFilter,
+  ProfitAndLossQuery,
+  TrialBalanceQuery,
+} from '../lib/reportSearch';
 
 /** An exported report, named as the server names it. */
 export interface ReportFile {
@@ -40,6 +45,20 @@ export async function exportGeneralLedger(query: GeneralLedgerFilter): Promise<R
   return reportFile(
     await api.GET('/api/v1/reports/general-ledger/export', { params: { query }, parseAs: 'blob' }),
     'Buku-Besar.xlsx',
+  );
+}
+
+export async function exportProfitAndLoss(query: ProfitAndLossQuery): Promise<ReportFile> {
+  return reportFile(
+    await api.GET('/api/v1/reports/profit-and-loss/export', { params: { query }, parseAs: 'blob' }),
+    'Laporan-Laba-Rugi.xlsx',
+  );
+}
+
+export async function exportBalanceSheet(query: BalanceSheetQuery): Promise<ReportFile> {
+  return reportFile(
+    await api.GET('/api/v1/reports/balance-sheet/export', { params: { query }, parseAs: 'blob' }),
+    'Neraca.xlsx',
   );
 }
 

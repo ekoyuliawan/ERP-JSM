@@ -70,6 +70,10 @@ func newReportSheet(sheetName string, header reportHeader, columns []column) (*r
 	if err := f.SetSheetName(f.GetSheetName(0), sheetName); err != nil {
 		return nil, fmt.Errorf("name sheet: %w", err)
 	}
+	// A Pos sits above the Accounts folded under it.
+	if err := f.SetSheetProps(sheetName, &excelize.SheetPropsOptions{OutlineSummaryBelow: new(false)}); err != nil {
+		return nil, fmt.Errorf("place outline summaries: %w", err)
+	}
 	stream, err := f.NewStreamWriter(sheetName)
 	if err != nil {
 		return nil, fmt.Errorf("start sheet: %w", err)
@@ -158,9 +162,18 @@ func (s *reportSheet) dateCell(t time.Time) excelize.Cell {
 	return excelize.Cell{StyleID: s.date, Value: t}
 }
 
-// finish ends the sheet and answers with the workbook as an attachment named
-// `<report>_<from>_<to>.xlsx`.
-func (s *reportSheet) finish(report string, r finance.ReportRange) (gen.ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse, error) {
+// rangeFilename names the file of report over r: `<report>_<from>_<to>.xlsx`.
+func rangeFilename(report string, r finance.ReportRange) string {
+	return fmt.Sprintf("%s_%s_%s.xlsx", report, r.From.Format(time.DateOnly), r.To.Format(time.DateOnly))
+}
+
+// asOfFilename names the file of report on day: `<report>_<day>.xlsx`.
+func asOfFilename(report string, day time.Time) string {
+	return report + "_" + day.Format(time.DateOnly) + ".xlsx"
+}
+
+// finish ends the sheet and answers with the workbook as an attachment named filename.
+func (s *reportSheet) finish(filename string) (gen.ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse, error) {
 	var none gen.ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse
 	defer func() { _ = s.file.Close() }()
 	if err := s.stream.Flush(); err != nil {
@@ -170,10 +183,9 @@ func (s *reportSheet) finish(report string, r finance.ReportRange) (gen.ReportEx
 	if err != nil {
 		return none, fmt.Errorf("write workbook: %w", err)
 	}
-	name := fmt.Sprintf("%s_%s_%s.xlsx", report, r.From.Format(time.DateOnly), r.To.Format(time.DateOnly))
 	return gen.ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse{
 		Body:          bytes.NewReader(book.Bytes()),
-		Headers:       gen.ReportExportResponseHeaders{ContentDisposition: mime.FormatMediaType("attachment", map[string]string{"filename": name})},
+		Headers:       gen.ReportExportResponseHeaders{ContentDisposition: mime.FormatMediaType("attachment", map[string]string{"filename": filename})},
 		ContentLength: int64(book.Len()),
 	}, nil
 }
