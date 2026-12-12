@@ -84,3 +84,49 @@ export function generalLedgerQuery(
   }
   return query;
 }
+
+export const profitAndLossSearchSchema = trialBalanceSearchSchema.extend({
+  cost_center_id: optionalId,
+  compare: z.boolean().default(false).catch(false),
+});
+
+export type ProfitAndLossSearch = z.infer<typeof profitAndLossSearchSchema>;
+
+export const profitAndLossSearchDefaults: ProfitAndLossSearch = {
+  ...trialBalanceSearchDefaults,
+  cost_center_id: '',
+  compare: false,
+};
+
+/**
+ * The dates a financial statement covers: those in the URL, or else from the first day of
+ * the current Fiscal Year up to today, in the User's own calendar.
+ */
+export function fiscalYearToDate(
+  { date_from, date_to }: TrialBalanceSearch,
+  today: Date,
+  fiscalYearStartMonth: number,
+): ReportRange {
+  const month = today.getMonth() + 1;
+  const startYear = month >= fiscalYearStartMonth ? today.getFullYear() : today.getFullYear() - 1;
+  return {
+    date_from: date_from === '' ? isoDate(startYear, fiscalYearStartMonth, 1) : date_from,
+    date_to: date_to === '' ? isoDate(today.getFullYear(), month, today.getDate()) : date_to,
+  };
+}
+
+export type ProfitAndLossQuery = operations['getProfitAndLoss']['parameters']['query'];
+
+export function profitAndLossQuery(
+  search: ProfitAndLossSearch,
+  range: ReportRange,
+): ProfitAndLossQuery {
+  const query: ProfitAndLossQuery = { ...range };
+  if (search.cost_center_id !== '') {
+    query.cost_center_id = search.cost_center_id;
+  }
+  if (search.compare) {
+    query.compare = true;
+  }
+  return query;
+}

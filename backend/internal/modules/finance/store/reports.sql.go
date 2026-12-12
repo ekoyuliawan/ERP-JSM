@@ -201,6 +201,83 @@ func (q *Queries) ListLedgerLines(ctx context.Context, arg ListLedgerLinesParams
 	return items, nil
 }
 
+const profitAndLossTotals = `-- name: ProfitAndLossTotals :many
+SELECT a.id, a.code, a.name, a.account_type, a.report_line, totals.current::text AS current,
+       totals.comparative::text AS comparative
+FROM (
+    SELECT l.account_id,
+           coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
+                        FILTER (WHERE e.entry_date BETWEEN $1 AND $2), 0) AS current,
+           coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
+                        FILTER (WHERE e.entry_date BETWEEN $3 AND $4), 0) AS comparative
+    FROM fin_journal_entry_lines l
+    JOIN fin_journal_entries e ON e.id = l.journal_entry_id
+    WHERE (e.entry_date BETWEEN $1 AND $2
+           OR e.entry_date BETWEEN $3 AND $4)
+      AND ($5::uuid IS NULL OR l.cost_center_id = $5)
+    GROUP BY l.account_id
+) totals
+JOIN fin_accounts a ON a.id = totals.account_id
+WHERE a.account_type IN ('REVENUE', 'EXPENSE')
+  AND (totals.current <> 0 OR totals.comparative <> 0)
+ORDER BY lower(a.code)
+`
+
+type ProfitAndLossTotalsParams struct {
+	DateFrom     time.Time
+	DateTo       time.Time
+	CompareFrom  *time.Time
+	CompareTo    *time.Time
+	CostCenterID *uuid.UUID
+}
+
+type ProfitAndLossTotalsRow struct {
+	ID          uuid.UUID
+	Code        string
+	Name        string
+	AccountType string
+	ReportLine  *string
+	Current     string
+	Comparative string
+}
+
+// Per Revenue or Expense Account: its signed sum (Debit positive) in the range and in the
+// comparative range, which is NULL when there is none. Accounts that moved in neither are
+// left out.
+func (q *Queries) ProfitAndLossTotals(ctx context.Context, arg ProfitAndLossTotalsParams) ([]ProfitAndLossTotalsRow, error) {
+	rows, err := q.db.Query(ctx, profitAndLossTotals,
+		arg.DateFrom,
+		arg.DateTo,
+		arg.CompareFrom,
+		arg.CompareTo,
+		arg.CostCenterID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProfitAndLossTotalsRow
+	for rows.Next() {
+		var i ProfitAndLossTotalsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.AccountType,
+			&i.ReportLine,
+			&i.Current,
+			&i.Comparative,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const trialBalance = `-- name: TrialBalance :many
 SELECT a.id, a.code, a.name, totals.opening::text AS opening, totals.debit::text AS debit,
        totals.credit::text AS credit

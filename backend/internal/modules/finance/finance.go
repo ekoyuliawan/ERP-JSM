@@ -101,6 +101,9 @@ type Service interface {
 	// TrialBalance is the Neraca Saldo of a range. Without closing entries yet, Pendapatan
 	// and Beban balances run on from the very first line rather than from each Fiscal Year.
 	TrialBalance(ctx context.Context, r ReportRange) (TrialBalance, error)
+	// ProfitAndLoss is the Laba Rugi by function for filter: Report Lines with their Accounts,
+	// the Unmapped rows, and the subtotals.
+	ProfitAndLoss(ctx context.Context, filter ProfitAndLossFilter) (ProfitAndLoss, error)
 }
 
 // AccountType decides an Account's normal balance. A child always has its parent's type.
