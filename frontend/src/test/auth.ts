@@ -21,6 +21,9 @@ export const admin: Me = {
     'tax_code.create',
     'tax_code.read',
     'tax_code.update',
+    'customer.create',
+    'customer.read',
+    'customer.update',
     'fiscal_period.create',
     'fiscal_period.read',
     'fiscal_period.update',
@@ -82,6 +85,14 @@ export const taxCodeReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['tax_code.read'],
+};
+
+export const customerReader: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e31',
+  email: 'penjualan@jsm.co.id',
+  fiscal_year_start_month: 1,
+  company,
+  permissions: ['customer.read'],
 };
 
 export const fiscalPeriodReader: Me = {

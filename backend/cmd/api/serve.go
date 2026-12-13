@@ -13,6 +13,7 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/config"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/httpserver"
@@ -27,11 +28,13 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 		return fmt.Errorf("load embedded SPA: %w", err)
 	}
 	coreService := core.New(pool, time.Now)
+	financeService := finance.New(pool, coreService, time.Now)
 	handler, err := httpserver.NewRouter(httpserver.Deps{
 		API: httpapi.Config{
 			Database:      db.NewHealthChecker(pool),
 			Core:          coreService,
-			Finance:       finance.New(pool, coreService, time.Now),
+			Finance:       financeService,
+			Sales:         sales.New(pool, coreService, financeService, time.Now),
 			SecureCookies: cfg.SecureCookies,
 		},
 		AppOrigin: cfg.AppOrigin,
