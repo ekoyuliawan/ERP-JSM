@@ -2570,6 +2570,12 @@ components:
           type: string
         name:
           type: string
+        npwp:
+          description: NPWP Pelanggan untuk e-Faktur; tidak ada bila belum dicatat
+          type: string
+        nitku:
+          description: NITKU Pelanggan untuk e-Faktur; tidak ada bila belum dicatat
+          type: string
         payment_term_days:
           description: Termin pembayaran; jatuh tempo = tanggal faktur + hari ini
           type: integer

@@ -1,6 +1,6 @@
 -- +goose Up
 -- Sales Invoice (GLOSSARY: Sales Invoice, label Faktur Penjualan), owned by sales. Account and
--- Tax Code ids are kept without a foreign key to fin_ tables (ADR 0012); sales checks them
+-- Tax Code ids are kept without a foreign key to fin_ tables (ADR 0014); sales checks them
 -- through finance when it saves, submits and posts.
 
 INSERT INTO core_permissions (code) VALUES

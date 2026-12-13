@@ -1268,6 +1268,10 @@ export interface components {
       id: string;
       code: string;
       name: string;
+      /** @description NPWP Pelanggan untuk e-Faktur; tidak ada bila belum dicatat */
+      npwp?: string;
+      /** @description NITKU Pelanggan untuk e-Faktur; tidak ada bila belum dicatat */
+      nitku?: string;
       /** @description Termin pembayaran; jatuh tempo = tanggal faktur + hari ini */
       payment_term_days: number;
     };

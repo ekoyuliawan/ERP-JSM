@@ -323,17 +323,21 @@ func (s *service) priceDraft(ctx context.Context, q *store.Queries, draft *Sales
 
 func headerViolations(ctx context.Context, q *store.Queries, draft SalesInvoiceDraft) ([]core.FieldError, error) {
 	var fields []core.FieldError
-	if _, err := q.GetCustomer(ctx, draft.CustomerID); errors.Is(err, pgx.ErrNoRows) {
+	switch active, err := q.LockCustomerActivity(ctx, draft.CustomerID); {
+	case errors.Is(err, pgx.ErrNoRows):
 		fields = append(fields, core.FieldError{Field: "customer_id", Message: "harus Pelanggan yang terdaftar"})
-	} else if err != nil {
-		return nil, fmt.Errorf("read customer: %w", err)
+	case err != nil:
+		return nil, fmt.Errorf("lock customer: %w", err)
+	case !active:
+		fields = append(fields, core.FieldError{Field: "customer_id", Message: "harus Pelanggan yang aktif"})
+	}
+	if draft.InvoiceDate.IsZero() {
+		fields = append(fields, core.FieldError{Field: "invoice_date", Message: "wajib diisi"})
 	}
 	switch {
-	case draft.InvoiceDate.IsZero():
-		fields = append(fields, core.FieldError{Field: "invoice_date", Message: "wajib diisi"})
 	case draft.DueDate.IsZero():
 		fields = append(fields, core.FieldError{Field: "due_date", Message: "wajib diisi"})
-	case draft.DueDate.Before(draft.InvoiceDate):
+	case !draft.InvoiceDate.IsZero() && draft.DueDate.Before(draft.InvoiceDate):
 		fields = append(fields, core.FieldError{Field: "due_date", Message: "tidak boleh lebih awal dari tanggal faktur"})
 	}
 	return fields, nil
@@ -538,9 +542,11 @@ func (s *service) DeleteSalesInvoice(ctx context.Context, id uuid.UUID, version 
 }
 
 // InvoiceCustomer is a Customer a Sales Invoice may still choose, with the Payment Term its due
-// date starts from.
+// date starts from and the NPWP/NITKU its e-Faktur names (nil when not recorded).
 type InvoiceCustomer struct {
 	CustomerRef
+	NPWP            *string
+	NITKU           *string
 	PaymentTermDays int32
 }
 
@@ -589,7 +595,10 @@ func (s *service) SalesInvoiceFormOptions(ctx context.Context) (SalesInvoiceForm
 	options := SalesInvoiceFormOptions{Currency: currency, Items: items, TaxCodes: taxCodes, CostCenters: costCenters}
 	for _, row := range customers {
 		options.Customers = append(options.Customers, InvoiceCustomer{
-			CustomerRef: CustomerRef{ID: row.ID, Code: row.Code, Name: row.Name}, PaymentTermDays: row.PaymentTermDays,
+			CustomerRef:     CustomerRef{ID: row.ID, Code: row.Code, Name: row.Name},
+			NPWP:            row.Npwp,
+			NITKU:           row.Nitku,
+			PaymentTermDays: row.PaymentTermDays,
 		})
 	}
 	return options, nil

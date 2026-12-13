@@ -36,10 +36,10 @@ type Service interface {
 	// CreateSalesInvoice saves draft as a new DRAFT Sales Invoice with a temporary DRAFT-xxxx
 	// code, in the Base Currency at rate 1, its amounts worked out by the server.
 	CreateSalesInvoice(ctx context.Context, by uuid.UUID, draft SalesInvoiceDraft) (SalesInvoice, error)
-	// SalesInvoice reads one Sales Invoice with its lines; ErrSalesInvoiceNotFound if none.
 	// SalesInvoices lists the Sales Invoices matching filter, latest invoice date first, one
 	// page at a time.
 	SalesInvoices(ctx context.Context, filter SalesInvoiceFilter, page core.Page) (SalesInvoicePage, error)
+	// SalesInvoice reads one Sales Invoice with its lines; ErrSalesInvoiceNotFound if none.
 	SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice, error)
 	// UpdateSalesInvoice replaces the header and every line of a DRAFT Sales Invoice, copying
 	// each Item's unit and Revenue Account again, provided version is still current;

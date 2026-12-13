@@ -145,7 +145,7 @@ func (s *Server) GetSalesInvoiceFormOptions(ctx context.Context, _ gen.GetSalesI
 	}
 	for _, c := range options.Customers {
 		body.Customers = append(body.Customers, gen.InvoiceCustomer{
-			Id: c.ID, Code: c.Code, Name: c.Name, PaymentTermDays: int(c.PaymentTermDays),
+			Id: c.ID, Code: c.Code, Name: c.Name, Npwp: c.NPWP, Nitku: c.NITKU, PaymentTermDays: int(c.PaymentTermDays),
 		})
 	}
 	for _, i := range options.Items {

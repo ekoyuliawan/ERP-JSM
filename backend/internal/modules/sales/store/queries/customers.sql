@@ -47,7 +47,7 @@ SET name = @name, npwp = sqlc.narg(npwp), nitku = sqlc.narg(nitku),
 WHERE id = @id AND version = @version;
 
 -- name: ListActiveCustomerRefs :many
-SELECT id, code, name, payment_term_days
+SELECT id, code, name, npwp, nitku, payment_term_days
 FROM sls_customers
 WHERE is_active
 ORDER BY lower(code);
@@ -57,3 +57,10 @@ ORDER BY lower(code);
 SELECT id, code, name
 FROM sls_customers
 ORDER BY lower(code);
+
+-- name: LockCustomerActivity :one
+-- Held until the saving transaction ends, so the Customer cannot be deactivated meanwhile.
+SELECT is_active
+FROM sls_customers
+WHERE id = @id
+FOR SHARE;

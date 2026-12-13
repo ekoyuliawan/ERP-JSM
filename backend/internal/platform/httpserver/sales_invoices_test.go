@@ -1,6 +1,7 @@
 package httpserver_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -303,7 +304,9 @@ type invoiceFormOptions struct {
 	Currency  currency `json:"currency"`
 	Customers []struct {
 		ref
-		PaymentTermDays int `json:"payment_term_days"`
+		PaymentTermDays int     `json:"payment_term_days"`
+		NPWP            *string `json:"npwp"`
+		NITKU           *string `json:"nitku"`
 	} `json:"customers"`
 	Items []struct {
 		ref
@@ -354,6 +357,8 @@ func TestTheInvoiceFormOffersOnlyActiveCustomersItemsTaxCodesAndCostCenters(t *t
 	}
 	if len(got.Customers) != 1 || got.Customers[0].Code != "SINAR" || got.Customers[0].PaymentTermDays != 30 {
 		t.Errorf("customers = %+v, want only SINAR with Net 30", got.Customers)
+	} else if c := got.Customers[0]; c.NPWP == nil || *c.NPWP != sinarNPWP || c.NITKU == nil || *c.NITKU != sinarHeadOffice {
+		t.Errorf("SINAR npwp/nitku = %v/%v, want %s/%s for e-Faktur", c.NPWP, c.NITKU, sinarNPWP, sinarHeadOffice)
 	}
 	if len(got.Items) != 1 || got.Items[0].Code != "JASA" || got.Items[0].Unit != "Orang" ||
 		got.Items[0].DefaultTaxCodeID == nil || *got.Items[0].DefaultTaxCodeID != w.ppn.ID {
@@ -532,4 +537,47 @@ func TestADraftInvoiceKeepsItsTextsAndLinesWithinTheLimitsOfAJournal(t *testing.
 	fits := w.invoiceBody("2026-03-10", "2026-04-09", invoiceLine(w.jasa, "1", "1000", nil))
 	fits["customer_reference"], fits["notes"] = strings.Repeat("R", 100), strings.Repeat("N", 500)
 	createSalesInvoice(t, srv.URL, admin, fits)
+}
+
+func TestADraftInvoiceNeedsACustomerStillActiveWhenSaved(t *testing.T) {
+	srv := newServer(t, provisionedInstance(t))
+	admin := login(t, srv.URL)
+	w := newInvoiceWorld(t, srv.URL, admin)
+	draft := createSalesInvoice(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09"))
+	gone := customerBody("SINAR")
+	delete(gone, "code")
+	gone["is_active"], gone["version"] = false, w.sinar.Version
+	if res := updateCustomer(t, srv.URL, admin, w.sinar.ID, gone); res.status != http.StatusOK {
+		t.Fatalf("deactivate customer: status %d; body %s", res.status, res.body)
+	}
+
+	for name, res := range map[string]response{
+		"create": postSalesInvoice(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09")),
+		"update": putSalesInvoice(t, srv.URL, admin, draft.ID, draft.Version, w.invoiceBody("2026-03-10", "2026-04-09")),
+	} {
+		if got := res.fieldMessage(t, "customer_id"); got != "harus Pelanggan yang aktif" {
+			t.Errorf("%s with an inactive Customer: customer_id = %q, want %q; body %s", name, got, "harus Pelanggan yang aktif", res.body)
+		}
+	}
+}
+
+// fieldMessage asserts a 422 VALIDATION_FAILED and returns what it says of field, or "".
+func (r response) fieldMessage(t *testing.T, field string) string {
+	t.Helper()
+	r.invalidFields(t)
+	var problem struct {
+		Errors []struct {
+			Field   string `json:"field"`
+			Message string `json:"message"`
+		} `json:"errors"`
+	}
+	if err := json.Unmarshal(r.body, &problem); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range problem.Errors {
+		if e.Field == field {
+			return e.Message
+		}
+	}
+	return ""
 }

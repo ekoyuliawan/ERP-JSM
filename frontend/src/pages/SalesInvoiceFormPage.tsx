@@ -578,8 +578,12 @@ function previewOf(line: SalesInvoiceLineValues, catalog: Catalog, minorUnit: nu
   );
 }
 
+interface LineAmountProps extends LineProps {
+  minorUnit: number;
+}
+
 /** Jumlah of one line, recomputed as the User types. */
-function LineAmount({ control, index, catalog, minorUnit }: LineProps & { minorUnit: number }) {
+function LineAmount({ control, index, catalog, minorUnit }: LineAmountProps) {
   const { token } = theme.useToken();
   const line = useWatch({ control, name: lineAt(index) });
   const preview = previewOf(line, catalog, minorUnit);
