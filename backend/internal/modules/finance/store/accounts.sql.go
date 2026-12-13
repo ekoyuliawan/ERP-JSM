@@ -210,7 +210,7 @@ func (q *Queries) ListActiveLeafAccountRefs(ctx context.Context, accountType str
 }
 
 const listPostingAccountRefs = `-- name: ListPostingAccountRefs :many
-SELECT id, code, name, account_type, is_postable, is_active, is_cost_center_required
+SELECT id, code, name, account_type, is_postable, is_active, is_cost_center_required, report_line
 FROM fin_accounts
 WHERE id = ANY($1::uuid[])
 `
@@ -223,6 +223,7 @@ type ListPostingAccountRefsRow struct {
 	IsPostable           bool
 	IsActive             bool
 	IsCostCenterRequired bool
+	ReportLine           *string
 }
 
 func (q *Queries) ListPostingAccountRefs(ctx context.Context, ids []uuid.UUID) ([]ListPostingAccountRefsRow, error) {
@@ -242,6 +243,7 @@ func (q *Queries) ListPostingAccountRefs(ctx context.Context, ids []uuid.UUID) (
 			&i.IsPostable,
 			&i.IsActive,
 			&i.IsCostCenterRequired,
+			&i.ReportLine,
 		); err != nil {
 			return nil, err
 		}
@@ -290,7 +292,7 @@ func (q *Queries) LockAccount(ctx context.Context, id uuid.UUID) (LockAccountRow
 }
 
 const lockPostingAccountRefs = `-- name: LockPostingAccountRefs :many
-SELECT id, code, name, account_type, is_postable, is_active, is_cost_center_required
+SELECT id, code, name, account_type, is_postable, is_active, is_cost_center_required, report_line
 FROM fin_accounts
 WHERE id = ANY($1::uuid[])
 FOR SHARE
@@ -304,6 +306,7 @@ type LockPostingAccountRefsRow struct {
 	IsPostable           bool
 	IsActive             bool
 	IsCostCenterRequired bool
+	ReportLine           *string
 }
 
 // FOR SHARE: the Accounts stay as checked until the caller's transaction ends.
@@ -324,6 +327,7 @@ func (q *Queries) LockPostingAccountRefs(ctx context.Context, ids []uuid.UUID) (
 			&i.IsPostable,
 			&i.IsActive,
 			&i.IsCostCenterRequired,
+			&i.ReportLine,
 		); err != nil {
 			return nil, err
 		}

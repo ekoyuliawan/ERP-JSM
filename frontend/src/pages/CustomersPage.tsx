@@ -8,7 +8,6 @@ import {
   Form,
   Input,
   Modal,
-  Radio,
   Spin,
   Table,
   Tag,
@@ -22,6 +21,7 @@ import { type Control, Controller, useForm } from 'react-hook-form';
 import { Forbidden } from '../components/Forbidden';
 import { RequirePermission } from '../components/RequirePermission';
 import { SaveErrors } from '../components/SaveErrors';
+import { StatusFilter } from '../components/StatusFilter';
 import { TextField } from '../components/TextField';
 import { useMe } from '../hooks/useAuth';
 import { useCreateCustomer, useCustomers, useUpdateCustomer } from '../hooks/useCustomers';
@@ -35,7 +35,7 @@ import {
   newCustomerDefaults,
   updateCustomerRequest,
 } from '../lib/customerForm';
-import { customerPageSize, customerStatuses } from '../lib/customerSearch';
+import { recordPageSize } from '../lib/recordSearch';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
 import { placeServerErrors } from '../lib/serverErrors';
@@ -164,21 +164,12 @@ function CustomersContent() {
             void navigate({ search: (prev) => ({ ...prev, q: typed.trim(), page: 1 }) });
           }}
         />
-        <span id="customer-status-filter">{text.filterLabel}</span>
-        <Radio.Group
-          aria-labelledby="customer-status-filter"
-          optionType="button"
+        <StatusFilter
           value={search.status}
-          onChange={(event) => {
-            const status = customerStatuses.find((candidate) => candidate === event.target.value);
-            if (status !== undefined) {
-              void navigate({ search: (prev) => ({ ...prev, status, page: 1 }) });
-            }
+          onChange={(status) => {
+            // A different filter has different pages, so it starts from the first.
+            void navigate({ search: (prev) => ({ ...prev, status, page: 1 }) });
           }}
-          options={customerStatuses.map((status) => ({
-            value: status,
-            label: text.filter[status],
-          }))}
         />
       </Flex>
       <Table<Customer>
@@ -189,7 +180,7 @@ function CustomersContent() {
         locale={{ emptyText: filtered ? text.emptyFiltered : text.empty }}
         pagination={{
           current: search.page,
-          pageSize: customerPageSize,
+          pageSize: recordPageSize,
           total: query.data.total,
           showSizeChanger: false,
           showTotal: (total) => text.total(total),

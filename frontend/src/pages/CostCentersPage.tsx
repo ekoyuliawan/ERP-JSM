@@ -8,7 +8,6 @@ import {
   Form,
   Input,
   Modal,
-  Radio,
   Spin,
   Table,
   Tag,
@@ -22,6 +21,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { Forbidden } from '../components/Forbidden';
 import { RequirePermission } from '../components/RequirePermission';
 import { SaveErrors } from '../components/SaveErrors';
+import { StatusFilter } from '../components/StatusFilter';
 import { TextField } from '../components/TextField';
 import { useMe } from '../hooks/useAuth';
 import { useCostCenters, useCreateCostCenter, useUpdateCostCenter } from '../hooks/useCostCenters';
@@ -33,7 +33,7 @@ import {
   costCenterChangeSchema,
   newCostCenterSchema,
 } from '../lib/costCenterForm';
-import { costCenterPageSize, costCenterStatuses } from '../lib/costCenterSearch';
+import { recordPageSize } from '../lib/recordSearch';
 import { messages } from '../lib/messages';
 import { placeServerErrors } from '../lib/serverErrors';
 import { can } from '../lib/permissions';
@@ -141,22 +141,12 @@ function CostCentersContent() {
         />
       )}
       <Flex align="center" gap={token.marginSM} style={{ marginBottom: token.marginMD }}>
-        <span id="cost-center-status-filter">{text.filterLabel}</span>
-        <Radio.Group
-          aria-labelledby="cost-center-status-filter"
-          optionType="button"
+        <StatusFilter
           value={search.status}
-          onChange={(event) => {
-            const status = costCenterStatuses.find((candidate) => candidate === event.target.value);
-            if (status !== undefined) {
-              // A different filter has different pages, so it starts from the first.
-              void navigate({ search: (prev) => ({ ...prev, status, page: 1 }) });
-            }
+          onChange={(status) => {
+            // A different filter has different pages, so it starts from the first.
+            void navigate({ search: (prev) => ({ ...prev, status, page: 1 }) });
           }}
-          options={costCenterStatuses.map((status) => ({
-            value: status,
-            label: text.filter[status],
-          }))}
         />
       </Flex>
       <Table<CostCenter>
@@ -167,7 +157,7 @@ function CostCentersContent() {
         locale={{ emptyText: search.status === 'all' ? text.empty : text.emptyFiltered }}
         pagination={{
           current: search.page,
-          pageSize: costCenterPageSize,
+          pageSize: recordPageSize,
           total: query.data.total,
           showSizeChanger: false,
           showTotal: (total) => text.total(total),

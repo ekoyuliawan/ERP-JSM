@@ -4,20 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"regexp"
 	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales/store"
 )
 
 const (
-	uniqueViolation    = "23505"
 	customerCodeKey    = "sls_customers_code_key"
 	maxPaymentTermDays = 365
 )
@@ -25,20 +22,13 @@ const (
 var (
 	npwpPattern  = regexp.MustCompile(`^[0-9]{16}$`)
 	nitkuPattern = regexp.MustCompile(`^[0-9]{22}$`)
-	// likeEscaper keeps what a User searches for literal: % and _ are not wildcards to them.
-	likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 )
 
 func (s *service) Customers(ctx context.Context, filter CustomerFilter, page core.Page) (CustomerPage, error) {
-	var search *string
-	if trimmed := strings.TrimSpace(filter.Search); trimmed != "" {
-		escaped := likeEscaper.Replace(trimmed)
-		search = &escaped
-	}
+	search := core.SearchPattern(filter.Search)
 	var rows []store.GetCustomerRow
 	var total int64
-	// One snapshot for both queries, so the total always describes the listed items.
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+	err := core.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		listed, err := q.ListCustomers(ctx, store.ListCustomersParams{
 			IsActive:   filter.IsActive,
@@ -91,7 +81,7 @@ func (s *service) CreateCustomer(ctx context.Context, by uuid.UUID, in NewCustom
 			Now:             now,
 			By:              by,
 		})
-		if isDuplicateCustomerCode(err) {
+		if core.IsUniqueViolation(err, customerCodeKey) {
 			return &core.ValidationError{Fields: []core.FieldError{{Field: "code", Message: "sudah dipakai Pelanggan lain"}}}
 		}
 		if err != nil {
@@ -111,16 +101,9 @@ func (s *service) CreateCustomer(ctx context.Context, by uuid.UUID, in NewCustom
 
 func (s *service) UpdateCustomer(ctx context.Context, by uuid.UUID, id uuid.UUID, change CustomerChange) (Customer, error) {
 	fields, violations := cleanCustomerFields(change.CustomerFields)
-	// Versions start at 1, so 0 means the client did not send the version it edited.
-	if change.Version < 1 {
-		violations = append(violations, core.FieldError{Field: "version", Message: "wajib diisi dengan version yang sedang diubah"})
-	}
+	violations = append(violations, core.MissingVersion(change.Version)...)
 	if len(violations) > 0 {
 		return Customer{}, &core.ValidationError{Fields: violations}
-	}
-	// No stored version lies beyond int32, so such a version can only be stale.
-	if change.Version > math.MaxInt32 {
-		return Customer{}, ErrVersionConflict
 	}
 	var row store.GetCustomerRow
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -132,7 +115,7 @@ func (s *service) UpdateCustomer(ctx context.Context, by uuid.UUID, id uuid.UUID
 		if err != nil {
 			return fmt.Errorf("lock customer: %w", err)
 		}
-		if current != int32(change.Version) {
+		if !core.IsCurrentVersion(change.Version, current) {
 			return ErrVersionConflict
 		}
 		rows, err := q.UpdateCustomer(ctx, store.UpdateCustomerParams{
@@ -205,11 +188,6 @@ func optional(s string) *string {
 		return nil
 	}
 	return &s
-}
-
-func isDuplicateCustomerCode(err error) bool {
-	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == uniqueViolation && pgErr.ConstraintName == customerCodeKey
 }
 
 func (s *service) toCustomer(ctx context.Context, row store.GetCustomerRow) (Customer, error) {

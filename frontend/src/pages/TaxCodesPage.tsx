@@ -8,7 +8,6 @@ import {
   Form,
   Input,
   Modal,
-  Radio,
   Spin,
   Table,
   Tag,
@@ -22,6 +21,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { Forbidden } from '../components/Forbidden';
 import { RequirePermission } from '../components/RequirePermission';
 import { SaveErrors } from '../components/SaveErrors';
+import { StatusFilter } from '../components/StatusFilter';
 import { TextField } from '../components/TextField';
 import { useMe } from '../hooks/useAuth';
 import { useCreateTaxCode, useTaxCodes, useUpdateTaxCode } from '../hooks/useTaxCodes';
@@ -38,7 +38,7 @@ import {
   newTaxCodeSchema,
   taxCodeChangeSchema,
 } from '../lib/taxCodeForm';
-import { taxCodePageSize, taxCodeStatuses } from '../lib/taxCodeSearch';
+import { recordPageSize } from '../lib/recordSearch';
 import { percentOfRate } from '../lib/taxRate';
 
 const text = messages.taxCodes;
@@ -161,22 +161,12 @@ function TaxCodesContent() {
         />
       )}
       <Flex align="center" gap={token.marginSM} style={{ marginBottom: token.marginMD }}>
-        <span id="tax-code-status-filter">{text.filterLabel}</span>
-        <Radio.Group
-          aria-labelledby="tax-code-status-filter"
-          optionType="button"
+        <StatusFilter
           value={search.status}
-          onChange={(event) => {
-            const status = taxCodeStatuses.find((candidate) => candidate === event.target.value);
-            if (status !== undefined) {
-              // A different filter has different pages, so it starts from the first.
-              void navigate({ search: (prev) => ({ ...prev, status, page: 1 }) });
-            }
+          onChange={(status) => {
+            // A different filter has different pages, so it starts from the first.
+            void navigate({ search: (prev) => ({ ...prev, status, page: 1 }) });
           }}
-          options={taxCodeStatuses.map((status) => ({
-            value: status,
-            label: text.filter[status],
-          }))}
         />
       </Flex>
       <Table<TaxCode>
@@ -187,7 +177,7 @@ function TaxCodesContent() {
         locale={{ emptyText: search.status === 'all' ? text.empty : text.emptyFiltered }}
         pagination={{
           current: search.page,
-          pageSize: taxCodePageSize,
+          pageSize: recordPageSize,
           total: query.data.total,
           showSizeChanger: false,
           showTotal: (total) => text.total(total),

@@ -8,13 +8,13 @@ import {
   type UpdateCostCenterRequest,
 } from '../lib/api/client';
 import { failureOf } from '../lib/api/errors';
-import { type CostCenterSearch, listQuery } from '../lib/costCenterSearch';
+import { type StatusSearch, recordListQuery } from '../lib/recordSearch';
 
 const costCentersQueryKey = ['cost-centers'] as const;
 
-async function fetchCostCenters(search: CostCenterSearch): Promise<CostCenterPage> {
+async function fetchCostCenters(search: StatusSearch): Promise<CostCenterPage> {
   const { data, error, response } = await api.GET('/api/v1/cost-centers', {
-    params: { query: listQuery(search) },
+    params: { query: recordListQuery(search) },
   });
   if (data !== undefined) {
     return data;
@@ -23,7 +23,7 @@ async function fetchCostCenters(search: CostCenterSearch): Promise<CostCenterPag
 }
 
 // The previous page stays on screen while the next one loads, so the table does not flash.
-export function useCostCenters(search: CostCenterSearch) {
+export function useCostCenters(search: StatusSearch) {
   return useQuery({
     queryKey: [...costCentersQueryKey, search],
     queryFn: () => fetchCostCenters(search),

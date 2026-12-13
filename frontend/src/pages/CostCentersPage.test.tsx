@@ -123,7 +123,7 @@ describe('Pusat Biaya', () => {
     expect(new URLSearchParams(window.location.search).get('page')).toBe('2');
 
     // Changing the filter starts again from the first page.
-    await user.click(filterButton(text.filter.inactive));
+    await user.click(filterButton(messages.statusFilter.inactive));
     await waitFor(() => {
       expect(lastQuery(queries)).toEqual({ page: '1', page_size: '50', is_active: 'false' });
     });
@@ -144,7 +144,7 @@ describe('Pusat Biaya', () => {
     await waitFor(() => {
       expect(lastQuery(queries)).toEqual({ page: '3', page_size: '50', is_active: 'true' });
     });
-    expect(screen.getByRole('radio', { name: text.filter.active })).toBeChecked();
+    expect(screen.getByRole('radio', { name: messages.statusFilter.active })).toBeChecked();
   });
 
   it('memakai halaman pertama dan semua status bila search params di URL tidak sah', async () => {
@@ -154,7 +154,7 @@ describe('Pusat Biaya', () => {
     );
 
     expect(lastQuery(queries)).toEqual({ page: '1', page_size: '50' });
-    expect(screen.getByRole('radio', { name: text.filter.all })).toBeChecked();
+    expect(screen.getByRole('radio', { name: messages.statusFilter.all })).toBeChecked();
   });
 
   it('menambah Pusat Biaya lalu menampilkannya di daftar', async () => {

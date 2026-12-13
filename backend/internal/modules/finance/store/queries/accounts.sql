@@ -53,13 +53,13 @@ UPDATE fin_accounts SET
 WHERE id = @id AND version = @version;
 
 -- name: ListPostingAccountRefs :many
-SELECT id, code, name, account_type, is_postable, is_active, is_cost_center_required
+SELECT id, code, name, account_type, is_postable, is_active, is_cost_center_required, report_line
 FROM fin_accounts
 WHERE id = ANY(@ids::uuid[]);
 
 -- name: LockPostingAccountRefs :many
 -- FOR SHARE: the Accounts stay as checked until the caller's transaction ends.
-SELECT id, code, name, account_type, is_postable, is_active, is_cost_center_required
+SELECT id, code, name, account_type, is_postable, is_active, is_cost_center_required, report_line
 FROM fin_accounts
 WHERE id = ANY(@ids::uuid[])
 FOR SHARE;

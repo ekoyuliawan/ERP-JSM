@@ -9,10 +9,12 @@ import {
 
 import { AppShell } from './components/AppShell';
 import { accountSearchDefaults, accountSearchSchema } from './lib/accountSearch';
-import { costCenterSearchDefaults, costCenterSearchSchema } from './lib/costCenterSearch';
-import { customerSearchDefaults, customerSearchSchema } from './lib/customerSearch';
-import { itemSearchDefaults, itemSearchSchema } from './lib/itemSearch';
-import { taxCodeSearchDefaults, taxCodeSearchSchema } from './lib/taxCodeSearch';
+import {
+  statusSearchDefaults,
+  statusSearchSchema,
+  textSearchDefaults,
+  textSearchSchema,
+} from './lib/recordSearch';
 import { fiscalYearSearchDefaults, fiscalYearSearchSchema } from './lib/fiscalYearSearch';
 import { manualJournalSearchDefaults, manualJournalSearchSchema } from './lib/manualJournalSearch';
 import { loginSearchSchema } from './lib/redirect';
@@ -99,32 +101,32 @@ const accountMappingsRoute = createRoute({
 const costCentersRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/finance/cost-centers',
-  validateSearch: costCenterSearchSchema,
-  search: { middlewares: [stripSearchParams(costCenterSearchDefaults)] },
+  validateSearch: statusSearchSchema,
+  search: { middlewares: [stripSearchParams(statusSearchDefaults)] },
   component: CostCentersPage,
 });
 
 const customersRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/customers',
-  validateSearch: customerSearchSchema,
-  search: { middlewares: [stripSearchParams(customerSearchDefaults)] },
+  validateSearch: textSearchSchema,
+  search: { middlewares: [stripSearchParams(textSearchDefaults)] },
   component: CustomersPage,
 });
 
 const itemsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/items',
-  validateSearch: itemSearchSchema,
-  search: { middlewares: [stripSearchParams(itemSearchDefaults)] },
+  validateSearch: textSearchSchema,
+  search: { middlewares: [stripSearchParams(textSearchDefaults)] },
   component: ItemsPage,
 });
 
 const taxCodesRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/finance/tax-codes',
-  validateSearch: taxCodeSearchSchema,
-  search: { middlewares: [stripSearchParams(taxCodeSearchDefaults)] },
+  validateSearch: statusSearchSchema,
+  search: { middlewares: [stripSearchParams(statusSearchDefaults)] },
   component: TaxCodesPage,
 });
 
