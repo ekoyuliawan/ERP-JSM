@@ -383,6 +383,47 @@ describe('Form Jurnal Umum', () => {
     expect(submits).toEqual([{ version: 1 }, { version: 2 }]);
   });
 
+  it('menempatkan penolakan akun kontrol Piutang Usaha pada Akun barisnya', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveJournal(journal({ version: 1 })),
+      http.post('/api/v1/manual-journals', ({ response }) =>
+        response(201).json(journal({ version: 1 })),
+      ),
+      http.post('/api/v1/manual-journals/{manualJournalId}/submit', ({ response }) =>
+        response(422).json(
+          rejected([
+            {
+              field: 'lines.1.account_id',
+              code: 'CONTROL_ACCOUNT',
+              message:
+                'Akun 4101 adalah akun kontrol Piutang Usaha; hanya dokumen piutang seperti Faktur Penjualan yang dapat mempostingnya',
+            },
+          ]),
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp('/finance/manual-journals/new');
+    await screen.findByRole('heading', { name: text.newTitle });
+
+    await user.type(screen.getByLabelText(text.descriptionLabel), 'Pelunasan');
+    await choose(user, text.inLine(text.accountLabel, 1), text.refLabel('1101', 'Kas'));
+    await choose(user, text.inLine(text.accountLabel, 2), text.refLabel('4101', 'Pendapatan Jasa'));
+    await user.type(field(text.amountLabel, 1), '5');
+    await user.type(field(text.amountLabel, 2), '5');
+    await user.click(screen.getByRole('button', { name: text.saveAndSubmit }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('combobox', { name: text.inLine(text.accountLabel, 2) }),
+      ).toHaveAccessibleDescription(
+        'Akun 4101 adalah akun kontrol Piutang Usaha; hanya dokumen piutang seperti Faktur Penjualan yang dapat mempostingnya',
+      );
+    });
+  });
+
   it('hanya menawarkan simpan dan ajukan kepada pemegang manual_journal.submit', async () => {
     server.use(
       signedInAs({ ...manualJournalSubmitter, permissions: ['manual_journal.create'] }),

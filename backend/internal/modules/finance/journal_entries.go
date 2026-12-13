@@ -20,7 +20,7 @@ func (s *service) PostJournal(ctx context.Context, tx pgx.Tx, req PostJournalReq
 	if fields := requestErrors(req); len(fields) > 0 {
 		return uuid.Nil, &core.ValidationError{Fields: fields}
 	}
-	if err := s.checkJournal(ctx, tx, req.JournalRequest); err != nil {
+	if err := s.CheckJournal(ctx, tx, req.SourceType, req.JournalRequest); err != nil {
 		return uuid.Nil, err
 	}
 	q := s.q.WithTx(tx)

@@ -22,6 +22,7 @@ const unmapped: AccountMapping = {
   account: null,
   candidates: [retained, reserved],
   version: 0,
+  locked: false,
 };
 
 const mapped: AccountMapping = { ...unmapped, account: retained, version: 1 };
@@ -94,6 +95,100 @@ describe('Pemetaan Akun', () => {
     expect(within(form).getByText('3201 · Laba Ditahan')).toBeInTheDocument();
     expect(within(form).queryByRole('combobox')).not.toBeInTheDocument();
     expect(within(form).queryByRole('button', { name: text.submit })).not.toBeInTheDocument();
+  });
+
+  it('menunjuk Piutang Usaha dan PPN Keluaran dari kandidat yang disaring server', async () => {
+    const receivables = {
+      id: '0190f1d2-0000-7000-8000-00000000a301',
+      code: '1201',
+      name: 'Piutang Usaha',
+    };
+    const outputVat = {
+      id: '0190f1d2-0000-7000-8000-00000000a302',
+      code: '2101',
+      name: 'PPN Keluaran',
+    };
+    const sent: unknown[] = [];
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/account-mappings', ({ response }) =>
+        response(200).json({
+          items: [
+            unmapped,
+            { ...unmapped, code: 'AR_TRADE', candidates: [receivables] },
+            { ...unmapped, code: 'PPN_OUT', candidates: [outputVat] },
+          ],
+        }),
+      ),
+      http.put('/api/v1/account-mappings/{code}', async ({ params, request, response }) => {
+        sent.push([params.code, await request.json()]);
+        return response(200).json({
+          ...unmapped,
+          code: 'AR_TRADE',
+          account: receivables,
+          candidates: [receivables],
+          version: 1,
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/finance/account-mappings');
+    await screen.findByRole('heading', { name: text.title });
+
+    const vat = screen.getByRole('form', { name: text.codes.PPN_OUT.label });
+    expect(within(vat).getByText(text.codes.PPN_OUT.hint, { exact: false })).toBeInTheDocument();
+    const form = screen.getByRole('form', { name: text.codes.AR_TRADE.label });
+    await user.click(within(form).getByRole('combobox', { name: text.codes.AR_TRADE.label }));
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+    await user.click(await screen.findByTitle('1201 · Piutang Usaha'));
+    await user.click(within(form).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent).toEqual([['AR_TRADE', { account_id: receivables.id, version: 0 }]]);
+  });
+
+  it('menampilkan Piutang Usaha yang terkunci tanpa pemilih, juga bagi pengubah', async () => {
+    const receivables = {
+      id: '0190f1d2-0000-7000-8000-00000000a301',
+      code: '1201',
+      name: 'Piutang Usaha',
+    };
+    await openMappingsAs(admin, {
+      code: 'AR_TRADE',
+      account: receivables,
+      candidates: [receivables],
+      version: 2,
+      locked: true,
+    });
+
+    const form = screen.getByRole('form', { name: text.codes.AR_TRADE.label });
+    expect(within(form).getByText('1201 · Piutang Usaha')).toBeInTheDocument();
+    expect(within(form).getByText(text.locked)).toBeInTheDocument();
+    expect(within(form).getByText(text.lockedHint)).toBeInTheDocument();
+    expect(within(form).queryByRole('combobox')).not.toBeInTheDocument();
+  });
+
+  it('menjelaskan bila Piutang Usaha terkunci saat hendak dipindah', async () => {
+    server.use(
+      http.put('/api/v1/account-mappings/{code}', ({ response }) =>
+        response(409).json({
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          code: 'ACCOUNT_MAPPING_LOCKED',
+        }),
+      ),
+    );
+    const { user } = await openMappingsAs(admin, mapped);
+
+    const form = screen.getByRole('form', { name: text.codes.RETAINED_EARNINGS.label });
+    await user.click(
+      within(form).getByRole('combobox', { name: text.codes.RETAINED_EARNINGS.label }),
+    );
+    await user.click(await screen.findByTitle('3202 · Laba Ditahan Dicadangkan'));
+    await user.click(within(form).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.lockedError)).toBeInTheDocument();
   });
 
   it('muncul di menu Keuangan hanya bagi yang punya izin', async () => {

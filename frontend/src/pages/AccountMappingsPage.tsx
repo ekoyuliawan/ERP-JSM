@@ -1,3 +1,4 @@
+import { LockOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Flex, Form, Select, Spin, Tag, Typography, theme } from 'antd';
 import { useState } from 'react';
 
@@ -7,7 +8,7 @@ import { SaveErrors } from '../components/SaveErrors';
 import { useAccountMappings, useUpdateAccountMapping } from '../hooks/useAccountMappings';
 import { useMe } from '../hooks/useAuth';
 import type { AccountMapping, AccountMappingCode, AccountRef } from '../lib/api/client';
-import { PermissionDeniedError } from '../lib/api/errors';
+import { AccountMappingLockedError, PermissionDeniedError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
 
@@ -53,14 +54,24 @@ function AccountMappingsContent() {
           title={text.saved}
         />
       )}
-      <SaveErrors
-        error={mutation.error}
-        fields={[]}
-        conflictMessage={text.conflict}
-        failedMessage={text.saveFailed}
-      />
+      {mutation.error instanceof AccountMappingLockedError ? (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: token.marginMD }}
+          title={text.lockedError}
+        />
+      ) : (
+        <SaveErrors
+          error={mutation.error}
+          fields={[]}
+          conflictMessage={text.conflict}
+          failedMessage={text.saveFailed}
+        />
+      )}
       {query.data.map((mapping) =>
-        canUpdate ? (
+        // A locked mapping can no longer change, so even its editors only see it.
+        canUpdate && !mapping.locked ? (
           // A new version means newer data: the editor starts over from it.
           <MappingEditor
             key={`${mapping.code}@${String(mapping.version)}`}
@@ -93,11 +104,18 @@ function MappingView({ mapping }: { mapping: AccountMapping }) {
   const { label, hint } = codeText[mapping.code];
   return (
     <Form layout="vertical" aria-label={label}>
-      <Form.Item label={label} extra={hint}>
+      <Form.Item label={label} extra={mapping.locked ? text.lockedHint : hint}>
         {mapping.account === null ? (
           <UnmappedTag mapping={mapping} />
         ) : (
-          <Typography.Text>{accountLabel(mapping.account)}</Typography.Text>
+          <Flex gap="small" align="center">
+            <Typography.Text>{accountLabel(mapping.account)}</Typography.Text>
+            {mapping.locked && (
+              <Tag icon={<LockOutlined aria-hidden />} color="default">
+                {text.locked}
+              </Tag>
+            )}
+          </Flex>
         )}
       </Form.Item>
     </Form>

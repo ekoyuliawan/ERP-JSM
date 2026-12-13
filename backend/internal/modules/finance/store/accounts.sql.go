@@ -177,20 +177,21 @@ func (q *Queries) ListAccounts(ctx context.Context) ([]ListAccountsRow, error) {
 }
 
 const lockAccount = `-- name: LockAccount :one
-SELECT id, account_type, parent_id, is_postable, is_active, report_line, version
+SELECT id, account_type, parent_id, is_postable, is_active, is_cost_center_required, report_line, version
 FROM fin_accounts
 WHERE id = $1
 FOR UPDATE
 `
 
 type LockAccountRow struct {
-	ID          uuid.UUID
-	AccountType string
-	ParentID    *uuid.UUID
-	IsPostable  bool
-	IsActive    bool
-	ReportLine  *string
-	Version     int32
+	ID                   uuid.UUID
+	AccountType          string
+	ParentID             *uuid.UUID
+	IsPostable           bool
+	IsActive             bool
+	IsCostCenterRequired bool
+	ReportLine           *string
+	Version              int32
 }
 
 // Locking the Account a change hangs off serialises it against concurrent changes to that
@@ -204,6 +205,7 @@ func (q *Queries) LockAccount(ctx context.Context, id uuid.UUID) (LockAccountRow
 		&i.ParentID,
 		&i.IsPostable,
 		&i.IsActive,
+		&i.IsCostCenterRequired,
 		&i.ReportLine,
 		&i.Version,
 	)

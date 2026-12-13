@@ -40,6 +40,7 @@ func toAccountMapping(m finance.AccountMapping) gen.AccountMapping {
 		Code:       gen.AccountMappingCode(m.Code),
 		Candidates: make([]gen.AccountRef, 0, len(m.Candidates)),
 		Version:    m.Version,
+		Locked:     m.Locked,
 	}
 	if m.Account != nil {
 		ref := toAccountRef(*m.Account)

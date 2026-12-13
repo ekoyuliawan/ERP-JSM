@@ -7,6 +7,15 @@ FROM fin_accounts
 WHERE id = ANY(@ids::uuid[])
 FOR SHARE;
 
+-- name: LockControlAccountMapping :many
+-- The Account mapped to AR_TRADE, the control account (ADR 0013), if any. FOR SHARE: it cannot
+-- be remapped while a journal is checked against it. Run after LockPostingAccounts, as its own
+-- statement, so it sees a remapping that committed while those locks were awaited.
+SELECT account_id
+FROM fin_account_mappings
+WHERE code = 'AR_TRADE'
+FOR SHARE;
+
 -- name: FiscalPeriodStatusOn :one
 -- FOR SHARE: a period cannot be closed while a journal dated in it is being checked.
 SELECT status
