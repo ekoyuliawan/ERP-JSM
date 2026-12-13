@@ -176,6 +176,83 @@ func (q *Queries) ListAccounts(ctx context.Context) ([]ListAccountsRow, error) {
 	return items, nil
 }
 
+const listActiveLeafAccountRefs = `-- name: ListActiveLeafAccountRefs :many
+SELECT id, code, name
+FROM fin_accounts
+WHERE is_postable AND is_active AND account_type = $1
+ORDER BY lower(code)
+`
+
+type ListActiveLeafAccountRefsRow struct {
+	ID   uuid.UUID
+	Code string
+	Name string
+}
+
+func (q *Queries) ListActiveLeafAccountRefs(ctx context.Context, accountType string) ([]ListActiveLeafAccountRefsRow, error) {
+	rows, err := q.db.Query(ctx, listActiveLeafAccountRefs, accountType)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListActiveLeafAccountRefsRow
+	for rows.Next() {
+		var i ListActiveLeafAccountRefsRow
+		if err := rows.Scan(&i.ID, &i.Code, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPostingAccountRefs = `-- name: ListPostingAccountRefs :many
+SELECT id, code, name, account_type, is_postable, is_active, is_cost_center_required
+FROM fin_accounts
+WHERE id = ANY($1::uuid[])
+`
+
+type ListPostingAccountRefsRow struct {
+	ID                   uuid.UUID
+	Code                 string
+	Name                 string
+	AccountType          string
+	IsPostable           bool
+	IsActive             bool
+	IsCostCenterRequired bool
+}
+
+func (q *Queries) ListPostingAccountRefs(ctx context.Context, ids []uuid.UUID) ([]ListPostingAccountRefsRow, error) {
+	rows, err := q.db.Query(ctx, listPostingAccountRefs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPostingAccountRefsRow
+	for rows.Next() {
+		var i ListPostingAccountRefsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.AccountType,
+			&i.IsPostable,
+			&i.IsActive,
+			&i.IsCostCenterRequired,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockAccount = `-- name: LockAccount :one
 SELECT id, account_type, parent_id, is_postable, is_active, is_cost_center_required, report_line, version
 FROM fin_accounts
@@ -210,6 +287,52 @@ func (q *Queries) LockAccount(ctx context.Context, id uuid.UUID) (LockAccountRow
 		&i.Version,
 	)
 	return i, err
+}
+
+const lockPostingAccountRefs = `-- name: LockPostingAccountRefs :many
+SELECT id, code, name, account_type, is_postable, is_active, is_cost_center_required
+FROM fin_accounts
+WHERE id = ANY($1::uuid[])
+FOR SHARE
+`
+
+type LockPostingAccountRefsRow struct {
+	ID                   uuid.UUID
+	Code                 string
+	Name                 string
+	AccountType          string
+	IsPostable           bool
+	IsActive             bool
+	IsCostCenterRequired bool
+}
+
+// FOR SHARE: the Accounts stay as checked until the caller's transaction ends.
+func (q *Queries) LockPostingAccountRefs(ctx context.Context, ids []uuid.UUID) ([]LockPostingAccountRefsRow, error) {
+	rows, err := q.db.Query(ctx, lockPostingAccountRefs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockPostingAccountRefsRow
+	for rows.Next() {
+		var i LockPostingAccountRefsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.AccountType,
+			&i.IsPostable,
+			&i.IsActive,
+			&i.IsCostCenterRequired,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateAccount = `-- name: UpdateAccount :execrows

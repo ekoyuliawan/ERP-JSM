@@ -1,4 +1,5 @@
 import {
+  AppstoreOutlined,
   ApartmentOutlined,
   BankOutlined,
   BookOutlined,
@@ -61,6 +62,13 @@ function navigationItems(me: Me): MenuItems {
       key: '/sales/customers',
       icon: <TeamOutlined aria-hidden />,
       label: <Link to="/sales/customers">{messages.nav.customers}</Link>,
+    });
+  }
+  if (can(me, 'item.read')) {
+    sales.push({
+      key: '/sales/items',
+      icon: <AppstoreOutlined aria-hidden />,
+      label: <Link to="/sales/items">{messages.nav.items}</Link>,
     });
   }
   if (sales.length > 0) {

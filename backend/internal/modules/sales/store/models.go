@@ -3,3 +3,13 @@
 //   sqlc v1.31.1
 
 package store
+
+import (
+	"github.com/google/uuid"
+)
+
+type SlsItemSalesSetting struct {
+	ItemID           uuid.UUID
+	RevenueAccountID uuid.UUID
+	DefaultTaxCodeID *uuid.UUID
+}

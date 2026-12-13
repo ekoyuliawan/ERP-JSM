@@ -24,6 +24,9 @@ export const admin: Me = {
     'customer.create',
     'customer.read',
     'customer.update',
+    'item.create',
+    'item.read',
+    'item.update',
     'fiscal_period.create',
     'fiscal_period.read',
     'fiscal_period.update',
@@ -162,4 +165,12 @@ export const financialReportReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['financial_report.read'],
+};
+
+export const itemReader: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e32',
+  email: 'katalog@jsm.co.id',
+  fiscal_year_start_month: 1,
+  company,
+  permissions: ['item.read'],
 };

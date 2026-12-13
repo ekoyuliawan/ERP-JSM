@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 )
 
 type Service interface {
@@ -20,11 +21,24 @@ type Service interface {
 	// UpdateCustomer replaces everything but the code of a Customer, provided change.Version
 	// is still current; otherwise it fails with ErrVersionConflict.
 	UpdateCustomer(ctx context.Context, by uuid.UUID, id uuid.UUID, change CustomerChange) (Customer, error)
+	// Items lists the Items matching filter, ordered by code, one page at a time, each with
+	// what sales keeps for it (ADR 0014).
+	Items(ctx context.Context, filter core.ItemFilter, page core.Page) (ItemPage, error)
+	// CreateItem adds an active service Item through core and its sales settings, in one
+	// transaction: if either is rejected, neither is saved.
+	CreateItem(ctx context.Context, by uuid.UUID, in NewItem) (Item, error)
+	// UpdateItem changes an Item and its sales settings in one transaction, provided
+	// change.Version is still the Item's version; otherwise it fails with ErrVersionConflict.
+	UpdateItem(ctx context.Context, by uuid.UUID, id uuid.UUID, change ItemChange) (Item, error)
+	// ItemFormOptions lists what an Item form may choose: active Revenue Akun Detail and
+	// active Tax Codes.
+	ItemFormOptions(ctx context.Context) (ItemFormOptions, error)
 }
 
 var (
 	ErrCustomerNotFound = errors.New("pelanggan tidak ditemukan")
 	ErrVersionConflict  = core.ErrVersionConflict
+	ErrItemNotFound     = core.ErrItemNotFound
 )
 
 // Customer is a B2B client invoiced by the company (GLOSSARY: Customer). It is never
@@ -77,4 +91,48 @@ type CustomerChange struct {
 	CustomerFields
 	IsActive bool
 	Version  int
+}
+
+// Item is a core Item with what sales keeps for it (ADR 0014). RevenueAccount is nil only for
+// an Item no sales form has saved yet, e.g. one a later module creates.
+type Item struct {
+	core.Item
+	// RevenueAccount is credited by every Sales Invoice line of the Item; a line cannot
+	// choose another.
+	RevenueAccount *finance.AccountRef
+	// DefaultTaxCode is what a new Sales Invoice line of the Item starts with; nil for none.
+	DefaultTaxCode *finance.TaxCodeRef
+}
+
+// Total counts every match of the filter, not just this page.
+type ItemPage struct {
+	Items []Item
+	Total int64
+}
+
+// ItemSalesSettingsInput is what a User chooses for an Item's sales.
+type ItemSalesSettingsInput struct {
+	RevenueAccountID uuid.UUID
+	DefaultTaxCodeID *uuid.UUID
+}
+
+type NewItem struct {
+	Code string
+	Name string
+	Unit string
+	ItemSalesSettingsInput
+}
+
+// ItemChange replaces what may change on an Item: everything but its code and type.
+type ItemChange struct {
+	Name     string
+	Unit     string
+	IsActive bool
+	Version  int
+	ItemSalesSettingsInput
+}
+
+type ItemFormOptions struct {
+	RevenueAccounts []finance.AccountRef
+	TaxCodes        []finance.TaxCodeRef
 }
