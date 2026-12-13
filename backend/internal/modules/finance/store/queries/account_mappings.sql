@@ -19,11 +19,28 @@ WHERE code = @code AND version = @version;
 SELECT code FROM fin_account_mappings WHERE account_id = @account_id;
 
 -- name: ListMappableAccounts :many
--- The active Akun Detail of one type on one Report Line: what a mapping may point at.
+-- The active Akun Detail of one type, on one Report Line when report_line is given and needing
+-- no Cost Center when cost_center_free is set: what a mapping may point at.
 SELECT id, code, name
 FROM fin_accounts
-WHERE is_postable AND is_active AND account_type = @account_type AND report_line = @report_line
+WHERE is_postable AND is_active AND account_type = @account_type
+  AND (sqlc.narg(report_line)::text IS NULL OR report_line = sqlc.narg(report_line))
+  AND NOT (@cost_center_free::boolean AND is_cost_center_required)
 ORDER BY lower(code);
+
+-- name: LockAccountMapping :one
+-- FOR UPDATE: two Users changing one mapping take turns, and a posting reading it FOR SHARE
+-- waits for the change.
+SELECT account_id, version
+FROM fin_account_mappings
+WHERE code = @code
+FOR UPDATE;
+
+-- name: AccountsWithJournalEntryLines :many
+-- Which of ids already have a Journal Entry line.
+SELECT DISTINCT account_id
+FROM fin_journal_entry_lines
+WHERE account_id = ANY(@ids::uuid[]);
 
 -- name: MappedAccount :one
 SELECT a.id, a.code, a.name

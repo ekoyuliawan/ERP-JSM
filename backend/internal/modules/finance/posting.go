@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -31,6 +32,9 @@ const (
 	PostingFiscalPeriodClosed PostingCode = "FISCAL_PERIOD_CLOSED"
 	// PostingCurrencyNotSupported: anything but the Base Currency at rate 1 (Slice 1).
 	PostingCurrencyNotSupported PostingCode = "CURRENCY_NOT_SUPPORTED"
+	// PostingControlAccount: a Manual Journal line on the Account mapped to AR_TRADE, which
+	// only receivables documents may post to (ADR 0013).
+	PostingControlAccount PostingCode = "CONTROL_ACCOUNT"
 )
 
 // PostingViolation is one rule a journal breaks. Field names the offending part the way
@@ -103,11 +107,7 @@ func amountBase(amountTx, rate decimal.Decimal) decimal.Decimal {
 	return amountTx.Mul(rate).Round(4)
 }
 
-// checkJournal runs every Posting Engine rule on req inside the caller's transaction tx,
-// writing nothing. The Fiscal Period, Accounts and Cost Centers it checks stay locked FOR
-// SHARE until tx ends, so none can be closed or deactivated under a journal that passed. It
-// answers a *PostingRejectedError when req breaks any rule.
-func (s *service) checkJournal(ctx context.Context, tx pgx.Tx, req JournalRequest) error {
+func (s *service) CheckJournal(ctx context.Context, tx pgx.Tx, sourceType JournalSourceType, req JournalRequest) error {
 	q := s.q.WithTx(tx)
 	var violations []PostingViolation
 	// Read in tx: a caller holding locks in tx must not wait for another connection.
@@ -130,7 +130,7 @@ func (s *service) checkJournal(ctx context.Context, tx pgx.Tx, req JournalReques
 	} else if ok {
 		violations = append(violations, v)
 	}
-	lineViolations, err := s.checkLines(ctx, tx, req.Lines)
+	lineViolations, err := s.checkLines(ctx, tx, sourceType, req.Lines)
 	if err != nil {
 		return err
 	}
@@ -160,7 +160,7 @@ func periodViolation(ctx context.Context, q *store.Queries, date time.Time, fiel
 	return PostingViolation{}, false, nil
 }
 
-func (s *service) checkLines(ctx context.Context, tx pgx.Tx, lines []JournalRequestLine) ([]PostingViolation, error) {
+func (s *service) checkLines(ctx context.Context, tx pgx.Tx, sourceType JournalSourceType, lines []JournalRequestLine) ([]PostingViolation, error) {
 	accountIDs := make([]uuid.UUID, 0, len(lines))
 	var costCenterIDs []uuid.UUID
 	for _, l := range lines {
@@ -177,6 +177,10 @@ func (s *service) checkLines(ctx context.Context, tx pgx.Tx, lines []JournalRequ
 	for _, row := range rows {
 		accounts[row.ID] = row
 	}
+	control, err := s.q.WithTx(tx).LockControlAccountMapping(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("read the control account: %w", err)
+	}
 	costCenters, err := s.core.LockCostCenterRefs(ctx, tx, costCenterIDs)
 	if err != nil {
 		return nil, fmt.Errorf("read the cost centers to post to: %w", err)
@@ -191,6 +195,12 @@ func (s *service) checkLines(ctx context.Context, tx pgx.Tx, lines []JournalRequ
 		}
 		if message := problem(account, found); message != "" {
 			violations = append(violations, PostingViolation{Code: PostingAccountNotPostable, Field: at("account_id"), Message: message})
+		}
+		if sourceType == JournalSourceManualJournal && slices.Contains(control, l.AccountID) {
+			violations = append(violations, PostingViolation{
+				Code: PostingControlAccount, Field: at("account_id"),
+				Message: fmt.Sprintf("Akun %s adalah akun kontrol Piutang Usaha; hanya dokumen piutang seperti Faktur Penjualan yang dapat mempostingnya", account.Code),
+			})
 		}
 		if l.closing != closingNone {
 			continue

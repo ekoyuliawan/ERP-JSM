@@ -485,3 +485,70 @@ func TestTheWholeGeneralLedgerRunsItsBalanceAcrossBatches(t *testing.T) {
 		t.Errorf("ledger =\n%q\nwant\n%q", got, want)
 	}
 }
+
+func TestOnlyReceivablesDocumentsPostToTheControlAccount(t *testing.T) {
+	ctx := context.Background()
+	b := newBooks(t)
+	receivables := b.mustCreateAccount(t, finance.NewAccount{Code: "1201", Name: "Piutang Usaha", Type: finance.AccountTypeAsset, IsPostable: true, ReportLine: reportLine("TRADE_RECEIVABLES")})
+	if _, err := b.finance.MapAccount(ctx, b.by, finance.AccountMappingARTrade, receivables.ID, 0); err != nil {
+		t.Fatalf("map AR_TRADE: %v", err)
+	}
+	// Cash received against receivables: the journal a Manual Journal may not write.
+	collection := func(source finance.JournalSourceType, number string) finance.PostJournalRequest {
+		r := b.salaryJournal(number)
+		r.SourceType = source
+		r.Lines[0].AccountID, r.Lines[1].AccountID = b.cash.ID, receivables.ID
+		return r
+	}
+	inTx := func(f func(tx pgx.Tx) error) error { return pgx.BeginFunc(ctx, b.pool, f) }
+
+	cases := []struct {
+		name string
+		run  func(tx pgx.Tx) error
+		want string
+	}{
+		{
+			name: "a Manual Journal checked against it",
+			run: func(tx pgx.Tx) error {
+				return b.finance.CheckJournal(ctx, tx, finance.JournalSourceManualJournal, collection(finance.JournalSourceManualJournal, "").JournalRequest)
+			},
+			want: "lines.1.account_id CONTROL_ACCOUNT",
+		},
+		{
+			name: "a Manual Journal posted to it",
+			run: func(tx pgx.Tx) error {
+				_, err := b.finance.PostJournal(ctx, tx, collection(finance.JournalSourceManualJournal, "JV/2026/03/0001"))
+				return err
+			},
+			want: "lines.1.account_id CONTROL_ACCOUNT",
+		},
+		{
+			name: "a Sales Invoice checked against it",
+			run: func(tx pgx.Tx) error {
+				return b.finance.CheckJournal(ctx, tx, finance.JournalSourceSalesInvoice, collection(finance.JournalSourceSalesInvoice, "").JournalRequest)
+			},
+			want: "not rejected: <nil>",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := rejection(inTx(tc.run)); got != tc.want {
+				t.Errorf("got %s, want %s", got, tc.want)
+			}
+		})
+	}
+
+	// A receivables document posts, and its reversal mirrors what was valid then.
+	var invoice uuid.UUID
+	err := inTx(func(tx pgx.Tx) error {
+		var err error
+		invoice, err = b.finance.PostJournal(ctx, tx, collection(finance.JournalSourceSalesInvoice, "INV/2026/03/0001"))
+		return err
+	})
+	if err != nil {
+		t.Fatalf("post sales invoice: %v", err)
+	}
+	if _, err := b.reverse(invoice, "Faktur dibatalkan"); err != nil {
+		t.Errorf("reverse sales invoice: %v", err)
+	}
+}

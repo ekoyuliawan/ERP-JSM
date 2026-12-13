@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -12,6 +13,7 @@ type accountMapping struct {
 	Account    *ref   `json:"account"`
 	Candidates []ref  `json:"candidates"`
 	Version    int    `json:"version"`
+	Locked     bool   `json:"locked"`
 }
 
 func listAccountMappings(t *testing.T, baseURL string, cookie *http.Cookie) []accountMapping {
@@ -33,6 +35,26 @@ func mapAccount(t *testing.T, baseURL string, cookie *http.Cookie, code, account
 	t.Helper()
 	return call(t, http.MethodPut, baseURL+"/api/v1/account-mappings/"+code,
 		map[string]any{"account_id": accountID, "version": version}, cookie)
+}
+
+// mappingOf is the mapping of code in mappings, failing the test if there is none.
+func mappingOf(t *testing.T, mappings []accountMapping, code string) accountMapping {
+	t.Helper()
+	for _, m := range mappings {
+		if m.Code == code {
+			return m
+		}
+	}
+	t.Fatalf("no mapping %s in %+v", code, mappings)
+	return accountMapping{}
+}
+
+func mappingCodes(mappings []accountMapping) string {
+	codes := make([]string, 0, len(mappings))
+	for _, m := range mappings {
+		codes = append(codes, m.Code)
+	}
+	return strings.Join(codes, " ")
 }
 
 func (r response) accountMapping(t *testing.T) accountMapping {
@@ -82,10 +104,10 @@ func TestAdministratorMapsRetainedEarningsToAnEligibleAccount(t *testing.T) {
 	c := newEquityChart(t, srv.URL, admin)
 
 	mappings := listAccountMappings(t, srv.URL, admin)
-	if len(mappings) != 1 {
-		t.Fatalf("mappings = %+v, want just RETAINED_EARNINGS", mappings)
+	if got := mappingCodes(mappings); got != "RETAINED_EARNINGS AR_TRADE PPN_OUT" {
+		t.Fatalf("mapping codes = %q, want RETAINED_EARNINGS AR_TRADE PPN_OUT in that order", got)
 	}
-	unmapped := mappings[0]
+	unmapped := mappingOf(t, mappings, "RETAINED_EARNINGS")
 	if unmapped.Code != "RETAINED_EARNINGS" ||
 		unmapped.Account != nil || unmapped.Version != 0 {
 		t.Fatalf("before mapping = %+v, want RETAINED_EARNINGS with no Account, version 0", unmapped)
@@ -102,7 +124,7 @@ func TestAdministratorMapsRetainedEarningsToAnEligibleAccount(t *testing.T) {
 	if got := res.accountMapping(t); got.Account == nil || got.Account.Code != "3201" || got.Version != 1 {
 		t.Fatalf("after mapping = %+v, want 3201 at version 1", got)
 	}
-	if got := listAccountMappings(t, srv.URL, admin)[0]; got.Account == nil || got.Account.ID != c.retained.ID {
+	if got := mappingOf(t, listAccountMappings(t, srv.URL, admin), "RETAINED_EARNINGS"); got.Account == nil || got.Account.ID != c.retained.ID {
 		t.Fatalf("listed after mapping = %+v, want 3201", got)
 	}
 }
@@ -125,7 +147,7 @@ func TestRetainedEarningsOnlyMapsToAnActiveEquityAkunDetailOnSaldoLaba(t *testin
 			}
 		})
 	}
-	if got := listAccountMappings(t, srv.URL, admin)[0]; got.Account != nil {
+	if got := mappingOf(t, listAccountMappings(t, srv.URL, admin), "RETAINED_EARNINGS"); got.Account != nil {
 		t.Errorf("after refusals = %+v, want still unmapped", got)
 	}
 }

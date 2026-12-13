@@ -17,16 +17,32 @@ import (
 // AccountMappingCode is an event code the application posts to a client-chosen Account.
 type AccountMappingCode string
 
-const AccountMappingRetainedEarnings AccountMappingCode = "RETAINED_EARNINGS"
+const (
+	AccountMappingRetainedEarnings AccountMappingCode = "RETAINED_EARNINGS"
+	// AccountMappingARTrade is Piutang Usaha, a control account (ADR 0013): no Manual Journal
+	// line may touch it, and its mapping locks once the Account has a Journal Entry line.
+	AccountMappingARTrade AccountMappingCode = "AR_TRADE"
+	// AccountMappingPPNOut is PPN Keluaran. Unlike AR_TRADE it stays open to Manual Journals,
+	// which book the monthly PPN settlement.
+	AccountMappingPPNOut AccountMappingCode = "PPN_OUT"
+)
 
 // mappableAccount is what an event code demands of the Account mapped to it: an active
-// Akun Detail of one type on one Report Line.
+// Akun Detail of one type, possibly on one Report Line or free of a Cost Center.
 type mappableAccount struct {
 	accountType AccountType
-	reportLine  ReportLineCode
+	// reportLine, when set, is the only Report Line the Account may sit on.
+	reportLine *ReportLineCode
+	// costCenterFree refuses an Account that requires a Cost Center: the application posts to
+	// it with none.
+	costCenterFree bool
+	// control locks the mapping once the mapped Account has a Journal Entry line (ADR 0013).
+	control bool
 	// requirement says the same in the UI's words, for the field error of a refused target.
 	requirement string
 }
+
+var retainedEarningsReportLine ReportLineCode = "RETAINED_EARNINGS"
 
 // accountMappingCodes is the catalog in display order, each with what it demands.
 var accountMappingCodes = []struct {
@@ -34,8 +50,16 @@ var accountMappingCodes = []struct {
 	demand mappableAccount
 }{
 	{AccountMappingRetainedEarnings, mappableAccount{
-		AccountTypeEquity, "RETAINED_EARNINGS",
-		`harus Akun Detail aktif bertipe Ekuitas dengan Pos Laporan "Saldo laba"`,
+		accountType: AccountTypeEquity, reportLine: &retainedEarningsReportLine,
+		requirement: `harus Akun Detail aktif bertipe Ekuitas dengan Pos Laporan "Saldo laba"`,
+	}},
+	{AccountMappingARTrade, mappableAccount{
+		accountType: AccountTypeAsset, costCenterFree: true, control: true,
+		requirement: "harus Akun Detail aktif bertipe Aset yang tidak mewajibkan Pusat Biaya",
+	}},
+	{AccountMappingPPNOut, mappableAccount{
+		accountType: AccountTypeLiability, costCenterFree: true,
+		requirement: "harus Akun Detail aktif bertipe Liabilitas yang tidak mewajibkan Pusat Biaya",
 	}},
 }
 
@@ -48,8 +72,23 @@ func demandOf(code AccountMappingCode) (mappableAccount, bool) {
 	return mappableAccount{}, false
 }
 
-func (d mappableAccount) accepts(accountType AccountType, isPostable, isActive bool, reportLine *ReportLineCode) bool {
-	return isPostable && isActive && accountType == d.accountType && reportLine != nil && *reportLine == d.reportLine
+// mappableFacts is what a demand looks at on an Account.
+type mappableFacts struct {
+	accountType          AccountType
+	isPostable           bool
+	isActive             bool
+	isCostCenterRequired bool
+	reportLine           *ReportLineCode
+}
+
+func (d mappableAccount) accepts(a mappableFacts) bool {
+	if !a.isPostable || !a.isActive || a.accountType != d.accountType {
+		return false
+	}
+	if d.reportLine != nil && (a.reportLine == nil || *a.reportLine != *d.reportLine) {
+		return false
+	}
+	return !d.costCenterFree || !a.isCostCenterRequired
 }
 
 // AccountMapping is one event code with the Account it is mapped to, if any.
@@ -61,6 +100,9 @@ type AccountMapping struct {
 	Candidates []AccountRef
 	// Version is 0 until the code is first mapped.
 	Version int
+	// Locked says the mapping can no longer change: a control account (AR_TRADE) whose
+	// Account already has Journal Entry lines.
+	Locked bool
 }
 
 var (
@@ -68,6 +110,9 @@ var (
 	// ErrAccountMapped refuses a change that would leave a mapped Account unfit for its
 	// event code, e.g. deactivating the Retained Earnings Account.
 	ErrAccountMapped = errors.New("akun ini sedang dipakai di Pemetaan Akun; pindahkan pemetaannya ke Akun lain lebih dulu")
+	// ErrAccountMappingLocked refuses moving a control account's mapping once its Account has
+	// Journal Entry lines: the receivables would split over two Accounts (ADR 0013).
+	ErrAccountMappingLocked = errors.New("pemetaan Piutang Usaha terkunci karena Akunnya sudah memiliki transaksi")
 )
 
 func (s *service) AccountMappings(ctx context.Context) ([]AccountMapping, error) {
@@ -79,11 +124,22 @@ func readAccountMappings(ctx context.Context, q *store.Queries) ([]AccountMappin
 	if err != nil {
 		return nil, fmt.Errorf("list account mappings: %w", err)
 	}
+	var controlled []uuid.UUID
+	for _, row := range rows {
+		if demand, ok := demandOf(AccountMappingCode(row.Code)); ok && demand.control {
+			controlled = append(controlled, row.AccountID)
+		}
+	}
+	withLines, err := q.AccountsWithJournalEntryLines(ctx, controlled)
+	if err != nil {
+		return nil, fmt.Errorf("find control accounts with journal lines: %w", err)
+	}
 	out := make([]AccountMapping, 0, len(accountMappingCodes))
 	for _, c := range accountMappingCodes {
-		line := string(c.demand.reportLine)
 		candidates, err := q.ListMappableAccounts(ctx, store.ListMappableAccountsParams{
-			AccountType: string(c.demand.accountType), ReportLine: &line,
+			AccountType:    string(c.demand.accountType),
+			ReportLine:     (*string)(c.demand.reportLine),
+			CostCenterFree: c.demand.costCenterFree,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("list accounts mappable to %s: %w", c.code, err)
@@ -96,6 +152,7 @@ func readAccountMappings(ctx context.Context, q *store.Queries) ([]AccountMappin
 			if AccountMappingCode(row.Code) == c.code {
 				m.Account = &AccountRef{ID: row.AccountID, Code: row.AccountCode, Name: row.AccountName}
 				m.Version = int(row.Version)
+				m.Locked = c.demand.control && slices.Contains(withLines, row.AccountID)
 			}
 		}
 		out = append(out, m)
@@ -116,26 +173,42 @@ func (s *service) MapAccount(ctx context.Context, by uuid.UUID, code AccountMapp
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		// Locking the target serialises this against a concurrent change that would make it
-		// unfit, such as deactivating it (see guardMappedAccount).
+		// unfit, such as deactivating it (see guardMappedAccount), and against a journal being
+		// checked against it.
 		target, err := q.LockAccount(ctx, accountID)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("lock account: %w", err)
 		}
-		if errors.Is(err, pgx.ErrNoRows) || !demand.accepts(AccountType(target.AccountType), target.IsPostable,
-			target.IsActive, (*ReportLineCode)(target.ReportLine)) {
-			return &core.ValidationError{Fields: []core.FieldError{{
-				Field:   "account_id",
-				Message: demand.requirement,
-			}}}
+		targetMissing := errors.Is(err, pgx.ErrNoRows)
+		// The mapping is locked after the Account, the order a journal check takes them in, so
+		// the two never wait on each other in a cycle.
+		current, err := q.LockAccountMapping(ctx, string(code))
+		mapped := err == nil
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("lock account mapping: %w", err)
+		}
+		if mapped != (version != 0) || (mapped && current.Version != int32(version)) {
+			return ErrVersionConflict
+		}
+		if targetMissing || !demand.accepts(mappableFacts{
+			accountType: AccountType(target.AccountType), isPostable: target.IsPostable, isActive: target.IsActive,
+			isCostCenterRequired: target.IsCostCenterRequired, reportLine: (*ReportLineCode)(target.ReportLine),
+		}) {
+			return &core.ValidationError{Fields: []core.FieldError{{Field: "account_id", Message: demand.requirement}}}
+		}
+		if demand.control && (!mapped || current.AccountID != accountID) {
+			if err := guardControlAccount(ctx, q, mapped, current.AccountID, accountID); err != nil {
+				return err
+			}
 		}
 		var rows int64
-		if version == 0 {
-			rows, err = q.InsertAccountMapping(ctx, store.InsertAccountMappingParams{
-				Code: string(code), AccountID: accountID, Now: s.now(), By: by,
+		if mapped {
+			rows, err = q.UpdateAccountMapping(ctx, store.UpdateAccountMappingParams{
+				Code: string(code), AccountID: accountID, Now: s.now(), By: by, Version: current.Version,
 			})
 		} else {
-			rows, err = q.UpdateAccountMapping(ctx, store.UpdateAccountMappingParams{
-				Code: string(code), AccountID: accountID, Now: s.now(), By: by, Version: int32(version),
+			rows, err = q.InsertAccountMapping(ctx, store.InsertAccountMappingParams{
+				Code: string(code), AccountID: accountID, Now: s.now(), By: by,
 			})
 		}
 		if err != nil {
@@ -158,6 +231,30 @@ func (s *service) MapAccount(ctx context.Context, by uuid.UUID, code AccountMapp
 	return saved, nil
 }
 
+// guardControlAccount keeps a control account's ledger whole (ADR 0013). Its mapping cannot
+// move off an Account that has Journal Entry lines, which could only come from its own source
+// documents; nor onto one that has any, which Manual Journals may have written.
+func guardControlAccount(ctx context.Context, q *store.Queries, mapped bool, currentID, targetID uuid.UUID) error {
+	ids := []uuid.UUID{targetID}
+	if mapped {
+		ids = append(ids, currentID)
+	}
+	withLines, err := q.AccountsWithJournalEntryLines(ctx, ids)
+	if err != nil {
+		return fmt.Errorf("find accounts with journal lines: %w", err)
+	}
+	if mapped && slices.Contains(withLines, currentID) {
+		return ErrAccountMappingLocked
+	}
+	if slices.Contains(withLines, targetID) {
+		return &core.ValidationError{Fields: []core.FieldError{{
+			Field:   "account_id",
+			Message: "sudah memiliki transaksi; Piutang Usaha harus Akun tanpa transaksi agar saldonya hanya dari faktur",
+		}}}
+	}
+	return nil
+}
+
 // guardMappedAccount refuses change when the locked Account id is mapped to an event code
 // and change would no longer fit what that code demands.
 func guardMappedAccount(ctx context.Context, q *store.Queries, id uuid.UUID, change AccountChange) error {
@@ -167,7 +264,10 @@ func guardMappedAccount(ctx context.Context, q *store.Queries, id uuid.UUID, cha
 	}
 	for _, code := range codes {
 		demand, ok := demandOf(AccountMappingCode(code))
-		if ok && !demand.accepts(change.Type, change.IsPostable, change.IsActive, change.ReportLine) {
+		if ok && !demand.accepts(mappableFacts{
+			accountType: change.Type, isPostable: change.IsPostable, isActive: change.IsActive,
+			isCostCenterRequired: change.IsCostCenterRequired, reportLine: change.ReportLine,
+		}) {
 			return ErrAccountMapped
 		}
 	}

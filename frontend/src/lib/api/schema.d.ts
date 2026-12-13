@@ -761,10 +761,10 @@ export interface components {
       items: components['schemas']['ReportLine'][];
     };
     /**
-     * @description Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`.
+     * @description Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya.
      * @enum {string}
      */
-    AccountMappingCode: 'RETAINED_EARNINGS';
+    AccountMappingCode: 'RETAINED_EARNINGS' | 'AR_TRADE' | 'PPN_OUT';
     AccountMapping: {
       code: components['schemas']['AccountMappingCode'];
       /** @description Akun yang dipetakan; null selama belum dipetakan */
@@ -773,6 +773,8 @@ export interface components {
       candidates: components['schemas']['AccountRef'][];
       /** @description 0 selama belum dipetakan; kirim kembali saat mengubah */
       version: number;
+      /** @description true bila pemetaan tidak dapat diganti lagi: `AR_TRADE` yang Akunnya sudah memiliki baris Entri Jurnal (ADR 0013) */
+      locked: boolean;
     };
     AccountMappingList: {
       items: components['schemas']['AccountMapping'][];
@@ -1488,7 +1490,9 @@ export interface components {
       | 'JOURNAL_ENTRY_NOT_REVERSIBLE'
       | 'FISCAL_PERIOD_HAS_PENDING_DOCUMENTS'
       | 'ACCOUNT_MAPPED'
-      | 'ACCOUNT_MAPPING_MISSING';
+      | 'ACCOUNT_MAPPING_MISSING'
+      | 'ACCOUNT_MAPPING_LOCKED'
+      | 'CONTROL_ACCOUNT';
     FieldError: {
       /** @description Nama field yang tidak valid, misal `npwp`; baris memakai indeksnya, misal `lines.2.account_id`, dan `lines` untuk seluruh baris. */
       field: string;
@@ -1584,7 +1588,7 @@ export interface components {
         'application/problem+json': components['schemas']['Problem'];
       };
     };
-    /** @description Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2 baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, atau `CURRENCY_NOT_SUPPORTED`. Setiap pelanggaran tercantum di `errors` beserta field dan kodenya. Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`. */
+    /** @description Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2 baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, `CURRENCY_NOT_SUPPORTED`, atau `CONTROL_ACCOUNT` (baris Jurnal Umum pada Akun Piutang Usaha). Setiap pelanggaran tercantum di `errors` beserta field dan kodenya. Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`. */
     PostingRejected: {
       headers: {
         [name: string]: unknown;
@@ -1960,7 +1964,15 @@ export interface operations {
       400: components['responses']['InvalidRequest'];
       401: components['responses']['Unauthenticated'];
       403: components['responses']['PermissionDenied'];
-      409: components['responses']['VersionConflict'];
+      /** @description `VERSION_CONFLICT` bila version basi, atau `ACCOUNT_MAPPING_LOCKED` bila `AR_TRADE` hendak dipindah dari Akun yang sudah memiliki baris Entri Jurnal (ADR 0013) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
       422: components['responses']['ValidationFailed'];
     };
   };

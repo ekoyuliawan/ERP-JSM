@@ -234,6 +234,36 @@ func (q *Queries) ListJournalEntryLines(ctx context.Context, journalEntryID uuid
 	return items, nil
 }
 
+const lockControlAccountMapping = `-- name: LockControlAccountMapping :many
+SELECT account_id
+FROM fin_account_mappings
+WHERE code = 'AR_TRADE'
+FOR SHARE
+`
+
+// The Account mapped to AR_TRADE, the control account (ADR 0013), if any. FOR SHARE: it cannot
+// be remapped while a journal is checked against it. Run after LockPostingAccounts, as its own
+// statement, so it sees a remapping that committed while those locks were awaited.
+func (q *Queries) LockControlAccountMapping(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockControlAccountMapping)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var account_id uuid.UUID
+		if err := rows.Scan(&account_id); err != nil {
+			return nil, err
+		}
+		items = append(items, account_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockJournalEntryToReverse = `-- name: LockJournalEntryToReverse :one
 SELECT e.entry_date, e.entry_kind,
        EXISTS (SELECT 1 FROM fin_journal_entries r WHERE r.reverses_journal_entry_id = e.id) AS reversed

@@ -93,6 +93,12 @@ type Service interface {
 	// outside an OPEN Fiscal Period.
 	VoidManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void ManualJournalVoid) (ManualJournal, error)
 
+	// CheckJournal runs every Posting Engine rule on req, a journal from a sourceType document,
+	// inside the caller's tx, writing nothing. The Fiscal Period, Accounts, Cost Centers and the
+	// AR_TRADE mapping it checks stay locked FOR SHARE until tx ends, so none can be closed,
+	// deactivated or remapped under a journal that passed. It answers a *PostingRejectedError
+	// when req breaks any rule. PostJournal runs it again before writing.
+	CheckJournal(ctx context.Context, tx pgx.Tx, sourceType JournalSourceType, req JournalRequest) error
 	// PostJournal is the Posting Engine: it checks req against every rule and writes it as an
 	// ORIGINAL Journal Entry, all inside the caller's tx, so the entry commits or rolls back
 	// with the caller's own changes. It works out amount_base itself and returns the entry's
@@ -335,6 +341,9 @@ const (
 	// JournalSourceClosingEntry is a Closing Entry (ADR 0010): the Neraca leaves out those of
 	// the Fiscal Year it reports.
 	JournalSourceClosingEntry JournalSourceType = "CLOSING_ENTRY"
+	// JournalSourceSalesInvoice is a Sales Invoice, which alone posts to the AR_TRADE control
+	// account (ADR 0013).
+	JournalSourceSalesInvoice JournalSourceType = "SALES_INVOICE"
 )
 
 // JournalEntryKind tells a source document's own entry from the one reversing it.

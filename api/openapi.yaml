@@ -284,7 +284,13 @@ paths:
         "403":
           $ref: "#/components/responses/PermissionDenied"
         "409":
-          $ref: "#/components/responses/VersionConflict"
+          description: >
+            `VERSION_CONFLICT` bila version basi, atau `ACCOUNT_MAPPING_LOCKED` bila `AR_TRADE` hendak
+            dipindah dari Akun yang sudah memiliki baris Entri Jurnal (ADR 0013)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "422":
           $ref: "#/components/responses/ValidationFailed"
   /api/v1/cost-centers:
@@ -1520,13 +1526,16 @@ components:
       description: >
         Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS`
         (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`.
+        `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat
+        Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran)
+        menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya.
       type: string
-      enum: [RETAINED_EARNINGS]
-      x-enum-varnames: [AccountMappingCodeRetainedEarnings]
+      enum: [RETAINED_EARNINGS, AR_TRADE, PPN_OUT]
+      x-enum-varnames: [AccountMappingCodeRetainedEarnings, AccountMappingCodeArTrade, AccountMappingCodePpnOut]
     AccountMapping:
       type: object
       additionalProperties: false
-      required: [code, account, candidates, version]
+      required: [code, account, candidates, version, locked]
       properties:
         code:
           $ref: "#/components/schemas/AccountMappingCode"
@@ -1544,6 +1553,11 @@ components:
           description: 0 selama belum dipetakan; kirim kembali saat mengubah
           type: integer
           minimum: 0
+        locked:
+          description: >
+            true bila pemetaan tidak dapat diganti lagi: `AR_TRADE` yang Akunnya sudah memiliki
+            baris Entri Jurnal (ADR 0013)
+          type: boolean
     AccountMappingList:
       type: object
       additionalProperties: false
@@ -2905,6 +2919,8 @@ components:
         - FISCAL_PERIOD_HAS_PENDING_DOCUMENTS
         - ACCOUNT_MAPPED
         - ACCOUNT_MAPPING_MISSING
+        - ACCOUNT_MAPPING_LOCKED
+        - CONTROL_ACCOUNT
       x-enum-varnames:
         - ErrorCodeInvalidRequest
         - ErrorCodeValidationFailed
@@ -2926,6 +2942,8 @@ components:
         - ErrorCodeFiscalPeriodHasPendingDocuments
         - ErrorCodeAccountMapped
         - ErrorCodeAccountMappingMissing
+        - ErrorCodeAccountMappingLocked
+        - ErrorCodeControlAccount
     FieldError:
       type: object
       additionalProperties: false
@@ -3038,8 +3056,8 @@ components:
     PostingRejected:
       description: >
         Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2
-        baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, atau
-        `CURRENCY_NOT_SUPPORTED`. Setiap pelanggaran tercantum di `errors` beserta field dan
+        baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`,
+        `CURRENCY_NOT_SUPPORTED`, atau `CONTROL_ACCOUNT` (baris Jurnal Umum pada Akun Piutang Usaha). Setiap pelanggaran tercantum di `errors` beserta field dan
         kodenya. Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau
         tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`.
       content:

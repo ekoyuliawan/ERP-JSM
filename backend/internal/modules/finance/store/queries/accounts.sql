@@ -16,7 +16,7 @@ WHERE id = @id;
 -- name: LockAccount :one
 -- Locking the Account a change hangs off serialises it against concurrent changes to that
 -- same Account, e.g. a child being added while the parent is turned into a leaf.
-SELECT id, account_type, parent_id, is_postable, is_active, report_line, version
+SELECT id, account_type, parent_id, is_postable, is_active, is_cost_center_required, report_line, version
 FROM fin_accounts
 WHERE id = @id
 FOR UPDATE;

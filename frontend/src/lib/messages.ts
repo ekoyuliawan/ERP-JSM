@@ -128,10 +128,23 @@ export const messages = {
     saveFailed: 'Pemetaan Akun gagal disimpan. Coba lagi beberapa saat lagi.',
     conflict:
       'Pemetaan Akun sudah diubah orang lain. Muat ulang halaman untuk melihat versi terbaru.',
+    locked: 'Terkunci',
+    lockedHint:
+      'Akun ini sudah memiliki transaksi piutang, sehingga Piutang Usaha tidak dapat dipindah ke Akun lain.',
+    lockedError:
+      'Pemetaan Piutang Usaha terkunci karena Akunnya sudah memiliki transaksi. Muat ulang halaman untuk melihat keadaan terbaru.',
     codes: {
       RETAINED_EARNINGS: {
         label: 'Laba Ditahan',
         hint: 'Akun Detail aktif bertipe Ekuitas dengan Pos Laporan "Saldo laba". Laba tahun berjalan ditutup ke Akun ini.',
+      },
+      AR_TRADE: {
+        label: 'Piutang Usaha',
+        hint: 'Akun Detail aktif bertipe Aset tanpa kewajiban Pusat Biaya dan belum memiliki transaksi. Faktur Penjualan mendebit Akun ini; Jurnal Umum tidak dapat menyentuhnya.',
+      },
+      PPN_OUT: {
+        label: 'PPN Keluaran',
+        hint: 'Akun Detail aktif bertipe Liabilitas tanpa kewajiban Pusat Biaya. Faktur Penjualan mengkredit PPN ke Akun ini.',
       },
     },
   },

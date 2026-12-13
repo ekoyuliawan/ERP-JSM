@@ -40,6 +40,14 @@ export class AccountMappedError extends Error {
   }
 }
 
+/** The AR_TRADE mapping cannot move: its Account already has Journal Entry lines (ADR 0013). */
+export class AccountMappingLockedError extends Error {
+  constructor() {
+    super('Pemetaan Piutang Usaha terkunci');
+    this.name = 'AccountMappingLockedError';
+  }
+}
+
 /** A report or close needs an Account Mapping no one has made yet. */
 export class AccountMappingMissingError extends Error {
   constructor() {
@@ -90,6 +98,8 @@ export function failureOf(
           return new AccountMappedError();
         case 'ACCOUNT_MAPPING_MISSING':
           return new AccountMappingMissingError();
+        case 'ACCOUNT_MAPPING_LOCKED':
+          return new AccountMappingLockedError();
         default:
           return new VersionConflictError();
       }

@@ -202,7 +202,7 @@ func (s *service) SubmitManualJournal(ctx context.Context, by uuid.UUID, id uuid
 		if err != nil {
 			return err
 		}
-		if err := s.checkJournal(ctx, locked.tx, request.JournalRequest); err != nil {
+		if err := s.CheckJournal(ctx, locked.tx, JournalSourceManualJournal, request.JournalRequest); err != nil {
 			return err
 		}
 		now := s.now()
