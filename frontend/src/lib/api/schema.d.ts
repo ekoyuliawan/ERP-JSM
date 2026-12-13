@@ -281,6 +281,58 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/items': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar Barang & Jasa berhalaman, diurutkan menurut kode, beserta pengaturan penjualannya */
+    get: operations['listItems'];
+    put?: never;
+    /** Membuat Barang/Jasa bertipe jasa yang langsung aktif beserta Akun Pendapatan dan Kode Pajak default-nya, dalam satu transaksi; kodenya tidak dapat diubah setelahnya */
+    post: operations['createItem'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/items/form-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan untuk form Barang/Jasa (Akun Detail Pendapatan aktif, Kode Pajak aktif) */
+    get: operations['getItemFormOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/items/{itemId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Mengubah Barang/Jasa selain kode dan tipenya, beserta pengaturan penjualannya, dalam satu transaksi dengan optimistic locking */
+    put: operations['updateItem'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/fiscal-years': {
     parameters: {
       query?: never;
@@ -690,7 +742,10 @@ export interface components {
       | 'tax_code.update'
       | 'customer.create'
       | 'customer.read'
-      | 'customer.update';
+      | 'customer.update'
+      | 'item.create'
+      | 'item.read'
+      | 'item.update';
     /**
      * @description Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
      * @enum {string}
@@ -979,6 +1034,75 @@ export interface components {
       is_active: boolean;
       /** @description `version` dari Pelanggan yang sedang diubah */
       version: number;
+    };
+    /**
+     * @description Tipe Barang/Jasa. Saat ini hanya jasa (`SERVICE`).
+     * @enum {string}
+     */
+    ItemType: 'SERVICE';
+    TaxCodeRef: {
+      /** Format: uuid */
+      id: string;
+      code: string;
+      name: string;
+      /** @description Apakah baris baru masih boleh memilih Kode Pajak ini */
+      is_active: boolean;
+    };
+    /** @description Barang/Jasa (GLOSSARY: Item) beserta pengaturan penjualannya (ADR 0014). Tidak pernah dihapus, hanya dinonaktifkan; kode dan tipenya tidak berubah. */
+    Item: {
+      /** Format: uuid */
+      id: string;
+      /** @description Kode unik (tanpa membedakan huruf besar/kecil), tidak dapat diubah setelah dibuat */
+      code: string;
+      name: string;
+      item_type: components['schemas']['ItemType'];
+      /** @description Satuan, misal "Bulan", "Orang", "Paket" */
+      unit: string;
+      /** @description Akun Pendapatan yang dikredit setiap baris Faktur Penjualan berisi Barang/Jasa ini; tidak ada bila belum pernah disimpan dari form penjualan */
+      revenue_account?: components['schemas']['AccountRef'];
+      /** @description Kode Pajak awal baris faktur baru; tidak ada bila tanpa default */
+      default_tax_code?: components['schemas']['TaxCodeRef'];
+      is_active: boolean;
+      /** @description Penanda optimistic locking; wajib dikirim kembali saat mengubah */
+      version: number;
+      /** Format: date-time */
+      updated_at: string;
+      updated_by: components['schemas']['UserRef'];
+    };
+    ItemPage: {
+      items: components['schemas']['Item'][];
+      /** @description Jumlah seluruh Barang/Jasa yang cocok dengan filter, di semua halaman */
+      total: number;
+    };
+    /** @description Data Barang/Jasa yang diisi User, sama saat membuat dan mengubah. */
+    ItemFields: {
+      name: string;
+      unit: string;
+      /**
+       * Format: uuid
+       * @description Akun Detail aktif bertipe Pendapatan
+       */
+      revenue_account_id: string;
+      /**
+       * Format: uuid
+       * @description Kode Pajak aktif; tidak dikirim bila tanpa default
+       */
+      default_tax_code_id?: string;
+    };
+    CreateItemRequest: components['schemas']['ItemFields'] & {
+      code: string;
+    };
+    /** @description Kode dan tipe tidak dapat diubah. Barang/Jasa tidak pernah dihapus, hanya dinonaktifkan. */
+    UpdateItemRequest: components['schemas']['ItemFields'] & {
+      is_active: boolean;
+      /** @description `version` dari Barang/Jasa yang sedang diubah */
+      version: number;
+    };
+    ItemFormOptions: {
+      /** @description Akun Detail Pendapatan yang aktif, urut kode */
+      revenue_accounts: components['schemas']['AccountRef'][];
+      /** @description Kode Pajak yang aktif, urut kode */
+      tax_codes: components['schemas']['TaxCodeRef'][];
     };
     /**
      * @description OPEN menerima posting; CLOSED menolak segala posting dan void.
@@ -2241,6 +2365,121 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['Customer'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  listItems: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya Barang/Jasa aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim */
+        is_active?: boolean;
+        /** @description Hanya Barang/Jasa yang kode atau namanya memuat teks ini (tanpa membedakan huruf besar/kecil) */
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman Barang & Jasa beserta jumlah seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ItemPage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  createItem: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateItemRequest'];
+      };
+    };
+    responses: {
+      /** @description Barang/Jasa yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Item'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getItemFormOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan yang dapat dipakai di form Barang/Jasa */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ItemFormOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  updateItem: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        itemId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateItemRequest'];
+      };
+    };
+    responses: {
+      /** @description Barang/Jasa setelah diubah */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Item'];
         };
       };
       400: components['responses']['InvalidRequest'];

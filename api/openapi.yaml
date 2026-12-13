@@ -569,6 +569,122 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/items:
+    get:
+      operationId: listItems
+      summary: Daftar Barang & Jasa berhalaman, diurutkan menurut kode, beserta pengaturan penjualannya
+      x-required-permission: item.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: is_active
+          in: query
+          description: Hanya Barang/Jasa aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
+          schema:
+            type: boolean
+        - name: search
+          in: query
+          description: Hanya Barang/Jasa yang kode atau namanya memuat teks ini (tanpa membedakan huruf besar/kecil)
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        "200":
+          description: Satu halaman Barang & Jasa beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemPage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createItem
+      summary: >
+        Membuat Barang/Jasa bertipe jasa yang langsung aktif beserta Akun Pendapatan dan Kode Pajak
+        default-nya, dalam satu transaksi; kodenya tidak dapat diubah setelahnya
+      x-required-permission: item.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateItemRequest"
+      responses:
+        "201":
+          description: Barang/Jasa yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Item"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/items/form-options:
+    get:
+      operationId: getItemFormOptions
+      summary: Pilihan untuk form Barang/Jasa (Akun Detail Pendapatan aktif, Kode Pajak aktif)
+      x-required-permission: item.read
+      responses:
+        "200":
+          description: Pilihan yang dapat dipakai di form Barang/Jasa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemFormOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/items/{itemId}:
+    put:
+      operationId: updateItem
+      summary: >
+        Mengubah Barang/Jasa selain kode dan tipenya, beserta pengaturan penjualannya, dalam satu
+        transaksi dengan optimistic locking
+      x-required-permission: item.update
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateItemRequest"
+      responses:
+        "200":
+          description: Barang/Jasa setelah diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Item"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/fiscal-years:
     get:
       operationId: listFiscalYears
@@ -1400,6 +1516,9 @@ components:
         - customer.create
         - customer.read
         - customer.update
+        - item.create
+        - item.read
+        - item.update
       x-enum-varnames:
         - PermissionCompanySettingsRead
         - PermissionCompanySettingsUpdate
@@ -1427,6 +1546,9 @@ components:
         - PermissionCustomerCreate
         - PermissionCustomerRead
         - PermissionCustomerUpdate
+        - PermissionItemCreate
+        - PermissionItemRead
+        - PermissionItemUpdate
     AccountType:
       description: >
         Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
@@ -1955,6 +2077,131 @@ components:
             version:
               description: "`version` dari Pelanggan yang sedang diubah"
               type: integer
+    ItemType:
+      description: Tipe Barang/Jasa. Saat ini hanya jasa (`SERVICE`).
+      type: string
+      enum: [SERVICE]
+      x-enum-varnames: [ItemTypeService]
+    TaxCodeRef:
+      type: object
+      additionalProperties: false
+      required: [id, code, name, is_active]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        is_active:
+          description: Apakah baris baru masih boleh memilih Kode Pajak ini
+          type: boolean
+    Item:
+      description: >
+        Barang/Jasa (GLOSSARY: Item) beserta pengaturan penjualannya (ADR 0014). Tidak pernah
+        dihapus, hanya dinonaktifkan; kode dan tipenya tidak berubah.
+      type: object
+      additionalProperties: false
+      required: [id, code, name, item_type, unit, is_active, version, updated_at, updated_by]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          description: Kode unik (tanpa membedakan huruf besar/kecil), tidak dapat diubah setelah dibuat
+          type: string
+        name:
+          type: string
+        item_type:
+          $ref: "#/components/schemas/ItemType"
+        unit:
+          description: Satuan, misal "Bulan", "Orang", "Paket"
+          type: string
+        revenue_account:
+          description: >
+            Akun Pendapatan yang dikredit setiap baris Faktur Penjualan berisi Barang/Jasa ini;
+            tidak ada bila belum pernah disimpan dari form penjualan
+          allOf:
+            - $ref: "#/components/schemas/AccountRef"
+        default_tax_code:
+          description: Kode Pajak awal baris faktur baru; tidak ada bila tanpa default
+          allOf:
+            - $ref: "#/components/schemas/TaxCodeRef"
+        is_active:
+          type: boolean
+        version:
+          description: Penanda optimistic locking; wajib dikirim kembali saat mengubah
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          $ref: "#/components/schemas/UserRef"
+    ItemPage:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+        total:
+          description: Jumlah seluruh Barang/Jasa yang cocok dengan filter, di semua halaman
+          type: integer
+    ItemFields:
+      description: Data Barang/Jasa yang diisi User, sama saat membuat dan mengubah.
+      type: object
+      required: [name, unit, revenue_account_id]
+      properties:
+        name:
+          type: string
+        unit:
+          type: string
+        revenue_account_id:
+          description: Akun Detail aktif bertipe Pendapatan
+          type: string
+          format: uuid
+        default_tax_code_id:
+          description: Kode Pajak aktif; tidak dikirim bila tanpa default
+          type: string
+          format: uuid
+    CreateItemRequest:
+      allOf:
+        - $ref: "#/components/schemas/ItemFields"
+        - type: object
+          required: [code]
+          properties:
+            code:
+              type: string
+    UpdateItemRequest:
+      description: Kode dan tipe tidak dapat diubah. Barang/Jasa tidak pernah dihapus, hanya dinonaktifkan.
+      allOf:
+        - $ref: "#/components/schemas/ItemFields"
+        - type: object
+          required: [is_active, version]
+          properties:
+            is_active:
+              type: boolean
+            version:
+              description: "`version` dari Barang/Jasa yang sedang diubah"
+              type: integer
+    ItemFormOptions:
+      type: object
+      additionalProperties: false
+      required: [revenue_accounts, tax_codes]
+      properties:
+        revenue_accounts:
+          description: Akun Detail Pendapatan yang aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountRef"
+        tax_codes:
+          description: Kode Pajak yang aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxCodeRef"
     FiscalPeriodStatus:
       description: OPEN menerima posting; CLOSED menolak segala posting dan void.
       type: string

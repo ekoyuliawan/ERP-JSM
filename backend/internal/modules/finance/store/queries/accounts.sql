@@ -51,3 +51,21 @@ UPDATE fin_accounts SET
     updated_at = @now,
     updated_by_user_id = @by
 WHERE id = @id AND version = @version;
+
+-- name: ListPostingAccountRefs :many
+SELECT id, code, name, account_type, is_postable, is_active, is_cost_center_required
+FROM fin_accounts
+WHERE id = ANY(@ids::uuid[]);
+
+-- name: LockPostingAccountRefs :many
+-- FOR SHARE: the Accounts stay as checked until the caller's transaction ends.
+SELECT id, code, name, account_type, is_postable, is_active, is_cost_center_required
+FROM fin_accounts
+WHERE id = ANY(@ids::uuid[])
+FOR SHARE;
+
+-- name: ListActiveLeafAccountRefs :many
+SELECT id, code, name
+FROM fin_accounts
+WHERE is_postable AND is_active AND account_type = @account_type
+ORDER BY lower(code);

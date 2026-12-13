@@ -187,3 +187,62 @@ SELECT base_currency_code FROM core_company_settings;
 SELECT id, code, name, is_active
 FROM core_cost_centers
 ORDER BY lower(code);
+
+-- name: ListItems :many
+SELECT i.id, i.code, i.name, i.item_type, i.unit, i.is_active, i.version, i.updated_at,
+       u.id AS updated_by_id, u.email AS updated_by_email
+FROM core_items i
+JOIN core_users u ON u.id = i.updated_by_user_id
+WHERE (sqlc.narg(is_active)::boolean IS NULL OR i.is_active = sqlc.narg(is_active))
+  AND (sqlc.narg(search)::text IS NULL
+       OR i.code ILIKE '%' || sqlc.narg(search) || '%'
+       OR i.name ILIKE '%' || sqlc.narg(search) || '%')
+-- Case-insensitive, like the uniqueness of codes.
+ORDER BY lower(i.code), i.id
+LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
+
+-- name: CountItems :one
+SELECT count(*)
+FROM core_items
+WHERE (sqlc.narg(is_active)::boolean IS NULL OR is_active = sqlc.narg(is_active))
+  AND (sqlc.narg(search)::text IS NULL
+       OR code ILIKE '%' || sqlc.narg(search) || '%'
+       OR name ILIKE '%' || sqlc.narg(search) || '%');
+
+-- name: GetItem :one
+SELECT i.id, i.code, i.name, i.item_type, i.unit, i.is_active, i.version, i.updated_at,
+       u.id AS updated_by_id, u.email AS updated_by_email
+FROM core_items i
+JOIN core_users u ON u.id = i.updated_by_user_id
+WHERE i.id = @id;
+
+-- name: InsertItem :many
+-- ON CONFLICT DO NOTHING answers a taken code with no row instead of a unique violation, so the
+-- caller's transaction stays usable for its other checks.
+INSERT INTO core_items (code, name, item_type, unit, created_at, created_by_user_id, updated_at, updated_by_user_id)
+VALUES (@code, @name, @item_type, @unit, @now, @by, @now, @by)
+ON CONFLICT (lower(code)) DO NOTHING
+RETURNING id;
+
+-- name: LockItem :one
+SELECT version
+FROM core_items
+WHERE id = @id
+FOR UPDATE;
+
+-- name: UpdateItem :execrows
+UPDATE core_items
+SET name = @name, unit = @unit, is_active = @is_active, version = version + 1,
+    updated_at = @now, updated_by_user_id = @by
+WHERE id = @id AND version = @version;
+
+-- name: ListItemRefs :many
+SELECT id, code, name, item_type, unit, is_active
+FROM core_items
+WHERE id = ANY(@ids::uuid[]);
+
+-- name: LockItemRefs :many
+SELECT id, code, name, item_type, unit, is_active
+FROM core_items
+WHERE id = ANY(@ids::uuid[])
+FOR SHARE;

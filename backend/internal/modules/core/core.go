@@ -59,6 +59,24 @@ type Service interface {
 	// AllCostCenters lists every Cost Center, active or not, ordered by code, e.g. to filter
 	// what was recorded under one that is no longer used.
 	AllCostCenters(ctx context.Context) ([]CostCenterRef, error)
+
+	// Items lists the Items matching filter, ordered by code, one page at a time. The modules
+	// that use Items add their own settings to it (ADR 0014).
+	Items(ctx context.Context, filter ItemFilter, page Page) (ItemPage, error)
+	// Item reads one Item; ErrItemNotFound if none has id.
+	Item(ctx context.Context, id uuid.UUID) (Item, error)
+	// CreateItem adds an active Item on behalf of the User by inside the caller's tx, so the
+	// caller's own settings for it commit or roll back with it. A taken code or a missing
+	// field is a *ValidationError, and tx stays usable for the caller's other checks.
+	CreateItem(ctx context.Context, tx pgx.Tx, by uuid.UUID, in NewItem) (uuid.UUID, error)
+	// UpdateItem applies change inside the caller's tx, provided change.Version is still
+	// current (ErrVersionConflict otherwise; ErrItemNotFound if none has id).
+	UpdateItem(ctx context.Context, tx pgx.Tx, by uuid.UUID, id uuid.UUID, change ItemChange) error
+	// ItemRefs resolves Item ids, active or not. Ids of no Item are absent from the result.
+	ItemRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]ItemRef, error)
+	// LockItemRefs is ItemRefs inside the caller's tx, keeping each Item as it is (FOR SHARE)
+	// until tx ends, so a check made on it cannot be undone meanwhile.
+	LockItemRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]ItemRef, error)
 }
 
 // CompanySettingsChange is what a User may change. Base Currency is absent on purpose: it is

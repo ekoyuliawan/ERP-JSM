@@ -49,6 +49,15 @@ type Service interface {
 	LockTaxCodeRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]TaxCodeRef, error)
 	// ActiveTaxCodes lists the Tax Codes a new line may still choose, ordered by code.
 	ActiveTaxCodes(ctx context.Context) ([]TaxCodeRef, error)
+	// PostingAccountRefs resolves Account ids another module names, with whether each may be
+	// posted to now. Ids of no Account are absent from the result.
+	PostingAccountRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]PostingAccountRef, error)
+	// LockPostingAccountRefs is PostingAccountRefs inside the caller's tx, keeping each Account
+	// as it is (FOR SHARE) until tx ends, so a check made on it cannot be undone meanwhile.
+	LockPostingAccountRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]PostingAccountRef, error)
+	// ActiveLeafAccounts lists the active Akun Detail of accountType, ordered by code, e.g. the
+	// Revenue Accounts an Item may sell to.
+	ActiveLeafAccounts(ctx context.Context, accountType AccountType) ([]AccountRef, error)
 	// FiscalYears lists Fiscal Years newest first, each with its twelve Fiscal Periods.
 	FiscalYears(ctx context.Context, page core.Page) (FiscalYearPage, error)
 	// CreateFiscalYear adds the Fiscal Year whose first month falls in startYear, with its

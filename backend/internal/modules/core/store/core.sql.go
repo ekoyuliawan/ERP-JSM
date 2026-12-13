@@ -39,6 +39,27 @@ func (q *Queries) CountCostCenters(ctx context.Context, isActive *bool) (int64, 
 	return count, err
 }
 
+const countItems = `-- name: CountItems :one
+SELECT count(*)
+FROM core_items
+WHERE ($1::boolean IS NULL OR is_active = $1)
+  AND ($2::text IS NULL
+       OR code ILIKE '%' || $2 || '%'
+       OR name ILIKE '%' || $2 || '%')
+`
+
+type CountItemsParams struct {
+	IsActive *bool
+	Search   *string
+}
+
+func (q *Queries) CountItems(ctx context.Context, arg CountItemsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countItems, arg.IsActive, arg.Search)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deactivateUser = `-- name: DeactivateUser :execrows
 UPDATE core_users SET is_active = false WHERE id = $1
 `
@@ -138,6 +159,45 @@ func (q *Queries) GetCostCenter(ctx context.Context, id uuid.UUID) (GetCostCente
 	return i, err
 }
 
+const getItem = `-- name: GetItem :one
+SELECT i.id, i.code, i.name, i.item_type, i.unit, i.is_active, i.version, i.updated_at,
+       u.id AS updated_by_id, u.email AS updated_by_email
+FROM core_items i
+JOIN core_users u ON u.id = i.updated_by_user_id
+WHERE i.id = $1
+`
+
+type GetItemRow struct {
+	ID             uuid.UUID
+	Code           string
+	Name           string
+	ItemType       string
+	Unit           string
+	IsActive       bool
+	Version        int32
+	UpdatedAt      time.Time
+	UpdatedByID    uuid.UUID
+	UpdatedByEmail string
+}
+
+func (q *Queries) GetItem(ctx context.Context, id uuid.UUID) (GetItemRow, error) {
+	row := q.db.QueryRow(ctx, getItem, id)
+	var i GetItemRow
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.ItemType,
+		&i.Unit,
+		&i.IsActive,
+		&i.Version,
+		&i.UpdatedAt,
+		&i.UpdatedByID,
+		&i.UpdatedByEmail,
+	)
+	return i, err
+}
+
 const grantEntireCatalog = `-- name: GrantEntireCatalog :exec
 INSERT INTO core_role_permissions (role_id, permission_code)
 SELECT $1, code FROM core_permissions
@@ -195,6 +255,51 @@ func (q *Queries) InsertCostCenter(ctx context.Context, arg InsertCostCenterPara
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const insertItem = `-- name: InsertItem :many
+INSERT INTO core_items (code, name, item_type, unit, created_at, created_by_user_id, updated_at, updated_by_user_id)
+VALUES ($1, $2, $3, $4, $5, $6, $5, $6)
+ON CONFLICT (lower(code)) DO NOTHING
+RETURNING id
+`
+
+type InsertItemParams struct {
+	Code     string
+	Name     string
+	ItemType string
+	Unit     string
+	Now      time.Time
+	By       uuid.UUID
+}
+
+// ON CONFLICT DO NOTHING answers a taken code with no row instead of a unique violation, so the
+// caller's transaction stays usable for its other checks.
+func (q *Queries) InsertItem(ctx context.Context, arg InsertItemParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, insertItem,
+		arg.Code,
+		arg.Name,
+		arg.ItemType,
+		arg.Unit,
+		arg.Now,
+		arg.By,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const insertSession = `-- name: InsertSession :exec
@@ -450,6 +555,118 @@ func (q *Queries) ListEffectivePermissions(ctx context.Context, userID uuid.UUID
 	return items, nil
 }
 
+const listItemRefs = `-- name: ListItemRefs :many
+SELECT id, code, name, item_type, unit, is_active
+FROM core_items
+WHERE id = ANY($1::uuid[])
+`
+
+type ListItemRefsRow struct {
+	ID       uuid.UUID
+	Code     string
+	Name     string
+	ItemType string
+	Unit     string
+	IsActive bool
+}
+
+func (q *Queries) ListItemRefs(ctx context.Context, ids []uuid.UUID) ([]ListItemRefsRow, error) {
+	rows, err := q.db.Query(ctx, listItemRefs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListItemRefsRow
+	for rows.Next() {
+		var i ListItemRefsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.ItemType,
+			&i.Unit,
+			&i.IsActive,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listItems = `-- name: ListItems :many
+SELECT i.id, i.code, i.name, i.item_type, i.unit, i.is_active, i.version, i.updated_at,
+       u.id AS updated_by_id, u.email AS updated_by_email
+FROM core_items i
+JOIN core_users u ON u.id = i.updated_by_user_id
+WHERE ($1::boolean IS NULL OR i.is_active = $1)
+  AND ($2::text IS NULL
+       OR i.code ILIKE '%' || $2 || '%'
+       OR i.name ILIKE '%' || $2 || '%')
+ORDER BY lower(i.code), i.id
+LIMIT $4::integer OFFSET $3::bigint
+`
+
+type ListItemsParams struct {
+	IsActive   *bool
+	Search     *string
+	PageOffset int64
+	PageSize   int32
+}
+
+type ListItemsRow struct {
+	ID             uuid.UUID
+	Code           string
+	Name           string
+	ItemType       string
+	Unit           string
+	IsActive       bool
+	Version        int32
+	UpdatedAt      time.Time
+	UpdatedByID    uuid.UUID
+	UpdatedByEmail string
+}
+
+// Case-insensitive, like the uniqueness of codes.
+func (q *Queries) ListItems(ctx context.Context, arg ListItemsParams) ([]ListItemsRow, error) {
+	rows, err := q.db.Query(ctx, listItems,
+		arg.IsActive,
+		arg.Search,
+		arg.PageOffset,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListItemsRow
+	for rows.Next() {
+		var i ListItemsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.ItemType,
+			&i.Unit,
+			&i.IsActive,
+			&i.Version,
+			&i.UpdatedAt,
+			&i.UpdatedByID,
+			&i.UpdatedByEmail,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUserRefs = `-- name: ListUserRefs :many
 SELECT id, email
 FROM core_users
@@ -586,6 +803,63 @@ func (q *Queries) LockFiscalYearStartMonth(ctx context.Context) (int16, error) {
 	var fiscal_year_start_month int16
 	err := row.Scan(&fiscal_year_start_month)
 	return fiscal_year_start_month, err
+}
+
+const lockItem = `-- name: LockItem :one
+SELECT version
+FROM core_items
+WHERE id = $1
+FOR UPDATE
+`
+
+func (q *Queries) LockItem(ctx context.Context, id uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, lockItem, id)
+	var version int32
+	err := row.Scan(&version)
+	return version, err
+}
+
+const lockItemRefs = `-- name: LockItemRefs :many
+SELECT id, code, name, item_type, unit, is_active
+FROM core_items
+WHERE id = ANY($1::uuid[])
+FOR SHARE
+`
+
+type LockItemRefsRow struct {
+	ID       uuid.UUID
+	Code     string
+	Name     string
+	ItemType string
+	Unit     string
+	IsActive bool
+}
+
+func (q *Queries) LockItemRefs(ctx context.Context, ids []uuid.UUID) ([]LockItemRefsRow, error) {
+	rows, err := q.db.Query(ctx, lockItemRefs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockItemRefsRow
+	for rows.Next() {
+		var i LockItemRefsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.ItemType,
+			&i.Unit,
+			&i.IsActive,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockUserForLogin = `-- name: LockUserForLogin :one
@@ -791,6 +1065,39 @@ type UpdateCostCenterParams struct {
 func (q *Queries) UpdateCostCenter(ctx context.Context, arg UpdateCostCenterParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateCostCenter,
 		arg.Name,
+		arg.IsActive,
+		arg.Now,
+		arg.By,
+		arg.ID,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateItem = `-- name: UpdateItem :execrows
+UPDATE core_items
+SET name = $1, unit = $2, is_active = $3, version = version + 1,
+    updated_at = $4, updated_by_user_id = $5
+WHERE id = $6 AND version = $7
+`
+
+type UpdateItemParams struct {
+	Name     string
+	Unit     string
+	IsActive bool
+	Now      time.Time
+	By       uuid.UUID
+	ID       uuid.UUID
+	Version  int32
+}
+
+func (q *Queries) UpdateItem(ctx context.Context, arg UpdateItemParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateItem,
+		arg.Name,
+		arg.Unit,
 		arg.IsActive,
 		arg.Now,
 		arg.By,
