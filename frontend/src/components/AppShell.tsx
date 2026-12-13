@@ -10,6 +10,7 @@ import {
   LineChartOutlined,
   LinkOutlined,
   LogoutOutlined,
+  PercentageOutlined,
   SettingOutlined,
   UserOutlined,
 } from '@ant-design/icons';
@@ -66,6 +67,13 @@ function navigationItems(me: Me): MenuItems {
       key: '/finance/cost-centers',
       icon: <ClusterOutlined aria-hidden />,
       label: <Link to="/finance/cost-centers">{messages.nav.costCenters}</Link>,
+    });
+  }
+  if (can(me, 'tax_code.read')) {
+    finance.push({
+      key: '/finance/tax-codes',
+      icon: <PercentageOutlined aria-hidden />,
+      label: <Link to="/finance/tax-codes">{messages.nav.taxCodes}</Link>,
     });
   }
   if (can(me, 'fiscal_period.read')) {

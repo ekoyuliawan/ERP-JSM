@@ -18,6 +18,9 @@ export const admin: Me = {
     'cost_center.create',
     'cost_center.read',
     'cost_center.update',
+    'tax_code.create',
+    'tax_code.read',
+    'tax_code.update',
     'fiscal_period.create',
     'fiscal_period.read',
     'fiscal_period.update',
@@ -71,6 +74,14 @@ export const costCenterReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['cost_center.read'],
+};
+
+export const taxCodeReader: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e30',
+  email: 'pajak@jsm.co.id',
+  fiscal_year_start_month: 1,
+  company,
+  permissions: ['tax_code.read'],
 };
 
 export const fiscalPeriodReader: Me = {

@@ -100,6 +100,8 @@ func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
 		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, core.ErrCostCenterNotFound.Error())
 	case errors.Is(err, finance.ErrManualJournalNotFound):
 		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrManualJournalNotFound.Error())
+	case errors.Is(err, finance.ErrTaxCodeNotFound):
+		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrTaxCodeNotFound.Error())
 	case errors.Is(err, finance.ErrAccountNotFound):
 		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrAccountNotFound.Error())
 	case errors.Is(err, finance.ErrAccountMappingNotFound):

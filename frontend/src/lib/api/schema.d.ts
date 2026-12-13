@@ -211,6 +211,41 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/tax-codes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar Kode Pajak berhalaman, diurutkan menurut kode */
+    get: operations['listTaxCodes'];
+    put?: never;
+    /** Membuat Kode Pajak baru yang langsung aktif; rasio DPP dan tarifnya tidak dapat diubah setelahnya */
+    post: operations['createTaxCode'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/tax-codes/{taxCodeId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Mengubah nama atau status aktif Kode Pajak, dengan optimistic locking */
+    put: operations['updateTaxCode'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/fiscal-years': {
     parameters: {
       query?: never;
@@ -614,7 +649,10 @@ export interface components {
       | 'journal_entry.read'
       | 'account_mapping.read'
       | 'account_mapping.update'
-      | 'financial_report.read';
+      | 'financial_report.read'
+      | 'tax_code.create'
+      | 'tax_code.read'
+      | 'tax_code.update';
     /**
      * @description Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
      * @enum {string}
@@ -808,6 +846,52 @@ export interface components {
       name: string;
       is_active: boolean;
       /** @description `version` dari Pusat Biaya yang sedang diubah */
+      version: number;
+    };
+    /** @description Kode Pajak (GLOSSARY: Tax Code). DPP Nilai Lain = nilai baris × `dpp_numerator` ÷ `dpp_denominator`; PPN = DPP × `ppn_rate`; keduanya dibulatkan half-up ke minor unit (ADR 0011). Rasio dan tarif tidak berubah setelah dibuat. */
+    TaxCode: {
+      /** Format: uuid */
+      id: string;
+      /** @description Kode unik (tanpa membedakan huruf besar/kecil), tidak dapat diubah setelah dibuat */
+      code: string;
+      name: string;
+      /** @description Pembilang rasio DPP Nilai Lain (misal 11 untuk 11/12) */
+      dpp_numerator: number;
+      /** @description Penyebut rasio DPP Nilai Lain (misal 12 untuk 11/12); sama dengan pembilang bila DPP = nilai baris */
+      dpp_denominator: number;
+      /** @description Tarif PPN sebagai pecahan desimal (misal "0.120000" untuk 12%) */
+      ppn_rate: components['schemas']['Decimal6'];
+      /** @description Tarif PPh 23 sebagai pecahan desimal (misal "0.020000" untuk 2%); dipakai saat pelunasan */
+      pph23_rate: components['schemas']['Decimal6'];
+      is_active: boolean;
+      /** @description Penanda optimistic locking; wajib dikirim kembali saat mengubah */
+      version: number;
+      /** Format: date-time */
+      updated_at: string;
+      updated_by: components['schemas']['UserRef'];
+    };
+    TaxCodePage: {
+      items: components['schemas']['TaxCode'][];
+      /** @description Jumlah seluruh Kode Pajak yang cocok dengan filter, di semua halaman */
+      total: number;
+    };
+    CreateTaxCodeRequest: {
+      code: string;
+      name: string;
+      /** @description Bilangan bulat ≥ 1 */
+      dpp_numerator: number;
+      /** @description Bilangan bulat ≥ pembilang */
+      dpp_denominator: number;
+      /** @description 0 ≤ tarif < 1, maksimal 6 desimal */
+      ppn_rate: components['schemas']['Decimal6'];
+      /** @description 0 ≤ tarif < 1, maksimal 6 desimal */
+      pph23_rate: components['schemas']['Decimal6'];
+    };
+    /** @description Kode, rasio DPP, dan tarif tidak dapat diubah; aturan pajak baru berarti Kode Pajak baru. Kode Pajak tidak pernah dihapus, hanya dinonaktifkan. */
+    UpdateTaxCodeRequest: {
+      name: string;
+      is_active: boolean;
+      /** @description `version` dari Kode Pajak yang sedang diubah */
       version: number;
     };
     /**
@@ -1877,6 +1961,97 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CostCenter'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  listTaxCodes: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya Kode Pajak aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim */
+        is_active?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman Kode Pajak beserta jumlah seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TaxCodePage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  createTaxCode: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateTaxCodeRequest'];
+      };
+    };
+    responses: {
+      /** @description Kode Pajak yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TaxCode'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  updateTaxCode: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        taxCodeId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateTaxCodeRequest'];
+      };
+    };
+    responses: {
+      /** @description Kode Pajak setelah diubah */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TaxCode'];
         };
       };
       400: components['responses']['InvalidRequest'];
