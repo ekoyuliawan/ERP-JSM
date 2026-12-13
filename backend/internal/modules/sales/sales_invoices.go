@@ -155,7 +155,7 @@ func (s *service) CreateSalesInvoice(ctx context.Context, by uuid.UUID, draft Sa
 func (s *service) UpdateSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, draft SalesInvoiceDraft, version int) (SalesInvoice, error) {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		locked, err := lockDraft(ctx, q, id)
+		locked, err := lockInvoice(ctx, q, id)
 		if err != nil {
 			return err
 		}
@@ -202,8 +202,8 @@ func (s *service) UpdateSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.
 	return s.SalesInvoice(ctx, id)
 }
 
-// lockDraft locks the invoice id FOR UPDATE; ErrSalesInvoiceNotFound if there is none.
-func lockDraft(ctx context.Context, q *store.Queries, id uuid.UUID) (store.LockSalesInvoiceRow, error) {
+// lockInvoice locks the invoice id FOR UPDATE; ErrSalesInvoiceNotFound if there is none.
+func lockInvoice(ctx context.Context, q *store.Queries, id uuid.UUID) (store.LockSalesInvoiceRow, error) {
 	locked, err := q.LockSalesInvoice(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return locked, ErrSalesInvoiceNotFound
@@ -534,7 +534,7 @@ func (s *service) DeleteSalesInvoice(ctx context.Context, id uuid.UUID, version 
 	}
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		locked, err := lockDraft(ctx, q, id)
+		locked, err := lockInvoice(ctx, q, id)
 		if err != nil {
 			return err
 		}
@@ -769,4 +769,21 @@ func (s *service) AllCustomers(ctx context.Context) ([]CustomerRef, error) {
 		refs = append(refs, CustomerRef(row))
 	}
 	return refs, nil
+}
+
+// billedCustomerOf is the Customer frozen on the invoice, or nil for a DRAFT.
+func billedCustomerOf(row store.GetSalesInvoiceRow) *BilledCustomer {
+	if row.BilledName == nil {
+		return nil
+	}
+	return &BilledCustomer{Name: *row.BilledName, NPWP: row.BilledNpwp, NITKU: row.BilledNitku, BillingAddress: textOf(row.BilledAddress)}
+}
+
+// userRefOf is the User id names among users, or nil when id is.
+func userRefOf(users map[uuid.UUID]core.UserRef, id *uuid.UUID) *core.UserRef {
+	if id == nil {
+		return nil
+	}
+	user := users[*id]
+	return &user
 }

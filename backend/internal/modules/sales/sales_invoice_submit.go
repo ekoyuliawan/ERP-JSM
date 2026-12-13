@@ -38,14 +38,23 @@ func (s *service) SubmitSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.
 		if err != nil {
 			return fmt.Errorf("lock customer: %w", err)
 		}
-		if err := q.CopyRevenueAccountsToInvoiceLines(ctx, id); err != nil {
-			return fmt.Errorf("copy revenue accounts: %w", err)
-		}
 		lines, err := q.ListSalesInvoiceLines(ctx, id)
 		if err != nil {
 			return fmt.Errorf("read sales invoice lines: %w", err)
 		}
-		violations, err := s.submitViolations(ctx, tx, header, customer.IsActive, lines)
+		// The Items are locked before their Revenue Accounts are copied, so none can change its
+		// sales settings between the copy and the submit.
+		inactive, err := s.inactiveLineReferences(ctx, tx, lines)
+		if err != nil {
+			return err
+		}
+		if err := q.CopyRevenueAccountsToInvoiceLines(ctx, id); err != nil {
+			return fmt.Errorf("copy revenue accounts: %w", err)
+		}
+		if lines, err = q.ListSalesInvoiceLines(ctx, id); err != nil {
+			return fmt.Errorf("read sales invoice lines: %w", err)
+		}
+		violations, err := s.submitViolations(ctx, tx, header, customer.IsActive, lines, inactive)
 		if err != nil {
 			return err
 		}
@@ -85,7 +94,7 @@ func (s *service) changeInvoice(ctx context.Context, id uuid.UUID, version int, 
 	}
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		locked, err := lockDraft(ctx, q, id)
+		locked, err := lockInvoice(ctx, q, id)
 		if err != nil {
 			return err
 		}
@@ -108,10 +117,10 @@ func changedOne(rows int64, err error, what string) error {
 }
 
 // submitViolations is everything that keeps the invoice from being submitted: what sales
-// checks itself, with no code unless it is a Posting Engine rule, then what the Posting Engine
-// finds in its journal, named by the invoice's own fields. Everything checked stays locked FOR
-// SHARE until tx ends.
-func (s *service) submitViolations(ctx context.Context, tx pgx.Tx, header store.GetSalesInvoiceRow, customerActive bool, lines []store.ListSalesInvoiceLinesRow) ([]finance.PostingViolation, error) {
+// checks itself (inactive among them, the lines' references no longer active), with no code
+// unless it is a Posting Engine rule, then what the Posting Engine finds in its journal, named
+// by the invoice's own fields. Everything checked stays locked FOR SHARE until tx ends.
+func (s *service) submitViolations(ctx context.Context, tx pgx.Tx, header store.GetSalesInvoiceRow, customerActive bool, lines []store.ListSalesInvoiceLinesRow, inactive []finance.PostingViolation) ([]finance.PostingViolation, error) {
 	var violations []finance.PostingViolation
 	if !customerActive {
 		violations = append(violations, finance.PostingViolation{Field: "customer_id", Message: "Pelanggan nonaktif"})
@@ -128,14 +137,10 @@ func (s *service) submitViolations(ctx context.Context, tx pgx.Tx, header store.
 		violations = append(violations, finance.PostingViolation{Field: "total", Message: "Total faktur harus lebih dari 0"})
 		incomplete = true
 	}
-	inactive, err := s.inactiveLineReferences(ctx, tx, lines)
-	if err != nil {
-		return nil, err
-	}
 	violations = append(violations, inactive...)
 	mapped, err := s.finance.LockMappedAccounts(ctx, tx, finance.AccountMappingARTrade, finance.AccountMappingPPNOut)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("lock receivables mappings: %w", err)
 	}
 	required := []finance.AccountMappingCode{finance.AccountMappingARTrade}
 	if totals.ppn.IsPositive() {
@@ -157,7 +162,7 @@ func (s *service) submitViolations(ctx context.Context, tx pgx.Tx, header store.
 	err = s.finance.CheckJournal(ctx, tx, finance.JournalSourceSalesInvoice, journal.JournalRequest)
 	var rejected *finance.PostingRejectedError
 	if err != nil && !errors.As(err, &rejected) {
-		return nil, err
+		return nil, fmt.Errorf("check invoice journal: %w", err)
 	}
 	if rejected != nil {
 		for _, v := range rejected.Violations {
@@ -165,8 +170,8 @@ func (s *service) submitViolations(ctx context.Context, tx pgx.Tx, header store.
 				continue
 			}
 			v.Field = journal.fieldOf(v.Field)
-			// A field sales already named, e.g. an inactive Cost Center, is said once.
-			if !slices.ContainsFunc(violations, func(seen finance.PostingViolation) bool { return seen.Field == v.Field }) {
+			// A rule sales already reported on the field, e.g. an inactive Cost Center, is said once.
+			if !slices.ContainsFunc(violations, func(seen finance.PostingViolation) bool { return seen.Field == v.Field && seen.Code == v.Code }) {
 				violations = append(violations, v)
 			}
 		}
@@ -295,7 +300,10 @@ func (j salesJournal) fieldOf(field string) string {
 	if strings.HasPrefix(prefix, "account_mappings.") {
 		return prefix
 	}
-	if part == "account_id" {
+	switch part {
+	case "":
+		return prefix
+	case "account_id":
 		part = "revenue_account_id"
 	}
 	return prefix + "." + part
@@ -318,21 +326,4 @@ func (c pendingInvoiceCounter) CountPending(ctx context.Context, tx pgx.Tx, from
 		return finance.PendingDocuments{}, fmt.Errorf("count sales invoices awaiting posting: %w", err)
 	}
 	return finance.PendingDocuments{DocumentType: finance.JournalSourceSalesInvoice, Count: n}, nil
-}
-
-// billedCustomerOf is the Customer frozen on the invoice, or nil for a DRAFT.
-func billedCustomerOf(row store.GetSalesInvoiceRow) *BilledCustomer {
-	if row.BilledName == nil {
-		return nil
-	}
-	return &BilledCustomer{Name: *row.BilledName, NPWP: row.BilledNpwp, NITKU: row.BilledNitku, BillingAddress: textOf(row.BilledAddress)}
-}
-
-// userRefOf is the User id names among users, or nil when id is.
-func userRefOf(users map[uuid.UUID]core.UserRef, id *uuid.UUID) *core.UserRef {
-	if id == nil {
-		return nil
-	}
-	user := users[*id]
-	return &user
 }

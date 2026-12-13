@@ -40,9 +40,14 @@ export function TransitionErrors({
         title={rejectedMessage}
         description={
           <ul style={{ margin: 0, paddingInlineStart: token.paddingLG }}>
-            {error.fields.map(({ field, message }) => {
+            {error.fields.map(({ field, message }, index) => {
               const line = lineOfField(field);
-              return <li key={field}>{line === undefined ? message : lineError(line, message)}</li>;
+              // One field may break more than one rule.
+              return (
+                <li key={`${String(index)}-${field}`}>
+                  {line === undefined ? message : lineError(line, message)}
+                </li>
+              );
             })}
           </ul>
         }
