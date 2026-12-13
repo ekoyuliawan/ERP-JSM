@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 )
 
@@ -55,6 +56,9 @@ func (s *Server) UpdateTaxCode(ctx context.Context, request gen.UpdateTaxCodeReq
 		return nil, errMissingBody
 	}
 	body := request.Body
+	if refused := refusedRuleFields(body); len(refused) > 0 {
+		return nil, &core.ValidationError{Fields: refused}
+	}
 	updated, err := s.finance.UpdateTaxCode(ctx, user.ID, request.TaxCodeId, finance.TaxCodeChange{
 		Name:     body.Name,
 		IsActive: body.IsActive,
@@ -80,4 +84,25 @@ func toTaxCode(c finance.TaxCode) gen.TaxCode {
 		UpdatedAt:      c.UpdatedAt,
 		UpdatedBy:      *toUserRef(c.UpdatedBy),
 	}
+}
+
+// refusedRuleFields names each tax rule field an update sent: a Tax Code's rule never
+// changes, so a new rule is a new Tax Code (ADR 0011).
+func refusedRuleFields(body *gen.UpdateTaxCodeRequest) []core.FieldError {
+	const message = "tidak dapat diubah; buat Kode Pajak baru untuk aturan pajak baru"
+	var fields []core.FieldError
+	for _, f := range []struct {
+		name string
+		sent bool
+	}{
+		{"dpp_denominator", body.DppDenominator != nil},
+		{"dpp_numerator", body.DppNumerator != nil},
+		{"pph23_rate", body.Pph23Rate != nil},
+		{"ppn_rate", body.PpnRate != nil},
+	} {
+		if f.sent {
+			fields = append(fields, core.FieldError{Field: f.name, Message: message})
+		}
+	}
+	return fields
 }

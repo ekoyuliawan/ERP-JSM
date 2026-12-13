@@ -1990,6 +1990,18 @@ components:
         version:
           description: "`version` dari Kode Pajak yang sedang diubah"
           type: integer
+        dpp_numerator:
+          description: Tidak dapat diubah; bila dikirim ditolak 422 pada field ini
+          type: integer
+        dpp_denominator:
+          description: Tidak dapat diubah; bila dikirim ditolak 422 pada field ini
+          type: integer
+        ppn_rate:
+          description: Tidak dapat diubah; bila dikirim ditolak 422 pada field ini
+          type: string
+        pph23_rate:
+          description: Tidak dapat diubah; bila dikirim ditolak 422 pada field ini
+          type: string
     Customer:
       description: >
         Pelanggan (GLOSSARY: Customer). Tidak pernah dihapus, hanya dinonaktifkan; kodenya tidak

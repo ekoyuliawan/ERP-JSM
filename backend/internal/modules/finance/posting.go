@@ -32,10 +32,15 @@ const (
 	PostingFiscalPeriodClosed PostingCode = "FISCAL_PERIOD_CLOSED"
 	// PostingCurrencyNotSupported: anything but the Base Currency at rate 1 (Slice 1).
 	PostingCurrencyNotSupported PostingCode = "CURRENCY_NOT_SUPPORTED"
-	// PostingControlAccount: a Manual Journal line on the Account mapped to AR_TRADE, which
-	// only receivables documents may post to (ADR 0013).
+	// PostingControlAccount: a line on the Account mapped to AR_TRADE from a source other than
+	// a receivables document (ADR 0013).
 	PostingControlAccount PostingCode = "CONTROL_ACCOUNT"
 )
+
+// receivablesSources are the documents allowed to post to the Account mapped to AR_TRADE, so
+// that its balance is always the receivables recorded per Customer (ADR 0013). Customer
+// Payment and Saldo Awal Piutang join them when they are built.
+var receivablesSources = []JournalSourceType{JournalSourceSalesInvoice}
 
 // PostingViolation is one rule a journal breaks. Field names the offending part the way
 // the Manual Journal API does: "journal_date", "lines" (all lines), or "lines.<i>.<field>"
@@ -196,7 +201,7 @@ func (s *service) checkLines(ctx context.Context, tx pgx.Tx, sourceType JournalS
 		if message := problem(account, found); message != "" {
 			violations = append(violations, PostingViolation{Code: PostingAccountNotPostable, Field: at("account_id"), Message: message})
 		}
-		if sourceType == JournalSourceManualJournal && slices.Contains(control, l.AccountID) {
+		if !slices.Contains(receivablesSources, sourceType) && slices.Contains(control, l.AccountID) {
 			violations = append(violations, PostingViolation{
 				Code: PostingControlAccount, Field: at("account_id"),
 				Message: fmt.Sprintf("Akun %s adalah akun kontrol Piutang Usaha; hanya dokumen piutang seperti Faktur Penjualan yang dapat mempostingnya", account.Code),
