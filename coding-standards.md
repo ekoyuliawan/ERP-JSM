@@ -7,7 +7,7 @@
 - **Latest API Verification:** Sebelum menggunakan API `Vite 8`, `Ant Design v6`, atau `Zod v4`, wajib verifikasi dokumentasi terbaru via MCP `context7`.
 
 ## 2. Go Backend (`Go 1.27` + `SQLC` + `pgx/v5`)
-- **Zero Float for Money, Tax, Rate & Qty:** DILARANG KERAS menggunakan `float32` atau `float64` untuk uang, kurs, pajak, atau kuantitas stok. Wajib gunakan `shopspring/decimal` di Go, `NUMERIC(20,4)` untuk nominal uang/kuantitas, dan `NUMERIC(20,6)` untuk `exchange_rate` / rasio pajak di PostgreSQL.
+- **Zero Float for Money, Tax, Rate & Qty:** DILARANG KERAS menggunakan `float32` atau `float64` untuk uang, kurs, pajak, atau kuantitas stok. Wajib gunakan `shopspring/decimal` di Go, `NUMERIC(20,4)` untuk nominal uang/kuantitas, dan `NUMERIC(20,6)` untuk `exchange_rate` / tarif pajak di PostgreSQL. Rasio DPP Nilai Lain disimpan sebagai pecahan bilangan bulat (ADR 0011).
 - **Float Ban Enforcement (`forbidigo`):** `float32`, `float64`, dan `strconv.ParseFloat` dilarang di seluruh `backend/internal/**`. Pengecualian hanya lewat `//nolint:forbidigo // <alasan>`; `nolintlint` menolak `nolint` tanpa alasan.
 - **Strict Module Isolation (`depguard`):** Package di dalam `internal/modules/<module_A>` hanya boleh mengimpor root package (interface `Service`) `internal/modules/<module_B>`, DILARANG mengimpor sub-package-nya (`store`, `httpapi`, dll.). Modul juga DILARANG mengimpor `internal/platform/httpserver`. Operasi lintas modul wajib memanggil Go interface modul tujuan dengan meneruskan `pgx.Tx` yang sama.
 
