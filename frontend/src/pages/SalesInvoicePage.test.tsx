@@ -163,4 +163,25 @@ describe('Detail Faktur Penjualan', () => {
     expect(screen.queryByRole('link', { name: text.edit })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: text.delete })).not.toBeInTheDocument();
   });
+
+  it('memberi tahu bila Faktur Penjualan tidak ditemukan dan menautkan kembali ke daftar', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(404).json({
+          type: 'about:blank',
+          title: 'Not Found',
+          status: 404,
+          code: 'NOT_FOUND',
+        }),
+      ),
+    );
+    renderApp(`/sales/invoices/${invoiceId}`);
+
+    expect(await screen.findByText(text.notFound)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: text.backToList })).toHaveAttribute(
+      'href',
+      '/sales/invoices',
+    );
+  });
 });

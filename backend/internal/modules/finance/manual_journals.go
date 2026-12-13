@@ -442,7 +442,7 @@ func amountError(amount decimal.Decimal, currency Currency) string {
 		return "harus lebih dari 0"
 	case !amount.Equal(amount.Truncate(int32(currency.MinorUnit))): //nolint:gosec // ISO 4217 minor units are 0-4.
 		return fmt.Sprintf("paling banyak %d desimal untuk %s", currency.MinorUnit, currency.Code)
-	case amount.GreaterThanOrEqual(core.AmountLimit):
+	case core.IsAmountTooLarge(amount):
 		return "terlalu besar"
 	}
 	return ""

@@ -849,5 +849,9 @@ describe('Detail Jurnal Umum', () => {
     renderApp(`/finance/manual-journals/${journalId}`);
 
     expect(await screen.findByText(text.notFound)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: text.backToList })).toHaveAttribute(
+      'href',
+      '/finance/manual-journals',
+    );
   });
 });

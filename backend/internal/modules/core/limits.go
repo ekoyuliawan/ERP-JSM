@@ -10,18 +10,22 @@ import (
 // The limits every module's documents keep on their texts and lines, so a Sales Invoice
 // holds what a Manual Journal holds.
 const (
-	// MaxDocumentLines is the most lines one document may have.
 	MaxDocumentLines = 500
-	// MaxLongText bounds a description, memo or note.
-	MaxLongText = 500
-	// MaxShortText bounds a reference, e.g. one quoted from another party's document.
+	// MaxLongText bounds descriptions, memos and notes; MaxShortText bounds references
+	// quoted from another party's document, e.g. a Customer's PO number.
+	MaxLongText  = 500
 	MaxShortText = 100
 )
 
-// AmountLimit is the first amount a NUMERIC(20,4) column cannot hold.
-var AmountLimit = decimal.New(1, 16)
+// amountLimit is the first amount a NUMERIC(20,4) column cannot hold.
+var amountLimit = decimal.New(1, 16)
 
-// AppendTooLong adds a FieldError for field when value has more than maxLength characters.
+// IsAmountTooLarge reports whether amount no longer fits the NUMERIC(20,4) columns every
+// module stores amounts in.
+func IsAmountTooLarge(amount decimal.Decimal) bool {
+	return amount.GreaterThanOrEqual(amountLimit)
+}
+
 func AppendTooLong(fields []FieldError, field, value string, maxLength int) []FieldError {
 	if utf8.RuneCountInString(value) > maxLength {
 		return append(fields, FieldError{Field: field, Message: fmt.Sprintf("paling banyak %d karakter", maxLength)})

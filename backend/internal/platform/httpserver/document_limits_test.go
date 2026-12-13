@@ -96,5 +96,9 @@ func TestADraftInvoiceSaysWhichLimitItBroke(t *testing.T) {
 	if got := postSalesInvoice(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09", lines...)).fieldMessage(t, "lines"); got != "paling banyak 500 baris" {
 		t.Errorf("501 lines: lines = %q, want %q", got, "paling banyak 500 baris")
 	}
-	createSalesInvoice(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09", invoiceLine(w.jasa, "1", "9999999999999999.99", nil)))
+	fits := invoiceLine(w.jasa, "1", "9999999999999999.99", nil)
+	fits["description"] = strings.Repeat("é", 500)
+	atLimits := w.invoiceBody("2026-03-10", "2026-04-09", fits)
+	atLimits["customer_reference"], atLimits["notes"] = strings.Repeat("R", 100), strings.Repeat("N", 500)
+	createSalesInvoice(t, srv.URL, admin, atLimits)
 }

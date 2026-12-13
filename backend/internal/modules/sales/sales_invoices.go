@@ -213,7 +213,7 @@ func lockDraft(ctx context.Context, q *store.Queries, id uuid.UUID) (store.LockS
 func (s *service) invoiceCurrency(ctx context.Context, tx pgx.Tx) (finance.Currency, error) {
 	code, err := s.core.BaseCurrencyCode(ctx, tx)
 	if err != nil {
-		return finance.Currency{}, fmt.Errorf("read base currency: %w", err)
+		return finance.Currency{}, err
 	}
 	return finance.CurrencyOf(code)
 }
@@ -273,7 +273,7 @@ func (s *service) priceDraft(ctx context.Context, q *store.Queries, draft *Sales
 		switch {
 		case l.UnitPrice.IsNegative():
 			fields = append(fields, core.FieldError{Field: at("unit_price"), Message: "tidak boleh negatif"})
-		case amount.GreaterThanOrEqual(core.AmountLimit):
+		case core.IsAmountTooLarge(amount):
 			fields = append(fields, core.FieldError{Field: at("unit_price"), Message: "Jumlah baris (kuantitas × harga satuan) terlalu besar"})
 		}
 		var tax finance.LineTax
@@ -564,13 +564,13 @@ func (s *service) SalesInvoiceFormOptions(ctx context.Context) (SalesInvoiceForm
 	// A short read-only tx of its own, so the currency is read the one way a saved invoice
 	// reads it, without holding a connection while the other options are read.
 	var currency finance.Currency
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		var err error
 		currency, err = s.invoiceCurrency(ctx, tx)
 		return err
 	})
 	if err != nil {
-		return SalesInvoiceFormOptions{}, err
+		return SalesInvoiceFormOptions{}, fmt.Errorf("invoice currency: %w", err)
 	}
 	customers, err := s.q.ListActiveCustomerRefs(ctx)
 	if err != nil {
