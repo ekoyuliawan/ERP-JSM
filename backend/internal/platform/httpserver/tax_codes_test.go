@@ -225,3 +225,17 @@ func TestUpdatingATaxCodeRejectsEveryRuleFieldSent(t *testing.T) {
 		t.Errorf("after the rejected update = %+v, want it unchanged", page.Items[0])
 	}
 }
+
+func TestAnUpdateWithRuleFieldsReportsEveryOtherMistakeToo(t *testing.T) {
+	srv := newServer(t, provisionedInstance(t))
+	admin := login(t, srv.URL)
+	ppn := createTaxCode(t, srv.URL, admin, ppn12("PPN12"))
+
+	res := updateTaxCode(t, srv.URL, admin, ppn.ID, map[string]any{
+		"name": " ", "is_active": true, "version": 0, "ppn_rate": "0.11",
+	})
+	want := []string{"name", "ppn_rate", "version"}
+	if got := res.invalidFields(t); !slices.Equal(got, want) {
+		t.Errorf("invalid fields = %v, want %v; body %s", got, want, res.body)
+	}
+}

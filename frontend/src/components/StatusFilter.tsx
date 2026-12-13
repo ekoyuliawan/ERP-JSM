@@ -8,7 +8,7 @@ const text = messages.statusFilter;
 
 interface StatusFilterProps {
   value: RecordStatus;
-  /** Called with the status chosen; a different filter has different pages. */
+  /** Called with the status the User chose. */
   onChange: (status: RecordStatus) => void;
 }
 

@@ -12,6 +12,7 @@ import (
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
 const (
@@ -25,10 +26,10 @@ var (
 )
 
 func (s *service) Customers(ctx context.Context, filter CustomerFilter, page core.Page) (CustomerPage, error) {
-	search := core.SearchPattern(filter.Search)
+	search := db.SearchPattern(filter.Search)
 	var rows []store.GetCustomerRow
 	var total int64
-	err := core.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		listed, err := q.ListCustomers(ctx, store.ListCustomersParams{
 			IsActive:   filter.IsActive,
@@ -81,7 +82,7 @@ func (s *service) CreateCustomer(ctx context.Context, by uuid.UUID, in NewCustom
 			Now:             now,
 			By:              by,
 		})
-		if core.IsUniqueViolation(err, customerCodeKey) {
+		if db.IsUniqueViolation(err, customerCodeKey) {
 			return &core.ValidationError{Fields: []core.FieldError{{Field: "code", Message: "sudah dipakai Pelanggan lain"}}}
 		}
 		if err != nil {
@@ -101,7 +102,7 @@ func (s *service) CreateCustomer(ctx context.Context, by uuid.UUID, in NewCustom
 
 func (s *service) UpdateCustomer(ctx context.Context, by uuid.UUID, id uuid.UUID, change CustomerChange) (Customer, error) {
 	fields, violations := cleanCustomerFields(change.CustomerFields)
-	violations = append(violations, core.MissingVersion(change.Version)...)
+	violations = append(violations, core.VersionViolations(change.Version)...)
 	if len(violations) > 0 {
 		return Customer{}, &core.ValidationError{Fields: violations}
 	}

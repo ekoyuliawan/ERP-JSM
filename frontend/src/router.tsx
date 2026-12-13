@@ -12,8 +12,8 @@ import { accountSearchDefaults, accountSearchSchema } from './lib/accountSearch'
 import {
   statusSearchDefaults,
   statusSearchSchema,
-  textSearchDefaults,
-  textSearchSchema,
+  statusAndTextSearchDefaults,
+  statusAndTextSearchSchema,
 } from './lib/recordSearch';
 import { fiscalYearSearchDefaults, fiscalYearSearchSchema } from './lib/fiscalYearSearch';
 import { manualJournalSearchDefaults, manualJournalSearchSchema } from './lib/manualJournalSearch';
@@ -109,16 +109,16 @@ const costCentersRoute = createRoute({
 const customersRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/customers',
-  validateSearch: textSearchSchema,
-  search: { middlewares: [stripSearchParams(textSearchDefaults)] },
+  validateSearch: statusAndTextSearchSchema,
+  search: { middlewares: [stripSearchParams(statusAndTextSearchDefaults)] },
   component: CustomersPage,
 });
 
 const itemsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/items',
-  validateSearch: textSearchSchema,
-  search: { middlewares: [stripSearchParams(textSearchDefaults)] },
+  validateSearch: statusAndTextSearchSchema,
+  search: { middlewares: [stripSearchParams(statusAndTextSearchDefaults)] },
   component: ItemsPage,
 });
 

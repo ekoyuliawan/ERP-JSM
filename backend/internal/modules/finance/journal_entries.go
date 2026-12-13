@@ -14,6 +14,7 @@ import (
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
 func (s *service) PostJournal(ctx context.Context, tx pgx.Tx, req PostJournalRequest) (uuid.UUID, error) {
@@ -136,7 +137,7 @@ func requestErrors(req PostJournalRequest) []core.FieldError {
 func (s *service) JournalEntry(ctx context.Context, id uuid.UUID) (JournalEntry, error) {
 	var record journalEntryRecord
 	// One snapshot, so the header and its lines are read together.
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		var err error
 		record, err = readJournalEntry(ctx, s.q.WithTx(tx), id)
 		return err

@@ -14,6 +14,7 @@ import (
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
 const (
@@ -93,12 +94,16 @@ type TaxCodeChange struct {
 	Name     string
 	IsActive bool
 	Version  int
+	// RuleFieldsSent names each rule field (dpp_numerator, dpp_denominator, ppn_rate,
+	// pph23_rate) the caller sent. Each is refused: a Tax Code's rule never changes, so a new
+	// rule is a new Tax Code (GLOSSARY: Tax Code).
+	RuleFieldsSent []string
 }
 
 func (s *service) TaxCodes(ctx context.Context, filter TaxCodeFilter, page core.Page) (TaxCodePage, error) {
 	var rows []store.GetTaxCodeRow
 	var total int64
-	err := core.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		listed, err := q.ListTaxCodes(ctx, store.ListTaxCodesParams{
 			IsActive:   filter.IsActive,
@@ -146,7 +151,7 @@ func (s *service) CreateTaxCode(ctx context.Context, by uuid.UUID, in NewTaxCode
 			Now:            now,
 			By:             by,
 		})
-		if core.IsUniqueViolation(err, taxCodeCodeKey) {
+		if db.IsUniqueViolation(err, taxCodeCodeKey) {
 			return &core.ValidationError{Fields: []core.FieldError{{Field: "code", Message: "sudah dipakai Kode Pajak lain"}}}
 		}
 		if err != nil {
@@ -170,7 +175,10 @@ func (s *service) UpdateTaxCode(ctx context.Context, by uuid.UUID, id uuid.UUID,
 	if change.Name == "" {
 		fields = append(fields, core.FieldError{Field: "name", Message: "wajib diisi"})
 	}
-	fields = append(fields, core.MissingVersion(change.Version)...)
+	fields = append(fields, core.VersionViolations(change.Version)...)
+	for _, field := range change.RuleFieldsSent {
+		fields = append(fields, core.FieldError{Field: field, Message: "tidak dapat diubah; buat Kode Pajak baru untuk aturan pajak baru"})
+	}
 	if len(fields) > 0 {
 		return TaxCode{}, &core.ValidationError{Fields: fields}
 	}

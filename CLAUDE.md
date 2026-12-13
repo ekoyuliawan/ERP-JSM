@@ -13,7 +13,7 @@ Aplikasi ERP B2B Single-Tenant Config-Driven dengan modul `core`, `finance`, `pr
 ## Agent skills
 
 ### Workflow (wajib)
-Setiap fitur, tiket, atau bug berjalan lewat skill: `/grill-with-docs` → `/to-spec` → `/to-tickets` → per tiket `/implement` (seam disepakati user, `/tdd` red→green) → `/code-review` → `/pr`. Baca `docs/agents/workflow.md` sebelum mulai mengerjakan tiket apa pun.
+Sebelum mengerjakan fitur, tiket, atau bug apa pun: baca `docs/agents/workflow.md`.
 
 ### Issue tracker
 Issues are tracked in GitHub Issues on `ekoyuliawan/ERP-JSM`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.

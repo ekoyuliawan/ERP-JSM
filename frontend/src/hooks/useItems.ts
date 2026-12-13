@@ -9,11 +9,11 @@ import {
   type UpdateItemRequest,
 } from '../lib/api/client';
 import { failureOf } from '../lib/api/errors';
-import { type TextSearch, recordListQuery } from '../lib/recordSearch';
+import { type StatusAndTextSearch, recordListQuery } from '../lib/recordSearch';
 
 const itemsQueryKey = ['items'] as const;
 
-async function fetchItems(search: TextSearch): Promise<ItemPage> {
+async function fetchItems(search: StatusAndTextSearch): Promise<ItemPage> {
   const { data, error, response } = await api.GET('/api/v1/items', {
     params: { query: recordListQuery(search) },
   });
@@ -24,7 +24,7 @@ async function fetchItems(search: TextSearch): Promise<ItemPage> {
 }
 
 // The previous page stays on screen while the next one loads, so the table does not flash.
-export function useItems(search: TextSearch) {
+export function useItems(search: StatusAndTextSearch) {
   return useQuery({
     queryKey: [...itemsQueryKey, search],
     queryFn: () => fetchItems(search),

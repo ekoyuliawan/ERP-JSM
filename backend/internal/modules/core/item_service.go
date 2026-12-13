@@ -10,12 +10,13 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
 func (s *service) Items(ctx context.Context, filter ItemFilter, page Page) (ItemPage, error) {
-	search := SearchPattern(filter.Search)
+	search := db.SearchPattern(filter.Search)
 	var result ItemPage
-	err := ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		rows, err := q.ListItems(ctx, store.ListItemsParams{
 			IsActive:   filter.IsActive,
@@ -82,7 +83,7 @@ func (s *service) CreateItem(ctx context.Context, tx pgx.Tx, by uuid.UUID, in Ne
 
 func (s *service) UpdateItem(ctx context.Context, tx pgx.Tx, by uuid.UUID, id uuid.UUID, change ItemChange) error {
 	change.Name, change.Unit = strings.TrimSpace(change.Name), strings.TrimSpace(change.Unit)
-	if fields := append(itemFieldErrors(change.Name, change.Unit), MissingVersion(change.Version)...); len(fields) > 0 {
+	if fields := append(itemFieldErrors(change.Name, change.Unit), VersionViolations(change.Version)...); len(fields) > 0 {
 		return &ValidationError{Fields: fields}
 	}
 	q := s.q.WithTx(tx)

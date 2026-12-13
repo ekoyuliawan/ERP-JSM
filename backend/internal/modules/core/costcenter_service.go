@@ -10,13 +10,14 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
 const costCenterCodeKey = "core_cost_centers_code_key"
 
 func (s *service) CostCenters(ctx context.Context, filter CostCenterFilter, page Page) (CostCenterPage, error) {
 	var result CostCenterPage
-	err := ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		rows, err := q.ListCostCenters(ctx, store.ListCostCentersParams{
 			IsActive:   filter.IsActive,
@@ -60,7 +61,7 @@ func (s *service) CreateCostCenter(ctx context.Context, by uuid.UUID, in NewCost
 		q := s.q.WithTx(tx)
 		now := s.now()
 		id, err := q.InsertCostCenter(ctx, store.InsertCostCenterParams{Code: in.Code, Name: in.Name, Now: now, By: by})
-		if IsUniqueViolation(err, costCenterCodeKey) {
+		if db.IsUniqueViolation(err, costCenterCodeKey) {
 			return &ValidationError{Fields: []FieldError{{Field: "code", Message: "sudah dipakai Pusat Biaya lain"}}}
 		}
 		if err != nil {
@@ -85,7 +86,7 @@ func (s *service) UpdateCostCenter(ctx context.Context, by uuid.UUID, id uuid.UU
 	if change.Name == "" {
 		fields = append(fields, FieldError{Field: "name", Message: "wajib diisi"})
 	}
-	fields = append(fields, MissingVersion(change.Version)...)
+	fields = append(fields, VersionViolations(change.Version)...)
 	if len(fields) > 0 {
 		return CostCenter{}, &ValidationError{Fields: fields}
 	}

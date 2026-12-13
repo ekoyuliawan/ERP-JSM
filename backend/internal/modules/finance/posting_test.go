@@ -578,8 +578,15 @@ func TestCheckingAJournalWritesNothingAndHoldsItsFiscalPeriodUntilTheCallerEnds(
 		t.Fatalf("begin: %v", err)
 	}
 	t.Cleanup(func() { _ = tx.Rollback(ctx) })
+	// The check writes nothing: the rows inserted, updated or deleted on the caller's
+	// connection do not move across it. Read inside the transaction, as a rollback undoes
+	// any write.
+	before := rowsWritten(ctx, t, tx)
 	if err := b.finance.CheckJournal(ctx, tx, finance.JournalSourceManualJournal, req); err != nil {
 		t.Fatalf("check a valid journal: %v", err)
+	}
+	if written := rowsWritten(ctx, t, tx) - before; written != 0 {
+		t.Errorf("checking a journal wrote %d rows, want none", written)
 	}
 
 	// While the caller's transaction is open, January cannot be closed under the journal
@@ -598,14 +605,17 @@ func TestCheckingAJournalWritesNothingAndHoldsItsFiscalPeriodUntilTheCallerEnds(
 	if _, err := b.finance.CloseFiscalPeriod(ctx, b.by, january.ID, int(january.Version)); err != nil {
 		t.Errorf("close January once the check is over: %v", err)
 	}
-	// The check wrote no Journal Entry: the ledger of January is empty.
-	balance, err := b.finance.TrialBalance(ctx, finance.ReportRange{
-		From: time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC), To: req.Date,
-	})
-	if err != nil {
-		t.Fatalf("trial balance: %v", err)
+}
+
+// rowsWritten counts the rows inserted, updated or deleted on tx's connection that its
+// statistics have not yet flushed; within one transaction it only grows by that
+// transaction's writes.
+func rowsWritten(ctx context.Context, t *testing.T, tx pgx.Tx) int64 {
+	t.Helper()
+	var n int64
+	if err := tx.QueryRow(ctx, `SELECT coalesce(sum(n_tup_ins + n_tup_upd + n_tup_del), 0)::bigint
+		FROM pg_stat_xact_user_tables`).Scan(&n); err != nil {
+		t.Fatalf("count rows written: %v", err)
 	}
-	if len(balance.Rows) != 0 {
-		t.Errorf("January trial balance has %d rows after a check, want none", len(balance.Rows))
-	}
+	return n
 }
