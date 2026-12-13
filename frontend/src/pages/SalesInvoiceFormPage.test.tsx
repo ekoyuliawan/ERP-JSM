@@ -340,6 +340,16 @@ describe('Form Faktur Penjualan', () => {
     expect(await screen.findByText(text.notDraft)).toBeInTheDocument();
   });
 
+  it('menautkan kembali ke daftar Faktur Penjualan bila form tidak dapat dibuka', async () => {
+    server.use(signedInAs(admin), serveOptions, serveInvoice(invoice({ status: 'SUBMITTED' })));
+    renderApp(`/sales/invoices/${invoiceId}/edit`);
+
+    expect(await screen.findByRole('link', { name: text.backToList })).toHaveAttribute(
+      'href',
+      '/sales/invoices',
+    );
+  });
+
   it('menampilkan 403 bagi User tanpa sales_invoice.create', async () => {
     server.use(signedInAs(salesInvoiceReader));
     renderApp('/sales/invoices/new');

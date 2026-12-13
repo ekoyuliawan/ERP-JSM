@@ -49,3 +49,9 @@ export function formatPrintedAt(moment: Date): string {
   const day = `${String(moment.getFullYear())}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}`;
   return `${formatLongDate(day)} ${pad(moment.getHours())}:${pad(moment.getMinutes())}`;
 }
+
+/** Today in the User's own calendar, as the API writes dates. */
+export function today(now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}

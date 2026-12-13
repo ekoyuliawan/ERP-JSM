@@ -15,7 +15,7 @@ import {
 import { ButtonLink } from '../components/ButtonLink';
 import { Forbidden } from '../components/Forbidden';
 import { RequirePermission } from '../components/RequirePermission';
-import { SalesInvoiceStatusTag } from '../components/SalesInvoiceStatusTag';
+import { DocumentStatusTag } from '../components/DocumentStatusTag';
 import { useMe } from '../hooks/useAuth';
 import { useSalesInvoiceFilterOptions, useSalesInvoices } from '../hooks/useSalesInvoices';
 import type { SalesInvoiceSummary } from '../lib/api/client';
@@ -85,7 +85,7 @@ const columns: TableColumnsType<SalesInvoiceSummary> = [
   {
     title: text.statusLabel,
     key: 'status',
-    render: (_, invoice) => <SalesInvoiceStatusTag status={invoice.status} />,
+    render: (_, invoice) => <DocumentStatusTag status={invoice.status} labels={text.status} />,
   },
   {
     title: text.totalLabel,

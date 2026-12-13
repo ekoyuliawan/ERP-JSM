@@ -14,7 +14,7 @@ import {
 
 import { ButtonLink } from '../components/ButtonLink';
 import { Forbidden } from '../components/Forbidden';
-import { ManualJournalStatusTag } from '../components/ManualJournalStatusTag';
+import { DocumentStatusTag } from '../components/DocumentStatusTag';
 import { RequirePermission } from '../components/RequirePermission';
 import { useMe } from '../hooks/useAuth';
 import { useManualJournals } from '../hooks/useManualJournals';
@@ -66,7 +66,7 @@ const columns: TableColumnsType<ManualJournalSummary> = [
   {
     title: text.statusLabel,
     key: 'status',
-    render: (_, journal) => <ManualJournalStatusTag status={journal.status} />,
+    render: (_, journal) => <DocumentStatusTag status={journal.status} labels={text.status} />,
   },
   {
     title: text.totalDebitLabel,

@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -122,8 +121,7 @@ func (s *service) CreateSalesInvoice(ctx context.Context, by uuid.UUID, draft Sa
 		if err != nil {
 			return fmt.Errorf("next draft code: %w", err)
 		}
-		totals := totalsOf(lines)
-		id, err = q.InsertSalesInvoice(ctx, store.InsertSalesInvoiceParams{
+		params := store.InsertSalesInvoiceParams{
 			DraftCode:         fmt.Sprintf("DRAFT-%04d", n),
 			CustomerID:        draft.CustomerID,
 			InvoiceDate:       draft.InvoiceDate,
@@ -133,13 +131,11 @@ func (s *service) CreateSalesInvoice(ctx context.Context, by uuid.UUID, draft Sa
 			CurrencyCode:      currency.Code,
 			// Slice 3 invoices only in the Base Currency, whose rate to itself is 1 (ADR 0003).
 			ExchangeRate: "1",
-			Subtotal:     totals.subtotal.String(),
-			TotalDpp:     totals.dpp.String(),
-			TotalPpn:     totals.ppn.String(),
-			Total:        totals.total().String(),
 			Now:          s.now(),
 			By:           by,
-		})
+		}
+		params.Subtotal, params.TotalDpp, params.TotalPpn, params.Total = totalsOf(lines).columns()
+		id, err = q.InsertSalesInvoice(ctx, params)
 		if err != nil {
 			return fmt.Errorf("insert sales invoice: %w", err)
 		}
@@ -171,8 +167,7 @@ func (s *service) UpdateSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.
 		if !core.IsCurrentVersion(version, locked.Version) || SalesInvoiceStatus(locked.Status) != SalesInvoiceStatusDraft {
 			return ErrVersionConflict
 		}
-		totals := totalsOf(lines)
-		rows, err := q.UpdateSalesInvoice(ctx, store.UpdateSalesInvoiceParams{
+		params := store.UpdateSalesInvoiceParams{
 			ID:                id,
 			Version:           locked.Version,
 			CustomerID:        draft.CustomerID,
@@ -180,13 +175,11 @@ func (s *service) UpdateSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.
 			DueDate:           draft.DueDate,
 			CustomerReference: optional(draft.CustomerReference),
 			Notes:             optional(draft.Notes),
-			Subtotal:          totals.subtotal.String(),
-			TotalDpp:          totals.dpp.String(),
-			TotalPpn:          totals.ppn.String(),
-			Total:             totals.total().String(),
 			Now:               s.now(),
 			By:                by,
-		})
+		}
+		params.Subtotal, params.TotalDpp, params.TotalPpn, params.Total = totalsOf(lines).columns()
+		rows, err := q.UpdateSalesInvoice(ctx, params)
 		if err != nil {
 			return fmt.Errorf("update sales invoice: %w", err)
 		}
@@ -235,19 +228,16 @@ func insertInvoiceLines(ctx context.Context, q *store.Queries, id uuid.UUID, lin
 	return nil
 }
 
-// amountLimit is the first amount NUMERIC(20,4) cannot hold.
-var amountLimit = decimal.New(1, 16)
-
 // priceDraft trims draft, rejects what no draft may hold with every problem at once, and works
 // out each line as it is stored: its unit and Revenue Account copied from the Item, and its
 // amount, DPP and PPN rounded to currency's minor unit. Whether the Customer, Items, Tax Codes
 // and Cost Centers are still active waits for submit.
 func (s *service) priceDraft(ctx context.Context, q *store.Queries, draft *SalesInvoiceDraft, currency finance.Currency, fields []core.FieldError) ([]store.InsertSalesInvoiceLineParams, error) {
 	draft.CustomerReference, draft.Notes = strings.TrimSpace(draft.CustomerReference), strings.TrimSpace(draft.Notes)
-	fields = appendTooLong(fields, "customer_reference", draft.CustomerReference, maxCustomerReferenceLength)
-	fields = appendTooLong(fields, "notes", draft.Notes, maxNotesLength)
-	if len(draft.Lines) > maxInvoiceLines {
-		fields = append(fields, core.FieldError{Field: "lines", Message: fmt.Sprintf("paling banyak %d baris", maxInvoiceLines)})
+	fields = core.AppendTooLong(fields, "customer_reference", draft.CustomerReference, core.MaxShortText)
+	fields = core.AppendTooLong(fields, "notes", draft.Notes, core.MaxLongText)
+	if len(draft.Lines) > core.MaxDocumentLines {
+		fields = append(fields, core.FieldError{Field: "lines", Message: fmt.Sprintf("paling banyak %d baris", core.MaxDocumentLines)})
 	}
 	header, err := headerViolations(ctx, q, *draft)
 	fields = append(fields, header...)
@@ -274,7 +264,7 @@ func (s *service) priceDraft(ctx context.Context, q *store.Queries, draft *Sales
 		if l.Description == "" {
 			fields = append(fields, core.FieldError{Field: at("description"), Message: "wajib diisi"})
 		} else {
-			fields = appendTooLong(fields, at("description"), l.Description, maxLineDescriptionLength)
+			fields = core.AppendTooLong(fields, at("description"), l.Description, core.MaxLongText)
 		}
 		if !l.Quantity.IsPositive() {
 			fields = append(fields, core.FieldError{Field: at("quantity"), Message: "harus lebih dari 0"})
@@ -283,7 +273,7 @@ func (s *service) priceDraft(ctx context.Context, q *store.Queries, draft *Sales
 		switch {
 		case l.UnitPrice.IsNegative():
 			fields = append(fields, core.FieldError{Field: at("unit_price"), Message: "tidak boleh negatif"})
-		case amount.GreaterThanOrEqual(amountLimit):
+		case amount.GreaterThanOrEqual(core.AmountLimit):
 			fields = append(fields, core.FieldError{Field: at("unit_price"), Message: "Jumlah baris (kuantitas × harga satuan) terlalu besar"})
 		}
 		var tax finance.LineTax
@@ -388,7 +378,10 @@ type invoiceTotals struct {
 	subtotal, dpp, ppn decimal.Decimal
 }
 
-func (t invoiceTotals) total() decimal.Decimal { return t.subtotal.Add(t.ppn) }
+// columns is the Subtotal, total DPP, total PPN and Total as the invoice's row stores them.
+func (t invoiceTotals) columns() (subtotal, dpp, ppn, total string) {
+	return t.subtotal.String(), t.dpp.String(), t.ppn.String(), t.subtotal.Add(t.ppn).String()
+}
 
 func totalsOf(lines []store.InsertSalesInvoiceLineParams) invoiceTotals {
 	var t invoiceTotals
@@ -568,11 +561,14 @@ type SalesInvoiceFormOptions struct {
 }
 
 func (s *service) SalesInvoiceFormOptions(ctx context.Context) (SalesInvoiceFormOptions, error) {
-	settings, err := s.core.CompanySettings(ctx)
-	if err != nil {
-		return SalesInvoiceFormOptions{}, fmt.Errorf("read base currency: %w", err)
-	}
-	currency, err := finance.CurrencyOf(settings.BaseCurrencyCode)
+	// A short read-only tx of its own, so the currency is read the one way a saved invoice
+	// reads it, without holding a connection while the other options are read.
+	var currency finance.Currency
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		var err error
+		currency, err = s.invoiceCurrency(ctx, tx)
+		return err
+	})
 	if err != nil {
 		return SalesInvoiceFormOptions{}, err
 	}
@@ -751,19 +747,4 @@ func (s *service) AllCustomers(ctx context.Context) ([]CustomerRef, error) {
 		refs = append(refs, CustomerRef(row))
 	}
 	return refs, nil
-}
-
-// The same limits a Manual Journal keeps on its texts and lines.
-const (
-	maxInvoiceLines            = 500
-	maxLineDescriptionLength   = 500
-	maxCustomerReferenceLength = 100
-	maxNotesLength             = 500
-)
-
-func appendTooLong(fields []core.FieldError, field, value string, maxLength int) []core.FieldError {
-	if utf8.RuneCountInString(value) > maxLength {
-		return append(fields, core.FieldError{Field: field, Message: fmt.Sprintf("paling banyak %d karakter", maxLength)})
-	}
-	return fields
 }

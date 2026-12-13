@@ -20,8 +20,8 @@ import { Controller, useForm } from 'react-hook-form';
 
 import { ButtonLink } from '../components/ButtonLink';
 import { Forbidden } from '../components/Forbidden';
-import { ManualJournalUnavailable } from '../components/ManualJournalUnavailable';
-import { ManualJournalStatusTag } from '../components/ManualJournalStatusTag';
+import { Unavailable } from '../components/Unavailable';
+import { DocumentStatusTag } from '../components/DocumentStatusTag';
 import { RequirePermission } from '../components/RequirePermission';
 import { SaveErrors } from '../components/SaveErrors';
 import { useMe } from '../hooks/useAuth';
@@ -46,8 +46,8 @@ import {
   ServerValidationError,
   VersionConflictError,
 } from '../lib/api/errors';
-import { formatDate } from '../lib/dates';
-import { lineOfField, today } from '../lib/manualJournalForm';
+import { formatDate, today } from '../lib/dates';
+import { lineOfField } from '../lib/manualJournalForm';
 import { type VoidValues, voidFields, voidSchema } from '../lib/manualJournalVoid';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
@@ -76,8 +76,10 @@ function ManualJournalContent() {
   }
   if (query.isError) {
     return (
-      <ManualJournalUnavailable
+      <Unavailable
         message={query.error instanceof NotFoundError ? text.notFound : text.loadFailed}
+        back={{ to: '/finance/manual-journals' }}
+        backLabel={text.backToList}
       />
     );
   }
@@ -351,7 +353,7 @@ function JournalDetail({ journal, actions }: JournalDetailProps) {
           <Descriptions.Item label={text.numberLabel}>{journal.number}</Descriptions.Item>
         )}
         <Descriptions.Item label={text.statusLabel}>
-          <ManualJournalStatusTag status={journal.status} />
+          <DocumentStatusTag status={journal.status} labels={text.status} />
         </Descriptions.Item>
         <Descriptions.Item label={text.dateLabel}>
           {formatDate(journal.journal_date)}

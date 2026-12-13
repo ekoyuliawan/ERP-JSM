@@ -15,8 +15,8 @@ import {
 import { ButtonLink } from '../components/ButtonLink';
 import { Forbidden } from '../components/Forbidden';
 import { RequirePermission } from '../components/RequirePermission';
-import { SalesInvoiceStatusTag } from '../components/SalesInvoiceStatusTag';
-import { SalesInvoiceUnavailable } from '../components/SalesInvoiceUnavailable';
+import { DocumentStatusTag } from '../components/DocumentStatusTag';
+import { Unavailable } from '../components/Unavailable';
 import { useMe } from '../hooks/useAuth';
 import { useDeleteSalesInvoice, useSalesInvoice } from '../hooks/useSalesInvoices';
 import type { SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
@@ -49,8 +49,10 @@ function SalesInvoiceContent() {
   }
   if (query.isError) {
     return (
-      <SalesInvoiceUnavailable
+      <Unavailable
         message={query.error instanceof NotFoundError ? text.notFound : text.loadFailed}
+        back={{ to: '/sales/invoices' }}
+        backLabel={text.backToList}
       />
     );
   }
@@ -197,7 +199,7 @@ function SalesInvoiceDetail({ invoice, editable }: SalesInvoiceDetailProps) {
           <Descriptions.Item label={text.numberLabel}>{invoice.number}</Descriptions.Item>
         )}
         <Descriptions.Item label={text.statusLabel}>
-          <SalesInvoiceStatusTag status={invoice.status} />
+          <DocumentStatusTag status={invoice.status} labels={text.status} />
         </Descriptions.Item>
         <Descriptions.Item label={text.customerLabel}>
           {text.refLabel(invoice.customer.code, invoice.customer.name)}
