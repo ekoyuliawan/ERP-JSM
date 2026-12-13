@@ -10,6 +10,7 @@ import {
 import { AppShell } from './components/AppShell';
 import { accountSearchDefaults, accountSearchSchema } from './lib/accountSearch';
 import { costCenterSearchDefaults, costCenterSearchSchema } from './lib/costCenterSearch';
+import { taxCodeSearchDefaults, taxCodeSearchSchema } from './lib/taxCodeSearch';
 import { fiscalYearSearchDefaults, fiscalYearSearchSchema } from './lib/fiscalYearSearch';
 import { manualJournalSearchDefaults, manualJournalSearchSchema } from './lib/manualJournalSearch';
 import { loginSearchSchema } from './lib/redirect';
@@ -29,6 +30,7 @@ import { BalanceSheetPrintPage } from './pages/BalanceSheetPrintPage';
 import { ChartOfAccountsPage } from './pages/ChartOfAccountsPage';
 import { CompanySettingsPage } from './pages/CompanySettingsPage';
 import { CostCentersPage } from './pages/CostCentersPage';
+import { TaxCodesPage } from './pages/TaxCodesPage';
 import { FiscalYearsPage } from './pages/FiscalYearsPage';
 import { GeneralLedgerPage } from './pages/GeneralLedgerPage';
 import { HealthPage } from './pages/HealthPage';
@@ -96,6 +98,14 @@ const costCentersRoute = createRoute({
   validateSearch: costCenterSearchSchema,
   search: { middlewares: [stripSearchParams(costCenterSearchDefaults)] },
   component: CostCentersPage,
+});
+
+const taxCodesRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/finance/tax-codes',
+  validateSearch: taxCodeSearchSchema,
+  search: { middlewares: [stripSearchParams(taxCodeSearchDefaults)] },
+  component: TaxCodesPage,
 });
 
 const fiscalYearsRoute = createRoute({
@@ -204,6 +214,7 @@ const routeTree = rootRoute.addChildren([
     companySettingsRoute,
     chartOfAccountsRoute,
     costCentersRoute,
+    taxCodesRoute,
     fiscalYearsRoute,
     manualJournalsRoute,
     newManualJournalRoute,

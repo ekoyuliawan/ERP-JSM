@@ -377,6 +377,96 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/tax-codes:
+    get:
+      operationId: listTaxCodes
+      summary: Daftar Kode Pajak berhalaman, diurutkan menurut kode
+      x-required-permission: tax_code.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: is_active
+          in: query
+          description: Hanya Kode Pajak aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Satu halaman Kode Pajak beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxCodePage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createTaxCode
+      summary: Membuat Kode Pajak baru yang langsung aktif; rasio DPP dan tarifnya tidak dapat diubah setelahnya
+      x-required-permission: tax_code.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTaxCodeRequest"
+      responses:
+        "201":
+          description: Kode Pajak yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxCode"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/tax-codes/{taxCodeId}:
+    put:
+      operationId: updateTaxCode
+      summary: Mengubah nama atau status aktif Kode Pajak, dengan optimistic locking
+      x-required-permission: tax_code.update
+      parameters:
+        - name: taxCodeId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTaxCodeRequest"
+      responses:
+        "200":
+          description: Kode Pajak setelah diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxCode"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/fiscal-years:
     get:
       operationId: listFiscalYears
@@ -1202,6 +1292,9 @@ components:
         - account_mapping.read
         - account_mapping.update
         - financial_report.read
+        - tax_code.create
+        - tax_code.read
+        - tax_code.update
       x-enum-varnames:
         - PermissionCompanySettingsRead
         - PermissionCompanySettingsUpdate
@@ -1223,6 +1316,9 @@ components:
         - PermissionAccountMappingRead
         - PermissionAccountMappingUpdate
         - PermissionFinancialReportRead
+        - PermissionTaxCodeCreate
+        - PermissionTaxCodeRead
+        - PermissionTaxCodeUpdate
     AccountType:
       description: >
         Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
@@ -1566,6 +1662,95 @@ components:
           type: boolean
         version:
           description: "`version` dari Pusat Biaya yang sedang diubah"
+          type: integer
+    TaxCode:
+      description: >
+        Kode Pajak (GLOSSARY: Tax Code). DPP Nilai Lain = nilai baris × `dpp_numerator` ÷
+        `dpp_denominator`; PPN = DPP × `ppn_rate`; keduanya dibulatkan half-up ke minor unit
+        (ADR 0011). Rasio dan tarif tidak berubah setelah dibuat.
+      type: object
+      additionalProperties: false
+      required: [id, code, name, dpp_numerator, dpp_denominator, ppn_rate, pph23_rate, is_active, version, updated_at, updated_by]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          description: Kode unik (tanpa membedakan huruf besar/kecil), tidak dapat diubah setelah dibuat
+          type: string
+        name:
+          type: string
+        dpp_numerator:
+          description: Pembilang rasio DPP Nilai Lain (misal 11 untuk 11/12)
+          type: integer
+        dpp_denominator:
+          description: Penyebut rasio DPP Nilai Lain (misal 12 untuk 11/12); sama dengan pembilang bila DPP = nilai baris
+          type: integer
+        ppn_rate:
+          description: Tarif PPN sebagai pecahan desimal (misal "0.120000" untuk 12%)
+          allOf:
+            - $ref: "#/components/schemas/Decimal6"
+        pph23_rate:
+          description: Tarif PPh 23 sebagai pecahan desimal (misal "0.020000" untuk 2%); dipakai saat pelunasan
+          allOf:
+            - $ref: "#/components/schemas/Decimal6"
+        is_active:
+          type: boolean
+        version:
+          description: Penanda optimistic locking; wajib dikirim kembali saat mengubah
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          $ref: "#/components/schemas/UserRef"
+    TaxCodePage:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxCode"
+        total:
+          description: Jumlah seluruh Kode Pajak yang cocok dengan filter, di semua halaman
+          type: integer
+    CreateTaxCodeRequest:
+      type: object
+      required: [code, name, dpp_numerator, dpp_denominator, ppn_rate, pph23_rate]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        dpp_numerator:
+          description: Bilangan bulat ≥ 1
+          type: integer
+        dpp_denominator:
+          description: Bilangan bulat ≥ pembilang
+          type: integer
+        ppn_rate:
+          description: 0 ≤ tarif < 1, maksimal 6 desimal
+          allOf:
+            - $ref: "#/components/schemas/Decimal6"
+        pph23_rate:
+          description: 0 ≤ tarif < 1, maksimal 6 desimal
+          allOf:
+            - $ref: "#/components/schemas/Decimal6"
+    UpdateTaxCodeRequest:
+      description: >
+        Kode, rasio DPP, dan tarif tidak dapat diubah; aturan pajak baru berarti Kode Pajak baru.
+        Kode Pajak tidak pernah dihapus, hanya dinonaktifkan.
+      type: object
+      required: [name, is_active, version]
+      properties:
+        name:
+          type: string
+        is_active:
+          type: boolean
+        version:
+          description: "`version` dari Kode Pajak yang sedang diubah"
           type: integer
     FiscalPeriodStatus:
       description: OPEN menerima posting; CLOSED menolak segala posting dan void.

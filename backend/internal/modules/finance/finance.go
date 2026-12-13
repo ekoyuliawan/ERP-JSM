@@ -33,6 +33,22 @@ type Service interface {
 	// MapAccount points code at accountID, provided version is still the mapping's current
 	// version (0 while unmapped) and the Account fits what code demands.
 	MapAccount(ctx context.Context, by uuid.UUID, code AccountMappingCode, accountID uuid.UUID, version int) (AccountMapping, error)
+	// TaxCodes lists the Tax Codes matching filter, ordered by code, one page at a time.
+	TaxCodes(ctx context.Context, filter TaxCodeFilter, page core.Page) (TaxCodePage, error)
+	// CreateTaxCode adds an active Tax Code on behalf of the User by. Its ratio and rates
+	// never change afterwards.
+	CreateTaxCode(ctx context.Context, by uuid.UUID, in NewTaxCode) (TaxCode, error)
+	// UpdateTaxCode changes the name and status of a Tax Code, provided change.Version is
+	// still current; otherwise it fails with ErrVersionConflict.
+	UpdateTaxCode(ctx context.Context, by uuid.UUID, id uuid.UUID, change TaxCodeChange) (TaxCode, error)
+	// TaxCodeRefs resolves Tax Code ids, active or not, with the rule each applies. Ids of no
+	// Tax Code are absent from the result.
+	TaxCodeRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]TaxCodeRef, error)
+	// LockTaxCodeRefs is TaxCodeRefs inside the caller's tx, keeping each Tax Code as it is
+	// (FOR SHARE) until tx ends, so a check made on it cannot be undone meanwhile.
+	LockTaxCodeRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]TaxCodeRef, error)
+	// ActiveTaxCodes lists the Tax Codes a new line may still choose, ordered by code.
+	ActiveTaxCodes(ctx context.Context) ([]TaxCodeRef, error)
 	// FiscalYears lists Fiscal Years newest first, each with its twelve Fiscal Periods.
 	FiscalYears(ctx context.Context, page core.Page) (FiscalYearPage, error)
 	// CreateFiscalYear adds the Fiscal Year whose first month falls in startYear, with its
