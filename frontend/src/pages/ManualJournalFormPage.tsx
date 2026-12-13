@@ -1,21 +1,15 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, getRouteApi, useNavigate } from '@tanstack/react-router';
 import { Button, Card, Flex, Form, Input, Select, Spin, Tag, theme } from 'antd';
-import { useState, type ReactNode } from 'react';
-import {
-  type Control,
-  Controller,
-  type FieldPath,
-  useFieldArray,
-  useForm,
-  useWatch,
-} from 'react-hook-form';
+import { useState } from 'react';
+import { type Control, useFieldArray, useForm, useWatch } from 'react-hook-form';
 
 import { Forbidden } from '../components/Forbidden';
-import { ManualJournalUnavailable } from '../components/ManualJournalUnavailable';
+import { FormField } from '../components/FormField';
 import { RequirePermission } from '../components/RequirePermission';
 import { SaveErrors } from '../components/SaveErrors';
 import { TextField } from '../components/TextField';
+import { Unavailable } from '../components/Unavailable';
 import { useMe } from '../hooks/useAuth';
 import {
   useCreateManualJournal,
@@ -31,6 +25,7 @@ import type {
   ManualJournalFormOptions,
 } from '../lib/api/client';
 import { NotFoundError, PermissionDeniedError } from '../lib/api/errors';
+import { today } from '../lib/dates';
 import {
   type ManualJournalValues,
   emptyLine,
@@ -42,7 +37,6 @@ import {
   manualJournalSchema,
   manualJournalValues,
   newManualJournalValues,
-  today,
 } from '../lib/manualJournalForm';
 import { messages } from '../lib/messages';
 import { formatAmount, parseAmount } from '../lib/money';
@@ -66,7 +60,13 @@ function NewManualJournalContent() {
     return <Forbidden />;
   }
   if (options.isError) {
-    return <ManualJournalUnavailable message={text.optionsFailed} />;
+    return (
+      <Unavailable
+        message={text.optionsFailed}
+        back={{ to: '/finance/manual-journals' }}
+        backLabel={text.backToList}
+      />
+    );
   }
   if (options.data === undefined) {
     return <Loading />;
@@ -95,19 +95,33 @@ function EditManualJournalContent() {
   }
   if (journal.isError) {
     return (
-      <ManualJournalUnavailable
+      <Unavailable
         message={journal.error instanceof NotFoundError ? text.notFound : text.loadFailed}
+        back={{ to: '/finance/manual-journals' }}
+        backLabel={text.backToList}
       />
     );
   }
   if (options.isError) {
-    return <ManualJournalUnavailable message={text.optionsFailed} />;
+    return (
+      <Unavailable
+        message={text.optionsFailed}
+        back={{ to: '/finance/manual-journals' }}
+        backLabel={text.backToList}
+      />
+    );
   }
   if (journal.data === undefined || options.data === undefined) {
     return <Loading />;
   }
   if (journal.data.status !== 'DRAFT') {
-    return <ManualJournalUnavailable message={text.notDraft} />;
+    return (
+      <Unavailable
+        message={text.notDraft}
+        back={{ to: '/finance/manual-journals' }}
+        backLabel={text.backToList}
+      />
+    );
   }
   // Keyed by id only: a reload after a conflict must not wipe what the User typed.
   return <ManualJournalForm key={journal.data.id} options={options.data} journal={journal.data} />;
@@ -210,6 +224,7 @@ function ManualJournalForm({ options, journal }: ManualJournalFormProps) {
       <Form layout="vertical" aria-label={title} onFinish={() => void persist(false)()} noValidate>
         <Flex gap={token.marginMD} wrap>
           <FormField
+            idPrefix="manual-journal"
             control={control}
             name="journal_date"
             label={text.dateLabel}
@@ -259,7 +274,11 @@ function ManualJournalForm({ options, journal }: ManualJournalFormProps) {
               <span style={{ lineHeight: `${String(token.controlHeight)}px`, minWidth: 24 }}>
                 {no}.
               </span>
-              <FormField control={control} name={linePath(index, 'account_id')}>
+              <FormField
+                idPrefix="manual-journal"
+                control={control}
+                name={linePath(index, 'account_id')}
+              >
                 {(field, describedBy) => (
                   <Select
                     aria-label={text.inLine(text.accountLabel, no)}
@@ -276,7 +295,7 @@ function ManualJournalForm({ options, journal }: ManualJournalFormProps) {
                   />
                 )}
               </FormField>
-              <FormField control={control} name={linePath(index, 'side')}>
+              <FormField idPrefix="manual-journal" control={control} name={linePath(index, 'side')}>
                 {(field) => (
                   <Select
                     aria-label={text.inLine(text.sideLabel, no)}
@@ -290,7 +309,11 @@ function ManualJournalForm({ options, journal }: ManualJournalFormProps) {
                   />
                 )}
               </FormField>
-              <FormField control={control} name={linePath(index, 'amount')}>
+              <FormField
+                idPrefix="manual-journal"
+                control={control}
+                name={linePath(index, 'amount')}
+              >
                 {(field, describedBy) => (
                   <Input
                     aria-label={text.inLine(text.amountLabel, no)}
@@ -311,7 +334,11 @@ function ManualJournalForm({ options, journal }: ManualJournalFormProps) {
                   />
                 )}
               </FormField>
-              <FormField control={control} name={linePath(index, 'cost_center_id')}>
+              <FormField
+                idPrefix="manual-journal"
+                control={control}
+                name={linePath(index, 'cost_center_id')}
+              >
                 {(field, describedBy) => (
                   <Select
                     aria-label={text.inLine(text.costCenterLabel, no)}
@@ -328,7 +355,7 @@ function ManualJournalForm({ options, journal }: ManualJournalFormProps) {
                   />
                 )}
               </FormField>
-              <FormField control={control} name={linePath(index, 'memo')}>
+              <FormField idPrefix="manual-journal" control={control} name={linePath(index, 'memo')}>
                 {(field, describedBy) => (
                   <Input
                     aria-label={text.inLine(text.memoLabel, no)}
@@ -388,64 +415,6 @@ function ManualJournalForm({ options, journal }: ManualJournalFormProps) {
         </Flex>
       </Form>
     </Card>
-  );
-}
-
-interface BoundField<Name extends FieldPath<ManualJournalValues>> {
-  name: Name;
-  value: string;
-  /** Takes an input change event or the new value, as react-hook-form does. */
-  onChange: (eventOrValue: unknown) => void;
-  onBlur: () => void;
-}
-
-interface FormFieldProps<Name extends FieldPath<ManualJournalValues>> {
-  control: Control<ManualJournalValues>;
-  name: Name;
-  label?: string;
-  id?: string;
-  children: (
-    field: BoundField<Name>,
-    describedBy: { 'aria-invalid': boolean; 'aria-describedby'?: string },
-  ) => ReactNode;
-}
-
-/**
- * A form field whose error (local or from the server) is linked to its input with
- * aria-describedby, as TextField does for plain text.
- */
-function FormField<Name extends FieldPath<ManualJournalValues>>({
-  control,
-  name,
-  label,
-  id,
-  children,
-}: FormFieldProps<Name>) {
-  const helpId = `manual-journal-${name.replaceAll('.', '-')}-help`;
-  return (
-    <Controller
-      name={name}
-      control={control}
-      render={({ field, fieldState }) => {
-        const help = fieldState.error?.message;
-        const value = typeof field.value === 'string' ? field.value : '';
-        return (
-          <Form.Item
-            {...(label === undefined ? {} : { label })}
-            {...(id === undefined ? {} : { htmlFor: id })}
-            validateStatus={help === undefined ? '' : 'error'}
-            help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
-          >
-            {children(
-              { name, value, onChange: field.onChange, onBlur: field.onBlur },
-              help === undefined
-                ? { 'aria-invalid': false }
-                : { 'aria-invalid': true, 'aria-describedby': helpId },
-            )}
-          </Form.Item>
-        );
-      }}
-    />
   );
 }
 

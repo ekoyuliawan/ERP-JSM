@@ -524,6 +524,20 @@ describe('Form Jurnal Umum', () => {
     expect(screen.queryByRole('button', { name: text.save })).not.toBeInTheDocument();
   });
 
+  it('menautkan kembali ke daftar Jurnal Umum bila form tidak dapat dibuka', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveJournal(journal({ status: 'POSTED', number: 'JU/2026/12/0001' })),
+    );
+    renderApp(`/finance/manual-journals/${journalId}/edit`);
+
+    expect(await screen.findByRole('link', { name: text.backToList })).toHaveAttribute(
+      'href',
+      '/finance/manual-journals',
+    );
+  });
+
   it('menolak rute buat dan ubah bagi User tanpa manual_journal.create', async () => {
     server.use(signedInAs(manualJournalReader), serveOptions);
     renderApp('/finance/manual-journals/new');
@@ -835,5 +849,9 @@ describe('Detail Jurnal Umum', () => {
     renderApp(`/finance/manual-journals/${journalId}`);
 
     expect(await screen.findByText(text.notFound)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: text.backToList })).toHaveAttribute(
+      'href',
+      '/finance/manual-journals',
+    );
   });
 });

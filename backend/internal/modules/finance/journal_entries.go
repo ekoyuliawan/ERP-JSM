@@ -75,8 +75,8 @@ func (s *service) ReverseJournal(ctx context.Context, tx pgx.Tx, req ReverseJour
 	switch {
 	case reason == "":
 		fields = append(fields, core.FieldError{Field: "reason", Message: "wajib diisi"})
-	case utf8.RuneCountInString(reason) > maxDescriptionLength:
-		fields = append(fields, core.FieldError{Field: "reason", Message: fmt.Sprintf("maksimal %d karakter", maxDescriptionLength)})
+	case utf8.RuneCountInString(reason) > core.MaxLongText:
+		fields = append(fields, core.FieldError{Field: "reason", Message: fmt.Sprintf("maksimal %d karakter", core.MaxLongText)})
 	}
 	if req.Date.Before(original.EntryDate) {
 		fields = append(fields, core.FieldError{

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -17,16 +16,6 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/store"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
-
-const (
-	maxManualJournalLines = 500
-	maxDescriptionLength  = 500
-	maxReferenceLength    = 100
-	maxMemoLength         = 500
-)
-
-// amountLimit is the first amount NUMERIC(20,4) cannot hold.
-var amountLimit = decimal.New(1, 16)
 
 // CurrencyOf is the ISO 4217 currency code, with its minor unit, e.g. for a module that
 // rounds amounts in it. The minor unit comes from ISO 4217 rather than CLDR
@@ -410,10 +399,13 @@ func (s *service) checkDraft(ctx context.Context, draft ManualJournalDraft, curr
 	if draft.JournalDate.IsZero() {
 		fields = append(fields, core.FieldError{Field: "journal_date", Message: "wajib diisi"})
 	}
-	fields = appendTextErrors(fields, "description", draft.Description, true, maxDescriptionLength)
-	fields = appendTextErrors(fields, "external_reference", draft.ExternalReference, false, maxReferenceLength)
-	if len(draft.Lines) > maxManualJournalLines {
-		fields = append(fields, core.FieldError{Field: "lines", Message: fmt.Sprintf("paling banyak %d baris", maxManualJournalLines)})
+	if draft.Description == "" {
+		fields = append(fields, core.FieldError{Field: "description", Message: "wajib diisi"})
+	}
+	fields = core.AppendTooLong(fields, "description", draft.Description, core.MaxLongText)
+	fields = core.AppendTooLong(fields, "external_reference", draft.ExternalReference, core.MaxShortText)
+	if len(draft.Lines) > core.MaxDocumentLines {
+		fields = append(fields, core.FieldError{Field: "lines", Message: fmt.Sprintf("paling banyak %d baris", core.MaxDocumentLines)})
 		return draft, &core.ValidationError{Fields: fields}
 	}
 	lines := make([]ManualJournalDraftLine, len(draft.Lines))
@@ -430,7 +422,7 @@ func (s *service) checkDraft(ctx context.Context, draft ManualJournalDraft, curr
 		if message := amountError(l.Amount, currency); message != "" {
 			fields = append(fields, core.FieldError{Field: at("amount"), Message: message})
 		}
-		fields = appendTextErrors(fields, at("memo"), l.Memo, false, maxMemoLength)
+		fields = core.AppendTooLong(fields, at("memo"), l.Memo, core.MaxLongText)
 	}
 	draft.Lines = lines
 	missing, err := s.missingReferences(ctx, lines)
@@ -444,23 +436,13 @@ func (s *service) checkDraft(ctx context.Context, draft ManualJournalDraft, curr
 	return draft, nil
 }
 
-func appendTextErrors(fields []core.FieldError, field, value string, required bool, maxLength int) []core.FieldError {
-	switch {
-	case required && value == "":
-		return append(fields, core.FieldError{Field: field, Message: "wajib diisi"})
-	case utf8.RuneCountInString(value) > maxLength:
-		return append(fields, core.FieldError{Field: field, Message: fmt.Sprintf("paling banyak %d karakter", maxLength)})
-	}
-	return fields
-}
-
 func amountError(amount decimal.Decimal, currency Currency) string {
 	switch {
 	case !amount.IsPositive():
 		return "harus lebih dari 0"
 	case !amount.Equal(amount.Truncate(int32(currency.MinorUnit))): //nolint:gosec // ISO 4217 minor units are 0-4.
 		return fmt.Sprintf("paling banyak %d desimal untuk %s", currency.MinorUnit, currency.Code)
-	case amount.GreaterThanOrEqual(amountLimit):
+	case core.IsAmountTooLarge(amount):
 		return "terlalu besar"
 	}
 	return ""

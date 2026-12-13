@@ -45,7 +45,14 @@ export function formatRange({ date_from, date_to }: ReportRange): string {
 
 /** "12 Desember 2026 09:05", the local moment a report was printed. */
 export function formatPrintedAt(moment: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const day = `${String(moment.getFullYear())}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}`;
-  return `${formatLongDate(day)} ${pad(moment.getHours())}:${pad(moment.getMinutes())}`;
+  return `${formatLongDate(today(moment))} ${pad(moment.getHours())}:${pad(moment.getMinutes())}`;
+}
+
+/** Today in the User's own calendar, as the API writes dates. */
+export function today(now = new Date()): string {
+  return `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+function pad(n: number): string {
+  return String(n).padStart(2, '0');
 }

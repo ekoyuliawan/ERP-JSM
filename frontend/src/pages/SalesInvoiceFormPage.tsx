@@ -1,21 +1,15 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, getRouteApi, useNavigate } from '@tanstack/react-router';
 import { Button, Card, Flex, Form, Input, Select, Spin, Typography, theme } from 'antd';
-import { useState, type ReactNode } from 'react';
-import {
-  type Control,
-  Controller,
-  type FieldPath,
-  useFieldArray,
-  useForm,
-  useWatch,
-} from 'react-hook-form';
+import { useState } from 'react';
+import { type Control, useFieldArray, useForm, useWatch } from 'react-hook-form';
 
 import { Forbidden } from '../components/Forbidden';
+import { FormField } from '../components/FormField';
 import { RequirePermission } from '../components/RequirePermission';
-import { SalesInvoiceUnavailable } from '../components/SalesInvoiceUnavailable';
 import { SaveErrors } from '../components/SaveErrors';
 import { TextField } from '../components/TextField';
+import { Unavailable } from '../components/Unavailable';
 import {
   useCreateSalesInvoice,
   useSalesInvoice,
@@ -24,9 +18,8 @@ import {
 } from '../hooks/useSalesInvoices';
 import type { SalesInvoice, SalesInvoiceFormOptions } from '../lib/api/client';
 import { NotFoundError, PermissionDeniedError } from '../lib/api/errors';
-import { addDays } from '../lib/dates';
+import { addDays, today } from '../lib/dates';
 import { type TaxRule, invoiceTotals, linePreview } from '../lib/invoiceTotals';
-import { today } from '../lib/manualJournalForm';
 import { messages } from '../lib/messages';
 import { formatAmount, parseAmount } from '../lib/money';
 import {
@@ -61,7 +54,13 @@ function NewSalesInvoiceContent() {
     return <Forbidden />;
   }
   if (options.isError) {
-    return <SalesInvoiceUnavailable message={text.optionsFailed} />;
+    return (
+      <Unavailable
+        message={text.optionsFailed}
+        back={{ to: '/sales/invoices' }}
+        backLabel={text.backToList}
+      />
+    );
   }
   if (options.data === undefined) {
     return <Loading />;
@@ -90,19 +89,33 @@ function EditSalesInvoiceContent() {
   }
   if (invoice.isError) {
     return (
-      <SalesInvoiceUnavailable
+      <Unavailable
         message={invoice.error instanceof NotFoundError ? text.notFound : text.loadFailed}
+        back={{ to: '/sales/invoices' }}
+        backLabel={text.backToList}
       />
     );
   }
   if (options.isError) {
-    return <SalesInvoiceUnavailable message={text.optionsFailed} />;
+    return (
+      <Unavailable
+        message={text.optionsFailed}
+        back={{ to: '/sales/invoices' }}
+        backLabel={text.backToList}
+      />
+    );
   }
   if (invoice.data === undefined || options.data === undefined) {
     return <Loading />;
   }
   if (invoice.data.status !== 'DRAFT') {
-    return <SalesInvoiceUnavailable message={text.notDraft} />;
+    return (
+      <Unavailable
+        message={text.notDraft}
+        back={{ to: '/sales/invoices' }}
+        backLabel={text.backToList}
+      />
+    );
   }
   // Keyed by id only: a reload after a conflict must not wipe what the User typed.
   return <SalesInvoiceForm key={invoice.data.id} options={options.data} invoice={invoice.data} />;
@@ -242,6 +255,7 @@ function SalesInvoiceForm({ options, invoice }: SalesInvoiceFormProps) {
       <Form layout="vertical" aria-label={title} onFinish={() => void persist()} noValidate>
         <Flex gap={token.marginMD} wrap>
           <FormField
+            idPrefix="sales-invoice"
             control={control}
             name="customer_id"
             label={text.customerLabel}
@@ -266,6 +280,7 @@ function SalesInvoiceForm({ options, invoice }: SalesInvoiceFormProps) {
             )}
           </FormField>
           <FormField
+            idPrefix="sales-invoice"
             control={control}
             name="invoice_date"
             label={text.invoiceDateLabel}
@@ -286,6 +301,7 @@ function SalesInvoiceForm({ options, invoice }: SalesInvoiceFormProps) {
             )}
           </FormField>
           <FormField
+            idPrefix="sales-invoice"
             control={control}
             name="due_date"
             label={text.dueDateLabel}
@@ -335,7 +351,11 @@ function SalesInvoiceForm({ options, invoice }: SalesInvoiceFormProps) {
               <span style={{ lineHeight: `${String(token.controlHeight)}px`, minWidth: 24 }}>
                 {no}.
               </span>
-              <FormField control={control} name={linePath(index, 'item_id')}>
+              <FormField
+                idPrefix="sales-invoice"
+                control={control}
+                name={linePath(index, 'item_id')}
+              >
                 {(field, describedBy) => (
                   <Select
                     aria-label={text.inLine(text.itemLabel, no)}
@@ -360,7 +380,11 @@ function SalesInvoiceForm({ options, invoice }: SalesInvoiceFormProps) {
                   />
                 )}
               </FormField>
-              <FormField control={control} name={linePath(index, 'description')}>
+              <FormField
+                idPrefix="sales-invoice"
+                control={control}
+                name={linePath(index, 'description')}
+              >
                 {(field, describedBy) => (
                   <Input
                     aria-label={text.inLine(text.descriptionLabel, no)}
@@ -373,7 +397,11 @@ function SalesInvoiceForm({ options, invoice }: SalesInvoiceFormProps) {
                   />
                 )}
               </FormField>
-              <FormField control={control} name={linePath(index, 'quantity')}>
+              <FormField
+                idPrefix="sales-invoice"
+                control={control}
+                name={linePath(index, 'quantity')}
+              >
                 {(field, describedBy) => (
                   <Input
                     aria-label={text.inLine(text.quantityLabel, no)}
@@ -394,7 +422,11 @@ function SalesInvoiceForm({ options, invoice }: SalesInvoiceFormProps) {
                 )}
               </FormField>
               <LineUnit control={control} index={index} catalog={catalog} />
-              <FormField control={control} name={linePath(index, 'unit_price')}>
+              <FormField
+                idPrefix="sales-invoice"
+                control={control}
+                name={linePath(index, 'unit_price')}
+              >
                 {(field, describedBy) => (
                   <Input
                     aria-label={text.inLine(text.unitPriceLabel, no)}
@@ -415,7 +447,11 @@ function SalesInvoiceForm({ options, invoice }: SalesInvoiceFormProps) {
                   />
                 )}
               </FormField>
-              <FormField control={control} name={linePath(index, 'tax_code_id')}>
+              <FormField
+                idPrefix="sales-invoice"
+                control={control}
+                name={linePath(index, 'tax_code_id')}
+              >
                 {(field, describedBy) => (
                   <Select
                     aria-label={text.inLine(text.taxCodeLabel, no)}
@@ -431,7 +467,11 @@ function SalesInvoiceForm({ options, invoice }: SalesInvoiceFormProps) {
                   />
                 )}
               </FormField>
-              <FormField control={control} name={linePath(index, 'cost_center_id')}>
+              <FormField
+                idPrefix="sales-invoice"
+                control={control}
+                name={linePath(index, 'cost_center_id')}
+              >
                 {(field, describedBy) => (
                   <Select
                     aria-label={text.inLine(text.costCenterLabel, no)}
@@ -488,64 +528,6 @@ function SalesInvoiceForm({ options, invoice }: SalesInvoiceFormProps) {
         </Flex>
       </Form>
     </Card>
-  );
-}
-
-interface BoundField<Name extends FieldPath<SalesInvoiceValues>> {
-  name: Name;
-  value: string;
-  /** Takes an input change event or the new value, as react-hook-form does. */
-  onChange: (eventOrValue: unknown) => void;
-  onBlur: () => void;
-}
-
-interface FormFieldProps<Name extends FieldPath<SalesInvoiceValues>> {
-  control: Control<SalesInvoiceValues>;
-  name: Name;
-  label?: string;
-  id?: string;
-  children: (
-    field: BoundField<Name>,
-    describedBy: { 'aria-invalid': boolean; 'aria-describedby'?: string },
-  ) => ReactNode;
-}
-
-/**
- * A form field whose error (local or from the server) is linked to its input with
- * aria-describedby, as TextField does for plain text.
- */
-function FormField<Name extends FieldPath<SalesInvoiceValues>>({
-  control,
-  name,
-  label,
-  id,
-  children,
-}: FormFieldProps<Name>) {
-  const helpId = `sales-invoice-${name.replaceAll('.', '-')}-help`;
-  return (
-    <Controller
-      name={name}
-      control={control}
-      render={({ field, fieldState }) => {
-        const help = fieldState.error?.message;
-        const value = typeof field.value === 'string' ? field.value : '';
-        return (
-          <Form.Item
-            {...(label === undefined ? {} : { label })}
-            {...(id === undefined ? {} : { htmlFor: id })}
-            validateStatus={help === undefined ? '' : 'error'}
-            help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
-          >
-            {children(
-              { name, value, onChange: field.onChange, onBlur: field.onBlur },
-              help === undefined
-                ? { 'aria-invalid': false }
-                : { 'aria-invalid': true, 'aria-describedby': helpId },
-            )}
-          </Form.Item>
-        );
-      }}
-    />
   );
 }
 

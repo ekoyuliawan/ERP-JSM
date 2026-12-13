@@ -179,9 +179,3 @@ export function lineTotals(lines: readonly ManualJournalLineValues[]): LineTotal
     ? { debit, credit, difference: gap.slice(1), heavier: 'CREDIT' }
     : { debit, credit, difference: gap, heavier: 'DEBIT' };
 }
-
-/** Today in the User's own calendar, as the API writes dates. */
-export function today(now = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}

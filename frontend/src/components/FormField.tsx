@@ -1,0 +1,65 @@
+import { Form } from 'antd';
+import type { ReactNode } from 'react';
+import { type Control, Controller, type FieldPath, type FieldValues } from 'react-hook-form';
+
+export interface BoundField<Name extends string> {
+  name: Name;
+  value: string;
+  /** Takes an input change event or the new value, as react-hook-form does. */
+  onChange: (eventOrValue: unknown) => void;
+  onBlur: () => void;
+}
+
+interface FormFieldProps<Values extends FieldValues, Name extends FieldPath<Values>> {
+  control: Control<Values>;
+  name: Name;
+  /** Makes the help's id unique on the page, e.g. the form's subject ("sales-invoice"). */
+  idPrefix: string;
+  label?: string;
+  id?: string;
+  children: (
+    field: BoundField<Name>,
+    describedBy: { 'aria-invalid': boolean; 'aria-describedby'?: string },
+  ) => ReactNode;
+}
+
+/**
+ * A form field whose error (local or from the server) is linked to its input with
+ * aria-describedby, as TextField does for plain text. It renders any input, e.g. a line's
+ * Select or amount, through children.
+ */
+export function FormField<Values extends FieldValues, Name extends FieldPath<Values>>({
+  control,
+  name,
+  idPrefix,
+  label,
+  id,
+  children,
+}: FormFieldProps<Values, Name>) {
+  const helpId = `${idPrefix}-${name.replaceAll('.', '-')}-help`;
+  return (
+    <Controller
+      name={name}
+      control={control}
+      render={({ field, fieldState }) => {
+        const help = fieldState.error?.message;
+        const value = typeof field.value === 'string' ? field.value : '';
+        return (
+          <Form.Item
+            {...(label === undefined ? {} : { label })}
+            {...(id === undefined ? {} : { htmlFor: id })}
+            validateStatus={help === undefined ? '' : 'error'}
+            help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
+          >
+            {children(
+              { name, value, onChange: field.onChange, onBlur: field.onBlur },
+              help === undefined
+                ? { 'aria-invalid': false }
+                : { 'aria-invalid': true, 'aria-describedby': helpId },
+            )}
+          </Form.Item>
+        );
+      }}
+    />
+  );
+}
