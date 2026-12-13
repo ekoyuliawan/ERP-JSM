@@ -7,7 +7,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"math"
 	"net/mail"
 	"regexp"
 	"strings"
@@ -16,11 +15,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/text/currency"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
 const (
@@ -34,7 +33,6 @@ const (
 	passwordMaxChars  = 128
 
 	companySettingsPrimaryKey = "core_company_settings_pkey"
-	uniqueViolation           = "23505"
 )
 
 var (
@@ -77,8 +75,7 @@ func (s *service) Provision(ctx context.Context, in ProvisionInput) error {
 			BaseCurrencyCode: in.BaseCurrencyCode,
 			UpdatedAt:        now,
 		})
-		if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok &&
-			pgErr.Code == uniqueViolation && pgErr.ConstraintName == companySettingsPrimaryKey {
+		if db.IsUniqueViolation(err, companySettingsPrimaryKey) {
 			return ErrAlreadyProvisioned
 		}
 		if err != nil {
@@ -292,16 +289,9 @@ func (s *service) UpdateCompanySettings(ctx context.Context, by uuid.UUID, chang
 	if change.FiscalYearStartMonth < time.January || change.FiscalYearStartMonth > time.December {
 		fields = append(fields, FieldError{Field: "fiscal_year_start_month", Message: "harus antara 1 dan 12"})
 	}
-	// Versions start at 1, so 0 means the client did not send the version it edited.
-	if change.Version < 1 {
-		fields = append(fields, FieldError{Field: "version", Message: "wajib diisi dengan version yang sedang diubah"})
-	}
+	fields = append(fields, VersionViolations(change.Version)...)
 	if len(fields) > 0 {
 		return CompanySettings{}, &ValidationError{Fields: fields}
-	}
-	// No stored version lies beyond int32, so such a version can only be stale.
-	if change.Version > math.MaxInt32 {
-		return CompanySettings{}, ErrCompanySettingsVersionConflict
 	}
 	var nitku *string
 	if change.NITKU != "" {
@@ -314,7 +304,7 @@ func (s *service) UpdateCompanySettings(ctx context.Context, by uuid.UUID, chang
 		if err != nil {
 			return fmt.Errorf("lock company settings: %w", err)
 		}
-		if current.Version != int32(change.Version) {
+		if !IsCurrentVersion(change.Version, current.Version) {
 			return ErrCompanySettingsVersionConflict
 		}
 		if current.FiscalYearStartMonthLocked && time.Month(current.FiscalYearStartMonth) != change.FiscalYearStartMonth {

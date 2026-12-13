@@ -19,6 +19,13 @@ type PostingAccountRef struct {
 	IsPostable           bool
 	IsActive             bool
 	IsCostCenterRequired bool
+	ReportLine           *ReportLineCode
+}
+
+// IsActiveLeafOf reports whether the Account is an active Akun Detail of accountType, the
+// least any record that posts to it demands.
+func (r PostingAccountRef) IsActiveLeafOf(accountType AccountType) bool {
+	return r.IsPostable && r.IsActive && r.Type == accountType
 }
 
 func (s *service) PostingAccountRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]PostingAccountRef, error) {
@@ -70,5 +77,6 @@ func toPostingAccountRef(row store.ListPostingAccountRefsRow) PostingAccountRef 
 		IsPostable:           row.IsPostable,
 		IsActive:             row.IsActive,
 		IsCostCenterRequired: row.IsCostCenterRequired,
+		ReportLine:           (*ReportLineCode)(row.ReportLine),
 	}
 }

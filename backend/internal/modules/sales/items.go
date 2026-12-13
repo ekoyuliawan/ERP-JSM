@@ -108,7 +108,7 @@ func (s *service) checkItemSalesSettings(ctx context.Context, tx pgx.Tx, in Item
 		return nil, fmt.Errorf("check revenue account: %w", err)
 	}
 	account, found := accounts[in.RevenueAccountID]
-	if !found || account.Type != finance.AccountTypeRevenue || !account.IsPostable || !account.IsActive {
+	if !found || !account.IsActiveLeafOf(finance.AccountTypeRevenue) {
 		violations = append(violations, core.FieldError{Field: "revenue_account_id", Message: "harus Akun Detail aktif bertipe Pendapatan"})
 	}
 	if in.DefaultTaxCodeID != nil {

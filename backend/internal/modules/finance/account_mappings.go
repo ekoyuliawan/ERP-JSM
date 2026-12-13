@@ -36,8 +36,9 @@ type mappableAccount struct {
 	// costCenterFree refuses an Account that requires a Cost Center: the application posts to
 	// it with none.
 	costCenterFree bool
-	// control locks the mapping once the mapped Account has a Journal Entry line (ADR 0013).
-	control bool
+	// isControlAccount locks the mapping once the mapped Account has a Journal Entry line
+	// (ADR 0013).
+	isControlAccount bool
 	// requirement says the same in the UI's words, for the field error of a refused target.
 	requirement string
 }
@@ -54,7 +55,7 @@ var accountMappingCodes = []struct {
 		requirement: `harus Akun Detail aktif bertipe Ekuitas dengan Pos Laporan "Saldo laba"`,
 	}},
 	{AccountMappingARTrade, mappableAccount{
-		accountType: AccountTypeAsset, costCenterFree: true, control: true,
+		accountType: AccountTypeAsset, costCenterFree: true, isControlAccount: true,
 		requirement: "harus Akun Detail aktif bertipe Aset yang tidak mewajibkan Pusat Biaya",
 	}},
 	{AccountMappingPPNOut, mappableAccount{
@@ -72,23 +73,14 @@ func demandOf(code AccountMappingCode) (mappableAccount, bool) {
 	return mappableAccount{}, false
 }
 
-// mappableFacts is what a demand looks at on an Account.
-type mappableFacts struct {
-	accountType          AccountType
-	isPostable           bool
-	isActive             bool
-	isCostCenterRequired bool
-	reportLine           *ReportLineCode
-}
-
-func (d mappableAccount) accepts(a mappableFacts) bool {
-	if !a.isPostable || !a.isActive || a.accountType != d.accountType {
+func (d mappableAccount) accepts(a PostingAccountRef) bool {
+	if !a.IsActiveLeafOf(d.accountType) {
 		return false
 	}
-	if d.reportLine != nil && (a.reportLine == nil || *a.reportLine != *d.reportLine) {
+	if d.reportLine != nil && (a.ReportLine == nil || *a.ReportLine != *d.reportLine) {
 		return false
 	}
-	return !d.costCenterFree || !a.isCostCenterRequired
+	return !d.costCenterFree || !a.IsCostCenterRequired
 }
 
 // AccountMapping is one event code with the Account it is mapped to, if any.
@@ -126,7 +118,7 @@ func readAccountMappings(ctx context.Context, q *store.Queries) ([]AccountMappin
 	}
 	var controlled []uuid.UUID
 	for _, row := range rows {
-		if demand, ok := demandOf(AccountMappingCode(row.Code)); ok && demand.control {
+		if demand, ok := demandOf(AccountMappingCode(row.Code)); ok && demand.isControlAccount {
 			controlled = append(controlled, row.AccountID)
 		}
 	}
@@ -152,7 +144,7 @@ func readAccountMappings(ctx context.Context, q *store.Queries) ([]AccountMappin
 			if AccountMappingCode(row.Code) == c.code {
 				m.Account = &AccountRef{ID: row.AccountID, Code: row.AccountCode, Name: row.AccountName}
 				m.Version = int(row.Version)
-				m.Locked = c.demand.control && slices.Contains(withLines, row.AccountID)
+				m.Locked = c.demand.isControlAccount && slices.Contains(withLines, row.AccountID)
 			}
 		}
 		out = append(out, m)
@@ -190,13 +182,13 @@ func (s *service) MapAccount(ctx context.Context, by uuid.UUID, code AccountMapp
 		if mapped != (version != 0) || (mapped && current.Version != int32(version)) {
 			return ErrVersionConflict
 		}
-		if targetMissing || !demand.accepts(mappableFacts{
-			accountType: AccountType(target.AccountType), isPostable: target.IsPostable, isActive: target.IsActive,
-			isCostCenterRequired: target.IsCostCenterRequired, reportLine: (*ReportLineCode)(target.ReportLine),
+		if targetMissing || !demand.accepts(PostingAccountRef{
+			Type: AccountType(target.AccountType), IsPostable: target.IsPostable, IsActive: target.IsActive,
+			IsCostCenterRequired: target.IsCostCenterRequired, ReportLine: (*ReportLineCode)(target.ReportLine),
 		}) {
 			return &core.ValidationError{Fields: []core.FieldError{{Field: "account_id", Message: demand.requirement}}}
 		}
-		if demand.control && (!mapped || current.AccountID != accountID) {
+		if demand.isControlAccount && (!mapped || current.AccountID != accountID) {
 			if err := guardControlAccount(ctx, q, mapped, current.AccountID, accountID); err != nil {
 				return err
 			}
@@ -264,9 +256,9 @@ func guardMappedAccount(ctx context.Context, q *store.Queries, id uuid.UUID, cha
 	}
 	for _, code := range codes {
 		demand, ok := demandOf(AccountMappingCode(code))
-		if ok && !demand.accepts(mappableFacts{
-			accountType: change.Type, isPostable: change.IsPostable, isActive: change.IsActive,
-			isCostCenterRequired: change.IsCostCenterRequired, reportLine: change.ReportLine,
+		if ok && !demand.accepts(PostingAccountRef{
+			Type: change.Type, IsPostable: change.IsPostable, IsActive: change.IsActive,
+			IsCostCenterRequired: change.IsCostCenterRequired, ReportLine: change.ReportLine,
 		}) {
 			return ErrAccountMapped
 		}

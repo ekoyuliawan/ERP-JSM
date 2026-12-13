@@ -148,10 +148,8 @@ func TestRenamingAndDeactivatingATaxCodeKeepsItsRule(t *testing.T) {
 	admin := login(t, srv.URL)
 	ppn := createTaxCode(t, srv.URL, admin, ppn12("PPN12"))
 
-	// The rule fields are not part of an update: sending them changes nothing.
 	res := updateTaxCode(t, srv.URL, admin, ppn.ID, map[string]any{
 		"name": " PPN 12% (lama) ", "is_active": false, "version": ppn.Version,
-		"dpp_numerator": 1, "dpp_denominator": 1, "ppn_rate": "0.11",
 	})
 	if res.status != http.StatusOK {
 		t.Fatalf("update: status %d, want 200; body %s", res.status, res.body)
@@ -205,5 +203,39 @@ func TestTaxCodesNeedTheirPermissions(t *testing.T) {
 	}
 	if page := listTaxCodes(t, srv.URL, reader, ""); taxCodeCodes(page.Items) != "PPN12" {
 		t.Errorf("reader sees %s, want PPN12", taxCodeCodes(page.Items))
+	}
+}
+
+func TestUpdatingATaxCodeRejectsEveryRuleFieldSent(t *testing.T) {
+	srv := newServer(t, provisionedInstance(t))
+	admin := login(t, srv.URL)
+	ppn := createTaxCode(t, srv.URL, admin, ppn12("PPN12"))
+
+	// A new tax rule is a new Tax Code, so a rule field on an update is a mistake to report,
+	// not something to drop quietly.
+	res := updateTaxCode(t, srv.URL, admin, ppn.ID, map[string]any{
+		"name": "PPN 11%", "is_active": true, "version": ppn.Version,
+		"dpp_numerator": 1, "dpp_denominator": 1, "ppn_rate": "0.11", "pph23_rate": "0.02",
+	})
+	want := []string{"dpp_denominator", "dpp_numerator", "pph23_rate", "ppn_rate"}
+	if got := res.invalidFields(t); !slices.Equal(got, want) {
+		t.Errorf("invalid fields = %v, want %v; body %s", got, want, res.body)
+	}
+	if page := listTaxCodes(t, srv.URL, admin, ""); page.Items[0].Name != ppn.Name || page.Items[0].Version != ppn.Version {
+		t.Errorf("after the rejected update = %+v, want it unchanged", page.Items[0])
+	}
+}
+
+func TestAnUpdateWithRuleFieldsReportsEveryOtherMistakeToo(t *testing.T) {
+	srv := newServer(t, provisionedInstance(t))
+	admin := login(t, srv.URL)
+	ppn := createTaxCode(t, srv.URL, admin, ppn12("PPN12"))
+
+	res := updateTaxCode(t, srv.URL, admin, ppn.ID, map[string]any{
+		"name": " ", "is_active": true, "version": 0, "ppn_rate": "0.11",
+	})
+	want := []string{"name", "ppn_rate", "version"}
+	if got := res.invalidFields(t); !slices.Equal(got, want) {
+		t.Errorf("invalid fields = %v, want %v; body %s", got, want, res.body)
 	}
 }

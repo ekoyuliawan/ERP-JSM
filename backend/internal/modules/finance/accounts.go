@@ -4,19 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
 const (
-	uniqueViolation    = "23505"
 	accountCodeKey     = "fin_accounts_code_key"
 	msgProjectNotReady = "dimensi Project belum tersedia sampai master Project dibuat"
 )
@@ -102,7 +100,7 @@ func (s *service) CreateAccount(ctx context.Context, by uuid.UUID, in NewAccount
 			Now:                  now,
 			By:                   by,
 		})
-		if isDuplicateCode(err) {
+		if db.IsUniqueViolation(err, accountCodeKey) {
 			return duplicateCodeError()
 		}
 		if err != nil {
@@ -119,15 +117,8 @@ func (s *service) CreateAccount(ctx context.Context, by uuid.UUID, in NewAccount
 
 func (s *service) UpdateAccount(ctx context.Context, by uuid.UUID, id uuid.UUID, change AccountChange) (Account, error) {
 	change.Code, change.Name = strings.TrimSpace(change.Code), strings.TrimSpace(change.Name)
-	// Versions start at 1, so 0 means the client did not send the version it edited.
-	if change.Version < 1 {
-		return Account{}, &core.ValidationError{Fields: []core.FieldError{
-			{Field: "version", Message: "wajib diisi dengan version yang sedang diubah"},
-		}}
-	}
-	// No stored version lies beyond int32, so such a version can only be stale.
-	if change.Version > math.MaxInt32 {
-		return Account{}, ErrVersionConflict
+	if fields := core.VersionViolations(change.Version); len(fields) > 0 {
+		return Account{}, &core.ValidationError{Fields: fields}
 	}
 	var updated store.ListAccountsRow
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -139,7 +130,7 @@ func (s *service) UpdateAccount(ctx context.Context, by uuid.UUID, id uuid.UUID,
 		if err != nil {
 			return fmt.Errorf("lock account: %w", err)
 		}
-		if current.Version != int32(change.Version) {
+		if !core.IsCurrentVersion(change.Version, current.Version) {
 			return ErrVersionConflict
 		}
 		fields, err := s.changeErrors(ctx, q, current, change)
@@ -167,7 +158,7 @@ func (s *service) UpdateAccount(ctx context.Context, by uuid.UUID, id uuid.UUID,
 			By:                   by,
 			Version:              int32(change.Version),
 		})
-		if isDuplicateCode(err) {
+		if db.IsUniqueViolation(err, accountCodeKey) {
 			return duplicateCodeError()
 		}
 		if err != nil {
@@ -336,11 +327,6 @@ func sameParent(a, b *uuid.UUID) bool {
 		return a == b
 	}
 	return *a == *b
-}
-
-func isDuplicateCode(err error) bool {
-	pgErr, ok := errors.AsType[*pgconn.PgError](err)
-	return ok && pgErr.Code == uniqueViolation && pgErr.ConstraintName == accountCodeKey
 }
 
 func duplicateCodeError() error {

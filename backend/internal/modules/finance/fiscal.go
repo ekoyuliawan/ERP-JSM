@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"slices"
 	"time"
 
@@ -13,6 +12,7 @@ import (
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
 const (
@@ -29,7 +29,7 @@ func (s *service) FiscalYears(ctx context.Context, page core.Page) (FiscalYearPa
 		out            FiscalYearPage
 	)
 	// One snapshot, so the total, the periods and what may change next all agree.
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		var err error
 		years, err = q.ListFiscalYears(ctx, store.ListFiscalYearsParams{
@@ -186,7 +186,7 @@ func (s *service) CloseFiscalPeriod(ctx context.Context, by uuid.UUID, id uuid.U
 		if err := s.closeYearOf(ctx, tx, by, id); err != nil {
 			return 0, err
 		}
-		return q.CloseFiscalPeriod(ctx, store.CloseFiscalPeriodParams{ID: id, Now: s.now(), By: by, Version: int32(version)}) //nolint:gosec // transitionFiscalPeriod bounds version to int32.
+		return q.CloseFiscalPeriod(ctx, store.CloseFiscalPeriodParams{ID: id, Now: s.now(), By: by, Version: int32(version)}) //nolint:gosec // transitionFiscalPeriod checked it is the current version.
 	})
 }
 
@@ -195,7 +195,7 @@ func (s *service) ReopenFiscalPeriod(ctx context.Context, by uuid.UUID, id uuid.
 		if err := mustBe(id, ErrReopenOutOfOrder)(optionalID(q.ReopenableFiscalPeriod(ctx))); err != nil {
 			return 0, err
 		}
-		return q.ReopenFiscalPeriod(ctx, store.ReopenFiscalPeriodParams{ID: id, Now: s.now(), By: by, Version: int32(version)}) //nolint:gosec // transitionFiscalPeriod bounds version to int32.
+		return q.ReopenFiscalPeriod(ctx, store.ReopenFiscalPeriodParams{ID: id, Now: s.now(), By: by, Version: int32(version)}) //nolint:gosec // transitionFiscalPeriod checked it is the current version.
 	})
 }
 
@@ -219,15 +219,8 @@ func (s *service) transitionFiscalPeriod(
 	ctx context.Context, id uuid.UUID, version int,
 	change func(tx pgx.Tx, q *store.Queries) (int64, error),
 ) (FiscalPeriod, error) {
-	// Versions start at 1, so 0 means the client did not send the version it saw.
-	if version < 1 {
-		return FiscalPeriod{}, &core.ValidationError{Fields: []core.FieldError{
-			{Field: "version", Message: "wajib diisi dengan version yang sedang diubah"},
-		}}
-	}
-	// No stored version lies beyond int32, so such a version can only be stale.
-	if version > math.MaxInt32 {
-		return FiscalPeriod{}, ErrVersionConflict
+	if fields := core.VersionViolations(version); len(fields) > 0 {
+		return FiscalPeriod{}, &core.ValidationError{Fields: fields}
 	}
 	var row store.FinFiscalPeriod
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -240,7 +233,7 @@ func (s *service) transitionFiscalPeriod(
 		if i < 0 {
 			return ErrFiscalPeriodNotFound
 		}
-		if periods[i].Version != int32(version) {
+		if !core.IsCurrentVersion(version, periods[i].Version) {
 			return ErrVersionConflict
 		}
 		rows, err := change(tx, q)

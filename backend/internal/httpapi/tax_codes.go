@@ -59,6 +59,8 @@ func (s *Server) UpdateTaxCode(ctx context.Context, request gen.UpdateTaxCodeReq
 		Name:     body.Name,
 		IsActive: body.IsActive,
 		Version:  body.Version,
+
+		RuleFieldsSent: ruleFieldsSent(body),
 	})
 	if err != nil {
 		return nil, err
@@ -80,4 +82,23 @@ func toTaxCode(c finance.TaxCode) gen.TaxCode {
 		UpdatedAt:      c.UpdatedAt,
 		UpdatedBy:      *toUserRef(c.UpdatedBy),
 	}
+}
+
+// ruleFieldsSent names each tax rule field the update body carries.
+func ruleFieldsSent(body *gen.UpdateTaxCodeRequest) []string {
+	var fields []string
+	for _, f := range []struct {
+		name string
+		sent bool
+	}{
+		{"dpp_denominator", body.DppDenominator != nil},
+		{"dpp_numerator", body.DppNumerator != nil},
+		{"pph23_rate", body.Pph23Rate != nil},
+		{"ppn_rate", body.PpnRate != nil},
+	} {
+		if f.sent {
+			fields = append(fields, f.name)
+		}
+	}
+	return fields
 }

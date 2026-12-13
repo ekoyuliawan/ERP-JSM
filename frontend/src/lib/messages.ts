@@ -14,6 +14,7 @@ export const messages = {
     invalidCredentials: 'Email atau password salah',
     loginFailed: 'Login gagal. Coba lagi beberapa saat lagi.',
   },
+  statusFilter: { label: 'Status', all: 'Semua', active: 'Aktif', inactive: 'Nonaktif' },
   nav: {
     health: 'Status Sistem',
     sales: 'Penjualan',
@@ -217,8 +218,6 @@ export const messages = {
     inactive: 'Nonaktif',
     codeRequired: 'Kode wajib diisi',
     nameRequired: 'Nama wajib diisi',
-    filterLabel: 'Status',
-    filter: { all: 'Semua', active: 'Aktif', inactive: 'Nonaktif' },
     total: (total: number) => `${String(total)} Pusat Biaya`,
   },
   taxCodes: {
@@ -261,8 +260,6 @@ export const messages = {
     wholeNumber: 'Isi bilangan bulat 1 atau lebih',
     denominatorBelowNumerator: 'Penyebut tidak boleh lebih kecil dari pembilang',
     percentInvalid: 'Isi persen 0 sampai di bawah 100, misal 12 atau 11,5',
-    filterLabel: 'Status',
-    filter: { all: 'Semua', active: 'Aktif', inactive: 'Nonaktif' },
     total: (total: number) => `${String(total)} Kode Pajak`,
   },
   customers: {
@@ -307,8 +304,6 @@ export const messages = {
     paymentTermInvalid: 'Isi 0 sampai 365 hari',
     searchLabel: 'Cari Pelanggan',
     searchPlaceholder: 'Kode, nama, atau NPWP',
-    filterLabel: 'Status',
-    filter: { all: 'Semua', active: 'Aktif', inactive: 'Nonaktif' },
     total: (total: number) => `${String(total)} Pelanggan`,
   },
   items: {
@@ -354,8 +349,6 @@ export const messages = {
     revenueAccountRequired: 'Akun Pendapatan wajib dipilih',
     searchLabel: 'Cari Barang/Jasa',
     searchPlaceholder: 'Kode atau nama',
-    filterLabel: 'Status',
-    filter: { all: 'Semua', active: 'Aktif', inactive: 'Nonaktif' },
     total: (total: number) => `${String(total)} Barang/Jasa`,
   },
   fiscalPeriods: {

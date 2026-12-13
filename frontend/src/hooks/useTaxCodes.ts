@@ -8,13 +8,13 @@ import {
   type UpdateTaxCodeRequest,
 } from '../lib/api/client';
 import { failureOf } from '../lib/api/errors';
-import { type TaxCodeSearch, listQuery } from '../lib/taxCodeSearch';
+import { type StatusSearch, recordListQuery } from '../lib/recordSearch';
 
 const taxCodesQueryKey = ['tax-codes'] as const;
 
-async function fetchTaxCodes(search: TaxCodeSearch): Promise<TaxCodePage> {
+async function fetchTaxCodes(search: StatusSearch): Promise<TaxCodePage> {
   const { data, error, response } = await api.GET('/api/v1/tax-codes', {
-    params: { query: listQuery(search) },
+    params: { query: recordListQuery(search) },
   });
   if (data !== undefined) {
     return data;
@@ -23,7 +23,7 @@ async function fetchTaxCodes(search: TaxCodeSearch): Promise<TaxCodePage> {
 }
 
 // The previous page stays on screen while the next one loads, so the table does not flash.
-export function useTaxCodes(search: TaxCodeSearch) {
+export function useTaxCodes(search: StatusSearch) {
   return useQuery({
     queryKey: [...taxCodesQueryKey, search],
     queryFn: () => fetchTaxCodes(search),

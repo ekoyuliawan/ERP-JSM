@@ -96,7 +96,7 @@ describe('Pelanggan', () => {
   it('mencari dan menyaring dari halaman pertama', async () => {
     const { user, queries } = await openCustomersAs();
 
-    await user.click(filterButton(text.filter.active));
+    await user.click(filterButton(messages.statusFilter.active));
     await user.type(screen.getByRole('searchbox', { name: text.searchLabel }), ' sinar {Enter}');
 
     await waitFor(() => {

@@ -988,6 +988,14 @@ export interface components {
       is_active: boolean;
       /** @description `version` dari Kode Pajak yang sedang diubah */
       version: number;
+      /** @description Tidak dapat diubah; bila dikirim ditolak 422 pada field ini */
+      dpp_numerator?: number;
+      /** @description Tidak dapat diubah; bila dikirim ditolak 422 pada field ini */
+      dpp_denominator?: number;
+      /** @description Tidak dapat diubah; bila dikirim ditolak 422 pada field ini */
+      ppn_rate?: string;
+      /** @description Tidak dapat diubah; bila dikirim ditolak 422 pada field ini */
+      pph23_rate?: string;
     };
     /** @description Pelanggan (GLOSSARY: Customer). Tidak pernah dihapus, hanya dinonaktifkan; kodenya tidak berubah. Identitasnya dibekukan ke Faktur Penjualan saat diajukan. */
     Customer: {

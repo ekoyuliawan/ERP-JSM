@@ -14,6 +14,7 @@ import (
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
 // Balance is an Account's balance and the side it lies on. Side is empty when Amount is zero.
@@ -254,7 +255,7 @@ func (s *service) readLedger(
 	}
 	ledger.Currency = currency
 
-	return pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+	return db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		account, err := q.GetLedgerAccountRef(ctx, filter.AccountID)
 		switch {

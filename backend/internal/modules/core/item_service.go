@@ -4,27 +4,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
-// likeEscaper keeps what a User searches for literal: % and _ are not wildcards to them.
-var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
-
 func (s *service) Items(ctx context.Context, filter ItemFilter, page Page) (ItemPage, error) {
-	var search *string
-	if trimmed := strings.TrimSpace(filter.Search); trimmed != "" {
-		escaped := likeEscaper.Replace(trimmed)
-		search = &escaped
-	}
+	search := db.SearchPattern(filter.Search)
 	var result ItemPage
-	// One snapshot for both queries, so the total always describes the listed items.
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		rows, err := q.ListItems(ctx, store.ListItemsParams{
 			IsActive:   filter.IsActive,
@@ -91,17 +83,8 @@ func (s *service) CreateItem(ctx context.Context, tx pgx.Tx, by uuid.UUID, in Ne
 
 func (s *service) UpdateItem(ctx context.Context, tx pgx.Tx, by uuid.UUID, id uuid.UUID, change ItemChange) error {
 	change.Name, change.Unit = strings.TrimSpace(change.Name), strings.TrimSpace(change.Unit)
-	fields := itemFieldErrors(change.Name, change.Unit)
-	// Versions start at 1, so 0 means the client did not send the version it edited.
-	if change.Version < 1 {
-		fields = append(fields, FieldError{Field: "version", Message: "wajib diisi dengan version yang sedang diubah"})
-	}
-	if len(fields) > 0 {
+	if fields := append(itemFieldErrors(change.Name, change.Unit), VersionViolations(change.Version)...); len(fields) > 0 {
 		return &ValidationError{Fields: fields}
-	}
-	// No stored version lies beyond int32, so such a version can only be stale.
-	if change.Version > math.MaxInt32 {
-		return ErrVersionConflict
 	}
 	q := s.q.WithTx(tx)
 	current, err := q.LockItem(ctx, id)
@@ -111,7 +94,7 @@ func (s *service) UpdateItem(ctx context.Context, tx pgx.Tx, by uuid.UUID, id uu
 	if err != nil {
 		return fmt.Errorf("lock item: %w", err)
 	}
-	if current != int32(change.Version) {
+	if !IsCurrentVersion(change.Version, current) {
 		return ErrVersionConflict
 	}
 	rows, err := q.UpdateItem(ctx, store.UpdateItemParams{

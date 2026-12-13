@@ -4,22 +4,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
 const costCenterCodeKey = "core_cost_centers_code_key"
 
 func (s *service) CostCenters(ctx context.Context, filter CostCenterFilter, page Page) (CostCenterPage, error) {
 	var result CostCenterPage
-	// One snapshot for both queries, so the total always describes the listed items.
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		rows, err := q.ListCostCenters(ctx, store.ListCostCentersParams{
 			IsActive:   filter.IsActive,
@@ -63,7 +61,7 @@ func (s *service) CreateCostCenter(ctx context.Context, by uuid.UUID, in NewCost
 		q := s.q.WithTx(tx)
 		now := s.now()
 		id, err := q.InsertCostCenter(ctx, store.InsertCostCenterParams{Code: in.Code, Name: in.Name, Now: now, By: by})
-		if isDuplicateCostCenterCode(err) {
+		if db.IsUniqueViolation(err, costCenterCodeKey) {
 			return &ValidationError{Fields: []FieldError{{Field: "code", Message: "sudah dipakai Pusat Biaya lain"}}}
 		}
 		if err != nil {
@@ -88,16 +86,9 @@ func (s *service) UpdateCostCenter(ctx context.Context, by uuid.UUID, id uuid.UU
 	if change.Name == "" {
 		fields = append(fields, FieldError{Field: "name", Message: "wajib diisi"})
 	}
-	// Versions start at 1, so 0 means the client did not send the version it edited.
-	if change.Version < 1 {
-		fields = append(fields, FieldError{Field: "version", Message: "wajib diisi dengan version yang sedang diubah"})
-	}
+	fields = append(fields, VersionViolations(change.Version)...)
 	if len(fields) > 0 {
 		return CostCenter{}, &ValidationError{Fields: fields}
-	}
-	// No stored version lies beyond int32, so such a version can only be stale.
-	if change.Version > math.MaxInt32 {
-		return CostCenter{}, ErrVersionConflict
 	}
 	var updated CostCenter
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -109,7 +100,7 @@ func (s *service) UpdateCostCenter(ctx context.Context, by uuid.UUID, id uuid.UU
 		if err != nil {
 			return fmt.Errorf("lock cost center: %w", err)
 		}
-		if current != int32(change.Version) {
+		if !IsCurrentVersion(change.Version, current) {
 			return ErrVersionConflict
 		}
 		rows, err := q.UpdateCostCenter(ctx, store.UpdateCostCenterParams{
@@ -191,11 +182,6 @@ func (s *service) AllCostCenters(ctx context.Context) ([]CostCenterRef, error) {
 		refs = append(refs, CostCenterRef(row))
 	}
 	return refs, nil
-}
-
-func isDuplicateCostCenterCode(err error) bool {
-	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == uniqueViolation && pgErr.ConstraintName == costCenterCodeKey
 }
 
 func toCostCenter(row store.GetCostCenterRow) CostCenter {

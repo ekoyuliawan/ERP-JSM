@@ -8,7 +8,6 @@ import {
   Form,
   Input,
   Modal,
-  Radio,
   Spin,
   Table,
   Tag,
@@ -22,6 +21,7 @@ import { type Control, Controller, useForm } from 'react-hook-form';
 import { Forbidden } from '../components/Forbidden';
 import { RequirePermission } from '../components/RequirePermission';
 import { SaveErrors } from '../components/SaveErrors';
+import { StatusFilter } from '../components/StatusFilter';
 import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
 import { useMe } from '../hooks/useAuth';
@@ -38,7 +38,7 @@ import {
   refLabel,
   updateItemRequest,
 } from '../lib/itemForm';
-import { itemPageSize, itemStatuses } from '../lib/itemSearch';
+import { recordPageSize } from '../lib/recordSearch';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
 import { placeServerErrors } from '../lib/serverErrors';
@@ -174,18 +174,12 @@ function ItemsContent() {
             void navigate({ search: (prev) => ({ ...prev, q: typed.trim(), page: 1 }) });
           }}
         />
-        <span id="item-status-filter">{text.filterLabel}</span>
-        <Radio.Group
-          aria-labelledby="item-status-filter"
-          optionType="button"
+        <StatusFilter
           value={search.status}
-          onChange={(event) => {
-            const status = itemStatuses.find((candidate) => candidate === event.target.value);
-            if (status !== undefined) {
-              void navigate({ search: (prev) => ({ ...prev, status, page: 1 }) });
-            }
+          onChange={(status) => {
+            // A different filter has different pages, so it starts from the first.
+            void navigate({ search: (prev) => ({ ...prev, status, page: 1 }) });
           }}
-          options={itemStatuses.map((status) => ({ value: status, label: text.filter[status] }))}
         />
       </Flex>
       <Table<Item>
@@ -196,7 +190,7 @@ function ItemsContent() {
         locale={{ emptyText: filtered ? text.emptyFiltered : text.empty }}
         pagination={{
           current: search.page,
-          pageSize: itemPageSize,
+          pageSize: recordPageSize,
           total: query.data.total,
           showSizeChanger: false,
           showTotal: (total) => text.total(total),

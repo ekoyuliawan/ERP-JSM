@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
 const (
@@ -110,7 +110,7 @@ func (s *service) UpdateManualJournal(ctx context.Context, by uuid.UUID, id uuid
 	if err != nil {
 		return ManualJournal{}, err
 	}
-	draft, err = s.checkDraft(ctx, draft, currency, versionErrors(version))
+	draft, err = s.checkDraft(ctx, draft, currency, core.VersionViolations(version))
 	if err != nil {
 		return ManualJournal{}, err
 	}
@@ -173,10 +173,6 @@ type lockedJournal struct {
 // A journal with another version or status was changed since it was read (moving on from a
 // status bumps its version too), which is ErrVersionConflict.
 func (s *service) changeJournal(ctx context.Context, id uuid.UUID, version int, status ManualJournalStatus, change func(locked lockedJournal) error) error {
-	// No stored version lies beyond int32, so such a version can only be stale.
-	if version > math.MaxInt32 {
-		return ErrVersionConflict
-	}
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		current, err := q.LockManualJournal(ctx, id)
@@ -186,7 +182,7 @@ func (s *service) changeJournal(ctx context.Context, id uuid.UUID, version int, 
 		if err != nil {
 			return fmt.Errorf("lock manual journal: %w", err)
 		}
-		if current.Version != int32(version) || ManualJournalStatus(current.Status) != status {
+		if !core.IsCurrentVersion(version, current.Version) || ManualJournalStatus(current.Status) != status {
 			return ErrVersionConflict
 		}
 		return change(lockedJournal{tx: tx, q: q, version: current.Version})
@@ -363,17 +359,8 @@ func userRefOf(users map[uuid.UUID]core.UserRef, id *uuid.UUID) *core.UserRef {
 }
 
 func requireVersion(version int) error {
-	if fields := versionErrors(version); len(fields) > 0 {
+	if fields := core.VersionViolations(version); len(fields) > 0 {
 		return &core.ValidationError{Fields: fields}
-	}
-	return nil
-}
-
-// versionErrors rejects a missing version: versions start at 1, so 0 means the client did
-// not send the version it edited.
-func versionErrors(version int) []core.FieldError {
-	if version < 1 {
-		return []core.FieldError{{Field: "version", Message: "wajib diisi dengan version yang sedang diubah"}}
 	}
 	return nil
 }
@@ -525,7 +512,7 @@ func (s *service) ManualJournal(ctx context.Context, id uuid.UUID) (ManualJourna
 		entry, reversal *journalEntryRecord
 	)
 	// One snapshot, so the header and its lines are of the same save.
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		var err error
 		row, err = q.GetManualJournal(ctx, id)
@@ -683,7 +670,7 @@ func (s *service) ManualJournals(ctx context.Context, filter ManualJournalFilter
 		total int64
 	)
 	// One snapshot for both queries, so the total always describes the listed items.
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		var err error
 		rows, err = q.ListManualJournals(ctx, store.ListManualJournalsParams{

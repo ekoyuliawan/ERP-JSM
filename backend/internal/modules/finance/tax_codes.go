@@ -10,11 +10,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
 const (
@@ -51,13 +51,7 @@ func (r TaxRule) Apply(amount decimal.Decimal, minorUnit int32) LineTax {
 // TaxCode is a rule for the tax of a transaction line (GLOSSARY: Tax Code). Its ratio and
 // rates never change once created; only its name and status do.
 type TaxCode struct {
-	ID   uuid.UUID
-	Code string
-	Name string
-	TaxRule
-	// PPh23Rate is kept for the PPh 23 a Customer withholds when paying (ADR 0004).
-	PPh23Rate decimal.Decimal
-	IsActive  bool
+	TaxCodeRef
 	Version   int32
 	UpdatedAt time.Time
 	UpdatedBy core.UserRef
@@ -69,6 +63,7 @@ type TaxCodeRef struct {
 	Code string
 	Name string
 	TaxRule
+	// PPh23Rate is kept for the PPh 23 a Customer withholds when paying (ADR 0004).
 	PPh23Rate decimal.Decimal
 	// IsActive is whether a new line may still choose this Tax Code.
 	IsActive bool
@@ -99,13 +94,16 @@ type TaxCodeChange struct {
 	Name     string
 	IsActive bool
 	Version  int
+	// RuleFieldsSent names each rule field (dpp_numerator, dpp_denominator, ppn_rate,
+	// pph23_rate) the caller sent. Each is refused: a Tax Code's rule never changes, so a new
+	// rule is a new Tax Code (GLOSSARY: Tax Code).
+	RuleFieldsSent []string
 }
 
 func (s *service) TaxCodes(ctx context.Context, filter TaxCodeFilter, page core.Page) (TaxCodePage, error) {
 	var rows []store.GetTaxCodeRow
 	var total int64
-	// One snapshot for both queries, so the total always describes the listed items.
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		listed, err := q.ListTaxCodes(ctx, store.ListTaxCodesParams{
 			IsActive:   filter.IsActive,
@@ -153,7 +151,7 @@ func (s *service) CreateTaxCode(ctx context.Context, by uuid.UUID, in NewTaxCode
 			Now:            now,
 			By:             by,
 		})
-		if isDuplicateTaxCode(err) {
+		if db.IsUniqueViolation(err, taxCodeCodeKey) {
 			return &core.ValidationError{Fields: []core.FieldError{{Field: "code", Message: "sudah dipakai Kode Pajak lain"}}}
 		}
 		if err != nil {
@@ -177,16 +175,12 @@ func (s *service) UpdateTaxCode(ctx context.Context, by uuid.UUID, id uuid.UUID,
 	if change.Name == "" {
 		fields = append(fields, core.FieldError{Field: "name", Message: "wajib diisi"})
 	}
-	// Versions start at 1, so 0 means the client did not send the version it edited.
-	if change.Version < 1 {
-		fields = append(fields, core.FieldError{Field: "version", Message: "wajib diisi dengan version yang sedang diubah"})
+	fields = append(fields, core.VersionViolations(change.Version)...)
+	for _, field := range change.RuleFieldsSent {
+		fields = append(fields, core.FieldError{Field: field, Message: "tidak dapat diubah; buat Kode Pajak baru untuk aturan pajak baru"})
 	}
 	if len(fields) > 0 {
 		return TaxCode{}, &core.ValidationError{Fields: fields}
-	}
-	// No stored version lies beyond int32, so such a version can only be stale.
-	if change.Version > math.MaxInt32 {
-		return TaxCode{}, ErrVersionConflict
 	}
 	var row store.GetTaxCodeRow
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -198,7 +192,7 @@ func (s *service) UpdateTaxCode(ctx context.Context, by uuid.UUID, id uuid.UUID,
 		if err != nil {
 			return fmt.Errorf("lock tax code: %w", err)
 		}
-		if current != int32(change.Version) {
+		if !core.IsCurrentVersion(change.Version, current) {
 			return ErrVersionConflict
 		}
 		rows, err := q.UpdateTaxCode(ctx, store.UpdateTaxCodeParams{
@@ -305,11 +299,6 @@ func rateViolation(rate decimal.Decimal) string {
 	return ""
 }
 
-func isDuplicateTaxCode(err error) bool {
-	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == uniqueViolation && pgErr.ConstraintName == taxCodeCodeKey
-}
-
 func taxCodeRefsOf(rows []store.ListTaxCodeRefsRow, refs map[uuid.UUID]TaxCodeRef) (map[uuid.UUID]TaxCodeRef, error) {
 	for _, row := range rows {
 		ref, err := toTaxCodeRef(row)
@@ -372,20 +361,18 @@ func (s *service) toTaxCodes(ctx context.Context, rows []store.GetTaxCodeRow) ([
 		if !ok {
 			return nil, fmt.Errorf("tax code %s: editor %s is not a User", row.ID, row.UpdatedByUserID)
 		}
-		ppn, pph23, err := parseRates(row.ID, row.PpnRate, row.Pph23Rate)
+		ref, err := toTaxCodeRef(store.ListTaxCodeRefsRow{
+			ID: row.ID, Code: row.Code, Name: row.Name, DppNumerator: row.DppNumerator, DppDenominator: row.DppDenominator,
+			PpnRate: row.PpnRate, Pph23Rate: row.Pph23Rate, IsActive: row.IsActive,
+		})
 		if err != nil {
 			return nil, err
 		}
 		codes = append(codes, TaxCode{
-			ID:        row.ID,
-			Code:      row.Code,
-			Name:      row.Name,
-			TaxRule:   TaxRule{DPPNumerator: row.DppNumerator, DPPDenominator: row.DppDenominator, PPNRate: ppn},
-			PPh23Rate: pph23,
-			IsActive:  row.IsActive,
-			Version:   row.Version,
-			UpdatedAt: row.UpdatedAt,
-			UpdatedBy: by,
+			TaxCodeRef: ref,
+			Version:    row.Version,
+			UpdatedAt:  row.UpdatedAt,
+			UpdatedBy:  by,
 		})
 	}
 	return codes, nil
