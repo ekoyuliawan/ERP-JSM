@@ -89,11 +89,6 @@ export function linePath<Field extends LineField>(index: number, field: Field): 
   // String(index) of an integer index is what the template type stands for.
   return `lines.${String(index)}.${field}` as LinePath<Field>;
 }
-/** The 1-based line a server error field such as "lines.2.amount" names, if it names one. */
-export function lineOfField(field: string): number | undefined {
-  const match = /^lines\.(\d+)\./.exec(field);
-  return match?.[1] === undefined ? undefined : Number(match[1]) + 1;
-}
 
 type FieldPath = 'journal_date' | 'description' | 'external_reference' | LinePath;
 

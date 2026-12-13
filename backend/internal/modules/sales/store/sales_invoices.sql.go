@@ -12,6 +12,19 @@ import (
 	"github.com/google/uuid"
 )
 
+const copyRevenueAccountsToInvoiceLines = `-- name: CopyRevenueAccountsToInvoiceLines :exec
+UPDATE sls_sales_invoice_lines l
+SET revenue_account_id = s.revenue_account_id
+FROM sls_item_sales_settings s
+WHERE l.item_id = s.item_id AND l.sales_invoice_id = $1
+`
+
+// Every line takes its Item's Revenue Account again, as on every save of a draft.
+func (q *Queries) CopyRevenueAccountsToInvoiceLines(ctx context.Context, salesInvoiceID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, copyRevenueAccountsToInvoiceLines, salesInvoiceID)
+	return err
+}
+
 const countSalesInvoices = `-- name: CountSalesInvoices :one
 SELECT count(*)
 FROM sls_sales_invoices i
@@ -41,6 +54,25 @@ func (q *Queries) CountSalesInvoices(ctx context.Context, arg CountSalesInvoices
 		arg.DueDateFrom,
 		arg.DueDateTo,
 	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countSubmittedSalesInvoices = `-- name: CountSubmittedSalesInvoices :one
+SELECT count(*)
+FROM sls_sales_invoices
+WHERE status = 'SUBMITTED' AND invoice_date BETWEEN $1 AND $2
+`
+
+type CountSubmittedSalesInvoicesParams struct {
+	FromDate time.Time
+	ToDate   time.Time
+}
+
+// A SUBMITTED invoice waits to be posted on its date, which a CLOSED period would refuse.
+func (q *Queries) CountSubmittedSalesInvoices(ctx context.Context, arg CountSubmittedSalesInvoicesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countSubmittedSalesInvoices, arg.FromDate, arg.ToDate)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -82,7 +114,9 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer
        i.invoice_date, i.due_date, i.customer_reference, i.notes, i.currency_code,
        i.exchange_rate::text AS exchange_rate, i.subtotal::text AS subtotal, i.total_dpp::text AS total_dpp,
        i.total_ppn::text AS total_ppn, i.total::text AS total, i.version,
-       i.created_at, i.created_by_user_id, i.updated_at, i.updated_by_user_id
+       i.created_at, i.created_by_user_id, i.updated_at, i.updated_by_user_id,
+       i.customer_name AS billed_name, i.customer_npwp AS billed_npwp, i.customer_nitku AS billed_nitku,
+       i.customer_address AS billed_address, i.submitted_at, i.submitted_by_user_id
 FROM sls_sales_invoices i
 JOIN sls_customers c ON c.id = i.customer_id
 WHERE i.id = $1
@@ -111,6 +145,12 @@ type GetSalesInvoiceRow struct {
 	CreatedByUserID   uuid.UUID
 	UpdatedAt         time.Time
 	UpdatedByUserID   uuid.UUID
+	BilledName        *string
+	BilledNpwp        *string
+	BilledNitku       *string
+	BilledAddress     *string
+	SubmittedAt       *time.Time
+	SubmittedByUserID *uuid.UUID
 }
 
 func (q *Queries) GetSalesInvoice(ctx context.Context, id uuid.UUID) (GetSalesInvoiceRow, error) {
@@ -139,6 +179,12 @@ func (q *Queries) GetSalesInvoice(ctx context.Context, id uuid.UUID) (GetSalesIn
 		&i.CreatedByUserID,
 		&i.UpdatedAt,
 		&i.UpdatedByUserID,
+		&i.BilledName,
+		&i.BilledNpwp,
+		&i.BilledNitku,
+		&i.BilledAddress,
+		&i.SubmittedAt,
+		&i.SubmittedByUserID,
 	)
 	return i, err
 }
@@ -404,6 +450,86 @@ func (q *Queries) NextSalesInvoiceDraftNumber(ctx context.Context) (int64, error
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const returnSalesInvoiceToDraft = `-- name: ReturnSalesInvoiceToDraft :execrows
+UPDATE sls_sales_invoices SET
+    status               = 'DRAFT',
+    customer_name        = NULL,
+    customer_npwp        = NULL,
+    customer_nitku       = NULL,
+    customer_address     = NULL,
+    submitted_at         = NULL,
+    submitted_by_user_id = NULL,
+    updated_at           = $1,
+    updated_by_user_id   = $2,
+    version              = version + 1
+WHERE id = $3 AND version = $4 AND status = 'SUBMITTED'
+`
+
+type ReturnSalesInvoiceToDraftParams struct {
+	Now     time.Time
+	By      uuid.UUID
+	ID      uuid.UUID
+	Version int32
+}
+
+// The frozen Customer is dropped and taken again on the next submit.
+func (q *Queries) ReturnSalesInvoiceToDraft(ctx context.Context, arg ReturnSalesInvoiceToDraftParams) (int64, error) {
+	result, err := q.db.Exec(ctx, returnSalesInvoiceToDraft,
+		arg.Now,
+		arg.By,
+		arg.ID,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const submitSalesInvoice = `-- name: SubmitSalesInvoice :execrows
+UPDATE sls_sales_invoices SET
+    status               = 'SUBMITTED',
+    customer_name        = $1::text,
+    customer_npwp        = $2,
+    customer_nitku       = $3,
+    customer_address     = $4::text,
+    submitted_at         = $5::timestamptz,
+    submitted_by_user_id = $6::uuid,
+    updated_at           = $5::timestamptz,
+    updated_by_user_id   = $6::uuid,
+    version              = version + 1
+WHERE id = $7 AND version = $8 AND status = 'DRAFT'
+`
+
+type SubmitSalesInvoiceParams struct {
+	CustomerName    string
+	CustomerNpwp    *string
+	CustomerNitku   *string
+	CustomerAddress string
+	Now             time.Time
+	By              uuid.UUID
+	ID              uuid.UUID
+	Version         int32
+}
+
+// The Customer is frozen on the invoice as it is now (GLOSSARY: Sales Invoice).
+func (q *Queries) SubmitSalesInvoice(ctx context.Context, arg SubmitSalesInvoiceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, submitSalesInvoice,
+		arg.CustomerName,
+		arg.CustomerNpwp,
+		arg.CustomerNitku,
+		arg.CustomerAddress,
+		arg.Now,
+		arg.By,
+		arg.ID,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateSalesInvoice = `-- name: UpdateSalesInvoice :execrows

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -33,6 +34,10 @@ type Service interface {
 	// MapAccount points code at accountID, provided version is still the mapping's current
 	// version (0 while unmapped) and the Account fits what code demands.
 	MapAccount(ctx context.Context, by uuid.UUID, code AccountMappingCode, accountID uuid.UUID, version int) (AccountMapping, error)
+	// LockMappedAccounts is the Account each of codes is mapped to, inside the caller's tx and
+	// held FOR SHARE until tx ends, so none is remapped under a document checked against it.
+	// Codes not mapped yet are absent from the result.
+	LockMappedAccounts(ctx context.Context, tx pgx.Tx, codes ...AccountMappingCode) (map[AccountMappingCode]uuid.UUID, error)
 	// TaxCodes lists the Tax Codes matching filter, ordered by code, one page at a time.
 	TaxCodes(ctx context.Context, filter TaxCodeFilter, page core.Page) (TaxCodePage, error)
 	// CreateTaxCode adds an active Tax Code on behalf of the User by. Its ratio and rates
@@ -355,6 +360,19 @@ const (
 	JournalSourceSalesInvoice JournalSourceType = "SALES_INVOICE"
 )
 
+// label is the document kind as the User reads it.
+func (t JournalSourceType) label() string {
+	switch t {
+	case JournalSourceManualJournal:
+		return "Jurnal Umum"
+	case JournalSourceClosingEntry:
+		return "Jurnal Penutup"
+	case JournalSourceSalesInvoice:
+		return "Faktur Penjualan"
+	}
+	return string(t)
+}
+
 // JournalEntryKind tells a source document's own entry from the one reversing it.
 type JournalEntryKind string
 
@@ -454,12 +472,40 @@ var (
 
 // FiscalPeriodHasPendingDocumentsError refuses to close a Fiscal Period that still holds
 // documents waiting to be posted on a date in it: once CLOSED, the period would refuse them.
+// Documents lists each kind still pending, Manual Journals first, then in the order New was
+// given the counters.
 type FiscalPeriodHasPendingDocumentsError struct {
-	ManualJournals int64
+	Documents []PendingDocuments
 }
 
 func (e *FiscalPeriodHasPendingDocumentsError) Error() string {
-	return fmt.Sprintf("Periode Fiskal masih memuat %d Jurnal Umum berstatus Diajukan; posting atau kembalikan ke Draf dulu", e.ManualJournals)
+	counts := make([]string, 0, len(e.Documents))
+	for _, d := range e.Documents {
+		counts = append(counts, fmt.Sprintf("%d %s", d.Count, d.DocumentType.label()))
+	}
+	return fmt.Sprintf("Periode Fiskal masih memuat %s berstatus Diajukan; posting atau kembalikan ke Draf dulu", joinIndonesian(counts))
+}
+
+// joinIndonesian lists items as "a", "a dan b" or "a, b dan c".
+func joinIndonesian(items []string) string {
+	if len(items) <= 1 {
+		return strings.Join(items, "")
+	}
+	return strings.Join(items[:len(items)-1], ", ") + " dan " + items[len(items)-1]
+}
+
+// PendingDocuments is how many documents of one kind are SUBMITTED, waiting to be posted.
+type PendingDocuments struct {
+	DocumentType JournalSourceType
+	Count        int64
+}
+
+// PendingDocumentCounter counts the SUBMITTED documents of the kind its module owns, dated from
+// from to to inclusive, inside the tx that closes a Fiscal Period (ADR 0012). Each module that
+// owns such documents provides one and the composition root hands it to New, so finance never
+// reads the tables of another module.
+type PendingDocumentCounter interface {
+	CountPending(ctx context.Context, tx pgx.Tx, from, to time.Time) (PendingDocuments, error)
 }
 
 // AccountFilter narrows the Chart of Accounts tree. The zero value keeps every Account.

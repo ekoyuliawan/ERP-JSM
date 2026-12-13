@@ -37,7 +37,7 @@ func TestMain(m *testing.M) {
 const appOrigin = "https://erp.test"
 
 func depsFor(pool *pgxpool.Pool, service core.Service, secureCookies bool) httpserver.Deps {
-	financeService := finance.New(pool, service, time.Now)
+	financeService := finance.New(pool, service, time.Now, sales.NewPendingInvoiceCounter(pool))
 	return httpserver.Deps{
 		API: httpapi.Config{
 			Database:      db.NewHealthChecker(pool),

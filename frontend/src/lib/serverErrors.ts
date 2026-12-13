@@ -21,3 +21,9 @@ export function placeServerErrors<Values extends FieldValues>(
     }
   }
 }
+
+/** The 1-based line a server error field such as "lines.2.amount" names, if it names one. */
+export function lineOfField(field: string): number | undefined {
+  const match = /^lines\.(\d+)\./.exec(field);
+  return match?.[1] === undefined ? undefined : Number(match[1]) + 1;
+}

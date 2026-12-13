@@ -64,3 +64,11 @@ SELECT is_active
 FROM sls_customers
 WHERE id = @id
 FOR SHARE;
+
+-- name: LockCustomerToBill :one
+-- The Customer as a submitted invoice freezes it, held until the submit ends so it cannot be
+-- deactivated meanwhile.
+SELECT name, npwp, nitku, billing_address, is_active
+FROM sls_customers
+WHERE id = @id
+FOR SHARE;

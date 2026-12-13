@@ -6,6 +6,7 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
 )
 
@@ -121,6 +122,9 @@ func toSalesInvoice(i sales.SalesInvoice) gen.SalesInvoice {
 		CreatedBy:         *toUserRef(i.CreatedBy),
 		UpdatedAt:         i.UpdatedAt,
 		UpdatedBy:         *toUserRef(i.UpdatedBy),
+		SubmittedAt:       i.SubmittedAt,
+		BilledCustomer:    toBilledCustomer(i.BilledCustomer),
+		SubmittedBy:       optionalUserRef(i.SubmittedBy),
 	}
 }
 
@@ -213,4 +217,48 @@ func (s *Server) GetSalesInvoiceFilterOptions(ctx context.Context, _ gen.GetSale
 		body.Customers = append(body.Customers, gen.CustomerRef{Id: c.ID, Code: c.Code, Name: c.Name})
 	}
 	return gen.GetSalesInvoiceFilterOptions200JSONResponse(body), nil
+}
+
+func toBilledCustomer(c *sales.BilledCustomer) *gen.BilledCustomer {
+	if c == nil {
+		return nil
+	}
+	return &gen.BilledCustomer{Name: c.Name, Npwp: c.NPWP, Nitku: c.NITKU, BillingAddress: c.BillingAddress}
+}
+
+func optionalUserRef(u *core.UserRef) *gen.UserRef {
+	if u == nil {
+		return nil
+	}
+	return toUserRef(*u)
+}
+
+func (s *Server) SubmitSalesInvoice(ctx context.Context, request gen.SubmitSalesInvoiceRequestObject) (gen.SubmitSalesInvoiceResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	submitted, err := s.sales.SubmitSalesInvoice(ctx, user.ID, request.SalesInvoiceId, request.Body.Version)
+	if err != nil {
+		return nil, err
+	}
+	return gen.SubmitSalesInvoice200JSONResponse(toSalesInvoice(submitted)), nil
+}
+
+func (s *Server) ReturnSalesInvoiceToDraft(ctx context.Context, request gen.ReturnSalesInvoiceToDraftRequestObject) (gen.ReturnSalesInvoiceToDraftResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	returned, err := s.sales.ReturnSalesInvoiceToDraft(ctx, user.ID, request.SalesInvoiceId, request.Body.Version)
+	if err != nil {
+		return nil, err
+	}
+	return gen.ReturnSalesInvoiceToDraft200JSONResponse(toSalesInvoice(returned)), nil
 }

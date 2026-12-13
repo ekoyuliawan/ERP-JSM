@@ -25,7 +25,9 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer
        i.invoice_date, i.due_date, i.customer_reference, i.notes, i.currency_code,
        i.exchange_rate::text AS exchange_rate, i.subtotal::text AS subtotal, i.total_dpp::text AS total_dpp,
        i.total_ppn::text AS total_ppn, i.total::text AS total, i.version,
-       i.created_at, i.created_by_user_id, i.updated_at, i.updated_by_user_id
+       i.created_at, i.created_by_user_id, i.updated_at, i.updated_by_user_id,
+       i.customer_name AS billed_name, i.customer_npwp AS billed_npwp, i.customer_nitku AS billed_nitku,
+       i.customer_address AS billed_address, i.submitted_at, i.submitted_by_user_id
 FROM sls_sales_invoices i
 JOIN sls_customers c ON c.id = i.customer_id
 WHERE i.id = @id;
@@ -94,3 +96,46 @@ WHERE (sqlc.narg(customer_id)::uuid IS NULL OR i.customer_id = sqlc.narg(custome
   AND (sqlc.narg(invoice_date_to)::date IS NULL OR i.invoice_date <= sqlc.narg(invoice_date_to)::date)
   AND (sqlc.narg(due_date_from)::date IS NULL OR i.due_date >= sqlc.narg(due_date_from)::date)
   AND (sqlc.narg(due_date_to)::date IS NULL OR i.due_date <= sqlc.narg(due_date_to)::date);
+
+-- name: CopyRevenueAccountsToInvoiceLines :exec
+-- Every line takes its Item's Revenue Account again, as on every save of a draft.
+UPDATE sls_sales_invoice_lines l
+SET revenue_account_id = s.revenue_account_id
+FROM sls_item_sales_settings s
+WHERE l.item_id = s.item_id AND l.sales_invoice_id = @sales_invoice_id;
+
+-- name: SubmitSalesInvoice :execrows
+-- The Customer is frozen on the invoice as it is now (GLOSSARY: Sales Invoice).
+UPDATE sls_sales_invoices SET
+    status               = 'SUBMITTED',
+    customer_name        = sqlc.arg(customer_name)::text,
+    customer_npwp        = sqlc.narg(customer_npwp),
+    customer_nitku       = sqlc.narg(customer_nitku),
+    customer_address     = sqlc.arg(customer_address)::text,
+    submitted_at         = sqlc.arg(now)::timestamptz,
+    submitted_by_user_id = sqlc.arg(by)::uuid,
+    updated_at           = sqlc.arg(now)::timestamptz,
+    updated_by_user_id   = sqlc.arg(by)::uuid,
+    version              = version + 1
+WHERE id = @id AND version = @version AND status = 'DRAFT';
+
+-- name: ReturnSalesInvoiceToDraft :execrows
+-- The frozen Customer is dropped and taken again on the next submit.
+UPDATE sls_sales_invoices SET
+    status               = 'DRAFT',
+    customer_name        = NULL,
+    customer_npwp        = NULL,
+    customer_nitku       = NULL,
+    customer_address     = NULL,
+    submitted_at         = NULL,
+    submitted_by_user_id = NULL,
+    updated_at           = @now,
+    updated_by_user_id   = @by,
+    version              = version + 1
+WHERE id = @id AND version = @version AND status = 'SUBMITTED';
+
+-- name: CountSubmittedSalesInvoices :one
+-- A SUBMITTED invoice waits to be posted on its date, which a CLOSED period would refuse.
+SELECT count(*)
+FROM sls_sales_invoices
+WHERE status = 'SUBMITTED' AND invoice_date BETWEEN @from_date AND @to_date;

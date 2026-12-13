@@ -48,6 +48,15 @@ type Service interface {
 	// DeleteSalesInvoice removes a DRAFT Sales Invoice with its lines, provided version is still
 	// current; otherwise it fails with ErrVersionConflict.
 	DeleteSalesInvoice(ctx context.Context, id uuid.UUID, version int) error
+	// SubmitSalesInvoice moves a DRAFT to SUBMITTED in one transaction once its Customer, Items,
+	// Tax Codes and Cost Centers are active, it has a line and a Total above zero, AR_TRADE (and
+	// PPN_OUT when PPN is due) is mapped, and its journal passes every Posting Engine rule; nothing
+	// is written to the ledger. The Customer is frozen on it and each line takes its Item's
+	// Revenue Account again. Any failure is one *finance.PostingRejectedError naming them all.
+	SubmitSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error)
+	// ReturnSalesInvoiceToDraft sends a SUBMITTED invoice back to DRAFT, withdrawn by its
+	// submitter or rejected by its reviewer, dropping the frozen Customer.
+	ReturnSalesInvoiceToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error)
 	// SalesInvoiceFormOptions lists what a Sales Invoice form may choose.
 	SalesInvoiceFormOptions(ctx context.Context) (SalesInvoiceFormOptions, error)
 	// AllCustomers lists every Customer, active or not, ordered by code, e.g. to filter Sales

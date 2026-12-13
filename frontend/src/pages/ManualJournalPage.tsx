@@ -21,6 +21,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { ButtonLink } from '../components/ButtonLink';
 import { Forbidden } from '../components/Forbidden';
 import { Unavailable } from '../components/Unavailable';
+import { TransitionErrors } from '../components/TransitionErrors';
 import { DocumentStatusTag } from '../components/DocumentStatusTag';
 import { RequirePermission } from '../components/RequirePermission';
 import { SaveErrors } from '../components/SaveErrors';
@@ -40,14 +41,8 @@ import type {
   ManualJournal,
   ManualJournalLine,
 } from '../lib/api/client';
-import {
-  NotFoundError,
-  PermissionDeniedError,
-  ServerValidationError,
-  VersionConflictError,
-} from '../lib/api/errors';
+import { NotFoundError, PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
 import { formatDate, today } from '../lib/dates';
-import { lineOfField } from '../lib/manualJournalForm';
 import { type VoidValues, voidFields, voidSchema } from '../lib/manualJournalVoid';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
@@ -336,16 +331,22 @@ function JournalDetail({ journal, actions }: JournalDetailProps) {
         error={submit.error}
         rejectedMessage={text.submitRejected}
         failedMessage={text.submitFailed}
+        conflictMessage={text.conflict}
+        lineError={text.lineError}
       />
       <TransitionErrors
         error={post.error}
         rejectedMessage={text.postRejected}
         failedMessage={text.postFailed}
+        conflictMessage={text.conflict}
+        lineError={text.lineError}
       />
       <TransitionErrors
         error={returnToDraft.error}
         rejectedMessage={text.returnRejected}
         failedMessage={text.returnFailed}
+        conflictMessage={text.conflict}
+        lineError={text.lineError}
       />
       <Descriptions column={2} style={{ marginBottom: token.marginLG }}>
         <Descriptions.Item label={text.codeLabel}>{journal.draft_code}</Descriptions.Item>
@@ -543,47 +544,4 @@ function VoidDialog({ journal, onClose }: VoidDialogProps) {
       </Form>
     </Modal>
   );
-}
-
-interface TransitionErrorsProps {
-  error: Error | null;
-  /** Titles the list of rules the journal breaks. */
-  rejectedMessage: string;
-  failedMessage: string;
-}
-
-/**
- * Why a status change failed. A journal the Posting Engine rejects lists every rule it breaks,
- * each with the line it is on.
- */
-function TransitionErrors({ error, rejectedMessage, failedMessage }: TransitionErrorsProps) {
-  const { token } = theme.useToken();
-  const style = { marginBottom: token.marginMD };
-  if (error === null) {
-    return null;
-  }
-  if (error instanceof VersionConflictError) {
-    return <Alert type="warning" showIcon style={style} title={text.conflict} />;
-  }
-  if (error instanceof ServerValidationError) {
-    return (
-      <Alert
-        type="error"
-        showIcon
-        style={style}
-        title={rejectedMessage}
-        description={
-          <ul style={{ margin: 0, paddingInlineStart: token.paddingLG }}>
-            {error.fields.map(({ field, message }) => {
-              const line = lineOfField(field);
-              return (
-                <li key={field}>{line === undefined ? message : text.lineError(line, message)}</li>
-              );
-            })}
-          </ul>
-        }
-      />
-    );
-  }
-  return <Alert type="error" showIcon style={style} title={failedMessage} />;
 }

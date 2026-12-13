@@ -199,13 +199,18 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     expect(sent).toEqual({ id: february.id, body: { version: 2 } });
   });
 
-  it('menolak menutup Periode Fiskal yang masih memuat Jurnal Umum Diajukan dan menautkan daftarnya', async () => {
+  it('menolak menutup Periode Fiskal yang masih memuat dokumen Diajukan, menyebut jumlah per jenis, dan menautkan daftarnya', async () => {
     server.use(
       http.post('/api/v1/fiscal-periods/{fiscalPeriodId}/close', ({ response }) =>
         response(409).json({
           ...outOfOrder,
           code: 'FISCAL_PERIOD_HAS_PENDING_DOCUMENTS',
-          detail: 'Periode Fiskal masih memuat 2 Jurnal Umum berstatus Diajukan',
+          detail:
+            'Periode Fiskal masih memuat 2 Jurnal Umum dan 1 Faktur Penjualan berstatus Diajukan',
+          pending_documents: [
+            { document_type: 'MANUAL_JOURNAL', count: 2 },
+            { document_type: 'SALES_INVOICE', count: 1 },
+          ],
         }),
       ),
     );
@@ -214,12 +219,42 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     await user.click(within(row('Maret 2026')).getByRole('button', { name: text.close }));
     await user.click(await screen.findByRole('button', { name: text.confirmClose }));
 
-    expect(await screen.findByText(text.closePending('Maret 2026'))).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        text.closePending('Maret 2026', '2 Jurnal Umum dan 1 Faktur Penjualan'),
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: text.pendingJournalsLink })).toHaveAttribute(
       'href',
       '/finance/manual-journals?status=SUBMITTED&date_from=2026-03-01&date_to=2026-03-31',
     );
+    expect(screen.getByRole('link', { name: text.pendingInvoicesLink })).toHaveAttribute(
+      'href',
+      '/sales/invoices?status=SUBMITTED&invoice_date_from=2026-03-01&invoice_date_to=2026-03-31',
+    );
     expect(within(row('Maret 2026')).getByText(text.open)).toBeInTheDocument();
+  });
+
+  it('hanya menautkan daftar jenis dokumen yang menahan penutupan', async () => {
+    server.use(
+      http.post('/api/v1/fiscal-periods/{fiscalPeriodId}/close', ({ response }) =>
+        response(409).json({
+          ...outOfOrder,
+          code: 'FISCAL_PERIOD_HAS_PENDING_DOCUMENTS',
+          pending_documents: [{ document_type: 'SALES_INVOICE', count: 3 }],
+        }),
+      ),
+    );
+    const { user } = await openFiscalYearsAs();
+
+    await user.click(within(row('Maret 2026')).getByRole('button', { name: text.close }));
+    await user.click(await screen.findByRole('button', { name: text.confirmClose }));
+
+    expect(
+      await screen.findByText(text.closePending('Maret 2026', '3 Faktur Penjualan')),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: text.pendingInvoicesLink })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: text.pendingJournalsLink })).not.toBeInTheDocument();
   });
 
   it('menampilkan nomor Jurnal Penutup milik tiap Tahun Fiskal', async () => {

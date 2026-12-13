@@ -286,6 +286,36 @@ func (q *Queries) LockCustomerActivity(ctx context.Context, id uuid.UUID) (bool,
 	return is_active, err
 }
 
+const lockCustomerToBill = `-- name: LockCustomerToBill :one
+SELECT name, npwp, nitku, billing_address, is_active
+FROM sls_customers
+WHERE id = $1
+FOR SHARE
+`
+
+type LockCustomerToBillRow struct {
+	Name           string
+	Npwp           *string
+	Nitku          *string
+	BillingAddress string
+	IsActive       bool
+}
+
+// The Customer as a submitted invoice freezes it, held until the submit ends so it cannot be
+// deactivated meanwhile.
+func (q *Queries) LockCustomerToBill(ctx context.Context, id uuid.UUID) (LockCustomerToBillRow, error) {
+	row := q.db.QueryRow(ctx, lockCustomerToBill, id)
+	var i LockCustomerToBillRow
+	err := row.Scan(
+		&i.Name,
+		&i.Npwp,
+		&i.Nitku,
+		&i.BillingAddress,
+		&i.IsActive,
+	)
+	return i, err
+}
+
 const updateCustomer = `-- name: UpdateCustomer :execrows
 UPDATE sls_customers
 SET name = $1, npwp = $2, nitku = $3,

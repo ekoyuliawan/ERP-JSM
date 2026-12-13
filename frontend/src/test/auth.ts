@@ -29,6 +29,8 @@ export const admin: Me = {
     'item.update',
     'sales_invoice.create',
     'sales_invoice.read',
+    'sales_invoice.submit',
+    'sales_invoice.post',
     'fiscal_period.create',
     'fiscal_period.read',
     'fiscal_period.update',

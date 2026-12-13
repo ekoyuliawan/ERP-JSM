@@ -265,3 +265,19 @@ func guardMappedAccount(ctx context.Context, q *store.Queries, id uuid.UUID, cha
 	}
 	return nil
 }
+
+func (s *service) LockMappedAccounts(ctx context.Context, tx pgx.Tx, codes ...AccountMappingCode) (map[AccountMappingCode]uuid.UUID, error) {
+	names := make([]string, 0, len(codes))
+	for _, code := range codes {
+		names = append(names, string(code))
+	}
+	rows, err := s.q.WithTx(tx).LockMappedAccounts(ctx, names)
+	if err != nil {
+		return nil, fmt.Errorf("lock mapped accounts: %w", err)
+	}
+	mapped := make(map[AccountMappingCode]uuid.UUID, len(rows))
+	for _, row := range rows {
+		mapped[AccountMappingCode(row.Code)] = row.AccountID
+	}
+	return mapped, nil
+}

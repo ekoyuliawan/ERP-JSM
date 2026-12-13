@@ -16,10 +16,16 @@ import { ButtonLink } from '../components/ButtonLink';
 import { Forbidden } from '../components/Forbidden';
 import { RequirePermission } from '../components/RequirePermission';
 import { DocumentStatusTag } from '../components/DocumentStatusTag';
+import { TransitionErrors } from '../components/TransitionErrors';
 import { Unavailable } from '../components/Unavailable';
 import { useMe } from '../hooks/useAuth';
-import { useDeleteSalesInvoice, useSalesInvoice } from '../hooks/useSalesInvoices';
-import type { SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
+import {
+  useDeleteSalesInvoice,
+  useReturnSalesInvoiceToDraft,
+  useSalesInvoice,
+  useSubmitSalesInvoice,
+} from '../hooks/useSalesInvoices';
+import type { Me, SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
 import { NotFoundError, PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
@@ -63,9 +69,7 @@ function SalesInvoiceContent() {
       </Flex>
     );
   }
-  // Edit or delete: only a DRAFT, by whoever may create invoices.
-  const editable = query.data.status === 'DRAFT' && can(me.data, 'sales_invoice.create');
-  return <SalesInvoiceDetail invoice={query.data} editable={editable} />;
+  return <SalesInvoiceDetail invoice={query.data} actions={invoiceActions(query.data, me.data)} />;
 }
 
 function lineColumns(minorUnit: number): TableColumnsType<SalesInvoiceLine> {
@@ -129,15 +133,38 @@ function lineColumns(minorUnit: number): TableColumnsType<SalesInvoiceLine> {
   ];
 }
 
-interface SalesInvoiceDetailProps {
-  invoice: SalesInvoice;
+/** What the User may do with the invoice in its current status. */
+interface InvoiceActions {
+  /** Edit or delete: only a DRAFT, by whoever may create invoices. */
   editable: boolean;
+  submittable: boolean;
+  /** Sent back by its submitter, or by the reviewer who would otherwise post it. */
+  returnable: boolean;
 }
 
-function SalesInvoiceDetail({ invoice, editable }: SalesInvoiceDetailProps) {
+function invoiceActions(invoice: SalesInvoice, me: Me): InvoiceActions {
+  const draft = invoice.status === 'DRAFT';
+  return {
+    editable: draft && can(me, 'sales_invoice.create'),
+    submittable: draft && can(me, 'sales_invoice.submit'),
+    returnable:
+      invoice.status === 'SUBMITTED' &&
+      (can(me, 'sales_invoice.submit') || can(me, 'sales_invoice.post')),
+  };
+}
+
+interface SalesInvoiceDetailProps {
+  invoice: SalesInvoice;
+  actions: InvoiceActions;
+}
+
+function SalesInvoiceDetail({ invoice, actions }: SalesInvoiceDetailProps) {
   const { token } = theme.useToken();
   const navigate = useNavigate();
   const remove = useDeleteSalesInvoice();
+  const submit = useSubmitSalesInvoice();
+  const returnToDraft = useReturnSalesInvoiceToDraft();
+  const current = { id: invoice.id, version: invoice.version };
   const minorUnit = invoice.currency.minor_unit;
   const title = text.detailTitle(invoice.number ?? invoice.draft_code);
   const totals = [
@@ -162,7 +189,30 @@ function SalesInvoiceDetail({ invoice, editable }: SalesInvoiceDetailProps) {
       extra={
         <Flex gap={token.marginSM}>
           <Link to="/sales/invoices">{text.backToList}</Link>
-          {editable && (
+          {actions.submittable && (
+            <Button
+              type="primary"
+              loading={submit.isPending}
+              onClick={() => {
+                returnToDraft.reset();
+                submit.mutate(current);
+              }}
+            >
+              {text.submit}
+            </Button>
+          )}
+          {actions.returnable && (
+            <Button
+              loading={returnToDraft.isPending}
+              onClick={() => {
+                submit.reset();
+                returnToDraft.mutate(current);
+              }}
+            >
+              {text.returnToDraft}
+            </Button>
+          )}
+          {actions.editable && (
             <>
               <ButtonLink
                 to="/sales/invoices/$salesInvoiceId/edit"
@@ -193,6 +243,20 @@ function SalesInvoiceDetail({ invoice, editable }: SalesInvoiceDetailProps) {
           title={remove.error instanceof VersionConflictError ? text.conflict : text.deleteFailed}
         />
       )}
+      <TransitionErrors
+        error={submit.error}
+        rejectedMessage={text.submitRejected}
+        failedMessage={text.submitFailed}
+        conflictMessage={text.conflict}
+        lineError={text.lineError}
+      />
+      <TransitionErrors
+        error={returnToDraft.error}
+        rejectedMessage={text.returnRejected}
+        failedMessage={text.returnFailed}
+        conflictMessage={text.conflict}
+        lineError={text.lineError}
+      />
       <Descriptions column={2} style={{ marginBottom: token.marginLG }}>
         <Descriptions.Item label={text.codeLabel}>{invoice.draft_code}</Descriptions.Item>
         {invoice.number !== undefined && (
@@ -204,6 +268,26 @@ function SalesInvoiceDetail({ invoice, editable }: SalesInvoiceDetailProps) {
         <Descriptions.Item label={text.customerLabel}>
           {text.refLabel(invoice.customer.code, invoice.customer.name)}
         </Descriptions.Item>
+        {invoice.billed_customer !== undefined && (
+          <>
+            <Descriptions.Item label={text.billedCustomerLabel}>
+              {invoice.billed_customer.name}
+            </Descriptions.Item>
+            <Descriptions.Item label={text.billedAddressLabel}>
+              {invoice.billed_customer.billing_address}
+            </Descriptions.Item>
+            {invoice.billed_customer.npwp !== undefined && (
+              <Descriptions.Item label={text.billedNpwpLabel}>
+                {invoice.billed_customer.npwp}
+              </Descriptions.Item>
+            )}
+            {invoice.billed_customer.nitku !== undefined && (
+              <Descriptions.Item label={text.billedNitkuLabel}>
+                {invoice.billed_customer.nitku}
+              </Descriptions.Item>
+            )}
+          </>
+        )}
         <Descriptions.Item label={text.invoiceDateLabel}>
           {formatDate(invoice.invoice_date)}
         </Descriptions.Item>
@@ -227,6 +311,14 @@ function SalesInvoiceDetail({ invoice, editable }: SalesInvoiceDetailProps) {
         <Descriptions.Item label={text.updatedLabel}>
           {text.byAt(dateTimeFormat.format(new Date(invoice.updated_at)), invoice.updated_by.email)}
         </Descriptions.Item>
+        {invoice.submitted_at !== undefined && invoice.submitted_by !== undefined && (
+          <Descriptions.Item label={text.submittedLabel}>
+            {text.byAt(
+              dateTimeFormat.format(new Date(invoice.submitted_at)),
+              invoice.submitted_by.email,
+            )}
+          </Descriptions.Item>
+        )}
       </Descriptions>
       <Table<SalesInvoiceLine>
         rowKey="line_no"

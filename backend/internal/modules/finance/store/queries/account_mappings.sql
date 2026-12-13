@@ -47,3 +47,12 @@ SELECT a.id, a.code, a.name
 FROM fin_account_mappings m
 JOIN fin_accounts a ON a.id = m.account_id
 WHERE m.code = @code;
+
+-- name: LockMappedAccounts :many
+-- The Accounts codes are mapped to, held FOR SHARE so none is remapped while a document
+-- checked against it is submitted or posted.
+SELECT code, account_id
+FROM fin_account_mappings
+WHERE code = ANY(@codes::text[])
+ORDER BY code
+FOR SHARE;
