@@ -1,0 +1,352 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import type {
+  ErrorCode,
+  SalesInvoice,
+  SalesInvoiceFormOptions,
+  SalesInvoiceInput,
+} from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
+import { renderApp } from '../test/renderApp';
+import { http, server } from '../test/server';
+
+const text = messages.salesInvoices;
+const idr = { code: 'IDR', minor_unit: 2 };
+
+const sinar = { id: '0190f1d2-0000-7000-8000-0000000c0001', code: 'SINAR', name: 'PT Sinar Jaya' };
+const budi = { id: '0190f1d2-0000-7000-8000-0000000c0002', code: 'BUDI', name: 'CV Budi' };
+const ppn12 = { id: '0190f1d2-0000-7000-8000-0000000d0012', code: 'PPN12', name: 'PPN 12%' };
+const jasa = { id: '0190f1d2-0000-7000-8000-0000000b0001', code: 'JASA', name: 'Jasa Outsourcing' };
+const reimb = { id: '0190f1d2-0000-7000-8000-0000000b0002', code: 'REIMB', name: 'Reimbursement' };
+const bpo = { id: '0190f1d2-0000-7000-8000-00000000c001', code: 'BPO', name: 'Business Process' };
+const revenue = {
+  id: '0190f1d2-0000-7000-8000-0000000a4101',
+  code: '4101',
+  name: 'Pendapatan Jasa',
+};
+
+const formOptions: SalesInvoiceFormOptions = {
+  currency: idr,
+  customers: [
+    { ...budi, payment_term_days: 14 },
+    { ...sinar, payment_term_days: 30 },
+  ],
+  items: [
+    { ...jasa, unit: 'Orang', default_tax_code_id: ppn12.id },
+    { ...reimb, unit: 'Paket' },
+  ],
+  tax_codes: [{ ...ppn12, dpp_numerator: 11, dpp_denominator: 12, ppn_rate: '0.12' }],
+  cost_centers: [bpo],
+};
+
+const invoiceId = '0190f1d2-0000-7000-8000-00000000f001';
+
+function invoice(fields: Partial<SalesInvoice> = {}): SalesInvoice {
+  return {
+    id: invoiceId,
+    draft_code: 'DRAFT-0001',
+    status: 'DRAFT',
+    customer: sinar,
+    invoice_date: '2026-03-10',
+    due_date: '2026-04-09',
+    currency: idr,
+    exchange_rate: '1',
+    lines: [
+      {
+        line_no: 1,
+        item: jasa,
+        description: 'Jasa Outsourcing Maret',
+        quantity: '1',
+        unit: 'Orang',
+        unit_price: '12000000',
+        amount: '12000000',
+        tax_code: { ...ppn12, is_active: true },
+        dpp_amount: '11000000',
+        ppn_amount: '1320000',
+        revenue_account: revenue,
+        cost_center: bpo,
+      },
+    ],
+    subtotal: '12000000',
+    total_dpp: '11000000',
+    total_ppn: '1320000',
+    total: '13320000',
+    version: 3,
+    created_at: '2026-03-10T02:00:00Z',
+    created_by: { id: admin.id, email: admin.email },
+    updated_at: '2026-03-10T03:00:00Z',
+    updated_by: { id: admin.id, email: admin.email },
+    ...fields,
+  };
+}
+
+const serveOptions = http.get('/api/v1/sales-invoices/form-options', ({ response }) =>
+  response(200).json(formOptions),
+);
+
+function serveInvoice(current: SalesInvoice) {
+  return http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+    response(200).json(current),
+  );
+}
+
+type User = ReturnType<typeof userEvent.setup>;
+
+function field(label: string, line: number): HTMLElement {
+  return screen.getByRole('textbox', { name: text.inLine(label, line) });
+}
+
+async function choose(user: User, label: string, option: string) {
+  await user.click(screen.getByRole('combobox', { name: label }));
+  // Earlier dropdowns stay in the DOM and a chosen value carries its title too, so the
+  // option clicked is the one in the dropdown just opened.
+  const options = (await screen.findAllByTitle(option)).filter((element) =>
+    element.classList.contains('ant-select-item-option'),
+  );
+  const target = options.at(-1);
+  if (target === undefined) {
+    throw new Error(`no option ${option}`);
+  }
+  await user.click(target);
+}
+
+async function setDate(user: User, label: string, date: string) {
+  const input = screen.getByLabelText(label);
+  await user.clear(input);
+  await user.type(input, date);
+}
+
+function total(label: string): string | null {
+  return screen.getByLabelText(label).textContent;
+}
+
+function rejected(errors: { field: string; code: ErrorCode; message: string }[]) {
+  return {
+    type: 'about:blank',
+    title: 'Unprocessable Entity',
+    status: 422,
+    code: 'VALIDATION_FAILED' as const,
+    errors,
+  };
+}
+
+async function openNew() {
+  const user = userEvent.setup();
+  renderApp('/sales/invoices/new');
+  await screen.findByRole('heading', { name: text.newTitle });
+  return user;
+}
+
+describe('Form Faktur Penjualan', () => {
+  it('mengisi jatuh tempo dari termin Pelanggan dan baris dari Barang/Jasa, lalu menyimpan nilai persis', async () => {
+    const bodies: SalesInvoiceInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/sales-invoices', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(invoice());
+      }),
+      serveInvoice(invoice()),
+    );
+    const user = await openNew();
+
+    await setDate(user, text.invoiceDateLabel, '2026-03-10');
+    await choose(user, text.customerLabel, text.refLabel('SINAR', 'PT Sinar Jaya'));
+    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('2026-04-09');
+    // Net 14 from the same date once the Customer changes, and again when the date moves.
+    await choose(user, text.customerLabel, text.refLabel('BUDI', 'CV Budi'));
+    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('2026-03-24');
+    await setDate(user, text.invoiceDateLabel, '2026-03-20');
+    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('2026-04-03');
+    await choose(user, text.customerLabel, text.refLabel('SINAR', 'PT Sinar Jaya'));
+    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('2026-04-19');
+
+    await choose(user, text.inLine(text.itemLabel, 1), text.refLabel('JASA', 'Jasa Outsourcing'));
+    expect(field(text.descriptionLabel, 1)).toHaveValue('Jasa Outsourcing');
+    expect(screen.getByLabelText(text.inLine(text.unitLabel, 1))).toHaveTextContent('Orang');
+    expect(screen.getByRole('combobox', { name: text.inLine(text.taxCodeLabel, 1) })).toBeVisible();
+    expect(screen.getByTitle(text.refLabel('PPN12', 'PPN 12%'))).toBeInTheDocument();
+    await user.clear(field(text.descriptionLabel, 1));
+    await user.type(field(text.descriptionLabel, 1), 'Jasa Outsourcing Maret');
+    await user.type(field(text.quantityLabel, 1), '1');
+    await user.type(field(text.unitPriceLabel, 1), '100001');
+    expect(screen.getByLabelText(text.inLine(text.amountLabel, 1))).toHaveTextContent('100.001,00');
+
+    await user.click(screen.getByRole('button', { name: text.addLine }));
+    await choose(user, text.inLine(text.itemLabel, 2), text.refLabel('REIMB', 'Reimbursement'));
+    expect(screen.getByLabelText(text.inLine(text.unitLabel, 2))).toHaveTextContent('Paket');
+    await user.type(field(text.quantityLabel, 2), '3');
+    await user.type(field(text.unitPriceLabel, 2), '33333,335');
+
+    // 100.001 × 11/12 = 91.667,58 DPP and 11.000,11 PPN; the reimbursement bears none.
+    expect(total(text.subtotalLabel)).toBe('200.001,01');
+    expect(total(text.totalDppLabel)).toBe('91.667,58');
+    expect(total(text.totalPpnLabel)).toBe('11.000,11');
+    expect(total(text.totalLabel)).toBe('211.001,12');
+
+    await user.click(screen.getByRole('button', { name: text.save }));
+
+    await screen.findByRole('heading', { name: text.detailTitle('DRAFT-0001') });
+    expect(bodies).toEqual([
+      {
+        customer_id: sinar.id,
+        invoice_date: '2026-03-20',
+        due_date: '2026-04-19',
+        lines: [
+          {
+            item_id: jasa.id,
+            description: 'Jasa Outsourcing Maret',
+            quantity: '1',
+            unit_price: '100001',
+            tax_code_id: ppn12.id,
+          },
+          {
+            item_id: reimb.id,
+            description: 'Reimbursement',
+            quantity: '3',
+            unit_price: '33333.335',
+          },
+        ],
+      },
+    ]);
+    expect(window.location.pathname).toBe(`/sales/invoices/${invoiceId}`);
+  });
+
+  it('menolak jatuh tempo sebelum tanggal faktur dan baris tanpa Barang/Jasa tanpa memanggil server', async () => {
+    let posts = 0;
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/sales-invoices', ({ response }) => {
+        posts += 1;
+        return response(201).json(invoice());
+      }),
+    );
+    const user = await openNew();
+
+    await setDate(user, text.invoiceDateLabel, '2026-03-10');
+    await choose(user, text.customerLabel, text.refLabel('SINAR', 'PT Sinar Jaya'));
+    await setDate(user, text.dueDateLabel, '2026-03-01');
+    await user.type(field(text.quantityLabel, 1), '0');
+    await user.type(field(text.unitPriceLabel, 1), 'seribu');
+    await user.click(screen.getByRole('button', { name: text.save }));
+
+    expect(await screen.findByText(text.dueBeforeInvoice)).toBeInTheDocument();
+    expect(screen.getByText(text.itemRequired)).toBeInTheDocument();
+    expect(screen.getByText(text.quantityPositive)).toBeInTheDocument();
+    expect(screen.getByText(text.priceInvalid)).toBeInTheDocument();
+    expect(posts).toBe(0);
+  });
+
+  it('menampilkan galat server pada field dan baris yang disebutnya', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/sales-invoices', ({ response }) =>
+        response(422).json(
+          rejected([
+            {
+              field: 'customer_id',
+              code: 'VALIDATION_FAILED',
+              message: 'harus Pelanggan yang terdaftar',
+            },
+            {
+              field: 'lines.0.item_id',
+              code: 'VALIDATION_FAILED',
+              message: 'belum punya Akun Pendapatan',
+            },
+          ]),
+        ),
+      ),
+    );
+    const user = await openNew();
+
+    await setDate(user, text.invoiceDateLabel, '2026-03-10');
+    await choose(user, text.customerLabel, text.refLabel('SINAR', 'PT Sinar Jaya'));
+    await choose(user, text.inLine(text.itemLabel, 1), text.refLabel('REIMB', 'Reimbursement'));
+    await user.type(field(text.quantityLabel, 1), '1');
+    await user.type(field(text.unitPriceLabel, 1), '1000');
+    await user.click(screen.getByRole('button', { name: text.save }));
+
+    const itemError = await screen.findByText('belum punya Akun Pendapatan');
+    expect(screen.getByRole('combobox', { name: text.inLine(text.itemLabel, 1) })).toHaveAttribute(
+      'aria-describedby',
+      itemError.id,
+    );
+    expect(screen.getByText('harus Pelanggan yang terdaftar')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: text.newTitle })).toBeInTheDocument();
+  });
+
+  it('mengubah Draf dari versi yang dibuka dan memuat ulang angka dari server', async () => {
+    const updates: { body: SalesInvoiceInput; id: string }[] = [];
+    let current = invoice();
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(200).json(current),
+      ),
+      http.put('/api/v1/sales-invoices/{salesInvoiceId}', async ({ request, params, response }) => {
+        updates.push({ body: await request.json(), id: params.salesInvoiceId });
+        current = invoice({ version: 4, subtotal: '24000000', total: '26640000' });
+        return response(200).json(current);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/invoices/${invoiceId}/edit`);
+    await screen.findByRole('heading', { name: text.editTitle('DRAFT-0001') });
+
+    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('2026-04-09');
+    expect(field(text.descriptionLabel, 1)).toHaveValue('Jasa Outsourcing Maret');
+    expect(field(text.unitPriceLabel, 1)).toHaveValue('12.000.000,00');
+    expect(total(text.totalLabel)).toBe('13.320.000,00');
+    await user.clear(field(text.quantityLabel, 1));
+    await user.type(field(text.quantityLabel, 1), '2');
+    expect(total(text.totalLabel)).toBe('26.640.000,00');
+    await user.click(screen.getByRole('button', { name: text.save }));
+
+    await screen.findByRole('heading', { name: text.detailTitle('DRAFT-0001') });
+    expect(updates).toEqual([
+      {
+        id: invoiceId,
+        body: {
+          customer_id: sinar.id,
+          invoice_date: '2026-03-10',
+          due_date: '2026-04-09',
+          version: 3,
+          lines: [
+            {
+              item_id: jasa.id,
+              description: 'Jasa Outsourcing Maret',
+              quantity: '2',
+              unit_price: '12000000',
+              tax_code_id: ppn12.id,
+              cost_center_id: bpo.id,
+            },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it('tidak membuka form ubah untuk Faktur Penjualan yang bukan Draf', async () => {
+    server.use(signedInAs(admin), serveOptions, serveInvoice(invoice({ status: 'SUBMITTED' })));
+    renderApp(`/sales/invoices/${invoiceId}/edit`);
+
+    expect(await screen.findByText(text.notDraft)).toBeInTheDocument();
+  });
+
+  it('menampilkan 403 bagi User tanpa sales_invoice.create', async () => {
+    server.use(signedInAs(salesInvoiceReader));
+    renderApp('/sales/invoices/new');
+
+    expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: text.newTitle })).not.toBeInTheDocument();
+    });
+  });
+});

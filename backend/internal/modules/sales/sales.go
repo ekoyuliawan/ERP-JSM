@@ -33,6 +33,26 @@ type Service interface {
 	// ItemFormOptions lists what an Item form may choose: active Revenue Akun Detail and
 	// active Tax Codes.
 	ItemFormOptions(ctx context.Context) (ItemFormOptions, error)
+	// CreateSalesInvoice saves draft as a new DRAFT Sales Invoice with a temporary DRAFT-xxxx
+	// code, in the Base Currency at rate 1, its amounts worked out by the server.
+	CreateSalesInvoice(ctx context.Context, by uuid.UUID, draft SalesInvoiceDraft) (SalesInvoice, error)
+	// SalesInvoice reads one Sales Invoice with its lines; ErrSalesInvoiceNotFound if none.
+	// SalesInvoices lists the Sales Invoices matching filter, latest invoice date first, one
+	// page at a time.
+	SalesInvoices(ctx context.Context, filter SalesInvoiceFilter, page core.Page) (SalesInvoicePage, error)
+	SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice, error)
+	// UpdateSalesInvoice replaces the header and every line of a DRAFT Sales Invoice, copying
+	// each Item's unit and Revenue Account again, provided version is still current;
+	// otherwise it fails with ErrVersionConflict.
+	UpdateSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, draft SalesInvoiceDraft, version int) (SalesInvoice, error)
+	// DeleteSalesInvoice removes a DRAFT Sales Invoice with its lines, provided version is still
+	// current; otherwise it fails with ErrVersionConflict.
+	DeleteSalesInvoice(ctx context.Context, id uuid.UUID, version int) error
+	// SalesInvoiceFormOptions lists what a Sales Invoice form may choose.
+	SalesInvoiceFormOptions(ctx context.Context) (SalesInvoiceFormOptions, error)
+	// AllCustomers lists every Customer, active or not, ordered by code, e.g. to filter Sales
+	// Invoices by one no longer active.
+	AllCustomers(ctx context.Context) ([]CustomerRef, error)
 }
 
 var (

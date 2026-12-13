@@ -120,7 +120,7 @@ func (s *service) CheckJournal(ctx context.Context, tx pgx.Tx, sourceType Journa
 	if err != nil {
 		return err
 	}
-	base, err := currencyOf(code)
+	base, err := CurrencyOf(code)
 	if err != nil {
 		return err
 	}

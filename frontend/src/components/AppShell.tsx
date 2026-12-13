@@ -8,6 +8,7 @@ import {
   ClusterOutlined,
   DashboardOutlined,
   FileSearchOutlined,
+  FileTextOutlined,
   LineChartOutlined,
   LinkOutlined,
   LogoutOutlined,
@@ -69,6 +70,13 @@ function navigationItems(me: Me): MenuItems {
       key: '/sales/items',
       icon: <AppstoreOutlined aria-hidden />,
       label: <Link to="/sales/items">{messages.nav.items}</Link>,
+    });
+  }
+  if (can(me, 'sales_invoice.read')) {
+    sales.push({
+      key: '/sales/invoices',
+      icon: <FileTextOutlined aria-hidden />,
+      label: <Link to="/sales/invoices">{messages.nav.salesInvoices}</Link>,
     });
   }
   if (sales.length > 0) {
