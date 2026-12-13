@@ -28,10 +28,11 @@ const (
 // amountLimit is the first amount NUMERIC(20,4) cannot hold.
 var amountLimit = decimal.New(1, 16)
 
-// currencyOf takes the minor unit from ISO 4217 rather than CLDR (golang.org/x/text): CLDR
-// gives IDR no decimals because cash has no sen, but the ledger keeps the ISO 4217 two, and
-// rounding to whole rupiah belongs to tax documents, not the ledger.
-func currencyOf(code string) (Currency, error) {
+// CurrencyOf is the ISO 4217 currency code, with its minor unit, e.g. for a module that
+// rounds amounts in it. The minor unit comes from ISO 4217 rather than CLDR
+// (golang.org/x/text): CLDR gives IDR no decimals because cash has no sen, but the ledger
+// keeps the ISO 4217 two, and rounding to whole rupiah belongs to tax documents.
+func CurrencyOf(code string) (Currency, error) {
 	cc, ok := iso4217.Lookup(code)
 	if !ok {
 		return Currency{}, fmt.Errorf("currency %q is not in ISO 4217", code)
@@ -44,7 +45,7 @@ func (s *service) baseCurrency(ctx context.Context) (Currency, error) {
 	if err != nil {
 		return Currency{}, fmt.Errorf("read base currency: %w", err)
 	}
-	return currencyOf(settings.BaseCurrencyCode)
+	return CurrencyOf(settings.BaseCurrencyCode)
 }
 
 func (s *service) ManualJournalFormOptions(ctx context.Context) (ManualJournalFormOptions, error) {
@@ -571,7 +572,7 @@ func (s *service) toOptionalJournalEntry(ctx context.Context, record *journalEnt
 }
 
 func (s *service) toManualJournal(ctx context.Context, row store.GetManualJournalRow, rows []store.ListManualJournalLinesRow) (ManualJournal, error) {
-	currency, err := currencyOf(row.CurrencyCode)
+	currency, err := CurrencyOf(row.CurrencyCode)
 	if err != nil {
 		return ManualJournal{}, fmt.Errorf("manual journal %s: %w", row.ID, err)
 	}
@@ -708,7 +709,7 @@ var manualJournalStatuses = []ManualJournalStatus{
 }
 
 func toManualJournalSummary(row store.ListManualJournalsRow) (ManualJournalSummary, error) {
-	currency, err := currencyOf(row.CurrencyCode)
+	currency, err := CurrencyOf(row.CurrencyCode)
 	if err != nil {
 		return ManualJournalSummary{}, err
 	}

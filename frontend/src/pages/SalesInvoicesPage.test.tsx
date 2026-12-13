@@ -1,0 +1,178 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import type { SalesInvoiceSummary } from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { admin, salesInvoiceReader, signedInAs, warehouseStaff } from '../test/auth';
+import { renderApp } from '../test/renderApp';
+import { http, server } from '../test/server';
+
+const text = messages.salesInvoices;
+const idr = { code: 'IDR', minor_unit: 2 };
+const sinar = { id: '0190f1d2-0000-7000-8000-0000000c0001', code: 'SINAR', name: 'PT Sinar Jaya' };
+const budi = { id: '0190f1d2-0000-7000-8000-0000000c0002', code: 'BUDI', name: 'CV Budi' };
+
+function summary(
+  fields: Partial<SalesInvoiceSummary> & Pick<SalesInvoiceSummary, 'id' | 'draft_code'>,
+): SalesInvoiceSummary {
+  return {
+    status: 'DRAFT',
+    customer: sinar,
+    invoice_date: '2026-03-10',
+    due_date: '2026-04-09',
+    currency: idr,
+    total: '13320000',
+    ...fields,
+  };
+}
+
+const march = summary({ id: '0190f1d2-0000-7000-8000-00000000f001', draft_code: 'DRAFT-0002' });
+const early = summary({
+  id: '0190f1d2-0000-7000-8000-00000000f002',
+  draft_code: 'DRAFT-0001',
+  customer: budi,
+  invoice_date: '2026-03-01',
+  due_date: '2026-03-31',
+  total: '100000.5',
+});
+
+function serveList(items: SalesInvoiceSummary[], total = items.length) {
+  const queries: URLSearchParams[] = [];
+  const handler = http.get('/api/v1/sales-invoices', ({ request, response }) => {
+    queries.push(new URL(request.url).searchParams);
+    return response(200).json({ items, total });
+  });
+  return { handler, queries };
+}
+
+const filterOptions = http.get('/api/v1/sales-invoices/filter-options', ({ response }) =>
+  response(200).json({ customers: [budi, sinar] }),
+);
+
+async function openListAs(
+  me = admin,
+  path = '/sales/invoices',
+  items = [march, early],
+  total?: number,
+) {
+  const list = serveList(items, total);
+  server.use(signedInAs(me), filterOptions, list.handler);
+  const user = userEvent.setup();
+  renderApp(path);
+  await screen.findByRole('heading', { name: text.title });
+  const first = items[0];
+  if (first !== undefined) {
+    await screen.findByText(first.draft_code);
+  }
+  return { user, queries: list.queries };
+}
+
+function row(code: string): HTMLElement {
+  const tr = screen.getByText(code).closest('tr');
+  if (tr === null) {
+    throw new Error(`no row for ${code}`);
+  }
+  return tr;
+}
+
+function lastQuery(queries: URLSearchParams[]): Record<string, string> {
+  const last = queries.at(-1);
+  if (last === undefined) {
+    throw new Error('no list request');
+  }
+  return Object.fromEntries(last.entries());
+}
+
+describe('Daftar Faktur Penjualan', () => {
+  it('menampilkan Faktur Penjualan dengan Pelanggan, tanggal, jatuh tempo, status, dan total di menu Penjualan', async () => {
+    const { queries } = await openListAs();
+
+    expect(screen.getByRole('link', { name: messages.nav.salesInvoices })).toBeInTheDocument();
+    const draft = within(row('DRAFT-0002'));
+    expect(draft.getByText('SINAR — PT Sinar Jaya')).toBeInTheDocument();
+    expect(draft.getByText('10 Mar 2026')).toBeInTheDocument();
+    expect(draft.getByText('9 Apr 2026')).toBeInTheDocument();
+    expect(draft.getByText(text.status.DRAFT)).toBeInTheDocument();
+    expect(draft.getByText('13.320.000,00')).toBeInTheDocument();
+    expect(within(row('DRAFT-0001')).getByText('100.000,50')).toBeInTheDocument();
+    expect(screen.getByText(text.total(2))).toBeInTheDocument();
+    expect(lastQuery(queries)).toEqual({ page: '1', page_size: '50' });
+  });
+
+  it('tidak tampil bagi User tanpa sales_invoice.read, dan rutenya menampilkan 403', async () => {
+    server.use(signedInAs(warehouseStaff));
+    renderApp('/sales/invoices');
+
+    expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: messages.nav.salesInvoices }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('hanya menampilkan tombol buat kepada pemegang sales_invoice.create', async () => {
+    await openListAs(salesInvoiceReader);
+
+    expect(within(row('DRAFT-0002')).getByText(text.status.DRAFT)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: text.create })).not.toBeInTheDocument();
+  });
+
+  it('menyimpan halaman, Pelanggan, status, dan rentang tanggal faktur serta jatuh tempo di URL', async () => {
+    const { user, queries } = await openListAs(admin, '/sales/invoices', [march], 120);
+
+    await user.click(within(screen.getByTitle('2')).getByRole('button'));
+    await waitFor(() => {
+      expect(lastQuery(queries)).toEqual({ page: '2', page_size: '50' });
+    });
+
+    // A different filter has different pages, so it starts from the first.
+    await user.click(screen.getByRole('combobox', { name: text.customerLabel }));
+    await user.click(await screen.findByTitle('SINAR — PT Sinar Jaya'));
+    await user.click(screen.getByRole('combobox', { name: text.statusLabel }));
+    await user.click(await screen.findByTitle(text.status.DRAFT));
+    await user.type(screen.getByLabelText(text.invoiceDateFromLabel), '2026-03-01');
+    await user.type(screen.getByLabelText(text.invoiceDateToLabel), '2026-03-31');
+    await user.type(screen.getByLabelText(text.dueDateFromLabel), '2026-04-01');
+    await user.type(screen.getByLabelText(text.dueDateToLabel), '2026-04-30');
+    const filters = {
+      customer_id: sinar.id,
+      status: 'DRAFT',
+      invoice_date_from: '2026-03-01',
+      invoice_date_to: '2026-03-31',
+      due_date_from: '2026-04-01',
+      due_date_to: '2026-04-30',
+    };
+    await waitFor(() => {
+      expect(lastQuery(queries)).toEqual({ page: '1', page_size: '50', ...filters });
+    });
+    expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual(filters);
+  });
+
+  it('membuka filter yang tersimpan di URL dan mengabaikan nilai yang tidak sah', async () => {
+    const { queries } = await openListAs(
+      admin,
+      `/sales/invoices?page=2&customer_id=${budi.id}&status=BATAL&due_date_from=2026-04-01&invoice_date_to=kemarin`,
+      [],
+    );
+
+    await waitFor(() => {
+      expect(lastQuery(queries)).toEqual({
+        page: '2',
+        page_size: '50',
+        customer_id: budi.id,
+        due_date_from: '2026-04-01',
+      });
+    });
+    expect(screen.getByText(text.emptyFiltered)).toBeInTheDocument();
+  });
+
+  it('menolak rentang tanggal yang terbalik tanpa memanggil server', async () => {
+    const list = serveList([march]);
+    server.use(signedInAs(admin), filterOptions, list.handler);
+    renderApp('/sales/invoices?due_date_from=2026-04-30&due_date_to=2026-04-01');
+
+    expect(await screen.findByText(text.invalidRange)).toBeInTheDocument();
+    expect(screen.queryByText('DRAFT-0002')).not.toBeInTheDocument();
+    expect(list.queries).toHaveLength(0);
+  });
+});

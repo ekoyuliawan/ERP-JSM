@@ -109,6 +109,82 @@ func (q *Queries) InsertCustomer(ctx context.Context, arg InsertCustomerParams) 
 	return id, err
 }
 
+const listActiveCustomerRefs = `-- name: ListActiveCustomerRefs :many
+SELECT id, code, name, npwp, nitku, payment_term_days
+FROM sls_customers
+WHERE is_active
+ORDER BY lower(code)
+`
+
+type ListActiveCustomerRefsRow struct {
+	ID              uuid.UUID
+	Code            string
+	Name            string
+	Npwp            *string
+	Nitku           *string
+	PaymentTermDays int32
+}
+
+func (q *Queries) ListActiveCustomerRefs(ctx context.Context) ([]ListActiveCustomerRefsRow, error) {
+	rows, err := q.db.Query(ctx, listActiveCustomerRefs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListActiveCustomerRefsRow
+	for rows.Next() {
+		var i ListActiveCustomerRefsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.Npwp,
+			&i.Nitku,
+			&i.PaymentTermDays,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAllCustomerRefs = `-- name: ListAllCustomerRefs :many
+SELECT id, code, name
+FROM sls_customers
+ORDER BY lower(code)
+`
+
+type ListAllCustomerRefsRow struct {
+	ID   uuid.UUID
+	Code string
+	Name string
+}
+
+// Every Customer, active or not: an old invoice may name one no longer active.
+func (q *Queries) ListAllCustomerRefs(ctx context.Context) ([]ListAllCustomerRefsRow, error) {
+	rows, err := q.db.Query(ctx, listAllCustomerRefs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAllCustomerRefsRow
+	for rows.Next() {
+		var i ListAllCustomerRefsRow
+		if err := rows.Scan(&i.ID, &i.Code, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCustomers = `-- name: ListCustomers :many
 SELECT id, code, name, npwp, nitku, billing_address, payment_term_days, is_active, version,
        updated_at, updated_by_user_id
@@ -193,6 +269,21 @@ func (q *Queries) LockCustomer(ctx context.Context, id uuid.UUID) (int32, error)
 	var version int32
 	err := row.Scan(&version)
 	return version, err
+}
+
+const lockCustomerActivity = `-- name: LockCustomerActivity :one
+SELECT is_active
+FROM sls_customers
+WHERE id = $1
+FOR SHARE
+`
+
+// Held until the saving transaction ends, so the Customer cannot be deactivated meanwhile.
+func (q *Queries) LockCustomerActivity(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, lockCustomerActivity, id)
+	var is_active bool
+	err := row.Scan(&is_active)
+	return is_active, err
 }
 
 const updateCustomer = `-- name: UpdateCustomer :execrows

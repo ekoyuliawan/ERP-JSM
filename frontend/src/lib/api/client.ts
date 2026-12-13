@@ -67,6 +67,18 @@ export type ReportAccount = components['schemas']['ReportAccount'];
 export type GeneralLedgerOptions = components['schemas']['GeneralLedgerOptions'];
 export type TrialBalance = components['schemas']['TrialBalance'];
 export type TrialBalanceRow = components['schemas']['TrialBalanceRow'];
+export type SalesInvoice = components['schemas']['SalesInvoice'];
+export type SalesInvoiceLine = components['schemas']['SalesInvoiceLine'];
+export type SalesInvoiceInput = components['schemas']['SalesInvoiceInput'];
+export type SalesInvoiceStatus = components['schemas']['SalesInvoiceStatus'];
+export type SalesInvoiceSummary = components['schemas']['SalesInvoiceSummary'];
+export type SalesInvoicePage = components['schemas']['SalesInvoicePage'];
+export type SalesInvoiceFormOptions = components['schemas']['SalesInvoiceFormOptions'];
+export type SalesInvoiceFilterOptions = components['schemas']['SalesInvoiceFilterOptions'];
+export type InvoiceCustomer = components['schemas']['InvoiceCustomer'];
+export type InvoiceItem = components['schemas']['InvoiceItem'];
+export type InvoiceTaxCode = components['schemas']['InvoiceTaxCode'];
+export type CustomerRef = components['schemas']['CustomerRef'];
 
 const loginPath = '/api/v1/auth/login';
 

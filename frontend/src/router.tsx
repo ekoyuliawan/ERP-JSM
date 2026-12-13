@@ -17,6 +17,7 @@ import {
 } from './lib/recordSearch';
 import { fiscalYearSearchDefaults, fiscalYearSearchSchema } from './lib/fiscalYearSearch';
 import { manualJournalSearchDefaults, manualJournalSearchSchema } from './lib/manualJournalSearch';
+import { salesInvoiceSearchDefaults, salesInvoiceSearchSchema } from './lib/salesInvoiceSearch';
 import { loginSearchSchema } from './lib/redirect';
 import {
   balanceSheetSearchDefaults,
@@ -46,6 +47,9 @@ import { ManualJournalPage } from './pages/ManualJournalPage';
 import { ManualJournalsPage } from './pages/ManualJournalsPage';
 import { ProfitAndLossPage } from './pages/ProfitAndLossPage';
 import { ProfitAndLossPrintPage } from './pages/ProfitAndLossPrintPage';
+import { EditSalesInvoicePage, NewSalesInvoicePage } from './pages/SalesInvoiceFormPage';
+import { SalesInvoicePage } from './pages/SalesInvoicePage';
+import { SalesInvoicesPage } from './pages/SalesInvoicesPage';
 import { TrialBalancePage } from './pages/TrialBalancePage';
 import { TrialBalancePrintPage } from './pages/TrialBalancePrintPage';
 
@@ -120,6 +124,32 @@ const itemsRoute = createRoute({
   validateSearch: statusAndTextSearchSchema,
   search: { middlewares: [stripSearchParams(statusAndTextSearchDefaults)] },
   component: ItemsPage,
+});
+
+const salesInvoicesRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/invoices',
+  validateSearch: salesInvoiceSearchSchema,
+  search: { middlewares: [stripSearchParams(salesInvoiceSearchDefaults)] },
+  component: SalesInvoicesPage,
+});
+
+const newSalesInvoiceRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/invoices/new',
+  component: NewSalesInvoicePage,
+});
+
+const salesInvoiceRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/invoices/$salesInvoiceId',
+  component: SalesInvoicePage,
+});
+
+const editSalesInvoiceRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/invoices/$salesInvoiceId/edit',
+  component: EditSalesInvoicePage,
 });
 
 const taxCodesRoute = createRoute({
@@ -239,6 +269,10 @@ const routeTree = rootRoute.addChildren([
     taxCodesRoute,
     customersRoute,
     itemsRoute,
+    salesInvoicesRoute,
+    newSalesInvoiceRoute,
+    salesInvoiceRoute,
+    editSalesInvoiceRoute,
     fiscalYearsRoute,
     manualJournalsRoute,
     newManualJournalRoute,

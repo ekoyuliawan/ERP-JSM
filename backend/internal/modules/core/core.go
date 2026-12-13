@@ -77,6 +77,8 @@ type Service interface {
 	// LockItemRefs is ItemRefs inside the caller's tx, keeping each Item as it is (FOR SHARE)
 	// until tx ends, so a check made on it cannot be undone meanwhile.
 	LockItemRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]ItemRef, error)
+	// ActiveItems lists the Items a new document line may still choose, ordered by code.
+	ActiveItems(ctx context.Context) ([]ItemRef, error)
 }
 
 // CompanySettingsChange is what a User may change. Base Currency is absent on purpose: it is

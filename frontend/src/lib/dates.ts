@@ -6,6 +6,12 @@ export function dateParts(date: string): { year: number; month: number; day: num
   return { year, month, day };
 }
 
+/** The API date `days` after `date`, counted on the calendar without a time zone. */
+export function addDays(date: string, days: number): string {
+  const { year, month, day } = dateParts(date);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
 const dateFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'UTC' });
 
 /** "10 Des 2026", for an API date. */

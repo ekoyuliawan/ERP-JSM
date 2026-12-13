@@ -685,6 +685,207 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/sales-invoices:
+    get:
+      operationId: listSalesInvoices
+      summary: Daftar Faktur Penjualan berhalaman, tanggal faktur terbaru lebih dulu
+      x-required-permission: sales_invoice.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: customer_id
+          in: query
+          description: Hanya Faktur Penjualan Pelanggan ini
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          description: Hanya Faktur Penjualan berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/SalesInvoiceStatus"
+        - name: invoice_date_from
+          in: query
+          description: Tanggal faktur paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: invoice_date_to
+          in: query
+          description: Tanggal faktur paling akhir yang ikut (inklusif); tidak boleh sebelum invoice_date_from (422)
+          schema:
+            type: string
+            format: date
+        - name: due_date_from
+          in: query
+          description: Jatuh tempo paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: due_date_to
+          in: query
+          description: Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422)
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Satu halaman Faktur Penjualan beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoicePage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createSalesInvoice
+      summary: Membuat Faktur Penjualan DRAFT dengan kode sementara DRAFT-xxxx
+      description: >
+        Draf boleh belum lengkap; kelengkapan baru diperiksa saat diajukan. Mata uangnya Base
+        Currency dengan kurs 1. Jumlah, DPP Nilai Lain, PPN, dan total dihitung server.
+      x-required-permission: sales_invoice.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalesInvoiceInput"
+      responses:
+        "201":
+          description: Faktur Penjualan DRAFT yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoice"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/sales-invoices/form-options:
+    get:
+      operationId: getSalesInvoiceFormOptions
+      summary: Pilihan untuk form Faktur Penjualan (mata uang, Pelanggan, Barang & Jasa, Kode Pajak, Pusat Biaya yang aktif)
+      x-required-permission: sales_invoice.create
+      responses:
+        "200":
+          description: Pilihan yang dapat dipakai di Faktur Penjualan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoiceFormOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/sales-invoices/filter-options:
+    get:
+      operationId: getSalesInvoiceFilterOptions
+      summary: Pilihan filter daftar Faktur Penjualan (semua Pelanggan, aktif atau tidak)
+      x-required-permission: sales_invoice.read
+      responses:
+        "200":
+          description: Pilihan filter daftar Faktur Penjualan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoiceFilterOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/sales-invoices/{salesInvoiceId}:
+    get:
+      operationId: getSalesInvoice
+      summary: Detail satu Faktur Penjualan beserta barisnya dan totalnya
+      x-required-permission: sales_invoice.read
+      parameters:
+        - $ref: "#/components/parameters/SalesInvoiceId"
+      responses:
+        "200":
+          description: Faktur Penjualan yang diminta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoice"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: updateSalesInvoice
+      summary: Mengganti header dan seluruh baris Faktur Penjualan DRAFT, dengan optimistic locking
+      description: >
+        Setiap simpan menyalin ulang satuan dan Akun Pendapatan dari Barang/Jasa, lalu menghitung
+        ulang semua jumlah.
+      x-required-permission: sales_invoice.create
+      parameters:
+        - $ref: "#/components/parameters/SalesInvoiceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSalesInvoiceRequest"
+      responses:
+        "200":
+          description: Faktur Penjualan setelah diganti
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoice"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      operationId: deleteSalesInvoice
+      summary: Menghapus Faktur Penjualan DRAFT beserta barisnya, dengan optimistic locking
+      x-required-permission: sales_invoice.create
+      parameters:
+        - $ref: "#/components/parameters/SalesInvoiceId"
+        - name: version
+          in: query
+          required: true
+          description: "`version` dari Faktur Penjualan yang sedang dihapus"
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Faktur Penjualan dan barisnya sudah dihapus
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/fiscal-years:
     get:
       operationId: listFiscalYears
@@ -1450,6 +1651,13 @@ components:
       schema:
         type: string
         format: date
+    SalesInvoiceId:
+      name: salesInvoiceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     ManualJournalId:
       name: manualJournalId
       in: path
@@ -1519,6 +1727,8 @@ components:
         - item.create
         - item.read
         - item.update
+        - sales_invoice.create
+        - sales_invoice.read
       x-enum-varnames:
         - PermissionCompanySettingsRead
         - PermissionCompanySettingsUpdate
@@ -1549,6 +1759,8 @@ components:
         - PermissionItemCreate
         - PermissionItemRead
         - PermissionItemUpdate
+        - PermissionSalesInvoiceCreate
+        - PermissionSalesInvoiceRead
     AccountType:
       description: >
         Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
@@ -2214,6 +2426,352 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TaxCodeRef"
+    SalesInvoiceStatus:
+      description: >
+        Siklus Faktur Penjualan DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat
+        diubah atau dihapus.
+      type: string
+      enum: [DRAFT, SUBMITTED, POSTED, VOIDED]
+      x-enum-varnames:
+        - SalesInvoiceStatusDraft
+        - SalesInvoiceStatusSubmitted
+        - SalesInvoiceStatusPosted
+        - SalesInvoiceStatusVoided
+    CustomerRef:
+      type: object
+      additionalProperties: false
+      required: [id, code, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+    ItemRef:
+      type: object
+      additionalProperties: false
+      required: [id, code, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+    SalesInvoiceLineInput:
+      type: object
+      required: [item_id, description, quantity, unit_price]
+      properties:
+        item_id:
+          type: string
+          format: uuid
+        description:
+          type: string
+        quantity:
+          description: Lebih dari 0
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        unit_price:
+          description: 0 atau lebih
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        tax_code_id:
+          description: Kosong untuk baris yang tidak dikenai PPN
+          type: string
+          format: uuid
+        cost_center_id:
+          type: string
+          format: uuid
+    SalesInvoiceInput:
+      description: >
+        Header dan seluruh baris Faktur Penjualan. Error per baris memakai field
+        `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.quantity`.
+      type: object
+      required: [customer_id, invoice_date, due_date, lines]
+      properties:
+        customer_id:
+          type: string
+          format: uuid
+        invoice_date:
+          type: string
+          format: date
+        due_date:
+          description: Tidak boleh lebih awal dari invoice_date
+          type: string
+          format: date
+        customer_reference:
+          description: Referensi pelanggan, misal nomor PO pelanggan
+          type: string
+        notes:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesInvoiceLineInput"
+    UpdateSalesInvoiceRequest:
+      allOf:
+        - $ref: "#/components/schemas/SalesInvoiceInput"
+        - type: object
+          required: [version]
+          properties:
+            version:
+              description: "`version` dari Faktur Penjualan yang sedang diubah"
+              type: integer
+    SalesInvoiceLine:
+      type: object
+      additionalProperties: false
+      required: [line_no, item, description, quantity, unit, unit_price, amount, dpp_amount, ppn_amount, revenue_account]
+      properties:
+        line_no:
+          type: integer
+        item:
+          $ref: "#/components/schemas/ItemRef"
+        description:
+          type: string
+        quantity:
+          $ref: "#/components/schemas/Decimal4"
+        unit:
+          description: Disalin dari Barang/Jasa setiap kali Draf disimpan
+          type: string
+        unit_price:
+          $ref: "#/components/schemas/Decimal4"
+        amount:
+          description: Kuantitas × harga satuan, dibulatkan half-up ke minor unit mata uang
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        tax_code:
+          $ref: "#/components/schemas/TaxCodeRef"
+        dpp_amount:
+          description: DPP Nilai Lain; 0 tanpa Kode Pajak
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        ppn_amount:
+          description: PPN; 0 tanpa Kode Pajak
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        revenue_account:
+          description: Akun Pendapatan Barang/Jasa, disalin setiap kali Draf disimpan
+          allOf:
+            - $ref: "#/components/schemas/AccountRef"
+        cost_center:
+          $ref: "#/components/schemas/CostCenterRef"
+    InvoiceCustomer:
+      type: object
+      additionalProperties: false
+      required: [id, code, name, payment_term_days]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        npwp:
+          description: NPWP Pelanggan untuk e-Faktur; tidak ada bila belum dicatat
+          type: string
+        nitku:
+          description: NITKU Pelanggan untuk e-Faktur; tidak ada bila belum dicatat
+          type: string
+        payment_term_days:
+          description: Termin pembayaran; jatuh tempo = tanggal faktur + hari ini
+          type: integer
+    InvoiceItem:
+      type: object
+      additionalProperties: false
+      required: [id, code, name, unit]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        unit:
+          type: string
+        default_tax_code_id:
+          description: Kode Pajak awal baris baru; tidak ada bila Barang/Jasa tidak dikenai PPN
+          type: string
+          format: uuid
+    InvoiceTaxCode:
+      description: Kode Pajak beserta aturannya, agar form dapat menghitung pratinjau DPP dan PPN
+      type: object
+      additionalProperties: false
+      required: [id, code, name, dpp_numerator, dpp_denominator, ppn_rate]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        dpp_numerator:
+          type: integer
+        dpp_denominator:
+          type: integer
+        ppn_rate:
+          $ref: "#/components/schemas/Decimal6"
+    SalesInvoiceFormOptions:
+      type: object
+      additionalProperties: false
+      required: [currency, customers, items, tax_codes, cost_centers]
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        customers:
+          description: Pelanggan aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceCustomer"
+        items:
+          description: Barang & Jasa aktif yang punya pengaturan penjualan, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceItem"
+        tax_codes:
+          description: Kode Pajak aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceTaxCode"
+        cost_centers:
+          description: Pusat Biaya aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/CostCenterRef"
+    SalesInvoiceSummary:
+      type: object
+      additionalProperties: false
+      required: [id, draft_code, status, customer, invoice_date, due_date, currency, total]
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          type: string
+        number:
+          description: Nomor resmi; baru ada setelah POSTED
+          type: string
+        status:
+          $ref: "#/components/schemas/SalesInvoiceStatus"
+        customer:
+          $ref: "#/components/schemas/CustomerRef"
+        invoice_date:
+          type: string
+          format: date
+        due_date:
+          type: string
+          format: date
+        currency:
+          $ref: "#/components/schemas/Currency"
+        total:
+          $ref: "#/components/schemas/Decimal4"
+    SalesInvoicePage:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesInvoiceSummary"
+        total:
+          description: Jumlah seluruh Faktur Penjualan yang cocok dengan filter, bukan hanya halaman ini
+          type: integer
+    SalesInvoiceFilterOptions:
+      type: object
+      additionalProperties: false
+      required: [customers]
+      properties:
+        customers:
+          description: Semua Pelanggan, aktif atau tidak, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerRef"
+    SalesInvoice:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - draft_code
+        - status
+        - customer
+        - invoice_date
+        - due_date
+        - currency
+        - exchange_rate
+        - lines
+        - subtotal
+        - total_dpp
+        - total_ppn
+        - total
+        - version
+        - created_at
+        - created_by
+        - updated_at
+        - updated_by
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          description: Kode sementara DRAFT-xxxx, diberikan saat dibuat
+          type: string
+        number:
+          description: Nomor resmi; baru ada setelah POSTED
+          type: string
+        status:
+          $ref: "#/components/schemas/SalesInvoiceStatus"
+        customer:
+          $ref: "#/components/schemas/CustomerRef"
+        invoice_date:
+          type: string
+          format: date
+        due_date:
+          type: string
+          format: date
+        customer_reference:
+          type: string
+        notes:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        exchange_rate:
+          description: Kurs ke Base Currency; selalu 1 karena Slice 3 hanya menerima Base Currency
+          allOf:
+            - $ref: "#/components/schemas/Decimal6"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesInvoiceLine"
+        subtotal:
+          description: Σ Jumlah baris
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        total_dpp:
+          $ref: "#/components/schemas/Decimal4"
+        total_ppn:
+          $ref: "#/components/schemas/Decimal4"
+        total:
+          description: Subtotal + Total PPN
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        version:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        created_by:
+          $ref: "#/components/schemas/UserRef"
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          $ref: "#/components/schemas/UserRef"
     FiscalPeriodStatus:
       description: OPEN menerima posting; CLOSED menolak segala posting dan void.
       type: string

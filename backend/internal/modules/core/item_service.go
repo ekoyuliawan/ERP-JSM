@@ -167,3 +167,15 @@ func toItem(row store.GetItemRow) Item {
 		UpdatedBy: UserRef{ID: row.UpdatedByID, Email: row.UpdatedByEmail},
 	}
 }
+
+func (s *service) ActiveItems(ctx context.Context) ([]ItemRef, error) {
+	rows, err := s.q.ListActiveItemRefs(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list active items: %w", err)
+	}
+	refs := make([]ItemRef, 0, len(rows))
+	for _, row := range rows {
+		refs = append(refs, toItemRef(store.ListItemRefsRow(row)))
+	}
+	return refs, nil
+}

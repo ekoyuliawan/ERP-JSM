@@ -333,6 +333,83 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/sales-invoices': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar Faktur Penjualan berhalaman, tanggal faktur terbaru lebih dulu */
+    get: operations['listSalesInvoices'];
+    put?: never;
+    /**
+     * Membuat Faktur Penjualan DRAFT dengan kode sementara DRAFT-xxxx
+     * @description Draf boleh belum lengkap; kelengkapan baru diperiksa saat diajukan. Mata uangnya Base Currency dengan kurs 1. Jumlah, DPP Nilai Lain, PPN, dan total dihitung server.
+     */
+    post: operations['createSalesInvoice'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/sales-invoices/form-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan untuk form Faktur Penjualan (mata uang, Pelanggan, Barang & Jasa, Kode Pajak, Pusat Biaya yang aktif) */
+    get: operations['getSalesInvoiceFormOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/sales-invoices/filter-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan filter daftar Faktur Penjualan (semua Pelanggan, aktif atau tidak) */
+    get: operations['getSalesInvoiceFilterOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/sales-invoices/{salesInvoiceId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Detail satu Faktur Penjualan beserta barisnya dan totalnya */
+    get: operations['getSalesInvoice'];
+    /**
+     * Mengganti header dan seluruh baris Faktur Penjualan DRAFT, dengan optimistic locking
+     * @description Setiap simpan menyalin ulang satuan dan Akun Pendapatan dari Barang/Jasa, lalu menghitung ulang semua jumlah.
+     */
+    put: operations['updateSalesInvoice'];
+    post?: never;
+    /** Menghapus Faktur Penjualan DRAFT beserta barisnya, dengan optimistic locking */
+    delete: operations['deleteSalesInvoice'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/fiscal-years': {
     parameters: {
       query?: never;
@@ -745,7 +822,9 @@ export interface components {
       | 'customer.update'
       | 'item.create'
       | 'item.read'
-      | 'item.update';
+      | 'item.update'
+      | 'sales_invoice.create'
+      | 'sales_invoice.read';
     /**
      * @description Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
      * @enum {string}
@@ -1111,6 +1190,180 @@ export interface components {
       revenue_accounts: components['schemas']['AccountRef'][];
       /** @description Kode Pajak yang aktif, urut kode */
       tax_codes: components['schemas']['TaxCodeRef'][];
+    };
+    /**
+     * @description Siklus Faktur Penjualan DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
+     * @enum {string}
+     */
+    SalesInvoiceStatus: 'DRAFT' | 'SUBMITTED' | 'POSTED' | 'VOIDED';
+    CustomerRef: {
+      /** Format: uuid */
+      id: string;
+      code: string;
+      name: string;
+    };
+    ItemRef: {
+      /** Format: uuid */
+      id: string;
+      code: string;
+      name: string;
+    };
+    SalesInvoiceLineInput: {
+      /** Format: uuid */
+      item_id: string;
+      description: string;
+      /** @description Lebih dari 0 */
+      quantity: components['schemas']['Decimal4'];
+      /** @description 0 atau lebih */
+      unit_price: components['schemas']['Decimal4'];
+      /**
+       * Format: uuid
+       * @description Kosong untuk baris yang tidak dikenai PPN
+       */
+      tax_code_id?: string;
+      /** Format: uuid */
+      cost_center_id?: string;
+    };
+    /** @description Header dan seluruh baris Faktur Penjualan. Error per baris memakai field `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.quantity`. */
+    SalesInvoiceInput: {
+      /** Format: uuid */
+      customer_id: string;
+      /** Format: date */
+      invoice_date: string;
+      /**
+       * Format: date
+       * @description Tidak boleh lebih awal dari invoice_date
+       */
+      due_date: string;
+      /** @description Referensi pelanggan, misal nomor PO pelanggan */
+      customer_reference?: string;
+      notes?: string;
+      lines: components['schemas']['SalesInvoiceLineInput'][];
+    };
+    UpdateSalesInvoiceRequest: components['schemas']['SalesInvoiceInput'] & {
+      /** @description `version` dari Faktur Penjualan yang sedang diubah */
+      version: number;
+    };
+    SalesInvoiceLine: {
+      line_no: number;
+      item: components['schemas']['ItemRef'];
+      description: string;
+      quantity: components['schemas']['Decimal4'];
+      /** @description Disalin dari Barang/Jasa setiap kali Draf disimpan */
+      unit: string;
+      unit_price: components['schemas']['Decimal4'];
+      /** @description Kuantitas × harga satuan, dibulatkan half-up ke minor unit mata uang */
+      amount: components['schemas']['Decimal4'];
+      tax_code?: components['schemas']['TaxCodeRef'];
+      /** @description DPP Nilai Lain; 0 tanpa Kode Pajak */
+      dpp_amount: components['schemas']['Decimal4'];
+      /** @description PPN; 0 tanpa Kode Pajak */
+      ppn_amount: components['schemas']['Decimal4'];
+      /** @description Akun Pendapatan Barang/Jasa, disalin setiap kali Draf disimpan */
+      revenue_account: components['schemas']['AccountRef'];
+      cost_center?: components['schemas']['CostCenterRef'];
+    };
+    InvoiceCustomer: {
+      /** Format: uuid */
+      id: string;
+      code: string;
+      name: string;
+      /** @description NPWP Pelanggan untuk e-Faktur; tidak ada bila belum dicatat */
+      npwp?: string;
+      /** @description NITKU Pelanggan untuk e-Faktur; tidak ada bila belum dicatat */
+      nitku?: string;
+      /** @description Termin pembayaran; jatuh tempo = tanggal faktur + hari ini */
+      payment_term_days: number;
+    };
+    InvoiceItem: {
+      /** Format: uuid */
+      id: string;
+      code: string;
+      name: string;
+      unit: string;
+      /**
+       * Format: uuid
+       * @description Kode Pajak awal baris baru; tidak ada bila Barang/Jasa tidak dikenai PPN
+       */
+      default_tax_code_id?: string;
+    };
+    /** @description Kode Pajak beserta aturannya, agar form dapat menghitung pratinjau DPP dan PPN */
+    InvoiceTaxCode: {
+      /** Format: uuid */
+      id: string;
+      code: string;
+      name: string;
+      dpp_numerator: number;
+      dpp_denominator: number;
+      ppn_rate: components['schemas']['Decimal6'];
+    };
+    SalesInvoiceFormOptions: {
+      currency: components['schemas']['Currency'];
+      /** @description Pelanggan aktif, urut kode */
+      customers: components['schemas']['InvoiceCustomer'][];
+      /** @description Barang & Jasa aktif yang punya pengaturan penjualan, urut kode */
+      items: components['schemas']['InvoiceItem'][];
+      /** @description Kode Pajak aktif, urut kode */
+      tax_codes: components['schemas']['InvoiceTaxCode'][];
+      /** @description Pusat Biaya aktif, urut kode */
+      cost_centers: components['schemas']['CostCenterRef'][];
+    };
+    SalesInvoiceSummary: {
+      /** Format: uuid */
+      id: string;
+      draft_code: string;
+      /** @description Nomor resmi; baru ada setelah POSTED */
+      number?: string;
+      status: components['schemas']['SalesInvoiceStatus'];
+      customer: components['schemas']['CustomerRef'];
+      /** Format: date */
+      invoice_date: string;
+      /** Format: date */
+      due_date: string;
+      currency: components['schemas']['Currency'];
+      total: components['schemas']['Decimal4'];
+    };
+    SalesInvoicePage: {
+      items: components['schemas']['SalesInvoiceSummary'][];
+      /** @description Jumlah seluruh Faktur Penjualan yang cocok dengan filter, bukan hanya halaman ini */
+      total: number;
+    };
+    SalesInvoiceFilterOptions: {
+      /** @description Semua Pelanggan, aktif atau tidak, urut kode */
+      customers: components['schemas']['CustomerRef'][];
+    };
+    SalesInvoice: {
+      /** Format: uuid */
+      id: string;
+      /** @description Kode sementara DRAFT-xxxx, diberikan saat dibuat */
+      draft_code: string;
+      /** @description Nomor resmi; baru ada setelah POSTED */
+      number?: string;
+      status: components['schemas']['SalesInvoiceStatus'];
+      customer: components['schemas']['CustomerRef'];
+      /** Format: date */
+      invoice_date: string;
+      /** Format: date */
+      due_date: string;
+      customer_reference?: string;
+      notes?: string;
+      currency: components['schemas']['Currency'];
+      /** @description Kurs ke Base Currency; selalu 1 karena Slice 3 hanya menerima Base Currency */
+      exchange_rate: components['schemas']['Decimal6'];
+      lines: components['schemas']['SalesInvoiceLine'][];
+      /** @description Σ Jumlah baris */
+      subtotal: components['schemas']['Decimal4'];
+      total_dpp: components['schemas']['Decimal4'];
+      total_ppn: components['schemas']['Decimal4'];
+      /** @description Subtotal + Total PPN */
+      total: components['schemas']['Decimal4'];
+      version: number;
+      /** Format: date-time */
+      created_at: string;
+      created_by: components['schemas']['UserRef'];
+      /** Format: date-time */
+      updated_at: string;
+      updated_by: components['schemas']['UserRef'];
     };
     /**
      * @description OPEN menerima posting; CLOSED menolak segala posting dan void.
@@ -1762,6 +2015,7 @@ export interface components {
     ReportDateFrom: string;
     /** @description Tanggal akhir laporan (inklusif); tidak boleh sebelum date_from (422) */
     ReportDateTo: string;
+    SalesInvoiceId: string;
     ManualJournalId: string;
     FiscalPeriodId: string;
     /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
@@ -2489,6 +2743,206 @@ export interface operations {
         content: {
           'application/json': components['schemas']['Item'];
         };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  listSalesInvoices: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya Faktur Penjualan Pelanggan ini */
+        customer_id?: string;
+        /** @description Hanya Faktur Penjualan berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['SalesInvoiceStatus'];
+        /** @description Tanggal faktur paling awal yang ikut (inklusif) */
+        invoice_date_from?: string;
+        /** @description Tanggal faktur paling akhir yang ikut (inklusif); tidak boleh sebelum invoice_date_from (422) */
+        invoice_date_to?: string;
+        /** @description Jatuh tempo paling awal yang ikut (inklusif) */
+        due_date_from?: string;
+        /** @description Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422) */
+        due_date_to?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman Faktur Penjualan beserta jumlah seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SalesInvoicePage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  createSalesInvoice: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SalesInvoiceInput'];
+      };
+    };
+    responses: {
+      /** @description Faktur Penjualan DRAFT yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SalesInvoice'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getSalesInvoiceFormOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan yang dapat dipakai di Faktur Penjualan */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SalesInvoiceFormOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  getSalesInvoiceFilterOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan filter daftar Faktur Penjualan */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SalesInvoiceFilterOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  getSalesInvoice: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        salesInvoiceId: components['parameters']['SalesInvoiceId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Faktur Penjualan yang diminta */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SalesInvoice'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  updateSalesInvoice: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        salesInvoiceId: components['parameters']['SalesInvoiceId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateSalesInvoiceRequest'];
+      };
+    };
+    responses: {
+      /** @description Faktur Penjualan setelah diganti */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SalesInvoice'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  deleteSalesInvoice: {
+    parameters: {
+      query: {
+        /** @description `version` dari Faktur Penjualan yang sedang dihapus */
+        version: number;
+      };
+      header?: never;
+      path: {
+        salesInvoiceId: components['parameters']['SalesInvoiceId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Faktur Penjualan dan barisnya sudah dihapus */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       400: components['responses']['InvalidRequest'];
       401: components['responses']['Unauthenticated'];

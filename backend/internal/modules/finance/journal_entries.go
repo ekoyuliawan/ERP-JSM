@@ -112,7 +112,7 @@ func (s *service) ReverseJournal(ctx context.Context, tx pgx.Tx, req ReverseJour
 // first), a side other than Debit or Kredit, and an amount that is not positive or has more
 // decimals than its currency. An unknown currency is left to the CURRENCY_NOT_SUPPORTED rule.
 func requestErrors(req PostJournalRequest) []core.FieldError {
-	currency, currencyErr := currencyOf(req.CurrencyCode)
+	currency, currencyErr := CurrencyOf(req.CurrencyCode)
 	var fields []core.FieldError
 	if req.SourceNumber == "" {
 		fields = append(fields, core.FieldError{Field: "source_number", Message: "wajib diisi"})

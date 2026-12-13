@@ -27,6 +27,8 @@ export const admin: Me = {
     'item.create',
     'item.read',
     'item.update',
+    'sales_invoice.create',
+    'sales_invoice.read',
     'fiscal_period.create',
     'fiscal_period.read',
     'fiscal_period.update',
@@ -173,4 +175,12 @@ export const itemReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['item.read'],
+};
+
+export const salesInvoiceReader: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e33',
+  email: 'piutang@jsm.co.id',
+  fiscal_year_start_month: 1,
+  company,
+  permissions: ['sales_invoice.read'],
 };

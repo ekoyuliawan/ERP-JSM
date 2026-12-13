@@ -246,3 +246,9 @@ SELECT id, code, name, item_type, unit, is_active
 FROM core_items
 WHERE id = ANY(@ids::uuid[])
 FOR SHARE;
+
+-- name: ListActiveItemRefs :many
+SELECT id, code, name, item_type, unit, is_active
+FROM core_items
+WHERE is_active
+ORDER BY lower(code);

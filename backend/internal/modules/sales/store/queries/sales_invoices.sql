@@ -1,0 +1,96 @@
+-- name: NextSalesInvoiceDraftNumber :one
+SELECT nextval('sls_sales_invoice_draft_seq')::bigint;
+
+-- name: InsertSalesInvoice :one
+INSERT INTO sls_sales_invoices (draft_code, customer_id, invoice_date, due_date, customer_reference, notes,
+                                currency_code, exchange_rate, subtotal, total_dpp, total_ppn, total,
+                                created_at, created_by_user_id, updated_at, updated_by_user_id)
+VALUES (@draft_code, @customer_id, @invoice_date, @due_date, sqlc.narg(customer_reference), sqlc.narg(notes),
+        @currency_code, (sqlc.arg(exchange_rate)::text)::numeric,
+        (sqlc.arg(subtotal)::text)::numeric, (sqlc.arg(total_dpp)::text)::numeric,
+        (sqlc.arg(total_ppn)::text)::numeric, (sqlc.arg(total)::text)::numeric,
+        @now, @by, @now, @by)
+RETURNING id;
+
+-- name: InsertSalesInvoiceLine :exec
+INSERT INTO sls_sales_invoice_lines (sales_invoice_id, line_no, item_id, description, quantity, unit, unit_price,
+                                     amount, tax_code_id, dpp_amount, ppn_amount, revenue_account_id, cost_center_id)
+VALUES (@sales_invoice_id, @line_no, @item_id, @description, (sqlc.arg(quantity)::text)::numeric, @unit,
+        (sqlc.arg(unit_price)::text)::numeric, (sqlc.arg(amount)::text)::numeric, sqlc.narg(tax_code_id),
+        (sqlc.arg(dpp_amount)::text)::numeric, (sqlc.arg(ppn_amount)::text)::numeric,
+        @revenue_account_id, sqlc.narg(cost_center_id));
+
+-- name: GetSalesInvoice :one
+SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer_code, c.name AS customer_name,
+       i.invoice_date, i.due_date, i.customer_reference, i.notes, i.currency_code,
+       i.exchange_rate::text AS exchange_rate, i.subtotal::text AS subtotal, i.total_dpp::text AS total_dpp,
+       i.total_ppn::text AS total_ppn, i.total::text AS total, i.version,
+       i.created_at, i.created_by_user_id, i.updated_at, i.updated_by_user_id
+FROM sls_sales_invoices i
+JOIN sls_customers c ON c.id = i.customer_id
+WHERE i.id = @id;
+
+-- name: ListSalesInvoiceLines :many
+SELECT line_no, item_id, description, quantity::text AS quantity, unit, unit_price::text AS unit_price,
+       amount::text AS amount, tax_code_id, dpp_amount::text AS dpp_amount, ppn_amount::text AS ppn_amount,
+       revenue_account_id, cost_center_id
+FROM sls_sales_invoice_lines
+WHERE sales_invoice_id = @sales_invoice_id
+ORDER BY line_no;
+
+-- name: LockSalesInvoice :one
+SELECT status, version
+FROM sls_sales_invoices
+WHERE id = @id
+FOR UPDATE;
+
+-- name: UpdateSalesInvoice :execrows
+UPDATE sls_sales_invoices SET
+    customer_id        = @customer_id,
+    invoice_date       = @invoice_date,
+    due_date           = @due_date,
+    customer_reference = sqlc.narg(customer_reference),
+    notes              = sqlc.narg(notes),
+    subtotal           = (sqlc.arg(subtotal)::text)::numeric,
+    total_dpp          = (sqlc.arg(total_dpp)::text)::numeric,
+    total_ppn          = (sqlc.arg(total_ppn)::text)::numeric,
+    total              = (sqlc.arg(total)::text)::numeric,
+    updated_at         = @now,
+    updated_by_user_id = @by,
+    version            = version + 1
+WHERE id = @id AND version = @version AND status = 'DRAFT';
+
+-- name: DeleteSalesInvoiceLines :exec
+-- Lines may only be deleted while their invoice is a DRAFT (ADR 0003).
+DELETE FROM sls_sales_invoice_lines l
+USING sls_sales_invoices i
+WHERE l.sales_invoice_id = i.id AND i.id = @sales_invoice_id AND i.status = 'DRAFT';
+
+-- name: DeleteSalesInvoice :execrows
+-- Only a DRAFT is deleted; its lines go with it (ON DELETE CASCADE).
+DELETE FROM sls_sales_invoices
+WHERE id = @id AND version = @version AND status = 'DRAFT';
+
+-- name: ListSalesInvoices :many
+SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer_code, c.name AS customer_name,
+       i.invoice_date, i.due_date, i.currency_code, i.total::text AS total
+FROM sls_sales_invoices i
+JOIN sls_customers c ON c.id = i.customer_id
+WHERE (sqlc.narg(customer_id)::uuid IS NULL OR i.customer_id = sqlc.narg(customer_id)::uuid)
+  AND (sqlc.narg(status)::text IS NULL OR i.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(invoice_date_from)::date IS NULL OR i.invoice_date >= sqlc.narg(invoice_date_from)::date)
+  AND (sqlc.narg(invoice_date_to)::date IS NULL OR i.invoice_date <= sqlc.narg(invoice_date_to)::date)
+  AND (sqlc.narg(due_date_from)::date IS NULL OR i.due_date >= sqlc.narg(due_date_from)::date)
+  AND (sqlc.narg(due_date_to)::date IS NULL OR i.due_date <= sqlc.narg(due_date_to)::date)
+ORDER BY i.invoice_date DESC, i.created_at DESC, i.id DESC
+LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
+
+-- name: CountSalesInvoices :one
+SELECT count(*)
+FROM sls_sales_invoices i
+WHERE (sqlc.narg(customer_id)::uuid IS NULL OR i.customer_id = sqlc.narg(customer_id)::uuid)
+  AND (sqlc.narg(status)::text IS NULL OR i.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(invoice_date_from)::date IS NULL OR i.invoice_date >= sqlc.narg(invoice_date_from)::date)
+  AND (sqlc.narg(invoice_date_to)::date IS NULL OR i.invoice_date <= sqlc.narg(invoice_date_to)::date)
+  AND (sqlc.narg(due_date_from)::date IS NULL OR i.due_date >= sqlc.narg(due_date_from)::date)
+  AND (sqlc.narg(due_date_to)::date IS NULL OR i.due_date <= sqlc.narg(due_date_to)::date);

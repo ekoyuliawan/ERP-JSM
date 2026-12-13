@@ -45,3 +45,22 @@ SET name = @name, npwp = sqlc.narg(npwp), nitku = sqlc.narg(nitku),
     billing_address = @billing_address, payment_term_days = @payment_term_days,
     is_active = @is_active, version = version + 1, updated_at = @now, updated_by_user_id = @by
 WHERE id = @id AND version = @version;
+
+-- name: ListActiveCustomerRefs :many
+SELECT id, code, name, npwp, nitku, payment_term_days
+FROM sls_customers
+WHERE is_active
+ORDER BY lower(code);
+
+-- name: ListAllCustomerRefs :many
+-- Every Customer, active or not: an old invoice may name one no longer active.
+SELECT id, code, name
+FROM sls_customers
+ORDER BY lower(code);
+
+-- name: LockCustomerActivity :one
+-- Held until the saving transaction ends, so the Customer cannot be deactivated meanwhile.
+SELECT is_active
+FROM sls_customers
+WHERE id = @id
+FOR SHARE;
