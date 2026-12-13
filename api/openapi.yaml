@@ -467,6 +467,102 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/customers:
+    get:
+      operationId: listCustomers
+      summary: Daftar Pelanggan berhalaman, diurutkan menurut kode
+      x-required-permission: customer.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: is_active
+          in: query
+          description: Hanya Pelanggan aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
+          schema:
+            type: boolean
+        - name: search
+          in: query
+          description: Hanya Pelanggan yang kode, nama, atau NPWP-nya memuat teks ini (tanpa membedakan huruf besar/kecil)
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        "200":
+          description: Satu halaman Pelanggan beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createCustomer
+      summary: Membuat Pelanggan baru yang langsung aktif; kodenya tidak dapat diubah setelahnya
+      x-required-permission: customer.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCustomerRequest"
+      responses:
+        "201":
+          description: Pelanggan yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Customer"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/customers/{customerId}:
+    put:
+      operationId: updateCustomer
+      summary: Mengubah data Pelanggan selain kodenya, dengan optimistic locking
+      x-required-permission: customer.update
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCustomerRequest"
+      responses:
+        "200":
+          description: Pelanggan setelah diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Customer"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/fiscal-years:
     get:
       operationId: listFiscalYears
@@ -1295,6 +1391,9 @@ components:
         - tax_code.create
         - tax_code.read
         - tax_code.update
+        - customer.create
+        - customer.read
+        - customer.update
       x-enum-varnames:
         - PermissionCompanySettingsRead
         - PermissionCompanySettingsUpdate
@@ -1319,6 +1418,9 @@ components:
         - PermissionTaxCodeCreate
         - PermissionTaxCodeRead
         - PermissionTaxCodeUpdate
+        - PermissionCustomerCreate
+        - PermissionCustomerRead
+        - PermissionCustomerUpdate
     AccountType:
       description: >
         Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
@@ -1752,6 +1854,93 @@ components:
         version:
           description: "`version` dari Kode Pajak yang sedang diubah"
           type: integer
+    Customer:
+      description: >
+        Pelanggan (GLOSSARY: Customer). Tidak pernah dihapus, hanya dinonaktifkan; kodenya tidak
+        berubah. Identitasnya dibekukan ke Faktur Penjualan saat diajukan.
+      type: object
+      additionalProperties: false
+      required: [id, code, name, billing_address, payment_term_days, is_active, version, updated_at, updated_by]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          description: Kode unik (tanpa membedakan huruf besar/kecil), tidak dapat diubah setelah dibuat
+          type: string
+        name:
+          type: string
+        npwp:
+          description: NPWP 16 digit; tidak ada bila Pelanggan tanpa NPWP. Tidak unik (cabang berbagi NPWP)
+          type: string
+        nitku:
+          description: NITKU 22 digit (NPWP diikuti 6 digit tempat usaha); tidak ada bila tidak diisi
+          type: string
+        billing_address:
+          type: string
+        payment_term_days:
+          description: Termin pembayaran dalam hari sejak tanggal Faktur Penjualan (0 = tunai)
+          type: integer
+        is_active:
+          type: boolean
+        version:
+          description: Penanda optimistic locking; wajib dikirim kembali saat mengubah
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          $ref: "#/components/schemas/UserRef"
+    CustomerPage:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Customer"
+        total:
+          description: Jumlah seluruh Pelanggan yang cocok dengan filter, di semua halaman
+          type: integer
+    CustomerFields:
+      description: Data Pelanggan yang diisi User, sama saat membuat dan mengubah.
+      type: object
+      required: [name, billing_address, payment_term_days]
+      properties:
+        name:
+          type: string
+        npwp:
+          description: 16 digit angka; kosong atau tidak dikirim bila Pelanggan tanpa NPWP
+          type: string
+        nitku:
+          description: 22 digit angka diawali NPWP; hanya bila NPWP diisi
+          type: string
+        billing_address:
+          type: string
+        payment_term_days:
+          description: 0 sampai 365 hari
+          type: integer
+    CreateCustomerRequest:
+      allOf:
+        - $ref: "#/components/schemas/CustomerFields"
+        - type: object
+          required: [code]
+          properties:
+            code:
+              type: string
+    UpdateCustomerRequest:
+      description: Kode tidak dapat diubah. Pelanggan tidak pernah dihapus, hanya dinonaktifkan.
+      allOf:
+        - $ref: "#/components/schemas/CustomerFields"
+        - type: object
+          required: [is_active, version]
+          properties:
+            is_active:
+              type: boolean
+            version:
+              description: "`version` dari Pelanggan yang sedang diubah"
+              type: integer
     FiscalPeriodStatus:
       description: OPEN menerima posting; CLOSED menolak segala posting dan void.
       type: string

@@ -10,6 +10,7 @@ import {
 import { AppShell } from './components/AppShell';
 import { accountSearchDefaults, accountSearchSchema } from './lib/accountSearch';
 import { costCenterSearchDefaults, costCenterSearchSchema } from './lib/costCenterSearch';
+import { customerSearchDefaults, customerSearchSchema } from './lib/customerSearch';
 import { taxCodeSearchDefaults, taxCodeSearchSchema } from './lib/taxCodeSearch';
 import { fiscalYearSearchDefaults, fiscalYearSearchSchema } from './lib/fiscalYearSearch';
 import { manualJournalSearchDefaults, manualJournalSearchSchema } from './lib/manualJournalSearch';
@@ -30,6 +31,7 @@ import { BalanceSheetPrintPage } from './pages/BalanceSheetPrintPage';
 import { ChartOfAccountsPage } from './pages/ChartOfAccountsPage';
 import { CompanySettingsPage } from './pages/CompanySettingsPage';
 import { CostCentersPage } from './pages/CostCentersPage';
+import { CustomersPage } from './pages/CustomersPage';
 import { TaxCodesPage } from './pages/TaxCodesPage';
 import { FiscalYearsPage } from './pages/FiscalYearsPage';
 import { GeneralLedgerPage } from './pages/GeneralLedgerPage';
@@ -98,6 +100,14 @@ const costCentersRoute = createRoute({
   validateSearch: costCenterSearchSchema,
   search: { middlewares: [stripSearchParams(costCenterSearchDefaults)] },
   component: CostCentersPage,
+});
+
+const customersRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/customers',
+  validateSearch: customerSearchSchema,
+  search: { middlewares: [stripSearchParams(customerSearchDefaults)] },
+  component: CustomersPage,
 });
 
 const taxCodesRoute = createRoute({
@@ -215,6 +225,7 @@ const routeTree = rootRoute.addChildren([
     chartOfAccountsRoute,
     costCentersRoute,
     taxCodesRoute,
+    customersRoute,
     fiscalYearsRoute,
     manualJournalsRoute,
     newManualJournalRoute,

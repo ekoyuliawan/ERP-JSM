@@ -17,6 +17,7 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/httpserver"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/testdb"
@@ -36,11 +37,13 @@ func TestMain(m *testing.M) {
 const appOrigin = "https://erp.test"
 
 func depsFor(pool *pgxpool.Pool, service core.Service, secureCookies bool) httpserver.Deps {
+	financeService := finance.New(pool, service, time.Now)
 	return httpserver.Deps{
 		API: httpapi.Config{
 			Database:      db.NewHealthChecker(pool),
 			Core:          service,
-			Finance:       finance.New(pool, service, time.Now),
+			Finance:       financeService,
+			Sales:         sales.New(pool, service, financeService, time.Now),
 			SecureCookies: secureCookies,
 		},
 		AppOrigin: appOrigin,

@@ -12,6 +12,7 @@ import {
   LogoutOutlined,
   PercentageOutlined,
   SettingOutlined,
+  TeamOutlined,
   UserOutlined,
 } from '@ant-design/icons';
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
@@ -54,6 +55,17 @@ function navigationItems(me: Me): MenuItems {
     });
   }
   // Grouped modules come after the ungrouped entries, so no entry looks like part of a group.
+  const sales: MenuItems = [];
+  if (can(me, 'customer.read')) {
+    sales.push({
+      key: '/sales/customers',
+      icon: <TeamOutlined aria-hidden />,
+      label: <Link to="/sales/customers">{messages.nav.customers}</Link>,
+    });
+  }
+  if (sales.length > 0) {
+    items.push({ type: 'group', key: 'sales', label: messages.nav.sales, children: sales });
+  }
   const finance: MenuItems = [];
   if (can(me, 'account.read')) {
     finance.push({

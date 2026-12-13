@@ -9,6 +9,7 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
 )
 
 const problemContentType = "application/problem+json"
@@ -102,6 +103,8 @@ func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
 		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrManualJournalNotFound.Error())
 	case errors.Is(err, finance.ErrTaxCodeNotFound):
 		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrTaxCodeNotFound.Error())
+	case errors.Is(err, sales.ErrCustomerNotFound):
+		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, sales.ErrCustomerNotFound.Error())
 	case errors.Is(err, finance.ErrAccountNotFound):
 		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrAccountNotFound.Error())
 	case errors.Is(err, finance.ErrAccountMappingNotFound):

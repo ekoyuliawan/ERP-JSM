@@ -246,6 +246,41 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/customers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar Pelanggan berhalaman, diurutkan menurut kode */
+    get: operations['listCustomers'];
+    put?: never;
+    /** Membuat Pelanggan baru yang langsung aktif; kodenya tidak dapat diubah setelahnya */
+    post: operations['createCustomer'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customers/{customerId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Mengubah data Pelanggan selain kodenya, dengan optimistic locking */
+    put: operations['updateCustomer'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/fiscal-years': {
     parameters: {
       query?: never;
@@ -652,7 +687,10 @@ export interface components {
       | 'financial_report.read'
       | 'tax_code.create'
       | 'tax_code.read'
-      | 'tax_code.update';
+      | 'tax_code.update'
+      | 'customer.create'
+      | 'customer.read'
+      | 'customer.update';
     /**
      * @description Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
      * @enum {string}
@@ -892,6 +930,52 @@ export interface components {
       name: string;
       is_active: boolean;
       /** @description `version` dari Kode Pajak yang sedang diubah */
+      version: number;
+    };
+    /** @description Pelanggan (GLOSSARY: Customer). Tidak pernah dihapus, hanya dinonaktifkan; kodenya tidak berubah. Identitasnya dibekukan ke Faktur Penjualan saat diajukan. */
+    Customer: {
+      /** Format: uuid */
+      id: string;
+      /** @description Kode unik (tanpa membedakan huruf besar/kecil), tidak dapat diubah setelah dibuat */
+      code: string;
+      name: string;
+      /** @description NPWP 16 digit; tidak ada bila Pelanggan tanpa NPWP. Tidak unik (cabang berbagi NPWP) */
+      npwp?: string;
+      /** @description NITKU 22 digit (NPWP diikuti 6 digit tempat usaha); tidak ada bila tidak diisi */
+      nitku?: string;
+      billing_address: string;
+      /** @description Termin pembayaran dalam hari sejak tanggal Faktur Penjualan (0 = tunai) */
+      payment_term_days: number;
+      is_active: boolean;
+      /** @description Penanda optimistic locking; wajib dikirim kembali saat mengubah */
+      version: number;
+      /** Format: date-time */
+      updated_at: string;
+      updated_by: components['schemas']['UserRef'];
+    };
+    CustomerPage: {
+      items: components['schemas']['Customer'][];
+      /** @description Jumlah seluruh Pelanggan yang cocok dengan filter, di semua halaman */
+      total: number;
+    };
+    /** @description Data Pelanggan yang diisi User, sama saat membuat dan mengubah. */
+    CustomerFields: {
+      name: string;
+      /** @description 16 digit angka; kosong atau tidak dikirim bila Pelanggan tanpa NPWP */
+      npwp?: string;
+      /** @description 22 digit angka diawali NPWP; hanya bila NPWP diisi */
+      nitku?: string;
+      billing_address: string;
+      /** @description 0 sampai 365 hari */
+      payment_term_days: number;
+    };
+    CreateCustomerRequest: components['schemas']['CustomerFields'] & {
+      code: string;
+    };
+    /** @description Kode tidak dapat diubah. Pelanggan tidak pernah dihapus, hanya dinonaktifkan. */
+    UpdateCustomerRequest: components['schemas']['CustomerFields'] & {
+      is_active: boolean;
+      /** @description `version` dari Pelanggan yang sedang diubah */
       version: number;
     };
     /**
@@ -2052,6 +2136,99 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['TaxCode'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  listCustomers: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya Pelanggan aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim */
+        is_active?: boolean;
+        /** @description Hanya Pelanggan yang kode, nama, atau NPWP-nya memuat teks ini (tanpa membedakan huruf besar/kecil) */
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman Pelanggan beserta jumlah seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerPage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  createCustomer: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateCustomerRequest'];
+      };
+    };
+    responses: {
+      /** @description Pelanggan yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Customer'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  updateCustomer: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateCustomerRequest'];
+      };
+    };
+    responses: {
+      /** @description Pelanggan setelah diubah */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Customer'];
         };
       };
       400: components['responses']['InvalidRequest'];
