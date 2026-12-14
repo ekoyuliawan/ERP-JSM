@@ -95,7 +95,8 @@ type SalesInvoice struct {
 	PostedAt     *time.Time
 	PostedBy     *core.UserRef
 	JournalEntry *finance.JournalEntry
-	// The void and its Reversing Journal Entry are nil until the invoice is VOIDED.
+	// The void and its Reversing Journal Entry are nil, and VoidReason empty, until the invoice
+	// is VOIDED.
 	VoidedAt             *time.Time
 	VoidedBy             *core.UserRef
 	VoidDate             *time.Time
