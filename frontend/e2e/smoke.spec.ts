@@ -337,3 +337,186 @@ test('Pos Laporan, Laba Ditahan, Laba Rugi dan Neraca, tutup tahun, Jurnal Penut
   const book = await readFile(await download.path());
   expect(book.subarray(0, 2).toString()).toBe('PK');
 });
+
+// The whole of Slice 3 in the Fiscal Year after the one Slice 2 closed: a Tax Code, Piutang
+// Usaha and PPN Keluaran mapped, a Customer and an Item, then the worked example of spec #54
+// (12.000.000 of services with PPN 12% DPP 11/12) taken from draft to posted, printed, and
+// voided until its three Accounts net to zero.
+test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, lalu di-void', async ({
+  page,
+}) => {
+  const invoices = messages.salesInvoices;
+  const reports = messages.reports;
+  await login(page);
+
+  const nextYear = year + 1;
+  const invoiceDate = `${String(nextYear)}-01-15`;
+  await page.getByRole('link', { name: messages.nav.fiscalYears }).click();
+  await page.getByRole('button', { name: messages.fiscalPeriods.create }).click();
+  const yearDialog = page.getByRole('dialog', { name: messages.fiscalPeriods.createTitle });
+  await yearDialog
+    .getByLabel(messages.fiscalPeriods.startYearLabel, { exact: true })
+    .fill(String(nextYear));
+  await yearDialog.getByRole('button', { name: messages.fiscalPeriods.submit }).click();
+  await expect(yearDialog).toBeHidden();
+
+  await page.getByRole('link', { name: messages.nav.chartOfAccounts }).click();
+  const accounts: NewAccount[] = [
+    {
+      code: '9201',
+      name: 'Piutang Usaha Smoke',
+      type: 'ASSET',
+      kind: 'detail',
+      reportLine: 'Piutang usaha',
+    },
+    {
+      code: '9211',
+      name: 'PPN Keluaran Smoke',
+      type: 'LIABILITY',
+      kind: 'detail',
+      reportLine: 'Utang pajak',
+    },
+    {
+      code: '9411',
+      name: 'Pendapatan Jasa Smoke',
+      type: 'REVENUE',
+      kind: 'detail',
+      reportLine: 'Pendapatan',
+    },
+  ];
+  for (const account of accounts) {
+    await addAccount(page, account);
+  }
+
+  const mappings = messages.accountMappings;
+  await page.getByRole('link', { name: messages.nav.accountMappings }).click();
+  for (const [code, account] of [
+    ['AR_TRADE', '9201 · Piutang Usaha Smoke'],
+    ['PPN_OUT', '9211 · PPN Keluaran Smoke'],
+  ] as const) {
+    const label = mappings.codes[code].label;
+    await choose(page, label, account);
+    await page
+      .getByRole('form', { name: label })
+      .getByRole('button', { name: mappings.submit })
+      .click();
+    await expect(page.getByText(mappings.saved)).toBeVisible();
+  }
+
+  const taxCodes = messages.taxCodes;
+  await page.getByRole('link', { name: messages.nav.taxCodes }).click();
+  await page.getByRole('button', { name: taxCodes.add }).click();
+  const taxDialog = page.getByRole('dialog', { name: taxCodes.addTitle });
+  await taxDialog.getByLabel(taxCodes.codeLabel, { exact: true }).fill('PPN12');
+  await taxDialog.getByLabel(taxCodes.nameLabel, { exact: true }).fill('PPN 12% DPP 11/12');
+  await taxDialog.getByLabel(taxCodes.dppNumeratorLabel, { exact: true }).fill('11');
+  await taxDialog.getByLabel(taxCodes.dppDenominatorLabel, { exact: true }).fill('12');
+  await taxDialog.getByLabel(taxCodes.ppnRateLabel, { exact: true }).fill('12');
+  await taxDialog.getByLabel(taxCodes.pph23RateLabel).fill('0');
+  await taxDialog.getByRole('button', { name: taxCodes.submit }).click();
+  await expect(taxDialog).toBeHidden();
+
+  const customers = messages.customers;
+  await page.getByRole('link', { name: messages.nav.customers }).click();
+  await page.getByRole('button', { name: customers.add }).click();
+  const customerDialog = page.getByRole('dialog', { name: customers.addTitle });
+  await customerDialog.getByLabel(customers.codeLabel, { exact: true }).fill('SINAR');
+  await customerDialog.getByLabel(customers.nameLabel, { exact: true }).fill('PT Sinar Jaya Smoke');
+  await customerDialog.getByLabel(customers.npwpLabel, { exact: true }).fill('0012345678901000');
+  await customerDialog
+    .getByLabel(customers.billingAddressLabel)
+    .fill('Jl. Gatot Subroto 1, Jakarta');
+  await customerDialog.getByRole('button', { name: customers.submit }).click();
+  await expect(customerDialog).toBeHidden();
+
+  const items = messages.items;
+  await page.getByRole('link', { name: messages.nav.items }).click();
+  await page.getByRole('button', { name: items.add }).click();
+  const itemDialog = page.getByRole('dialog', { name: items.addTitle });
+  await itemDialog.getByLabel(items.codeLabel, { exact: true }).fill('JASA');
+  await itemDialog.getByLabel(items.nameLabel, { exact: true }).fill('Jasa Outsourcing Smoke');
+  await itemDialog.getByLabel(items.unitLabel, { exact: true }).fill('Orang');
+  await choose(page, items.revenueAccountLabel, '9411 - Pendapatan Jasa Smoke');
+  await choose(page, items.defaultTaxCodeLabel, 'PPN12 - PPN 12% DPP 11/12');
+  await itemDialog.getByRole('button', { name: items.submit }).click();
+  await expect(itemDialog).toBeHidden();
+
+  await page.getByRole('link', { name: messages.nav.salesInvoices }).click();
+  await page.getByRole('link', { name: invoices.create }).click();
+  await page.getByLabel(invoices.invoiceDateLabel, { exact: true }).fill(invoiceDate);
+  await search(page, invoices.customerLabel, invoices.refLabel('SINAR', 'PT Sinar Jaya Smoke'));
+  await search(
+    page,
+    invoices.inLine(invoices.itemLabel, 1),
+    invoices.refLabel('JASA', 'Jasa Outsourcing Smoke'),
+  );
+  await page.getByRole('textbox', { name: invoices.inLine(invoices.quantityLabel, 1) }).fill('1');
+  await page
+    .getByRole('textbox', { name: invoices.inLine(invoices.unitPriceLabel, 1) })
+    .fill('12000000');
+  await expect(page.getByLabel(invoices.totalLabel, { exact: true })).toHaveText('13.320.000,00');
+  await page.getByRole('button', { name: invoices.save }).click();
+  await page.getByRole('button', { name: invoices.submit }).click();
+  await expect(page.locator('.ant-tag', { hasText: invoices.status.SUBMITTED })).toBeVisible();
+  await page.getByRole('button', { name: invoices.post }).click();
+  const number = `INV/${String(nextYear)}/01/0001`;
+  await expect(page.getByRole('heading', { name: invoices.detailTitle(number) })).toBeVisible();
+
+  // Each Account of the Entri Jurnal opens its Buku Besar on the invoice date.
+  const entry = page.getByRole('region', { name: invoices.journalEntryTitle });
+  const detail = page.url();
+  for (const [account, amount] of [
+    [invoices.refLabel('9201', 'Piutang Usaha Smoke'), '13.320.000,00'],
+    [invoices.refLabel('9411', 'Pendapatan Jasa Smoke'), '12.000.000,00'],
+    [invoices.refLabel('9211', 'PPN Keluaran Smoke'), '1.320.000,00'],
+  ] as const) {
+    await entry.getByRole('link', { name: account }).click();
+    await expect(page.getByRole('heading', { name: reports.generalLedgerTitle })).toBeVisible();
+    await expect(rowOf(page, number).first()).toContainText(amount);
+    await page.goto(detail);
+  }
+
+  const print = page.getByRole('link', { name: reports.print });
+  const printUrl = await print.getAttribute('href');
+  expect(printUrl).not.toBeNull();
+  await page.goto(printUrl ?? '');
+  await expect(page.getByRole('heading', { name: messages.salesInvoicePrint.title })).toBeVisible();
+  await expect(
+    page.getByText(
+      messages.salesInvoicePrint.inWords('Tiga belas juta tiga ratus dua puluh ribu rupiah'),
+    ),
+  ).toBeVisible();
+
+  await page.goto(detail);
+  await page.getByRole('button', { name: invoices.void }).click();
+  const voidDialog = page.getByRole('dialog', { name: invoices.voidTitle(number) });
+  await voidDialog.getByLabel(messages.voidForm.dateLabel, { exact: true }).fill(invoiceDate);
+  await voidDialog
+    .getByLabel(messages.voidForm.reasonLabel, { exact: true })
+    .fill('Smoke: salah harga');
+  await voidDialog.getByRole('button', { name: invoices.confirmVoid }).click();
+  await expect(page.locator('.ant-tag', { hasText: invoices.status.VOIDED })).toBeVisible();
+  await expect(page.getByRole('region', { name: invoices.reversalTitle })).toBeVisible();
+
+  // The invoice and its reversal cancel out: each Account moves both ways and closes at nil.
+  // Columns: Akun, then Debit and Kredit of the opening balance, the movement, and the close.
+  await page.goto(
+    `/finance/trial-balance?date_from=${String(nextYear)}-01-01&date_to=${String(nextYear)}-01-31`,
+  );
+  for (const [account, amount] of [
+    [reports.refLabel('9201', 'Piutang Usaha Smoke'), '13.320.000,00'],
+    [reports.refLabel('9211', 'PPN Keluaran Smoke'), '1.320.000,00'],
+    [reports.refLabel('9411', 'Pendapatan Jasa Smoke'), '12.000.000,00'],
+  ] as const) {
+    await expect(rowOf(page, account).getByRole('cell')).toHaveText([
+      account,
+      '',
+      '',
+      amount,
+      amount,
+      '',
+      '',
+    ]);
+  }
+  await expect(page.getByText(reports.balanced, { exact: true })).toBeVisible();
+});
