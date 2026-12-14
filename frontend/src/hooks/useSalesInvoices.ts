@@ -221,3 +221,28 @@ async function postSalesInvoice({ id, version }: SalesInvoiceVersion): Promise<S
 export function usePostSalesInvoice() {
   return useSalesInvoiceSave(postSalesInvoice);
 }
+
+export interface SalesInvoiceVoid extends SalesInvoiceVersion {
+  void_date: string;
+  reason: string;
+}
+
+async function voidSalesInvoice({
+  id,
+  version,
+  void_date,
+  reason,
+}: SalesInvoiceVoid): Promise<SalesInvoice> {
+  const { data, error, response } = await api.POST('/api/v1/sales-invoices/{salesInvoiceId}/void', {
+    params: { path: { salesInvoiceId: id } },
+    body: { version, void_date, reason },
+  });
+  if (data !== undefined) {
+    return data;
+  }
+  throw failureOf(response, error, 'void Faktur Penjualan');
+}
+
+export function useVoidSalesInvoice() {
+  return useSalesInvoiceSave(voidSalesInvoice);
+}

@@ -450,6 +450,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/sales-invoices/{salesInvoiceId}/void': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mem-void Faktur Penjualan POSTED dengan Jurnal Pembalik
+     * @description Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar sisi setiap baris Entri Jurnal faktur, lalu faktur menjadi VOIDED. Entri Jurnal asli dan nomor faktur tidak berubah. Tanggal void harus berada di Periode Fiskal yang terbuka (`FISCAL_PERIOD_CLOSED`) dan tidak lebih awal dari tanggal faktur; alasan wajib (`VALIDATION_FAILED`). Pelanggan, Barang/Jasa, Akun, dan Pusat Biaya yang kini nonaktif tidak menghalangi void, begitu pula periode faktur yang sudah ditutup. Faktur hanya dapat di-void sekali.
+     */
+    post: operations['voidSalesInvoice'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/sales-invoices/{salesInvoiceId}/return-to-draft': {
     parameters: {
       query?: never;
@@ -886,7 +906,8 @@ export interface components {
       | 'sales_invoice.create'
       | 'sales_invoice.read'
       | 'sales_invoice.submit'
-      | 'sales_invoice.post';
+      | 'sales_invoice.post'
+      | 'sales_invoice.void';
     /**
      * @description Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
      * @enum {string}
@@ -1441,6 +1462,20 @@ export interface components {
       posted_by?: components['schemas']['UserRef'];
       /** @description Entri Jurnal yang diposting faktur; hanya ada sejak POSTED */
       journal_entry?: components['schemas']['JournalEntry'];
+      /**
+       * Format: date-time
+       * @description Kapan di-void; hanya ada sejak VOIDED
+       */
+      voided_at?: string;
+      voided_by?: components['schemas']['UserRef'];
+      /**
+       * Format: date
+       * @description Tanggal void, yaitu tanggal Jurnal Pembalik
+       */
+      void_date?: string;
+      void_reason?: string;
+      /** @description Jurnal Pembalik; hanya ada sejak VOIDED */
+      reversal_journal_entry?: components['schemas']['JournalEntry'];
     };
     /** @description Identitas Pelanggan yang dibekukan pada Faktur Penjualan saat diajukan; tidak ada selama DRAFT. Perubahan Pelanggan sesudahnya tidak mengubah faktur. */
     BilledCustomer: {
@@ -1452,6 +1487,17 @@ export interface components {
     SalesInvoiceTransitionRequest: {
       /** @description `version` dari Faktur Penjualan yang sedang diajukan atau dikembalikan */
       version: number;
+    };
+    SalesInvoiceVoidRequest: {
+      /** @description `version` dari Faktur Penjualan POSTED yang di-void */
+      version: number;
+      /**
+       * Format: date
+       * @description Tanggal Jurnal Pembalik; default di klien adalah hari ini
+       */
+      void_date: string;
+      /** @description Alasan void, wajib diisi */
+      reason: string;
     };
     /** @description Jumlah dokumen satu jenis yang masih SUBMITTED di periode yang akan ditutup. */
     PendingDocument: {
@@ -3097,6 +3143,38 @@ export interface operations {
     };
     responses: {
       /** @description Faktur Penjualan yang sudah POSTED, dengan nomor resmi dan Entri Jurnalnya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SalesInvoice'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  voidSalesInvoice: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        salesInvoiceId: components['parameters']['SalesInvoiceId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SalesInvoiceVoidRequest'];
+      };
+    };
+    responses: {
+      /** @description Faktur Penjualan yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya */
       200: {
         headers: {
           [name: string]: unknown;

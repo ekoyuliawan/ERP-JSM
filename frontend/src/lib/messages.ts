@@ -481,9 +481,6 @@ export const messages = {
     voidHelp:
       'Posting Engine membuat Jurnal Pembalik bertanggal void yang menukar sisi setiap baris. Entri Jurnal asli tetap utuh, dan Jurnal Umum hanya dapat di-void sekali.',
     voidDateLabel: 'Tanggal void',
-    voidDateRequired: 'Tanggal void wajib diisi',
-    voidReasonLabel: 'Alasan',
-    voidReasonRequired: 'Alasan wajib diisi',
     confirmVoid: 'Void Jurnal Umum',
     voidFailed: 'Jurnal Umum gagal di-void. Coba lagi beberapa saat lagi.',
     voidedLabel: 'Dibatalkan',
@@ -503,6 +500,14 @@ export const messages = {
     notFound: 'Jurnal Umum tidak ditemukan; mungkin sudah dihapus.',
     notDraft: 'Hanya Jurnal Umum berstatus Draf yang dapat diubah.',
     optionsFailed: 'Pilihan Akun dan Pusat Biaya gagal dimuat. Coba lagi beberapa saat lagi.',
+  },
+  voidForm: {
+    dateLabel: 'Tanggal void',
+    dateRequired: 'Tanggal void wajib diisi',
+    reasonLabel: 'Alasan',
+    reasonRequired: 'Alasan wajib diisi',
+    tooLong: (max: number) => `Paling banyak ${String(max)} karakter`,
+    cancel: 'Batal',
   },
   journalEntry: {
     lineNumberLabel: 'No.',
@@ -608,6 +613,18 @@ export const messages = {
     postFailed: 'Faktur Penjualan gagal diposting. Coba lagi beberapa saat lagi.',
     journalEntryTitle: 'Entri Jurnal',
     journalEntryHelp: 'Nominal dalam mata uang dasar, sebagaimana tercatat di Buku Besar.',
+    void: 'Void',
+    voidTitle: (number: string) => `Void Faktur Penjualan ${number}`,
+    voidHelp:
+      'Posting Engine membuat Jurnal Pembalik bertanggal void yang menukar sisi setiap baris. Nomor faktur dan Entri Jurnal aslinya tetap utuh, dan faktur hanya dapat di-void sekali.',
+    confirmVoid: 'Void Faktur Penjualan',
+    voidFailed: 'Faktur Penjualan gagal di-void. Coba lagi beberapa saat lagi.',
+    voidedLabel: 'Dibatalkan',
+    voidDateLabel: 'Tanggal void',
+    voidReasonShownLabel: 'Alasan void',
+    reversalTitle: 'Jurnal Pembalik',
+    reversalHelp: (date: string) =>
+      `Dibuat saat void, bertanggal ${date}: setiap baris Entri Jurnal dengan sisi ditukar.`,
     billedCustomerLabel: 'Ditagihkan kepada',
     billedNpwpLabel: 'NPWP',
     billedNitkuLabel: 'NITKU',

@@ -963,6 +963,46 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/sales-invoices/{salesInvoiceId}/void:
+    post:
+      operationId: voidSalesInvoice
+      summary: Mem-void Faktur Penjualan POSTED dengan Jurnal Pembalik
+      description: >
+        Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang
+        menukar sisi setiap baris Entri Jurnal faktur, lalu faktur menjadi VOIDED. Entri Jurnal
+        asli dan nomor faktur tidak berubah. Tanggal void harus berada di Periode Fiskal yang
+        terbuka (`FISCAL_PERIOD_CLOSED`) dan tidak lebih awal dari tanggal faktur; alasan wajib
+        (`VALIDATION_FAILED`). Pelanggan, Barang/Jasa, Akun, dan Pusat Biaya yang kini nonaktif
+        tidak menghalangi void, begitu pula periode faktur yang sudah ditutup. Faktur hanya
+        dapat di-void sekali.
+      x-required-permission: sales_invoice.void
+      parameters:
+        - $ref: "#/components/parameters/SalesInvoiceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalesInvoiceVoidRequest"
+      responses:
+        "200":
+          description: Faktur Penjualan yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoice"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/sales-invoices/{salesInvoiceId}/return-to-draft:
     post:
       operationId: returnSalesInvoiceToDraft
@@ -1844,6 +1884,7 @@ components:
         - sales_invoice.read
         - sales_invoice.submit
         - sales_invoice.post
+        - sales_invoice.void
       x-enum-varnames:
         - PermissionCompanySettingsRead
         - PermissionCompanySettingsUpdate
@@ -1878,6 +1919,7 @@ components:
         - PermissionSalesInvoiceRead
         - PermissionSalesInvoiceSubmit
         - PermissionSalesInvoicePost
+        - PermissionSalesInvoiceVoid
     AccountType:
       description: >
         Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
@@ -2907,6 +2949,22 @@ components:
           description: Entri Jurnal yang diposting faktur; hanya ada sejak POSTED
           allOf:
             - $ref: "#/components/schemas/JournalEntry"
+        voided_at:
+          description: Kapan di-void; hanya ada sejak VOIDED
+          type: string
+          format: date-time
+        voided_by:
+          $ref: "#/components/schemas/UserRef"
+        void_date:
+          description: Tanggal void, yaitu tanggal Jurnal Pembalik
+          type: string
+          format: date
+        void_reason:
+          type: string
+        reversal_journal_entry:
+          description: Jurnal Pembalik; hanya ada sejak VOIDED
+          allOf:
+            - $ref: "#/components/schemas/JournalEntry"
     BilledCustomer:
       description: >
         Identitas Pelanggan yang dibekukan pada Faktur Penjualan saat diajukan; tidak ada selama
@@ -2930,6 +2988,20 @@ components:
         version:
           description: "`version` dari Faktur Penjualan yang sedang diajukan atau dikembalikan"
           type: integer
+    SalesInvoiceVoidRequest:
+      type: object
+      required: [version, void_date, reason]
+      properties:
+        version:
+          description: "`version` dari Faktur Penjualan POSTED yang di-void"
+          type: integer
+        void_date:
+          description: Tanggal Jurnal Pembalik; default di klien adalah hari ini
+          type: string
+          format: date
+        reason:
+          description: Alasan void, wajib diisi
+          type: string
     PendingDocument:
       description: Jumlah dokumen satu jenis yang masih SUBMITTED di periode yang akan ditutup.
       type: object

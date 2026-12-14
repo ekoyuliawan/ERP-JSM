@@ -28,7 +28,8 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer
        i.created_at, i.created_by_user_id, i.updated_at, i.updated_by_user_id,
        i.customer_name AS billed_name, i.customer_npwp AS billed_npwp, i.customer_nitku AS billed_nitku,
        i.customer_address AS billed_address, i.submitted_at, i.submitted_by_user_id,
-       i.posted_at, i.posted_by_user_id, i.journal_entry_id
+       i.posted_at, i.posted_by_user_id, i.journal_entry_id,
+       i.voided_at, i.voided_by_user_id, i.void_date, i.void_reason, i.reversal_journal_entry_id
 FROM sls_sales_invoices i
 JOIN sls_customers c ON c.id = i.customer_id
 WHERE i.id = @id;
@@ -147,6 +148,20 @@ UPDATE sls_sales_invoices SET
     updated_by_user_id = sqlc.arg(by)::uuid,
     version            = version + 1
 WHERE id = @id AND version = @version AND status = 'SUBMITTED';
+
+-- name: VoidSalesInvoice :execrows
+-- The invoice keeps its number and Journal Entry; the reversal undoes it in the ledger.
+UPDATE sls_sales_invoices SET
+    status                    = 'VOIDED',
+    void_date                 = sqlc.arg(void_date)::date,
+    void_reason               = sqlc.arg(void_reason)::text,
+    reversal_journal_entry_id = sqlc.arg(reversal_journal_entry_id)::uuid,
+    voided_at                 = sqlc.arg(now)::timestamptz,
+    voided_by_user_id         = sqlc.arg(by)::uuid,
+    updated_at                = sqlc.arg(now)::timestamptz,
+    updated_by_user_id        = sqlc.arg(by)::uuid,
+    version                   = version + 1
+WHERE id = @id AND version = @version AND status = 'POSTED';
 
 -- name: CountSubmittedSalesInvoices :one
 -- A SUBMITTED invoice waits to be posted on its date, which a CLOSED period would refuse.

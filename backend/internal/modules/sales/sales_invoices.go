@@ -95,6 +95,12 @@ type SalesInvoice struct {
 	PostedAt     *time.Time
 	PostedBy     *core.UserRef
 	JournalEntry *finance.JournalEntry
+	// The void and its Reversing Journal Entry are nil until the invoice is VOIDED.
+	VoidedAt             *time.Time
+	VoidedBy             *core.UserRef
+	VoidDate             *time.Time
+	VoidReason           string
+	ReversalJournalEntry *finance.JournalEntry
 }
 
 type SalesInvoiceLine struct {
@@ -433,7 +439,7 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		return SalesInvoice{}, err
 	}
 	userIDs := []uuid.UUID{row.CreatedByUserID, row.UpdatedByUserID}
-	for _, id := range []*uuid.UUID{row.SubmittedByUserID, row.PostedByUserID} {
+	for _, id := range []*uuid.UUID{row.SubmittedByUserID, row.PostedByUserID, row.VoidedByUserID} {
 		if id != nil {
 			userIDs = append(userIDs, *id)
 		}
@@ -469,15 +475,30 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		SubmittedBy:       userRefOf(users, row.SubmittedByUserID),
 		PostedAt:          row.PostedAt,
 		PostedBy:          userRefOf(users, row.PostedByUserID),
+		VoidedAt:          row.VoidedAt,
+		VoidedBy:          userRefOf(users, row.VoidedByUserID),
+		VoidDate:          row.VoidDate,
+		VoidReason:        textOf(row.VoidReason),
 	}
-	if row.JournalEntryID != nil {
-		entry, err := s.finance.JournalEntry(ctx, *row.JournalEntryID)
-		if err != nil {
-			return SalesInvoice{}, fmt.Errorf("read sales invoice journal entry: %w", err)
-		}
-		invoice.JournalEntry = &entry
+	if invoice.JournalEntry, err = s.journalEntryOf(ctx, row.JournalEntryID); err != nil {
+		return SalesInvoice{}, fmt.Errorf("read sales invoice journal entry: %w", err)
+	}
+	if invoice.ReversalJournalEntry, err = s.journalEntryOf(ctx, row.ReversalJournalEntryID); err != nil {
+		return SalesInvoice{}, fmt.Errorf("read sales invoice reversal: %w", err)
 	}
 	return invoice, nil
+}
+
+// journalEntryOf reads the Journal Entry id names, or none while id is nil.
+func (s *service) journalEntryOf(ctx context.Context, id *uuid.UUID) (*finance.JournalEntry, error) {
+	if id == nil {
+		return nil, nil
+	}
+	entry, err := s.finance.JournalEntry(ctx, *id)
+	if err != nil {
+		return nil, err
+	}
+	return &entry, nil
 }
 
 // toInvoiceLines resolves what each line names through core and finance, in one call each.

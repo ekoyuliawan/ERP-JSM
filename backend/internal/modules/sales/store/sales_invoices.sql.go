@@ -117,44 +117,50 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer
        i.created_at, i.created_by_user_id, i.updated_at, i.updated_by_user_id,
        i.customer_name AS billed_name, i.customer_npwp AS billed_npwp, i.customer_nitku AS billed_nitku,
        i.customer_address AS billed_address, i.submitted_at, i.submitted_by_user_id,
-       i.posted_at, i.posted_by_user_id, i.journal_entry_id
+       i.posted_at, i.posted_by_user_id, i.journal_entry_id,
+       i.voided_at, i.voided_by_user_id, i.void_date, i.void_reason, i.reversal_journal_entry_id
 FROM sls_sales_invoices i
 JOIN sls_customers c ON c.id = i.customer_id
 WHERE i.id = $1
 `
 
 type GetSalesInvoiceRow struct {
-	ID                uuid.UUID
-	DraftCode         string
-	Number            *string
-	Status            string
-	CustomerID        uuid.UUID
-	CustomerCode      string
-	CustomerName      string
-	InvoiceDate       time.Time
-	DueDate           time.Time
-	CustomerReference *string
-	Notes             *string
-	CurrencyCode      string
-	ExchangeRate      string
-	Subtotal          string
-	TotalDpp          string
-	TotalPpn          string
-	Total             string
-	Version           int32
-	CreatedAt         time.Time
-	CreatedByUserID   uuid.UUID
-	UpdatedAt         time.Time
-	UpdatedByUserID   uuid.UUID
-	BilledName        *string
-	BilledNpwp        *string
-	BilledNitku       *string
-	BilledAddress     *string
-	SubmittedAt       *time.Time
-	SubmittedByUserID *uuid.UUID
-	PostedAt          *time.Time
-	PostedByUserID    *uuid.UUID
-	JournalEntryID    *uuid.UUID
+	ID                     uuid.UUID
+	DraftCode              string
+	Number                 *string
+	Status                 string
+	CustomerID             uuid.UUID
+	CustomerCode           string
+	CustomerName           string
+	InvoiceDate            time.Time
+	DueDate                time.Time
+	CustomerReference      *string
+	Notes                  *string
+	CurrencyCode           string
+	ExchangeRate           string
+	Subtotal               string
+	TotalDpp               string
+	TotalPpn               string
+	Total                  string
+	Version                int32
+	CreatedAt              time.Time
+	CreatedByUserID        uuid.UUID
+	UpdatedAt              time.Time
+	UpdatedByUserID        uuid.UUID
+	BilledName             *string
+	BilledNpwp             *string
+	BilledNitku            *string
+	BilledAddress          *string
+	SubmittedAt            *time.Time
+	SubmittedByUserID      *uuid.UUID
+	PostedAt               *time.Time
+	PostedByUserID         *uuid.UUID
+	JournalEntryID         *uuid.UUID
+	VoidedAt               *time.Time
+	VoidedByUserID         *uuid.UUID
+	VoidDate               *time.Time
+	VoidReason             *string
+	ReversalJournalEntryID *uuid.UUID
 }
 
 func (q *Queries) GetSalesInvoice(ctx context.Context, id uuid.UUID) (GetSalesInvoiceRow, error) {
@@ -192,6 +198,11 @@ func (q *Queries) GetSalesInvoice(ctx context.Context, id uuid.UUID) (GetSalesIn
 		&i.PostedAt,
 		&i.PostedByUserID,
 		&i.JournalEntryID,
+		&i.VoidedAt,
+		&i.VoidedByUserID,
+		&i.VoidDate,
+		&i.VoidReason,
+		&i.ReversalJournalEntryID,
 	)
 	return i, err
 }
@@ -621,6 +632,47 @@ func (q *Queries) UpdateSalesInvoice(ctx context.Context, arg UpdateSalesInvoice
 		arg.TotalDpp,
 		arg.TotalPpn,
 		arg.Total,
+		arg.Now,
+		arg.By,
+		arg.ID,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const voidSalesInvoice = `-- name: VoidSalesInvoice :execrows
+UPDATE sls_sales_invoices SET
+    status                    = 'VOIDED',
+    void_date                 = $1::date,
+    void_reason               = $2::text,
+    reversal_journal_entry_id = $3::uuid,
+    voided_at                 = $4::timestamptz,
+    voided_by_user_id         = $5::uuid,
+    updated_at                = $4::timestamptz,
+    updated_by_user_id        = $5::uuid,
+    version                   = version + 1
+WHERE id = $6 AND version = $7 AND status = 'POSTED'
+`
+
+type VoidSalesInvoiceParams struct {
+	VoidDate               time.Time
+	VoidReason             string
+	ReversalJournalEntryID uuid.UUID
+	Now                    time.Time
+	By                     uuid.UUID
+	ID                     uuid.UUID
+	Version                int32
+}
+
+// The invoice keeps its number and Journal Entry; the reversal undoes it in the ledger.
+func (q *Queries) VoidSalesInvoice(ctx context.Context, arg VoidSalesInvoiceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, voidSalesInvoice,
+		arg.VoidDate,
+		arg.VoidReason,
+		arg.ReversalJournalEntryID,
 		arg.Now,
 		arg.By,
 		arg.ID,

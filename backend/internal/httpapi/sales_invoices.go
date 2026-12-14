@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"time"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
@@ -102,34 +103,46 @@ func toSalesInvoice(i sales.SalesInvoice) gen.SalesInvoice {
 		lines = append(lines, line)
 	}
 	return gen.SalesInvoice{
-		Id:                i.ID,
-		DraftCode:         i.DraftCode,
-		Number:            i.Number,
-		Status:            gen.SalesInvoiceStatus(i.Status),
-		Customer:          gen.CustomerRef{Id: i.Customer.ID, Code: i.Customer.Code, Name: i.Customer.Name},
-		InvoiceDate:       openapi_types.Date{Time: i.InvoiceDate},
-		DueDate:           openapi_types.Date{Time: i.DueDate},
-		CustomerReference: optionalString(i.CustomerReference),
-		Notes:             optionalString(i.Notes),
-		Currency:          toCurrency(i.Currency),
-		ExchangeRate:      i.ExchangeRate,
-		Lines:             lines,
-		Subtotal:          i.Subtotal,
-		TotalDpp:          i.TotalDPP,
-		TotalPpn:          i.TotalPPN,
-		Total:             i.Total,
-		Version:           int(i.Version),
-		CreatedAt:         i.CreatedAt,
-		CreatedBy:         *toUserRef(i.CreatedBy),
-		UpdatedAt:         i.UpdatedAt,
-		UpdatedBy:         *toUserRef(i.UpdatedBy),
-		SubmittedAt:       i.SubmittedAt,
-		BilledCustomer:    toBilledCustomer(i.BilledCustomer),
-		SubmittedBy:       optionalUserRef(i.SubmittedBy),
-		PostedAt:          i.PostedAt,
-		PostedBy:          optionalUserRef(i.PostedBy),
-		JournalEntry:      optionalJournalEntry(i.JournalEntry),
+		Id:                   i.ID,
+		DraftCode:            i.DraftCode,
+		Number:               i.Number,
+		Status:               gen.SalesInvoiceStatus(i.Status),
+		Customer:             gen.CustomerRef{Id: i.Customer.ID, Code: i.Customer.Code, Name: i.Customer.Name},
+		InvoiceDate:          openapi_types.Date{Time: i.InvoiceDate},
+		DueDate:              openapi_types.Date{Time: i.DueDate},
+		CustomerReference:    optionalString(i.CustomerReference),
+		Notes:                optionalString(i.Notes),
+		Currency:             toCurrency(i.Currency),
+		ExchangeRate:         i.ExchangeRate,
+		Lines:                lines,
+		Subtotal:             i.Subtotal,
+		TotalDpp:             i.TotalDPP,
+		TotalPpn:             i.TotalPPN,
+		Total:                i.Total,
+		Version:              int(i.Version),
+		CreatedAt:            i.CreatedAt,
+		CreatedBy:            *toUserRef(i.CreatedBy),
+		UpdatedAt:            i.UpdatedAt,
+		UpdatedBy:            *toUserRef(i.UpdatedBy),
+		SubmittedAt:          i.SubmittedAt,
+		BilledCustomer:       toBilledCustomer(i.BilledCustomer),
+		SubmittedBy:          optionalUserRef(i.SubmittedBy),
+		PostedAt:             i.PostedAt,
+		PostedBy:             optionalUserRef(i.PostedBy),
+		JournalEntry:         optionalJournalEntry(i.JournalEntry),
+		VoidedAt:             i.VoidedAt,
+		VoidedBy:             optionalUserRef(i.VoidedBy),
+		VoidDate:             optionalDate(i.VoidDate),
+		VoidReason:           optionalString(i.VoidReason),
+		ReversalJournalEntry: optionalJournalEntry(i.ReversalJournalEntry),
 	}
+}
+
+func optionalDate(d *time.Time) *openapi_types.Date {
+	if d == nil {
+		return nil
+	}
+	return &openapi_types.Date{Time: *d}
 }
 
 func optionalJournalEntry(e *finance.JournalEntry) *gen.JournalEntry {
@@ -288,4 +301,21 @@ func (s *Server) PostSalesInvoice(ctx context.Context, request gen.PostSalesInvo
 		return nil, err
 	}
 	return gen.PostSalesInvoice200JSONResponse(toSalesInvoice(posted)), nil
+}
+
+func (s *Server) VoidSalesInvoice(ctx context.Context, request gen.VoidSalesInvoiceRequestObject) (gen.VoidSalesInvoiceResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	voided, err := s.sales.VoidSalesInvoice(ctx, user.ID, request.SalesInvoiceId, request.Body.Version, sales.SalesInvoiceVoid{
+		Date: request.Body.VoidDate.Time, Reason: request.Body.Reason,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return gen.VoidSalesInvoice200JSONResponse(toSalesInvoice(voided)), nil
 }
