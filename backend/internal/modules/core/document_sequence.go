@@ -20,6 +20,7 @@ type DocumentType string
 const (
 	DocumentTypeManualJournal DocumentType = "MANUAL_JOURNAL"
 	DocumentTypeClosingEntry  DocumentType = "CLOSING_ENTRY"
+	DocumentTypeSalesInvoice  DocumentType = "SALES_INVOICE"
 )
 
 // ErrDocumentSequenceMissing means no Document Sequence is set up for a document type.

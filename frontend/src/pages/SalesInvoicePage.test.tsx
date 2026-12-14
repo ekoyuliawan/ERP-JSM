@@ -313,4 +313,135 @@ describe('Detail Faktur Penjualan', () => {
       '/sales/invoices',
     );
   });
+
+  it('memposting Faktur Diajukan lalu menampilkan nomornya dan Entri Jurnal yang menaut ke Buku Besar', async () => {
+    const receivables = {
+      id: '0190f1d2-0000-7000-8000-0000000a1201',
+      code: '1201',
+      name: 'Piutang Usaha',
+    };
+    const posted: SalesInvoice = {
+      ...submitted,
+      number: 'INV/2026/03/0001',
+      status: 'POSTED',
+      version: 5,
+      posted_at: '2026-03-12T02:00:00Z',
+      posted_by: { id: reviewer.id, email: reviewer.email },
+      journal_entry: {
+        id: '0190f1d2-0000-7000-8000-00000000e001',
+        entry_date: '2026-03-10',
+        entry_kind: 'ORIGINAL',
+        source_type: 'SALES_INVOICE',
+        source_number: 'INV/2026/03/0001',
+        description: 'Faktur Penjualan INV/2026/03/0001 - PT Sinar Jaya',
+        lines: [
+          {
+            account: receivables,
+            side: 'DEBIT',
+            currency_code: 'IDR',
+            exchange_rate: '1',
+            amount_tx: '377502.79',
+            amount_base: '377502.79',
+            memo: 'PO-77',
+          },
+          {
+            account: revenue,
+            side: 'CREDIT',
+            currency_code: 'IDR',
+            exchange_rate: '1',
+            amount_tx: '350002.51',
+            amount_base: '350002.51',
+            cost_center: bpo,
+            memo: 'Jasa Outsourcing Maret',
+          },
+        ],
+      },
+    };
+    const sent: unknown[] = [];
+    server.use(
+      signedInAs(reviewer),
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(200).json(submitted),
+      ),
+      http.post('/api/v1/sales-invoices/{salesInvoiceId}/post', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(200).json(posted);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/invoices/${invoiceId}`);
+    await screen.findByRole('heading', { name: text.detailTitle('DRAFT-0001') });
+
+    await user.click(screen.getByRole('button', { name: text.post }));
+
+    expect(
+      await screen.findByRole('heading', { name: text.detailTitle('INV/2026/03/0001') }),
+    ).toBeInTheDocument();
+    expect(sent).toEqual([{ version: 4 }]);
+    expect(screen.getByText(text.status.POSTED, { selector: '.ant-tag' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.post })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.returnToDraft })).not.toBeInTheDocument();
+    const entry = screen.getByRole('region', { name: text.journalEntryTitle });
+    const ledger = new URL(
+      within(entry)
+        .getByRole('link', { name: text.refLabel('1201', 'Piutang Usaha') })
+        .getAttribute('href') ?? '',
+      'http://localhost',
+    );
+    expect(ledger.pathname).toBe('/finance/general-ledger');
+    expect(ledger.searchParams.get('account_id')).toBe(receivables.id);
+    expect(ledger.searchParams.get('date_from')).toBe('2026-03-10');
+    expect(ledger.searchParams.get('date_to')).toBe('2026-03-10');
+  });
+
+  it('menampilkan alasan Faktur Penjualan belum dapat diposting dan membiarkannya Diajukan', async () => {
+    server.use(
+      signedInAs(reviewer),
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(200).json(submitted),
+      ),
+      http.post('/api/v1/sales-invoices/{salesInvoiceId}/post', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'ACCOUNT_NOT_POSTABLE',
+          errors: [
+            {
+              field: 'lines.0.revenue_account_id',
+              code: 'ACCOUNT_NOT_POSTABLE',
+              message: 'Akun 4101 nonaktif',
+            },
+          ],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/invoices/${invoiceId}`);
+    await screen.findByRole('heading', { name: text.detailTitle('DRAFT-0001') });
+
+    await user.click(screen.getByRole('button', { name: text.post }));
+
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText(text.postRejected)).toBeInTheDocument();
+    expect(
+      within(alert)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Baris 1: Akun 4101 nonaktif']);
+    expect(screen.getByText(text.status.SUBMITTED, { selector: '.ant-tag' })).toBeInTheDocument();
+  });
+
+  it('tidak menawarkan Posting kepada User tanpa sales_invoice.post', async () => {
+    server.use(
+      signedInAs(salesInvoiceReader),
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(200).json(submitted),
+      ),
+    );
+    renderApp(`/sales/invoices/${invoiceId}`);
+    await screen.findByRole('heading', { name: text.detailTitle('DRAFT-0001') });
+
+    expect(screen.queryByRole('button', { name: text.post })).not.toBeInTheDocument();
+  });
 });

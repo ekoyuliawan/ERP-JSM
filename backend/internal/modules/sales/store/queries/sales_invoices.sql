@@ -27,7 +27,8 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer
        i.total_ppn::text AS total_ppn, i.total::text AS total, i.version,
        i.created_at, i.created_by_user_id, i.updated_at, i.updated_by_user_id,
        i.customer_name AS billed_name, i.customer_npwp AS billed_npwp, i.customer_nitku AS billed_nitku,
-       i.customer_address AS billed_address, i.submitted_at, i.submitted_by_user_id
+       i.customer_address AS billed_address, i.submitted_at, i.submitted_by_user_id,
+       i.posted_at, i.posted_by_user_id, i.journal_entry_id
 FROM sls_sales_invoices i
 JOIN sls_customers c ON c.id = i.customer_id
 WHERE i.id = @id;
@@ -132,6 +133,19 @@ UPDATE sls_sales_invoices SET
     updated_at           = @now,
     updated_by_user_id   = @by,
     version              = version + 1
+WHERE id = @id AND version = @version AND status = 'SUBMITTED';
+
+-- name: PostSalesInvoice :execrows
+-- The official number and Journal Entry are fixed for good once posted.
+UPDATE sls_sales_invoices SET
+    status             = 'POSTED',
+    number             = sqlc.arg(number)::text,
+    journal_entry_id   = sqlc.arg(journal_entry_id)::uuid,
+    posted_at          = sqlc.arg(now)::timestamptz,
+    posted_by_user_id  = sqlc.arg(by)::uuid,
+    updated_at         = sqlc.arg(now)::timestamptz,
+    updated_by_user_id = sqlc.arg(by)::uuid,
+    version            = version + 1
 WHERE id = @id AND version = @version AND status = 'SUBMITTED';
 
 -- name: CountSubmittedSalesInvoices :one

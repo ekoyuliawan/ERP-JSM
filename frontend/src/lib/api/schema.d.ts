@@ -430,6 +430,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/sales-invoices/{salesInvoiceId}/post': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Memposting Faktur Penjualan SUBMITTED ke buku besar
+     * @description Dalam satu transaksi: semua pemeriksaan Ajukan diulang, faktur mendapat nomor resmi tanpa celah dari Document Sequence menurut tanggal fakturnya (`INV/{YYYY}/{MM}/{SEQ:4}`), lalu Posting Engine menulis Entri Jurnalnya: Debit Piutang Usaha sebesar Total, Kredit Akun Pendapatan per baris yang Jumlahnya > 0, dan Kredit PPN Keluaran sebesar Total PPN bila > 0. Bila ada yang dilanggar, 422 dengan semua pelanggarannya; faktur tetap SUBMITTED dan tidak ada nomor yang terpakai.
+     */
+    post: operations['postSalesInvoice'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/sales-invoices/{salesInvoiceId}/return-to-draft': {
     parameters: {
       query?: never;
@@ -1413,6 +1433,14 @@ export interface components {
        */
       submitted_at?: string;
       submitted_by?: components['schemas']['UserRef'];
+      /**
+       * Format: date-time
+       * @description Kapan diposting; hanya ada sejak POSTED
+       */
+      posted_at?: string;
+      posted_by?: components['schemas']['UserRef'];
+      /** @description Entri Jurnal yang diposting faktur; hanya ada sejak POSTED */
+      journal_entry?: components['schemas']['JournalEntry'];
     };
     /** @description Identitas Pelanggan yang dibekukan pada Faktur Penjualan saat diajukan; tidak ada selama DRAFT. Perubahan Pelanggan sesudahnya tidak mengubah faktur. */
     BilledCustomer: {
@@ -3037,6 +3065,38 @@ export interface operations {
     };
     responses: {
       /** @description Faktur Penjualan yang sudah SUBMITTED */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SalesInvoice'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  postSalesInvoice: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        salesInvoiceId: components['parameters']['SalesInvoiceId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SalesInvoiceTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Faktur Penjualan yang sudah POSTED, dengan nomor resmi dan Entri Jurnalnya */
       200: {
         headers: {
           [name: string]: unknown;

@@ -924,6 +924,45 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/sales-invoices/{salesInvoiceId}/post:
+    post:
+      operationId: postSalesInvoice
+      summary: Memposting Faktur Penjualan SUBMITTED ke buku besar
+      description: >
+        Dalam satu transaksi: semua pemeriksaan Ajukan diulang, faktur mendapat nomor resmi tanpa
+        celah dari Document Sequence menurut tanggal fakturnya (`INV/{YYYY}/{MM}/{SEQ:4}`), lalu
+        Posting Engine menulis Entri Jurnalnya: Debit Piutang Usaha sebesar Total, Kredit Akun
+        Pendapatan per baris yang Jumlahnya > 0, dan Kredit PPN Keluaran sebesar Total PPN bila
+        > 0. Bila ada yang dilanggar, 422 dengan semua pelanggarannya; faktur tetap SUBMITTED dan
+        tidak ada nomor yang terpakai.
+      x-required-permission: sales_invoice.post
+      parameters:
+        - $ref: "#/components/parameters/SalesInvoiceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalesInvoiceTransitionRequest"
+      responses:
+        "200":
+          description: Faktur Penjualan yang sudah POSTED, dengan nomor resmi dan Entri Jurnalnya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoice"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/sales-invoices/{salesInvoiceId}/return-to-draft:
     post:
       operationId: returnSalesInvoiceToDraft
@@ -2858,6 +2897,16 @@ components:
           format: date-time
         submitted_by:
           $ref: "#/components/schemas/UserRef"
+        posted_at:
+          description: Kapan diposting; hanya ada sejak POSTED
+          type: string
+          format: date-time
+        posted_by:
+          $ref: "#/components/schemas/UserRef"
+        journal_entry:
+          description: Entri Jurnal yang diposting faktur; hanya ada sejak POSTED
+          allOf:
+            - $ref: "#/components/schemas/JournalEntry"
     BilledCustomer:
       description: >
         Identitas Pelanggan yang dibekukan pada Faktur Penjualan saat diajukan; tidak ada selama
