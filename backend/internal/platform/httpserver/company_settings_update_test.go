@@ -13,6 +13,7 @@ type companySettingsUpdate struct {
 	NPWP                 string `json:"npwp"`
 	NITKU                string `json:"nitku,omitempty"`
 	Address              string `json:"address"`
+	PaymentInstructions  string `json:"payment_instructions,omitempty"`
 	FiscalYearStartMonth int    `json:"fiscal_year_start_month"`
 	Version              int    `json:"version"`
 }

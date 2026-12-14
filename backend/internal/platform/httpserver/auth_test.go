@@ -98,8 +98,10 @@ type me struct {
 	FiscalYearStartMonth int `json:"fiscal_year_start_month"`
 	// Company heads printed reports for Users without company_settings.read.
 	Company struct {
-		LegalName string `json:"legal_name"`
-		NPWP      string `json:"npwp"`
+		LegalName           string  `json:"legal_name"`
+		NPWP                string  `json:"npwp"`
+		Address             string  `json:"address"`
+		PaymentInstructions *string `json:"payment_instructions"`
 	} `json:"company"`
 }
 

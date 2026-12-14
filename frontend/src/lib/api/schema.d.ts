@@ -1603,6 +1603,8 @@ export interface components {
       /** @description NITKU 22 digit; tidak ada bila belum diisi */
       nitku?: string;
       address: string;
+      /** @description Instruksi pembayaran untuk Faktur Penjualan; tidak ada bila belum diisi */
+      payment_instructions?: string;
       /** @description Ditetapkan saat Provisioning dan tidak pernah dapat diubah lewat aplikasi */
       base_currency_code: string;
       /** @description Bulan awal Tahun Fiskal, 1 (Januari) sampai 12 (Desember) */
@@ -1623,6 +1625,8 @@ export interface components {
       /** @description NITKU 22 digit; kosong atau tidak dikirim berarti tidak diisi */
       nitku?: string;
       address: string;
+      /** @description Instruksi pembayaran yang dicetak pada Faktur Penjualan, multi-baris, paling banyak 1.000 karakter; kosong atau tidak dikirim berarti tidak ada */
+      payment_instructions?: string;
       /** @description Bulan awal Tahun Fiskal; ditolak 422 bila berbeda setelah terkunci */
       fiscal_year_start_month: number;
       /** @description `version` dari Company Settings yang sedang diubah */
@@ -1646,6 +1650,9 @@ export interface components {
     CompanyHeading: {
       legal_name: string;
       npwp: string;
+      address: string;
+      /** @description Instruksi pembayaran untuk Faktur Penjualan cetak; tidak ada bila belum diisi */
+      payment_instructions?: string;
     };
     /** @enum {string} */
     HealthStatus: 'ok' | 'unavailable';

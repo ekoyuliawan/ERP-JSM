@@ -88,6 +88,8 @@ type CompanySettingsChange struct {
 	NPWP      string
 	NITKU     string
 	Address   string
+	// PaymentInstructions is printed on every Sales Invoice; empty means none.
+	PaymentInstructions string
 	// FiscalYearStartMonth may only differ from the current month until it is locked.
 	FiscalYearStartMonth time.Month
 	Version              int
@@ -128,6 +130,7 @@ type CompanySettings struct {
 	NPWP                 string
 	NITKU                *string
 	Address              string
+	PaymentInstructions  *string
 	BaseCurrencyCode     string
 	FiscalYearStartMonth time.Month
 	// FiscalYearStartMonthLocked is set once the first Fiscal Period exists (ADR 0008).

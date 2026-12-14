@@ -163,6 +163,13 @@ function CompanySettingsForm({ settings, editable, saving, onSave }: CompanySett
         label={text.addressLabel}
         multiline
       />
+      <TextField
+        control={control}
+        idPrefix="company"
+        name="payment_instructions"
+        label={text.paymentInstructionsLabel}
+        multiline
+      />
       <Form.Item
         label={text.baseCurrencyLabel}
         htmlFor="company-base-currency"

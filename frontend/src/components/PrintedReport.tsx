@@ -1,11 +1,11 @@
-import { PrinterOutlined } from '@ant-design/icons';
-import { Button, ConfigProvider, Flex, theme } from 'antd';
+import { theme } from 'antd';
 import { type ReactNode, useState } from 'react';
 
 import { useMe } from '../hooks/useAuth';
 import type { CostCenterRef } from '../lib/api/client';
 import { formatPrintedAt } from '../lib/dates';
 import { messages } from '../lib/messages';
+import { PrintedPage } from './PrintedPage';
 
 const text = messages.reports;
 
@@ -20,11 +20,7 @@ interface PrintedReportProps {
   children: ReactNode;
 }
 
-/**
- * A report laid out for the browser's print dialog, which also saves it as a PDF: A4 pages
- * numbered in their margin, headed by the kop the Excel export carries, and nothing of the
- * application around it.
- */
+/** A printed report, headed by the kop the Excel export carries. */
 export function PrintedReport({
   title,
   period,
@@ -40,49 +36,8 @@ export function PrintedReport({
   if (me.data === undefined) {
     return null;
   }
-  const page = `
-    @page {
-      size: A4 ${orientation};
-      margin: 15mm 12mm 18mm;
-      @bottom-right {
-        content: ${text.printPageNumber};
-        font-family: ${token.fontFamily};
-        font-size: 9pt;
-      }
-    }
-    @media print { .printed-report-controls { display: none !important; } }
-    @media print {
-      /* A row stays whole on one page, and the Total closes the table once, not every page. */
-      .printed-report tr { break-inside: avoid; }
-      .printed-report tfoot { display: table-row-group; }
-    }
-  `;
   return (
-    <div
-      className="printed-report"
-      style={{
-        maxWidth: orientation === 'portrait' ? '210mm' : '297mm',
-        margin: '0 auto',
-        padding: token.paddingLG,
-        background: token.colorBgContainer,
-      }}
-    >
-      <style>{page}</style>
-      <Flex
-        className="printed-report-controls"
-        justify="end"
-        style={{ marginBottom: token.marginMD }}
-      >
-        <Button
-          type="primary"
-          icon={<PrinterOutlined aria-hidden />}
-          onClick={() => {
-            window.print();
-          }}
-        >
-          {text.print}
-        </Button>
-      </Flex>
+    <PrintedPage orientation={orientation}>
       <header style={{ marginBottom: token.marginLG }}>
         <div style={{ fontSize: token.fontSizeLG, fontWeight: token.fontWeightStrong }}>
           {me.data.company.legal_name}
@@ -96,10 +51,7 @@ export function PrintedReport({
         {costCenter != null && <div>{text.printCostCenter(costCenter.code, costCenter.name)}</div>}
         <div>{text.printedBy(formatPrintedAt(printedAt), me.data.email)}</div>
       </header>
-      {/* Paper holds more of a report when its tables sit tight. */}
-      <ConfigProvider componentSize="small" theme={{ token: { fontSize: token.fontSizeSM } }}>
-        {children}
-      </ConfigProvider>
-    </div>
+      {children}
+    </PrintedPage>
   );
 }

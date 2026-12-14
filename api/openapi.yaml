@@ -3182,6 +3182,9 @@ components:
           type: string
         address:
           type: string
+        payment_instructions:
+          description: Instruksi pembayaran untuk Faktur Penjualan; tidak ada bila belum diisi
+          type: string
         base_currency_code:
           description: Ditetapkan saat Provisioning dan tidak pernah dapat diubah lewat aplikasi
           type: string
@@ -3217,6 +3220,11 @@ components:
           description: NITKU 22 digit; kosong atau tidak dikirim berarti tidak diisi
           type: string
         address:
+          type: string
+        payment_instructions:
+          description: >
+            Instruksi pembayaran yang dicetak pada Faktur Penjualan, multi-baris, paling banyak
+            1.000 karakter; kosong atau tidak dikirim berarti tidak ada
           type: string
         fiscal_year_start_month:
           description: Bulan awal Tahun Fiskal; ditolak 422 bila berbeda setelah terkunci
@@ -3265,11 +3273,16 @@ components:
         Pengaturan Perusahaan
       type: object
       additionalProperties: false
-      required: [legal_name, npwp]
+      required: [legal_name, npwp, address]
       properties:
         legal_name:
           type: string
         npwp:
+          type: string
+        address:
+          type: string
+        payment_instructions:
+          description: Instruksi pembayaran untuk Faktur Penjualan cetak; tidak ada bila belum diisi
           type: string
     HealthStatus:
       type: string

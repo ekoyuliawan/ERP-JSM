@@ -84,7 +84,7 @@ func (q *Queries) GetBaseCurrencyCode(ctx context.Context) (string, error) {
 }
 
 const getCompanySettings = `-- name: GetCompanySettings :one
-SELECT cs.legal_name, cs.npwp, cs.nitku, cs.address, cs.base_currency_code,
+SELECT cs.legal_name, cs.npwp, cs.nitku, cs.address, cs.payment_instructions, cs.base_currency_code,
        cs.fiscal_year_start_month, cs.fiscal_year_start_month_locked, cs.version, cs.updated_at,
        u.id AS updated_by_id, u.email AS updated_by_email
 FROM core_company_settings cs
@@ -96,6 +96,7 @@ type GetCompanySettingsRow struct {
 	Npwp                       string
 	Nitku                      *string
 	Address                    string
+	PaymentInstructions        *string
 	BaseCurrencyCode           string
 	FiscalYearStartMonth       int16
 	FiscalYearStartMonthLocked bool
@@ -113,6 +114,7 @@ func (q *Queries) GetCompanySettings(ctx context.Context) (GetCompanySettingsRow
 		&i.Npwp,
 		&i.Nitku,
 		&i.Address,
+		&i.PaymentInstructions,
 		&i.BaseCurrencyCode,
 		&i.FiscalYearStartMonth,
 		&i.FiscalYearStartMonthLocked,
@@ -1053,11 +1055,12 @@ UPDATE core_company_settings SET
     npwp               = $2,
     nitku              = $3,
     address            = $4,
-    fiscal_year_start_month = $5,
+    payment_instructions = $5,
+    fiscal_year_start_month = $6,
     version            = version + 1,
-    updated_at         = $6,
-    updated_by_user_id = $7
-WHERE version = $8
+    updated_at         = $7,
+    updated_by_user_id = $8
+WHERE version = $9
 `
 
 type UpdateCompanySettingsParams struct {
@@ -1065,6 +1068,7 @@ type UpdateCompanySettingsParams struct {
 	Npwp                 string
 	Nitku                *string
 	Address              string
+	PaymentInstructions  *string
 	FiscalYearStartMonth int16
 	UpdatedAt            time.Time
 	UpdatedByUserID      *uuid.UUID
@@ -1078,6 +1082,7 @@ func (q *Queries) UpdateCompanySettings(ctx context.Context, arg UpdateCompanySe
 		arg.Npwp,
 		arg.Nitku,
 		arg.Address,
+		arg.PaymentInstructions,
 		arg.FiscalYearStartMonth,
 		arg.UpdatedAt,
 		arg.UpdatedByUserID,

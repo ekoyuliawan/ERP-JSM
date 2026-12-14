@@ -33,6 +33,8 @@ const (
 	passwordMaxChars  = 128
 
 	companySettingsPrimaryKey = "core_company_settings_pkey"
+	// maxPaymentInstructions matches the column CHECK: room for several bank accounts.
+	maxPaymentInstructions = 1000
 )
 
 var (
@@ -286,6 +288,7 @@ func (s *service) CompanySettings(ctx context.Context) (CompanySettings, error) 
 func (s *service) UpdateCompanySettings(ctx context.Context, by uuid.UUID, change CompanySettingsChange) (CompanySettings, error) {
 	change = normalizeCompanySettingsChange(change)
 	fields := companyIdentityErrors(change.LegalName, change.NPWP, change.NITKU)
+	fields = AppendTooLong(fields, "payment_instructions", change.PaymentInstructions, maxPaymentInstructions)
 	if change.FiscalYearStartMonth < time.January || change.FiscalYearStartMonth > time.December {
 		fields = append(fields, FieldError{Field: "fiscal_year_start_month", Message: "harus antara 1 dan 12"})
 	}
@@ -293,9 +296,12 @@ func (s *service) UpdateCompanySettings(ctx context.Context, by uuid.UUID, chang
 	if len(fields) > 0 {
 		return CompanySettings{}, &ValidationError{Fields: fields}
 	}
-	var nitku *string
+	var nitku, instructions *string
 	if change.NITKU != "" {
 		nitku = &change.NITKU
+	}
+	if change.PaymentInstructions != "" {
+		instructions = &change.PaymentInstructions
 	}
 	var settings CompanySettings
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -318,6 +324,7 @@ func (s *service) UpdateCompanySettings(ctx context.Context, by uuid.UUID, chang
 			Npwp:                 change.NPWP,
 			Nitku:                nitku,
 			Address:              change.Address,
+			PaymentInstructions:  instructions,
 			FiscalYearStartMonth: int16(change.FiscalYearStartMonth), //nolint:gosec // checked to be 1-12 above
 			UpdatedAt:            s.now(),
 			UpdatedByUserID:      &by,
@@ -359,6 +366,7 @@ func normalizeCompanySettingsChange(change CompanySettingsChange) CompanySetting
 	change.NPWP = strings.TrimSpace(change.NPWP)
 	change.NITKU = strings.TrimSpace(change.NITKU)
 	change.Address = strings.TrimSpace(change.Address)
+	change.PaymentInstructions = strings.TrimSpace(change.PaymentInstructions)
 	return change
 }
 
@@ -388,6 +396,7 @@ func readCompanySettings(ctx context.Context, q *store.Queries) (CompanySettings
 		NPWP:                       row.Npwp,
 		NITKU:                      row.Nitku,
 		Address:                    row.Address,
+		PaymentInstructions:        row.PaymentInstructions,
 		BaseCurrencyCode:           row.BaseCurrencyCode,
 		FiscalYearStartMonth:       time.Month(row.FiscalYearStartMonth),
 		FiscalYearStartMonthLocked: row.FiscalYearStartMonthLocked,
