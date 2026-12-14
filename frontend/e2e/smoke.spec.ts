@@ -11,7 +11,8 @@ const adminEmail = process.env.E2E_ADMIN_EMAIL ?? 'admin@e2e.test';
 const adminPassword = process.env.E2E_ADMIN_PASSWORD ?? 'e2e-password-yang-panjang';
 
 // The tests share one freshly provisioned Instance and build on each other: Slice 2 closes
-// the Fiscal Year that the Slice 1 test opens. Once one fails, the rest are skipped.
+// the Fiscal Year that the Slice 1 test opens, so Slice 3 works in the year after. Once one
+// fails, the rest are skipped.
 test.describe.configure({ mode: 'serial' });
 
 const now = new Date();
@@ -122,6 +123,38 @@ function rowOf(page: Page, label: string) {
   return page.getByRole('row').filter({ has: page.getByText(label, { exact: true }) });
 }
 
+/** Opens the Fiscal Year that starts in January of the given year. */
+async function createFiscalYear(page: Page, startYear: number) {
+  const text = messages.fiscalPeriods;
+  await page.getByRole('link', { name: messages.nav.fiscalYears }).click();
+  await page.getByRole('button', { name: text.create }).click();
+  const dialog = page.getByRole('dialog', { name: text.createTitle });
+  await dialog.getByLabel(text.startYearLabel).fill(String(startYear));
+  await dialog.getByRole('button', { name: text.submit }).click();
+  await expect(dialog).toBeHidden();
+}
+
+/** Maps an Account Mapping to an Account; the Account Mappings page must be open. */
+async function mapAccount(
+  page: Page,
+  code: keyof typeof messages.accountMappings.codes,
+  account: string,
+) {
+  const text = messages.accountMappings;
+  const label = text.codes[code].label;
+  await choose(page, label, account);
+  await page.getByRole('form', { name: label }).getByRole('button', { name: text.submit }).click();
+  await expect(page.getByText(text.saved)).toBeVisible();
+}
+
+/**
+ * A Trial Balance row: the Account, then Debit and Kredit of the opening balance, the
+ * movement, and the closing balance.
+ */
+async function expectTrialBalanceRow(page: Page, account: string, amounts: string[]) {
+  await expect(rowOf(page, account).getByRole('cell')).toHaveText([account, ...amounts]);
+}
+
 test('login, ubah alamat Company Settings, muat ulang, logout', async ({ page }) => {
   const newAddress = `Jl. Smoke Test No. ${String(Date.now())}`;
 
@@ -171,12 +204,7 @@ test('Bagan Akun, Tahun Fiskal, Jurnal Umum diajukan lalu diposting, Neraca Sald
     });
   }
 
-  await page.getByRole('link', { name: messages.nav.fiscalYears }).click();
-  await page.getByRole('button', { name: messages.fiscalPeriods.create }).click();
-  const yearDialog = page.getByRole('dialog', { name: messages.fiscalPeriods.createTitle });
-  await yearDialog.getByLabel(messages.fiscalPeriods.startYearLabel).fill(String(year));
-  await yearDialog.getByRole('button', { name: messages.fiscalPeriods.submit }).click();
-  await expect(yearDialog).toBeHidden();
+  await createFiscalYear(page, year);
 
   const journals = messages.manualJournals;
   await postJournal(
@@ -242,11 +270,7 @@ test('Pos Laporan, Laba Ditahan, Laba Rugi dan Neraca, tutup tahun, Jurnal Penut
   }
 
   await page.getByRole('link', { name: messages.nav.accountMappings }).click();
-  const retained = messages.accountMappings.codes.RETAINED_EARNINGS.label;
-  const mapping = page.getByRole('form', { name: retained });
-  await choose(page, retained, '9301 · Laba Ditahan Smoke');
-  await mapping.getByRole('button', { name: messages.accountMappings.submit }).click();
-  await expect(page.getByText(messages.accountMappings.saved)).toBeVisible();
+  await mapAccount(page, 'RETAINED_EARNINGS', '9301 · Laba Ditahan Smoke');
 
   await postJournal(
     page,
@@ -300,13 +324,11 @@ test('Pos Laporan, Laba Ditahan, Laba Rugi dan Neraca, tutup tahun, Jurnal Penut
   await expectYearEndBalanceSheet();
 
   // Next year opens with Revenue and Expense closed into Laba Ditahan: a Trial Balance
-  // lists only Accounts with a balance or a movement. Columns: Akun, then Debit and Kredit
-  // of the opening balance, the movement, and the closing balance.
+  // lists only Accounts with a balance or a movement.
   const january = { from: nextYear.first, to: `${String(year + 1)}-01-31` };
   await page.goto(`/finance/trial-balance?date_from=${january.from}&date_to=${january.to}`);
   const retainedEarnings = reports.refLabel('9301', 'Laba Ditahan Smoke');
-  await expect(rowOf(page, retainedEarnings).getByRole('cell')).toHaveText([
-    retainedEarnings,
+  await expectTrialBalanceRow(page, retainedEarnings, [
     '',
     '3.800.000,25',
     '',
@@ -315,15 +337,7 @@ test('Pos Laporan, Laba Ditahan, Laba Rugi dan Neraca, tutup tahun, Jurnal Penut
     '3.800.000,25',
   ]);
   const pettyCash = reports.refLabel('9111', 'Kas Kecil Smoke');
-  await expect(rowOf(page, pettyCash).getByRole('cell')).toHaveText([
-    pettyCash,
-    '3.800.000,25',
-    '',
-    '',
-    '',
-    '3.800.000,25',
-    '',
-  ]);
+  await expectTrialBalanceRow(page, pettyCash, ['3.800.000,25', '', '', '', '3.800.000,25', '']);
   await expect(page.getByText(reports.refLabel('9401', 'Pendapatan Smoke'))).toHaveCount(0);
   await expect(page.getByText(reports.refLabel('9601', 'Beban Smoke'))).toHaveCount(0);
   await expect(page.getByText(reports.balanced, { exact: true })).toBeVisible();
@@ -350,93 +364,82 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   await login(page);
 
   const nextYear = year + 1;
+  const january = { from: yearRange(nextYear).first, to: `${String(nextYear)}-01-31` };
   const invoiceDate = `${String(nextYear)}-01-15`;
-  await page.getByRole('link', { name: messages.nav.fiscalYears }).click();
-  await page.getByRole('button', { name: messages.fiscalPeriods.create }).click();
-  const yearDialog = page.getByRole('dialog', { name: messages.fiscalPeriods.createTitle });
-  await yearDialog
-    .getByLabel(messages.fiscalPeriods.startYearLabel, { exact: true })
-    .fill(String(nextYear));
-  await yearDialog.getByRole('button', { name: messages.fiscalPeriods.submit }).click();
-  await expect(yearDialog).toBeHidden();
+  await createFiscalYear(page, nextYear);
+
+  // Each Account with the side and amount the invoice posts to it.
+  const receivable = { code: '9201', name: 'Piutang Usaha Smoke', side: 'debit' };
+  const revenue = { code: '9411', name: 'Pendapatan Jasa Smoke', side: 'credit' };
+  const ppnOut = { code: '9211', name: 'PPN Keluaran Smoke', side: 'credit' };
+  const posted = [
+    { ...receivable, amount: '13.320.000,00' },
+    { ...revenue, amount: '12.000.000,00' },
+    { ...ppnOut, amount: '1.320.000,00' },
+  ] as const;
 
   await page.getByRole('link', { name: messages.nav.chartOfAccounts }).click();
-  const accounts: NewAccount[] = [
-    {
-      code: '9201',
-      name: 'Piutang Usaha Smoke',
-      type: 'ASSET',
+  for (const [account, type, reportLine] of [
+    [receivable, 'ASSET', 'Piutang usaha'],
+    [revenue, 'REVENUE', 'Pendapatan'],
+    [ppnOut, 'LIABILITY', 'Utang pajak'],
+  ] as const) {
+    await addAccount(page, {
+      code: account.code,
+      name: account.name,
+      type,
       kind: 'detail',
-      reportLine: 'Piutang usaha',
-    },
-    {
-      code: '9211',
-      name: 'PPN Keluaran Smoke',
-      type: 'LIABILITY',
-      kind: 'detail',
-      reportLine: 'Utang pajak',
-    },
-    {
-      code: '9411',
-      name: 'Pendapatan Jasa Smoke',
-      type: 'REVENUE',
-      kind: 'detail',
-      reportLine: 'Pendapatan',
-    },
-  ];
-  for (const account of accounts) {
-    await addAccount(page, account);
+      reportLine,
+    });
   }
 
-  const mappings = messages.accountMappings;
   await page.getByRole('link', { name: messages.nav.accountMappings }).click();
-  for (const [code, account] of [
-    ['AR_TRADE', '9201 · Piutang Usaha Smoke'],
-    ['PPN_OUT', '9211 · PPN Keluaran Smoke'],
-  ] as const) {
-    const label = mappings.codes[code].label;
-    await choose(page, label, account);
-    await page
-      .getByRole('form', { name: label })
-      .getByRole('button', { name: mappings.submit })
-      .click();
-    await expect(page.getByText(mappings.saved)).toBeVisible();
-  }
+  await mapAccount(page, 'AR_TRADE', `${receivable.code} · ${receivable.name}`);
+  await mapAccount(page, 'PPN_OUT', `${ppnOut.code} · ${ppnOut.name}`);
 
   const taxCodes = messages.taxCodes;
   await page.getByRole('link', { name: messages.nav.taxCodes }).click();
   await page.getByRole('button', { name: taxCodes.add }).click();
   const taxDialog = page.getByRole('dialog', { name: taxCodes.addTitle });
-  await taxDialog.getByLabel(taxCodes.codeLabel, { exact: true }).fill('PPN12');
-  await taxDialog.getByLabel(taxCodes.nameLabel, { exact: true }).fill('PPN 12% DPP 11/12');
-  await taxDialog.getByLabel(taxCodes.dppNumeratorLabel, { exact: true }).fill('11');
-  await taxDialog.getByLabel(taxCodes.dppDenominatorLabel, { exact: true }).fill('12');
-  await taxDialog.getByLabel(taxCodes.ppnRateLabel, { exact: true }).fill('12');
-  await taxDialog.getByLabel(taxCodes.pph23RateLabel).fill('0');
+  for (const [label, value] of [
+    [taxCodes.codeLabel, 'PPN12'],
+    [taxCodes.nameLabel, 'PPN 12% DPP 11/12'],
+    [taxCodes.dppNumeratorLabel, '11'],
+    [taxCodes.dppDenominatorLabel, '12'],
+    [taxCodes.ppnRateLabel, '12'],
+    [taxCodes.pph23RateLabel, '0'],
+  ] as const) {
+    await taxDialog.getByLabel(label, { exact: true }).fill(value);
+  }
   await taxDialog.getByRole('button', { name: taxCodes.submit }).click();
   await expect(taxDialog).toBeHidden();
 
   const customers = messages.customers;
+  const customer = { code: 'SINAR', name: 'PT Sinar Jaya Smoke' };
   await page.getByRole('link', { name: messages.nav.customers }).click();
   await page.getByRole('button', { name: customers.add }).click();
   const customerDialog = page.getByRole('dialog', { name: customers.addTitle });
-  await customerDialog.getByLabel(customers.codeLabel, { exact: true }).fill('SINAR');
-  await customerDialog.getByLabel(customers.nameLabel, { exact: true }).fill('PT Sinar Jaya Smoke');
-  await customerDialog.getByLabel(customers.npwpLabel, { exact: true }).fill('0012345678901000');
-  await customerDialog
-    .getByLabel(customers.billingAddressLabel)
-    .fill('Jl. Gatot Subroto 1, Jakarta');
+  for (const [label, value] of [
+    [customers.codeLabel, customer.code],
+    [customers.nameLabel, customer.name],
+    [customers.npwpLabel, '0012345678901000'],
+    [customers.billingAddressLabel, 'Jl. Gatot Subroto 1, Jakarta'],
+  ] as const) {
+    await customerDialog.getByLabel(label, { exact: true }).fill(value);
+  }
   await customerDialog.getByRole('button', { name: customers.submit }).click();
   await expect(customerDialog).toBeHidden();
 
+  // The Items form lists Accounts and Tax Codes as "code - name".
   const items = messages.items;
+  const item = { code: 'JASA', name: 'Jasa Outsourcing Smoke' };
   await page.getByRole('link', { name: messages.nav.items }).click();
   await page.getByRole('button', { name: items.add }).click();
   const itemDialog = page.getByRole('dialog', { name: items.addTitle });
-  await itemDialog.getByLabel(items.codeLabel, { exact: true }).fill('JASA');
-  await itemDialog.getByLabel(items.nameLabel, { exact: true }).fill('Jasa Outsourcing Smoke');
+  await itemDialog.getByLabel(items.codeLabel, { exact: true }).fill(item.code);
+  await itemDialog.getByLabel(items.nameLabel, { exact: true }).fill(item.name);
   await itemDialog.getByLabel(items.unitLabel, { exact: true }).fill('Orang');
-  await choose(page, items.revenueAccountLabel, '9411 - Pendapatan Jasa Smoke');
+  await choose(page, items.revenueAccountLabel, `${revenue.code} - ${revenue.name}`);
   await choose(page, items.defaultTaxCodeLabel, 'PPN12 - PPN 12% DPP 11/12');
   await itemDialog.getByRole('button', { name: items.submit }).click();
   await expect(itemDialog).toBeHidden();
@@ -444,11 +447,11 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   await page.getByRole('link', { name: messages.nav.salesInvoices }).click();
   await page.getByRole('link', { name: invoices.create }).click();
   await page.getByLabel(invoices.invoiceDateLabel, { exact: true }).fill(invoiceDate);
-  await search(page, invoices.customerLabel, invoices.refLabel('SINAR', 'PT Sinar Jaya Smoke'));
+  await search(page, invoices.customerLabel, invoices.refLabel(customer.code, customer.name));
   await search(
     page,
     invoices.inLine(invoices.itemLabel, 1),
-    invoices.refLabel('JASA', 'Jasa Outsourcing Smoke'),
+    invoices.refLabel(item.code, item.name),
   );
   await page.getByRole('textbox', { name: invoices.inLine(invoices.quantityLabel, 1) }).fill('1');
   await page
@@ -459,27 +462,38 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   await page.getByRole('button', { name: invoices.submit }).click();
   await expect(page.locator('.ant-tag', { hasText: invoices.status.SUBMITTED })).toBeVisible();
   await page.getByRole('button', { name: invoices.post }).click();
-  const number = `INV/${String(nextYear)}/01/0001`;
-  await expect(page.getByRole('heading', { name: invoices.detailTitle(number) })).toBeVisible();
+  await expect(page.locator('.ant-tag', { hasText: invoices.status.POSTED })).toBeVisible();
+  const invoiceNumber = `INV/${String(nextYear)}/01/0001`;
+  await expect(
+    page.getByRole('heading', { name: invoices.detailTitle(invoiceNumber) }),
+  ).toBeVisible();
 
-  // Each Account of the Entri Jurnal opens its Buku Besar on the invoice date.
-  const entry = page.getByRole('region', { name: invoices.journalEntryTitle });
-  const detail = page.url();
-  for (const [account, amount] of [
-    [invoices.refLabel('9201', 'Piutang Usaha Smoke'), '13.320.000,00'],
-    [invoices.refLabel('9411', 'Pendapatan Jasa Smoke'), '12.000.000,00'],
-    [invoices.refLabel('9211', 'PPN Keluaran Smoke'), '1.320.000,00'],
-  ] as const) {
-    await entry.getByRole('link', { name: account }).click();
-    await expect(page.getByRole('heading', { name: reports.generalLedgerTitle })).toBeVisible();
-    await expect(rowOf(page, number).first()).toContainText(amount);
-    await page.goto(detail);
+  // Each Account of the Entri Jurnal opens its own Buku Besar on the invoice date, where the
+  // invoice moves it on the expected side. Columns: Tanggal, Nomor, Keterangan, Pusat Biaya,
+  // Debit, Kredit, Saldo.
+  const invoiceUrl = page.url();
+  for (const account of posted) {
+    const ref = invoices.refLabel(account.code, account.name);
+    await page
+      .getByRole('region', { name: invoices.journalEntryTitle })
+      .getByRole('link', { name: ref })
+      .click();
+    await expect(
+      page
+        .locator('.ant-select-content')
+        .and(page.getByTitle(reports.refLabel(account.code, account.name), { exact: true })),
+    ).toBeVisible();
+    const cells = rowOf(page, invoiceNumber).getByRole('cell');
+    await expect(cells.nth(4)).toHaveText(account.side === 'debit' ? account.amount : '');
+    await expect(cells.nth(5)).toHaveText(account.side === 'credit' ? account.amount : '');
+    await page.goto(invoiceUrl);
   }
 
-  const print = page.getByRole('link', { name: reports.print });
-  const printUrl = await print.getAttribute('href');
-  expect(printUrl).not.toBeNull();
-  await page.goto(printUrl ?? '');
+  const printUrl = await page.getByRole('link', { name: reports.print }).getAttribute('href');
+  if (printUrl === null) {
+    throw new Error('the Cetak link has no address');
+  }
+  await page.goto(printUrl);
   await expect(page.getByRole('heading', { name: messages.salesInvoicePrint.title })).toBeVisible();
   await expect(
     page.getByText(
@@ -487,9 +501,9 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
     ),
   ).toBeVisible();
 
-  await page.goto(detail);
+  await page.goto(invoiceUrl);
   await page.getByRole('button', { name: invoices.void }).click();
-  const voidDialog = page.getByRole('dialog', { name: invoices.voidTitle(number) });
+  const voidDialog = page.getByRole('dialog', { name: invoices.voidTitle(invoiceNumber) });
   await voidDialog.getByLabel(messages.voidForm.dateLabel, { exact: true }).fill(invoiceDate);
   await voidDialog
     .getByLabel(messages.voidForm.reasonLabel, { exact: true })
@@ -499,21 +513,13 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   await expect(page.getByRole('region', { name: invoices.reversalTitle })).toBeVisible();
 
   // The invoice and its reversal cancel out: each Account moves both ways and closes at nil.
-  // Columns: Akun, then Debit and Kredit of the opening balance, the movement, and the close.
-  await page.goto(
-    `/finance/trial-balance?date_from=${String(nextYear)}-01-01&date_to=${String(nextYear)}-01-31`,
-  );
-  for (const [account, amount] of [
-    [reports.refLabel('9201', 'Piutang Usaha Smoke'), '13.320.000,00'],
-    [reports.refLabel('9211', 'PPN Keluaran Smoke'), '1.320.000,00'],
-    [reports.refLabel('9411', 'Pendapatan Jasa Smoke'), '12.000.000,00'],
-  ] as const) {
-    await expect(rowOf(page, account).getByRole('cell')).toHaveText([
-      account,
+  await page.goto(`/finance/trial-balance?date_from=${january.from}&date_to=${january.to}`);
+  for (const account of posted) {
+    await expectTrialBalanceRow(page, reports.refLabel(account.code, account.name), [
       '',
       '',
-      amount,
-      amount,
+      account.amount,
+      account.amount,
       '',
       '',
     ]);
