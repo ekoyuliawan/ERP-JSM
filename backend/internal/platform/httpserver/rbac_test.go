@@ -73,6 +73,7 @@ type companySettings struct {
 	NPWP                       string  `json:"npwp"`
 	NITKU                      *string `json:"nitku"`
 	Address                    string  `json:"address"`
+	PaymentInstructions        *string `json:"payment_instructions"`
 	BaseCurrencyCode           string  `json:"base_currency_code"`
 	FiscalYearStartMonth       int     `json:"fiscal_year_start_month"`
 	FiscalYearStartMonthLocked bool    `json:"fiscal_year_start_month_locked"`

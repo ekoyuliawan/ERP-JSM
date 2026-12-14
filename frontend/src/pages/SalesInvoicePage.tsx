@@ -14,6 +14,7 @@ import {
 } from 'antd';
 
 import { ButtonLink } from '../components/ButtonLink';
+import { PrintLink } from '../components/PrintLink';
 import { Forbidden } from '../components/Forbidden';
 import { RequirePermission } from '../components/RequirePermission';
 import { DocumentStatusTag } from '../components/DocumentStatusTag';
@@ -148,6 +149,8 @@ interface InvoiceActions {
   postable: boolean;
   /** Only a POSTED invoice is voided, and only once. */
   voidable: boolean;
+  /** A posted invoice has its official number to print; a voided one prints marked. */
+  printable: boolean;
 }
 
 function invoiceActions(invoice: SalesInvoice, me: Me): InvoiceActions {
@@ -160,6 +163,7 @@ function invoiceActions(invoice: SalesInvoice, me: Me): InvoiceActions {
       (can(me, 'sales_invoice.submit') || can(me, 'sales_invoice.post')),
     postable: invoice.status === 'SUBMITTED' && can(me, 'sales_invoice.post'),
     voidable: invoice.status === 'POSTED' && can(me, 'sales_invoice.void'),
+    printable: invoice.status === 'POSTED' || invoice.status === 'VOIDED',
   };
 }
 
@@ -202,6 +206,12 @@ function SalesInvoiceDetail({ invoice, actions }: SalesInvoiceDetailProps) {
       extra={
         <Flex gap={token.marginSM}>
           <Link to="/sales/invoices">{text.backToList}</Link>
+          {actions.printable && (
+            <PrintLink
+              to="/print/sales/invoices/$salesInvoiceId"
+              params={{ salesInvoiceId: invoice.id }}
+            />
+          )}
           {actions.submittable && (
             <Button
               type="primary"

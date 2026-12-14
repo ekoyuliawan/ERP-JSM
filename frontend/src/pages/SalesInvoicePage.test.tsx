@@ -593,4 +593,32 @@ describe('Detail Faktur Penjualan', () => {
       expect(screen.queryByRole('button', { name: text.void })).not.toBeInTheDocument();
     });
   });
+
+  it('menawarkan Cetak di tab baru untuk Faktur yang diposting, tidak untuk yang diajukan', async () => {
+    server.use(
+      signedInAs(salesInvoiceReader),
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(200).json(posted),
+      ),
+    );
+    renderApp(`/sales/invoices/${invoiceId}`);
+    await screen.findByRole('heading', { name: text.detailTitle('INV/2026/03/0001') });
+
+    const print = screen.getByRole('link', { name: messages.reports.print });
+    expect(print).toHaveAttribute('href', `/print/sales/invoices/${invoiceId}`);
+    expect(print).toHaveAttribute('target', '_blank');
+  });
+
+  it('tidak menawarkan Cetak untuk Faktur yang belum diposting', async () => {
+    server.use(
+      signedInAs(salesInvoiceReader),
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(200).json(submitted),
+      ),
+    );
+    renderApp(`/sales/invoices/${invoiceId}`);
+    await screen.findByRole('heading', { name: text.detailTitle('DRAFT-0001') });
+
+    expect(screen.queryByRole('link', { name: messages.reports.print })).not.toBeInTheDocument();
+  });
 });

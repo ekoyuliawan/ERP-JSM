@@ -18,6 +18,8 @@ export const companySettingsFormSchema = z.object({
     .trim()
     .regex(/^([0-9]{22})?$/, { error: text.nitkuInvalid }),
   address: z.string().trim(),
+  // Printed on every Sales Invoice; the column holds at most 1.000 characters.
+  payment_instructions: z.string().trim().max(1000, { error: text.paymentInstructionsTooLong }),
   fiscal_year_start_month: z.number().int().min(1).max(12),
   version: z.number().int(),
 }) satisfies z.ZodType<UpdateCompanySettingsRequest>;
@@ -41,6 +43,7 @@ export const editableFields = [
   'npwp',
   'nitku',
   'address',
+  'payment_instructions',
   'fiscal_year_start_month',
 ] as const;
 
@@ -59,6 +62,7 @@ export function toFormValues(settings: CompanySettings): CompanySettingsFormValu
     npwp: settings.npwp,
     nitku: settings.nitku ?? '',
     address: settings.address,
+    payment_instructions: settings.payment_instructions ?? '',
     fiscal_year_start_month: settings.fiscal_year_start_month,
     version: settings.version,
   };

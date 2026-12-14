@@ -49,6 +49,7 @@ import { ProfitAndLossPage } from './pages/ProfitAndLossPage';
 import { ProfitAndLossPrintPage } from './pages/ProfitAndLossPrintPage';
 import { EditSalesInvoicePage, NewSalesInvoicePage } from './pages/SalesInvoiceFormPage';
 import { SalesInvoicePage } from './pages/SalesInvoicePage';
+import { SalesInvoicePrintPage } from './pages/SalesInvoicePrintPage';
 import { SalesInvoicesPage } from './pages/SalesInvoicesPage';
 import { TrialBalancePage } from './pages/TrialBalancePage';
 import { TrialBalancePrintPage } from './pages/TrialBalancePrintPage';
@@ -258,9 +259,20 @@ const balanceSheetPrintRoute = createRoute({
   component: BalanceSheetPrintPage,
 });
 
+const salesInvoicePrintRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/sales/invoices/$salesInvoiceId',
+  component: SalesInvoicePrintPage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
-  printRoute.addChildren([trialBalancePrintRoute, profitAndLossPrintRoute, balanceSheetPrintRoute]),
+  printRoute.addChildren([
+    trialBalancePrintRoute,
+    profitAndLossPrintRoute,
+    balanceSheetPrintRoute,
+    salesInvoicePrintRoute,
+  ]),
   shellRoute.addChildren([
     indexRoute,
     companySettingsRoute,

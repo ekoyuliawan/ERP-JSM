@@ -74,7 +74,7 @@ WHERE ur.user_id = @user_id
 ORDER BY rp.permission_code;
 
 -- name: GetCompanySettings :one
-SELECT cs.legal_name, cs.npwp, cs.nitku, cs.address, cs.base_currency_code,
+SELECT cs.legal_name, cs.npwp, cs.nitku, cs.address, cs.payment_instructions, cs.base_currency_code,
        cs.fiscal_year_start_month, cs.fiscal_year_start_month_locked, cs.version, cs.updated_at,
        u.id AS updated_by_id, u.email AS updated_by_email
 FROM core_company_settings cs
@@ -92,6 +92,7 @@ UPDATE core_company_settings SET
     npwp               = @npwp,
     nitku              = @nitku,
     address            = @address,
+    payment_instructions = @payment_instructions,
     fiscal_year_start_month = @fiscal_year_start_month,
     version            = version + 1,
     updated_at         = @updated_at,

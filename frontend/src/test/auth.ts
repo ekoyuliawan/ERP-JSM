@@ -2,7 +2,12 @@ import type { Me } from '../lib/api/client';
 import { http } from './server';
 
 /** The Instance every test User belongs to, as the kop of a printed report names it. */
-export const company = { legal_name: 'PT Jaya Sentosa Makmur', npwp: '0123456789012345' };
+export const company: Me['company'] = {
+  legal_name: 'PT Jaya Sentosa Makmur',
+  npwp: '0123456789012345',
+  address: 'Jl. Industri No. 7, Bekasi',
+  payment_instructions: 'Transfer ke BCA 123-456-7890\na.n. PT Jaya Sentosa Makmur',
+};
 
 export const admin: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e1f',

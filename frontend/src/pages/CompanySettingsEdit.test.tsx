@@ -25,8 +25,8 @@ function serving(settings: CompanySettings) {
   return http.get('/api/v1/company-settings', ({ response }) => response(200).json(settings));
 }
 
-async function openAsEditor() {
-  server.use(signedInAs(admin), serving(current));
+async function openAsEditor(settings = current) {
+  server.use(signedInAs(admin), serving(settings));
   renderApp('/settings/company');
   const user = userEvent.setup();
   const address = await screen.findByLabelText(text.addressLabel);
@@ -62,10 +62,57 @@ describe('Pengaturan Perusahaan: mengubah', () => {
         npwp: current.npwp,
         nitku: '',
         address: 'Jl. Raya Cikarang No. 1',
+        payment_instructions: '',
         fiscal_year_start_month: 1,
         version: current.version,
       },
     ]);
+  });
+
+  it('menyimpan Instruksi pembayaran multi-baris untuk Faktur Penjualan', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.put('/api/v1/company-settings', async ({ request, response }) => {
+        const body = await request.json();
+        sent.push(body.payment_instructions);
+        return response(200).json({
+          ...current,
+          payment_instructions: body.payment_instructions ?? '',
+          version: current.version + 1,
+        });
+      }),
+    );
+    const { user } = await openAsEditor();
+    const instructions = screen.getByLabelText(text.paymentInstructionsLabel);
+
+    await user.type(instructions, 'Transfer ke BCA 123-456-7890{Enter}a.n. PT Jaya Sentosa Makmur');
+    await user.click(screen.getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent).toEqual(['Transfer ke BCA 123-456-7890\na.n. PT Jaya Sentosa Makmur']);
+    expect(screen.getByLabelText(text.paymentInstructionsLabel)).toHaveValue(
+      'Transfer ke BCA 123-456-7890\na.n. PT Jaya Sentosa Makmur',
+    );
+  });
+
+  it('menahan Instruksi pembayaran lebih dari 1.000 karakter tanpa mengirim request', async () => {
+    let requests = 0;
+    server.use(
+      http.put('/api/v1/company-settings', ({ response }) => {
+        requests += 1;
+        return response(200).json(current);
+      }),
+    );
+    const { user } = await openAsEditor({ ...current, payment_instructions: 'x'.repeat(1001) });
+
+    await user.click(screen.getByRole('button', { name: text.submit }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(text.paymentInstructionsLabel)).toHaveAccessibleDescription(
+        text.paymentInstructionsTooLong,
+      );
+    });
+    expect(requests).toBe(0);
   });
 
   it('validasi langsung menahan input tidak valid tanpa mengirim request', async () => {
