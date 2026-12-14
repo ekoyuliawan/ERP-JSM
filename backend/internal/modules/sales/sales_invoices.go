@@ -91,6 +91,10 @@ type SalesInvoice struct {
 	// SubmittedAt and SubmittedBy are nil while the invoice is a DRAFT.
 	SubmittedAt *time.Time
 	SubmittedBy *core.UserRef
+	// PostedAt, PostedBy and JournalEntry are nil until the invoice is POSTED.
+	PostedAt     *time.Time
+	PostedBy     *core.UserRef
+	JournalEntry *finance.JournalEntry
 }
 
 type SalesInvoiceLine struct {
@@ -429,14 +433,16 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		return SalesInvoice{}, err
 	}
 	userIDs := []uuid.UUID{row.CreatedByUserID, row.UpdatedByUserID}
-	if row.SubmittedByUserID != nil {
-		userIDs = append(userIDs, *row.SubmittedByUserID)
+	for _, id := range []*uuid.UUID{row.SubmittedByUserID, row.PostedByUserID} {
+		if id != nil {
+			userIDs = append(userIDs, *id)
+		}
 	}
 	users, err := s.core.UserRefs(ctx, userIDs)
 	if err != nil {
 		return SalesInvoice{}, fmt.Errorf("resolve sales invoice users: %w", err)
 	}
-	return SalesInvoice{
+	invoice := SalesInvoice{
 		ID:                row.ID,
 		DraftCode:         row.DraftCode,
 		Number:            row.Number,
@@ -461,7 +467,17 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		BilledCustomer:    billedCustomerOf(row),
 		SubmittedAt:       row.SubmittedAt,
 		SubmittedBy:       userRefOf(users, row.SubmittedByUserID),
-	}, nil
+		PostedAt:          row.PostedAt,
+		PostedBy:          userRefOf(users, row.PostedByUserID),
+	}
+	if row.JournalEntryID != nil {
+		entry, err := s.finance.JournalEntry(ctx, *row.JournalEntryID)
+		if err != nil {
+			return SalesInvoice{}, fmt.Errorf("read sales invoice journal entry: %w", err)
+		}
+		invoice.JournalEntry = &entry
+	}
+	return invoice, nil
 }
 
 // toInvoiceLines resolves what each line names through core and finance, in one call each.

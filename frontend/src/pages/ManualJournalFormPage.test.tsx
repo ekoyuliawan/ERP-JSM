@@ -769,6 +769,17 @@ describe('Detail Jurnal Umum', () => {
     ).toBeInTheDocument();
     expect(within(salaryRow).getByText('1.500.000,50')).toBeInTheDocument();
     expect(within(cashRow).getByText('1.500.000,50')).toBeInTheDocument();
+    // Each Account opens its General Ledger on the entry's date.
+    const ledger = new URL(
+      within(salaryRow)
+        .getByRole('link', { name: text.refLabel('6101', 'Beban Gaji') })
+        .getAttribute('href') ?? '',
+      'http://localhost',
+    );
+    expect(ledger.pathname).toBe('/finance/general-ledger');
+    expect(ledger.searchParams.get('account_id')).toBe(salaries.id);
+    expect(ledger.searchParams.get('date_from')).toBe('2026-12-10');
+    expect(ledger.searchParams.get('date_to')).toBe('2026-12-10');
     // A posted journal is final: nothing more to do to it here.
     expect(screen.queryByRole('button', { name: text.post })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: text.returnToDraft })).not.toBeInTheDocument();

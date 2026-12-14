@@ -54,6 +54,11 @@ type Service interface {
 	// is written to the ledger. The Customer is frozen on it and each line takes its Item's
 	// Revenue Account again. Any failure is one *finance.PostingRejectedError naming them all.
 	SubmitSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error)
+	// PostSalesInvoice moves a SUBMITTED invoice to POSTED in one transaction: every submit check
+	// runs again, the invoice takes its gapless INV/{YYYY}/{MM}/{SEQ:4} number by its invoice
+	// date, and the Posting Engine writes its Journal Entry (spec #54). On any failure it stays
+	// SUBMITTED and no number is used.
+	PostSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error)
 	// ReturnSalesInvoiceToDraft sends a SUBMITTED invoice back to DRAFT, withdrawn by its
 	// submitter or rejected by its reviewer, dropping the frozen Customer.
 	ReturnSalesInvoiceToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error)

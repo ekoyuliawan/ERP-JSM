@@ -30,37 +30,11 @@ type BilledCustomer struct {
 
 func (s *service) SubmitSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error) {
 	err := s.changeInvoice(ctx, id, version, SalesInvoiceStatusDraft, func(tx pgx.Tx, q *store.Queries, current int32) error {
-		header, err := q.GetSalesInvoice(ctx, id)
-		if err != nil {
-			return fmt.Errorf("read sales invoice: %w", err)
-		}
-		customer, err := q.LockCustomerToBill(ctx, header.CustomerID)
-		if err != nil {
-			return fmt.Errorf("lock customer: %w", err)
-		}
-		lines, err := q.ListSalesInvoiceLines(ctx, id)
-		if err != nil {
-			return fmt.Errorf("read sales invoice lines: %w", err)
-		}
-		// The Items are locked before their Revenue Accounts are copied, so none can change its
-		// sales settings between the copy and the submit.
-		inactive, err := s.inactiveLineReferences(ctx, tx, lines)
+		checked, err := s.checkInvoice(ctx, tx, q, id, copyRevenueAccounts)
 		if err != nil {
 			return err
 		}
-		if err := q.CopyRevenueAccountsToInvoiceLines(ctx, id); err != nil {
-			return fmt.Errorf("copy revenue accounts: %w", err)
-		}
-		if lines, err = q.ListSalesInvoiceLines(ctx, id); err != nil {
-			return fmt.Errorf("read sales invoice lines: %w", err)
-		}
-		violations, err := s.submitViolations(ctx, tx, header, customer.IsActive, lines, inactive)
-		if err != nil {
-			return err
-		}
-		if len(violations) > 0 {
-			return &finance.PostingRejectedError{Violations: violations}
-		}
+		customer := checked.customer
 		now := s.now()
 		rows, err := q.SubmitSalesInvoice(ctx, store.SubmitSalesInvoiceParams{
 			CustomerName: customer.Name, CustomerNpwp: customer.Npwp, CustomerNitku: customer.Nitku,
@@ -72,6 +46,95 @@ func (s *service) SubmitSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.
 		return SalesInvoice{}, err
 	}
 	return s.SalesInvoice(ctx, id)
+}
+
+func (s *service) PostSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error) {
+	err := s.changeInvoice(ctx, id, version, SalesInvoiceStatusSubmitted, func(tx pgx.Tx, q *store.Queries, current int32) error {
+		checked, err := s.checkInvoice(ctx, tx, q, id, keepRevenueAccounts)
+		if err != nil {
+			return err
+		}
+		// The number is taken in this transaction: if posting fails, it is given back.
+		number, err := s.core.NextDocumentNumber(ctx, tx, core.DocumentTypeSalesInvoice, checked.header.InvoiceDate)
+		if err != nil {
+			return fmt.Errorf("number sales invoice: %w", err)
+		}
+		entryID, err := s.finance.PostJournal(ctx, tx, finance.PostJournalRequest{
+			JournalRequest: checked.journal.JournalRequest,
+			SourceType:     finance.JournalSourceSalesInvoice,
+			SourceID:       id,
+			SourceNumber:   number,
+			Description:    fmt.Sprintf("Faktur Penjualan %s - %s", number, textOf(checked.header.BilledName)),
+			By:             by,
+		})
+		if err != nil {
+			return err
+		}
+		rows, err := q.PostSalesInvoice(ctx, store.PostSalesInvoiceParams{
+			Number: number, JournalEntryID: entryID, Now: s.now(), By: by, ID: id, Version: current,
+		})
+		return changedOne(rows, err, "post sales invoice")
+	})
+	if err != nil {
+		return SalesInvoice{}, err
+	}
+	return s.SalesInvoice(ctx, id)
+}
+
+// revenueAccounts says whether checkInvoice copies each line's Revenue Account from its Item
+// again: a submit does, while a post keeps what the submit froze.
+type revenueAccounts bool
+
+const (
+	copyRevenueAccounts revenueAccounts = true
+	keepRevenueAccounts revenueAccounts = false
+)
+
+// checkedInvoice is an invoice that passed every submit check, locked with what it names.
+type checkedInvoice struct {
+	header   store.GetSalesInvoiceRow
+	customer store.LockCustomerToBillRow
+	journal  salesJournal
+}
+
+// checkInvoice runs every check of a submit on the invoice id inside tx, locking its Customer,
+// Items, Tax Codes, Cost Centers and receivables mappings until tx ends. Any failure is one
+// *finance.PostingRejectedError naming them all.
+func (s *service) checkInvoice(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.UUID, revenue revenueAccounts) (checkedInvoice, error) {
+	header, err := q.GetSalesInvoice(ctx, id)
+	if err != nil {
+		return checkedInvoice{}, fmt.Errorf("read sales invoice: %w", err)
+	}
+	customer, err := q.LockCustomerToBill(ctx, header.CustomerID)
+	if err != nil {
+		return checkedInvoice{}, fmt.Errorf("lock customer: %w", err)
+	}
+	lines, err := q.ListSalesInvoiceLines(ctx, id)
+	if err != nil {
+		return checkedInvoice{}, fmt.Errorf("read sales invoice lines: %w", err)
+	}
+	// The Items are locked first, so on submit none can change its sales settings between the
+	// copy of its Revenue Account and the submit.
+	inactive, err := s.inactiveLineReferences(ctx, tx, lines)
+	if err != nil {
+		return checkedInvoice{}, err
+	}
+	if revenue == copyRevenueAccounts {
+		if err := q.CopyRevenueAccountsToInvoiceLines(ctx, id); err != nil {
+			return checkedInvoice{}, fmt.Errorf("copy revenue accounts: %w", err)
+		}
+		if lines, err = q.ListSalesInvoiceLines(ctx, id); err != nil {
+			return checkedInvoice{}, fmt.Errorf("read sales invoice lines: %w", err)
+		}
+	}
+	journal, violations, err := s.journalAndViolations(ctx, tx, header, customer.IsActive, lines, inactive)
+	if err != nil {
+		return checkedInvoice{}, err
+	}
+	if len(violations) > 0 {
+		return checkedInvoice{}, &finance.PostingRejectedError{Violations: violations}
+	}
+	return checkedInvoice{header: header, customer: customer, journal: journal}, nil
 }
 
 func (s *service) ReturnSalesInvoiceToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error) {
@@ -116,11 +179,12 @@ func changedOne(rows int64, err error, what string) error {
 	return nil
 }
 
-// submitViolations is everything that keeps the invoice from being submitted: what sales
-// checks itself (inactive among them, the lines' references no longer active), with no code
-// unless it is a Posting Engine rule, then what the Posting Engine finds in its journal, named
-// by the invoice's own fields. Everything checked stays locked FOR SHARE until tx ends.
-func (s *service) submitViolations(ctx context.Context, tx pgx.Tx, header store.GetSalesInvoiceRow, customerActive bool, lines []store.ListSalesInvoiceLinesRow, inactive []finance.PostingViolation) ([]finance.PostingViolation, error) {
+// journalAndViolations is the invoice's journal and everything that keeps it from being
+// submitted or posted: what sales checks itself (inactive among them, the lines' references no
+// longer active), with no code unless it is a Posting Engine rule, then what the Posting Engine
+// finds in its journal, named by the invoice's own fields. Everything checked stays locked FOR
+// SHARE until tx ends.
+func (s *service) journalAndViolations(ctx context.Context, tx pgx.Tx, header store.GetSalesInvoiceRow, customerActive bool, lines []store.ListSalesInvoiceLinesRow, inactive []finance.PostingViolation) (salesJournal, []finance.PostingViolation, error) {
 	var violations []finance.PostingViolation
 	if !customerActive {
 		violations = append(violations, finance.PostingViolation{Field: "customer_id", Message: "Pelanggan nonaktif"})
@@ -140,7 +204,7 @@ func (s *service) submitViolations(ctx context.Context, tx pgx.Tx, header store.
 	violations = append(violations, inactive...)
 	mapped, err := s.finance.LockMappedAccounts(ctx, tx, finance.AccountMappingARTrade, finance.AccountMappingPPNOut)
 	if err != nil {
-		return nil, fmt.Errorf("lock receivables mappings: %w", err)
+		return salesJournal{}, nil, fmt.Errorf("lock receivables mappings: %w", err)
 	}
 	required := []finance.AccountMappingCode{finance.AccountMappingARTrade}
 	if totals.ppn.IsPositive() {
@@ -157,12 +221,12 @@ func (s *service) submitViolations(ctx context.Context, tx pgx.Tx, header store.
 	}
 	journal, err := invoiceJournal(header, lines, mapped)
 	if err != nil {
-		return nil, err
+		return salesJournal{}, nil, err
 	}
 	err = s.finance.CheckJournal(ctx, tx, finance.JournalSourceSalesInvoice, journal.JournalRequest)
 	var rejected *finance.PostingRejectedError
 	if err != nil && !errors.As(err, &rejected) {
-		return nil, fmt.Errorf("check invoice journal: %w", err)
+		return salesJournal{}, nil, fmt.Errorf("check invoice journal: %w", err)
 	}
 	if rejected != nil {
 		for _, v := range rejected.Violations {
@@ -176,7 +240,7 @@ func (s *service) submitViolations(ctx context.Context, tx pgx.Tx, header store.
 			}
 		}
 	}
-	return violations, nil
+	return journal, violations, nil
 }
 
 // inactiveLineReferences names each line's Item, Tax Code and Cost Center no longer active,

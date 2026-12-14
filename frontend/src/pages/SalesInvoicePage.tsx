@@ -16,11 +16,13 @@ import { ButtonLink } from '../components/ButtonLink';
 import { Forbidden } from '../components/Forbidden';
 import { RequirePermission } from '../components/RequirePermission';
 import { DocumentStatusTag } from '../components/DocumentStatusTag';
+import { JournalEntrySection } from '../components/JournalEntrySection';
 import { TransitionErrors } from '../components/TransitionErrors';
 import { Unavailable } from '../components/Unavailable';
 import { useMe } from '../hooks/useAuth';
 import {
   useDeleteSalesInvoice,
+  usePostSalesInvoice,
   useReturnSalesInvoiceToDraft,
   useSalesInvoice,
   useSubmitSalesInvoice,
@@ -140,6 +142,7 @@ interface InvoiceActions {
   submittable: boolean;
   /** Sent back by its submitter, or by the reviewer who would otherwise post it. */
   returnable: boolean;
+  postable: boolean;
 }
 
 function invoiceActions(invoice: SalesInvoice, me: Me): InvoiceActions {
@@ -150,6 +153,7 @@ function invoiceActions(invoice: SalesInvoice, me: Me): InvoiceActions {
     returnable:
       invoice.status === 'SUBMITTED' &&
       (can(me, 'sales_invoice.submit') || can(me, 'sales_invoice.post')),
+    postable: invoice.status === 'SUBMITTED' && can(me, 'sales_invoice.post'),
   };
 }
 
@@ -164,6 +168,7 @@ function SalesInvoiceDetail({ invoice, actions }: SalesInvoiceDetailProps) {
   const remove = useDeleteSalesInvoice();
   const submit = useSubmitSalesInvoice();
   const returnToDraft = useReturnSalesInvoiceToDraft();
+  const post = usePostSalesInvoice();
   const current = { id: invoice.id, version: invoice.version };
   const minorUnit = invoice.currency.minor_unit;
   const title = text.detailTitle(invoice.number ?? invoice.draft_code);
@@ -201,11 +206,25 @@ function SalesInvoiceDetail({ invoice, actions }: SalesInvoiceDetailProps) {
               {text.submit}
             </Button>
           )}
+          {actions.postable && (
+            <Button
+              type="primary"
+              loading={post.isPending}
+              onClick={() => {
+                submit.reset();
+                returnToDraft.reset();
+                post.mutate(current);
+              }}
+            >
+              {text.post}
+            </Button>
+          )}
           {actions.returnable && (
             <Button
               loading={returnToDraft.isPending}
               onClick={() => {
                 submit.reset();
+                post.reset();
                 returnToDraft.mutate(current);
               }}
             >
@@ -247,6 +266,13 @@ function SalesInvoiceDetail({ invoice, actions }: SalesInvoiceDetailProps) {
         error={submit.error}
         rejectedMessage={text.submitRejected}
         failedMessage={text.submitFailed}
+        conflictMessage={text.conflict}
+        lineError={text.lineError}
+      />
+      <TransitionErrors
+        error={post.error}
+        rejectedMessage={text.postRejected}
+        failedMessage={text.postFailed}
         conflictMessage={text.conflict}
         lineError={text.lineError}
       />
@@ -319,6 +345,11 @@ function SalesInvoiceDetail({ invoice, actions }: SalesInvoiceDetailProps) {
             )}
           </Descriptions.Item>
         )}
+        {invoice.posted_at !== undefined && invoice.posted_by !== undefined && (
+          <Descriptions.Item label={text.postedLabel}>
+            {text.byAt(dateTimeFormat.format(new Date(invoice.posted_at)), invoice.posted_by.email)}
+          </Descriptions.Item>
+        )}
       </Descriptions>
       <Table<SalesInvoiceLine>
         rowKey="line_no"
@@ -336,6 +367,15 @@ function SalesInvoiceDetail({ invoice, actions }: SalesInvoiceDetailProps) {
           </span>
         ))}
       </Flex>
+      {invoice.journal_entry !== undefined && (
+        <JournalEntrySection
+          id="sales-invoice-journal-entry-title"
+          title={text.journalEntryTitle}
+          help={text.journalEntryHelp}
+          entry={invoice.journal_entry}
+          minorUnit={minorUnit}
+        />
+      )}
     </Card>
   );
 }

@@ -116,7 +116,8 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer
        i.total_ppn::text AS total_ppn, i.total::text AS total, i.version,
        i.created_at, i.created_by_user_id, i.updated_at, i.updated_by_user_id,
        i.customer_name AS billed_name, i.customer_npwp AS billed_npwp, i.customer_nitku AS billed_nitku,
-       i.customer_address AS billed_address, i.submitted_at, i.submitted_by_user_id
+       i.customer_address AS billed_address, i.submitted_at, i.submitted_by_user_id,
+       i.posted_at, i.posted_by_user_id, i.journal_entry_id
 FROM sls_sales_invoices i
 JOIN sls_customers c ON c.id = i.customer_id
 WHERE i.id = $1
@@ -151,6 +152,9 @@ type GetSalesInvoiceRow struct {
 	BilledAddress     *string
 	SubmittedAt       *time.Time
 	SubmittedByUserID *uuid.UUID
+	PostedAt          *time.Time
+	PostedByUserID    *uuid.UUID
+	JournalEntryID    *uuid.UUID
 }
 
 func (q *Queries) GetSalesInvoice(ctx context.Context, id uuid.UUID) (GetSalesInvoiceRow, error) {
@@ -185,6 +189,9 @@ func (q *Queries) GetSalesInvoice(ctx context.Context, id uuid.UUID) (GetSalesIn
 		&i.BilledAddress,
 		&i.SubmittedAt,
 		&i.SubmittedByUserID,
+		&i.PostedAt,
+		&i.PostedByUserID,
+		&i.JournalEntryID,
 	)
 	return i, err
 }
@@ -450,6 +457,44 @@ func (q *Queries) NextSalesInvoiceDraftNumber(ctx context.Context) (int64, error
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const postSalesInvoice = `-- name: PostSalesInvoice :execrows
+UPDATE sls_sales_invoices SET
+    status             = 'POSTED',
+    number             = $1::text,
+    journal_entry_id   = $2::uuid,
+    posted_at          = $3::timestamptz,
+    posted_by_user_id  = $4::uuid,
+    updated_at         = $3::timestamptz,
+    updated_by_user_id = $4::uuid,
+    version            = version + 1
+WHERE id = $5 AND version = $6 AND status = 'SUBMITTED'
+`
+
+type PostSalesInvoiceParams struct {
+	Number         string
+	JournalEntryID uuid.UUID
+	Now            time.Time
+	By             uuid.UUID
+	ID             uuid.UUID
+	Version        int32
+}
+
+// The official number and Journal Entry are fixed for good once posted.
+func (q *Queries) PostSalesInvoice(ctx context.Context, arg PostSalesInvoiceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, postSalesInvoice,
+		arg.Number,
+		arg.JournalEntryID,
+		arg.Now,
+		arg.By,
+		arg.ID,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const returnSalesInvoiceToDraft = `-- name: ReturnSalesInvoiceToDraft :execrows

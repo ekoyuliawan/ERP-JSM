@@ -23,6 +23,7 @@ import { Forbidden } from '../components/Forbidden';
 import { Unavailable } from '../components/Unavailable';
 import { TransitionErrors } from '../components/TransitionErrors';
 import { DocumentStatusTag } from '../components/DocumentStatusTag';
+import { JournalEntrySection } from '../components/JournalEntrySection';
 import { RequirePermission } from '../components/RequirePermission';
 import { SaveErrors } from '../components/SaveErrors';
 import { useMe } from '../hooks/useAuth';
@@ -34,13 +35,7 @@ import {
   useSubmitManualJournal,
   useVoidManualJournal,
 } from '../hooks/useManualJournals';
-import type {
-  JournalEntry,
-  JournalEntryLine,
-  Me,
-  ManualJournal,
-  ManualJournalLine,
-} from '../lib/api/client';
+import type { Me, ManualJournal, ManualJournalLine } from '../lib/api/client';
 import { NotFoundError, PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
 import { formatDate, today } from '../lib/dates';
 import { type VoidValues, voidFields, voidSchema } from '../lib/manualJournalVoid';
@@ -147,75 +142,6 @@ function lineColumns(journal: ManualJournal): TableColumnsType<NumberedLine> {
       render: (_, line) => amountOn(line, 'CREDIT'),
     },
   ];
-}
-
-/** A Journal Entry line with its 1-based place in the entry, which is also its row key. */
-interface NumberedEntryLine extends JournalEntryLine {
-  no: number;
-}
-
-function entryLineColumns(minorUnit: number): TableColumnsType<NumberedEntryLine> {
-  const amountOn = (line: NumberedEntryLine, side: JournalEntryLine['side']) =>
-    line.side === side ? formatAmount(line.amount_base, minorUnit) : '';
-  return [
-    { title: text.lineNumberLabel, dataIndex: 'no', key: 'no' },
-    {
-      title: text.accountLabel,
-      key: 'account',
-      render: (_, { account }) => text.refLabel(account.code, account.name),
-    },
-    {
-      title: text.costCenterLabel,
-      key: 'cost-center',
-      render: (_, { cost_center }) =>
-        cost_center === undefined ? '' : text.refLabel(cost_center.code, cost_center.name),
-    },
-    { title: text.memoLabel, dataIndex: 'memo', key: 'memo' },
-    {
-      title: text.side.DEBIT,
-      key: 'debit',
-      align: 'right',
-      render: (_, line) => amountOn(line, 'DEBIT'),
-    },
-    {
-      title: text.side.CREDIT,
-      key: 'credit',
-      align: 'right',
-      render: (_, line) => amountOn(line, 'CREDIT'),
-    },
-  ];
-}
-
-interface JournalEntrySectionProps {
-  /** Ids the section's heading, which names it. */
-  id: string;
-  title: string;
-  help: string;
-  entry: JournalEntry;
-  /** Decimals of the Base Currency, which every amount_base is in. */
-  minorUnit: number;
-}
-
-/**
- * A ledger record the Posting Engine wrote for the journal, at posting or at void; final, so
- * only ever shown.
- */
-function JournalEntrySection({ id, title, help, entry, minorUnit }: JournalEntrySectionProps) {
-  const { token } = theme.useToken();
-  return (
-    <section aria-labelledby={id} style={{ marginTop: token.marginLG }}>
-      <h2 id={id} style={{ fontSize: token.fontSizeHeading5 }}>
-        {title}
-      </h2>
-      <p style={{ color: token.colorTextSecondary }}>{help}</p>
-      <Table<NumberedEntryLine>
-        rowKey="no"
-        columns={entryLineColumns(minorUnit)}
-        dataSource={entry.lines.map((line, index) => ({ ...line, no: index + 1 }))}
-        pagination={false}
-      />
-    </section>
-  );
 }
 
 interface JournalDetailProps {

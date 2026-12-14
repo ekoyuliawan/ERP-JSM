@@ -7,6 +7,7 @@ import (
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
 )
 
@@ -125,7 +126,18 @@ func toSalesInvoice(i sales.SalesInvoice) gen.SalesInvoice {
 		SubmittedAt:       i.SubmittedAt,
 		BilledCustomer:    toBilledCustomer(i.BilledCustomer),
 		SubmittedBy:       optionalUserRef(i.SubmittedBy),
+		PostedAt:          i.PostedAt,
+		PostedBy:          optionalUserRef(i.PostedBy),
+		JournalEntry:      optionalJournalEntry(i.JournalEntry),
 	}
+}
+
+func optionalJournalEntry(e *finance.JournalEntry) *gen.JournalEntry {
+	if e == nil {
+		return nil
+	}
+	entry := toJournalEntry(*e)
+	return &entry
 }
 
 func (s *Server) DeleteSalesInvoice(ctx context.Context, request gen.DeleteSalesInvoiceRequestObject) (gen.DeleteSalesInvoiceResponseObject, error) {
@@ -261,4 +273,19 @@ func (s *Server) ReturnSalesInvoiceToDraft(ctx context.Context, request gen.Retu
 		return nil, err
 	}
 	return gen.ReturnSalesInvoiceToDraft200JSONResponse(toSalesInvoice(returned)), nil
+}
+
+func (s *Server) PostSalesInvoice(ctx context.Context, request gen.PostSalesInvoiceRequestObject) (gen.PostSalesInvoiceResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	posted, err := s.sales.PostSalesInvoice(ctx, user.ID, request.SalesInvoiceId, request.Body.Version)
+	if err != nil {
+		return nil, err
+	}
+	return gen.PostSalesInvoice200JSONResponse(toSalesInvoice(posted)), nil
 }

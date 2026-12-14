@@ -206,3 +206,18 @@ export function useDeleteSalesInvoice() {
     },
   });
 }
+
+async function postSalesInvoice({ id, version }: SalesInvoiceVersion): Promise<SalesInvoice> {
+  const { data, error, response } = await api.POST('/api/v1/sales-invoices/{salesInvoiceId}/post', {
+    params: { path: { salesInvoiceId: id } },
+    body: { version },
+  });
+  if (data !== undefined) {
+    return data;
+  }
+  throw failureOf(response, error, 'posting Faktur Penjualan');
+}
+
+export function usePostSalesInvoice() {
+  return useSalesInvoiceSave(postSalesInvoice);
+}
