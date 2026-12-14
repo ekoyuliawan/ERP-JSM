@@ -113,8 +113,8 @@ func (s *service) checkInvoice(ctx context.Context, tx pgx.Tx, q *store.Queries,
 	if err != nil {
 		return checkedInvoice{}, fmt.Errorf("read sales invoice lines: %w", err)
 	}
-	// The Items are locked before their Revenue Accounts are copied, so none can change its
-	// sales settings between the copy and the submit.
+	// The Items are locked first, so on submit none can change its sales settings between the
+	// copy of its Revenue Account and the submit.
 	inactive, err := s.inactiveLineReferences(ctx, tx, lines)
 	if err != nil {
 		return checkedInvoice{}, err
@@ -127,7 +127,7 @@ func (s *service) checkInvoice(ctx context.Context, tx pgx.Tx, q *store.Queries,
 			return checkedInvoice{}, fmt.Errorf("read sales invoice lines: %w", err)
 		}
 	}
-	journal, violations, err := s.submitViolations(ctx, tx, header, customer.IsActive, lines, inactive)
+	journal, violations, err := s.journalAndViolations(ctx, tx, header, customer.IsActive, lines, inactive)
 	if err != nil {
 		return checkedInvoice{}, err
 	}
@@ -179,11 +179,12 @@ func changedOne(rows int64, err error, what string) error {
 	return nil
 }
 
-// submitViolations is the invoice's journal and everything that keeps it from being submitted: what sales
-// checks itself (inactive among them, the lines' references no longer active), with no code
-// unless it is a Posting Engine rule, then what the Posting Engine finds in its journal, named
-// by the invoice's own fields. Everything checked stays locked FOR SHARE until tx ends.
-func (s *service) submitViolations(ctx context.Context, tx pgx.Tx, header store.GetSalesInvoiceRow, customerActive bool, lines []store.ListSalesInvoiceLinesRow, inactive []finance.PostingViolation) (salesJournal, []finance.PostingViolation, error) {
+// journalAndViolations is the invoice's journal and everything that keeps it from being
+// submitted or posted: what sales checks itself (inactive among them, the lines' references no
+// longer active), with no code unless it is a Posting Engine rule, then what the Posting Engine
+// finds in its journal, named by the invoice's own fields. Everything checked stays locked FOR
+// SHARE until tx ends.
+func (s *service) journalAndViolations(ctx context.Context, tx pgx.Tx, header store.GetSalesInvoiceRow, customerActive bool, lines []store.ListSalesInvoiceLinesRow, inactive []finance.PostingViolation) (salesJournal, []finance.PostingViolation, error) {
 	var violations []finance.PostingViolation
 	if !customerActive {
 		violations = append(violations, finance.PostingViolation{Field: "customer_id", Message: "Pelanggan nonaktif"})

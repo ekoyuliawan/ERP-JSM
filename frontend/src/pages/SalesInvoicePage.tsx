@@ -211,6 +211,7 @@ function SalesInvoiceDetail({ invoice, actions }: SalesInvoiceDetailProps) {
               type="primary"
               loading={post.isPending}
               onClick={() => {
+                submit.reset();
                 returnToDraft.reset();
                 post.mutate(current);
               }}
