@@ -184,4 +184,10 @@ describe('Cetak Faktur Penjualan', () => {
       expect(screen.queryByRole('heading', { name: text.title })).not.toBeInTheDocument();
     },
   );
+
+  it('tidak mengeja terbilang Rupiah bila Base Currency bukan IDR', async () => {
+    await openPrint({ ...posted, currency: { code: 'USD', minor_unit: 2 } });
+
+    expect(screen.queryByText(/^Terbilang:/)).not.toBeInTheDocument();
+  });
 });

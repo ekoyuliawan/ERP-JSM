@@ -38,6 +38,7 @@ import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { can } from '../lib/permissions';
 import { formatQuantity } from '../lib/salesInvoiceForm';
+import { isPrintable } from '../lib/salesInvoicePrint';
 
 const text = messages.salesInvoices;
 const route = getRouteApi('/shell/sales/invoices/$salesInvoiceId');
@@ -149,7 +150,6 @@ interface InvoiceActions {
   postable: boolean;
   /** Only a POSTED invoice is voided, and only once. */
   voidable: boolean;
-  /** A posted invoice has its official number to print; a voided one prints marked. */
   printable: boolean;
 }
 
@@ -163,7 +163,7 @@ function invoiceActions(invoice: SalesInvoice, me: Me): InvoiceActions {
       (can(me, 'sales_invoice.submit') || can(me, 'sales_invoice.post')),
     postable: invoice.status === 'SUBMITTED' && can(me, 'sales_invoice.post'),
     voidable: invoice.status === 'POSTED' && can(me, 'sales_invoice.void'),
-    printable: invoice.status === 'POSTED' || invoice.status === 'VOIDED',
+    printable: isPrintable(invoice),
   };
 }
 

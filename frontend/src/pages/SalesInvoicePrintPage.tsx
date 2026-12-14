@@ -13,6 +13,7 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { formatQuantity } from '../lib/salesInvoiceForm';
+import { isPrintable, spellsRupiah } from '../lib/salesInvoicePrint';
 import { terbilangRupiah } from '../lib/terbilang';
 
 const text = messages.salesInvoicePrint;
@@ -24,11 +25,6 @@ export function SalesInvoicePrintPage() {
       <SalesInvoicePrint />
     </RequirePermission>
   );
-}
-
-/** Only a posted invoice has an official number to print; a voided one prints marked. */
-function isPrintable(invoice: SalesInvoice): boolean {
-  return invoice.status === 'POSTED' || invoice.status === 'VOIDED';
 }
 
 function SalesInvoicePrint() {
@@ -217,9 +213,11 @@ function PrintedInvoice({ invoice, company }: PrintedInvoiceProps) {
           </table>
         </section>
       </Flex>
-      <p style={{ marginTop: token.marginMD, fontStyle: 'italic' }}>
-        {text.inWords(terbilangRupiah(invoice.total))}
-      </p>
+      {spellsRupiah(invoice) && (
+        <p style={{ marginTop: token.marginMD, fontStyle: 'italic' }}>
+          {text.inWords(terbilangRupiah(invoice.total))}
+        </p>
+      )}
       {company.payment_instructions !== undefined && (
         <PrintedSection id="printed-invoice-payment" title={text.paymentInstructionsTitle}>
           <div style={{ whiteSpace: 'pre-line' }}>{company.payment_instructions}</div>
