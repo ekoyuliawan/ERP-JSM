@@ -95,6 +95,49 @@ const reviewer: Me = {
   permissions: ['sales_invoice.read', 'sales_invoice.post'],
 };
 
+const receivables = {
+  id: '0190f1d2-0000-7000-8000-0000000a1201',
+  code: '1201',
+  name: 'Piutang Usaha',
+};
+const posted: SalesInvoice = {
+  ...submitted,
+  number: 'INV/2026/03/0001',
+  status: 'POSTED',
+  version: 5,
+  posted_at: '2026-03-12T02:00:00Z',
+  posted_by: { id: reviewer.id, email: reviewer.email },
+  journal_entry: {
+    id: '0190f1d2-0000-7000-8000-00000000e001',
+    entry_date: '2026-03-10',
+    entry_kind: 'ORIGINAL',
+    source_type: 'SALES_INVOICE',
+    source_number: 'INV/2026/03/0001',
+    description: 'Faktur Penjualan INV/2026/03/0001 - PT Sinar Jaya',
+    lines: [
+      {
+        account: receivables,
+        side: 'DEBIT',
+        currency_code: 'IDR',
+        exchange_rate: '1',
+        amount_tx: '377502.79',
+        amount_base: '377502.79',
+        memo: 'PO-77',
+      },
+      {
+        account: revenue,
+        side: 'CREDIT',
+        currency_code: 'IDR',
+        exchange_rate: '1',
+        amount_tx: '350002.51',
+        amount_base: '350002.51',
+        cost_center: bpo,
+        memo: 'Jasa Outsourcing Maret',
+      },
+    ],
+  },
+};
+
 const serveDraft = http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
   response(200).json(draft),
 );
@@ -315,48 +358,6 @@ describe('Detail Faktur Penjualan', () => {
   });
 
   it('memposting Faktur Diajukan lalu menampilkan nomornya dan Entri Jurnal yang menaut ke Buku Besar', async () => {
-    const receivables = {
-      id: '0190f1d2-0000-7000-8000-0000000a1201',
-      code: '1201',
-      name: 'Piutang Usaha',
-    };
-    const posted: SalesInvoice = {
-      ...submitted,
-      number: 'INV/2026/03/0001',
-      status: 'POSTED',
-      version: 5,
-      posted_at: '2026-03-12T02:00:00Z',
-      posted_by: { id: reviewer.id, email: reviewer.email },
-      journal_entry: {
-        id: '0190f1d2-0000-7000-8000-00000000e001',
-        entry_date: '2026-03-10',
-        entry_kind: 'ORIGINAL',
-        source_type: 'SALES_INVOICE',
-        source_number: 'INV/2026/03/0001',
-        description: 'Faktur Penjualan INV/2026/03/0001 - PT Sinar Jaya',
-        lines: [
-          {
-            account: receivables,
-            side: 'DEBIT',
-            currency_code: 'IDR',
-            exchange_rate: '1',
-            amount_tx: '377502.79',
-            amount_base: '377502.79',
-            memo: 'PO-77',
-          },
-          {
-            account: revenue,
-            side: 'CREDIT',
-            currency_code: 'IDR',
-            exchange_rate: '1',
-            amount_tx: '350002.51',
-            amount_base: '350002.51',
-            cost_center: bpo,
-            memo: 'Jasa Outsourcing Maret',
-          },
-        ],
-      },
-    };
     const sent: unknown[] = [];
     server.use(
       signedInAs(reviewer),
@@ -443,5 +444,153 @@ describe('Detail Faktur Penjualan', () => {
     await screen.findByRole('heading', { name: text.detailTitle('DRAFT-0001') });
 
     expect(screen.queryByRole('button', { name: text.post })).not.toBeInTheDocument();
+  });
+
+  describe('Void', () => {
+    /** May void Sales Invoices as well as read them. */
+    const voider: Me = {
+      ...salesInvoiceReader,
+      id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e35',
+      email: 'akuntan@jsm.co.id',
+      permissions: ['sales_invoice.read', 'sales_invoice.void'],
+    };
+    const voided: SalesInvoice = {
+      ...posted,
+      status: 'VOIDED',
+      version: 6,
+      voided_at: '2026-04-02T02:00:00Z',
+      voided_by: { id: voider.id, email: voider.email },
+      void_date: '2026-04-02',
+      void_reason: 'Salah harga',
+      reversal_journal_entry: {
+        id: '0190f1d2-0000-7000-8000-00000000e002',
+        entry_date: '2026-04-02',
+        entry_kind: 'REVERSAL',
+        source_type: 'SALES_INVOICE',
+        source_number: 'INV/2026/03/0001',
+        description: 'Salah harga',
+        reverses_journal_entry_id: '0190f1d2-0000-7000-8000-00000000e001',
+        lines: [
+          {
+            account: receivables,
+            side: 'CREDIT',
+            currency_code: 'IDR',
+            exchange_rate: '1',
+            amount_tx: '377502.79',
+            amount_base: '377502.79',
+            memo: 'PO-77',
+          },
+          {
+            account: revenue,
+            side: 'DEBIT',
+            currency_code: 'IDR',
+            exchange_rate: '1',
+            amount_tx: '350002.51',
+            amount_base: '350002.51',
+            cost_center: bpo,
+            memo: 'Jasa Outsourcing Maret',
+          },
+        ],
+      },
+    };
+    const servePosted = http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+      response(200).json(posted),
+    );
+
+    async function openVoidDialog(user: ReturnType<typeof userEvent.setup>) {
+      renderApp(`/sales/invoices/${invoiceId}`);
+      await screen.findByRole('heading', { name: text.detailTitle('INV/2026/03/0001') });
+      await user.click(screen.getByRole('button', { name: text.void }));
+      return screen.findByRole('dialog', { name: text.voidTitle('INV/2026/03/0001') });
+    }
+
+    it('mem-void dengan tanggal dan alasan lalu menampilkan Jurnal Pembalik yang menaut ke Buku Besar', async () => {
+      const voids: unknown[] = [];
+      server.use(
+        signedInAs(voider),
+        servePosted,
+        http.post('/api/v1/sales-invoices/{salesInvoiceId}/void', async ({ request, response }) => {
+          voids.push(await request.json());
+          return response(200).json(voided);
+        }),
+      );
+      const user = userEvent.setup();
+      const dialog = await openVoidDialog(user);
+
+      const date = within(dialog).getByLabelText(messages.voidForm.dateLabel);
+      await user.clear(date);
+      await user.type(date, '2026-04-02');
+      await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah harga');
+      await user.click(within(dialog).getByRole('button', { name: text.confirmVoid }));
+
+      expect(
+        await screen.findByText(text.status.VOIDED, { selector: '.ant-tag' }),
+      ).toBeInTheDocument();
+      expect(voids).toEqual([{ version: 5, void_date: '2026-04-02', reason: 'Salah harga' }]);
+      expect(
+        screen.getByText('Salah harga', { selector: '.ant-descriptions-item-content' }),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/oleh akuntan@jsm\.co\.id/)).toBeInTheDocument();
+      const reversal = screen.getByRole('region', { name: text.reversalTitle });
+      const ledger = new URL(
+        within(reversal)
+          .getByRole('link', { name: text.refLabel('1201', 'Piutang Usaha') })
+          .getAttribute('href') ?? '',
+        'http://localhost',
+      );
+      expect(ledger.searchParams.get('account_id')).toBe(receivables.id);
+      expect(ledger.searchParams.get('date_from')).toBe('2026-04-02');
+      expect(screen.getByRole('region', { name: text.journalEntryTitle })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: text.void })).not.toBeInTheDocument();
+    });
+
+    it('menempatkan penolakan tanggal void dari server pada field-nya dan membiarkan faktur Diposting', async () => {
+      server.use(
+        signedInAs(voider),
+        servePosted,
+        http.post('/api/v1/sales-invoices/{salesInvoiceId}/void', ({ response }) =>
+          response(422).json({
+            type: 'about:blank',
+            title: 'Unprocessable Entity',
+            status: 422,
+            code: 'FISCAL_PERIOD_CLOSED',
+            errors: [
+              {
+                field: 'void_date',
+                code: 'FISCAL_PERIOD_CLOSED',
+                message: 'tanggal 2026-03-31 tidak berada di Periode Fiskal yang terbuka',
+              },
+            ],
+          }),
+        ),
+      );
+      const user = userEvent.setup();
+      const dialog = await openVoidDialog(user);
+
+      const date = within(dialog).getByLabelText(messages.voidForm.dateLabel);
+      await user.clear(date);
+      await user.type(date, '2026-03-31');
+      await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah harga');
+      await user.click(within(dialog).getByRole('button', { name: text.confirmVoid }));
+
+      expect(
+        await within(dialog).findByText(
+          'tanggal 2026-03-31 tidak berada di Periode Fiskal yang terbuka',
+        ),
+      ).toBeInTheDocument();
+      expect(within(dialog).getByLabelText(messages.voidForm.dateLabel)).toHaveAttribute(
+        'aria-invalid',
+        'true',
+      );
+      expect(screen.getByText(text.status.POSTED, { selector: '.ant-tag' })).toBeInTheDocument();
+    });
+
+    it('hanya menawarkan Void kepada pemegang sales_invoice.void untuk faktur yang diposting', async () => {
+      server.use(signedInAs(reviewer), servePosted);
+      renderApp(`/sales/invoices/${invoiceId}`);
+      await screen.findByRole('heading', { name: text.detailTitle('INV/2026/03/0001') });
+
+      expect(screen.queryByRole('button', { name: text.void })).not.toBeInTheDocument();
+    });
   });
 });

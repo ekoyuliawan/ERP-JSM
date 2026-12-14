@@ -2,17 +2,18 @@ import { z } from 'zod';
 
 import { messages } from './messages';
 
-const text = messages.manualJournals;
+const text = messages.voidForm;
 
 // The reason becomes the description of the Jurnal Pembalik, so it has a description's limit.
 const maxReasonLength = 500;
 
+/** A void of a posted document: the date of its Jurnal Pembalik and why. */
 export const voidSchema = z.object({
-  void_date: z.iso.date({ error: text.voidDateRequired }),
+  void_date: z.iso.date({ error: text.dateRequired }),
   reason: z
     .string()
     .trim()
-    .min(1, { error: text.voidReasonRequired })
+    .min(1, { error: text.reasonRequired })
     .max(maxReasonLength, { error: text.tooLong(maxReasonLength) }),
 });
 

@@ -1,4 +1,3 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, getRouteApi, useNavigate } from '@tanstack/react-router';
 import {
   Alert,
@@ -6,9 +5,6 @@ import {
   Card,
   Descriptions,
   Flex,
-  Form,
-  Input,
-  Modal,
   Popconfirm,
   Spin,
   Table,
@@ -16,16 +12,15 @@ import {
   type TableColumnsType,
 } from 'antd';
 import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
 
 import { ButtonLink } from '../components/ButtonLink';
 import { Forbidden } from '../components/Forbidden';
 import { Unavailable } from '../components/Unavailable';
+import { VoidDialog } from '../components/VoidDialog';
 import { TransitionErrors } from '../components/TransitionErrors';
 import { DocumentStatusTag } from '../components/DocumentStatusTag';
 import { JournalEntrySection } from '../components/JournalEntrySection';
 import { RequirePermission } from '../components/RequirePermission';
-import { SaveErrors } from '../components/SaveErrors';
 import { useMe } from '../hooks/useAuth';
 import {
   useDeleteManualJournal,
@@ -37,12 +32,10 @@ import {
 } from '../hooks/useManualJournals';
 import type { Me, ManualJournal, ManualJournalLine } from '../lib/api/client';
 import { NotFoundError, PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
-import { formatDate, today } from '../lib/dates';
-import { type VoidValues, voidFields, voidSchema } from '../lib/manualJournalVoid';
+import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { can } from '../lib/permissions';
-import { placeServerErrors } from '../lib/serverErrors';
 
 const text = messages.manualJournals;
 const route = getRouteApi('/shell/finance/manual-journals/$manualJournalId');
@@ -157,6 +150,7 @@ function JournalDetail({ journal, actions }: JournalDetailProps) {
   const returnToDraft = useReturnManualJournalToDraft();
   const post = usePostManualJournal();
   const [voiding, setVoiding] = useState(false);
+  const voidJournal = useVoidManualJournal();
   const current = { id: journal.id, version: journal.version };
   const minorUnit = journal.currency.minor_unit;
   const title = text.detailTitle(journal.number ?? journal.draft_code);
@@ -368,106 +362,22 @@ function JournalDetail({ journal, actions }: JournalDetailProps) {
       )}
       {voiding && (
         <VoidDialog
-          journal={journal}
+          title={text.voidTitle(journal.number ?? journal.draft_code)}
+          help={text.voidHelp}
+          confirmLabel={text.confirmVoid}
+          conflictMessage={text.conflict}
+          failedMessage={text.voidFailed}
+          onVoid={(values) =>
+            voidJournal.mutateAsync({ id: journal.id, version: journal.version, ...values })
+          }
+          pending={voidJournal.isPending}
+          error={voidJournal.error}
           onClose={() => {
+            voidJournal.reset();
             setVoiding(false);
           }}
         />
       )}
     </Card>
-  );
-}
-
-interface VoidDialogProps {
-  journal: ManualJournal;
-  onClose: () => void;
-}
-
-/** Asks for the void date (today unless changed) and the reason, then voids the journal. */
-function VoidDialog({ journal, onClose }: VoidDialogProps) {
-  const { token } = theme.useToken();
-  const voidJournal = useVoidManualJournal();
-  const { control, handleSubmit, setError } = useForm<VoidValues>({
-    resolver: zodResolver(voidSchema),
-    mode: 'onTouched',
-    defaultValues: { void_date: today(), reason: '' },
-  });
-
-  const onSubmit = handleSubmit(async (values) => {
-    try {
-      await voidJournal.mutateAsync({ id: journal.id, version: journal.version, ...values });
-      onClose();
-    } catch (error) {
-      placeServerErrors(error, voidFields, setError);
-    }
-  });
-
-  const title = text.voidTitle(journal.number ?? journal.draft_code);
-  return (
-    <Modal open title={title} onCancel={onClose} footer={null} destroyOnHidden>
-      <p style={{ color: token.colorTextSecondary }}>{text.voidHelp}</p>
-      <SaveErrors
-        error={voidJournal.error}
-        fields={voidFields}
-        conflictMessage={text.conflict}
-        failedMessage={text.voidFailed}
-      />
-      <Form layout="vertical" aria-label={title} onFinish={() => void onSubmit()} noValidate>
-        <Controller
-          name="void_date"
-          control={control}
-          render={({ field, fieldState }) => {
-            const id = 'void-date';
-            const help = fieldState.error?.message;
-            return (
-              <Form.Item
-                label={text.voidDateLabel}
-                htmlFor={id}
-                validateStatus={help === undefined ? '' : 'error'}
-                help={help === undefined ? undefined : <span id={`${id}-help`}>{help}</span>}
-              >
-                <Input
-                  id={id}
-                  type="date"
-                  {...field}
-                  aria-invalid={help !== undefined}
-                  aria-describedby={help === undefined ? undefined : `${id}-help`}
-                />
-              </Form.Item>
-            );
-          }}
-        />
-        <Controller
-          name="reason"
-          control={control}
-          render={({ field, fieldState }) => {
-            const id = 'void-reason';
-            const help = fieldState.error?.message;
-            return (
-              <Form.Item
-                label={text.voidReasonLabel}
-                htmlFor={id}
-                validateStatus={help === undefined ? '' : 'error'}
-                help={help === undefined ? undefined : <span id={`${id}-help`}>{help}</span>}
-              >
-                <Input.TextArea
-                  id={id}
-                  rows={3}
-                  {...field}
-                  aria-invalid={help !== undefined}
-                  aria-describedby={help === undefined ? undefined : `${id}-help`}
-                />
-              </Form.Item>
-            );
-          }}
-        />
-        <Flex justify="end" gap={token.marginSM}>
-          <Button onClick={onClose}>{text.cancel}</Button>
-          <Button type="primary" danger htmlType="submit" loading={voidJournal.isPending}>
-            {text.confirmVoid}
-          </Button>
-        </Flex>
-      </Form>
-    </Modal>
   );
 }

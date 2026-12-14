@@ -1,4 +1,5 @@
 import { Link, getRouteApi, useNavigate } from '@tanstack/react-router';
+import { useState } from 'react';
 import {
   Alert,
   Button,
@@ -19,6 +20,7 @@ import { DocumentStatusTag } from '../components/DocumentStatusTag';
 import { JournalEntrySection } from '../components/JournalEntrySection';
 import { TransitionErrors } from '../components/TransitionErrors';
 import { Unavailable } from '../components/Unavailable';
+import { VoidDialog } from '../components/VoidDialog';
 import { useMe } from '../hooks/useAuth';
 import {
   useDeleteSalesInvoice,
@@ -26,6 +28,7 @@ import {
   useReturnSalesInvoiceToDraft,
   useSalesInvoice,
   useSubmitSalesInvoice,
+  useVoidSalesInvoice,
 } from '../hooks/useSalesInvoices';
 import type { Me, SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
 import { NotFoundError, PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
@@ -143,6 +146,8 @@ interface InvoiceActions {
   /** Sent back by its submitter, or by the reviewer who would otherwise post it. */
   returnable: boolean;
   postable: boolean;
+  /** Only a POSTED invoice is voided, and only once. */
+  voidable: boolean;
 }
 
 function invoiceActions(invoice: SalesInvoice, me: Me): InvoiceActions {
@@ -154,6 +159,7 @@ function invoiceActions(invoice: SalesInvoice, me: Me): InvoiceActions {
       invoice.status === 'SUBMITTED' &&
       (can(me, 'sales_invoice.submit') || can(me, 'sales_invoice.post')),
     postable: invoice.status === 'SUBMITTED' && can(me, 'sales_invoice.post'),
+    voidable: invoice.status === 'POSTED' && can(me, 'sales_invoice.void'),
   };
 }
 
@@ -169,6 +175,8 @@ function SalesInvoiceDetail({ invoice, actions }: SalesInvoiceDetailProps) {
   const submit = useSubmitSalesInvoice();
   const returnToDraft = useReturnSalesInvoiceToDraft();
   const post = usePostSalesInvoice();
+  const voidInvoice = useVoidSalesInvoice();
+  const [voiding, setVoiding] = useState(false);
   const current = { id: invoice.id, version: invoice.version };
   const minorUnit = invoice.currency.minor_unit;
   const title = text.detailTitle(invoice.number ?? invoice.draft_code);
@@ -217,6 +225,16 @@ function SalesInvoiceDetail({ invoice, actions }: SalesInvoiceDetailProps) {
               }}
             >
               {text.post}
+            </Button>
+          )}
+          {actions.voidable && (
+            <Button
+              danger
+              onClick={() => {
+                setVoiding(true);
+              }}
+            >
+              {text.void}
             </Button>
           )}
           {actions.returnable && (
@@ -350,6 +368,21 @@ function SalesInvoiceDetail({ invoice, actions }: SalesInvoiceDetailProps) {
             {text.byAt(dateTimeFormat.format(new Date(invoice.posted_at)), invoice.posted_by.email)}
           </Descriptions.Item>
         )}
+        {invoice.voided_at !== undefined && invoice.voided_by !== undefined && (
+          <Descriptions.Item label={text.voidedLabel}>
+            {text.byAt(dateTimeFormat.format(new Date(invoice.voided_at)), invoice.voided_by.email)}
+          </Descriptions.Item>
+        )}
+        {invoice.void_date !== undefined && (
+          <Descriptions.Item label={text.voidDateLabel}>
+            {formatDate(invoice.void_date)}
+          </Descriptions.Item>
+        )}
+        {invoice.void_reason !== undefined && (
+          <Descriptions.Item label={text.voidReasonShownLabel}>
+            {invoice.void_reason}
+          </Descriptions.Item>
+        )}
       </Descriptions>
       <Table<SalesInvoiceLine>
         rowKey="line_no"
@@ -374,6 +407,31 @@ function SalesInvoiceDetail({ invoice, actions }: SalesInvoiceDetailProps) {
           help={text.journalEntryHelp}
           entry={invoice.journal_entry}
           minorUnit={minorUnit}
+        />
+      )}
+      {invoice.reversal_journal_entry !== undefined && (
+        <JournalEntrySection
+          id="sales-invoice-reversal-title"
+          title={text.reversalTitle}
+          help={text.reversalHelp(formatDate(invoice.reversal_journal_entry.entry_date))}
+          entry={invoice.reversal_journal_entry}
+          minorUnit={minorUnit}
+        />
+      )}
+      {voiding && (
+        <VoidDialog
+          title={text.voidTitle(invoice.number ?? invoice.draft_code)}
+          help={text.voidHelp}
+          confirmLabel={text.confirmVoid}
+          conflictMessage={text.conflict}
+          failedMessage={text.voidFailed}
+          onVoid={(values) => voidInvoice.mutateAsync({ ...current, ...values })}
+          pending={voidInvoice.isPending}
+          error={voidInvoice.error}
+          onClose={() => {
+            voidInvoice.reset();
+            setVoiding(false);
+          }}
         />
       )}
     </Card>

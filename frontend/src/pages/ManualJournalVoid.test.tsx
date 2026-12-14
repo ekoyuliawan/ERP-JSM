@@ -137,12 +137,12 @@ describe('Void Jurnal Umum', () => {
     renderApp(`/finance/manual-journals/${journalId}`);
 
     const dialog = await openVoid(user);
-    const date = within(dialog).getByLabelText(text.voidDateLabel);
+    const date = within(dialog).getByLabelText(messages.voidForm.dateLabel);
     // The date starts at today, in the User's own calendar.
     expect(date).toHaveDisplayValue(/^\d{4}-\d{2}-\d{2}$/);
     await user.clear(date);
     await user.type(date, '2026-12-15');
-    await user.type(within(dialog).getByLabelText(text.voidReasonLabel), 'Salah Akun');
+    await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah Akun');
     await user.click(within(dialog).getByRole('button', { name: text.confirmVoid }));
 
     expect(await screen.findByText(text.status.VOIDED, statusTag)).toBeInTheDocument();
@@ -180,10 +180,10 @@ describe('Void Jurnal Umum', () => {
     renderApp(`/finance/manual-journals/${journalId}`);
 
     const dialog = await openVoid(user);
-    await user.type(within(dialog).getByLabelText(text.voidReasonLabel), '   ');
+    await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), '   ');
     await user.click(within(dialog).getByRole('button', { name: text.confirmVoid }));
 
-    expect(await within(dialog).findByText(text.voidReasonRequired)).toBeInTheDocument();
+    expect(await within(dialog).findByText(messages.voidForm.reasonRequired)).toBeInTheDocument();
     expect(voids).toHaveLength(0);
   });
 
@@ -211,11 +211,13 @@ describe('Void Jurnal Umum', () => {
     renderApp(`/finance/manual-journals/${journalId}`);
 
     const dialog = await openVoid(user);
-    await user.type(within(dialog).getByLabelText(text.voidReasonLabel), 'Salah Akun');
+    await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah Akun');
     await user.click(within(dialog).getByRole('button', { name: text.confirmVoid }));
 
     await waitFor(() => {
-      expect(within(dialog).getByLabelText(text.voidDateLabel)).toHaveAccessibleDescription(
+      expect(
+        within(dialog).getByLabelText(messages.voidForm.dateLabel),
+      ).toHaveAccessibleDescription(
         'tanggal 2026-12-15 tidak berada di Periode Fiskal yang terbuka',
       );
     });
@@ -239,7 +241,7 @@ describe('Void Jurnal Umum', () => {
     renderApp(`/finance/manual-journals/${journalId}`);
 
     const dialog = await openVoid(user);
-    await user.type(within(dialog).getByLabelText(text.voidReasonLabel), 'Salah Akun');
+    await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah Akun');
     await user.click(within(dialog).getByRole('button', { name: text.confirmVoid }));
 
     expect(await within(dialog).findByText(text.conflict)).toBeInTheDocument();
