@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import type { SalesInvoice } from '../lib/api/client';
+import type { Me, SalesInvoice } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { renderApp } from '../test/renderApp';
@@ -71,6 +71,28 @@ const draft: SalesInvoice = {
   created_by: { id: admin.id, email: admin.email },
   updated_at: '2026-03-10T03:00:00Z',
   updated_by: { id: admin.id, email: admin.email },
+};
+
+const submitted: SalesInvoice = {
+  ...draft,
+  status: 'SUBMITTED',
+  version: 4,
+  billed_customer: {
+    name: 'PT Sinar Jaya',
+    npwp: '0012345678901000',
+    nitku: '0012345678901000000000',
+    billing_address: 'Jl. Gatot Subroto 1, Jakarta',
+  },
+  submitted_at: '2026-03-11T02:00:00Z',
+  submitted_by: { id: admin.id, email: admin.email },
+};
+
+/** A reviewer who may post Sales Invoices but not submit them. */
+const reviewer: Me = {
+  ...salesInvoiceReader,
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e34',
+  email: 'pemeriksa@jsm.co.id',
+  permissions: ['sales_invoice.read', 'sales_invoice.post'],
 };
 
 const serveDraft = http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
@@ -162,6 +184,113 @@ describe('Detail Faktur Penjualan', () => {
 
     expect(screen.queryByRole('link', { name: text.edit })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: text.delete })).not.toBeInTheDocument();
+  });
+
+  it('mengajukan Draf dengan versi yang dibuka lalu menampilkan Pelanggan yang dibekukan', async () => {
+    const sent: { id: string; body: unknown }[] = [];
+    server.use(
+      http.post(
+        '/api/v1/sales-invoices/{salesInvoiceId}/submit',
+        async ({ request, params, response }) => {
+          sent.push({ id: params.salesInvoiceId, body: await request.json() });
+          return response(200).json(submitted);
+        },
+      ),
+    );
+    const user = await openDetailAs();
+
+    await user.click(screen.getByRole('button', { name: text.submit }));
+
+    expect(
+      await screen.findByText(text.status.SUBMITTED, { selector: '.ant-tag' }),
+    ).toBeInTheDocument();
+    expect(sent).toEqual([{ id: invoiceId, body: { version: 3 } }]);
+    expect(screen.getByText('PT Sinar Jaya')).toBeInTheDocument();
+    expect(screen.getByText('Jl. Gatot Subroto 1, Jakarta')).toBeInTheDocument();
+    expect(screen.getByText('0012345678901000')).toBeInTheDocument();
+    expect(screen.getByText('0012345678901000000000')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: text.edit })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.submit })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: text.returnToDraft })).toBeInTheDocument();
+  });
+
+  it('menampilkan sekaligus semua alasan Faktur Penjualan belum dapat diajukan', async () => {
+    server.use(
+      http.post('/api/v1/sales-invoices/{salesInvoiceId}/submit', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'ACCOUNT_MAPPING_MISSING',
+          errors: [
+            { field: 'customer_id', message: 'Pelanggan nonaktif' },
+            { field: 'lines.0.item_id', message: 'Barang/Jasa JASA nonaktif' },
+            {
+              field: 'account_mappings.PPN_OUT',
+              code: 'ACCOUNT_MAPPING_MISSING',
+              message: 'Akun PPN Keluaran belum dipetakan di Pemetaan Akun',
+            },
+            {
+              field: 'invoice_date',
+              code: 'FISCAL_PERIOD_CLOSED',
+              message: 'tanggal 2026-03-10 tidak berada di Periode Fiskal yang terbuka',
+            },
+          ],
+        }),
+      ),
+    );
+    const user = await openDetailAs();
+
+    await user.click(screen.getByRole('button', { name: text.submit }));
+
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText(text.submitRejected)).toBeInTheDocument();
+    expect(
+      within(alert)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'Pelanggan nonaktif',
+      'Baris 1: Barang/Jasa JASA nonaktif',
+      'Akun PPN Keluaran belum dipetakan di Pemetaan Akun',
+      'tanggal 2026-03-10 tidak berada di Periode Fiskal yang terbuka',
+    ]);
+    expect(screen.getByText(text.status.DRAFT, { selector: '.ant-tag' })).toBeInTheDocument();
+  });
+
+  it('mengembalikan Faktur Diajukan ke Draf oleh pemeriksa yang hanya boleh memposting', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      signedInAs(reviewer),
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(200).json(submitted),
+      ),
+      http.post(
+        '/api/v1/sales-invoices/{salesInvoiceId}/return-to-draft',
+        async ({ request, response }) => {
+          sent.push(await request.json());
+          return response(200).json({ ...draft, version: 5 });
+        },
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/invoices/${invoiceId}`);
+    await screen.findByRole('heading', { name: text.detailTitle('DRAFT-0001') });
+    expect(screen.queryByRole('button', { name: text.submit })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: text.returnToDraft }));
+
+    expect(
+      await screen.findByText(text.status.DRAFT, { selector: '.ant-tag' }),
+    ).toBeInTheDocument();
+    expect(sent).toEqual([{ version: 4 }]);
+    expect(screen.queryByText('PT Sinar Jaya')).not.toBeInTheDocument();
+  });
+
+  it('tidak menawarkan Ajukan kepada User tanpa sales_invoice.submit', async () => {
+    await openDetailAs(salesInvoiceReader);
+
+    expect(screen.queryByRole('button', { name: text.submit })).not.toBeInTheDocument();
   });
 
   it('memberi tahu bila Faktur Penjualan tidak ditemukan dan menautkan kembali ke daftar', async () => {

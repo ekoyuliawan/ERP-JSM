@@ -174,13 +174,9 @@ func (s *service) CloseFiscalPeriod(ctx context.Context, by uuid.UUID, id uuid.U
 			return 0, err
 		}
 		// Every period is locked, and a submit holds its period FOR SHARE while it checks the
-		// date, so no journal can be submitted into this period between the count and the close.
-		pending, err := q.CountPendingManualJournalsInFiscalPeriod(ctx, id)
-		if err != nil {
-			return 0, fmt.Errorf("count journals awaiting posting: %w", err)
-		}
-		if pending > 0 {
-			return 0, &FiscalPeriodHasPendingDocumentsError{ManualJournals: pending}
+		// date, so no document can be submitted into this period between the count and the close.
+		if err := s.refusePendingDocuments(ctx, tx, q, id); err != nil {
+			return 0, err
 		}
 		// While the period is still open, so the Closing Entry dated in it may post.
 		if err := s.closeYearOf(ctx, tx, by, id); err != nil {
@@ -331,4 +327,27 @@ func (s *service) toFiscalPeriods(ctx context.Context, rows []store.FinFiscalPer
 		})
 	}
 	return out, nil
+}
+
+// refusePendingDocuments is a *FiscalPeriodHasPendingDocumentsError naming every kind of
+// document still SUBMITTED on a date in the Fiscal Period id, as each counter counts it in tx.
+func (s *service) refusePendingDocuments(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.UUID) error {
+	period, err := q.GetFiscalPeriod(ctx, id)
+	if err != nil {
+		return fmt.Errorf("read fiscal period: %w", err)
+	}
+	var pending []PendingDocuments
+	for _, counter := range s.pending {
+		documents, err := counter.CountPending(ctx, tx, period.StartDate, period.EndDate)
+		if err != nil {
+			return fmt.Errorf("count documents awaiting posting: %w", err)
+		}
+		if documents.Count > 0 {
+			pending = append(pending, documents)
+		}
+	}
+	if len(pending) > 0 {
+		return &FiscalPeriodHasPendingDocumentsError{Documents: pending}
+	}
+	return nil
 }

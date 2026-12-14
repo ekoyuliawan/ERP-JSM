@@ -171,6 +171,41 @@ func (q *Queries) LockAccountMapping(ctx context.Context, code string) (LockAcco
 	return i, err
 }
 
+const lockMappedAccounts = `-- name: LockMappedAccounts :many
+SELECT code, account_id
+FROM fin_account_mappings
+WHERE code = ANY($1::text[])
+ORDER BY code
+FOR SHARE
+`
+
+type LockMappedAccountsRow struct {
+	Code      string
+	AccountID uuid.UUID
+}
+
+// The Accounts codes are mapped to, held FOR SHARE so none is remapped while a document
+// checked against it is submitted or posted.
+func (q *Queries) LockMappedAccounts(ctx context.Context, codes []string) ([]LockMappedAccountsRow, error) {
+	rows, err := q.db.Query(ctx, lockMappedAccounts, codes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockMappedAccountsRow
+	for rows.Next() {
+		var i LockMappedAccountsRow
+		if err := rows.Scan(&i.Code, &i.AccountID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const mappedAccount = `-- name: MappedAccount :one
 SELECT a.id, a.code, a.name
 FROM fin_account_mappings m

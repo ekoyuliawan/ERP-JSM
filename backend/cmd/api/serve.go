@@ -28,7 +28,9 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 		return fmt.Errorf("load embedded SPA: %w", err)
 	}
 	coreService := core.New(pool, time.Now)
-	financeService := finance.New(pool, coreService, time.Now)
+	// finance asks sales how many Sales Invoices await posting before a period closes, without
+	// importing sales (ADR 0012).
+	financeService := finance.New(pool, coreService, time.Now, sales.NewPendingInvoiceCounter(pool))
 	handler, err := httpserver.NewRouter(httpserver.Deps{
 		API: httpapi.Config{
 			Database:      db.NewHealthChecker(pool),

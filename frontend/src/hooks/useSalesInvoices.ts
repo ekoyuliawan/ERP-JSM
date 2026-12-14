@@ -156,6 +156,40 @@ export function useUpdateSalesInvoice() {
   return useSalesInvoiceSave(updateSalesInvoice);
 }
 
+async function submitSalesInvoice({ id, version }: SalesInvoiceVersion): Promise<SalesInvoice> {
+  const { data, error, response } = await api.POST(
+    '/api/v1/sales-invoices/{salesInvoiceId}/submit',
+    { params: { path: { salesInvoiceId: id } }, body: { version } },
+  );
+  if (data !== undefined) {
+    return data;
+  }
+  throw failureOf(response, error, 'ajukan Faktur Penjualan');
+}
+
+async function returnSalesInvoiceToDraft({
+  id,
+  version,
+}: SalesInvoiceVersion): Promise<SalesInvoice> {
+  const { data, error, response } = await api.POST(
+    '/api/v1/sales-invoices/{salesInvoiceId}/return-to-draft',
+    { params: { path: { salesInvoiceId: id } }, body: { version } },
+  );
+  if (data !== undefined) {
+    return data;
+  }
+  throw failureOf(response, error, 'kembalikan Faktur Penjualan ke Draf');
+}
+
+// A status change answers with the invoice as it now is, like a save.
+export function useSubmitSalesInvoice() {
+  return useSalesInvoiceSave(submitSalesInvoice);
+}
+
+export function useReturnSalesInvoiceToDraft() {
+  return useSalesInvoiceSave(returnSalesInvoiceToDraft);
+}
+
 // After a delete the invoice is gone: its detail is dropped rather than reloaded (which would
 // only answer 404 while the page navigates away), and the lists reload. A failed delete
 // reloads everything, so a version conflict shows the newer data.

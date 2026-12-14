@@ -388,9 +388,11 @@ export const messages = {
       'Hanya Periode Fiskal Terbuka yang paling awal yang dapat ditutup. Daftar sudah dimuat ulang.',
     reopenOutOfOrder:
       'Hanya Periode Fiskal yang terakhir ditutup yang dapat dibuka kembali. Daftar sudah dimuat ulang.',
-    closePending: (period: string) =>
-      `Periode Fiskal ${period} belum dapat ditutup: masih ada Jurnal Umum berstatus Diajukan bertanggal di dalamnya. Posting atau kembalikan ke Draf dulu, lalu tutup lagi.`,
+    closePending: (period: string, pending: string) =>
+      `Periode Fiskal ${period} belum dapat ditutup: masih ada ${pending} berstatus Diajukan bertanggal di dalamnya. Posting atau kembalikan ke Draf dulu, lalu tutup lagi.`,
     pendingJournalsLink: 'Lihat Jurnal Umum Diajukan',
+    pendingInvoicesLink: 'Lihat Faktur Penjualan Diajukan',
+    pendingDocumentTypes: { MANUAL_JOURNAL: 'Jurnal Umum', SALES_INVOICE: 'Faktur Penjualan' },
     closeRetainedEarningsUnmapped:
       'Periode terakhir Tahun Fiskal belum dapat ditutup karena Akun Laba Ditahan belum dipetakan: Jurnal Penutup memindahkan laba tahun ini ke Akun itu.',
     closingEntries: (numbers: string[]) => `Jurnal Penutup: ${numbers.join(', ')}`,
@@ -589,6 +591,18 @@ export const messages = {
     deleteFailed: 'Faktur Penjualan gagal dihapus. Coba lagi beberapa saat lagi.',
     notFound: 'Faktur Penjualan tidak ditemukan; mungkin sudah dihapus.',
     notDraft: 'Hanya Faktur Penjualan berstatus Draf yang dapat diubah.',
+    submit: 'Ajukan',
+    returnToDraft: 'Kembalikan ke Draf',
+    submittedLabel: 'Diajukan',
+    billedCustomerLabel: 'Ditagihkan kepada',
+    billedNpwpLabel: 'NPWP',
+    billedNitkuLabel: 'NITKU',
+    billedAddressLabel: 'Alamat penagihan',
+    submitRejected: 'Faktur Penjualan belum dapat diajukan',
+    returnRejected: 'Faktur Penjualan belum dapat dikembalikan ke Draf',
+    submitFailed: 'Faktur Penjualan gagal diajukan. Coba lagi beberapa saat lagi.',
+    returnFailed: 'Faktur Penjualan gagal dikembalikan ke Draf. Coba lagi beberapa saat lagi.',
+    lineError: (line: number, message: string) => `Baris ${String(line)}: ${message}`,
     optionsFailed:
       'Pilihan Pelanggan, Barang & Jasa, Kode Pajak, dan Pusat Biaya gagal dimuat. Coba lagi beberapa saat lagi.',
   },

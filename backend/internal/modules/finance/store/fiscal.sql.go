@@ -69,16 +69,20 @@ func (q *Queries) CountFiscalYears(ctx context.Context) (int64, error) {
 	return count, err
 }
 
-const countPendingManualJournalsInFiscalPeriod = `-- name: CountPendingManualJournalsInFiscalPeriod :one
+const countPendingManualJournals = `-- name: CountPendingManualJournals :one
 SELECT count(*)
-FROM fin_manual_journals j
-JOIN fin_fiscal_periods p ON j.journal_date BETWEEN p.start_date AND p.end_date
-WHERE p.id = $1 AND j.status = 'SUBMITTED'
+FROM fin_manual_journals
+WHERE status = 'SUBMITTED' AND journal_date BETWEEN $1 AND $2
 `
 
+type CountPendingManualJournalsParams struct {
+	FromDate time.Time
+	ToDate   time.Time
+}
+
 // A SUBMITTED journal waits to be posted on its date, which a CLOSED period would refuse.
-func (q *Queries) CountPendingManualJournalsInFiscalPeriod(ctx context.Context, fiscalPeriodID uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, countPendingManualJournalsInFiscalPeriod, fiscalPeriodID)
+func (q *Queries) CountPendingManualJournals(ctx context.Context, arg CountPendingManualJournalsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countPendingManualJournals, arg.FromDate, arg.ToDate)
 	var count int64
 	err := row.Scan(&count)
 	return count, err

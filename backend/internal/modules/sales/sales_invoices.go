@@ -77,15 +77,20 @@ type SalesInvoice struct {
 	Lines             []SalesInvoiceLine
 	// Subtotal is Σ Amount, TotalDPP Σ DPPAmount, TotalPPN Σ PPNAmount, and Total
 	// Subtotal + TotalPPN.
-	Subtotal  decimal.Decimal
-	TotalDPP  decimal.Decimal
-	TotalPPN  decimal.Decimal
-	Total     decimal.Decimal
-	Version   int32
-	CreatedAt time.Time
-	CreatedBy core.UserRef
-	UpdatedAt time.Time
-	UpdatedBy core.UserRef
+	Subtotal decimal.Decimal
+	TotalDPP decimal.Decimal
+	TotalPPN decimal.Decimal
+	Total    decimal.Decimal
+	// BilledCustomer is nil while the invoice is a DRAFT.
+	BilledCustomer *BilledCustomer
+	Version        int32
+	CreatedAt      time.Time
+	CreatedBy      core.UserRef
+	UpdatedAt      time.Time
+	UpdatedBy      core.UserRef
+	// SubmittedAt and SubmittedBy are nil while the invoice is a DRAFT.
+	SubmittedAt *time.Time
+	SubmittedBy *core.UserRef
 }
 
 type SalesInvoiceLine struct {
@@ -134,7 +139,7 @@ func (s *service) CreateSalesInvoice(ctx context.Context, by uuid.UUID, draft Sa
 			Now:          s.now(),
 			By:           by,
 		}
-		params.Subtotal, params.TotalDpp, params.TotalPpn, params.Total = totalsOf(lines).columns()
+		params.Subtotal, params.TotalDpp, params.TotalPpn, params.Total = totalsOf(lines, pricedParts).columns()
 		id, err = q.InsertSalesInvoice(ctx, params)
 		if err != nil {
 			return fmt.Errorf("insert sales invoice: %w", err)
@@ -150,7 +155,7 @@ func (s *service) CreateSalesInvoice(ctx context.Context, by uuid.UUID, draft Sa
 func (s *service) UpdateSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, draft SalesInvoiceDraft, version int) (SalesInvoice, error) {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		locked, err := lockDraft(ctx, q, id)
+		locked, err := lockInvoice(ctx, q, id)
 		if err != nil {
 			return err
 		}
@@ -178,7 +183,7 @@ func (s *service) UpdateSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.
 			Now:               s.now(),
 			By:                by,
 		}
-		params.Subtotal, params.TotalDpp, params.TotalPpn, params.Total = totalsOf(lines).columns()
+		params.Subtotal, params.TotalDpp, params.TotalPpn, params.Total = totalsOf(lines, pricedParts).columns()
 		rows, err := q.UpdateSalesInvoice(ctx, params)
 		if err != nil {
 			return fmt.Errorf("update sales invoice: %w", err)
@@ -197,8 +202,8 @@ func (s *service) UpdateSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.
 	return s.SalesInvoice(ctx, id)
 }
 
-// lockDraft locks the invoice id FOR UPDATE; ErrSalesInvoiceNotFound if there is none.
-func lockDraft(ctx context.Context, q *store.Queries, id uuid.UUID) (store.LockSalesInvoiceRow, error) {
+// lockInvoice locks the invoice id FOR UPDATE; ErrSalesInvoiceNotFound if there is none.
+func lockInvoice(ctx context.Context, q *store.Queries, id uuid.UUID) (store.LockSalesInvoiceRow, error) {
 	locked, err := q.LockSalesInvoice(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return locked, ErrSalesInvoiceNotFound
@@ -383,14 +388,24 @@ func (t invoiceTotals) columns() (subtotal, dpp, ppn, total string) {
 	return t.subtotal.String(), t.dpp.String(), t.ppn.String(), t.subtotal.Add(t.ppn).String()
 }
 
-func totalsOf(lines []store.InsertSalesInvoiceLineParams) invoiceTotals {
+// totalsOf sums the amount, DPP and PPN of lines, each read by parts as stored.
+func totalsOf[Line any](lines []Line, parts func(Line) (amount, dpp, ppn string)) invoiceTotals {
 	var t invoiceTotals
 	for _, l := range lines {
-		t.subtotal = t.subtotal.Add(decimal.RequireFromString(l.Amount))
-		t.dpp = t.dpp.Add(decimal.RequireFromString(l.DppAmount))
-		t.ppn = t.ppn.Add(decimal.RequireFromString(l.PpnAmount))
+		amount, dpp, ppn := parts(l)
+		t.subtotal = t.subtotal.Add(decimal.RequireFromString(amount))
+		t.dpp = t.dpp.Add(decimal.RequireFromString(dpp))
+		t.ppn = t.ppn.Add(decimal.RequireFromString(ppn))
 	}
 	return t
+}
+
+func pricedParts(l store.InsertSalesInvoiceLineParams) (amount, dpp, ppn string) {
+	return l.Amount, l.DppAmount, l.PpnAmount
+}
+
+func storedParts(l store.ListSalesInvoiceLinesRow) (amount, dpp, ppn string) {
+	return l.Amount, l.DppAmount, l.PpnAmount
 }
 
 func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice, error) {
@@ -413,7 +428,11 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 	if err != nil {
 		return SalesInvoice{}, err
 	}
-	users, err := s.core.UserRefs(ctx, []uuid.UUID{row.CreatedByUserID, row.UpdatedByUserID})
+	userIDs := []uuid.UUID{row.CreatedByUserID, row.UpdatedByUserID}
+	if row.SubmittedByUserID != nil {
+		userIDs = append(userIDs, *row.SubmittedByUserID)
+	}
+	users, err := s.core.UserRefs(ctx, userIDs)
 	if err != nil {
 		return SalesInvoice{}, fmt.Errorf("resolve sales invoice users: %w", err)
 	}
@@ -439,6 +458,9 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		CreatedBy:         users[row.CreatedByUserID],
 		UpdatedAt:         row.UpdatedAt,
 		UpdatedBy:         users[row.UpdatedByUserID],
+		BilledCustomer:    billedCustomerOf(row),
+		SubmittedAt:       row.SubmittedAt,
+		SubmittedBy:       userRefOf(users, row.SubmittedByUserID),
 	}, nil
 }
 
@@ -512,7 +534,7 @@ func (s *service) DeleteSalesInvoice(ctx context.Context, id uuid.UUID, version 
 	}
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		locked, err := lockDraft(ctx, q, id)
+		locked, err := lockInvoice(ctx, q, id)
 		if err != nil {
 			return err
 		}
@@ -747,4 +769,21 @@ func (s *service) AllCustomers(ctx context.Context) ([]CustomerRef, error) {
 		refs = append(refs, CustomerRef(row))
 	}
 	return refs, nil
+}
+
+// billedCustomerOf is the Customer frozen on the invoice, or nil for a DRAFT.
+func billedCustomerOf(row store.GetSalesInvoiceRow) *BilledCustomer {
+	if row.BilledName == nil {
+		return nil
+	}
+	return &BilledCustomer{Name: *row.BilledName, NPWP: row.BilledNpwp, NITKU: row.BilledNitku, BillingAddress: textOf(row.BilledAddress)}
+}
+
+// userRefOf is the User id names among users, or nil when id is.
+func userRefOf(users map[uuid.UUID]core.UserRef, id *uuid.UUID) *core.UserRef {
+	if id == nil {
+		return nil
+	}
+	user := users[*id]
+	return &user
 }

@@ -48,17 +48,23 @@ func writeValidationProblem(w http.ResponseWriter, invalid *core.ValidationError
 	writeProblemBody(w, problem)
 }
 
-// writePostingProblem answers a journal the Posting Engine rejected: the code of its first
-// violation, and every violation with its own code next to the field it names.
+// writePostingProblem answers a document the Posting Engine rejected: every violation next to
+// the field it names, with its own code when it breaks a coded rule, and the code of the first
+// such violation as the response code (VALIDATION_FAILED when none has one).
 func writePostingProblem(w http.ResponseWriter, rejected *finance.PostingRejectedError) {
 	fields := make([]gen.FieldError, 0, len(rejected.Violations))
-	for _, v := range rejected.Violations {
-		code := gen.ErrorCode(v.Code)
-		fields = append(fields, gen.FieldError{Field: v.Field, Message: v.Message, Code: &code})
-	}
 	code := gen.ErrorCodeValidationFailed
-	if len(fields) > 0 {
-		code = *fields[0].Code
+	coded := false
+	for _, v := range rejected.Violations {
+		field := gen.FieldError{Field: v.Field, Message: v.Message}
+		if v.Code != "" {
+			violated := gen.ErrorCode(v.Code)
+			field.Code = &violated
+			if !coded {
+				code, coded = violated, true
+			}
+		}
+		fields = append(fields, field)
 	}
 	problem := newProblem(http.StatusUnprocessableEntity, code)
 	problem.Errors = &fields
@@ -132,7 +138,7 @@ func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.As(err, &missing):
 		WriteProblem(w, http.StatusConflict, gen.ErrorCodeAccountMappingMissing, missing.Error())
 	case errors.As(err, &pending):
-		WriteProblem(w, http.StatusConflict, gen.ErrorCodeFiscalPeriodHasPendingDocuments, pending.Error())
+		writePendingDocumentsProblem(w, pending)
 	case errors.As(err, &invalid):
 		writeValidationProblem(w, invalid)
 	case errors.As(err, &rejected):
@@ -145,4 +151,18 @@ func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
 
 func ParamErrorHandler(w http.ResponseWriter, _ *http.Request, err error) {
 	WriteProblem(w, http.StatusBadRequest, gen.ErrorCodeInvalidRequest, err.Error())
+}
+
+// writePendingDocumentsProblem refuses a period close, counting the documents per kind that
+// still await posting in it.
+func writePendingDocumentsProblem(w http.ResponseWriter, pending *finance.FiscalPeriodHasPendingDocumentsError) {
+	documents := make([]gen.PendingDocument, 0, len(pending.Documents))
+	for _, d := range pending.Documents {
+		documents = append(documents, gen.PendingDocument{DocumentType: gen.PendingDocumentDocumentType(d.DocumentType), Count: d.Count})
+	}
+	problem := newProblem(http.StatusConflict, gen.ErrorCodeFiscalPeriodHasPendingDocuments)
+	detail := pending.Error()
+	problem.Detail = &detail
+	problem.PendingDocuments = &documents
+	writeProblemBody(w, problem)
 }

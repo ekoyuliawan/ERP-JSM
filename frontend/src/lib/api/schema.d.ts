@@ -410,6 +410,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/sales-invoices/{salesInvoiceId}/submit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengajukan Faktur Penjualan DRAFT untuk diperiksa
+     * @description Dalam satu transaksi memeriksa Pelanggan, Barang/Jasa, Kode Pajak, dan Pusat Biaya masih aktif, minimal satu baris, Total > 0, pemetaan `AR_TRADE` (dan `PPN_OUT` bila ada PPN), lalu menjalankan seluruh aturan Posting Engine atas jurnalnya tanpa menulis ke buku besar. Semua pelanggaran dijawab sekaligus dalam satu 422; faktur tetap DRAFT. Bila lolos, identitas Pelanggan dibekukan pada faktur dan Akun Pendapatan disalin ulang dari Barang/Jasa.
+     */
+    post: operations['submitSalesInvoice'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/sales-invoices/{salesInvoiceId}/return-to-draft': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengembalikan Faktur Penjualan SUBMITTED ke DRAFT
+     * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `sales_invoice.submit` atau `sales_invoice.post`. Identitas Pelanggan yang dibekukan dibuang dan diambil ulang saat diajukan lagi.
+     */
+    post: operations['returnSalesInvoiceToDraft'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/fiscal-years': {
     parameters: {
       query?: never;
@@ -824,7 +864,9 @@ export interface components {
       | 'item.read'
       | 'item.update'
       | 'sales_invoice.create'
-      | 'sales_invoice.read';
+      | 'sales_invoice.read'
+      | 'sales_invoice.submit'
+      | 'sales_invoice.post';
     /**
      * @description Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
      * @enum {string}
@@ -1357,6 +1399,7 @@ export interface components {
       total_ppn: components['schemas']['Decimal4'];
       /** @description Subtotal + Total PPN */
       total: components['schemas']['Decimal4'];
+      billed_customer?: components['schemas']['BilledCustomer'];
       version: number;
       /** Format: date-time */
       created_at: string;
@@ -1364,6 +1407,30 @@ export interface components {
       /** Format: date-time */
       updated_at: string;
       updated_by: components['schemas']['UserRef'];
+      /**
+       * Format: date-time
+       * @description Kapan diajukan; tidak ada selama DRAFT
+       */
+      submitted_at?: string;
+      submitted_by?: components['schemas']['UserRef'];
+    };
+    /** @description Identitas Pelanggan yang dibekukan pada Faktur Penjualan saat diajukan; tidak ada selama DRAFT. Perubahan Pelanggan sesudahnya tidak mengubah faktur. */
+    BilledCustomer: {
+      name: string;
+      npwp?: string;
+      nitku?: string;
+      billing_address: string;
+    };
+    SalesInvoiceTransitionRequest: {
+      /** @description `version` dari Faktur Penjualan yang sedang diajukan atau dikembalikan */
+      version: number;
+    };
+    /** @description Jumlah dokumen satu jenis yang masih SUBMITTED di periode yang akan ditutup. */
+    PendingDocument: {
+      /** @enum {string} */
+      document_type: 'MANUAL_JOURNAL' | 'SALES_INVOICE';
+      /** Format: int64 */
+      count: number;
     };
     /**
      * @description OPEN menerima posting; CLOSED menolak segala posting dan void.
@@ -1882,7 +1949,7 @@ export interface components {
       /** @description Nama field yang tidak valid, misal `npwp`; baris memakai indeksnya, misal `lines.2.account_id`, dan `lines` untuk seluruh baris. */
       field: string;
       message: string;
-      /** @description Aturan Posting Engine yang dilanggar field ini; tidak ada untuk `VALIDATION_FAILED`. */
+      /** @description Aturan Posting Engine yang dilanggar field ini, atau `ACCOUNT_MAPPING_MISSING` untuk pemetaan `account_mappings.<kode>` yang belum ada; tidak ada untuk pelanggaran biasa. */
       code?: components['schemas']['ErrorCode'];
     };
     /** @description Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil. */
@@ -1896,6 +1963,8 @@ export interface components {
       code: components['schemas']['ErrorCode'];
       /** @description Rincian per field untuk `VALIDATION_FAILED` dan untuk penolakan Posting Engine; yang terakhir menyebut kodenya per field, dan `code` respons adalah kode rincian pertama. */
       errors?: components['schemas']['FieldError'][];
+      /** @description Untuk `FISCAL_PERIOD_HAS_PENDING_DOCUMENTS`: jumlah dokumen SUBMITTED per jenis yang menahan penutupan periode. */
+      pending_documents?: components['schemas']['PendingDocument'][];
     };
   };
   responses: {
@@ -1937,7 +2006,7 @@ export interface components {
         'application/problem+json': components['schemas']['Problem'];
       };
     };
-    /** @description `VERSION_CONFLICT`: `version` sudah basi. `FISCAL_PERIOD_OUT_OF_ORDER`: urutan tutup/buka dilanggar (periode sebelumnya masih OPEN, atau bukan periode CLOSED terakhir). `FISCAL_PERIOD_HAS_PENDING_DOCUMENTS`: periode yang akan ditutup masih memuat dokumen yang menunggu posting; `detail` menyebut jumlahnya. */
+    /** @description `VERSION_CONFLICT`: `version` sudah basi. `FISCAL_PERIOD_OUT_OF_ORDER`: urutan tutup/buka dilanggar (periode sebelumnya masih OPEN, atau bukan periode CLOSED terakhir). `FISCAL_PERIOD_HAS_PENDING_DOCUMENTS`: periode yang akan ditutup masih memuat dokumen yang menunggu posting; `pending_documents` merinci jumlahnya per jenis. */
     FiscalPeriodConflict: {
       headers: {
         [name: string]: unknown;
@@ -1973,7 +2042,7 @@ export interface components {
         'application/problem+json': components['schemas']['Problem'];
       };
     };
-    /** @description Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2 baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, `CURRENCY_NOT_SUPPORTED`, atau `CONTROL_ACCOUNT` (baris Jurnal Umum pada Akun Piutang Usaha). Setiap pelanggaran tercantum di `errors` beserta field dan kodenya. Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`. */
+    /** @description Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2 baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, `CURRENCY_NOT_SUPPORTED`, atau `CONTROL_ACCOUNT` (baris Jurnal Umum pada Akun Piutang Usaha). Setiap pelanggaran tercantum di `errors` beserta field dan kodenya. Ajukan Faktur Penjualan menambahkan `ACCOUNT_MAPPING_MISSING` untuk pemetaan yang belum ada, serta pelanggaran tanpa kode (misal Pelanggan atau Barang/Jasa nonaktif). Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`. */
     PostingRejected: {
       headers: {
         [name: string]: unknown;
@@ -2943,6 +3012,70 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  submitSalesInvoice: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        salesInvoiceId: components['parameters']['SalesInvoiceId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SalesInvoiceTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Faktur Penjualan yang sudah SUBMITTED */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SalesInvoice'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  returnSalesInvoiceToDraft: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        salesInvoiceId: components['parameters']['SalesInvoiceId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SalesInvoiceTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Faktur Penjualan yang kembali DRAFT */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SalesInvoice'];
+        };
       };
       400: components['responses']['InvalidRequest'];
       401: components['responses']['Unauthenticated'];

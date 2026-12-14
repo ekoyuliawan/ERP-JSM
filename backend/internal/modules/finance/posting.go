@@ -35,6 +35,9 @@ const (
 	// PostingControlAccount: a line on the Account mapped to AR_TRADE from a source other than
 	// a receivables document (ADR 0013).
 	PostingControlAccount PostingCode = "CONTROL_ACCOUNT"
+	// PostingAccountMappingMissing: a document posts to an Account Mapping no one has made yet.
+	// The documents posting through a mapping report it themselves, as one more violation.
+	PostingAccountMappingMissing PostingCode = "ACCOUNT_MAPPING_MISSING"
 )
 
 // receivablesSources are the documents allowed to post to the Account mapped to AR_TRADE, so

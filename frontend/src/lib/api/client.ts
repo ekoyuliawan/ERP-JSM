@@ -42,6 +42,7 @@ export type FiscalPeriod = components['schemas']['FiscalPeriod'];
 export type FiscalYearPage = components['schemas']['FiscalYearPage'];
 export type CreateFiscalYearRequest = components['schemas']['CreateFiscalYearRequest'];
 export type ErrorCode = components['schemas']['ErrorCode'];
+export type PendingDocument = components['schemas']['PendingDocument'];
 export type ManualJournal = components['schemas']['ManualJournal'];
 export type ManualJournalSummary = components['schemas']['ManualJournalSummary'];
 export type ManualJournalPage = components['schemas']['ManualJournalPage'];

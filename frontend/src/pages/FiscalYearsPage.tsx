@@ -33,7 +33,7 @@ import {
   useFiscalYears,
   useTransitionFiscalPeriod,
 } from '../hooks/useFiscalYears';
-import type { FiscalPeriod, FiscalYear } from '../lib/api/client';
+import type { FiscalPeriod, FiscalYear, PendingDocument } from '../lib/api/client';
 import {
   AccountMappingMissingError,
   FiscalPeriodHasPendingDocumentsError,
@@ -219,8 +219,8 @@ function TransitionFailure({
   }
   if (error instanceof FiscalPeriodHasPendingDocumentsError) {
     return rejection(
-      text.closePending(periodName(period)),
-      <PendingJournalsLink period={period} />,
+      text.closePending(periodName(period), pendingSummary(error.documents)),
+      <PendingDocumentLinks period={period} documents={error.documents} />,
     );
   }
   if (error instanceof AccountMappingMissingError) {
@@ -232,7 +232,49 @@ function TransitionFailure({
   return <Alert type="error" showIcon style={style} title={text.changeFailed} />;
 }
 
-/** The Jurnal Umum still waiting to be posted in period, which hold its close back. */
+/** Counts the documents holding a close back, e.g. "2 Jurnal Umum dan 1 Faktur Penjualan". */
+function pendingSummary(documents: PendingDocument[]): string {
+  const counts = documents.map(
+    ({ document_type, count }) => `${String(count)} ${text.pendingDocumentTypes[document_type]}`,
+  );
+  const last = counts.pop();
+  return counts.length === 0 ? (last ?? '') : `${counts.join(', ')} dan ${last ?? ''}`;
+}
+
+/** A link to the list of each kind of document still waiting to be posted in period. */
+function PendingDocumentLinks({
+  period,
+  documents,
+}: {
+  period: FiscalPeriod;
+  documents: PendingDocument[];
+}) {
+  const { token } = theme.useToken();
+  const pending = new Set(documents.map(({ document_type }) => document_type));
+  return (
+    <Flex gap={token.marginMD}>
+      {pending.has('MANUAL_JOURNAL') && <PendingJournalsLink period={period} />}
+      {pending.has('SALES_INVOICE') && <PendingInvoicesLink period={period} />}
+    </Flex>
+  );
+}
+
+function PendingInvoicesLink({ period }: { period: FiscalPeriod }) {
+  return (
+    <Link
+      to="/sales/invoices"
+      search={{
+        page: 1,
+        status: 'SUBMITTED',
+        invoice_date_from: period.start_date,
+        invoice_date_to: period.end_date,
+      }}
+    >
+      {text.pendingInvoicesLink}
+    </Link>
+  );
+}
+
 function PendingJournalsLink({ period }: { period: FiscalPeriod }) {
   return (
     <Link

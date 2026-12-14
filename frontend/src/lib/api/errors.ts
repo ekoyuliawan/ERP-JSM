@@ -1,4 +1,4 @@
-import type { ErrorCode, FieldError } from './client';
+import type { ErrorCode, FieldError, PendingDocument } from './client';
 
 /** The server refused the request: the User's Permissions changed after /me was loaded. */
 export class PermissionDeniedError extends Error {
@@ -24,11 +24,17 @@ export class FiscalPeriodOutOfOrderError extends Error {
   }
 }
 
-/** A Fiscal Period to close still holds documents waiting to be posted on a date in it. */
+/**
+ * A Fiscal Period to close still holds documents waiting to be posted on a date in it, counted
+ * per kind of document.
+ */
 export class FiscalPeriodHasPendingDocumentsError extends Error {
-  constructor() {
+  readonly documents: PendingDocument[];
+
+  constructor(documents: PendingDocument[]) {
     super('Periode Fiskal masih memuat dokumen yang menunggu posting');
     this.name = 'FiscalPeriodHasPendingDocumentsError';
+    this.documents = documents;
   }
 }
 
@@ -80,7 +86,8 @@ export class ServerValidationError extends Error {
  */
 export function failureOf(
   response: Response,
-  problem: { code?: ErrorCode; errors?: FieldError[] } | undefined,
+  problem:
+    { code?: ErrorCode; errors?: FieldError[]; pending_documents?: PendingDocument[] } | undefined,
   subject: string,
 ): Error {
   switch (response.status) {
@@ -93,7 +100,7 @@ export function failureOf(
         case 'FISCAL_PERIOD_OUT_OF_ORDER':
           return new FiscalPeriodOutOfOrderError();
         case 'FISCAL_PERIOD_HAS_PENDING_DOCUMENTS':
-          return new FiscalPeriodHasPendingDocumentsError();
+          return new FiscalPeriodHasPendingDocumentsError(problem.pending_documents ?? []);
         case 'ACCOUNT_MAPPED':
           return new AccountMappedError();
         case 'ACCOUNT_MAPPING_MISSING':

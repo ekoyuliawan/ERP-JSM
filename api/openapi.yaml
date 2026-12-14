@@ -886,6 +886,80 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/sales-invoices/{salesInvoiceId}/submit:
+    post:
+      operationId: submitSalesInvoice
+      summary: Mengajukan Faktur Penjualan DRAFT untuk diperiksa
+      description: >
+        Dalam satu transaksi memeriksa Pelanggan, Barang/Jasa, Kode Pajak, dan Pusat Biaya masih
+        aktif, minimal satu baris, Total > 0, pemetaan `AR_TRADE` (dan `PPN_OUT` bila ada PPN), lalu
+        menjalankan seluruh aturan Posting Engine atas jurnalnya tanpa menulis ke buku besar. Semua
+        pelanggaran dijawab sekaligus dalam satu 422; faktur tetap DRAFT. Bila lolos, identitas
+        Pelanggan dibekukan pada faktur dan Akun Pendapatan disalin ulang dari Barang/Jasa.
+      x-required-permission: sales_invoice.submit
+      parameters:
+        - $ref: "#/components/parameters/SalesInvoiceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalesInvoiceTransitionRequest"
+      responses:
+        "200":
+          description: Faktur Penjualan yang sudah SUBMITTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoice"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/sales-invoices/{salesInvoiceId}/return-to-draft:
+    post:
+      operationId: returnSalesInvoiceToDraft
+      summary: Mengembalikan Faktur Penjualan SUBMITTED ke DRAFT
+      description: >
+        Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
+        `sales_invoice.submit` atau `sales_invoice.post`. Identitas Pelanggan yang dibekukan
+        dibuang dan diambil ulang saat diajukan lagi.
+      x-required-permission: [sales_invoice.submit, sales_invoice.post]
+      parameters:
+        - $ref: "#/components/parameters/SalesInvoiceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalesInvoiceTransitionRequest"
+      responses:
+        "200":
+          description: Faktur Penjualan yang kembali DRAFT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoice"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/fiscal-years:
     get:
       operationId: listFiscalYears
@@ -1729,6 +1803,8 @@ components:
         - item.update
         - sales_invoice.create
         - sales_invoice.read
+        - sales_invoice.submit
+        - sales_invoice.post
       x-enum-varnames:
         - PermissionCompanySettingsRead
         - PermissionCompanySettingsUpdate
@@ -1761,6 +1837,8 @@ components:
         - PermissionItemUpdate
         - PermissionSalesInvoiceCreate
         - PermissionSalesInvoiceRead
+        - PermissionSalesInvoiceSubmit
+        - PermissionSalesInvoicePost
     AccountType:
       description: >
         Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
@@ -2760,6 +2838,8 @@ components:
           description: Subtotal + Total PPN
           allOf:
             - $ref: "#/components/schemas/Decimal4"
+        billed_customer:
+          $ref: "#/components/schemas/BilledCustomer"
         version:
           type: integer
         created_at:
@@ -2772,6 +2852,50 @@ components:
           format: date-time
         updated_by:
           $ref: "#/components/schemas/UserRef"
+        submitted_at:
+          description: Kapan diajukan; tidak ada selama DRAFT
+          type: string
+          format: date-time
+        submitted_by:
+          $ref: "#/components/schemas/UserRef"
+    BilledCustomer:
+      description: >
+        Identitas Pelanggan yang dibekukan pada Faktur Penjualan saat diajukan; tidak ada selama
+        DRAFT. Perubahan Pelanggan sesudahnya tidak mengubah faktur.
+      type: object
+      additionalProperties: false
+      required: [name, billing_address]
+      properties:
+        name:
+          type: string
+        npwp:
+          type: string
+        nitku:
+          type: string
+        billing_address:
+          type: string
+    SalesInvoiceTransitionRequest:
+      type: object
+      required: [version]
+      properties:
+        version:
+          description: "`version` dari Faktur Penjualan yang sedang diajukan atau dikembalikan"
+          type: integer
+    PendingDocument:
+      description: Jumlah dokumen satu jenis yang masih SUBMITTED di periode yang akan ditutup.
+      type: object
+      additionalProperties: false
+      required: [document_type, count]
+      properties:
+        document_type:
+          type: string
+          enum: [MANUAL_JOURNAL, SALES_INVOICE]
+          x-enum-varnames:
+            - PendingDocumentTypeManualJournal
+            - PendingDocumentTypeSalesInvoice
+        count:
+          type: integer
+          format: int64
     FiscalPeriodStatus:
       description: OPEN menerima posting; CLOSED menolak segala posting dan void.
       type: string
@@ -3774,7 +3898,9 @@ components:
         message:
           type: string
         code:
-          description: Aturan Posting Engine yang dilanggar field ini; tidak ada untuk `VALIDATION_FAILED`.
+          description: >
+            Aturan Posting Engine yang dilanggar field ini, atau `ACCOUNT_MAPPING_MISSING` untuk
+            pemetaan `account_mappings.<kode>` yang belum ada; tidak ada untuk pelanggaran biasa.
           allOf:
             - $ref: "#/components/schemas/ErrorCode"
     Problem:
@@ -3802,6 +3928,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FieldError"
+        pending_documents:
+          description: >
+            Untuk `FISCAL_PERIOD_HAS_PENDING_DOCUMENTS`: jumlah dokumen SUBMITTED per jenis yang
+            menahan penutupan periode.
+          type: array
+          items:
+            $ref: "#/components/schemas/PendingDocument"
   responses:
     ReportExport:
       description: >
@@ -3844,7 +3977,7 @@ components:
         `VERSION_CONFLICT`: `version` sudah basi. `FISCAL_PERIOD_OUT_OF_ORDER`: urutan
         tutup/buka dilanggar (periode sebelumnya masih OPEN, atau bukan periode CLOSED terakhir).
         `FISCAL_PERIOD_HAS_PENDING_DOCUMENTS`: periode yang akan ditutup masih memuat dokumen
-        yang menunggu posting; `detail` menyebut jumlahnya.
+        yang menunggu posting; `pending_documents` merinci jumlahnya per jenis.
       content:
         application/problem+json:
           schema:
@@ -3875,7 +4008,8 @@ components:
         Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2
         baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`,
         `CURRENCY_NOT_SUPPORTED`, atau `CONTROL_ACCOUNT` (baris Jurnal Umum pada Akun Piutang Usaha). Setiap pelanggaran tercantum di `errors` beserta field dan
-        kodenya. Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau
+        kodenya. Ajukan Faktur Penjualan menambahkan `ACCOUNT_MAPPING_MISSING` untuk pemetaan yang
+        belum ada, serta pelanggaran tanpa kode (misal Pelanggan atau Barang/Jasa nonaktif). Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau
         tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`.
       content:
         application/problem+json:
