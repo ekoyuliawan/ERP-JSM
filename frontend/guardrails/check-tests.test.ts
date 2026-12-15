@@ -166,7 +166,7 @@ it('menghitung it.each bertabel, it.each tagged, dan it.only sebagai tes', () =>
     'frontend/src/pages/InvoicePage.test.tsx',
     [
       "it.each([[f(1), 2]])('prints %s', () => {});",
-      "it.each\`a | b\`('exports $a', () => {});",
+      "it.each`a | b`('exports $a', () => {});",
       "it.only('pays', () => {});",
       '',
     ].join('\n'),
