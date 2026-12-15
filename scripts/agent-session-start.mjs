@@ -1,0 +1,30 @@
+#!/usr/bin/env node
+// SessionStart hook (.claude/settings.json): fetches origin and tells the agent where HEAD
+// stands against origin/main, so a ticket branch starts from the latest main rather than
+// from a stale local main (Slice 3 retro). Its stdout lands in the agent's context.
+import { execFileSync } from 'node:child_process';
+
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8', timeout: 20_000 }).trim();
+
+let fetched = true;
+try {
+  git('fetch', '--quiet', 'origin', 'main');
+} catch {
+  fetched = false;
+}
+
+try {
+  const branch = git('rev-parse', '--abbrev-ref', 'HEAD');
+  const head = git('rev-parse', '--short', 'HEAD');
+  const main = git('rev-parse', '--short', 'origin/main');
+  const [behind, ahead] = git('rev-list', '--left-right', '--count', 'origin/main...HEAD').split(/\s+/).map(Number);
+  const lines = [`Git: ${branch} @ ${head}; origin/main @ ${main}${fetched ? '' : ' (fetch gagal, mungkin basi)'}.`];
+  if (behind > 0 && ahead === 0) {
+    lines.push(`HEAD tertinggal ${behind} commit dari origin/main. Cabang tiket baru: git switch -c <cabang> origin/main`);
+  } else if (behind > 0) {
+    lines.push(`Cabang ini ${ahead} commit di depan dan ${behind} commit di belakang origin/main.`);
+  }
+  console.log(lines.join('\n'));
+} catch (error) {
+  console.log(`Git: posisi terhadap origin/main tidak terbaca (${error instanceof Error ? error.message.split('\n')[0] : error}).`);
+}

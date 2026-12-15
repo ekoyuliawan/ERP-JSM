@@ -1,26 +1,28 @@
 # Engineering Workflow
 
-Every change in this repo travels the skills' **main flow**. The skills hold the method; this file holds the route and what this repo adds to it. `/ask-matt` maps every flow when a situation fits none below.
+Every change travels the skills' **main flow** (`/ask-matt` maps it). The skills hold the method; this file holds the route and the few things this repo adds around them.
 
 ## Route by situation
 
-- **New feature or Slice**: `/grill-with-docs` → `/to-spec` (a GitHub issue) → `/to-tickets` (sub-issues with blocking edges), in one unbroken session. A feature that fits one session goes straight to the ticket steps below; otherwise each ticket runs in a fresh session (`/clear` between tickets), working from the ticket and its spec.
-- **A ticket** ("PR #N sudah dimerge, lanjutkan" means the next unblocked ticket): run the `/implement` steps.
-- **A bug or flaky test**: `/diagnosing-bugs` until one command goes **red** on it, then fix it inside the ticket steps.
-- **After every build**, and above all one that went sideways: `/retro` in the same session, before `/clear`.
+- **New feature or Slice**: `/grill-with-docs` → `/to-spec` (a GitHub issue) → `/to-tickets` (sub-issues with blocking edges), in one unbroken session.
+- **A ticket**: the user runs `/implement #N` in a fresh session, one ticket per session. Asked in other words ("kerjakan #N"), read `.claude/skills/implement/SKILL.md` and follow it the same way, with the repo additions below.
+- **"PR #N sudah dimerge, lanjutkan"** in a session that already built a ticket: hand over (step 4 below) instead of starting the next ticket here.
+- **A bug or flaky test**: `/diagnosing-bugs` until one command goes **red** on it, then fix it as a ticket.
+- **A Slice's last ticket merged**: `/retro` over the Slice's sessions (start by checking the previous retro's incidents stayed fixed), then `/improve-codebase-architecture` on the modules the Slice touched, before `/grill-with-docs` for the next Slice. A ticket that went sideways gets `/retro` in its own session first.
 
-## Ticket steps
+## Repo additions to `/implement`
 
-Each step ends on the line in bold.
+- **Branch**: `git fetch origin && git switch -c <branch> origin/main`. The SessionStart hook prints how HEAD stands against `origin/main`.
+- **Seams** for `/tdd`: backend, the HTTP API in `internal/platform/httpserver` and a module's public `Service`; frontend, a page through `renderApp` with MSW. Confirm them with the user before the first test.
+- **Full suite**: `scripts/verify.sh`. Commit messages end with `Closes #N`. `/code-review` uses `origin/main` as the fixed point.
 
-1. **Read the ticket.** Fetch the issue and its spec with `gh`, state its title, and read the ADRs and `GLOSSARY.md` terms it touches. Create one branch for the ticket. **Done when the acceptance criteria are listed as the checklist for this run.**
-2. **Agree the seams.** Propose the seams under test (backend: the HTTP API in `internal/platform/httpserver` and a module's public `Service`; frontend: a page through `renderApp` with MSW), each with one line on what it catches and what it misses. Ask the user and wait for the answer. **Done when the user has confirmed the seams.**
-3. **Drive `/tdd`.** Run one vertical slice per acceptance criterion: write one test at an agreed seam, run it and see it go **red** for the right reason, then write the minimum code to turn it green. Run typecheck and the single test file every cycle. **Done when every acceptance criterion has a test that was seen red, then green.**
-4. **Verify.** Run the full deterministic verification in `CLAUDE.md`, backend and frontend, one after the other (run in parallel they starve each other and Vitest times out). **Done when both are green.**
-5. **Commit** on the ticket branch, ending with `Closes #N`. **Done when `git status` is clean.**
-6. **Run `/code-review`** with `main` as the fixed point: Standards and Spec run as two parallel subagents. Fix every finding test-first, commit the fixes on top, and verify again. **Done when each finding is fixed or answered in the PR.**
-7. **Open the PR with `/pr`.** In Evidence, put the review summary and a red → green test run. **Done when the PR URL is printed.**
+After `/implement` has committed its review fixes:
+
+1. **Verify the commits.** Run `scripts/verify.sh` on the clean tree. **Done when it exits 0, generated-code check and tests gate included.**
+2. **Open the PR with `/pr`**, with the review summary and a red → green run in Evidence. **Done when the PR URL is printed.**
+3. **Watch CI.** `gh pr checks <N> --watch` (jobs in `.github/workflows/`). **Done when every check has passed or failed; report that result, never a pending one.**
+4. **Hand over.** Name the next unblocked ticket and ask the user to run `/implement #M` in a new session. **Done when the ticket number and the new-session step are stated.**
 
 ## Why
 
-Slice 3 tickets #55–#58 were built code-first, with tests written afterwards and no review, so their tests were shaped by the code instead of by the spec. Seams confirmed up front and a red run before every green keep the tests honest, and the two-axis review catches the drift a single author misses.
+Slice 3 (#55–#58) was built code-first in sessions that ran several tickets and compacted up to eight times, until the workflow was lost from context. A human-started `/implement` per ticket keeps each run inside a fresh context, and the checks in `scripts/verify.sh` and CI hold what prose alone did not.

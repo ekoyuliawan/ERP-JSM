@@ -7,13 +7,12 @@ Aplikasi ERP B2B Single-Tenant Config-Driven dengan modul `core`, `finance`, `pr
 - **Baseline Desember 2026:** Selalu gunakan MCP `context7` untuk mengecek API terbaru (`Vite 8`, `Ant Design v6`, `Zod v4`) dan instal paket baru via `@latest`.
 
 ## Deterministic Verification (Wajib Hijau Sebelum Selesai)
-- **Backend:** `cd backend && sqlc generate && golangci-lint run && go test -race ./...`
-- **Frontend:** `cd frontend && npm run typecheck && npm run lint && npm run test -- --run`
+- `scripts/verify.sh`: backend lalu frontend, perintah yang sama dengan CI (`.github/workflows/`). Status CI sebuah PR: `gh pr checks <N> --watch`.
 
 ## Agent skills
 
 ### Workflow (wajib)
-Sebelum mengerjakan fitur, tiket, atau bug apa pun: baca `docs/agents/workflow.md`.
+Fitur, tiket, bug, atau pesan "lanjutkan": baca `docs/agents/workflow.md` dulu.
 
 ### Issue tracker
 Issues are tracked in GitHub Issues on `ekoyuliawan/ERP-JSM`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
