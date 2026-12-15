@@ -10,7 +10,12 @@ linters:
     - depguard
     - forbidigo
     - nolintlint
+    - dupl
   settings:
+    dupl:
+      # A copied block this big is a shared shape waiting to be extracted (Slice 3 retro:
+      # Faktur Penjualan copied Jurnal Umum). Handler skeletons stay below it.
+      threshold: 140
     forbidigo:
       analyze-types: true
       forbid:

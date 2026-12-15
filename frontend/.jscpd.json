@@ -1,0 +1,8 @@
+{
+  "path": ["src"],
+  "minTokens": 100,
+  "ignore": ["**/*.test.ts", "**/*.test.tsx", "src/lib/api/schema.d.ts"],
+  "baseline": ".jscpd-baseline.json",
+  "failOnNewClones": 0,
+  "reporters": ["console"]
+}

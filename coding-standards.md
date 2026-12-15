@@ -4,6 +4,8 @@
 - **Anti-Comment Bloat:** Dilarang menulis komentar yang hanya mengulang nama fungsi/variabel. Tulis komentar HANYA untuk menjelaskan alasan (*why*) dari invariant bisnis, aturan pajak/akuntansi, atau query SQL kompleks.
 - **Deep Modules:** Ekspos interface `Service` publik yang sempit pada setiap modul (`core`, `finance`, `procurement`, `sales`, `inventory`). Sembunyikan struct hasil generate SQLC dan detail validasi di dalam internal modul.
 - **Behaviour-Driven Tests:** Tulis test terhadap interface publik modul dan invariant bisnis nyata (terutama keseimbangan jurnal Debit == Kredit dan valuasi stok WMA), bukan menguji detail implementasi internal.
+- **Satu Bentuk, Satu Tempat:** Blok yang disalin antar dokumen atau halaman diekstrak ke satu bentuk bersama. Dijaga `dupl` (`.golangci.yml`) dan `jscpd` dengan baseline klon (`frontend/.jscpd.json`, perbarui lewat `npm run dup:baseline` setelah klon lama dihapus).
+- **Tes Ikut Setiap Perubahan:** Kode produksi yang berubah membawa tesnya, dan tes yang ada tidak dihapus atau di-skip. Dijaga `scripts/check-tests.mjs` di CI; pengecualian lewat label `tests-reviewed` dari reviewer. Melonggarkan assertion tidak terdeteksi gerbang ini dan menjadi tanggung jawab `/code-review`.
 - **Latest API Verification:** Sebelum menggunakan API `Vite 8`, `Ant Design v6`, atau `Zod v4`, wajib verifikasi dokumentasi terbaru via MCP `context7`.
 
 ## 2. Go Backend (`Go 1.27` + `SQLC` + `pgx/v5`)

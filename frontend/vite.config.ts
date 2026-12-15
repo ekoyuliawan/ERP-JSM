@@ -5,6 +5,10 @@ import { defineConfig } from 'vitest/config';
 // with ERP_APP_ORIGIN=http://localhost:5173 to accept login and other state-changing requests.
 const backend = process.env.ERP_BACKEND_URL ?? 'http://localhost:8080';
 
+// Half the cores, in every project (Vitest requires one value): the default, all but one,
+// starved jsdom page tests past testTimeout on a busy 12-core machine.
+const maxWorkers = '50%';
+
 export default defineConfig({
   plugins: [react()],
   server: {
@@ -18,6 +22,7 @@ export default defineConfig({
       {
         test: {
           name: 'app',
+          maxWorkers,
           include: ['src/**/*.test.{ts,tsx}'],
           environment: 'jsdom',
           setupFiles: ['./src/test/setup.ts'],
@@ -30,6 +35,7 @@ export default defineConfig({
         extends: false,
         test: {
           name: 'guardrails',
+          maxWorkers,
           include: ['guardrails/**/*.test.ts'],
           environment: 'node',
         },
