@@ -142,3 +142,101 @@ it('mengabaikan kode hasil generate dan perubahan dokumen', () => {
 
   expect(gate(dir).status).toBe(0);
 });
+
+it('menolak describe.skip yang membungkus tes', () => {
+  const dir = repo();
+  write(dir, 'frontend/src/pages/InvoicePage.tsx', 'export const InvoicePage = 2;\n');
+  write(
+    dir,
+    'frontend/src/pages/InvoicePage.test.tsx',
+    "describe.skip('arsip', () => {\n  it('posts', () => {});\n  it('voids', () => {});\n});\n",
+  );
+  commit(dir);
+
+  const result = gate(dir);
+  expect(result.status).toBe(1);
+  expect(result.output).toContain('2 → 1');
+});
+
+it('menghitung it.each bertabel, it.each tagged, dan it.only sebagai tes', () => {
+  const dir = repo();
+  write(dir, 'frontend/src/pages/InvoicePage.tsx', 'export const InvoicePage = 2;\n');
+  write(
+    dir,
+    'frontend/src/pages/InvoicePage.test.tsx',
+    [
+      "it.each([[f(1), 2]])('prints %s', () => {});",
+      "it.each\`a | b\`('exports $a', () => {});",
+      "it.only('pays', () => {});",
+      '',
+    ].join('\n'),
+  );
+  commit(dir);
+
+  expect(gate(dir).status).toBe(0);
+});
+
+it('tidak menganggap skip bersyarat Go sebagai tes yang hilang', () => {
+  const dir = repo();
+  write(
+    dir,
+    'backend/internal/modules/sales/invoices.go',
+    'package sales\n\nfunc Post() { _ = 1 }\n',
+  );
+  write(
+    dir,
+    'backend/internal/modules/sales/invoices_test.go',
+    'package sales\n\nfunc TestPost(t *testing.T) {\n\tif testing.Short() {\n\t\tt.Skip("slow")\n\t}\n}\n\nfunc TestVoid(t *testing.T) {}\n',
+  );
+  commit(dir);
+
+  expect(gate(dir).status).toBe(0);
+});
+
+it('tidak menghitung TestMain sebagai tes Go', () => {
+  const dir = repo();
+  write(
+    dir,
+    'backend/internal/modules/sales/invoices.go',
+    'package sales\n\nfunc Post() { _ = 1 }\n',
+  );
+  write(
+    dir,
+    'backend/internal/modules/sales/invoices_test.go',
+    'package sales\n\nfunc TestMain(m *testing.M) {}\n\nfunc TestPost(t *testing.T) {}\n',
+  );
+  commit(dir);
+
+  const result = gate(dir);
+  expect(result.status).toBe(1);
+  expect(result.output).toContain('2 → 1');
+});
+
+it('menolak t.Skip tanpa syarat di tes Go', () => {
+  const dir = repo();
+  write(
+    dir,
+    'backend/internal/modules/sales/invoices.go',
+    'package sales\n\nfunc Post() { _ = 1 }\n',
+  );
+  write(
+    dir,
+    'backend/internal/modules/sales/invoices_test.go',
+    'package sales\n\nfunc TestPost(t *testing.T) {\n\tt.Skip("later")\n}\n\nfunc TestVoid(t *testing.T) {}\n',
+  );
+  commit(dir);
+
+  const result = gate(dir);
+  expect(result.status).toBe(1);
+  expect(result.output).toContain('2 → 1');
+});
+
+it('membaca path non-ASCII apa adanya', () => {
+  const dir = repo();
+  write(dir, 'frontend/src/pages/Penjualan·Faktur.tsx', 'export const x = 1;\n');
+  commit(dir);
+
+  const result = gate(dir);
+  expect(result.status).toBe(1);
+  expect(result.output).toContain('frontend/src/pages/Penjualan·Faktur.tsx');
+});

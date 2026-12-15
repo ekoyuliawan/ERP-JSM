@@ -33,23 +33,31 @@ const isProductionPath = (file) =>
 const isGenerated = (text) =>
   /Code generated .* DO NOT EDIT|auto-generated/.test(text.split('\n', 6).join('\n'));
 
-// Live tests in one file: Go `func Test…` minus `t.Skip(`, Vitest/Playwright `it(`/`test(`
-// and their `.each`, leaving out `.skip`, `.todo` and `.fails`.
+// Live tests in one file, counted by declaration. Go: `func Test…` (not TestMain) minus an
+// unconditional `t.Skip` at the top of a test body; a guarded skip stays a test. Vitest and
+// Playwright: every `it`/`test` call, `.each` and `.only` included, minus each `.skip`/`.todo`
+// on `it`, `test` or `describe`, so skipping a block reads as at least one test lost.
 function liveTests(file, text) {
   if (file.endsWith('.go')) {
-    return (text.match(/^func Test\w*\(/gm) ?? []).length - (text.match(/\bt\.Skip(?:f|Now)?\(/g) ?? []).length;
+    const tests = (text.match(/^func Test(?!Main\b)\w*\(/gm) ?? []).length;
+    const skipped = (text.match(/^\tt\.Skip(?:f|Now)?\(/gm) ?? []).length;
+    return tests - skipped;
   }
-  return (text.match(/^\s*(?:it|test)(?:\.each\b[^(]*\([^)]*\))?\s*\(/gm) ?? []).length;
+  const calls = (text.match(/^\s*(?:it|test)\b(?:\.\w+)*\s*[(`]/gm) ?? []).length;
+  const skipped = (text.match(/^\s*(?:it|test|describe)(?:\.\w+)*\.(?:skip|todo)\b/gm) ?? []).length;
+  return calls - skipped;
 }
 
 const mergeBase = git('merge-base', base, 'HEAD').trim();
-const changes = git('diff', '--name-status', '-M', mergeBase, 'HEAD')
-  .split('\n')
-  .filter(Boolean)
-  .map((line) => {
-    const [status, ...paths] = line.split('\t');
-    return { status: status[0], before: paths[0], after: paths.at(-1) };
-  });
+// -z keeps non-ASCII paths unquoted: fields are NUL-separated, a rename or copy carries two.
+const fields = git('diff', '--name-status', '-z', '-M', mergeBase, 'HEAD').split('\0');
+const changes = [];
+for (let i = 0; i < fields.length - 1; ) {
+  const status = fields[i++][0];
+  const before = fields[i++];
+  const after = status === 'R' || status === 'C' ? fields[i++] : before;
+  changes.push({ status, before, after });
+}
 
 const problems = [];
 

@@ -4,7 +4,9 @@
 // from a stale local main (Slice 3 retro). Its stdout lands in the agent's context.
 import { execFileSync } from 'node:child_process';
 
-const git = (...args) => execFileSync('git', args, { encoding: 'utf8', timeout: 20_000 }).trim();
+// Well inside the hook's 30 s timeout: 15 s for the fetch, 3 s for each local read.
+const git = (...args) =>
+  execFileSync('git', args, { encoding: 'utf8', timeout: args[0] === 'fetch' ? 15_000 : 3_000 }).trim();
 
 let fetched = true;
 try {

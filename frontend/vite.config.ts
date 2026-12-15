@@ -6,7 +6,7 @@ import { defineConfig } from 'vitest/config';
 const backend = process.env.ERP_BACKEND_URL ?? 'http://localhost:8080';
 
 // Half the cores, in every project (Vitest requires one value): the default, all but one,
-// starved jsdom page tests past testTimeout when the backend suite ran beside them.
+// starved jsdom page tests past testTimeout on a busy 12-core machine.
 const maxWorkers = '50%';
 
 export default defineConfig({

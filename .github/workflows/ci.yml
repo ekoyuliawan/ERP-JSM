@@ -28,8 +28,8 @@ jobs:
           version: v2.15.0
           working-directory: backend
           install-only: true
-      # The backend half of scripts/verify.sh.
-      - run: sqlc generate && golangci-lint run && go test -race ./...
+      - run: scripts/verify.sh backend
+        working-directory: .
 
   frontend:
     runs-on: ubuntu-latest
@@ -44,8 +44,8 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      # The frontend half of scripts/verify.sh.
-      - run: npm run typecheck && npm run lint && npm run test -- --run
+      - run: scripts/verify.sh frontend
+        working-directory: .
 
   generated:
     runs-on: ubuntu-latest
