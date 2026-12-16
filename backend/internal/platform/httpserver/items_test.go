@@ -218,6 +218,13 @@ func TestAnItemIsSavedTogetherWithItsSalesSettingsOrNotAtAll(t *testing.T) {
 		{"no such account", with(map[string]any{"revenue_account_id": "019a0000-0000-7000-8000-000000000000"}), []string{"revenue_account_id"}},
 		{"an inactive tax code", with(map[string]any{"default_tax_code_id": w.oldPPN.ID}), []string{"default_tax_code_id"}},
 		{"code taken, ignoring case", with(map[string]any{"code": "os-01"}), []string{"code"}},
+		// A taken code breaks the unique index, which ends the transaction: the settings are
+		// checked before it, so they are still in the same answer.
+		{
+			"code taken and an inactive account",
+			with(map[string]any{"code": "OS-01", "revenue_account_id": w.closedRevenue.ID}),
+			[]string{"code", "revenue_account_id"},
+		},
 		{
 			"every mistake at once",
 			with(map[string]any{"code": " ", "name": "", "unit": " ", "revenue_account_id": w.cash.ID, "default_tax_code_id": w.oldPPN.ID}),

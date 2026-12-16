@@ -13,6 +13,8 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
+const itemCodeKey = "core_items_code_key"
+
 func (s *service) Items(ctx context.Context, filter ItemFilter, page Page) (ItemPage, error) {
 	search := db.SearchPattern(filter.Search)
 	var result ItemPage
@@ -69,16 +71,16 @@ func (s *service) CreateItem(ctx context.Context, tx pgx.Tx, by uuid.UUID, in Ne
 		return uuid.Nil, &ValidationError{Fields: fields}
 	}
 	now := s.now()
-	ids, err := s.q.WithTx(tx).InsertItem(ctx, store.InsertItemParams{
+	id, err := s.q.WithTx(tx).InsertItem(ctx, store.InsertItemParams{
 		Code: in.Code, Name: in.Name, ItemType: string(in.Type), Unit: in.Unit, Now: now, By: by,
 	})
+	if db.IsUniqueViolation(err, itemCodeKey) {
+		return uuid.Nil, &ValidationError{Fields: []FieldError{{Field: "code", Message: "sudah dipakai Barang/Jasa lain"}}}
+	}
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("insert item: %w", err)
 	}
-	if len(ids) == 0 {
-		return uuid.Nil, &ValidationError{Fields: []FieldError{{Field: "code", Message: "sudah dipakai Barang/Jasa lain"}}}
-	}
-	return ids[0], nil
+	return id, nil
 }
 
 func (s *service) UpdateItem(ctx context.Context, tx pgx.Tx, by uuid.UUID, id uuid.UUID, change ItemChange) error {
