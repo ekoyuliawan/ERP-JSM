@@ -7,8 +7,10 @@ package testdb
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -101,7 +103,7 @@ func newDatabase(t *testing.T, template string) *pgxpool.Pool {
 func start(t *testing.T) *cluster {
 	t.Helper()
 	startOnce.Do(func() {
-		shared, errStart = startCluster()
+		shared, errStart = startClusterRetrying()
 	})
 	if errStart != nil {
 		t.Fatalf("start test database: %v", errStart)
@@ -109,7 +111,30 @@ func start(t *testing.T) *cluster {
 	return shared
 }
 
+// startClusterRetrying starts the cluster, trying again a few times. Test packages run as
+// separate processes that share one testcontainers reaper; a package that finds the reaper
+// another one has just created still in status "created" fails ("wait for reaper ...:
+// unexpected container status"), and finds it running on the next try.
+func startClusterRetrying() (*cluster, error) {
+	const attempts = 3
+	var errs []error
+	for i := range attempts {
+		if i > 0 {
+			time.Sleep(time.Second)
+		}
+		c, err := startCluster()
+		if err == nil {
+			return c, nil
+		}
+		errs = append(errs, err)
+	}
+	return nil, errors.Join(errs...)
+}
+
 func startCluster() (*cluster, error) {
+	if err := pinWindowsDockerHost(); err != nil {
+		return nil, err
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), setupTimeout)
 	defer cancel()
 
@@ -142,6 +167,20 @@ func startCluster() (*cluster, error) {
 		return nil, err
 	}
 	return c, nil
+}
+
+// pinWindowsDockerHost names Docker Desktop's pipe in DOCKER_HOST when nothing else does. Without
+// it testcontainers finds Docker by stat-ing that pipe, which fails with "All pipe instances are
+// busy" while other test packages are connecting, and then reports "rootless Docker is not
+// supported on Windows". The Docker client named by DOCKER_HOST waits for a busy pipe instead.
+func pinWindowsDockerHost() error {
+	if runtime.GOOS != "windows" || os.Getenv("DOCKER_HOST") != "" {
+		return nil
+	}
+	if err := os.Setenv("DOCKER_HOST", "npipe:////./pipe/docker_engine"); err != nil {
+		return fmt.Errorf("set DOCKER_HOST: %w", err)
+	}
+	return nil
 }
 
 func (c *cluster) prepareTemplate(ctx context.Context) error {
