@@ -1,7 +1,6 @@
 // Package app is the composition root: it assembles the modules the way the server runs them.
 // The server and every backend test needing finance or sales build them through New, so no test
-// runs a configuration production does not, e.g. finance without a Source Document's pending
-// counter.
+// runs a configuration production does not, e.g. finance without a registered Source Document.
 package app
 
 import (
@@ -21,15 +20,18 @@ type Modules struct {
 	Sales   sales.Service
 }
 
-// New assembles core, finance and sales on pool, with now as their clock. finance counts the
-// SUBMITTED documents of every module that owns some before a Fiscal Period closes, without
-// importing them (ADR 0012).
-func New(pool *pgxpool.Pool, now func() time.Time) Modules {
+// New assembles core, finance and sales on pool, with now as their clock. Every Source Document
+// another module owns is registered with finance here (ADR 0015), so a Fiscal Period never closes
+// over one still SUBMITTED, without finance importing its module (ADR 0012).
+func New(pool *pgxpool.Pool, now func() time.Time) (Modules, error) {
 	coreService := core.New(pool, now)
-	financeService := finance.New(pool, coreService, now, sales.NewPendingInvoiceCounter(pool))
+	financeService, err := finance.New(pool, coreService, now, sales.SalesInvoiceDocument(pool))
+	if err != nil {
+		return Modules{}, err
+	}
 	return Modules{
 		Core:    coreService,
 		Finance: financeService,
 		Sales:   sales.New(pool, coreService, financeService, now),
-	}
+	}, nil
 }

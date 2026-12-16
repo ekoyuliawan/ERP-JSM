@@ -35,7 +35,10 @@ func TestMain(m *testing.M) {
 const appOrigin = "https://erp.test"
 
 func depsFor(pool *pgxpool.Pool, now func() time.Time, secureCookies bool) httpserver.Deps {
-	modules := app.New(pool, now)
+	modules, err := app.New(pool, now)
+	if err != nil {
+		panic(err) // A registration app.New refuses is a bug in app, not a test failure.
+	}
 	return httpserver.Deps{
 		API: httpapi.Config{
 			Database:      db.NewHealthChecker(pool),

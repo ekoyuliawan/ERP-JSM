@@ -1,5 +1,7 @@
 # ADR 0012: Penutupan Fiscal Period Menanyai Modul Lain lewat Interface yang Disuntikkan
 
+_Status: berlaku, dijalankan lewat adapter Source Document (ADR 0015): hitungan dokumen `SUBMITTED` kini fungsi `CountSubmitted` adapter yang didaftarkan ke `finance.New`, menggantikan interface penghitung terpisah._
+
 Fiscal Period tidak boleh ditutup selama masih ada dokumen `SUBMITTED` bertanggal di dalamnya, dan dokumen itu kini juga hidup di luar `finance` (Sales Invoice di `sales`, kelak AP Bill, Goods Receipt, dan seterusnya). Modul lain sudah mengimpor `finance` untuk Posting Engine, sehingga `finance` tidak boleh balik mengimpor mereka. Karena itu `finance` mendefinisikan interface kecil "penghitung dokumen menunggu posting per Fiscal Period". Setiap modul pemilik dokumen menyediakan implementasinya, dan composition root (`main`) menyuntikkannya ke `finance.New`. `CloseFiscalPeriod` memanggil semuanya di dalam `pgx.Tx` yang sama dan menolak dengan jumlah per jenis dokumen. Submit di modul mana pun menahan Fiscal Period-nya `FOR SHARE` lewat method publik `finance`, seperti Manual Journal, sehingga tidak ada dokumen yang masuk di antara hitungan dan penutupan.
 
 ## Considered Options

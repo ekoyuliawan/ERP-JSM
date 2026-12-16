@@ -330,20 +330,20 @@ func (s *service) toFiscalPeriods(ctx context.Context, rows []store.FinFiscalPer
 }
 
 // refusePendingDocuments is a *FiscalPeriodHasPendingDocumentsError naming every kind of
-// document still SUBMITTED on a date in the Fiscal Period id, as each counter counts it in tx.
+// Source Document still SUBMITTED on a date in the Fiscal Period id, counted in tx.
 func (s *service) refusePendingDocuments(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.UUID) error {
 	period, err := q.GetFiscalPeriod(ctx, id)
 	if err != nil {
 		return fmt.Errorf("read fiscal period: %w", err)
 	}
 	var pending []PendingDocuments
-	for _, counter := range s.pending {
-		documents, err := counter.CountPending(ctx, tx, period.StartDate, period.EndDate)
+	for _, doc := range s.documents {
+		n, err := doc.CountSubmitted(ctx, tx, period.StartDate, period.EndDate)
 		if err != nil {
-			return fmt.Errorf("count documents awaiting posting: %w", err)
+			return fmt.Errorf("count %s awaiting posting: %w", doc.Type, err)
 		}
-		if documents.Count > 0 {
-			pending = append(pending, documents)
+		if n > 0 {
+			pending = append(pending, PendingDocuments{DocumentType: doc.Type, Count: n})
 		}
 	}
 	if len(pending) > 0 {

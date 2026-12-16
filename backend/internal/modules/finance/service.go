@@ -1,11 +1,9 @@
 package finance
 
 import (
-	"context"
 	"fmt"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
@@ -17,32 +15,21 @@ type service struct {
 	q    *store.Queries
 	core core.Service
 	now  func() time.Time
-	// pending counts every kind of document awaiting posting: Manual Journals first, then
-	// those of the other modules.
-	pending []PendingDocumentCounter
+	// documents are the registered Source Documents: Manual Journals first, then those of the
+	// other modules in the order New was given them.
+	documents []SourceDocument
 }
 
 // New returns the finance Service. finance reaches core data, such as who changed a record,
-// only through coreService. now is injected so recorded timestamps can be tested. counters
-// are the other modules' PendingDocumentCounter, asked before a Fiscal Period closes.
-func New(pool *pgxpool.Pool, coreService core.Service, now func() time.Time, counters ...PendingDocumentCounter) Service {
+// only through coreService. now is injected so recorded timestamps can be tested. documents are
+// the other modules' Source Documents (ADR 0015): the lifecycle runs their actions, and a Fiscal
+// Period does not close while one is SUBMITTED in it. Manual Journals register themselves. A
+// document lacking a part, or a type registered twice, is an error.
+func New(pool *pgxpool.Pool, coreService core.Service, now func() time.Time, documents ...SourceDocument) (Service, error) {
 	q := store.New(pool)
-	return &service{
-		pool: pool, q: q, core: coreService, now: now,
-		pending: append([]PendingDocumentCounter{manualJournalCounter{q: q}}, counters...),
-	}
-}
-
-// manualJournalCounter counts the Manual Journals awaiting posting the same way another
-// module's counter does.
-type manualJournalCounter struct {
-	q *store.Queries
-}
-
-func (c manualJournalCounter) CountPending(ctx context.Context, tx pgx.Tx, from, to time.Time) (PendingDocuments, error) {
-	n, err := c.q.WithTx(tx).CountPendingManualJournals(ctx, store.CountPendingManualJournalsParams{FromDate: from, ToDate: to})
+	registered, err := registerDocuments(append([]SourceDocument{manualJournalDocument(q)}, documents...))
 	if err != nil {
-		return PendingDocuments{}, fmt.Errorf("count manual journals awaiting posting: %w", err)
+		return nil, fmt.Errorf("assemble finance: %w", err)
 	}
-	return PendingDocuments{DocumentType: JournalSourceManualJournal, Count: n}, nil
+	return &service{pool: pool, q: q, core: coreService, now: now, documents: registered}, nil
 }

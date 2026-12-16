@@ -288,21 +288,12 @@ func invoiceJournal(header store.GetSalesInvoiceRow, lines []store.ListSalesInvo
 	return j, nil
 }
 
-// NewPendingInvoiceCounter is the finance.PendingDocumentCounter of Sales Invoices: it needs
-// only the pool, so the composition root builds it before finance and hands it to finance.New
-// (ADR 0012).
-func NewPendingInvoiceCounter(pool *pgxpool.Pool) finance.PendingDocumentCounter {
-	return pendingInvoiceCounter{q: store.New(pool)}
-}
-
-type pendingInvoiceCounter struct {
-	q *store.Queries
-}
-
-func (c pendingInvoiceCounter) CountPending(ctx context.Context, tx pgx.Tx, from, to time.Time) (finance.PendingDocuments, error) {
-	n, err := c.q.WithTx(tx).CountSubmittedSalesInvoices(ctx, store.CountSubmittedSalesInvoicesParams{FromDate: from, ToDate: to})
-	if err != nil {
-		return finance.PendingDocuments{}, fmt.Errorf("count sales invoices awaiting posting: %w", err)
-	}
-	return finance.PendingDocuments{DocumentType: finance.JournalSourceSalesInvoice, Count: n}, nil
+// SalesInvoiceDocument registers Sales Invoices with finance only to be counted before a Fiscal
+// Period closes (ADR 0012), until their lifecycle runs in finance too (#85). It needs only the
+// pool, so the composition root builds it before finance and hands it to finance.New.
+func SalesInvoiceDocument(pool *pgxpool.Pool) finance.SourceDocument {
+	q := store.New(pool)
+	return finance.PendingOnly(finance.JournalSourceSalesInvoice, func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error) {
+		return q.WithTx(tx).CountSubmittedSalesInvoices(ctx, store.CountSubmittedSalesInvoicesParams{FromDate: from, ToDate: to})
+	})
 }

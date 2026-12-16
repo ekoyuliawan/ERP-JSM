@@ -41,7 +41,7 @@ WHERE l.manual_journal_id = @manual_journal_id
 ORDER BY l.line_no;
 
 -- name: LockManualJournal :one
-SELECT status, version
+SELECT status, version, journal_entry_id
 FROM fin_manual_journals
 WHERE id = @id
 FOR UPDATE;

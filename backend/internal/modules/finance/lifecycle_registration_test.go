@@ -1,0 +1,74 @@
+package finance_test
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
+)
+
+// completeDocument is a registration with every part; registering it touches no database.
+func completeDocument(t finance.JournalSourceType) finance.SourceDocument {
+	write := func(context.Context, pgx.Tx, finance.DocumentWrite) (int64, error) { return 1, nil }
+	return finance.SourceDocument{
+		Type: t, Sequence: core.DocumentTypeSalesInvoice, ErrNotFound: errors.New("tidak ditemukan"),
+		Lock: func(context.Context, pgx.Tx, uuid.UUID) (finance.LockedDocument, error) {
+			return finance.LockedDocument{}, nil
+		},
+		Check: func(context.Context, pgx.Tx, uuid.UUID, finance.CheckStage) (finance.DocumentCheck, error) {
+			return finance.DocumentCheck{}, nil
+		},
+		MarkSubmitted:  write,
+		MarkDraft:      write,
+		MarkPosted:     func(context.Context, pgx.Tx, finance.PostedWrite) (int64, error) { return 1, nil },
+		MarkVoided:     func(context.Context, pgx.Tx, finance.VoidedWrite) (int64, error) { return 1, nil },
+		Delete:         write,
+		CountSubmitted: func(context.Context, pgx.Tx, time.Time, time.Time) (int64, error) { return 0, nil },
+	}
+}
+
+func TestSourceDocumentsRegisterOnlyWholeAndOncePerType(t *testing.T) {
+	count := func(context.Context, pgx.Tx, time.Time, time.Time) (int64, error) { return 0, nil }
+	without := func(change func(d *finance.SourceDocument)) finance.SourceDocument {
+		d := completeDocument(finance.JournalSourceSalesInvoice)
+		change(&d)
+		return d
+	}
+	for _, tc := range []struct {
+		name      string
+		documents []finance.SourceDocument
+		refusal   string // empty when the registration is accepted
+	}{
+		{"a whole document", []finance.SourceDocument{completeDocument(finance.JournalSourceSalesInvoice)}, ""},
+		{"a document counted only, until its lifecycle moves", []finance.SourceDocument{finance.PendingOnly(finance.JournalSourceSalesInvoice, count)}, ""},
+		{"no Check", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.Check = nil })}, "missing Check"},
+		{"no status write", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.MarkVoided = nil })}, "missing MarkVoided"},
+		{"no Lock", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.Lock = nil })}, "missing Lock"},
+		{"no Delete", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.Delete = nil })}, "missing Delete"},
+		{"no Document Sequence", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.Sequence = "" })}, "missing Sequence"},
+		{"no not-found error", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.ErrNotFound = nil })}, "missing ErrNotFound"},
+		{"no type", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.Type = "" })}, "missing Type"},
+		{"counted only, without a count", []finance.SourceDocument{finance.PendingOnly(finance.JournalSourceSalesInvoice, nil)}, "missing CountSubmitted"},
+		{"one type twice", []finance.SourceDocument{
+			completeDocument(finance.JournalSourceSalesInvoice), finance.PendingOnly(finance.JournalSourceSalesInvoice, count),
+		}, "registered twice"},
+		{"the Manual Journal again", []finance.SourceDocument{completeDocument(finance.JournalSourceManualJournal)}, "registered twice"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := finance.New(nil, nil, time.Now, tc.documents...)
+			switch {
+			case tc.refusal == "" && err != nil:
+				t.Errorf("refused: %v", err)
+			case tc.refusal != "" && (err == nil || !strings.Contains(err.Error(), tc.refusal)):
+				t.Errorf("err = %v, want a refusal for %q", err, tc.refusal)
+			}
+		})
+	}
+}
