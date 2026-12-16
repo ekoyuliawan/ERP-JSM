@@ -121,7 +121,7 @@ func TestHealthzReportsOKWhenDatabaseReachable(t *testing.T) {
 // touch the database use it so they don't need a container.
 func unreachableDB(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	pool, err := pgxpool.New(context.Background(), "postgres://erp:erp@127.0.0.1:1/erp?sslmode=disable&connect_timeout=1")
+	pool, err := db.Open(context.Background(), "postgres://erp:erp@127.0.0.1:1/erp?sslmode=disable&connect_timeout=1")
 	if err != nil {
 		t.Fatal(err)
 	}

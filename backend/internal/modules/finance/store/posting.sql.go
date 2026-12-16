@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/shopspring/decimal"
 )
 
 const accountHasJournalEntryLines = `-- name: AccountHasJournalEntryLines :one
@@ -96,8 +97,8 @@ func (q *Queries) InsertJournalEntry(ctx context.Context, arg InsertJournalEntry
 
 const insertJournalEntryLine = `-- name: InsertJournalEntryLine :exec
 INSERT INTO fin_journal_entry_lines (journal_entry_id, line_no, account_id, side, currency_code, exchange_rate, amount_tx, amount_base, cost_center_id, memo)
-VALUES ($1, $2, $3, $4, $5, ($6::text)::numeric,
-        ($7::text)::numeric, ($8::text)::numeric, $9, $10)
+VALUES ($1, $2, $3, $4, $5, $6::numeric,
+        $7::numeric, $8::numeric, $9, $10)
 `
 
 type InsertJournalEntryLineParams struct {
@@ -106,9 +107,9 @@ type InsertJournalEntryLineParams struct {
 	AccountID      uuid.UUID
 	Side           string
 	CurrencyCode   string
-	ExchangeRate   string
-	AmountTx       string
-	AmountBase     string
+	ExchangeRate   decimal.Decimal
+	AmountTx       decimal.Decimal
+	AmountBase     decimal.Decimal
 	CostCenterID   *uuid.UUID
 	Memo           *string
 }
@@ -182,8 +183,7 @@ func (q *Queries) InsertReversalJournalEntryLines(ctx context.Context, arg Inser
 
 const listJournalEntryLines = `-- name: ListJournalEntryLines :many
 SELECT l.account_id, a.code AS account_code, a.name AS account_name, l.side, l.currency_code,
-       l.exchange_rate::text AS exchange_rate, l.amount_tx::text AS amount_tx,
-       l.amount_base::text AS amount_base, l.cost_center_id, l.memo
+       l.exchange_rate, l.amount_tx, l.amount_base, l.cost_center_id, l.memo
 FROM fin_journal_entry_lines l
 JOIN fin_accounts a ON a.id = l.account_id
 WHERE l.journal_entry_id = $1
@@ -196,9 +196,9 @@ type ListJournalEntryLinesRow struct {
 	AccountName  string
 	Side         string
 	CurrencyCode string
-	ExchangeRate string
-	AmountTx     string
-	AmountBase   string
+	ExchangeRate decimal.Decimal
+	AmountTx     decimal.Decimal
+	AmountBase   decimal.Decimal
 	CostCenterID *uuid.UUID
 	Memo         *string
 }

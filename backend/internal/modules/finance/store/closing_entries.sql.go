@@ -10,11 +10,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/shopspring/decimal"
 )
 
 const closingBalances = `-- name: ClosingBalances :many
 SELECT l.account_id, l.cost_center_id,
-       sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)::text AS balance
+       sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)::numeric AS balance
 FROM fin_journal_entry_lines l
 JOIN fin_journal_entries e ON e.id = l.journal_entry_id
 JOIN fin_accounts a ON a.id = l.account_id
@@ -27,7 +28,7 @@ ORDER BY lower(a.code), l.cost_center_id NULLS LAST
 type ClosingBalancesRow struct {
 	AccountID    uuid.UUID
 	CostCenterID *uuid.UUID
-	Balance      string
+	Balance      decimal.Decimal
 }
 
 // Per Revenue or Expense Account and Cost Center: its signed balance (Debit positive) up to

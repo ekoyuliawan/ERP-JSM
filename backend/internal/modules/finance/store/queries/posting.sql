@@ -30,8 +30,8 @@ RETURNING id;
 
 -- name: InsertJournalEntryLine :exec
 INSERT INTO fin_journal_entry_lines (journal_entry_id, line_no, account_id, side, currency_code, exchange_rate, amount_tx, amount_base, cost_center_id, memo)
-VALUES (@journal_entry_id, @line_no, @account_id, @side, @currency_code, (sqlc.arg(exchange_rate)::text)::numeric,
-        (sqlc.arg(amount_tx)::text)::numeric, (sqlc.arg(amount_base)::text)::numeric, sqlc.narg(cost_center_id), sqlc.narg(memo));
+VALUES (@journal_entry_id, @line_no, @account_id, @side, @currency_code, sqlc.arg(exchange_rate)::numeric,
+        sqlc.arg(amount_tx)::numeric, sqlc.arg(amount_base)::numeric, sqlc.narg(cost_center_id), sqlc.narg(memo));
 
 -- name: GetJournalEntry :one
 SELECT id, entry_date, source_type, source_id, source_number, entry_kind, reverses_journal_entry_id, description,
@@ -41,8 +41,7 @@ WHERE id = @id;
 
 -- name: ListJournalEntryLines :many
 SELECT l.account_id, a.code AS account_code, a.name AS account_name, l.side, l.currency_code,
-       l.exchange_rate::text AS exchange_rate, l.amount_tx::text AS amount_tx,
-       l.amount_base::text AS amount_base, l.cost_center_id, l.memo
+       l.exchange_rate, l.amount_tx, l.amount_base, l.cost_center_id, l.memo
 FROM fin_journal_entry_lines l
 JOIN fin_accounts a ON a.id = l.account_id
 WHERE l.journal_entry_id = @journal_entry_id

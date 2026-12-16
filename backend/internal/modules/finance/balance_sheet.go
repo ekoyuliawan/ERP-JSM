@@ -155,11 +155,7 @@ func (s *service) balancesOn(ctx context.Context, asOf, yearStart time.Time, ret
 	column := newBalanceColumn()
 	unclosedProfit := decimal.Zero
 	for _, row := range rows {
-		before, errBefore := decimal.NewFromString(row.BeforeYear)
-		inYear, errInYear := decimal.NewFromString(row.InYear)
-		if err := errors.Join(errBefore, errInYear); err != nil {
-			return balanceColumn{}, fmt.Errorf("read balance of account %s: %w", row.Code, err)
-		}
+		before, inYear := row.BeforeYear, row.InYear
 		accountType := AccountType(row.AccountType)
 		switch accountType {
 		case AccountTypeRevenue, AccountTypeExpense:

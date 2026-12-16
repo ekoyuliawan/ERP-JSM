@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/shopspring/decimal"
 )
 
 type FinFiscalPeriod struct {
@@ -34,4 +35,31 @@ type FinJournalEntry struct {
 	Description            string
 	CreatedAt              time.Time
 	CreatedByUserID        uuid.UUID
+}
+
+type FinManualJournal struct {
+	ID                     uuid.UUID
+	DraftCode              string
+	Number                 *string
+	JournalDate            time.Time
+	Description            string
+	ExternalReference      *string
+	Status                 string
+	CurrencyCode           string
+	ExchangeRate           decimal.Decimal
+	Version                int32
+	CreatedAt              time.Time
+	CreatedByUserID        uuid.UUID
+	UpdatedAt              time.Time
+	UpdatedByUserID        uuid.UUID
+	SubmittedAt            *time.Time
+	SubmittedByUserID      *uuid.UUID
+	PostedAt               *time.Time
+	PostedByUserID         *uuid.UUID
+	JournalEntryID         *uuid.UUID
+	VoidedAt               *time.Time
+	VoidedByUserID         *uuid.UUID
+	VoidDate               *time.Time
+	VoidReason             *string
+	ReversalJournalEntryID *uuid.UUID
 }

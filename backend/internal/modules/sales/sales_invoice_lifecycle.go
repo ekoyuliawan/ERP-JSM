@@ -8,7 +8,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
@@ -162,7 +161,7 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	if !customer.IsActive {
 		violations = append(violations, finance.PostingViolation{Field: "customer_id", Message: "Pelanggan nonaktif"})
 	}
-	totals := totalsOf(lines, storedParts)
+	totals := totalsOf(lines)
 	// The journal of an invoice without lines or total cannot balance; that is said once here
 	// rather than again as JOURNAL_UNBALANCED.
 	incomplete := false
@@ -174,12 +173,8 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 		violations = append(violations, finance.PostingViolation{Field: "total", Message: "Total faktur harus lebih dari 0"})
 		incomplete = true
 	}
-	journal, err := invoiceJournal(header, lines)
-	if err != nil {
-		return finance.DocumentCheck{}, err
-	}
 	return finance.DocumentCheck{
-		Journal:           journal,
+		Journal:           invoiceJournal(header, lines),
 		Violations:        append(violations, inactive...),
 		JournalIncomplete: incomplete,
 		// Read on post only, where the submit froze the Customer.
@@ -239,7 +234,7 @@ func (c invoiceChecker) inactiveLineReferences(ctx context.Context, tx pgx.Tx, l
 
 // postsAmount says whether the line has an amount, and so a line in the invoice's journal.
 func postsAmount(l store.ListSalesInvoiceLinesRow) bool {
-	return decimal.RequireFromString(l.Amount).IsPositive()
+	return l.Amount.IsPositive()
 }
 
 // unpostedCostCenter is the Cost Center of a line of no amount, which no journal line carries to
@@ -261,14 +256,10 @@ func lineField(i int, field string) string {
 // Keluaran by the total PPN when above zero. Piutang Usaha and PPN Keluaran are named by their
 // Account Mapping, which the Posting Engine resolves, or reports as missing on
 // account_mappings.<code>.
-func invoiceJournal(header store.GetSalesInvoiceRow, lines []store.ListSalesInvoiceLinesRow) (finance.JournalRequest, error) {
-	rate, err := decimal.NewFromString(header.ExchangeRate)
-	if err != nil {
-		return finance.JournalRequest{}, fmt.Errorf("read exchange rate: %w", err)
-	}
-	totals := totalsOf(lines, storedParts)
+func invoiceJournal(header store.GetSalesInvoiceRow, lines []store.ListSalesInvoiceLinesRow) finance.JournalRequest {
+	totals := totalsOf(lines)
 	j := finance.JournalRequest{
-		Date: header.InvoiceDate, DateField: "invoice_date", CurrencyCode: header.CurrencyCode, ExchangeRate: rate,
+		Date: header.InvoiceDate, DateField: "invoice_date", CurrencyCode: header.CurrencyCode, ExchangeRate: header.ExchangeRate,
 		Lines: []finance.JournalRequestLine{{
 			Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideDebit, AmountTx: totals.subtotal.Add(totals.ppn), Memo: textOf(header.CustomerReference),
 		}},
@@ -277,14 +268,13 @@ func invoiceJournal(header store.GetSalesInvoiceRow, lines []store.ListSalesInvo
 		if !postsAmount(l) {
 			continue
 		}
-		amount := decimal.RequireFromString(l.Amount)
 		j.Lines = append(j.Lines, finance.JournalRequestLine{
-			AccountID: l.RevenueAccountID, Side: finance.JournalSideCredit, AmountTx: amount, CostCenterID: l.CostCenterID, Memo: l.Description,
+			AccountID: l.RevenueAccountID, Side: finance.JournalSideCredit, AmountTx: l.Amount, CostCenterID: l.CostCenterID, Memo: l.Description,
 			Fields: finance.JournalLineFields{Account: lineField(i, "revenue_account_id"), CostCenter: lineField(i, "cost_center_id")},
 		})
 	}
 	if totals.ppn.IsPositive() {
 		j.Lines = append(j.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingPPNOut, Side: finance.JournalSideCredit, AmountTx: totals.ppn})
 	}
-	return j, nil
+	return j
 }

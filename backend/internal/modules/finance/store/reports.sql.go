@@ -11,11 +11,12 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/shopspring/decimal"
 )
 
 const balanceSheetTotals = `-- name: BalanceSheetTotals :many
 SELECT a.id, a.code, a.name, a.account_type, a.report_line,
-       totals.before_year::text AS before_year, totals.in_year::text AS in_year
+       totals.before_year::numeric AS before_year, totals.in_year::numeric AS in_year
 FROM (
     SELECT l.account_id,
            coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
@@ -45,8 +46,8 @@ type BalanceSheetTotalsRow struct {
 	Name        string
 	AccountType string
 	ReportLine  *string
-	BeforeYear  string
-	InYear      string
+	BeforeYear  decimal.Decimal
+	InYear      decimal.Decimal
 }
 
 // Per Account: its signed sum (Debit positive) before year_start and from year_start up to
@@ -107,9 +108,9 @@ func (q *Queries) GetLedgerAccountRef(ctx context.Context, id uuid.UUID) (GetLed
 
 const ledgerBalances = `-- name: LedgerBalances :one
 SELECT coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
-                    FILTER (WHERE e.entry_date < $1), 0)::text AS opening,
+                    FILTER (WHERE e.entry_date < $1), 0)::numeric AS opening,
        coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
-                    FILTER (WHERE e.entry_date >= $1), 0)::text AS movement,
+                    FILTER (WHERE e.entry_date >= $1), 0)::numeric AS movement,
        count(*) FILTER (WHERE e.entry_date >= $1) AS lines
 FROM fin_journal_entry_lines l
 JOIN fin_journal_entries e ON e.id = l.journal_entry_id
@@ -126,8 +127,8 @@ type LedgerBalancesParams struct {
 }
 
 type LedgerBalancesRow struct {
-	Opening  string
-	Movement string
+	Opening  decimal.Decimal
+	Movement decimal.Decimal
 	Lines    int64
 }
 
@@ -148,7 +149,7 @@ func (q *Queries) LedgerBalances(ctx context.Context, arg LedgerBalancesParams) 
 const ledgerLinesAfter = `-- name: LedgerLinesAfter :many
 SELECT e.entry_date, e.created_at, e.id AS journal_entry_id, l.line_no,
        e.source_type, e.source_id, e.source_number, e.entry_kind, e.description,
-       l.memo, l.cost_center_id, l.side, l.amount_base::text AS amount
+       l.memo, l.cost_center_id, l.side, l.amount_base AS amount
 FROM fin_journal_entry_lines l
 JOIN fin_journal_entries e ON e.id = l.journal_entry_id
 WHERE l.account_id = $1
@@ -187,7 +188,7 @@ type LedgerLinesAfterRow struct {
 	Memo           *string
 	CostCenterID   *uuid.UUID
 	Side           string
-	Amount         string
+	Amount         decimal.Decimal
 }
 
 // The range's lines in posting order, batch_size at a time, from just after the line the
@@ -290,7 +291,7 @@ WITH ranged AS (
       AND ($6::uuid IS NULL OR l.cost_center_id = $6)
 )
 SELECT entry_date, source_type, source_id, source_number, entry_kind, description, memo,
-       cost_center_id, side, amount_base::text AS amount, movement_to_date::text AS movement_to_date
+       cost_center_id, side, amount_base AS amount, movement_to_date::numeric AS movement_to_date
 FROM ranged
 ORDER BY entry_date, created_at, journal_entry_id, line_no
 LIMIT $2::integer OFFSET $1::bigint
@@ -315,8 +316,8 @@ type ListLedgerLinesRow struct {
 	Memo           *string
 	CostCenterID   *uuid.UUID
 	Side           string
-	Amount         string
-	MovementToDate string
+	Amount         decimal.Decimal
+	MovementToDate decimal.Decimal
 }
 
 // One page of the range's lines in posting order, each with the movement of the range up
@@ -362,8 +363,8 @@ func (q *Queries) ListLedgerLines(ctx context.Context, arg ListLedgerLinesParams
 }
 
 const profitAndLossTotals = `-- name: ProfitAndLossTotals :many
-SELECT a.id, a.code, a.name, a.account_type, a.report_line, totals.current::text AS current,
-       totals.comparative::text AS comparative
+SELECT a.id, a.code, a.name, a.account_type, a.report_line, totals.current::numeric AS current,
+       totals.comparative::numeric AS comparative
 FROM (
     SELECT l.account_id,
            coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
@@ -400,12 +401,12 @@ type ProfitAndLossTotalsRow struct {
 	Name        string
 	AccountType string
 	ReportLine  *string
-	Current     string
-	Comparative string
+	Current     decimal.Decimal
+	Comparative decimal.Decimal
 }
 
 // Per Revenue or Expense Account: its signed sum (Debit positive) in the range and in the
-// comparative range, which is NULL when there is none. Accounts that moved in neither are
+// comparative range, which is zero when there is none. Accounts that moved in neither are
 // left out.
 func (q *Queries) ProfitAndLossTotals(ctx context.Context, arg ProfitAndLossTotalsParams) ([]ProfitAndLossTotalsRow, error) {
 	rows, err := q.db.Query(ctx, profitAndLossTotals,
@@ -443,8 +444,8 @@ func (q *Queries) ProfitAndLossTotals(ctx context.Context, arg ProfitAndLossTota
 }
 
 const trialBalance = `-- name: TrialBalance :many
-SELECT a.id, a.code, a.name, totals.opening::text AS opening, totals.debit::text AS debit,
-       totals.credit::text AS credit
+SELECT a.id, a.code, a.name, totals.opening::numeric AS opening, totals.debit::numeric AS debit,
+       totals.credit::numeric AS credit
 FROM (
     SELECT l.account_id,
            coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
@@ -470,9 +471,9 @@ type TrialBalanceRow struct {
 	ID      uuid.UUID
 	Code    string
 	Name    string
-	Opening string
-	Debit   string
-	Credit  string
+	Opening decimal.Decimal
+	Debit   decimal.Decimal
+	Credit  decimal.Decimal
 }
 
 // Per Account: the opening balance (signed) and the range's Debit and Kredit movements,

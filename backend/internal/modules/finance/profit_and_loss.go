@@ -2,7 +2,6 @@ package finance
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -152,11 +151,7 @@ func (s *service) ProfitAndLoss(ctx context.Context, filter ProfitAndLossFilter)
 	// Accounts by the code of the row they belong to: a Report Line, or an Unmapped row.
 	byRow := map[string][]ReportAccount{}
 	for _, row := range rows {
-		current, errCurrent := decimal.NewFromString(row.Current)
-		comparative, errComparative := decimal.NewFromString(row.Comparative)
-		if err := errors.Join(errCurrent, errComparative); err != nil {
-			return ProfitAndLoss{}, fmt.Errorf("read profit and loss of account %s: %w", row.Code, err)
-		}
+		current, comparative := row.Current, row.Comparative
 		accountType := AccountType(row.AccountType)
 		if accountType == AccountTypeRevenue {
 			current, comparative = current.Neg(), comparative.Neg()

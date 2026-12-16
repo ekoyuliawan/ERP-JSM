@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/shopspring/decimal"
 )
 
 const countTaxCodes = `-- name: CountTaxCodes :one
@@ -26,8 +27,7 @@ func (q *Queries) CountTaxCodes(ctx context.Context, isActive *bool) (int64, err
 }
 
 const getTaxCode = `-- name: GetTaxCode :one
-SELECT id, code, name, dpp_numerator, dpp_denominator, ppn_rate::text AS ppn_rate,
-       pph23_rate::text AS pph23_rate, is_active, version, updated_at, updated_by_user_id
+SELECT id, code, name, dpp_numerator, dpp_denominator, ppn_rate, pph23_rate, is_active, version, updated_at, updated_by_user_id
 FROM fin_tax_codes
 WHERE id = $1
 `
@@ -38,8 +38,8 @@ type GetTaxCodeRow struct {
 	Name            string
 	DppNumerator    int32
 	DppDenominator  int32
-	PpnRate         string
-	Pph23Rate       string
+	PpnRate         decimal.Decimal
+	Pph23Rate       decimal.Decimal
 	IsActive        bool
 	Version         int32
 	UpdatedAt       time.Time
@@ -68,8 +68,8 @@ func (q *Queries) GetTaxCode(ctx context.Context, id uuid.UUID) (GetTaxCodeRow, 
 const insertTaxCode = `-- name: InsertTaxCode :one
 INSERT INTO fin_tax_codes (code, name, dpp_numerator, dpp_denominator, ppn_rate, pph23_rate,
                            created_at, created_by_user_id, updated_at, updated_by_user_id)
-VALUES ($1, $2, $3, $4, ($5::text)::numeric,
-        ($6::text)::numeric, $7, $8, $7, $8)
+VALUES ($1, $2, $3, $4, $5::numeric,
+        $6::numeric, $7, $8, $7, $8)
 RETURNING id
 `
 
@@ -78,8 +78,8 @@ type InsertTaxCodeParams struct {
 	Name           string
 	DppNumerator   int32
 	DppDenominator int32
-	PpnRate        string
-	Pph23Rate      string
+	PpnRate        decimal.Decimal
+	Pph23Rate      decimal.Decimal
 	Now            time.Time
 	By             uuid.UUID
 }
@@ -101,8 +101,7 @@ func (q *Queries) InsertTaxCode(ctx context.Context, arg InsertTaxCodeParams) (u
 }
 
 const listActiveTaxCodeRefs = `-- name: ListActiveTaxCodeRefs :many
-SELECT id, code, name, dpp_numerator, dpp_denominator, ppn_rate::text AS ppn_rate,
-       pph23_rate::text AS pph23_rate, is_active
+SELECT id, code, name, dpp_numerator, dpp_denominator, ppn_rate, pph23_rate, is_active
 FROM fin_tax_codes
 WHERE is_active
 ORDER BY lower(code)
@@ -114,8 +113,8 @@ type ListActiveTaxCodeRefsRow struct {
 	Name           string
 	DppNumerator   int32
 	DppDenominator int32
-	PpnRate        string
-	Pph23Rate      string
+	PpnRate        decimal.Decimal
+	Pph23Rate      decimal.Decimal
 	IsActive       bool
 }
 
@@ -149,8 +148,7 @@ func (q *Queries) ListActiveTaxCodeRefs(ctx context.Context) ([]ListActiveTaxCod
 }
 
 const listTaxCodeRefs = `-- name: ListTaxCodeRefs :many
-SELECT id, code, name, dpp_numerator, dpp_denominator, ppn_rate::text AS ppn_rate,
-       pph23_rate::text AS pph23_rate, is_active
+SELECT id, code, name, dpp_numerator, dpp_denominator, ppn_rate, pph23_rate, is_active
 FROM fin_tax_codes
 WHERE id = ANY($1::uuid[])
 `
@@ -161,8 +159,8 @@ type ListTaxCodeRefsRow struct {
 	Name           string
 	DppNumerator   int32
 	DppDenominator int32
-	PpnRate        string
-	Pph23Rate      string
+	PpnRate        decimal.Decimal
+	Pph23Rate      decimal.Decimal
 	IsActive       bool
 }
 
@@ -196,8 +194,7 @@ func (q *Queries) ListTaxCodeRefs(ctx context.Context, ids []uuid.UUID) ([]ListT
 }
 
 const listTaxCodes = `-- name: ListTaxCodes :many
-SELECT id, code, name, dpp_numerator, dpp_denominator, ppn_rate::text AS ppn_rate,
-       pph23_rate::text AS pph23_rate, is_active, version, updated_at, updated_by_user_id
+SELECT id, code, name, dpp_numerator, dpp_denominator, ppn_rate, pph23_rate, is_active, version, updated_at, updated_by_user_id
 FROM fin_tax_codes
 WHERE $1::boolean IS NULL OR is_active = $1
 ORDER BY lower(code), id
@@ -216,8 +213,8 @@ type ListTaxCodesRow struct {
 	Name            string
 	DppNumerator    int32
 	DppDenominator  int32
-	PpnRate         string
-	Pph23Rate       string
+	PpnRate         decimal.Decimal
+	Pph23Rate       decimal.Decimal
 	IsActive        bool
 	Version         int32
 	UpdatedAt       time.Time
@@ -272,8 +269,7 @@ func (q *Queries) LockTaxCode(ctx context.Context, id uuid.UUID) (int32, error) 
 }
 
 const lockTaxCodeRefs = `-- name: LockTaxCodeRefs :many
-SELECT id, code, name, dpp_numerator, dpp_denominator, ppn_rate::text AS ppn_rate,
-       pph23_rate::text AS pph23_rate, is_active
+SELECT id, code, name, dpp_numerator, dpp_denominator, ppn_rate, pph23_rate, is_active
 FROM fin_tax_codes
 WHERE id = ANY($1::uuid[])
 FOR SHARE
@@ -285,8 +281,8 @@ type LockTaxCodeRefsRow struct {
 	Name           string
 	DppNumerator   int32
 	DppDenominator int32
-	PpnRate        string
-	Pph23Rate      string
+	PpnRate        decimal.Decimal
+	Pph23Rate      decimal.Decimal
 	IsActive       bool
 }
 

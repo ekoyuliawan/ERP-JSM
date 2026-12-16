@@ -146,8 +146,8 @@ func (s *service) CreateTaxCode(ctx context.Context, by uuid.UUID, in NewTaxCode
 			Name:           in.Name,
 			DppNumerator:   int32(in.DPPNumerator),   //nolint:gosec // newTaxCodeViolations bounds it to int32.
 			DppDenominator: int32(in.DPPDenominator), //nolint:gosec // newTaxCodeViolations bounds it to int32.
-			PpnRate:        in.PPNRate.String(),
-			Pph23Rate:      in.PPh23Rate.String(),
+			PpnRate:        in.PPNRate,
+			Pph23Rate:      in.PPh23Rate,
 			Now:            now,
 			By:             by,
 		})
@@ -225,7 +225,7 @@ func (s *service) TaxCodeRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UU
 	if err != nil {
 		return nil, fmt.Errorf("resolve tax codes: %w", err)
 	}
-	return taxCodeRefsOf(rows, refs)
+	return taxCodeRefsOf(rows, refs), nil
 }
 
 func (s *service) LockTaxCodeRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]TaxCodeRef, error) {
@@ -241,7 +241,7 @@ func (s *service) LockTaxCodeRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUI
 	for _, row := range rows {
 		listed = append(listed, store.ListTaxCodeRefsRow(row))
 	}
-	return taxCodeRefsOf(listed, refs)
+	return taxCodeRefsOf(listed, refs), nil
 }
 
 func (s *service) ActiveTaxCodes(ctx context.Context) ([]TaxCodeRef, error) {
@@ -251,11 +251,7 @@ func (s *service) ActiveTaxCodes(ctx context.Context) ([]TaxCodeRef, error) {
 	}
 	refs := make([]TaxCodeRef, 0, len(rows))
 	for _, row := range rows {
-		ref, err := toTaxCodeRef(store.ListTaxCodeRefsRow(row))
-		if err != nil {
-			return nil, err
-		}
-		refs = append(refs, ref)
+		refs = append(refs, toTaxCodeRef(store.ListTaxCodeRefsRow(row)))
 	}
 	return refs, nil
 }
@@ -299,42 +295,22 @@ func rateViolation(rate decimal.Decimal) string {
 	return ""
 }
 
-func taxCodeRefsOf(rows []store.ListTaxCodeRefsRow, refs map[uuid.UUID]TaxCodeRef) (map[uuid.UUID]TaxCodeRef, error) {
+func taxCodeRefsOf(rows []store.ListTaxCodeRefsRow, refs map[uuid.UUID]TaxCodeRef) map[uuid.UUID]TaxCodeRef {
 	for _, row := range rows {
-		ref, err := toTaxCodeRef(row)
-		if err != nil {
-			return nil, err
-		}
-		refs[row.ID] = ref
+		refs[row.ID] = toTaxCodeRef(row)
 	}
-	return refs, nil
+	return refs
 }
 
-func toTaxCodeRef(row store.ListTaxCodeRefsRow) (TaxCodeRef, error) {
-	ppn, pph23, err := parseRates(row.ID, row.PpnRate, row.Pph23Rate)
-	if err != nil {
-		return TaxCodeRef{}, err
-	}
+func toTaxCodeRef(row store.ListTaxCodeRefsRow) TaxCodeRef {
 	return TaxCodeRef{
 		ID:        row.ID,
 		Code:      row.Code,
 		Name:      row.Name,
-		TaxRule:   TaxRule{DPPNumerator: row.DppNumerator, DPPDenominator: row.DppDenominator, PPNRate: ppn},
-		PPh23Rate: pph23,
+		TaxRule:   TaxRule{DPPNumerator: row.DppNumerator, DPPDenominator: row.DppDenominator, PPNRate: row.PpnRate},
+		PPh23Rate: row.Pph23Rate,
 		IsActive:  row.IsActive,
-	}, nil
-}
-
-func parseRates(id uuid.UUID, ppnText, pph23Text string) (ppn, pph23 decimal.Decimal, err error) {
-	ppn, err = decimal.NewFromString(ppnText)
-	if err != nil {
-		return decimal.Decimal{}, decimal.Decimal{}, fmt.Errorf("tax code %s: ppn_rate %q: %w", id, ppnText, err)
 	}
-	pph23, err = decimal.NewFromString(pph23Text)
-	if err != nil {
-		return decimal.Decimal{}, decimal.Decimal{}, fmt.Errorf("tax code %s: pph23_rate %q: %w", id, pph23Text, err)
-	}
-	return ppn, pph23, nil
 }
 
 func (s *service) toTaxCode(ctx context.Context, row store.GetTaxCodeRow) (TaxCode, error) {
@@ -361,13 +337,10 @@ func (s *service) toTaxCodes(ctx context.Context, rows []store.GetTaxCodeRow) ([
 		if !ok {
 			return nil, fmt.Errorf("tax code %s: editor %s is not a User", row.ID, row.UpdatedByUserID)
 		}
-		ref, err := toTaxCodeRef(store.ListTaxCodeRefsRow{
+		ref := toTaxCodeRef(store.ListTaxCodeRefsRow{
 			ID: row.ID, Code: row.Code, Name: row.Name, DppNumerator: row.DppNumerator, DppDenominator: row.DppDenominator,
 			PpnRate: row.PpnRate, Pph23Rate: row.Pph23Rate, IsActive: row.IsActive,
 		})
-		if err != nil {
-			return nil, err
-		}
 		codes = append(codes, TaxCode{
 			TaxCodeRef: ref,
 			Version:    row.Version,
