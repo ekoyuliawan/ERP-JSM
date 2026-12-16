@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Tests gate for a branch against its base (default origin/main), run by CI on every PR.
 // Fails when the branch changes production code without touching a test, deletes a test
-// file, or ends with fewer live tests (skipped ones do not count). A reviewer who accepts
+// file, or ends with fewer live tests (skipped ones do not count). Test support (below) is
+// neither production code nor a test. A reviewer who accepts
 // the exception adds the `tests-reviewed` label, which CI passes as TESTS_REVIEWED=1.
 // Proven by frontend/guardrails/check-tests.test.ts.
 import { execFileSync } from 'node:child_process';
@@ -22,6 +23,15 @@ function show(ref, file) {
 
 const isTest = (file) =>
   /_test\.go$/.test(file) || /\.test\.tsx?$/.test(file) || /^frontend\/e2e\/.+\.spec\.ts$/.test(file);
+
+// Test support: code that exists only to serve tests. A Go non-test file that imports
+// `testing` (depguard keeps production from importing such a package, and `testing` out of
+// any unlisted one), and every file under the frontend test directory. Changing it needs no
+// test, but it does not count as a test touched for production code changed beside it.
+const importsTesting = (text) => /^\s*(?:import\s+)?(?:\w+\s+)?"testing"\s*$/m.test(text);
+const isSupport = (file, text) =>
+  file.startsWith('frontend/src/test/') ||
+  (file.endsWith('.go') && !isTest(file) && importsTesting(text));
 
 const isProductionPath = (file) =>
   !isTest(file) &&
@@ -62,7 +72,11 @@ for (let i = 0; i < fields.length - 1; ) {
 const problems = [];
 
 const production = changes.filter(
-  (c) => c.status !== 'D' && isProductionPath(c.after) && !isGenerated(show('HEAD', c.after)),
+  (c) => {
+    if (c.status === 'D' || !isProductionPath(c.after)) return false;
+    const text = show('HEAD', c.after);
+    return !isGenerated(text) && !isSupport(c.after, text);
+  },
 );
 const testsTouched = changes.some((c) => isTest(c.after) || isTest(c.before));
 if (production.length > 0 && !testsTouched) {

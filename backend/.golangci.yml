@@ -28,6 +28,20 @@ linters:
       require-specific: true
     depguard:
       rules:
+        # The tests gate (scripts/check-tests.mjs) takes a non-test Go file that imports
+        # `testing` as test support, which needs no test of its own. These two rules keep that
+        # true: production never imports test support, and only the packages listed below
+        # (each also denied in no-test-support) may import `testing` outside _test.go files.
+        no-test-support:
+          files: ["$all", "!$test"]
+          deny:
+            - pkg: github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/testdb
+              desc: "pendukung tes hanya boleh diimpor file _test.go (coding-standards.md §1, Tes Ikut Setiap Perubahan)"
+        testing-only-in-test-support:
+          files: ["$all", "!$test", "!**/internal/platform/testdb/**"]
+          deny:
+            - pkg: testing$
+              desc: "hanya file _test.go dan paket pendukung tes terdaftar boleh mengimpor testing (coding-standards.md §1, Tes Ikut Setiap Perubahan)"
         modules-no-httpserver:
           files: ["**/internal/modules/**"]
           deny:
