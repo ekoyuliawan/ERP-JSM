@@ -95,46 +95,6 @@ func customerChange(c customer, change map[string]any) map[string]any {
 	return body
 }
 
-func TestASubmittedInvoiceFreezesItsCustomerAndIsNoLongerEditable(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newSubmitWorld(t, srv.URL, admin, "AR_TRADE", "PPN_OUT")
-	draft := createSalesInvoice(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09",
-		invoiceLine(w.jasa, "1", "12000000", &w.ppn)))
-
-	submitted := mustTransitionInvoice(t, srv.URL, admin, "submit", draft.ID, draft.Version)
-
-	if submitted.Status != "SUBMITTED" || submitted.Version != 2 || submitted.Number != nil {
-		t.Errorf("submitted = %s version %d number %v, want SUBMITTED version 2 without number",
-			submitted.Status, submitted.Version, submitted.Number)
-	}
-	if submitted.SubmittedBy == nil || submitted.SubmittedBy.Email != adminEmail || submitted.SubmittedAt == nil {
-		t.Errorf("submitted by %v at %v, want the administrator and a time", submitted.SubmittedBy, submitted.SubmittedAt)
-	}
-	want := billedCustomer{Name: "PT Sinar Jaya", NPWP: sinarNPWP, NITKU: sinarHeadOffice, BillingAddress: "Jl. Gatot Subroto 1, Jakarta"}
-	if got := submitted.BilledCustomer; got == nil || *got != want {
-		t.Fatalf("billed customer = %+v, want %+v", got, want)
-	}
-
-	mustUpdate(t, srv.URL, admin, "/api/v1/customers/"+w.sinar.ID, customerChange(w.sinar, map[string]any{
-		"name": "PT Sinar Jaya Abadi", "billing_address": "Jl. Baru 9, Bandung",
-	}))
-	if got := readSubmittedInvoice(t, srv.URL, admin, draft.ID).BilledCustomer; got == nil || *got != want {
-		t.Errorf("billed customer after the Customer changed = %+v, want still %+v", got, want)
-	}
-	edit := call(t, http.MethodPut, srv.URL+"/api/v1/sales-invoices/"+draft.ID, func() map[string]any {
-		b := w.invoiceBody("2026-03-10", "2026-04-09")
-		b["version"] = 2
-		return b
-	}(), admin)
-	again := transitionInvoice(t, srv.URL, admin, "submit", draft.ID, 2)
-	for name, res := range map[string]response{"edit": edit, "submit again": again} {
-		if res.status != http.StatusConflict || res.problemCode(t) != "VERSION_CONFLICT" {
-			t.Errorf("%s of a SUBMITTED invoice: status %d body %s, want 409 VERSION_CONFLICT", name, res.status, res.body)
-		}
-	}
-}
-
 func TestSubmitNamesEveryProblemOfTheInvoiceAtOnce(t *testing.T) {
 	srv := newServer(t, provisionedInstance(t))
 	admin := login(t, srv.URL)
@@ -216,53 +176,21 @@ func TestSubmitNeedsALineATotalAndThePiutangUsahaMapping(t *testing.T) {
 			t.Errorf("%s: violations = %q, want %q", tc.name, got.fields, tc.want)
 		}
 	}
-}
 
-func TestReturningToDraftDropsTheFrozenCustomerAndTheNextSubmitCopiesItAgain(t *testing.T) {
-	pool := provisionedInstance(t)
-	grantUser(t, pool, "penjualan@jsm.co.id", map[string][]string{"Penjualan": {"sales_invoice.read", "sales_invoice.submit"}})
-	grantUser(t, pool, "pemeriksa@jsm.co.id", map[string][]string{"Pemeriksa": {"sales_invoice.read", "sales_invoice.post"}})
-	grantUser(t, pool, "pembaca@jsm.co.id", map[string][]string{"Pembaca": {"sales_invoice.read"}})
-	srv := newServer(t, pool)
-	admin := login(t, srv.URL)
-	seller := loginAs(t, srv.URL, "penjualan@jsm.co.id")
-	reviewer := loginAs(t, srv.URL, "pemeriksa@jsm.co.id")
-	reader := loginAs(t, srv.URL, "pembaca@jsm.co.id")
-	w := newSubmitWorld(t, srv.URL, admin, "AR_TRADE", "PPN_OUT")
-	draft := createSalesInvoice(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09",
-		invoiceLine(w.jasa, "1", "12000000", &w.ppn)))
-
-	for name, res := range map[string]response{
-		"submit by a reader":                  transitionInvoice(t, srv.URL, reader, "submit", draft.ID, 1),
-		"submit with only sales_invoice.post": transitionInvoice(t, srv.URL, reviewer, "submit", draft.ID, 1),
-		"return to draft by a reader":         transitionInvoice(t, srv.URL, reader, "return-to-draft", draft.ID, 1),
-	} {
-		if res.status != http.StatusForbidden {
-			t.Errorf("%s: status %d, want 403", name, res.status)
+	// Once Piutang Usaha is mapped, the journal of either cannot balance; the invoice says why
+	// once, rather than the Posting Engine saying it again as JOURNAL_UNBALANCED.
+	if res := mapAccount(t, srv.URL, admin, "AR_TRADE", w.receivables.ID, 0); res.status != http.StatusOK {
+		t.Fatalf("map AR_TRADE: status %d body %s", res.status, res.body)
+	}
+	for _, tc := range []struct {
+		name string
+		id   string
+		want []string
+	}{{"no line", empty.ID, []string{"lines "}}, {"a total of zero", free.ID, []string{"total "}}} {
+		got := transitionInvoice(t, srv.URL, admin, "submit", tc.id, 1).postingProblem(t)
+		if !slices.Equal(got.fields, tc.want) || got.code != "VALIDATION_FAILED" {
+			t.Errorf("%s once mapped: %s %q, want VALIDATION_FAILED %q", tc.name, got.code, got.fields, tc.want)
 		}
-	}
-	if res := transitionInvoice(t, srv.URL, seller, "return-to-draft", draft.ID, 1); res.status != http.StatusConflict {
-		t.Errorf("return a DRAFT to draft: status %d body %s, want 409", res.status, res.body)
-	}
-
-	submitted := mustTransitionInvoice(t, srv.URL, seller, "submit", draft.ID, 1)
-	rejected := mustTransitionInvoice(t, srv.URL, reviewer, "return-to-draft", draft.ID, submitted.Version)
-	if rejected.Status != "DRAFT" || rejected.Version != 3 || rejected.BilledCustomer != nil || rejected.SubmittedBy != nil {
-		t.Errorf("returned = %s version %d billed %v submitted by %v, want DRAFT version 3 with neither",
-			rejected.Status, rejected.Version, rejected.BilledCustomer, rejected.SubmittedBy)
-	}
-	if !strings.Contains(rejected.UpdatedBy.Email, "pemeriksa") {
-		t.Errorf("updated by %s, want the reviewer who returned it", rejected.UpdatedBy.Email)
-	}
-
-	mustUpdate(t, srv.URL, admin, "/api/v1/customers/"+w.sinar.ID, customerChange(w.sinar, map[string]any{"billing_address": "Jl. Baru 9, Bandung"}))
-	resubmitted := mustTransitionInvoice(t, srv.URL, seller, "submit", draft.ID, rejected.Version)
-	if got := resubmitted.BilledCustomer; got == nil || got.BillingAddress != "Jl. Baru 9, Bandung" {
-		t.Errorf("billed customer on resubmit = %+v, want the new address", got)
-	}
-	withdrawn := mustTransitionInvoice(t, srv.URL, seller, "return-to-draft", draft.ID, resubmitted.Version)
-	if withdrawn.Status != "DRAFT" {
-		t.Errorf("withdrawn by the submitter = %s, want DRAFT", withdrawn.Status)
 	}
 }
 

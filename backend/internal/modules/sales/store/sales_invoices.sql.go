@@ -109,6 +109,36 @@ func (q *Queries) DeleteSalesInvoiceLines(ctx context.Context, salesInvoiceID uu
 	return err
 }
 
+const freezeBilledCustomer = `-- name: FreezeBilledCustomer :exec
+UPDATE sls_sales_invoices SET
+    customer_name    = $1::text,
+    customer_npwp    = $2,
+    customer_nitku   = $3,
+    customer_address = $4::text
+WHERE id = $5 AND status = 'DRAFT'
+`
+
+type FreezeBilledCustomerParams struct {
+	CustomerName    string
+	CustomerNpwp    *string
+	CustomerNitku   *string
+	CustomerAddress string
+	ID              uuid.UUID
+}
+
+// The Customer is frozen on a DRAFT being submitted as it is now (GLOSSARY: Sales Invoice); the
+// submit's status write follows in the same transaction.
+func (q *Queries) FreezeBilledCustomer(ctx context.Context, arg FreezeBilledCustomerParams) error {
+	_, err := q.db.Exec(ctx, freezeBilledCustomer,
+		arg.CustomerName,
+		arg.CustomerNpwp,
+		arg.CustomerNitku,
+		arg.CustomerAddress,
+		arg.ID,
+	)
+	return err
+}
+
 const getSalesInvoice = `-- name: GetSalesInvoice :one
 SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer_code, c.name AS customer_name,
        i.invoice_date, i.due_date, i.customer_reference, i.notes, i.currency_code,
@@ -441,21 +471,22 @@ func (q *Queries) ListSalesInvoices(ctx context.Context, arg ListSalesInvoicesPa
 }
 
 const lockSalesInvoice = `-- name: LockSalesInvoice :one
-SELECT status, version
+SELECT status, version, journal_entry_id
 FROM sls_sales_invoices
 WHERE id = $1
 FOR UPDATE
 `
 
 type LockSalesInvoiceRow struct {
-	Status  string
-	Version int32
+	Status         string
+	Version        int32
+	JournalEntryID *uuid.UUID
 }
 
 func (q *Queries) LockSalesInvoice(ctx context.Context, id uuid.UUID) (LockSalesInvoiceRow, error) {
 	row := q.db.QueryRow(ctx, lockSalesInvoice, id)
 	var i LockSalesInvoiceRow
-	err := row.Scan(&i.Status, &i.Version)
+	err := row.Scan(&i.Status, &i.Version, &i.JournalEntryID)
 	return i, err
 }
 
@@ -547,36 +578,23 @@ func (q *Queries) ReturnSalesInvoiceToDraft(ctx context.Context, arg ReturnSales
 const submitSalesInvoice = `-- name: SubmitSalesInvoice :execrows
 UPDATE sls_sales_invoices SET
     status               = 'SUBMITTED',
-    customer_name        = $1::text,
-    customer_npwp        = $2,
-    customer_nitku       = $3,
-    customer_address     = $4::text,
-    submitted_at         = $5::timestamptz,
-    submitted_by_user_id = $6::uuid,
-    updated_at           = $5::timestamptz,
-    updated_by_user_id   = $6::uuid,
+    submitted_at         = $1::timestamptz,
+    submitted_by_user_id = $2::uuid,
+    updated_at           = $1::timestamptz,
+    updated_by_user_id   = $2::uuid,
     version              = version + 1
-WHERE id = $7 AND version = $8 AND status = 'DRAFT'
+WHERE id = $3 AND version = $4 AND status = 'DRAFT'
 `
 
 type SubmitSalesInvoiceParams struct {
-	CustomerName    string
-	CustomerNpwp    *string
-	CustomerNitku   *string
-	CustomerAddress string
-	Now             time.Time
-	By              uuid.UUID
-	ID              uuid.UUID
-	Version         int32
+	Now     time.Time
+	By      uuid.UUID
+	ID      uuid.UUID
+	Version int32
 }
 
-// The Customer is frozen on the invoice as it is now (GLOSSARY: Sales Invoice).
 func (q *Queries) SubmitSalesInvoice(ctx context.Context, arg SubmitSalesInvoiceParams) (int64, error) {
 	result, err := q.db.Exec(ctx, submitSalesInvoice,
-		arg.CustomerName,
-		arg.CustomerNpwp,
-		arg.CustomerNitku,
-		arg.CustomerAddress,
 		arg.Now,
 		arg.By,
 		arg.ID,

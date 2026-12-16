@@ -25,7 +25,7 @@ type Modules struct {
 // over one still SUBMITTED, without finance importing its module (ADR 0012).
 func New(pool *pgxpool.Pool, now func() time.Time) (Modules, error) {
 	coreService := core.New(pool, now)
-	financeService, err := finance.New(pool, coreService, now, sales.SalesInvoiceDocument(pool))
+	financeService, err := finance.New(pool, coreService, now, sales.SalesInvoiceDocument(pool, coreService))
 	if err != nil {
 		return Modules{}, err
 	}

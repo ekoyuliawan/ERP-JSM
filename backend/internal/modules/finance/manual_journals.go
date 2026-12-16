@@ -63,12 +63,12 @@ func (s *service) CreateManualJournal(ctx context.Context, by uuid.UUID, draft M
 	if err != nil {
 		return ManualJournal{}, err
 	}
-	draft, err = s.checkDraft(ctx, draft, currency, nil)
-	if err != nil {
-		return ManualJournal{}, err
-	}
 	var id uuid.UUID
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		draft, err := s.checkDraft(ctx, tx, draft, currency)
+		if err != nil {
+			return err
+		}
 		q := s.q.WithTx(tx)
 		n, err := q.NextManualJournalDraftNumber(ctx)
 		if err != nil {
@@ -101,11 +101,13 @@ func (s *service) UpdateManualJournal(ctx context.Context, by uuid.UUID, id uuid
 	if err != nil {
 		return ManualJournal{}, err
 	}
-	draft, err = s.checkDraft(ctx, draft, currency, core.VersionViolations(version))
-	if err != nil {
-		return ManualJournal{}, err
-	}
+	// The draft is checked once the journal is locked at its current version, so a stale edit is
+	// a version conflict before anything it holds is.
 	err = s.UpdateDraft(ctx, by, s.journalRef(id, version), func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
+		draft, err := s.checkDraft(ctx, tx, draft, currency)
+		if err != nil {
+			return 0, err
+		}
 		q := s.q.WithTx(tx)
 		rows, err := q.UpdateManualJournal(ctx, store.UpdateManualJournalParams{
 			ID:                id,
@@ -296,10 +298,11 @@ func textOf(s *string) string {
 	return *s
 }
 
-// checkDraft trims draft and rejects what no draft may hold, with every problem at once.
-// Whether the journal balances, and whether its Accounts and Cost Centers may still be
+// checkDraft trims draft and rejects what no draft may hold, with every problem at once, reading
+// in tx. Whether the journal balances, and whether its Accounts and Cost Centers may still be
 // posted to, are the Posting Engine's rules and wait for submit.
-func (s *service) checkDraft(ctx context.Context, draft ManualJournalDraft, currency Currency, fields []core.FieldError) (ManualJournalDraft, error) {
+func (s *service) checkDraft(ctx context.Context, tx pgx.Tx, draft ManualJournalDraft, currency Currency) (ManualJournalDraft, error) {
+	var fields []core.FieldError
 	draft.Description = strings.TrimSpace(draft.Description)
 	draft.ExternalReference = strings.TrimSpace(draft.ExternalReference)
 	if draft.JournalDate.IsZero() {
@@ -331,7 +334,7 @@ func (s *service) checkDraft(ctx context.Context, draft ManualJournalDraft, curr
 		fields = core.AppendTooLong(fields, at("memo"), l.Memo, core.MaxLongText)
 	}
 	draft.Lines = lines
-	missing, err := s.missingReferences(ctx, lines)
+	missing, err := s.missingReferences(ctx, tx, lines)
 	if err != nil {
 		return draft, err
 	}
@@ -354,9 +357,9 @@ func amountError(amount decimal.Decimal, currency Currency) string {
 	return ""
 }
 
-// missingReferences names the lines whose Account or Cost Center does not exist. Neither is
-// ever deleted, so what exists now still exists when the draft is saved.
-func (s *service) missingReferences(ctx context.Context, lines []ManualJournalDraftLine) ([]core.FieldError, error) {
+// missingReferences names the lines whose Account or Cost Center does not exist, reading in tx.
+// Neither is ever deleted, so what exists now still exists when the draft is saved.
+func (s *service) missingReferences(ctx context.Context, tx pgx.Tx, lines []ManualJournalDraftLine) ([]core.FieldError, error) {
 	var accountIDs, costCenterIDs []uuid.UUID
 	for _, l := range lines {
 		if l.AccountID != uuid.Nil {
@@ -368,7 +371,7 @@ func (s *service) missingReferences(ctx context.Context, lines []ManualJournalDr
 	}
 	accounts := map[uuid.UUID]bool{}
 	if len(accountIDs) > 0 {
-		rows, err := s.q.ListAccountRefs(ctx, accountIDs)
+		rows, err := s.q.WithTx(tx).ListAccountRefs(ctx, accountIDs)
 		if err != nil {
 			return nil, fmt.Errorf("find line accounts: %w", err)
 		}
@@ -376,7 +379,7 @@ func (s *service) missingReferences(ctx context.Context, lines []ManualJournalDr
 			accounts[row.ID] = true
 		}
 	}
-	costCenters, err := s.core.CostCenterRefs(ctx, costCenterIDs)
+	costCenters, err := s.core.LockCostCenterRefs(ctx, tx, costCenterIDs)
 	if err != nil {
 		return nil, fmt.Errorf("look up line cost centers: %w", err)
 	}
