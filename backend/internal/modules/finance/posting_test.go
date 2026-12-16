@@ -627,11 +627,8 @@ func rowsWritten(ctx context.Context, t *testing.T, tx pgx.Tx) int64 {
 func TestAFiscalPeriodCannotCloseWhileASalesInvoiceDatedInItIsSubmitted(t *testing.T) {
 	ctx := context.Background()
 	b := newBooks(t)
-	receivables := b.mustCreateAccount(t, finance.NewAccount{Code: "1201", Name: "Piutang Usaha", Type: finance.AccountTypeAsset, IsPostable: true, ReportLine: reportLine("TRADE_RECEIVABLES")})
+	b.mapReceivables(t)
 	revenue := b.mustCreateAccount(t, finance.NewAccount{Code: "4101", Name: "Pendapatan Jasa", Type: finance.AccountTypeRevenue, IsPostable: true, ReportLine: reportLine("REVENUE")})
-	if _, err := b.finance.MapAccount(ctx, b.by, finance.AccountMappingARTrade, receivables.ID, 0); err != nil {
-		t.Fatalf("map AR_TRADE: %v", err)
-	}
 	customer, err := b.sales.CreateCustomer(ctx, b.by, sales.NewCustomer{Code: "SINAR", CustomerFields: sales.CustomerFields{
 		Name: "PT Sinar Jaya", BillingAddress: "Jl. Merdeka 1, Jakarta", PaymentTermDays: 30,
 	}})
@@ -680,13 +677,15 @@ func TestThePostingEngineNamesEachViolationByTheCallersOwnField(t *testing.T) {
 	req.Date, req.DateField = january, "invoice_date"
 	req.Lines[0].AccountID = uuid.New()
 	req.Lines[0].Fields = finance.JournalLineFields{Account: "lines.2.revenue_account_id", CostCenter: "lines.2.cost_center_id"}
+	missing := uuid.New()
+	req.Lines[1].CostCenterID = &missing
 
 	err := pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
 		return b.finance.CheckJournal(ctx, tx, finance.JournalSourceSalesInvoice, req)
 	})
 
 	// The line without caller fields keeps the engine's own names.
-	if got, want := rejection(err), "invoice_date FISCAL_PERIOD_CLOSED, lines.2.revenue_account_id ACCOUNT_NOT_POSTABLE"; got != want {
+	if got, want := rejection(err), "invoice_date FISCAL_PERIOD_CLOSED, lines.2.revenue_account_id ACCOUNT_NOT_POSTABLE, lines.1.cost_center_id DIMENSION_REQUIRED"; got != want {
 		t.Errorf("rejection = %q, want %q", got, want)
 	}
 }
@@ -747,15 +746,17 @@ func TestTheEngineReportsAnAccountMappingNoOneHasMadeOnceOnTheCallersField(t *te
 		}))
 	}
 
-	// Two lines of PPN Keluaran, which is not mapped: one violation, and no JOURNAL_UNBALANCED
-	// for a journal whose Account is unknown. The line after them keeps its own index.
+	// Two lines of PPN Keluaran, which is not mapped: one violation, first, and no
+	// JOURNAL_UNBALANCED for a journal whose Account is unknown. The line after them keeps its
+	// own index.
 	req := b.salaryJournal("").JournalRequest
+	req.Date = time.Date(2025, time.December, 31, 0, 0, 0, 0, time.UTC)
 	req.Lines = []finance.JournalRequestLine{
 		{Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideDebit, AmountTx: amount("1110")},
 		ppn("55"), ppn("55"),
 		{AccountID: uuid.New(), Side: finance.JournalSideCredit, AmountTx: amount("900")},
 	}
-	if got, want := check(finance.JournalSourceSalesInvoice, req), "account_mappings.PPN_OUT ACCOUNT_MAPPING_MISSING, lines.3.account_id ACCOUNT_NOT_POSTABLE"; got != want {
+	if got, want := check(finance.JournalSourceSalesInvoice, req), "account_mappings.PPN_OUT ACCOUNT_MAPPING_MISSING, journal_date FISCAL_PERIOD_CLOSED, lines.3.account_id ACCOUNT_NOT_POSTABLE"; got != want {
 		t.Errorf("rejection = %q, want %q", got, want)
 	}
 

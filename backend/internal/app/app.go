@@ -1,6 +1,7 @@
 // Package app is the composition root: it assembles the modules the way the server runs them.
-// The server and every backend test build their modules through New, so no test runs a
-// configuration production does not, e.g. finance without a Source Document's pending counter.
+// The server and every backend test needing finance or sales build them through New, so no test
+// runs a configuration production does not, e.g. finance without a Source Document's pending
+// counter.
 package app
 
 import (

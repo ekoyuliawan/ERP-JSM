@@ -48,15 +48,16 @@ var receivablesSources = []JournalSourceType{JournalSourceSalesInvoice}
 // PostingViolation is one rule a journal breaks. Field names the offending part by the
 // caller's own field names (JournalRequest.DateField, JournalRequestLine.Fields), or else the
 // way the Manual Journal API does: "journal_date", "lines" (all lines), or
-// "lines.<i>.<field>" with the 0-based line index.
+// "lines.<i>.<field>" with the 0-based line index; a line naming an Account Mapping is
+// "account_mappings.<code>".
 type PostingViolation struct {
 	Code    PostingCode
 	Field   string
 	Message string
 }
 
-// PostingRejectedError lists every rule a journal breaks, the date and currency first,
-// then each line in order, then the balance.
+// PostingRejectedError lists every rule a journal breaks: missing Account Mappings first, then
+// the currency and date, then each line in order, then the balance.
 type PostingRejectedError struct {
 	Violations []PostingViolation
 }
@@ -143,7 +144,13 @@ func (s *service) CheckJournal(ctx context.Context, tx pgx.Tx, sourceType Journa
 // Account, as PostJournal writes them.
 func (s *service) checkJournal(ctx context.Context, tx pgx.Tx, sourceType JournalSourceType, req JournalRequest) ([]JournalRequestLine, error) {
 	q := s.q.WithTx(tx)
-	var violations []PostingViolation
+	// A missing mapping comes first, as documents reported it before the engine took it over: the
+	// first coded violation is the code of the whole rejection.
+	lines, unresolved, err := s.resolveMappings(ctx, tx, req.Lines)
+	if err != nil {
+		return nil, err
+	}
+	violations := unresolved
 	// Read in tx: a caller holding locks in tx must not wait for another connection.
 	code, err := s.core.BaseCurrencyCode(ctx, tx)
 	if err != nil {
@@ -164,11 +171,6 @@ func (s *service) checkJournal(ctx context.Context, tx pgx.Tx, sourceType Journa
 	} else if ok {
 		violations = append(violations, v)
 	}
-	lines, unresolved, err := s.resolveMappings(ctx, tx, req.Lines)
-	if err != nil {
-		return nil, err
-	}
-	violations = append(violations, unresolved...)
 	lineViolations, err := s.checkLines(ctx, tx, sourceType, lines)
 	if err != nil {
 		return nil, err
@@ -226,7 +228,7 @@ func (s *service) resolveMappings(ctx context.Context, tx pgx.Tx, lines []Journa
 		if !ok {
 			violations = append(violations, PostingViolation{
 				Code: PostingAccountMappingMissing, Field: l.Fields.Account,
-				Message: fmt.Sprintf("Akun %s belum dipetakan di Pemetaan Akun", l.Mapping.label()),
+				Message: fmt.Sprintf("Akun %s belum dipetakan di Pemetaan Akun", labelOf(l.Mapping)),
 			})
 			continue
 		}

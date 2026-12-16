@@ -96,8 +96,7 @@ type checkedInvoice struct {
 
 // checkInvoice runs every check of a submit on the invoice id inside tx, locking its Customer,
 // Items and Tax Codes, and through the Posting Engine its Cost Centers and receivables mappings,
-// until tx ends. Any failure is one
-// *finance.PostingRejectedError naming them all.
+// until tx ends. Any failure is one *finance.PostingRejectedError naming them all.
 func (s *service) checkInvoice(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.UUID, revenue revenueAccounts) (checkedInvoice, error) {
 	header, err := q.GetSalesInvoice(ctx, id)
 	if err != nil {

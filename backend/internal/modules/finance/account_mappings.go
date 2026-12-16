@@ -27,19 +27,6 @@ const (
 	AccountMappingPPNOut AccountMappingCode = "PPN_OUT"
 )
 
-// label is the mapped Account as the User reads it, e.g. "Akun Piutang Usaha belum dipetakan".
-func (c AccountMappingCode) label() string {
-	switch c {
-	case AccountMappingRetainedEarnings:
-		return "Saldo Laba"
-	case AccountMappingARTrade:
-		return "Piutang Usaha"
-	case AccountMappingPPNOut:
-		return "PPN Keluaran"
-	}
-	return string(c)
-}
-
 // mappableAccount is what an event code demands of the Account mapped to it: an active
 // Akun Detail of one type, possibly on one Report Line or free of a Cost Center.
 type mappableAccount struct {
@@ -58,23 +45,35 @@ type mappableAccount struct {
 
 var retainedEarningsReportLine ReportLineCode = "RETAINED_EARNINGS"
 
-// accountMappingCodes is the catalog in display order, each with what it demands.
+// accountMappingCodes is the catalog in display order, each with the mapped Account as the User
+// reads it and what it demands.
 var accountMappingCodes = []struct {
 	code   AccountMappingCode
+	label  string
 	demand mappableAccount
 }{
-	{AccountMappingRetainedEarnings, mappableAccount{
+	{AccountMappingRetainedEarnings, "Laba Ditahan", mappableAccount{
 		accountType: AccountTypeEquity, reportLine: &retainedEarningsReportLine,
 		requirement: `harus Akun Detail aktif bertipe Ekuitas dengan Pos Laporan "Saldo laba"`,
 	}},
-	{AccountMappingARTrade, mappableAccount{
+	{AccountMappingARTrade, "Piutang Usaha", mappableAccount{
 		accountType: AccountTypeAsset, costCenterFree: true, isControlAccount: true,
 		requirement: "harus Akun Detail aktif bertipe Aset yang tidak mewajibkan Pusat Biaya",
 	}},
-	{AccountMappingPPNOut, mappableAccount{
+	{AccountMappingPPNOut, "PPN Keluaran", mappableAccount{
 		accountType: AccountTypeLiability, costCenterFree: true,
 		requirement: "harus Akun Detail aktif bertipe Liabilitas yang tidak mewajibkan Pusat Biaya",
 	}},
+}
+
+// labelOf is the Account code is mapped to as the User reads it, e.g. "Piutang Usaha".
+func labelOf(code AccountMappingCode) string {
+	for _, c := range accountMappingCodes {
+		if c.code == code {
+			return c.label
+		}
+	}
+	return string(code)
 }
 
 func demandOf(code AccountMappingCode) (mappableAccount, bool) {
