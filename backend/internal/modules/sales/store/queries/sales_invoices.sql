@@ -43,7 +43,7 @@ WHERE sales_invoice_id = @sales_invoice_id
 ORDER BY line_no;
 
 -- name: LockSalesInvoice :one
-SELECT status, version
+SELECT status, version, journal_entry_id
 FROM sls_sales_invoices
 WHERE id = @id
 FOR UPDATE;
@@ -106,14 +106,19 @@ SET revenue_account_id = s.revenue_account_id
 FROM sls_item_sales_settings s
 WHERE l.item_id = s.item_id AND l.sales_invoice_id = @sales_invoice_id;
 
+-- name: FreezeBilledCustomer :exec
+-- The Customer is frozen on a DRAFT being submitted as it is now (GLOSSARY: Sales Invoice); the
+-- submit's status write follows in the same transaction.
+UPDATE sls_sales_invoices SET
+    customer_name    = sqlc.arg(customer_name)::text,
+    customer_npwp    = sqlc.narg(customer_npwp),
+    customer_nitku   = sqlc.narg(customer_nitku),
+    customer_address = sqlc.arg(customer_address)::text
+WHERE id = @id AND status = 'DRAFT';
+
 -- name: SubmitSalesInvoice :execrows
--- The Customer is frozen on the invoice as it is now (GLOSSARY: Sales Invoice).
 UPDATE sls_sales_invoices SET
     status               = 'SUBMITTED',
-    customer_name        = sqlc.arg(customer_name)::text,
-    customer_npwp        = sqlc.narg(customer_npwp),
-    customer_nitku       = sqlc.narg(customer_nitku),
-    customer_address     = sqlc.arg(customer_address)::text,
     submitted_at         = sqlc.arg(now)::timestamptz,
     submitted_by_user_id = sqlc.arg(by)::uuid,
     updated_at           = sqlc.arg(now)::timestamptz,

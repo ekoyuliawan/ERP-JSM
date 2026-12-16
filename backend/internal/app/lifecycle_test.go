@@ -14,6 +14,7 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/testdb"
 )
 
@@ -21,12 +22,16 @@ func TestMain(m *testing.M) {
 	os.Exit(testdb.Main(m))
 }
 
-// instance is a provisioned IDR Instance with Fiscal Year 2026 and two active Akun Detail,
-// assembled by app.New as the server runs it.
+// instance is a provisioned IDR Instance with Fiscal Year 2026, two active Akun Detail, and what
+// a Sales Invoice needs: Piutang Usaha mapped to AR_TRADE, a Customer, and an Item sold to
+// Pendapatan Jasa. It is assembled by app.New as the server runs it.
 type instance struct {
 	app.Modules
 	by             uuid.UUID
 	cash, salaries finance.Account
+	revenue        finance.Account
+	customer       sales.Customer
+	item           sales.Item
 }
 
 func newInstance(t *testing.T) instance {
@@ -53,7 +58,44 @@ func newInstance(t *testing.T) instance {
 	if _, err := modules.Finance.CreateFiscalYear(ctx, in.by, 2026); err != nil {
 		t.Fatalf("create fiscal year 2026: %v", err)
 	}
+	receivables := in.mustCreateAccount(t, finance.NewAccount{Code: "1201", Name: "Piutang Usaha", Type: finance.AccountTypeAsset, IsPostable: true, ReportLine: reportLine("TRADE_RECEIVABLES")})
+	if _, err := modules.Finance.MapAccount(ctx, in.by, finance.AccountMappingARTrade, receivables.ID, 0); err != nil {
+		t.Fatalf("map AR_TRADE: %v", err)
+	}
+	in.revenue = in.mustCreateAccount(t, finance.NewAccount{Code: "4101", Name: "Pendapatan Jasa", Type: finance.AccountTypeRevenue, IsPostable: true, ReportLine: reportLine("REVENUE")})
+	if in.customer, err = modules.Sales.CreateCustomer(ctx, in.by, sales.NewCustomer{Code: "SINAR", CustomerFields: sales.CustomerFields{
+		Name: "PT Sinar Jaya", NPWP: "0987654321098765", BillingAddress: "Jl. Gatot Subroto 1, Jakarta", PaymentTermDays: 30,
+	}}); err != nil {
+		t.Fatalf("create customer: %v", err)
+	}
+	if in.item, err = modules.Sales.CreateItem(ctx, in.by, sales.NewItem{
+		Code: "JASA", Name: "Jasa Konsultasi", Unit: "Jam", ItemSalesSettingsInput: sales.ItemSalesSettingsInput{RevenueAccountID: in.revenue.ID},
+	}); err != nil {
+		t.Fatalf("create item: %v", err)
+	}
 	return in
+}
+
+// setCustomerActive changes whether the Customer may still be invoiced, and answers it changed.
+func (in instance) setCustomerActive(t *testing.T, c sales.Customer, active bool) sales.Customer {
+	t.Helper()
+	changed, err := in.Sales.UpdateCustomer(context.Background(), in.by, c.ID, sales.CustomerChange{
+		CustomerFields: sales.CustomerFields{
+			Name: c.Name, NPWP: textOf(c.NPWP), NITKU: textOf(c.NITKU), BillingAddress: c.BillingAddress, PaymentTermDays: int(c.PaymentTermDays),
+		},
+		IsActive: active, Version: int(c.Version),
+	})
+	if err != nil {
+		t.Fatalf("set customer %s active %t: %v", c.Code, active, err)
+	}
+	return changed
+}
+
+func textOf(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 func reportLine(code finance.ReportLineCode) *finance.ReportLineCode {
@@ -100,6 +142,8 @@ type sourceDocument struct {
 	find func(in instance, id uuid.UUID) (documentState, error)
 	// edit saves the document again through its owner's Ubah Draf, at version.
 	edit func(in instance, id uuid.UUID, version int) error
+	// editInvalid saves, at version, what no draft of the document may hold.
+	editInvalid func(in instance, id uuid.UUID, version int) error
 	// breakChecks changes master data the document names so that its checks fail, and answers
 	// the violations its rejection names for that, as "field CODE", and how to undo the change.
 	breakChecks func(t *testing.T, in instance) (fields []string, repair func(t *testing.T))
@@ -115,7 +159,67 @@ func (doc sourceDocument) read(t *testing.T, in instance, id uuid.UUID) document
 	return state
 }
 
-var sourceDocuments = []sourceDocument{manualJournal}
+var sourceDocuments = []sourceDocument{manualJournal, salesInvoice}
+
+var salesInvoice = sourceDocument{
+	name:        "Faktur Penjualan",
+	kind:        finance.JournalSourceSalesInvoice,
+	firstNumber: "INV/2026/03/0001",
+	notFound:    sales.ErrSalesInvoiceNotFound,
+	newDraft: func(t *testing.T, in instance, date time.Time) documentState {
+		t.Helper()
+		invoice, err := in.Sales.CreateSalesInvoice(context.Background(), in.by, in.invoiceDraft(date, decimal.NewFromInt(1)))
+		if err != nil {
+			t.Fatalf("create sales invoice: %v", err)
+		}
+		return salesInvoiceState(invoice)
+	},
+	dateField: "invoice_date",
+	find: func(in instance, id uuid.UUID) (documentState, error) {
+		invoice, err := in.Sales.SalesInvoice(context.Background(), id)
+		return salesInvoiceState(invoice), err
+	},
+	edit: func(in instance, id uuid.UUID, version int) error {
+		_, err := in.Sales.UpdateSalesInvoice(context.Background(), in.by, id, in.invoiceDraft(date(time.March, 15), decimal.NewFromInt(2)), version)
+		return err
+	},
+	editInvalid: func(in instance, id uuid.UUID, version int) error {
+		_, err := in.Sales.UpdateSalesInvoice(context.Background(), in.by, id, in.invoiceDraft(date(time.March, 15), decimal.NewFromInt(-1)), version)
+		return err
+	},
+	breakChecks: func(t *testing.T, in instance) ([]string, func(t *testing.T)) {
+		t.Helper()
+		customer := in.setCustomerActive(t, in.customer, false)
+		revenue := in.setActive(t, in.revenue, false)
+		// The invoice's own violation comes before the Posting Engine's.
+		return []string{"customer_id ", "lines.0.revenue_account_id ACCOUNT_NOT_POSTABLE"}, func(t *testing.T) {
+			in.setCustomerActive(t, customer, true)
+			in.setActive(t, revenue, true)
+		}
+	},
+}
+
+// invoiceDraft is a Sales Invoice dated date for quantity hours of the Item at 1.000, without PPN.
+func (in instance) invoiceDraft(date time.Time, quantity decimal.Decimal) sales.SalesInvoiceDraft {
+	return sales.SalesInvoiceDraft{
+		CustomerID: in.customer.ID, InvoiceDate: date, DueDate: date.AddDate(0, 0, 30),
+		Lines: []sales.SalesInvoiceLineInput{{ItemID: in.item.ID, Description: "Konsultasi", Quantity: quantity, UnitPrice: decimal.NewFromInt(1000)}},
+	}
+}
+
+func salesInvoiceState(invoice sales.SalesInvoice) documentState {
+	s := documentState{ID: invoice.ID, Status: string(invoice.Status), Version: int(invoice.Version)}
+	if invoice.Number != nil {
+		s.Number = *invoice.Number
+	}
+	if invoice.JournalEntry != nil {
+		s.JournalEntryID = invoice.JournalEntry.ID
+	}
+	if invoice.ReversalJournalEntry != nil {
+		s.ReversalID = invoice.ReversalJournalEntry.ID
+	}
+	return s
+}
 
 var manualJournal = sourceDocument{
 	name:        "Jurnal Umum",
@@ -149,6 +253,10 @@ var manualJournal = sourceDocument{
 				{AccountID: in.cash.ID, Side: finance.JournalSideCredit, Amount: decimal.NewFromInt(2000)},
 			},
 		}, version)
+		return err
+	},
+	editInvalid: func(in instance, id uuid.UUID, version int) error {
+		_, err := in.Finance.UpdateManualJournal(context.Background(), in.by, id, finance.ManualJournalDraft{JournalDate: date(time.March, 15)}, version)
 		return err
 	},
 	breakChecks: func(t *testing.T, in instance) ([]string, func(t *testing.T)) {
@@ -378,6 +486,25 @@ func TestAnActionNeedsAValidCurrentVersionAndAnExistingDocument(t *testing.T) {
 			if after := doc.read(t, in, current.ID); after != current {
 				t.Errorf("%s refused, yet the document became %+v", action.name, after)
 			}
+		}
+	})
+}
+
+func TestAnEditAtAStaleVersionIsAVersionConflictBeforeWhatItHoldsIsValidated(t *testing.T) {
+	forEachDocument(t, func(t *testing.T, in instance, doc sourceDocument) {
+		draft := doc.newDraft(t, in, date(time.March, 15))
+		if err := doc.edit(in, draft.ID, draft.Version); err != nil {
+			t.Fatalf("edit: %v", err)
+		}
+
+		err := doc.editInvalid(in, draft.ID, draft.Version)
+
+		if !errors.Is(err, core.ErrVersionConflict) {
+			t.Errorf("an invalid edit at the version read before another edit: %v, want a version conflict, so the User reloads before fixing it", err)
+		}
+		var invalid *core.ValidationError
+		if err := doc.editInvalid(in, draft.ID, draft.Version+1); !errors.As(err, &invalid) {
+			t.Errorf("the same edit at the current version: %v, want a validation error", err)
 		}
 	})
 }

@@ -164,65 +164,40 @@ func (s *service) CreateSalesInvoice(ctx context.Context, by uuid.UUID, draft Sa
 }
 
 func (s *service) UpdateSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, draft SalesInvoiceDraft, version int) (SalesInvoice, error) {
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+	// The draft is priced once the invoice is locked at its current version, so a stale edit is a
+	// version conflict before anything it holds is.
+	err := s.finance.UpdateDraft(ctx, by, invoiceRef(id, version), func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
 		q := s.q.WithTx(tx)
-		locked, err := lockInvoice(ctx, q, id)
-		if err != nil {
-			return err
-		}
 		currency, err := s.invoiceCurrency(ctx, tx)
 		if err != nil {
-			return err
+			return 0, err
 		}
-		lines, err := s.priceDraft(ctx, q, &draft, currency, core.VersionViolations(version))
+		lines, err := s.priceDraft(ctx, q, &draft, currency, nil)
 		if err != nil {
-			return err
-		}
-		// A DRAFT with another version, or an invoice no longer a DRAFT (moving on from DRAFT
-		// bumps the version too), was changed since it was read.
-		if !core.IsCurrentVersion(version, locked.Version) || SalesInvoiceStatus(locked.Status) != SalesInvoiceStatusDraft {
-			return ErrVersionConflict
+			return 0, err
 		}
 		params := store.UpdateSalesInvoiceParams{
 			ID:                id,
-			Version:           locked.Version,
+			Version:           w.Version,
 			CustomerID:        draft.CustomerID,
 			InvoiceDate:       draft.InvoiceDate,
 			DueDate:           draft.DueDate,
 			CustomerReference: optional(draft.CustomerReference),
 			Notes:             optional(draft.Notes),
-			Now:               s.now(),
-			By:                by,
+			Now:               w.At,
+			By:                w.By,
 		}
 		params.Subtotal, params.TotalDpp, params.TotalPpn, params.Total = totalsOf(lines, pricedParts).columns()
 		rows, err := q.UpdateSalesInvoice(ctx, params)
-		if err != nil {
-			return fmt.Errorf("update sales invoice: %w", err)
-		}
-		if rows == 0 {
-			return ErrVersionConflict
+		if err != nil || rows != 1 {
+			return rows, err
 		}
 		if err := q.DeleteSalesInvoiceLines(ctx, id); err != nil {
-			return fmt.Errorf("delete sales invoice lines: %w", err)
+			return 0, fmt.Errorf("delete sales invoice lines: %w", err)
 		}
-		return insertInvoiceLines(ctx, q, id, lines)
+		return rows, insertInvoiceLines(ctx, q, id, lines)
 	})
-	if err != nil {
-		return SalesInvoice{}, fmt.Errorf("save sales invoice: %w", err)
-	}
-	return s.SalesInvoice(ctx, id)
-}
-
-// lockInvoice locks the invoice id FOR UPDATE; ErrSalesInvoiceNotFound if there is none.
-func lockInvoice(ctx context.Context, q *store.Queries, id uuid.UUID) (store.LockSalesInvoiceRow, error) {
-	locked, err := q.LockSalesInvoice(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return locked, ErrSalesInvoiceNotFound
-	}
-	if err != nil {
-		return locked, fmt.Errorf("lock sales invoice: %w", err)
-	}
-	return locked, nil
+	return s.invoiceAfter(ctx, id, err)
 }
 
 // invoiceCurrency is the Base Currency, the only one a Slice 3 invoice is in (ADR 0003).
@@ -576,34 +551,6 @@ func textOf(s *string) string {
 		return ""
 	}
 	return *s
-}
-
-func (s *service) DeleteSalesInvoice(ctx context.Context, id uuid.UUID, version int) error {
-	if fields := core.VersionViolations(version); len(fields) > 0 {
-		return &core.ValidationError{Fields: fields}
-	}
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		q := s.q.WithTx(tx)
-		locked, err := lockInvoice(ctx, q, id)
-		if err != nil {
-			return err
-		}
-		if !core.IsCurrentVersion(version, locked.Version) || SalesInvoiceStatus(locked.Status) != SalesInvoiceStatusDraft {
-			return ErrVersionConflict
-		}
-		rows, err := q.DeleteSalesInvoice(ctx, store.DeleteSalesInvoiceParams{ID: id, Version: locked.Version})
-		if err != nil {
-			return fmt.Errorf("delete sales invoice: %w", err)
-		}
-		if rows == 0 {
-			return ErrVersionConflict
-		}
-		return nil
-	})
-	if err != nil {
-		return fmt.Errorf("delete sales invoice: %w", err)
-	}
-	return nil
 }
 
 // InvoiceCustomer is a Customer a Sales Invoice may still choose, with the Payment Term its due

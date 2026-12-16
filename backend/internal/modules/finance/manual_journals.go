@@ -101,11 +101,13 @@ func (s *service) UpdateManualJournal(ctx context.Context, by uuid.UUID, id uuid
 	if err != nil {
 		return ManualJournal{}, err
 	}
-	draft, err = s.checkDraft(ctx, draft, currency, core.VersionViolations(version))
-	if err != nil {
-		return ManualJournal{}, err
-	}
+	// The draft is checked once the journal is locked at its current version, so a stale edit is
+	// a version conflict before anything it holds is.
 	err = s.UpdateDraft(ctx, by, s.journalRef(id, version), func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
+		draft, err := s.checkDraft(ctx, draft, currency, nil)
+		if err != nil {
+			return 0, err
+		}
 		q := s.q.WithTx(tx)
 		rows, err := q.UpdateManualJournal(ctx, store.UpdateManualJournalParams{
 			ID:                id,

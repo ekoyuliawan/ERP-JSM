@@ -22,6 +22,8 @@ type fakeDocument struct {
 	status     finance.DocumentStatus
 	version    int32
 	violations []finance.PostingViolation
+	// incomplete posts only the journal's first line and says its own violations explain why.
+	incomplete bool
 	// postedWrites answers the rows each MarkPosted changes, in turn, then 1.
 	postedWrites []int64
 	number       string
@@ -40,8 +42,12 @@ func (f *fakeDocument) registration(b books) finance.SourceDocument {
 			return finance.LockedDocument{Status: f.status, Version: f.version}, nil
 		},
 		Check: func(context.Context, pgx.Tx, uuid.UUID, finance.CheckStage) (finance.DocumentCheck, error) {
+			journal := b.salaryJournal("").JournalRequest
+			if f.incomplete {
+				journal.Lines = journal.Lines[:1]
+			}
 			return finance.DocumentCheck{
-				Journal: b.salaryJournal("").JournalRequest, Violations: f.violations,
+				Journal: journal, Violations: f.violations, JournalIncomplete: f.incomplete,
 				Describe: func(number string) string { return "Dokumen " + number },
 			}, nil
 		},
@@ -68,7 +74,7 @@ func (f *fakeDocument) registration(b books) finance.SourceDocument {
 // lifecycleWith is finance on b's database with doc registered beside the Manual Journal.
 func lifecycleWith(t *testing.T, b books, doc *fakeDocument) finance.Service {
 	t.Helper()
-	ledger, err := finance.New(b.pool, b.core, time.Now, doc.registration(b))
+	ledger, err := finance.New(b.pool, b.core, time.Now, adapter(doc.registration(b)))
 	if err != nil {
 		t.Fatalf("register the fake document: %v", err)
 	}
@@ -110,6 +116,24 @@ func TestARejectionNamesTheDocumentsOwnViolationsFirstAndEachOnce(t *testing.T) 
 	}
 	if doc.status != finance.DocumentDraft {
 		t.Errorf("rejected, yet the document is %s", doc.status)
+	}
+}
+
+func TestADocumentSayingWhyItsJournalIsIncompleteIsNotAlsoRejectedAsUnbalanced(t *testing.T) {
+	ctx := context.Background()
+	b := newBooks(t)
+	doc := &fakeDocument{id: uuid.New(), status: finance.DocumentDraft, version: 1, incomplete: true, violations: []finance.PostingViolation{
+		{Field: "total", Message: "Total faktur harus lebih dari 0"},
+	}}
+
+	err := lifecycleWith(t, b, doc).SubmitDocument(ctx, b.by, doc.ref())
+
+	rejected, ok := errors.AsType[*finance.PostingRejectedError](err)
+	if !ok {
+		t.Fatalf("submit: %v, want a *finance.PostingRejectedError", err)
+	}
+	if want := []finance.PostingViolation{{Field: "total", Message: "Total faktur harus lebih dari 0"}}; !slices.Equal(rejected.Violations, want) {
+		t.Errorf("rejection = %+v, want %+v alone: the document already says why its journal cannot balance", rejected.Violations, want)
 	}
 }
 

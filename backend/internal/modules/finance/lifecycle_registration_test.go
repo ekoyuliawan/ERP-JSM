@@ -34,8 +34,12 @@ func completeDocument(t finance.JournalSourceType) finance.SourceDocument {
 	}
 }
 
+// adapter is a DocumentAdapter building d whatever finance it is given.
+func adapter(d finance.SourceDocument) finance.DocumentAdapter {
+	return func(finance.Service) finance.SourceDocument { return d }
+}
+
 func TestSourceDocumentsRegisterOnlyWholeAndOncePerType(t *testing.T) {
-	count := func(context.Context, pgx.Tx, time.Time, time.Time) (int64, error) { return 0, nil }
 	without := func(change func(d *finance.SourceDocument)) finance.SourceDocument {
 		d := completeDocument(finance.JournalSourceSalesInvoice)
 		change(&d)
@@ -47,7 +51,6 @@ func TestSourceDocumentsRegisterOnlyWholeAndOncePerType(t *testing.T) {
 		refusal   string // empty when the registration is accepted
 	}{
 		{"a whole document", []finance.SourceDocument{completeDocument(finance.JournalSourceSalesInvoice)}, ""},
-		{"a document counted only, until its lifecycle moves", []finance.SourceDocument{finance.PendingOnly(finance.JournalSourceSalesInvoice, count)}, ""},
 		{"no Check", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.Check = nil })}, "missing Check"},
 		{"no status write", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.MarkVoided = nil })}, "missing MarkVoided"},
 		{"no Lock", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.Lock = nil })}, "missing Lock"},
@@ -55,14 +58,18 @@ func TestSourceDocumentsRegisterOnlyWholeAndOncePerType(t *testing.T) {
 		{"no Document Sequence", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.Sequence = "" })}, "missing Sequence"},
 		{"no not-found error", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.ErrNotFound = nil })}, "missing ErrNotFound"},
 		{"no type", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.Type = "" })}, "missing Type"},
-		{"counted only, without a count", []finance.SourceDocument{finance.PendingOnly(finance.JournalSourceSalesInvoice, nil)}, "missing CountSubmitted"},
+		{"no count of the submitted", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.CountSubmitted = nil })}, "missing CountSubmitted"},
 		{"one type twice", []finance.SourceDocument{
-			completeDocument(finance.JournalSourceSalesInvoice), finance.PendingOnly(finance.JournalSourceSalesInvoice, count),
+			completeDocument(finance.JournalSourceSalesInvoice), completeDocument(finance.JournalSourceSalesInvoice),
 		}, "registered twice"},
 		{"the Manual Journal again", []finance.SourceDocument{completeDocument(finance.JournalSourceManualJournal)}, "registered twice"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := finance.New(nil, nil, time.Now, tc.documents...)
+			adapters := make([]finance.DocumentAdapter, 0, len(tc.documents))
+			for _, d := range tc.documents {
+				adapters = append(adapters, adapter(d))
+			}
+			_, err := finance.New(nil, nil, time.Now, adapters...)
 			switch {
 			case tc.refusal == "" && err != nil:
 				t.Errorf("refused: %v", err)

@@ -93,6 +93,10 @@ type LockedDocument struct {
 type DocumentCheck struct {
 	Journal    JournalRequest
 	Violations []PostingViolation
+	// JournalIncomplete says the document lacks what its journal needs to balance, e.g. a line or
+	// a Total above zero, and Violations already say so; the Posting Engine's JOURNAL_UNBALANCED
+	// is then not repeated.
+	JournalIncomplete bool
 	// Describe is the description of the Journal Entry posted under number; required.
 	Describe func(number string) string
 }
@@ -140,17 +144,12 @@ type SourceDocument struct {
 	MarkVoided     func(ctx context.Context, tx pgx.Tx, w VoidedWrite) (int64, error)
 	Delete         func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error)
 	CountSubmitted func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error)
-
-	// pendingOnly marks a document registered only to be counted before a Fiscal Period closes.
-	pendingOnly bool
 }
 
-// PendingOnly registers a Source Document whose lifecycle does not run here yet, only so a Fiscal
-// Period does not close while one is SUBMITTED in it (ADR 0012). It holds the Sales Invoice until
-// the invoice moves onto the lifecycle (#85).
-func PendingOnly(documentType JournalSourceType, countSubmitted func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error)) SourceDocument {
-	return SourceDocument{Type: documentType, CountSubmitted: countSubmitted, pendingOnly: true}
-}
+// DocumentAdapter builds the SourceDocument of another module once finance exists, so that its
+// checks may go through finance too, e.g. to lock the Tax Codes the document names. finance.New
+// calls it with the Service it returns.
+type DocumentAdapter func(ledger Service) SourceDocument
 
 // missingParts names what a registration lacks.
 func (d SourceDocument) missingParts() []string {
@@ -160,9 +159,6 @@ func (d SourceDocument) missingParts() []string {
 	}
 	if d.CountSubmitted == nil {
 		missing = append(missing, "CountSubmitted")
-	}
-	if d.pendingOnly {
-		return missing
 	}
 	if d.Sequence == "" {
 		missing = append(missing, "Sequence")
@@ -198,7 +194,7 @@ func registerDocuments(documents []SourceDocument) ([]SourceDocument, error) {
 }
 
 func (s *service) document(t JournalSourceType) (SourceDocument, error) {
-	i := slices.IndexFunc(s.documents, func(d SourceDocument) bool { return d.Type == t && !d.pendingOnly })
+	i := slices.IndexFunc(s.documents, func(d SourceDocument) bool { return d.Type == t })
 	if i < 0 {
 		return SourceDocument{}, fmt.Errorf("source document %q is not registered with the lifecycle", t)
 	}
@@ -327,7 +323,11 @@ func (s *service) checkDocument(ctx context.Context, tx pgx.Tx, doc SourceDocume
 	violations := slices.Clone(check.Violations)
 	_, err = s.checkJournal(ctx, tx, doc.Type, check.Journal)
 	if rejected, ok := errors.AsType[*PostingRejectedError](err); ok {
-		violations = append(violations, rejected.Violations...)
+		for _, v := range rejected.Violations {
+			if !check.JournalIncomplete || v.Code != PostingJournalUnbalanced {
+				violations = append(violations, v)
+			}
+		}
 	} else if err != nil {
 		return DocumentCheck{}, fmt.Errorf("check %s journal: %w", doc.Type, err)
 	}

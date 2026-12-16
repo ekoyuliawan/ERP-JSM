@@ -154,7 +154,11 @@ func optionalJournalEntry(e *finance.JournalEntry) *gen.JournalEntry {
 }
 
 func (s *Server) DeleteSalesInvoice(ctx context.Context, request gen.DeleteSalesInvoiceRequestObject) (gen.DeleteSalesInvoiceResponseObject, error) {
-	if err := s.sales.DeleteSalesInvoice(ctx, request.SalesInvoiceId, request.Params.Version); err != nil {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.sales.DeleteSalesInvoice(ctx, user.ID, request.SalesInvoiceId, request.Params.Version); err != nil {
 		return nil, err
 	}
 	return gen.DeleteSalesInvoice204Response{}, nil

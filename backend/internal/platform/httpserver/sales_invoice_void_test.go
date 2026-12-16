@@ -1,7 +1,6 @@
 package httpserver_test
 
 import (
-	"fmt"
 	"net/http"
 	"slices"
 	"testing"
@@ -42,62 +41,6 @@ func postedServices(t *testing.T, baseURL string, cookie *http.Cookie, w submitW
 	draft := createSalesInvoice(t, baseURL, cookie, body)
 	submitted := mustTransitionInvoice(t, baseURL, cookie, "submit", draft.ID, draft.Version)
 	return mustPostInvoice(t, baseURL, cookie, submitted.ID, submitted.Version)
-}
-
-func TestVoidingAPostedInvoiceReversesItsEntryAndNetsItsAccountsToZero(t *testing.T) {
-	pool := provisionedInstance(t)
-	grantUser(t, pool, "pemeriksa@jsm.co.id", map[string][]string{"Pemeriksa": {"sales_invoice.read", "sales_invoice.post"}})
-	srv := newServer(t, pool)
-	admin := login(t, srv.URL)
-	w := newSubmitWorld(t, srv.URL, admin, "AR_TRADE", "PPN_OUT")
-	reviewer := loginAs(t, srv.URL, "pemeriksa@jsm.co.id")
-	posted := postedServices(t, srv.URL, admin, w)
-
-	if res := voidInvoice(t, srv.URL, reviewer, posted.ID, posted.Version, "2026-04-02", "Salah harga"); res.status != http.StatusForbidden {
-		t.Errorf("void with only sales_invoice.post: status %d, want 403", res.status)
-	}
-
-	voided := mustVoidInvoice(t, srv.URL, admin, posted.ID, posted.Version, "2026-04-02", "  Salah harga  ")
-
-	if got := fmt.Sprintf("%s v%d %s %s %q", voided.Status, voided.Version, valueOf(voided.Number), valueOf(voided.VoidDate), valueOf(voided.VoidReason)); got != `VOIDED v4 INV/2026/03/0001 2026-04-02 "Salah harga"` {
-		t.Errorf("voided = %s", got)
-	}
-	if voided.VoidedBy == nil || voided.VoidedBy.Email != adminEmail || voided.VoidedAt == nil {
-		t.Errorf("voided by %v at %v, want the administrator and a time", voided.VoidedBy, voided.VoidedAt)
-	}
-	// The original entry stays as it was; the reversal swaps every side on the void date.
-	if voided.JournalEntry == nil || voided.JournalEntry.ID != posted.JournalEntry.ID ||
-		entryLineSummary(voided.JournalEntry.Lines) != entryLineSummary(posted.JournalEntry.Lines) {
-		t.Errorf("original entry = %+v, want it unchanged", voided.JournalEntry)
-	}
-	reversal := voided.ReversalJournalEntry
-	if reversal == nil {
-		t.Fatalf("voided invoice has no Jurnal Pembalik; body %+v", voided)
-	}
-	if got := fmt.Sprintf("%s %s %s %s %s", reversal.EntryDate, reversal.EntryKind, reversal.SourceType, reversal.SourceNumber, reversal.Description); got != "2026-04-02 REVERSAL SALES_INVOICE INV/2026/03/0001 Salah harga" {
-		t.Errorf("reversal = %q", got)
-	}
-	wantLines := "1201 CREDIT IDR@1 13320000=13320000 - PO-77; " +
-		"4101 DEBIT IDR@1 12000000=12000000 BPO Jasa Outsourcing Maret; " +
-		"2101 DEBIT IDR@1 1320000=1320000 - -; "
-	if got := entryLineSummary(reversal.Lines); got != wantLines {
-		t.Errorf("reversal lines =\n%s\nwant\n%s", got, wantLines)
-	}
-	reread := decodeInto[voidedInvoice](t, call(t, http.MethodGet, srv.URL+"/api/v1/sales-invoices/"+posted.ID, nil, admin))
-	if reread.Status != "VOIDED" || reread.ReversalJournalEntry == nil || reread.ReversalJournalEntry.ID != reversal.ID {
-		t.Errorf("re-read = %s reversal %+v, want the same voided invoice", reread.Status, reread.ReversalJournalEntry)
-	}
-
-	// Across both dates the invoice and its reversal cancel out on all three Accounts.
-	tb := mustTrialBalance(t, srv.URL, admin, "date_from=2026-03-01&date_to=2026-04-30")
-	wantRows := []string{
-		"1201 0/0 13320000/13320000 0/0",
-		"2101 0/0 1320000/1320000 0/0",
-		"4101 0/0 12000000/12000000 0/0",
-	}
-	if !slices.Equal(tb.rows(), wantRows) || tb.Totals.String() != "0/0 26640000/26640000 0/0" {
-		t.Errorf("trial balance = %v totals %s, want %v totals 0/0 26640000/26640000 0/0", tb.rows(), tb.Totals, wantRows)
-	}
 }
 
 func TestAnInvoiceVoidNeedsAReasonAndAnOpenPeriodOnOrAfterTheInvoiceButNotItsActiveReferences(t *testing.T) {
@@ -156,26 +99,6 @@ func TestAnInvoiceVoidNeedsAReasonAndAnOpenPeriodOnOrAfterTheInvoiceButNotItsAct
 	voided := mustVoidInvoice(t, srv.URL, admin, posted.ID, posted.Version, "2026-04-01", "Salah harga")
 	if voided.Status != "VOIDED" || voided.ReversalJournalEntry == nil || voided.ReversalJournalEntry.EntryDate != "2026-04-01" {
 		t.Errorf("voided = %s reversal %+v, want VOIDED with a reversal on 2026-04-01", voided.Status, voided.ReversalJournalEntry)
-	}
-}
-
-func TestOnlyAPostedInvoiceIsVoidedAndOnlyOnce(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newSubmitWorld(t, srv.URL, admin, "AR_TRADE", "PPN_OUT")
-	submitted := submittedInvoiceOf(t, srv.URL, admin, w, "2026-03-10", invoiceLine(w.jasa, "1", "1000", &w.ppn))
-	posted := postedServices(t, srv.URL, admin, w)
-	voided := mustVoidInvoice(t, srv.URL, admin, posted.ID, posted.Version, "2026-04-02", "Salah harga")
-
-	conflicts := map[string]response{
-		"void a SUBMITTED invoice": voidInvoice(t, srv.URL, admin, submitted.ID, submitted.Version, "2026-04-02", "Salah harga"),
-		"void again":               voidInvoice(t, srv.URL, admin, voided.ID, voided.Version, "2026-04-03", "Lagi"),
-		"stale void":               voidInvoice(t, srv.URL, admin, posted.ID, posted.Version, "2026-04-03", "Lagi"),
-	}
-	for name, res := range conflicts {
-		if res.status != http.StatusConflict || res.problemCode(t) != "VERSION_CONFLICT" {
-			t.Errorf("%s: status %d body %s, want 409 VERSION_CONFLICT", name, res.status, res.body)
-		}
 	}
 }
 

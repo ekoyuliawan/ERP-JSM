@@ -45,9 +45,9 @@ type Service interface {
 	// each Item's unit and Revenue Account again, provided version is still current;
 	// otherwise it fails with ErrVersionConflict.
 	UpdateSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, draft SalesInvoiceDraft, version int) (SalesInvoice, error)
-	// DeleteSalesInvoice removes a DRAFT Sales Invoice with its lines, provided version is still
-	// current; otherwise it fails with ErrVersionConflict.
-	DeleteSalesInvoice(ctx context.Context, id uuid.UUID, version int) error
+	// DeleteSalesInvoice removes a DRAFT Sales Invoice with its lines on behalf of the User by,
+	// provided version is still current; otherwise it fails with ErrVersionConflict.
+	DeleteSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error
 	// SubmitSalesInvoice moves a DRAFT to SUBMITTED in one transaction once its Customer, Items,
 	// Tax Codes and Cost Centers are active, it has a line and a Total above zero, AR_TRADE (and
 	// PPN_OUT when PPN is due) is mapped, and its journal passes every Posting Engine rule; nothing

@@ -21,15 +21,21 @@ type service struct {
 }
 
 // New returns the finance Service. finance reaches core data, such as who changed a record,
-// only through coreService. now is injected so recorded timestamps can be tested. documents are
+// only through coreService. now is injected so recorded timestamps can be tested. adapters build
 // the other modules' Source Documents (ADR 0015): the lifecycle runs their actions, and a Fiscal
 // Period does not close while one is SUBMITTED in it. Manual Journals register themselves. A
 // document lacking a part, or a type registered twice, is an error.
-func New(pool *pgxpool.Pool, coreService core.Service, now func() time.Time, documents ...SourceDocument) (Service, error) {
+func New(pool *pgxpool.Pool, coreService core.Service, now func() time.Time, adapters ...DocumentAdapter) (Service, error) {
 	q := store.New(pool)
-	registered, err := registerDocuments(append([]SourceDocument{manualJournalDocument(q)}, documents...))
+	s := &service{pool: pool, q: q, core: coreService, now: now}
+	documents := []SourceDocument{manualJournalDocument(q)}
+	for _, adapter := range adapters {
+		documents = append(documents, adapter(s))
+	}
+	registered, err := registerDocuments(documents)
 	if err != nil {
 		return nil, fmt.Errorf("assemble finance: %w", err)
 	}
-	return &service{pool: pool, q: q, core: coreService, now: now, documents: registered}, nil
+	s.documents = registered
+	return s, nil
 }
