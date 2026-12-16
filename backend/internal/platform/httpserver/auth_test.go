@@ -173,7 +173,7 @@ func TestProvisionedAdminCanLoginAndSeeTheirIdentity(t *testing.T) {
 
 func TestSessionCookieIsNotSecureWhenDisabledForPlainHTTP(t *testing.T) {
 	pool := provisionedInstance(t)
-	srv := newServerWithDeps(t, depsFor(pool, core.New(pool, time.Now), false))
+	srv := newServerWithDeps(t, depsFor(pool, time.Now, false))
 
 	if cookie := login(t, srv.URL); cookie.Secure {
 		t.Fatalf("session cookie = %+v, want no Secure attribute when SecureCookies is off", cookie)

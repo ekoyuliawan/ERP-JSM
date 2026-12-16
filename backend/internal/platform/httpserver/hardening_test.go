@@ -49,11 +49,11 @@ func newHardenedInstance(t *testing.T) hardenedInstance {
 	t.Helper()
 	pool := provisionedInstance(t)
 	clock := newFakeClock()
-	service := core.New(pool, clock.Now)
+	deps := depsFor(pool, clock.Now, true)
 	return hardenedInstance{
-		srv:   newServerWithDeps(t, depsFor(pool, service, true)),
+		srv:   newServerWithDeps(t, deps),
 		clock: clock,
-		core:  service,
+		core:  deps.API.Core,
 	}
 }
 
