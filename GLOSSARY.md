@@ -13,7 +13,8 @@ Nama kanonik (judul tiap entri) dipakai di seluruh kode, termasuk kode React. Te
   - `VOIDED`: Dibatalkan setelah `APPROVED`/`POSTED` (otomatis membentuk jurnal/stok pembalik tanpa menghapus baris data).
   - Posting menjalankan ulang setiap pemeriksaan Ajukan, karena master data yang dirujuk dokumen (Customer, Item, Account, Cost Center, Account Mapping) bisa berubah selama dokumen `SUBMITTED`. Dokumen yang lolos saat diajukan tetapi tidak lagi lolos saat Posting ditolak dan tetap `SUBMITTED`.
   - _Label UI_: Draf (`DRAFT`), Diajukan (`SUBMITTED`), Disetujui (`APPROVED`), Diposting (`POSTED`), Dibatalkan (`VOIDED`).
-  - _Label UI_ aksi: Ajukan (`DRAFT → SUBMITTED`), Kembalikan ke Draf (`SUBMITTED → DRAFT`, ditarik pengaju atau ditolak pemeriksa), Posting (`SUBMITTED → POSTED`, oleh pemeriksa), Void (`POSTED → VOIDED`, dengan tanggal void dan alasan).
+  - _Label UI_ aksi: Ajukan (`DRAFT → SUBMITTED`), Kembalikan ke Draf (`SUBMITTED → DRAFT`, ditarik pengaju atau ditolak pemeriksa), Posting (`SUBMITTED → POSTED`, oleh pemeriksa), Void (`POSTED → VOIDED`, dengan tanggal void dan alasan), Simpan & ajukan (menyimpan Draf lalu Ajukan dalam satu langkah, tersedia pada setiap **Source Document**).
+- **Document Trail:** Jejak audit satu **Source Document** yang sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, **Journal Entry**-nya, dan **Reversing Journal Entry**-nya. Status, kode draf, dan nomor resmi milik dokumen itu sendiri, bukan bagian Document Trail. _Hindari_: Audit Log, History.
 
 ## Deployment
 - **Instance:** Satu deployment ERP khusus untuk satu klien B2B (satu aplikasi + satu database), dimiliki tepat satu **Company Settings**. _Hindari_: Tenant.
