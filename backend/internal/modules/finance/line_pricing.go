@@ -39,8 +39,17 @@ type DocumentTotals struct {
 type PricedLines struct {
 	Lines  []PricedLine
 	Totals DocumentTotals
-	// Violations name each line field no document may hold, as "lines.<index>.<field>".
+	// Violations name each line field no document may hold, as "lines.<index>.<field>", in
+	// line order.
 	Violations []core.FieldError
+	// byLine holds the same violations per line index, so a caller can report them among its
+	// own checks of each line.
+	byLine [][]core.FieldError
+}
+
+// LineViolations are the Violations of the line at index i.
+func (p PricedLines) LineViolations(i int) []core.FieldError {
+	return p.byLine[i]
 }
 
 // PriceLines prices each line in currency: Amount is Quantity × UnitPrice, DPP Nilai Lain is
@@ -48,23 +57,26 @@ type PricedLines struct {
 // (ADR 0011), as in Coretax. Totals sum the rounded lines, never round a sum.
 func PriceLines(lines []PricingLine, currency Currency) PricedLines {
 	minorUnit := int32(currency.MinorUnit) //nolint:gosec // ISO 4217 minor units are 0 to 4.
-	out := PricedLines{Lines: make([]PricedLine, 0, len(lines))}
+	out := PricedLines{Lines: make([]PricedLine, 0, len(lines)), byLine: make([][]core.FieldError, len(lines))}
 	for i, l := range lines {
 		at := func(field string) string { return fmt.Sprintf("lines.%d.%s", i, field) }
+		var violations []core.FieldError
 		if !l.Quantity.IsPositive() {
-			out.Violations = append(out.Violations, core.FieldError{Field: at("quantity"), Message: "harus lebih dari 0"})
+			violations = append(violations, core.FieldError{Field: at("quantity"), Message: "harus lebih dari 0"})
 		}
 		priced := PricedLine{Amount: l.Quantity.Mul(l.UnitPrice).Round(minorUnit)}
 		switch {
 		case l.UnitPrice.IsNegative():
-			out.Violations = append(out.Violations, core.FieldError{Field: at("unit_price"), Message: "tidak boleh negatif"})
+			violations = append(violations, core.FieldError{Field: at("unit_price"), Message: "tidak boleh negatif"})
 		case core.IsAmountTooLarge(priced.Amount):
-			out.Violations = append(out.Violations, core.FieldError{Field: at("unit_price"), Message: "Jumlah baris (kuantitas × harga satuan) terlalu besar"})
+			violations = append(violations, core.FieldError{Field: at("unit_price"), Message: "Jumlah baris (kuantitas × harga satuan) terlalu besar"})
 		}
 		if l.Tax != nil {
 			priced.DPP, priced.PPN = l.Tax.apply(priced.Amount, minorUnit)
 		}
 		out.Lines = append(out.Lines, priced)
+		out.byLine[i] = violations
+		out.Violations = append(out.Violations, violations...)
 	}
 	out.Totals = TotalsOf(out.Lines)
 	return out

@@ -8,16 +8,12 @@ const one = 10n ** BigInt(scale);
 
 function toUnits(amount: string): bigint {
   const negative = amount.startsWith('-');
-  const [whole = '0', fraction = ''] = (negative ? amount.slice(1) : amount).split('.');
-  const units = BigInt(whole) * one + BigInt(fraction.padEnd(scale, '0').slice(0, scale));
+  const units = roundScaled(scaledOf(negative ? amount.slice(1) : amount), scale);
   return negative ? -units : units;
 }
 
 function fromUnits(units: bigint): string {
-  const sign = units < 0n ? '-' : '';
-  const abs = units < 0n ? -units : units;
-  const fraction = (abs % one).toString().padStart(scale, '0').replace(/0+$/, '');
-  return `${sign}${(abs / one).toString()}${fraction === '' ? '' : `.${fraction}`}`;
+  return units < 0n ? `-${decimalOfUnits(-units, scale)}` : decimalOfUnits(units, scale);
 }
 
 /**

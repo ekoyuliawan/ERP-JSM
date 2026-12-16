@@ -244,11 +244,22 @@ func (s *service) priceDraft(ctx context.Context, q *store.Queries, draft *Sales
 		return pricedDraft{}, err
 	}
 	pricing := make([]finance.PricingLine, 0, len(draft.Lines))
+	for _, l := range draft.Lines {
+		line := finance.PricingLine{Quantity: l.Quantity, UnitPrice: l.UnitPrice}
+		if l.TaxCodeID != nil {
+			if taxCode, found := refs.taxCodes[*l.TaxCodeID]; found {
+				line.Tax = &taxCode.TaxRule
+			}
+		}
+		pricing = append(pricing, line)
+	}
+	priced := finance.PriceLines(pricing, currency)
+	out := pricedDraft{lines: make([]store.InsertSalesInvoiceLineParams, 0, len(draft.Lines)), totals: priced.Totals}
 	for i, l := range draft.Lines {
 		l.Description = strings.TrimSpace(l.Description)
 		at := func(field string) string { return fmt.Sprintf("lines.%d.%s", i, field) }
-		_, isItem := refs.items[l.ItemID]
-		_, sold := refs.revenueOf[l.ItemID]
+		item, isItem := refs.items[l.ItemID]
+		revenueAccountID, sold := refs.revenueOf[l.ItemID]
 		switch {
 		case !isItem:
 			fields = append(fields, core.FieldError{Field: at("item_id"), Message: "harus Barang/Jasa yang terdaftar"})
@@ -260,44 +271,32 @@ func (s *service) priceDraft(ctx context.Context, q *store.Queries, draft *Sales
 		} else {
 			fields = core.AppendTooLong(fields, at("description"), l.Description, core.MaxLongText)
 		}
-		line := finance.PricingLine{Quantity: l.Quantity, UnitPrice: l.UnitPrice}
-		if l.TaxCodeID != nil {
-			taxCode, found := refs.taxCodes[*l.TaxCodeID]
-			if found {
-				line.Tax = &taxCode.TaxRule
-			} else {
-				fields = append(fields, core.FieldError{Field: at("tax_code_id"), Message: "harus Kode Pajak yang terdaftar"})
-			}
+		fields = append(fields, priced.LineViolations(i)...)
+		if l.TaxCodeID != nil && pricing[i].Tax == nil {
+			fields = append(fields, core.FieldError{Field: at("tax_code_id"), Message: "harus Kode Pajak yang terdaftar"})
 		}
 		if l.CostCenterID != nil {
 			if _, found := refs.costCenters[*l.CostCenterID]; !found {
 				fields = append(fields, core.FieldError{Field: at("cost_center_id"), Message: "harus Pusat Biaya yang terdaftar"})
 			}
 		}
-		draft.Lines[i].Description = l.Description
-		pricing = append(pricing, line)
-	}
-	priced := finance.PriceLines(pricing, currency)
-	fields = append(fields, priced.Violations...)
-	if len(fields) > 0 {
-		return pricedDraft{}, &core.ValidationError{Fields: fields}
-	}
-	out := pricedDraft{lines: make([]store.InsertSalesInvoiceLineParams, 0, len(draft.Lines)), totals: priced.Totals}
-	for i, l := range draft.Lines {
 		out.lines = append(out.lines, store.InsertSalesInvoiceLineParams{
 			LineNo:           int32(i + 1), //nolint:gosec // a draft holds far fewer lines than int32.
 			ItemID:           l.ItemID,
 			Description:      l.Description,
 			Quantity:         l.Quantity,
-			Unit:             refs.items[l.ItemID].Unit,
+			Unit:             item.Unit,
 			UnitPrice:        l.UnitPrice,
 			Amount:           priced.Lines[i].Amount,
 			TaxCodeID:        l.TaxCodeID,
 			DppAmount:        priced.Lines[i].DPP,
 			PpnAmount:        priced.Lines[i].PPN,
-			RevenueAccountID: refs.revenueOf[l.ItemID],
+			RevenueAccountID: revenueAccountID,
 			CostCenterID:     l.CostCenterID,
 		})
+	}
+	if len(fields) > 0 {
+		return pricedDraft{}, &core.ValidationError{Fields: fields}
 	}
 	return out, nil
 }
@@ -555,7 +554,6 @@ func (s *service) SalesInvoiceFormOptions(ctx context.Context) (SalesInvoiceForm
 	// reads it, without holding a connection while the other options are read.
 	var currency finance.Currency
 	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
-		var err error
 		documentCurrency, err := s.finance.DocumentCurrency(ctx, tx)
 		currency = documentCurrency.Currency
 		return err

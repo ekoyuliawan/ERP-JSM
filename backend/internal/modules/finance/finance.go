@@ -52,8 +52,8 @@ type Service interface {
 	LockTaxCodeRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]TaxCodeRef, error)
 	// ActiveTaxCodes lists the Tax Codes a new line may still choose, ordered by code.
 	ActiveTaxCodes(ctx context.Context) ([]TaxCodeRef, error)
-	// DocumentCurrency reads, inside the caller's tx, the currency every Source Document is
-	// written in and the rate it is written at.
+	// DocumentCurrency reads, inside the caller's tx, the currency every Source Document (and
+	// the Closing Entry) is written in and the rate it is written at.
 	DocumentCurrency(ctx context.Context, tx pgx.Tx) (DocumentCurrency, error)
 	// PostingAccountRefs resolves Account ids another module names, with whether each may be
 	// posted to now. Ids of no Account are absent from the result.

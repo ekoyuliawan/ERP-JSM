@@ -142,6 +142,12 @@ func TestALineIsRejectedOnItsOwnFieldsForAQuantityOrPriceNoLineMayHold(t *testin
 	if !slices.Equal(priced.Violations, want) {
 		t.Errorf("violations = %v\nwant %v", priced.Violations, want)
 	}
+	if got := priced.LineViolations(1); !slices.Equal(got, want[:2]) {
+		t.Errorf("violations of line 1 = %v, want %v", got, want[:2])
+	}
+	if got := priced.LineViolations(0); len(got) != 0 {
+		t.Errorf("violations of line 0 = %v, want none", got)
+	}
 	if len(priced.Lines) != 4 {
 		t.Errorf("priced %d lines, want every line priced so the caller can still read it", len(priced.Lines))
 	}

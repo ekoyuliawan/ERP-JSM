@@ -26,9 +26,16 @@ func (s *service) baseCurrency(ctx context.Context) (Currency, error) {
 }
 
 func (s *service) ManualJournalFormOptions(ctx context.Context) (ManualJournalFormOptions, error) {
-	currency, err := s.baseCurrency(ctx)
+	// A short read-only tx of its own, so the currency is read the one way a saved journal
+	// reads it.
+	var currency DocumentCurrency
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
+		var err error
+		currency, err = s.DocumentCurrency(ctx, tx)
+		return err
+	})
 	if err != nil {
-		return ManualJournalFormOptions{}, err
+		return ManualJournalFormOptions{}, fmt.Errorf("journal currency: %w", err)
 	}
 	rows, err := s.q.ListPostableAccountRefs(ctx)
 	if err != nil {
@@ -42,7 +49,7 @@ func (s *service) ManualJournalFormOptions(ctx context.Context) (ManualJournalFo
 	if err != nil {
 		return ManualJournalFormOptions{}, fmt.Errorf("list active cost centers: %w", err)
 	}
-	return ManualJournalFormOptions{Currency: currency, Accounts: accounts, CostCenters: costCenters}, nil
+	return ManualJournalFormOptions{Currency: currency.Currency, Accounts: accounts, CostCenters: costCenters}, nil
 }
 
 func (s *service) CreateManualJournal(ctx context.Context, by uuid.UUID, draft ManualJournalDraft) (ManualJournal, error) {
