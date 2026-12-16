@@ -1,14 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button, Flex, Form, Input, Modal, theme } from 'antd';
-import { Controller, useForm } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 
 import { today } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { placeServerErrors } from '../lib/serverErrors';
 import { type VoidValues, voidFields, voidSchema } from '../lib/voidForm';
+import { FormField } from './FormField';
 import { SaveErrors } from './SaveErrors';
+import { TextField } from './TextField';
 
 const text = messages.voidForm;
+const voidDateId = 'void-date';
 
 interface VoidDialogProps {
   /** Names the dialog, e.g. "Void Faktur Penjualan INV/2026/03/0001". */
@@ -64,57 +67,23 @@ export function VoidDialog({
         failedMessage={failedMessage}
       />
       <Form layout="vertical" aria-label={title} onFinish={() => void onSubmit()} noValidate>
-        <Controller
+        <FormField
+          control={control}
           name="void_date"
+          idPrefix="void"
+          label={text.dateLabel}
+          id={voidDateId}
+        >
+          {(field, describedBy) => (
+            <Input id={voidDateId} type="date" {...field} {...describedBy} />
+          )}
+        </FormField>
+        <TextField
           control={control}
-          render={({ field, fieldState }) => {
-            const id = 'void-date';
-            const fieldHelp = fieldState.error?.message;
-            return (
-              <Form.Item
-                label={text.dateLabel}
-                htmlFor={id}
-                validateStatus={fieldHelp === undefined ? '' : 'error'}
-                help={
-                  fieldHelp === undefined ? undefined : <span id={`${id}-help`}>{fieldHelp}</span>
-                }
-              >
-                <Input
-                  id={id}
-                  type="date"
-                  {...field}
-                  aria-invalid={fieldHelp !== undefined}
-                  aria-describedby={fieldHelp === undefined ? undefined : `${id}-help`}
-                />
-              </Form.Item>
-            );
-          }}
-        />
-        <Controller
           name="reason"
-          control={control}
-          render={({ field, fieldState }) => {
-            const id = 'void-reason';
-            const fieldHelp = fieldState.error?.message;
-            return (
-              <Form.Item
-                label={text.reasonLabel}
-                htmlFor={id}
-                validateStatus={fieldHelp === undefined ? '' : 'error'}
-                help={
-                  fieldHelp === undefined ? undefined : <span id={`${id}-help`}>{fieldHelp}</span>
-                }
-              >
-                <Input.TextArea
-                  id={id}
-                  rows={3}
-                  {...field}
-                  aria-invalid={fieldHelp !== undefined}
-                  aria-describedby={fieldHelp === undefined ? undefined : `${id}-help`}
-                />
-              </Form.Item>
-            );
-          }}
+          idPrefix="void"
+          label={text.reasonLabel}
+          multiline
         />
         <Flex justify="end" gap={token.marginSM}>
           <Button onClick={onClose}>{text.cancel}</Button>

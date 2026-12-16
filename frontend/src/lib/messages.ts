@@ -14,6 +14,7 @@ export const messages = {
     invalidCredentials: 'Email atau password salah',
     loginFailed: 'Login gagal. Coba lagi beberapa saat lagi.',
   },
+  rejected: 'Ditolak server',
   statusFilter: { label: 'Status', all: 'Semua', active: 'Aktif', inactive: 'Nonaktif' },
   nav: {
     health: 'Status Sistem',

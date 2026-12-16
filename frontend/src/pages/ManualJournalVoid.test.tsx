@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse, http as untypedHttp } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import type { JournalEntry, ManualJournal } from '../lib/api/client';
@@ -246,6 +247,63 @@ describe('Void Jurnal Umum', () => {
 
     expect(await within(dialog).findByText(text.conflict)).toBeInTheDocument();
     expect(await settledButton(text.confirmVoid)).toBeInTheDocument();
+  });
+
+  it('menampilkan penolakan server yang bukan konflik versi sebagai penolakan beserta alasannya', async () => {
+    server.use(
+      signedInAs(admin),
+      serveJournal(posted()),
+      http.post('/api/v1/manual-journals/{manualJournalId}/void', ({ response }) =>
+        response(409).json({
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          code: 'JOURNAL_ENTRY_NOT_REVERSIBLE',
+          detail: 'entri jurnal ini sudah dibalik',
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/finance/manual-journals/${journalId}`);
+
+    const dialog = await openVoid(user);
+    await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah Akun');
+    await user.click(within(dialog).getByRole('button', { name: text.confirmVoid }));
+
+    expect(await within(dialog).findByText(messages.rejected)).toBeInTheDocument();
+    expect(within(dialog).getByText('entri jurnal ini sudah dibalik')).toBeInTheDocument();
+    expect(within(dialog).queryByText(text.conflict)).not.toBeInTheDocument();
+  });
+
+  it('menampilkan 409 berkode yang belum dikenal frontend sebagai penolakan, bukan konflik versi', async () => {
+    server.use(
+      signedInAs(admin),
+      serveJournal(posted()),
+      // Untyped on purpose: a server newer than this frontend answers with a code the
+      // contract it was built from does not have yet.
+      untypedHttp.post(`${window.location.origin}/api/v1/manual-journals/:id/void`, () =>
+        HttpResponse.json(
+          {
+            type: 'about:blank',
+            title: 'Conflict',
+            status: 409,
+            code: 'ALLOCATION_EXCEEDS_BALANCE',
+            detail: 'alokasi melebihi sisa tagihan',
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/finance/manual-journals/${journalId}`);
+
+    const dialog = await openVoid(user);
+    await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah Akun');
+    await user.click(within(dialog).getByRole('button', { name: text.confirmVoid }));
+
+    expect(await within(dialog).findByText(messages.rejected)).toBeInTheDocument();
+    expect(within(dialog).getByText('alokasi melebihi sisa tagihan')).toBeInTheDocument();
+    expect(within(dialog).queryByText(text.conflict)).not.toBeInTheDocument();
   });
 
   it('hanya menawarkan Void kepada pemegang manual_journal.void untuk Jurnal Umum yang diposting', async () => {

@@ -1,7 +1,8 @@
 import { Alert, theme } from 'antd';
 
-import { ServerValidationError, VersionConflictError } from '../lib/api/errors';
+import { ServerValidationError } from '../lib/api/errors';
 import { lineOfField } from '../lib/serverErrors';
+import { refusalAlert } from './RefusalAlert';
 
 interface TransitionErrorsProps {
   error: Error | null;
@@ -28,8 +29,9 @@ export function TransitionErrors({
   if (error === null) {
     return null;
   }
-  if (error instanceof VersionConflictError) {
-    return <Alert type="warning" showIcon style={style} title={conflictMessage} />;
+  const refusal = refusalAlert(error, conflictMessage, style);
+  if (refusal !== null) {
+    return refusal;
   }
   if (error instanceof ServerValidationError) {
     return (
