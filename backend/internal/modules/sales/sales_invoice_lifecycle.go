@@ -30,8 +30,12 @@ type SalesInvoiceVoid struct {
 	Reason string
 }
 
+// JournalSourceSalesInvoice is the kind a Sales Invoice registers with the finance lifecycle, and
+// the source of every Journal Entry it posts.
+const JournalSourceSalesInvoice finance.JournalSourceType = "SALES_INVOICE"
+
 func invoiceRef(id uuid.UUID, version int) finance.DocumentRef {
-	return finance.DocumentRef{Type: finance.JournalSourceSalesInvoice, ID: id, Version: version}
+	return finance.DocumentRef{Type: JournalSourceSalesInvoice, ID: id, Version: version}
 }
 
 // invoiceAfter is the invoice id read again once the action that answered err committed, or err.
@@ -70,9 +74,12 @@ func SalesInvoiceDocument(pool *pgxpool.Pool, coreService core.Service) finance.
 		q := store.New(pool)
 		checker := invoiceChecker{q: q, core: coreService, finance: ledger}
 		return finance.SourceDocument{
-			Type:        finance.JournalSourceSalesInvoice,
-			Sequence:    core.DocumentTypeSalesInvoice,
-			ErrNotFound: ErrSalesInvoiceNotFound,
+			Type:  JournalSourceSalesInvoice,
+			Label: "Faktur Penjualan",
+			// The invoice alone posts receivables, so AR_TRADE always equals what Customers owe.
+			ControlAccounts: []finance.AccountMappingCode{finance.AccountMappingARTrade},
+			Sequence:        core.DocumentTypeSalesInvoice,
+			ErrNotFound:     ErrSalesInvoiceNotFound,
 			Lock: func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (finance.LockedDocument, error) {
 				row, err := q.WithTx(tx).LockSalesInvoice(ctx, id)
 				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID}, err

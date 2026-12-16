@@ -110,7 +110,7 @@ type AccountMapping struct {
 }
 
 var (
-	ErrAccountMappingNotFound = errors.New("kode Pemetaan Akun tidak dikenal")
+	ErrAccountMappingNotFound = core.NotFound("kode Pemetaan Akun tidak dikenal")
 	// ErrAccountMapped refuses a change that would leave a mapped Account unfit for its
 	// event code, e.g. deactivating the Retained Earnings Account.
 	ErrAccountMapped = errors.New("akun ini sedang dipakai di Pemetaan Akun; pindahkan pemetaannya ke Akun lain lebih dulu")

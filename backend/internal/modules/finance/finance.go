@@ -353,23 +353,7 @@ const (
 	// JournalSourceClosingEntry is a Closing Entry (ADR 0010): the Neraca leaves out those of
 	// the Fiscal Year it reports.
 	JournalSourceClosingEntry JournalSourceType = "CLOSING_ENTRY"
-	// JournalSourceSalesInvoice is a Sales Invoice, which alone posts to the AR_TRADE control
-	// account (ADR 0013).
-	JournalSourceSalesInvoice JournalSourceType = "SALES_INVOICE"
 )
-
-// label is the document kind as the User reads it.
-func (t JournalSourceType) label() string {
-	switch t {
-	case JournalSourceManualJournal:
-		return "Jurnal Umum"
-	case JournalSourceClosingEntry:
-		return "Jurnal Penutup"
-	case JournalSourceSalesInvoice:
-		return "Faktur Penjualan"
-	}
-	return string(t)
-}
 
 // JournalEntryKind tells a source document's own entry from the one reversing it.
 type JournalEntryKind string
@@ -452,14 +436,14 @@ type ManualJournalFormOptions struct {
 }
 
 var (
-	ErrManualJournalNotFound = errors.New("jurnal umum tidak ditemukan")
-	ErrJournalEntryNotFound  = errors.New("entri jurnal tidak ditemukan")
+	ErrManualJournalNotFound = core.NotFound("jurnal umum tidak ditemukan")
+	ErrJournalEntryNotFound  = core.NotFound("entri jurnal tidak ditemukan")
 	// ErrJournalEntryAlreadyReversed and ErrJournalEntryIsReversal: an entry is reversed at
 	// most once, and a Reversing Journal Entry itself never.
 	ErrJournalEntryAlreadyReversed = errors.New("entri jurnal ini sudah dibalik")
 	ErrJournalEntryIsReversal      = errors.New("jurnal pembalik tidak dapat dibalik")
-	ErrAccountNotFound             = errors.New("akun tidak ditemukan")
-	ErrFiscalPeriodNotFound        = errors.New("periode fiskal tidak ditemukan")
+	ErrAccountNotFound             = core.NotFound("akun tidak ditemukan")
+	ErrFiscalPeriodNotFound        = core.NotFound("periode fiskal tidak ditemukan")
 	// CLOSED periods always run unbroken from the very first period, so only the period
 	// right after that run can be closed, and only its last period reopened.
 	ErrCloseOutOfOrder  = errors.New("hanya Periode Fiskal Terbuka yang paling awal yang dapat ditutup")
@@ -479,7 +463,7 @@ type FiscalPeriodHasPendingDocumentsError struct {
 func (e *FiscalPeriodHasPendingDocumentsError) Error() string {
 	counts := make([]string, 0, len(e.Documents))
 	for _, d := range e.Documents {
-		counts = append(counts, fmt.Sprintf("%d %s", d.Count, d.DocumentType.label()))
+		counts = append(counts, fmt.Sprintf("%d %s", d.Count, d.Label))
 	}
 	return fmt.Sprintf("Periode Fiskal masih memuat %s berstatus Diajukan; posting atau kembalikan ke Draf dulu", joinIndonesian(counts))
 }
@@ -495,7 +479,9 @@ func joinIndonesian(items []string) string {
 // PendingDocuments is how many documents of one kind are SUBMITTED, waiting to be posted.
 type PendingDocuments struct {
 	DocumentType JournalSourceType
-	Count        int64
+	// Label is the kind as its registration names it for the User, e.g. "Faktur Penjualan".
+	Label string
+	Count int64
 }
 
 // AccountFilter narrows the Chart of Accounts tree. The zero value keeps every Account.

@@ -398,7 +398,7 @@ describe('Form Jurnal Umum', () => {
               field: 'lines.1.account_id',
               code: 'CONTROL_ACCOUNT',
               message:
-                'Akun 4101 adalah akun kontrol Piutang Usaha; hanya dokumen piutang seperti Faktur Penjualan yang dapat mempostingnya',
+                'Akun 4101 adalah akun kontrol Piutang Usaha; hanya Faktur Penjualan yang dapat mempostingnya',
             },
           ]),
         ),
@@ -419,7 +419,7 @@ describe('Form Jurnal Umum', () => {
       expect(
         screen.getByRole('combobox', { name: text.inLine(text.accountLabel, 2) }),
       ).toHaveAccessibleDescription(
-        'Akun 4101 adalah akun kontrol Piutang Usaha; hanya dokumen piutang seperti Faktur Penjualan yang dapat mempostingnya',
+        'Akun 4101 adalah akun kontrol Piutang Usaha; hanya Faktur Penjualan yang dapat mempostingnya',
       );
     });
   });

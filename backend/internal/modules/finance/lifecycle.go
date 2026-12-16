@@ -130,6 +130,12 @@ type VoidedWrite struct {
 // action starts from, and answers how many documents it changed.
 type SourceDocument struct {
 	Type JournalSourceType
+	// Label is the document kind as the User reads it, e.g. "Faktur Penjualan" where a Fiscal
+	// Period refuses to close over documents still SUBMITTED.
+	Label string
+	// ControlAccounts are the Account Mappings of control accounts the document may post to, e.g.
+	// AR_TRADE for a Sales Invoice (ADR 0013); a control account it does not name is closed to it.
+	ControlAccounts []AccountMappingCode
 	// Sequence is the Document Sequence numbering the document when it is posted.
 	Sequence core.DocumentType
 	// ErrNotFound is the document's own "not found" error.
@@ -158,6 +164,9 @@ func (d SourceDocument) missingParts() []string {
 	if d.Type == "" {
 		missing = append(missing, "Type")
 	}
+	if d.Label == "" {
+		missing = append(missing, "Label")
+	}
 	if d.CountSubmitted == nil {
 		missing = append(missing, "CountSubmitted")
 	}
@@ -185,6 +194,14 @@ func registerDocuments(documents []SourceDocument) ([]SourceDocument, error) {
 	for _, d := range documents {
 		if missing := d.missingParts(); len(missing) > 0 {
 			return nil, fmt.Errorf("register source document %q: missing %s", d.Type, strings.Join(missing, ", "))
+		}
+		if !errors.Is(d.ErrNotFound, core.ErrNotFound) {
+			return nil, fmt.Errorf("register source document %q: ErrNotFound does not wrap core.ErrNotFound", d.Type)
+		}
+		for _, code := range d.ControlAccounts {
+			if demand, ok := demandOf(code); !ok || !demand.isControlAccount {
+				return nil, fmt.Errorf("register source document %q: %s is not a control account", d.Type, code)
+			}
 		}
 		if seen[d.Type] {
 			return nil, fmt.Errorf("register source document %q: registered twice", d.Type)

@@ -8,12 +8,12 @@ WHERE id = ANY(@ids::uuid[])
 FOR SHARE;
 
 -- name: LockControlAccountMapping :many
--- The Account mapped to AR_TRADE, the control account (ADR 0013), if any. FOR SHARE: it cannot
--- be remapped while a journal is checked against it. Run after LockPostingAccounts, as its own
--- statement, so it sees a remapping that committed while those locks were awaited.
-SELECT account_id
+-- The Account mapped to each of the control account codes (ADR 0013) that is mapped. FOR SHARE:
+-- none can be remapped while a journal is checked against it. Run after LockPostingAccounts, as
+-- its own statement, so it sees a remapping that committed while those locks were awaited.
+SELECT code, account_id
 FROM fin_account_mappings
-WHERE code = 'AR_TRADE'
+WHERE code = ANY(@codes::text[])
 FOR SHARE;
 
 -- name: FiscalPeriodStatusOn :one

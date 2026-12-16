@@ -181,6 +181,7 @@ func manualJournalDocument(q *store.Queries) SourceDocument {
 	}
 	return SourceDocument{
 		Type:        JournalSourceManualJournal,
+		Label:       "Jurnal Umum",
 		Sequence:    core.DocumentTypeManualJournal,
 		ErrNotFound: ErrManualJournalNotFound,
 		Lock: func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (LockedDocument, error) {

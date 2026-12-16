@@ -24,7 +24,7 @@ const (
 )
 
 // ErrTaxCodeNotFound is returned when no Tax Code has the given id.
-var ErrTaxCodeNotFound = errors.New("kode pajak tidak ditemukan")
+var ErrTaxCodeNotFound = core.NotFound("kode pajak tidak ditemukan")
 
 // TaxRule is the arithmetic of a Tax Code: the DPP Nilai Lain fraction and the PPN rate.
 type TaxRule struct {

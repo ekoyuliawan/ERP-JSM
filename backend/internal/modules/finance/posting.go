@@ -33,17 +33,12 @@ const (
 	PostingFiscalPeriodClosed PostingCode = "FISCAL_PERIOD_CLOSED"
 	// PostingCurrencyNotSupported: anything but the Base Currency at rate 1 (Slice 1).
 	PostingCurrencyNotSupported PostingCode = "CURRENCY_NOT_SUPPORTED"
-	// PostingControlAccount: a line on the Account mapped to AR_TRADE from a source other than
-	// a receivables document (ADR 0013).
+	// PostingControlAccount: a line on the Account mapped to a control account, e.g. AR_TRADE, from
+	// a source whose registration does not name that control account (ADR 0013).
 	PostingControlAccount PostingCode = "CONTROL_ACCOUNT"
 	// PostingAccountMappingMissing: a line names an Account Mapping no one has made yet.
 	PostingAccountMappingMissing PostingCode = "ACCOUNT_MAPPING_MISSING"
 )
-
-// receivablesSources are the documents allowed to post to the Account mapped to AR_TRADE, so
-// that its balance is always the receivables recorded per Customer (ADR 0013). Customer
-// Payment and Saldo Awal Piutang join them when they are built.
-var receivablesSources = []JournalSourceType{JournalSourceSalesInvoice}
 
 // PostingViolation is one rule a journal breaks. Field names the offending part by the
 // caller's own field names (JournalRequest.DateField, JournalRequestLine.Fields), or else the
@@ -284,10 +279,11 @@ func (s *service) checkLines(ctx context.Context, tx pgx.Tx, sourceType JournalS
 	for _, row := range rows {
 		accounts[row.ID] = row
 	}
-	control, err := s.q.WithTx(tx).LockControlAccountMapping(ctx)
+	controls, err := s.lockControlAccounts(ctx, tx)
 	if err != nil {
-		return nil, fmt.Errorf("read the control account: %w", err)
+		return nil, err
 	}
+	allowed := s.controlAccountsOf(sourceType)
 	costCenters, err := s.core.LockCostCenterRefs(ctx, tx, costCenterIDs)
 	if err != nil {
 		return nil, fmt.Errorf("read the cost centers to post to: %w", err)
@@ -303,10 +299,10 @@ func (s *service) checkLines(ctx context.Context, tx pgx.Tx, sourceType JournalS
 		if message := problem(account, found); message != "" {
 			violations = append(violations, PostingViolation{Code: PostingAccountNotPostable, Field: accountField, Message: message})
 		}
-		if !slices.Contains(receivablesSources, sourceType) && slices.Contains(control, l.AccountID) {
+		if code, ok := controls[l.AccountID]; ok && !slices.Contains(allowed, code) {
 			violations = append(violations, PostingViolation{
 				Code: PostingControlAccount, Field: accountField,
-				Message: fmt.Sprintf("Akun %s adalah akun kontrol Piutang Usaha; hanya dokumen piutang seperti Faktur Penjualan yang dapat mempostingnya", account.Code),
+				Message: fmt.Sprintf("Akun %s adalah akun kontrol %s; %s", account.Code, labelOf(code), s.postersOf(code)),
 			})
 		}
 		if l.closing != closingNone {
@@ -390,4 +386,48 @@ func balanceViolation(req JournalRequest) (PostingViolation, bool) {
 	}
 	// The totals themselves are left to the caller, which shows them formatted for the User.
 	return PostingViolation{Code: PostingJournalUnbalanced, Field: "lines", Message: "total Debit tidak sama dengan total Kredit"}, true
+}
+
+// lockControlAccounts is the control account code each mapped control Account is mapped to, held
+// FOR SHARE until tx ends so none is remapped under a journal checked against it.
+func (s *service) lockControlAccounts(ctx context.Context, tx pgx.Tx) (map[uuid.UUID]AccountMappingCode, error) {
+	var codes []string
+	for _, c := range accountMappingCodes {
+		if c.demand.isControlAccount {
+			codes = append(codes, string(c.code))
+		}
+	}
+	rows, err := s.q.WithTx(tx).LockControlAccountMapping(ctx, codes)
+	if err != nil {
+		return nil, fmt.Errorf("read the control accounts: %w", err)
+	}
+	controls := make(map[uuid.UUID]AccountMappingCode, len(rows))
+	for _, row := range rows {
+		controls[row.AccountID] = AccountMappingCode(row.Code)
+	}
+	return controls, nil
+}
+
+// controlAccountsOf is what the registration of sourceType allows it to post to; nothing for a kind
+// no registration names, such as a Closing Entry.
+func (s *service) controlAccountsOf(sourceType JournalSourceType) []AccountMappingCode {
+	i := slices.IndexFunc(s.documents, func(d SourceDocument) bool { return d.Type == sourceType })
+	if i < 0 {
+		return nil
+	}
+	return s.documents[i].ControlAccounts
+}
+
+// postersOf says which documents may post to the control account code, by their labels.
+func (s *service) postersOf(code AccountMappingCode) string {
+	var labels []string
+	for _, d := range s.documents {
+		if slices.Contains(d.ControlAccounts, code) {
+			labels = append(labels, d.Label)
+		}
+	}
+	if len(labels) == 0 {
+		return "tidak ada dokumen yang dapat mempostingnya"
+	}
+	return "hanya " + joinIndonesian(labels) + " yang dapat mempostingnya"
 }

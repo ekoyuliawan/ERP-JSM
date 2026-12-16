@@ -4,7 +4,6 @@ package sales
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -76,7 +75,7 @@ type Service interface {
 }
 
 var (
-	ErrCustomerNotFound = errors.New("pelanggan tidak ditemukan")
+	ErrCustomerNotFound = core.NotFound("pelanggan tidak ditemukan")
 	ErrVersionConflict  = core.ErrVersionConflict
 	ErrItemNotFound     = core.ErrItemNotFound
 )

@@ -27,6 +27,12 @@ type fakeDocument struct {
 	// postedWrites answers the rows each MarkPosted changes, in turn, then 1.
 	postedWrites []int64
 	number       string
+	// journal, when set, is the journal the document posts instead of the salary journal.
+	journal *finance.JournalRequest
+	// controls are the control accounts the document registers.
+	controls []finance.AccountMappingCode
+	// submitted is how many documents of its kind CountSubmitted finds in any range.
+	submitted int64
 }
 
 func (f *fakeDocument) registration(b books) finance.SourceDocument {
@@ -37,12 +43,15 @@ func (f *fakeDocument) registration(b books) finance.SourceDocument {
 		}
 	}
 	return finance.SourceDocument{
-		Type: finance.JournalSourceSalesInvoice, Sequence: core.DocumentTypeManualJournal, ErrNotFound: errors.New("dokumen tidak ditemukan"),
+		Type: testDocument, Label: "Dokumen Uji", ControlAccounts: f.controls, Sequence: core.DocumentTypeManualJournal, ErrNotFound: core.NotFound("dokumen uji tidak ditemukan"),
 		Lock: func(context.Context, pgx.Tx, uuid.UUID) (finance.LockedDocument, error) {
 			return finance.LockedDocument{Status: f.status, Version: f.version}, nil
 		},
 		Check: func(context.Context, pgx.Tx, uuid.UUID, finance.CheckStage) (finance.DocumentCheck, error) {
 			journal := b.salaryJournal("").JournalRequest
+			if f.journal != nil {
+				journal = *f.journal
+			}
 			if f.incomplete {
 				journal.Lines = journal.Lines[:1]
 			}
@@ -67,7 +76,7 @@ func (f *fakeDocument) registration(b books) finance.SourceDocument {
 			return 1, nil
 		},
 		Delete:         func(context.Context, pgx.Tx, finance.DocumentWrite) (int64, error) { return 1, nil },
-		CountSubmitted: func(context.Context, pgx.Tx, time.Time, time.Time) (int64, error) { return 0, nil },
+		CountSubmitted: func(context.Context, pgx.Tx, time.Time, time.Time) (int64, error) { return f.submitted, nil },
 	}
 }
 
@@ -82,7 +91,7 @@ func lifecycleWith(t *testing.T, b books, doc *fakeDocument) finance.Service {
 }
 
 func (doc *fakeDocument) ref() finance.DocumentRef {
-	return finance.DocumentRef{Type: finance.JournalSourceSalesInvoice, ID: doc.id, Version: int(doc.version)}
+	return finance.DocumentRef{Type: testDocument, ID: doc.id, Version: int(doc.version)}
 }
 
 func TestARejectionNamesTheDocumentsOwnViolationsFirstAndEachOnce(t *testing.T) {
@@ -151,5 +160,62 @@ func TestAPostFailingAfterItsNumberGivesTheNumberBack(t *testing.T) {
 	}
 	if doc.number != "JV/2026/03/0001" {
 		t.Errorf("posted as %s, want JV/2026/03/0001: the failed post gave its number back", doc.number)
+	}
+}
+
+func TestAPeriodRefusesToCloseNamingEachPendingKindByTheLabelItRegistered(t *testing.T) {
+	ctx := context.Background()
+	b := newBooks(t)
+	doc := &fakeDocument{id: uuid.New(), status: finance.DocumentSubmitted, version: 2, submitted: 2}
+	ledger := lifecycleWith(t, b, doc)
+	years, err := ledger.FiscalYears(ctx, core.Page{Number: 1, Size: 1})
+	if err != nil {
+		t.Fatalf("list fiscal years: %v", err)
+	}
+	january := years.Items[0].Periods[0]
+
+	_, err = ledger.CloseFiscalPeriod(ctx, b.by, january.ID, int(january.Version))
+
+	pending, ok := errors.AsType[*finance.FiscalPeriodHasPendingDocumentsError](err)
+	if !ok {
+		t.Fatalf("close January: %v, want it refused for the documents still submitted", err)
+	}
+	if want := []finance.PendingDocuments{{DocumentType: testDocument, Label: "Dokumen Uji", Count: 2}}; !slices.Equal(pending.Documents, want) {
+		t.Errorf("pending = %+v, want %+v", pending.Documents, want)
+	}
+	if want := "Periode Fiskal masih memuat 2 Dokumen Uji berstatus Diajukan; posting atau kembalikan ke Draf dulu"; pending.Error() != want {
+		t.Errorf("refusal = %q, want %q", pending.Error(), want)
+	}
+}
+
+func TestOnlyADocumentRegisteringAControlAccountPostsToIt(t *testing.T) {
+	ctx := context.Background()
+	b := newBooks(t)
+	receivables := b.mapReceivables(t)
+	// Cash received against receivables.
+	collection := b.salaryJournal("").JournalRequest
+	collection.Lines[0].AccountID, collection.Lines[1].AccountID = b.cash.ID, receivables.ID
+
+	for _, tc := range []struct {
+		name     string
+		controls []finance.AccountMappingCode
+		want     string
+	}{
+		{"registered without it", nil, "lines.1.account_id CONTROL_ACCOUNT"},
+		{"registered with AR_TRADE", []finance.AccountMappingCode{finance.AccountMappingARTrade}, "not rejected: <nil>"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			doc := &fakeDocument{id: uuid.New(), status: finance.DocumentDraft, version: 1, journal: &collection, controls: tc.controls}
+			ledger := lifecycleWith(t, b, doc)
+			if got := rejection(ledger.SubmitDocument(ctx, b.by, doc.ref())); got != tc.want {
+				t.Fatalf("submit: %s, want %s", got, tc.want)
+			}
+			if doc.status != finance.DocumentSubmitted {
+				return
+			}
+			if err := ledger.PostDocument(ctx, b.by, doc.ref()); err != nil {
+				t.Errorf("post to the control account it registered: %v", err)
+			}
+		})
 	}
 }

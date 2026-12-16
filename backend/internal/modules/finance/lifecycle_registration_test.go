@@ -14,11 +14,15 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 )
 
+// testDocument is the kind of the Source Documents these tests register: finance's lifecycle is
+// tested through a document of its own kind, not one disguised as another module's.
+const testDocument finance.JournalSourceType = "TEST_DOCUMENT"
+
 // completeDocument is a registration with every part; registering it touches no database.
 func completeDocument(t finance.JournalSourceType) finance.SourceDocument {
 	write := func(context.Context, pgx.Tx, finance.DocumentWrite) (int64, error) { return 1, nil }
 	return finance.SourceDocument{
-		Type: t, Sequence: core.DocumentTypeSalesInvoice, ErrNotFound: errors.New("tidak ditemukan"),
+		Type: t, Label: "Dokumen Uji", Sequence: core.DocumentTypeSalesInvoice, ErrNotFound: core.NotFound("dokumen uji tidak ditemukan"),
 		Lock: func(context.Context, pgx.Tx, uuid.UUID) (finance.LockedDocument, error) {
 			return finance.LockedDocument{}, nil
 		},
@@ -41,7 +45,7 @@ func adapter(d finance.SourceDocument) finance.DocumentAdapter {
 
 func TestSourceDocumentsRegisterOnlyWholeAndOncePerType(t *testing.T) {
 	without := func(change func(d *finance.SourceDocument)) finance.SourceDocument {
-		d := completeDocument(finance.JournalSourceSalesInvoice)
+		d := completeDocument(testDocument)
 		change(&d)
 		return d
 	}
@@ -50,17 +54,27 @@ func TestSourceDocumentsRegisterOnlyWholeAndOncePerType(t *testing.T) {
 		documents []finance.SourceDocument
 		refusal   string // empty when the registration is accepted
 	}{
-		{"a whole document", []finance.SourceDocument{completeDocument(finance.JournalSourceSalesInvoice)}, ""},
+		{"a whole document", []finance.SourceDocument{completeDocument(testDocument)}, ""},
 		{"no Check", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.Check = nil })}, "missing Check"},
 		{"no status write", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.MarkVoided = nil })}, "missing MarkVoided"},
 		{"no Lock", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.Lock = nil })}, "missing Lock"},
 		{"no Delete", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.Delete = nil })}, "missing Delete"},
 		{"no Document Sequence", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.Sequence = "" })}, "missing Sequence"},
 		{"no not-found error", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.ErrNotFound = nil })}, "missing ErrNotFound"},
+		{"no label", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.Label = "" })}, "missing Label"},
+		{"a not-found error of its own", []finance.SourceDocument{without(func(d *finance.SourceDocument) {
+			d.ErrNotFound = errors.New("dokumen uji tidak ditemukan")
+		})}, "ErrNotFound does not wrap core.ErrNotFound"},
 		{"no type", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.Type = "" })}, "missing Type"},
 		{"no count of the submitted", []finance.SourceDocument{without(func(d *finance.SourceDocument) { d.CountSubmitted = nil })}, "missing CountSubmitted"},
+		{"a control account", []finance.SourceDocument{without(func(d *finance.SourceDocument) {
+			d.ControlAccounts = []finance.AccountMappingCode{finance.AccountMappingARTrade}
+		})}, ""},
+		{"a mapping that is no control account", []finance.SourceDocument{without(func(d *finance.SourceDocument) {
+			d.ControlAccounts = []finance.AccountMappingCode{finance.AccountMappingPPNOut}
+		})}, "PPN_OUT is not a control account"},
 		{"one type twice", []finance.SourceDocument{
-			completeDocument(finance.JournalSourceSalesInvoice), completeDocument(finance.JournalSourceSalesInvoice),
+			completeDocument(testDocument), completeDocument(testDocument),
 		}, "registered twice"},
 		{"the Manual Journal again", []finance.SourceDocument{completeDocument(finance.JournalSourceManualJournal)}, "registered twice"},
 	} {

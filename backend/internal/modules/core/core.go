@@ -157,15 +157,34 @@ var (
 	// was wrong, so login responses cannot be used to discover registered emails.
 	ErrInvalidCredentials = errors.New("email atau password salah")
 	ErrUnauthenticated    = errors.New("session tidak valid")
-	ErrUserNotFound       = errors.New("user tidak ditemukan")
+	ErrUserNotFound       = NotFound("user tidak ditemukan")
 	// ErrCompanySettingsVersionConflict means someone else saved Company Settings after
 	// the version the change was based on.
 	ErrCompanySettingsVersionConflict = errors.New("company settings sudah diubah orang lain")
 	// ErrVersionConflict means someone else saved a record after the version a change was
 	// based on. Company Settings keep their own, older error.
 	ErrVersionConflict    = errors.New("data sudah diubah orang lain")
-	ErrCostCenterNotFound = errors.New("pusat biaya tidak ditemukan")
+	ErrCostCenterNotFound = NotFound("pusat biaya tidak ditemukan")
 )
+
+// ErrNotFound is what the "not found" error of every entity in every module wraps, so the HTTP
+// API answers each with one 404 without knowing the entity.
+var ErrNotFound = errors.New("tidak ditemukan")
+
+// NotFoundError is an entity that does not exist, wrapping ErrNotFound; Error is the message the
+// User reads.
+type NotFoundError struct {
+	message string
+}
+
+func (e *NotFoundError) Error() string { return e.message }
+
+func (e *NotFoundError) Unwrap() error { return ErrNotFound }
+
+// NotFound is a "not found" error of one entity reading message, e.g. "pelanggan tidak ditemukan".
+func NotFound(message string) error {
+	return &NotFoundError{message: message}
+}
 
 type FieldError struct {
 	Field   string

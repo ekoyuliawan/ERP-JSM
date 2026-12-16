@@ -541,7 +541,7 @@ func TestOnlyReceivablesDocumentsPostToTheControlAccount(t *testing.T) {
 		{
 			name: "a Sales Invoice checked against it",
 			run: func(tx pgx.Tx) error {
-				return b.finance.CheckJournal(ctx, tx, finance.JournalSourceSalesInvoice, collection(finance.JournalSourceSalesInvoice, "").JournalRequest)
+				return b.finance.CheckJournal(ctx, tx, sales.JournalSourceSalesInvoice, collection(sales.JournalSourceSalesInvoice, "").JournalRequest)
 			},
 			want: "not rejected: <nil>",
 		},
@@ -558,7 +558,7 @@ func TestOnlyReceivablesDocumentsPostToTheControlAccount(t *testing.T) {
 	var invoice uuid.UUID
 	err := inTx(func(tx pgx.Tx) error {
 		var err error
-		invoice, err = b.finance.PostJournal(ctx, tx, collection(finance.JournalSourceSalesInvoice, "INV/2026/03/0001"))
+		invoice, err = b.finance.PostJournal(ctx, tx, collection(sales.JournalSourceSalesInvoice, "INV/2026/03/0001"))
 		return err
 	})
 	if err != nil {
@@ -667,7 +667,7 @@ func TestAFiscalPeriodCannotCloseWhileASalesInvoiceDatedInItIsSubmitted(t *testi
 	if !ok {
 		t.Fatalf("close January = %v, want refused for its submitted Sales Invoice", err)
 	}
-	if want := (finance.PendingDocuments{DocumentType: finance.JournalSourceSalesInvoice, Count: 1}); !slices.Contains(pending.Documents, want) {
+	if want := (finance.PendingDocuments{DocumentType: sales.JournalSourceSalesInvoice, Label: "Faktur Penjualan", Count: 1}); !slices.Contains(pending.Documents, want) {
 		t.Errorf("pending documents = %+v, want %+v", pending.Documents, want)
 	}
 }
@@ -684,7 +684,7 @@ func TestThePostingEngineNamesEachViolationByTheCallersOwnField(t *testing.T) {
 	req.Lines[1].CostCenterID = &missing
 
 	err := pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
-		return b.finance.CheckJournal(ctx, tx, finance.JournalSourceSalesInvoice, req)
+		return b.finance.CheckJournal(ctx, tx, sales.JournalSourceSalesInvoice, req)
 	})
 
 	// The line without caller fields keeps the engine's own names.
@@ -708,7 +708,7 @@ func TestALineNamingAnAccountMappingPostsToTheAccountMappedToIt(t *testing.T) {
 	b := newBooks(t)
 	b.mapReceivables(t)
 	req := b.salaryJournal("INV/2026/03/0001")
-	req.SourceType = finance.JournalSourceSalesInvoice
+	req.SourceType = sales.JournalSourceSalesInvoice
 	req.Lines[0] = finance.JournalRequestLine{Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideDebit, AmountTx: amount("1500000.5")}
 
 	var id uuid.UUID
@@ -759,7 +759,7 @@ func TestTheEngineReportsAnAccountMappingNoOneHasMadeOnceOnTheCallersField(t *te
 		ppn("55"), ppn("55"),
 		{AccountID: uuid.New(), Side: finance.JournalSideCredit, AmountTx: amount("900")},
 	}
-	if got, want := check(finance.JournalSourceSalesInvoice, req), "account_mappings.PPN_OUT ACCOUNT_MAPPING_MISSING, journal_date FISCAL_PERIOD_CLOSED, lines.3.account_id ACCOUNT_NOT_POSTABLE"; got != want {
+	if got, want := check(sales.JournalSourceSalesInvoice, req), "account_mappings.PPN_OUT ACCOUNT_MAPPING_MISSING, journal_date FISCAL_PERIOD_CLOSED, lines.3.account_id ACCOUNT_NOT_POSTABLE"; got != want {
 		t.Errorf("rejection = %q, want %q", got, want)
 	}
 
