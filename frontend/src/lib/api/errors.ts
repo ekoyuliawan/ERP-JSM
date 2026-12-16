@@ -1,4 +1,9 @@
-import type { ErrorCode, FieldError, PendingDocument } from './client';
+import {
+  type ErrorCode,
+  type FieldError,
+  type PendingDocument,
+  UnauthenticatedError,
+} from './client';
 
 /** The server refused the request: the User's Permissions changed after /me was loaded. */
 export class PermissionDeniedError extends Error {
@@ -81,38 +86,96 @@ export class ServerValidationError extends Error {
 }
 
 /**
+ * The server refused the request for a reason the UI has no message of its own for, e.g. a
+ * Journal Entry that was already reversed. Shown as a refusal with the server's reason, never as
+ * a version conflict.
+ */
+export class RequestRejectedError extends Error {
+  /** The server's reason, when it gave one. */
+  readonly detail: string | undefined;
+
+  constructor(detail: string | undefined) {
+    super('Ditolak server');
+    this.name = 'RequestRejectedError';
+    this.detail = detail;
+  }
+}
+
+interface ProblemBody {
+  code?: ErrorCode;
+  detail?: string;
+  errors?: FieldError[];
+  pending_documents?: PendingDocument[];
+}
+
+type ErrorOfProblem = (problem: ProblemBody, unexpected: () => Error) => Error;
+
+const validation: ErrorOfProblem = (problem) => new ServerValidationError(problem.errors ?? []);
+const rejection: ErrorOfProblem = (problem) => new RequestRejectedError(problem.detail);
+const unexpected: ErrorOfProblem = (_problem, fallback) => fallback();
+
+/**
+ * The error the UI reacts to for each code of the API. Keyed by every ErrorCode of the OpenAPI
+ * contract, so a code added there fails `tsc` until it is mapped here.
+ */
+export const errorOfCode: Readonly<Record<ErrorCode, ErrorOfProblem>> = {
+  INVALID_REQUEST: unexpected,
+  VALIDATION_FAILED: validation,
+  NOT_FOUND: () => new NotFoundError(),
+  INTERNAL_ERROR: unexpected,
+  UNAUTHENTICATED: () => new UnauthenticatedError(),
+  INVALID_CREDENTIALS: unexpected,
+  PERMISSION_DENIED: () => new PermissionDeniedError(),
+  ORIGIN_REJECTED: rejection,
+  COMPANY_SETTINGS_VERSION_CONFLICT: () => new VersionConflictError(),
+  VERSION_CONFLICT: () => new VersionConflictError(),
+  FISCAL_PERIOD_OUT_OF_ORDER: () => new FiscalPeriodOutOfOrderError(),
+  JOURNAL_UNBALANCED: validation,
+  ACCOUNT_NOT_POSTABLE: validation,
+  DIMENSION_REQUIRED: validation,
+  FISCAL_PERIOD_CLOSED: validation,
+  CURRENCY_NOT_SUPPORTED: validation,
+  JOURNAL_ENTRY_NOT_REVERSIBLE: rejection,
+  FISCAL_PERIOD_HAS_PENDING_DOCUMENTS: (problem) =>
+    new FiscalPeriodHasPendingDocumentsError(problem.pending_documents ?? []),
+  ACCOUNT_MAPPED: () => new AccountMappedError(),
+  ACCOUNT_MAPPING_MISSING: () => new AccountMappingMissingError(),
+  ACCOUNT_MAPPING_LOCKED: () => new AccountMappingLockedError(),
+  CONTROL_ACCOUNT: validation,
+};
+
+function isErrorCode(code: string): code is ErrorCode {
+  return Object.hasOwn(errorOfCode, code);
+}
+
+/**
  * Turns a failed API response into the error the UI reacts to, so every hook maps the
- * shared statuses the same way. `subject` names what was requested, for unexpected statuses.
+ * problem codes the same way. `subject` names what was requested, for unexpected failures.
  */
 export function failureOf(
   response: Response,
-  problem:
-    { code?: ErrorCode; errors?: FieldError[]; pending_documents?: PendingDocument[] } | undefined,
+  problem: ProblemBody | undefined,
   subject: string,
 ): Error {
+  const fallback = () => new Error(`Status ${subject} tidak dikenali: ${String(response.status)}`);
+  // A Posting Engine rejection answers 422 with its first violation's code (which may be one
+  // that has a status of its own elsewhere, e.g. ACCOUNT_MAPPING_MISSING): it lists every field.
+  if (response.status === 422) {
+    return validation(problem ?? {}, fallback);
+  }
+  const code: string | undefined = problem?.code;
+  if (problem !== undefined && code !== undefined && isErrorCode(code)) {
+    return errorOfCode[code](problem, fallback);
+  }
+  // No code this frontend knows, e.g. a server newer than it.
   switch (response.status) {
     case 403:
       return new PermissionDeniedError();
     case 404:
       return new NotFoundError();
     case 409:
-      switch (problem?.code) {
-        case 'FISCAL_PERIOD_OUT_OF_ORDER':
-          return new FiscalPeriodOutOfOrderError();
-        case 'FISCAL_PERIOD_HAS_PENDING_DOCUMENTS':
-          return new FiscalPeriodHasPendingDocumentsError(problem.pending_documents ?? []);
-        case 'ACCOUNT_MAPPED':
-          return new AccountMappedError();
-        case 'ACCOUNT_MAPPING_MISSING':
-          return new AccountMappingMissingError();
-        case 'ACCOUNT_MAPPING_LOCKED':
-          return new AccountMappingLockedError();
-        default:
-          return new VersionConflictError();
-      }
-    case 422:
-      return new ServerValidationError(problem?.errors ?? []);
+      return new RequestRejectedError(problem?.detail);
     default:
-      return new Error(`Status ${subject} tidak dikenali: ${String(response.status)}`);
+      return fallback();
   }
 }
