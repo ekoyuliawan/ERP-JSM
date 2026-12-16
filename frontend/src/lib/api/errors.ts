@@ -179,3 +179,25 @@ export function failureOf(
       return fallback();
   }
 }
+
+/** One answer of the typed API client: its body on success, its problem otherwise. */
+export interface ApiResult<Data> {
+  data?: Data;
+  error?: ProblemBody;
+  response: Response;
+}
+
+/** The body of a successful answer, or the failure the UI reacts to. */
+export function unwrap<Data>({ data, error, response }: ApiResult<Data>, subject: string): Data {
+  if (data !== undefined) {
+    return data;
+  }
+  throw failureOf(response, error, subject);
+}
+
+/** Nothing for an answer without a body (204), or the failure the UI reacts to. */
+export function unwrapEmpty({ error, response }: ApiResult<unknown>, subject: string): void {
+  if (response.status !== 204) {
+    throw failureOf(response, error, subject);
+  }
+}

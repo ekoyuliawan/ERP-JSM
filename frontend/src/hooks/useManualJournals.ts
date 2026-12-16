@@ -7,26 +7,24 @@ import {
   type ManualJournalInput,
   type ManualJournalPage,
 } from '../lib/api/client';
-import { failureOf } from '../lib/api/errors';
+import { unwrap, unwrapEmpty } from '../lib/api/errors';
 import { type ManualJournalSearch, listQuery } from '../lib/manualJournalSearch';
+import { invalidateLedger, invalidateSaved, queryKeys } from '../lib/queryKeys';
 
-const manualJournalsQueryKey = ['manual-journals'] as const;
+const keys = queryKeys.manualJournals;
 
 async function fetchManualJournals(search: ManualJournalSearch): Promise<ManualJournalPage> {
-  const { data, error, response } = await api.GET('/api/v1/manual-journals', {
-    params: { query: listQuery(search) },
-  });
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'daftar Jurnal Umum');
+  return unwrap(
+    await api.GET('/api/v1/manual-journals', { params: { query: listQuery(search) } }),
+    'daftar Jurnal Umum',
+  );
 }
 
 // The previous page stays on screen while the next one loads, so the table does not flash.
 // A search the server would reject (an inverted date range) is not sent at all.
 export function useManualJournals(search: ManualJournalSearch, enabled: boolean) {
   return useQuery({
-    queryKey: [...manualJournalsQueryKey, 'list', search],
+    queryKey: keys.list(search),
     queryFn: () => fetchManualJournals(search),
     enabled,
     placeholderData: keepPreviousData,
@@ -35,49 +33,36 @@ export function useManualJournals(search: ManualJournalSearch, enabled: boolean)
 }
 
 async function fetchManualJournal(id: string): Promise<ManualJournal> {
-  const { data, error, response } = await api.GET('/api/v1/manual-journals/{manualJournalId}', {
-    params: { path: { manualJournalId: id } },
-  });
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'Jurnal Umum');
-}
-
-function detailKey(id: string) {
-  return [...manualJournalsQueryKey, 'detail', id] as const;
+  return unwrap(
+    await api.GET('/api/v1/manual-journals/{manualJournalId}', {
+      params: { path: { manualJournalId: id } },
+    }),
+    'Jurnal Umum',
+  );
 }
 
 export function useManualJournal(id: string) {
   return useQuery({
-    queryKey: detailKey(id),
+    queryKey: keys.detail(id),
     queryFn: () => fetchManualJournal(id),
     retry: false,
   });
 }
 
 async function fetchFormOptions(): Promise<ManualJournalFormOptions> {
-  const { data, error, response } = await api.GET('/api/v1/manual-journals/form-options');
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'pilihan Jurnal Umum');
+  return unwrap(await api.GET('/api/v1/manual-journals/form-options'), 'pilihan Jurnal Umum');
 }
 
 export function useManualJournalFormOptions() {
   return useQuery({
-    queryKey: [...manualJournalsQueryKey, 'form-options'],
+    queryKey: keys.formOptions,
     queryFn: fetchFormOptions,
     retry: false,
   });
 }
 
 async function createManualJournal(body: ManualJournalInput): Promise<ManualJournal> {
-  const { data, error, response } = await api.POST('/api/v1/manual-journals', { body });
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'simpan Jurnal Umum');
+  return unwrap(await api.POST('/api/v1/manual-journals', { body }), 'simpan Jurnal Umum');
 }
 
 /** One journal as of the version the User last saw; a change to it carries that version. */
@@ -95,56 +80,52 @@ async function updateManualJournal({
   version,
   body,
 }: ManualJournalUpdate): Promise<ManualJournal> {
-  const { data, error, response } = await api.PUT('/api/v1/manual-journals/{manualJournalId}', {
-    params: { path: { manualJournalId: id } },
-    body: { ...body, version },
-  });
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'simpan Jurnal Umum');
+  return unwrap(
+    await api.PUT('/api/v1/manual-journals/{manualJournalId}', {
+      params: { path: { manualJournalId: id } },
+      body: { ...body, version },
+    }),
+    'simpan Jurnal Umum',
+  );
 }
 
 async function deleteManualJournal({ id, version }: ManualJournalVersion): Promise<void> {
-  const { error, response } = await api.DELETE('/api/v1/manual-journals/{manualJournalId}', {
-    params: { path: { manualJournalId: id }, query: { version } },
-  });
-  if (response.status !== 204) {
-    throw failureOf(response, error, 'hapus Jurnal Umum');
-  }
+  unwrapEmpty(
+    await api.DELETE('/api/v1/manual-journals/{manualJournalId}', {
+      params: { path: { manualJournalId: id }, query: { version } },
+    }),
+    'hapus Jurnal Umum',
+  );
 }
 
 async function submitManualJournal({ id, version }: ManualJournalVersion) {
-  const { data, error, response } = await api.POST(
-    '/api/v1/manual-journals/{manualJournalId}/submit',
-    { params: { path: { manualJournalId: id } }, body: { version } },
+  return unwrap(
+    await api.POST('/api/v1/manual-journals/{manualJournalId}/submit', {
+      params: { path: { manualJournalId: id } },
+      body: { version },
+    }),
+    'ajukan Jurnal Umum',
   );
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'ajukan Jurnal Umum');
 }
 
 async function returnManualJournalToDraft({ id, version }: ManualJournalVersion) {
-  const { data, error, response } = await api.POST(
-    '/api/v1/manual-journals/{manualJournalId}/return-to-draft',
-    { params: { path: { manualJournalId: id } }, body: { version } },
+  return unwrap(
+    await api.POST('/api/v1/manual-journals/{manualJournalId}/return-to-draft', {
+      params: { path: { manualJournalId: id } },
+      body: { version },
+    }),
+    'kembalikan Jurnal Umum ke Draf',
   );
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'kembalikan Jurnal Umum ke Draf');
 }
 
 async function postManualJournal({ id, version }: ManualJournalVersion) {
-  const { data, error, response } = await api.POST(
-    '/api/v1/manual-journals/{manualJournalId}/post',
-    { params: { path: { manualJournalId: id } }, body: { version } },
+  return unwrap(
+    await api.POST('/api/v1/manual-journals/{manualJournalId}/post', {
+      params: { path: { manualJournalId: id } },
+      body: { version },
+    }),
+    'posting Jurnal Umum',
   );
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'posting Jurnal Umum');
 }
 
 /** Voiding a POSTED journal: the date of its Jurnal Pembalik and why. */
@@ -154,14 +135,13 @@ export interface ManualJournalVoid extends ManualJournalVersion {
 }
 
 async function voidManualJournal({ id, version, void_date, reason }: ManualJournalVoid) {
-  const { data, error, response } = await api.POST(
-    '/api/v1/manual-journals/{manualJournalId}/void',
-    { params: { path: { manualJournalId: id } }, body: { version, void_date, reason } },
+  return unwrap(
+    await api.POST('/api/v1/manual-journals/{manualJournalId}/void', {
+      params: { path: { manualJournalId: id } },
+      body: { version, void_date, reason },
+    }),
+    'void Jurnal Umum',
   );
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'void Jurnal Umum');
 }
 
 // Every change can move a journal between pages and filters, so lists and details reload.
@@ -172,7 +152,7 @@ function useManualJournalMutation<Variables, Result>(
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: fn,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: manualJournalsQueryKey }),
+    onSettled: () => invalidateSaved(queryClient, 'manualJournals'),
   });
 }
 
@@ -187,19 +167,23 @@ export function useUpdateManualJournal() {
 // A status change answers with the journal as it now is, so its detail is updated in place
 // rather than reloaded; reloading first would show a page that no longer fits the journal
 // (such as its edit form) before the caller moves on. A failed change reloads everything, so a
-// version conflict shows the newer data.
+// version conflict shows the newer data. Posting and voiding also move the ledger.
 function useManualJournalTransition<Change extends ManualJournalVersion>(
   fn: (change: Change) => Promise<ManualJournal>,
+  { movesLedger = false } = {},
 ) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: fn,
     onSuccess: (journal) => {
-      queryClient.setQueryData(detailKey(journal.id), journal);
-      void queryClient.invalidateQueries({ queryKey: [...manualJournalsQueryKey, 'list'] });
+      queryClient.setQueryData(keys.detail(journal.id), journal);
+      void queryClient.invalidateQueries({ queryKey: keys.lists });
+      if (movesLedger) {
+        void invalidateLedger(queryClient);
+      }
     },
     onError: () => {
-      void queryClient.invalidateQueries({ queryKey: manualJournalsQueryKey });
+      void invalidateSaved(queryClient, 'manualJournals');
     },
   });
 }
@@ -213,11 +197,11 @@ export function useReturnManualJournalToDraft() {
 }
 
 export function usePostManualJournal() {
-  return useManualJournalTransition(postManualJournal);
+  return useManualJournalTransition(postManualJournal, { movesLedger: true });
 }
 
 export function useVoidManualJournal() {
-  return useManualJournalTransition(voidManualJournal);
+  return useManualJournalTransition(voidManualJournal, { movesLedger: true });
 }
 
 // After a delete the journal is gone: its detail is dropped rather than reloaded (which would
@@ -228,11 +212,11 @@ export function useDeleteManualJournal() {
   return useMutation({
     mutationFn: deleteManualJournal,
     onSuccess: (_, { id }) => {
-      queryClient.removeQueries({ queryKey: detailKey(id) });
-      void queryClient.invalidateQueries({ queryKey: [...manualJournalsQueryKey, 'list'] });
+      queryClient.removeQueries({ queryKey: keys.detail(id) });
+      void queryClient.invalidateQueries({ queryKey: keys.lists });
     },
     onError: () => {
-      void queryClient.invalidateQueries({ queryKey: manualJournalsQueryKey });
+      void invalidateSaved(queryClient, 'manualJournals');
     },
   });
 }

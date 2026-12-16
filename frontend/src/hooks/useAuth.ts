@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, type LoginRequest, type Me } from '../lib/api/client';
-
-const meQueryKey = ['me'] as const;
+import { queryKeys } from '../lib/queryKeys';
 
 export class InvalidCredentialsError extends Error {
   constructor() {
@@ -20,7 +19,7 @@ async function fetchMe(): Promise<Me> {
 }
 
 export function useMe() {
-  return useQuery({ queryKey: meQueryKey, queryFn: fetchMe });
+  return useQuery({ queryKey: queryKeys.me.all, queryFn: fetchMe });
 }
 
 async function login(credentials: LoginRequest): Promise<Me> {
@@ -39,7 +38,7 @@ export function useLogin() {
   return useMutation({
     mutationFn: login,
     onSuccess: (me) => {
-      queryClient.setQueryData(meQueryKey, me);
+      queryClient.setQueryData(queryKeys.me.all, me);
     },
   });
 }

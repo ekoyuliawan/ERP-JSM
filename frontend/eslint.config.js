@@ -8,6 +8,7 @@ import tseslint from 'typescript-eslint';
 
 const uiFiles = ['**/src/pages/**/*.{ts,tsx}', '**/src/components/**/*.{ts,tsx}'];
 const apiClientFiles = ['**/src/lib/api/**/*.{ts,tsx}'];
+const hookFiles = ['**/src/hooks/**/*.{ts,tsx}'];
 
 const useApiClient =
   'Panggil API lewat typed OpenAPI client + hook react-query (coding-standards.md §3).';
@@ -25,6 +26,31 @@ const productionImports = {
       regex: '(^|/)test(/|$)',
       message:
         'Pendukung tes (src/test) hanya boleh diimpor tes dan pendukung tes lain (coding-standards.md §1, Tes Ikut Setiap Perubahan).',
+    },
+  ],
+};
+
+// Every query key comes from lib/queryKeys, which also holds the cross-entity invalidation
+// rules: a key written in a hook would escape them.
+const useQueryKeys =
+  'Ambil query key dari src/lib/queryKeys, tempat aturan invalidasi lintas entitas (coding-standards.md §3).';
+const hookOnlySyntax = [
+  {
+    selector:
+      ":matches(Property[key.name='queryKey'], CallExpression[callee.property.name=/^(get|set)QueryData$/]) > ArrayExpression",
+    message: useQueryKeys,
+  },
+  { selector: 'VariableDeclarator[id.name=/[qQ]ueryKey$/]', message: useQueryKeys },
+];
+const hookImports = {
+  ...productionImports,
+  patterns: [
+    ...productionImports.patterns,
+    {
+      regex: '(^|/)lib/api/errors$',
+      importNames: ['failureOf'],
+      message:
+        'Buka jawaban API dengan unwrap/unwrapEmpty dari src/lib/api/errors, bukan blok data/error/response sendiri (coding-standards.md §3).',
     },
   ],
 };
@@ -105,6 +131,13 @@ export default defineConfig(
     files: uiFiles,
     rules: {
       'no-restricted-syntax': ['error', noFetchViaGlobalObject, ...uiOnlySyntax],
+    },
+  },
+  {
+    files: hookFiles,
+    rules: {
+      'no-restricted-syntax': ['error', noFetchViaGlobalObject, ...hookOnlySyntax],
+      'no-restricted-imports': ['error', hookImports],
     },
   },
   {

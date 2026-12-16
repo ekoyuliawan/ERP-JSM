@@ -4,10 +4,15 @@ import { UnauthenticatedError } from './api/client';
 
 interface QueryClientOptions {
   retry?: number | false | undefined;
+  staleTime?: number | undefined;
   onUnauthenticated: () => void;
 }
 
-export function createAppQueryClient({ retry = 1, onUnauthenticated }: QueryClientOptions) {
+export function createAppQueryClient({
+  retry = 1,
+  staleTime = 0,
+  onUnauthenticated,
+}: QueryClientOptions) {
   const handleError = (error: Error) => {
     if (error instanceof UnauthenticatedError) {
       onUnauthenticated();
@@ -22,6 +27,7 @@ export function createAppQueryClient({ retry = 1, onUnauthenticated }: QueryClie
         retry: (failureCount, error) =>
           !(error instanceof UnauthenticatedError) && retry !== false && failureCount < retry,
         refetchOnWindowFocus: false,
+        staleTime,
       },
     },
   });
