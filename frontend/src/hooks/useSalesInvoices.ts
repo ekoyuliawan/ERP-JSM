@@ -8,26 +8,24 @@ import {
   type SalesInvoiceInput,
   type SalesInvoicePage,
 } from '../lib/api/client';
-import { failureOf } from '../lib/api/errors';
+import { unwrap, unwrapEmpty } from '../lib/api/errors';
+import { invalidateLedger, invalidateEntity, queryKeys } from '../lib/queryKeys';
 import { type SalesInvoiceSearch, listQuery } from '../lib/salesInvoiceSearch';
 
-const salesInvoicesQueryKey = ['sales-invoices'] as const;
+const keys = queryKeys.salesInvoices;
 
 async function fetchSalesInvoices(search: SalesInvoiceSearch): Promise<SalesInvoicePage> {
-  const { data, error, response } = await api.GET('/api/v1/sales-invoices', {
-    params: { query: listQuery(search) },
-  });
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'daftar Faktur Penjualan');
+  return unwrap(
+    await api.GET('/api/v1/sales-invoices', { params: { query: listQuery(search) } }),
+    'daftar Faktur Penjualan',
+  );
 }
 
 // The previous page stays on screen while the next one loads, so the table does not flash.
 // A search the server would reject (an inverted date range) is not sent at all.
 export function useSalesInvoices(search: SalesInvoiceSearch, enabled: boolean) {
   return useQuery({
-    queryKey: [...salesInvoicesQueryKey, 'list', search],
+    queryKey: keys.list(search),
     queryFn: () => fetchSalesInvoices(search),
     enabled,
     placeholderData: keepPreviousData,
@@ -36,65 +34,51 @@ export function useSalesInvoices(search: SalesInvoiceSearch, enabled: boolean) {
 }
 
 async function fetchFilterOptions(): Promise<SalesInvoiceFilterOptions> {
-  const { data, error, response } = await api.GET('/api/v1/sales-invoices/filter-options');
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'pilihan filter Faktur Penjualan');
+  return unwrap(
+    await api.GET('/api/v1/sales-invoices/filter-options'),
+    'pilihan filter Faktur Penjualan',
+  );
 }
 
 export function useSalesInvoiceFilterOptions() {
   return useQuery({
-    queryKey: [...salesInvoicesQueryKey, 'filter-options'],
+    queryKey: keys.filterOptions,
     queryFn: fetchFilterOptions,
     retry: false,
   });
 }
 
 async function fetchSalesInvoice(id: string): Promise<SalesInvoice> {
-  const { data, error, response } = await api.GET('/api/v1/sales-invoices/{salesInvoiceId}', {
-    params: { path: { salesInvoiceId: id } },
-  });
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'Faktur Penjualan');
-}
-
-function detailKey(id: string) {
-  return [...salesInvoicesQueryKey, 'detail', id] as const;
+  return unwrap(
+    await api.GET('/api/v1/sales-invoices/{salesInvoiceId}', {
+      params: { path: { salesInvoiceId: id } },
+    }),
+    'Faktur Penjualan',
+  );
 }
 
 export function useSalesInvoice(id: string) {
   return useQuery({
-    queryKey: detailKey(id),
+    queryKey: keys.detail(id),
     queryFn: () => fetchSalesInvoice(id),
     retry: false,
   });
 }
 
 async function fetchFormOptions(): Promise<SalesInvoiceFormOptions> {
-  const { data, error, response } = await api.GET('/api/v1/sales-invoices/form-options');
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'pilihan Faktur Penjualan');
+  return unwrap(await api.GET('/api/v1/sales-invoices/form-options'), 'pilihan Faktur Penjualan');
 }
 
 export function useSalesInvoiceFormOptions() {
   return useQuery({
-    queryKey: [...salesInvoicesQueryKey, 'form-options'],
+    queryKey: keys.formOptions,
     queryFn: fetchFormOptions,
     retry: false,
   });
 }
 
 async function createSalesInvoice(body: SalesInvoiceInput): Promise<SalesInvoice> {
-  const { data, error, response } = await api.POST('/api/v1/sales-invoices', { body });
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'simpan Faktur Penjualan');
+  return unwrap(await api.POST('/api/v1/sales-invoices', { body }), 'simpan Faktur Penjualan');
 }
 
 /** One invoice as of the version the User last saw; a change to it carries that version. */
@@ -112,38 +96,43 @@ async function updateSalesInvoice({
   version,
   body,
 }: SalesInvoiceUpdate): Promise<SalesInvoice> {
-  const { data, error, response } = await api.PUT('/api/v1/sales-invoices/{salesInvoiceId}', {
-    params: { path: { salesInvoiceId: id } },
-    body: { ...body, version },
-  });
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'simpan Faktur Penjualan');
+  return unwrap(
+    await api.PUT('/api/v1/sales-invoices/{salesInvoiceId}', {
+      params: { path: { salesInvoiceId: id } },
+      body: { ...body, version },
+    }),
+    'simpan Faktur Penjualan',
+  );
 }
 
 async function deleteSalesInvoice({ id, version }: SalesInvoiceVersion): Promise<void> {
-  const { error, response } = await api.DELETE('/api/v1/sales-invoices/{salesInvoiceId}', {
-    params: { path: { salesInvoiceId: id }, query: { version } },
-  });
-  if (response.status !== 204) {
-    throw failureOf(response, error, 'hapus Faktur Penjualan');
-  }
+  unwrapEmpty(
+    await api.DELETE('/api/v1/sales-invoices/{salesInvoiceId}', {
+      params: { path: { salesInvoiceId: id }, query: { version } },
+    }),
+    'hapus Faktur Penjualan',
+  );
 }
 
 // A save answers with the invoice as the server priced it, so its detail is updated in place
 // and the lists reload. A failed save reloads everything, so a version conflict shows the newer
-// data.
-function useSalesInvoiceSave<Variables>(fn: (variables: Variables) => Promise<SalesInvoice>) {
+// data. Posting and voiding also move the ledger.
+function useSalesInvoiceSave<Variables>(
+  fn: (variables: Variables) => Promise<SalesInvoice>,
+  { movesLedger = false } = {},
+) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: fn,
     onSuccess: (invoice) => {
-      queryClient.setQueryData(detailKey(invoice.id), invoice);
-      void queryClient.invalidateQueries({ queryKey: [...salesInvoicesQueryKey, 'list'] });
+      queryClient.setQueryData(keys.detail(invoice.id), invoice);
+      void queryClient.invalidateQueries({ queryKey: keys.lists });
+      if (movesLedger) {
+        void invalidateLedger(queryClient);
+      }
     },
     onError: () => {
-      void queryClient.invalidateQueries({ queryKey: salesInvoicesQueryKey });
+      void invalidateEntity(queryClient, 'salesInvoices');
     },
   });
 }
@@ -157,28 +146,26 @@ export function useUpdateSalesInvoice() {
 }
 
 async function submitSalesInvoice({ id, version }: SalesInvoiceVersion): Promise<SalesInvoice> {
-  const { data, error, response } = await api.POST(
-    '/api/v1/sales-invoices/{salesInvoiceId}/submit',
-    { params: { path: { salesInvoiceId: id } }, body: { version } },
+  return unwrap(
+    await api.POST('/api/v1/sales-invoices/{salesInvoiceId}/submit', {
+      params: { path: { salesInvoiceId: id } },
+      body: { version },
+    }),
+    'ajukan Faktur Penjualan',
   );
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'ajukan Faktur Penjualan');
 }
 
 async function returnSalesInvoiceToDraft({
   id,
   version,
 }: SalesInvoiceVersion): Promise<SalesInvoice> {
-  const { data, error, response } = await api.POST(
-    '/api/v1/sales-invoices/{salesInvoiceId}/return-to-draft',
-    { params: { path: { salesInvoiceId: id } }, body: { version } },
+  return unwrap(
+    await api.POST('/api/v1/sales-invoices/{salesInvoiceId}/return-to-draft', {
+      params: { path: { salesInvoiceId: id } },
+      body: { version },
+    }),
+    'kembalikan Faktur Penjualan ke Draf',
   );
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'kembalikan Faktur Penjualan ke Draf');
 }
 
 // A status change answers with the invoice as it now is, like a save.
@@ -198,28 +185,27 @@ export function useDeleteSalesInvoice() {
   return useMutation({
     mutationFn: deleteSalesInvoice,
     onSuccess: (_, { id }) => {
-      queryClient.removeQueries({ queryKey: detailKey(id) });
-      void queryClient.invalidateQueries({ queryKey: [...salesInvoicesQueryKey, 'list'] });
+      queryClient.removeQueries({ queryKey: keys.detail(id) });
+      void queryClient.invalidateQueries({ queryKey: keys.lists });
     },
     onError: () => {
-      void queryClient.invalidateQueries({ queryKey: salesInvoicesQueryKey });
+      void invalidateEntity(queryClient, 'salesInvoices');
     },
   });
 }
 
 async function postSalesInvoice({ id, version }: SalesInvoiceVersion): Promise<SalesInvoice> {
-  const { data, error, response } = await api.POST('/api/v1/sales-invoices/{salesInvoiceId}/post', {
-    params: { path: { salesInvoiceId: id } },
-    body: { version },
-  });
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'posting Faktur Penjualan');
+  return unwrap(
+    await api.POST('/api/v1/sales-invoices/{salesInvoiceId}/post', {
+      params: { path: { salesInvoiceId: id } },
+      body: { version },
+    }),
+    'posting Faktur Penjualan',
+  );
 }
 
 export function usePostSalesInvoice() {
-  return useSalesInvoiceSave(postSalesInvoice);
+  return useSalesInvoiceSave(postSalesInvoice, { movesLedger: true });
 }
 
 export interface SalesInvoiceVoid extends SalesInvoiceVersion {
@@ -233,16 +219,15 @@ async function voidSalesInvoice({
   void_date,
   reason,
 }: SalesInvoiceVoid): Promise<SalesInvoice> {
-  const { data, error, response } = await api.POST('/api/v1/sales-invoices/{salesInvoiceId}/void', {
-    params: { path: { salesInvoiceId: id } },
-    body: { version, void_date, reason },
-  });
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'void Faktur Penjualan');
+  return unwrap(
+    await api.POST('/api/v1/sales-invoices/{salesInvoiceId}/void', {
+      params: { path: { salesInvoiceId: id } },
+      body: { version, void_date, reason },
+    }),
+    'void Faktur Penjualan',
+  );
 }
 
 export function useVoidSalesInvoice() {
-  return useSalesInvoiceSave(voidSalesInvoice);
+  return useSalesInvoiceSave(voidSalesInvoice, { movesLedger: true });
 }

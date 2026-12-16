@@ -1,32 +1,23 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, type CompanySettings, type UpdateCompanySettingsRequest } from '../lib/api/client';
-import { failureOf } from '../lib/api/errors';
-
-const companySettingsQueryKey = ['company-settings'] as const;
+import { unwrap } from '../lib/api/errors';
+import { queryKeys } from '../lib/queryKeys';
 
 async function fetchCompanySettings(): Promise<CompanySettings> {
-  const { data, error, response } = await api.GET('/api/v1/company-settings');
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'Company Settings');
+  return unwrap(await api.GET('/api/v1/company-settings'), 'Company Settings');
 }
 
 export function useCompanySettings() {
   return useQuery({
-    queryKey: companySettingsQueryKey,
+    queryKey: queryKeys.companySettings.all,
     queryFn: fetchCompanySettings,
     retry: false,
   });
 }
 
 async function updateCompanySettings(body: UpdateCompanySettingsRequest): Promise<CompanySettings> {
-  const { data, error, response } = await api.PUT('/api/v1/company-settings', { body });
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'simpan Company Settings');
+  return unwrap(await api.PUT('/api/v1/company-settings', { body }), 'simpan Company Settings');
 }
 
 export function useUpdateCompanySettings() {
@@ -34,7 +25,7 @@ export function useUpdateCompanySettings() {
   return useMutation({
     mutationFn: updateCompanySettings,
     onSuccess: (saved) => {
-      queryClient.setQueryData(companySettingsQueryKey, saved);
+      queryClient.setQueryData(queryKeys.companySettings.all, saved);
     },
   });
 }

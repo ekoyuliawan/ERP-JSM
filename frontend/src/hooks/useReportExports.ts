@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 
 import { api } from '../lib/api/client';
-import { failureOf } from '../lib/api/errors';
+import { type ApiResult, unwrap } from '../lib/api/errors';
 import { filenameOf, saveFile } from '../lib/download';
 import type {
   BalanceSheetQuery,
@@ -17,21 +17,11 @@ export interface ReportFile {
 }
 
 /** The file of an export answer, or the failure the UI reacts to. */
-function reportFile(
-  {
-    data,
-    error,
-    response,
-  }: { data?: Blob; error?: Parameters<typeof failureOf>[1]; response: Response },
-  fallback: string,
-): ReportFile {
-  if (data !== undefined) {
-    return {
-      blob: data,
-      filename: filenameOf(response.headers.get('Content-Disposition'), fallback),
-    };
-  }
-  throw failureOf(response, error, `ekspor ${fallback}`);
+function reportFile(result: ApiResult<Blob>, fallback: string): ReportFile {
+  return {
+    blob: unwrap(result, `ekspor ${fallback}`),
+    filename: filenameOf(result.response.headers.get('Content-Disposition'), fallback),
+  };
 }
 
 export async function exportTrialBalance(query: TrialBalanceQuery): Promise<ReportFile> {

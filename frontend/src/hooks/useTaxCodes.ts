@@ -7,25 +7,21 @@ import {
   type TaxCodePage,
   type UpdateTaxCodeRequest,
 } from '../lib/api/client';
-import { failureOf } from '../lib/api/errors';
+import { unwrap } from '../lib/api/errors';
+import { invalidateEntity, queryKeys } from '../lib/queryKeys';
 import { type StatusSearch, recordListQuery } from '../lib/recordSearch';
 
-const taxCodesQueryKey = ['tax-codes'] as const;
-
 async function fetchTaxCodes(search: StatusSearch): Promise<TaxCodePage> {
-  const { data, error, response } = await api.GET('/api/v1/tax-codes', {
-    params: { query: recordListQuery(search) },
-  });
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'daftar Kode Pajak');
+  return unwrap(
+    await api.GET('/api/v1/tax-codes', { params: { query: recordListQuery(search) } }),
+    'daftar Kode Pajak',
+  );
 }
 
 // The previous page stays on screen while the next one loads, so the table does not flash.
 export function useTaxCodes(search: StatusSearch) {
   return useQuery({
-    queryKey: [...taxCodesQueryKey, search],
+    queryKey: queryKeys.taxCodes.list(search),
     queryFn: () => fetchTaxCodes(search),
     placeholderData: keepPreviousData,
     retry: false,
@@ -33,11 +29,7 @@ export function useTaxCodes(search: StatusSearch) {
 }
 
 async function createTaxCode(body: CreateTaxCodeRequest): Promise<TaxCode> {
-  const { data, error, response } = await api.POST('/api/v1/tax-codes', { body });
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'tambah Kode Pajak');
+  return unwrap(await api.POST('/api/v1/tax-codes', { body }), 'tambah Kode Pajak');
 }
 
 interface TaxCodeUpdate {
@@ -46,14 +38,10 @@ interface TaxCodeUpdate {
 }
 
 async function updateTaxCode({ id, body }: TaxCodeUpdate): Promise<TaxCode> {
-  const { data, error, response } = await api.PUT('/api/v1/tax-codes/{taxCodeId}', {
-    params: { path: { taxCodeId: id } },
-    body,
-  });
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'ubah Kode Pajak');
+  return unwrap(
+    await api.PUT('/api/v1/tax-codes/{taxCodeId}', { params: { path: { taxCodeId: id } }, body }),
+    'ubah Kode Pajak',
+  );
 }
 
 // Saving can move a Tax Code between pages or out of a filter, so every page reloads, also
@@ -62,7 +50,7 @@ export function useCreateTaxCode() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createTaxCode,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: taxCodesQueryKey }),
+    onSettled: () => invalidateEntity(queryClient, 'taxCodes'),
   });
 }
 
@@ -70,6 +58,6 @@ export function useUpdateTaxCode() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: updateTaxCode,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: taxCodesQueryKey }),
+    onSettled: () => invalidateEntity(queryClient, 'taxCodes'),
   });
 }

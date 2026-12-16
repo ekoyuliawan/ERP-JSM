@@ -5,6 +5,8 @@ import { type AppRouter, createAppRouter } from './router';
 
 interface AppRuntimeOptions {
   retry?: number | false;
+  // Tests raise it to prove that a change reloads what it affects (test/renderApp).
+  staleTime?: number | undefined;
 }
 
 /** The query cache and router of one running app; they share the lost-Session handling. */
@@ -13,7 +15,7 @@ export interface AppRuntime {
   router: AppRouter;
 }
 
-export function createAppRuntime({ retry }: AppRuntimeOptions = {}): AppRuntime {
+export function createAppRuntime({ retry, staleTime }: AppRuntimeOptions = {}): AppRuntime {
   // Any lost Session lands here: drop everything cached for the old Session and send the
   // User to /login, remembering where they were.
   const onUnauthenticated = () => {
@@ -28,7 +30,7 @@ export function createAppRuntime({ retry }: AppRuntimeOptions = {}): AppRuntime 
       queryClient.clear();
     });
   };
-  const queryClient = createAppQueryClient({ retry, onUnauthenticated });
+  const queryClient = createAppQueryClient({ retry, staleTime, onUnauthenticated });
   const router = createAppRouter(queryClient);
   return { queryClient, router };
 }

@@ -6,21 +6,16 @@ import {
   type AccountMappingCode,
   type UpdateAccountMappingRequest,
 } from '../lib/api/client';
-import { failureOf } from '../lib/api/errors';
-
-const accountMappingsQueryKey = ['account-mappings'] as const;
+import { unwrap } from '../lib/api/errors';
+import { invalidateEntity, queryKeys } from '../lib/queryKeys';
 
 async function fetchAccountMappings(): Promise<AccountMapping[]> {
-  const { data, error, response } = await api.GET('/api/v1/account-mappings');
-  if (data !== undefined) {
-    return data.items;
-  }
-  throw failureOf(response, error, 'Pemetaan Akun');
+  return unwrap(await api.GET('/api/v1/account-mappings'), 'Pemetaan Akun').items;
 }
 
 export function useAccountMappings() {
   return useQuery({
-    queryKey: accountMappingsQueryKey,
+    queryKey: queryKeys.accountMappings.all,
     queryFn: fetchAccountMappings,
     retry: false,
   });
@@ -32,14 +27,10 @@ interface AccountMappingUpdate {
 }
 
 async function updateAccountMapping({ code, body }: AccountMappingUpdate): Promise<AccountMapping> {
-  const { data, error, response } = await api.PUT('/api/v1/account-mappings/{code}', {
-    params: { path: { code } },
-    body,
-  });
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'ubah Pemetaan Akun');
+  return unwrap(
+    await api.PUT('/api/v1/account-mappings/{code}', { params: { path: { code } }, body }),
+    'ubah Pemetaan Akun',
+  );
 }
 
 // A failed save reloads too: after a version conflict the page must show the newer mapping,
@@ -48,6 +39,6 @@ export function useUpdateAccountMapping() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: updateAccountMapping,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: accountMappingsQueryKey }),
+    onSettled: () => invalidateEntity(queryClient, 'accountMappings'),
   });
 }

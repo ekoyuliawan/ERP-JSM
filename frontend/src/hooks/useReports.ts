@@ -8,7 +8,8 @@ import {
   type ProfitAndLoss,
   type TrialBalance,
 } from '../lib/api/client';
-import { failureOf } from '../lib/api/errors';
+import { unwrap } from '../lib/api/errors';
+import { queryKeys } from '../lib/queryKeys';
 import type {
   BalanceSheetQuery,
   GeneralLedgerQuery,
@@ -16,42 +17,30 @@ import type {
   TrialBalanceQuery,
 } from '../lib/reportSearch';
 
-// Reports read the ledger, which posting changes, so they sit apart from other caches.
-const reportsQueryKey = ['reports'] as const;
-
+/** Reloaded whenever the ledger moves (invalidateLedger in lib/queryKeys). */
 async function fetchGeneralLedger(query: GeneralLedgerQuery): Promise<GeneralLedger> {
-  const { data, error, response } = await api.GET('/api/v1/reports/general-ledger', {
-    params: { query },
-  });
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'Buku Besar');
+  return unwrap(
+    await api.GET('/api/v1/reports/general-ledger', { params: { query } }),
+    'Buku Besar',
+  );
 }
 
 async function fetchGeneralLedgerOptions(): Promise<GeneralLedgerOptions> {
-  const { data, error, response } = await api.GET('/api/v1/reports/general-ledger/options');
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'pilihan Buku Besar');
+  return unwrap(await api.GET('/api/v1/reports/general-ledger/options'), 'pilihan Buku Besar');
 }
 
 async function fetchTrialBalance(query: TrialBalanceQuery): Promise<TrialBalance> {
-  const { data, error, response } = await api.GET('/api/v1/reports/trial-balance', {
-    params: { query },
-  });
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'Neraca Saldo');
+  return unwrap(
+    await api.GET('/api/v1/reports/trial-balance', { params: { query } }),
+    'Neraca Saldo',
+  );
 }
 
 // The previous page stays on screen while the next one loads, so the table does not flash.
 // A query the server would reject (no Account, an inverted range) is not sent at all.
 export function useGeneralLedger(query: GeneralLedgerQuery, enabled: boolean) {
   return useQuery({
-    queryKey: [...reportsQueryKey, 'general-ledger', query],
+    queryKey: queryKeys.generalLedger.list(query),
     queryFn: () => fetchGeneralLedger(query),
     enabled,
     placeholderData: keepPreviousData,
@@ -61,7 +50,7 @@ export function useGeneralLedger(query: GeneralLedgerQuery, enabled: boolean) {
 
 export function useGeneralLedgerOptions() {
   return useQuery({
-    queryKey: [...reportsQueryKey, 'general-ledger-options'],
+    queryKey: queryKeys.generalLedger.filterOptions,
     queryFn: fetchGeneralLedgerOptions,
     retry: false,
   });
@@ -69,7 +58,7 @@ export function useGeneralLedgerOptions() {
 
 export function useTrialBalance(query: TrialBalanceQuery, enabled: boolean) {
   return useQuery({
-    queryKey: [...reportsQueryKey, 'trial-balance', query],
+    queryKey: queryKeys.trialBalance.list(query),
     queryFn: () => fetchTrialBalance(query),
     enabled,
     placeholderData: keepPreviousData,
@@ -78,18 +67,15 @@ export function useTrialBalance(query: TrialBalanceQuery, enabled: boolean) {
 }
 
 async function fetchProfitAndLoss(query: ProfitAndLossQuery): Promise<ProfitAndLoss> {
-  const { data, error, response } = await api.GET('/api/v1/reports/profit-and-loss', {
-    params: { query },
-  });
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'Laporan Laba Rugi');
+  return unwrap(
+    await api.GET('/api/v1/reports/profit-and-loss', { params: { query } }),
+    'Laporan Laba Rugi',
+  );
 }
 
 export function useProfitAndLoss(query: ProfitAndLossQuery, enabled: boolean) {
   return useQuery({
-    queryKey: [...reportsQueryKey, 'profit-and-loss', query],
+    queryKey: queryKeys.profitAndLoss.list(query),
     queryFn: () => fetchProfitAndLoss(query),
     enabled,
     placeholderData: keepPreviousData,
@@ -98,18 +84,12 @@ export function useProfitAndLoss(query: ProfitAndLossQuery, enabled: boolean) {
 }
 
 async function fetchBalanceSheet(query: BalanceSheetQuery): Promise<BalanceSheet> {
-  const { data, error, response } = await api.GET('/api/v1/reports/balance-sheet', {
-    params: { query },
-  });
-  if (data !== undefined) {
-    return data;
-  }
-  throw failureOf(response, error, 'Neraca');
+  return unwrap(await api.GET('/api/v1/reports/balance-sheet', { params: { query } }), 'Neraca');
 }
 
 export function useBalanceSheet(query: BalanceSheetQuery) {
   return useQuery({
-    queryKey: [...reportsQueryKey, 'balance-sheet', query],
+    queryKey: queryKeys.balanceSheet.list(query),
     queryFn: () => fetchBalanceSheet(query),
     placeholderData: keepPreviousData,
     retry: false,
