@@ -7,6 +7,7 @@ package testdb
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"runtime"
@@ -102,12 +103,32 @@ func newDatabase(t *testing.T, template string) *pgxpool.Pool {
 func start(t *testing.T) *cluster {
 	t.Helper()
 	startOnce.Do(func() {
-		shared, errStart = startCluster()
+		shared, errStart = startClusterRetrying()
 	})
 	if errStart != nil {
 		t.Fatalf("start test database: %v", errStart)
 	}
 	return shared
+}
+
+// startClusterRetrying starts the cluster, trying again a few times. Test packages run as
+// separate processes that share one testcontainers reaper; a package that finds the reaper
+// another one has just created still in status "created" fails ("wait for reaper ...:
+// unexpected container status"), and finds it running on the next try.
+func startClusterRetrying() (*cluster, error) {
+	const attempts = 3
+	var errs []error
+	for i := range attempts {
+		if i > 0 {
+			time.Sleep(time.Second)
+		}
+		c, err := startCluster()
+		if err == nil {
+			return c, nil
+		}
+		errs = append(errs, err)
+	}
+	return nil, errors.Join(errs...)
 }
 
 func startCluster() (*cluster, error) {
