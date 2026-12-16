@@ -28,8 +28,9 @@ func (s *service) Items(ctx context.Context, filter core.ItemFilter, page core.P
 func (s *service) CreateItem(ctx context.Context, by uuid.UUID, in NewItem) (Item, error) {
 	var id uuid.UUID
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		// The settings are checked first and the Item inserted anyway, so one answer lists
-		// every mistake; a rejected setting then rolls the inserted Item back with tx.
+		// The settings are checked first, before a taken code can abort tx, and the Item
+		// inserted anyway, so one answer lists every mistake; a rejected setting then rolls
+		// the inserted Item back with tx.
 		violations, err := s.checkItemSalesSettings(ctx, tx, in.ItemSalesSettingsInput)
 		if err != nil {
 			return err

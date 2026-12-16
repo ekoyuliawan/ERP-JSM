@@ -67,7 +67,7 @@ type Service interface {
 	Item(ctx context.Context, id uuid.UUID) (Item, error)
 	// CreateItem adds an active Item on behalf of the User by inside the caller's tx, so the
 	// caller's own settings for it commit or roll back with it. A taken code or a missing
-	// field is a *ValidationError. A taken code breaks the unique index and so ends tx: the
+	// field is a *ValidationError. A taken code breaks the unique index and so aborts tx: the
 	// caller checks its own fields first to answer every mistake at once.
 	CreateItem(ctx context.Context, tx pgx.Tx, by uuid.UUID, in NewItem) (uuid.UUID, error)
 	// UpdateItem applies change inside the caller's tx, provided change.Version is still
