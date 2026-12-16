@@ -81,7 +81,7 @@ func (s *service) CreateManualJournal(ctx context.Context, by uuid.UUID, draft M
 			ExternalReference: optionalText(draft.ExternalReference),
 			CurrencyCode:      currency.Code,
 			// Slice 1 accepts only the Base Currency, whose rate to itself is 1.
-			ExchangeRate: "1",
+			ExchangeRate: decimal.NewFromInt(1),
 			Now:          s.now(),
 			By:           by,
 		})
@@ -223,25 +223,17 @@ func journalRequestOf(ctx context.Context, q *store.Queries, id uuid.UUID) (Jour
 	if err != nil {
 		return JournalRequest{}, "", fmt.Errorf("read manual journal: %w", err)
 	}
-	rate, err := decimal.NewFromString(header.ExchangeRate)
-	if err != nil {
-		return JournalRequest{}, "", fmt.Errorf("read exchange rate: %w", err)
-	}
 	rows, err := q.ListManualJournalLines(ctx, id)
 	if err != nil {
 		return JournalRequest{}, "", fmt.Errorf("read manual journal lines: %w", err)
 	}
 	request := JournalRequest{
-		Date: header.JournalDate, CurrencyCode: header.CurrencyCode, ExchangeRate: rate,
+		Date: header.JournalDate, CurrencyCode: header.CurrencyCode, ExchangeRate: header.ExchangeRate,
 		Lines: make([]JournalRequestLine, 0, len(rows)),
 	}
 	for _, row := range rows {
-		amount, err := decimal.NewFromString(row.Amount)
-		if err != nil {
-			return JournalRequest{}, "", fmt.Errorf("read line amount: %w", err)
-		}
 		request.Lines = append(request.Lines, JournalRequestLine{
-			AccountID: row.AccountID, Side: JournalSide(row.Side), AmountTx: amount,
+			AccountID: row.AccountID, Side: JournalSide(row.Side), AmountTx: row.Amount,
 			CostCenterID: row.CostCenterID, Memo: textOf(row.Memo),
 		})
 	}
@@ -271,7 +263,7 @@ func insertLines(ctx context.Context, q *store.Queries, journalID uuid.UUID, lin
 			LineNo:          int32(i + 1), //nolint:gosec // checkDraft caps lines far below int32.
 			AccountID:       l.AccountID,
 			Side:            string(l.Side),
-			Amount:          l.Amount.String(),
+			Amount:          l.Amount,
 			CostCenterID:    l.CostCenterID,
 			Memo:            optionalText(l.Memo),
 		})
@@ -400,7 +392,7 @@ func (s *service) missingReferences(ctx context.Context, tx pgx.Tx, lines []Manu
 
 func (s *service) ManualJournal(ctx context.Context, id uuid.UUID) (ManualJournal, error) {
 	var (
-		row             store.GetManualJournalRow
+		row             store.FinManualJournal
 		lines           []store.ListManualJournalLinesRow
 		entry, reversal *journalEntryRecord
 	)
@@ -463,14 +455,10 @@ func (s *service) toOptionalJournalEntry(ctx context.Context, record *journalEnt
 	return &entry, nil
 }
 
-func (s *service) toManualJournal(ctx context.Context, row store.GetManualJournalRow, rows []store.ListManualJournalLinesRow) (ManualJournal, error) {
+func (s *service) toManualJournal(ctx context.Context, row store.FinManualJournal, rows []store.ListManualJournalLinesRow) (ManualJournal, error) {
 	currency, err := CurrencyOf(row.CurrencyCode)
 	if err != nil {
 		return ManualJournal{}, fmt.Errorf("manual journal %s: %w", row.ID, err)
-	}
-	rate, err := decimal.NewFromString(row.ExchangeRate)
-	if err != nil {
-		return ManualJournal{}, fmt.Errorf("read exchange rate: %w", err)
 	}
 	userIDs := []uuid.UUID{row.CreatedByUserID, row.UpdatedByUserID}
 	for _, id := range []*uuid.UUID{row.SubmittedByUserID, row.PostedByUserID, row.VoidedByUserID} {
@@ -501,7 +489,7 @@ func (s *service) toManualJournal(ctx context.Context, row store.GetManualJourna
 		ExternalReference: textOf(row.ExternalReference),
 		Status:            ManualJournalStatus(row.Status),
 		Currency:          currency,
-		ExchangeRate:      rate,
+		ExchangeRate:      row.ExchangeRate,
 		Lines:             make([]ManualJournalLine, 0, len(rows)),
 		Version:           row.Version,
 		CreatedAt:         row.CreatedAt,
@@ -518,14 +506,10 @@ func (s *service) toManualJournal(ctx context.Context, row store.GetManualJourna
 		VoidReason:        textOf(row.VoidReason),
 	}
 	for _, l := range rows {
-		amount, err := decimal.NewFromString(l.Amount)
-		if err != nil {
-			return ManualJournal{}, fmt.Errorf("read line amount: %w", err)
-		}
 		line := ManualJournalLine{
 			Account: AccountRef{ID: l.AccountID, Code: l.AccountCode, Name: l.AccountName},
 			Side:    JournalSide(l.Side),
-			Amount:  amount,
+			Amount:  l.Amount,
 			Memo:    textOf(l.Memo),
 		}
 		if l.CostCenterID != nil {
@@ -533,9 +517,9 @@ func (s *service) toManualJournal(ctx context.Context, row store.GetManualJourna
 			line.CostCenter = &ref
 		}
 		if line.Side == JournalSideDebit {
-			journal.TotalDebit = journal.TotalDebit.Add(amount)
+			journal.TotalDebit = journal.TotalDebit.Add(line.Amount)
 		} else {
-			journal.TotalCredit = journal.TotalCredit.Add(amount)
+			journal.TotalCredit = journal.TotalCredit.Add(line.Amount)
 		}
 		journal.Lines = append(journal.Lines, line)
 	}
@@ -605,14 +589,6 @@ func toManualJournalSummary(row store.ListManualJournalsRow) (ManualJournalSumma
 	if err != nil {
 		return ManualJournalSummary{}, err
 	}
-	debit, err := decimal.NewFromString(row.TotalDebit)
-	if err != nil {
-		return ManualJournalSummary{}, fmt.Errorf("read total debit: %w", err)
-	}
-	credit, err := decimal.NewFromString(row.TotalCredit)
-	if err != nil {
-		return ManualJournalSummary{}, fmt.Errorf("read total credit: %w", err)
-	}
 	return ManualJournalSummary{
 		ID:                row.ID,
 		DraftCode:         row.DraftCode,
@@ -622,7 +598,7 @@ func toManualJournalSummary(row store.ListManualJournalsRow) (ManualJournalSumma
 		ExternalReference: textOf(row.ExternalReference),
 		Status:            ManualJournalStatus(row.Status),
 		Currency:          currency,
-		TotalDebit:        debit,
-		TotalCredit:       credit,
+		TotalDebit:        row.TotalDebit,
+		TotalCredit:       row.TotalCredit,
 	}, nil
 }

@@ -43,10 +43,7 @@ func (s *service) closeYearOf(ctx context.Context, tx pgx.Tx, by, fiscalPeriodID
 	if len(balances) == 0 {
 		return nil
 	}
-	lines, err := closingLines(balances, retained.ID)
-	if err != nil {
-		return err
-	}
+	lines := closingLines(balances, retained.ID)
 
 	baseCurrency, err := s.core.BaseCurrencyCode(ctx, tx)
 	if err != nil {
@@ -87,22 +84,18 @@ func (s *service) closeYearOf(ctx context.Context, tx pgx.Tx, by, fiscalPeriodID
 // closingLines puts each balance on the other side, then the net into the RETAINED_EARNINGS
 // Account without a Cost Center: Credit for a profit, Debit for a loss, and no line when the
 // year broke even.
-func closingLines(balances []store.ClosingBalancesRow, retainedID uuid.UUID) ([]JournalRequestLine, error) {
+func closingLines(balances []store.ClosingBalancesRow, retainedID uuid.UUID) []JournalRequestLine {
 	lines := make([]JournalRequestLine, 0, len(balances)+1)
 	// Debit positive, so a profit leaves it negative.
 	net := decimal.Zero
 	for _, b := range balances {
-		balance, err := decimal.NewFromString(b.Balance)
-		if err != nil {
-			return nil, fmt.Errorf("read balance to close of account %s: %w", b.AccountID, err)
-		}
-		net = net.Add(balance)
+		net = net.Add(b.Balance)
 		side := JournalSideCredit
-		if balance.IsNegative() {
+		if b.Balance.IsNegative() {
 			side = JournalSideDebit
 		}
 		lines = append(lines, JournalRequestLine{
-			AccountID: b.AccountID, Side: side, AmountTx: balance.Abs(), CostCenterID: b.CostCenterID, closing: closingBalance,
+			AccountID: b.AccountID, Side: side, AmountTx: b.Balance.Abs(), CostCenterID: b.CostCenterID, closing: closingBalance,
 		})
 	}
 	retained := JournalRequestLine{AccountID: retainedID, AmountTx: net.Abs(), closing: closingRetained}
@@ -112,7 +105,7 @@ func closingLines(balances []store.ClosingBalancesRow, retainedID uuid.UUID) ([]
 	case net.IsPositive():
 		retained.Side = JournalSideDebit
 	default:
-		return lines, nil
+		return lines
 	}
-	return append(lines, retained), nil
+	return append(lines, retained)
 }

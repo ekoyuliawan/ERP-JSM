@@ -23,6 +23,12 @@ linters:
           msg: "float dilarang untuk uang/kurs/pajak/qty; gunakan shopspring/decimal (coding-standards.md §2)"
         - pattern: ^strconv\.ParseFloat$
           msg: "float dilarang; parse dengan decimal.NewFromString (coding-standards.md §2)"
+        - pattern: ^decimal\.RequireFromString$
+          pkg: ^github\.com/shopspring/decimal$
+          msg: "pengurai desimal yang panic dilarang; store membaca nominal sebagai desimal, string diurai di seam HTTP dengan decimal.NewFromString (coding-standards.md §2)"
+        - pattern: ^pgxpool\.New(WithConfig)?$
+          pkg: ^github\.com/jackc/pgx/v5/pgxpool$
+          msg: "buka pool lewat internal/platform/db agar codec desimal terdaftar (coding-standards.md §2)"
     nolintlint:
       require-explanation: true
       require-specific: true
@@ -107,6 +113,15 @@ linters:
       # The float ban covers production code under internal/, not the CLI entrypoint.
       - path-except: ^internal/
         linters: [forbidigo]
+        text: float dilarang
+      # A test may parse a literal amount: a panic there only fails the test.
+      - path: _test\.go$
+        linters: [forbidigo]
+        text: RequireFromString
+      # platform/db is where pools are opened, with the decimal codec registered.
+      - path: (^|/)internal/platform/db/
+        linters: [forbidigo]
+        text: pgxpool
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0

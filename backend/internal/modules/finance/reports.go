@@ -187,11 +187,7 @@ func (s *service) GeneralLedgerAll(
 				}
 				rows := make([]store.ListLedgerLinesRow, 0, len(batch))
 				for _, row := range batch {
-					amount, err := decimal.NewFromString(row.Amount)
-					if err != nil {
-						yield(GeneralLedgerLine{}, fmt.Errorf("read ledger line amount: %w", err))
-						return
-					}
+					amount := row.Amount
 					if row.Side == string(JournalSideCredit) {
 						amount = amount.Neg()
 					}
@@ -199,7 +195,7 @@ func (s *service) GeneralLedgerAll(
 					rows = append(rows, store.ListLedgerLinesRow{
 						EntryDate: row.EntryDate, SourceType: row.SourceType, SourceID: row.SourceID, SourceNumber: row.SourceNumber,
 						EntryKind: row.EntryKind, Description: row.Description, Memo: row.Memo, CostCenterID: row.CostCenterID,
-						Side: row.Side, Amount: row.Amount, MovementToDate: movement.String(),
+						Side: row.Side, Amount: row.Amount, MovementToDate: movement,
 					})
 				}
 				lines, err := s.ledgerLines(ctx, opening, rows)
@@ -277,14 +273,7 @@ func (s *service) readLedger(
 		if err != nil {
 			return fmt.Errorf("sum ledger: %w", err)
 		}
-		opening, err := decimal.NewFromString(totals.Opening)
-		if err != nil {
-			return fmt.Errorf("read opening balance: %w", err)
-		}
-		movement, err := decimal.NewFromString(totals.Movement)
-		if err != nil {
-			return fmt.Errorf("read ledger movement: %w", err)
-		}
+		opening, movement := totals.Opening, totals.Movement
 		ledger.Opening, ledger.Closing, ledger.Total = balanceOf(opening), balanceOf(opening.Add(movement)), totals.Lines
 		return read(q, ledger, opening)
 	})
@@ -304,18 +293,10 @@ func (s *service) ledgerLines(ctx context.Context, opening decimal.Decimal, rows
 	}
 	lines := make([]GeneralLedgerLine, 0, len(rows))
 	for _, row := range rows {
-		amount, err := decimal.NewFromString(row.Amount)
-		if err != nil {
-			return nil, fmt.Errorf("read ledger line amount: %w", err)
-		}
-		toDate, err := decimal.NewFromString(row.MovementToDate)
-		if err != nil {
-			return nil, fmt.Errorf("read running balance: %w", err)
-		}
 		line := GeneralLedgerLine{
 			EntryDate: row.EntryDate, SourceType: JournalSourceType(row.SourceType), SourceID: row.SourceID,
 			SourceNumber: row.SourceNumber, Kind: JournalEntryKind(row.EntryKind), Description: row.Description,
-			Memo: textOf(row.Memo), Side: JournalSide(row.Side), Amount: amount, Balance: balanceOf(opening.Add(toDate)),
+			Memo: textOf(row.Memo), Side: JournalSide(row.Side), Amount: row.Amount, Balance: balanceOf(opening.Add(row.MovementToDate)),
 		}
 		if row.CostCenterID != nil {
 			ref := costCenters[*row.CostCenterID]
@@ -340,12 +321,7 @@ func (s *service) TrialBalance(ctx context.Context, r ReportRange) (TrialBalance
 	}
 	report := TrialBalance{Currency: currency, Range: r, Rows: make([]TrialBalanceRow, 0, len(rows)), Totals: zeroAmounts}
 	for _, row := range rows {
-		opening, errOpening := decimal.NewFromString(row.Opening)
-		debit, errDebit := decimal.NewFromString(row.Debit)
-		credit, errCredit := decimal.NewFromString(row.Credit)
-		if err := errors.Join(errOpening, errDebit, errCredit); err != nil {
-			return TrialBalance{}, fmt.Errorf("read trial balance of account %s: %w", row.Code, err)
-		}
+		opening, debit, credit := row.Opening, row.Debit, row.Credit
 		var line TrialBalanceAmounts
 		line.OpeningDebit, line.OpeningCredit = debitCredit(opening)
 		line.Debit, line.Credit = debit, credit

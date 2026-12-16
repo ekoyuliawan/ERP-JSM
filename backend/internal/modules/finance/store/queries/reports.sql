@@ -18,9 +18,9 @@ WHERE id = @id;
 -- The opening balance (lines before date_from) and the movement in the range, with the
 -- number of lines in the range.
 SELECT coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
-                    FILTER (WHERE e.entry_date < @date_from), 0)::text AS opening,
+                    FILTER (WHERE e.entry_date < @date_from), 0)::numeric AS opening,
        coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
-                    FILTER (WHERE e.entry_date >= @date_from), 0)::text AS movement,
+                    FILTER (WHERE e.entry_date >= @date_from), 0)::numeric AS movement,
        count(*) FILTER (WHERE e.entry_date >= @date_from) AS lines
 FROM fin_journal_entry_lines l
 JOIN fin_journal_entries e ON e.id = l.journal_entry_id
@@ -46,7 +46,7 @@ WITH ranged AS (
       AND (sqlc.narg(cost_center_id)::uuid IS NULL OR l.cost_center_id = sqlc.narg(cost_center_id))
 )
 SELECT entry_date, source_type, source_id, source_number, entry_kind, description, memo,
-       cost_center_id, side, amount_base::text AS amount, movement_to_date::text AS movement_to_date
+       cost_center_id, side, amount_base AS amount, movement_to_date::numeric AS movement_to_date
 FROM ranged
 ORDER BY entry_date, created_at, journal_entry_id, line_no
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
@@ -55,8 +55,8 @@ LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 -- Per Account: the opening balance (signed) and the range's Debit and Kredit movements,
 -- for every Account with lines up to date_to. Accounts whose opening is zero and that did
 -- not move in the range are left out.
-SELECT a.id, a.code, a.name, totals.opening::text AS opening, totals.debit::text AS debit,
-       totals.credit::text AS credit
+SELECT a.id, a.code, a.name, totals.opening::numeric AS opening, totals.debit::numeric AS debit,
+       totals.credit::numeric AS credit
 FROM (
     SELECT l.account_id,
            coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
@@ -76,8 +76,8 @@ ORDER BY lower(a.code);
 -- Per Revenue or Expense Account: its signed sum (Debit positive) in the range and in the
 -- comparative range, which is NULL when there is none. Accounts that moved in neither are
 -- left out.
-SELECT a.id, a.code, a.name, a.account_type, a.report_line, totals.current::text AS current,
-       totals.comparative::text AS comparative
+SELECT a.id, a.code, a.name, a.account_type, a.report_line, totals.current::numeric AS current,
+       totals.comparative::numeric AS comparative
 FROM (
     SELECT l.account_id,
            coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
@@ -103,7 +103,7 @@ ORDER BY lower(a.code);
 -- as_of. A Closing Entry dated in the Fiscal Year being reported is left out, so the year's
 -- profit stays visible; those of earlier years count like any other entry.
 SELECT a.id, a.code, a.name, a.account_type, a.report_line,
-       totals.before_year::text AS before_year, totals.in_year::text AS in_year
+       totals.before_year::numeric AS before_year, totals.in_year::numeric AS in_year
 FROM (
     SELECT l.account_id,
            coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
@@ -126,7 +126,7 @@ ORDER BY lower(a.code);
 -- batch, running the balance itself, so no batch reads the lines before it again.
 SELECT e.entry_date, e.created_at, e.id AS journal_entry_id, l.line_no,
        e.source_type, e.source_id, e.source_number, e.entry_kind, e.description,
-       l.memo, l.cost_center_id, l.side, l.amount_base::text AS amount
+       l.memo, l.cost_center_id, l.side, l.amount_base AS amount
 FROM fin_journal_entry_lines l
 JOIN fin_journal_entries e ON e.id = l.journal_entry_id
 WHERE l.account_id = @account_id

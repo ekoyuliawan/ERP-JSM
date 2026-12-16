@@ -9,7 +9,7 @@ WHERE p.id = @fiscal_period_id AND p.end_date = y.end_date;
 -- Per Revenue or Expense Account and Cost Center: its signed balance (Debit positive) up to
 -- day, Closing Entries included, so what an earlier one closed is no longer there.
 SELECT l.account_id, l.cost_center_id,
-       sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)::text AS balance
+       sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)::numeric AS balance
 FROM fin_journal_entry_lines l
 JOIN fin_journal_entries e ON e.id = l.journal_entry_id
 JOIN fin_accounts a ON a.id = l.account_id

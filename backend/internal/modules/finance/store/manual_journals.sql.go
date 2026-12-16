@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/shopspring/decimal"
 )
 
 const changeManualJournalStatus = `-- name: ChangeManualJournalStatus :execrows
@@ -107,7 +108,7 @@ func (q *Queries) DeleteManualJournalLines(ctx context.Context, manualJournalID 
 
 const getManualJournal = `-- name: GetManualJournal :one
 SELECT id, draft_code, number, journal_date, description, external_reference, status,
-       currency_code, exchange_rate::text AS exchange_rate, version,
+       currency_code, exchange_rate, version,
        created_at, created_by_user_id, updated_at, updated_by_user_id,
        submitted_at, submitted_by_user_id, posted_at, posted_by_user_id, journal_entry_id,
        voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id
@@ -115,36 +116,9 @@ FROM fin_manual_journals
 WHERE id = $1
 `
 
-type GetManualJournalRow struct {
-	ID                     uuid.UUID
-	DraftCode              string
-	Number                 *string
-	JournalDate            time.Time
-	Description            string
-	ExternalReference      *string
-	Status                 string
-	CurrencyCode           string
-	ExchangeRate           string
-	Version                int32
-	CreatedAt              time.Time
-	CreatedByUserID        uuid.UUID
-	UpdatedAt              time.Time
-	UpdatedByUserID        uuid.UUID
-	SubmittedAt            *time.Time
-	SubmittedByUserID      *uuid.UUID
-	PostedAt               *time.Time
-	PostedByUserID         *uuid.UUID
-	JournalEntryID         *uuid.UUID
-	VoidedAt               *time.Time
-	VoidedByUserID         *uuid.UUID
-	VoidDate               *time.Time
-	VoidReason             *string
-	ReversalJournalEntryID *uuid.UUID
-}
-
-func (q *Queries) GetManualJournal(ctx context.Context, id uuid.UUID) (GetManualJournalRow, error) {
+func (q *Queries) GetManualJournal(ctx context.Context, id uuid.UUID) (FinManualJournal, error) {
 	row := q.db.QueryRow(ctx, getManualJournal, id)
-	var i GetManualJournalRow
+	var i FinManualJournal
 	err := row.Scan(
 		&i.ID,
 		&i.DraftCode,
@@ -180,7 +154,7 @@ INSERT INTO fin_manual_journals (
     created_at, created_by_user_id, updated_at, updated_by_user_id
 ) VALUES (
     $1, $2, $3, $4, $5,
-    ($6::text)::numeric, $7, $8, $7, $8
+    $6::numeric, $7, $8, $7, $8
 )
 RETURNING id
 `
@@ -191,7 +165,7 @@ type InsertManualJournalParams struct {
 	Description       string
 	ExternalReference *string
 	CurrencyCode      string
-	ExchangeRate      string
+	ExchangeRate      decimal.Decimal
 	Now               time.Time
 	By                uuid.UUID
 }
@@ -214,8 +188,8 @@ func (q *Queries) InsertManualJournal(ctx context.Context, arg InsertManualJourn
 
 const insertManualJournalLine = `-- name: InsertManualJournalLine :execrows
 INSERT INTO fin_manual_journal_lines (manual_journal_id, line_no, account_id, side, amount_tx, amount_base, cost_center_id, memo)
-SELECT j.id, $1, $2, $3, ($4::text)::numeric,
-       round(($4::text)::numeric * j.exchange_rate, 4), $5, $6
+SELECT j.id, $1, $2, $3, $4::numeric,
+       round($4::numeric * j.exchange_rate, 4), $5, $6
 FROM fin_manual_journals j
 WHERE j.id = $7
 `
@@ -224,7 +198,7 @@ type InsertManualJournalLineParams struct {
 	LineNo          int32
 	AccountID       uuid.UUID
 	Side            string
-	Amount          string
+	Amount          decimal.Decimal
 	CostCenterID    *uuid.UUID
 	Memo            *string
 	ManualJournalID uuid.UUID
@@ -281,7 +255,7 @@ func (q *Queries) ListAccountRefs(ctx context.Context, ids []uuid.UUID) ([]ListA
 
 const listManualJournalLines = `-- name: ListManualJournalLines :many
 SELECT l.account_id, a.code AS account_code, a.name AS account_name, l.side,
-       l.amount_tx::text AS amount, l.cost_center_id, l.memo
+       l.amount_tx AS amount, l.cost_center_id, l.memo
 FROM fin_manual_journal_lines l
 JOIN fin_accounts a ON a.id = l.account_id
 WHERE l.manual_journal_id = $1
@@ -293,7 +267,7 @@ type ListManualJournalLinesRow struct {
 	AccountCode  string
 	AccountName  string
 	Side         string
-	Amount       string
+	Amount       decimal.Decimal
 	CostCenterID *uuid.UUID
 	Memo         *string
 }
@@ -329,8 +303,8 @@ func (q *Queries) ListManualJournalLines(ctx context.Context, manualJournalID uu
 const listManualJournals = `-- name: ListManualJournals :many
 SELECT j.id, j.draft_code, j.number, j.journal_date, j.description, j.external_reference,
        j.status, j.currency_code,
-       round(coalesce(sum(l.amount_tx) FILTER (WHERE l.side = 'DEBIT'), 0), 4)::text AS total_debit,
-       round(coalesce(sum(l.amount_tx) FILTER (WHERE l.side = 'CREDIT'), 0), 4)::text AS total_credit
+       round(coalesce(sum(l.amount_tx) FILTER (WHERE l.side = 'DEBIT'), 0), 4)::numeric AS total_debit,
+       round(coalesce(sum(l.amount_tx) FILTER (WHERE l.side = 'CREDIT'), 0), 4)::numeric AS total_credit
 FROM fin_manual_journals j
 LEFT JOIN fin_manual_journal_lines l ON l.manual_journal_id = j.id
 WHERE ($1::text IS NULL OR j.status = $1::text)
@@ -358,8 +332,8 @@ type ListManualJournalsRow struct {
 	ExternalReference *string
 	Status            string
 	CurrencyCode      string
-	TotalDebit        string
-	TotalCredit       string
+	TotalDebit        decimal.Decimal
+	TotalCredit       decimal.Decimal
 }
 
 func (q *Queries) ListManualJournals(ctx context.Context, arg ListManualJournalsParams) ([]ListManualJournalsRow, error) {

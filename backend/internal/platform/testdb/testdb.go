@@ -21,6 +21,7 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/migrate"
 )
 
@@ -208,7 +209,7 @@ func (c *cluster) connect(ctx context.Context, database string) (*pgxpool.Pool, 
 	// As few connections as pgxpool gives a 2-CPU machine such as CI, so code that waits for a
 	// second connection while holding one deadlocks here too instead of only in CI.
 	cfg.MaxConns = 4
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	pool, err := db.OpenConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("connect to %s: %w", database, err)
 	}

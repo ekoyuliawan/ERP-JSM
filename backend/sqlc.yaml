@@ -33,6 +33,13 @@ overrides:
         go_type:
           type: string
           pointer: true
+      # NUMERIC is read and written as a decimal through the codec db.OpenConfig registers, so
+      # no module parses an amount from a string.
+      - db_type: pg_catalog.numeric
+        go_type: github.com/shopspring/decimal.Decimal
+      - db_type: pg_catalog.numeric
+        nullable: true
+        go_type: github.com/shopspring/decimal.NullDecimal
       - db_type: pg_catalog.bool
         nullable: true
         go_type:

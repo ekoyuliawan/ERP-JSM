@@ -10,7 +10,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/store"
@@ -45,9 +44,9 @@ func (s *service) PostJournal(ctx context.Context, tx pgx.Tx, req PostJournalReq
 			AccountID:      l.AccountID,
 			Side:           string(l.Side),
 			CurrencyCode:   req.CurrencyCode,
-			ExchangeRate:   req.ExchangeRate.String(),
-			AmountTx:       l.AmountTx.String(),
-			AmountBase:     amountBase(l.AmountTx, req.ExchangeRate).String(),
+			ExchangeRate:   req.ExchangeRate,
+			AmountTx:       l.AmountTx,
+			AmountBase:     amountBase(l.AmountTx, req.ExchangeRate),
 			CostCenterID:   l.CostCenterID,
 			Memo:           optionalText(l.Memo),
 		})
@@ -205,36 +204,24 @@ func (s *service) toJournalEntry(ctx context.Context, record journalEntryRecord)
 		ReversesJournalEntryID: row.ReversesJournalEntryID,
 	}
 	for _, l := range rows {
-		line, err := journalEntryLineOf(l, costCenters)
-		if err != nil {
-			return JournalEntry{}, fmt.Errorf("read journal entry %s: %w", id, err)
-		}
-		entry.Lines = append(entry.Lines, line)
+		entry.Lines = append(entry.Lines, journalEntryLineOf(l, costCenters))
 	}
 	return entry, nil
 }
 
-func journalEntryLineOf(row store.ListJournalEntryLinesRow, costCenters map[uuid.UUID]core.CostCenterRef) (JournalEntryLine, error) {
-	var amounts [3]decimal.Decimal
-	for i, text := range [3]string{row.ExchangeRate, row.AmountTx, row.AmountBase} {
-		value, err := decimal.NewFromString(text)
-		if err != nil {
-			return JournalEntryLine{}, fmt.Errorf("read line amount %q: %w", text, err)
-		}
-		amounts[i] = value
-	}
+func journalEntryLineOf(row store.ListJournalEntryLinesRow, costCenters map[uuid.UUID]core.CostCenterRef) JournalEntryLine {
 	line := JournalEntryLine{
 		Account:      AccountRef{ID: row.AccountID, Code: row.AccountCode, Name: row.AccountName},
 		Side:         JournalSide(row.Side),
 		CurrencyCode: row.CurrencyCode,
-		ExchangeRate: amounts[0],
-		AmountTx:     amounts[1],
-		AmountBase:   amounts[2],
+		ExchangeRate: row.ExchangeRate,
+		AmountTx:     row.AmountTx,
+		AmountBase:   row.AmountBase,
 		Memo:         textOf(row.Memo),
 	}
 	if row.CostCenterID != nil {
 		ref := costCenters[*row.CostCenterID]
 		line.CostCenter = &ref
 	}
-	return line, nil
+	return line
 }
