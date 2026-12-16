@@ -259,10 +259,9 @@ func (q *Queries) InsertCostCenter(ctx context.Context, arg InsertCostCenterPara
 	return id, err
 }
 
-const insertItem = `-- name: InsertItem :many
+const insertItem = `-- name: InsertItem :one
 INSERT INTO core_items (code, name, item_type, unit, created_at, created_by_user_id, updated_at, updated_by_user_id)
 VALUES ($1, $2, $3, $4, $5, $6, $5, $6)
-ON CONFLICT (lower(code)) DO NOTHING
 RETURNING id
 `
 
@@ -275,10 +274,8 @@ type InsertItemParams struct {
 	By       uuid.UUID
 }
 
-// ON CONFLICT DO NOTHING answers a taken code with no row instead of a unique violation, so the
-// caller's transaction stays usable for its other checks.
-func (q *Queries) InsertItem(ctx context.Context, arg InsertItemParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, insertItem,
+func (q *Queries) InsertItem(ctx context.Context, arg InsertItemParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, insertItem,
 		arg.Code,
 		arg.Name,
 		arg.ItemType,
@@ -286,22 +283,9 @@ func (q *Queries) InsertItem(ctx context.Context, arg InsertItemParams) ([]uuid.
 		arg.Now,
 		arg.By,
 	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []uuid.UUID
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const insertSession = `-- name: InsertSession :exec

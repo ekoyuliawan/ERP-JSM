@@ -217,12 +217,9 @@ FROM core_items i
 JOIN core_users u ON u.id = i.updated_by_user_id
 WHERE i.id = @id;
 
--- name: InsertItem :many
--- ON CONFLICT DO NOTHING answers a taken code with no row instead of a unique violation, so the
--- caller's transaction stays usable for its other checks.
+-- name: InsertItem :one
 INSERT INTO core_items (code, name, item_type, unit, created_at, created_by_user_id, updated_at, updated_by_user_id)
 VALUES (@code, @name, @item_type, @unit, @now, @by, @now, @by)
-ON CONFLICT (lower(code)) DO NOTHING
 RETURNING id;
 
 -- name: LockItem :one
