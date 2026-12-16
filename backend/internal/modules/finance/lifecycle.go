@@ -130,11 +130,11 @@ type VoidedWrite struct {
 // action starts from, and answers how many documents it changed.
 type SourceDocument struct {
 	Type JournalSourceType
-	// Label is the document kind as the User reads it, e.g. "Faktur Penjualan" where a Fiscal
-	// Period refuses to close over documents still SUBMITTED.
+	// Label is the document kind as the User reads it, as a Fiscal Period refusing to close over
+	// documents still SUBMITTED names them.
 	Label string
-	// ControlAccounts are the Account Mappings of control accounts the document may post to, e.g.
-	// AR_TRADE for a Sales Invoice (ADR 0013); a control account it does not name is closed to it.
+	// ControlAccounts are the control account mappings the document may post to (ADR 0013), e.g.
+	// AR_TRADE for a receivables document; a control account it does not name is closed to it.
 	ControlAccounts []AccountMappingCode
 	// Sequence is the Document Sequence numbering the document when it is posted.
 	Sequence core.DocumentType

@@ -479,7 +479,7 @@ func joinIndonesian(items []string) string {
 // PendingDocuments is how many documents of one kind are SUBMITTED, waiting to be posted.
 type PendingDocuments struct {
 	DocumentType JournalSourceType
-	// Label is the kind as its registration names it for the User, e.g. "Faktur Penjualan".
+	// Label is SourceDocument.Label of the kind.
 	Label string
 	Count int64
 }

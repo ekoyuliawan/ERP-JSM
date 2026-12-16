@@ -302,7 +302,7 @@ func (s *service) checkLines(ctx context.Context, tx pgx.Tx, sourceType JournalS
 		if code, ok := controls[l.AccountID]; ok && !slices.Contains(allowed, code) {
 			violations = append(violations, PostingViolation{
 				Code: PostingControlAccount, Field: accountField,
-				Message: fmt.Sprintf("Akun %s adalah akun kontrol %s; %s", account.Code, labelOf(code), s.postersOf(code)),
+				Message: fmt.Sprintf("Akun %s adalah akun kontrol %s; %s", account.Code, labelOf(code), s.whoMayPost(code)),
 			})
 		}
 		if l.closing != closingNone {
@@ -391,13 +391,7 @@ func balanceViolation(req JournalRequest) (PostingViolation, bool) {
 // lockControlAccounts is the control account code each mapped control Account is mapped to, held
 // FOR SHARE until tx ends so none is remapped under a journal checked against it.
 func (s *service) lockControlAccounts(ctx context.Context, tx pgx.Tx) (map[uuid.UUID]AccountMappingCode, error) {
-	var codes []string
-	for _, c := range accountMappingCodes {
-		if c.demand.isControlAccount {
-			codes = append(codes, string(c.code))
-		}
-	}
-	rows, err := s.q.WithTx(tx).LockControlAccountMapping(ctx, codes)
+	rows, err := s.q.WithTx(tx).LockControlAccountMappings(ctx, controlAccountCodes)
 	if err != nil {
 		return nil, fmt.Errorf("read the control accounts: %w", err)
 	}
@@ -411,15 +405,16 @@ func (s *service) lockControlAccounts(ctx context.Context, tx pgx.Tx) (map[uuid.
 // controlAccountsOf is what the registration of sourceType allows it to post to; nothing for a kind
 // no registration names, such as a Closing Entry.
 func (s *service) controlAccountsOf(sourceType JournalSourceType) []AccountMappingCode {
-	i := slices.IndexFunc(s.documents, func(d SourceDocument) bool { return d.Type == sourceType })
-	if i < 0 {
+	doc, err := s.document(sourceType)
+	if err != nil {
 		return nil
 	}
-	return s.documents[i].ControlAccounts
+	return doc.ControlAccounts
 }
 
-// postersOf says which documents may post to the control account code, by their labels.
-func (s *service) postersOf(code AccountMappingCode) string {
+// whoMayPost ends a CONTROL_ACCOUNT violation with the labels of the documents registered for code,
+// so a document registered later is named without finance knowing it.
+func (s *service) whoMayPost(code AccountMappingCode) string {
 	var labels []string
 	for _, d := range s.documents {
 		if slices.Contains(d.ControlAccounts, code) {

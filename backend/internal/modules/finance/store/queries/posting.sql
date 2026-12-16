@@ -7,7 +7,7 @@ FROM fin_accounts
 WHERE id = ANY(@ids::uuid[])
 FOR SHARE;
 
--- name: LockControlAccountMapping :many
+-- name: LockControlAccountMappings :many
 -- The Account mapped to each of the control account codes (ADR 0013) that is mapped. FOR SHARE:
 -- none can be remapped while a journal is checked against it. Run after LockPostingAccounts, as
 -- its own statement, so it sees a remapping that committed while those locks were awaited.

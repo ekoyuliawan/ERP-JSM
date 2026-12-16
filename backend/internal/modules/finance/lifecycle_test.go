@@ -219,3 +219,28 @@ func TestOnlyADocumentRegisteringAControlAccountPostsToIt(t *testing.T) {
 		})
 	}
 }
+
+func TestAControlAccountRefusalNamesTheDocumentsRegisteredForIt(t *testing.T) {
+	ctx := context.Background()
+	b := newBooks(t)
+	receivables := b.mapReceivables(t)
+	collection := b.salaryJournal("").JournalRequest
+	collection.Lines[0].AccountID, collection.Lines[1].AccountID = b.cash.ID, receivables.ID
+	doc := &fakeDocument{id: uuid.New(), status: finance.DocumentDraft, version: 1, journal: &collection}
+	poster := (&fakeDocument{controls: []finance.AccountMappingCode{finance.AccountMappingARTrade}}).registration(b)
+	poster.Type, poster.Label = "TEST_RECEIVABLE", "Piutang Uji"
+	ledger, err := finance.New(b.pool, b.core, time.Now, adapter(doc.registration(b)), adapter(poster))
+	if err != nil {
+		t.Fatalf("register the test documents: %v", err)
+	}
+
+	err = ledger.SubmitDocument(ctx, b.by, doc.ref())
+
+	rejected, ok := errors.AsType[*finance.PostingRejectedError](err)
+	if !ok || len(rejected.Violations) != 1 {
+		t.Fatalf("submit: %v, want one CONTROL_ACCOUNT violation", err)
+	}
+	if got, want := rejected.Violations[0].Message, "Akun 1201 adalah akun kontrol Piutang Usaha; hanya Piutang Uji yang dapat mempostingnya"; got != want {
+		t.Errorf("message = %q, want %q", got, want)
+	}
+}

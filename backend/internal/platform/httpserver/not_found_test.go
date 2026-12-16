@@ -25,6 +25,13 @@ func TestEveryEntityNotFoundIsA404NamingTheEntity(t *testing.T) {
 		{"a Customer", http.MethodPut, "/api/v1/customers/" + unknown, map[string]any{
 			"name": "X", "billing_address": "X", "payment_term_days": 0, "is_active": true, "version": 1,
 		}, "pelanggan tidak ditemukan"},
+		{"an Account", http.MethodPut, "/api/v1/accounts/" + unknown, map[string]any{
+			"code": "1101", "name": "Kas", "account_type": "ASSET", "is_postable": true, "is_active": true,
+			"is_cost_center_required": false, "is_project_required": false, "version": 1,
+		}, "akun tidak ditemukan"},
+		{"an Item", http.MethodPut, "/api/v1/items/" + unknown, map[string]any{
+			"name": "X", "unit": "Jam", "revenue_account_id": unknown, "is_active": true, "version": 1,
+		}, "barang/jasa tidak ditemukan"},
 		{"a Fiscal Period", http.MethodPost, "/api/v1/fiscal-periods/" + unknown + "/close", version, "periode fiskal tidak ditemukan"},
 		{"a Manual Journal", http.MethodGet, "/api/v1/manual-journals/" + unknown, nil, "jurnal umum tidak ditemukan"},
 		{"a Manual Journal submitted", http.MethodPost, "/api/v1/manual-journals/" + unknown + "/submit", version, "jurnal umum tidak ditemukan"},

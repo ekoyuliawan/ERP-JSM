@@ -171,8 +171,7 @@ var (
 // API answers each with one 404 without knowing the entity.
 var ErrNotFound = errors.New("tidak ditemukan")
 
-// NotFoundError is an entity that does not exist, wrapping ErrNotFound; Error is the message the
-// User reads.
+// NotFoundError carries the message of one entity's "not found", which the 404 shows.
 type NotFoundError struct {
 	message string
 }
@@ -181,7 +180,6 @@ func (e *NotFoundError) Error() string { return e.message }
 
 func (e *NotFoundError) Unwrap() error { return ErrNotFound }
 
-// NotFound is a "not found" error of one entity reading message, e.g. "pelanggan tidak ditemukan".
 func NotFound(message string) error {
 	return &NotFoundError{message: message}
 }

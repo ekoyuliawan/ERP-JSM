@@ -29,7 +29,7 @@ type DatabaseHealthChecker interface {
 }
 
 // Config is what the API serves: Modules whole, as the composition root assembles them, so a
-// module added there reaches the handlers without another field here.
+// module added there needs no new field here.
 type Config struct {
 	Database      DatabaseHealthChecker
 	Modules       app.Modules

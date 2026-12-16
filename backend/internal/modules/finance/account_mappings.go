@@ -76,6 +76,17 @@ func labelOf(code AccountMappingCode) string {
 	return string(code)
 }
 
+// controlAccountCodes are the codes of every control account in the catalog.
+var controlAccountCodes = func() []string {
+	var codes []string
+	for _, c := range accountMappingCodes {
+		if c.demand.isControlAccount {
+			codes = append(codes, string(c.code))
+		}
+	}
+	return codes
+}()
+
 func demandOf(code AccountMappingCode) (mappableAccount, bool) {
 	for _, c := range accountMappingCodes {
 		if c.code == code {

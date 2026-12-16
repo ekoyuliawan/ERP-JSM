@@ -234,14 +234,14 @@ func (q *Queries) ListJournalEntryLines(ctx context.Context, journalEntryID uuid
 	return items, nil
 }
 
-const lockControlAccountMapping = `-- name: LockControlAccountMapping :many
+const lockControlAccountMappings = `-- name: LockControlAccountMappings :many
 SELECT code, account_id
 FROM fin_account_mappings
 WHERE code = ANY($1::text[])
 FOR SHARE
 `
 
-type LockControlAccountMappingRow struct {
+type LockControlAccountMappingsRow struct {
 	Code      string
 	AccountID uuid.UUID
 }
@@ -249,15 +249,15 @@ type LockControlAccountMappingRow struct {
 // The Account mapped to each of the control account codes (ADR 0013) that is mapped. FOR SHARE:
 // none can be remapped while a journal is checked against it. Run after LockPostingAccounts, as
 // its own statement, so it sees a remapping that committed while those locks were awaited.
-func (q *Queries) LockControlAccountMapping(ctx context.Context, codes []string) ([]LockControlAccountMappingRow, error) {
-	rows, err := q.db.Query(ctx, lockControlAccountMapping, codes)
+func (q *Queries) LockControlAccountMappings(ctx context.Context, codes []string) ([]LockControlAccountMappingsRow, error) {
+	rows, err := q.db.Query(ctx, lockControlAccountMappings, codes)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []LockControlAccountMappingRow
+	var items []LockControlAccountMappingsRow
 	for rows.Next() {
-		var i LockControlAccountMappingRow
+		var i LockControlAccountMappingsRow
 		if err := rows.Scan(&i.Code, &i.AccountID); err != nil {
 			return nil, err
 		}
