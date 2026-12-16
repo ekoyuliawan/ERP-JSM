@@ -1,7 +1,7 @@
 import { Alert, theme } from 'antd';
 
 import { ServerValidationError } from '../lib/api/errors';
-import { isRefusal, RefusalAlert } from './RefusalAlert';
+import { refusalAlert } from './RefusalAlert';
 
 interface SaveErrorsProps {
   error: Error | null;
@@ -18,8 +18,9 @@ export function SaveErrors({ error, fields, conflictMessage, failedMessage }: Sa
   if (error === null) {
     return null;
   }
-  if (isRefusal(error)) {
-    return <RefusalAlert error={error} conflictMessage={conflictMessage} style={style} />;
+  const refusal = refusalAlert(error, conflictMessage, style);
+  if (refusal !== null) {
+    return refusal;
   }
   if (error instanceof ServerValidationError) {
     return error.fields

@@ -2,7 +2,7 @@ import { Alert, theme } from 'antd';
 
 import { ServerValidationError } from '../lib/api/errors';
 import { lineOfField } from '../lib/serverErrors';
-import { isRefusal, RefusalAlert } from './RefusalAlert';
+import { refusalAlert } from './RefusalAlert';
 
 interface TransitionErrorsProps {
   error: Error | null;
@@ -29,8 +29,9 @@ export function TransitionErrors({
   if (error === null) {
     return null;
   }
-  if (isRefusal(error)) {
-    return <RefusalAlert error={error} conflictMessage={conflictMessage} style={style} />;
+  const refusal = refusalAlert(error, conflictMessage, style);
+  if (refusal !== null) {
+    return refusal;
   }
   if (error instanceof ServerValidationError) {
     return (

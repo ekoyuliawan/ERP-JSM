@@ -11,6 +11,7 @@ import { SaveErrors } from './SaveErrors';
 import { TextField } from './TextField';
 
 const text = messages.voidForm;
+const voidDateId = 'void-date';
 
 interface VoidDialogProps {
   /** Names the dialog, e.g. "Void Faktur Penjualan INV/2026/03/0001". */
@@ -71,9 +72,11 @@ export function VoidDialog({
           name="void_date"
           idPrefix="void"
           label={text.dateLabel}
-          id="void-date"
+          id={voidDateId}
         >
-          {(field, describedBy) => <Input id="void-date" type="date" {...field} {...describedBy} />}
+          {(field, describedBy) => (
+            <Input id={voidDateId} type="date" {...field} {...describedBy} />
+          )}
         </FormField>
         <TextField
           control={control}

@@ -4,6 +4,7 @@ import {
   type PendingDocument,
   UnauthenticatedError,
 } from './client';
+import { messages } from '../messages';
 
 /** The server refused the request: the User's Permissions changed after /me was loaded. */
 export class PermissionDeniedError extends Error {
@@ -91,11 +92,10 @@ export class ServerValidationError extends Error {
  * a version conflict.
  */
 export class RequestRejectedError extends Error {
-  /** The server's reason, when it gave one. */
   readonly detail: string | undefined;
 
   constructor(detail: string | undefined) {
-    super('Ditolak server');
+    super(messages.rejected);
     this.name = 'RequestRejectedError';
     this.detail = detail;
   }
@@ -108,7 +108,7 @@ interface ProblemBody {
   pending_documents?: PendingDocument[];
 }
 
-type ErrorOfProblem = (problem: ProblemBody, unexpected: () => Error) => Error;
+type ErrorOfProblem = (problem: ProblemBody, fallback: () => Error) => Error;
 
 const validation: ErrorOfProblem = (problem) => new ServerValidationError(problem.errors ?? []);
 const rejection: ErrorOfProblem = (problem) => new RequestRejectedError(problem.detail);
@@ -126,7 +126,7 @@ export const errorOfCode: Readonly<Record<ErrorCode, ErrorOfProblem>> = {
   UNAUTHENTICATED: () => new UnauthenticatedError(),
   INVALID_CREDENTIALS: unexpected,
   PERMISSION_DENIED: () => new PermissionDeniedError(),
-  ORIGIN_REJECTED: rejection,
+  ORIGIN_REJECTED: () => new PermissionDeniedError(),
   COMPANY_SETTINGS_VERSION_CONFLICT: () => new VersionConflictError(),
   VERSION_CONFLICT: () => new VersionConflictError(),
   FISCAL_PERIOD_OUT_OF_ORDER: () => new FiscalPeriodOutOfOrderError(),

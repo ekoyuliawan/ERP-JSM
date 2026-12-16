@@ -14,7 +14,6 @@ export const messages = {
     invalidCredentials: 'Email atau password salah',
     loginFailed: 'Login gagal. Coba lagi beberapa saat lagi.',
   },
-  /** A refusal from the server whose code the UI has no message of its own for. */
   rejected: 'Ditolak server',
   statusFilter: { label: 'Status', all: 'Semua', active: 'Aktif', inactive: 'Nonaktif' },
   nav: {
