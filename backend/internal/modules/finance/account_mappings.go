@@ -27,6 +27,19 @@ const (
 	AccountMappingPPNOut AccountMappingCode = "PPN_OUT"
 )
 
+// label is the mapped Account as the User reads it, e.g. "Akun Piutang Usaha belum dipetakan".
+func (c AccountMappingCode) label() string {
+	switch c {
+	case AccountMappingRetainedEarnings:
+		return "Saldo Laba"
+	case AccountMappingARTrade:
+		return "Piutang Usaha"
+	case AccountMappingPPNOut:
+		return "PPN Keluaran"
+	}
+	return string(c)
+}
+
 // mappableAccount is what an event code demands of the Account mapped to it: an active
 // Akun Detail of one type, possibly on one Report Line or free of a Cost Center.
 type mappableAccount struct {
@@ -266,7 +279,10 @@ func guardMappedAccount(ctx context.Context, q *store.Queries, id uuid.UUID, cha
 	return nil
 }
 
-func (s *service) LockMappedAccounts(ctx context.Context, tx pgx.Tx, codes ...AccountMappingCode) (map[AccountMappingCode]uuid.UUID, error) {
+// lockMappedAccounts is the Account each of codes is mapped to, inside the caller's tx and held FOR
+// SHARE until tx ends, so none is remapped under a journal checked against it. Codes not mapped
+// yet are absent from the result.
+func (s *service) lockMappedAccounts(ctx context.Context, tx pgx.Tx, codes ...AccountMappingCode) (map[AccountMappingCode]uuid.UUID, error) {
 	names := make([]string, 0, len(codes))
 	for _, code := range codes {
 		names = append(names, string(code))

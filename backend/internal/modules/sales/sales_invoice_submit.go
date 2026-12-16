@@ -4,9 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -60,7 +57,7 @@ func (s *service) PostSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UU
 			return fmt.Errorf("number sales invoice: %w", err)
 		}
 		entryID, err := s.finance.PostJournal(ctx, tx, finance.PostJournalRequest{
-			JournalRequest: checked.journal.JournalRequest,
+			JournalRequest: checked.journal,
 			SourceType:     finance.JournalSourceSalesInvoice,
 			SourceID:       id,
 			SourceNumber:   number,
@@ -94,11 +91,12 @@ const (
 type checkedInvoice struct {
 	header   store.GetSalesInvoiceRow
 	customer store.LockCustomerToBillRow
-	journal  salesJournal
+	journal  finance.JournalRequest
 }
 
 // checkInvoice runs every check of a submit on the invoice id inside tx, locking its Customer,
-// Items, Tax Codes, Cost Centers and receivables mappings until tx ends. Any failure is one
+// Items and Tax Codes, and through the Posting Engine its Cost Centers and receivables mappings,
+// until tx ends. Any failure is one
 // *finance.PostingRejectedError naming them all.
 func (s *service) checkInvoice(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.UUID, revenue revenueAccounts) (checkedInvoice, error) {
 	header, err := q.GetSalesInvoice(ctx, id)
@@ -180,18 +178,17 @@ func changedOne(rows int64, err error, what string) error {
 }
 
 // journalAndViolations is the invoice's journal and everything that keeps it from being
-// submitted or posted: what sales checks itself (inactive among them, the lines' references no
-// longer active), with no code unless it is a Posting Engine rule, then what the Posting Engine
-// finds in its journal, named by the invoice's own fields. Everything checked stays locked FOR
-// SHARE until tx ends.
-func (s *service) journalAndViolations(ctx context.Context, tx pgx.Tx, header store.GetSalesInvoiceRow, customerActive bool, lines []store.ListSalesInvoiceLinesRow, inactive []finance.PostingViolation) (salesJournal, []finance.PostingViolation, error) {
+// submitted or posted: what sales checks itself (inactive among them, the lines' Items and Tax
+// Codes no longer active), with no code, then what the Posting Engine finds in its journal, named
+// by the invoice's own fields. Everything checked stays locked FOR SHARE until tx ends.
+func (s *service) journalAndViolations(ctx context.Context, tx pgx.Tx, header store.GetSalesInvoiceRow, customerActive bool, lines []store.ListSalesInvoiceLinesRow, inactive []finance.PostingViolation) (finance.JournalRequest, []finance.PostingViolation, error) {
 	var violations []finance.PostingViolation
 	if !customerActive {
 		violations = append(violations, finance.PostingViolation{Field: "customer_id", Message: "Pelanggan nonaktif"})
 	}
 	totals := totalsOf(lines, storedParts)
-	// The journal of an invoice without lines, total or mapping cannot balance; that is said
-	// once here rather than again as JOURNAL_UNBALANCED.
+	// The journal of an invoice without lines or total cannot balance; that is said once here
+	// rather than again as JOURNAL_UNBALANCED.
 	incomplete := false
 	switch {
 	case len(lines) == 0:
@@ -202,58 +199,34 @@ func (s *service) journalAndViolations(ctx context.Context, tx pgx.Tx, header st
 		incomplete = true
 	}
 	violations = append(violations, inactive...)
-	mapped, err := s.finance.LockMappedAccounts(ctx, tx, finance.AccountMappingARTrade, finance.AccountMappingPPNOut)
+	journal, err := invoiceJournal(header, lines)
 	if err != nil {
-		return salesJournal{}, nil, fmt.Errorf("lock receivables mappings: %w", err)
+		return finance.JournalRequest{}, nil, err
 	}
-	required := []finance.AccountMappingCode{finance.AccountMappingARTrade}
-	if totals.ppn.IsPositive() {
-		required = append(required, finance.AccountMappingPPNOut)
+	err = s.finance.CheckJournal(ctx, tx, finance.JournalSourceSalesInvoice, journal)
+	rejected, isRejected := errors.AsType[*finance.PostingRejectedError](err)
+	if err != nil && !isRejected {
+		return finance.JournalRequest{}, nil, fmt.Errorf("check invoice journal: %w", err)
 	}
-	for _, code := range required {
-		if _, ok := mapped[code]; !ok {
-			violations = append(violations, finance.PostingViolation{
-				Code: finance.PostingAccountMappingMissing, Field: mappingField(code),
-				Message: fmt.Sprintf("Akun %s belum dipetakan di Pemetaan Akun", mappingLabel(code)),
-			})
-			incomplete = true
-		}
-	}
-	journal, err := invoiceJournal(header, lines, mapped)
-	if err != nil {
-		return salesJournal{}, nil, err
-	}
-	err = s.finance.CheckJournal(ctx, tx, finance.JournalSourceSalesInvoice, journal.JournalRequest)
-	var rejected *finance.PostingRejectedError
-	if err != nil && !errors.As(err, &rejected) {
-		return salesJournal{}, nil, fmt.Errorf("check invoice journal: %w", err)
-	}
-	if rejected != nil {
+	if isRejected {
 		for _, v := range rejected.Violations {
 			if incomplete && v.Code == finance.PostingJournalUnbalanced {
 				continue
 			}
-			v.Field = journal.fieldOf(v.Field)
-			// A rule sales already reported on the field, e.g. an inactive Cost Center, is said once.
-			if !slices.ContainsFunc(violations, func(seen finance.PostingViolation) bool { return seen.Field == v.Field && seen.Code == v.Code }) {
-				violations = append(violations, v)
-			}
+			violations = append(violations, v)
 		}
 	}
 	return journal, violations, nil
 }
 
-// inactiveLineReferences names each line's Item, Tax Code and Cost Center no longer active,
-// locking them FOR SHARE so none is deactivated under the submit.
+// inactiveLineReferences names each line's Item and Tax Code no longer active, locking them FOR
+// SHARE so none is deactivated under the submit. The Posting Engine checks the Cost Centers.
 func (s *service) inactiveLineReferences(ctx context.Context, tx pgx.Tx, lines []store.ListSalesInvoiceLinesRow) ([]finance.PostingViolation, error) {
-	var itemIDs, taxCodeIDs, costCenterIDs []uuid.UUID
+	var itemIDs, taxCodeIDs []uuid.UUID
 	for _, l := range lines {
 		itemIDs = append(itemIDs, l.ItemID)
 		if l.TaxCodeID != nil {
 			taxCodeIDs = append(taxCodeIDs, *l.TaxCodeID)
-		}
-		if l.CostCenterID != nil {
-			costCenterIDs = append(costCenterIDs, *l.CostCenterID)
 		}
 	}
 	items, err := s.core.LockItemRefs(ctx, tx, itemIDs)
@@ -264,113 +237,56 @@ func (s *service) inactiveLineReferences(ctx context.Context, tx pgx.Tx, lines [
 	if err != nil {
 		return nil, fmt.Errorf("lock tax codes: %w", err)
 	}
-	costCenters, err := s.core.LockCostCenterRefs(ctx, tx, costCenterIDs)
-	if err != nil {
-		return nil, fmt.Errorf("lock cost centers: %w", err)
-	}
 	var violations []finance.PostingViolation
 	for i, l := range lines {
-		at := func(field string) string { return fmt.Sprintf("lines.%d.%s", i, field) }
 		if item := items[l.ItemID]; !item.IsActive {
-			violations = append(violations, finance.PostingViolation{Field: at("item_id"), Message: fmt.Sprintf("Barang/Jasa %s nonaktif", item.Code)})
+			violations = append(violations, finance.PostingViolation{Field: lineField(i, "item_id"), Message: fmt.Sprintf("Barang/Jasa %s nonaktif", item.Code)})
 		}
 		if l.TaxCodeID != nil {
 			if taxCode := taxCodes[*l.TaxCodeID]; !taxCode.IsActive {
-				violations = append(violations, finance.PostingViolation{Field: at("tax_code_id"), Message: fmt.Sprintf("Kode Pajak %s nonaktif", taxCode.Code)})
-			}
-		}
-		if l.CostCenterID != nil {
-			if costCenter := costCenters[*l.CostCenterID]; !costCenter.IsActive {
-				violations = append(violations, finance.PostingViolation{
-					Code: finance.PostingDimensionRequired, Field: at("cost_center_id"),
-					Message: fmt.Sprintf("Pusat Biaya %s nonaktif", costCenter.Code),
-				})
+				violations = append(violations, finance.PostingViolation{Field: lineField(i, "tax_code_id"), Message: fmt.Sprintf("Kode Pajak %s nonaktif", taxCode.Code)})
 			}
 		}
 	}
 	return violations, nil
 }
 
-func mappingField(code finance.AccountMappingCode) string {
-	return "account_mappings." + string(code)
-}
-
-func mappingLabel(code finance.AccountMappingCode) string {
-	if code == finance.AccountMappingARTrade {
-		return "Piutang Usaha"
-	}
-	return "PPN Keluaran"
-}
-
-// salesJournal is an invoice's journal, with which invoice field each journal line stands for.
-type salesJournal struct {
-	finance.JournalRequest
-	// lineFields maps a journal line to the prefix of the invoice fields it stands for: an
-	// Account Mapping, or the invoice line whose revenue it credits.
-	lineFields []string
+// lineField names field of the invoice line at index i, e.g. "lines.2.revenue_account_id".
+func lineField(i int, field string) string {
+	return fmt.Sprintf("lines.%d.%s", i, field)
 }
 
 // invoiceJournal is the Journal Entry the invoice posts (spec #54): Debit Piutang Usaha by the
 // Total, Kredit each line's Revenue Account by its amount when above zero, and Kredit PPN
-// Keluaran by the total PPN when above zero. Lines whose mapping is missing are left out.
-func invoiceJournal(header store.GetSalesInvoiceRow, lines []store.ListSalesInvoiceLinesRow, mapped map[finance.AccountMappingCode]uuid.UUID) (salesJournal, error) {
+// Keluaran by the total PPN when above zero. Piutang Usaha and PPN Keluaran are named by their
+// Account Mapping, which the Posting Engine resolves, or reports as missing on
+// account_mappings.<code>.
+func invoiceJournal(header store.GetSalesInvoiceRow, lines []store.ListSalesInvoiceLinesRow) (finance.JournalRequest, error) {
 	rate, err := decimal.NewFromString(header.ExchangeRate)
 	if err != nil {
-		return salesJournal{}, fmt.Errorf("read exchange rate: %w", err)
-	}
-	j := salesJournal{JournalRequest: finance.JournalRequest{Date: header.InvoiceDate, CurrencyCode: header.CurrencyCode, ExchangeRate: rate}}
-	add := func(field string, l finance.JournalRequestLine) {
-		j.Lines = append(j.Lines, l)
-		j.lineFields = append(j.lineFields, field)
+		return finance.JournalRequest{}, fmt.Errorf("read exchange rate: %w", err)
 	}
 	totals := totalsOf(lines, storedParts)
-	if account, ok := mapped[finance.AccountMappingARTrade]; ok {
-		add(mappingField(finance.AccountMappingARTrade), finance.JournalRequestLine{
-			AccountID: account, Side: finance.JournalSideDebit, AmountTx: totals.subtotal.Add(totals.ppn), Memo: textOf(header.CustomerReference),
-		})
+	j := finance.JournalRequest{
+		Date: header.InvoiceDate, DateField: "invoice_date", CurrencyCode: header.CurrencyCode, ExchangeRate: rate,
+		Lines: []finance.JournalRequestLine{{
+			Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideDebit, AmountTx: totals.subtotal.Add(totals.ppn), Memo: textOf(header.CustomerReference),
+		}},
 	}
 	for i, l := range lines {
 		amount := decimal.RequireFromString(l.Amount)
 		if !amount.IsPositive() {
 			continue
 		}
-		add("lines."+strconv.Itoa(i), finance.JournalRequestLine{
+		j.Lines = append(j.Lines, finance.JournalRequestLine{
 			AccountID: l.RevenueAccountID, Side: finance.JournalSideCredit, AmountTx: amount, CostCenterID: l.CostCenterID, Memo: l.Description,
+			Fields: finance.JournalLineFields{Account: lineField(i, "revenue_account_id"), CostCenter: lineField(i, "cost_center_id")},
 		})
 	}
-	if account, ok := mapped[finance.AccountMappingPPNOut]; ok && totals.ppn.IsPositive() {
-		add(mappingField(finance.AccountMappingPPNOut), finance.JournalRequestLine{AccountID: account, Side: finance.JournalSideCredit, AmountTx: totals.ppn})
+	if totals.ppn.IsPositive() {
+		j.Lines = append(j.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingPPNOut, Side: finance.JournalSideCredit, AmountTx: totals.ppn})
 	}
 	return j, nil
-}
-
-// fieldOf names a field of the journal the way the invoice names it: its date is the invoice
-// date, a revenue line's Account is that invoice line's Revenue Account, and a line posting
-// through a mapping is that mapping.
-func (j salesJournal) fieldOf(field string) string {
-	if field == "journal_date" {
-		return "invoice_date"
-	}
-	rest, ok := strings.CutPrefix(field, "lines.")
-	if !ok {
-		return field
-	}
-	index, part, _ := strings.Cut(rest, ".")
-	i, err := strconv.Atoi(index)
-	if err != nil || i >= len(j.lineFields) {
-		return field
-	}
-	prefix := j.lineFields[i]
-	if strings.HasPrefix(prefix, "account_mappings.") {
-		return prefix
-	}
-	switch part {
-	case "":
-		return prefix
-	case "account_id":
-		part = "revenue_account_id"
-	}
-	return prefix + "." + part
 }
 
 // NewPendingInvoiceCounter is the finance.PendingDocumentCounter of Sales Invoices: it needs

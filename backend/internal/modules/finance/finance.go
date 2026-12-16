@@ -34,10 +34,6 @@ type Service interface {
 	// MapAccount points code at accountID, provided version is still the mapping's current
 	// version (0 while unmapped) and the Account fits what code demands.
 	MapAccount(ctx context.Context, by uuid.UUID, code AccountMappingCode, accountID uuid.UUID, version int) (AccountMapping, error)
-	// LockMappedAccounts is the Account each of codes is mapped to, inside the caller's tx and
-	// held FOR SHARE until tx ends, so none is remapped under a document checked against it.
-	// Codes not mapped yet are absent from the result.
-	LockMappedAccounts(ctx context.Context, tx pgx.Tx, codes ...AccountMappingCode) (map[AccountMappingCode]uuid.UUID, error)
 	// TaxCodes lists the Tax Codes matching filter, ordered by code, one page at a time.
 	TaxCodes(ctx context.Context, filter TaxCodeFilter, page core.Page) (TaxCodePage, error)
 	// CreateTaxCode adds an active Tax Code on behalf of the User by. Its ratio and rates
@@ -108,10 +104,12 @@ type Service interface {
 	VoidManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void ManualJournalVoid) (ManualJournal, error)
 
 	// CheckJournal runs every Posting Engine rule on req, a journal from a sourceType document,
-	// inside the caller's tx, writing nothing. The Fiscal Period, Accounts, Cost Centers and the
-	// AR_TRADE mapping it checks stay locked FOR SHARE until tx ends, so none can be closed,
-	// deactivated or remapped under a journal that passed. It answers a *PostingRejectedError
-	// when req breaks any rule. PostJournal runs it again before writing.
+	// inside the caller's tx, writing nothing. The Fiscal Period, Accounts, Cost Centers, the
+	// AR_TRADE mapping and every Account Mapping a line names stay locked FOR SHARE until tx
+	// ends, so none can be closed, deactivated or remapped under a journal that passed. It
+	// answers a *PostingRejectedError naming each violation once, by the caller's own fields
+	// (JournalRequest.DateField, JournalRequestLine.Fields), when req breaks any rule. PostJournal
+	// runs it again before writing.
 	CheckJournal(ctx context.Context, tx pgx.Tx, sourceType JournalSourceType, req JournalRequest) error
 	// PostJournal is the Posting Engine: it checks req against every rule and writes it as an
 	// ORIGINAL Journal Entry, all inside the caller's tx, so the entry commits or rolls back

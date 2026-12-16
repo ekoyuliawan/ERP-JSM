@@ -671,3 +671,99 @@ func TestAFiscalPeriodCannotCloseWhileASalesInvoiceDatedInItIsSubmitted(t *testi
 		t.Errorf("pending documents = %+v, want %+v", pending.Documents, want)
 	}
 }
+
+func TestThePostingEngineNamesEachViolationByTheCallersOwnField(t *testing.T) {
+	ctx := context.Background()
+	b := newBooks(t)
+	january := b.mustCloseJanuary(t)
+	req := b.salaryJournal("").JournalRequest
+	req.Date, req.DateField = january, "invoice_date"
+	req.Lines[0].AccountID = uuid.New()
+	req.Lines[0].Fields = finance.JournalLineFields{Account: "lines.2.revenue_account_id", CostCenter: "lines.2.cost_center_id"}
+
+	err := pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
+		return b.finance.CheckJournal(ctx, tx, finance.JournalSourceSalesInvoice, req)
+	})
+
+	// The line without caller fields keeps the engine's own names.
+	if got, want := rejection(err), "invoice_date FISCAL_PERIOD_CLOSED, lines.2.revenue_account_id ACCOUNT_NOT_POSTABLE"; got != want {
+		t.Errorf("rejection = %q, want %q", got, want)
+	}
+}
+
+// mapReceivables makes 1201 Piutang Usaha and maps AR_TRADE to it.
+func (b books) mapReceivables(t *testing.T) finance.Account {
+	t.Helper()
+	receivables := b.mustCreateAccount(t, finance.NewAccount{Code: "1201", Name: "Piutang Usaha", Type: finance.AccountTypeAsset, IsPostable: true, ReportLine: reportLine("TRADE_RECEIVABLES")})
+	if _, err := b.finance.MapAccount(context.Background(), b.by, finance.AccountMappingARTrade, receivables.ID, 0); err != nil {
+		t.Fatalf("map AR_TRADE: %v", err)
+	}
+	return receivables
+}
+
+func TestALineNamingAnAccountMappingPostsToTheAccountMappedToIt(t *testing.T) {
+	ctx := context.Background()
+	b := newBooks(t)
+	b.mapReceivables(t)
+	req := b.salaryJournal("INV/2026/03/0001")
+	req.SourceType = finance.JournalSourceSalesInvoice
+	req.Lines[0] = finance.JournalRequestLine{Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideDebit, AmountTx: amount("1500000.5")}
+
+	var id uuid.UUID
+	err := pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
+		var err error
+		id, err = b.finance.PostJournal(ctx, tx, req)
+		return err
+	})
+	if err != nil {
+		t.Fatalf("post: %v", err)
+	}
+	entry, err := b.finance.JournalEntry(ctx, id)
+	if err != nil {
+		t.Fatalf("read the entry: %v", err)
+	}
+	var got []string
+	for _, l := range entry.Lines {
+		got = append(got, l.Account.Code+" "+string(l.Side)+" "+l.AmountTx.String())
+	}
+	if want := []string{"1201 DEBIT 1500000.5", "1101 CREDIT 1500000.5"}; !slices.Equal(got, want) {
+		t.Errorf("lines = %q, want %q", got, want)
+	}
+}
+
+func TestTheEngineReportsAnAccountMappingNoOneHasMadeOnceOnTheCallersField(t *testing.T) {
+	ctx := context.Background()
+	b := newBooks(t)
+	b.mapReceivables(t)
+	ppn := func(amountTx string) finance.JournalRequestLine {
+		return finance.JournalRequestLine{
+			Mapping: finance.AccountMappingPPNOut, Side: finance.JournalSideCredit, AmountTx: amount(amountTx),
+			Fields: finance.JournalLineFields{Account: "account_mappings.PPN_OUT"},
+		}
+	}
+	check := func(source finance.JournalSourceType, req finance.JournalRequest) string {
+		return rejection(pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
+			return b.finance.CheckJournal(ctx, tx, source, req)
+		}))
+	}
+
+	// Two lines of PPN Keluaran, which is not mapped: one violation, and no JOURNAL_UNBALANCED
+	// for a journal whose Account is unknown. The line after them keeps its own index.
+	req := b.salaryJournal("").JournalRequest
+	req.Lines = []finance.JournalRequestLine{
+		{Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideDebit, AmountTx: amount("1110")},
+		ppn("55"), ppn("55"),
+		{AccountID: uuid.New(), Side: finance.JournalSideCredit, AmountTx: amount("900")},
+	}
+	if got, want := check(finance.JournalSourceSalesInvoice, req), "account_mappings.PPN_OUT ACCOUNT_MAPPING_MISSING, lines.3.account_id ACCOUNT_NOT_POSTABLE"; got != want {
+		t.Errorf("rejection = %q, want %q", got, want)
+	}
+
+	// Piutang Usaha named through its mapping is still closed to a Manual Journal (ADR 0013).
+	collection := b.salaryJournal("").JournalRequest
+	collection.Lines[0].AccountID = b.cash.ID
+	collection.Lines[1] = finance.JournalRequestLine{Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideCredit, AmountTx: amount("1500000.5")}
+	if got, want := check(finance.JournalSourceManualJournal, collection), "account_mappings.AR_TRADE CONTROL_ACCOUNT"; got != want {
+		t.Errorf("manual journal through AR_TRADE = %q, want %q", got, want)
+	}
+}
