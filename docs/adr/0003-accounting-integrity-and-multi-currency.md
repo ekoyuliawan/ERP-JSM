@@ -1,5 +1,7 @@
 # ADR 0003: Integritas Double-Entry Atomik, Fiscal Lock, & Skema Multi-Currency
 
+_Status: berlaku. Dokumen tidak memanggil `PostJournal` sendiri: pemanggilnya siklus Source Document (ADR 0015), dan Posting Engine tidak lagi berada di interface publik `finance` (diputuskan di spec "Fondasi sebelum Slice berikutnya")._
+
 ## Konteks
 Transaksi dari modul Sales, Procurement, dan Inventory harus selalu sinkron 100% dengan General Ledger (GL), patuh audit, siap mendukung multi-mata uang tanpa bongkar skema, serta mampu menerima saldo awal (*Go-Live*).
 
