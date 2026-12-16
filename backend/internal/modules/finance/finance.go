@@ -19,6 +19,8 @@ import (
 )
 
 type Service interface {
+	SourceDocumentLifecycle
+
 	// Accounts returns the Chart of Accounts as a tree, ordered by code at each level: the
 	// whole of it, or only what filter keeps.
 	Accounts(ctx context.Context, filter AccountFilter) ([]AccountNode, error)
@@ -83,7 +85,7 @@ type Service interface {
 	// still its current version; otherwise it fails with ErrVersionConflict.
 	UpdateManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, draft ManualJournalDraft, version int) (ManualJournal, error)
 	// DeleteManualJournal deletes a DRAFT and its lines, provided version is still current.
-	DeleteManualJournal(ctx context.Context, id uuid.UUID, version int) error
+	DeleteManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error
 	// SubmitManualJournal moves a DRAFT to SUBMITTED once it passes every Posting Engine
 	// rule, writing nothing to the ledger. A journal breaking any rule stays a DRAFT and
 	// the error is a *PostingRejectedError naming every violation.
@@ -471,7 +473,7 @@ var (
 // FiscalPeriodHasPendingDocumentsError refuses to close a Fiscal Period that still holds
 // documents waiting to be posted on a date in it: once CLOSED, the period would refuse them.
 // Documents lists each kind still pending, Manual Journals first, then in the order New was
-// given the counters.
+// given the Source Documents.
 type FiscalPeriodHasPendingDocumentsError struct {
 	Documents []PendingDocuments
 }
@@ -496,14 +498,6 @@ func joinIndonesian(items []string) string {
 type PendingDocuments struct {
 	DocumentType JournalSourceType
 	Count        int64
-}
-
-// PendingDocumentCounter counts the SUBMITTED documents of the kind its module owns, dated from
-// from to to inclusive, inside the tx that closes a Fiscal Period (ADR 0012). Each module that
-// owns such documents provides one and the composition root hands it to New, so finance never
-// reads the tables of another module.
-type PendingDocumentCounter interface {
-	CountPending(ctx context.Context, tx pgx.Tx, from, to time.Time) (PendingDocuments, error)
 }
 
 // AccountFilter narrows the Chart of Accounts tree. The zero value keeps every Account.

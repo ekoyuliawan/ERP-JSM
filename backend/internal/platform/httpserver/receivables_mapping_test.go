@@ -54,8 +54,12 @@ func postSalesInvoiceEntry(t *testing.T, pool *pgxpool.Pool, w receivablesWorld)
 	if err := pool.QueryRow(ctx, "SELECT id FROM core_users WHERE email = $1", adminEmail).Scan(&by); err != nil {
 		t.Fatalf("find the administrator: %v", err)
 	}
-	ledger := app.New(pool, time.Now).Finance
-	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+	modules, err := app.New(pool, time.Now)
+	if err != nil {
+		t.Fatalf("assemble modules: %v", err)
+	}
+	ledger := modules.Finance
+	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		_, err := ledger.PostJournal(ctx, tx, finance.PostJournalRequest{
 			JournalRequest: finance.JournalRequest{
 				Date: time.Date(2026, time.March, 10, 0, 0, 0, 0, time.UTC), CurrencyCode: "IDR", ExchangeRate: decimal.NewFromInt(1),

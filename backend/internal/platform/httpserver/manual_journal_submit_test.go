@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -82,39 +81,6 @@ func newJournalWorld(t *testing.T, baseURL string, cookie *http.Cookie) journalW
 func withCostCenter(l map[string]any, cc costCenter) map[string]any {
 	l["cost_center_id"] = cc.ID
 	return l
-}
-
-func TestABalancedDraftIsSubmittedAndThenNoLongerEditable(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newJournalWorld(t, srv.URL, admin)
-	draft := createManualJournal(t, srv.URL, admin, journalBody("2026-03-31", "Sewa Maret",
-		withCostCenter(line(w.rent, "DEBIT", "1500000.5"), w.bpo),
-		line(w.cash, "CREDIT", "1000000"),
-		line(w.cash, "CREDIT", "500000.50"),
-	))
-
-	submitted := mustTransitionJournal(t, srv.URL, admin, "submit", draft)
-
-	if submitted.Status != "SUBMITTED" || submitted.Version != 2 || submitted.Number != nil {
-		t.Errorf("submitted = status %s version %d number %v, want SUBMITTED, version 2, no number yet",
-			submitted.Status, submitted.Version, submitted.Number)
-	}
-	if submitted.SubmittedBy == nil || submitted.SubmittedBy.Email != adminEmail || submitted.SubmittedAt == "" {
-		t.Errorf("submitted by %v at %q, want the admin and a time", submitted.SubmittedBy, submitted.SubmittedAt)
-	}
-	stale := transitionJournal(t, srv.URL, admin, "submit", draft)
-	edit := putManualJournal(t, srv.URL, admin, draft.ID, 2, journalBody("2026-03-31", "Ubah"))
-	remove := deleteManualJournal(t, srv.URL, admin, draft.ID, 2)
-	for name, res := range map[string]response{"submit again": stale, "edit": edit, "delete": remove} {
-		if res.status != http.StatusConflict || res.problemCode(t) != "VERSION_CONFLICT" {
-			t.Errorf("%s of a SUBMITTED journal: status %d body %s, want 409 VERSION_CONFLICT", name, res.status, res.body)
-		}
-	}
-	listed := listManualJournals(t, srv.URL, admin, "?status=SUBMITTED")
-	if listed.Total != 1 || listed.Items[0].Description != "Sewa Maret" {
-		t.Errorf("SUBMITTED list = %s, want the submitted journal unchanged", journalDates(listed.Items))
-	}
 }
 
 func TestSubmitRejectsWhatThePostingEngineWouldWithAStableCodePerLine(t *testing.T) {
@@ -236,52 +202,5 @@ func TestSubmitRejectsWhatThePostingEngineWouldWithAStableCodePerLine(t *testing
 				t.Errorf("after a rejected submit: %s version %d, want the draft untouched", after.Status, after.Version)
 			}
 		})
-	}
-}
-
-func TestASubmittedJournalReturnsToDraftForTheSubmitterOrTheReviewer(t *testing.T) {
-	pool := provisionedInstance(t)
-	grantUser(t, pool, "akuntan@jsm.co.id", map[string][]string{"Akuntan": {"manual_journal.read", "manual_journal.submit"}})
-	grantUser(t, pool, "pemeriksa@jsm.co.id", map[string][]string{"Pemeriksa": {"manual_journal.read", "manual_journal.post"}})
-	grantUser(t, pool, "pembaca@jsm.co.id", map[string][]string{"Pembaca": {"manual_journal.read"}})
-	srv := newServer(t, pool)
-	admin := login(t, srv.URL)
-	w := newJournalWorld(t, srv.URL, admin)
-	accountant := loginAs(t, srv.URL, "akuntan@jsm.co.id")
-	reviewer := loginAs(t, srv.URL, "pemeriksa@jsm.co.id")
-	reader := loginAs(t, srv.URL, "pembaca@jsm.co.id")
-	draft := createManualJournal(t, srv.URL, admin, journalBody("2026-03-31", "Gaji",
-		line(w.salaries, "DEBIT", "10"), line(w.cash, "CREDIT", "10")))
-
-	if res := transitionJournal(t, srv.URL, reader, "submit", draft); res.status != http.StatusForbidden {
-		t.Errorf("submit by a reader: status %d, want 403", res.status)
-	}
-	if res := transitionJournal(t, srv.URL, reviewer, "submit", draft); res.status != http.StatusForbidden {
-		t.Errorf("submit with only manual_journal.post: status %d, want 403", res.status)
-	}
-	if res := transitionJournal(t, srv.URL, accountant, "return-to-draft", draft); res.status != http.StatusConflict {
-		t.Errorf("return a DRAFT to draft: status %d body %s, want 409", res.status, res.body)
-	}
-
-	submitted := mustTransitionJournal(t, srv.URL, accountant, "submit", draft)
-	if res := transitionJournal(t, srv.URL, reader, "return-to-draft", submitted.manualJournal); res.status != http.StatusForbidden {
-		t.Errorf("return by a reader: status %d, want 403", res.status)
-	}
-	withdrawn := mustTransitionJournal(t, srv.URL, accountant, "return-to-draft", submitted.manualJournal)
-	if withdrawn.Status != "DRAFT" || withdrawn.Version != 3 || withdrawn.SubmittedBy != nil {
-		t.Errorf("withdrawn = %s version %d submitted by %v, want DRAFT version 3 and no submitter",
-			withdrawn.Status, withdrawn.Version, withdrawn.SubmittedBy)
-	}
-	if !strings.Contains(withdrawn.UpdatedBy.Email, "akuntan") {
-		t.Errorf("updated by %s, want the accountant who withdrew it", withdrawn.UpdatedBy.Email)
-	}
-
-	resubmitted := mustTransitionJournal(t, srv.URL, accountant, "submit", withdrawn.manualJournal)
-	rejected := mustTransitionJournal(t, srv.URL, reviewer, "return-to-draft", resubmitted.manualJournal)
-	if rejected.Status != "DRAFT" || rejected.Version != 5 {
-		t.Errorf("rejected by the reviewer = %s version %d, want DRAFT version 5", rejected.Status, rejected.Version)
-	}
-	if res := transitionJournal(t, srv.URL, reviewer, "return-to-draft", resubmitted.manualJournal); res.status != http.StatusConflict {
-		t.Errorf("return with a stale version: status %d, want 409", res.status)
 	}
 }

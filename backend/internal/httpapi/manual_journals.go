@@ -106,7 +106,11 @@ func (s *Server) UpdateManualJournal(ctx context.Context, request gen.UpdateManu
 }
 
 func (s *Server) DeleteManualJournal(ctx context.Context, request gen.DeleteManualJournalRequestObject) (gen.DeleteManualJournalResponseObject, error) {
-	if err := s.finance.DeleteManualJournal(ctx, request.ManualJournalId, request.Params.Version); err != nil {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.finance.DeleteManualJournal(ctx, user.ID, request.ManualJournalId, request.Params.Version); err != nil {
 		return nil, err
 	}
 	return gen.DeleteManualJournal204Response{}, nil

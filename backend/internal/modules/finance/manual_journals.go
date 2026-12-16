@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -104,27 +105,24 @@ func (s *service) UpdateManualJournal(ctx context.Context, by uuid.UUID, id uuid
 	if err != nil {
 		return ManualJournal{}, err
 	}
-	err = s.changeJournal(ctx, id, version, ManualJournalStatusDraft, func(locked lockedJournal) error {
-		q := locked.q
+	err = s.UpdateDraft(ctx, by, s.journalRef(id, version), func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
+		q := s.q.WithTx(tx)
 		rows, err := q.UpdateManualJournal(ctx, store.UpdateManualJournalParams{
 			ID:                id,
-			Version:           locked.version,
+			Version:           w.Version,
 			JournalDate:       draft.JournalDate,
 			Description:       draft.Description,
 			ExternalReference: optionalText(draft.ExternalReference),
-			Now:               s.now(),
-			By:                by,
+			Now:               w.At,
+			By:                w.By,
 		})
-		if err != nil {
-			return fmt.Errorf("update manual journal: %w", err)
-		}
-		if rows == 0 {
-			return ErrVersionConflict
+		if err != nil || rows != 1 {
+			return rows, err
 		}
 		if err := q.DeleteManualJournalLines(ctx, id); err != nil {
-			return fmt.Errorf("delete manual journal lines: %w", err)
+			return 0, fmt.Errorf("delete manual journal lines: %w", err)
 		}
-		return insertLines(ctx, q, id, draft.Lines)
+		return rows, insertLines(ctx, q, id, draft.Lines)
 	})
 	if err != nil {
 		return ManualJournal{}, fmt.Errorf("save manual journal: %w", err)
@@ -132,211 +130,122 @@ func (s *service) UpdateManualJournal(ctx context.Context, by uuid.UUID, id uuid
 	return s.ManualJournal(ctx, id)
 }
 
-func (s *service) DeleteManualJournal(ctx context.Context, id uuid.UUID, version int) error {
-	if err := requireVersion(version); err != nil {
-		return err
-	}
-	err := s.changeJournal(ctx, id, version, ManualJournalStatusDraft, func(locked lockedJournal) error {
-		rows, err := locked.q.DeleteManualJournal(ctx, store.DeleteManualJournalParams{ID: id, Version: locked.version})
-		if err != nil {
-			return fmt.Errorf("delete manual journal: %w", err)
-		}
-		if rows == 0 {
-			return ErrVersionConflict
-		}
-		return nil
-	})
-	if err != nil {
+func (s *service) DeleteManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
+	if err := s.DeleteDraft(ctx, by, s.journalRef(id, version)); err != nil {
 		return fmt.Errorf("delete manual journal: %w", err)
 	}
 	return nil
 }
 
-// lockedJournal is a journal locked FOR UPDATE in tx, at its current version.
-type lockedJournal struct {
-	tx      pgx.Tx
-	q       *store.Queries
-	version int32
+func (s *service) journalRef(id uuid.UUID, version int) DocumentRef {
+	return DocumentRef{Type: JournalSourceManualJournal, ID: id, Version: version}
 }
 
-// changeJournal runs change on a locked journal, provided it still has version and status.
-// A journal with another version or status was changed since it was read (moving on from a
-// status bumps its version too), which is ErrVersionConflict.
-func (s *service) changeJournal(ctx context.Context, id uuid.UUID, version int, status ManualJournalStatus, change func(locked lockedJournal) error) error {
-	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		q := s.q.WithTx(tx)
-		current, err := q.LockManualJournal(ctx, id)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrManualJournalNotFound
-		}
-		if err != nil {
-			return fmt.Errorf("lock manual journal: %w", err)
-		}
-		if !core.IsCurrentVersion(version, current.Version) || ManualJournalStatus(current.Status) != status {
-			return ErrVersionConflict
-		}
-		return change(lockedJournal{tx: tx, q: q, version: current.Version})
-	})
+// afterAction reads the journal once action committed.
+func (s *service) afterAction(ctx context.Context, id uuid.UUID, err error) (ManualJournal, error) {
+	if err != nil {
+		return ManualJournal{}, err
+	}
+	return s.ManualJournal(ctx, id)
 }
 
 func (s *service) SubmitManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (ManualJournal, error) {
-	if err := requireVersion(version); err != nil {
-		return ManualJournal{}, err
-	}
-	err := s.changeJournal(ctx, id, version, ManualJournalStatusDraft, func(locked lockedJournal) error {
-		request, err := postingRequestOf(ctx, locked.q, id)
-		if err != nil {
-			return err
-		}
-		if err := s.CheckJournal(ctx, locked.tx, JournalSourceManualJournal, request.JournalRequest); err != nil {
-			return err
-		}
-		now := s.now()
-		return changeStatus(ctx, locked.q, store.ChangeManualJournalStatusParams{
-			ID: id, Version: locked.version, FromStatus: string(ManualJournalStatusDraft), ToStatus: string(ManualJournalStatusSubmitted),
-			SubmittedAt: &now, SubmittedByUserID: &by, Now: now, By: by,
-		})
-	})
-	if err != nil {
-		return ManualJournal{}, err
-	}
-	return s.ManualJournal(ctx, id)
+	return s.afterAction(ctx, id, s.SubmitDocument(ctx, by, s.journalRef(id, version)))
 }
 
 func (s *service) PostManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (ManualJournal, error) {
-	if err := requireVersion(version); err != nil {
-		return ManualJournal{}, err
-	}
-	err := s.changeJournal(ctx, id, version, ManualJournalStatusSubmitted, func(locked lockedJournal) error {
-		request, err := postingRequestOf(ctx, locked.q, id)
-		if err != nil {
-			return err
-		}
-		// The number is taken in this transaction: if posting fails, it is given back.
-		request.SourceNumber, err = s.core.NextDocumentNumber(ctx, locked.tx, core.DocumentTypeManualJournal, request.Date)
-		if err != nil {
-			return fmt.Errorf("number manual journal: %w", err)
-		}
-		request.By = by
-		entryID, err := s.PostJournal(ctx, locked.tx, request)
-		if err != nil {
-			return err
-		}
-		rows, err := locked.q.PostManualJournal(ctx, store.PostManualJournalParams{
-			ID: id, Version: locked.version, Number: request.SourceNumber, JournalEntryID: entryID, Now: s.now(), By: by,
-		})
-		if err != nil {
-			return fmt.Errorf("mark manual journal posted: %w", err)
-		}
-		if rows == 0 {
-			return ErrVersionConflict
-		}
-		return nil
-	})
-	if err != nil {
-		return ManualJournal{}, err
-	}
-	return s.ManualJournal(ctx, id)
+	return s.afterAction(ctx, id, s.PostDocument(ctx, by, s.journalRef(id, version)))
 }
 
 func (s *service) VoidManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void ManualJournalVoid) (ManualJournal, error) {
-	if err := requireVersion(version); err != nil {
-		return ManualJournal{}, err
-	}
-	err := s.changeJournal(ctx, id, version, ManualJournalStatusPosted, func(locked lockedJournal) error {
-		header, err := locked.q.GetManualJournal(ctx, id)
-		if err != nil {
-			return fmt.Errorf("read manual journal: %w", err)
-		}
-		if header.JournalEntryID == nil {
-			return fmt.Errorf("posted manual journal %s has no journal entry", id)
-		}
-		reversalID, err := s.ReverseJournal(ctx, locked.tx, ReverseJournalRequest{
-			JournalEntryID: *header.JournalEntryID, Date: void.Date, Reason: void.Reason, By: by,
-		})
-		if err != nil {
-			return err
-		}
-		rows, err := locked.q.VoidManualJournal(ctx, store.VoidManualJournalParams{
-			Now: s.now(), By: by, VoidDate: void.Date, VoidReason: strings.TrimSpace(void.Reason),
-			ReversalJournalEntryID: reversalID, ID: id, Version: locked.version,
-		})
-		if err != nil {
-			return fmt.Errorf("mark manual journal voided: %w", err)
-		}
-		if rows == 0 {
-			return ErrVersionConflict
-		}
-		return nil
-	})
-	if err != nil {
-		return ManualJournal{}, err
-	}
-	return s.ManualJournal(ctx, id)
+	return s.afterAction(ctx, id, s.VoidDocument(ctx, by, s.journalRef(id, version), DocumentVoid(void)))
 }
 
 func (s *service) ReturnManualJournalToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (ManualJournal, error) {
-	if err := requireVersion(version); err != nil {
-		return ManualJournal{}, err
-	}
-	err := s.changeJournal(ctx, id, version, ManualJournalStatusSubmitted, func(locked lockedJournal) error {
-		return changeStatus(ctx, locked.q, store.ChangeManualJournalStatusParams{
-			ID: id, Version: locked.version, FromStatus: string(ManualJournalStatusSubmitted), ToStatus: string(ManualJournalStatusDraft),
-			Now: s.now(), By: by,
-		})
-	})
-	if err != nil {
-		return ManualJournal{}, err
-	}
-	return s.ManualJournal(ctx, id)
+	return s.afterAction(ctx, id, s.ReturnDocumentToDraft(ctx, by, s.journalRef(id, version)))
 }
 
-func changeStatus(ctx context.Context, q *store.Queries, change store.ChangeManualJournalStatusParams) error {
-	rows, err := q.ChangeManualJournalStatus(ctx, change)
-	if err != nil {
-		return fmt.Errorf("move manual journal to %s: %w", change.ToStatus, err)
+// manualJournalDocument is the Manual Journal as a Source Document of the lifecycle. Its own
+// check finds nothing the Posting Engine does not: a Manual Journal names only Accounts and Cost
+// Centers, which the engine checks.
+func manualJournalDocument(q *store.Queries) SourceDocument {
+	statusWrite := func(from, to DocumentStatus) func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
+		return func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
+			change := store.ChangeManualJournalStatusParams{
+				ID: w.ID, Version: w.Version, FromStatus: string(from), ToStatus: string(to), Now: w.At, By: w.By,
+			}
+			if to == DocumentSubmitted {
+				change.SubmittedAt, change.SubmittedByUserID = &w.At, &w.By
+			}
+			return q.WithTx(tx).ChangeManualJournalStatus(ctx, change)
+		}
 	}
-	if rows == 0 {
-		return ErrVersionConflict
+	return SourceDocument{
+		Type:        JournalSourceManualJournal,
+		Sequence:    core.DocumentTypeManualJournal,
+		ErrNotFound: ErrManualJournalNotFound,
+		Lock: func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (LockedDocument, error) {
+			row, err := q.WithTx(tx).LockManualJournal(ctx, id)
+			return LockedDocument{Status: DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID}, err
+		},
+		Check: func(ctx context.Context, tx pgx.Tx, id uuid.UUID, _ CheckStage) (DocumentCheck, error) {
+			request, description, err := journalRequestOf(ctx, q.WithTx(tx), id)
+			if err != nil {
+				return DocumentCheck{}, err
+			}
+			return DocumentCheck{Journal: request, Describe: func(string) string { return description }}, nil
+		},
+		MarkSubmitted: statusWrite(DocumentDraft, DocumentSubmitted),
+		MarkDraft:     statusWrite(DocumentSubmitted, DocumentDraft),
+		MarkPosted: func(ctx context.Context, tx pgx.Tx, w PostedWrite) (int64, error) {
+			return q.WithTx(tx).PostManualJournal(ctx, store.PostManualJournalParams{
+				ID: w.ID, Version: w.Version, Number: w.Number, JournalEntryID: w.JournalEntryID, Now: w.At, By: w.By,
+			})
+		},
+		MarkVoided: func(ctx context.Context, tx pgx.Tx, w VoidedWrite) (int64, error) {
+			return q.WithTx(tx).VoidManualJournal(ctx, store.VoidManualJournalParams{
+				Now: w.At, By: w.By, VoidDate: w.VoidDate, VoidReason: w.Reason,
+				ReversalJournalEntryID: w.ReversalID, ID: w.ID, Version: w.Version,
+			})
+		},
+		Delete: func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
+			return q.WithTx(tx).DeleteManualJournal(ctx, store.DeleteManualJournalParams{ID: w.ID, Version: w.Version})
+		},
+		CountSubmitted: func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error) {
+			return q.WithTx(tx).CountPendingManualJournals(ctx, store.CountPendingManualJournalsParams{FromDate: from, ToDate: to})
+		},
 	}
-	return nil
 }
 
-// postingRequestOf is the stored journal as the Posting Engine posts it, still without the
-// official number and the User posting it.
-func postingRequestOf(ctx context.Context, q *store.Queries, id uuid.UUID) (PostJournalRequest, error) {
+// journalRequestOf is the stored journal as the Posting Engine checks it, with its description.
+func journalRequestOf(ctx context.Context, q *store.Queries, id uuid.UUID) (JournalRequest, string, error) {
 	header, err := q.GetManualJournal(ctx, id)
 	if err != nil {
-		return PostJournalRequest{}, fmt.Errorf("read manual journal: %w", err)
+		return JournalRequest{}, "", fmt.Errorf("read manual journal: %w", err)
 	}
 	rate, err := decimal.NewFromString(header.ExchangeRate)
 	if err != nil {
-		return PostJournalRequest{}, fmt.Errorf("read exchange rate: %w", err)
+		return JournalRequest{}, "", fmt.Errorf("read exchange rate: %w", err)
 	}
 	rows, err := q.ListManualJournalLines(ctx, id)
 	if err != nil {
-		return PostJournalRequest{}, fmt.Errorf("read manual journal lines: %w", err)
+		return JournalRequest{}, "", fmt.Errorf("read manual journal lines: %w", err)
 	}
-	request := PostJournalRequest{
-		JournalRequest: JournalRequest{
-			Date: header.JournalDate, CurrencyCode: header.CurrencyCode, ExchangeRate: rate,
-			Lines: make([]JournalRequestLine, 0, len(rows)),
-		},
-		SourceType:  JournalSourceManualJournal,
-		SourceID:    id,
-		Description: header.Description,
+	request := JournalRequest{
+		Date: header.JournalDate, CurrencyCode: header.CurrencyCode, ExchangeRate: rate,
+		Lines: make([]JournalRequestLine, 0, len(rows)),
 	}
 	for _, row := range rows {
 		amount, err := decimal.NewFromString(row.Amount)
 		if err != nil {
-			return PostJournalRequest{}, fmt.Errorf("read line amount: %w", err)
+			return JournalRequest{}, "", fmt.Errorf("read line amount: %w", err)
 		}
 		request.Lines = append(request.Lines, JournalRequestLine{
 			AccountID: row.AccountID, Side: JournalSide(row.Side), AmountTx: amount,
 			CostCenterID: row.CostCenterID, Memo: textOf(row.Memo),
 		})
 	}
-	return request, nil
+	return request, header.Description, nil
 }
 
 // userRefOf is the User id names among users, or nil when id is.

@@ -42,10 +42,13 @@ func newBooks(t *testing.T) books {
 	t.Helper()
 	ctx := context.Background()
 	pool := testdb.New(t)
-	modules := app.New(pool, time.Now)
+	modules, err := app.New(pool, time.Now)
+	if err != nil {
+		t.Fatalf("assemble modules: %v", err)
+	}
 	coreService := modules.Core
 	const email, password = "admin@jsm.co.id", "correct horse battery staple"
-	err := coreService.Provision(ctx, core.ProvisionInput{
+	err = coreService.Provision(ctx, core.ProvisionInput{
 		LegalName: "PT Jaya Sentosa Makmur", NPWP: "0123456789012345", BaseCurrencyCode: "IDR",
 		AdminEmail: email, AdminPassword: password,
 	})

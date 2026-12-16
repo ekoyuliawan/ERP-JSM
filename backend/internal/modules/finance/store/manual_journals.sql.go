@@ -434,21 +434,22 @@ func (q *Queries) ListPostableAccountRefs(ctx context.Context) ([]ListPostableAc
 }
 
 const lockManualJournal = `-- name: LockManualJournal :one
-SELECT status, version
+SELECT status, version, journal_entry_id
 FROM fin_manual_journals
 WHERE id = $1
 FOR UPDATE
 `
 
 type LockManualJournalRow struct {
-	Status  string
-	Version int32
+	Status         string
+	Version        int32
+	JournalEntryID *uuid.UUID
 }
 
 func (q *Queries) LockManualJournal(ctx context.Context, id uuid.UUID) (LockManualJournalRow, error) {
 	row := q.db.QueryRow(ctx, lockManualJournal, id)
 	var i LockManualJournalRow
-	err := row.Scan(&i.Status, &i.Version)
+	err := row.Scan(&i.Status, &i.Version, &i.JournalEntryID)
 	return i, err
 }
 
