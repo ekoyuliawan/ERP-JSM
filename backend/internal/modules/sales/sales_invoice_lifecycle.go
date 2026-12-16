@@ -67,8 +67,8 @@ func (s *service) DeleteSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.
 // gives it finance to lock the Tax Codes an invoice names.
 func SalesInvoiceDocument(pool *pgxpool.Pool, coreService core.Service) finance.DocumentAdapter {
 	return func(ledger finance.Service) finance.SourceDocument {
-		s := &service{pool: pool, q: store.New(pool), core: coreService, finance: ledger}
-		q := s.q
+		q := store.New(pool)
+		checker := invoiceChecker{q: q, core: coreService, finance: ledger}
 		return finance.SourceDocument{
 			Type:        finance.JournalSourceSalesInvoice,
 			Sequence:    core.DocumentTypeSalesInvoice,
@@ -77,7 +77,7 @@ func SalesInvoiceDocument(pool *pgxpool.Pool, coreService core.Service) finance.
 				row, err := q.WithTx(tx).LockSalesInvoice(ctx, id)
 				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID}, err
 			},
-			Check: s.checkInvoice,
+			Check: checker.check,
 			MarkSubmitted: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
 				return q.WithTx(tx).SubmitSalesInvoice(ctx, store.SubmitSalesInvoiceParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
 			},
@@ -105,14 +105,20 @@ func SalesInvoiceDocument(pool *pgxpool.Pool, coreService core.Service) finance.
 	}
 }
 
-// checkInvoice is what only the invoice id can see keeping it from being submitted or posted,
-// and the journal it posts, inside tx: its Customer, Items and Tax Codes still active, as are the
-// Cost Centers of lines of no amount, and a line and a Total above zero. It locks all it checks
-// until tx ends. On submit it also
-// copies each line's Revenue Account from its Item again and freezes the Customer on the invoice;
-// a rejected submit rolls both back with tx.
-func (s *service) checkInvoice(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage finance.CheckStage) (finance.DocumentCheck, error) {
-	q := s.q.WithTx(tx)
+// invoiceChecker runs the Sales Invoice's own check for the lifecycle, with only what it needs.
+type invoiceChecker struct {
+	q       *store.Queries
+	core    core.Service
+	finance finance.Service
+}
+
+// check builds the journal of the invoice id and names, inside tx, every violation the Posting
+// Engine cannot see: an inactive Customer, Item or Tax Code, an inactive Cost Center on a line of
+// no amount, and no line or no Total above zero. Everything checked stays locked until tx ends.
+// On submit it first copies each line's Revenue Account from its Item again and freezes the
+// Customer on the invoice; a rejected submit rolls both back with tx.
+func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage finance.CheckStage) (finance.DocumentCheck, error) {
+	q := c.q.WithTx(tx)
 	header, err := q.GetSalesInvoice(ctx, id)
 	if err != nil {
 		return finance.DocumentCheck{}, fmt.Errorf("read sales invoice: %w", err)
@@ -127,7 +133,7 @@ func (s *service) checkInvoice(ctx context.Context, tx pgx.Tx, id uuid.UUID, sta
 	}
 	// The Items are locked first, so on submit none can change its sales settings between the
 	// copy of its Revenue Account and the submit.
-	inactive, err := s.inactiveLineReferences(ctx, tx, lines)
+	inactive, err := c.inactiveLineReferences(ctx, tx, lines)
 	if err != nil {
 		return finance.DocumentCheck{}, err
 	}
@@ -152,14 +158,14 @@ func (s *service) checkInvoice(ctx context.Context, tx pgx.Tx, id uuid.UUID, sta
 	totals := totalsOf(lines, storedParts)
 	// The journal of an invoice without lines or total cannot balance; that is said once here
 	// rather than again as JOURNAL_UNBALANCED.
-	incomplete := true
+	incomplete := false
 	switch {
 	case len(lines) == 0:
 		violations = append(violations, finance.PostingViolation{Field: "lines", Message: "faktur membutuhkan minimal satu baris"})
+		incomplete = true
 	case !totals.subtotal.Add(totals.ppn).IsPositive():
 		violations = append(violations, finance.PostingViolation{Field: "total", Message: "Total faktur harus lebih dari 0"})
-	default:
-		incomplete = false
+		incomplete = true
 	}
 	journal, err := invoiceJournal(header, lines)
 	if err != nil {
@@ -180,26 +186,26 @@ func (s *service) checkInvoice(ctx context.Context, tx pgx.Tx, id uuid.UUID, sta
 // Center of a line of no amount, locking them FOR SHARE so none is deactivated under the submit.
 // A line with an amount posts to its Cost Center, which the Posting Engine checks; a line of none
 // posts nothing, yet may no more name an inactive Cost Center than any other (#80).
-func (s *service) inactiveLineReferences(ctx context.Context, tx pgx.Tx, lines []store.ListSalesInvoiceLinesRow) ([]finance.PostingViolation, error) {
+func (c invoiceChecker) inactiveLineReferences(ctx context.Context, tx pgx.Tx, lines []store.ListSalesInvoiceLinesRow) ([]finance.PostingViolation, error) {
 	var itemIDs, taxCodeIDs, costCenterIDs []uuid.UUID
 	for _, l := range lines {
 		itemIDs = append(itemIDs, l.ItemID)
 		if l.TaxCodeID != nil {
 			taxCodeIDs = append(taxCodeIDs, *l.TaxCodeID)
 		}
-		if l.CostCenterID != nil && !postsAmount(l) {
-			costCenterIDs = append(costCenterIDs, *l.CostCenterID)
+		if unposted := unpostedCostCenter(l); unposted != nil {
+			costCenterIDs = append(costCenterIDs, *unposted)
 		}
 	}
-	items, err := s.core.LockItemRefs(ctx, tx, itemIDs)
+	items, err := c.core.LockItemRefs(ctx, tx, itemIDs)
 	if err != nil {
 		return nil, fmt.Errorf("lock items: %w", err)
 	}
-	taxCodes, err := s.finance.LockTaxCodeRefs(ctx, tx, taxCodeIDs)
+	taxCodes, err := c.finance.LockTaxCodeRefs(ctx, tx, taxCodeIDs)
 	if err != nil {
 		return nil, fmt.Errorf("lock tax codes: %w", err)
 	}
-	costCenters, err := s.core.LockCostCenterRefs(ctx, tx, costCenterIDs)
+	costCenters, err := c.core.LockCostCenterRefs(ctx, tx, costCenterIDs)
 	if err != nil {
 		return nil, fmt.Errorf("lock cost centers: %w", err)
 	}
@@ -213,12 +219,11 @@ func (s *service) inactiveLineReferences(ctx context.Context, tx pgx.Tx, lines [
 				violations = append(violations, finance.PostingViolation{Field: lineField(i, "tax_code_id"), Message: fmt.Sprintf("Kode Pajak %s nonaktif", taxCode.Code)})
 			}
 		}
-		if l.CostCenterID != nil && !postsAmount(l) {
-			// The Posting Engine's rule and code, as a line with an amount would be rejected.
-			if costCenter := costCenters[*l.CostCenterID]; !costCenter.IsActive {
-				violations = append(violations, finance.PostingViolation{
-					Code: finance.PostingDimensionRequired, Field: lineField(i, "cost_center_id"), Message: fmt.Sprintf("Pusat Biaya %s nonaktif", costCenter.Code),
-				})
+		if unposted := unpostedCostCenter(l); unposted != nil {
+			// Uncoded like the invoice's other violations, so the problem's code stays the Posting
+			// Engine's (#80).
+			if costCenter := costCenters[*unposted]; !costCenter.IsActive {
+				violations = append(violations, finance.PostingViolation{Field: lineField(i, "cost_center_id"), Message: fmt.Sprintf("Pusat Biaya %s nonaktif", costCenter.Code)})
 			}
 		}
 	}
@@ -228,6 +233,15 @@ func (s *service) inactiveLineReferences(ctx context.Context, tx pgx.Tx, lines [
 // postsAmount says whether the line has an amount, and so a line in the invoice's journal.
 func postsAmount(l store.ListSalesInvoiceLinesRow) bool {
 	return decimal.RequireFromString(l.Amount).IsPositive()
+}
+
+// unpostedCostCenter is the Cost Center of a line of no amount, which no journal line carries to
+// the Posting Engine; nil for any other line.
+func unpostedCostCenter(l store.ListSalesInvoiceLinesRow) *uuid.UUID {
+	if postsAmount(l) {
+		return nil
+	}
+	return l.CostCenterID
 }
 
 // lineField names field of the invoice line at index i, e.g. "lines.2.revenue_account_id".

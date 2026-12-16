@@ -190,6 +190,7 @@ func (s *service) UpdateSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.
 		params.Subtotal, params.TotalDpp, params.TotalPpn, params.Total = totalsOf(lines, pricedParts).columns()
 		rows, err := q.UpdateSalesInvoice(ctx, params)
 		if err != nil || rows != 1 {
+			// The lifecycle reads any row count but one as a version conflict.
 			return rows, err
 		}
 		if err := q.DeleteSalesInvoiceLines(ctx, id); err != nil {

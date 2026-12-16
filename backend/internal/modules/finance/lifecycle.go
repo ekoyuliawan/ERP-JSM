@@ -136,7 +136,8 @@ type SourceDocument struct {
 	ErrNotFound error
 	// Lock locks the document id FOR UPDATE; pgx.ErrNoRows when there is none.
 	Lock func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (LockedDocument, error)
-	// Check runs the document's own checks for stage and builds its journal.
+	// Check runs the document's own checks for stage and builds its journal. A submit check may
+	// write, e.g. freezing what the document names; a rejection rolls that back with tx.
 	Check          func(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage CheckStage) (DocumentCheck, error)
 	MarkSubmitted  func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error)
 	MarkDraft      func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error)

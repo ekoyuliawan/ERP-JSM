@@ -85,7 +85,8 @@ func TestALineOfNoAmountNamingAnInactiveCostCenterIsRejectedOnSubmitAndPost(t *t
 	if err != nil {
 		t.Fatalf("create sales invoice: %v", err)
 	}
-	want := finance.PostingViolation{Code: finance.PostingDimensionRequired, Field: "lines.1.cost_center_id", Message: "Pusat Biaya BPO nonaktif"}
+	// The invoice's own violation, so uncoded: the problem's code stays the Posting Engine's (#80).
+	want := finance.PostingViolation{Field: "lines.1.cost_center_id", Message: "Pusat Biaya BPO nonaktif"}
 	rejectedFor := func(action string, err error) {
 		t.Helper()
 		rejected, ok := errors.AsType[*finance.PostingRejectedError](err)
