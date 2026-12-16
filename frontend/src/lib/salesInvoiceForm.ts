@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import type { SalesInvoice, SalesInvoiceInput } from './api/client';
 import { messages } from './messages';
-import { decimalPlaces, formatAmount, isPositive, parseAmount } from './money';
+import { decimalPlaces, formatAmount, formatQuantity, isPositive, parseAmount } from './money';
 
 const text = messages.salesInvoices;
 
@@ -150,11 +150,6 @@ export function newSalesInvoiceValues(today: string): SalesInvoiceValues {
     notes: '',
     lines: [emptyLine()],
   };
-}
-
-/** A quantity in id-ID form with only the decimals it has: "2,5", "1". */
-export function formatQuantity(quantity: string): string {
-  return formatAmount(quantity, 0);
 }
 
 export function salesInvoiceValues(invoice: SalesInvoice): SalesInvoiceValues {

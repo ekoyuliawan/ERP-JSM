@@ -20,6 +20,50 @@ function fromUnits(units: bigint): string {
   return `${sign}${(abs / one).toString()}${fraction === '' ? '' : `.${fraction}`}`;
 }
 
+/**
+ * A non-negative decimal as an integer count of 10^-scale, for arithmetic that must keep every
+ * digit until it rounds, as the server's shopspring/decimal does: "12.5" is 125 at scale 1.
+ */
+export interface Scaled {
+  units: bigint;
+  scale: number;
+}
+
+/** A canonical non-negative decimal string ("1500000.5") as Scaled. */
+export function scaledOf(decimal: string): Scaled {
+  const [whole = '0', fraction = ''] = decimal.split('.');
+  return { units: BigInt(`${whole}${fraction}`), scale: fraction.length };
+}
+
+/** a × b, exactly. */
+export function multiplyScaled(a: Scaled, b: Scaled): Scaled {
+  return { units: a.units * b.units, scale: a.scale + b.scale };
+}
+
+/** n / d rounded half-up, for n ≥ 0 and d > 0. */
+export function divideHalfUp(n: bigint, d: bigint): bigint {
+  return (2n * n + d) / (2n * d);
+}
+
+/** value rounded half-up to places decimals, as a count of 10^-places. */
+export function roundScaled(value: Scaled, places: number): bigint {
+  const shift = value.scale - places;
+  return shift <= 0
+    ? value.units * 10n ** BigInt(-shift)
+    : divideHalfUp(value.units, 10n ** BigInt(shift));
+}
+
+/** A count of 10^-places as a canonical decimal string, without trailing zeros. */
+export function decimalOfUnits(units: bigint, places: number): string {
+  if (places === 0) {
+    return units.toString();
+  }
+  const digits = units.toString().padStart(places + 1, '0');
+  const whole = digits.slice(0, -places);
+  const fraction = digits.slice(-places).replace(/0+$/, '');
+  return fraction === '' ? whole : `${whole}.${fraction}`;
+}
+
 export function sumAmounts(amounts: readonly string[]): string {
   return fromUnits(amounts.reduce((total, amount) => total + toUnits(amount), 0n));
 }
@@ -48,6 +92,11 @@ export function formatAmount(amount: string, minorUnit: number): string {
   const fraction = digits.slice(0, Math.max(minorUnit, decimalPlaces(fromUnits(abs))));
   const sign = units < 0n ? '-' : '';
   return `${sign}${groups.format(abs / one)}${fraction === '' ? '' : `,${fraction}`}`;
+}
+
+/** A quantity in id-ID form with only the decimals it has: "2,5", "1". */
+export function formatQuantity(quantity: string): string {
+  return formatAmount(quantity, 0);
 }
 
 // Whole part grouped by "." in threes, or not grouped at all; decimals after ",".

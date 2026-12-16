@@ -1,0 +1,148 @@
+package finance_test
+
+import (
+	"encoding/json"
+	"os"
+	"slices"
+	"testing"
+
+	"github.com/shopspring/decimal"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
+)
+
+// taxVectors is api/tax-vectors.json, the worked examples the frontend tax preview is tested
+// against too.
+type taxVectors struct {
+	MinorUnit int `json:"minor_unit"`
+	Rules     map[string]struct {
+		DPPNumerator   int32           `json:"dpp_numerator"`
+		DPPDenominator int32           `json:"dpp_denominator"`
+		PPNRate        decimal.Decimal `json:"ppn_rate"`
+	} `json:"rules"`
+	Lines []struct {
+		Name string `json:"name"`
+		vectorLine
+		Amount decimal.Decimal `json:"amount"`
+		DPP    decimal.Decimal `json:"dpp"`
+		PPN    decimal.Decimal `json:"ppn"`
+	} `json:"lines"`
+	Documents []struct {
+		Name     string          `json:"name"`
+		Lines    []vectorLine    `json:"lines"`
+		Subtotal decimal.Decimal `json:"subtotal"`
+		TotalDPP decimal.Decimal `json:"total_dpp"`
+		TotalPPN decimal.Decimal `json:"total_ppn"`
+		Total    decimal.Decimal `json:"total"`
+	} `json:"documents"`
+}
+
+type vectorLine struct {
+	Quantity  decimal.Decimal `json:"quantity"`
+	UnitPrice decimal.Decimal `json:"unit_price"`
+	// Rule names an entry of rules, or is nil for a line with no Tax Code.
+	Rule *string `json:"rule"`
+}
+
+func readTaxVectors(t *testing.T) taxVectors {
+	t.Helper()
+	raw, err := os.ReadFile("../../../../api/tax-vectors.json")
+	if err != nil {
+		t.Fatalf("read tax vectors: %v", err)
+	}
+	var v taxVectors
+	if err := json.Unmarshal(raw, &v); err != nil {
+		t.Fatalf("decode tax vectors: %v", err)
+	}
+	return v
+}
+
+func (v taxVectors) pricing(t *testing.T, l vectorLine) finance.PricingLine {
+	t.Helper()
+	line := finance.PricingLine{Quantity: l.Quantity, UnitPrice: l.UnitPrice}
+	if l.Rule != nil {
+		rule, ok := v.Rules[*l.Rule]
+		if !ok {
+			t.Fatalf("tax vectors name rule %q, which they do not define", *l.Rule)
+		}
+		line.Tax = &finance.TaxRule{DPPNumerator: rule.DPPNumerator, DPPDenominator: rule.DPPDenominator, PPNRate: rule.PPNRate}
+	}
+	return line
+}
+
+func (v taxVectors) currency() finance.Currency {
+	return finance.Currency{Code: "IDR", MinorUnit: v.MinorUnit}
+}
+
+func TestEachLineIsPricedAsTheSharedTaxVectorsWorkItOut(t *testing.T) {
+	v := readTaxVectors(t)
+	for _, tt := range v.Lines {
+		t.Run(tt.Name, func(t *testing.T) {
+			priced := finance.PriceLines([]finance.PricingLine{v.pricing(t, tt.vectorLine)}, v.currency())
+
+			if len(priced.Violations) > 0 {
+				t.Fatalf("violations = %v, want none", priced.Violations)
+			}
+			got := priced.Lines[0]
+			if !got.Amount.Equal(tt.Amount) || !got.DPP.Equal(tt.DPP) || !got.PPN.Equal(tt.PPN) {
+				t.Errorf("line = %s DPP %s PPN %s, want %s DPP %s PPN %s", got.Amount, got.DPP, got.PPN, tt.Amount, tt.DPP, tt.PPN)
+			}
+		})
+	}
+}
+
+func TestADocumentTotalsItsRoundedLinesAsTheSharedTaxVectorsWorkItOut(t *testing.T) {
+	v := readTaxVectors(t)
+	for _, tt := range v.Documents {
+		t.Run(tt.Name, func(t *testing.T) {
+			var lines []finance.PricingLine
+			for _, l := range tt.Lines {
+				lines = append(lines, v.pricing(t, l))
+			}
+
+			priced := finance.PriceLines(lines, v.currency())
+
+			want := finance.DocumentTotals{Subtotal: tt.Subtotal, TotalDPP: tt.TotalDPP, TotalPPN: tt.TotalPPN, Total: tt.Total}
+			if !totalsEqual(priced.Totals, want) {
+				t.Errorf("priced totals = %+v, want %+v", priced.Totals, want)
+			}
+			// Lines read back as stored total the same way the draft that saved them did.
+			if got := finance.TotalsOf(priced.Lines); !totalsEqual(got, want) {
+				t.Errorf("totals of stored lines = %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
+func totalsEqual(a, b finance.DocumentTotals) bool {
+	return a.Subtotal.Equal(b.Subtotal) && a.TotalDPP.Equal(b.TotalDPP) && a.TotalPPN.Equal(b.TotalPPN) && a.Total.Equal(b.Total)
+}
+
+func TestALineIsRejectedOnItsOwnFieldsForAQuantityOrPriceNoLineMayHold(t *testing.T) {
+	ppn12 := &finance.TaxRule{DPPNumerator: 11, DPPDenominator: 12, PPNRate: decimal.RequireFromString("0.12")}
+	price := func(quantity, unitPrice string) finance.PricingLine {
+		return finance.PricingLine{Quantity: decimal.RequireFromString(quantity), UnitPrice: decimal.RequireFromString(unitPrice), Tax: ppn12}
+	}
+
+	priced := finance.PriceLines([]finance.PricingLine{
+		price("1", "1000"),
+		price("0", "-1"),
+		price("-2", "1000"),
+		// 1.000.000 × 100.000.000.000 is beyond what an amount may hold.
+		price("1000000", "100000000000"),
+	}, finance.Currency{Code: "IDR", MinorUnit: 2})
+
+	want := []core.FieldError{
+		{Field: "lines.1.quantity", Message: "harus lebih dari 0"},
+		{Field: "lines.1.unit_price", Message: "tidak boleh negatif"},
+		{Field: "lines.2.quantity", Message: "harus lebih dari 0"},
+		{Field: "lines.3.unit_price", Message: "Jumlah baris (kuantitas × harga satuan) terlalu besar"},
+	}
+	if !slices.Equal(priced.Violations, want) {
+		t.Errorf("violations = %v\nwant %v", priced.Violations, want)
+	}
+	if len(priced.Lines) != 4 {
+		t.Errorf("priced %d lines, want every line priced so the caller can still read it", len(priced.Lines))
+	}
+}

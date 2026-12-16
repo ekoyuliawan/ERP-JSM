@@ -77,3 +77,37 @@ func TestThePiutangUsahaMappingLocksOnceTheFirstInvoiceIsPosted(t *testing.T) {
 		t.Errorf("move AR_TRADE: status %d body %s, want 409 ACCOUNT_MAPPING_LOCKED", moved.status, moved.body)
 	}
 }
+
+func TestTheInvoiceHeaderTotalsAreWhatItsPostingJournals(t *testing.T) {
+	srv := newServer(t, provisionedInstance(t))
+	admin := login(t, srv.URL)
+	w := newSubmitWorld(t, srv.URL, admin, "AR_TRADE", "PPN_OUT")
+	// Each line is rounded on its own: three PPN of 0,0072 are 0,03, where their sum rounds to
+	// 0,02 (api/tax-vectors.json).
+	submitted := submittedInvoiceOf(t, srv.URL, admin, w, "2026-03-10",
+		invoiceLine(w.jasa, "1", "100001", &w.ppn),
+		invoiceLine(w.jasa, "1", "0.06", &w.ppn),
+		invoiceLine(w.jasa, "1", "0.06", &w.ppn),
+		invoiceLine(w.jasa, "1", "0.06", &w.ppn),
+	)
+
+	posted := mustPostInvoice(t, srv.URL, admin, submitted.ID, submitted.Version)
+
+	if posted.Subtotal != "100001.18" || posted.TotalDPP != "91667.76" || posted.TotalPPN != "11000.14" || posted.Total != "111001.32" {
+		t.Errorf("header totals = %s %s %s %s, want 100001.18 91667.76 11000.14 111001.32",
+			posted.Subtotal, posted.TotalDPP, posted.TotalPPN, posted.Total)
+	}
+	var receivable, outputVAT string
+	for _, l := range posted.JournalEntry.Lines {
+		switch l.Account.Code {
+		case "1201":
+			receivable = l.AmountTx
+		case "2101":
+			outputVAT = l.AmountTx
+		}
+	}
+	if receivable != posted.Total || outputVAT != posted.TotalPPN {
+		t.Errorf("journal Piutang Usaha %s and PPN Keluaran %s, want the header's Total %s and Total PPN %s",
+			receivable, outputVAT, posted.Total, posted.TotalPPN)
+	}
+}

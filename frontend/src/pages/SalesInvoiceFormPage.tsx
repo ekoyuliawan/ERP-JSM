@@ -19,14 +19,13 @@ import {
 import type { SalesInvoice, SalesInvoiceFormOptions } from '../lib/api/client';
 import { NotFoundError, PermissionDeniedError } from '../lib/api/errors';
 import { addDays, today } from '../lib/dates';
-import { type TaxRule, invoiceTotals, linePreview } from '../lib/invoiceTotals';
+import { type TaxRule, documentTotals, previewLine } from '../lib/lineTax';
 import { messages } from '../lib/messages';
-import { formatAmount, parseAmount } from '../lib/money';
+import { formatAmount, formatQuantity, parseAmount } from '../lib/money';
 import {
   type SalesInvoiceLineValues,
   type SalesInvoiceValues,
   emptyLine,
-  formatQuantity,
   lineAt,
   linePath,
   newSalesInvoiceValues,
@@ -552,7 +551,7 @@ function LineUnit({ control, index, catalog }: LineProps) {
 }
 
 function previewOf(line: SalesInvoiceLineValues, catalog: Catalog, minorUnit: number) {
-  return linePreview(
+  return previewLine(
     line.quantity,
     line.unit_price,
     catalog.rules.get(line.tax_code_id) ?? null,
@@ -590,13 +589,13 @@ interface PreviewTotalsProps {
 }
 
 /**
- * Subtotal, Total DPP, Total PPN and Total worked out as the server will (lib/invoiceTotals);
+ * Subtotal, Total DPP, Total PPN and Total worked out as the server will (lib/lineTax);
  * the saved invoice shows the server's own numbers.
  */
 function PreviewTotals({ control, catalog, minorUnit }: PreviewTotalsProps) {
   const { token } = theme.useToken();
   const lines = useWatch({ control, name: 'lines' });
-  const totals = invoiceTotals(lines.map((line) => previewOf(line, catalog, minorUnit)));
+  const totals = documentTotals(lines.map((line) => previewOf(line, catalog, minorUnit)));
   const rows = [
     { id: 'sales-invoice-subtotal', label: text.subtotalLabel, amount: totals.subtotal },
     { id: 'sales-invoice-total-dpp', label: text.totalDppLabel, amount: totals.totalDpp },

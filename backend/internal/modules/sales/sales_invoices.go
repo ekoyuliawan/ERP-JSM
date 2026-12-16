@@ -125,11 +125,11 @@ func (s *service) CreateSalesInvoice(ctx context.Context, by uuid.UUID, draft Sa
 	var id uuid.UUID
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		currency, err := s.invoiceCurrency(ctx, tx)
+		currency, err := s.finance.DocumentCurrency(ctx, tx)
 		if err != nil {
 			return err
 		}
-		lines, err := s.priceDraft(ctx, q, &draft, currency, nil)
+		priced, err := s.priceDraft(ctx, q, &draft, currency.Currency)
 		if err != nil {
 			return err
 		}
@@ -145,17 +145,19 @@ func (s *service) CreateSalesInvoice(ctx context.Context, by uuid.UUID, draft Sa
 			CustomerReference: optional(draft.CustomerReference),
 			Notes:             optional(draft.Notes),
 			CurrencyCode:      currency.Code,
-			// Slice 3 invoices only in the Base Currency, whose rate to itself is 1 (ADR 0003).
-			ExchangeRate: decimal.NewFromInt(1),
-			Now:          s.now(),
-			By:           by,
+			ExchangeRate:      currency.ExchangeRate,
+			Subtotal:          priced.totals.Subtotal,
+			TotalDpp:          priced.totals.TotalDPP,
+			TotalPpn:          priced.totals.TotalPPN,
+			Total:             priced.totals.Total,
+			Now:               s.now(),
+			By:                by,
 		}
-		params.Subtotal, params.TotalDpp, params.TotalPpn, params.Total = totalsOf(lines).columns()
 		id, err = q.InsertSalesInvoice(ctx, params)
 		if err != nil {
 			return fmt.Errorf("insert sales invoice: %w", err)
 		}
-		return insertInvoiceLines(ctx, q, id, lines)
+		return insertInvoiceLines(ctx, q, id, priced.lines)
 	})
 	if err != nil {
 		return SalesInvoice{}, fmt.Errorf("create sales invoice: %w", err)
@@ -168,11 +170,11 @@ func (s *service) UpdateSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.
 	// version conflict before anything it holds is.
 	err := s.finance.UpdateDraft(ctx, by, invoiceRef(id, version), func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
 		q := s.q.WithTx(tx)
-		currency, err := s.invoiceCurrency(ctx, tx)
+		currency, err := s.finance.DocumentCurrency(ctx, tx)
 		if err != nil {
 			return 0, err
 		}
-		lines, err := s.priceDraft(ctx, q, &draft, currency, nil)
+		priced, err := s.priceDraft(ctx, q, &draft, currency.Currency)
 		if err != nil {
 			return 0, err
 		}
@@ -184,10 +186,13 @@ func (s *service) UpdateSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.
 			DueDate:           draft.DueDate,
 			CustomerReference: optional(draft.CustomerReference),
 			Notes:             optional(draft.Notes),
+			Subtotal:          priced.totals.Subtotal,
+			TotalDpp:          priced.totals.TotalDPP,
+			TotalPpn:          priced.totals.TotalPPN,
+			Total:             priced.totals.Total,
 			Now:               w.At,
 			By:                w.By,
 		}
-		params.Subtotal, params.TotalDpp, params.TotalPpn, params.Total = totalsOf(lines).columns()
 		rows, err := q.UpdateSalesInvoice(ctx, params)
 		if err != nil || rows != 1 {
 			// The lifecycle reads any row count but one as a version conflict.
@@ -196,35 +201,33 @@ func (s *service) UpdateSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.
 		if err := q.DeleteSalesInvoiceLines(ctx, id); err != nil {
 			return 0, fmt.Errorf("delete sales invoice lines: %w", err)
 		}
-		return rows, insertInvoiceLines(ctx, q, id, lines)
+		return rows, insertInvoiceLines(ctx, q, id, priced.lines)
 	})
 	return s.invoiceAfter(ctx, id, err)
 }
 
-// invoiceCurrency is the Base Currency, the only one a Slice 3 invoice is in (ADR 0003).
-func (s *service) invoiceCurrency(ctx context.Context, tx pgx.Tx) (finance.Currency, error) {
-	code, err := s.core.BaseCurrencyCode(ctx, tx)
-	if err != nil {
-		return finance.Currency{}, err
-	}
-	return finance.CurrencyOf(code)
-}
-
-func insertInvoiceLines(ctx context.Context, q *store.Queries, id uuid.UUID, lines []store.ListSalesInvoiceLinesRow) error {
+func insertInvoiceLines(ctx context.Context, q *store.Queries, id uuid.UUID, lines []store.InsertSalesInvoiceLineParams) error {
 	for _, l := range lines {
 		l.SalesInvoiceID = id
-		if err := q.InsertSalesInvoiceLine(ctx, store.InsertSalesInvoiceLineParams(l)); err != nil {
+		if err := q.InsertSalesInvoiceLine(ctx, l); err != nil {
 			return fmt.Errorf("insert sales invoice line %d: %w", l.LineNo, err)
 		}
 	}
 	return nil
 }
 
+// pricedDraft is a draft as it is stored: its lines, and the totals its header carries.
+type pricedDraft struct {
+	lines  []store.InsertSalesInvoiceLineParams
+	totals finance.DocumentTotals
+}
+
 // priceDraft trims draft, rejects what no draft may hold with every problem at once, and works
 // out each line as it is stored: its unit and Revenue Account copied from the Item, and its
-// amount, DPP and PPN rounded to currency's minor unit. Whether the Customer, Items, Tax Codes
-// and Cost Centers are still active waits for submit.
-func (s *service) priceDraft(ctx context.Context, q *store.Queries, draft *SalesInvoiceDraft, currency finance.Currency, fields []core.FieldError) ([]store.ListSalesInvoiceLinesRow, error) {
+// amount, DPP and PPN priced by finance in currency. Whether the Customer, Items, Tax Codes and
+// Cost Centers are still active waits for submit.
+func (s *service) priceDraft(ctx context.Context, q *store.Queries, draft *SalesInvoiceDraft, currency finance.Currency) (pricedDraft, error) {
+	var fields []core.FieldError
 	draft.CustomerReference, draft.Notes = strings.TrimSpace(draft.CustomerReference), strings.TrimSpace(draft.Notes)
 	fields = core.AppendTooLong(fields, "customer_reference", draft.CustomerReference, core.MaxShortText)
 	fields = core.AppendTooLong(fields, "notes", draft.Notes, core.MaxLongText)
@@ -234,19 +237,18 @@ func (s *service) priceDraft(ctx context.Context, q *store.Queries, draft *Sales
 	header, err := headerViolations(ctx, q, *draft)
 	fields = append(fields, header...)
 	if err != nil {
-		return nil, err
+		return pricedDraft{}, err
 	}
 	refs, err := s.lineRefs(ctx, q, draft.Lines)
 	if err != nil {
-		return nil, err
+		return pricedDraft{}, err
 	}
-	minorUnit := int32(currency.MinorUnit) //nolint:gosec // ISO 4217 minor units are 0 to 4.
-	lines := make([]store.ListSalesInvoiceLinesRow, 0, len(draft.Lines))
+	pricing := make([]finance.PricingLine, 0, len(draft.Lines))
 	for i, l := range draft.Lines {
 		l.Description = strings.TrimSpace(l.Description)
 		at := func(field string) string { return fmt.Sprintf("lines.%d.%s", i, field) }
-		item, isItem := refs.items[l.ItemID]
-		revenueAccountID, sold := refs.revenueOf[l.ItemID]
+		_, isItem := refs.items[l.ItemID]
+		_, sold := refs.revenueOf[l.ItemID]
 		switch {
 		case !isItem:
 			fields = append(fields, core.FieldError{Field: at("item_id"), Message: "harus Barang/Jasa yang terdaftar"})
@@ -258,21 +260,11 @@ func (s *service) priceDraft(ctx context.Context, q *store.Queries, draft *Sales
 		} else {
 			fields = core.AppendTooLong(fields, at("description"), l.Description, core.MaxLongText)
 		}
-		if !l.Quantity.IsPositive() {
-			fields = append(fields, core.FieldError{Field: at("quantity"), Message: "harus lebih dari 0"})
-		}
-		amount := l.Quantity.Mul(l.UnitPrice).Round(minorUnit)
-		switch {
-		case l.UnitPrice.IsNegative():
-			fields = append(fields, core.FieldError{Field: at("unit_price"), Message: "tidak boleh negatif"})
-		case core.IsAmountTooLarge(amount):
-			fields = append(fields, core.FieldError{Field: at("unit_price"), Message: "Jumlah baris (kuantitas × harga satuan) terlalu besar"})
-		}
-		var tax finance.LineTax
+		line := finance.PricingLine{Quantity: l.Quantity, UnitPrice: l.UnitPrice}
 		if l.TaxCodeID != nil {
 			taxCode, found := refs.taxCodes[*l.TaxCodeID]
 			if found {
-				tax = taxCode.Apply(amount, minorUnit)
+				line.Tax = &taxCode.TaxRule
 			} else {
 				fields = append(fields, core.FieldError{Field: at("tax_code_id"), Message: "harus Kode Pajak yang terdaftar"})
 			}
@@ -282,25 +274,32 @@ func (s *service) priceDraft(ctx context.Context, q *store.Queries, draft *Sales
 				fields = append(fields, core.FieldError{Field: at("cost_center_id"), Message: "harus Pusat Biaya yang terdaftar"})
 			}
 		}
-		lines = append(lines, store.ListSalesInvoiceLinesRow{
+		draft.Lines[i].Description = l.Description
+		pricing = append(pricing, line)
+	}
+	priced := finance.PriceLines(pricing, currency)
+	fields = append(fields, priced.Violations...)
+	if len(fields) > 0 {
+		return pricedDraft{}, &core.ValidationError{Fields: fields}
+	}
+	out := pricedDraft{lines: make([]store.InsertSalesInvoiceLineParams, 0, len(draft.Lines)), totals: priced.Totals}
+	for i, l := range draft.Lines {
+		out.lines = append(out.lines, store.InsertSalesInvoiceLineParams{
 			LineNo:           int32(i + 1), //nolint:gosec // a draft holds far fewer lines than int32.
 			ItemID:           l.ItemID,
 			Description:      l.Description,
 			Quantity:         l.Quantity,
-			Unit:             item.Unit,
+			Unit:             refs.items[l.ItemID].Unit,
 			UnitPrice:        l.UnitPrice,
-			Amount:           amount,
+			Amount:           priced.Lines[i].Amount,
 			TaxCodeID:        l.TaxCodeID,
-			DppAmount:        tax.DPP,
-			PpnAmount:        tax.PPN,
-			RevenueAccountID: revenueAccountID,
+			DppAmount:        priced.Lines[i].DPP,
+			PpnAmount:        priced.Lines[i].PPN,
+			RevenueAccountID: refs.revenueOf[l.ItemID],
 			CostCenterID:     l.CostCenterID,
 		})
 	}
-	if len(fields) > 0 {
-		return nil, &core.ValidationError{Fields: fields}
-	}
-	return lines, nil
+	return out, nil
 }
 
 func headerViolations(ctx context.Context, q *store.Queries, draft SalesInvoiceDraft) ([]core.FieldError, error) {
@@ -364,26 +363,6 @@ func (s *service) lineRefs(ctx context.Context, q *store.Queries, lines []SalesI
 		return refs, fmt.Errorf("resolve cost centers: %w", err)
 	}
 	return refs, nil
-}
-
-type invoiceTotals struct {
-	subtotal, dpp, ppn decimal.Decimal
-}
-
-// columns is the Subtotal, total DPP, total PPN and Total as the invoice's row stores them.
-func (t invoiceTotals) columns() (subtotal, dpp, ppn, total decimal.Decimal) {
-	return t.subtotal, t.dpp, t.ppn, t.subtotal.Add(t.ppn)
-}
-
-// totalsOf sums the amount, DPP and PPN of lines, priced or stored.
-func totalsOf(lines []store.ListSalesInvoiceLinesRow) invoiceTotals {
-	var t invoiceTotals
-	for _, l := range lines {
-		t.subtotal = t.subtotal.Add(l.Amount)
-		t.dpp = t.dpp.Add(l.DppAmount)
-		t.ppn = t.ppn.Add(l.PpnAmount)
-	}
-	return t
 }
 
 func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice, error) {
@@ -577,7 +556,8 @@ func (s *service) SalesInvoiceFormOptions(ctx context.Context) (SalesInvoiceForm
 	var currency finance.Currency
 	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		var err error
-		currency, err = s.invoiceCurrency(ctx, tx)
+		documentCurrency, err := s.finance.DocumentCurrency(ctx, tx)
+		currency = documentCurrency.Currency
 		return err
 	})
 	if err != nil {

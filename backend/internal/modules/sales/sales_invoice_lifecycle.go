@@ -161,7 +161,9 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	if !customer.IsActive {
 		violations = append(violations, finance.PostingViolation{Field: "customer_id", Message: "Pelanggan nonaktif"})
 	}
-	totals := totalsOf(lines)
+	// Worked out once from the lines as stored, for the check and the journal alike: the
+	// header's Total was written from the same lines by the save that stored them.
+	totals := finance.TotalsOf(pricedLinesOf(lines))
 	// The journal of an invoice without lines or total cannot balance; that is said once here
 	// rather than again as JOURNAL_UNBALANCED.
 	incomplete := false
@@ -169,12 +171,12 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	case len(lines) == 0:
 		violations = append(violations, finance.PostingViolation{Field: "lines", Message: "faktur membutuhkan minimal satu baris"})
 		incomplete = true
-	case !totals.subtotal.Add(totals.ppn).IsPositive():
+	case !totals.Total.IsPositive():
 		violations = append(violations, finance.PostingViolation{Field: "total", Message: "Total faktur harus lebih dari 0"})
 		incomplete = true
 	}
 	return finance.DocumentCheck{
-		Journal:           invoiceJournal(header, lines),
+		Journal:           invoiceJournal(header, lines, totals),
 		Violations:        append(violations, inactive...),
 		JournalIncomplete: incomplete,
 		// Read on post only, where the submit froze the Customer.
@@ -232,6 +234,15 @@ func (c invoiceChecker) inactiveLineReferences(ctx context.Context, tx pgx.Tx, l
 	return violations, nil
 }
 
+// pricedLinesOf reads stored lines back as finance priced them.
+func pricedLinesOf(lines []store.ListSalesInvoiceLinesRow) []finance.PricedLine {
+	priced := make([]finance.PricedLine, 0, len(lines))
+	for _, l := range lines {
+		priced = append(priced, finance.PricedLine{Amount: l.Amount, DPP: l.DppAmount, PPN: l.PpnAmount})
+	}
+	return priced
+}
+
 // postsAmount says whether the line has an amount, and so a line in the invoice's journal.
 func postsAmount(l store.ListSalesInvoiceLinesRow) bool {
 	return l.Amount.IsPositive()
@@ -256,12 +267,11 @@ func lineField(i int, field string) string {
 // Keluaran by the total PPN when above zero. Piutang Usaha and PPN Keluaran are named by their
 // Account Mapping, which the Posting Engine resolves, or reports as missing on
 // account_mappings.<code>.
-func invoiceJournal(header store.GetSalesInvoiceRow, lines []store.ListSalesInvoiceLinesRow) finance.JournalRequest {
-	totals := totalsOf(lines)
+func invoiceJournal(header store.GetSalesInvoiceRow, lines []store.ListSalesInvoiceLinesRow, totals finance.DocumentTotals) finance.JournalRequest {
 	j := finance.JournalRequest{
 		Date: header.InvoiceDate, DateField: "invoice_date", CurrencyCode: header.CurrencyCode, ExchangeRate: header.ExchangeRate,
 		Lines: []finance.JournalRequestLine{{
-			Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideDebit, AmountTx: totals.subtotal.Add(totals.ppn), Memo: textOf(header.CustomerReference),
+			Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideDebit, AmountTx: totals.Total, Memo: textOf(header.CustomerReference),
 		}},
 	}
 	for i, l := range lines {
@@ -273,8 +283,8 @@ func invoiceJournal(header store.GetSalesInvoiceRow, lines []store.ListSalesInvo
 			Fields: finance.JournalLineFields{Account: lineField(i, "revenue_account_id"), CostCenter: lineField(i, "cost_center_id")},
 		})
 	}
-	if totals.ppn.IsPositive() {
-		j.Lines = append(j.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingPPNOut, Side: finance.JournalSideCredit, AmountTx: totals.ppn})
+	if totals.TotalPPN.IsPositive() {
+		j.Lines = append(j.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingPPNOut, Side: finance.JournalSideCredit, AmountTx: totals.TotalPPN})
 	}
 	return j
 }

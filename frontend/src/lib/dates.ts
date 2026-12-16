@@ -43,6 +43,13 @@ export function formatRange({ date_from, date_to }: ReportRange): string {
   return `${formatDate(date_from)} – ${formatDate(date_to)}`;
 }
 
+const dateTimeFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' });
+
+/** "17 Desember 2026 pukul 09.05", the local moment an audit timestamp of the API records. */
+export function formatDateTime(timestamp: string): string {
+  return dateTimeFormat.format(new Date(timestamp));
+}
+
 /** "12 Desember 2026 09:05", the local moment a report was printed. */
 export function formatPrintedAt(moment: Date): string {
   return `${formatLongDate(today(moment))} ${pad(moment.getHours())}:${pad(moment.getMinutes())}`;

@@ -148,18 +148,14 @@ func (s *service) checkJournal(ctx context.Context, tx pgx.Tx, sourceType Journa
 	}
 	violations := unresolved
 	// Read in tx: a caller holding locks in tx must not wait for another connection.
-	code, err := s.core.BaseCurrencyCode(ctx, tx)
+	want, err := s.DocumentCurrency(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	base, err := CurrencyOf(code)
-	if err != nil {
-		return nil, err
-	}
-	if req.CurrencyCode != base.Code || !req.ExchangeRate.Equal(decimal.NewFromInt(1)) {
+	if req.CurrencyCode != want.Code || !req.ExchangeRate.Equal(want.ExchangeRate) {
 		violations = append(violations, PostingViolation{
 			Code: PostingCurrencyNotSupported, Field: "currency_code",
-			Message: fmt.Sprintf("hanya %s dengan kurs 1 yang dapat diposting", base.Code),
+			Message: fmt.Sprintf("hanya %s dengan kurs %s yang dapat diposting", want.Code, want.ExchangeRate),
 		})
 	}
 	if v, ok, err := periodViolation(ctx, q, req.Date, cmp.Or(req.DateField, "journal_date")); err != nil {

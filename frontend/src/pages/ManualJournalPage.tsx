@@ -32,14 +32,13 @@ import {
 } from '../hooks/useManualJournals';
 import type { Me, ManualJournal, ManualJournalLine } from '../lib/api/client';
 import { NotFoundError, PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
-import { formatDate } from '../lib/dates';
+import { formatDate, formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { can } from '../lib/permissions';
 
 const text = messages.manualJournals;
 const route = getRouteApi('/shell/finance/manual-journals/$manualJournalId');
-const dateTimeFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' });
 
 export function ManualJournalPage() {
   return (
@@ -289,27 +288,24 @@ function JournalDetail({ journal, actions }: JournalDetailProps) {
           </Descriptions.Item>
         )}
         <Descriptions.Item label={text.createdLabel}>
-          {text.byAt(dateTimeFormat.format(new Date(journal.created_at)), journal.created_by.email)}
+          {text.byAt(formatDateTime(journal.created_at), journal.created_by.email)}
         </Descriptions.Item>
         <Descriptions.Item label={text.updatedLabel}>
-          {text.byAt(dateTimeFormat.format(new Date(journal.updated_at)), journal.updated_by.email)}
+          {text.byAt(formatDateTime(journal.updated_at), journal.updated_by.email)}
         </Descriptions.Item>
         {journal.submitted_at !== undefined && journal.submitted_by !== undefined && (
           <Descriptions.Item label={text.submittedLabel}>
-            {text.byAt(
-              dateTimeFormat.format(new Date(journal.submitted_at)),
-              journal.submitted_by.email,
-            )}
+            {text.byAt(formatDateTime(journal.submitted_at), journal.submitted_by.email)}
           </Descriptions.Item>
         )}
         {journal.posted_at !== undefined && journal.posted_by !== undefined && (
           <Descriptions.Item label={text.postedLabel}>
-            {text.byAt(dateTimeFormat.format(new Date(journal.posted_at)), journal.posted_by.email)}
+            {text.byAt(formatDateTime(journal.posted_at), journal.posted_by.email)}
           </Descriptions.Item>
         )}
         {journal.voided_at !== undefined && journal.voided_by !== undefined && (
           <Descriptions.Item label={text.voidedLabel}>
-            {text.byAt(dateTimeFormat.format(new Date(journal.voided_at)), journal.voided_by.email)}
+            {text.byAt(formatDateTime(journal.voided_at), journal.voided_by.email)}
           </Descriptions.Item>
         )}
         {journal.void_date !== undefined && (

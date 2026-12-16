@@ -41,6 +41,7 @@ import {
   PermissionDeniedError,
   VersionConflictError,
 } from '../lib/api/errors';
+import { formatDateTime } from '../lib/dates';
 import {
   type NewFiscalYearValues,
   formatDateRange,
@@ -54,7 +55,6 @@ import { placeServerErrors } from '../lib/serverErrors';
 
 const text = messages.fiscalPeriods;
 const route = getRouteApi('/shell/finance/fiscal-years');
-const dateTimeFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' });
 
 /** What each change says, from its button to its outcome. */
 const changeText = {
@@ -382,17 +382,10 @@ function FiscalYearSection({
 function History({ period }: { period: FiscalPeriod }) {
   const lines: string[] = [];
   if (period.closed_at !== undefined && period.closed_by !== undefined) {
-    lines.push(
-      text.closedBy(dateTimeFormat.format(new Date(period.closed_at)), period.closed_by.email),
-    );
+    lines.push(text.closedBy(formatDateTime(period.closed_at), period.closed_by.email));
   }
   if (period.reopened_at !== undefined && period.reopened_by !== undefined) {
-    lines.push(
-      text.reopenedBy(
-        dateTimeFormat.format(new Date(period.reopened_at)),
-        period.reopened_by.email,
-      ),
-    );
+    lines.push(text.reopenedBy(formatDateTime(period.reopened_at), period.reopened_by.email));
   }
   return (
     <Flex vertical>
