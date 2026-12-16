@@ -10,10 +10,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi"
-	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
-	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
-	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/config"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/httpserver"
@@ -27,16 +25,13 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 	if err != nil {
 		return fmt.Errorf("load embedded SPA: %w", err)
 	}
-	coreService := core.New(pool, time.Now)
-	// finance asks sales how many Sales Invoices await posting before a period closes, without
-	// importing sales (ADR 0012).
-	financeService := finance.New(pool, coreService, time.Now, sales.NewPendingInvoiceCounter(pool))
+	modules := app.New(pool, time.Now)
 	handler, err := httpserver.NewRouter(httpserver.Deps{
 		API: httpapi.Config{
 			Database:      db.NewHealthChecker(pool),
-			Core:          coreService,
-			Finance:       financeService,
-			Sales:         sales.New(pool, coreService, financeService, time.Now),
+			Core:          modules.Core,
+			Finance:       modules.Finance,
+			Sales:         modules.Sales,
 			SecureCookies: cfg.SecureCookies,
 		},
 		AppOrigin: cfg.AppOrigin,

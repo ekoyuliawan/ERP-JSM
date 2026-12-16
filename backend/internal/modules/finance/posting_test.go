@@ -16,8 +16,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/shopspring/decimal"
 
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/testdb"
 )
 
@@ -31,6 +33,7 @@ type books struct {
 	pool           *pgxpool.Pool
 	core           core.Service
 	finance        finance.Service
+	sales          sales.Service
 	by             uuid.UUID
 	cash, salaries finance.Account
 }
@@ -39,7 +42,8 @@ func newBooks(t *testing.T) books {
 	t.Helper()
 	ctx := context.Background()
 	pool := testdb.New(t)
-	coreService := core.New(pool, time.Now)
+	modules := app.New(pool, time.Now)
+	coreService := modules.Core
 	const email, password = "admin@jsm.co.id", "correct horse battery staple"
 	err := coreService.Provision(ctx, core.ProvisionInput{
 		LegalName: "PT Jaya Sentosa Makmur", NPWP: "0123456789012345", BaseCurrencyCode: "IDR",
@@ -52,7 +56,7 @@ func newBooks(t *testing.T) books {
 	if err != nil {
 		t.Fatalf("login: %v", err)
 	}
-	b := books{pool: pool, core: coreService, finance: finance.New(pool, coreService, time.Now), by: session.User.ID}
+	b := books{pool: pool, core: coreService, finance: modules.Finance, sales: modules.Sales, by: session.User.ID}
 	b.cash = b.mustCreateAccount(t, finance.NewAccount{Code: "1101", Name: "Kas", Type: finance.AccountTypeAsset, IsPostable: true, ReportLine: reportLine("CASH_AND_CASH_EQUIVALENTS")})
 	b.salaries = b.mustCreateAccount(t, finance.NewAccount{Code: "6101", Name: "Beban Gaji", Type: finance.AccountTypeExpense, IsPostable: true, ReportLine: reportLine("GENERAL_AND_ADMINISTRATIVE_EXPENSES")})
 	if _, err := b.finance.CreateFiscalYear(ctx, b.by, 2026); err != nil {
@@ -618,4 +622,149 @@ func rowsWritten(ctx context.Context, t *testing.T, tx pgx.Tx) int64 {
 		t.Fatalf("count rows written: %v", err)
 	}
 	return n
+}
+
+func TestAFiscalPeriodCannotCloseWhileASalesInvoiceDatedInItIsSubmitted(t *testing.T) {
+	ctx := context.Background()
+	b := newBooks(t)
+	b.mapReceivables(t)
+	revenue := b.mustCreateAccount(t, finance.NewAccount{Code: "4101", Name: "Pendapatan Jasa", Type: finance.AccountTypeRevenue, IsPostable: true, ReportLine: reportLine("REVENUE")})
+	customer, err := b.sales.CreateCustomer(ctx, b.by, sales.NewCustomer{Code: "SINAR", CustomerFields: sales.CustomerFields{
+		Name: "PT Sinar Jaya", BillingAddress: "Jl. Merdeka 1, Jakarta", PaymentTermDays: 30,
+	}})
+	if err != nil {
+		t.Fatalf("create customer: %v", err)
+	}
+	item, err := b.sales.CreateItem(ctx, b.by, sales.NewItem{
+		Code: "JASA", Name: "Jasa Konsultasi", Unit: "Jam",
+		ItemSalesSettingsInput: sales.ItemSalesSettingsInput{RevenueAccountID: revenue.ID},
+	})
+	if err != nil {
+		t.Fatalf("create item: %v", err)
+	}
+	invoiceDate := time.Date(2026, time.January, 20, 0, 0, 0, 0, time.UTC)
+	draft, err := b.sales.CreateSalesInvoice(ctx, b.by, sales.SalesInvoiceDraft{
+		CustomerID: customer.ID, InvoiceDate: invoiceDate, DueDate: invoiceDate.AddDate(0, 0, 30),
+		Lines: []sales.SalesInvoiceLineInput{{ItemID: item.ID, Description: "Konsultasi", Quantity: amount("2"), UnitPrice: amount("500000")}},
+	})
+	if err != nil {
+		t.Fatalf("create sales invoice: %v", err)
+	}
+	if _, err := b.sales.SubmitSalesInvoice(ctx, b.by, draft.ID, int(draft.Version)); err != nil {
+		t.Fatalf("submit sales invoice: %v", err)
+	}
+
+	years, err := b.finance.FiscalYears(ctx, core.Page{Number: 1, Size: 10})
+	if err != nil || len(years.Items) != 1 {
+		t.Fatalf("list fiscal years: %v", err)
+	}
+	january := years.Items[0].Periods[0]
+	_, err = b.finance.CloseFiscalPeriod(ctx, b.by, january.ID, int(january.Version))
+	pending, ok := errors.AsType[*finance.FiscalPeriodHasPendingDocumentsError](err)
+	if !ok {
+		t.Fatalf("close January = %v, want refused for its submitted Sales Invoice", err)
+	}
+	if want := (finance.PendingDocuments{DocumentType: finance.JournalSourceSalesInvoice, Count: 1}); !slices.Contains(pending.Documents, want) {
+		t.Errorf("pending documents = %+v, want %+v", pending.Documents, want)
+	}
+}
+
+func TestThePostingEngineNamesEachViolationByTheCallersOwnField(t *testing.T) {
+	ctx := context.Background()
+	b := newBooks(t)
+	january := b.mustCloseJanuary(t)
+	req := b.salaryJournal("").JournalRequest
+	req.Date, req.DateField = january, "invoice_date"
+	req.Lines[0].AccountID = uuid.New()
+	req.Lines[0].Fields = finance.JournalLineFields{Account: "lines.2.revenue_account_id", CostCenter: "lines.2.cost_center_id"}
+	missing := uuid.New()
+	req.Lines[1].CostCenterID = &missing
+
+	err := pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
+		return b.finance.CheckJournal(ctx, tx, finance.JournalSourceSalesInvoice, req)
+	})
+
+	// The line without caller fields keeps the engine's own names.
+	if got, want := rejection(err), "invoice_date FISCAL_PERIOD_CLOSED, lines.2.revenue_account_id ACCOUNT_NOT_POSTABLE, lines.1.cost_center_id DIMENSION_REQUIRED"; got != want {
+		t.Errorf("rejection = %q, want %q", got, want)
+	}
+}
+
+// mapReceivables makes 1201 Piutang Usaha and maps AR_TRADE to it.
+func (b books) mapReceivables(t *testing.T) finance.Account {
+	t.Helper()
+	receivables := b.mustCreateAccount(t, finance.NewAccount{Code: "1201", Name: "Piutang Usaha", Type: finance.AccountTypeAsset, IsPostable: true, ReportLine: reportLine("TRADE_RECEIVABLES")})
+	if _, err := b.finance.MapAccount(context.Background(), b.by, finance.AccountMappingARTrade, receivables.ID, 0); err != nil {
+		t.Fatalf("map AR_TRADE: %v", err)
+	}
+	return receivables
+}
+
+func TestALineNamingAnAccountMappingPostsToTheAccountMappedToIt(t *testing.T) {
+	ctx := context.Background()
+	b := newBooks(t)
+	b.mapReceivables(t)
+	req := b.salaryJournal("INV/2026/03/0001")
+	req.SourceType = finance.JournalSourceSalesInvoice
+	req.Lines[0] = finance.JournalRequestLine{Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideDebit, AmountTx: amount("1500000.5")}
+
+	var id uuid.UUID
+	err := pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
+		var err error
+		id, err = b.finance.PostJournal(ctx, tx, req)
+		return err
+	})
+	if err != nil {
+		t.Fatalf("post: %v", err)
+	}
+	entry, err := b.finance.JournalEntry(ctx, id)
+	if err != nil {
+		t.Fatalf("read the entry: %v", err)
+	}
+	var got []string
+	for _, l := range entry.Lines {
+		got = append(got, l.Account.Code+" "+string(l.Side)+" "+l.AmountTx.String())
+	}
+	if want := []string{"1201 DEBIT 1500000.5", "1101 CREDIT 1500000.5"}; !slices.Equal(got, want) {
+		t.Errorf("lines = %q, want %q", got, want)
+	}
+}
+
+func TestTheEngineReportsAnAccountMappingNoOneHasMadeOnceOnTheCallersField(t *testing.T) {
+	ctx := context.Background()
+	b := newBooks(t)
+	b.mapReceivables(t)
+	ppn := func(amountTx string) finance.JournalRequestLine {
+		return finance.JournalRequestLine{
+			Mapping: finance.AccountMappingPPNOut, Side: finance.JournalSideCredit, AmountTx: amount(amountTx),
+			Fields: finance.JournalLineFields{Account: "account_mappings.PPN_OUT"},
+		}
+	}
+	check := func(source finance.JournalSourceType, req finance.JournalRequest) string {
+		return rejection(pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
+			return b.finance.CheckJournal(ctx, tx, source, req)
+		}))
+	}
+
+	// Two lines of PPN Keluaran, which is not mapped: one violation, first, and no
+	// JOURNAL_UNBALANCED for a journal whose Account is unknown. The line after them keeps its
+	// own index.
+	req := b.salaryJournal("").JournalRequest
+	req.Date = time.Date(2025, time.December, 31, 0, 0, 0, 0, time.UTC)
+	req.Lines = []finance.JournalRequestLine{
+		{Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideDebit, AmountTx: amount("1110")},
+		ppn("55"), ppn("55"),
+		{AccountID: uuid.New(), Side: finance.JournalSideCredit, AmountTx: amount("900")},
+	}
+	if got, want := check(finance.JournalSourceSalesInvoice, req), "account_mappings.PPN_OUT ACCOUNT_MAPPING_MISSING, journal_date FISCAL_PERIOD_CLOSED, lines.3.account_id ACCOUNT_NOT_POSTABLE"; got != want {
+		t.Errorf("rejection = %q, want %q", got, want)
+	}
+
+	// Piutang Usaha named through its mapping is still closed to a Manual Journal (ADR 0013).
+	collection := b.salaryJournal("").JournalRequest
+	collection.Lines[0].AccountID = b.cash.ID
+	collection.Lines[1] = finance.JournalRequestLine{Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideCredit, AmountTx: amount("1500000.5")}
+	if got, want := check(finance.JournalSourceManualJournal, collection), "account_mappings.AR_TRADE CONTROL_ACCOUNT"; got != want {
+		t.Errorf("manual journal through AR_TRADE = %q, want %q", got, want)
+	}
 }

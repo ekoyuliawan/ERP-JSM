@@ -21,7 +21,8 @@ func (s *service) PostJournal(ctx context.Context, tx pgx.Tx, req PostJournalReq
 	if fields := requestErrors(req); len(fields) > 0 {
 		return uuid.Nil, &core.ValidationError{Fields: fields}
 	}
-	if err := s.CheckJournal(ctx, tx, req.SourceType, req.JournalRequest); err != nil {
+	lines, err := s.checkJournal(ctx, tx, req.SourceType, req.JournalRequest)
+	if err != nil {
 		return uuid.Nil, err
 	}
 	q := s.q.WithTx(tx)
@@ -37,7 +38,7 @@ func (s *service) PostJournal(ctx context.Context, tx pgx.Tx, req PostJournalReq
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("write journal entry: %w", err)
 	}
-	for i, l := range req.Lines {
+	for i, l := range lines {
 		err := q.InsertJournalEntryLine(ctx, store.InsertJournalEntryLineParams{
 			JournalEntryID: id,
 			LineNo:         int32(i + 1), //nolint:gosec // A journal has far fewer lines than int32 holds.

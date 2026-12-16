@@ -1,6 +1,7 @@
 package finance
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -35,8 +36,7 @@ const (
 	// PostingControlAccount: a line on the Account mapped to AR_TRADE from a source other than
 	// a receivables document (ADR 0013).
 	PostingControlAccount PostingCode = "CONTROL_ACCOUNT"
-	// PostingAccountMappingMissing: a document posts to an Account Mapping no one has made yet.
-	// The documents posting through a mapping report it themselves, as one more violation.
+	// PostingAccountMappingMissing: a line names an Account Mapping no one has made yet.
 	PostingAccountMappingMissing PostingCode = "ACCOUNT_MAPPING_MISSING"
 )
 
@@ -45,17 +45,19 @@ const (
 // Payment and Saldo Awal Piutang join them when they are built.
 var receivablesSources = []JournalSourceType{JournalSourceSalesInvoice}
 
-// PostingViolation is one rule a journal breaks. Field names the offending part the way
-// the Manual Journal API does: "journal_date", "lines" (all lines), or "lines.<i>.<field>"
-// with the 0-based line index.
+// PostingViolation is one rule a journal breaks. Field names the offending part by the
+// caller's own field names (JournalRequest.DateField, JournalRequestLine.Fields), or else the
+// way the Manual Journal API does: "journal_date", "lines" (all lines), or
+// "lines.<i>.<field>" with the 0-based line index; a line naming an Account Mapping is
+// "account_mappings.<code>".
 type PostingViolation struct {
 	Code    PostingCode
 	Field   string
 	Message string
 }
 
-// PostingRejectedError lists every rule a journal breaks, the date and currency first,
-// then each line in order, then the balance.
+// PostingRejectedError lists every rule a journal breaks: missing Account Mappings first, then
+// the currency and date, then each line in order, then the balance.
 type PostingRejectedError struct {
 	Violations []PostingViolation
 }
@@ -71,21 +73,39 @@ func (e *PostingRejectedError) Error() string {
 // JournalRequest is a journal as the Posting Engine checks it. The engine works out
 // amount_base itself from AmountTx and ExchangeRate; callers never send it.
 type JournalRequest struct {
-	Date         time.Time
+	Date time.Time
+	// DateField names Date in the caller's document, e.g. "invoice_date"; "journal_date" if empty.
+	DateField    string
 	CurrencyCode string
 	ExchangeRate decimal.Decimal
 	Lines        []JournalRequestLine
 }
 
 type JournalRequestLine struct {
-	AccountID    uuid.UUID
+	// AccountID is the Account the line posts to, unless it names Mapping instead.
+	AccountID uuid.UUID
+	// Mapping, when set, posts the line to the Account mapped to it (e.g. AR_TRADE, PPN_OUT),
+	// which the engine resolves and holds FOR SHARE; AccountID must then be empty. A mapping
+	// no one has made yet is an ACCOUNT_MAPPING_MISSING violation on the line's Account field,
+	// "account_mappings.<code>" unless Fields.Account names it.
+	Mapping      AccountMappingCode
 	Side         JournalSide
 	AmountTx     decimal.Decimal
 	CostCenterID *uuid.UUID
 	Memo         string
+	// Fields names the line's parts in the caller's document, for the violations reported on it.
+	Fields JournalLineFields
 	// closing is the line's part in a Closing Entry. Only this package sets it, so
 	// PostJournal checks every other module's lines in full.
 	closing closingRole
+}
+
+// JournalLineFields name a journal line's Account and Cost Center as the caller's document does,
+// e.g. "lines.2.revenue_account_id". An empty name falls back to "lines.<i>.account_id" or
+// "lines.<i>.cost_center_id".
+type JournalLineFields struct {
+	Account    string
+	CostCenter string
 }
 
 // PostJournalRequest is a journal to write to the ledger, posted from the source document
@@ -116,16 +136,29 @@ func amountBase(amountTx, rate decimal.Decimal) decimal.Decimal {
 }
 
 func (s *service) CheckJournal(ctx context.Context, tx pgx.Tx, sourceType JournalSourceType, req JournalRequest) error {
+	_, err := s.checkJournal(ctx, tx, sourceType, req)
+	return err
+}
+
+// checkJournal is CheckJournal returning req's lines with every Account Mapping resolved to its
+// Account, as PostJournal writes them.
+func (s *service) checkJournal(ctx context.Context, tx pgx.Tx, sourceType JournalSourceType, req JournalRequest) ([]JournalRequestLine, error) {
 	q := s.q.WithTx(tx)
-	var violations []PostingViolation
+	// A missing mapping comes first, as documents reported it before the engine took it over: the
+	// first coded violation is the code of the whole rejection.
+	lines, unresolved, err := s.resolveMappings(ctx, tx, req.Lines)
+	if err != nil {
+		return nil, err
+	}
+	violations := unresolved
 	// Read in tx: a caller holding locks in tx must not wait for another connection.
 	code, err := s.core.BaseCurrencyCode(ctx, tx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	base, err := CurrencyOf(code)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if req.CurrencyCode != base.Code || !req.ExchangeRate.Equal(decimal.NewFromInt(1)) {
 		violations = append(violations, PostingViolation{
@@ -133,23 +166,88 @@ func (s *service) CheckJournal(ctx context.Context, tx pgx.Tx, sourceType Journa
 			Message: fmt.Sprintf("hanya %s dengan kurs 1 yang dapat diposting", base.Code),
 		})
 	}
-	if v, ok, err := periodViolation(ctx, q, req.Date, "journal_date"); err != nil {
-		return err
+	if v, ok, err := periodViolation(ctx, q, req.Date, cmp.Or(req.DateField, "journal_date")); err != nil {
+		return nil, err
 	} else if ok {
 		violations = append(violations, v)
 	}
-	lineViolations, err := s.checkLines(ctx, tx, sourceType, req.Lines)
+	lineViolations, err := s.checkLines(ctx, tx, sourceType, lines)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	violations = append(violations, lineViolations...)
-	if v, ok := balanceViolation(req); ok {
-		violations = append(violations, v)
+	// A journal with a line whose Account is unknown cannot be judged balanced or not: the
+	// missing mapping already says what to fix.
+	if len(unresolved) == 0 {
+		if v, ok := balanceViolation(req); ok {
+			violations = append(violations, v)
+		}
 	}
-	if len(violations) > 0 {
-		return &PostingRejectedError{Violations: violations}
+	if violations = withoutRepeats(violations); len(violations) > 0 {
+		return nil, &PostingRejectedError{Violations: violations}
 	}
-	return nil
+	return lines, nil
+}
+
+// resolveMappings is lines with each line's field names settled and each Account Mapping a line
+// names replaced by its Account, held FOR SHARE until tx ends so none is remapped under the
+// journal. A line whose mapping is missing is left out of the result, with one
+// ACCOUNT_MAPPING_MISSING violation for it.
+func (s *service) resolveMappings(ctx context.Context, tx pgx.Tx, lines []JournalRequestLine) ([]JournalRequestLine, []PostingViolation, error) {
+	named := make([]JournalRequestLine, 0, len(lines))
+	var codes []AccountMappingCode
+	for i, l := range lines {
+		// Named before any line is left out, so each keeps its own index.
+		account := fmt.Sprintf("lines.%d.account_id", i)
+		if l.Mapping != "" {
+			if l.AccountID != uuid.Nil {
+				return nil, nil, fmt.Errorf("journal line %d names both an Account and the Account Mapping %s", i, l.Mapping)
+			}
+			account = "account_mappings." + string(l.Mapping)
+			codes = append(codes, l.Mapping)
+		}
+		l.Fields.Account = cmp.Or(l.Fields.Account, account)
+		l.Fields.CostCenter = cmp.Or(l.Fields.CostCenter, fmt.Sprintf("lines.%d.cost_center_id", i))
+		named = append(named, l)
+	}
+	if len(codes) == 0 {
+		return named, nil, nil
+	}
+	mapped, err := s.lockMappedAccounts(ctx, tx, codes...)
+	if err != nil {
+		return nil, nil, err
+	}
+	resolved := make([]JournalRequestLine, 0, len(lines))
+	var violations []PostingViolation
+	for _, l := range named {
+		if l.Mapping == "" {
+			resolved = append(resolved, l)
+			continue
+		}
+		account, ok := mapped[l.Mapping]
+		if !ok {
+			violations = append(violations, PostingViolation{
+				Code: PostingAccountMappingMissing, Field: l.Fields.Account,
+				Message: fmt.Sprintf("Akun %s belum dipetakan di Pemetaan Akun", labelOf(l.Mapping)),
+			})
+			continue
+		}
+		l.AccountID = account
+		resolved = append(resolved, l)
+	}
+	return resolved, violations, nil
+}
+
+// withoutRepeats keeps the first of the violations breaking the same rule on the same field, e.g.
+// two lines of one mapping no one has made yet.
+func withoutRepeats(violations []PostingViolation) []PostingViolation {
+	kept := violations[:0:0]
+	for _, v := range violations {
+		if !slices.ContainsFunc(kept, func(seen PostingViolation) bool { return seen.Field == v.Field && seen.Code == v.Code }) {
+			kept = append(kept, v)
+		}
+	}
+	return kept
 }
 
 // periodViolation is the FISCAL_PERIOD_CLOSED rule for date, reported on field: the date
@@ -194,19 +292,19 @@ func (s *service) checkLines(ctx context.Context, tx pgx.Tx, sourceType JournalS
 		return nil, fmt.Errorf("read the cost centers to post to: %w", err)
 	}
 	var violations []PostingViolation
-	for i, l := range lines {
-		at := func(field string) string { return fmt.Sprintf("lines.%d.%s", i, field) }
+	for _, l := range lines {
+		accountField, costCenterField := l.Fields.Account, l.Fields.CostCenter
 		account, found := accounts[l.AccountID]
 		problem := accountProblem
 		if l.closing == closingBalance {
 			problem = leafProblem
 		}
 		if message := problem(account, found); message != "" {
-			violations = append(violations, PostingViolation{Code: PostingAccountNotPostable, Field: at("account_id"), Message: message})
+			violations = append(violations, PostingViolation{Code: PostingAccountNotPostable, Field: accountField, Message: message})
 		}
 		if !slices.Contains(receivablesSources, sourceType) && slices.Contains(control, l.AccountID) {
 			violations = append(violations, PostingViolation{
-				Code: PostingControlAccount, Field: at("account_id"),
+				Code: PostingControlAccount, Field: accountField,
 				Message: fmt.Sprintf("Akun %s adalah akun kontrol Piutang Usaha; hanya dokumen piutang seperti Faktur Penjualan yang dapat mempostingnya", account.Code),
 			})
 		}
@@ -214,7 +312,7 @@ func (s *service) checkLines(ctx context.Context, tx pgx.Tx, sourceType JournalS
 			continue
 		}
 		if message := costCenterProblem(account, found, l.CostCenterID, costCenters); message != "" {
-			violations = append(violations, PostingViolation{Code: PostingDimensionRequired, Field: at("cost_center_id"), Message: message})
+			violations = append(violations, PostingViolation{Code: PostingDimensionRequired, Field: costCenterField, Message: message})
 		}
 	}
 	return violations, nil

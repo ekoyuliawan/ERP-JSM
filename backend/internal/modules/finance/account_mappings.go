@@ -45,23 +45,35 @@ type mappableAccount struct {
 
 var retainedEarningsReportLine ReportLineCode = "RETAINED_EARNINGS"
 
-// accountMappingCodes is the catalog in display order, each with what it demands.
+// accountMappingCodes is the catalog in display order, each with the mapped Account as the User
+// reads it and what it demands.
 var accountMappingCodes = []struct {
 	code   AccountMappingCode
+	label  string
 	demand mappableAccount
 }{
-	{AccountMappingRetainedEarnings, mappableAccount{
+	{AccountMappingRetainedEarnings, "Laba Ditahan", mappableAccount{
 		accountType: AccountTypeEquity, reportLine: &retainedEarningsReportLine,
 		requirement: `harus Akun Detail aktif bertipe Ekuitas dengan Pos Laporan "Saldo laba"`,
 	}},
-	{AccountMappingARTrade, mappableAccount{
+	{AccountMappingARTrade, "Piutang Usaha", mappableAccount{
 		accountType: AccountTypeAsset, costCenterFree: true, isControlAccount: true,
 		requirement: "harus Akun Detail aktif bertipe Aset yang tidak mewajibkan Pusat Biaya",
 	}},
-	{AccountMappingPPNOut, mappableAccount{
+	{AccountMappingPPNOut, "PPN Keluaran", mappableAccount{
 		accountType: AccountTypeLiability, costCenterFree: true,
 		requirement: "harus Akun Detail aktif bertipe Liabilitas yang tidak mewajibkan Pusat Biaya",
 	}},
+}
+
+// labelOf is the Account code is mapped to as the User reads it, e.g. "Piutang Usaha".
+func labelOf(code AccountMappingCode) string {
+	for _, c := range accountMappingCodes {
+		if c.code == code {
+			return c.label
+		}
+	}
+	return string(code)
 }
 
 func demandOf(code AccountMappingCode) (mappableAccount, bool) {
@@ -266,7 +278,10 @@ func guardMappedAccount(ctx context.Context, q *store.Queries, id uuid.UUID, cha
 	return nil
 }
 
-func (s *service) LockMappedAccounts(ctx context.Context, tx pgx.Tx, codes ...AccountMappingCode) (map[AccountMappingCode]uuid.UUID, error) {
+// lockMappedAccounts is the Account each of codes is mapped to, inside the caller's tx and held FOR
+// SHARE until tx ends, so none is remapped under a journal checked against it. Codes not mapped
+// yet are absent from the result.
+func (s *service) lockMappedAccounts(ctx context.Context, tx pgx.Tx, codes ...AccountMappingCode) (map[AccountMappingCode]uuid.UUID, error) {
 	names := make([]string, 0, len(codes))
 	for _, code := range codes {
 		names = append(names, string(code))

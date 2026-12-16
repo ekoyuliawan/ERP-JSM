@@ -14,10 +14,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi"
-	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
-	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
-	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/httpserver"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/testdb"
@@ -36,14 +34,14 @@ func TestMain(m *testing.M) {
 // request, like a browser on the real origin would.
 const appOrigin = "https://erp.test"
 
-func depsFor(pool *pgxpool.Pool, service core.Service, secureCookies bool) httpserver.Deps {
-	financeService := finance.New(pool, service, time.Now, sales.NewPendingInvoiceCounter(pool))
+func depsFor(pool *pgxpool.Pool, now func() time.Time, secureCookies bool) httpserver.Deps {
+	modules := app.New(pool, now)
 	return httpserver.Deps{
 		API: httpapi.Config{
 			Database:      db.NewHealthChecker(pool),
-			Core:          service,
-			Finance:       financeService,
-			Sales:         sales.New(pool, service, financeService, time.Now),
+			Core:          modules.Core,
+			Finance:       modules.Finance,
+			Sales:         modules.Sales,
 			SecureCookies: secureCookies,
 		},
 		AppOrigin: appOrigin,
@@ -53,7 +51,7 @@ func depsFor(pool *pgxpool.Pool, service core.Service, secureCookies bool) https
 
 func newServer(t *testing.T, pool *pgxpool.Pool) *httptest.Server {
 	t.Helper()
-	return newServerWithDeps(t, depsFor(pool, core.New(pool, time.Now), true))
+	return newServerWithDeps(t, depsFor(pool, time.Now, true))
 }
 
 func newServerWithDeps(t *testing.T, deps httpserver.Deps) *httptest.Server {

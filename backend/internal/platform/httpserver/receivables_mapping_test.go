@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/shopspring/decimal"
 
-	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 )
 
@@ -54,8 +54,7 @@ func postSalesInvoiceEntry(t *testing.T, pool *pgxpool.Pool, w receivablesWorld)
 	if err := pool.QueryRow(ctx, "SELECT id FROM core_users WHERE email = $1", adminEmail).Scan(&by); err != nil {
 		t.Fatalf("find the administrator: %v", err)
 	}
-	coreService := core.New(pool, time.Now)
-	ledger := finance.New(pool, coreService, time.Now)
+	ledger := app.New(pool, time.Now).Finance
 	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		_, err := ledger.PostJournal(ctx, tx, finance.PostJournalRequest{
 			JournalRequest: finance.JournalRequest{

@@ -420,16 +420,28 @@ func storedParts(l store.ListSalesInvoiceLinesRow) (amount, dpp, ppn string) {
 }
 
 func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice, error) {
-	row, err := s.q.GetSalesInvoice(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return SalesInvoice{}, ErrSalesInvoiceNotFound
-	}
+	var (
+		row  store.GetSalesInvoiceRow
+		rows []store.ListSalesInvoiceLinesRow
+	)
+	// One snapshot, so the header, its totals and audit, and its lines are of the same save.
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		var err error
+		row, err = q.GetSalesInvoice(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrSalesInvoiceNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("read sales invoice: %w", err)
+		}
+		if rows, err = q.ListSalesInvoiceLines(ctx, id); err != nil {
+			return fmt.Errorf("read sales invoice lines: %w", err)
+		}
+		return nil
+	})
 	if err != nil {
-		return SalesInvoice{}, fmt.Errorf("read sales invoice: %w", err)
-	}
-	rows, err := s.q.ListSalesInvoiceLines(ctx, id)
-	if err != nil {
-		return SalesInvoice{}, fmt.Errorf("read sales invoice lines: %w", err)
+		return SalesInvoice{}, err
 	}
 	lines, err := s.toInvoiceLines(ctx, rows)
 	if err != nil {
