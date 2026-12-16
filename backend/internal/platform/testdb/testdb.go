@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -110,6 +111,9 @@ func start(t *testing.T) *cluster {
 }
 
 func startCluster() (*cluster, error) {
+	if err := pinWindowsDockerHost(); err != nil {
+		return nil, err
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), setupTimeout)
 	defer cancel()
 
@@ -142,6 +146,20 @@ func startCluster() (*cluster, error) {
 		return nil, err
 	}
 	return c, nil
+}
+
+// pinWindowsDockerHost names Docker Desktop's pipe in DOCKER_HOST when nothing else does. Without
+// it testcontainers finds Docker by stat-ing that pipe, which fails with "All pipe instances are
+// busy" while other test packages are connecting, and then reports "rootless Docker is not
+// supported on Windows". The Docker client named by DOCKER_HOST waits for a busy pipe instead.
+func pinWindowsDockerHost() error {
+	if runtime.GOOS != "windows" || os.Getenv("DOCKER_HOST") != "" {
+		return nil
+	}
+	if err := os.Setenv("DOCKER_HOST", "npipe:////./pipe/docker_engine"); err != nil {
+		return fmt.Errorf("set DOCKER_HOST: %w", err)
+	}
+	return nil
 }
 
 func (c *cluster) prepareTemplate(ctx context.Context) error {
