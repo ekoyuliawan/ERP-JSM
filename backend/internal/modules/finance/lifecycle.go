@@ -61,6 +61,9 @@ type DocumentVoid struct {
 // DocumentStatus is where a Source Document is in DRAFT → SUBMITTED → POSTED → VOIDED.
 type DocumentStatus string
 
+// ManualJournalStatus is the Document Status of a Manual Journal.
+type ManualJournalStatus = DocumentStatus
+
 const (
 	DocumentDraft     DocumentStatus = "DRAFT"
 	DocumentSubmitted DocumentStatus = "SUBMITTED"
@@ -90,7 +93,7 @@ type LockedDocument struct {
 type DocumentCheck struct {
 	Journal    JournalRequest
 	Violations []PostingViolation
-	// Describe is the description of the Journal Entry posted under number.
+	// Describe is the description of the Journal Entry posted under number; required.
 	Describe func(number string) string
 }
 
@@ -220,7 +223,7 @@ func (s *service) act(ctx context.Context, by uuid.UUID, ref DocumentRef, from D
 			return doc.ErrNotFound
 		}
 		if err != nil {
-			return fmt.Errorf("lock %s: %w", ref.Type.label(), err)
+			return fmt.Errorf("lock %s: %w", ref.Type, err)
 		}
 		// Moving on from a status bumps the version too, so either mismatch means the document
 		// changed since it was read.
@@ -248,14 +251,14 @@ func (s *service) SubmitDocument(ctx context.Context, by uuid.UUID, ref Document
 			return err
 		}
 		rows, err := doc.MarkSubmitted(ctx, tx, w)
-		return changedOne(rows, err, "mark "+doc.Type.label()+" submitted")
+		return changedOne(rows, err, fmt.Sprintf("mark %s submitted", doc.Type))
 	})
 }
 
 func (s *service) ReturnDocumentToDraft(ctx context.Context, by uuid.UUID, ref DocumentRef) error {
 	return s.act(ctx, by, ref, DocumentSubmitted, func(tx pgx.Tx, doc SourceDocument, _ LockedDocument, w DocumentWrite) error {
 		rows, err := doc.MarkDraft(ctx, tx, w)
-		return changedOne(rows, err, "return "+doc.Type.label()+" to draft")
+		return changedOne(rows, err, fmt.Sprintf("return %s to draft", doc.Type))
 	})
 }
 
@@ -268,7 +271,7 @@ func (s *service) PostDocument(ctx context.Context, by uuid.UUID, ref DocumentRe
 		// The number is taken in this transaction: if posting fails, it is given back.
 		number, err := s.core.NextDocumentNumber(ctx, tx, doc.Sequence, check.Journal.Date)
 		if err != nil {
-			return fmt.Errorf("number %s: %w", doc.Type.label(), err)
+			return fmt.Errorf("number %s: %w", doc.Type, err)
 		}
 		entryID, err := s.PostJournal(ctx, tx, PostJournalRequest{
 			JournalRequest: check.Journal, SourceType: doc.Type, SourceID: ref.ID, SourceNumber: number,
@@ -278,14 +281,14 @@ func (s *service) PostDocument(ctx context.Context, by uuid.UUID, ref DocumentRe
 			return err
 		}
 		rows, err := doc.MarkPosted(ctx, tx, PostedWrite{DocumentWrite: w, Number: number, JournalEntryID: entryID})
-		return changedOne(rows, err, "mark "+doc.Type.label()+" posted")
+		return changedOne(rows, err, fmt.Sprintf("mark %s posted", doc.Type))
 	})
 }
 
 func (s *service) VoidDocument(ctx context.Context, by uuid.UUID, ref DocumentRef, void DocumentVoid) error {
 	return s.act(ctx, by, ref, DocumentPosted, func(tx pgx.Tx, doc SourceDocument, locked LockedDocument, w DocumentWrite) error {
 		if locked.JournalEntryID == nil {
-			return fmt.Errorf("posted %s %s has no journal entry", doc.Type.label(), ref.ID)
+			return fmt.Errorf("posted %s %s has no journal entry", doc.Type, ref.ID)
 		}
 		reversalID, err := s.ReverseJournal(ctx, tx, ReverseJournalRequest{
 			JournalEntryID: *locked.JournalEntryID, Date: void.Date, Reason: void.Reason, By: by,
@@ -296,21 +299,21 @@ func (s *service) VoidDocument(ctx context.Context, by uuid.UUID, ref DocumentRe
 		rows, err := doc.MarkVoided(ctx, tx, VoidedWrite{
 			DocumentWrite: w, VoidDate: void.Date, Reason: strings.TrimSpace(void.Reason), ReversalID: reversalID,
 		})
-		return changedOne(rows, err, "mark "+doc.Type.label()+" voided")
+		return changedOne(rows, err, fmt.Sprintf("mark %s voided", doc.Type))
 	})
 }
 
 func (s *service) UpdateDraft(ctx context.Context, by uuid.UUID, ref DocumentRef, write func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error)) error {
 	return s.act(ctx, by, ref, DocumentDraft, func(tx pgx.Tx, doc SourceDocument, _ LockedDocument, w DocumentWrite) error {
 		rows, err := write(ctx, tx, w)
-		return changedOne(rows, err, "save "+doc.Type.label())
+		return changedOne(rows, err, fmt.Sprintf("save %s", doc.Type))
 	})
 }
 
 func (s *service) DeleteDraft(ctx context.Context, by uuid.UUID, ref DocumentRef) error {
 	return s.act(ctx, by, ref, DocumentDraft, func(tx pgx.Tx, doc SourceDocument, _ LockedDocument, w DocumentWrite) error {
 		rows, err := doc.Delete(ctx, tx, w)
-		return changedOne(rows, err, "delete "+doc.Type.label())
+		return changedOne(rows, err, fmt.Sprintf("delete %s", doc.Type))
 	})
 }
 
@@ -326,10 +329,13 @@ func (s *service) checkDocument(ctx context.Context, tx pgx.Tx, doc SourceDocume
 	if rejected, ok := errors.AsType[*PostingRejectedError](err); ok {
 		violations = append(violations, rejected.Violations...)
 	} else if err != nil {
-		return DocumentCheck{}, fmt.Errorf("check %s journal: %w", doc.Type.label(), err)
+		return DocumentCheck{}, fmt.Errorf("check %s journal: %w", doc.Type, err)
 	}
 	if violations = withoutRepeats(violations); len(violations) > 0 {
 		return DocumentCheck{}, &PostingRejectedError{Violations: violations}
+	}
+	if check.Describe == nil {
+		return DocumentCheck{}, fmt.Errorf("check of %s %s describes no Journal Entry", doc.Type, id)
 	}
 	return check, nil
 }

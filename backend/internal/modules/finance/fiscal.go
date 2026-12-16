@@ -340,7 +340,7 @@ func (s *service) refusePendingDocuments(ctx context.Context, tx pgx.Tx, q *stor
 	for _, doc := range s.documents {
 		n, err := doc.CountSubmitted(ctx, tx, period.StartDate, period.EndDate)
 		if err != nil {
-			return fmt.Errorf("count %s awaiting posting: %w", doc.Type.label(), err)
+			return fmt.Errorf("count %s awaiting posting: %w", doc.Type, err)
 		}
 		if n > 0 {
 			pending = append(pending, PendingDocuments{DocumentType: doc.Type, Count: n})

@@ -84,7 +84,8 @@ type Service interface {
 	// UpdateManualJournal replaces the header and every line of a DRAFT, provided version is
 	// still its current version; otherwise it fails with ErrVersionConflict.
 	UpdateManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, draft ManualJournalDraft, version int) (ManualJournal, error)
-	// DeleteManualJournal deletes a DRAFT and its lines, provided version is still current.
+	// DeleteManualJournal deletes a DRAFT and its lines on behalf of the User by, provided
+	// version is still current.
 	DeleteManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error
 	// SubmitManualJournal moves a DRAFT to SUBMITTED once it passes every Posting Engine
 	// rule, writing nothing to the ledger. A journal breaking any rule stays a DRAFT and
@@ -257,14 +258,11 @@ type FiscalYearPage struct {
 	NextStartYear *int
 }
 
-// ManualJournalStatus is where a Manual Journal is in DRAFT → SUBMITTED → POSTED → VOIDED.
-type ManualJournalStatus string
-
 const (
-	ManualJournalStatusDraft     ManualJournalStatus = "DRAFT"
-	ManualJournalStatusSubmitted ManualJournalStatus = "SUBMITTED"
-	ManualJournalStatusPosted    ManualJournalStatus = "POSTED"
-	ManualJournalStatusVoided    ManualJournalStatus = "VOIDED"
+	ManualJournalStatusDraft     = DocumentDraft
+	ManualJournalStatusSubmitted = DocumentSubmitted
+	ManualJournalStatusPosted    = DocumentPosted
+	ManualJournalStatusVoided    = DocumentVoided
 )
 
 // JournalSide is which side of the ledger a line's positive amount goes to (ADR 0007).

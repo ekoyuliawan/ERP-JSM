@@ -27,7 +27,7 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 	}
 	modules, err := app.New(pool, time.Now)
 	if err != nil {
-		return err
+		return fmt.Errorf("assemble modules: %w", err)
 	}
 	handler, err := httpserver.NewRouter(httpserver.Deps{
 		API: httpapi.Config{

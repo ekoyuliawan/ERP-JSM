@@ -116,33 +116,30 @@ func (s *service) UpdateManualJournal(ctx context.Context, by uuid.UUID, id uuid
 			Now:               w.At,
 			By:                w.By,
 		})
-		if err != nil || rows != 1 {
-			return rows, err
+		if err != nil {
+			return 0, fmt.Errorf("update manual journal: %w", err)
+		}
+		if rows != 1 {
+			return rows, nil
 		}
 		if err := q.DeleteManualJournalLines(ctx, id); err != nil {
 			return 0, fmt.Errorf("delete manual journal lines: %w", err)
 		}
 		return rows, insertLines(ctx, q, id, draft.Lines)
 	})
-	if err != nil {
-		return ManualJournal{}, fmt.Errorf("save manual journal: %w", err)
-	}
-	return s.ManualJournal(ctx, id)
+	return s.journalAfter(ctx, id, err)
 }
 
 func (s *service) DeleteManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
-	if err := s.DeleteDraft(ctx, by, s.journalRef(id, version)); err != nil {
-		return fmt.Errorf("delete manual journal: %w", err)
-	}
-	return nil
+	return s.DeleteDraft(ctx, by, s.journalRef(id, version))
 }
 
 func (s *service) journalRef(id uuid.UUID, version int) DocumentRef {
 	return DocumentRef{Type: JournalSourceManualJournal, ID: id, Version: version}
 }
 
-// afterAction reads the journal once action committed.
-func (s *service) afterAction(ctx context.Context, id uuid.UUID, err error) (ManualJournal, error) {
+// journalAfter is the journal id read again once the action that answered err committed, or err.
+func (s *service) journalAfter(ctx context.Context, id uuid.UUID, err error) (ManualJournal, error) {
 	if err != nil {
 		return ManualJournal{}, err
 	}
@@ -150,19 +147,19 @@ func (s *service) afterAction(ctx context.Context, id uuid.UUID, err error) (Man
 }
 
 func (s *service) SubmitManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (ManualJournal, error) {
-	return s.afterAction(ctx, id, s.SubmitDocument(ctx, by, s.journalRef(id, version)))
+	return s.journalAfter(ctx, id, s.SubmitDocument(ctx, by, s.journalRef(id, version)))
 }
 
 func (s *service) PostManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (ManualJournal, error) {
-	return s.afterAction(ctx, id, s.PostDocument(ctx, by, s.journalRef(id, version)))
+	return s.journalAfter(ctx, id, s.PostDocument(ctx, by, s.journalRef(id, version)))
 }
 
 func (s *service) VoidManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void ManualJournalVoid) (ManualJournal, error) {
-	return s.afterAction(ctx, id, s.VoidDocument(ctx, by, s.journalRef(id, version), DocumentVoid(void)))
+	return s.journalAfter(ctx, id, s.VoidDocument(ctx, by, s.journalRef(id, version), DocumentVoid(void)))
 }
 
 func (s *service) ReturnManualJournalToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (ManualJournal, error) {
-	return s.afterAction(ctx, id, s.ReturnDocumentToDraft(ctx, by, s.journalRef(id, version)))
+	return s.journalAfter(ctx, id, s.ReturnDocumentToDraft(ctx, by, s.journalRef(id, version)))
 }
 
 // manualJournalDocument is the Manual Journal as a Source Document of the lifecycle. Its own

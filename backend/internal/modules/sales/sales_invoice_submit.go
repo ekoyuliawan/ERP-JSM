@@ -288,16 +288,12 @@ func invoiceJournal(header store.GetSalesInvoiceRow, lines []store.ListSalesInvo
 	return j, nil
 }
 
-// PendingInvoices registers Sales Invoices with finance only to be counted before a Fiscal
+// SalesInvoiceDocument registers Sales Invoices with finance only to be counted before a Fiscal
 // Period closes (ADR 0012), until their lifecycle runs in finance too (#85). It needs only the
 // pool, so the composition root builds it before finance and hands it to finance.New.
-func PendingInvoices(pool *pgxpool.Pool) finance.SourceDocument {
+func SalesInvoiceDocument(pool *pgxpool.Pool) finance.SourceDocument {
 	q := store.New(pool)
 	return finance.PendingOnly(finance.JournalSourceSalesInvoice, func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error) {
-		n, err := q.WithTx(tx).CountSubmittedSalesInvoices(ctx, store.CountSubmittedSalesInvoicesParams{FromDate: from, ToDate: to})
-		if err != nil {
-			return 0, fmt.Errorf("count sales invoices awaiting posting: %w", err)
-		}
-		return n, nil
+		return q.WithTx(tx).CountSubmittedSalesInvoices(ctx, store.CountSubmittedSalesInvoicesParams{FromDate: from, ToDate: to})
 	})
 }

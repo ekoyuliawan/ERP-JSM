@@ -101,7 +101,7 @@ type sourceDocument struct {
 	// edit saves the document again through its owner's Ubah Draf, at version.
 	edit func(in instance, id uuid.UUID, version int) error
 	// breakChecks changes master data the document names so that its checks fail, and answers
-	// the fields its rejection names for that, and how to undo the change.
+	// the violations its rejection names for that, as "field CODE", and how to undo the change.
 	breakChecks func(t *testing.T, in instance) (fields []string, repair func(t *testing.T))
 }
 
@@ -154,7 +154,7 @@ var manualJournal = sourceDocument{
 	breakChecks: func(t *testing.T, in instance) ([]string, func(t *testing.T)) {
 		t.Helper()
 		inactive := in.setActive(t, in.salaries, false)
-		return []string{"lines.0.account_id"}, func(t *testing.T) { in.setActive(t, inactive, true) }
+		return []string{"lines.0.account_id ACCOUNT_NOT_POSTABLE"}, func(t *testing.T) { in.setActive(t, inactive, true) }
 	},
 }
 
@@ -382,7 +382,8 @@ func TestAnActionNeedsAValidCurrentVersionAndAnExistingDocument(t *testing.T) {
 	})
 }
 
-// rejectedFields are the fields err, a *finance.PostingRejectedError, names, in order.
+// rejectedFields are the violations err, a *finance.PostingRejectedError, names as "field CODE",
+// in order.
 func rejectedFields(t *testing.T, err error) []string {
 	t.Helper()
 	rejected, ok := errors.AsType[*finance.PostingRejectedError](err)
@@ -391,7 +392,7 @@ func rejectedFields(t *testing.T, err error) []string {
 	}
 	fields := make([]string, 0, len(rejected.Violations))
 	for _, v := range rejected.Violations {
-		fields = append(fields, v.Field)
+		fields = append(fields, v.Field+" "+string(v.Code))
 	}
 	return fields
 }
@@ -404,7 +405,7 @@ func TestSubmitRejectsWithEveryViolationOfTheDocumentAndThePostingEngineOnce(t *
 
 		fields := rejectedFields(t, in.Finance.SubmitDocument(context.Background(), in.by, ref(doc, draft.ID, draft.Version)))
 
-		want := append([]string{doc.dateField}, broken...)
+		want := append([]string{doc.dateField + " FISCAL_PERIOD_CLOSED"}, broken...)
 		slices.Sort(want)
 		slices.Sort(fields)
 		if !slices.Equal(fields, want) {
