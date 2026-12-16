@@ -10,7 +10,7 @@ The skills are installed once, globally, in `~/.agents/skills` (linked into `~/.
   - A question only runnable code can settle (a state model, a UI to look at): `/handoff` out, `/prototype` in a fresh session, `/handoff` back, then carry on.
   - Facts to gather from docs or standards (a tax rule, an API): `/research` in the background, then bring its file into the grilling.
 - **A module too big and foggy for one grilling** (e.g. `procurement` or `inventory` from nothing): `/wayfinder`, then join the main flow at `/to-spec` once the map clears.
-- **A ticket**: the user runs `/implement #N` in a fresh session, one ticket per session. Asked in other words ("kerjakan #N"), read `~/.agents/skills/implement/SKILL.md` and follow it the same way, with the repo additions below.
+- **A ticket**: the user runs `/implement #N` in a fresh session. Tickets of one spec that don't block each other may share one run (`/implement #N #M`): one commit per ticket, seams confirmed once for all, one PR. Asked in other words ("kerjakan #N"), read `~/.agents/skills/implement/SKILL.md` and follow it the same way, with the repo additions below.
 - **"PR #N sudah dimerge, lanjutkan"** in a session that already built a ticket: hand over (step 4 below) instead of starting the next ticket here.
 - **A bug or flaky test**: `/diagnosing-bugs` until one command goes **red** on it, then fix it as a ticket.
 - **An issue that arrived raw** (a bug report or request nobody grilled): `/triage`. Never triage tickets `/to-tickets` filed; they are agent-ready already.
@@ -22,7 +22,8 @@ The skills are installed once, globally, in `~/.agents/skills` (linked into `~/.
 
 - **Branch**: `git fetch origin && git switch -c <branch> origin/main`, then claim the ticket (`docs/agents/issue-tracker.md`, **Claim a ticket**). The SessionStart hook prints how HEAD stands against `origin/main`.
 - **Seams** for `/tdd`: backend, the HTTP API in `internal/platform/httpserver` and a module's public `Service`; frontend, a page through `renderApp` with MSW. Confirm them with the user before the first test.
-- **Full suite**: `scripts/verify.sh`. Commit messages end with `Closes #N`. `/code-review` uses `origin/main` as the fixed point.
+- **Red first**: a test that comes in with its behaviour is seen **red** before the code that turns it green. A test that passes on its first run proves nothing until the behaviour it covers is switched off and the test goes red; the PR's Evidence shows that red.
+- **Full suite**: `scripts/verify.sh`. Commit messages end with `Closes #N` (one per ticket). `/code-review` uses `origin/main` as the fixed point.
 
 After `/implement` has committed its review fixes:
 
@@ -39,4 +40,4 @@ After `/implement` has committed its review fixes:
 
 ## Why
 
-Slice 3 (#55–#58) was built code-first in sessions that ran several tickets and compacted up to eight times, until the workflow was lost from context. A human-started `/implement` per ticket keeps each run inside a fresh context, and the checks in `scripts/verify.sh` and CI hold what prose alone did not.
+Slice 3 (#55–#58) was built code-first in sessions that ran unrelated tickets one after another and compacted up to eight times, until the workflow was lost from context. A human-started `/implement` keeps each run inside a fresh context, and the checks in `scripts/verify.sh` and CI hold what prose alone did not. Related tickets of one spec, run together (#81–#83 in PR #86), stayed in one context without compaction, so the user may pass them to one run.

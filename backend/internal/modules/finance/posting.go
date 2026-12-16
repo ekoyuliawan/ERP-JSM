@@ -57,7 +57,8 @@ type PostingViolation struct {
 }
 
 // PostingRejectedError lists every rule a journal breaks: missing Account Mappings first, then
-// the currency and date, then each line in order, then the balance.
+// the currency and date, then each line in order, then the balance. The order is part of the
+// API: the HTTP problem takes its code from the first coded violation (httpapi.writePostingProblem).
 type PostingRejectedError struct {
 	Violations []PostingViolation
 }

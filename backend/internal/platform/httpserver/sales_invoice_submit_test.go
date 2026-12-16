@@ -176,6 +176,22 @@ func TestSubmitNamesEveryProblemOfTheInvoiceAtOnce(t *testing.T) {
 	}
 }
 
+// The problem's code is its first coded violation (writePostingProblem), so the order the Posting
+// Engine reports in is what the client sees: a missing mapping outranks the closed period.
+func TestAnInvoiceMissingAMappingInAClosedPeriodIsRefusedForTheMapping(t *testing.T) {
+	srv := newServer(t, provisionedInstance(t))
+	admin := login(t, srv.URL)
+	w := newSubmitWorld(t, srv.URL, admin, "AR_TRADE")
+	draft := createSalesInvoice(t, srv.URL, admin, w.invoiceBody("2026-01-20", "2026-02-19", invoiceLine(w.jasa, "1", "12000000", &w.ppn)))
+	mustTransition(t, srv.URL, admin, "close", w.year.Periods[0])
+
+	got := transitionInvoice(t, srv.URL, admin, "submit", draft.ID, draft.Version).postingProblem(t)
+
+	if got.code != "ACCOUNT_MAPPING_MISSING" {
+		t.Errorf("code = %s (violations %q), want ACCOUNT_MAPPING_MISSING", got.code, got.fields)
+	}
+}
+
 func TestSubmitNeedsALineATotalAndThePiutangUsahaMapping(t *testing.T) {
 	srv := newServer(t, provisionedInstance(t))
 	admin := login(t, srv.URL)
