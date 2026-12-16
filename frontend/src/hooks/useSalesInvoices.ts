@@ -9,7 +9,7 @@ import {
   type SalesInvoicePage,
 } from '../lib/api/client';
 import { unwrap, unwrapEmpty } from '../lib/api/errors';
-import { invalidateLedger, invalidateSaved, queryKeys } from '../lib/queryKeys';
+import { invalidateLedger, invalidateEntity, queryKeys } from '../lib/queryKeys';
 import { type SalesInvoiceSearch, listQuery } from '../lib/salesInvoiceSearch';
 
 const keys = queryKeys.salesInvoices;
@@ -132,7 +132,7 @@ function useSalesInvoiceSave<Variables>(
       }
     },
     onError: () => {
-      void invalidateSaved(queryClient, 'salesInvoices');
+      void invalidateEntity(queryClient, 'salesInvoices');
     },
   });
 }
@@ -189,7 +189,7 @@ export function useDeleteSalesInvoice() {
       void queryClient.invalidateQueries({ queryKey: keys.lists });
     },
     onError: () => {
-      void invalidateSaved(queryClient, 'salesInvoices');
+      void invalidateEntity(queryClient, 'salesInvoices');
     },
   });
 }

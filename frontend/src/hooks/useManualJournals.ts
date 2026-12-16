@@ -9,7 +9,7 @@ import {
 } from '../lib/api/client';
 import { unwrap, unwrapEmpty } from '../lib/api/errors';
 import { type ManualJournalSearch, listQuery } from '../lib/manualJournalSearch';
-import { invalidateLedger, invalidateSaved, queryKeys } from '../lib/queryKeys';
+import { invalidateLedger, invalidateEntity, queryKeys } from '../lib/queryKeys';
 
 const keys = queryKeys.manualJournals;
 
@@ -152,7 +152,7 @@ function useManualJournalMutation<Variables, Result>(
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: fn,
-    onSettled: () => invalidateSaved(queryClient, 'manualJournals'),
+    onSettled: () => invalidateEntity(queryClient, 'manualJournals'),
   });
 }
 
@@ -183,7 +183,7 @@ function useManualJournalTransition<Change extends ManualJournalVersion>(
       }
     },
     onError: () => {
-      void invalidateSaved(queryClient, 'manualJournals');
+      void invalidateEntity(queryClient, 'manualJournals');
     },
   });
 }
@@ -216,7 +216,7 @@ export function useDeleteManualJournal() {
       void queryClient.invalidateQueries({ queryKey: keys.lists });
     },
     onError: () => {
-      void invalidateSaved(queryClient, 'manualJournals');
+      void invalidateEntity(queryClient, 'manualJournals');
     },
   });
 }

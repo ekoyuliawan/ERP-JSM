@@ -37,7 +37,7 @@ const useQueryKeys =
 const hookOnlySyntax = [
   {
     selector:
-      ":matches(Property[key.name='queryKey'], CallExpression[callee.property.name=/^(get|set)QueryData$/]) > ArrayExpression",
+      ":matches(Property[key.name='queryKey'], CallExpression[callee.property.name=/^(get|set)QueryData$/]) > :matches(ArrayExpression, TSAsExpression, TSSatisfiesExpression)",
     message: useQueryKeys,
   },
   { selector: 'VariableDeclarator[id.name=/[qQ]ueryKey$/]', message: useQueryKeys },

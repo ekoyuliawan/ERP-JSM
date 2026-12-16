@@ -8,7 +8,7 @@ import {
   type UpdateCostCenterRequest,
 } from '../lib/api/client';
 import { unwrap } from '../lib/api/errors';
-import { invalidateSaved, queryKeys } from '../lib/queryKeys';
+import { invalidateEntity, queryKeys } from '../lib/queryKeys';
 import { type StatusSearch, recordListQuery } from '../lib/recordSearch';
 
 async function fetchCostCenters(search: StatusSearch): Promise<CostCenterPage> {
@@ -54,7 +54,7 @@ export function useCreateCostCenter() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createCostCenter,
-    onSettled: () => invalidateSaved(queryClient, 'costCenters'),
+    onSettled: () => invalidateEntity(queryClient, 'costCenters'),
   });
 }
 
@@ -62,6 +62,6 @@ export function useUpdateCostCenter() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: updateCostCenter,
-    onSettled: () => invalidateSaved(queryClient, 'costCenters'),
+    onSettled: () => invalidateEntity(queryClient, 'costCenters'),
   });
 }

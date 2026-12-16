@@ -37,35 +37,59 @@ export const queryKeys = {
 
 export type Entity = keyof typeof queryKeys;
 
-const { items, manualJournals, salesInvoices, generalLedger } = queryKeys;
+const {
+  accountMappings,
+  items,
+  manualJournals,
+  salesInvoices,
+  generalLedger,
+  trialBalance,
+  profitAndLoss,
+  balanceSheet,
+  fiscalYears,
+} = queryKeys;
 
 /**
  * Where else a saved record of an entity is offered for choosing: the form choices and list
  * filters of the documents and records that refer to it.
  */
 const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
-  accounts: [manualJournals.formOptions, items.formOptions, generalLedger.filterOptions],
+  accounts: [
+    manualJournals.formOptions,
+    items.formOptions,
+    generalLedger.filterOptions,
+    // Each Account Mapping offers the Accounts it may point to.
+    accountMappings.all,
+  ],
   costCenters: [manualJournals.formOptions, salesInvoices.formOptions, generalLedger.filterOptions],
   taxCodes: [items.formOptions, salesInvoices.formOptions],
   customers: [salesInvoices.formOptions, salesInvoices.filterOptions],
   items: [salesInvoices.formOptions],
 };
 
-/** What reads the ledger: the reports and the Fiscal Periods whose pending documents it moves. */
+/**
+ * What a change to the ledger can make out of date: the reports; the Account Mappings, which
+ * lock once their Account has Journal Entry lines (ADR 0013); and the Fiscal Years, so a close
+ * refused for documents still waiting to be posted is retried against the current periods.
+ */
 const ledgerReaders: readonly QueryKey[] = [
   generalLedger.lists,
-  queryKeys.trialBalance.lists,
-  queryKeys.profitAndLoss.lists,
-  queryKeys.balanceSheet.lists,
-  queryKeys.fiscalYears.all,
+  trialBalance.lists,
+  profitAndLoss.lists,
+  balanceSheet.lists,
+  accountMappings.all,
+  fiscalYears.all,
 ];
 
 async function invalidateAll(queryClient: QueryClient, keys: readonly QueryKey[]) {
   await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 }
 
-/** A record of `entity` was saved (or a save failed): reload it and every choice offering it. */
-export async function invalidateSaved(queryClient: QueryClient, entity: Entity) {
+/**
+ * A record of `entity` changed, or a change to it failed and the screen may be out of date:
+ * reload its queries and every choice offering it.
+ */
+export async function invalidateEntity(queryClient: QueryClient, entity: Entity) {
   await invalidateAll(queryClient, [queryKeys[entity].all, ...(offeredIn[entity] ?? [])]);
 }
 

@@ -8,7 +8,7 @@ import {
   type UpdateCustomerRequest,
 } from '../lib/api/client';
 import { unwrap } from '../lib/api/errors';
-import { invalidateSaved, queryKeys } from '../lib/queryKeys';
+import { invalidateEntity, queryKeys } from '../lib/queryKeys';
 import { type StatusAndTextSearch, recordListQuery } from '../lib/recordSearch';
 
 async function fetchCustomers(search: StatusAndTextSearch): Promise<CustomerPage> {
@@ -53,7 +53,7 @@ export function useCreateCustomer() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createCustomer,
-    onSettled: () => invalidateSaved(queryClient, 'customers'),
+    onSettled: () => invalidateEntity(queryClient, 'customers'),
   });
 }
 
@@ -61,6 +61,6 @@ export function useUpdateCustomer() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: updateCustomer,
-    onSettled: () => invalidateSaved(queryClient, 'customers'),
+    onSettled: () => invalidateEntity(queryClient, 'customers'),
   });
 }

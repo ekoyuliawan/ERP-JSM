@@ -18,6 +18,14 @@ export function useThings() {
   });
 }
 
+export function useConstThings() {
+  return useQuery({
+    // want: no-restricted-syntax
+    queryKey: ['things', 'const'] as const,
+    queryFn: () => [thingsQueryKey],
+  });
+}
+
 export function useKeyedThings() {
   return useQuery({ queryKey: queryKeys.things.all, queryFn: () => [thingsQueryKey] });
 }

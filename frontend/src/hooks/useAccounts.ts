@@ -9,7 +9,7 @@ import {
   type UpdateAccountRequest,
 } from '../lib/api/client';
 import { unwrap } from '../lib/api/errors';
-import { invalidateSaved, queryKeys } from '../lib/queryKeys';
+import { invalidateEntity, queryKeys } from '../lib/queryKeys';
 
 interface AccountsFilter {
   // Only Akun Detail without a Report Line, with the headers above them.
@@ -68,7 +68,7 @@ export function useCreateAccount() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createAccount,
-    onSettled: () => invalidateSaved(queryClient, 'accounts'),
+    onSettled: () => invalidateEntity(queryClient, 'accounts'),
   });
 }
 
@@ -76,6 +76,6 @@ export function useUpdateAccount() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: updateAccount,
-    onSettled: () => invalidateSaved(queryClient, 'accounts'),
+    onSettled: () => invalidateEntity(queryClient, 'accounts'),
   });
 }

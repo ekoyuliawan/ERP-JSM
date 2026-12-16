@@ -9,7 +9,7 @@ import {
   type UpdateItemRequest,
 } from '../lib/api/client';
 import { unwrap } from '../lib/api/errors';
-import { invalidateSaved, queryKeys } from '../lib/queryKeys';
+import { invalidateEntity, queryKeys } from '../lib/queryKeys';
 import { type StatusAndTextSearch, recordListQuery } from '../lib/recordSearch';
 
 async function fetchItems(search: StatusAndTextSearch): Promise<ItemPage> {
@@ -64,7 +64,7 @@ export function useCreateItem() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createItem,
-    onSettled: () => invalidateSaved(queryClient, 'items'),
+    onSettled: () => invalidateEntity(queryClient, 'items'),
   });
 }
 
@@ -72,6 +72,6 @@ export function useUpdateItem() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: updateItem,
-    onSettled: () => invalidateSaved(queryClient, 'items'),
+    onSettled: () => invalidateEntity(queryClient, 'items'),
   });
 }

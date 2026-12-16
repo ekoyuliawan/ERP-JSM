@@ -5,7 +5,7 @@ import { type AppRouter, createAppRouter } from './router';
 
 interface AppRuntimeOptions {
   retry?: number | false;
-  // Tests raise it so a cache that is only fresh because it expires at once cannot pass.
+  // Tests raise it to prove that a change reloads what it affects (test/renderApp).
   staleTime?: number | undefined;
 }
 

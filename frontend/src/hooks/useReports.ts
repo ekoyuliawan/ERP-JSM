@@ -17,8 +17,7 @@ import type {
   TrialBalanceQuery,
 } from '../lib/reportSearch';
 
-// Reports read the ledger, so posting and voiding reload them (lib/queryKeys).
-
+/** Reloaded whenever the ledger moves (invalidateLedger in lib/queryKeys). */
 async function fetchGeneralLedger(query: GeneralLedgerQuery): Promise<GeneralLedger> {
   return unwrap(
     await api.GET('/api/v1/reports/general-ledger', { params: { query } }),

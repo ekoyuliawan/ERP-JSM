@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, type LoginRequest, type Me } from '../lib/api/client';
+import { unwrap, unwrapEmpty } from '../lib/api/errors';
 import { queryKeys } from '../lib/queryKeys';
 
 export class InvalidCredentialsError extends Error {
@@ -11,17 +12,15 @@ export class InvalidCredentialsError extends Error {
 }
 
 async function fetchMe(): Promise<Me> {
-  const { data } = await api.GET('/api/v1/me');
-  if (data === undefined) {
-    throw new Error('Respons /me tidak dikenali');
-  }
-  return data;
+  return unwrap(await api.GET('/api/v1/me'), 'Session');
 }
 
 export function useMe() {
   return useQuery({ queryKey: queryKeys.me.all, queryFn: fetchMe });
 }
 
+// A failed login answers 401 like a lost Session, but it is an answer for the form, so the
+// status is read here rather than unwrapped.
 async function login(credentials: LoginRequest): Promise<Me> {
   const { data, response } = await api.POST('/api/v1/auth/login', { body: credentials });
   if (data !== undefined) {
@@ -44,10 +43,7 @@ export function useLogin() {
 }
 
 async function logout(): Promise<void> {
-  const { response } = await api.POST('/api/v1/auth/logout');
-  if (!response.ok) {
-    throw new Error(`Status logout tidak dikenali: ${String(response.status)}`);
-  }
+  unwrapEmpty(await api.POST('/api/v1/auth/logout'), 'logout');
 }
 
 export function useLogout() {

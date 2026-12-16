@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type {
+  AccountMapping,
   Customer,
   GeneralLedger,
   InvoiceCustomer,
@@ -21,6 +22,64 @@ import { http, server } from '../test/server';
 const neverStale = { staleTime: Infinity };
 
 const idr = { code: 'IDR', minor_unit: 2 };
+
+const sinar = {
+  id: '0190f1d2-0000-7000-8000-0000000c0001',
+  code: 'SINAR',
+  name: 'PT Sinar Jaya',
+};
+const jasa = { id: '0190f1d2-0000-7000-8000-0000000b0001', code: 'JASA', name: 'Jasa' };
+const revenue = {
+  id: '0190f1d2-0000-7000-8000-0000000a4101',
+  code: '4101',
+  name: 'Pendapatan Jasa',
+};
+const invoiceId = '0190f1d2-0000-7000-8000-00000000f001';
+/** A Faktur Penjualan waiting to be posted. */
+const submittedInvoice: SalesInvoice = {
+  id: invoiceId,
+  draft_code: 'DRAFT-0001',
+  status: 'SUBMITTED',
+  customer: sinar,
+  invoice_date: '2026-03-10',
+  due_date: '2026-04-09',
+  currency: idr,
+  exchange_rate: '1',
+  lines: [
+    {
+      line_no: 1,
+      item: jasa,
+      description: 'Jasa Maret',
+      quantity: '1',
+      unit: 'Orang',
+      unit_price: '1000000',
+      amount: '1000000',
+      dpp_amount: '0',
+      ppn_amount: '0',
+      revenue_account: revenue,
+    },
+  ],
+  subtotal: '1000000',
+  total_dpp: '0',
+  total_ppn: '0',
+  total: '1000000',
+  version: 4,
+  created_at: '2026-03-10T02:00:00Z',
+  created_by: { id: admin.id, email: admin.email },
+  updated_at: '2026-03-10T03:00:00Z',
+  updated_by: { id: admin.id, email: admin.email },
+  submitted_at: '2026-03-11T02:00:00Z',
+  submitted_by: { id: admin.id, email: admin.email },
+};
+
+const postedInvoice: SalesInvoice = {
+  ...submittedInvoice,
+  number: 'INV/2026/03/0001',
+  status: 'POSTED',
+  version: 5,
+  posted_at: '2026-03-12T02:00:00Z',
+  posted_by: { id: admin.id, email: admin.email },
+};
 
 type User = ReturnType<typeof userEvent.setup>;
 
@@ -213,58 +272,8 @@ describe('Invalidasi lintas entitas', () => {
         'fiscal_period.read',
       ],
     };
-    const sinar = {
-      id: '0190f1d2-0000-7000-8000-0000000c0001',
-      code: 'SINAR',
-      name: 'PT Sinar Jaya',
-    };
-    const jasa = { id: '0190f1d2-0000-7000-8000-0000000b0001', code: 'JASA', name: 'Jasa' };
-    const revenue = {
-      id: '0190f1d2-0000-7000-8000-0000000a4101',
-      code: '4101',
-      name: 'Pendapatan Jasa',
-    };
-    const invoiceId = '0190f1d2-0000-7000-8000-00000000f001';
-    const posted: SalesInvoice = {
-      id: invoiceId,
-      draft_code: 'DRAFT-0001',
-      number: 'INV/2026/03/0001',
-      status: 'POSTED',
-      customer: sinar,
-      invoice_date: '2026-03-10',
-      due_date: '2026-04-09',
-      currency: idr,
-      exchange_rate: '1',
-      lines: [
-        {
-          line_no: 1,
-          item: jasa,
-          description: 'Jasa Maret',
-          quantity: '1',
-          unit: 'Orang',
-          unit_price: '1000000',
-          amount: '1000000',
-          dpp_amount: '0',
-          ppn_amount: '0',
-          revenue_account: revenue,
-        },
-      ],
-      subtotal: '1000000',
-      total_dpp: '0',
-      total_ppn: '0',
-      total: '1000000',
-      version: 5,
-      created_at: '2026-03-10T02:00:00Z',
-      created_by: { id: admin.id, email: admin.email },
-      updated_at: '2026-03-10T03:00:00Z',
-      updated_by: { id: admin.id, email: admin.email },
-      submitted_at: '2026-03-11T02:00:00Z',
-      submitted_by: { id: admin.id, email: admin.email },
-      posted_at: '2026-03-12T02:00:00Z',
-      posted_by: { id: admin.id, email: admin.email },
-    };
     const voided: SalesInvoice = {
-      ...posted,
+      ...postedInvoice,
       status: 'VOIDED',
       version: 6,
       voided_at: '2026-04-02T02:00:00Z',
@@ -287,7 +296,7 @@ describe('Invalidasi lintas entitas', () => {
       rows: [],
       totals: zero,
     };
-    let invoice = posted;
+    let invoice = postedInvoice;
     const requests = { trialBalance: 0, fiscalYears: 0 };
     server.use(
       signedInAs(voider),
@@ -340,5 +349,56 @@ describe('Invalidasi lintas entitas', () => {
     await waitFor(() => {
       expect(requests.fiscalYears).toBe(2);
     });
+  });
+
+  it('Posting Faktur Penjualan mengunci Piutang Usaha di Pemetaan Akun yang sudah dibuka', async () => {
+    const receivables = {
+      id: '0190f1d2-0000-7000-8000-0000000a1201',
+      code: '1201',
+      name: 'Piutang Usaha',
+    };
+    const arTrade: AccountMapping = {
+      code: 'AR_TRADE',
+      account: receivables,
+      candidates: [receivables],
+      version: 2,
+      locked: false,
+    };
+    let mapping = arTrade;
+    let invoice = submittedInvoice;
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/account-mappings', ({ response }) =>
+        response(200).json({ items: [mapping] }),
+      ),
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(200).json(invoice),
+      ),
+      http.post('/api/v1/sales-invoices/{salesInvoiceId}/post', ({ response }) => {
+        invoice = postedInvoice;
+        // The first line on the AR_TRADE Account freezes its mapping (ADR 0013).
+        mapping = { ...arTrade, locked: true };
+        return response(200).json(invoice);
+      }),
+    );
+    const user = userEvent.setup();
+    const { router } = renderApp('/finance/account-mappings', neverStale);
+    const mappingText = messages.accountMappings;
+    const form = () => screen.getByRole('form', { name: mappingText.codes.AR_TRADE.label });
+    await screen.findByRole('heading', { name: mappingText.title });
+    expect(within(form()).getByRole('combobox')).toBeInTheDocument();
+
+    await router.navigate({ href: `/sales/invoices/${invoiceId}` });
+    const invoiceText = messages.salesInvoices;
+    await user.click(await screen.findByRole('button', { name: invoiceText.post }));
+    await screen.findByRole('heading', { name: invoiceText.detailTitle('INV/2026/03/0001') });
+
+    await router.navigate({ to: '/finance/account-mappings' });
+    await screen.findByRole('heading', { name: mappingText.title });
+    // The locked mapping is shown by another form than the editor, so it is looked up afresh.
+    await waitFor(() => {
+      expect(within(form()).getByText(mappingText.locked)).toBeInTheDocument();
+    });
+    expect(within(form()).queryByRole('combobox')).not.toBeInTheDocument();
   });
 });

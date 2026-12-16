@@ -9,7 +9,7 @@ import {
 } from '../lib/api/client';
 import { unwrap } from '../lib/api/errors';
 import { type FiscalYearSearch, listQuery } from '../lib/fiscalYearSearch';
-import { invalidateLedger, invalidateSaved, queryKeys } from '../lib/queryKeys';
+import { invalidateLedger, invalidateEntity, queryKeys } from '../lib/queryKeys';
 
 async function fetchFiscalYears(search: FiscalYearSearch): Promise<FiscalYearPage> {
   return unwrap(
@@ -58,23 +58,24 @@ async function transitionFiscalPeriod({
       );
 }
 
-// Every outcome reloads the list: a success changes which periods may change next, and a
-// rejection means the list on screen is out of date.
+// Every outcome reloads the list: a success adds the year, and a rejection means the list on
+// screen is out of date.
 export function useCreateFiscalYear() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createFiscalYear,
-    onSettled: () => invalidateSaved(queryClient, 'fiscalYears'),
+    onSettled: () => invalidateEntity(queryClient, 'fiscalYears'),
   });
 }
 
-// Closing the last period of a Fiscal Year posts its Closing Entry, so a success moves the
-// ledger as well.
+// A success changes which periods may change next and, when it closes the last period of a
+// Fiscal Year, posts its Closing Entry: the ledger reload covers the list as well. A rejection
+// means the list on screen is out of date.
 export function useTransitionFiscalPeriod() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: transitionFiscalPeriod,
     onSuccess: () => invalidateLedger(queryClient),
-    onSettled: () => invalidateSaved(queryClient, 'fiscalYears'),
+    onError: () => invalidateEntity(queryClient, 'fiscalYears'),
   });
 }

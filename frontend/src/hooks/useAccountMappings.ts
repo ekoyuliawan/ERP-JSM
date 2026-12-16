@@ -7,7 +7,7 @@ import {
   type UpdateAccountMappingRequest,
 } from '../lib/api/client';
 import { unwrap } from '../lib/api/errors';
-import { invalidateSaved, queryKeys } from '../lib/queryKeys';
+import { invalidateEntity, queryKeys } from '../lib/queryKeys';
 
 async function fetchAccountMappings(): Promise<AccountMapping[]> {
   return unwrap(await api.GET('/api/v1/account-mappings'), 'Pemetaan Akun').items;
@@ -39,6 +39,6 @@ export function useUpdateAccountMapping() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: updateAccountMapping,
-    onSettled: () => invalidateSaved(queryClient, 'accountMappings'),
+    onSettled: () => invalidateEntity(queryClient, 'accountMappings'),
   });
 }
