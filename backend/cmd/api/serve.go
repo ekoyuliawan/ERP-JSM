@@ -32,9 +32,7 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 	handler, err := httpserver.NewRouter(httpserver.Deps{
 		API: httpapi.Config{
 			Database:      db.NewHealthChecker(pool),
-			Core:          modules.Core,
-			Finance:       modules.Finance,
-			Sales:         modules.Sales,
+			Modules:       modules,
 			SecureCookies: cfg.SecureCookies,
 		},
 		AppOrigin: cfg.AppOrigin,

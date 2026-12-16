@@ -1,7 +1,6 @@
 package core
 
 import (
-	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -12,7 +11,7 @@ type ItemType string
 
 const ItemTypeService ItemType = "SERVICE"
 
-var ErrItemNotFound = errors.New("barang/jasa tidak ditemukan")
+var ErrItemNotFound = NotFound("barang/jasa tidak ditemukan")
 
 // Item is the identity of a catalog entry every module shares (ADR 0014): what accounts and
 // taxes apply to it is kept by the modules that use it. It is never deleted, only deactivated,

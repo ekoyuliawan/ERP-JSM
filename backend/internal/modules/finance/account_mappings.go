@@ -76,6 +76,17 @@ func labelOf(code AccountMappingCode) string {
 	return string(code)
 }
 
+// controlAccountCodes are the codes of every control account in the catalog.
+var controlAccountCodes = func() []string {
+	var codes []string
+	for _, c := range accountMappingCodes {
+		if c.demand.isControlAccount {
+			codes = append(codes, string(c.code))
+		}
+	}
+	return codes
+}()
+
 func demandOf(code AccountMappingCode) (mappableAccount, bool) {
 	for _, c := range accountMappingCodes {
 		if c.code == code {
@@ -110,7 +121,7 @@ type AccountMapping struct {
 }
 
 var (
-	ErrAccountMappingNotFound = errors.New("kode Pemetaan Akun tidak dikenal")
+	ErrAccountMappingNotFound = core.NotFound("kode Pemetaan Akun tidak dikenal")
 	// ErrAccountMapped refuses a change that would leave a mapped Account unfit for its
 	// event code, e.g. deactivating the Retained Earnings Account.
 	ErrAccountMapped = errors.New("akun ini sedang dipakai di Pemetaan Akun; pindahkan pemetaannya ke Akun lain lebih dulu")

@@ -18,7 +18,7 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
-var ErrSalesInvoiceNotFound = errors.New("faktur penjualan tidak ditemukan")
+var ErrSalesInvoiceNotFound = core.NotFound("faktur penjualan tidak ditemukan")
 
 // SalesInvoiceStatus is the Document Status of a Sales Invoice: DRAFT → SUBMITTED → POSTED →
 // VOIDED. Only a DRAFT may be changed or deleted.

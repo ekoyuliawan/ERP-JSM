@@ -53,7 +53,7 @@ func newHardenedInstance(t *testing.T) hardenedInstance {
 	return hardenedInstance{
 		srv:   newServerWithDeps(t, deps),
 		clock: clock,
-		core:  deps.API.Core,
+		core:  deps.API.Modules.Core,
 	}
 }
 

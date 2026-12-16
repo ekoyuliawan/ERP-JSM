@@ -42,9 +42,7 @@ func depsFor(pool *pgxpool.Pool, now func() time.Time, secureCookies bool) https
 	return httpserver.Deps{
 		API: httpapi.Config{
 			Database:      db.NewHealthChecker(pool),
-			Core:          modules.Core,
-			Finance:       modules.Finance,
-			Sales:         modules.Sales,
+			Modules:       modules,
 			SecureCookies: secureCookies,
 		},
 		AppOrigin: appOrigin,

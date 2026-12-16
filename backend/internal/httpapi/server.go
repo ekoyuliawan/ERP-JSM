@@ -12,6 +12,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
@@ -27,11 +28,11 @@ type DatabaseHealthChecker interface {
 	Ping(ctx context.Context) error
 }
 
+// Config is what the API serves: Modules whole, as the composition root assembles them, so a
+// module added there needs no new field here.
 type Config struct {
 	Database      DatabaseHealthChecker
-	Core          core.Service
-	Finance       finance.Service
-	Sales         sales.Service
+	Modules       app.Modules
 	SecureCookies bool
 }
 
@@ -58,10 +59,13 @@ func Mount(r chi.Router, cfg Config) error {
 	if err != nil {
 		return err
 	}
-	server := &Server{database: cfg.Database, core: cfg.Core, finance: cfg.Finance, sales: cfg.Sales, secureCookies: cfg.SecureCookies}
+	server := &Server{
+		database: cfg.Database, core: cfg.Modules.Core, finance: cfg.Modules.Finance, sales: cfg.Modules.Sales,
+		secureCookies: cfg.SecureCookies,
+	}
 	gen.HandlerWithOptions(gen.NewStrictHandlerWithOptions(server, nil, StrictOptions()), gen.ChiServerOptions{
 		BaseRouter:       r,
-		Middlewares:      []gen.MiddlewareFunc{requireAccess(rules, cfg.Core)},
+		Middlewares:      []gen.MiddlewareFunc{requireAccess(rules, cfg.Modules.Core)},
 		ErrorHandlerFunc: ParamErrorHandler,
 	})
 	return nil

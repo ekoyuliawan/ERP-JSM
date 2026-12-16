@@ -163,7 +163,7 @@ var sourceDocuments = []sourceDocument{manualJournal, salesInvoice}
 
 var salesInvoice = sourceDocument{
 	name:        "Faktur Penjualan",
-	kind:        finance.JournalSourceSalesInvoice,
+	kind:        sales.JournalSourceSalesInvoice,
 	firstNumber: "INV/2026/03/0001",
 	notFound:    sales.ErrSalesInvoiceNotFound,
 	newDraft: func(t *testing.T, in instance, date time.Time) documentState {
@@ -595,7 +595,7 @@ func TestAPeriodDoesNotCloseWhileADocumentDatedInItIsSubmitted(t *testing.T) {
 		_, err := in.Finance.CloseFiscalPeriod(context.Background(), in.by, march.ID, int(march.Version))
 
 		pending, ok := errors.AsType[*finance.FiscalPeriodHasPendingDocumentsError](err)
-		want := []finance.PendingDocuments{{DocumentType: doc.kind, Count: 1}}
+		want := []finance.PendingDocuments{{DocumentType: doc.kind, Label: doc.name, Count: 1}}
 		if !ok || !slices.Equal(pending.Documents, want) {
 			t.Errorf("close March: %v, want it refused for %v", err, want)
 		}

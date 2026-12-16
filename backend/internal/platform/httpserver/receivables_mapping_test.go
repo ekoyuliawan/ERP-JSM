@@ -14,6 +14,7 @@ import (
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
 )
 
 // receivablesWorld is the Manual Journal world plus the Accounts Piutang Usaha and PPN
@@ -68,7 +69,7 @@ func postSalesInvoiceEntry(t *testing.T, pool *pgxpool.Pool, w receivablesWorld)
 					{AccountID: uuid.MustParse(w.revenue.ID), Side: finance.JournalSideCredit, AmountTx: decimal.NewFromInt(1000)},
 				},
 			},
-			SourceType: finance.JournalSourceSalesInvoice, SourceID: uuid.New(), SourceNumber: "INV/2026/03/0001",
+			SourceType: sales.JournalSourceSalesInvoice, SourceID: uuid.New(), SourceNumber: "INV/2026/03/0001",
 			Description: "Faktur Penjualan", By: by,
 		})
 		return err

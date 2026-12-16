@@ -9,7 +9,6 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
-	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
 )
 
 const problemContentType = "application/problem+json"
@@ -89,6 +88,7 @@ func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
 		rejected *finance.PostingRejectedError
 		pending  *finance.FiscalPeriodHasPendingDocumentsError
 		missing  *finance.AccountMappingMissingError
+		notFound *core.NotFoundError
 	)
 	switch {
 	case errors.Is(err, core.ErrUnauthenticated):
@@ -103,30 +103,12 @@ func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
 		WriteProblem(w, http.StatusConflict, gen.ErrorCodeCompanySettingsVersionConflict, core.ErrCompanySettingsVersionConflict.Error())
 	case errors.Is(err, core.ErrVersionConflict):
 		WriteProblem(w, http.StatusConflict, gen.ErrorCodeVersionConflict, core.ErrVersionConflict.Error())
-	case errors.Is(err, core.ErrCostCenterNotFound):
-		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, core.ErrCostCenterNotFound.Error())
-	case errors.Is(err, finance.ErrManualJournalNotFound):
-		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrManualJournalNotFound.Error())
-	case errors.Is(err, finance.ErrTaxCodeNotFound):
-		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrTaxCodeNotFound.Error())
-	case errors.Is(err, sales.ErrCustomerNotFound):
-		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, sales.ErrCustomerNotFound.Error())
-	case errors.Is(err, sales.ErrSalesInvoiceNotFound):
-		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, sales.ErrSalesInvoiceNotFound.Error())
-	case errors.Is(err, core.ErrItemNotFound):
-		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, core.ErrItemNotFound.Error())
-	case errors.Is(err, finance.ErrAccountNotFound):
-		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrAccountNotFound.Error())
-	case errors.Is(err, finance.ErrAccountMappingNotFound):
-		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrAccountMappingNotFound.Error())
+	case errors.As(err, &notFound):
+		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, notFound.Error())
 	case errors.Is(err, finance.ErrAccountMappingLocked):
 		WriteProblem(w, http.StatusConflict, gen.ErrorCodeAccountMappingLocked, finance.ErrAccountMappingLocked.Error())
 	case errors.Is(err, finance.ErrAccountMapped):
 		WriteProblem(w, http.StatusConflict, gen.ErrorCodeAccountMapped, finance.ErrAccountMapped.Error())
-	case errors.Is(err, finance.ErrFiscalPeriodNotFound):
-		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrFiscalPeriodNotFound.Error())
-	case errors.Is(err, finance.ErrJournalEntryNotFound):
-		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, finance.ErrJournalEntryNotFound.Error())
 	case errors.Is(err, finance.ErrJournalEntryAlreadyReversed):
 		WriteProblem(w, http.StatusConflict, gen.ErrorCodeJournalEntryNotReversible, finance.ErrJournalEntryAlreadyReversed.Error())
 	case errors.Is(err, finance.ErrJournalEntryIsReversal):
