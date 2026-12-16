@@ -406,7 +406,7 @@ type ProfitAndLossTotalsRow struct {
 }
 
 // Per Revenue or Expense Account: its signed sum (Debit positive) in the range and in the
-// comparative range, which is NULL when there is none. Accounts that moved in neither are
+// comparative range, which is zero when there is none. Accounts that moved in neither are
 // left out.
 func (q *Queries) ProfitAndLossTotals(ctx context.Context, arg ProfitAndLossTotalsParams) ([]ProfitAndLossTotalsRow, error) {
 	rows, err := q.db.Query(ctx, profitAndLossTotals,

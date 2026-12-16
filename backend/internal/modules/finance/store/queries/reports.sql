@@ -74,7 +74,7 @@ ORDER BY lower(a.code);
 
 -- name: ProfitAndLossTotals :many
 -- Per Revenue or Expense Account: its signed sum (Debit positive) in the range and in the
--- comparative range, which is NULL when there is none. Accounts that moved in neither are
+-- comparative range, which is zero when there is none. Accounts that moved in neither are
 -- left out.
 SELECT a.id, a.code, a.name, a.account_type, a.report_line, totals.current::numeric AS current,
        totals.comparative::numeric AS comparative

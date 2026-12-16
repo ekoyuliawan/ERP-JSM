@@ -173,12 +173,8 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 		violations = append(violations, finance.PostingViolation{Field: "total", Message: "Total faktur harus lebih dari 0"})
 		incomplete = true
 	}
-	journal, err := invoiceJournal(header, lines)
-	if err != nil {
-		return finance.DocumentCheck{}, err
-	}
 	return finance.DocumentCheck{
-		Journal:           journal,
+		Journal:           invoiceJournal(header, lines),
 		Violations:        append(violations, inactive...),
 		JournalIncomplete: incomplete,
 		// Read on post only, where the submit froze the Customer.
@@ -260,7 +256,7 @@ func lineField(i int, field string) string {
 // Keluaran by the total PPN when above zero. Piutang Usaha and PPN Keluaran are named by their
 // Account Mapping, which the Posting Engine resolves, or reports as missing on
 // account_mappings.<code>.
-func invoiceJournal(header store.GetSalesInvoiceRow, lines []store.ListSalesInvoiceLinesRow) (finance.JournalRequest, error) {
+func invoiceJournal(header store.GetSalesInvoiceRow, lines []store.ListSalesInvoiceLinesRow) finance.JournalRequest {
 	totals := totalsOf(lines)
 	j := finance.JournalRequest{
 		Date: header.InvoiceDate, DateField: "invoice_date", CurrencyCode: header.CurrencyCode, ExchangeRate: header.ExchangeRate,
@@ -280,5 +276,5 @@ func invoiceJournal(header store.GetSalesInvoiceRow, lines []store.ListSalesInvo
 	if totals.ppn.IsPositive() {
 		j.Lines = append(j.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingPPNOut, Side: finance.JournalSideCredit, AmountTx: totals.ppn})
 	}
-	return j, nil
+	return j
 }
