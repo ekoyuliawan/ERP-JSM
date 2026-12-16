@@ -41,11 +41,14 @@ const refOwners: Record<string, Entity> = {
 /** Refs inside options schemas that are values, not saved master records. */
 const notMasters = new Set(['Currency', 'AccountMappingCode']);
 
+/** Choice schemas whose name does not end in `Options`. */
+const namedOfferings = new Set(['AccountMapping']);
+
 function isOffering(schema: string): boolean {
-  return schema.endsWith('Options') || schema === 'AccountMapping';
+  return schema.endsWith('Options') || namedOfferings.has(schema);
 }
 
-/** Every schema `node` refers to: in its properties, array items, or allOf. */
+/** Every schema `node` refers to, anywhere below it; refs are not followed into their targets. */
 function refsIn(node: unknown): string[] {
   if (typeof node !== 'object' || node === null) return [];
   const own =
@@ -57,7 +60,9 @@ async function reaches(entity: Entity, queryKey: QueryKey): Promise<boolean> {
   const queryClient = new QueryClient();
   queryClient.setQueryData(queryKey, {});
   await invalidateEntity(queryClient, entity);
-  return queryClient.getQueryState(queryKey)?.isInvalidated ?? false;
+  const invalidated = queryClient.getQueryState(queryKey)?.isInvalidated ?? false;
+  queryClient.clear();
+  return invalidated;
 }
 
 it('setiap schema pilihan di OpenAPI punya query di peta', () => {
@@ -66,6 +71,13 @@ it('setiap schema pilihan di OpenAPI punya query di peta', () => {
   );
   const stale = Object.keys(offeringQueries).filter((name) => !(name in schemas));
   expect({ unmapped, stale }).toEqual({ unmapped: [], stale: [] });
+});
+
+// refsIn does not follow refs, so a value schema holding a master ref would hide it.
+it('tabel ref cocok dengan OpenAPI', () => {
+  const stale = [...Object.keys(refOwners), ...notMasters].filter((name) => !(name in schemas));
+  const hiding = [...notMasters].filter((name) => refsIn(schemas[name]).length > 0);
+  expect({ stale, hiding }).toEqual({ stale: [], hiding: [] });
 });
 
 it('setiap ref di schema pilihan dikenal pemiliknya', () => {
@@ -89,6 +101,7 @@ it('menyimpan master membatalkan setiap pilihan yang menawarkannya', async () =>
   for (const { name, queryKey, entity } of offers) {
     if (!(await reaches(entity, queryKey))) missed.push(`${entity} → ${name}`);
   }
-  expect(offers.length).toBeGreaterThan(0);
+  const offering = new Set(offers.map(({ name }) => name));
+  expect(Object.keys(offeringQueries).filter((name) => !offering.has(name))).toEqual([]);
   expect(missed).toEqual([]);
 });
