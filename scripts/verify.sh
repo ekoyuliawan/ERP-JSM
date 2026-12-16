@@ -7,7 +7,22 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-backend() { (cd backend && sqlc generate && golangci-lint run && go test -race ./...); }
+# The whole output also goes to .verify.log, so a failure can be read in full after the fact.
+if [[ -z "${VERIFY_LOGGED:-}" ]]; then
+  set +e
+  VERIFY_LOGGED=1 "$0" "$@" 2>&1 | tee .verify.log
+  status=${PIPESTATUS[0]}
+  [[ $status -eq 0 ]] || echo "== verify failed (exit $status); the whole output is in .verify.log"
+  exit "$status"
+fi
+
+# The backend tests start Postgres in Docker (testcontainers); without it every one of them fails
+# in 0.00s with "failed to create Docker provider", which reads like a broken test.
+require_docker() {
+  docker info >/dev/null 2>&1 || { echo "Docker is not running: start Docker Desktop, the backend tests need it." >&2; return 1; }
+}
+
+backend() { require_docker && (cd backend && sqlc generate && golangci-lint run && go test -race ./...); }
 frontend() { (cd frontend && npm run typecheck && npm run lint && npm run test -- --run); }
 
 case "${1:-all}" in

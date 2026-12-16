@@ -22,8 +22,9 @@ The skills are installed once, globally, in `~/.agents/skills` (linked into `~/.
 
 - **Branch**: `git fetch origin && git switch -c <branch> origin/main`, then claim the ticket (`docs/agents/issue-tracker.md`, **Claim a ticket**). The SessionStart hook prints how HEAD stands against `origin/main`.
 - **Seams** for `/tdd`: backend, the HTTP API in `internal/platform/httpserver` and a module's public `Service`; frontend, a page through `renderApp` with MSW. Confirm them with the user before the first test.
-- **Red first**: a test that comes in with its behaviour is seen **red** before the code that turns it green. A test that passes on its first run proves nothing until the behaviour it covers is switched off and the test goes red; the PR's Evidence shows that red.
-- **Full suite**: `scripts/verify.sh`. Commit messages end with `Closes #N` (one per ticket). `/code-review` uses `origin/main` as the fixed point.
+- **Red first**: a test that comes in with its behaviour is seen **red** before the code that turns it green. A test that passes on its first run proves nothing until the behaviour it covers is switched off and the test goes red; the PR's Evidence shows that red. Switch it off with `scripts/red.sh` (usage in its header), which always restores the file.
+- **Replaced tests**: a test deleted or trimmed under `tests-reviewed` is done when every assertion it made is accounted for in the PR body: the test that now holds it, or why it is dropped. A scenario covered elsewhere does not cover the assertions beside it (#84 lost seven that way).
+- **Full suite**: `scripts/verify.sh`; on failure, read `.verify.log` (its whole output) rather than a filtered copy. Commit messages end with `Closes #N` (one per ticket). `/code-review` uses `origin/main` as the fixed point.
 
 After `/implement` has committed its review fixes:
 

@@ -4,3 +4,5 @@ backend/internal/platform/web/dist/*
 # Playwright output.
 frontend/playwright-report/
 frontend/test-results/
+# Whole output of the last scripts/verify.sh run.
+.verify.log
