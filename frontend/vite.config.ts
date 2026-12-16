@@ -36,7 +36,8 @@ export default defineConfig({
         test: {
           name: 'guardrails',
           maxWorkers,
-          include: ['guardrails/**/*.test.ts'],
+          // Top level only: guardrails/fixtures holds lint input, test-named files included.
+          include: ['guardrails/*.test.ts'],
           environment: 'node',
         },
       },

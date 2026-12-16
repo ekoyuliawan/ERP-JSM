@@ -15,6 +15,20 @@ const useCustomHook =
   'Effect dilarang di pages/components; pindahkan sinkronisasi eksternal ke custom hook di src/hooks (coding-standards.md §3).';
 const effectHook = '/^use(Layout|Insertion)?Effect$/';
 
+// The tests gate (scripts/check-tests.mjs) takes every file under src/test as test support,
+// which needs no test of its own; production code importing it would slip past the gate.
+const restrictedImports = { paths: [{ name: 'axios', message: useApiClient }] };
+const productionImports = {
+  ...restrictedImports,
+  patterns: [
+    {
+      regex: '(^|/)test(/|$)',
+      message:
+        'Pendukung tes (src/test) hanya boleh diimpor tes dan pendukung tes lain (coding-standards.md §1, Tes Ikut Setiap Perubahan).',
+    },
+  ],
+};
+
 const noFetchViaGlobalObject = {
   selector: "MemberExpression[object.name=/^(globalThis|window|self)$/][property.name='fetch']",
   message: useApiClient,
@@ -77,7 +91,14 @@ export default defineConfig(
       '@typescript-eslint/no-explicit-any': 'error',
       'no-restricted-globals': ['error', { name: 'fetch', message: useApiClient }],
       'no-restricted-syntax': ['error', noFetchViaGlobalObject],
-      'no-restricted-imports': ['error', { paths: [{ name: 'axios', message: useApiClient }] }],
+      'no-restricted-imports': ['error', restrictedImports],
+    },
+  },
+  {
+    files: ['**/src/**/*.{ts,tsx}'],
+    ignores: ['**/src/test/**', '**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', productionImports],
     },
   },
   {
