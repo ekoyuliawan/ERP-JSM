@@ -12,6 +12,7 @@
 - **Zero Float for Money, Tax, Rate & Qty:** DILARANG KERAS menggunakan `float32` atau `float64` untuk uang, kurs, pajak, atau kuantitas stok. Wajib gunakan `shopspring/decimal` di Go, `NUMERIC(20,4)` untuk nominal uang/kuantitas, dan `NUMERIC(20,6)` untuk `exchange_rate` / tarif pajak di PostgreSQL. Rasio DPP Nilai Lain disimpan sebagai pecahan bilangan bulat (ADR 0011).
 - **Float Ban Enforcement (`forbidigo`):** `float32`, `float64`, dan `strconv.ParseFloat` dilarang di seluruh `backend/internal/**`. Pengecualian hanya lewat `//nolint:forbidigo // <alasan>`; `nolintlint` menolak `nolint` tanpa alasan.
 - **Strict Module Isolation (`depguard`):** Package di dalam `internal/modules/<module_A>` hanya boleh mengimpor root package (interface `Service`) `internal/modules/<module_B>`, DILARANG mengimpor sub-package-nya (`store`, `httpapi`, dll.). Modul juga DILARANG mengimpor `internal/platform/httpserver`. Operasi lintas modul wajib memanggil Go interface modul tujuan dengan meneruskan `pgx.Tx` yang sama.
+- **Baca Lewat Tx yang Dipegang:** Selama memegang `pgx.Tx`, setiap bacaan memakai tx itu (`q.WithTx(tx)`, atau `tx` diteruskan ke `Service` modul lain), bukan pool: bacaan lewat pool memakai koneksi kedua dan tidak melihat tulisan tx yang belum di-commit.
 
 ## 2a. Kontrak API (`api/openapi.yaml`)
 - **Spec-First:** Ubah `api/openapi.yaml` dulu, lalu generate ulang server Go dan tipe frontend. Hasil generate tidak boleh diedit tangan.
