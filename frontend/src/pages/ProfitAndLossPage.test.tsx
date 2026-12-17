@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Me, ProfitAndLoss, ProfitAndLossRow } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, company, financialReportReader, reportReader, signedInAs } from '../test/auth';
-import { account, idr, salaries } from '../test/fixtures';
+import { account, idr, revenue, salaries } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { captureDownloads, xlsxResponse } from '../test/downloads';
 import { kopLines, linkSearch, pageRule } from '../test/print';
@@ -13,7 +13,6 @@ import { http, server } from '../test/server';
 
 const text = messages.reports;
 
-const services = account('4101', 'Pendapatan Jasa');
 const oldRevenue = account('4999', 'Pendapatan Lama');
 
 function subtotal(code: string, label: string, amount: string, comparative: string | null) {
@@ -42,7 +41,7 @@ const quarter: ProfitAndLoss = {
       label: 'Pendapatan',
       amount: '2000000',
       comparative_amount: '8000000',
-      accounts: [{ account: services, amount: '2000000', comparative_amount: '8000000' }],
+      accounts: [{ account: revenue, amount: '2000000', comparative_amount: '8000000' }],
     },
     subtotal('GROSS_PROFIT', 'Laba (Rugi) Bruto', '2000000', '8000000'),
     {

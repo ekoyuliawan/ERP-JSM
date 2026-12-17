@@ -35,11 +35,10 @@ interface SourceDocument {
   trail: DocumentTrail;
 }
 
-/** Who did what in the cycle; anyone left out is admin. */
+/** Who submitted and who posted; anyone left out is admin, who also voids. */
 export interface Actors {
   submittedBy?: Me;
   postedBy?: Me;
-  voidedBy?: Me;
 }
 
 /**
@@ -57,7 +56,7 @@ export interface DocumentFixtures<D extends SourceDocument> {
 }
 
 /** The parts of a Journal Entry a document decides; the rest follows from the document. */
-interface EntryOf {
+interface EntryPlan {
   entry_date: string;
   description: string;
   lines: {
@@ -79,16 +78,20 @@ interface Cycle<D extends SourceDocument> {
   voidedAt: string;
   voidDate: string;
   voidReason: string;
-  entryOf(posted: D): EntryOf;
-  /** What submitting adds besides the trail, such as the billed customer frozen on a faktur. */
+  entryOf(posted: D): EntryPlan;
+  /** What submitting adds besides the trail, such as the billed customer a Sales Invoice freezes. */
   onSubmit?: Partial<D>;
 }
 
-export function actor(me: Me): { id: string; email: string } {
+function actor(me: Me): { id: string; email: string } {
   return { id: me.id, email: me.email };
 }
 
-function entryLine(document: SourceDocument, line: EntryOf['lines'][number]): JournalEntryLine {
+/** The builders post at rate 1 only, so the base amount is the transaction amount. */
+function entryLine(document: SourceDocument, line: EntryPlan['lines'][number]): JournalEntryLine {
+  if (!/^1(\.0*)?$/.test(document.exchange_rate)) {
+    throw new Error('the document builders post at exchange rate 1 only');
+  }
   return {
     account: line.account,
     side: line.side,
@@ -130,6 +133,8 @@ function documentFixtures<D extends SourceDocument>(cycle: Cycle<D>): DocumentFi
       version: before.version + 1,
       trail: {
         ...before.trail,
+        updated_at: cycle.submittedAt,
+        updated_by: actor(actors.submittedBy ?? admin),
         submitted_at: cycle.submittedAt,
         submitted_by: actor(actors.submittedBy ?? admin),
       },
@@ -153,6 +158,8 @@ function documentFixtures<D extends SourceDocument>(cycle: Cycle<D>): DocumentFi
       version: before.version + 1,
       trail: {
         ...before.trail,
+        updated_at: cycle.postedAt,
+        updated_by: actor(actors.postedBy ?? admin),
         posted_at: cycle.postedAt,
         posted_by: actor(actors.postedBy ?? admin),
         journal_entry: journalEntry,
@@ -160,7 +167,7 @@ function documentFixtures<D extends SourceDocument>(cycle: Cycle<D>): DocumentFi
     };
   }
 
-  function voidPosted(before: D, actors: Actors): D {
+  function voidPosted(before: D): D {
     const original = before.trail.journal_entry;
     if (original === undefined) {
       throw new Error('a posted document carries its Journal Entry');
@@ -171,8 +178,10 @@ function documentFixtures<D extends SourceDocument>(cycle: Cycle<D>): DocumentFi
       version: before.version + 1,
       trail: {
         ...before.trail,
+        updated_at: cycle.voidedAt,
+        updated_by: actor(admin),
         voided_at: cycle.voidedAt,
-        voided_by: actor(actors.voidedBy ?? admin),
+        voided_by: actor(admin),
         void_date: cycle.voidDate,
         void_reason: cycle.voidReason,
         reversal_journal_entry: {
@@ -197,7 +206,7 @@ function documentFixtures<D extends SourceDocument>(cycle: Cycle<D>): DocumentFi
   }
 
   function voided(fields: Partial<D> = {}, actors: Actors = {}): D {
-    return withVersion(voidPosted(post(submit(content(fields), actors), actors), actors), fields);
+    return withVersion(voidPosted(post(submit(content(fields), actors), actors)), fields);
   }
 
   return { draft, submitted, posted, voided };
@@ -274,7 +283,7 @@ export const salesInvoice = documentFixtures<SalesInvoice>({
         unit: 'Orang',
         unit_price: '12000000',
         amount: '12000000',
-        tax_code: { ...ppn12, is_active: true },
+        tax_code: ppn12,
         dpp_amount: '11000000',
         ppn_amount: '1320000',
         revenue_account: revenue,

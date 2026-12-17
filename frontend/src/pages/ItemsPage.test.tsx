@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { Item, ItemFormOptions } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, itemReader, signedInAs, warehouseStaff } from '../test/auth';
-import { account, revenue } from '../test/fixtures';
+import { account, ppn12, revenue } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -13,12 +13,6 @@ const text = messages.items;
 
 const feeRevenue = account('4102', 'Pendapatan Fee');
 const closedRevenue = account('4103', 'Pendapatan Lama');
-const ppn12 = {
-  id: '0190f1d2-0000-7000-8000-0000000b0012',
-  code: 'PPN12',
-  name: 'PPN 12% DPP 11/12',
-  is_active: true,
-};
 
 const formOptions: ItemFormOptions = {
   revenue_accounts: [revenue, feeRevenue],
@@ -168,7 +162,7 @@ describe('Barang & Jasa', () => {
     await user.type(within(dialog).getByLabelText(text.nameLabel), 'Jasa Outsourcing Tenaga Kerja');
     await user.type(within(dialog).getByLabelText(text.unitLabel), 'Orang');
     await choose(user, dialog, text.revenueAccountLabel, '4101 - Pendapatan Jasa');
-    await choose(user, dialog, text.defaultTaxCodeLabel, 'PPN12 - PPN 12% DPP 11/12');
+    await choose(user, dialog, text.defaultTaxCodeLabel, 'PPN12 - PPN 12%');
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
     expect(await screen.findByText(text.saved)).toBeInTheDocument();

@@ -5,17 +5,13 @@ import { describe, expect, it } from 'vitest';
 import type { AccountMapping } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { accountMappingReader, admin, signedInAs, warehouseStaff } from '../test/auth';
-import { ppnOut, receivables, retained } from '../test/fixtures';
+import { account, ppnOut, receivables, retained } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
 const text = messages.accountMappings;
 
-const reserved = {
-  id: '0190f1d2-0000-7000-8000-00000000a202',
-  code: '3202',
-  name: 'Laba Ditahan Dicadangkan',
-};
+const reserved = account('3202', 'Laba Ditahan Dicadangkan');
 
 const unmapped: AccountMapping = {
   code: 'RETAINED_EARNINGS',

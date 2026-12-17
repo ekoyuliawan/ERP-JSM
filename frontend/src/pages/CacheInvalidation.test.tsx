@@ -20,7 +20,7 @@ import { http, server } from '../test/server';
 // Cached data never goes stale on its own here, so only an invalidation can bring a change in.
 const neverStale = { staleTime: Infinity };
 
-/** A Faktur Penjualan waiting to be posted, and the same faktur once posted. */
+/** A Faktur Penjualan waiting to be posted, and the same Faktur Penjualan once posted. */
 const submittedInvoice = salesInvoice.submitted();
 const postedInvoice = salesInvoice.posted();
 const invoiceId = submittedInvoice.id;
@@ -111,7 +111,7 @@ describe('Invalidasi lintas entitas', () => {
     };
     const afterPosting: GeneralLedger = {
       ...empty,
-      closing_balance: { amount: '500000', side: 'DEBIT' },
+      closing_balance: { amount: '499999.5', side: 'DEBIT' },
       total: 1,
       items: [
         {
@@ -122,8 +122,8 @@ describe('Invalidasi lintas entitas', () => {
           entry_kind: 'ORIGINAL',
           description: 'Gaji Desember',
           side: 'CREDIT',
-          amount: '1500000',
-          balance: { amount: '500000', side: 'DEBIT' },
+          amount: '1500000.5',
+          balance: { amount: '499999.5', side: 'DEBIT' },
         },
       ],
     };
@@ -159,7 +159,7 @@ describe('Invalidasi lintas entitas', () => {
 
     await router.navigate({ href: ledgerPath });
     expect(await screen.findByRole('link', { name: 'JV/2026/12/0001' })).toBeInTheDocument();
-    expect(screen.getByLabelText(reportText.closingBalance)).toHaveTextContent('500.000,00 D');
+    expect(screen.getByLabelText(reportText.closingBalance)).toHaveTextContent('499.999,50 D');
   });
 
   it('Void Faktur Penjualan membuat Neraca Saldo dan daftar Tahun Fiskal dimuat ulang', async () => {

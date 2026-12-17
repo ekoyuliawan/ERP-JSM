@@ -1,4 +1,10 @@
-import type { AccountRef, CostCenterRef, Currency, CustomerRef } from '../lib/api/client';
+import type {
+  AccountRef,
+  CostCenterRef,
+  Currency,
+  CustomerRef,
+  TaxCodeRef,
+} from '../lib/api/client';
 
 /** The Base Currency of every test Instance. */
 export const idr: Currency = { code: 'IDR', minor_unit: 2 };
@@ -49,8 +55,9 @@ export const reimb = {
 };
 
 /** PPN 12% on DPP Nilai Lain 11/12 (ADR 0011). */
-export const ppn12 = {
+export const ppn12: TaxCodeRef = {
   id: '0190f1d2-0000-7000-8000-0000000d0012',
   code: 'PPN12',
   name: 'PPN 12%',
+  is_active: true,
 };

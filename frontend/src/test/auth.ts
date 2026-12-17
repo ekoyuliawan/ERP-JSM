@@ -47,10 +47,7 @@ export const everyPermission = [
   'sales_invoice.void',
 ] satisfies Permission[];
 
-/**
- * `true` while everyPermission lists every member of All, otherwise the members it leaves out, so
- * a Permission added to the contract and not to everyPermission fails `tsc -b` just below.
- */
+/** `true` while everyPermission lists every member of All, otherwise the members it leaves out. */
 export type EveryPermissionListed<All extends string = Permission> = [
   Exclude<All, (typeof everyPermission)[number]>,
 ] extends [never]

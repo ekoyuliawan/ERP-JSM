@@ -21,6 +21,7 @@ import { manualJournal } from '../test/documents';
 import { bpo, cash, idr, revenue, salaries } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { trailRow } from '../test/trail';
 
 const text = messages.manualJournals;
 const formOptions: ManualJournalFormOptions = {
@@ -452,11 +453,7 @@ describe('Form Jurnal Umum', () => {
   });
 
   it('tidak membuka form ubah untuk Jurnal Umum yang bukan Draf', async () => {
-    server.use(
-      signedInAs(admin),
-      serveOptions,
-      serveJournal(journal({ status: 'POSTED', number: 'JU/2026/12/0001' })),
-    );
+    server.use(signedInAs(admin), serveOptions, serveJournal(manualJournal.posted()));
     renderApp(`/finance/manual-journals/${journalId}/edit`);
 
     expect(await screen.findByText(text.notDraft)).toBeInTheDocument();
@@ -464,11 +461,7 @@ describe('Form Jurnal Umum', () => {
   });
 
   it('menautkan kembali ke daftar Jurnal Umum bila form tidak dapat dibuka', async () => {
-    server.use(
-      signedInAs(admin),
-      serveOptions,
-      serveJournal(journal({ status: 'POSTED', number: 'JU/2026/12/0001' })),
-    );
+    server.use(signedInAs(admin), serveOptions, serveJournal(manualJournal.posted()));
     renderApp(`/finance/manual-journals/${journalId}/edit`);
 
     expect(await screen.findByRole('link', { name: text.backToList })).toHaveAttribute(
@@ -561,7 +554,7 @@ describe('Detail Jurnal Umum', () => {
 
     expect(await screen.findByText(text.status.SUBMITTED, statusTag)).toBeInTheDocument();
     expect(submits).toEqual([{ version: 3 }]);
-    expect(screen.getByText(/oleh akuntan@jsm\.co\.id/)).toBeInTheDocument();
+    expect(trailRow(text.submittedLabel)).toHaveTextContent(/oleh akuntan@jsm\.co\.id/);
     // A submitted journal is no longer edited; its submitter may still take it back.
     expect(screen.queryByRole('button', { name: text.submit })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: text.edit })).not.toBeInTheDocument();
@@ -696,7 +689,7 @@ describe('Detail Jurnal Umum', () => {
     ).toBeInTheDocument();
     expect(posts).toEqual([{ version: 4 }]);
     expect(screen.getByText(text.status.POSTED, statusTag)).toBeInTheDocument();
-    expect(screen.getByText(/oleh pemeriksa@jsm\.co\.id/)).toBeInTheDocument();
+    expect(trailRow(text.postedLabel)).toHaveTextContent(/oleh pemeriksa@jsm\.co\.id/);
     const entry = screen.getByRole('region', { name: text.journalEntryTitle });
     const salaryRow = within(entry).getByText(text.refLabel('6101', 'Beban Gaji')).closest('tr');
     const cashRow = within(entry).getByText(text.refLabel('1101', 'Kas')).closest('tr');

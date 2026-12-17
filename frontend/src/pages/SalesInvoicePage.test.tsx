@@ -10,6 +10,7 @@ import { salesInvoice } from '../test/documents';
 import { bpo, jasa, otherRevenue, ppn12, receivables, reimb, revenue } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { trailRow } from '../test/trail';
 
 const text = messages.salesInvoices;
 const invoiceId = salesInvoice.draft().id;
@@ -27,7 +28,7 @@ const content: Partial<SalesInvoice> = {
       unit: 'Orang',
       unit_price: '100001',
       amount: '250002.5',
-      tax_code: { ...ppn12, is_active: true },
+      tax_code: ppn12,
       dpp_amount: '229168.96',
       ppn_amount: '27500.28',
       revenue_account: revenue,
@@ -411,9 +412,9 @@ describe('Detail Faktur Penjualan', () => {
       expect(
         screen.getByText('Salah harga', { selector: '.ant-descriptions-item-content' }),
       ).toBeInTheDocument();
-      expect(
-        screen.getByText(text.byAt(formatDateTime('2026-04-02T02:00:00Z'), admin.email)),
-      ).toBeInTheDocument();
+      expect(trailRow(text.voidedLabel)).toHaveTextContent(
+        text.byAt(formatDateTime('2026-04-02T02:00:00Z'), admin.email),
+      );
       const reversal = screen.getByRole('region', { name: text.reversalTitle });
       const ledger = new URL(
         within(reversal)
