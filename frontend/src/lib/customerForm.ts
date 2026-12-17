@@ -50,7 +50,20 @@ export const newCustomerDefaults: CustomerValues = {
   is_active: true,
 };
 
-export function customerDefaults(customer: Customer): CustomerValues {
+export const customerFields = [
+  'code',
+  'name',
+  'npwp',
+  'nitku',
+  'billing_address',
+  'payment_term_days',
+  'is_active',
+] as const;
+
+export function customerDefaults(customer: Customer | undefined): CustomerValues {
+  if (customer === undefined) {
+    return newCustomerDefaults;
+  }
   return {
     code: customer.code,
     name: customer.name,
@@ -80,7 +93,6 @@ export function createCustomerRequest(values: CustomerValues): CreateCustomerReq
 /** Everything but the code, which never changes. */
 export function updateCustomerRequest(
   values: CustomerValues,
-  version: number,
-): UpdateCustomerRequest {
-  return { ...fieldsOf(values), is_active: values.is_active, version };
+): Omit<UpdateCustomerRequest, 'version'> {
+  return { ...fieldsOf(values), is_active: values.is_active };
 }

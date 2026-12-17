@@ -139,7 +139,7 @@ export function toUpdateRequest(
   values: AccountFormValues,
   account: Account,
   catalog: readonly ReportLine[],
-): UpdateAccountRequest {
+): Omit<UpdateAccountRequest, 'version'> {
   return {
     code: values.code,
     name: values.name,
@@ -150,7 +150,6 @@ export function toUpdateRequest(
     is_cost_center_required: values.is_cost_center_required,
     is_project_required: account.is_project_required,
     ...reportLinePayload(values, catalog),
-    version: account.version,
   };
 }
 

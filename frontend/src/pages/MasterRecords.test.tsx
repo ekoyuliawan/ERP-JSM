@@ -1,0 +1,87 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import type { TaxCode } from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { admin, signedInAs } from '../test/auth';
+import { renderApp } from '../test/renderApp';
+import { http, server } from '../test/server';
+
+// The master record module, driven through Kode Pajak: every master page declares its columns,
+// fields and Permissions, and the module holds the list, dialogs, versions, and conflicts.
+const text = messages.taxCodes;
+
+const ppn12: TaxCode = {
+  id: '0190f1d2-0000-7000-8000-0000000071c1',
+  code: 'PPN12',
+  name: 'PPN 12% DPP 11/12',
+  dpp_numerator: 11,
+  dpp_denominator: 12,
+  ppn_rate: '0.120000',
+  pph23_rate: '0.000000',
+  is_active: true,
+  version: 3,
+  updated_at: '2026-12-01T03:00:00Z',
+  updated_by: { id: admin.id, email: admin.email },
+};
+
+function serveList(items: TaxCode[]) {
+  return http.get('/api/v1/tax-codes', ({ response }) =>
+    response(200).json({ items, total: items.length }),
+  );
+}
+
+function row(code: string): HTMLElement {
+  const tr = screen.getByText(code, { selector: 'td' }).closest('tr');
+  if (tr === null) {
+    throw new Error(`no row for ${code}`);
+  }
+  return tr;
+}
+
+describe('Master record', () => {
+  it('setelah konflik versi, membuka ulang dialog memakai data dan version terbaru', async () => {
+    const sent: unknown[] = [];
+    const changedElsewhere = { ...ppn12, name: 'PPN 12% baru', version: 4 };
+    server.use(
+      signedInAs(admin),
+      serveList([ppn12]),
+      http.put('/api/v1/tax-codes/{taxCodeId}', async ({ request, response }) => {
+        sent.push(await request.json());
+        if (sent.length === 1) {
+          server.use(serveList([changedElsewhere]));
+          return response(409).json({
+            type: 'about:blank',
+            title: 'Conflict',
+            status: 409,
+            code: 'VERSION_CONFLICT',
+          });
+        }
+        return response(200).json({ ...changedElsewhere, version: 5 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/finance/tax-codes');
+    await screen.findByRole('heading', { name: text.title });
+
+    await user.click(within(row('PPN12')).getByRole('button', { name: text.edit }));
+    let dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN12') });
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    expect(await within(dialog).findByText(text.conflict)).toBeInTheDocument();
+    expect(sent[0]).toEqual({ name: 'PPN 12% DPP 11/12', is_active: true, version: 3 });
+    await user.click(within(dialog).getByRole('button', { name: text.cancel }));
+
+    await waitFor(() => {
+      expect(within(row('PPN12')).getByText('PPN 12% baru')).toBeInTheDocument();
+    });
+    await user.click(within(row('PPN12')).getByRole('button', { name: text.edit }));
+    dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN12') });
+    expect(within(dialog).getByLabelText(text.nameLabel)).toHaveValue('PPN 12% baru');
+    expect(within(dialog).queryByText(text.conflict)).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent[1]).toEqual({ name: 'PPN 12% baru', is_active: true, version: 4 });
+  });
+});
