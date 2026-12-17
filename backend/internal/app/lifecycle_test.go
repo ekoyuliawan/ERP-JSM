@@ -80,6 +80,10 @@ type sourceDocument struct {
 	// numberPrefix opens every official number of the document, as in "JV" for JV/2026/03/0001.
 	numberPrefix string
 	notFound     error
+	// table holds the document's rows. An action writes it only once its checks are done, except
+	// the Sales Invoice's submit, which freezes the Customer on it after its own check and before
+	// the Posting Engine's.
+	table string
 	// newDraft saves a DRAFT that passes every check, dated date.
 	newDraft func(t *testing.T, in instance, date time.Time) documentState
 	// dateField names the document's date in a rejection.
@@ -122,6 +126,7 @@ var salesInvoice = sourceDocument{
 	kind:         sales.JournalSourceSalesInvoice,
 	numberPrefix: "INV",
 	notFound:     sales.ErrSalesInvoiceNotFound,
+	table:        "sls_sales_invoices",
 	newDraft: func(t *testing.T, in instance, date time.Time) documentState {
 		t.Helper()
 		draft := in.invoiceDraft(date, decimal.NewFromInt(1))
@@ -200,6 +205,7 @@ var manualJournal = sourceDocument{
 	kind:         finance.JournalSourceManualJournal,
 	numberPrefix: "JV",
 	notFound:     finance.ErrManualJournalNotFound,
+	table:        "fin_manual_journals",
 	newDraft: func(t *testing.T, in instance, date time.Time) documentState {
 		t.Helper()
 		j, err := in.Finance.CreateManualJournal(context.Background(), in.By(), finance.ManualJournalDraft{
