@@ -1,27 +1,12 @@
 import { z } from 'zod';
 
-import type { operations } from './api/schema';
-import { documentStatuses } from './sourceDocuments';
+import { type DateRange, dateBound, documentSearchSchema } from './documentSearch';
 
-export const salesInvoicePageSize = 50;
-
-// An empty value means no filter. A hand-edited or stale URL falls back to the first page of
-// every Sales Invoice instead of failing the page.
-const dateBound = z
-  .union([z.iso.date(), z.literal('')])
-  .default('')
-  .catch('');
-
-export const salesInvoiceSearchSchema = z.object({
-  page: z.number().int().min(1).default(1).catch(1),
+export const salesInvoiceSearchSchema = documentSearchSchema({
   customer_id: z
     .union([z.uuid(), z.literal('')])
     .default('')
     .catch(''),
-  status: z
-    .enum(['all', ...documentStatuses])
-    .default('all')
-    .catch('all'),
   invoice_date_from: dateBound,
   invoice_date_to: dateBound,
   due_date_from: dateBound,
@@ -41,46 +26,12 @@ export const salesInvoiceSearchDefaults: SalesInvoiceSearch = {
   due_date_to: '',
 };
 
-const dateFilters = [
-  'invoice_date_from',
-  'invoice_date_to',
-  'due_date_from',
-  'due_date_to',
-] as const;
+export const invoiceDateRange: DateRange<SalesInvoiceSearch> = {
+  from: 'invoice_date_from',
+  to: 'invoice_date_to',
+};
 
-export type SalesInvoiceDateFilter = (typeof dateFilters)[number];
-
-/** Whether every range ends on or after it starts; ISO dates compare correctly as text. */
-export function rangesValid(search: SalesInvoiceSearch): boolean {
-  const ordered = (from: string, to: string) => from === '' || to === '' || from <= to;
-  return (
-    ordered(search.invoice_date_from, search.invoice_date_to) &&
-    ordered(search.due_date_from, search.due_date_to)
-  );
-}
-
-export function isFiltered(search: SalesInvoiceSearch): boolean {
-  return (
-    search.customer_id !== '' ||
-    search.status !== 'all' ||
-    dateFilters.some((filter) => search[filter] !== '')
-  );
-}
-
-type SalesInvoiceListQuery = NonNullable<operations['listSalesInvoices']['parameters']['query']>;
-
-export function listQuery(search: SalesInvoiceSearch) {
-  const query: SalesInvoiceListQuery = { page: search.page, page_size: salesInvoicePageSize };
-  if (search.customer_id !== '') {
-    query.customer_id = search.customer_id;
-  }
-  if (search.status !== 'all') {
-    query.status = search.status;
-  }
-  for (const filter of dateFilters) {
-    if (search[filter] !== '') {
-      query[filter] = search[filter];
-    }
-  }
-  return query;
-}
+export const dueDateRange: DateRange<SalesInvoiceSearch> = {
+  from: 'due_date_from',
+  to: 'due_date_to',
+};

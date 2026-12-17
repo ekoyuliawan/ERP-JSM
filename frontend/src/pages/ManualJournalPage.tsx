@@ -9,6 +9,7 @@ import { formatAmount } from '../lib/money';
 import { manualJournals } from '../lib/sourceDocuments';
 
 const text = messages.manualJournals;
+const shared = messages.documentForm;
 const route = getRouteApi('/shell/finance/manual-journals/$manualJournalId');
 
 export function ManualJournalPage() {
@@ -51,17 +52,17 @@ function lineColumns(minorUnit: number): TableColumnsType<NumberedLine> {
   const amountOn = (line: NumberedLine, side: ManualJournalLine['side']) =>
     line.side === side ? formatAmount(line.amount, minorUnit) : '';
   return [
-    { title: text.lineNumberLabel, dataIndex: 'no', key: 'no' },
+    { title: shared.lineNumberLabel, dataIndex: 'no', key: 'no' },
     {
       title: text.accountLabel,
       key: 'account',
-      render: (_, { account }) => text.refLabel(account.code, account.name),
+      render: (_, { account }) => shared.refLabel(account.code, account.name),
     },
     {
       title: text.costCenterLabel,
       key: 'cost-center',
       render: (_, { cost_center }) =>
-        cost_center === undefined ? '' : text.refLabel(cost_center.code, cost_center.name),
+        cost_center === undefined ? '' : shared.refLabel(cost_center.code, cost_center.name),
     },
     { title: text.memoLabel, dataIndex: 'memo', key: 'memo' },
     ...(['DEBIT', 'CREDIT'] as const).map((side) => ({

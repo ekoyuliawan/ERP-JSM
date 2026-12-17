@@ -14,6 +14,7 @@ import { trailRow } from '../test/trail';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.salesInvoices;
+const shared = messages.documentForm;
 const cycle = cycleText(salesInvoices);
 const invoiceId = salesInvoice.draft().id;
 
@@ -320,7 +321,7 @@ describe('Detail Faktur Penjualan', () => {
     const entry = screen.getByRole('region', { name: cycle.journalEntryTitle });
     const ledger = new URL(
       within(entry)
-        .getByRole('link', { name: text.refLabel('1201', 'Piutang Usaha') })
+        .getByRole('link', { name: shared.refLabel('1201', 'Piutang Usaha') })
         .getAttribute('href') ?? '',
       'http://localhost',
     );
@@ -428,7 +429,7 @@ describe('Detail Faktur Penjualan', () => {
       const reversal = screen.getByRole('region', { name: cycle.reversalTitle });
       const ledger = new URL(
         within(reversal)
-          .getByRole('link', { name: text.refLabel('1201', 'Piutang Usaha') })
+          .getByRole('link', { name: shared.refLabel('1201', 'Piutang Usaha') })
           .getAttribute('href') ?? '',
         'http://localhost',
       );

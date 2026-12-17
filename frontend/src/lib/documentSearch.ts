@@ -1,0 +1,105 @@
+import { z } from 'zod';
+
+import type { DocumentStatus } from './api/client';
+import { documentStatuses } from './sourceDocuments';
+
+// The URL search of a Source Document's list: a page, a status, date ranges, and any filter of
+// its own (e.g. Pelanggan). An empty value means no filter. A hand-edited or stale URL falls
+// back to the first page of every document instead of failing the page.
+
+export const documentPageSize = 50;
+
+export const documentStatusFilters = ['all', ...documentStatuses] as const;
+
+/** One end of a date range; empty when the range is open on that side. */
+export const dateBound = z
+  .union([z.iso.date(), z.literal('')])
+  .default('')
+  .catch('');
+
+/** The search of a document's list, with the filters of its own in `filters`. */
+export function documentSearchSchema<Filters extends z.ZodRawShape>(filters: Filters) {
+  return z.object({
+    page: z.number().int().min(1).default(1).catch(1),
+    status: z.enum(documentStatusFilters).default('all').catch('all'),
+    ...filters,
+  });
+}
+
+/** What every document's list search holds. */
+export interface DocumentSearch {
+  page: number;
+  status: (typeof documentStatusFilters)[number];
+}
+
+/** The search keys of Search that hold text, such as a date bound or a Pelanggan id. */
+export type TextFilter<Search> = {
+  [Key in keyof Search]: Search[Key] extends string ? Key : never;
+}[keyof Search] &
+  string;
+
+/** A date range of a list's search, by its two keys. */
+export interface DateRange<Search> {
+  from: TextFilter<Search>;
+  to: TextFilter<Search>;
+}
+
+/** Whether every range ends on or after it starts; ISO dates compare correctly as text. */
+export function rangesValid<Search>(search: Search, ranges: readonly DateRange<Search>[]): boolean {
+  return ranges.every(({ from, to }) => {
+    const start = search[from];
+    const end = search[to];
+    return (
+      typeof start !== 'string' ||
+      typeof end !== 'string' ||
+      start === '' ||
+      end === '' ||
+      start <= end
+    );
+  });
+}
+
+/** The filters a search sets, by key: neither its page nor an empty or "all" value. */
+function activeFilters(search: DocumentSearch): [string, unknown][] {
+  return Object.entries(search).filter(
+    ([key, value]) => key !== 'page' && value !== '' && value !== 'all',
+  );
+}
+
+/** Whether the search narrows the list at all, whatever page it shows. */
+export function isFiltered(search: DocumentSearch): boolean {
+  return activeFilters(search).length > 0;
+}
+
+/** The list query of a search: its page, and only the filters it sets. */
+export interface DocumentListQuery {
+  page: number;
+  page_size: number;
+  status?: DocumentStatus;
+}
+
+export function documentListQuery<Search extends DocumentSearch>(
+  search: Search,
+): DocumentListQuery & Partial<Omit<Search, 'page' | 'status'>> {
+  const filters = activeFilters(search);
+  // Every key besides page and status is a filter the list endpoint takes under the same name.
+  return {
+    ...(Object.fromEntries(filters) as Partial<Omit<Search, 'page' | 'status'>>),
+    page: search.page,
+    page_size: documentPageSize,
+  };
+}
+
+/** A change to one filter, which starts the list from its first page. */
+export function filterChange<Search extends DocumentSearch>(
+  key: TextFilter<Search> | 'status',
+  value: string,
+): Partial<Search> {
+  // A different filter has different pages, so it starts from the first.
+  return { [key]: value, page: 1 } as Partial<Search>;
+}
+
+/** A move to another page of the same search. */
+export function pageChange<Search extends DocumentSearch>(page: number): Partial<Search> {
+  return { page } as Partial<Search>;
+}

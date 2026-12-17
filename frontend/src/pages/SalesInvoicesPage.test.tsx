@@ -171,7 +171,7 @@ describe('Daftar Faktur Penjualan', () => {
     server.use(signedInAs(admin), filterOptions, list.handler);
     renderApp('/sales/invoices?due_date_from=2026-04-30&due_date_to=2026-04-01');
 
-    expect(await screen.findByText(text.invalidRange)).toBeInTheDocument();
+    expect(await screen.findByText(messages.documentForm.invalidRange)).toBeInTheDocument();
     expect(screen.queryByText('DRAFT-0002')).not.toBeInTheDocument();
     expect(list.queries).toHaveLength(0);
   });

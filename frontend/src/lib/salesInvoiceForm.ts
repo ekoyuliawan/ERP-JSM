@@ -1,16 +1,12 @@
 import { z } from 'zod';
 
 import type { SalesInvoice, SalesInvoiceInput } from './api/client';
+import { documentFields, documentLines, documentText } from './documentForm';
 import { messages } from './messages';
 import { decimalPlaces, formatAmount, formatQuantity, isPositive, parseAmount } from './money';
 
 const text = messages.salesInvoices;
 
-// The same limits the server checks.
-const maxLines = 500;
-const maxDescriptionLength = 500;
-const maxReferenceLength = 100;
-const maxNotesLength = 500;
 /** Quantities and unit prices are Decimal4. */
 const maxDecimals = 4;
 
@@ -55,36 +51,24 @@ export const salesInvoiceSchema = z
     customer_id: z.string().min(1, { error: text.customerRequired }),
     invoice_date: z.iso.date({ error: text.invoiceDateRequired }),
     due_date: z.iso.date({ error: text.dueDateRequired }),
-    customer_reference: z
-      .string()
-      .trim()
-      .max(maxReferenceLength, { error: text.tooLong(maxReferenceLength) }),
-    notes: z
-      .string()
-      .trim()
-      .max(maxNotesLength, { error: text.tooLong(maxNotesLength) }),
-    lines: z
-      .array(
-        z.object({
-          item_id: z.string().min(1, { error: text.itemRequired }),
-          description: z
-            .string()
-            .trim()
-            .min(1, { error: text.descriptionRequired })
-            .max(maxDescriptionLength, { error: text.tooLong(maxDescriptionLength) }),
-          quantity: decimalText(
-            { required: text.quantityRequired, invalid: text.quantityInvalid },
-            true,
-          ),
-          unit_price: decimalText(
-            { required: text.priceRequired, invalid: text.priceInvalid },
-            false,
-          ),
-          tax_code_id: z.string(),
-          cost_center_id: z.string(),
-        }),
-      )
-      .max(maxLines, { error: text.tooManyLines(maxLines) }),
+    customer_reference: documentText('short'),
+    notes: documentText('long'),
+    lines: documentLines(
+      z.object({
+        item_id: z.string().min(1, { error: text.itemRequired }),
+        description: documentText('long', text.descriptionRequired),
+        quantity: decimalText(
+          { required: text.quantityRequired, invalid: text.quantityInvalid },
+          true,
+        ),
+        unit_price: decimalText(
+          { required: text.priceRequired, invalid: text.priceInvalid },
+          false,
+        ),
+        tax_code_id: z.string(),
+        cost_center_id: z.string(),
+      }),
+    ),
   })
   // ISO dates compare correctly as text.
   .refine(({ invoice_date, due_date }) => due_date >= invoice_date, {
@@ -92,6 +76,13 @@ export const salesInvoiceSchema = z
     error: text.dueBeforeInvoice,
   }) satisfies z.ZodType<SalesInvoiceValues>;
 
+const headerFields = [
+  'customer_id',
+  'invoice_date',
+  'due_date',
+  'customer_reference',
+  'notes',
+] as const;
 const lineFields = [
   'item_id',
   'description',
@@ -100,34 +91,10 @@ const lineFields = [
   'tax_code_id',
   'cost_center_id',
 ] as const;
-type LineField = (typeof lineFields)[number];
-type LinePath<Field extends LineField = LineField> = `lines.${number}.${Field}`;
 
-/** The form path of one line field, e.g. linePath(2, 'quantity') is "lines.2.quantity". */
-export function linePath<Field extends LineField>(index: number, field: Field): LinePath<Field> {
-  // String(index) of an integer index is what the template type stands for.
-  return `lines.${String(index)}.${field}` as LinePath<Field>;
-}
-
-/** The form path of a whole line, e.g. lineAt(2) is "lines.2". */
-export function lineAt(index: number): `lines.${number}` {
-  // String(index) of an integer index is what the template type stands for.
-  return `lines.${String(index)}` as `lines.${number}`;
-}
-
-type FieldPath =
-  'customer_id' | 'invoice_date' | 'due_date' | 'customer_reference' | 'notes' | LinePath;
-
-/**
- * Every field the form shows a server error on, for a form with `lineCount` lines. The server
- * names a line field by its 0-based index ("lines.2.quantity"), the same path react-hook-form
- * uses. An error on `lines` as a whole has no field of its own and shows above the form.
- */
-export function salesInvoiceFields(lineCount: number): FieldPath[] {
-  const lines = Array.from({ length: lineCount }, (_, i) =>
-    lineFields.map((field) => linePath(i, field)),
-  ).flat();
-  return ['customer_id', 'invoice_date', 'due_date', 'customer_reference', 'notes', ...lines];
+/** Every field the form shows a server error on, for a form with `lineCount` lines. */
+export function salesInvoiceFields(lineCount: number) {
+  return documentFields(headerFields, lineFields, lineCount);
 }
 
 export function emptyLine(): SalesInvoiceLineValues {

@@ -37,6 +37,7 @@ export interface SourceDocumentAdapter<Document = DocumentAt<SourceDocumentPath>
   permissions: PermissionPrefix<Permission>;
   routes: {
     list: Destination;
+    create: Destination;
     detail: (id: string) => Destination;
     edit: (id: string) => Destination;
     /** Its list filtered to Diajukan documents dated in a range, e.g. a Fiscal Period. */
@@ -58,6 +59,7 @@ export const manualJournals = adapter('/api/v1/manual-journals', {
   permissions: 'manual_journal',
   routes: {
     list: linkOptions({ to: '/finance/manual-journals' }),
+    create: linkOptions({ to: '/finance/manual-journals/new' }),
     detail: (id) =>
       linkOptions({
         to: '/finance/manual-journals/$manualJournalId',
@@ -83,6 +85,7 @@ export const salesInvoices = adapter('/api/v1/sales-invoices', {
   permissions: 'sales_invoice',
   routes: {
     list: linkOptions({ to: '/sales/invoices' }),
+    create: linkOptions({ to: '/sales/invoices/new' }),
     detail: (id) =>
       linkOptions({ to: '/sales/invoices/$salesInvoiceId', params: { salesInvoiceId: id } }),
     edit: (id) =>
@@ -140,8 +143,11 @@ export function cycleActions(
   };
 }
 
-/** The read Permission of a document, which its pages require. */
-export function readPermission(document: SourceDocumentAdapter<unknown>): Permission {
-  const read = `${document.permissions}.read` as const;
-  return read;
+/** One Permission of a document, e.g. its read Permission, which its pages require. */
+export function documentPermission(
+  document: SourceDocumentAdapter<unknown>,
+  action: 'read' | 'create' | 'submit',
+): Permission {
+  const permission = `${document.permissions}.${action}` as const;
+  return permission;
 }

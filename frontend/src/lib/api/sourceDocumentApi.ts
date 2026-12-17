@@ -17,6 +17,11 @@ export interface DocumentVersion {
   version: number;
 }
 
+/** A Draf saved again: its new content, with the version the User last saw. */
+export interface DocumentUpdate<Input> extends DocumentVersion {
+  body: Input;
+}
+
 /** Voiding a POSTED document: the date of its Jurnal Pembalik and why. */
 export interface DocumentVoid extends DocumentVersion {
   void_date: string;

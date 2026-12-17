@@ -12,7 +12,7 @@ import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 import { cycleText, manualJournals } from '../lib/sourceDocuments';
 
-const text = messages.manualJournals;
+const shared = messages.documentForm;
 const cycle = cycleText(manualJournals);
 const journalId = manualJournal.draft().id;
 /** Lines without a Cost Center or memo, so a reversal row shows only its Account and side. */
@@ -79,7 +79,9 @@ describe('Void Jurnal Umum', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('15 Des 2026')).toBeInTheDocument();
     const reversal = screen.getByRole('region', { name: cycle.reversalTitle });
-    const salaryRow = within(reversal).getByText(text.refLabel('6101', 'Beban Gaji')).closest('tr');
+    const salaryRow = within(reversal)
+      .getByText(shared.refLabel('6101', 'Beban Gaji'))
+      .closest('tr');
     if (salaryRow === null) {
       throw new Error('no reversal line for 6101');
     }

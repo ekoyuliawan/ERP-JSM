@@ -1,23 +1,8 @@
-import { z } from 'zod';
+import type { z } from 'zod';
 
-import type { operations } from './api/schema';
-import { documentStatuses } from './sourceDocuments';
+import { type DateRange, dateBound, documentSearchSchema } from './documentSearch';
 
-export const manualJournalPageSize = 50;
-
-// An empty date means no bound. A hand-edited or stale URL falls back to the first page of
-// every Manual Journal instead of failing the page.
-const dateBound = z
-  .union([z.iso.date(), z.literal('')])
-  .default('')
-  .catch('');
-
-export const manualJournalSearchSchema = z.object({
-  page: z.number().int().min(1).default(1).catch(1),
-  status: z
-    .enum(['all', ...documentStatuses])
-    .default('all')
-    .catch('all'),
+export const manualJournalSearchSchema = documentSearchSchema({
   date_from: dateBound,
   date_to: dateBound,
 });
@@ -32,18 +17,7 @@ export const manualJournalSearchDefaults: ManualJournalSearch = {
   date_to: '',
 };
 
-type ManualJournalListQuery = NonNullable<operations['listManualJournals']['parameters']['query']>;
-
-export function listQuery({ page, status, date_from, date_to }: ManualJournalSearch) {
-  const query: ManualJournalListQuery = { page, page_size: manualJournalPageSize };
-  if (status !== 'all') {
-    query.status = status;
-  }
-  if (date_from !== '') {
-    query.date_from = date_from;
-  }
-  if (date_to !== '') {
-    query.date_to = date_to;
-  }
-  return query;
-}
+export const manualJournalDateRange: DateRange<ManualJournalSearch> = {
+  from: 'date_from',
+  to: 'date_to',
+};

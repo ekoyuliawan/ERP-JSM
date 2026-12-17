@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { Currency, JournalSide, ManualJournal, ManualJournalInput } from './api/client';
+import { documentFields, documentLines, documentText } from './documentForm';
 import { messages } from './messages';
 import {
   decimalPlaces,
@@ -14,12 +15,6 @@ import {
 const text = messages.manualJournals;
 
 export const journalSides = ['DEBIT', 'CREDIT'] as const satisfies readonly JournalSide[];
-
-// The same limits the server checks.
-const maxLines = 500;
-const maxDescriptionLength = 500;
-const maxReferenceLength = 100;
-const maxMemoLength = 500;
 
 /** A line as the form holds it: the amount as typed (id-ID), an unchosen id as "". */
 export interface ManualJournalLineValues {
@@ -54,54 +49,26 @@ export function manualJournalSchema({ code, minor_unit }: Currency) {
   });
   return z.object({
     journal_date: z.iso.date({ error: text.dateRequired }),
-    description: z
-      .string()
-      .trim()
-      .min(1, { error: text.descriptionRequired })
-      .max(maxDescriptionLength, { error: text.tooLong(maxDescriptionLength) }),
-    external_reference: z
-      .string()
-      .trim()
-      .max(maxReferenceLength, { error: text.tooLong(maxReferenceLength) }),
-    lines: z
-      .array(
-        z.object({
-          account_id: z.string().min(1, { error: text.accountRequired }),
-          side: z.enum(journalSides),
-          amount,
-          cost_center_id: z.string(),
-          memo: z
-            .string()
-            .trim()
-            .max(maxMemoLength, { error: text.tooLong(maxMemoLength) }),
-        }),
-      )
-      .max(maxLines, { error: text.tooManyLines(maxLines) }),
+    description: documentText('long', text.descriptionRequired),
+    external_reference: documentText('short'),
+    lines: documentLines(
+      z.object({
+        account_id: z.string().min(1, { error: text.accountRequired }),
+        side: z.enum(journalSides),
+        amount,
+        cost_center_id: z.string(),
+        memo: documentText('long'),
+      }),
+    ),
   }) satisfies z.ZodType<ManualJournalValues>;
 }
 
+const headerFields = ['journal_date', 'description', 'external_reference'] as const;
 const lineFields = ['account_id', 'side', 'amount', 'cost_center_id', 'memo'] as const;
-type LineField = (typeof lineFields)[number];
-type LinePath<Field extends LineField = LineField> = `lines.${number}.${Field}`;
 
-/** The form path of one line field, e.g. linePath(2, 'amount') is "lines.2.amount". */
-export function linePath<Field extends LineField>(index: number, field: Field): LinePath<Field> {
-  // String(index) of an integer index is what the template type stands for.
-  return `lines.${String(index)}.${field}` as LinePath<Field>;
-}
-
-type FieldPath = 'journal_date' | 'description' | 'external_reference' | LinePath;
-
-/**
- * Every field the form shows a server error on, for a form with `lineCount` lines. The server
- * names a line field by its 0-based index ("lines.2.amount"), the same path react-hook-form
- * uses. An error on `lines` as a whole has no field of its own and shows above the form.
- */
-export function manualJournalFields(lineCount: number): FieldPath[] {
-  const lines = Array.from({ length: lineCount }, (_, i) =>
-    lineFields.map((field) => linePath(i, field)),
-  ).flat();
-  return ['journal_date', 'description', 'external_reference', ...lines];
+/** Every field the form shows a server error on, for a form with `lineCount` lines. */
+export function manualJournalFields(lineCount: number) {
+  return documentFields(headerFields, lineFields, lineCount);
 }
 
 export function emptyLine(side: JournalSide = 'DEBIT'): ManualJournalLineValues {

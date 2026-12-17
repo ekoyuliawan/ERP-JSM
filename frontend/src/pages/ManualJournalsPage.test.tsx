@@ -179,7 +179,7 @@ describe('Daftar Jurnal Umum', () => {
     server.use(signedInAs(admin), list.handler);
     renderApp('/finance/manual-journals?date_from=2026-12-31&date_to=2026-12-01');
 
-    expect(await screen.findByText(text.invalidRange)).toBeInTheDocument();
+    expect(await screen.findByText(messages.documentForm.invalidRange)).toBeInTheDocument();
     expect(screen.queryByText('DRAFT-0002')).not.toBeInTheDocument();
     const queries = list.queries;
     expect(queries).toHaveLength(0);

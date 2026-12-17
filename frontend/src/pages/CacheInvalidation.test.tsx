@@ -74,7 +74,7 @@ describe('Invalidasi lintas entitas', () => {
     const invoiceText = messages.salesInvoices;
     await screen.findByRole('heading', { name: invoiceText.newTitle });
     expect(await optionsOf(user, invoiceText.customerLabel)).toEqual([
-      invoiceText.refLabel('SINAR', 'PT Sinar Jaya'),
+      messages.documentForm.refLabel('SINAR', 'PT Sinar Jaya'),
     ]);
 
     await router.navigate({ to: '/sales/customers' });
@@ -90,8 +90,8 @@ describe('Invalidasi lintas entitas', () => {
     await router.navigate({ to: '/sales/invoices/new' });
     await screen.findByRole('heading', { name: invoiceText.newTitle });
     expect(await optionsOf(user, invoiceText.customerLabel)).toEqual([
-      invoiceText.refLabel('SINAR', 'PT Sinar Jaya'),
-      invoiceText.refLabel('BUDI', 'CV Budi'),
+      messages.documentForm.refLabel('SINAR', 'PT Sinar Jaya'),
+      messages.documentForm.refLabel('BUDI', 'CV Budi'),
     ]);
   });
 
