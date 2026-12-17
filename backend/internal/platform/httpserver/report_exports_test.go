@@ -121,10 +121,9 @@ func checkKop(t *testing.T, got []string, want []string, printedBy string) {
 }
 
 func TestTheTrialBalanceExportsToExcelWithAKopAndNumericCells(t *testing.T) {
-	pool := provisionedInstance(t)
-	grantUser(t, pool, "akuntan@jsm.co.id", map[string][]string{"Pembaca Laporan": {"journal_entry.read"}})
-	srv := newServer(t, pool)
-	newPostedBooks(t, srv.URL, login(t, srv.URL))
+	b := newPostedBooks(t)
+	grantUser(t, b.Pool, "akuntan@jsm.co.id", map[string][]string{"Pembaca Laporan": {"journal_entry.read"}})
+	srv := b.srv
 	reader := loginAs(t, srv.URL, "akuntan@jsm.co.id")
 
 	book := mustExport(t, srv.URL, reader, "trial-balance/export?date_from=2026-03-01&date_to=2026-03-31")
@@ -159,19 +158,18 @@ func TestTheTrialBalanceExportsToExcelWithAKopAndNumericCells(t *testing.T) {
 }
 
 func TestTheGeneralLedgerExportsEveryLineOfTheRange(t *testing.T) {
-	pool := provisionedInstance(t)
-	grantUser(t, pool, "akuntan@jsm.co.id", map[string][]string{"Pembaca Laporan": {"journal_entry.read"}})
-	srv := newServer(t, pool)
-	admin := login(t, srv.URL)
-	b := newPostedBooks(t, srv.URL, admin)
+	b := newPostedBooks(t)
+	grantUser(t, b.Pool, "akuntan@jsm.co.id", map[string][]string{"Pembaca Laporan": {"journal_entry.read"}})
+	srv := b.srv
+	admin := b.admin
 	// More lines than the largest page the screen asks for.
 	const transfers = 205
 	lines := []map[string]any{line(b.cash, "CREDIT", fmt.Sprint(transfers))}
 	for range transfers {
 		lines = append(lines, line(b.bank, "DEBIT", "1"))
 	}
-	draft := createManualJournal(t, srv.URL, admin, journalBody("2026-03-25", "Setor ke bank", lines...))
-	mustPostJournal(t, srv.URL, admin, mustTransitionJournal(t, srv.URL, admin, "submit", draft).manualJournal)
+	draft := decodeInto[manualJournal](t, manualJournals.mustCreate(t, srv.URL, admin, journalBody("2026-03-25", "Setor ke bank", lines...)))
+	manualJournals.mustSubmitAndPost(t, srv.URL, admin, draft.ID, draft.Version)
 	reader := loginAs(t, srv.URL, "akuntan@jsm.co.id")
 
 	rent := mustExport(t, srv.URL, reader, "general-ledger/export?account_id="+b.rent.ID+"&date_from=2026-01-01&date_to=2026-12-31&cost_center_id="+b.bpo.ID)
@@ -215,14 +213,14 @@ func TestTheGeneralLedgerExportsEveryLineOfTheRange(t *testing.T) {
 }
 
 func TestExportsRejectWhatTheirReportRejects(t *testing.T) {
-	pool := provisionedInstance(t)
-	srv := newServer(t, pool)
-	admin := login(t, srv.URL)
-	w := newJournalWorld(t, srv.URL, admin)
+	w := newWorld(t)
+	srv := w.srv
+	admin := w.admin
+	assets := w.createAssetsHeader(t)
 
 	for _, path := range []string{
 		"trial-balance/export?date_from=2026-03-31&date_to=2026-03-01",
-		"general-ledger/export?account_id=" + w.assets.ID + "&date_from=2026-03-01&date_to=2026-03-31",
+		"general-ledger/export?account_id=" + assets.ID + "&date_from=2026-03-01&date_to=2026-03-31",
 	} {
 		if res := getReport(t, srv.URL, admin, path); res.status != http.StatusUnprocessableEntity || res.problemCode(t) != "VALIDATION_FAILED" {
 			t.Errorf("%s: status %d body %s, want 422", path, res.status, res.body)

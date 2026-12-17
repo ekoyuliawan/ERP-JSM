@@ -75,8 +75,9 @@ var wantReportLines = []reportLine{
 }
 
 func TestTheReportLineCatalogFollowsSAKEPInDisplayOrder(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 
 	got := listReportLines(t, srv.URL, admin)
 	if len(got) != len(wantReportLines) {
@@ -90,8 +91,9 @@ func TestTheReportLineCatalogFollowsSAKEPInDisplayOrder(t *testing.T) {
 }
 
 func TestAccountantMapsAnAkunDetailToEveryReportLineOfItsType(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 
 	headers := map[string]string{}
 	for i, typ := range []string{"ASSET", "LIABILITY", "EQUITY", "REVENUE", "EXPENSE"} {
@@ -120,8 +122,9 @@ func TestAccountantMapsAnAkunDetailToEveryReportLineOfItsType(t *testing.T) {
 }
 
 func TestAReportLineMustFitTheAkunDetailItIsGivenTo(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	assets := createAccount(t, srv.URL, admin, map[string]any{
 		"code": "1000", "name": "Aset", "account_type": "ASSET", "is_postable": false,
 	})
@@ -180,9 +183,10 @@ func TestAReportLineMustFitTheAkunDetailItIsGivenTo(t *testing.T) {
 }
 
 func TestAnAkunDetailFromBeforeReportLinesMayStayUnmapped(t *testing.T) {
-	pool := provisionedInstance(t)
-	srv := newServer(t, pool)
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	pool := in.Pool
+	srv := in.srv
+	admin := in.admin
 	assets := createAccount(t, srv.URL, admin, map[string]any{
 		"code": "1000", "name": "Aset", "account_type": "ASSET", "is_postable": false,
 	})
@@ -208,9 +212,10 @@ func TestAnAkunDetailFromBeforeReportLinesMayStayUnmapped(t *testing.T) {
 }
 
 func TestTheUnmappedFilterKeepsOnlyUnmappedAkunDetailAndTheirHeaders(t *testing.T) {
-	pool := provisionedInstance(t)
-	srv := newServer(t, pool)
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	pool := in.Pool
+	srv := in.srv
+	admin := in.admin
 	assets := createAccount(t, srv.URL, admin, map[string]any{
 		"code": "1000", "name": "Aset", "account_type": "ASSET", "is_postable": false,
 	})
@@ -262,9 +267,10 @@ func TestTheUnmappedFilterKeepsOnlyUnmappedAkunDetailAndTheirHeaders(t *testing.
 
 // The database holds the same line as the service, for writes that bypass it.
 func TestTheDatabaseRejectsAReportLineThatDoesNotFit(t *testing.T) {
-	pool := provisionedInstance(t)
-	srv := newServer(t, pool)
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	pool := in.Pool
+	srv := in.srv
+	admin := in.admin
 	assets := createAccount(t, srv.URL, admin, map[string]any{
 		"code": "1000", "name": "Aset", "account_type": "ASSET", "is_postable": false,
 	})

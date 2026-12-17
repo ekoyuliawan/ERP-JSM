@@ -31,11 +31,14 @@ type SourceDocumentLifecycle interface {
 	// or rejected by its reviewer.
 	ReturnDocumentToDraft(ctx context.Context, by uuid.UUID, ref DocumentRef) error
 	// PostDocument posts a SUBMITTED document: every submit check runs again, then the document
-	// takes the next official number for its date and the Posting Engine writes its Journal Entry.
-	// A document failing anywhere stays SUBMITTED and its number is given back.
+	// takes the next official number for its date, the Posting Engine writes its Journal Entry, and
+	// the document's Posting effect runs (DocumentCheck.AfterPost). A document failing anywhere
+	// stays SUBMITTED and its number is given back.
 	PostDocument(ctx context.Context, by uuid.UUID, ref DocumentRef) error
-	// VoidDocument voids a POSTED document: ReverseJournal writes the Reversing Journal Entry of
-	// its Journal Entry on void.Date, with the same refusals, and the document becomes VOIDED.
+	// VoidDocument voids a POSTED document: its void check runs (SourceDocument.CheckVoid),
+	// ReverseJournal writes the Reversing Journal Entry of its Journal Entry on void.Date, with the
+	// same refusals, the document's Void effect runs, and the document becomes VOIDED. The void
+	// check's violations and ReverseJournal's are one *PostingRejectedError.
 	VoidDocument(ctx context.Context, by uuid.UUID, ref DocumentRef, void DocumentVoid) error
 	// UpdateDraft runs write, the document's own change, on a locked DRAFT at its current version.
 	// write answers how many documents it changed; anything but one is ErrVersionConflict.
@@ -99,6 +102,38 @@ type DocumentCheck struct {
 	JournalIncomplete bool
 	// Describe is the description of the Journal Entry posted under number; required.
 	Describe func(number string) string
+	// AfterPost, when a post check sets it, is the document's Posting effect: what posting does
+	// besides its journal, such as writing the Stock Ledger, through the Service of the book's
+	// owner. It runs in the post's tx once the Journal Entry is written and before MarkPosted, and
+	// carries what the check worked out under its locks, so nothing is worked out twice. An error
+	// undoes the whole post: the document stays SUBMITTED and its number is given back. A submit
+	// check's AfterPost is never run.
+	AfterPost func(ctx context.Context, tx pgx.Tx, posted PostedDocument) error
+}
+
+// PostedDocument is what posting gave a document by the time its Posting effect runs.
+type PostedDocument struct {
+	Number         string
+	JournalEntryID uuid.UUID
+}
+
+// VoidCheck is what a SourceDocument.CheckVoid finds: the prerequisites voiding the document
+// breaks, such as a payment still POSTED against it, and its Void effect.
+type VoidCheck struct {
+	// Violations each carry their own stable Code. They are rejected together with whatever
+	// refuses the reversal itself, e.g. a void date in a closed Fiscal Period, the document's own
+	// first, as one *PostingRejectedError.
+	Violations []PostingViolation
+	// AfterVoid, when set, is the document's Void effect, e.g. cancelling the Withholding
+	// Certificate it made. It runs in the void's tx once the Reversing Journal Entry is written and
+	// before MarkVoided; an error undoes the whole void.
+	AfterVoid func(ctx context.Context, tx pgx.Tx, voided VoidedDocument) error
+}
+
+// VoidedDocument is what voiding gave a document by the time its Void effect runs.
+type VoidedDocument struct {
+	ReversalID uuid.UUID
+	Date       time.Time
 }
 
 // DocumentWrite is a status write on the document ID, at its locked Version, by the User By at At.
@@ -151,6 +186,9 @@ type SourceDocument struct {
 	MarkVoided     func(ctx context.Context, tx pgx.Tx, w VoidedWrite) (int64, error)
 	Delete         func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error)
 	CountSubmitted func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error)
+	// CheckVoid, optional, checks what voiding the locked POSTED document id needs besides its
+	// reversal. It runs before ReverseJournal; a document without it voids on the reversal alone.
+	CheckVoid func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (VoidCheck, error)
 }
 
 // DocumentAdapter builds the SourceDocument of another module once finance exists, so that its
@@ -294,6 +332,11 @@ func (s *service) PostDocument(ctx context.Context, by uuid.UUID, ref DocumentRe
 		if err != nil {
 			return err
 		}
+		if check.AfterPost != nil {
+			if err := check.AfterPost(ctx, tx, PostedDocument{Number: number, JournalEntryID: entryID}); err != nil {
+				return fmt.Errorf("posting effect of %s: %w", doc.Type, err)
+			}
+		}
 		rows, err := doc.MarkPosted(ctx, tx, PostedWrite{DocumentWrite: w, Number: number, JournalEntryID: entryID})
 		return changedOne(rows, err, fmt.Sprintf("mark %s posted", doc.Type))
 	})
@@ -304,11 +347,24 @@ func (s *service) VoidDocument(ctx context.Context, by uuid.UUID, ref DocumentRe
 		if locked.JournalEntryID == nil {
 			return fmt.Errorf("posted %s %s has no journal entry", doc.Type, ref.ID)
 		}
+		var check VoidCheck
+		if doc.CheckVoid != nil {
+			var err error
+			if check, err = doc.CheckVoid(ctx, tx, ref.ID); err != nil {
+				return fmt.Errorf("check void of %s: %w", doc.Type, err)
+			}
+		}
 		reversalID, err := s.ReverseJournal(ctx, tx, ReverseJournalRequest{
 			JournalEntryID: *locked.JournalEntryID, Date: void.Date, Reason: void.Reason, By: by,
 		})
-		if err != nil {
+		// A reversal written despite the document's own violations is undone with tx.
+		if err := withViolations(check.Violations, err); err != nil {
 			return err
+		}
+		if check.AfterVoid != nil {
+			if err := check.AfterVoid(ctx, tx, VoidedDocument{ReversalID: reversalID, Date: void.Date}); err != nil {
+				return fmt.Errorf("void effect of %s: %w", doc.Type, err)
+			}
 		}
 		rows, err := doc.MarkVoided(ctx, tx, VoidedWrite{
 			DocumentWrite: w, VoidDate: void.Date, Reason: strings.TrimSpace(void.Reason), ReversalID: reversalID,
@@ -329,6 +385,21 @@ func (s *service) DeleteDraft(ctx context.Context, by uuid.UUID, ref DocumentRef
 		rows, err := doc.Delete(ctx, tx, w)
 		return changedOne(rows, err, fmt.Sprintf("delete %s", doc.Type))
 	})
+}
+
+// withViolations is err, what refused a reversal, with the document's own violations before it
+// in one *PostingRejectedError. An err that is no such refusal, e.g. a void reason left empty,
+// stands alone, since what the request lacks is fixed first.
+func withViolations(own []PostingViolation, err error) error {
+	rejected, isRejection := errors.AsType[*PostingRejectedError](err)
+	switch {
+	case err != nil && !isRejection, len(own) == 0:
+		return err
+	case isRejection:
+		return &PostingRejectedError{Violations: append(slices.Clone(own), rejected.Violations...)}
+	default:
+		return &PostingRejectedError{Violations: slices.Clone(own)}
+	}
 }
 
 // checkDocument runs the document's own check for stage and then every Posting Engine rule on its

@@ -39,6 +39,12 @@ func depsFor(pool *pgxpool.Pool, now func() time.Time, secureCookies bool) https
 	if err != nil {
 		panic(err) // A registration app.New refuses is a bug in app, not a test failure.
 	}
+	return depsWith(pool, modules, secureCookies)
+}
+
+// depsWith serves modules already assembled on pool, such as an apptest Instance's, so the
+// server runs the very modules (and clock) the test set up.
+func depsWith(pool *pgxpool.Pool, modules app.Modules, secureCookies bool) httpserver.Deps {
 	return httpserver.Deps{
 		API: httpapi.Config{
 			Database:      db.NewHealthChecker(pool),

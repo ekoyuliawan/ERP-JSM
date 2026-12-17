@@ -13,10 +13,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/shopspring/decimal"
 
-	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app/apptest"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
@@ -27,54 +26,15 @@ func TestMain(m *testing.M) {
 	os.Exit(testdb.Main(m))
 }
 
-// books is a provisioned IDR Instance with Fiscal Year 2026 and the Accounts 1101 Kas and
-// 6101 Beban Gaji, seen through the Service interfaces other modules use.
+// books is the shared World seen through the Service interfaces other modules use, with the
+// journals these tests post on it.
 type books struct {
-	pool           *pgxpool.Pool
-	core           core.Service
-	finance        finance.Service
-	sales          sales.Service
-	by             uuid.UUID
-	cash, salaries finance.Account
+	apptest.World
 }
 
-func newBooks(t *testing.T) books {
+func newBooks(t *testing.T, opts ...apptest.Option) books {
 	t.Helper()
-	ctx := context.Background()
-	pool := testdb.New(t)
-	modules, err := app.New(pool, time.Now)
-	if err != nil {
-		t.Fatalf("assemble modules: %v", err)
-	}
-	coreService := modules.Core
-	const email, password = "admin@jsm.co.id", "correct horse battery staple"
-	err = coreService.Provision(ctx, core.ProvisionInput{
-		LegalName: "PT Jaya Sentosa Makmur", NPWP: "0123456789012345", BaseCurrencyCode: "IDR",
-		AdminEmail: email, AdminPassword: password,
-	})
-	if err != nil {
-		t.Fatalf("provision: %v", err)
-	}
-	session, err := coreService.Login(ctx, email, password)
-	if err != nil {
-		t.Fatalf("login: %v", err)
-	}
-	b := books{pool: pool, core: coreService, finance: modules.Finance, sales: modules.Sales, by: session.User.ID}
-	b.cash = b.mustCreateAccount(t, finance.NewAccount{Code: "1101", Name: "Kas", Type: finance.AccountTypeAsset, IsPostable: true, ReportLine: reportLine("CASH_AND_CASH_EQUIVALENTS")})
-	b.salaries = b.mustCreateAccount(t, finance.NewAccount{Code: "6101", Name: "Beban Gaji", Type: finance.AccountTypeExpense, IsPostable: true, ReportLine: reportLine("GENERAL_AND_ADMINISTRATIVE_EXPENSES")})
-	if _, err := b.finance.CreateFiscalYear(ctx, b.by, 2026); err != nil {
-		t.Fatalf("create fiscal year 2026: %v", err)
-	}
-	return b
-}
-
-func (b books) mustCreateAccount(t *testing.T, in finance.NewAccount) finance.Account {
-	t.Helper()
-	a, err := b.finance.CreateAccount(context.Background(), b.by, in)
-	if err != nil {
-		t.Fatalf("create account %s: %v", in.Code, err)
-	}
-	return a
+	return books{apptest.New(t, opts...)}
 }
 
 func amount(s string) decimal.Decimal {
@@ -89,15 +49,15 @@ func (b books) salaryJournal(number string) finance.PostJournalRequest {
 			CurrencyCode: "IDR",
 			ExchangeRate: decimal.NewFromInt(1),
 			Lines: []finance.JournalRequestLine{
-				{AccountID: b.salaries.ID, Side: finance.JournalSideDebit, AmountTx: amount("1500000.50"), Memo: "Gaji Maret"},
-				{AccountID: b.cash.ID, Side: finance.JournalSideCredit, AmountTx: amount("1500000.5")},
+				{AccountID: b.Salaries.ID, Side: finance.JournalSideDebit, AmountTx: amount("1500000.50"), Memo: "Gaji Maret"},
+				{AccountID: b.Cash.ID, Side: finance.JournalSideCredit, AmountTx: amount("1500000.5")},
 			},
 		},
 		SourceType:   finance.JournalSourceManualJournal,
 		SourceID:     uuid.New(),
 		SourceNumber: number,
 		Description:  "Gaji Maret",
-		By:           b.by,
+		By:           b.By(),
 	}
 }
 
@@ -110,11 +70,11 @@ type posting struct {
 // postNumbered takes the next Manual Journal number for 31 March 2026 and posts the salary
 // journal under it, all in tx.
 func (b books) postNumbered(ctx context.Context, tx pgx.Tx) (posting, error) {
-	number, err := b.core.NextDocumentNumber(ctx, tx, core.DocumentTypeManualJournal, time.Date(2026, time.March, 31, 0, 0, 0, 0, time.UTC))
+	number, err := b.Core.NextDocumentNumber(ctx, tx, core.DocumentTypeManualJournal, time.Date(2026, time.March, 31, 0, 0, 0, 0, time.UTC))
 	if err != nil {
 		return posting{}, fmt.Errorf("next number: %w", err)
 	}
-	id, err := b.finance.PostJournal(ctx, tx, b.salaryJournal(number))
+	id, err := b.Finance.PostJournal(ctx, tx, b.salaryJournal(number))
 	return posting{id: id, number: number}, err
 }
 
@@ -124,7 +84,7 @@ func TestAJournalEntryPostedInTheCallersTransactionGoesWithItsRollback(t *testin
 	errCallerFailed := errors.New("the caller failed after posting")
 
 	var undone posting
-	err := pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, b.Pool, func(tx pgx.Tx) error {
 		var err error
 		if undone, err = b.postNumbered(ctx, tx); err != nil {
 			return err
@@ -137,12 +97,12 @@ func TestAJournalEntryPostedInTheCallersTransactionGoesWithItsRollback(t *testin
 	if undone.number != "JV/2026/03/0001" {
 		t.Fatalf("rolled-back entry was numbered %q, want JV/2026/03/0001", undone.number)
 	}
-	if _, err := b.finance.JournalEntry(ctx, undone.id); !errors.Is(err, finance.ErrJournalEntryNotFound) {
+	if _, err := b.Finance.JournalEntry(ctx, undone.id); !errors.Is(err, finance.ErrJournalEntryNotFound) {
 		t.Errorf("rolled-back Journal Entry read = %v, want ErrJournalEntryNotFound", err)
 	}
 
 	var kept posting
-	err = pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
+	err = pgx.BeginFunc(ctx, b.Pool, func(tx pgx.Tx) error {
 		var err error
 		kept, err = b.postNumbered(ctx, tx)
 		return err
@@ -151,7 +111,7 @@ func TestAJournalEntryPostedInTheCallersTransactionGoesWithItsRollback(t *testin
 		t.Fatalf("post and commit: %v", err)
 	}
 	// The rolled-back post used up no number.
-	stored, err := b.finance.JournalEntry(ctx, kept.id)
+	stored, err := b.Finance.JournalEntry(ctx, kept.id)
 	if err != nil {
 		t.Fatalf("read committed Journal Entry: %v", err)
 	}
@@ -167,7 +127,7 @@ func TestAJournalEntryPostedInTheCallersTransactionGoesWithItsRollback(t *testin
 		t.Errorf("committed entry numbered %q, want JV/2026/03/0001 again", stored.SourceNumber)
 	}
 	if stored.Kind != finance.JournalEntryOriginal || stored.SourceType != finance.JournalSourceManualJournal ||
-		stored.Description != "Gaji Maret" || stored.CreatedBy.ID != b.by {
+		stored.Description != "Gaji Maret" || stored.CreatedBy.ID != b.By() {
 		t.Errorf("stored entry = kind %s source %s %q by %s", stored.Kind, stored.SourceType, stored.Description, stored.CreatedBy.ID)
 	}
 }
@@ -218,8 +178,8 @@ func TestPostJournalRejectsWhatTheLedgerCannotHold(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			req := b.salaryJournal("JV/2026/03/0001")
 			tc.change(&req)
-			err := pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
-				_, err := b.finance.PostJournal(ctx, tx, req)
+			err := pgx.BeginFunc(ctx, b.Pool, func(tx pgx.Tx) error {
+				_, err := b.Finance.PostJournal(ctx, tx, req)
 				return err
 			})
 			if got := rejection(err); got != tc.want {
@@ -255,9 +215,9 @@ func rejection(err error) string {
 func (b books) mustPost(t *testing.T, number string) uuid.UUID {
 	t.Helper()
 	var id uuid.UUID
-	err := pgx.BeginFunc(context.Background(), b.pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(context.Background(), b.Pool, func(tx pgx.Tx) error {
 		var err error
-		id, err = b.finance.PostJournal(context.Background(), tx, b.salaryJournal(number))
+		id, err = b.Finance.PostJournal(context.Background(), tx, b.salaryJournal(number))
 		return err
 	})
 	if err != nil {
@@ -268,10 +228,10 @@ func (b books) mustPost(t *testing.T, number string) uuid.UUID {
 
 func (b books) reverse(id uuid.UUID, reason string) (uuid.UUID, error) {
 	var reversal uuid.UUID
-	err := pgx.BeginFunc(context.Background(), b.pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(context.Background(), b.Pool, func(tx pgx.Tx) error {
 		var err error
-		reversal, err = b.finance.ReverseJournal(context.Background(), tx, finance.ReverseJournalRequest{
-			JournalEntryID: id, Date: time.Date(2026, time.April, 2, 0, 0, 0, 0, time.UTC), Reason: reason, By: b.by,
+		reversal, err = b.Finance.ReverseJournal(context.Background(), tx, finance.ReverseJournalRequest{
+			JournalEntryID: id, Date: time.Date(2026, time.April, 2, 0, 0, 0, 0, time.UTC), Reason: reason, By: b.By(),
 		})
 		return err
 	})
@@ -286,10 +246,10 @@ func TestAJournalEntryIsReversedOnceInTheCallersTransactionAndAReversalNever(t *
 
 	// A reversal goes with its caller's rollback, leaving the entry free to reverse later.
 	var undone uuid.UUID
-	err := pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, b.Pool, func(tx pgx.Tx) error {
 		var err error
-		undone, err = b.finance.ReverseJournal(ctx, tx, finance.ReverseJournalRequest{
-			JournalEntryID: original, Date: time.Date(2026, time.April, 1, 0, 0, 0, 0, time.UTC), Reason: "Batal", By: b.by,
+		undone, err = b.Finance.ReverseJournal(ctx, tx, finance.ReverseJournalRequest{
+			JournalEntryID: original, Date: time.Date(2026, time.April, 1, 0, 0, 0, 0, time.UTC), Reason: "Batal", By: b.By(),
 		})
 		if err != nil {
 			return err
@@ -299,7 +259,7 @@ func TestAJournalEntryIsReversedOnceInTheCallersTransactionAndAReversalNever(t *
 	if !errors.Is(err, errCallerFailed) {
 		t.Fatalf("reverse then fail: %v, want the caller's error", err)
 	}
-	if _, err := b.finance.JournalEntry(ctx, undone); !errors.Is(err, finance.ErrJournalEntryNotFound) {
+	if _, err := b.Finance.JournalEntry(ctx, undone); !errors.Is(err, finance.ErrJournalEntryNotFound) {
 		t.Errorf("rolled-back reversal read back: %v, want ErrJournalEntryNotFound", err)
 	}
 
@@ -307,7 +267,7 @@ func TestAJournalEntryIsReversedOnceInTheCallersTransactionAndAReversalNever(t *
 	if err != nil {
 		t.Fatalf("reverse: %v", err)
 	}
-	stored, err := b.finance.JournalEntry(ctx, reversal)
+	stored, err := b.Finance.JournalEntry(ctx, reversal)
 	if err != nil {
 		t.Fatalf("read reversal: %v", err)
 	}
@@ -352,8 +312,8 @@ func (b books) closingJournal() finance.PostJournalRequest {
 // post runs PostJournal in a transaction of its own.
 func (b books) post(req finance.PostJournalRequest) error {
 	ctx := context.Background()
-	return pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
-		_, err := b.finance.PostJournal(ctx, tx, req)
+	return pgx.BeginFunc(ctx, b.Pool, func(tx pgx.Tx) error {
+		_, err := b.Finance.PostJournal(ctx, tx, req)
 		return err
 	})
 }
@@ -361,24 +321,24 @@ func (b books) post(req finance.PostJournalRequest) error {
 func TestAClosingEntryMayNameWhatWasDeactivatedButStillObeysTheLedger(t *testing.T) {
 	ctx := context.Background()
 	b := newBooks(t)
-	ops, err := b.core.CreateCostCenter(ctx, b.by, core.NewCostCenter{Code: "OPS", Name: "Operasional"})
+	ops, err := b.Core.CreateCostCenter(ctx, b.By(), core.NewCostCenter{Code: "OPS", Name: "Operasional"})
 	if err != nil {
 		t.Fatalf("create cost center: %v", err)
 	}
-	if _, err := b.core.UpdateCostCenter(ctx, b.by, ops.ID, core.CostCenterChange{Name: ops.Name, IsActive: false, Version: int(ops.Version)}); err != nil {
+	if _, err := b.Core.UpdateCostCenter(ctx, b.By(), ops.ID, core.CostCenterChange{Name: ops.Name, IsActive: false, Version: int(ops.Version)}); err != nil {
 		t.Fatalf("deactivate OPS: %v", err)
 	}
 	// Beban Gaji now wants a Cost Center and is retired.
-	if _, err := b.finance.UpdateAccount(ctx, b.by, b.salaries.ID, finance.AccountChange{
+	if _, err := b.Finance.UpdateAccount(ctx, b.By(), b.Salaries.ID, finance.AccountChange{
 		Code: "6101", Name: "Beban Gaji", Type: finance.AccountTypeExpense, IsPostable: true,
-		IsCostCenterRequired: true, ReportLine: reportLine("GENERAL_AND_ADMINISTRATIVE_EXPENSES"), Version: int(b.salaries.Version),
+		IsCostCenterRequired: true, ReportLine: reportLine("GENERAL_AND_ADMINISTRATIVE_EXPENSES"), Version: int(b.Salaries.Version),
 	}); err != nil {
 		t.Fatalf("retire 6101: %v", err)
 	}
-	header := b.mustCreateAccount(t, finance.NewAccount{Code: "6000", Name: "Beban", Type: finance.AccountTypeExpense})
+	header := b.Account(t, finance.NewAccount{Code: "6000", Name: "Beban", Type: finance.AccountTypeExpense})
 	// Laba Ditahan asks for a Cost Center, which the counter line never carries.
-	retained := b.mustCreateAccount(t, finance.NewAccount{
-		Code: "3201", Name: "Laba Ditahan", Type: finance.AccountTypeEquity, IsPostable: true,
+	retained := b.Account(t, finance.NewAccount{
+		Code: "3202", Name: "Laba Ditahan Dicadangkan", Type: finance.AccountTypeEquity, IsPostable: true,
 		IsCostCenterRequired: true, ReportLine: reportLine("RETAINED_EARNINGS"),
 	})
 	january := b.mustCloseJanuary(t)
@@ -444,12 +404,12 @@ func TestAClosingEntryMayNameWhatWasDeactivatedButStillObeysTheLedger(t *testing
 func (b books) mustCloseJanuary(t *testing.T) time.Time {
 	t.Helper()
 	ctx := context.Background()
-	years, err := b.finance.FiscalYears(ctx, core.Page{Number: 1, Size: 10})
+	years, err := b.Finance.FiscalYears(ctx, core.Page{Number: 1, Size: 10})
 	if err != nil || len(years.Items) != 1 {
 		t.Fatalf("list fiscal years: %v, %d years", err, len(years.Items))
 	}
 	january := years.Items[0].Periods[0]
-	if _, err := b.finance.CloseFiscalPeriod(ctx, b.by, january.ID, int(january.Version)); err != nil {
+	if _, err := b.Finance.CloseFiscalPeriod(ctx, b.By(), january.ID, int(january.Version)); err != nil {
 		t.Fatalf("close January: %v", err)
 	}
 	return time.Date(2026, time.January, 15, 0, 0, 0, 0, time.UTC)
@@ -464,8 +424,8 @@ func TestTheWholeGeneralLedgerRunsItsBalanceAcrossBatches(t *testing.T) {
 	finance.ReadLedgersInBatchesOf(t, 2)
 
 	var got []string
-	err := b.finance.GeneralLedgerAll(ctx, finance.GeneralLedgerFilter{
-		AccountID: b.cash.ID,
+	err := b.Finance.GeneralLedgerAll(ctx, finance.GeneralLedgerFilter{
+		AccountID: b.Cash.ID,
 		Range:     finance.ReportRange{From: time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC), To: time.Date(2026, time.December, 31, 0, 0, 0, 0, time.UTC)},
 	}, func(ledger finance.GeneralLedger, lines iter.Seq2[finance.GeneralLedgerLine, error]) error {
 		got = append(got, fmt.Sprintf("%d lines", ledger.Total))
@@ -496,18 +456,15 @@ func TestTheWholeGeneralLedgerRunsItsBalanceAcrossBatches(t *testing.T) {
 func TestOnlyReceivablesDocumentsPostToTheControlAccount(t *testing.T) {
 	ctx := context.Background()
 	b := newBooks(t)
-	receivables := b.mustCreateAccount(t, finance.NewAccount{Code: "1201", Name: "Piutang Usaha", Type: finance.AccountTypeAsset, IsPostable: true, ReportLine: reportLine("TRADE_RECEIVABLES")})
-	if _, err := b.finance.MapAccount(ctx, b.by, finance.AccountMappingARTrade, receivables.ID, 0); err != nil {
-		t.Fatalf("map AR_TRADE: %v", err)
-	}
+	receivables := b.Receivables
 	// Cash received against receivables: the journal a Manual Journal may not write.
 	collection := func(source finance.JournalSourceType, number string) finance.PostJournalRequest {
 		r := b.salaryJournal(number)
 		r.SourceType = source
-		r.Lines[0].AccountID, r.Lines[1].AccountID = b.cash.ID, receivables.ID
+		r.Lines[0].AccountID, r.Lines[1].AccountID = b.Cash.ID, receivables.ID
 		return r
 	}
-	inTx := func(f func(tx pgx.Tx) error) error { return pgx.BeginFunc(ctx, b.pool, f) }
+	inTx := func(f func(tx pgx.Tx) error) error { return pgx.BeginFunc(ctx, b.Pool, f) }
 
 	cases := []struct {
 		name string
@@ -517,14 +474,14 @@ func TestOnlyReceivablesDocumentsPostToTheControlAccount(t *testing.T) {
 		{
 			name: "a Manual Journal checked against it",
 			run: func(tx pgx.Tx) error {
-				return b.finance.CheckJournal(ctx, tx, finance.JournalSourceManualJournal, collection(finance.JournalSourceManualJournal, "").JournalRequest)
+				return b.Finance.CheckJournal(ctx, tx, finance.JournalSourceManualJournal, collection(finance.JournalSourceManualJournal, "").JournalRequest)
 			},
 			want: "lines.1.account_id CONTROL_ACCOUNT",
 		},
 		{
 			name: "a Manual Journal posted to it",
 			run: func(tx pgx.Tx) error {
-				_, err := b.finance.PostJournal(ctx, tx, collection(finance.JournalSourceManualJournal, "JV/2026/03/0001"))
+				_, err := b.Finance.PostJournal(ctx, tx, collection(finance.JournalSourceManualJournal, "JV/2026/03/0001"))
 				return err
 			},
 			want: "lines.1.account_id CONTROL_ACCOUNT",
@@ -534,14 +491,14 @@ func TestOnlyReceivablesDocumentsPostToTheControlAccount(t *testing.T) {
 			// module added later cannot reach Piutang Usaha by default (ADR 0013).
 			name: "a Closing Entry checked against it",
 			run: func(tx pgx.Tx) error {
-				return b.finance.CheckJournal(ctx, tx, finance.JournalSourceClosingEntry, collection(finance.JournalSourceClosingEntry, "").JournalRequest)
+				return b.Finance.CheckJournal(ctx, tx, finance.JournalSourceClosingEntry, collection(finance.JournalSourceClosingEntry, "").JournalRequest)
 			},
 			want: "lines.1.account_id CONTROL_ACCOUNT",
 		},
 		{
 			name: "a Sales Invoice checked against it",
 			run: func(tx pgx.Tx) error {
-				return b.finance.CheckJournal(ctx, tx, sales.JournalSourceSalesInvoice, collection(sales.JournalSourceSalesInvoice, "").JournalRequest)
+				return b.Finance.CheckJournal(ctx, tx, sales.JournalSourceSalesInvoice, collection(sales.JournalSourceSalesInvoice, "").JournalRequest)
 			},
 			want: "not rejected: <nil>",
 		},
@@ -558,7 +515,7 @@ func TestOnlyReceivablesDocumentsPostToTheControlAccount(t *testing.T) {
 	var invoice uuid.UUID
 	err := inTx(func(tx pgx.Tx) error {
 		var err error
-		invoice, err = b.finance.PostJournal(ctx, tx, collection(sales.JournalSourceSalesInvoice, "INV/2026/03/0001"))
+		invoice, err = b.Finance.PostJournal(ctx, tx, collection(sales.JournalSourceSalesInvoice, "INV/2026/03/0001"))
 		return err
 	})
 	if err != nil {
@@ -572,7 +529,7 @@ func TestOnlyReceivablesDocumentsPostToTheControlAccount(t *testing.T) {
 func TestCheckingAJournalWritesNothingAndHoldsItsFiscalPeriodUntilTheCallerEnds(t *testing.T) {
 	ctx := context.Background()
 	b := newBooks(t)
-	years, err := b.finance.FiscalYears(ctx, core.Page{Number: 1, Size: 10})
+	years, err := b.Finance.FiscalYears(ctx, core.Page{Number: 1, Size: 10})
 	if err != nil || len(years.Items) != 1 {
 		t.Fatalf("list fiscal years: %v", err)
 	}
@@ -580,7 +537,7 @@ func TestCheckingAJournalWritesNothingAndHoldsItsFiscalPeriodUntilTheCallerEnds(
 	req := b.salaryJournal("").JournalRequest
 	req.Date = time.Date(2026, time.January, 31, 0, 0, 0, 0, time.UTC)
 
-	tx, err := b.pool.Begin(ctx)
+	tx, err := b.Pool.Begin(ctx)
 	if err != nil {
 		t.Fatalf("begin: %v", err)
 	}
@@ -589,7 +546,7 @@ func TestCheckingAJournalWritesNothingAndHoldsItsFiscalPeriodUntilTheCallerEnds(
 	// connection do not move across it. Read inside the transaction, as a rollback undoes
 	// any write.
 	before := rowsWritten(ctx, t, tx)
-	if err := b.finance.CheckJournal(ctx, tx, finance.JournalSourceManualJournal, req); err != nil {
+	if err := b.Finance.CheckJournal(ctx, tx, finance.JournalSourceManualJournal, req); err != nil {
 		t.Fatalf("check a valid journal: %v", err)
 	}
 	if written := rowsWritten(ctx, t, tx) - before; written != 0 {
@@ -600,7 +557,7 @@ func TestCheckingAJournalWritesNothingAndHoldsItsFiscalPeriodUntilTheCallerEnds(
 	// that passed: the close waits on it.
 	waiting, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
-	if _, err := b.finance.CloseFiscalPeriod(waiting, b.by, january.ID, int(january.Version)); err == nil {
+	if _, err := b.Finance.CloseFiscalPeriod(waiting, b.By(), january.ID, int(january.Version)); err == nil {
 		t.Fatal("January closed while a checked journal dated in it was still open")
 	} else if waiting.Err() == nil {
 		t.Fatalf("closing January failed instead of waiting: %v", err)
@@ -609,7 +566,7 @@ func TestCheckingAJournalWritesNothingAndHoldsItsFiscalPeriodUntilTheCallerEnds(
 		t.Fatalf("roll back: %v", err)
 	}
 
-	if _, err := b.finance.CloseFiscalPeriod(ctx, b.by, january.ID, int(january.Version)); err != nil {
+	if _, err := b.Finance.CloseFiscalPeriod(ctx, b.By(), january.ID, int(january.Version)); err != nil {
 		t.Errorf("close January once the check is over: %v", err)
 	}
 }
@@ -630,39 +587,24 @@ func rowsWritten(ctx context.Context, t *testing.T, tx pgx.Tx) int64 {
 func TestAFiscalPeriodCannotCloseWhileASalesInvoiceDatedInItIsSubmitted(t *testing.T) {
 	ctx := context.Background()
 	b := newBooks(t)
-	b.mapReceivables(t)
-	revenue := b.mustCreateAccount(t, finance.NewAccount{Code: "4101", Name: "Pendapatan Jasa", Type: finance.AccountTypeRevenue, IsPostable: true, ReportLine: reportLine("REVENUE")})
-	customer, err := b.sales.CreateCustomer(ctx, b.by, sales.NewCustomer{Code: "SINAR", CustomerFields: sales.CustomerFields{
-		Name: "PT Sinar Jaya", BillingAddress: "Jl. Merdeka 1, Jakarta", PaymentTermDays: 30,
-	}})
-	if err != nil {
-		t.Fatalf("create customer: %v", err)
-	}
-	item, err := b.sales.CreateItem(ctx, b.by, sales.NewItem{
-		Code: "JASA", Name: "Jasa Konsultasi", Unit: "Jam",
-		ItemSalesSettingsInput: sales.ItemSalesSettingsInput{RevenueAccountID: revenue.ID},
-	})
-	if err != nil {
-		t.Fatalf("create item: %v", err)
-	}
 	invoiceDate := time.Date(2026, time.January, 20, 0, 0, 0, 0, time.UTC)
-	draft, err := b.sales.CreateSalesInvoice(ctx, b.by, sales.SalesInvoiceDraft{
-		CustomerID: customer.ID, InvoiceDate: invoiceDate, DueDate: invoiceDate.AddDate(0, 0, 30),
-		Lines: []sales.SalesInvoiceLineInput{{ItemID: item.ID, Description: "Konsultasi", Quantity: amount("2"), UnitPrice: amount("500000")}},
+	draft, err := b.Sales.CreateSalesInvoice(ctx, b.By(), sales.SalesInvoiceDraft{
+		CustomerID: b.Customer.ID, InvoiceDate: invoiceDate, DueDate: invoiceDate.AddDate(0, 0, 30),
+		Lines: []sales.SalesInvoiceLineInput{{ItemID: b.Item.ID, Description: "Konsultasi", Quantity: amount("2"), UnitPrice: amount("500000")}},
 	})
 	if err != nil {
 		t.Fatalf("create sales invoice: %v", err)
 	}
-	if _, err := b.sales.SubmitSalesInvoice(ctx, b.by, draft.ID, int(draft.Version)); err != nil {
+	if _, err := b.Sales.SubmitSalesInvoice(ctx, b.By(), draft.ID, int(draft.Version)); err != nil {
 		t.Fatalf("submit sales invoice: %v", err)
 	}
 
-	years, err := b.finance.FiscalYears(ctx, core.Page{Number: 1, Size: 10})
+	years, err := b.Finance.FiscalYears(ctx, core.Page{Number: 1, Size: 10})
 	if err != nil || len(years.Items) != 1 {
 		t.Fatalf("list fiscal years: %v", err)
 	}
 	january := years.Items[0].Periods[0]
-	_, err = b.finance.CloseFiscalPeriod(ctx, b.by, january.ID, int(january.Version))
+	_, err = b.Finance.CloseFiscalPeriod(ctx, b.By(), january.ID, int(january.Version))
 	pending, ok := errors.AsType[*finance.FiscalPeriodHasPendingDocumentsError](err)
 	if !ok {
 		t.Fatalf("close January = %v, want refused for its submitted Sales Invoice", err)
@@ -683,8 +625,8 @@ func TestThePostingEngineNamesEachViolationByTheCallersOwnField(t *testing.T) {
 	missing := uuid.New()
 	req.Lines[1].CostCenterID = &missing
 
-	err := pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
-		return b.finance.CheckJournal(ctx, tx, sales.JournalSourceSalesInvoice, req)
+	err := pgx.BeginFunc(ctx, b.Pool, func(tx pgx.Tx) error {
+		return b.Finance.CheckJournal(ctx, tx, sales.JournalSourceSalesInvoice, req)
 	})
 
 	// The line without caller fields keeps the engine's own names.
@@ -693,34 +635,23 @@ func TestThePostingEngineNamesEachViolationByTheCallersOwnField(t *testing.T) {
 	}
 }
 
-// mapReceivables makes 1201 Piutang Usaha and maps AR_TRADE to it.
-func (b books) mapReceivables(t *testing.T) finance.Account {
-	t.Helper()
-	receivables := b.mustCreateAccount(t, finance.NewAccount{Code: "1201", Name: "Piutang Usaha", Type: finance.AccountTypeAsset, IsPostable: true, ReportLine: reportLine("TRADE_RECEIVABLES")})
-	if _, err := b.finance.MapAccount(context.Background(), b.by, finance.AccountMappingARTrade, receivables.ID, 0); err != nil {
-		t.Fatalf("map AR_TRADE: %v", err)
-	}
-	return receivables
-}
-
 func TestALineNamingAnAccountMappingPostsToTheAccountMappedToIt(t *testing.T) {
 	ctx := context.Background()
 	b := newBooks(t)
-	b.mapReceivables(t)
 	req := b.salaryJournal("INV/2026/03/0001")
 	req.SourceType = sales.JournalSourceSalesInvoice
 	req.Lines[0] = finance.JournalRequestLine{Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideDebit, AmountTx: amount("1500000.5")}
 
 	var id uuid.UUID
-	err := pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, b.Pool, func(tx pgx.Tx) error {
 		var err error
-		id, err = b.finance.PostJournal(ctx, tx, req)
+		id, err = b.Finance.PostJournal(ctx, tx, req)
 		return err
 	})
 	if err != nil {
 		t.Fatalf("post: %v", err)
 	}
-	entry, err := b.finance.JournalEntry(ctx, id)
+	entry, err := b.Finance.JournalEntry(ctx, id)
 	if err != nil {
 		t.Fatalf("read the entry: %v", err)
 	}
@@ -735,8 +666,7 @@ func TestALineNamingAnAccountMappingPostsToTheAccountMappedToIt(t *testing.T) {
 
 func TestTheEngineReportsAnAccountMappingNoOneHasMadeOnceOnTheCallersField(t *testing.T) {
 	ctx := context.Background()
-	b := newBooks(t)
-	b.mapReceivables(t)
+	b := newBooks(t, apptest.Unmapped(finance.AccountMappingPPNOut))
 	ppn := func(amountTx string) finance.JournalRequestLine {
 		return finance.JournalRequestLine{
 			Mapping: finance.AccountMappingPPNOut, Side: finance.JournalSideCredit, AmountTx: amount(amountTx),
@@ -744,8 +674,8 @@ func TestTheEngineReportsAnAccountMappingNoOneHasMadeOnceOnTheCallersField(t *te
 		}
 	}
 	check := func(source finance.JournalSourceType, req finance.JournalRequest) string {
-		return rejection(pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
-			return b.finance.CheckJournal(ctx, tx, source, req)
+		return rejection(pgx.BeginFunc(ctx, b.Pool, func(tx pgx.Tx) error {
+			return b.Finance.CheckJournal(ctx, tx, source, req)
 		}))
 	}
 
@@ -765,7 +695,7 @@ func TestTheEngineReportsAnAccountMappingNoOneHasMadeOnceOnTheCallersField(t *te
 
 	// Piutang Usaha named through its mapping is still closed to a Manual Journal (ADR 0013).
 	collection := b.salaryJournal("").JournalRequest
-	collection.Lines[0].AccountID = b.cash.ID
+	collection.Lines[0].AccountID = b.Cash.ID
 	collection.Lines[1] = finance.JournalRequestLine{Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideCredit, AmountTx: amount("1500000.5")}
 	if got, want := check(finance.JournalSourceManualJournal, collection), "account_mappings.AR_TRADE CONTROL_ACCOUNT"; got != want {
 		t.Errorf("manual journal through AR_TRADE = %q, want %q", got, want)

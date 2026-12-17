@@ -44,31 +44,6 @@ type manualJournal struct {
 	UpdatedBy         userRef             `json:"updated_by"`
 }
 
-// journalChart is the Chart of Accounts and Cost Center the Manual Journal tests post to.
-type journalChart struct {
-	chart
-	revenue, salaries account
-	bpo               costCenter
-}
-
-// newJournalChart adds 4101 Pendapatan Jasa and 6101 Beban Gaji (leaves) to smallChart, and
-// Cost Center BPO.
-func newJournalChart(t *testing.T, baseURL string, cookie *http.Cookie) journalChart {
-	t.Helper()
-	revenue := createAccount(t, baseURL, cookie, map[string]any{
-		"code": "4101", "name": "Pendapatan Jasa", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE",
-	})
-	salaries := createAccount(t, baseURL, cookie, map[string]any{
-		"code": "6101", "name": "Beban Gaji", "account_type": "EXPENSE", "is_postable": true, "report_line": "GENERAL_AND_ADMINISTRATIVE_EXPENSES",
-	})
-	return journalChart{
-		chart:    smallChart(t, baseURL, cookie),
-		revenue:  revenue,
-		salaries: salaries,
-		bpo:      createCostCenter(t, baseURL, cookie, "BPO", "Business Process Outsourcing"),
-	}
-}
-
 func line(a account, side, amount string) map[string]any {
 	return map[string]any{"account_id": a.ID, "side": side, "amount": amount}
 }
@@ -78,26 +53,6 @@ func journalBody(date, description string, lines ...map[string]any) map[string]a
 		lines = []map[string]any{}
 	}
 	return map[string]any{"journal_date": date, "description": description, "lines": lines}
-}
-
-func postManualJournal(t *testing.T, baseURL string, cookie *http.Cookie, body map[string]any) response {
-	t.Helper()
-	return call(t, http.MethodPost, baseURL+"/api/v1/manual-journals", body, cookie)
-}
-
-// createManualJournal posts body and fails the test unless the draft is created.
-func createManualJournal(t *testing.T, baseURL string, cookie *http.Cookie, body map[string]any) manualJournal {
-	t.Helper()
-	res := postManualJournal(t, baseURL, cookie, body)
-	if res.status != http.StatusCreated {
-		t.Fatalf("create manual journal: status %d, want 201; body %s", res.status, res.body)
-	}
-	return decodeInto[manualJournal](t, res)
-}
-
-func getManualJournal(t *testing.T, baseURL string, cookie *http.Cookie, id string) response {
-	t.Helper()
-	return call(t, http.MethodGet, baseURL+"/api/v1/manual-journals/"+id, nil, cookie)
 }
 
 // lineSummary renders lines as "1101 DEBIT 1500000 BPO memo; ..." so they compare at once.
@@ -114,15 +69,15 @@ func lineSummary(lines []manualJournalLine) string {
 }
 
 func TestAnUnbalancedDraftIsSavedInTheBaseCurrencyWithATemporaryCode(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	c := newJournalChart(t, srv.URL, admin)
+	c := newWorld(t)
+	srv := c.srv
+	admin := c.admin
 	salary := line(c.salaries, "DEBIT", "1500000.50")
 	salary["cost_center_id"], salary["memo"] = c.bpo.ID, "Gaji Maret"
 	body := journalBody("2026-03-31", "  Gaji bulan Maret  ", salary, line(c.cash, "CREDIT", "1000000"))
 	body["external_reference"] = "SLIP-03"
 
-	created := createManualJournal(t, srv.URL, admin, body)
+	created := decodeInto[manualJournal](t, manualJournals.mustCreate(t, srv.URL, admin, body))
 
 	if created.DraftCode != "DRAFT-0001" || created.Status != "DRAFT" || created.Number != nil || created.Version != 1 {
 		t.Errorf("created = %s %s number %v version %d, want DRAFT-0001 DRAFT without number, version 1",
@@ -145,22 +100,22 @@ func TestAnUnbalancedDraftIsSavedInTheBaseCurrencyWithATemporaryCode(t *testing.
 		t.Errorf("created by %s, updated by %s, want the administrator", created.CreatedBy.Email, created.UpdatedBy.Email)
 	}
 
-	res := getManualJournal(t, srv.URL, admin, created.ID)
+	res := manualJournals.get(t, srv.URL, admin, created.ID)
 	if res.status != http.StatusOK {
 		t.Fatalf("get: status %d body %s", res.status, res.body)
 	}
 	if got := decodeInto[manualJournal](t, res); lineSummary(got.Lines) != wantLines || got.DraftCode != "DRAFT-0001" {
 		t.Errorf("read back = %+v, want the same draft", got)
 	}
-	if second := createManualJournal(t, srv.URL, admin, journalBody("2026-04-01", "Kosong")); second.DraftCode != "DRAFT-0002" {
+	if second := decodeInto[manualJournal](t, manualJournals.mustCreate(t, srv.URL, admin, journalBody("2026-04-01", "Kosong"))); second.DraftCode != "DRAFT-0002" {
 		t.Errorf("second draft code = %s, want DRAFT-0002", second.DraftCode)
 	}
 }
 
 func TestADraftIsRejectedPerFieldAndLineForWhatNoJournalMayHold(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	c := newJournalChart(t, srv.URL, admin)
+	c := newWorld(t)
+	srv := c.srv
+	admin := c.admin
 	unknownCostCenter := line(c.salaries, "DEBIT", "5")
 	unknownCostCenter["cost_center_id"] = "0190f1d2-0000-7000-8000-000000000001"
 	body := journalBody("", "   ",
@@ -174,7 +129,7 @@ func TestADraftIsRejectedPerFieldAndLineForWhatNoJournalMayHold(t *testing.T) {
 	)
 	delete(body, "journal_date")
 
-	got := postManualJournal(t, srv.URL, admin, body).invalidFields(t)
+	got := manualJournals.create(t, srv.URL, admin, body).invalidFields(t)
 
 	want := []string{
 		"description", "journal_date", "lines.0.amount", "lines.1.amount", "lines.2.account_id",
@@ -189,13 +144,14 @@ func TestADraftIsRejectedPerFieldAndLineForWhatNoJournalMayHold(t *testing.T) {
 }
 
 func TestADraftMayHoldWhatOnlySubmitRejects(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	c := newJournalChart(t, srv.URL, admin)
+	c := newWorld(t)
+	srv := c.srv
+	admin := c.admin
+	assets := c.createAssetsHeader(t)
 
 	// A header Account, one line only, and sen written with trailing zeros: the Posting
 	// Engine's rules (leaf Account, balance, at least two lines) wait for submit.
-	created := createManualJournal(t, srv.URL, admin, journalBody("2026-03-31", "Bertahap", line(c.assets, "DEBIT", "10.5000")))
+	created := decodeInto[manualJournal](t, manualJournals.mustCreate(t, srv.URL, admin, journalBody("2026-03-31", "Bertahap", line(assets, "DEBIT", "10.5000"))))
 
 	if got := lineSummary(created.Lines); got != "1000 DEBIT 10.5 - ; " {
 		t.Errorf("lines = %s, want the header Account line kept", got)
@@ -227,12 +183,12 @@ func journalDates(items []manualJournal) string {
 }
 
 func TestTheListIsPagedLatestDateFirstAndFiltersByStatusAndDate(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	c := newJournalChart(t, srv.URL, admin)
-	createManualJournal(t, srv.URL, admin, journalBody("2026-01-15", "Januari", line(c.cash, "DEBIT", "100"), line(c.revenue, "CREDIT", "100")))
-	createManualJournal(t, srv.URL, admin, journalBody("2026-03-01", "Maret", line(c.salaries, "DEBIT", "250.75")))
-	createManualJournal(t, srv.URL, admin, journalBody("2026-02-10", "Februari"))
+	c := newWorld(t)
+	srv := c.srv
+	admin := c.admin
+	manualJournals.mustCreate(t, srv.URL, admin, journalBody("2026-01-15", "Januari", line(c.cash, "DEBIT", "100"), line(c.revenue, "CREDIT", "100")))
+	manualJournals.mustCreate(t, srv.URL, admin, journalBody("2026-03-01", "Maret", line(c.salaries, "DEBIT", "250.75")))
+	manualJournals.mustCreate(t, srv.URL, admin, journalBody("2026-02-10", "Februari"))
 
 	if got := journalDates(listManualJournals(t, srv.URL, admin, "").Items); got !=
 		"2026-03-01 DRAFT-0002 250.75/0; 2026-02-10 DRAFT-0003 0/0; 2026-01-15 DRAFT-0001 100/100; " {
@@ -260,24 +216,18 @@ func TestTheListIsPagedLatestDateFirstAndFiltersByStatusAndDate(t *testing.T) {
 	}
 }
 
-func putManualJournal(t *testing.T, baseURL string, cookie *http.Cookie, id string, version int, body map[string]any) response {
-	t.Helper()
-	body["version"] = version
-	return call(t, http.MethodPut, baseURL+"/api/v1/manual-journals/"+id, body, cookie)
-}
-
 func TestEditingADraftReplacesItsHeaderAndEveryLineWithTheCurrentVersion(t *testing.T) {
-	pool := provisionedInstance(t)
+	c := newWorld(t)
+	pool := c.Pool
 	grantUser(t, pool, "akuntan@jsm.co.id", map[string][]string{"Akuntan": {"manual_journal.create", "manual_journal.read"}})
-	srv := newServer(t, pool)
-	admin := login(t, srv.URL)
-	c := newJournalChart(t, srv.URL, admin)
-	draft := createManualJournal(t, srv.URL, admin, journalBody("2026-03-31", "Gaji",
-		line(c.salaries, "DEBIT", "100"), line(c.cash, "CREDIT", "90"), line(c.cash, "CREDIT", "10")))
+	srv := c.srv
+	admin := c.admin
+	draft := decodeInto[manualJournal](t, manualJournals.mustCreate(t, srv.URL, admin, journalBody("2026-03-31", "Gaji",
+		line(c.salaries, "DEBIT", "100"), line(c.cash, "CREDIT", "90"), line(c.cash, "CREDIT", "10"))))
 
 	edit := journalBody("2026-04-01", "Gaji April", line(c.salaries, "DEBIT", "120"), line(c.cash, "CREDIT", "120"))
 	edit["external_reference"] = "SLIP-04"
-	res := putManualJournal(t, srv.URL, loginAs(t, srv.URL, "akuntan@jsm.co.id"), draft.ID, 1, edit)
+	res := manualJournals.update(t, srv.URL, loginAs(t, srv.URL, "akuntan@jsm.co.id"), draft.ID, 1, edit)
 
 	if res.status != http.StatusOK {
 		t.Fatalf("edit: status %d body %s", res.status, res.body)
@@ -291,50 +241,45 @@ func TestEditingADraftReplacesItsHeaderAndEveryLineWithTheCurrentVersion(t *test
 		t.Errorf("lines = %s, want exactly the new lines %s", lineSummary(got.Lines), want)
 	}
 
-	stale := putManualJournal(t, srv.URL, admin, draft.ID, 1, journalBody("2026-05-01", "Basi"))
+	stale := manualJournals.update(t, srv.URL, admin, draft.ID, 1, journalBody("2026-05-01", "Basi"))
 	if stale.status != http.StatusConflict || stale.problemCode(t) != "VERSION_CONFLICT" {
 		t.Errorf("stale edit: status %d body %s, want 409 VERSION_CONFLICT", stale.status, stale.body)
 	}
-	if kept := decodeInto[manualJournal](t, getManualJournal(t, srv.URL, admin, draft.ID)); kept.Description != "Gaji April" || len(kept.Lines) != 2 {
+	if kept := decodeInto[manualJournal](t, manualJournals.get(t, srv.URL, admin, draft.ID)); kept.Description != "Gaji April" || len(kept.Lines) != 2 {
 		t.Errorf("after the stale edit = %+v, want the second save kept", kept)
 	}
-	if res := putManualJournal(t, srv.URL, admin, draft.ID, 0, journalBody("2026-05-01", "Tanpa version")); !slices.Equal(res.invalidFields(t), []string{"version"}) {
+	if res := manualJournals.update(t, srv.URL, admin, draft.ID, 0, journalBody("2026-05-01", "Tanpa version")); !slices.Equal(res.invalidFields(t), []string{"version"}) {
 		t.Errorf("edit without version: %s, want 422 on version", res.body)
 	}
-	if res := putManualJournal(t, srv.URL, admin, "0190f1d2-0000-7000-8000-000000000009", 1, journalBody("2026-05-01", "Tidak ada")); res.status != http.StatusNotFound {
+	if res := manualJournals.update(t, srv.URL, admin, "0190f1d2-0000-7000-8000-000000000009", 1, journalBody("2026-05-01", "Tidak ada")); res.status != http.StatusNotFound {
 		t.Errorf("edit of no journal: status %d, want 404", res.status)
 	}
 }
 
-func deleteManualJournal(t *testing.T, baseURL string, cookie *http.Cookie, id string, version int) response {
-	t.Helper()
-	return call(t, http.MethodDelete, fmt.Sprintf("%s/api/v1/manual-journals/%s?version=%d", baseURL, id, version), nil, cookie)
-}
-
 func TestDeletingADraftRemovesItWithItsLinesGivenTheCurrentVersion(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	c := newJournalChart(t, srv.URL, admin)
-	draft := createManualJournal(t, srv.URL, admin, journalBody("2026-03-31", "Salah", line(c.cash, "DEBIT", "1")))
-	kept := createManualJournal(t, srv.URL, admin, journalBody("2026-03-31", "Benar"))
-	if res := putManualJournal(t, srv.URL, admin, draft.ID, 1, journalBody("2026-03-31", "Salah lagi", line(c.cash, "DEBIT", "2"))); res.status != http.StatusOK {
+	c := newWorld(t)
+	srv := c.srv
+	admin := c.admin
+	draft := decodeInto[manualJournal](t, manualJournals.mustCreate(t, srv.URL, admin, journalBody("2026-03-31", "Salah", line(c.cash, "DEBIT", "1"))))
+	kept := decodeInto[manualJournal](t, manualJournals.mustCreate(t, srv.URL, admin, journalBody("2026-03-31", "Benar")))
+	if res := manualJournals.update(t, srv.URL, admin, draft.ID, 1, journalBody("2026-03-31", "Salah lagi", line(c.cash, "DEBIT", "2"))); res.status != http.StatusOK {
 		t.Fatalf("edit: status %d body %s", res.status, res.body)
 	}
 
-	if res := deleteManualJournal(t, srv.URL, admin, draft.ID, 1); res.status != http.StatusConflict || res.problemCode(t) != "VERSION_CONFLICT" {
+	if res := manualJournals.remove(t, srv.URL, admin, draft.ID, 1); res.status != http.StatusConflict || res.problemCode(t) != "VERSION_CONFLICT" {
 		t.Errorf("stale delete: status %d body %s, want 409 VERSION_CONFLICT", res.status, res.body)
 	}
-	if res := deleteManualJournal(t, srv.URL, admin, draft.ID, 2); res.status != http.StatusNoContent {
+	if res := manualJournals.remove(t, srv.URL, admin, draft.ID, 2); res.status != http.StatusNoContent {
 		t.Fatalf("delete: status %d body %s, want 204", res.status, res.body)
 	}
 
-	if res := getManualJournal(t, srv.URL, admin, draft.ID); res.status != http.StatusNotFound || res.problemCode(t) != "NOT_FOUND" {
+	if res := manualJournals.get(t, srv.URL, admin, draft.ID); res.status != http.StatusNotFound || res.problemCode(t) != "NOT_FOUND" {
 		t.Errorf("deleted draft: status %d body %s, want 404 NOT_FOUND", res.status, res.body)
 	}
 	if page := listManualJournals(t, srv.URL, admin, ""); page.Total != 1 || page.Items[0].ID != kept.ID {
 		t.Errorf("list = %s, want only the kept draft", journalDates(page.Items))
 	}
-	if res := deleteManualJournal(t, srv.URL, admin, draft.ID, 2); res.status != http.StatusNotFound {
+	if res := manualJournals.remove(t, srv.URL, admin, draft.ID, 2); res.status != http.StatusNotFound {
 		t.Errorf("delete again: status %d, want 404", res.status)
 	}
 	if res := call(t, http.MethodDelete, srv.URL+"/api/v1/manual-journals/"+kept.ID, nil, admin); res.status != http.StatusBadRequest {
@@ -357,10 +302,11 @@ func refCodes(refs []ref) string {
 }
 
 func TestTheFormOffersOnlyActiveLeafAccountsAndActiveCostCenters(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	c := newJournalChart(t, srv.URL, admin)
+	c := newWorld(t)
+	srv := c.srv
+	admin := c.admin
 	telco := createCostCenter(t, srv.URL, admin, "TELCO", "Telekomunikasi")
+	c.createAssetsHeader(t)
 	retired := changeOf(c.revenue)
 	retired["is_active"] = false
 	if res := updateAccount(t, srv.URL, admin, c.revenue.ID, retired); res.status != http.StatusOK {
@@ -379,8 +325,8 @@ func TestTheFormOffersOnlyActiveLeafAccountsAndActiveCostCenters(t *testing.T) {
 	if got.Currency != (currency{Code: "IDR", MinorUnit: 2}) {
 		t.Errorf("currency = %+v, want IDR with 2 decimals", got.Currency)
 	}
-	if codes := refCodes(got.Accounts); codes != "1101 6101 " {
-		t.Errorf("accounts = %s, want the active leaves 1101 6101 (no headers, not inactive 4101)", codes)
+	if codes := refCodes(got.Accounts); codes != "1101 1201 2101 3201 6101 6201 " {
+		t.Errorf("accounts = %s, want the active leaves 1101 1201 2101 3201 6101 6201 (no header 1000, not inactive 4101)", codes)
 	}
 	if codes := refCodes(got.CostCenters); codes != "BPO " || got.CostCenters[0].Name != "Business Process Outsourcing" {
 		t.Errorf("cost centers = %+v, want only active BPO", got.CostCenters)
@@ -388,13 +334,13 @@ func TestTheFormOffersOnlyActiveLeafAccountsAndActiveCostCenters(t *testing.T) {
 }
 
 func TestManualJournalsRequireTheirPermissions(t *testing.T) {
-	pool := provisionedInstance(t)
+	c := newWorld(t)
+	pool := c.Pool
 	grantUser(t, pool, "pembaca@jsm.co.id", map[string][]string{"Pembaca": {"manual_journal.read"}})
 	grantUser(t, pool, "gudang@jsm.co.id", map[string][]string{"Staf Gudang": nil})
-	srv := newServer(t, pool)
-	admin := login(t, srv.URL)
-	c := newJournalChart(t, srv.URL, admin)
-	draft := createManualJournal(t, srv.URL, admin, journalBody("2026-03-31", "Gaji", line(c.cash, "DEBIT", "1")))
+	srv := c.srv
+	admin := c.admin
+	draft := decodeInto[manualJournal](t, manualJournals.mustCreate(t, srv.URL, admin, journalBody("2026-03-31", "Gaji", line(c.cash, "DEBIT", "1"))))
 	reader := loginAs(t, srv.URL, "pembaca@jsm.co.id")
 	warehouse := loginAs(t, srv.URL, "gudang@jsm.co.id")
 
@@ -404,17 +350,17 @@ func TestManualJournalsRequireTheirPermissions(t *testing.T) {
 		status int
 	}{
 		{"list without manual_journal.read", call(t, http.MethodGet, srv.URL+"/api/v1/manual-journals", nil, warehouse), http.StatusForbidden},
-		{"detail without manual_journal.read", getManualJournal(t, srv.URL, warehouse, draft.ID), http.StatusForbidden},
-		{"create without manual_journal.create", postManualJournal(t, srv.URL, reader, journalBody("2026-03-31", "X")), http.StatusForbidden},
-		{"edit without manual_journal.create", putManualJournal(t, srv.URL, reader, draft.ID, 1, journalBody("2026-03-31", "X")), http.StatusForbidden},
-		{"delete without manual_journal.create", deleteManualJournal(t, srv.URL, reader, draft.ID, 1), http.StatusForbidden},
-		{"submit without manual_journal.submit", transitionJournal(t, srv.URL, reader, "submit", draft), http.StatusForbidden},
-		{"return to draft without manual_journal.submit or .post", transitionJournal(t, srv.URL, reader, "return-to-draft", draft), http.StatusForbidden},
-		{"post without manual_journal.post", transitionJournal(t, srv.URL, reader, "post", draft), http.StatusForbidden},
-		{"void without manual_journal.void", voidJournal(t, srv.URL, reader, draft, "2026-04-01", "Batal"), http.StatusForbidden},
+		{"detail without manual_journal.read", manualJournals.get(t, srv.URL, warehouse, draft.ID), http.StatusForbidden},
+		{"create without manual_journal.create", manualJournals.create(t, srv.URL, reader, journalBody("2026-03-31", "X")), http.StatusForbidden},
+		{"edit without manual_journal.create", manualJournals.update(t, srv.URL, reader, draft.ID, 1, journalBody("2026-03-31", "X")), http.StatusForbidden},
+		{"delete without manual_journal.create", manualJournals.remove(t, srv.URL, reader, draft.ID, 1), http.StatusForbidden},
+		{"submit without manual_journal.submit", manualJournals.transition(t, srv.URL, reader, "submit", draft.ID, draft.Version), http.StatusForbidden},
+		{"return to draft without manual_journal.submit or .post", manualJournals.transition(t, srv.URL, reader, "return-to-draft", draft.ID, draft.Version), http.StatusForbidden},
+		{"post without manual_journal.post", manualJournals.transition(t, srv.URL, reader, "post", draft.ID, draft.Version), http.StatusForbidden},
+		{"void without manual_journal.void", manualJournals.void(t, srv.URL, reader, draft.ID, draft.Version, "2026-04-01", "Batal"), http.StatusForbidden},
 		{"form options without manual_journal.create", call(t, http.MethodGet, srv.URL+"/api/v1/manual-journals/form-options", nil, reader), http.StatusForbidden},
 		{"list without a Session", call(t, http.MethodGet, srv.URL+"/api/v1/manual-journals", nil), http.StatusUnauthorized},
-		{"detail by a reader", getManualJournal(t, srv.URL, reader, draft.ID), http.StatusOK},
+		{"detail by a reader", manualJournals.get(t, srv.URL, reader, draft.ID), http.StatusOK},
 	}
 	for _, tc := range cases {
 		if tc.res.status != tc.status {

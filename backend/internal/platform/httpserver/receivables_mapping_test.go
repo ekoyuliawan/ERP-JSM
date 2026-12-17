@@ -9,58 +9,23 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/shopspring/decimal"
 
-	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app/apptest"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
 )
 
-// receivablesWorld is the Manual Journal world plus the Accounts Piutang Usaha and PPN
-// Keluaran may and may not be mapped to.
-type receivablesWorld struct {
-	journalWorld
-	// receivables is 1201 Piutang Usaha; branchReceivables (1202) requires a Cost Center.
-	receivables, otherReceivables, branchReceivables account
-	// outputVAT is 2101 PPN Keluaran; otherOutputVAT (2102) a second one.
-	outputVAT, otherOutputVAT account
-}
-
-func newReceivablesWorld(t *testing.T, baseURL string, cookie *http.Cookie) receivablesWorld {
-	t.Helper()
-	w := newJournalWorld(t, baseURL, cookie)
-	leaf := func(code, name, accountType, line string, costCenterRequired bool) account {
-		return createAccount(t, baseURL, cookie, map[string]any{
-			"code": code, "name": name, "account_type": accountType, "is_postable": true,
-			"report_line": line, "is_cost_center_required": costCenterRequired,
-		})
-	}
-	return receivablesWorld{
-		journalWorld:      w,
-		receivables:       leaf("1201", "Piutang Usaha", "ASSET", "TRADE_RECEIVABLES", false),
-		otherReceivables:  leaf("1203", "Piutang Usaha Ekspor", "ASSET", "TRADE_RECEIVABLES", false),
-		branchReceivables: leaf("1202", "Piutang Cabang", "ASSET", "TRADE_RECEIVABLES", true),
-		outputVAT:         leaf("2101", "PPN Keluaran", "LIABILITY", "TAXES_PAYABLE", false),
-		otherOutputVAT:    leaf("2102", "PPN Keluaran Lain", "LIABILITY", "TAXES_PAYABLE", false),
-	}
-}
+// unmappedReceivables leaves AR_TRADE and PPN_OUT to be mapped by the test.
+var unmappedReceivables = apptest.Unmapped(finance.AccountMappingARTrade, finance.AccountMappingPPNOut)
 
 // postSalesInvoiceEntry writes a Journal Entry the way a posted Sales Invoice will: Piutang
 // Usaha debited, revenue credited.
-func postSalesInvoiceEntry(t *testing.T, pool *pgxpool.Pool, w receivablesWorld) {
+func postSalesInvoiceEntry(t *testing.T, w world) {
 	t.Helper()
 	ctx := context.Background()
-	var by uuid.UUID
-	if err := pool.QueryRow(ctx, "SELECT id FROM core_users WHERE email = $1", adminEmail).Scan(&by); err != nil {
-		t.Fatalf("find the administrator: %v", err)
-	}
-	modules, err := app.New(pool, time.Now)
-	if err != nil {
-		t.Fatalf("assemble modules: %v", err)
-	}
-	ledger := modules.Finance
-	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+	ledger := w.Finance
+	err := pgx.BeginFunc(ctx, w.Pool, func(tx pgx.Tx) error {
 		_, err := ledger.PostJournal(ctx, tx, finance.PostJournalRequest{
 			JournalRequest: finance.JournalRequest{
 				Date: time.Date(2026, time.March, 10, 0, 0, 0, 0, time.UTC), CurrencyCode: "IDR", ExchangeRate: decimal.NewFromInt(1),
@@ -70,7 +35,7 @@ func postSalesInvoiceEntry(t *testing.T, pool *pgxpool.Pool, w receivablesWorld)
 				},
 			},
 			SourceType: sales.JournalSourceSalesInvoice, SourceID: uuid.New(), SourceNumber: "INV/2026/03/0001",
-			Description: "Faktur Penjualan", By: by,
+			Description: "Faktur Penjualan", By: w.By(),
 		})
 		return err
 	})
@@ -80,9 +45,13 @@ func postSalesInvoiceEntry(t *testing.T, pool *pgxpool.Pool, w receivablesWorld)
 }
 
 func TestReceivablesAndOutputVATMapOnlyToCostCenterFreeAkunDetailOfTheirType(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newReceivablesWorld(t, srv.URL, admin)
+	w := newWorld(t, unmappedReceivables)
+	srv := w.srv
+	admin := w.admin
+	branchReceivables := createAccount(t, srv.URL, admin, map[string]any{"code": "1202", "name": "Piutang Cabang", "account_type": "ASSET", "is_postable": true, "report_line": "TRADE_RECEIVABLES", "is_cost_center_required": true})
+	assets := w.createAssetsHeader(t)
+	createAccount(t, srv.URL, admin, map[string]any{"code": "1203", "name": "Piutang Usaha Ekspor", "account_type": "ASSET", "is_postable": true, "report_line": "TRADE_RECEIVABLES"})
+	createAccount(t, srv.URL, admin, map[string]any{"code": "2102", "name": "PPN Keluaran Lain", "account_type": "LIABILITY", "is_postable": true, "report_line": "TAXES_PAYABLE"})
 
 	mappings := listAccountMappings(t, srv.URL, admin)
 	if got := refCodes(mappingOf(t, mappings, "AR_TRADE").Candidates); got != "1101 1201 1203 " {
@@ -94,8 +63,8 @@ func TestReceivablesAndOutputVATMapOnlyToCostCenterFreeAkunDetailOfTheirType(t *
 
 	refused := []struct{ name, code, id string }{
 		{"AR_TRADE to a Liabilitas", "AR_TRADE", w.outputVAT.ID},
-		{"AR_TRADE to an Account requiring a Cost Center", "AR_TRADE", w.branchReceivables.ID},
-		{"AR_TRADE to an Akun Header", "AR_TRADE", w.assets.ID},
+		{"AR_TRADE to an Account requiring a Cost Center", "AR_TRADE", branchReceivables.ID},
+		{"AR_TRADE to an Akun Header", "AR_TRADE", assets.ID},
 		{"PPN_OUT to an Aset", "PPN_OUT", w.receivables.ID},
 	}
 	for _, tc := range refused {
@@ -115,11 +84,13 @@ func TestReceivablesAndOutputVATMapOnlyToCostCenterFreeAkunDetailOfTheirType(t *
 }
 
 func TestPiutangUsahaStartsOnAnAccountWithoutLinesAndLocksOnceItHasSome(t *testing.T) {
-	pool := provisionedInstance(t)
-	srv := newServer(t, pool)
-	admin := login(t, srv.URL)
-	w := newReceivablesWorld(t, srv.URL, admin)
-	mustPostJournal(t, srv.URL, admin, submittedDraft(t, srv.URL, admin, w.journalWorld, "2026-03-05"))
+	w := newWorld(t, unmappedReceivables)
+	srv := w.srv
+	admin := w.admin
+	otherReceivables := createAccount(t, srv.URL, admin, map[string]any{"code": "1203", "name": "Piutang Usaha Ekspor", "account_type": "ASSET", "is_postable": true, "report_line": "TRADE_RECEIVABLES"})
+	otherOutputVAT := createAccount(t, srv.URL, admin, map[string]any{"code": "2102", "name": "PPN Keluaran Lain", "account_type": "LIABILITY", "is_postable": true, "report_line": "TAXES_PAYABLE"})
+	submitted := submittedDraft(t, srv.URL, admin, w, "2026-03-05")
+	manualJournals.mustTransition(t, srv.URL, admin, "post", submitted.ID, submitted.Version)
 
 	// 1101 Kas already has lines from a Manual Journal, so it cannot become the control account.
 	first := mapAccount(t, srv.URL, admin, "AR_TRADE", w.cash.ID, 0)
@@ -130,18 +101,18 @@ func TestPiutangUsahaStartsOnAnAccountWithoutLinesAndLocksOnceItHasSome(t *testi
 		t.Fatalf("map AR_TRADE to 1201: status %d body %s", res.status, res.body)
 	}
 	// While 1201 has no lines the mapping still moves.
-	if res := mapAccount(t, srv.URL, admin, "AR_TRADE", w.otherReceivables.ID, 1); res.status != http.StatusOK {
+	if res := mapAccount(t, srv.URL, admin, "AR_TRADE", otherReceivables.ID, 1); res.status != http.StatusOK {
 		t.Fatalf("move AR_TRADE to 1203: status %d body %s", res.status, res.body)
 	}
 	if res := mapAccount(t, srv.URL, admin, "AR_TRADE", w.receivables.ID, 2); res.status != http.StatusOK {
 		t.Fatalf("move AR_TRADE back to 1201: status %d body %s", res.status, res.body)
 	}
 
-	postSalesInvoiceEntry(t, pool, w)
+	postSalesInvoiceEntry(t, w)
 	if got := mappingOf(t, listAccountMappings(t, srv.URL, admin), "AR_TRADE"); !got.Locked {
 		t.Errorf("AR_TRADE after a sales invoice = %+v, want locked", got)
 	}
-	locked := mapAccount(t, srv.URL, admin, "AR_TRADE", w.otherReceivables.ID, 3)
+	locked := mapAccount(t, srv.URL, admin, "AR_TRADE", otherReceivables.ID, 3)
 	if locked.status != http.StatusConflict || locked.problemCode(t) != "ACCOUNT_MAPPING_LOCKED" {
 		t.Errorf("move a locked AR_TRADE: status %d body %s, want 409 ACCOUNT_MAPPING_LOCKED", locked.status, locked.body)
 	}
@@ -150,42 +121,44 @@ func TestPiutangUsahaStartsOnAnAccountWithoutLinesAndLocksOnceItHasSome(t *testi
 	if res := mapAccount(t, srv.URL, admin, "PPN_OUT", w.outputVAT.ID, 0); res.status != http.StatusOK {
 		t.Fatalf("map PPN_OUT: status %d body %s", res.status, res.body)
 	}
-	settlement := createManualJournal(t, srv.URL, admin, journalBody("2026-03-20", "Setor PPN",
-		line(w.outputVAT, "DEBIT", "10"), line(w.cash, "CREDIT", "10")))
-	mustPostJournal(t, srv.URL, admin, mustTransitionJournal(t, srv.URL, admin, "submit", settlement).manualJournal)
-	if res := mapAccount(t, srv.URL, admin, "PPN_OUT", w.otherOutputVAT.ID, 1); res.status != http.StatusOK {
+	settlement := decodeInto[manualJournal](t, manualJournals.mustCreate(t, srv.URL, admin, journalBody("2026-03-20", "Setor PPN",
+		line(w.outputVAT, "DEBIT", "10"), line(w.cash, "CREDIT", "10"))))
+	manualJournals.mustSubmitAndPost(t, srv.URL, admin, settlement.ID, settlement.Version)
+	if res := mapAccount(t, srv.URL, admin, "PPN_OUT", otherOutputVAT.ID, 1); res.status != http.StatusOK {
 		t.Errorf("move PPN_OUT after lines: status %d body %s, want 200", res.status, res.body)
 	}
 }
 
 func TestAManualJournalCannotTouchPiutangUsaha(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newReceivablesWorld(t, srv.URL, admin)
+	w := newWorld(t, unmappedReceivables)
+	srv := w.srv
+	admin := w.admin
 	collection := func() manualJournal {
-		return createManualJournal(t, srv.URL, admin, journalBody("2026-03-15", "Pelunasan",
-			line(w.cash, "DEBIT", "10"), line(w.receivables, "CREDIT", "10")))
+		return decodeInto[manualJournal](t, manualJournals.mustCreate(t, srv.URL, admin, journalBody("2026-03-15", "Pelunasan",
+			line(w.cash, "DEBIT", "10"), line(w.receivables, "CREDIT", "10"))))
 	}
 	// Submitted while 1201 was still an ordinary Account.
-	early := mustTransitionJournal(t, srv.URL, admin, "submit", collection()).manualJournal
+	first := collection()
+	early := decodeInto[submittedJournal](t, manualJournals.mustTransition(t, srv.URL, admin, "submit", first.ID, first.Version)).manualJournal
 	if res := mapAccount(t, srv.URL, admin, "AR_TRADE", w.receivables.ID, 0); res.status != http.StatusOK {
 		t.Fatalf("map AR_TRADE: status %d body %s", res.status, res.body)
 	}
 
-	submit := transitionJournal(t, srv.URL, admin, "submit", collection()).postingProblem(t)
+	second := collection()
+	submit := manualJournals.transition(t, srv.URL, admin, "submit", second.ID, second.Version).postingProblem(t)
 	if submit.code != "CONTROL_ACCOUNT" || !slices.Equal(submit.fields, []string{"lines.1.account_id CONTROL_ACCOUNT"}) {
 		t.Errorf("submit = %+v, want CONTROL_ACCOUNT on lines.1.account_id", submit)
 	}
-	post := transitionJournal(t, srv.URL, admin, "post", early).postingProblem(t)
+	post := manualJournals.transition(t, srv.URL, admin, "post", early.ID, early.Version).postingProblem(t)
 	if post.code != "CONTROL_ACCOUNT" || !slices.Equal(post.fields, []string{"lines.1.account_id CONTROL_ACCOUNT"}) {
 		t.Errorf("post = %+v, want CONTROL_ACCOUNT on lines.1.account_id", post)
 	}
 }
 
 func TestTheMappedReceivablesAndOutputVATAccountsCannotBecomeUnfit(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newReceivablesWorld(t, srv.URL, admin)
+	w := newWorld(t, unmappedReceivables)
+	srv := w.srv
+	admin := w.admin
 	for code, target := range map[string]account{"AR_TRADE": w.receivables, "PPN_OUT": w.outputVAT} {
 		if res := mapAccount(t, srv.URL, admin, code, target.ID, 0); res.status != http.StatusOK {
 			t.Fatalf("map %s: status %d body %s", code, res.status, res.body)

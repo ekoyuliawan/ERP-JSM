@@ -11,7 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 
-	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app/apptest"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
@@ -22,64 +22,20 @@ func TestMain(m *testing.M) {
 	os.Exit(testdb.Main(m))
 }
 
-// instance is a provisioned IDR Instance with Fiscal Year 2026, two active Akun Detail, and what
-// a Sales Invoice needs: Piutang Usaha mapped to AR_TRADE, a Customer, and an Item sold to
-// Pendapatan Jasa. It is assembled by app.New as the server runs it.
+// instance is the shared World, assembled by app.New as the server runs it.
 type instance struct {
-	app.Modules
-	by             uuid.UUID
-	cash, salaries finance.Account
-	revenue        finance.Account
-	customer       sales.Customer
-	item           sales.Item
+	apptest.World
 }
 
 func newInstance(t *testing.T) instance {
 	t.Helper()
-	ctx := context.Background()
-	modules, err := app.New(testdb.New(t), time.Now)
-	if err != nil {
-		t.Fatalf("assemble modules: %v", err)
-	}
-	const email, password = "admin@jsm.co.id", "correct horse battery staple"
-	if err := modules.Core.Provision(ctx, core.ProvisionInput{
-		LegalName: "PT Jaya Sentosa Makmur", NPWP: "0123456789012345", BaseCurrencyCode: "IDR",
-		AdminEmail: email, AdminPassword: password,
-	}); err != nil {
-		t.Fatalf("provision: %v", err)
-	}
-	session, err := modules.Core.Login(ctx, email, password)
-	if err != nil {
-		t.Fatalf("login: %v", err)
-	}
-	in := instance{Modules: modules, by: session.User.ID}
-	in.cash = in.mustCreateAccount(t, finance.NewAccount{Code: "1101", Name: "Kas", Type: finance.AccountTypeAsset, IsPostable: true, ReportLine: reportLine("CASH_AND_CASH_EQUIVALENTS")})
-	in.salaries = in.mustCreateAccount(t, finance.NewAccount{Code: "6101", Name: "Beban Gaji", Type: finance.AccountTypeExpense, IsPostable: true, ReportLine: reportLine("GENERAL_AND_ADMINISTRATIVE_EXPENSES")})
-	if _, err := modules.Finance.CreateFiscalYear(ctx, in.by, 2026); err != nil {
-		t.Fatalf("create fiscal year 2026: %v", err)
-	}
-	receivables := in.mustCreateAccount(t, finance.NewAccount{Code: "1201", Name: "Piutang Usaha", Type: finance.AccountTypeAsset, IsPostable: true, ReportLine: reportLine("TRADE_RECEIVABLES")})
-	if _, err := modules.Finance.MapAccount(ctx, in.by, finance.AccountMappingARTrade, receivables.ID, 0); err != nil {
-		t.Fatalf("map AR_TRADE: %v", err)
-	}
-	in.revenue = in.mustCreateAccount(t, finance.NewAccount{Code: "4101", Name: "Pendapatan Jasa", Type: finance.AccountTypeRevenue, IsPostable: true, ReportLine: reportLine("REVENUE")})
-	if in.customer, err = modules.Sales.CreateCustomer(ctx, in.by, sales.NewCustomer{Code: "SINAR", CustomerFields: sales.CustomerFields{
-		Name: "PT Sinar Jaya", NPWP: "0987654321098765", BillingAddress: "Jl. Gatot Subroto 1, Jakarta", PaymentTermDays: 30,
-	}}); err != nil {
-		t.Fatalf("create customer: %v", err)
-	}
-	if in.item, err = modules.Sales.CreateItem(ctx, in.by, sales.NewItem{
-		Code: "JASA", Name: "Jasa Konsultasi", Unit: "Jam", ItemSalesSettingsInput: sales.ItemSalesSettingsInput{RevenueAccountID: in.revenue.ID},
-	}); err != nil {
-		t.Fatalf("create item: %v", err)
-	}
-	return in
+	return instance{apptest.New(t)}
 }
 
 // setCustomerActive changes whether the Customer may still be invoiced, and answers it changed.
 func (in instance) setCustomerActive(t *testing.T, c sales.Customer, active bool) sales.Customer {
 	t.Helper()
-	changed, err := in.Sales.UpdateCustomer(context.Background(), in.by, c.ID, sales.CustomerChange{
+	changed, err := in.Sales.UpdateCustomer(context.Background(), in.By(), c.ID, sales.CustomerChange{
 		CustomerFields: sales.CustomerFields{
 			Name: c.Name, NPWP: textOf(c.NPWP), NITKU: textOf(c.NITKU), BillingAddress: c.BillingAddress, PaymentTermDays: int(c.PaymentTermDays),
 		},
@@ -96,19 +52,6 @@ func textOf(s *string) string {
 		return ""
 	}
 	return *s
-}
-
-func reportLine(code finance.ReportLineCode) *finance.ReportLineCode {
-	return &code
-}
-
-func (in instance) mustCreateAccount(t *testing.T, a finance.NewAccount) finance.Account {
-	t.Helper()
-	created, err := in.Finance.CreateAccount(context.Background(), in.by, a)
-	if err != nil {
-		t.Fatalf("create account %s: %v", a.Code, err)
-	}
-	return created
 }
 
 func date(month time.Month, day int) time.Time {
@@ -168,7 +111,7 @@ var salesInvoice = sourceDocument{
 	notFound:    sales.ErrSalesInvoiceNotFound,
 	newDraft: func(t *testing.T, in instance, date time.Time) documentState {
 		t.Helper()
-		invoice, err := in.Sales.CreateSalesInvoice(context.Background(), in.by, in.invoiceDraft(date, decimal.NewFromInt(1)))
+		invoice, err := in.Sales.CreateSalesInvoice(context.Background(), in.By(), in.invoiceDraft(date, decimal.NewFromInt(1)))
 		if err != nil {
 			t.Fatalf("create sales invoice: %v", err)
 		}
@@ -180,17 +123,17 @@ var salesInvoice = sourceDocument{
 		return salesInvoiceState(invoice), err
 	},
 	edit: func(in instance, id uuid.UUID, version int) error {
-		_, err := in.Sales.UpdateSalesInvoice(context.Background(), in.by, id, in.invoiceDraft(date(time.March, 15), decimal.NewFromInt(2)), version)
+		_, err := in.Sales.UpdateSalesInvoice(context.Background(), in.By(), id, in.invoiceDraft(date(time.March, 15), decimal.NewFromInt(2)), version)
 		return err
 	},
 	editInvalid: func(in instance, id uuid.UUID, version int) error {
-		_, err := in.Sales.UpdateSalesInvoice(context.Background(), in.by, id, in.invoiceDraft(date(time.March, 15), decimal.NewFromInt(-1)), version)
+		_, err := in.Sales.UpdateSalesInvoice(context.Background(), in.By(), id, in.invoiceDraft(date(time.March, 15), decimal.NewFromInt(-1)), version)
 		return err
 	},
 	breakChecks: func(t *testing.T, in instance) ([]string, func(t *testing.T)) {
 		t.Helper()
-		customer := in.setCustomerActive(t, in.customer, false)
-		revenue := in.setActive(t, in.revenue, false)
+		customer := in.setCustomerActive(t, in.Customer, false)
+		revenue := in.setActive(t, in.Revenue, false)
 		// The invoice's own violation comes before the Posting Engine's.
 		return []string{"customer_id ", "lines.0.revenue_account_id ACCOUNT_NOT_POSTABLE"}, func(t *testing.T) {
 			in.setCustomerActive(t, customer, true)
@@ -202,8 +145,8 @@ var salesInvoice = sourceDocument{
 // invoiceDraft is a Sales Invoice dated date for quantity hours of the Item at 1.000, without PPN.
 func (in instance) invoiceDraft(date time.Time, quantity decimal.Decimal) sales.SalesInvoiceDraft {
 	return sales.SalesInvoiceDraft{
-		CustomerID: in.customer.ID, InvoiceDate: date, DueDate: date.AddDate(0, 0, 30),
-		Lines: []sales.SalesInvoiceLineInput{{ItemID: in.item.ID, Description: "Konsultasi", Quantity: quantity, UnitPrice: decimal.NewFromInt(1000)}},
+		CustomerID: in.Customer.ID, InvoiceDate: date, DueDate: date.AddDate(0, 0, 30),
+		Lines: []sales.SalesInvoiceLineInput{{ItemID: in.Item.ID, Description: "Konsultasi", Quantity: quantity, UnitPrice: decimal.NewFromInt(1000)}},
 	}
 }
 
@@ -228,11 +171,11 @@ var manualJournal = sourceDocument{
 	notFound:    finance.ErrManualJournalNotFound,
 	newDraft: func(t *testing.T, in instance, date time.Time) documentState {
 		t.Helper()
-		j, err := in.Finance.CreateManualJournal(context.Background(), in.by, finance.ManualJournalDraft{
+		j, err := in.Finance.CreateManualJournal(context.Background(), in.By(), finance.ManualJournalDraft{
 			JournalDate: date, Description: "Gaji",
 			Lines: []finance.ManualJournalDraftLine{
-				{AccountID: in.salaries.ID, Side: finance.JournalSideDebit, Amount: decimal.NewFromInt(1000)},
-				{AccountID: in.cash.ID, Side: finance.JournalSideCredit, Amount: decimal.NewFromInt(1000)},
+				{AccountID: in.Salaries.ID, Side: finance.JournalSideDebit, Amount: decimal.NewFromInt(1000)},
+				{AccountID: in.Cash.ID, Side: finance.JournalSideCredit, Amount: decimal.NewFromInt(1000)},
 			},
 		})
 		if err != nil {
@@ -246,22 +189,22 @@ var manualJournal = sourceDocument{
 		return manualJournalState(j), err
 	},
 	edit: func(in instance, id uuid.UUID, version int) error {
-		_, err := in.Finance.UpdateManualJournal(context.Background(), in.by, id, finance.ManualJournalDraft{
+		_, err := in.Finance.UpdateManualJournal(context.Background(), in.By(), id, finance.ManualJournalDraft{
 			JournalDate: date(time.March, 15), Description: "Gaji diubah",
 			Lines: []finance.ManualJournalDraftLine{
-				{AccountID: in.salaries.ID, Side: finance.JournalSideDebit, Amount: decimal.NewFromInt(2000)},
-				{AccountID: in.cash.ID, Side: finance.JournalSideCredit, Amount: decimal.NewFromInt(2000)},
+				{AccountID: in.Salaries.ID, Side: finance.JournalSideDebit, Amount: decimal.NewFromInt(2000)},
+				{AccountID: in.Cash.ID, Side: finance.JournalSideCredit, Amount: decimal.NewFromInt(2000)},
 			},
 		}, version)
 		return err
 	},
 	editInvalid: func(in instance, id uuid.UUID, version int) error {
-		_, err := in.Finance.UpdateManualJournal(context.Background(), in.by, id, finance.ManualJournalDraft{JournalDate: date(time.March, 15)}, version)
+		_, err := in.Finance.UpdateManualJournal(context.Background(), in.By(), id, finance.ManualJournalDraft{JournalDate: date(time.March, 15)}, version)
 		return err
 	},
 	breakChecks: func(t *testing.T, in instance) ([]string, func(t *testing.T)) {
 		t.Helper()
-		inactive := in.setActive(t, in.salaries, false)
+		inactive := in.setActive(t, in.Salaries, false)
 		return []string{"lines.0.account_id ACCOUNT_NOT_POSTABLE"}, func(t *testing.T) { in.setActive(t, inactive, true) }
 	},
 }
@@ -301,7 +244,7 @@ func TestADocumentIsSubmittedPostedUnderItsNumberAndVoidedByAReversingEntry(t *t
 		draft := doc.newDraft(t, in, date(time.March, 15))
 		id := draft.ID
 
-		if err := in.Finance.SubmitDocument(ctx, in.by, ref(doc, id, draft.Version)); err != nil {
+		if err := in.Finance.SubmitDocument(ctx, in.By(), ref(doc, id, draft.Version)); err != nil {
 			t.Fatalf("submit: %v", err)
 		}
 		submitted := doc.read(t, in, id)
@@ -309,7 +252,7 @@ func TestADocumentIsSubmittedPostedUnderItsNumberAndVoidedByAReversingEntry(t *t
 			t.Fatalf("after submit: %+v, want SUBMITTED without a number", submitted)
 		}
 
-		if err := in.Finance.PostDocument(ctx, in.by, ref(doc, id, submitted.Version)); err != nil {
+		if err := in.Finance.PostDocument(ctx, in.By(), ref(doc, id, submitted.Version)); err != nil {
 			t.Fatalf("post: %v", err)
 		}
 		posted := doc.read(t, in, id)
@@ -325,7 +268,7 @@ func TestADocumentIsSubmittedPostedUnderItsNumberAndVoidedByAReversingEntry(t *t
 		}
 
 		voidDate := date(time.April, 2)
-		err = in.Finance.VoidDocument(ctx, in.by, ref(doc, id, posted.Version), finance.DocumentVoid{Date: voidDate, Reason: "  Salah input  "})
+		err = in.Finance.VoidDocument(ctx, in.By(), ref(doc, id, posted.Version), finance.DocumentVoid{Date: voidDate, Reason: "  Salah input  "})
 		if err != nil {
 			t.Fatalf("void: %v", err)
 		}
@@ -346,7 +289,7 @@ func TestADocumentIsSubmittedPostedUnderItsNumberAndVoidedByAReversingEntry(t *t
 
 func (in instance) setActive(t *testing.T, a finance.Account, active bool) finance.Account {
 	t.Helper()
-	changed, err := in.Finance.UpdateAccount(context.Background(), in.by, a.ID, finance.AccountChange{
+	changed, err := in.Finance.UpdateAccount(context.Background(), in.By(), a.ID, finance.AccountChange{
 		Code: a.Code, Name: a.Name, Type: a.Type, ParentID: a.ParentID, IsPostable: a.IsPostable, IsActive: active,
 		IsCostCenterRequired: a.IsCostCenterRequired, IsProjectRequired: a.IsProjectRequired, ReportLine: a.ReportLine,
 		Version: int(a.Version),
@@ -355,35 +298,6 @@ func (in instance) setActive(t *testing.T, a finance.Account, active bool) finan
 		t.Fatalf("set account %s active %t: %v", a.Code, active, err)
 	}
 	return changed
-}
-
-// closeThrough closes every Fiscal Period of 2026 up to and including month.
-func (in instance) closeThrough(t *testing.T, month time.Month) {
-	t.Helper()
-	ctx := context.Background()
-	for m := time.January; m <= month; m++ {
-		period := in.period(t, m)
-		if _, err := in.Finance.CloseFiscalPeriod(ctx, in.by, period.ID, int(period.Version)); err != nil {
-			t.Fatalf("close %s 2026: %v", m, err)
-		}
-	}
-}
-
-func (in instance) period(t *testing.T, month time.Month) finance.FiscalPeriod {
-	t.Helper()
-	page, err := in.Finance.FiscalYears(context.Background(), core.Page{Number: 1, Size: 10})
-	if err != nil {
-		t.Fatalf("list fiscal years: %v", err)
-	}
-	for _, year := range page.Items {
-		for _, p := range year.Periods {
-			if p.StartDate.Equal(date(month, 1)) {
-				return p
-			}
-		}
-	}
-	t.Fatalf("no fiscal period for %s 2026", month)
-	return finance.FiscalPeriod{}
 }
 
 // inStatus is a new document dated 15 March 2026 moved to status through the lifecycle.
@@ -406,16 +320,16 @@ func inStatus(t *testing.T, in instance, doc sourceDocument, status string) docu
 }
 
 func submit(in instance) func(finance.DocumentRef) error {
-	return func(r finance.DocumentRef) error { return in.Finance.SubmitDocument(context.Background(), in.by, r) }
+	return func(r finance.DocumentRef) error { return in.Finance.SubmitDocument(context.Background(), in.By(), r) }
 }
 
 func post(in instance) func(finance.DocumentRef) error {
-	return func(r finance.DocumentRef) error { return in.Finance.PostDocument(context.Background(), in.by, r) }
+	return func(r finance.DocumentRef) error { return in.Finance.PostDocument(context.Background(), in.By(), r) }
 }
 
 func voidOn(in instance, d time.Time) func(finance.DocumentRef) error {
 	return func(r finance.DocumentRef) error {
-		return in.Finance.VoidDocument(context.Background(), in.by, r, finance.DocumentVoid{Date: d, Reason: "Salah input"})
+		return in.Finance.VoidDocument(context.Background(), in.By(), r, finance.DocumentVoid{Date: d, Reason: "Salah input"})
 	}
 }
 
@@ -434,12 +348,12 @@ func actions(in instance, doc sourceDocument) []struct {
 	}{
 		{"Ajukan", "DRAFT", "SUBMITTED", submit(in)},
 		{"Kembalikan ke Draf", "SUBMITTED", "DRAFT", func(r finance.DocumentRef) error {
-			return in.Finance.ReturnDocumentToDraft(ctx, in.by, r)
+			return in.Finance.ReturnDocumentToDraft(ctx, in.By(), r)
 		}},
 		{"Posting", "SUBMITTED", "POSTED", post(in)},
 		{"Void", "POSTED", "VOIDED", voidOn(in, date(time.March, 31))},
 		{"Ubah Draf", "DRAFT", "DRAFT", func(r finance.DocumentRef) error { return doc.edit(in, r.ID, r.Version) }},
-		{"Hapus Draf", "DRAFT", "", func(r finance.DocumentRef) error { return in.Finance.DeleteDraft(ctx, in.by, r) }},
+		{"Hapus Draf", "DRAFT", "", func(r finance.DocumentRef) error { return in.Finance.DeleteDraft(ctx, in.By(), r) }},
 	}
 }
 
@@ -526,11 +440,11 @@ func rejectedFields(t *testing.T, err error) []string {
 
 func TestSubmitRejectsWithEveryViolationOfTheDocumentAndThePostingEngineOnce(t *testing.T) {
 	forEachDocument(t, func(t *testing.T, in instance, doc sourceDocument) {
-		in.closeThrough(t, time.January)
+		in.CloseThrough(t, time.January)
 		draft := doc.newDraft(t, in, date(time.January, 20))
 		broken, _ := doc.breakChecks(t, in)
 
-		fields := rejectedFields(t, in.Finance.SubmitDocument(context.Background(), in.by, ref(doc, draft.ID, draft.Version)))
+		fields := rejectedFields(t, in.Finance.SubmitDocument(context.Background(), in.By(), ref(doc, draft.ID, draft.Version)))
 
 		want := append([]string{doc.dateField + " FISCAL_PERIOD_CLOSED"}, broken...)
 		slices.Sort(want)
@@ -550,7 +464,7 @@ func TestPostChecksEverythingAgainAndARejectedDocumentStaysSubmittedWithoutANumb
 		submitted := inStatus(t, in, doc, "SUBMITTED")
 		broken, repair := doc.breakChecks(t, in)
 
-		fields := rejectedFields(t, in.Finance.PostDocument(ctx, in.by, ref(doc, submitted.ID, submitted.Version)))
+		fields := rejectedFields(t, in.Finance.PostDocument(ctx, in.By(), ref(doc, submitted.ID, submitted.Version)))
 
 		if !slices.Equal(fields, broken) {
 			t.Errorf("rejection names %v, want %v", fields, broken)
@@ -558,7 +472,7 @@ func TestPostChecksEverythingAgainAndARejectedDocumentStaysSubmittedWithoutANumb
 		if after := doc.read(t, in, submitted.ID); after != submitted {
 			t.Errorf("rejected, yet the document became %+v", after)
 		}
-		if err := in.Finance.ReturnDocumentToDraft(ctx, in.by, ref(doc, submitted.ID, submitted.Version)); err != nil {
+		if err := in.Finance.ReturnDocumentToDraft(ctx, in.By(), ref(doc, submitted.ID, submitted.Version)); err != nil {
 			t.Fatalf("return the rejected document to draft: %v", err)
 		}
 		repair(t)
@@ -572,7 +486,7 @@ func TestPostChecksEverythingAgainAndARejectedDocumentStaysSubmittedWithoutANumb
 func TestAVoidDatedInAClosedPeriodIsRefusedAndTheDocumentStaysPosted(t *testing.T) {
 	forEachDocument(t, func(t *testing.T, in instance, doc sourceDocument) {
 		posted := inStatus(t, in, doc, "POSTED")
-		in.closeThrough(t, time.March)
+		in.CloseThrough(t, time.March)
 
 		err := voidOn(in, date(time.March, 31))(ref(doc, posted.ID, posted.Version))
 
@@ -589,10 +503,10 @@ func TestAVoidDatedInAClosedPeriodIsRefusedAndTheDocumentStaysPosted(t *testing.
 func TestAPeriodDoesNotCloseWhileADocumentDatedInItIsSubmitted(t *testing.T) {
 	forEachDocument(t, func(t *testing.T, in instance, doc sourceDocument) {
 		inStatus(t, in, doc, "SUBMITTED")
-		in.closeThrough(t, time.February)
-		march := in.period(t, time.March)
+		in.CloseThrough(t, time.February)
+		march := in.Period(t, time.March)
 
-		_, err := in.Finance.CloseFiscalPeriod(context.Background(), in.by, march.ID, int(march.Version))
+		_, err := in.Finance.CloseFiscalPeriod(context.Background(), in.By(), march.ID, int(march.Version))
 
 		pending, ok := errors.AsType[*finance.FiscalPeriodHasPendingDocumentsError](err)
 		want := []finance.PendingDocuments{{DocumentType: doc.kind, Label: doc.name, Count: 1}}

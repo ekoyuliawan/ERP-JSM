@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app/apptest"
 )
 
 // outline is the table as a reader folds it: each row's cells joined, indented by its outline
@@ -25,10 +27,9 @@ func (w workbook) outline(t *testing.T) []string {
 }
 
 func TestTheProfitAndLossExportsItsLinesFoldedUnderTheirReportLines(t *testing.T) {
-	pool := provisionedInstance(t)
-	srv := newServer(t, pool)
-	admin := login(t, srv.URL)
-	b := newProfitAndLossBooks(t, pool, srv.URL, admin)
+	b := newWorld(t, apptest.FromYear(2025))
+	srv, admin := b.srv, b.admin
+	postProfitAndLossBooks(t, b)
 
 	book := mustExport(t, srv.URL, admin, "profit-and-loss/export?date_from=2026-01-01&date_to=2026-03-31&compare=true")
 
@@ -85,10 +86,9 @@ func TestTheProfitAndLossExportsItsLinesFoldedUnderTheirReportLines(t *testing.T
 }
 
 func TestTheBalanceSheetExportsItsGroupsSubtotalsAndTotals(t *testing.T) {
-	pool := provisionedInstance(t)
-	srv := newServer(t, pool)
-	admin := login(t, srv.URL)
-	books := newBalanceSheetBooks(t, pool, srv.URL, admin)
+	books := newWorld(t, balanceSheetYears, balanceSheetMappings)
+	srv, admin := books.srv, books.admin
+	postBalanceSheetBooks(t, books)
 
 	if res := getReport(t, srv.URL, admin, "balance-sheet/export?as_of=2027-03-31"); res.status != http.StatusConflict ||
 		res.problemCode(t) != "ACCOUNT_MAPPING_MISSING" {
@@ -122,7 +122,7 @@ func TestTheBalanceSheetExportsItsGroupsSubtotalsAndTotals(t *testing.T) {
 		"Total Aset | 111,499,999.50 | 109,000,000.00",
 		"Liabilitas Jangka Pendek",
 		"Utang usaha | 12,000,000.00 | 12,000,000.00",
-		"  2101 Utang Usaha | 12,000,000.00 | 12,000,000.00",
+		"  2201 Utang Usaha | 12,000,000.00 | 12,000,000.00",
 		"Jumlah Liabilitas Jangka Pendek | 12,000,000.00 | 12,000,000.00",
 		"Liabilitas Jangka Panjang",
 		"Pinjaman jangka panjang | 30,000,000.00 | 30,000,000.00",
@@ -147,9 +147,10 @@ func TestTheBalanceSheetExportsItsGroupsSubtotalsAndTotals(t *testing.T) {
 }
 
 func TestStatementExportsNeedFinancialReportRead(t *testing.T) {
-	pool := provisionedInstance(t)
+	in := newInstance(t)
+	pool := in.Pool
 	grantUser(t, pool, "pembukuan@jsm.co.id", map[string][]string{"Pembukuan": {"journal_entry.read"}})
-	srv := newServer(t, pool)
+	srv := in.srv
 	reader := loginAs(t, srv.URL, "pembukuan@jsm.co.id")
 
 	for _, path := range []string{

@@ -38,52 +38,35 @@ func (r response) item(t *testing.T) item {
 	return got
 }
 
-// itemWorld is the Accounts and Tax Codes an Item form may and may not choose.
-type itemWorld struct {
-	journalChart
-	// otherRevenue is 4102, a second active Revenue Akun Detail; closedRevenue (4103) is
-	// inactive and revenueHeader (4000) an Akun Header.
-	otherRevenue, closedRevenue, revenueHeader account
-	ppn, oldPPN                                taxCode
-}
-
-func newItemWorld(t *testing.T, baseURL string, cookie *http.Cookie) itemWorld {
-	t.Helper()
-	c := newJournalChart(t, baseURL, cookie)
-	leaf := func(code, name string) account {
-		return createAccount(t, baseURL, cookie, map[string]any{
-			"code": code, "name": name, "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE",
-		})
-	}
-	closed := leaf("4103", "Pendapatan Lama")
-	body := changeOf(closed)
-	body["is_active"] = false
-	if res := updateAccount(t, baseURL, cookie, closed.ID, body); res.status != http.StatusOK {
-		t.Fatalf("deactivate 4103: status %d; body %s", res.status, res.body)
-	}
-	oldPPN := createTaxCode(t, baseURL, cookie, ppn12("PPN11"))
-	if res := updateTaxCode(t, baseURL, cookie, oldPPN.ID, map[string]any{
-		"name": oldPPN.Name, "is_active": false, "version": oldPPN.Version,
-	}); res.status != http.StatusOK {
-		t.Fatalf("deactivate PPN11: status %d; body %s", res.status, res.body)
-	}
-	return itemWorld{
-		journalChart:  c,
-		otherRevenue:  leaf("4102", "Pendapatan Fee Manajemen"),
-		closedRevenue: closed,
-		revenueHeader: createAccount(t, baseURL, cookie, map[string]any{
-			"code": "4000", "name": "Pendapatan", "account_type": "REVENUE", "is_postable": false,
-		}),
-		ppn:    createTaxCode(t, baseURL, cookie, ppn12("PPN12")),
-		oldPPN: oldPPN,
-	}
-}
-
-func (w itemWorld) itemBody(code string) map[string]any {
+func (w world) itemBody(code string) map[string]any {
 	return map[string]any{
 		"code": code, "name": "Jasa Outsourcing Tenaga Kerja", "unit": "Orang",
 		"revenue_account_id": w.revenue.ID, "default_tax_code_id": w.ppn.ID,
 	}
+}
+
+// unfitSalesSettings are what an Item may not be sold with: 4103 Pendapatan Lama (inactive),
+// the Akun Header 4000 Pendapatan, and PPN11 (inactive).
+type unfitSalesSettings struct {
+	closedRevenue, revenueHeader account
+	oldPPN                       taxCode
+}
+
+func (w world) createUnfitSalesSettings(t *testing.T) unfitSalesSettings {
+	t.Helper()
+	srv, admin := w.srv, w.admin
+	closedRevenue := createAccount(t, srv.URL, admin, map[string]any{"code": "4103", "name": "Pendapatan Lama", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE"})
+	closing := changeOf(closedRevenue)
+	closing["is_active"] = false
+	if res := updateAccount(t, srv.URL, admin, closedRevenue.ID, closing); res.status != http.StatusOK {
+		t.Fatalf("deactivate 4103: status %d; body %s", res.status, res.body)
+	}
+	revenueHeader := createAccount(t, srv.URL, admin, map[string]any{"code": "4000", "name": "Pendapatan", "account_type": "REVENUE", "is_postable": false})
+	oldPPN := createTaxCode(t, srv.URL, admin, ppn12("PPN11"))
+	if res := updateTaxCode(t, srv.URL, admin, oldPPN.ID, map[string]any{"name": oldPPN.Name, "is_active": false, "version": oldPPN.Version}); res.status != http.StatusOK {
+		t.Fatalf("deactivate PPN11: status %d; body %s", res.status, res.body)
+	}
+	return unfitSalesSettings{closedRevenue: closedRevenue, revenueHeader: revenueHeader, oldPPN: oldPPN}
 }
 
 // createItem posts body and fails the test unless the Item is created.
@@ -123,15 +106,16 @@ func updateItem(t *testing.T, baseURL string, cookie *http.Cookie, id string, bo
 }
 
 func TestAccountantCreatesServiceItemsWithTheirRevenueAccountAndDefaultTaxCode(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newItemWorld(t, srv.URL, admin)
+	w := newWorld(t)
+	srv := w.srv
+	admin := w.admin
+	otherRevenue := w.createFeeRevenue(t)
 
 	body := w.itemBody(" OS-01 ")
 	body["name"], body["unit"] = " Jasa Outsourcing Tenaga Kerja ", " Orang "
 	outsourcing := createItem(t, srv.URL, admin, body)
 	fee := createItem(t, srv.URL, admin, map[string]any{
-		"code": "FEE", "name": "Management Fee", "unit": "Bulan", "revenue_account_id": w.otherRevenue.ID,
+		"code": "FEE", "name": "Management Fee", "unit": "Bulan", "revenue_account_id": otherRevenue.ID,
 	})
 
 	if outsourcing.Code != "OS-01" || outsourcing.Name != "Jasa Outsourcing Tenaga Kerja" || outsourcing.Unit != "Orang" ||
@@ -148,15 +132,16 @@ func TestAccountantCreatesServiceItemsWithTheirRevenueAccountAndDefaultTaxCode(t
 	if outsourcing.UpdatedBy.Email != adminEmail {
 		t.Errorf("updated_by = %q, want the administrator", outsourcing.UpdatedBy.Email)
 	}
+	// JASA is the Item every world starts with.
 	page := listItems(t, srv.URL, admin, "")
-	if itemCodes(page.Items) != "FEE,OS-01" || page.Total != 2 {
-		t.Errorf("list = %s (total %d), want FEE,OS-01 (total 2)", itemCodes(page.Items), page.Total)
+	if itemCodes(page.Items) != "FEE,JASA,OS-01" || page.Total != 3 {
+		t.Errorf("list = %s (total %d), want FEE,JASA,OS-01 (total 3)", itemCodes(page.Items), page.Total)
 	}
-	if listed := page.Items[1]; listed.RevenueAccount == nil || listed.RevenueAccount.Code != "4101" ||
+	if listed := page.Items[2]; listed.RevenueAccount == nil || listed.RevenueAccount.Code != "4101" ||
 		listed.DefaultTaxCode == nil || listed.DefaultTaxCode.Code != "PPN12" {
 		t.Errorf("listed settings = %+v / %+v, want 4101 / PPN12", listed.RevenueAccount, listed.DefaultTaxCode)
 	}
-	for search, want := range map[string]string{"os-": "OS-01", "management": "FEE", "%": "", "  ": "FEE,OS-01"} {
+	for search, want := range map[string]string{"os-": "OS-01", "management": "FEE", "%": "", "  ": "FEE,JASA,OS-01"} {
 		if got := itemCodes(listItems(t, srv.URL, admin, "?search="+url.QueryEscape(search)).Items); got != want {
 			t.Errorf("search %q = %q, want %q", search, got, want)
 		}
@@ -164,9 +149,11 @@ func TestAccountantCreatesServiceItemsWithTheirRevenueAccountAndDefaultTaxCode(t
 }
 
 func TestTheItemFormOffersActiveRevenueAkunDetailAndActiveTaxCodes(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	newItemWorld(t, srv.URL, admin)
+	w := newWorld(t)
+	srv := w.srv
+	admin := w.admin
+	w.createFeeRevenue(t)
+	w.createUnfitSalesSettings(t)
 
 	res := call(t, http.MethodGet, srv.URL+"/api/v1/items/form-options", nil, admin)
 	if res.status != http.StatusOK {
@@ -195,9 +182,10 @@ func TestTheItemFormOffersActiveRevenueAkunDetailAndActiveTaxCodes(t *testing.T)
 }
 
 func TestAnItemIsSavedTogetherWithItsSalesSettingsOrNotAtAll(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newItemWorld(t, srv.URL, admin)
+	w := newWorld(t)
+	srv := w.srv
+	admin := w.admin
+	unfit := w.createUnfitSalesSettings(t)
 	createItem(t, srv.URL, admin, w.itemBody("OS-01"))
 
 	with := func(changes map[string]any) map[string]any {
@@ -213,21 +201,21 @@ func TestAnItemIsSavedTogetherWithItsSalesSettingsOrNotAtAll(t *testing.T) {
 		wantFields []string
 	}{
 		{"an expense account", with(map[string]any{"revenue_account_id": w.salaries.ID}), []string{"revenue_account_id"}},
-		{"an Akun Header", with(map[string]any{"revenue_account_id": w.revenueHeader.ID}), []string{"revenue_account_id"}},
-		{"an inactive account", with(map[string]any{"revenue_account_id": w.closedRevenue.ID}), []string{"revenue_account_id"}},
+		{"an Akun Header", with(map[string]any{"revenue_account_id": unfit.revenueHeader.ID}), []string{"revenue_account_id"}},
+		{"an inactive account", with(map[string]any{"revenue_account_id": unfit.closedRevenue.ID}), []string{"revenue_account_id"}},
 		{"no such account", with(map[string]any{"revenue_account_id": "019a0000-0000-7000-8000-000000000000"}), []string{"revenue_account_id"}},
-		{"an inactive tax code", with(map[string]any{"default_tax_code_id": w.oldPPN.ID}), []string{"default_tax_code_id"}},
+		{"an inactive tax code", with(map[string]any{"default_tax_code_id": unfit.oldPPN.ID}), []string{"default_tax_code_id"}},
 		{"code taken, ignoring case", with(map[string]any{"code": "os-01"}), []string{"code"}},
 		// A taken code breaks the unique index, which ends the transaction: the settings are
 		// checked before it, so they are still in the same answer.
 		{
 			"code taken and an inactive account",
-			with(map[string]any{"code": "OS-01", "revenue_account_id": w.closedRevenue.ID}),
+			with(map[string]any{"code": "OS-01", "revenue_account_id": unfit.closedRevenue.ID}),
 			[]string{"code", "revenue_account_id"},
 		},
 		{
 			"every mistake at once",
-			with(map[string]any{"code": " ", "name": "", "unit": " ", "revenue_account_id": w.cash.ID, "default_tax_code_id": w.oldPPN.ID}),
+			with(map[string]any{"code": " ", "name": "", "unit": " ", "revenue_account_id": w.cash.ID, "default_tax_code_id": unfit.oldPPN.ID}),
 			[]string{"code", "default_tax_code_id", "name", "revenue_account_id", "unit"},
 		},
 	}
@@ -241,21 +229,22 @@ func TestAnItemIsSavedTogetherWithItsSalesSettingsOrNotAtAll(t *testing.T) {
 	}
 	// Each rejected BARU was inserted into core before its settings failed; none was kept, so
 	// the code is still free.
-	if got := listItems(t, srv.URL, admin, "").Total; got != 1 {
-		t.Errorf("total after rejected creates = %d, want 1", got)
+	if got := itemCodes(listItems(t, srv.URL, admin, "").Items); got != "JASA,OS-01" {
+		t.Errorf("items after rejected creates = %s, want JASA,OS-01", got)
 	}
 	createItem(t, srv.URL, admin, w.itemBody("BARU"))
 }
 
 func TestChangingAnItemKeepsItsCodeAndNeedsTheCurrentVersion(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newItemWorld(t, srv.URL, admin)
+	w := newWorld(t)
+	srv := w.srv
+	admin := w.admin
+	otherRevenue := w.createFeeRevenue(t)
 	os := createItem(t, srv.URL, admin, w.itemBody("OS-01"))
 
 	// The code is not part of a change: sending it changes nothing.
 	res := updateItem(t, srv.URL, admin, os.ID, map[string]any{
-		"code": "LAIN", "name": "Jasa Outsourcing Satpam", "unit": " Paket ", "revenue_account_id": w.otherRevenue.ID,
+		"code": "LAIN", "name": "Jasa Outsourcing Satpam", "unit": " Paket ", "revenue_account_id": otherRevenue.ID,
 		"is_active": false, "version": os.Version,
 	})
 	if res.status != http.StatusOK {
@@ -268,8 +257,8 @@ func TestChangingAnItemKeepsItsCodeAndNeedsTheCurrentVersion(t *testing.T) {
 	if got.RevenueAccount == nil || got.RevenueAccount.Code != "4102" || got.DefaultTaxCode != nil {
 		t.Errorf("settings = %+v / %+v, want 4102 and the default Tax Code removed", got.RevenueAccount, got.DefaultTaxCode)
 	}
-	if page := listItems(t, srv.URL, admin, "?is_active=true"); page.Total != 0 {
-		t.Errorf("active items = %s, want none", itemCodes(page.Items))
+	if page := listItems(t, srv.URL, admin, "?is_active=true"); itemCodes(page.Items) != "JASA" || page.Total != 1 {
+		t.Errorf("active items = %s (total %d), want only the world's JASA", itemCodes(page.Items), page.Total)
 	}
 
 	stale := updateItem(t, srv.URL, admin, os.ID, map[string]any{
@@ -285,7 +274,7 @@ func TestChangingAnItemKeepsItsCodeAndNeedsTheCurrentVersion(t *testing.T) {
 		t.Errorf("expense account: fields %v, want [revenue_account_id]; body %s", fields, invalid.body)
 	}
 	// The rejected change of the account rolled the rename back with it.
-	if kept := listItems(t, srv.URL, admin, "").Items[0]; kept.Name != "Jasa Outsourcing Satpam" || kept.Version != 2 || kept.IsActive {
+	if kept := listItems(t, srv.URL, admin, "").Items[1]; kept.Code != "OS-01" || kept.Name != "Jasa Outsourcing Satpam" || kept.Version != 2 || kept.IsActive {
 		t.Errorf("after a rejected change = %+v, want it unchanged at version 2", kept)
 	}
 	missing := updateItem(t, srv.URL, admin, "019a0000-0000-7000-8000-000000000000", map[string]any{
@@ -297,12 +286,12 @@ func TestChangingAnItemKeepsItsCodeAndNeedsTheCurrentVersion(t *testing.T) {
 }
 
 func TestItemsNeedTheirPermissions(t *testing.T) {
-	pool := provisionedInstance(t)
+	w := newWorld(t)
+	pool := w.Pool
 	grantUser(t, pool, "pembaca@jsm.co.id", map[string][]string{"Pembaca": {"item.read"}})
 	grantUser(t, pool, "gudang@jsm.co.id", map[string][]string{"Staf Gudang": nil})
-	srv := newServer(t, pool)
-	admin := login(t, srv.URL)
-	w := newItemWorld(t, srv.URL, admin)
+	srv := w.srv
+	admin := w.admin
 	os := createItem(t, srv.URL, admin, w.itemBody("OS-01"))
 	reader := loginAs(t, srv.URL, "pembaca@jsm.co.id")
 	warehouse := loginAs(t, srv.URL, "gudang@jsm.co.id")
@@ -325,7 +314,7 @@ func TestItemsNeedTheirPermissions(t *testing.T) {
 			t.Errorf("%s: status %d body %s, want %d", tc.name, tc.res.status, tc.res.body, tc.status)
 		}
 	}
-	if page := listItems(t, srv.URL, reader, ""); itemCodes(page.Items) != "OS-01" {
-		t.Errorf("reader sees %s, want OS-01", itemCodes(page.Items))
+	if page := listItems(t, srv.URL, reader, ""); itemCodes(page.Items) != "JASA,OS-01" {
+		t.Errorf("reader sees %s, want JASA,OS-01", itemCodes(page.Items))
 	}
 }

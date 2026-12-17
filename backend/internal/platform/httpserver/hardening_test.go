@@ -14,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app/apptest"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 )
 
@@ -47,13 +48,12 @@ type hardenedInstance struct {
 
 func newHardenedInstance(t *testing.T) hardenedInstance {
 	t.Helper()
-	pool := provisionedInstance(t)
 	clock := newFakeClock()
-	deps := depsFor(pool, clock.Now, true)
+	in := apptest.Provisioned(t, apptest.WithClock(clock.Now))
 	return hardenedInstance{
-		srv:   newServerWithDeps(t, deps),
+		srv:   newServerWithDeps(t, depsWith(in.Pool, in.Modules, true)),
 		clock: clock,
-		core:  deps.API.Modules.Core,
+		core:  in.Core,
 	}
 }
 
@@ -225,7 +225,8 @@ func send(t *testing.T, method, url string, origin *string) response {
 }
 
 func TestStateChangingRequestsMustComeFromTheAppOrigin(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
+	in := newInstance(t)
+	srv := in.srv
 	foreign, opaque, uppercaseScheme := "https://jahat.example", "null", "HTTPS://erp.test"
 
 	cases := []struct {
@@ -250,7 +251,8 @@ func TestStateChangingRequestsMustComeFromTheAppOrigin(t *testing.T) {
 }
 
 func TestSafeRequestsNeedNoOrigin(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
+	in := newInstance(t)
+	srv := in.srv
 
 	if res := send(t, http.MethodGet, srv.URL+"/healthz", nil); res.status != http.StatusOK {
 		t.Errorf("GET /healthz without Origin: status %d, want 200", res.status)

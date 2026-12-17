@@ -93,7 +93,7 @@ func (tb trialBalance) rows() []string {
 	return rows
 }
 
-// postedBooks is the journal world with 3101 Ekuitas Saldo Awal, an unused 1102 Bank, and
+// postedBooks is the shared world with 3101 Ekuitas Saldo Awal, an unused 1102 Bank, and
 // five posted journals worked out by hand:
 //
 //	JV/2026/01/0001 2026-01-02 Saldo awal     Kas D 10.000.000      / Ekuitas K 10.000.000
@@ -104,25 +104,29 @@ func (tb trialBalance) rows() []string {
 //
 // plus a journal dated 2026-03-10 that is only submitted, so it is not in the ledger.
 type postedBooks struct {
-	journalWorld
-	equity, bank account
+	world
+	// assets is 1000 Aset, an Akun Header over bank.
+	assets, equity, bank account
 }
 
-func newPostedBooks(t *testing.T, baseURL string, cookie *http.Cookie) postedBooks {
+func newPostedBooks(t *testing.T) postedBooks {
 	t.Helper()
-	w := newJournalWorld(t, baseURL, cookie)
+	w := newWorld(t)
+	baseURL, cookie := w.srv.URL, w.admin
+	assets := w.createAssetsHeader(t)
 	b := postedBooks{
-		journalWorld: w,
+		world:  w,
+		assets: assets,
 		equity: createAccount(t, baseURL, cookie, map[string]any{
 			"code": "3101", "name": "Ekuitas Saldo Awal", "account_type": "EQUITY", "is_postable": true, "report_line": "OTHER_EQUITY",
 		}),
 		bank: createAccount(t, baseURL, cookie, map[string]any{
-			"code": "1102", "name": "Bank", "account_type": "ASSET", "is_postable": true, "report_line": "CASH_AND_CASH_EQUIVALENTS", "parent_id": w.assets.ID,
+			"code": "1102", "name": "Bank", "account_type": "ASSET", "is_postable": true, "report_line": "CASH_AND_CASH_EQUIVALENTS", "parent_id": assets.ID,
 		}),
 	}
 	post := func(date, description string, lines ...map[string]any) {
-		draft := createManualJournal(t, baseURL, cookie, journalBody(date, description, lines...))
-		mustPostJournal(t, baseURL, cookie, mustTransitionJournal(t, baseURL, cookie, "submit", draft).manualJournal)
+		draft := decodeInto[manualJournal](t, manualJournals.mustCreate(t, baseURL, cookie, journalBody(date, description, lines...)))
+		manualJournals.mustSubmitAndPost(t, baseURL, cookie, draft.ID, draft.Version)
 	}
 	post("2026-01-02", "Saldo awal", line(w.cash, "DEBIT", "10000000"), line(b.equity, "CREDIT", "10000000"))
 	post("2026-02-10", "Jasa Februari", line(w.cash, "DEBIT", "2500000.50"), line(w.revenue, "CREDIT", "2500000.5"))
@@ -131,8 +135,9 @@ func newPostedBooks(t *testing.T, baseURL string, cookie *http.Cookie) postedBoo
 	post("2026-03-05", "Sewa Maret", rent, line(w.cash, "CREDIT", "1000000"))
 	post("2026-03-20", "Gaji Maret", line(w.salaries, "DEBIT", "3000000"), line(w.cash, "CREDIT", "3000000"))
 	post("2026-04-01", "Jasa April", line(w.cash, "DEBIT", "750000"), line(w.revenue, "CREDIT", "750000"))
-	mustTransitionJournal(t, baseURL, cookie, "submit", createManualJournal(t, baseURL, cookie, journalBody("2026-03-10", "Belum diposting",
+	unposted := decodeInto[manualJournal](t, manualJournals.mustCreate(t, baseURL, cookie, journalBody("2026-03-10", "Belum diposting",
 		line(w.cash, "DEBIT", "999"), line(w.revenue, "CREDIT", "999"))))
+	manualJournals.mustTransition(t, baseURL, cookie, "submit", unposted.ID, unposted.Version)
 	return b
 }
 
@@ -160,10 +165,9 @@ func mustTrialBalance(t *testing.T, baseURL string, cookie *http.Cookie, query s
 }
 
 func TestTheGeneralLedgerRunsAnAccountsBalanceAcrossPages(t *testing.T) {
-	pool := provisionedInstance(t)
-	grantUser(t, pool, "akuntan@jsm.co.id", map[string][]string{"Pembaca Laporan": {"journal_entry.read"}})
-	srv := newServer(t, pool)
-	b := newPostedBooks(t, srv.URL, login(t, srv.URL))
+	b := newPostedBooks(t)
+	grantUser(t, b.Pool, "akuntan@jsm.co.id", map[string][]string{"Pembaca Laporan": {"journal_entry.read"}})
+	srv := b.srv
 	reader := loginAs(t, srv.URL, "akuntan@jsm.co.id")
 	cash := "account_id=" + b.cash.ID + "&date_from=2026-02-01&date_to=2026-03-31"
 
@@ -218,10 +222,9 @@ func TestTheGeneralLedgerRunsAnAccountsBalanceAcrossPages(t *testing.T) {
 }
 
 func TestTheTrialBalanceListsEveryLeafWithABalanceAndAlwaysBalances(t *testing.T) {
-	pool := provisionedInstance(t)
-	grantUser(t, pool, "akuntan@jsm.co.id", map[string][]string{"Pembaca Laporan": {"journal_entry.read"}})
-	srv := newServer(t, pool)
-	newPostedBooks(t, srv.URL, login(t, srv.URL))
+	b := newPostedBooks(t)
+	grantUser(t, b.Pool, "akuntan@jsm.co.id", map[string][]string{"Pembaca Laporan": {"journal_entry.read"}})
+	srv := b.srv
 	reader := loginAs(t, srv.URL, "akuntan@jsm.co.id")
 
 	march := mustTrialBalance(t, srv.URL, reader, "date_from=2026-03-01&date_to=2026-03-31")
@@ -263,9 +266,10 @@ func TestTheTrialBalanceListsEveryLeafWithABalanceAndAlwaysBalances(t *testing.T
 }
 
 func TestReportsRejectARangeOrFilterTheyCannotReport(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newJournalWorld(t, srv.URL, admin)
+	w := newWorld(t)
+	srv := w.srv
+	admin := w.admin
+	assets := w.createAssetsHeader(t)
 	const unknown = "0190f1d2-0000-7000-8000-000000000000"
 	march := "&date_from=2026-03-01&date_to=2026-03-31"
 
@@ -275,7 +279,7 @@ func TestReportsRejectARangeOrFilterTheyCannotReport(t *testing.T) {
 	}{
 		"ledger range ending before it starts":  {"general-ledger?account_id=" + w.cash.ID + "&date_from=2026-03-31&date_to=2026-03-01", "date_to"},
 		"ledger of no Account":                  {"general-ledger?account_id=" + unknown + march, "account_id"},
-		"ledger of a header Account":            {"general-ledger?account_id=" + w.assets.ID + march, "account_id"},
+		"ledger of a header Account":            {"general-ledger?account_id=" + assets.ID + march, "account_id"},
 		"ledger of no Cost Center":              {"general-ledger?account_id=" + w.cash.ID + march + "&cost_center_id=" + unknown, "cost_center_id"},
 		"trial balance ending before it starts": {"trial-balance?date_from=2026-03-31&date_to=2026-03-01", "date_to"},
 	}
@@ -293,11 +297,12 @@ func TestReportsRejectARangeOrFilterTheyCannotReport(t *testing.T) {
 }
 
 func TestTheGeneralLedgerOffersEveryLeafAndCostCenterToFilterBy(t *testing.T) {
-	pool := provisionedInstance(t)
+	w := newWorld(t)
+	pool := w.Pool
 	grantUser(t, pool, "akuntan@jsm.co.id", map[string][]string{"Pembaca Laporan": {"journal_entry.read"}})
-	srv := newServer(t, pool)
-	admin := login(t, srv.URL)
-	w := newJournalWorld(t, srv.URL, admin)
+	srv := w.srv
+	admin := w.admin
+	w.createAssetsHeader(t)
 	// An inactive leaf still has a ledger worth reading.
 	body := changeOf(w.salaries)
 	body["is_active"] = false
@@ -317,7 +322,7 @@ func TestTheGeneralLedgerOffersEveryLeafAndCostCenterToFilterBy(t *testing.T) {
 	for _, a := range options.Accounts {
 		codes = append(codes, a.Code)
 	}
-	if want := []string{"1101", "4101", "6101", "6201"}; !slices.Equal(codes, want) {
+	if want := []string{"1101", "1201", "2101", "3201", "4101", "6101", "6201"}; !slices.Equal(codes, want) {
 		t.Errorf("accounts = %v, want the leaves %v", codes, want)
 	}
 	if len(options.CostCenters) != 1 || options.CostCenters[0].Code != "BPO" {
@@ -326,10 +331,9 @@ func TestTheGeneralLedgerOffersEveryLeafAndCostCenterToFilterBy(t *testing.T) {
 }
 
 func TestReportsNeedJournalEntryRead(t *testing.T) {
-	pool := provisionedInstance(t)
-	grantUser(t, pool, "akuntan@jsm.co.id", map[string][]string{"Akuntan": {"manual_journal.read", "account.read"}})
-	srv := newServer(t, pool)
-	w := newJournalWorld(t, srv.URL, login(t, srv.URL))
+	w := newWorld(t)
+	grantUser(t, w.Pool, "akuntan@jsm.co.id", map[string][]string{"Akuntan": {"manual_journal.read", "account.read"}})
+	srv := w.srv
 	accountant := loginAs(t, srv.URL, "akuntan@jsm.co.id")
 
 	for _, path := range []string{
