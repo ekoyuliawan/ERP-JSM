@@ -52,6 +52,9 @@ type Service interface {
 	LockTaxCodeRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]TaxCodeRef, error)
 	// ActiveTaxCodes lists the Tax Codes a new line may still choose, ordered by code.
 	ActiveTaxCodes(ctx context.Context) ([]TaxCodeRef, error)
+	// DocumentCurrency reads, inside the caller's tx, the currency every Source Document (and
+	// the Closing Entry) is written in and the rate it is written at.
+	DocumentCurrency(ctx context.Context, tx pgx.Tx) (DocumentCurrency, error)
 	// PostingAccountRefs resolves Account ids another module names, with whether each may be
 	// posted to now. Ids of no Account are absent from the result.
 	PostingAccountRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]PostingAccountRef, error)
@@ -278,6 +281,13 @@ const (
 type Currency struct {
 	Code      string
 	MinorUnit int
+}
+
+// DocumentCurrency is the currency a Source Document is written in, with its rate to the Base
+// Currency.
+type DocumentCurrency struct {
+	Currency
+	ExchangeRate decimal.Decimal
 }
 
 // AccountRef identifies an Account where a journal line names it.

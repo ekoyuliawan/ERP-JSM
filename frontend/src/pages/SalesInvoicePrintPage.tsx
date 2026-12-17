@@ -11,8 +11,7 @@ import type { Me, SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
 import { NotFoundError, PermissionDeniedError } from '../lib/api/errors';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
-import { formatQuantity } from '../lib/salesInvoiceForm';
+import { formatAmount, formatQuantity } from '../lib/money';
 import { isPrintable, spellsRupiah } from '../lib/salesInvoicePrint';
 import { terbilangRupiah } from '../lib/terbilang';
 

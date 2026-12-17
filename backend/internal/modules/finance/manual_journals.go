@@ -10,25 +10,12 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/moov-io/iso4217"
 	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/store"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
-
-// CurrencyOf is the ISO 4217 currency code, with its minor unit, e.g. for a module that
-// rounds amounts in it. The minor unit comes from ISO 4217 rather than CLDR
-// (golang.org/x/text): CLDR gives IDR no decimals because cash has no sen, but the ledger
-// keeps the ISO 4217 two, and rounding to whole rupiah belongs to tax documents.
-func CurrencyOf(code string) (Currency, error) {
-	cc, ok := iso4217.Lookup(code)
-	if !ok {
-		return Currency{}, fmt.Errorf("currency %q is not in ISO 4217", code)
-	}
-	return Currency{Code: cc.Code, MinorUnit: int(cc.DecimalPlaces)}, nil
-}
 
 func (s *service) baseCurrency(ctx context.Context) (Currency, error) {
 	settings, err := s.core.CompanySettings(ctx)
@@ -39,9 +26,16 @@ func (s *service) baseCurrency(ctx context.Context) (Currency, error) {
 }
 
 func (s *service) ManualJournalFormOptions(ctx context.Context) (ManualJournalFormOptions, error) {
-	currency, err := s.baseCurrency(ctx)
+	// A short read-only tx of its own, so the currency is read the one way a saved journal
+	// reads it.
+	var currency DocumentCurrency
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
+		var err error
+		currency, err = s.DocumentCurrency(ctx, tx)
+		return err
+	})
 	if err != nil {
-		return ManualJournalFormOptions{}, err
+		return ManualJournalFormOptions{}, fmt.Errorf("journal currency: %w", err)
 	}
 	rows, err := s.q.ListPostableAccountRefs(ctx)
 	if err != nil {
@@ -55,17 +49,17 @@ func (s *service) ManualJournalFormOptions(ctx context.Context) (ManualJournalFo
 	if err != nil {
 		return ManualJournalFormOptions{}, fmt.Errorf("list active cost centers: %w", err)
 	}
-	return ManualJournalFormOptions{Currency: currency, Accounts: accounts, CostCenters: costCenters}, nil
+	return ManualJournalFormOptions{Currency: currency.Currency, Accounts: accounts, CostCenters: costCenters}, nil
 }
 
 func (s *service) CreateManualJournal(ctx context.Context, by uuid.UUID, draft ManualJournalDraft) (ManualJournal, error) {
-	currency, err := s.baseCurrency(ctx)
-	if err != nil {
-		return ManualJournal{}, err
-	}
 	var id uuid.UUID
-	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		draft, err := s.checkDraft(ctx, tx, draft, currency)
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		currency, err := s.DocumentCurrency(ctx, tx)
+		if err != nil {
+			return err
+		}
+		draft, err := s.checkDraft(ctx, tx, draft, currency.Currency)
 		if err != nil {
 			return err
 		}
@@ -80,10 +74,9 @@ func (s *service) CreateManualJournal(ctx context.Context, by uuid.UUID, draft M
 			Description:       draft.Description,
 			ExternalReference: optionalText(draft.ExternalReference),
 			CurrencyCode:      currency.Code,
-			// Slice 1 accepts only the Base Currency, whose rate to itself is 1.
-			ExchangeRate: decimal.NewFromInt(1),
-			Now:          s.now(),
-			By:           by,
+			ExchangeRate:      currency.ExchangeRate,
+			Now:               s.now(),
+			By:                by,
 		})
 		if err != nil {
 			return fmt.Errorf("insert manual journal: %w", err)
@@ -97,14 +90,14 @@ func (s *service) CreateManualJournal(ctx context.Context, by uuid.UUID, draft M
 }
 
 func (s *service) UpdateManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, draft ManualJournalDraft, version int) (ManualJournal, error) {
-	currency, err := s.baseCurrency(ctx)
-	if err != nil {
-		return ManualJournal{}, err
-	}
 	// The draft is checked once the journal is locked at its current version, so a stale edit is
 	// a version conflict before anything it holds is.
-	err = s.UpdateDraft(ctx, by, s.journalRef(id, version), func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
-		draft, err := s.checkDraft(ctx, tx, draft, currency)
+	err := s.UpdateDraft(ctx, by, s.journalRef(id, version), func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
+		currency, err := s.DocumentCurrency(ctx, tx)
+		if err != nil {
+			return 0, err
+		}
+		draft, err := s.checkDraft(ctx, tx, draft, currency.Currency)
 		if err != nil {
 			return 0, err
 		}

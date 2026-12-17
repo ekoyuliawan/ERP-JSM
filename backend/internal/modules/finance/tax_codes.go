@@ -33,21 +33,6 @@ type TaxRule struct {
 	PPNRate        decimal.Decimal
 }
 
-// LineTax is the DPP and PPN of one transaction line, each rounded once to the currency's
-// minor unit.
-type LineTax struct {
-	DPP decimal.Decimal
-	PPN decimal.Decimal
-}
-
-// Apply works out the DPP Nilai Lain and PPN of a line worth amount, in a currency with
-// minorUnit decimal places. The fraction multiplies before it divides, and each result is
-// rounded half-up once, so DPP 11/12 is exact before rounding (ADR 0011), as in Coretax.
-func (r TaxRule) Apply(amount decimal.Decimal, minorUnit int32) LineTax {
-	dpp := amount.Mul(decimal.NewFromInt32(r.DPPNumerator)).DivRound(decimal.NewFromInt32(r.DPPDenominator), minorUnit)
-	return LineTax{DPP: dpp, PPN: dpp.Mul(r.PPNRate).Round(minorUnit)}
-}
-
 // TaxCode is a rule for the tax of a transaction line (GLOSSARY: Tax Code). Its ratio and
 // rates never change once created; only its name and status do.
 type TaxCode struct {

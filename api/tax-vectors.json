@@ -1,0 +1,46 @@
+{
+  "about": "Worked examples of line pricing and document totals (ADR 0011), read by the finance Go tests and the frontend tax preview tests. Every amount is a canonical decimal string as the API writes it; each line is rounded half-up once per step to minor_unit, and totals sum the rounded lines.",
+  "minor_unit": 2,
+  "rules": {
+    "PPN12": { "dpp_numerator": 11, "dpp_denominator": 12, "ppn_rate": "0.12" },
+    "PPN10_FULL": { "dpp_numerator": 1, "dpp_denominator": 1, "ppn_rate": "0.1" },
+    "HALF": { "dpp_numerator": 1, "dpp_denominator": 1, "ppn_rate": "0.5" }
+  },
+  "lines": [
+    { "name": "jasa 12 juta, DPP 11/12", "quantity": "1", "unit_price": "12000000", "rule": "PPN12", "amount": "12000000", "dpp": "11000000", "ppn": "1320000" },
+    { "name": "DPP 11/12 tidak bulat", "quantity": "1", "unit_price": "100001", "rule": "PPN12", "amount": "100001", "dpp": "91667.58", "ppn": "11000.11" },
+    { "name": "satu miliar tetap eksak; rasio desimal 0,916667 memberi DPP 916667000", "quantity": "1", "unit_price": "1000000000", "rule": "PPN12", "amount": "1000000000", "dpp": "916666666.67", "ppn": "110000000" },
+    { "name": "DPP tepat di ,005 dibulatkan ke atas", "quantity": "1", "unit_price": "0.06", "rule": "PPN12", "amount": "0.06", "dpp": "0.06", "ppn": "0.01" },
+    { "name": "PPN tepat di ,005 dibulatkan ke atas", "quantity": "1", "unit_price": "0.05", "rule": "PPN10_FULL", "amount": "0.05", "dpp": "0.05", "ppn": "0.01" },
+    { "name": "PPN 50% atas satu sen", "quantity": "1", "unit_price": "0.01", "rule": "HALF", "amount": "0.01", "dpp": "0.01", "ppn": "0.01" },
+    { "name": "nilai nol", "quantity": "1", "unit_price": "0", "rule": "PPN12", "amount": "0", "dpp": "0", "ppn": "0" },
+    { "name": "jumlah tepat di ,005 dibulatkan ke atas, tanpa Kode Pajak", "quantity": "3", "unit_price": "33333.335", "rule": null, "amount": "100000.01", "dpp": "0", "ppn": "0" },
+    { "name": "kuantitas pecahan", "quantity": "2.5", "unit_price": "1000.5", "rule": null, "amount": "2501.25", "dpp": "0", "ppn": "0" }
+  ],
+  "documents": [
+    {
+      "name": "setiap baris dipajaki sendiri, penggantian biaya tanpa PPN",
+      "lines": [
+        { "quantity": "1", "unit_price": "100001", "rule": "PPN12" },
+        { "quantity": "1", "unit_price": "1000000000", "rule": "PPN12" },
+        { "quantity": "3", "unit_price": "33333.335", "rule": null }
+      ],
+      "subtotal": "1000200001.01",
+      "total_dpp": "916758334.25",
+      "total_ppn": "110011000.11",
+      "total": "1110211001.12"
+    },
+    {
+      "name": "total menjumlahkan baris yang sudah dibulatkan, bukan membulatkan jumlahnya: DPP 3 × 0,055 dan PPN 3 × 0,0072",
+      "lines": [
+        { "quantity": "1", "unit_price": "0.06", "rule": "PPN12" },
+        { "quantity": "1", "unit_price": "0.06", "rule": "PPN12" },
+        { "quantity": "1", "unit_price": "0.06", "rule": "PPN12" }
+      ],
+      "subtotal": "0.18",
+      "total_dpp": "0.18",
+      "total_ppn": "0.03",
+      "total": "0.21"
+    }
+  ]
+}

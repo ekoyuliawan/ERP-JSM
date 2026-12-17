@@ -20,12 +20,12 @@ import {
   errorsWithoutField,
   toFormValues,
 } from '../lib/companySettingsForm';
+import { formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { monthOptions } from '../lib/months';
 import { can } from '../lib/permissions';
 
 const text = messages.companySettings;
-const dateTimeFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' });
 
 export function CompanySettingsPage() {
   return (
@@ -102,7 +102,7 @@ function CompanySettingsContent() {
 }
 
 function lastChange(settings: CompanySettings): string {
-  const at = dateTimeFormat.format(new Date(settings.updated_at));
+  const at = formatDateTime(settings.updated_at);
   return settings.updated_by === undefined
     ? text.provisionedAt(at)
     : text.updatedBy(at, settings.updated_by.email);

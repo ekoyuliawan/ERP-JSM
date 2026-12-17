@@ -33,16 +33,14 @@ import {
 } from '../hooks/useSalesInvoices';
 import type { Me, SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
 import { NotFoundError, PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
-import { formatDate } from '../lib/dates';
+import { formatDate, formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
+import { formatAmount, formatQuantity } from '../lib/money';
 import { can } from '../lib/permissions';
-import { formatQuantity } from '../lib/salesInvoiceForm';
 import { isPrintable } from '../lib/salesInvoicePrint';
 
 const text = messages.salesInvoices;
 const route = getRouteApi('/shell/sales/invoices/$salesInvoiceId');
-const dateTimeFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' });
 
 export function SalesInvoicePage() {
   return (
@@ -360,27 +358,24 @@ function SalesInvoiceDetail({ invoice, actions }: SalesInvoiceDetailProps) {
           <Descriptions.Item label={text.notesLabel}>{invoice.notes}</Descriptions.Item>
         )}
         <Descriptions.Item label={text.createdLabel}>
-          {text.byAt(dateTimeFormat.format(new Date(invoice.created_at)), invoice.created_by.email)}
+          {text.byAt(formatDateTime(invoice.created_at), invoice.created_by.email)}
         </Descriptions.Item>
         <Descriptions.Item label={text.updatedLabel}>
-          {text.byAt(dateTimeFormat.format(new Date(invoice.updated_at)), invoice.updated_by.email)}
+          {text.byAt(formatDateTime(invoice.updated_at), invoice.updated_by.email)}
         </Descriptions.Item>
         {invoice.submitted_at !== undefined && invoice.submitted_by !== undefined && (
           <Descriptions.Item label={text.submittedLabel}>
-            {text.byAt(
-              dateTimeFormat.format(new Date(invoice.submitted_at)),
-              invoice.submitted_by.email,
-            )}
+            {text.byAt(formatDateTime(invoice.submitted_at), invoice.submitted_by.email)}
           </Descriptions.Item>
         )}
         {invoice.posted_at !== undefined && invoice.posted_by !== undefined && (
           <Descriptions.Item label={text.postedLabel}>
-            {text.byAt(dateTimeFormat.format(new Date(invoice.posted_at)), invoice.posted_by.email)}
+            {text.byAt(formatDateTime(invoice.posted_at), invoice.posted_by.email)}
           </Descriptions.Item>
         )}
         {invoice.voided_at !== undefined && invoice.voided_by !== undefined && (
           <Descriptions.Item label={text.voidedLabel}>
-            {text.byAt(dateTimeFormat.format(new Date(invoice.voided_at)), invoice.voided_by.email)}
+            {text.byAt(formatDateTime(invoice.voided_at), invoice.voided_by.email)}
           </Descriptions.Item>
         )}
         {invoice.void_date !== undefined && (

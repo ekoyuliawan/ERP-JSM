@@ -45,7 +45,7 @@ func (s *service) closeYearOf(ctx context.Context, tx pgx.Tx, by, fiscalPeriodID
 	}
 	lines := closingLines(balances, retained.ID)
 
-	baseCurrency, err := s.core.BaseCurrencyCode(ctx, tx)
+	currency, err := s.DocumentCurrency(ctx, tx)
 	if err != nil {
 		return err
 	}
@@ -60,7 +60,7 @@ func (s *service) closeYearOf(ctx context.Context, tx pgx.Tx, by, fiscalPeriodID
 	}
 	journalEntryID, err := s.PostJournal(ctx, tx, PostJournalRequest{
 		JournalRequest: JournalRequest{
-			Date: year.EndDate, CurrencyCode: baseCurrency, ExchangeRate: decimal.NewFromInt(1), Lines: lines,
+			Date: year.EndDate, CurrencyCode: currency.Code, ExchangeRate: currency.ExchangeRate, Lines: lines,
 		},
 		SourceType:   JournalSourceClosingEntry,
 		SourceID:     id,
