@@ -63,7 +63,7 @@ type Service interface {
 	// with its number kept. A void the ledger refuses leaves it POSTED: a *core.ValidationError
 	// for a missing reason or a date before the invoice, a *finance.PostingRejectedError for a
 	// date outside an OPEN Fiscal Period. Inactive references do not matter.
-	VoidSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void SalesInvoiceVoid) (SalesInvoice, error)
+	VoidSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (SalesInvoice, error)
 	// ReturnSalesInvoiceToDraft sends a SUBMITTED invoice back to DRAFT, withdrawn by its
 	// submitter or rejected by its reviewer, dropping the frozen Customer.
 	ReturnSalesInvoiceToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error)

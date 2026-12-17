@@ -1274,11 +1274,6 @@ export interface components {
       /** @description Kode Pajak yang aktif, urut kode */
       tax_codes: components['schemas']['TaxCodeRef'][];
     };
-    /**
-     * @description Siklus Faktur Penjualan DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
-     * @enum {string}
-     */
-    SalesInvoiceStatus: 'DRAFT' | 'SUBMITTED' | 'POSTED' | 'VOIDED';
     CustomerRef: {
       /** Format: uuid */
       id: string;
@@ -1397,7 +1392,7 @@ export interface components {
       draft_code: string;
       /** @description Nomor resmi; baru ada setelah POSTED */
       number?: string;
-      status: components['schemas']['SalesInvoiceStatus'];
+      status: components['schemas']['DocumentStatus'];
       customer: components['schemas']['CustomerRef'];
       /** Format: date */
       invoice_date: string;
@@ -1422,7 +1417,7 @@ export interface components {
       draft_code: string;
       /** @description Nomor resmi; baru ada setelah POSTED */
       number?: string;
-      status: components['schemas']['SalesInvoiceStatus'];
+      status: components['schemas']['DocumentStatus'];
       customer: components['schemas']['CustomerRef'];
       /** Format: date */
       invoice_date: string;
@@ -1442,40 +1437,7 @@ export interface components {
       total: components['schemas']['Decimal4'];
       billed_customer?: components['schemas']['BilledCustomer'];
       version: number;
-      /** Format: date-time */
-      created_at: string;
-      created_by: components['schemas']['UserRef'];
-      /** Format: date-time */
-      updated_at: string;
-      updated_by: components['schemas']['UserRef'];
-      /**
-       * Format: date-time
-       * @description Kapan diajukan; tidak ada selama DRAFT
-       */
-      submitted_at?: string;
-      submitted_by?: components['schemas']['UserRef'];
-      /**
-       * Format: date-time
-       * @description Kapan diposting; hanya ada sejak POSTED
-       */
-      posted_at?: string;
-      posted_by?: components['schemas']['UserRef'];
-      /** @description Entri Jurnal yang diposting faktur; hanya ada sejak POSTED */
-      journal_entry?: components['schemas']['JournalEntry'];
-      /**
-       * Format: date-time
-       * @description Kapan di-void; hanya ada sejak VOIDED
-       */
-      voided_at?: string;
-      voided_by?: components['schemas']['UserRef'];
-      /**
-       * Format: date
-       * @description Tanggal void, yaitu tanggal Jurnal Pembalik
-       */
-      void_date?: string;
-      void_reason?: string;
-      /** @description Jurnal Pembalik; hanya ada sejak VOIDED */
-      reversal_journal_entry?: components['schemas']['JournalEntry'];
+      trail: components['schemas']['DocumentTrail'];
     };
     /** @description Identitas Pelanggan yang dibekukan pada Faktur Penjualan saat diajukan; tidak ada selama DRAFT. Perubahan Pelanggan sesudahnya tidak mengubah faktur. */
     BilledCustomer: {
@@ -1483,10 +1445,6 @@ export interface components {
       npwp?: string;
       nitku?: string;
       billing_address: string;
-    };
-    SalesInvoiceTransitionRequest: {
-      /** @description `version` dari Faktur Penjualan yang sedang diajukan atau dikembalikan */
-      version: number;
     };
     SalesInvoiceVoidRequest: {
       /** @description `version` dari Faktur Penjualan POSTED yang di-void */
@@ -1587,8 +1545,9 @@ export interface components {
       /** @description Alasan void, wajib diisi */
       reason: string;
     };
-    ManualJournalTransitionRequest: {
-      /** @description `version` dari Jurnal Umum yang sedang diajukan atau dikembalikan */
+    /** @description Ajukan, Kembalikan ke Draf, atau Posting sebuah Source Document */
+    DocumentTransitionRequest: {
+      /** @description `version` dokumen yang dibaca pengirim */
       version: number;
     };
     UserRef: {
@@ -1661,10 +1620,47 @@ export interface components {
       database: components['schemas']['HealthStatus'];
     };
     /**
-     * @description Siklus Jurnal Umum DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diedit atau dihapus.
+     * @description Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
      * @enum {string}
      */
-    ManualJournalStatus: 'DRAFT' | 'SUBMITTED' | 'POSTED' | 'VOIDED';
+    DocumentStatus: 'DRAFT' | 'SUBMITTED' | 'POSTED' | 'VOIDED';
+    /** @description Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri. */
+    DocumentTrail: {
+      /** Format: date-time */
+      created_at: string;
+      created_by: components['schemas']['UserRef'];
+      /** Format: date-time */
+      updated_at: string;
+      updated_by: components['schemas']['UserRef'];
+      /**
+       * Format: date-time
+       * @description Kapan diajukan; tidak ada selama DRAFT
+       */
+      submitted_at?: string;
+      submitted_by?: components['schemas']['UserRef'];
+      /**
+       * Format: date-time
+       * @description Kapan diposting; hanya ada sejak POSTED
+       */
+      posted_at?: string;
+      posted_by?: components['schemas']['UserRef'];
+      /** @description Entri Jurnal yang diposting dokumen; hanya ada sejak POSTED */
+      journal_entry?: components['schemas']['JournalEntry'];
+      /**
+       * Format: date-time
+       * @description Kapan di-void; hanya ada sejak VOIDED
+       */
+      voided_at?: string;
+      voided_by?: components['schemas']['UserRef'];
+      /**
+       * Format: date
+       * @description Tanggal void, yaitu tanggal Jurnal Pembalik
+       */
+      void_date?: string;
+      void_reason?: string;
+      /** @description Jurnal Pembalik; hanya ada sejak VOIDED */
+      reversal_journal_entry?: components['schemas']['JournalEntry'];
+    };
     /** @enum {string} */
     JournalSide: 'DEBIT' | 'CREDIT';
     Currency: {
@@ -1727,7 +1723,7 @@ export interface components {
       journal_date: string;
       description: string;
       external_reference?: string;
-      status: components['schemas']['ManualJournalStatus'];
+      status: components['schemas']['DocumentStatus'];
       currency: components['schemas']['Currency'];
       total_debit: components['schemas']['Decimal4'];
       total_credit: components['schemas']['Decimal4'];
@@ -1741,7 +1737,7 @@ export interface components {
       journal_date: string;
       description: string;
       external_reference?: string;
-      status: components['schemas']['ManualJournalStatus'];
+      status: components['schemas']['DocumentStatus'];
       currency: components['schemas']['Currency'];
       /** @description Kurs ke Base Currency; selalu 1 karena Slice 1 hanya menerima Base Currency */
       exchange_rate: components['schemas']['Decimal6'];
@@ -1749,39 +1745,7 @@ export interface components {
       total_debit: components['schemas']['Decimal4'];
       total_credit: components['schemas']['Decimal4'];
       version: number;
-      /** Format: date-time */
-      created_at: string;
-      created_by: components['schemas']['UserRef'];
-      /** Format: date-time */
-      updated_at: string;
-      updated_by: components['schemas']['UserRef'];
-      /**
-       * Format: date-time
-       * @description Kapan diajukan; tidak ada selama DRAFT
-       */
-      submitted_at?: string;
-      submitted_by?: components['schemas']['UserRef'];
-      /**
-       * Format: date-time
-       * @description Kapan di-post; hanya ada sejak POSTED
-       */
-      posted_at?: string;
-      posted_by?: components['schemas']['UserRef'];
-      journal_entry?: components['schemas']['JournalEntry'];
-      /**
-       * Format: date-time
-       * @description Kapan di-void; hanya ada sejak VOIDED
-       */
-      voided_at?: string;
-      voided_by?: components['schemas']['UserRef'];
-      /**
-       * Format: date
-       * @description Tanggal void, yaitu tanggal Jurnal Pembalik
-       */
-      void_date?: string;
-      void_reason?: string;
-      /** @description Jurnal Pembalik; hanya ada sejak VOIDED */
-      reversal_journal_entry?: components['schemas']['JournalEntry'];
+      trail: components['schemas']['DocumentTrail'];
     };
     /** @description Entri Jurnal: catatan buku besar yang final sejak dibuat Posting Engine. Tidak punya nomor sendiri; memakai nomor resmi dokumen sumbernya. */
     JournalEntry: {
@@ -2912,7 +2876,7 @@ export interface operations {
         /** @description Hanya Faktur Penjualan Pelanggan ini */
         customer_id?: string;
         /** @description Hanya Faktur Penjualan berstatus ini; semua status bila tidak dikirim */
-        status?: components['schemas']['SalesInvoiceStatus'];
+        status?: components['schemas']['DocumentStatus'];
         /** @description Tanggal faktur paling awal yang ikut (inklusif) */
         invoice_date_from?: string;
         /** @description Tanggal faktur paling akhir yang ikut (inklusif); tidak boleh sebelum invoice_date_from (422) */
@@ -3113,7 +3077,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['SalesInvoiceTransitionRequest'];
+        'application/json': components['schemas']['DocumentTransitionRequest'];
       };
     };
     responses: {
@@ -3145,7 +3109,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['SalesInvoiceTransitionRequest'];
+        'application/json': components['schemas']['DocumentTransitionRequest'];
       };
     };
     responses: {
@@ -3209,7 +3173,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['SalesInvoiceTransitionRequest'];
+        'application/json': components['schemas']['DocumentTransitionRequest'];
       };
     };
     responses: {
@@ -3359,7 +3323,7 @@ export interface operations {
         /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
         page_size?: components['parameters']['PageSize'];
         /** @description Hanya Jurnal Umum berstatus ini; semua status bila tidak dikirim */
-        status?: components['schemas']['ManualJournalStatus'];
+        status?: components['schemas']['DocumentStatus'];
         /** @description Tanggal jurnal paling awal yang ikut (inklusif) */
         date_from?: string;
         /** @description Tanggal jurnal paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
@@ -3534,7 +3498,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['ManualJournalTransitionRequest'];
+        'application/json': components['schemas']['DocumentTransitionRequest'];
       };
     };
     responses: {
@@ -3566,7 +3530,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['ManualJournalTransitionRequest'];
+        'application/json': components['schemas']['DocumentTransitionRequest'];
       };
     };
     responses: {
@@ -3598,7 +3562,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['ManualJournalTransitionRequest'];
+        'application/json': components['schemas']['DocumentTransitionRequest'];
       };
     };
     responses: {

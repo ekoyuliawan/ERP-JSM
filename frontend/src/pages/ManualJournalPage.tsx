@@ -288,34 +288,37 @@ function JournalDetail({ journal, actions }: JournalDetailProps) {
           </Descriptions.Item>
         )}
         <Descriptions.Item label={text.createdLabel}>
-          {text.byAt(formatDateTime(journal.created_at), journal.created_by.email)}
+          {text.byAt(formatDateTime(journal.trail.created_at), journal.trail.created_by.email)}
         </Descriptions.Item>
         <Descriptions.Item label={text.updatedLabel}>
-          {text.byAt(formatDateTime(journal.updated_at), journal.updated_by.email)}
+          {text.byAt(formatDateTime(journal.trail.updated_at), journal.trail.updated_by.email)}
         </Descriptions.Item>
-        {journal.submitted_at !== undefined && journal.submitted_by !== undefined && (
+        {journal.trail.submitted_at !== undefined && journal.trail.submitted_by !== undefined && (
           <Descriptions.Item label={text.submittedLabel}>
-            {text.byAt(formatDateTime(journal.submitted_at), journal.submitted_by.email)}
+            {text.byAt(
+              formatDateTime(journal.trail.submitted_at),
+              journal.trail.submitted_by.email,
+            )}
           </Descriptions.Item>
         )}
-        {journal.posted_at !== undefined && journal.posted_by !== undefined && (
+        {journal.trail.posted_at !== undefined && journal.trail.posted_by !== undefined && (
           <Descriptions.Item label={text.postedLabel}>
-            {text.byAt(formatDateTime(journal.posted_at), journal.posted_by.email)}
+            {text.byAt(formatDateTime(journal.trail.posted_at), journal.trail.posted_by.email)}
           </Descriptions.Item>
         )}
-        {journal.voided_at !== undefined && journal.voided_by !== undefined && (
+        {journal.trail.voided_at !== undefined && journal.trail.voided_by !== undefined && (
           <Descriptions.Item label={text.voidedLabel}>
-            {text.byAt(formatDateTime(journal.voided_at), journal.voided_by.email)}
+            {text.byAt(formatDateTime(journal.trail.voided_at), journal.trail.voided_by.email)}
           </Descriptions.Item>
         )}
-        {journal.void_date !== undefined && (
+        {journal.trail.void_date !== undefined && (
           <Descriptions.Item label={text.voidDateLabel}>
-            {formatDate(journal.void_date)}
+            {formatDate(journal.trail.void_date)}
           </Descriptions.Item>
         )}
-        {journal.void_reason !== undefined && (
+        {journal.trail.void_reason !== undefined && (
           <Descriptions.Item label={text.voidReasonShownLabel}>
-            {journal.void_reason}
+            {journal.trail.void_reason}
           </Descriptions.Item>
         )}
       </Descriptions>
@@ -338,21 +341,21 @@ function JournalDetail({ journal, actions }: JournalDetailProps) {
           </Table.Summary.Row>
         )}
       />
-      {journal.journal_entry !== undefined && (
+      {journal.trail.journal_entry !== undefined && (
         <JournalEntrySection
           id="journal-entry-title"
           title={text.journalEntryTitle}
           help={text.journalEntryHelp}
-          entry={journal.journal_entry}
+          entry={journal.trail.journal_entry}
           minorUnit={minorUnit}
         />
       )}
-      {journal.reversal_journal_entry !== undefined && (
+      {journal.trail.reversal_journal_entry !== undefined && (
         <JournalEntrySection
           id="reversal-entry-title"
           title={text.reversalTitle}
-          help={text.reversalHelp(formatDate(journal.reversal_journal_entry.entry_date))}
-          entry={journal.reversal_journal_entry}
+          help={text.reversalHelp(formatDate(journal.trail.reversal_journal_entry.entry_date))}
+          entry={journal.trail.reversal_journal_entry}
           minorUnit={minorUnit}
         />
       )}

@@ -40,8 +40,7 @@ type manualJournal struct {
 	TotalDebit        string              `json:"total_debit"`
 	TotalCredit       string              `json:"total_credit"`
 	Version           int                 `json:"version"`
-	CreatedBy         userRef             `json:"created_by"`
-	UpdatedBy         userRef             `json:"updated_by"`
+	Trail             documentTrail       `json:"trail"`
 }
 
 func line(a account, side, amount string) map[string]any {
@@ -96,8 +95,8 @@ func TestAnUnbalancedDraftIsSavedInTheBaseCurrencyWithATemporaryCode(t *testing.
 	if created.TotalDebit != "1500000.5" || created.TotalCredit != "1000000" {
 		t.Errorf("totals = %s / %s, want 1500000.5 / 1000000 (unbalanced is fine in a draft)", created.TotalDebit, created.TotalCredit)
 	}
-	if created.CreatedBy.Email != adminEmail || created.UpdatedBy.Email != adminEmail {
-		t.Errorf("created by %s, updated by %s, want the administrator", created.CreatedBy.Email, created.UpdatedBy.Email)
+	if created.Trail.CreatedBy.Email != adminEmail || created.Trail.UpdatedBy.Email != adminEmail {
+		t.Errorf("created by %s, updated by %s, want the administrator", created.Trail.CreatedBy.Email, created.Trail.UpdatedBy.Email)
 	}
 
 	res := manualJournals.get(t, srv.URL, admin, created.ID)
@@ -234,7 +233,7 @@ func TestEditingADraftReplacesItsHeaderAndEveryLineWithTheCurrentVersion(t *test
 	}
 	got := decodeInto[manualJournal](t, res)
 	if got.Version != 2 || got.JournalDate != "2026-04-01" || got.Description != "Gaji April" || got.ExternalReference != "SLIP-04" ||
-		got.DraftCode != draft.DraftCode || got.UpdatedBy.Email != "akuntan@jsm.co.id" || got.CreatedBy.Email != adminEmail {
+		got.DraftCode != draft.DraftCode || got.Trail.UpdatedBy.Email != "akuntan@jsm.co.id" || got.Trail.CreatedBy.Email != adminEmail {
 		t.Errorf("edited = %+v, want version 2, the new header, same draft code, updated by akuntan", got)
 	}
 	if want := "6101 DEBIT 120 - ; 1101 CREDIT 120 - ; "; lineSummary(got.Lines) != want {

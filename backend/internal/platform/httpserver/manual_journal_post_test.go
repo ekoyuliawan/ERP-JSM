@@ -30,12 +30,7 @@ type journalEntry struct {
 	ReversesJournalEntryID string `json:"reverses_journal_entry_id"`
 }
 
-type postedJournal struct {
-	manualJournal
-	PostedAt     string        `json:"posted_at"`
-	PostedBy     *userRef      `json:"posted_by"`
-	JournalEntry *journalEntry `json:"journal_entry"`
-}
+type postedJournal = manualJournal
 
 // entryLineSummary renders Journal Entry lines as "6201 DEBIT IDR@1 1500000.5=1500000.5 BPO Sewa; ...".
 func entryLineSummary(lines []journalEntryLine) string {
@@ -60,7 +55,7 @@ func submittedDraft(t *testing.T, baseURL string, cookie *http.Cookie, w world, 
 	t.Helper()
 	draft := decodeInto[manualJournal](t, manualJournals.mustCreate(t, baseURL, cookie, journalBody(date, "Gaji "+date,
 		line(w.salaries, "DEBIT", "10"), line(w.cash, "CREDIT", "10"))))
-	return decodeInto[submittedJournal](t, manualJournals.mustTransition(t, baseURL, cookie, "submit", draft.ID, draft.Version)).manualJournal
+	return decodeInto[submittedJournal](t, manualJournals.mustTransition(t, baseURL, cookie, "submit", draft.ID, draft.Version))
 }
 
 func numberOf(j postedJournal) string {

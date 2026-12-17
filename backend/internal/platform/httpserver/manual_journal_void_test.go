@@ -5,14 +5,7 @@ import (
 	"testing"
 )
 
-type voidedJournal struct {
-	postedJournal
-	VoidedAt             string        `json:"voided_at"`
-	VoidedBy             *userRef      `json:"voided_by"`
-	VoidDate             string        `json:"void_date"`
-	VoidReason           string        `json:"void_reason"`
-	ReversalJournalEntry *journalEntry `json:"reversal_journal_entry"`
-}
+type voidedJournal = manualJournal
 
 // postedRent posts 1.500.000,50 of BPO rent paid in cash on 31 March 2026 as JV/2026/03/0001.
 func postedRent(t *testing.T, baseURL string, cookie *http.Cookie, w world) postedJournal {

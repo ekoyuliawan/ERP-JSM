@@ -17,11 +17,7 @@ func (s *Server) ListManualJournals(ctx context.Context, request gen.ListManualJ
 		return nil, err
 	}
 	params := request.Params
-	filter := finance.ManualJournalFilter{DateFrom: dateOf(params.DateFrom), DateTo: dateOf(params.DateTo)}
-	if params.Status != nil {
-		status := finance.ManualJournalStatus(*params.Status)
-		filter.Status = &status
-	}
+	filter := finance.ManualJournalFilter{Status: documentStatusOf(params.Status), DateFrom: dateOf(params.DateFrom), DateTo: dateOf(params.DateTo)}
 	page, err := s.finance.ManualJournals(ctx, filter, window)
 	if err != nil {
 		return nil, err
@@ -35,7 +31,7 @@ func (s *Server) ListManualJournals(ctx context.Context, request gen.ListManualJ
 			JournalDate:       openapi_types.Date{Time: j.JournalDate},
 			Description:       j.Description,
 			ExternalReference: optionalString(j.ExternalReference),
-			Status:            gen.ManualJournalStatus(j.Status),
+			Status:            gen.DocumentStatus(j.Status),
 			Currency:          toCurrency(j.Currency),
 			TotalDebit:        j.TotalDebit,
 			TotalCredit:       j.TotalCredit,
@@ -117,33 +113,15 @@ func (s *Server) DeleteManualJournal(ctx context.Context, request gen.DeleteManu
 }
 
 func (s *Server) SubmitManualJournal(ctx context.Context, request gen.SubmitManualJournalRequestObject) (gen.SubmitManualJournalResponseObject, error) {
-	user, err := currentUser(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if request.Body == nil {
-		return nil, errMissingBody
-	}
-	submitted, err := s.finance.SubmitManualJournal(ctx, user.ID, request.ManualJournalId, request.Body.Version)
-	if err != nil {
-		return nil, err
-	}
-	return gen.SubmitManualJournal200JSONResponse(toManualJournal(submitted)), nil
+	return transition(ctx, request.ManualJournalId, request.Body, s.finance.SubmitManualJournal, func(j finance.ManualJournal) gen.SubmitManualJournalResponseObject {
+		return gen.SubmitManualJournal200JSONResponse(toManualJournal(j))
+	})
 }
 
 func (s *Server) PostManualJournal(ctx context.Context, request gen.PostManualJournalRequestObject) (gen.PostManualJournalResponseObject, error) {
-	user, err := currentUser(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if request.Body == nil {
-		return nil, errMissingBody
-	}
-	posted, err := s.finance.PostManualJournal(ctx, user.ID, request.ManualJournalId, request.Body.Version)
-	if err != nil {
-		return nil, err
-	}
-	return gen.PostManualJournal200JSONResponse(toManualJournal(posted)), nil
+	return transition(ctx, request.ManualJournalId, request.Body, s.finance.PostManualJournal, func(j finance.ManualJournal) gen.PostManualJournalResponseObject {
+		return gen.PostManualJournal200JSONResponse(toManualJournal(j))
+	})
 }
 
 func (s *Server) VoidManualJournal(ctx context.Context, request gen.VoidManualJournalRequestObject) (gen.VoidManualJournalResponseObject, error) {
@@ -154,7 +132,7 @@ func (s *Server) VoidManualJournal(ctx context.Context, request gen.VoidManualJo
 	if request.Body == nil {
 		return nil, errMissingBody
 	}
-	voided, err := s.finance.VoidManualJournal(ctx, user.ID, request.ManualJournalId, request.Body.Version, finance.ManualJournalVoid{
+	voided, err := s.finance.VoidManualJournal(ctx, user.ID, request.ManualJournalId, request.Body.Version, finance.DocumentVoid{
 		Date: request.Body.VoidDate.Time, Reason: request.Body.Reason,
 	})
 	if err != nil {
@@ -164,18 +142,9 @@ func (s *Server) VoidManualJournal(ctx context.Context, request gen.VoidManualJo
 }
 
 func (s *Server) ReturnManualJournalToDraft(ctx context.Context, request gen.ReturnManualJournalToDraftRequestObject) (gen.ReturnManualJournalToDraftResponseObject, error) {
-	user, err := currentUser(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if request.Body == nil {
-		return nil, errMissingBody
-	}
-	returned, err := s.finance.ReturnManualJournalToDraft(ctx, user.ID, request.ManualJournalId, request.Body.Version)
-	if err != nil {
-		return nil, err
-	}
-	return gen.ReturnManualJournalToDraft200JSONResponse(toManualJournal(returned)), nil
+	return transition(ctx, request.ManualJournalId, request.Body, s.finance.ReturnManualJournalToDraft, func(j finance.ManualJournal) gen.ReturnManualJournalToDraftResponseObject {
+		return gen.ReturnManualJournalToDraft200JSONResponse(toManualJournal(j))
+	})
 }
 
 func draftOf(date openapi_types.Date, description string, reference *string, lines []gen.ManualJournalLineInput) finance.ManualJournalDraft {
@@ -212,50 +181,22 @@ func toManualJournal(j finance.ManualJournal) gen.ManualJournal {
 		}
 		lines = append(lines, line)
 	}
-	journal := gen.ManualJournal{
+	return gen.ManualJournal{
 		Id:                j.ID,
 		DraftCode:         j.DraftCode,
 		Number:            j.Number,
 		JournalDate:       openapi_types.Date{Time: j.JournalDate},
 		Description:       j.Description,
 		ExternalReference: optionalString(j.ExternalReference),
-		Status:            gen.ManualJournalStatus(j.Status),
+		Status:            gen.DocumentStatus(j.Status),
 		Currency:          toCurrency(j.Currency),
 		ExchangeRate:      j.ExchangeRate,
 		Lines:             lines,
 		TotalDebit:        j.TotalDebit,
 		TotalCredit:       j.TotalCredit,
 		Version:           int(j.Version),
-		CreatedAt:         j.CreatedAt,
-		CreatedBy:         *toUserRef(j.CreatedBy),
-		UpdatedAt:         j.UpdatedAt,
-		UpdatedBy:         *toUserRef(j.UpdatedBy),
-		SubmittedAt:       j.SubmittedAt,
-		PostedAt:          j.PostedAt,
-		VoidedAt:          j.VoidedAt,
-		VoidReason:        optionalString(j.VoidReason),
+		Trail:             toDocumentTrail(j.Trail),
 	}
-	if j.SubmittedBy != nil {
-		journal.SubmittedBy = toUserRef(*j.SubmittedBy)
-	}
-	if j.PostedBy != nil {
-		journal.PostedBy = toUserRef(*j.PostedBy)
-	}
-	if j.VoidedBy != nil {
-		journal.VoidedBy = toUserRef(*j.VoidedBy)
-	}
-	if j.VoidDate != nil {
-		journal.VoidDate = &openapi_types.Date{Time: *j.VoidDate}
-	}
-	if j.JournalEntry != nil {
-		entry := toJournalEntry(*j.JournalEntry)
-		journal.JournalEntry = &entry
-	}
-	if j.ReversalEntry != nil {
-		reversal := toJournalEntry(*j.ReversalEntry)
-		journal.ReversalJournalEntry = &reversal
-	}
-	return journal
 }
 
 func toJournalEntry(e finance.JournalEntry) gen.JournalEntry {

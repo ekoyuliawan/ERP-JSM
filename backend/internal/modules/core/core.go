@@ -37,6 +37,8 @@ type Service interface {
 	// UserRefs resolves User ids to references, e.g. for another module showing who last
 	// changed its records. Ids of no User are absent from the result.
 	UserRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]UserRef, error)
+	// UserRefsIn is UserRefs inside the caller's tx, e.g. the snapshot a document is read in.
+	UserRefsIn(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]UserRef, error)
 	// CostCenters lists the Cost Centers matching filter, ordered by code, one page at a time.
 	CostCenters(ctx context.Context, filter CostCenterFilter, page Page) (CostCenterPage, error)
 	// CreateCostCenter adds an active Cost Center on behalf of the User by.
@@ -47,6 +49,9 @@ type Service interface {
 	// CostCenterRefs resolves Cost Center ids, active or not, e.g. for journal lines another
 	// module shows. Ids of no Cost Center are absent from the result.
 	CostCenterRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]CostCenterRef, error)
+	// CostCenterRefsIn is CostCenterRefs inside the caller's tx, e.g. the snapshot a journal is
+	// read in, without locking them.
+	CostCenterRefsIn(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]CostCenterRef, error)
 	// LockCostCenterRefs is CostCenterRefs inside the caller's tx, keeping each Cost Center as
 	// it is (FOR SHARE) until tx ends, so a check made on it cannot be undone meanwhile.
 	LockCostCenterRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]CostCenterRef, error)

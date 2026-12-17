@@ -107,7 +107,11 @@ type Service interface {
 	// VOIDED. A void the ledger refuses leaves the journal POSTED: a *core.ValidationError
 	// for a missing reason or a date before the journal, a *PostingRejectedError for a date
 	// outside an OPEN Fiscal Period.
-	VoidManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void ManualJournalVoid) (ManualJournal, error)
+	VoidManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void DocumentVoid) (ManualJournal, error)
+
+	// DocumentTrail reads the Users and Journal Entries record names inside the caller's tx, the
+	// snapshot its Source Document is read in, so the trail always matches the document's status.
+	DocumentTrail(ctx context.Context, tx pgx.Tx, record DocumentTrailRecord) (DocumentTrail, error)
 
 	// JournalEntry reads a committed Journal Entry with its lines; ErrJournalEntryNotFound
 	// if none has id, as after the post that wrote it rolled back.
@@ -241,13 +245,6 @@ type FiscalYearPage struct {
 	NextStartYear *int
 }
 
-const (
-	ManualJournalStatusDraft     = DocumentDraft
-	ManualJournalStatusSubmitted = DocumentSubmitted
-	ManualJournalStatusPosted    = DocumentPosted
-	ManualJournalStatusVoided    = DocumentVoided
-)
-
 // JournalSide is which side of the ledger a line's positive amount goes to (ADR 0007).
 type JournalSide string
 
@@ -302,37 +299,14 @@ type ManualJournal struct {
 	JournalDate       time.Time
 	Description       string
 	ExternalReference string
-	Status            ManualJournalStatus
+	Status            DocumentStatus
 	Currency          Currency
 	ExchangeRate      decimal.Decimal
 	Lines             []ManualJournalLine
 	TotalDebit        decimal.Decimal
 	TotalCredit       decimal.Decimal
 	Version           int32
-	CreatedAt         time.Time
-	CreatedBy         core.UserRef
-	UpdatedAt         time.Time
-	UpdatedBy         core.UserRef
-	// SubmittedAt and SubmittedBy are set from submit until the journal returns to DRAFT.
-	SubmittedAt *time.Time
-	SubmittedBy *core.UserRef
-	// PostedAt, PostedBy and JournalEntry are set once the journal is POSTED.
-	PostedAt     *time.Time
-	PostedBy     *core.UserRef
-	JournalEntry *JournalEntry
-	// The void trail and the Jurnal Pembalik exist only once the journal is VOIDED.
-	VoidedAt      *time.Time
-	VoidedBy      *core.UserRef
-	VoidDate      *time.Time
-	VoidReason    string
-	ReversalEntry *JournalEntry
-}
-
-// ManualJournalVoid is what voiding a journal asks for: the date of its Reversing Journal
-// Entry and why it is voided.
-type ManualJournalVoid struct {
-	Date   time.Time
-	Reason string
+	Trail             DocumentTrail
 }
 
 // JournalSourceType names the kind of source document a Journal Entry was posted from.
@@ -398,7 +372,7 @@ type ManualJournalSummary struct {
 	JournalDate       time.Time
 	Description       string
 	ExternalReference string
-	Status            ManualJournalStatus
+	Status            DocumentStatus
 	Currency          Currency
 	TotalDebit        decimal.Decimal
 	TotalCredit       decimal.Decimal
@@ -407,7 +381,7 @@ type ManualJournalSummary struct {
 // ManualJournalFilter keeps only journals with Status, dated from DateFrom to DateTo
 // inclusive; a nil field does not filter.
 type ManualJournalFilter struct {
-	Status   *ManualJournalStatus
+	Status   *DocumentStatus
 	DateFrom *time.Time
 	DateTo   *time.Time
 }

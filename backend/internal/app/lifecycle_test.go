@@ -7,6 +7,7 @@ import (
 	"os"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -85,6 +86,8 @@ type sourceDocument struct {
 	dateField string
 	// find is the document id as its owner reads it.
 	find func(in instance, id uuid.UUID) (documentState, error)
+	// trail is the Document Trail of id as its owner reads it.
+	trail func(in instance, id uuid.UUID) (finance.DocumentTrail, error)
 	// edit saves the document again through its owner's Ubah Draf, at version.
 	edit func(in instance, id uuid.UUID, version int) error
 	// editInvalid saves, at version, what no draft of the document may hold.
@@ -134,6 +137,10 @@ var salesInvoice = sourceDocument{
 		invoice, err := in.Sales.SalesInvoice(context.Background(), id)
 		return salesInvoiceState(invoice), err
 	},
+	trail: func(in instance, id uuid.UUID) (finance.DocumentTrail, error) {
+		invoice, err := in.Sales.SalesInvoice(context.Background(), id)
+		return invoice.Trail, err
+	},
 	edit: func(in instance, id uuid.UUID, version int) error {
 		_, err := in.Sales.UpdateSalesInvoice(context.Background(), in.By(), id, in.invoiceDraft(date(time.March, 15), decimal.NewFromInt(2)), version)
 		return err
@@ -170,15 +177,20 @@ func (in instance) invoiceDraft(date time.Time, quantity decimal.Decimal) sales.
 }
 
 func salesInvoiceState(invoice sales.SalesInvoice) documentState {
-	s := documentState{ID: invoice.ID, Status: string(invoice.Status), Version: int(invoice.Version)}
-	if invoice.Number != nil {
-		s.Number = *invoice.Number
+	return stateOf(invoice.ID, invoice.Status, invoice.Version, invoice.Number, invoice.Trail)
+}
+
+// stateOf is what the lifecycle changed on a document with trail.
+func stateOf(id uuid.UUID, status finance.DocumentStatus, version int32, number *string, trail finance.DocumentTrail) documentState {
+	s := documentState{ID: id, Status: string(status), Version: int(version)}
+	if number != nil {
+		s.Number = *number
 	}
-	if invoice.JournalEntry != nil {
-		s.JournalEntryID = invoice.JournalEntry.ID
+	if trail.JournalEntry != nil {
+		s.JournalEntryID = trail.JournalEntry.ID
 	}
-	if invoice.ReversalJournalEntry != nil {
-		s.ReversalID = invoice.ReversalJournalEntry.ID
+	if trail.ReversalEntry != nil {
+		s.ReversalID = trail.ReversalEntry.ID
 	}
 	return s
 }
@@ -206,6 +218,10 @@ var manualJournal = sourceDocument{
 	find: func(in instance, id uuid.UUID) (documentState, error) {
 		j, err := in.Finance.ManualJournal(context.Background(), id)
 		return manualJournalState(j), err
+	},
+	trail: func(in instance, id uuid.UUID) (finance.DocumentTrail, error) {
+		j, err := in.Finance.ManualJournal(context.Background(), id)
+		return j.Trail, err
 	},
 	edit: func(in instance, id uuid.UUID, version int) error {
 		_, err := in.Finance.UpdateManualJournal(context.Background(), in.By(), id, finance.ManualJournalDraft{
@@ -261,17 +277,7 @@ func (in instance) retireCostCenter(t *testing.T) {
 }
 
 func manualJournalState(j finance.ManualJournal) documentState {
-	s := documentState{ID: j.ID, Status: string(j.Status), Version: int(j.Version)}
-	if j.Number != nil {
-		s.Number = *j.Number
-	}
-	if j.JournalEntry != nil {
-		s.JournalEntryID = j.JournalEntry.ID
-	}
-	if j.ReversalEntry != nil {
-		s.ReversalID = j.ReversalEntry.ID
-	}
-	return s
+	return stateOf(j.ID, j.Status, j.Version, j.Number, j.Trail)
 }
 
 // forEachDocument runs test once for every registered Source Document, on a fresh Instance.
@@ -737,4 +743,92 @@ func TestTwoConcurrentPostsOfOneDocumentPostItExactlyOnce(t *testing.T) {
 			t.Errorf("posted as %q, want %s", after.Number, doc.number(time.March, 1))
 		}
 	})
+}
+
+// trailView is a Document Trail as the suite compares it: each stamp as "email at RFC 3339" or ""
+// while the action has not happened, and the entries by what they are.
+type trailView struct {
+	Created, Updated, Submitted, Posted, Voided string
+	VoidDate, VoidReason                        string
+	// Entry is "KIND of id", Reversal "KIND of reversed-id", or "".
+	Entry, Reversal string
+}
+
+func viewOf(trail finance.DocumentTrail) trailView {
+	stamp := func(at time.Time, by core.UserRef) string { return by.Email + " at " + at.UTC().Format(time.RFC3339) }
+	optional := func(at *time.Time, by *core.UserRef) string {
+		if at == nil || by == nil {
+			return ""
+		}
+		return stamp(*at, *by)
+	}
+	v := trailView{
+		Created: stamp(trail.CreatedAt, trail.CreatedBy), Updated: stamp(trail.UpdatedAt, trail.UpdatedBy),
+		Submitted: optional(trail.SubmittedAt, trail.SubmittedBy), Posted: optional(trail.PostedAt, trail.PostedBy),
+		Voided: optional(trail.VoidedAt, trail.VoidedBy), VoidReason: trail.VoidReason,
+	}
+	if trail.VoidDate != nil {
+		v.VoidDate = trail.VoidDate.Format(time.DateOnly)
+	}
+	if e := trail.JournalEntry; e != nil {
+		v.Entry = fmt.Sprintf("%s of %s", e.Kind, e.SourceID)
+	}
+	if r := trail.ReversalEntry; r != nil && r.ReversesJournalEntryID != nil {
+		v.Reversal = fmt.Sprintf("%s of %s", r.Kind, *r.ReversesJournalEntryID)
+	}
+	return v
+}
+
+func TestTheDocumentTrailRecordsWhoTookEachActionWhenAndTheEntriesItPosted(t *testing.T) {
+	for _, doc := range sourceDocuments {
+		t.Run(doc.name, func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			var clock atomic.Int64
+			at := func(hour int) string {
+				clock.Store(time.Date(2026, time.March, 15, hour, 0, 0, 0, time.UTC).UnixNano())
+				return apptest.AdminEmail + " at " + time.Unix(0, clock.Load()).UTC().Format(time.RFC3339)
+			}
+			at(0)
+			in := instance{apptest.New(t, apptest.WithClock(func() time.Time { return time.Unix(0, clock.Load()).UTC() }))}
+			step := func(name string, run func(finance.DocumentRef) error, state documentState, want trailView) documentState {
+				t.Helper()
+				if run != nil {
+					if err := run(ref(doc, state.ID, state.Version)); err != nil {
+						t.Fatalf("%s: %v", name, err)
+					}
+				}
+				trail, err := doc.trail(in, state.ID)
+				if err != nil {
+					t.Fatalf("read trail after %s: %v", name, err)
+				}
+				if got := viewOf(trail); got != want {
+					t.Errorf("trail after %s:\n got %+v\nwant %+v", name, got, want)
+				}
+				return doc.read(t, in, state.ID)
+			}
+
+			created := at(1)
+			state := step("create", nil, doc.newDraft(t, in, date(time.March, 15)), trailView{Created: created, Updated: created})
+			id := state.ID
+			submitted := at(2)
+			state = step("Ajukan", submit(in), state, trailView{Created: created, Updated: submitted, Submitted: submitted})
+			returned := at(3)
+			state = step("Kembalikan ke Draf", func(r finance.DocumentRef) error {
+				return in.Finance.ReturnDocumentToDraft(ctx, in.By(), r)
+			}, state, trailView{Created: created, Updated: returned})
+			resubmitted := at(4)
+			state = step("Ajukan lagi", submit(in), state, trailView{Created: created, Updated: resubmitted, Submitted: resubmitted})
+			posted := at(5)
+			entry := fmt.Sprintf("ORIGINAL of %s", id)
+			state = step("Posting", post(in), state, trailView{Created: created, Updated: posted, Submitted: resubmitted, Posted: posted, Entry: entry})
+			voided := at(6)
+			step("Void", func(r finance.DocumentRef) error {
+				return in.Finance.VoidDocument(ctx, in.By(), r, finance.DocumentVoid{Date: date(time.April, 2), Reason: "  Salah input  "})
+			}, state, trailView{
+				Created: created, Updated: voided, Submitted: resubmitted, Posted: posted, Voided: voided,
+				VoidDate: "2026-04-02", VoidReason: "Salah input", Entry: entry, Reversal: fmt.Sprintf("REVERSAL of %s", state.JournalEntryID),
+			})
+		})
+	}
 }

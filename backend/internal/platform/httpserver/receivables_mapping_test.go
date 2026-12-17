@@ -115,7 +115,7 @@ func TestAManualJournalCannotTouchPiutangUsaha(t *testing.T) {
 	}
 	// Submitted while 1201 was still an ordinary Account.
 	first := collection()
-	early := decodeInto[submittedJournal](t, manualJournals.mustTransition(t, srv.URL, admin, "submit", first.ID, first.Version)).manualJournal
+	early := decodeInto[submittedJournal](t, manualJournals.mustTransition(t, srv.URL, admin, "submit", first.ID, first.Version))
 	if res := mapAccount(t, srv.URL, admin, "AR_TRADE", w.receivables.ID, 0); res.status != http.StatusOK {
 		t.Fatalf("map AR_TRADE: status %d body %s", res.status, res.body)
 	}

@@ -358,34 +358,37 @@ function SalesInvoiceDetail({ invoice, actions }: SalesInvoiceDetailProps) {
           <Descriptions.Item label={text.notesLabel}>{invoice.notes}</Descriptions.Item>
         )}
         <Descriptions.Item label={text.createdLabel}>
-          {text.byAt(formatDateTime(invoice.created_at), invoice.created_by.email)}
+          {text.byAt(formatDateTime(invoice.trail.created_at), invoice.trail.created_by.email)}
         </Descriptions.Item>
         <Descriptions.Item label={text.updatedLabel}>
-          {text.byAt(formatDateTime(invoice.updated_at), invoice.updated_by.email)}
+          {text.byAt(formatDateTime(invoice.trail.updated_at), invoice.trail.updated_by.email)}
         </Descriptions.Item>
-        {invoice.submitted_at !== undefined && invoice.submitted_by !== undefined && (
+        {invoice.trail.submitted_at !== undefined && invoice.trail.submitted_by !== undefined && (
           <Descriptions.Item label={text.submittedLabel}>
-            {text.byAt(formatDateTime(invoice.submitted_at), invoice.submitted_by.email)}
+            {text.byAt(
+              formatDateTime(invoice.trail.submitted_at),
+              invoice.trail.submitted_by.email,
+            )}
           </Descriptions.Item>
         )}
-        {invoice.posted_at !== undefined && invoice.posted_by !== undefined && (
+        {invoice.trail.posted_at !== undefined && invoice.trail.posted_by !== undefined && (
           <Descriptions.Item label={text.postedLabel}>
-            {text.byAt(formatDateTime(invoice.posted_at), invoice.posted_by.email)}
+            {text.byAt(formatDateTime(invoice.trail.posted_at), invoice.trail.posted_by.email)}
           </Descriptions.Item>
         )}
-        {invoice.voided_at !== undefined && invoice.voided_by !== undefined && (
+        {invoice.trail.voided_at !== undefined && invoice.trail.voided_by !== undefined && (
           <Descriptions.Item label={text.voidedLabel}>
-            {text.byAt(formatDateTime(invoice.voided_at), invoice.voided_by.email)}
+            {text.byAt(formatDateTime(invoice.trail.voided_at), invoice.trail.voided_by.email)}
           </Descriptions.Item>
         )}
-        {invoice.void_date !== undefined && (
+        {invoice.trail.void_date !== undefined && (
           <Descriptions.Item label={text.voidDateLabel}>
-            {formatDate(invoice.void_date)}
+            {formatDate(invoice.trail.void_date)}
           </Descriptions.Item>
         )}
-        {invoice.void_reason !== undefined && (
+        {invoice.trail.void_reason !== undefined && (
           <Descriptions.Item label={text.voidReasonShownLabel}>
-            {invoice.void_reason}
+            {invoice.trail.void_reason}
           </Descriptions.Item>
         )}
       </Descriptions>
@@ -405,21 +408,21 @@ function SalesInvoiceDetail({ invoice, actions }: SalesInvoiceDetailProps) {
           </span>
         ))}
       </Flex>
-      {invoice.journal_entry !== undefined && (
+      {invoice.trail.journal_entry !== undefined && (
         <JournalEntrySection
           id="sales-invoice-journal-entry-title"
           title={text.journalEntryTitle}
           help={text.journalEntryHelp}
-          entry={invoice.journal_entry}
+          entry={invoice.trail.journal_entry}
           minorUnit={minorUnit}
         />
       )}
-      {invoice.reversal_journal_entry !== undefined && (
+      {invoice.trail.reversal_journal_entry !== undefined && (
         <JournalEntrySection
           id="sales-invoice-reversal-title"
           title={text.reversalTitle}
-          help={text.reversalHelp(formatDate(invoice.reversal_journal_entry.entry_date))}
-          entry={invoice.reversal_journal_entry}
+          help={text.reversalHelp(formatDate(invoice.trail.reversal_journal_entry.entry_date))}
+          entry={invoice.trail.reversal_journal_entry}
           minorUnit={minorUnit}
         />
       )}

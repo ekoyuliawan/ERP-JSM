@@ -148,48 +148,35 @@ func requestErrors(req postJournalRequest) []core.FieldError {
 }
 
 func (s *service) JournalEntry(ctx context.Context, id uuid.UUID) (JournalEntry, error) {
-	var record journalEntryRecord
-	// One snapshot, so the header and its lines are read together.
+	var entry JournalEntry
+	// One snapshot, so the header, its lines and what they name are read together.
 	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		var err error
-		record, err = readJournalEntry(ctx, s.q.WithTx(tx), id)
+		entry, err = s.journalEntryIn(ctx, tx, id)
 		return err
 	})
 	if err != nil {
 		return JournalEntry{}, fmt.Errorf("read journal entry: %w", err)
 	}
-	return s.toJournalEntry(ctx, record)
+	return entry, nil
 }
 
-// journalEntryRecord is a Journal Entry as stored, before the Users and Cost Centers it
-// names are looked up in core.
-type journalEntryRecord struct {
-	header store.FinJournalEntry
-	lines  []store.ListJournalEntryLinesRow
-}
-
-// readJournalEntry reads a Journal Entry with its lines through q.
-func readJournalEntry(ctx context.Context, q *store.Queries, id uuid.UUID) (journalEntryRecord, error) {
-	header, err := q.GetJournalEntry(ctx, id)
+// journalEntryIn reads a Journal Entry with its lines, and the Users and Cost Centers they name,
+// inside tx.
+func (s *service) journalEntryIn(ctx context.Context, tx pgx.Tx, id uuid.UUID) (JournalEntry, error) {
+	q := s.q.WithTx(tx)
+	row, err := q.GetJournalEntry(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return journalEntryRecord{}, ErrJournalEntryNotFound
+		return JournalEntry{}, ErrJournalEntryNotFound
 	}
 	if err != nil {
-		return journalEntryRecord{}, fmt.Errorf("read journal entry %s: %w", id, err)
+		return JournalEntry{}, fmt.Errorf("read journal entry %s: %w", id, err)
 	}
-	lines, err := q.ListJournalEntryLines(ctx, id)
+	rows, err := q.ListJournalEntryLines(ctx, id)
 	if err != nil {
-		return journalEntryRecord{}, fmt.Errorf("read journal entry lines: %w", err)
+		return JournalEntry{}, fmt.Errorf("read journal entry lines: %w", err)
 	}
-	return journalEntryRecord{header: header, lines: lines}, nil
-}
-
-// toJournalEntry looks up the Users and Cost Centers record names. It takes connections of
-// its own, so it runs after the transaction that read record has ended: holding one
-// connection while waiting for another deadlocks once every connection does the same.
-func (s *service) toJournalEntry(ctx context.Context, record journalEntryRecord) (JournalEntry, error) {
-	row, rows, id := record.header, record.lines, record.header.ID
-	users, err := s.core.UserRefs(ctx, []uuid.UUID{row.CreatedByUserID})
+	users, err := s.core.UserRefsIn(ctx, tx, []uuid.UUID{row.CreatedByUserID})
 	if err != nil {
 		return JournalEntry{}, fmt.Errorf("resolve who posted journal entry %s: %w", id, err)
 	}
@@ -199,7 +186,7 @@ func (s *service) toJournalEntry(ctx context.Context, record journalEntryRecord)
 			costCenterIDs = append(costCenterIDs, *l.CostCenterID)
 		}
 	}
-	costCenters, err := s.core.CostCenterRefs(ctx, costCenterIDs)
+	costCenters, err := s.core.CostCenterRefsIn(ctx, tx, costCenterIDs)
 	if err != nil {
 		return JournalEntry{}, fmt.Errorf("look up cost centers of journal entry %s: %w", id, err)
 	}

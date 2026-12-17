@@ -1,13 +1,6 @@
 import { Tag } from 'antd';
 
-import type { ManualJournalStatus } from '../lib/api/client';
-
-/**
- * The Document Status every transaction document shares. The API spells it out per document
- * (SalesInvoiceStatus is the same enum), so a document whose statuses drift fails to typecheck
- * here.
- */
-type DocumentStatus = ManualJournalStatus;
+import type { DocumentStatus } from '../lib/api/client';
 
 const colors: Record<DocumentStatus, string> = {
   DRAFT: 'default',

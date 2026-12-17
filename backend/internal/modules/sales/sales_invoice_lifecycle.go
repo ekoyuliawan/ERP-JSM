@@ -23,12 +23,6 @@ type BilledCustomer struct {
 	BillingAddress string
 }
 
-// SalesInvoiceVoid is why and on which date a POSTED invoice is voided.
-type SalesInvoiceVoid struct {
-	Date   time.Time
-	Reason string
-}
-
 // JournalSourceSalesInvoice is the kind a Sales Invoice registers with the finance lifecycle, and
 // the source of every Journal Entry it posts.
 const JournalSourceSalesInvoice finance.JournalSourceType = "SALES_INVOICE"
@@ -53,8 +47,8 @@ func (s *service) PostSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UU
 	return s.invoiceAfter(ctx, id, s.finance.PostDocument(ctx, by, invoiceRef(id, version)))
 }
 
-func (s *service) VoidSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void SalesInvoiceVoid) (SalesInvoice, error) {
-	return s.invoiceAfter(ctx, id, s.finance.VoidDocument(ctx, by, invoiceRef(id, version), finance.DocumentVoid(void)))
+func (s *service) VoidSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (SalesInvoice, error) {
+	return s.invoiceAfter(ctx, id, s.finance.VoidDocument(ctx, by, invoiceRef(id, version), void))
 }
 
 func (s *service) ReturnSalesInvoiceToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error) {

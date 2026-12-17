@@ -5,12 +5,7 @@ import (
 	"testing"
 )
 
-type postedInvoice struct {
-	submittedInvoice
-	PostedAt     *string       `json:"posted_at"`
-	PostedBy     *userRef      `json:"posted_by"`
-	JournalEntry *journalEntry `json:"journal_entry"`
-}
+type postedInvoice = submittedInvoice
 
 // submittedInvoiceOf creates a draft of lines dated date and submits it.
 func submittedInvoiceOf(t *testing.T, baseURL string, cookie *http.Cookie, w world, date string, lines ...map[string]any) submittedInvoice {
@@ -30,7 +25,7 @@ func TestAReimbursementBearsNoPPNSoItsJournalHasNoPPNKeluaranLine(t *testing.T) 
 	posted := decodeInto[postedInvoice](t, salesInvoices.mustTransition(t, srv.URL, admin, "post", reimb.ID, reimb.Version))
 
 	want := "1201 DEBIT IDR@1 250000=250000 - -; 4102 CREDIT IDR@1 250000=250000 - Reimbursement Biaya; "
-	if got := entryLineSummary(posted.JournalEntry.Lines); got != want {
+	if got := entryLineSummary(posted.Trail.JournalEntry.Lines); got != want {
 		t.Errorf("reimbursement entry lines = %s\nwant %s", got, want)
 	}
 }
@@ -78,7 +73,7 @@ func TestTheInvoiceHeaderTotalsAreWhatItsPostingJournals(t *testing.T) {
 			posted.Subtotal, posted.TotalDPP, posted.TotalPPN, posted.Total)
 	}
 	var receivable, outputVAT string
-	for _, l := range posted.JournalEntry.Lines {
+	for _, l := range posted.Trail.JournalEntry.Lines {
 		switch l.Account.Code {
 		case "1201":
 			receivable = l.AmountTx

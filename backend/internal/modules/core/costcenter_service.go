@@ -131,11 +131,19 @@ func (s *service) UpdateCostCenter(ctx context.Context, by uuid.UUID, id uuid.UU
 }
 
 func (s *service) CostCenterRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]CostCenterRef, error) {
+	return costCenterRefs(ctx, s.q, ids)
+}
+
+func (s *service) CostCenterRefsIn(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]CostCenterRef, error) {
+	return costCenterRefs(ctx, s.q.WithTx(tx), ids)
+}
+
+func costCenterRefs(ctx context.Context, q *store.Queries, ids []uuid.UUID) (map[uuid.UUID]CostCenterRef, error) {
 	refs := map[uuid.UUID]CostCenterRef{}
 	if len(ids) == 0 {
 		return refs, nil
 	}
-	rows, err := s.q.ListCostCenterRefs(ctx, ids)
+	rows, err := q.ListCostCenterRefs(ctx, ids)
 	if err != nil {
 		return nil, fmt.Errorf("resolve cost centers: %w", err)
 	}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -69,7 +68,7 @@ func (s *service) CreateManualJournal(ctx context.Context, by uuid.UUID, draft M
 			return fmt.Errorf("next draft code: %w", err)
 		}
 		id, err = q.InsertManualJournal(ctx, store.InsertManualJournalParams{
-			DraftCode:         fmt.Sprintf("DRAFT-%04d", n),
+			DraftCode:         DraftCode(n),
 			JournalDate:       draft.JournalDate,
 			Description:       draft.Description,
 			ExternalReference: optionalText(draft.ExternalReference),
@@ -149,8 +148,8 @@ func (s *service) PostManualJournal(ctx context.Context, by uuid.UUID, id uuid.U
 	return s.journalAfter(ctx, id, s.PostDocument(ctx, by, s.journalRef(id, version)))
 }
 
-func (s *service) VoidManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void ManualJournalVoid) (ManualJournal, error) {
-	return s.journalAfter(ctx, id, s.VoidDocument(ctx, by, s.journalRef(id, version), DocumentVoid(void)))
+func (s *service) VoidManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void DocumentVoid) (ManualJournal, error) {
+	return s.journalAfter(ctx, id, s.VoidDocument(ctx, by, s.journalRef(id, version), void))
 }
 
 func (s *service) ReturnManualJournalToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (ManualJournal, error) {
@@ -231,15 +230,6 @@ func journalRequestOf(ctx context.Context, q *store.Queries, id uuid.UUID) (Jour
 		})
 	}
 	return request, header.Description, nil
-}
-
-// userRefOf is the User id names among users, or nil when id is.
-func userRefOf(users map[uuid.UUID]core.UserRef, id *uuid.UUID) *core.UserRef {
-	if id == nil {
-		return nil
-	}
-	ref := users[*id]
-	return &ref
 }
 
 func requireVersion(version int) error {
@@ -384,84 +374,45 @@ func (s *service) missingReferences(ctx context.Context, tx pgx.Tx, lines []Manu
 }
 
 func (s *service) ManualJournal(ctx context.Context, id uuid.UUID) (ManualJournal, error) {
-	var (
-		row             store.FinManualJournal
-		lines           []store.ListManualJournalLinesRow
-		entry, reversal *journalEntryRecord
-	)
-	// One snapshot, so the header and its lines are of the same save.
+	var journal ManualJournal
+	// One snapshot, so the header, its lines and its Document Trail are of the same save.
 	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		var err error
-		row, err = q.GetManualJournal(ctx, id)
+		row, err := q.GetManualJournal(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrManualJournalNotFound
 		}
 		if err != nil {
 			return fmt.Errorf("read manual journal: %w", err)
 		}
-		if lines, err = q.ListManualJournalLines(ctx, id); err != nil {
+		lines, err := q.ListManualJournalLines(ctx, id)
+		if err != nil {
 			return fmt.Errorf("read manual journal lines: %w", err)
 		}
-		if entry, err = readOptionalJournalEntry(ctx, q, row.JournalEntryID); err != nil {
-			return err
-		}
-		reversal, err = readOptionalJournalEntry(ctx, q, row.ReversalJournalEntryID)
+		journal, err = s.toManualJournal(ctx, tx, row, lines)
 		return err
 	})
 	if err != nil {
 		return ManualJournal{}, fmt.Errorf("read manual journal: %w", err)
 	}
-	journal, err := s.toManualJournal(ctx, row, lines)
-	if err != nil {
-		return ManualJournal{}, err
-	}
-	if journal.JournalEntry, err = s.toOptionalJournalEntry(ctx, entry); err != nil {
-		return ManualJournal{}, err
-	}
-	if journal.ReversalEntry, err = s.toOptionalJournalEntry(ctx, reversal); err != nil {
-		return ManualJournal{}, err
-	}
 	return journal, nil
 }
 
-// readOptionalJournalEntry reads the Journal Entry id names, if it names one.
-func readOptionalJournalEntry(ctx context.Context, q *store.Queries, id *uuid.UUID) (*journalEntryRecord, error) {
-	if id == nil {
-		return nil, nil //nolint:nilnil // No entry is not an error: the journal is not that far yet.
-	}
-	record, err := readJournalEntry(ctx, q, *id)
-	if err != nil {
-		return nil, err
-	}
-	return &record, nil
-}
-
-func (s *service) toOptionalJournalEntry(ctx context.Context, record *journalEntryRecord) (*JournalEntry, error) {
-	if record == nil {
-		return nil, nil //nolint:nilnil // No record, no entry.
-	}
-	entry, err := s.toJournalEntry(ctx, *record)
-	if err != nil {
-		return nil, err
-	}
-	return &entry, nil
-}
-
-func (s *service) toManualJournal(ctx context.Context, row store.FinManualJournal, rows []store.ListManualJournalLinesRow) (ManualJournal, error) {
+func (s *service) toManualJournal(ctx context.Context, tx pgx.Tx, row store.FinManualJournal, rows []store.ListManualJournalLinesRow) (ManualJournal, error) {
 	currency, err := CurrencyOf(row.CurrencyCode)
 	if err != nil {
 		return ManualJournal{}, fmt.Errorf("manual journal %s: %w", row.ID, err)
 	}
-	userIDs := []uuid.UUID{row.CreatedByUserID, row.UpdatedByUserID}
-	for _, id := range []*uuid.UUID{row.SubmittedByUserID, row.PostedByUserID, row.VoidedByUserID} {
-		if id != nil {
-			userIDs = append(userIDs, *id)
-		}
-	}
-	users, err := s.core.UserRefs(ctx, userIDs)
+	trail, err := s.DocumentTrail(ctx, tx, DocumentTrailRecord{
+		CreatedAt: row.CreatedAt, CreatedByUserID: row.CreatedByUserID,
+		UpdatedAt: row.UpdatedAt, UpdatedByUserID: row.UpdatedByUserID,
+		SubmittedAt: row.SubmittedAt, SubmittedByUserID: row.SubmittedByUserID,
+		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
+		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
+		ReversalJournalEntryID: row.ReversalJournalEntryID,
+	})
 	if err != nil {
-		return ManualJournal{}, fmt.Errorf("resolve who changed the manual journal: %w", err)
+		return ManualJournal{}, fmt.Errorf("manual journal %s: %w", row.ID, err)
 	}
 	var costCenterIDs []uuid.UUID
 	for _, l := range rows {
@@ -469,7 +420,7 @@ func (s *service) toManualJournal(ctx context.Context, row store.FinManualJourna
 			costCenterIDs = append(costCenterIDs, *l.CostCenterID)
 		}
 	}
-	costCenters, err := s.core.CostCenterRefs(ctx, costCenterIDs)
+	costCenters, err := s.core.CostCenterRefsIn(ctx, tx, costCenterIDs)
 	if err != nil {
 		return ManualJournal{}, fmt.Errorf("look up cost centers of manual journal %s: %w", row.ID, err)
 	}
@@ -480,23 +431,12 @@ func (s *service) toManualJournal(ctx context.Context, row store.FinManualJourna
 		JournalDate:       row.JournalDate,
 		Description:       row.Description,
 		ExternalReference: textOf(row.ExternalReference),
-		Status:            ManualJournalStatus(row.Status),
+		Status:            DocumentStatus(row.Status),
 		Currency:          currency,
 		ExchangeRate:      row.ExchangeRate,
 		Lines:             make([]ManualJournalLine, 0, len(rows)),
 		Version:           row.Version,
-		CreatedAt:         row.CreatedAt,
-		CreatedBy:         users[row.CreatedByUserID],
-		UpdatedAt:         row.UpdatedAt,
-		UpdatedBy:         users[row.UpdatedByUserID],
-		SubmittedAt:       row.SubmittedAt,
-		SubmittedBy:       userRefOf(users, row.SubmittedByUserID),
-		PostedAt:          row.PostedAt,
-		PostedBy:          userRefOf(users, row.PostedByUserID),
-		VoidedAt:          row.VoidedAt,
-		VoidedBy:          userRefOf(users, row.VoidedByUserID),
-		VoidDate:          row.VoidDate,
-		VoidReason:        textOf(row.VoidReason),
+		Trail:             trail,
 	}
 	for _, l := range rows {
 		line := ManualJournalLine{
@@ -520,15 +460,8 @@ func (s *service) toManualJournal(ctx context.Context, row store.FinManualJourna
 }
 
 func (s *service) ManualJournals(ctx context.Context, filter ManualJournalFilter, page core.Page) (ManualJournalPage, error) {
-	var fields []core.FieldError
-	if st := filter.Status; st != nil && !slices.Contains(manualJournalStatuses, *st) {
-		fields = append(fields, core.FieldError{Field: "status", Message: "harus DRAFT, SUBMITTED, POSTED, atau VOIDED"})
-	}
-	if filter.DateFrom != nil && filter.DateTo != nil && filter.DateTo.Before(*filter.DateFrom) {
-		fields = append(fields, core.FieldError{Field: "date_to", Message: "tidak boleh sebelum date_from"})
-	}
-	if len(fields) > 0 {
-		return ManualJournalPage{}, &core.ValidationError{Fields: fields}
+	if err := CheckDocumentFilter(filter.Status, DateRangeFilter{FromField: "date_from", ToField: "date_to", From: filter.DateFrom, To: filter.DateTo}); err != nil {
+		return ManualJournalPage{}, err
 	}
 	var status *string
 	if filter.Status != nil {
@@ -573,10 +506,6 @@ func (s *service) ManualJournals(ctx context.Context, filter ManualJournalFilter
 	return ManualJournalPage{Items: items, Total: total}, nil
 }
 
-var manualJournalStatuses = []ManualJournalStatus{
-	ManualJournalStatusDraft, ManualJournalStatusSubmitted, ManualJournalStatusPosted, ManualJournalStatusVoided,
-}
-
 func toManualJournalSummary(row store.ListManualJournalsRow) (ManualJournalSummary, error) {
 	currency, err := CurrencyOf(row.CurrencyCode)
 	if err != nil {
@@ -589,7 +518,7 @@ func toManualJournalSummary(row store.ListManualJournalsRow) (ManualJournalSumma
 		JournalDate:       row.JournalDate,
 		Description:       row.Description,
 		ExternalReference: textOf(row.ExternalReference),
-		Status:            ManualJournalStatus(row.Status),
+		Status:            DocumentStatus(row.Status),
 		Currency:          currency,
 		TotalDebit:        row.TotalDebit,
 		TotalCredit:       row.TotalCredit,

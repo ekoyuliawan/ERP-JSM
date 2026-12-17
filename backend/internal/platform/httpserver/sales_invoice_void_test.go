@@ -5,14 +5,7 @@ import (
 	"testing"
 )
 
-type voidedInvoice struct {
-	postedInvoice
-	VoidedAt             *string       `json:"voided_at"`
-	VoidedBy             *userRef      `json:"voided_by"`
-	VoidDate             *string       `json:"void_date"`
-	VoidReason           *string       `json:"void_reason"`
-	ReversalJournalEntry *journalEntry `json:"reversal_journal_entry"`
-}
+type voidedInvoice = submittedInvoice
 
 // postedServices posts the worked example as INV/2026/03/0001 on 10 March 2026: 12.000.000 of
 // BPO services with PPN 12% DPP 11/12, for PO-77.

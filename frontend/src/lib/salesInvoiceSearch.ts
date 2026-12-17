@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { SalesInvoiceStatus } from './api/client';
+import type { DocumentStatus } from './api/client';
 import type { operations } from './api/schema';
 
 export const salesInvoiceStatuses = [
@@ -8,7 +8,7 @@ export const salesInvoiceStatuses = [
   'SUBMITTED',
   'POSTED',
   'VOIDED',
-] as const satisfies readonly SalesInvoiceStatus[];
+] as const satisfies readonly DocumentStatus[];
 
 export const salesInvoicePageSize = 50;
 

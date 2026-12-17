@@ -64,12 +64,14 @@ const submittedInvoice: SalesInvoice = {
   total_ppn: '0',
   total: '1000000',
   version: 4,
-  created_at: '2026-03-10T02:00:00Z',
-  created_by: { id: admin.id, email: admin.email },
-  updated_at: '2026-03-10T03:00:00Z',
-  updated_by: { id: admin.id, email: admin.email },
-  submitted_at: '2026-03-11T02:00:00Z',
-  submitted_by: { id: admin.id, email: admin.email },
+  trail: {
+    created_at: '2026-03-10T02:00:00Z',
+    created_by: { id: admin.id, email: admin.email },
+    updated_at: '2026-03-10T03:00:00Z',
+    updated_by: { id: admin.id, email: admin.email },
+    submitted_at: '2026-03-11T02:00:00Z',
+    submitted_by: { id: admin.id, email: admin.email },
+  },
 };
 
 const postedInvoice: SalesInvoice = {
@@ -77,8 +79,11 @@ const postedInvoice: SalesInvoice = {
   number: 'INV/2026/03/0001',
   status: 'POSTED',
   version: 5,
-  posted_at: '2026-03-12T02:00:00Z',
-  posted_by: { id: admin.id, email: admin.email },
+  trail: {
+    ...submittedInvoice.trail,
+    posted_at: '2026-03-12T02:00:00Z',
+    posted_by: { id: admin.id, email: admin.email },
+  },
 };
 
 type User = ReturnType<typeof userEvent.setup>;
@@ -182,20 +187,25 @@ describe('Invalidasi lintas entitas', () => {
         { account: cash, side: 'CREDIT', amount: '1500000' },
       ],
       version: 4,
-      created_at: '2026-12-10T02:00:00Z',
-      created_by: { id: admin.id, email: admin.email },
-      updated_at: '2026-12-10T03:00:00Z',
-      updated_by: { id: admin.id, email: admin.email },
-      submitted_at: '2026-12-11T01:00:00Z',
-      submitted_by: { id: admin.id, email: admin.email },
+      trail: {
+        created_at: '2026-12-10T02:00:00Z',
+        created_by: { id: admin.id, email: admin.email },
+        updated_at: '2026-12-10T03:00:00Z',
+        updated_by: { id: admin.id, email: admin.email },
+        submitted_at: '2026-12-11T01:00:00Z',
+        submitted_by: { id: admin.id, email: admin.email },
+      },
     };
     const posted: ManualJournal = {
       ...submitted,
       status: 'POSTED',
       number: 'JV/2026/12/0001',
       version: 5,
-      posted_at: '2026-12-11T02:00:00Z',
-      posted_by: { id: admin.id, email: admin.email },
+      trail: {
+        ...submitted.trail,
+        posted_at: '2026-12-11T02:00:00Z',
+        posted_by: { id: admin.id, email: admin.email },
+      },
     };
     const empty: GeneralLedger = {
       account: cash,
@@ -276,10 +286,13 @@ describe('Invalidasi lintas entitas', () => {
       ...postedInvoice,
       status: 'VOIDED',
       version: 6,
-      voided_at: '2026-04-02T02:00:00Z',
-      voided_by: { id: voider.id, email: voider.email },
-      void_date: '2026-04-02',
-      void_reason: 'Salah harga',
+      trail: {
+        ...postedInvoice.trail,
+        voided_at: '2026-04-02T02:00:00Z',
+        voided_by: { id: voider.id, email: voider.email },
+        void_date: '2026-04-02',
+        void_reason: 'Salah harga',
+      },
     };
     const zero = {
       opening_debit: '0',

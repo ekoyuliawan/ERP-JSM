@@ -103,38 +103,25 @@ func toSalesInvoice(i sales.SalesInvoice) gen.SalesInvoice {
 		lines = append(lines, line)
 	}
 	return gen.SalesInvoice{
-		Id:                   i.ID,
-		DraftCode:            i.DraftCode,
-		Number:               i.Number,
-		Status:               gen.SalesInvoiceStatus(i.Status),
-		Customer:             gen.CustomerRef{Id: i.Customer.ID, Code: i.Customer.Code, Name: i.Customer.Name},
-		InvoiceDate:          openapi_types.Date{Time: i.InvoiceDate},
-		DueDate:              openapi_types.Date{Time: i.DueDate},
-		CustomerReference:    optionalString(i.CustomerReference),
-		Notes:                optionalString(i.Notes),
-		Currency:             toCurrency(i.Currency),
-		ExchangeRate:         i.ExchangeRate,
-		Lines:                lines,
-		Subtotal:             i.Subtotal,
-		TotalDpp:             i.TotalDPP,
-		TotalPpn:             i.TotalPPN,
-		Total:                i.Total,
-		Version:              int(i.Version),
-		CreatedAt:            i.CreatedAt,
-		CreatedBy:            *toUserRef(i.CreatedBy),
-		UpdatedAt:            i.UpdatedAt,
-		UpdatedBy:            *toUserRef(i.UpdatedBy),
-		SubmittedAt:          i.SubmittedAt,
-		BilledCustomer:       toBilledCustomer(i.BilledCustomer),
-		SubmittedBy:          optionalUserRef(i.SubmittedBy),
-		PostedAt:             i.PostedAt,
-		PostedBy:             optionalUserRef(i.PostedBy),
-		JournalEntry:         optionalJournalEntry(i.JournalEntry),
-		VoidedAt:             i.VoidedAt,
-		VoidedBy:             optionalUserRef(i.VoidedBy),
-		VoidDate:             optionalDate(i.VoidDate),
-		VoidReason:           optionalString(i.VoidReason),
-		ReversalJournalEntry: optionalJournalEntry(i.ReversalJournalEntry),
+		Id:                i.ID,
+		DraftCode:         i.DraftCode,
+		Number:            i.Number,
+		Status:            gen.DocumentStatus(i.Status),
+		Customer:          gen.CustomerRef{Id: i.Customer.ID, Code: i.Customer.Code, Name: i.Customer.Name},
+		InvoiceDate:       openapi_types.Date{Time: i.InvoiceDate},
+		DueDate:           openapi_types.Date{Time: i.DueDate},
+		CustomerReference: optionalString(i.CustomerReference),
+		Notes:             optionalString(i.Notes),
+		Currency:          toCurrency(i.Currency),
+		ExchangeRate:      i.ExchangeRate,
+		Lines:             lines,
+		Subtotal:          i.Subtotal,
+		TotalDpp:          i.TotalDPP,
+		TotalPpn:          i.TotalPPN,
+		Total:             i.Total,
+		Version:           int(i.Version),
+		BilledCustomer:    toBilledCustomer(i.BilledCustomer),
+		Trail:             toDocumentTrail(i.Trail),
 	}
 }
 
@@ -206,14 +193,11 @@ func (s *Server) ListSalesInvoices(ctx context.Context, request gen.ListSalesInv
 	params := request.Params
 	filter := sales.SalesInvoiceFilter{
 		CustomerID:      params.CustomerId,
+		Status:          documentStatusOf(params.Status),
 		InvoiceDateFrom: dateOf(params.InvoiceDateFrom),
 		InvoiceDateTo:   dateOf(params.InvoiceDateTo),
 		DueDateFrom:     dateOf(params.DueDateFrom),
 		DueDateTo:       dateOf(params.DueDateTo),
-	}
-	if params.Status != nil {
-		status := sales.SalesInvoiceStatus(*params.Status)
-		filter.Status = &status
 	}
 	page, err := s.sales.SalesInvoices(ctx, filter, window)
 	if err != nil {
@@ -225,7 +209,7 @@ func (s *Server) ListSalesInvoices(ctx context.Context, request gen.ListSalesInv
 			Id:          i.ID,
 			DraftCode:   i.DraftCode,
 			Number:      i.Number,
-			Status:      gen.SalesInvoiceStatus(i.Status),
+			Status:      gen.DocumentStatus(i.Status),
 			Customer:    gen.CustomerRef{Id: i.Customer.ID, Code: i.Customer.Code, Name: i.Customer.Name},
 			InvoiceDate: openapi_types.Date{Time: i.InvoiceDate},
 			DueDate:     openapi_types.Date{Time: i.DueDate},
@@ -263,48 +247,21 @@ func optionalUserRef(u *core.UserRef) *gen.UserRef {
 }
 
 func (s *Server) SubmitSalesInvoice(ctx context.Context, request gen.SubmitSalesInvoiceRequestObject) (gen.SubmitSalesInvoiceResponseObject, error) {
-	user, err := currentUser(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if request.Body == nil {
-		return nil, errMissingBody
-	}
-	submitted, err := s.sales.SubmitSalesInvoice(ctx, user.ID, request.SalesInvoiceId, request.Body.Version)
-	if err != nil {
-		return nil, err
-	}
-	return gen.SubmitSalesInvoice200JSONResponse(toSalesInvoice(submitted)), nil
+	return transition(ctx, request.SalesInvoiceId, request.Body, s.sales.SubmitSalesInvoice, func(i sales.SalesInvoice) gen.SubmitSalesInvoiceResponseObject {
+		return gen.SubmitSalesInvoice200JSONResponse(toSalesInvoice(i))
+	})
 }
 
 func (s *Server) ReturnSalesInvoiceToDraft(ctx context.Context, request gen.ReturnSalesInvoiceToDraftRequestObject) (gen.ReturnSalesInvoiceToDraftResponseObject, error) {
-	user, err := currentUser(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if request.Body == nil {
-		return nil, errMissingBody
-	}
-	returned, err := s.sales.ReturnSalesInvoiceToDraft(ctx, user.ID, request.SalesInvoiceId, request.Body.Version)
-	if err != nil {
-		return nil, err
-	}
-	return gen.ReturnSalesInvoiceToDraft200JSONResponse(toSalesInvoice(returned)), nil
+	return transition(ctx, request.SalesInvoiceId, request.Body, s.sales.ReturnSalesInvoiceToDraft, func(i sales.SalesInvoice) gen.ReturnSalesInvoiceToDraftResponseObject {
+		return gen.ReturnSalesInvoiceToDraft200JSONResponse(toSalesInvoice(i))
+	})
 }
 
 func (s *Server) PostSalesInvoice(ctx context.Context, request gen.PostSalesInvoiceRequestObject) (gen.PostSalesInvoiceResponseObject, error) {
-	user, err := currentUser(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if request.Body == nil {
-		return nil, errMissingBody
-	}
-	posted, err := s.sales.PostSalesInvoice(ctx, user.ID, request.SalesInvoiceId, request.Body.Version)
-	if err != nil {
-		return nil, err
-	}
-	return gen.PostSalesInvoice200JSONResponse(toSalesInvoice(posted)), nil
+	return transition(ctx, request.SalesInvoiceId, request.Body, s.sales.PostSalesInvoice, func(i sales.SalesInvoice) gen.PostSalesInvoiceResponseObject {
+		return gen.PostSalesInvoice200JSONResponse(toSalesInvoice(i))
+	})
 }
 
 func (s *Server) VoidSalesInvoice(ctx context.Context, request gen.VoidSalesInvoiceRequestObject) (gen.VoidSalesInvoiceResponseObject, error) {
@@ -315,7 +272,7 @@ func (s *Server) VoidSalesInvoice(ctx context.Context, request gen.VoidSalesInvo
 	if request.Body == nil {
 		return nil, errMissingBody
 	}
-	voided, err := s.sales.VoidSalesInvoice(ctx, user.ID, request.SalesInvoiceId, request.Body.Version, sales.SalesInvoiceVoid{
+	voided, err := s.sales.VoidSalesInvoice(ctx, user.ID, request.SalesInvoiceId, request.Body.Version, finance.DocumentVoid{
 		Date: request.Body.VoidDate.Time, Reason: request.Body.Reason,
 	})
 	if err != nil {
