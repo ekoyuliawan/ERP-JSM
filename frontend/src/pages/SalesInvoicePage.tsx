@@ -1,80 +1,83 @@
-import { Link, getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
-import {
-  Alert,
-  Button,
-  Card,
-  Descriptions,
-  Flex,
-  Popconfirm,
-  Spin,
-  Table,
-  theme,
-  type TableColumnsType,
-} from 'antd';
+import { getRouteApi } from '@tanstack/react-router';
+import { Descriptions, Flex, Table, theme, type TableColumnsType } from 'antd';
 
-import { ButtonLink } from '../components/ButtonLink';
 import { PrintLink } from '../components/PrintLink';
-import { Forbidden } from '../components/Forbidden';
-import { RequirePermission } from '../components/RequirePermission';
-import { DocumentStatusTag } from '../components/DocumentStatusTag';
-import { JournalEntrySection } from '../components/JournalEntrySection';
-import { TransitionErrors } from '../components/TransitionErrors';
-import { Unavailable } from '../components/Unavailable';
-import { VoidDialog } from '../components/VoidDialog';
-import { useMe } from '../hooks/useAuth';
-import {
-  useDeleteSalesInvoice,
-  usePostSalesInvoice,
-  useReturnSalesInvoiceToDraft,
-  useSalesInvoice,
-  useSubmitSalesInvoice,
-  useVoidSalesInvoice,
-} from '../hooks/useSalesInvoices';
-import type { Me, SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
-import { NotFoundError, PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
-import { formatDate, formatDateTime } from '../lib/dates';
+import { SourceDocumentPage } from '../components/SourceDocumentPage';
+import type { SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
+import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, formatQuantity } from '../lib/money';
-import { can } from '../lib/permissions';
 import { isPrintable } from '../lib/salesInvoicePrint';
+import { salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.salesInvoices;
 const route = getRouteApi('/shell/sales/invoices/$salesInvoiceId');
 
 export function SalesInvoicePage() {
+  const { salesInvoiceId } = route.useParams();
   return (
-    <RequirePermission permission="sales_invoice.read">
-      <SalesInvoiceContent />
-    </RequirePermission>
+    <SourceDocumentPage
+      document={salesInvoices}
+      id={salesInvoiceId}
+      fields={invoiceFields}
+      body={(invoice) => <InvoiceLines invoice={invoice} />}
+      links={(invoice) =>
+        isPrintable(invoice) && (
+          <PrintLink
+            to="/print/sales/invoices/$salesInvoiceId"
+            params={{ salesInvoiceId: invoice.id }}
+          />
+        )
+      }
+    />
   );
 }
 
-function SalesInvoiceContent() {
-  const { salesInvoiceId } = route.useParams();
-  const query = useSalesInvoice(salesInvoiceId);
-  const me = useMe();
-
-  if (query.error instanceof PermissionDeniedError) {
-    return <Forbidden />;
-  }
-  if (query.isError) {
-    return (
-      <Unavailable
-        message={query.error instanceof NotFoundError ? text.notFound : text.loadFailed}
-        back={{ to: '/sales/invoices' }}
-        backLabel={text.backToList}
-      />
-    );
-  }
-  if (query.data === undefined || me.data === undefined) {
-    return (
-      <Flex justify="center">
-        <Spin />
-      </Flex>
-    );
-  }
-  return <SalesInvoiceDetail invoice={query.data} actions={invoiceActions(query.data, me.data)} />;
+function invoiceFields(invoice: SalesInvoice) {
+  return (
+    <>
+      <Descriptions.Item label={text.customerLabel}>
+        {text.refLabel(invoice.customer.code, invoice.customer.name)}
+      </Descriptions.Item>
+      {invoice.billed_customer !== undefined && (
+        <>
+          <Descriptions.Item label={text.billedCustomerLabel}>
+            {invoice.billed_customer.name}
+          </Descriptions.Item>
+          <Descriptions.Item label={text.billedAddressLabel}>
+            {invoice.billed_customer.billing_address}
+          </Descriptions.Item>
+          {invoice.billed_customer.npwp !== undefined && (
+            <Descriptions.Item label={text.billedNpwpLabel}>
+              {invoice.billed_customer.npwp}
+            </Descriptions.Item>
+          )}
+          {invoice.billed_customer.nitku !== undefined && (
+            <Descriptions.Item label={text.billedNitkuLabel}>
+              {invoice.billed_customer.nitku}
+            </Descriptions.Item>
+          )}
+        </>
+      )}
+      <Descriptions.Item label={text.invoiceDateLabel}>
+        {formatDate(invoice.invoice_date)}
+      </Descriptions.Item>
+      <Descriptions.Item label={text.dueDateLabel}>
+        {formatDate(invoice.due_date)}
+      </Descriptions.Item>
+      {invoice.customer_reference !== undefined && (
+        <Descriptions.Item label={text.customerReferenceLabel}>
+          {invoice.customer_reference}
+        </Descriptions.Item>
+      )}
+      <Descriptions.Item label={text.currencyLabel}>
+        {text.currencyValue(invoice.currency.code, invoice.exchange_rate)}
+      </Descriptions.Item>
+      {invoice.notes !== undefined && (
+        <Descriptions.Item label={text.notesLabel}>{invoice.notes}</Descriptions.Item>
+      )}
+    </>
+  );
 }
 
 function lineColumns(minorUnit: number): TableColumnsType<SalesInvoiceLine> {
@@ -138,260 +141,17 @@ function lineColumns(minorUnit: number): TableColumnsType<SalesInvoiceLine> {
   ];
 }
 
-/** What the User may do with the invoice in its current status. */
-interface InvoiceActions {
-  /** Edit or delete: only a DRAFT, by whoever may create invoices. */
-  editable: boolean;
-  submittable: boolean;
-  /** Sent back by its submitter, or by the reviewer who would otherwise post it. */
-  returnable: boolean;
-  postable: boolean;
-  /** Only a POSTED invoice is voided, and only once. */
-  voidable: boolean;
-  printable: boolean;
-}
-
-function invoiceActions(invoice: SalesInvoice, me: Me): InvoiceActions {
-  const draft = invoice.status === 'DRAFT';
-  return {
-    editable: draft && can(me, 'sales_invoice.create'),
-    submittable: draft && can(me, 'sales_invoice.submit'),
-    returnable:
-      invoice.status === 'SUBMITTED' &&
-      (can(me, 'sales_invoice.submit') || can(me, 'sales_invoice.post')),
-    postable: invoice.status === 'SUBMITTED' && can(me, 'sales_invoice.post'),
-    voidable: invoice.status === 'POSTED' && can(me, 'sales_invoice.void'),
-    printable: isPrintable(invoice),
-  };
-}
-
-interface SalesInvoiceDetailProps {
-  invoice: SalesInvoice;
-  actions: InvoiceActions;
-}
-
-function SalesInvoiceDetail({ invoice, actions }: SalesInvoiceDetailProps) {
+function InvoiceLines({ invoice }: { invoice: SalesInvoice }) {
   const { token } = theme.useToken();
-  const navigate = useNavigate();
-  const remove = useDeleteSalesInvoice();
-  const submit = useSubmitSalesInvoice();
-  const returnToDraft = useReturnSalesInvoiceToDraft();
-  const post = usePostSalesInvoice();
-  const voidInvoice = useVoidSalesInvoice();
-  const [voiding, setVoiding] = useState(false);
-  const current = { id: invoice.id, version: invoice.version };
   const minorUnit = invoice.currency.minor_unit;
-  const title = text.detailTitle(invoice.number ?? invoice.draft_code);
   const totals = [
     { id: 'sales-invoice-subtotal', label: text.subtotalLabel, amount: invoice.subtotal },
     { id: 'sales-invoice-total-dpp', label: text.totalDppLabel, amount: invoice.total_dpp },
     { id: 'sales-invoice-total-ppn', label: text.totalPpnLabel, amount: invoice.total_ppn },
     { id: 'sales-invoice-total', label: text.totalLabel, amount: invoice.total },
   ];
-
-  const onDelete = async () => {
-    try {
-      await remove.mutateAsync({ id: invoice.id, version: invoice.version });
-      await navigate({ to: '/sales/invoices' });
-    } catch {
-      // The alert below says why; the invoice stays on screen.
-    }
-  };
-
   return (
-    <Card
-      title={<h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{title}</h1>}
-      extra={
-        <Flex gap={token.marginSM}>
-          <Link to="/sales/invoices">{text.backToList}</Link>
-          {actions.printable && (
-            <PrintLink
-              to="/print/sales/invoices/$salesInvoiceId"
-              params={{ salesInvoiceId: invoice.id }}
-            />
-          )}
-          {actions.submittable && (
-            <Button
-              type="primary"
-              loading={submit.isPending}
-              onClick={() => {
-                returnToDraft.reset();
-                submit.mutate(current);
-              }}
-            >
-              {text.submit}
-            </Button>
-          )}
-          {actions.postable && (
-            <Button
-              type="primary"
-              loading={post.isPending}
-              onClick={() => {
-                submit.reset();
-                returnToDraft.reset();
-                post.mutate(current);
-              }}
-            >
-              {text.post}
-            </Button>
-          )}
-          {actions.voidable && (
-            <Button
-              danger
-              onClick={() => {
-                setVoiding(true);
-              }}
-            >
-              {text.void}
-            </Button>
-          )}
-          {actions.returnable && (
-            <Button
-              loading={returnToDraft.isPending}
-              onClick={() => {
-                submit.reset();
-                post.reset();
-                returnToDraft.mutate(current);
-              }}
-            >
-              {text.returnToDraft}
-            </Button>
-          )}
-          {actions.editable && (
-            <>
-              <ButtonLink
-                to="/sales/invoices/$salesInvoiceId/edit"
-                params={{ salesInvoiceId: invoice.id }}
-              >
-                {text.edit}
-              </ButtonLink>
-              <Popconfirm
-                title={text.deleteConfirm(invoice.draft_code)}
-                description={text.deleteHelp}
-                okText={text.confirmDelete}
-                cancelText={text.cancel}
-                okButtonProps={{ danger: true, loading: remove.isPending }}
-                onConfirm={() => void onDelete()}
-              >
-                <Button danger>{text.delete}</Button>
-              </Popconfirm>
-            </>
-          )}
-        </Flex>
-      }
-    >
-      {remove.error !== null && (
-        <Alert
-          type={remove.error instanceof VersionConflictError ? 'warning' : 'error'}
-          showIcon
-          style={{ marginBottom: token.marginMD }}
-          title={remove.error instanceof VersionConflictError ? text.conflict : text.deleteFailed}
-        />
-      )}
-      <TransitionErrors
-        error={submit.error}
-        rejectedMessage={text.submitRejected}
-        failedMessage={text.submitFailed}
-        conflictMessage={text.conflict}
-        lineError={text.lineError}
-      />
-      <TransitionErrors
-        error={post.error}
-        rejectedMessage={text.postRejected}
-        failedMessage={text.postFailed}
-        conflictMessage={text.conflict}
-        lineError={text.lineError}
-      />
-      <TransitionErrors
-        error={returnToDraft.error}
-        rejectedMessage={text.returnRejected}
-        failedMessage={text.returnFailed}
-        conflictMessage={text.conflict}
-        lineError={text.lineError}
-      />
-      <Descriptions column={2} style={{ marginBottom: token.marginLG }}>
-        <Descriptions.Item label={text.codeLabel}>{invoice.draft_code}</Descriptions.Item>
-        {invoice.number !== undefined && (
-          <Descriptions.Item label={text.numberLabel}>{invoice.number}</Descriptions.Item>
-        )}
-        <Descriptions.Item label={text.statusLabel}>
-          <DocumentStatusTag status={invoice.status} labels={text.status} />
-        </Descriptions.Item>
-        <Descriptions.Item label={text.customerLabel}>
-          {text.refLabel(invoice.customer.code, invoice.customer.name)}
-        </Descriptions.Item>
-        {invoice.billed_customer !== undefined && (
-          <>
-            <Descriptions.Item label={text.billedCustomerLabel}>
-              {invoice.billed_customer.name}
-            </Descriptions.Item>
-            <Descriptions.Item label={text.billedAddressLabel}>
-              {invoice.billed_customer.billing_address}
-            </Descriptions.Item>
-            {invoice.billed_customer.npwp !== undefined && (
-              <Descriptions.Item label={text.billedNpwpLabel}>
-                {invoice.billed_customer.npwp}
-              </Descriptions.Item>
-            )}
-            {invoice.billed_customer.nitku !== undefined && (
-              <Descriptions.Item label={text.billedNitkuLabel}>
-                {invoice.billed_customer.nitku}
-              </Descriptions.Item>
-            )}
-          </>
-        )}
-        <Descriptions.Item label={text.invoiceDateLabel}>
-          {formatDate(invoice.invoice_date)}
-        </Descriptions.Item>
-        <Descriptions.Item label={text.dueDateLabel}>
-          {formatDate(invoice.due_date)}
-        </Descriptions.Item>
-        {invoice.customer_reference !== undefined && (
-          <Descriptions.Item label={text.customerReferenceLabel}>
-            {invoice.customer_reference}
-          </Descriptions.Item>
-        )}
-        <Descriptions.Item label={text.currencyLabel}>
-          {text.currencyValue(invoice.currency.code, invoice.exchange_rate)}
-        </Descriptions.Item>
-        {invoice.notes !== undefined && (
-          <Descriptions.Item label={text.notesLabel}>{invoice.notes}</Descriptions.Item>
-        )}
-        <Descriptions.Item label={text.createdLabel}>
-          {text.byAt(formatDateTime(invoice.trail.created_at), invoice.trail.created_by.email)}
-        </Descriptions.Item>
-        <Descriptions.Item label={text.updatedLabel}>
-          {text.byAt(formatDateTime(invoice.trail.updated_at), invoice.trail.updated_by.email)}
-        </Descriptions.Item>
-        {invoice.trail.submitted_at !== undefined && invoice.trail.submitted_by !== undefined && (
-          <Descriptions.Item label={text.submittedLabel}>
-            {text.byAt(
-              formatDateTime(invoice.trail.submitted_at),
-              invoice.trail.submitted_by.email,
-            )}
-          </Descriptions.Item>
-        )}
-        {invoice.trail.posted_at !== undefined && invoice.trail.posted_by !== undefined && (
-          <Descriptions.Item label={text.postedLabel}>
-            {text.byAt(formatDateTime(invoice.trail.posted_at), invoice.trail.posted_by.email)}
-          </Descriptions.Item>
-        )}
-        {invoice.trail.voided_at !== undefined && invoice.trail.voided_by !== undefined && (
-          <Descriptions.Item label={text.voidedLabel}>
-            {text.byAt(formatDateTime(invoice.trail.voided_at), invoice.trail.voided_by.email)}
-          </Descriptions.Item>
-        )}
-        {invoice.trail.void_date !== undefined && (
-          <Descriptions.Item label={text.voidDateLabel}>
-            {formatDate(invoice.trail.void_date)}
-          </Descriptions.Item>
-        )}
-        {invoice.trail.void_reason !== undefined && (
-          <Descriptions.Item label={text.voidReasonShownLabel}>
-            {invoice.trail.void_reason}
-          </Descriptions.Item>
-        )}
-      </Descriptions>
+    <>
       <Table<SalesInvoiceLine>
         rowKey="line_no"
         columns={lineColumns(minorUnit)}
@@ -408,40 +168,6 @@ function SalesInvoiceDetail({ invoice, actions }: SalesInvoiceDetailProps) {
           </span>
         ))}
       </Flex>
-      {invoice.trail.journal_entry !== undefined && (
-        <JournalEntrySection
-          id="sales-invoice-journal-entry-title"
-          title={text.journalEntryTitle}
-          help={text.journalEntryHelp}
-          entry={invoice.trail.journal_entry}
-          minorUnit={minorUnit}
-        />
-      )}
-      {invoice.trail.reversal_journal_entry !== undefined && (
-        <JournalEntrySection
-          id="sales-invoice-reversal-title"
-          title={text.reversalTitle}
-          help={text.reversalHelp(formatDate(invoice.trail.reversal_journal_entry.entry_date))}
-          entry={invoice.trail.reversal_journal_entry}
-          minorUnit={minorUnit}
-        />
-      )}
-      {voiding && (
-        <VoidDialog
-          title={text.voidTitle(invoice.number ?? invoice.draft_code)}
-          help={text.voidHelp}
-          confirmLabel={text.confirmVoid}
-          conflictMessage={text.conflict}
-          failedMessage={text.voidFailed}
-          onVoid={(values) => voidInvoice.mutateAsync({ ...current, ...values })}
-          pending={voidInvoice.isPending}
-          error={voidInvoice.error}
-          onClose={() => {
-            voidInvoice.reset();
-            setVoiding(false);
-          }}
-        />
-      )}
-    </Card>
+    </>
   );
 }

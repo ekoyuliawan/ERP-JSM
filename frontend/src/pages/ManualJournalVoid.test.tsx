@@ -10,8 +10,10 @@ import { manualJournal } from '../test/documents';
 import { cash, salaries } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { cycleText, manualJournals } from '../lib/sourceDocuments';
 
 const text = messages.manualJournals;
+const cycle = cycleText(manualJournals);
 const journalId = manualJournal.draft().id;
 /** Lines without a Cost Center or memo, so a reversal row shows only its Account and side. */
 const plain: Partial<ManualJournal> = {
@@ -38,9 +40,9 @@ function settledButton(name: string): Promise<HTMLElement> {
 }
 
 async function openVoid(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
-  await screen.findByText(text.status.POSTED, statusTag);
-  await user.click(screen.getByRole('button', { name: text.void }));
-  return screen.findByRole('dialog', { name: text.voidTitle('JV/2026/12/0001') });
+  await screen.findByText(messages.documentStatus.POSTED, statusTag);
+  await user.click(screen.getByRole('button', { name: cycle.void }));
+  return screen.findByRole('dialog', { name: cycle.voidTitle('JV/2026/12/0001') });
 }
 
 describe('Void Jurnal Umum', () => {
@@ -68,15 +70,15 @@ describe('Void Jurnal Umum', () => {
     await user.clear(date);
     await user.type(date, '2026-12-15');
     await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah Akun');
-    await user.click(within(dialog).getByRole('button', { name: text.confirmVoid }));
+    await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
 
-    expect(await screen.findByText(text.status.VOIDED, statusTag)).toBeInTheDocument();
+    expect(await screen.findByText(messages.documentStatus.VOIDED, statusTag)).toBeInTheDocument();
     expect(voids).toEqual([{ version: 5, void_date: '2026-12-15', reason: 'Salah Akun' }]);
     expect(
       screen.getByText('Salah Akun', { selector: '.ant-descriptions-item-content' }),
     ).toBeInTheDocument();
     expect(screen.getByText('15 Des 2026')).toBeInTheDocument();
-    const reversal = screen.getByRole('region', { name: text.reversalTitle });
+    const reversal = screen.getByRole('region', { name: cycle.reversalTitle });
     const salaryRow = within(reversal).getByText(text.refLabel('6101', 'Beban Gaji')).closest('tr');
     if (salaryRow === null) {
       throw new Error('no reversal line for 6101');
@@ -87,8 +89,8 @@ describe('Void Jurnal Umum', () => {
         .getAllByRole('cell')
         .map((cell) => cell.textContent),
     ).toEqual(['1', '6101 — Beban Gaji', '', '', '', '1.500.000,50']);
-    expect(screen.getByRole('region', { name: text.journalEntryTitle })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: text.void })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: cycle.journalEntryTitle })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: cycle.void })).not.toBeInTheDocument();
   });
 
   it('meminta alasan sebelum mengirim', async () => {
@@ -106,7 +108,7 @@ describe('Void Jurnal Umum', () => {
 
     const dialog = await openVoid(user);
     await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), '   ');
-    await user.click(within(dialog).getByRole('button', { name: text.confirmVoid }));
+    await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
 
     expect(await within(dialog).findByText(messages.voidForm.reasonRequired)).toBeInTheDocument();
     expect(voids).toHaveLength(0);
@@ -137,7 +139,7 @@ describe('Void Jurnal Umum', () => {
 
     const dialog = await openVoid(user);
     await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah Akun');
-    await user.click(within(dialog).getByRole('button', { name: text.confirmVoid }));
+    await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
 
     await waitFor(() => {
       expect(
@@ -146,7 +148,7 @@ describe('Void Jurnal Umum', () => {
         'tanggal 2026-12-15 tidak berada di Periode Fiskal yang terbuka',
       );
     });
-    expect(screen.getByText(text.status.POSTED, statusTag)).toBeInTheDocument();
+    expect(screen.getByText(messages.documentStatus.POSTED, statusTag)).toBeInTheDocument();
   });
 
   it('melaporkan konflik bila Jurnal Umum sudah berubah sebelum di-void', async () => {
@@ -167,10 +169,10 @@ describe('Void Jurnal Umum', () => {
 
     const dialog = await openVoid(user);
     await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah Akun');
-    await user.click(within(dialog).getByRole('button', { name: text.confirmVoid }));
+    await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
 
-    expect(await within(dialog).findByText(text.conflict)).toBeInTheDocument();
-    expect(await settledButton(text.confirmVoid)).toBeInTheDocument();
+    expect(await within(dialog).findByText(cycle.conflict)).toBeInTheDocument();
+    expect(await settledButton(cycle.confirmVoid)).toBeInTheDocument();
   });
 
   it('menampilkan penolakan server yang bukan konflik versi sebagai penolakan beserta alasannya', async () => {
@@ -192,11 +194,11 @@ describe('Void Jurnal Umum', () => {
 
     const dialog = await openVoid(user);
     await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah Akun');
-    await user.click(within(dialog).getByRole('button', { name: text.confirmVoid }));
+    await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
 
     expect(await within(dialog).findByText(messages.rejected)).toBeInTheDocument();
     expect(within(dialog).getByText('entri jurnal ini sudah dibalik')).toBeInTheDocument();
-    expect(within(dialog).queryByText(text.conflict)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(cycle.conflict)).not.toBeInTheDocument();
   });
 
   it('menampilkan 409 berkode yang belum dikenal frontend sebagai penolakan, bukan konflik versi', async () => {
@@ -223,23 +225,23 @@ describe('Void Jurnal Umum', () => {
 
     const dialog = await openVoid(user);
     await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah Akun');
-    await user.click(within(dialog).getByRole('button', { name: text.confirmVoid }));
+    await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
 
     expect(await within(dialog).findByText(messages.rejected)).toBeInTheDocument();
     expect(within(dialog).getByText('alokasi melebihi sisa tagihan')).toBeInTheDocument();
-    expect(within(dialog).queryByText(text.conflict)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(cycle.conflict)).not.toBeInTheDocument();
   });
 
   it('hanya menawarkan Void kepada pemegang manual_journal.void untuk Jurnal Umum yang diposting', async () => {
     server.use(signedInAs(manualJournalReviewer), serveJournal(posted()));
     const { unmount } = renderApp(`/finance/manual-journals/${journalId}`);
-    await screen.findByText(text.status.POSTED, statusTag);
-    expect(screen.queryByRole('button', { name: text.void })).not.toBeInTheDocument();
+    await screen.findByText(messages.documentStatus.POSTED, statusTag);
+    expect(screen.queryByRole('button', { name: cycle.void })).not.toBeInTheDocument();
     unmount();
 
     server.use(signedInAs(admin), serveJournal(voided()));
     renderApp(`/finance/manual-journals/${journalId}`);
-    await screen.findByText(text.status.VOIDED, statusTag);
-    expect(screen.queryByRole('button', { name: text.void })).not.toBeInTheDocument();
+    await screen.findByText(messages.documentStatus.VOIDED, statusTag);
+    expect(screen.queryByRole('button', { name: cycle.void })).not.toBeInTheDocument();
   });
 });

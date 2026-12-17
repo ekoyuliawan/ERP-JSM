@@ -14,8 +14,10 @@ import { salesInvoice } from '../test/documents';
 import { bpo, budi, idr, jasa, ppn12, reimb, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { cycleText, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.salesInvoices;
+const cycle = cycleText(salesInvoices);
 
 const formOptions: SalesInvoiceFormOptions = {
   currency: idr,
@@ -140,7 +142,7 @@ describe('Form Faktur Penjualan', () => {
 
     await user.click(screen.getByRole('button', { name: text.save }));
 
-    await screen.findByRole('heading', { name: text.detailTitle('DRAFT-0001') });
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
     expect(bodies).toEqual([
       {
         customer_id: sinar.id,
@@ -259,7 +261,7 @@ describe('Form Faktur Penjualan', () => {
     expect(total(text.totalLabel)).toBe('26.640.000,00');
     await user.click(screen.getByRole('button', { name: text.save }));
 
-    await screen.findByRole('heading', { name: text.detailTitle('DRAFT-0001') });
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
     expect(updates).toEqual([
       {
         id: invoiceId,
@@ -294,7 +296,7 @@ describe('Form Faktur Penjualan', () => {
     server.use(signedInAs(admin), serveOptions, serveInvoice(salesInvoice.submitted()));
     renderApp(`/sales/invoices/${invoiceId}/edit`);
 
-    expect(await screen.findByRole('link', { name: text.backToList })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: cycle.backToList })).toHaveAttribute(
       'href',
       '/sales/invoices',
     );

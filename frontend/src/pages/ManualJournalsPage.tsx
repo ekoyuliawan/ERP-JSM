@@ -30,8 +30,10 @@ import {
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { can } from '../lib/permissions';
+import { cycleText, manualJournals } from '../lib/sourceDocuments';
 
 const text = messages.manualJournals;
+const cycle = cycleText(manualJournals);
 const route = getRouteApi('/shell/finance/manual-journals');
 
 export function ManualJournalsPage() {
@@ -44,12 +46,15 @@ export function ManualJournalsPage() {
 
 const statusOptions: { value: ManualJournalSearch['status']; label: string }[] = [
   { value: 'all', label: text.allStatuses },
-  ...manualJournalStatuses.map((status) => ({ value: status, label: text.status[status] })),
+  ...manualJournalStatuses.map((status) => ({
+    value: status,
+    label: messages.documentStatus[status],
+  })),
 ];
 
 const columns: TableColumnsType<ManualJournalSummary> = [
   {
-    title: text.codeLabel,
+    title: cycle.codeLabel,
     key: 'code',
     render: (_, journal) => (
       <Link to="/finance/manual-journals/$manualJournalId" params={{ manualJournalId: journal.id }}>
@@ -64,9 +69,9 @@ const columns: TableColumnsType<ManualJournalSummary> = [
   },
   { title: text.descriptionLabel, dataIndex: 'description', key: 'description' },
   {
-    title: text.statusLabel,
+    title: cycle.statusLabel,
     key: 'status',
-    render: (_, journal) => <DocumentStatusTag status={journal.status} labels={text.status} />,
+    render: (_, journal) => <DocumentStatusTag status={journal.status} />,
   },
   {
     title: text.totalDebitLabel,
@@ -120,10 +125,10 @@ function ManualJournalsContent() {
       }
     >
       <Form layout="inline" style={{ marginBottom: token.marginMD }}>
-        <Form.Item label={text.statusLabel} htmlFor="manual-journal-status-filter">
+        <Form.Item label={cycle.statusLabel} htmlFor="manual-journal-status-filter">
           <Select
             id="manual-journal-status-filter"
-            aria-label={text.statusLabel}
+            aria-label={cycle.statusLabel}
             style={{ minWidth: 160 }}
             value={search.status}
             options={statusOptions}
@@ -168,7 +173,7 @@ function ManualJournalsContent() {
           type="error"
           showIcon
           style={{ marginBottom: token.marginMD }}
-          title={text.loadFailed}
+          title={cycle.loadFailed}
         />
       )}
       <Table<ManualJournalSummary>

@@ -23,6 +23,7 @@ import type { Balance, GeneralLedger, GeneralLedgerLine } from '../lib/api/clien
 import { PermissionDeniedError } from '../lib/api/errors';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
+import { sourceDocumentOf } from '../lib/sourceDocuments';
 import { formatAmount } from '../lib/money';
 import {
   type GeneralLedgerSearch,
@@ -63,19 +64,10 @@ function lineColumns(minorUnit: number): TableColumnsType<NumberedLine> {
     {
       title: text.sourceNumberLabel,
       key: 'source',
-      // A Jurnal Pembalik carries the number of the journal it reverses, and links to it.
+      // A Jurnal Pembalik carries the number of the document it reverses, and links to it.
       render: (_, line) => (
         <Flex gap="small" align="center" wrap>
-          {line.source_type === 'MANUAL_JOURNAL' ? (
-            <Link
-              to="/finance/manual-journals/$manualJournalId"
-              params={{ manualJournalId: line.source_id }}
-            >
-              {line.source_number}
-            </Link>
-          ) : (
-            line.source_number
-          )}
+          <SourceLink line={line} />
           {line.entry_kind === 'REVERSAL' && <Tag color="warning">{text.reversal}</Tag>}
         </Flex>
       ),
@@ -296,5 +288,15 @@ function LedgerTable({ ledger, loading, page, onPage }: LedgerTableProps) {
         }}
       />
     </>
+  );
+}
+
+/** The source document's number, linking to it when it is a Source Document with a page. */
+function SourceLink({ line }: { line: GeneralLedgerLine }) {
+  const source = sourceDocumentOf(line.source_type);
+  return source === undefined ? (
+    line.source_number
+  ) : (
+    <Link {...source.routes.detail(line.source_id)}>{line.source_number}</Link>
   );
 }

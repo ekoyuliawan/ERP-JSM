@@ -201,6 +201,40 @@ describe('Buku Besar', () => {
     expect(screen.getAllByText(text.reversal)).toHaveLength(1);
   });
 
+  it('menautkan baris Faktur Penjualan ke fakturnya dan membiarkan Jurnal Penutup tanpa tautan', async () => {
+    const invoiceId = '0190f1d2-0000-7000-8000-00000000f001';
+    const [february] = cashLedger.items;
+    if (february === undefined) {
+      throw new Error('cash ledger fixture changed');
+    }
+    const invoiceLine = {
+      ...february,
+      source_type: 'SALES_INVOICE',
+      source_id: invoiceId,
+      source_number: 'INV/2026/02/0001',
+      description: 'Faktur Penjualan INV/2026/02/0001 - PT Sinar Jaya',
+    };
+    const closingLine = {
+      ...february,
+      source_type: 'CLOSING_ENTRY',
+      source_id: '0190f1d2-0000-7000-8000-00000000c001',
+      source_number: 'CE/2026/0001',
+      description: 'Jurnal Penutup TF 2026',
+    };
+    const ledger = serveLedger({ ...cashLedger, items: [invoiceLine, closingLine], total: 2 });
+    server.use(signedInAs(reportReader), serveOptions, ledger.handler);
+    renderApp(
+      `/finance/general-ledger?account_id=${cash.id}&date_from=2026-02-01&date_to=2026-03-31`,
+    );
+
+    expect(await screen.findByRole('link', { name: 'INV/2026/02/0001' })).toHaveAttribute(
+      'href',
+      `/sales/invoices/${invoiceId}`,
+    );
+    expect(screen.getByText('CE/2026/0001')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'CE/2026/0001' })).not.toBeInTheDocument();
+  });
+
   it('menyaring per Pusat Biaya dan mengisi rentang bulan ini bila tanggal kosong', async () => {
     const ledger = serveLedger({ ...cashLedger, cost_center: bpo });
     server.use(signedInAs(admin), serveOptions, ledger.handler);

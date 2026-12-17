@@ -50,6 +50,7 @@ import {
 } from '../lib/fiscalPeriods';
 import { fiscalYearPageSize } from '../lib/fiscalYearSearch';
 import { messages } from '../lib/messages';
+import { cycleText, sourceDocuments } from '../lib/sourceDocuments';
 import { can } from '../lib/permissions';
 import { placeServerErrors } from '../lib/serverErrors';
 
@@ -235,7 +236,7 @@ function TransitionFailure({
 /** Counts the documents holding a close back, e.g. "2 Jurnal Umum dan 1 Faktur Penjualan". */
 function pendingSummary(documents: PendingDocument[]): string {
   const counts = documents.map(
-    ({ document_type, count }) => `${String(count)} ${text.pendingDocumentTypes[document_type]}`,
+    ({ document_type, count }) => `${String(count)} ${sourceDocuments[document_type].label}`,
   );
   const last = counts.pop();
   return counts.length === 0 ? (last ?? '') : `${counts.join(', ')} dan ${last ?? ''}`;
@@ -250,44 +251,20 @@ function PendingDocumentLinks({
   documents: PendingDocument[];
 }) {
   const { token } = theme.useToken();
-  const pending = new Set(documents.map(({ document_type }) => document_type));
   return (
     <Flex gap={token.marginMD}>
-      {pending.has('MANUAL_JOURNAL') && <PendingJournalsLink period={period} />}
-      {pending.has('SALES_INVOICE') && <PendingInvoicesLink period={period} />}
+      {documents.map(({ document_type }) => {
+        const document = sourceDocuments[document_type];
+        return (
+          <Link
+            key={document_type}
+            {...document.routes.submittedBetween(period.start_date, period.end_date)}
+          >
+            {cycleText(document).pendingLink}
+          </Link>
+        );
+      })}
     </Flex>
-  );
-}
-
-function PendingInvoicesLink({ period }: { period: FiscalPeriod }) {
-  return (
-    <Link
-      to="/sales/invoices"
-      search={{
-        page: 1,
-        status: 'SUBMITTED',
-        invoice_date_from: period.start_date,
-        invoice_date_to: period.end_date,
-      }}
-    >
-      {text.pendingInvoicesLink}
-    </Link>
-  );
-}
-
-function PendingJournalsLink({ period }: { period: FiscalPeriod }) {
-  return (
-    <Link
-      to="/finance/manual-journals"
-      search={{
-        page: 1,
-        status: 'SUBMITTED',
-        date_from: period.start_date,
-        date_to: period.end_date,
-      }}
-    >
-      {text.pendingJournalsLink}
-    </Link>
   );
 }
 

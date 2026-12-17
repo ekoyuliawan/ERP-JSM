@@ -8,8 +8,10 @@ import { admin, salesInvoiceReader, signedInAs, warehouseStaff } from '../test/a
 import { budi, idr, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { cycleText, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.salesInvoices;
+const cycle = cycleText(salesInvoices);
 
 function summary(
   fields: Partial<SalesInvoiceSummary> & Pick<SalesInvoiceSummary, 'id' | 'draft_code'>,
@@ -91,7 +93,7 @@ describe('Daftar Faktur Penjualan', () => {
     expect(draft.getByText('SINAR — PT Sinar Jaya')).toBeInTheDocument();
     expect(draft.getByText('10 Mar 2026')).toBeInTheDocument();
     expect(draft.getByText('9 Apr 2026')).toBeInTheDocument();
-    expect(draft.getByText(text.status.DRAFT)).toBeInTheDocument();
+    expect(draft.getByText(messages.documentStatus.DRAFT)).toBeInTheDocument();
     expect(draft.getByText('13.320.000,00')).toBeInTheDocument();
     expect(within(row('DRAFT-0001')).getByText('100.000,50')).toBeInTheDocument();
     expect(screen.getByText(text.total(2))).toBeInTheDocument();
@@ -111,7 +113,7 @@ describe('Daftar Faktur Penjualan', () => {
   it('hanya menampilkan tombol buat kepada pemegang sales_invoice.create', async () => {
     await openListAs(salesInvoiceReader);
 
-    expect(within(row('DRAFT-0002')).getByText(text.status.DRAFT)).toBeInTheDocument();
+    expect(within(row('DRAFT-0002')).getByText(messages.documentStatus.DRAFT)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: text.create })).not.toBeInTheDocument();
   });
 
@@ -126,8 +128,8 @@ describe('Daftar Faktur Penjualan', () => {
     // A different filter has different pages, so it starts from the first.
     await user.click(screen.getByRole('combobox', { name: text.customerLabel }));
     await user.click(await screen.findByTitle('SINAR — PT Sinar Jaya'));
-    await user.click(screen.getByRole('combobox', { name: text.statusLabel }));
-    await user.click(await screen.findByTitle(text.status.DRAFT));
+    await user.click(screen.getByRole('combobox', { name: cycle.statusLabel }));
+    await user.click(await screen.findByTitle(messages.documentStatus.DRAFT));
     await user.type(screen.getByLabelText(text.invoiceDateFromLabel), '2026-03-01');
     await user.type(screen.getByLabelText(text.invoiceDateToLabel), '2026-03-31');
     await user.type(screen.getByLabelText(text.dueDateFromLabel), '2026-04-01');

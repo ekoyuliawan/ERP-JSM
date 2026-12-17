@@ -102,6 +102,7 @@ async function postJournal(
   credit: JournalLine,
 ) {
   const text = messages.manualJournals;
+  const textCycle = messages.sourceDocument('Jurnal Umum');
   await page.getByRole('link', { name: messages.nav.manualJournals }).click();
   await page.getByRole('link', { name: text.create }).click();
   await page.getByLabel(text.dateLabel, { exact: true }).fill(today);
@@ -113,10 +114,12 @@ async function postJournal(
       .fill(line.amount);
   }
   await page.getByRole('button', { name: text.saveAndSubmit }).click();
-  await expect(page.locator('.ant-tag', { hasText: text.status.SUBMITTED })).toBeVisible();
-  await page.getByRole('button', { name: text.post }).click();
-  await expect(page.locator('.ant-tag', { hasText: text.status.POSTED })).toBeVisible();
-  await expect(page.getByRole('heading', { name: text.journalEntryTitle })).toBeVisible();
+  await expect(
+    page.locator('.ant-tag', { hasText: messages.documentStatus.SUBMITTED }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: textCycle.post }).click();
+  await expect(page.locator('.ant-tag', { hasText: messages.documentStatus.POSTED })).toBeVisible();
+  await expect(page.getByRole('heading', { name: textCycle.journalEntryTitle })).toBeVisible();
 }
 
 function rowOf(page: Page, label: string) {
@@ -360,6 +363,7 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   page,
 }) => {
   const invoices = messages.salesInvoices;
+  const invoicesCycle = messages.sourceDocument('Faktur Penjualan');
   const reports = messages.reports;
   await login(page);
 
@@ -459,13 +463,15 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
     .fill('12000000');
   await expect(page.getByLabel(invoices.totalLabel, { exact: true })).toHaveText('13.320.000,00');
   await page.getByRole('button', { name: invoices.save }).click();
-  await page.getByRole('button', { name: invoices.submit }).click();
-  await expect(page.locator('.ant-tag', { hasText: invoices.status.SUBMITTED })).toBeVisible();
-  await page.getByRole('button', { name: invoices.post }).click();
-  await expect(page.locator('.ant-tag', { hasText: invoices.status.POSTED })).toBeVisible();
+  await page.getByRole('button', { name: invoicesCycle.submit }).click();
+  await expect(
+    page.locator('.ant-tag', { hasText: messages.documentStatus.SUBMITTED }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: invoicesCycle.post }).click();
+  await expect(page.locator('.ant-tag', { hasText: messages.documentStatus.POSTED })).toBeVisible();
   const invoiceNumber = `INV/${String(nextYear)}/01/0001`;
   await expect(
-    page.getByRole('heading', { name: invoices.detailTitle(invoiceNumber) }),
+    page.getByRole('heading', { name: invoicesCycle.detailTitle(invoiceNumber) }),
   ).toBeVisible();
 
   // Each Account of the Entri Jurnal opens its own Buku Besar on the invoice date, where the
@@ -475,7 +481,7 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   for (const account of posted) {
     const ref = invoices.refLabel(account.code, account.name);
     await page
-      .getByRole('region', { name: invoices.journalEntryTitle })
+      .getByRole('region', { name: invoicesCycle.journalEntryTitle })
       .getByRole('link', { name: ref })
       .click();
     await expect(
@@ -502,15 +508,15 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   ).toBeVisible();
 
   await page.goto(invoiceUrl);
-  await page.getByRole('button', { name: invoices.void }).click();
-  const voidDialog = page.getByRole('dialog', { name: invoices.voidTitle(invoiceNumber) });
+  await page.getByRole('button', { name: invoicesCycle.void }).click();
+  const voidDialog = page.getByRole('dialog', { name: invoicesCycle.voidTitle(invoiceNumber) });
   await voidDialog.getByLabel(messages.voidForm.dateLabel, { exact: true }).fill(invoiceDate);
   await voidDialog
     .getByLabel(messages.voidForm.reasonLabel, { exact: true })
     .fill('Smoke: salah harga');
-  await voidDialog.getByRole('button', { name: invoices.confirmVoid }).click();
-  await expect(page.locator('.ant-tag', { hasText: invoices.status.VOIDED })).toBeVisible();
-  await expect(page.getByRole('region', { name: invoices.reversalTitle })).toBeVisible();
+  await voidDialog.getByRole('button', { name: invoicesCycle.confirmVoid }).click();
+  await expect(page.locator('.ant-tag', { hasText: messages.documentStatus.VOIDED })).toBeVisible();
+  await expect(page.getByRole('region', { name: invoicesCycle.reversalTitle })).toBeVisible();
 
   // The invoice and its reversal cancel out: each Account moves both ways and closes at nil.
   await page.goto(`/finance/trial-balance?date_from=${january.from}&date_to=${january.to}`);

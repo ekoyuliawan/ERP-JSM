@@ -153,9 +153,9 @@ describe('Invalidasi lintas entitas', () => {
     });
 
     await router.navigate({ href: `/finance/manual-journals/${journalId}` });
-    const journalText = messages.manualJournals;
-    await user.click(await screen.findByRole('button', { name: journalText.post }));
-    await screen.findByRole('heading', { name: journalText.detailTitle('JV/2026/12/0001') });
+    const journalTextCycle = messages.sourceDocument('Jurnal Umum');
+    await user.click(await screen.findByRole('button', { name: journalTextCycle.post }));
+    await screen.findByRole('heading', { name: journalTextCycle.detailTitle('JV/2026/12/0001') });
 
     await router.navigate({ href: ledgerPath });
     expect(await screen.findByRole('link', { name: 'JV/2026/12/0001' })).toBeInTheDocument();
@@ -212,17 +212,17 @@ describe('Invalidasi lintas entitas', () => {
     });
 
     await router.navigate({ href: `/sales/invoices/${invoiceId}` });
-    const invoiceText = messages.salesInvoices;
-    await user.click(await screen.findByRole('button', { name: invoiceText.void }));
+    const invoiceTextCycle = messages.sourceDocument('Faktur Penjualan');
+    await user.click(await screen.findByRole('button', { name: invoiceTextCycle.void }));
     const dialog = await screen.findByRole('dialog', {
-      name: invoiceText.voidTitle('INV/2026/03/0001'),
+      name: invoiceTextCycle.voidTitle('INV/2026/03/0001'),
     });
     const date = within(dialog).getByLabelText(messages.voidForm.dateLabel);
     await user.clear(date);
     await user.type(date, '2026-04-02');
     await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah harga');
-    await user.click(within(dialog).getByRole('button', { name: invoiceText.confirmVoid }));
-    await screen.findByText(invoiceText.status.VOIDED, { selector: '.ant-tag' });
+    await user.click(within(dialog).getByRole('button', { name: invoiceTextCycle.confirmVoid }));
+    await screen.findByText(messages.documentStatus.VOIDED, { selector: '.ant-tag' });
 
     await router.navigate({ href: trialBalancePath });
     await waitFor(() => {
@@ -267,9 +267,9 @@ describe('Invalidasi lintas entitas', () => {
     expect(within(form()).getByRole('combobox')).toBeInTheDocument();
 
     await router.navigate({ href: `/sales/invoices/${invoiceId}` });
-    const invoiceText = messages.salesInvoices;
-    await user.click(await screen.findByRole('button', { name: invoiceText.post }));
-    await screen.findByRole('heading', { name: invoiceText.detailTitle('INV/2026/03/0001') });
+    const invoiceTextCycle = messages.sourceDocument('Faktur Penjualan');
+    await user.click(await screen.findByRole('button', { name: invoiceTextCycle.post }));
+    await screen.findByRole('heading', { name: invoiceTextCycle.detailTitle('INV/2026/03/0001') });
 
     await router.navigate({ to: '/finance/account-mappings' });
     await screen.findByRole('heading', { name: mappingText.title });

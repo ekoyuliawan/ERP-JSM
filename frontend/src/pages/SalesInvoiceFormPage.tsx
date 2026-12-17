@@ -35,8 +35,10 @@ import {
   salesInvoiceValues,
 } from '../lib/salesInvoiceForm';
 import { placeServerErrors } from '../lib/serverErrors';
+import { cycleText, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.salesInvoices;
+const cycle = cycleText(salesInvoices);
 const editRoute = getRouteApi('/shell/sales/invoices/$salesInvoiceId/edit');
 
 export function NewSalesInvoicePage() {
@@ -57,7 +59,7 @@ function NewSalesInvoiceContent() {
       <Unavailable
         message={text.optionsFailed}
         back={{ to: '/sales/invoices' }}
-        backLabel={text.backToList}
+        backLabel={cycle.backToList}
       />
     );
   }
@@ -89,9 +91,9 @@ function EditSalesInvoiceContent() {
   if (invoice.isError) {
     return (
       <Unavailable
-        message={invoice.error instanceof NotFoundError ? text.notFound : text.loadFailed}
+        message={invoice.error instanceof NotFoundError ? cycle.notFound : cycle.loadFailed}
         back={{ to: '/sales/invoices' }}
-        backLabel={text.backToList}
+        backLabel={cycle.backToList}
       />
     );
   }
@@ -100,7 +102,7 @@ function EditSalesInvoiceContent() {
       <Unavailable
         message={text.optionsFailed}
         back={{ to: '/sales/invoices' }}
-        backLabel={text.backToList}
+        backLabel={cycle.backToList}
       />
     );
   }
@@ -112,7 +114,7 @@ function EditSalesInvoiceContent() {
       <Unavailable
         message={text.notDraft}
         back={{ to: '/sales/invoices' }}
-        backLabel={text.backToList}
+        backLabel={cycle.backToList}
       />
     );
   }
@@ -248,7 +250,7 @@ function SalesInvoiceForm({ options, invoice }: SalesInvoiceFormProps) {
       <SaveErrors
         error={save.error}
         fields={fields}
-        conflictMessage={text.conflict}
+        conflictMessage={cycle.conflict}
         failedMessage={text.saveFailed}
       />
       <Form layout="vertical" aria-label={title} onFinish={() => void persist()} noValidate>
@@ -515,10 +517,10 @@ function SalesInvoiceForm({ options, invoice }: SalesInvoiceFormProps) {
         <PreviewTotals control={control} catalog={catalog} minorUnit={currency.minor_unit} />
         <Flex justify="end" gap={token.marginSM}>
           {invoice === undefined ? (
-            <Link to="/sales/invoices">{text.cancel}</Link>
+            <Link to="/sales/invoices">{cycle.cancel}</Link>
           ) : (
             <Link to="/sales/invoices/$salesInvoiceId" params={{ salesInvoiceId: invoice.id }}>
-              {text.cancel}
+              {cycle.cancel}
             </Link>
           )}
           <Button type="primary" htmlType="submit" loading={save.isPending}>

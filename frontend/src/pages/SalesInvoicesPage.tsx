@@ -33,8 +33,10 @@ import {
   salesInvoiceSearchSchema,
   salesInvoiceStatuses,
 } from '../lib/salesInvoiceSearch';
+import { cycleText, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.salesInvoices;
+const cycle = cycleText(salesInvoices);
 const route = getRouteApi('/shell/sales/invoices');
 
 export function SalesInvoicesPage() {
@@ -47,7 +49,10 @@ export function SalesInvoicesPage() {
 
 const statusOptions: { value: SalesInvoiceSearch['status']; label: string }[] = [
   { value: 'all', label: text.allStatuses },
-  ...salesInvoiceStatuses.map((status) => ({ value: status, label: text.status[status] })),
+  ...salesInvoiceStatuses.map((status) => ({
+    value: status,
+    label: messages.documentStatus[status],
+  })),
 ];
 
 const dateFilters: { name: SalesInvoiceDateFilter; label: string }[] = [
@@ -59,7 +64,7 @@ const dateFilters: { name: SalesInvoiceDateFilter; label: string }[] = [
 
 const columns: TableColumnsType<SalesInvoiceSummary> = [
   {
-    title: text.codeLabel,
+    title: cycle.codeLabel,
     key: 'code',
     render: (_, invoice) => (
       <Link to="/sales/invoices/$salesInvoiceId" params={{ salesInvoiceId: invoice.id }}>
@@ -83,9 +88,9 @@ const columns: TableColumnsType<SalesInvoiceSummary> = [
     render: (_, invoice) => formatDate(invoice.due_date),
   },
   {
-    title: text.statusLabel,
+    title: cycle.statusLabel,
     key: 'status',
-    render: (_, invoice) => <DocumentStatusTag status={invoice.status} labels={text.status} />,
+    render: (_, invoice) => <DocumentStatusTag status={invoice.status} />,
   },
   {
     title: text.totalLabel,
@@ -152,10 +157,10 @@ function SalesInvoicesContent() {
             }}
           />
         </Form.Item>
-        <Form.Item label={text.statusLabel} htmlFor="sales-invoice-status-filter">
+        <Form.Item label={cycle.statusLabel} htmlFor="sales-invoice-status-filter">
           <Select
             id="sales-invoice-status-filter"
-            aria-label={text.statusLabel}
+            aria-label={cycle.statusLabel}
             style={{ minWidth: 160 }}
             value={search.status}
             options={statusOptions}
@@ -193,7 +198,7 @@ function SalesInvoicesContent() {
           type="error"
           showIcon
           style={{ marginBottom: token.marginMD }}
-          title={text.loadFailed}
+          title={cycle.loadFailed}
         />
       )}
       <Table<SalesInvoiceSummary>

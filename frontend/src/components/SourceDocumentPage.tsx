@@ -1,0 +1,327 @@
+import { Link, useNavigate } from '@tanstack/react-router';
+import { Alert, Button, Card, Descriptions, Flex, Popconfirm, Spin, theme } from 'antd';
+import { type ReactNode, useState } from 'react';
+
+import { useMe } from '../hooks/useAuth';
+import {
+  useDeleteDocument,
+  useDocumentTransition,
+  useSourceDocument,
+  useVoidDocument,
+} from '../hooks/useSourceDocument';
+import type { Currency, DocumentStatus, DocumentTrail } from '../lib/api/client';
+import { NotFoundError, PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
+import { formatDate, formatDateTime } from '../lib/dates';
+import {
+  type CycleActions,
+  type SourceDocumentAdapter,
+  cycleActions,
+  cycleText,
+  readPermission,
+} from '../lib/sourceDocuments';
+import { ButtonLink } from './ButtonLink';
+import { DocumentStatusTag } from './DocumentStatusTag';
+import { Forbidden } from './Forbidden';
+import { JournalEntrySection } from './JournalEntrySection';
+import { RequirePermission } from './RequirePermission';
+import { TransitionErrors } from './TransitionErrors';
+import { Unavailable } from './Unavailable';
+import { VoidDialog } from './VoidDialog';
+
+/** What every Source Document carries apart from its own fields (ADR 0015). */
+export interface CycleDocument {
+  id: string;
+  status: DocumentStatus;
+  draft_code: string;
+  number?: string;
+  currency: Currency;
+  version: number;
+  trail: DocumentTrail;
+}
+
+interface SourceDocumentPageProps<Document extends CycleDocument> {
+  document: SourceDocumentAdapter<Document>;
+  id: string;
+  /** The document's own header fields, as Descriptions.Item elements. */
+  fields: (current: Document) => ReactNode;
+  /** Its lines and totals, under the header. */
+  body: (current: Document) => ReactNode;
+  /** Links of its own beside the cycle actions, e.g. Cetak. */
+  links?: (current: Document) => ReactNode;
+}
+
+/**
+ * The detail page of a Source Document: its header, Document Trail, Journal Entry and Jurnal
+ * Pembalik, and the cycle actions its status and the User's Permissions allow.
+ */
+export function SourceDocumentPage<Document extends CycleDocument>(
+  props: SourceDocumentPageProps<Document>,
+) {
+  return (
+    <RequirePermission permission={readPermission(props.document)}>
+      <SourceDocumentContent {...props} />
+    </RequirePermission>
+  );
+}
+
+function SourceDocumentContent<Document extends CycleDocument>(
+  props: SourceDocumentPageProps<Document>,
+) {
+  const { document, id } = props;
+  const text = cycleText(document);
+  const query = useSourceDocument(document, id);
+  const me = useMe();
+
+  if (query.error instanceof PermissionDeniedError) {
+    return <Forbidden />;
+  }
+  if (query.isError) {
+    return (
+      <Unavailable
+        message={query.error instanceof NotFoundError ? text.notFound : text.loadFailed}
+        back={{ to: document.routes.list.to }}
+        backLabel={text.backToList}
+      />
+    );
+  }
+  if (query.data === undefined || me.data === undefined) {
+    return (
+      <Flex justify="center">
+        <Spin />
+      </Flex>
+    );
+  }
+  return (
+    <DocumentDetail
+      {...props}
+      current={query.data}
+      actions={cycleActions(document, query.data.status, me.data)}
+    />
+  );
+}
+
+interface DocumentDetailProps<
+  Document extends CycleDocument,
+> extends SourceDocumentPageProps<Document> {
+  current: Document;
+  actions: CycleActions;
+}
+
+function DocumentDetail<Document extends CycleDocument>({
+  document,
+  current,
+  actions,
+  fields,
+  body,
+  links,
+}: DocumentDetailProps<Document>) {
+  const { token } = theme.useToken();
+  const text = cycleText(document);
+  const navigate = useNavigate();
+  const submit = useDocumentTransition(document, 'submit');
+  const returnToDraft = useDocumentTransition(document, 'return-to-draft');
+  const post = useDocumentTransition(document, 'post');
+  const voidDocument = useVoidDocument(document);
+  const remove = useDeleteDocument(document);
+  const [voiding, setVoiding] = useState(false);
+  const version = { id: current.id, version: current.version };
+  const minorUnit = current.currency.minor_unit;
+  const code = current.number ?? current.draft_code;
+
+  // Starting one cycle action clears what any other one failed with.
+  const start = (action: { reset: () => void }) => {
+    for (const other of [submit, returnToDraft, post, voidDocument, remove]) {
+      if (other !== action) {
+        other.reset();
+      }
+    }
+  };
+
+  const onDelete = async () => {
+    start(remove);
+    try {
+      await remove.mutateAsync(version);
+      await navigate(document.routes.list);
+    } catch {
+      // The alert below says why; the document stays on screen.
+    }
+  };
+
+  return (
+    <Card
+      title={
+        <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.detailTitle(code)}</h1>
+      }
+      extra={
+        <Flex gap={token.marginSM}>
+          <Link {...document.routes.list}>{text.backToList}</Link>
+          {links?.(current)}
+          {actions.submittable && (
+            <Button
+              type="primary"
+              loading={submit.isPending}
+              onClick={() => {
+                start(submit);
+                submit.mutate(version);
+              }}
+            >
+              {text.submit}
+            </Button>
+          )}
+          {actions.postable && (
+            <Button
+              type="primary"
+              loading={post.isPending}
+              onClick={() => {
+                start(post);
+                post.mutate(version);
+              }}
+            >
+              {text.post}
+            </Button>
+          )}
+          {actions.voidable && (
+            <Button
+              danger
+              onClick={() => {
+                start(voidDocument);
+                setVoiding(true);
+              }}
+            >
+              {text.void}
+            </Button>
+          )}
+          {actions.returnable && (
+            <Button
+              loading={returnToDraft.isPending}
+              onClick={() => {
+                start(returnToDraft);
+                returnToDraft.mutate(version);
+              }}
+            >
+              {text.returnToDraft}
+            </Button>
+          )}
+          {actions.editable && (
+            <>
+              <ButtonLink {...document.routes.edit(current.id)}>{text.edit}</ButtonLink>
+              <Popconfirm
+                title={text.deleteConfirm(current.draft_code)}
+                description={text.deleteHelp}
+                okText={text.confirmDelete}
+                cancelText={text.cancel}
+                okButtonProps={{ danger: true, loading: remove.isPending }}
+                onConfirm={() => void onDelete()}
+              >
+                <Button danger>{text.delete}</Button>
+              </Popconfirm>
+            </>
+          )}
+        </Flex>
+      }
+    >
+      {remove.error !== null && (
+        <Alert
+          type={remove.error instanceof VersionConflictError ? 'warning' : 'error'}
+          showIcon
+          style={{ marginBottom: token.marginMD }}
+          title={remove.error instanceof VersionConflictError ? text.conflict : text.deleteFailed}
+        />
+      )}
+      {[
+        { mutation: submit, rejected: text.submitRejected, failed: text.submitFailed },
+        { mutation: post, rejected: text.postRejected, failed: text.postFailed },
+        { mutation: returnToDraft, rejected: text.returnRejected, failed: text.returnFailed },
+      ].map(({ mutation, rejected, failed }) => (
+        <TransitionErrors
+          key={rejected}
+          error={mutation.error}
+          rejectedMessage={rejected}
+          failedMessage={failed}
+          conflictMessage={text.conflict}
+          lineError={text.lineError}
+        />
+      ))}
+      <Descriptions column={2} style={{ marginBottom: token.marginLG }}>
+        <Descriptions.Item label={text.codeLabel}>{current.draft_code}</Descriptions.Item>
+        {current.number !== undefined && (
+          <Descriptions.Item label={text.numberLabel}>{current.number}</Descriptions.Item>
+        )}
+        <Descriptions.Item label={text.statusLabel}>
+          <DocumentStatusTag status={current.status} />
+        </Descriptions.Item>
+        {fields(current)}
+        {trailItems(text, current.trail)}
+      </Descriptions>
+      {body(current)}
+      {current.trail.journal_entry !== undefined && (
+        <JournalEntrySection
+          id="journal-entry-title"
+          title={text.journalEntryTitle}
+          help={text.journalEntryHelp}
+          entry={current.trail.journal_entry}
+          minorUnit={minorUnit}
+        />
+      )}
+      {current.trail.reversal_journal_entry !== undefined && (
+        <JournalEntrySection
+          id="reversal-entry-title"
+          title={text.reversalTitle}
+          help={text.reversalHelp(formatDate(current.trail.reversal_journal_entry.entry_date))}
+          entry={current.trail.reversal_journal_entry}
+          minorUnit={minorUnit}
+        />
+      )}
+      {voiding && (
+        <VoidDialog
+          title={text.voidTitle(code)}
+          help={text.voidHelp}
+          confirmLabel={text.confirmVoid}
+          conflictMessage={text.conflict}
+          failedMessage={text.voidFailed}
+          onVoid={(values) => voidDocument.mutateAsync({ ...version, ...values })}
+          pending={voidDocument.isPending}
+          error={voidDocument.error}
+          onClose={() => {
+            voidDocument.reset();
+            setVoiding(false);
+          }}
+        />
+      )}
+    </Card>
+  );
+}
+
+/**
+ * The Document Trail as rows of the header: who created and last changed the document, who
+ * submitted, posted and voided it and when, and the void date and reason. Rows, not a
+ * component, because Descriptions only lays out its own items.
+ */
+function trailItems(text: ReturnType<typeof cycleText>, trail: DocumentTrail) {
+  const steps = [
+    { label: text.createdLabel, at: trail.created_at, by: trail.created_by },
+    { label: text.updatedLabel, at: trail.updated_at, by: trail.updated_by },
+    { label: text.submittedLabel, at: trail.submitted_at, by: trail.submitted_by },
+    { label: text.postedLabel, at: trail.posted_at, by: trail.posted_by },
+    { label: text.voidedLabel, at: trail.voided_at, by: trail.voided_by },
+  ];
+  return (
+    <>
+      {steps.map(({ label, at, by }) =>
+        at === undefined || by === undefined ? null : (
+          <Descriptions.Item key={label} label={label}>
+            {text.byAt(formatDateTime(at), by.email)}
+          </Descriptions.Item>
+        ),
+      )}
+      {trail.void_date !== undefined && (
+        <Descriptions.Item label={text.voidDateLabel}>
+          {formatDate(trail.void_date)}
+        </Descriptions.Item>
+      )}
+      {trail.void_reason !== undefined && (
+        <Descriptions.Item label={text.voidReasonShownLabel}>{trail.void_reason}</Descriptions.Item>
+      )}
+    </>
+  );
+}

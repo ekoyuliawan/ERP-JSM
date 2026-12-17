@@ -1,0 +1,147 @@
+import { type LinkOptions, linkOptions } from '@tanstack/react-router';
+
+import type { DocumentStatus, Me, PendingDocument, Permission } from './api/client';
+import {
+  type DocumentAt,
+  type SourceDocumentApi,
+  type SourceDocumentPath,
+  sourceDocumentApi,
+} from './api/sourceDocumentApi';
+import { messages } from './messages';
+import type { Entity } from './queryKeys';
+
+/** Every kind of Source Document the API names, e.g. in a Fiscal Period close it refuses. */
+export type SourceDocumentType = PendingDocument['document_type'];
+
+export const documentStatuses = [
+  'DRAFT',
+  'SUBMITTED',
+  'POSTED',
+  'VOIDED',
+] as const satisfies readonly DocumentStatus[];
+
+/** A place in the app a link can go to. */
+export type Destination = LinkOptions & Required<Pick<LinkOptions, 'to'>>;
+
+type PermissionPrefix<P extends Permission> = P extends `${infer Prefix}.submit` ? Prefix : never;
+
+/** What one kind of Source Document tells the cycle module about itself (ADR 0015). */
+export interface SourceDocumentAdapter<Document = DocumentAt<SourceDocumentPath>> {
+  type: SourceDocumentType;
+  /** Its Label UI (GLOSSARY), which every cycle message is built from. */
+  label: string;
+  api: SourceDocumentApi<Document>;
+  /** The queries its documents are cached under (lib/queryKeys). */
+  entity: Entity;
+  /** The resource of its Permissions: `<prefix>.read`, `.create`, `.submit`, `.post`, `.void`. */
+  permissions: PermissionPrefix<Permission>;
+  routes: {
+    list: Destination;
+    detail: (id: string) => Destination;
+    edit: (id: string) => Destination;
+    /** Its list filtered to Diajukan documents dated in a range, e.g. a Fiscal Period. */
+    submittedBetween: (from: string, to: string) => Destination;
+  };
+}
+
+function adapter<Base extends SourceDocumentPath>(
+  path: Base,
+  rest: Omit<SourceDocumentAdapter, 'api'>,
+): SourceDocumentAdapter<DocumentAt<Base>> {
+  return { ...rest, api: sourceDocumentApi(path, rest.label) };
+}
+
+export const manualJournals = adapter('/api/v1/manual-journals', {
+  type: 'MANUAL_JOURNAL',
+  label: 'Jurnal Umum',
+  entity: 'manualJournals',
+  permissions: 'manual_journal',
+  routes: {
+    list: linkOptions({ to: '/finance/manual-journals' }),
+    detail: (id) =>
+      linkOptions({
+        to: '/finance/manual-journals/$manualJournalId',
+        params: { manualJournalId: id },
+      }),
+    edit: (id) =>
+      linkOptions({
+        to: '/finance/manual-journals/$manualJournalId/edit',
+        params: { manualJournalId: id },
+      }),
+    submittedBetween: (from, to) =>
+      linkOptions({
+        to: '/finance/manual-journals',
+        search: { page: 1, status: 'SUBMITTED', date_from: from, date_to: to },
+      }),
+  },
+});
+
+export const salesInvoices = adapter('/api/v1/sales-invoices', {
+  type: 'SALES_INVOICE',
+  label: 'Faktur Penjualan',
+  entity: 'salesInvoices',
+  permissions: 'sales_invoice',
+  routes: {
+    list: linkOptions({ to: '/sales/invoices' }),
+    detail: (id) =>
+      linkOptions({ to: '/sales/invoices/$salesInvoiceId', params: { salesInvoiceId: id } }),
+    edit: (id) =>
+      linkOptions({ to: '/sales/invoices/$salesInvoiceId/edit', params: { salesInvoiceId: id } }),
+    submittedBetween: (from, to) =>
+      linkOptions({
+        to: '/sales/invoices',
+        search: { page: 1, status: 'SUBMITTED', invoice_date_from: from, invoice_date_to: to },
+      }),
+  },
+});
+
+/** Every Source Document, by the type the API names it with. */
+export const sourceDocuments: Readonly<Record<SourceDocumentType, SourceDocumentAdapter>> = {
+  MANUAL_JOURNAL: manualJournals,
+  SALES_INVOICE: salesInvoices,
+};
+
+/** The Source Document of a Journal Entry's source type; none for e.g. a Closing Entry. */
+export function sourceDocumentOf(type: string): SourceDocumentAdapter | undefined {
+  return Object.values(sourceDocuments).find((candidate) => candidate.type === type);
+}
+
+export function cycleText(document: SourceDocumentAdapter<unknown>) {
+  return messages.sourceDocument(document.label);
+}
+
+/** What a User may do to a document in its current status. */
+export interface CycleActions {
+  /** Edit or delete: only a Draf, by whoever may create the document. */
+  editable: boolean;
+  submittable: boolean;
+  /** Sent back by its submitter, or by the reviewer who would otherwise post it. */
+  returnable: boolean;
+  postable: boolean;
+  /** Only a Diposting document is voided, and only once. */
+  voidable: boolean;
+}
+
+export function cycleActions(
+  document: SourceDocumentAdapter<unknown>,
+  status: DocumentStatus,
+  me: Me,
+): CycleActions {
+  const may = (action: 'create' | 'submit' | 'post' | 'void') =>
+    me.permissions.some((permission) => permission === `${document.permissions}.${action}`);
+  const draft = status === 'DRAFT';
+  const submitted = status === 'SUBMITTED';
+  return {
+    editable: draft && may('create'),
+    submittable: draft && may('submit'),
+    returnable: submitted && (may('submit') || may('post')),
+    postable: submitted && may('post'),
+    voidable: status === 'POSTED' && may('void'),
+  };
+}
+
+/** The read Permission of a document, which its pages require. */
+export function readPermission(document: SourceDocumentAdapter<unknown>): Permission {
+  const read = `${document.permissions}.read` as const;
+  return read;
+}

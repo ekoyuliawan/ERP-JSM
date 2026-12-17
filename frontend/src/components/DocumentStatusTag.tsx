@@ -1,6 +1,7 @@
 import { Tag } from 'antd';
 
 import type { DocumentStatus } from '../lib/api/client';
+import { messages } from '../lib/messages';
 
 const colors: Record<DocumentStatus, string> = {
   DRAFT: 'default',
@@ -9,13 +10,7 @@ const colors: Record<DocumentStatus, string> = {
   VOIDED: 'error',
 };
 
-interface DocumentStatusTagProps {
-  status: DocumentStatus;
-  /** What the document's own messages call each status. */
-  labels: Record<DocumentStatus, string>;
-}
-
-/** A document's Document Status, colored the same for every kind of document. */
-export function DocumentStatusTag({ status, labels }: DocumentStatusTagProps) {
-  return <Tag color={colors[status]}>{labels[status]}</Tag>;
+/** A document's Document Status, labelled and colored the same for every kind of document. */
+export function DocumentStatusTag({ status }: { status: DocumentStatus }) {
+  return <Tag color={colors[status]}>{messages.documentStatus[status]}</Tag>;
 }
