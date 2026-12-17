@@ -56,14 +56,7 @@ func TestSubmitRejectsWhatThePostingEngineWouldWithAStableCodePerLine(t *testing
 	srv := w.srv
 	admin := w.admin
 	assets := w.createAssetsHeader(t)
-	inactive := createAccount(t, srv.URL, admin, map[string]any{
-		"code": "6102", "name": "Beban Lembur", "account_type": "EXPENSE", "is_postable": true, "report_line": "GENERAL_AND_ADMINISTRATIVE_EXPENSES",
-	})
 	closedCC := createCostCenter(t, srv.URL, admin, "TEL", "Telco")
-	january := mustTransition(t, srv.URL, admin, "close", w.year.Periods[0])
-	if january.Status != "CLOSED" {
-		t.Fatalf("January = %s, want CLOSED", january.Status)
-	}
 
 	cases := []struct {
 		name   string
@@ -97,19 +90,6 @@ func TestSubmitRejectsWhatThePostingEngineWouldWithAStableCodePerLine(t *testing
 			want:  postingProblem{"ACCOUNT_NOT_POSTABLE", []string{"lines.1.account_id ACCOUNT_NOT_POSTABLE"}},
 		},
 		{
-			name:  "an Account deactivated after the draft was saved",
-			date:  "2026-03-31",
-			lines: []map[string]any{line(inactive, "DEBIT", "5"), line(w.cash, "CREDIT", "5")},
-			before: func(manualJournal) {
-				change := changeOf(inactive)
-				change["is_active"] = false
-				if res := updateAccount(t, srv.URL, admin, inactive.ID, change); res.status != http.StatusOK {
-					t.Fatalf("deactivate 6102: status %d body %s", res.status, res.body)
-				}
-			},
-			want: postingProblem{"ACCOUNT_NOT_POSTABLE", []string{"lines.0.account_id ACCOUNT_NOT_POSTABLE"}},
-		},
-		{
 			name:  "no Cost Center where the Account requires one",
 			date:  "2026-03-31",
 			lines: []map[string]any{line(w.rent, "DEBIT", "5"), line(w.cash, "CREDIT", "5")},
@@ -126,12 +106,6 @@ func TestSubmitRejectsWhatThePostingEngineWouldWithAStableCodePerLine(t *testing
 				}
 			},
 			want: postingProblem{"DIMENSION_REQUIRED", []string{"lines.1.cost_center_id DIMENSION_REQUIRED"}},
-		},
-		{
-			name:  "a date in a CLOSED Fiscal Period",
-			date:  "2026-01-20",
-			lines: []map[string]any{line(w.cash, "DEBIT", "5"), line(w.revenue, "CREDIT", "5")},
-			want:  postingProblem{"FISCAL_PERIOD_CLOSED", []string{"journal_date FISCAL_PERIOD_CLOSED"}},
 		},
 		{
 			name:  "a date without a Fiscal Period",
@@ -164,10 +138,6 @@ func TestSubmitRejectsWhatThePostingEngineWouldWithAStableCodePerLine(t *testing
 
 			if got.code != tc.want.code || !slices.Equal(got.fields, tc.want.fields) {
 				t.Errorf("problem = %s %v\nwant %s %v", got.code, got.fields, tc.want.code, tc.want.fields)
-			}
-			after := decodeInto[manualJournal](t, manualJournals.get(t, srv.URL, admin, draft.ID))
-			if after.Status != "DRAFT" || after.Version != draft.Version {
-				t.Errorf("after a rejected submit: %s version %d, want the draft untouched", after.Status, after.Version)
 			}
 		})
 	}

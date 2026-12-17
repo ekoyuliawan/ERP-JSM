@@ -220,8 +220,8 @@ func TestSavingADraftAgainCopiesTheItemsUnitAndRevenueAccountAndNeedsTheCurrentV
 	}
 
 	stale := salesInvoices.update(t, srv.URL, admin, draft.ID, draft.Version, w.invoiceBody("2026-03-12", "2026-04-11"))
-	if stale.status != http.StatusConflict {
-		t.Errorf("stale update: status %d, want 409; body %s", stale.status, stale.body)
+	if stale.status != http.StatusConflict || stale.problemCode(t) != "VERSION_CONFLICT" {
+		t.Errorf("stale update: status %d, want 409 VERSION_CONFLICT; body %s", stale.status, stale.body)
 	}
 	if missing := salesInvoices.get(t, srv.URL, admin, "0190a000-0000-7000-8000-000000000000"); missing.status != http.StatusNotFound {
 		t.Errorf("get an unknown invoice: status %d, want 404", missing.status)

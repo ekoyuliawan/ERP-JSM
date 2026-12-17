@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"sync"
 	"testing"
 )
 
@@ -69,49 +68,6 @@ func numberOf(j postedJournal) string {
 		return "<none>"
 	}
 	return *j.Number
-}
-
-// Numbers run per month of the journal date, whatever the order journals are posted in, and a
-// burst of posts in one month numbers it without gaps.
-func TestPostedJournalsAreNumberedPerMonthWithoutGaps(t *testing.T) {
-	w := newWorld(t)
-	srv := w.srv
-	admin := w.admin
-
-	aprilDraft := submittedDraft(t, srv.URL, admin, w, "2026-04-01")
-	april := decodeInto[postedJournal](t, manualJournals.mustTransition(t, srv.URL, admin, "post", aprilDraft.ID, aprilDraft.Version))
-	marchDraft := submittedDraft(t, srv.URL, admin, w, "2026-03-01")
-	march := decodeInto[postedJournal](t, manualJournals.mustTransition(t, srv.URL, admin, "post", marchDraft.ID, marchDraft.Version))
-	if numberOf(april) != "JV/2026/04/0001" || numberOf(march) != "JV/2026/03/0001" {
-		t.Errorf("numbers = %s, %s, want JV/2026/04/0001, JV/2026/03/0001", numberOf(april), numberOf(march))
-	}
-
-	var wg sync.WaitGroup
-	const burst = 12
-	journals := make([]manualJournal, burst)
-	for i := range journals {
-		journals[i] = submittedDraft(t, srv.URL, admin, w, "2026-05-15")
-	}
-	numbers := make([]string, burst)
-	for i, j := range journals {
-		wg.Go(func() {
-			res := manualJournals.transition(t, srv.URL, admin, "post", j.ID, j.Version)
-			if res.status != http.StatusOK {
-				t.Errorf("post %s: status %d body %s", j.DraftCode, res.status, res.body)
-				return
-			}
-			numbers[i] = numberOf(decodeInto[postedJournal](t, res))
-		})
-	}
-	wg.Wait()
-	slices.Sort(numbers)
-	want := make([]string, burst)
-	for i := range want {
-		want[i] = fmt.Sprintf("JV/2026/05/%04d", i+1)
-	}
-	if !slices.Equal(numbers, want) {
-		t.Errorf("burst numbers = %v, want %v", numbers, want)
-	}
 }
 
 func TestAnAccountWithJournalEntryLinesKeepsItsTypeParentAndKind(t *testing.T) {

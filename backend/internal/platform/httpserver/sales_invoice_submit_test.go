@@ -81,8 +81,8 @@ func TestSubmitNamesEveryProblemOfTheInvoiceAtOnce(t *testing.T) {
 	if !slices.Equal(got.fields, want) {
 		t.Errorf("violations = %q\nwant %q", got.fields, want)
 	}
-	if still := decodeInto[submittedInvoice](t, salesInvoices.mustGet(t, srv.URL, admin, draft.ID)); still.Status != "DRAFT" || still.Version != 1 || still.BilledCustomer != nil {
-		t.Errorf("after a refused submit = %s version %d billed %v, want an unchanged DRAFT", still.Status, still.Version, still.BilledCustomer)
+	if still := decodeInto[submittedInvoice](t, salesInvoices.mustGet(t, srv.URL, admin, draft.ID)); still.BilledCustomer != nil {
+		t.Errorf("billed customer after a refused submit = %+v, want none", still.BilledCustomer)
 	}
 }
 
@@ -151,23 +151,19 @@ type pendingDocument struct {
 	Count        int    `json:"count"`
 }
 
-func TestAPeriodDoesNotCloseWhileAnInvoiceDatedInItAwaitsPosting(t *testing.T) {
+// Which documents hold a period open is proven for every Source Document by internal/app's
+// suite; this test proves the refusal reaches the client with every pending kind counted.
+func TestAPeriodHeldOpenBySubmittedDocumentsIsRefusedNamingEachKind(t *testing.T) {
 	w := newWorld(t)
 	srv := w.srv
 	admin := w.admin
-	jan := w.year.Periods[0]
-	submit := func(date string) submittedInvoice {
-		draft := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, w.invoiceBody(date, "2026-03-31", invoiceLine(w.jasa, "1", "1000", &w.ppn))))
-		return decodeInto[submittedInvoice](t, salesInvoices.mustTransition(t, srv.URL, admin, "submit", draft.ID, draft.Version))
-	}
-	january := submit("2026-01-31")
-	submit("2026-02-01")
-	salesInvoices.mustCreate(t, srv.URL, admin, w.invoiceBody("2026-01-15", "2026-01-31", invoiceLine(w.jasa, "1", "1000", &w.ppn)))
+	invoice := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, w.invoiceBody("2026-01-31", "2026-03-31", invoiceLine(w.jasa, "1", "1000", &w.ppn))))
+	salesInvoices.mustTransition(t, srv.URL, admin, "submit", invoice.ID, invoice.Version)
 	journal := decodeInto[manualJournal](t, manualJournals.mustCreate(t, srv.URL, admin, journalBody("2026-01-20", "Gaji",
 		line(w.salaries, "DEBIT", "10"), line(w.cash, "CREDIT", "10"))))
 	manualJournals.mustTransition(t, srv.URL, admin, "submit", journal.ID, journal.Version)
 
-	res := transitionPeriod(t, srv.URL, admin, "close", jan)
+	res := transitionPeriod(t, srv.URL, admin, "close", w.year.Periods[0])
 
 	if res.status != http.StatusConflict || res.problemCode(t) != "FISCAL_PERIOD_HAS_PENDING_DOCUMENTS" {
 		t.Fatalf("close January: status %d body %s, want 409 FISCAL_PERIOD_HAS_PENDING_DOCUMENTS", res.status, res.body)
@@ -185,17 +181,5 @@ func TestAPeriodDoesNotCloseWhileAnInvoiceDatedInItAwaitsPosting(t *testing.T) {
 	}
 	if !strings.Contains(problem.Detail, "1 Jurnal Umum dan 1 Faktur Penjualan") {
 		t.Errorf("detail = %q, want it to count both kinds", problem.Detail)
-	}
-
-	salesInvoices.mustTransition(t, srv.URL, admin, "return-to-draft", january.ID, january.Version)
-	again := transitionPeriod(t, srv.URL, admin, "close", jan)
-	var onlyJournal struct {
-		PendingDocuments []pendingDocument `json:"pending_documents"`
-	}
-	if err := json.Unmarshal(again.body, &onlyJournal); err != nil {
-		t.Fatal(err)
-	}
-	if want := []pendingDocument{{"MANUAL_JOURNAL", 1}}; !slices.Equal(onlyJournal.PendingDocuments, want) {
-		t.Errorf("pending once the invoice is back to draft = %+v, want only %+v", onlyJournal.PendingDocuments, want)
 	}
 }

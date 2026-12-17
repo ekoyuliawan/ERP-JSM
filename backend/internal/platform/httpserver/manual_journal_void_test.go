@@ -24,39 +24,25 @@ func postedRent(t *testing.T, baseURL string, cookie *http.Cookie, w world) post
 	return decodeInto[postedJournal](t, manualJournals.mustSubmitAndPost(t, baseURL, cookie, draft.ID, draft.Version))
 }
 
-func TestAVoidNeedsAReasonAndAnOpenPeriodOnOrAfterTheJournalButNotItsActiveAccounts(t *testing.T) {
+// What a void needs (a reason, a date on or after the journal in an open Fiscal Period) and what
+// it does not (active master records) is proven for every Source Document by internal/app's
+// suite; this test proves each refusal reaches the client with its problem code.
+func TestAManualJournalVoidIsRefusedWithItsProblemCode(t *testing.T) {
 	w := newWorld(t)
 	srv := w.srv
 	admin := w.admin
 	posted := postedRent(t, srv.URL, admin, w)
-	// March, the original's period, closes: a void still reverses it in April.
 	for _, p := range w.year.Periods[:3] {
 		mustTransition(t, srv.URL, admin, "close", p)
 	}
 
 	cases := map[string]voidRefusal{
 		"no reason":            {"2026-04-02", "   ", "VALIDATION_FAILED", []string{"reason"}},
-		"before the journal":   {"2026-03-30", "Salah Akun", "VALIDATION_FAILED", []string{"void_date"}},
 		"in the closed period": {"2026-03-31", "Salah Akun", "FISCAL_PERIOD_CLOSED", []string{"void_date FISCAL_PERIOD_CLOSED"}},
-		"in no period":         {"2027-01-04", "Salah Akun", "FISCAL_PERIOD_CLOSED", []string{"void_date FISCAL_PERIOD_CLOSED"}},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			manualJournals.mustRefuseVoid(t, srv.URL, admin, posted.ID, posted.Version, tc)
 		})
-	}
-
-	// The rent Account and the BPO Cost Center are now inactive: a void still reverses them.
-	change := changeOf(w.rent)
-	change["is_active"] = false
-	if res := updateAccount(t, srv.URL, admin, w.rent.ID, change); res.status != http.StatusOK {
-		t.Fatalf("deactivate 6201: status %d body %s", res.status, res.body)
-	}
-	if res := updateCostCenter(t, srv.URL, admin, w.bpo.ID, map[string]any{"name": w.bpo.Name, "is_active": false, "version": w.bpo.Version}); res.status != http.StatusOK {
-		t.Fatalf("deactivate BPO: status %d body %s", res.status, res.body)
-	}
-	voided := decodeInto[voidedJournal](t, manualJournals.mustVoid(t, srv.URL, admin, posted.ID, posted.Version, "2026-04-01", "Salah Akun"))
-	if voided.Status != "VOIDED" || voided.ReversalJournalEntry == nil || voided.ReversalJournalEntry.EntryDate != "2026-04-01" {
-		t.Errorf("voided = %s reversal %+v, want VOIDED with a reversal on 2026-04-01", voided.Status, voided.ReversalJournalEntry)
 	}
 }

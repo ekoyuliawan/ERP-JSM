@@ -348,3 +348,35 @@ func TestReportsNeedJournalEntryRead(t *testing.T) {
 		}
 	}
 }
+
+// A voided document's Journal Entry and its Jurnal Pembalik both stay in the ledger: the
+// reports show each on its own date and, across both, a balance of zero.
+func TestAVoidedDocumentAndItsReversalCancelOutInTheReports(t *testing.T) {
+	w := newWorld(t)
+	srv := w.srv
+	admin := w.admin
+	rent := postedRent(t, srv.URL, admin, w)
+	services := postedServices(t, srv.URL, admin, w)
+	manualJournals.mustVoid(t, srv.URL, admin, rent.ID, rent.Version, "2026-04-02", "Salah Akun")
+	salesInvoices.mustVoid(t, srv.URL, admin, services.ID, services.Version, "2026-04-02", "Salah harga")
+
+	tb := mustTrialBalance(t, srv.URL, admin, "date_from=2026-03-01&date_to=2026-04-30")
+	wantRows := []string{
+		"1101 0/0 1500000.5/1500000.5 0/0",
+		"1201 0/0 13320000/13320000 0/0",
+		"2101 0/0 1320000/1320000 0/0",
+		"4101 0/0 12000000/12000000 0/0",
+		"6201 0/0 1500000.5/1500000.5 0/0",
+	}
+	if !slices.Equal(tb.rows(), wantRows) || tb.Totals.String() != "0/0 29640001/29640001 0/0" {
+		t.Errorf("trial balance = %v totals %s, want %v totals 0/0 29640001/29640001 0/0", tb.rows(), tb.Totals, wantRows)
+	}
+	ledger := mustGeneralLedger(t, srv.URL, admin, "account_id="+w.rent.ID+"&date_from=2026-03-01&date_to=2026-04-30")
+	var kinds []string
+	for _, l := range ledger.Items {
+		kinds = append(kinds, l.EntryDate+" "+l.EntryKind+" "+l.SourceNumber+" "+l.Side)
+	}
+	if want := "2026-03-31 ORIGINAL JV/2026/03/0001 DEBIT; 2026-04-02 REVERSAL JV/2026/03/0001 CREDIT"; strings.Join(kinds, "; ") != want || ledger.ClosingBalance.String() != "0" {
+		t.Errorf("rent ledger = %v closing %s, want %s closing 0", kinds, ledger.ClosingBalance, want)
+	}
+}

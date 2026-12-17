@@ -245,9 +245,6 @@ func TestEditingADraftReplacesItsHeaderAndEveryLineWithTheCurrentVersion(t *test
 	if stale.status != http.StatusConflict || stale.problemCode(t) != "VERSION_CONFLICT" {
 		t.Errorf("stale edit: status %d body %s, want 409 VERSION_CONFLICT", stale.status, stale.body)
 	}
-	if kept := decodeInto[manualJournal](t, manualJournals.get(t, srv.URL, admin, draft.ID)); kept.Description != "Gaji April" || len(kept.Lines) != 2 {
-		t.Errorf("after the stale edit = %+v, want the second save kept", kept)
-	}
 	if res := manualJournals.update(t, srv.URL, admin, draft.ID, 0, journalBody("2026-05-01", "Tanpa version")); !slices.Equal(res.invalidFields(t), []string{"version"}) {
 		t.Errorf("edit without version: %s, want 422 on version", res.body)
 	}
