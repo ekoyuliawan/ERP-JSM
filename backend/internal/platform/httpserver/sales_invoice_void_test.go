@@ -5,11 +5,9 @@ import (
 	"testing"
 )
 
-type voidedInvoice = submittedInvoice
-
 // postedServices posts the worked example as INV/2026/03/0001 on 10 March 2026: 12.000.000 of
 // BPO services with PPN 12% DPP 11/12, for PO-77.
-func postedServices(t *testing.T, baseURL string, cookie *http.Cookie, w world) postedInvoice {
+func postedServices(t *testing.T, baseURL string, cookie *http.Cookie, w world) submittedInvoice {
 	t.Helper()
 	jasa := invoiceLine(w.jasa, "1", "12000000", &w.ppn)
 	jasa["description"], jasa["cost_center_id"] = "Jasa Outsourcing Maret", w.bpo.ID
@@ -17,7 +15,7 @@ func postedServices(t *testing.T, baseURL string, cookie *http.Cookie, w world) 
 	body["customer_reference"] = "PO-77"
 	draft := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, baseURL, cookie, body))
 	submitted := decodeInto[submittedInvoice](t, salesInvoices.mustTransition(t, baseURL, cookie, "submit", draft.ID, draft.Version))
-	return decodeInto[postedInvoice](t, salesInvoices.mustTransition(t, baseURL, cookie, "post", submitted.ID, submitted.Version))
+	return decodeInto[submittedInvoice](t, salesInvoices.mustTransition(t, baseURL, cookie, "post", submitted.ID, submitted.Version))
 }
 
 // What a void needs and what it does not (active references) is proven for every Source

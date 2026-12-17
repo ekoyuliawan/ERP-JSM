@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-type submittedJournal = manualJournal
-
 // postingProblem is a 422 the Posting Engine answered: its code and, per offending field,
 // "field CODE".
 type postingProblem struct {

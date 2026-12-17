@@ -3,7 +3,6 @@ package finance
 import (
 	"context"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -30,11 +29,11 @@ type DocumentTrail struct {
 	JournalEntry *JournalEntry
 	// The void, its date and reason, and the Jurnal Pembalik exist only once the document is
 	// VOIDED.
-	VoidedAt      *time.Time
-	VoidedBy      *core.UserRef
-	VoidDate      *time.Time
-	VoidReason    string
-	ReversalEntry *JournalEntry
+	VoidedAt             *time.Time
+	VoidedBy             *core.UserRef
+	VoidDate             *time.Time
+	VoidReason           string
+	ReversalJournalEntry *JournalEntry
 }
 
 // DocumentTrailRecord is a Document Trail as a document's own table stores it, before the Users
@@ -84,7 +83,7 @@ func (s *service) DocumentTrail(ctx context.Context, tx pgx.Tx, record DocumentT
 	if trail.JournalEntry, err = s.optionalJournalEntryIn(ctx, tx, record.JournalEntryID); err != nil {
 		return DocumentTrail{}, err
 	}
-	if trail.ReversalEntry, err = s.optionalJournalEntryIn(ctx, tx, record.ReversalJournalEntryID); err != nil {
+	if trail.ReversalJournalEntry, err = s.optionalJournalEntryIn(ctx, tx, record.ReversalJournalEntryID); err != nil {
 		return DocumentTrail{}, err
 	}
 	return trail, nil
@@ -109,38 +108,4 @@ func userRefOf(users map[uuid.UUID]core.UserRef, id *uuid.UUID) *core.UserRef {
 	}
 	ref := users[*id]
 	return &ref
-}
-
-// DraftCode is the temporary code DRAFT-xxxx of the nth draft of a kind of Source Document.
-func DraftCode(n int64) string {
-	return fmt.Sprintf("DRAFT-%04d", n)
-}
-
-// DateRangeFilter is one inclusive date range a document list filters on, with the names of its
-// two ends as the request gives them.
-type DateRangeFilter struct {
-	FromField, ToField string
-	From, To           *time.Time
-}
-
-// DocumentStatuses are every Document Status, in lifecycle order.
-var DocumentStatuses = []DocumentStatus{DocumentDraft, DocumentSubmitted, DocumentPosted, DocumentVoided}
-
-// CheckDocumentFilter rejects, as one *core.ValidationError, a document list filter on a status
-// no Source Document has or on a range that ends before it starts; nil when the filter is valid.
-// Every Source Document's list answers with the same messages.
-func CheckDocumentFilter(status *DocumentStatus, ranges ...DateRangeFilter) error {
-	var fields []core.FieldError
-	if status != nil && !slices.Contains(DocumentStatuses, *status) {
-		fields = append(fields, core.FieldError{Field: "status", Message: "harus DRAFT, SUBMITTED, POSTED, atau VOIDED"})
-	}
-	for _, r := range ranges {
-		if r.From != nil && r.To != nil && r.To.Before(*r.From) {
-			fields = append(fields, core.FieldError{Field: r.ToField, Message: "tidak boleh sebelum " + r.FromField})
-		}
-	}
-	if len(fields) > 0 {
-		return &core.ValidationError{Fields: fields}
-	}
-	return nil
 }

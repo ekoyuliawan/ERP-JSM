@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-type postedInvoice = submittedInvoice
-
 // submittedInvoiceOf creates a draft of lines dated date and submits it.
 func submittedInvoiceOf(t *testing.T, baseURL string, cookie *http.Cookie, w world, date string, lines ...map[string]any) submittedInvoice {
 	t.Helper()
@@ -22,7 +20,7 @@ func TestAReimbursementBearsNoPPNSoItsJournalHasNoPPNKeluaranLine(t *testing.T) 
 	reimbursement := createItem(t, srv.URL, admin, map[string]any{"code": "REIMB", "name": "Reimbursement Biaya", "unit": "Paket", "revenue_account_id": otherRevenue.ID})
 	reimb := submittedInvoiceOf(t, srv.URL, admin, w, "2026-03-15", invoiceLine(reimbursement, "1", "250000", nil))
 
-	posted := decodeInto[postedInvoice](t, salesInvoices.mustTransition(t, srv.URL, admin, "post", reimb.ID, reimb.Version))
+	posted := decodeInto[submittedInvoice](t, salesInvoices.mustTransition(t, srv.URL, admin, "post", reimb.ID, reimb.Version))
 
 	want := "1201 DEBIT IDR@1 250000=250000 - -; 4102 CREDIT IDR@1 250000=250000 - Reimbursement Biaya; "
 	if got := entryLineSummary(posted.Trail.JournalEntry.Lines); got != want {
@@ -66,7 +64,7 @@ func TestTheInvoiceHeaderTotalsAreWhatItsPostingJournals(t *testing.T) {
 		invoiceLine(w.jasa, "1", "0.06", &w.ppn),
 	)
 
-	posted := decodeInto[postedInvoice](t, salesInvoices.mustTransition(t, srv.URL, admin, "post", submitted.ID, submitted.Version))
+	posted := decodeInto[submittedInvoice](t, salesInvoices.mustTransition(t, srv.URL, admin, "post", submitted.ID, submitted.Version))
 
 	if posted.Subtotal != "100001.18" || posted.TotalDPP != "91667.76" || posted.TotalPPN != "11000.14" || posted.Total != "111001.32" {
 		t.Errorf("header totals = %s %s %s %s, want 100001.18 91667.76 11000.14 111001.32",

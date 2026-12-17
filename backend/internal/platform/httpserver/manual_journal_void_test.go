@@ -5,16 +5,14 @@ import (
 	"testing"
 )
 
-type voidedJournal = manualJournal
-
 // postedRent posts 1.500.000,50 of BPO rent paid in cash on 31 March 2026 as JV/2026/03/0001.
-func postedRent(t *testing.T, baseURL string, cookie *http.Cookie, w world) postedJournal {
+func postedRent(t *testing.T, baseURL string, cookie *http.Cookie, w world) manualJournal {
 	t.Helper()
 	rent := withCostCenter(line(w.rent, "DEBIT", "1500000.5"), w.bpo)
 	rent["memo"] = "Sewa"
 	draft := decodeInto[manualJournal](t, manualJournals.mustCreate(t, baseURL, cookie, journalBody("2026-03-31", "Sewa Maret",
 		rent, line(w.cash, "CREDIT", "1000000"), line(w.cash, "CREDIT", "500000.50"))))
-	return decodeInto[postedJournal](t, manualJournals.mustSubmitAndPost(t, baseURL, cookie, draft.ID, draft.Version))
+	return decodeInto[manualJournal](t, manualJournals.mustSubmitAndPost(t, baseURL, cookie, draft.ID, draft.Version))
 }
 
 // What a void needs (a reason, a date on or after the journal in an open Fiscal Period) and what

@@ -189,8 +189,8 @@ func stateOf(id uuid.UUID, status finance.DocumentStatus, version int32, number 
 	if trail.JournalEntry != nil {
 		s.JournalEntryID = trail.JournalEntry.ID
 	}
-	if trail.ReversalEntry != nil {
-		s.ReversalID = trail.ReversalEntry.ID
+	if trail.ReversalJournalEntry != nil {
+		s.ReversalID = trail.ReversalJournalEntry.ID
 	}
 	return s
 }
@@ -773,7 +773,7 @@ func viewOf(trail finance.DocumentTrail) trailView {
 	if e := trail.JournalEntry; e != nil {
 		v.Entry = fmt.Sprintf("%s of %s", e.Kind, e.SourceID)
 	}
-	if r := trail.ReversalEntry; r != nil && r.ReversesJournalEntryID != nil {
+	if r := trail.ReversalJournalEntry; r != nil && r.ReversesJournalEntryID != nil {
 		v.Reversal = fmt.Sprintf("%s of %s", r.Kind, *r.ReversesJournalEntryID)
 	}
 	return v

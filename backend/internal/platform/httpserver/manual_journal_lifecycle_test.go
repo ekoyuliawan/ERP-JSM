@@ -33,7 +33,7 @@ func TestAManualJournalRunsItsLifecycleOverHTTP(t *testing.T) {
 			t.Errorf("%s: status %d, want 403", name, res.status)
 		}
 	}
-	submitted := decodeInto[submittedJournal](t, manualJournals.mustTransition(t, srv.URL, accountant, "submit", draft.ID, draft.Version))
+	submitted := decodeInto[manualJournal](t, manualJournals.mustTransition(t, srv.URL, accountant, "submit", draft.ID, draft.Version))
 	if submitted.Status != "SUBMITTED" || submitted.Trail.SubmittedBy == nil || submitted.Trail.SubmittedBy.Email != "akuntan@jsm.co.id" || submitted.Trail.SubmittedAt == nil {
 		t.Errorf("submitted = %s by %v at %v, want SUBMITTED by the accountant", submitted.Status, submitted.Trail.SubmittedBy, submitted.Trail.SubmittedAt)
 	}
@@ -43,18 +43,18 @@ func TestAManualJournalRunsItsLifecycleOverHTTP(t *testing.T) {
 	if listed := listManualJournals(t, srv.URL, admin, "?status=SUBMITTED"); listed.Total != 1 || listed.Items[0].ID != draft.ID {
 		t.Errorf("SUBMITTED list = %s, want the submitted journal", journalDates(listed.Items))
 	}
-	withdrawn := decodeInto[submittedJournal](t, manualJournals.mustTransition(t, srv.URL, accountant, "return-to-draft", submitted.ID, submitted.Version))
+	withdrawn := decodeInto[manualJournal](t, manualJournals.mustTransition(t, srv.URL, accountant, "return-to-draft", submitted.ID, submitted.Version))
 	if withdrawn.Status != "DRAFT" || withdrawn.Trail.UpdatedBy.Email != "akuntan@jsm.co.id" {
 		t.Errorf("withdrawn = %s by %s, want a DRAFT the accountant withdrew", withdrawn.Status, withdrawn.Trail.UpdatedBy.Email)
 	}
-	resubmittedOnce := decodeInto[submittedJournal](t, manualJournals.mustTransition(t, srv.URL, accountant, "submit", withdrawn.ID, withdrawn.Version))
-	rejected := decodeInto[submittedJournal](t, manualJournals.mustTransition(t, srv.URL, reviewer, "return-to-draft", resubmittedOnce.ID, resubmittedOnce.Version))
+	resubmittedOnce := decodeInto[manualJournal](t, manualJournals.mustTransition(t, srv.URL, accountant, "submit", withdrawn.ID, withdrawn.Version))
+	rejected := decodeInto[manualJournal](t, manualJournals.mustTransition(t, srv.URL, reviewer, "return-to-draft", resubmittedOnce.ID, resubmittedOnce.Version))
 	if rejected.Status != "DRAFT" || rejected.Trail.SubmittedBy != nil || rejected.Trail.UpdatedBy.Email != "pemeriksa@jsm.co.id" {
 		t.Errorf("returned = %s submitted by %v updated by %s, want a DRAFT the reviewer sent back", rejected.Status, rejected.Trail.SubmittedBy, rejected.Trail.UpdatedBy.Email)
 	}
-	resubmitted := decodeInto[submittedJournal](t, manualJournals.mustTransition(t, srv.URL, accountant, "submit", rejected.ID, rejected.Version))
+	resubmitted := decodeInto[manualJournal](t, manualJournals.mustTransition(t, srv.URL, accountant, "submit", rejected.ID, rejected.Version))
 
-	posted := decodeInto[postedJournal](t, manualJournals.mustTransition(t, srv.URL, reviewer, "post", resubmitted.ID, resubmitted.Version))
+	posted := decodeInto[manualJournal](t, manualJournals.mustTransition(t, srv.URL, reviewer, "post", resubmitted.ID, resubmitted.Version))
 	if posted.Status != "POSTED" || numberOf(posted) != "JV/2026/03/0001" || posted.Trail.PostedBy == nil || posted.Trail.PostedBy.Email != "pemeriksa@jsm.co.id" || posted.Trail.PostedAt == nil {
 		t.Errorf("posted = %s %s by %v at %v, want POSTED as JV/2026/03/0001 by the reviewer", posted.Status, numberOf(posted), posted.Trail.PostedBy, posted.Trail.PostedAt)
 	}
@@ -78,7 +78,7 @@ func TestAManualJournalRunsItsLifecycleOverHTTP(t *testing.T) {
 		t.Errorf("void with only manual_journal.post: status %d, want 403", res.status)
 	}
 
-	voided := decodeInto[voidedJournal](t, manualJournals.mustVoid(t, srv.URL, admin, posted.ID, posted.Version, "2026-04-02", "  Salah Akun  "))
+	voided := decodeInto[manualJournal](t, manualJournals.mustVoid(t, srv.URL, admin, posted.ID, posted.Version, "2026-04-02", "  Salah Akun  "))
 	if got := fmt.Sprintf("%s %s %q", voided.Status, valueOf(voided.Trail.VoidDate), valueOf(voided.Trail.VoidReason)); got != `VOIDED 2026-04-02 "Salah Akun"` {
 		t.Errorf("voided = %s", got)
 	}
@@ -98,7 +98,7 @@ func TestAManualJournalRunsItsLifecycleOverHTTP(t *testing.T) {
 	if len(reversal.Lines) != len(entry.Lines) {
 		t.Errorf("reversal has %d lines, want one per original line (%d)", len(reversal.Lines), len(entry.Lines))
 	}
-	reread := decodeInto[voidedJournal](t, manualJournals.get(t, srv.URL, admin, draft.ID))
+	reread := decodeInto[manualJournal](t, manualJournals.get(t, srv.URL, admin, draft.ID))
 	if reread.Status != "VOIDED" || numberOf(reread) != "JV/2026/03/0001" || reread.Trail.ReversalJournalEntry == nil || reread.Trail.ReversalJournalEntry.ID != reversal.ID {
 		t.Errorf("re-read = %s %s reversal %+v, want the same voided journal", reread.Status, numberOf(reread), reread.Trail.ReversalJournalEntry)
 	}

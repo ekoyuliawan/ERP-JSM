@@ -75,7 +75,7 @@ func TestASalesInvoiceRunsItsLifecycleOverHTTP(t *testing.T) {
 	}
 	again := decodeInto[submittedInvoice](t, salesInvoices.mustTransition(t, srv.URL, seller, "submit", draft.ID, withdrawn.Version))
 
-	posted := decodeInto[postedInvoice](t, salesInvoices.mustTransition(t, srv.URL, reviewer, "post", draft.ID, again.Version))
+	posted := decodeInto[submittedInvoice](t, salesInvoices.mustTransition(t, srv.URL, reviewer, "post", draft.ID, again.Version))
 	if posted.Status != "POSTED" || valueOf(posted.Number) != "INV/2026/03/0001" ||
 		posted.Trail.PostedBy == nil || posted.Trail.PostedBy.Email != "pemeriksa@jsm.co.id" || posted.Trail.PostedAt == nil {
 		t.Errorf("posted = %s %s by %v at %v, want POSTED as INV/2026/03/0001 by the reviewer",
@@ -98,7 +98,7 @@ func TestASalesInvoiceRunsItsLifecycleOverHTTP(t *testing.T) {
 		t.Errorf("void with only sales_invoice.post: status %d, want 403", res.status)
 	}
 
-	voided := decodeInto[voidedInvoice](t, salesInvoices.mustVoid(t, srv.URL, admin, draft.ID, posted.Version, "2026-04-02", "  Salah harga  "))
+	voided := decodeInto[submittedInvoice](t, salesInvoices.mustVoid(t, srv.URL, admin, draft.ID, posted.Version, "2026-04-02", "  Salah harga  "))
 	if got := fmt.Sprintf("%s %s %s %q", voided.Status, valueOf(voided.Number), valueOf(voided.Trail.VoidDate), valueOf(voided.Trail.VoidReason)); got != `VOIDED INV/2026/03/0001 2026-04-02 "Salah harga"` {
 		t.Errorf("voided = %s", got)
 	}
@@ -118,7 +118,7 @@ func TestASalesInvoiceRunsItsLifecycleOverHTTP(t *testing.T) {
 	if len(reversal.Lines) != len(entry.Lines) {
 		t.Errorf("reversal has %d lines, want one per original line (%d)", len(reversal.Lines), len(entry.Lines))
 	}
-	reread := decodeInto[voidedInvoice](t, salesInvoices.get(t, srv.URL, admin, draft.ID))
+	reread := decodeInto[submittedInvoice](t, salesInvoices.get(t, srv.URL, admin, draft.ID))
 	if reread.Status != "VOIDED" || reread.Trail.ReversalJournalEntry == nil || reread.Trail.ReversalJournalEntry.ID != reversal.ID {
 		t.Errorf("re-read = %s reversal %+v, want the same voided invoice", reread.Status, reread.Trail.ReversalJournalEntry)
 	}

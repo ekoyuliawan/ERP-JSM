@@ -47,7 +47,7 @@ func toDocumentTrail(t finance.DocumentTrail) gen.DocumentTrail {
 		VoidedBy:             optionalUserRef(t.VoidedBy),
 		VoidDate:             optionalDate(t.VoidDate),
 		VoidReason:           optionalString(t.VoidReason),
-		ReversalJournalEntry: optionalJournalEntry(t.ReversalEntry),
+		ReversalJournalEntry: optionalJournalEntry(t.ReversalJournalEntry),
 	}
 }
 
