@@ -3,8 +3,11 @@ package app_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"slices"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -76,7 +79,9 @@ type sourceDocument struct {
 	kind finance.JournalSourceType
 	// firstNumber is the official number the first document posted on 15 March 2026 takes.
 	firstNumber string
-	notFound    error
+	// numberPrefix opens every official number of the document, as in "JV" for JV/2026/03/0001.
+	numberPrefix string
+	notFound     error
 	// newDraft saves a DRAFT that passes every check, dated date.
 	newDraft func(t *testing.T, in instance, date time.Time) documentState
 	// dateField names the document's date in a rejection.
@@ -105,10 +110,11 @@ func (doc sourceDocument) read(t *testing.T, in instance, id uuid.UUID) document
 var sourceDocuments = []sourceDocument{manualJournal, salesInvoice}
 
 var salesInvoice = sourceDocument{
-	name:        "Faktur Penjualan",
-	kind:        sales.JournalSourceSalesInvoice,
-	firstNumber: "INV/2026/03/0001",
-	notFound:    sales.ErrSalesInvoiceNotFound,
+	name:         "Faktur Penjualan",
+	kind:         sales.JournalSourceSalesInvoice,
+	firstNumber:  "INV/2026/03/0001",
+	numberPrefix: "INV",
+	notFound:     sales.ErrSalesInvoiceNotFound,
 	newDraft: func(t *testing.T, in instance, date time.Time) documentState {
 		t.Helper()
 		invoice, err := in.Sales.CreateSalesInvoice(context.Background(), in.By(), in.invoiceDraft(date, decimal.NewFromInt(1)))
@@ -165,10 +171,11 @@ func salesInvoiceState(invoice sales.SalesInvoice) documentState {
 }
 
 var manualJournal = sourceDocument{
-	name:        "Jurnal Umum",
-	kind:        finance.JournalSourceManualJournal,
-	firstNumber: "JV/2026/03/0001",
-	notFound:    finance.ErrManualJournalNotFound,
+	name:         "Jurnal Umum",
+	kind:         finance.JournalSourceManualJournal,
+	firstNumber:  "JV/2026/03/0001",
+	numberPrefix: "JV",
+	notFound:     finance.ErrManualJournalNotFound,
 	newDraft: func(t *testing.T, in instance, date time.Time) documentState {
 		t.Helper()
 		j, err := in.Finance.CreateManualJournal(context.Background(), in.By(), finance.ManualJournalDraft{
@@ -283,6 +290,153 @@ func TestADocumentIsSubmittedPostedUnderItsNumberAndVoidedByAReversingEntry(t *t
 		if reversal.Kind != finance.JournalEntryReversal || !reversal.EntryDate.Equal(voidDate) || reversal.Description != "Salah input" ||
 			reversal.ReversesJournalEntryID == nil || *reversal.ReversesJournalEntryID != entry.ID {
 			t.Errorf("reversal %+v, want a REVERSAL of %s on %s for Salah input", reversal, entry.ID, voidDate.Format(time.DateOnly))
+		}
+		if voided.JournalEntryID != entry.ID {
+			t.Errorf("voided document names Journal Entry %s, want the original %s still", voided.JournalEntryID, entry.ID)
+		}
+		if got, want := entryLines(reversal), mirrored(entryLines(entry)); !slices.Equal(got, want) {
+			t.Errorf("reversal lines = %q, want every original line with its side swapped: %q", got, want)
+		}
+	})
+}
+
+// entryLines renders entry's lines as "1201 DEBIT IDR@1 1000=1000 BPO memo", in order.
+func entryLines(entry finance.JournalEntry) []string {
+	lines := make([]string, 0, len(entry.Lines))
+	for _, l := range entry.Lines {
+		cc := "-"
+		if l.CostCenter != nil {
+			cc = l.CostCenter.Code
+		}
+		lines = append(lines, fmt.Sprintf("%s %s %s@%s %s=%s %s %s", l.Account.Code, l.Side, l.CurrencyCode, l.ExchangeRate, l.AmountTx, l.AmountBase, cc, l.Memo))
+	}
+	return lines
+}
+
+// mirrored is lines, as entryLines renders them, with Debit and Kredit swapped.
+func mirrored(lines []string) []string {
+	swapped := make([]string, 0, len(lines))
+	for _, l := range lines {
+		switch {
+		case strings.Contains(l, " DEBIT "):
+			swapped = append(swapped, strings.Replace(l, " DEBIT ", " CREDIT ", 1))
+		default:
+			swapped = append(swapped, strings.Replace(l, " CREDIT ", " DEBIT ", 1))
+		}
+	}
+	return swapped
+}
+
+// postedOn is a new document dated d, submitted and posted.
+func postedOn(t *testing.T, in instance, doc sourceDocument, d time.Time) documentState {
+	t.Helper()
+	state := submittedOn(t, in, doc, d)
+	if err := post(in)(ref(doc, state.ID, state.Version)); err != nil {
+		t.Fatalf("post %s dated %s: %v", doc.name, d.Format(time.DateOnly), err)
+	}
+	return doc.read(t, in, state.ID)
+}
+
+// submittedOn is a new document dated d, submitted.
+func submittedOn(t *testing.T, in instance, doc sourceDocument, d time.Time) documentState {
+	t.Helper()
+	state := doc.newDraft(t, in, d)
+	if err := submit(in)(ref(doc, state.ID, state.Version)); err != nil {
+		t.Fatalf("submit %s dated %s: %v", doc.name, d.Format(time.DateOnly), err)
+	}
+	return doc.read(t, in, state.ID)
+}
+
+func TestPostingNumbersADocumentPerMonthOfItsDateWithoutGapsWhateverTheOrderOfPosting(t *testing.T) {
+	forEachDocument(t, func(t *testing.T, in instance, doc sourceDocument) {
+		number := func(month time.Month, n int) string {
+			return fmt.Sprintf("%s/2026/%02d/%04d", doc.numberPrefix, int(month), n)
+		}
+		april := postedOn(t, in, doc, date(time.April, 1))
+		march := postedOn(t, in, doc, date(time.March, 31))
+		if april.Number != number(time.April, 1) || march.Number != number(time.March, 1) {
+			t.Errorf("posted April then March as %s, %s; want %s, %s", april.Number, march.Number, number(time.April, 1), number(time.March, 1))
+		}
+
+		const burst = 12
+		submitted := make([]documentState, burst)
+		for i := range submitted {
+			submitted[i] = submittedOn(t, in, doc, date(time.May, 15))
+		}
+		var wg sync.WaitGroup
+		for _, s := range submitted {
+			wg.Go(func() {
+				if err := post(in)(ref(doc, s.ID, s.Version)); err != nil {
+					t.Errorf("post at once: %v", err)
+				}
+			})
+		}
+		wg.Wait()
+		numbers := make([]string, 0, burst)
+		want := make([]string, 0, burst)
+		for i, s := range submitted {
+			numbers = append(numbers, doc.read(t, in, s.ID).Number)
+			want = append(want, number(time.May, i+1))
+		}
+		slices.Sort(numbers)
+		if !slices.Equal(numbers, want) {
+			t.Errorf("%d posted at once are numbered %v, want %v", burst, numbers, want)
+		}
+	})
+}
+
+func TestAVoidNeedsAReasonAndADateOnOrAfterTheDocumentInAFiscalPeriod(t *testing.T) {
+	forEachDocument(t, func(t *testing.T, in instance, doc sourceDocument) {
+		posted := inStatus(t, in, doc, "POSTED")
+		void := func(d time.Time, reason string) error {
+			return in.Finance.VoidDocument(context.Background(), in.By(), ref(doc, posted.ID, posted.Version), finance.DocumentVoid{Date: d, Reason: reason})
+		}
+
+		for name, tc := range map[string]struct {
+			err  error
+			want string
+		}{
+			"no reason":           {void(date(time.April, 2), "   "), "reason"},
+			"before the document": {void(date(time.March, 14), "Salah input"), "void_date"},
+		} {
+			invalid, ok := errors.AsType[*core.ValidationError](tc.err)
+			if !ok || len(invalid.Fields) != 1 || invalid.Fields[0].Field != tc.want {
+				t.Errorf("void with %s: %v, want a validation error on %s alone", name, tc.err, tc.want)
+			}
+		}
+		if got := rejectedFields(t, void(time.Date(2027, time.January, 4, 0, 0, 0, 0, time.UTC), "Salah input")); !slices.Equal(got, []string{"void_date FISCAL_PERIOD_CLOSED"}) {
+			t.Errorf("void in no Fiscal Period names %v, want [void_date FISCAL_PERIOD_CLOSED]", got)
+		}
+		if after := doc.read(t, in, posted.ID); after != posted {
+			t.Errorf("void refused, yet the document became %+v", after)
+		}
+	})
+}
+
+func TestAVoidReversesInALaterPeriodWhatNamesNowInactiveMasterData(t *testing.T) {
+	forEachDocument(t, func(t *testing.T, in instance, doc sourceDocument) {
+		ctx := context.Background()
+		posted := inStatus(t, in, doc, "POSTED")
+		in.CloseThrough(t, time.March)
+		doc.breakChecks(t, in)
+
+		if err := voidOn(in, date(time.April, 1))(ref(doc, posted.ID, posted.Version)); err != nil {
+			t.Fatalf("void in April, its own March closed and what it names inactive: %v", err)
+		}
+		voided := doc.read(t, in, posted.ID)
+		entry, err := in.Finance.JournalEntry(ctx, posted.JournalEntryID)
+		if err != nil {
+			t.Fatalf("read journal entry: %v", err)
+		}
+		reversal, err := in.Finance.JournalEntry(ctx, voided.ReversalID)
+		if err != nil {
+			t.Fatalf("read reversal: %v", err)
+		}
+		if voided.Status != "VOIDED" || !reversal.EntryDate.Equal(date(time.April, 1)) {
+			t.Errorf("voided %+v reversal dated %s, want VOIDED with a reversal on 2026-04-01", voided, reversal.EntryDate.Format(time.DateOnly))
+		}
+		if got, want := entryLines(reversal), mirrored(entryLines(entry)); !slices.Equal(got, want) {
+			t.Errorf("reversal lines = %q, want every original line reversed, inactive or not: %q", got, want)
 		}
 	})
 }
@@ -490,9 +644,8 @@ func TestAVoidDatedInAClosedPeriodIsRefusedAndTheDocumentStaysPosted(t *testing.
 
 		err := voidOn(in, date(time.March, 31))(ref(doc, posted.ID, posted.Version))
 
-		rejected, ok := errors.AsType[*finance.PostingRejectedError](err)
-		if !ok || len(rejected.Violations) != 1 || rejected.Violations[0].Code != finance.PostingFiscalPeriodClosed {
-			t.Errorf("void: %v, want it refused for FISCAL_PERIOD_CLOSED alone", err)
+		if got := rejectedFields(t, err); !slices.Equal(got, []string{"void_date FISCAL_PERIOD_CLOSED"}) {
+			t.Errorf("void names %v, want it refused for void_date FISCAL_PERIOD_CLOSED alone", got)
 		}
 		if after := doc.read(t, in, posted.ID); after != posted {
 			t.Errorf("void refused, yet the document became %+v", after)
@@ -502,16 +655,26 @@ func TestAVoidDatedInAClosedPeriodIsRefusedAndTheDocumentStaysPosted(t *testing.
 
 func TestAPeriodDoesNotCloseWhileADocumentDatedInItIsSubmitted(t *testing.T) {
 	forEachDocument(t, func(t *testing.T, in instance, doc sourceDocument) {
-		inStatus(t, in, doc, "SUBMITTED")
+		ctx := context.Background()
+		submitted := inStatus(t, in, doc, "SUBMITTED")
+		// Neither a draft dated in March nor a document submitted for April holds March open.
+		doc.newDraft(t, in, date(time.March, 20))
+		submittedOn(t, in, doc, date(time.April, 1))
 		in.CloseThrough(t, time.February)
 		march := in.Period(t, time.March)
 
-		_, err := in.Finance.CloseFiscalPeriod(context.Background(), in.By(), march.ID, int(march.Version))
+		_, err := in.Finance.CloseFiscalPeriod(ctx, in.By(), march.ID, int(march.Version))
 
 		pending, ok := errors.AsType[*finance.FiscalPeriodHasPendingDocumentsError](err)
 		want := []finance.PendingDocuments{{DocumentType: doc.kind, Label: doc.name, Count: 1}}
 		if !ok || !slices.Equal(pending.Documents, want) {
 			t.Errorf("close March: %v, want it refused for %v", err, want)
+		}
+		if err := in.Finance.ReturnDocumentToDraft(ctx, in.By(), ref(doc, submitted.ID, submitted.Version)); err != nil {
+			t.Fatalf("return to draft: %v", err)
+		}
+		if _, err := in.Finance.CloseFiscalPeriod(ctx, in.By(), march.ID, int(march.Version)); err != nil {
+			t.Errorf("close March once its document is back to draft: %v", err)
 		}
 	})
 }

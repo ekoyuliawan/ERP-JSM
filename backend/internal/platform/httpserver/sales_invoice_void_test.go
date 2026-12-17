@@ -27,41 +27,26 @@ func postedServices(t *testing.T, baseURL string, cookie *http.Cookie, w world) 
 	return decodeInto[postedInvoice](t, salesInvoices.mustTransition(t, baseURL, cookie, "post", submitted.ID, submitted.Version))
 }
 
-func TestAnInvoiceVoidNeedsAReasonAndAnOpenPeriodOnOrAfterTheInvoiceButNotItsActiveReferences(t *testing.T) {
+// What a void needs and what it does not (active references) is proven for every Source
+// Document by internal/app's suite; this test proves each refusal reaches the client with its
+// problem code.
+func TestASalesInvoiceVoidIsRefusedWithItsProblemCode(t *testing.T) {
 	w := newWorld(t)
 	srv := w.srv
 	admin := w.admin
 	posted := postedServices(t, srv.URL, admin, w)
-	// March, the invoice's period, closes: a void still reverses it in April.
 	for _, p := range w.year.Periods[:3] {
 		mustTransition(t, srv.URL, admin, "close", p)
 	}
 
 	cases := map[string]voidRefusal{
 		"no reason":            {"2026-04-02", "   ", "VALIDATION_FAILED", []string{"reason"}},
-		"before the invoice":   {"2026-03-09", "Salah harga", "VALIDATION_FAILED", []string{"void_date"}},
 		"in the closed period": {"2026-03-31", "Salah harga", "FISCAL_PERIOD_CLOSED", []string{"void_date FISCAL_PERIOD_CLOSED"}},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			salesInvoices.mustRefuseVoid(t, srv.URL, admin, posted.ID, posted.Version, tc)
 		})
-	}
-
-	// The Customer, Item, Revenue Account and Cost Center are now inactive: a void still reverses them.
-	mustUpdate(t, srv.URL, admin, "/api/v1/customers/"+w.sinar.ID, customerChange(w.sinar, map[string]any{"is_active": false}))
-	mustUpdate(t, srv.URL, admin, "/api/v1/items/"+w.jasa.ID, map[string]any{
-		"name": w.jasa.Name, "unit": w.jasa.Unit, "revenue_account_id": w.revenue.ID,
-		"default_tax_code_id": w.ppn.ID, "is_active": false, "version": w.jasa.Version,
-	})
-	mustUpdate(t, srv.URL, admin, "/api/v1/cost-centers/"+w.bpo.ID, map[string]any{"name": w.bpo.Name, "is_active": false, "version": 1})
-	revenue := changeOf(w.revenue)
-	revenue["is_active"] = false
-	mustUpdate(t, srv.URL, admin, "/api/v1/accounts/"+w.revenue.ID, revenue)
-
-	voided := decodeInto[voidedInvoice](t, salesInvoices.mustVoid(t, srv.URL, admin, posted.ID, posted.Version, "2026-04-01", "Salah harga"))
-	if voided.Status != "VOIDED" || voided.ReversalJournalEntry == nil || voided.ReversalJournalEntry.EntryDate != "2026-04-01" {
-		t.Errorf("voided = %s reversal %+v, want VOIDED with a reversal on 2026-04-01", voided.Status, voided.ReversalJournalEntry)
 	}
 }
 

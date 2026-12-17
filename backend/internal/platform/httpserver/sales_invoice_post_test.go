@@ -2,7 +2,6 @@ package httpserver_test
 
 import (
 	"net/http"
-	"slices"
 	"testing"
 )
 
@@ -20,31 +19,19 @@ func submittedInvoiceOf(t *testing.T, baseURL string, cookie *http.Cookie, w wor
 	return decodeInto[submittedInvoice](t, salesInvoices.mustTransition(t, baseURL, cookie, "submit", draft.ID, draft.Version))
 }
 
-func TestInvoiceNumbersRunWithoutGapsPerMonthOfTheInvoiceDate(t *testing.T) {
+func TestAReimbursementBearsNoPPNSoItsJournalHasNoPPNKeluaranLine(t *testing.T) {
 	w := newWorld(t)
 	srv := w.srv
 	admin := w.admin
 	otherRevenue := w.createFeeRevenue(t)
 	reimbursement := createItem(t, srv.URL, admin, map[string]any{"code": "REIMB", "name": "Reimbursement Biaya", "unit": "Paket", "revenue_account_id": otherRevenue.ID})
-	april := submittedInvoiceOf(t, srv.URL, admin, w, "2026-04-01", invoiceLine(w.jasa, "1", "1000", &w.ppn))
-	march := submittedInvoiceOf(t, srv.URL, admin, w, "2026-03-31", invoiceLine(w.jasa, "1", "1000", &w.ppn))
-	// A reimbursement bears no PPN, so its journal has no PPN Keluaran line.
 	reimb := submittedInvoiceOf(t, srv.URL, admin, w, "2026-03-15", invoiceLine(reimbursement, "1", "250000", nil))
 
-	var numbers []string
-	for _, inv := range []submittedInvoice{march, reimb, april} {
-		posted := decodeInto[postedInvoice](t, salesInvoices.mustTransition(t, srv.URL, admin, "post", inv.ID, inv.Version))
-		numbers = append(numbers, *posted.Number)
-		if inv.ID == reimb.ID {
-			want := "1201 DEBIT IDR@1 250000=250000 - -; 4102 CREDIT IDR@1 250000=250000 - Reimbursement Biaya; "
-			if got := entryLineSummary(posted.JournalEntry.Lines); got != want {
-				t.Errorf("reimbursement entry lines = %s\nwant %s", got, want)
-			}
-		}
-	}
+	posted := decodeInto[postedInvoice](t, salesInvoices.mustTransition(t, srv.URL, admin, "post", reimb.ID, reimb.Version))
 
-	if want := []string{"INV/2026/03/0001", "INV/2026/03/0002", "INV/2026/04/0001"}; !slices.Equal(numbers, want) {
-		t.Errorf("numbers in posting order = %v, want %v", numbers, want)
+	want := "1201 DEBIT IDR@1 250000=250000 - -; 4102 CREDIT IDR@1 250000=250000 - Reimbursement Biaya; "
+	if got := entryLineSummary(posted.JournalEntry.Lines); got != want {
+		t.Errorf("reimbursement entry lines = %s\nwant %s", got, want)
 	}
 }
 
