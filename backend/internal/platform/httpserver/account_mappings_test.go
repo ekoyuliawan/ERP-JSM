@@ -99,8 +99,9 @@ func newEquityChart(t *testing.T, baseURL string, cookie *http.Cookie) equityCha
 }
 
 func TestAdministratorMapsRetainedEarningsToAnEligibleAccount(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	c := newEquityChart(t, srv.URL, admin)
 
 	mappings := listAccountMappings(t, srv.URL, admin)
@@ -130,8 +131,9 @@ func TestAdministratorMapsRetainedEarningsToAnEligibleAccount(t *testing.T) {
 }
 
 func TestRetainedEarningsOnlyMapsToAnActiveEquityAkunDetailOnSaldoLaba(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	c := newEquityChart(t, srv.URL, admin)
 
 	cases := []struct{ name, id string }{
@@ -153,8 +155,9 @@ func TestRetainedEarningsOnlyMapsToAnActiveEquityAkunDetailOnSaldoLaba(t *testin
 }
 
 func TestTheRetainedEarningsMappingMovesWithOptimisticLocking(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	c := newEquityChart(t, srv.URL, admin)
 
 	if res := mapAccount(t, srv.URL, admin, "RETAINED_EARNINGS", c.retained.ID, 0); res.status != http.StatusOK {
@@ -176,8 +179,9 @@ func TestTheRetainedEarningsMappingMovesWithOptimisticLocking(t *testing.T) {
 }
 
 func TestTheMappedRetainedEarningsAccountCannotBecomeUnfit(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	c := newEquityChart(t, srv.URL, admin)
 	if res := mapAccount(t, srv.URL, admin, "RETAINED_EARNINGS", c.retained.ID, 0); res.status != http.StatusOK {
 		t.Fatalf("map: status %d body %s", res.status, res.body)
@@ -220,11 +224,12 @@ func TestTheMappedRetainedEarningsAccountCannotBecomeUnfit(t *testing.T) {
 }
 
 func TestAccountMappingsRequireTheirPermissions(t *testing.T) {
-	pool := provisionedInstance(t)
+	in := newInstance(t)
+	pool := in.Pool
 	grantUser(t, pool, "pembaca@jsm.co.id", map[string][]string{"Pembaca": {"account_mapping.read"}})
 	grantUser(t, pool, "gudang@jsm.co.id", map[string][]string{"Staf Gudang": nil})
-	srv := newServer(t, pool)
-	c := newEquityChart(t, srv.URL, login(t, srv.URL))
+	srv := in.srv
+	c := newEquityChart(t, srv.URL, in.admin)
 	reader := loginAs(t, srv.URL, "pembaca@jsm.co.id")
 	warehouse := loginAs(t, srv.URL, "gudang@jsm.co.id")
 

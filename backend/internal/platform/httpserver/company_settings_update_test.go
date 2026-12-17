@@ -48,8 +48,9 @@ func (r response) settings(t *testing.T) companySettings {
 }
 
 func TestUpdatingWithTheCurrentVersionSavesAndRecordsWhoChangedIt(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	cookie := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	cookie := in.admin
 
 	res := call(t, http.MethodPut, srv.URL+"/api/v1/company-settings", validUpdate(1), cookie)
 
@@ -73,8 +74,9 @@ func TestUpdatingWithTheCurrentVersionSavesAndRecordsWhoChangedIt(t *testing.T) 
 }
 
 func TestUpdatingWithAStaleVersionIsAConflictAndChangesNothing(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	cookie := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	cookie := in.admin
 	if res := call(t, http.MethodPut, srv.URL+"/api/v1/company-settings", validUpdate(1), cookie); res.status != http.StatusOK {
 		t.Fatalf("first update: status %d; body %s", res.status, res.body)
 	}
@@ -93,8 +95,9 @@ func TestUpdatingWithAStaleVersionIsAConflictAndChangesNothing(t *testing.T) {
 }
 
 func TestInvalidInputIsRejectedWithAnErrorPerField(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	cookie := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	cookie := in.admin
 	invalid := companySettingsUpdate{LegalName: "  ", NPWP: "01.234.567", NITKU: "123", Address: "Bekasi", FiscalYearStartMonth: 13, Version: 1}
 
 	res := call(t, http.MethodPut, srv.URL+"/api/v1/company-settings", invalid, cookie)
@@ -128,8 +131,9 @@ func TestInvalidInputIsRejectedWithAnErrorPerField(t *testing.T) {
 }
 
 func TestAChangeWithoutVersionIsAValidationErrorNotAConflict(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	cookie := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	cookie := in.admin
 	body := map[string]any{"legal_name": "PT Jaya Sentosa Makmur", "npwp": "0123456789012345", "address": ""}
 
 	res := call(t, http.MethodPut, srv.URL+"/api/v1/company-settings", body, cookie)
@@ -141,8 +145,9 @@ func TestAChangeWithoutVersionIsAValidationErrorNotAConflict(t *testing.T) {
 }
 
 func TestBaseCurrencyCannotBeChangedThroughTheAPI(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	cookie := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	cookie := in.admin
 	body := map[string]any{
 		"legal_name": "PT Jaya Sentosa Makmur", "npwp": "0123456789012345", "address": "",
 		"fiscal_year_start_month": 1, "version": 1, "base_currency_code": "USD",
@@ -159,8 +164,9 @@ func TestBaseCurrencyCannotBeChangedThroughTheAPI(t *testing.T) {
 }
 
 func TestClearingNITKUStoresNoNITKU(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	cookie := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	cookie := in.admin
 	update := validUpdate(1)
 	update.NITKU = ""
 
@@ -173,9 +179,10 @@ func TestClearingNITKUStoresNoNITKU(t *testing.T) {
 }
 
 func TestUpdatingRequiresTheUpdatePermission(t *testing.T) {
-	pool := provisionedInstance(t)
+	in := newInstance(t)
+	pool := in.Pool
 	grantUser(t, pool, "keuangan@jsm.co.id", map[string][]string{"Pembaca": {"company_settings.read"}})
-	srv := newServer(t, pool)
+	srv := in.srv
 
 	res := call(t, http.MethodPut, srv.URL+"/api/v1/company-settings", validUpdate(1), loginAs(t, srv.URL, "keuangan@jsm.co.id"))
 

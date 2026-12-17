@@ -67,8 +67,9 @@ func costCenterCodes(items []costCenter) string {
 }
 
 func TestAccountantCreatesCostCentersAndListsThemByCode(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 
 	created := createCostCenter(t, srv.URL, admin, " TEL ", " Telco ")
 	createCostCenter(t, srv.URL, admin, "BPO", "Business Process Outsourcing")
@@ -87,8 +88,9 @@ func TestAccountantCreatesCostCentersAndListsThemByCode(t *testing.T) {
 }
 
 func TestACostCenterNeedsAUniqueCodeAndAName(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	createCostCenter(t, srv.URL, admin, "BPO", "Business Process Outsourcing")
 
 	cases := []struct {
@@ -113,8 +115,9 @@ func TestACostCenterNeedsAUniqueCodeAndAName(t *testing.T) {
 }
 
 func TestCostCentersArePagedWithTotal(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	for _, code := range []string{"C1", "C2", "C3", "C4", "C5"} {
 		createCostCenter(t, srv.URL, admin, code, "Divisi "+code)
 	}
@@ -136,8 +139,9 @@ func TestCostCentersArePagedWithTotal(t *testing.T) {
 }
 
 func TestAPageOutsideTheLimitsIsRejectedPerField(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 
 	cases := map[string][]string{
 		"?page_size=201":        {"page_size"},
@@ -162,8 +166,9 @@ func updateCostCenter(t *testing.T, baseURL string, cookie *http.Cookie, id stri
 }
 
 func TestRenamingAndDeactivatingACostCenterKeepsItListedAsInactive(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	telco := createCostCenter(t, srv.URL, admin, "TEL", "Telco")
 	createCostCenter(t, srv.URL, admin, "BPO", "Business Process Outsourcing")
 
@@ -189,8 +194,9 @@ func TestRenamingAndDeactivatingACostCenterKeepsItListedAsInactive(t *testing.T)
 }
 
 func TestEditingACostCenterWithAStaleVersionIsAConflictAndChangesNothing(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	telco := createCostCenter(t, srv.URL, admin, "TEL", "Telco")
 	first := updateCostCenter(t, srv.URL, admin, telco.ID, map[string]any{"name": "Telco Satu", "is_active": true, "version": telco.Version})
 	if first.status != http.StatusOK {
@@ -207,8 +213,9 @@ func TestEditingACostCenterWithAStaleVersionIsAConflictAndChangesNothing(t *test
 }
 
 func TestEditingACostCenterNeedsANameAVersionAndAnExistingCostCenter(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	telco := createCostCenter(t, srv.URL, admin, "TEL", "Telco")
 
 	res := updateCostCenter(t, srv.URL, admin, telco.ID, map[string]any{"name": " ", "is_active": true})
@@ -222,11 +229,12 @@ func TestEditingACostCenterNeedsANameAVersionAndAnExistingCostCenter(t *testing.
 }
 
 func TestCostCentersRequireTheirPermissions(t *testing.T) {
-	pool := provisionedInstance(t)
+	in := newInstance(t)
+	pool := in.Pool
 	grantUser(t, pool, "pembaca@jsm.co.id", map[string][]string{"Pembaca": {"cost_center.read"}})
 	grantUser(t, pool, "gudang@jsm.co.id", map[string][]string{"Staf Gudang": nil})
-	srv := newServer(t, pool)
-	telco := createCostCenter(t, srv.URL, login(t, srv.URL), "TEL", "Telco")
+	srv := in.srv
+	telco := createCostCenter(t, srv.URL, in.admin, "TEL", "Telco")
 	reader := loginAs(t, srv.URL, "pembaca@jsm.co.id")
 	warehouse := loginAs(t, srv.URL, "gudang@jsm.co.id")
 	change := map[string]any{"name": "Telekomunikasi", "is_active": true, "version": telco.Version}

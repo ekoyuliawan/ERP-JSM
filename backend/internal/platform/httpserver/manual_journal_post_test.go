@@ -57,20 +57,11 @@ func entryLineSummary(lines []journalEntryLine) string {
 }
 
 // submittedDraft creates a balanced journal on date and submits it.
-func submittedDraft(t *testing.T, baseURL string, cookie *http.Cookie, w journalWorld, date string) manualJournal {
+func submittedDraft(t *testing.T, baseURL string, cookie *http.Cookie, w world, date string) manualJournal {
 	t.Helper()
-	draft := createManualJournal(t, baseURL, cookie, journalBody(date, "Gaji "+date,
-		line(w.salaries, "DEBIT", "10"), line(w.cash, "CREDIT", "10")))
-	return mustTransitionJournal(t, baseURL, cookie, "submit", draft).manualJournal
-}
-
-func mustPostJournal(t *testing.T, baseURL string, cookie *http.Cookie, j manualJournal) postedJournal {
-	t.Helper()
-	res := transitionJournal(t, baseURL, cookie, "post", j)
-	if res.status != http.StatusOK {
-		t.Fatalf("post %s: status %d, want 200; body %s", j.DraftCode, res.status, res.body)
-	}
-	return decodeInto[postedJournal](t, res)
+	draft := decodeInto[manualJournal](t, manualJournals.mustCreate(t, baseURL, cookie, journalBody(date, "Gaji "+date,
+		line(w.salaries, "DEBIT", "10"), line(w.cash, "CREDIT", "10"))))
+	return decodeInto[submittedJournal](t, manualJournals.mustTransition(t, baseURL, cookie, "submit", draft.ID, draft.Version)).manualJournal
 }
 
 func numberOf(j postedJournal) string {
@@ -83,12 +74,14 @@ func numberOf(j postedJournal) string {
 // Numbers run per month of the journal date, whatever the order journals are posted in, and a
 // burst of posts in one month numbers it without gaps.
 func TestPostedJournalsAreNumberedPerMonthWithoutGaps(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newJournalWorld(t, srv.URL, admin)
+	w := newWorld(t)
+	srv := w.srv
+	admin := w.admin
 
-	april := mustPostJournal(t, srv.URL, admin, submittedDraft(t, srv.URL, admin, w, "2026-04-01"))
-	march := mustPostJournal(t, srv.URL, admin, submittedDraft(t, srv.URL, admin, w, "2026-03-01"))
+	aprilDraft := submittedDraft(t, srv.URL, admin, w, "2026-04-01")
+	april := decodeInto[postedJournal](t, manualJournals.mustTransition(t, srv.URL, admin, "post", aprilDraft.ID, aprilDraft.Version))
+	marchDraft := submittedDraft(t, srv.URL, admin, w, "2026-03-01")
+	march := decodeInto[postedJournal](t, manualJournals.mustTransition(t, srv.URL, admin, "post", marchDraft.ID, marchDraft.Version))
 	if numberOf(april) != "JV/2026/04/0001" || numberOf(march) != "JV/2026/03/0001" {
 		t.Errorf("numbers = %s, %s, want JV/2026/04/0001, JV/2026/03/0001", numberOf(april), numberOf(march))
 	}
@@ -102,7 +95,7 @@ func TestPostedJournalsAreNumberedPerMonthWithoutGaps(t *testing.T) {
 	numbers := make([]string, burst)
 	for i, j := range journals {
 		wg.Go(func() {
-			res := transitionJournal(t, srv.URL, admin, "post", j)
+			res := manualJournals.transition(t, srv.URL, admin, "post", j.ID, j.Version)
 			if res.status != http.StatusOK {
 				t.Errorf("post %s: status %d body %s", j.DraftCode, res.status, res.body)
 				return
@@ -122,13 +115,14 @@ func TestPostedJournalsAreNumberedPerMonthWithoutGaps(t *testing.T) {
 }
 
 func TestAnAccountWithJournalEntryLinesKeepsItsTypeParentAndKind(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newJournalWorld(t, srv.URL, admin)
+	w := newWorld(t)
+	srv := w.srv
+	admin := w.admin
 	expenses := createAccount(t, srv.URL, admin, map[string]any{
 		"code": "6000", "name": "Beban", "account_type": "EXPENSE", "is_postable": false,
 	})
-	mustPostJournal(t, srv.URL, admin, submittedDraft(t, srv.URL, admin, w, "2026-03-10"))
+	submitted := submittedDraft(t, srv.URL, admin, w, "2026-03-10")
+	manualJournals.mustTransition(t, srv.URL, admin, "post", submitted.ID, submitted.Version)
 
 	changes := []struct {
 		field string

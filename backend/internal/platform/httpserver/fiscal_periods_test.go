@@ -85,8 +85,9 @@ func periodSpans(periods []fiscalPeriod) string {
 }
 
 func TestCreatingAFiscalYearOpensTwelveMonthlyPeriods(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 
 	year := createFiscalYear(t, srv.URL, admin, 2024)
 
@@ -125,8 +126,9 @@ func setFiscalYearStartMonth(t *testing.T, baseURL string, cookie *http.Cookie, 
 }
 
 func TestANonCalendarFiscalYearStartsInTheConfiguredMonthWhichThenLocks(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	if s := readSettings(t, srv.URL, admin); s.FiscalYearStartMonth != 1 || s.FiscalYearStartMonthLocked {
 		t.Fatalf("provisioned start month = %d (locked %v), want January, unlocked", s.FiscalYearStartMonth, s.FiscalYearStartMonthLocked)
 	}
@@ -156,8 +158,9 @@ func TestANonCalendarFiscalYearStartsInTheConfiguredMonthWhichThenLocks(t *testi
 }
 
 func TestFiscalYearsFollowOneAnotherWithoutGapsAndListNewestFirst(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	createFiscalYear(t, srv.URL, admin, 2024)
 
 	for _, startYear := range []int{2026, 2023, 2024, 1899, 9999} {
@@ -197,8 +200,9 @@ func mustTransition(t *testing.T, baseURL string, cookie *http.Cookie, verb stri
 }
 
 func TestPeriodsCloseInOrderAndOnlyTheLastClosedOneReopens(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	y2024 := createFiscalYear(t, srv.URL, admin, 2024).Periods
 	y2025 := createFiscalYear(t, srv.URL, admin, 2025).Periods
 	jan, feb := y2024[0], y2024[1]
@@ -242,8 +246,9 @@ func TestPeriodsCloseInOrderAndOnlyTheLastClosedOneReopens(t *testing.T) {
 }
 
 func TestEveryPageSaysWhichPeriodsMayChangeAndWhereTheNextYearStarts(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	if empty := listFiscalYears(t, srv.URL, admin, ""); empty.ClosablePeriodID != "" || empty.ReopenablePeriodID != "" || empty.NextStartYear != nil {
 		t.Errorf("without Fiscal Years = %+v, want nothing to close or reopen and no next start year", empty)
 	}
@@ -274,8 +279,9 @@ func TestEveryPageSaysWhichPeriodsMayChangeAndWhereTheNextYearStarts(t *testing.
 }
 
 func TestChangingAPeriodNeedsItsCurrentVersionAndAnExistingPeriod(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	jan := createFiscalYear(t, srv.URL, admin, 2024).Periods[0]
 	closed := mustTransition(t, srv.URL, admin, "close", jan)
 
@@ -296,11 +302,12 @@ func TestChangingAPeriodNeedsItsCurrentVersionAndAnExistingPeriod(t *testing.T) 
 }
 
 func TestFiscalPeriodsRequireTheirPermissions(t *testing.T) {
-	pool := provisionedInstance(t)
+	in := newInstance(t)
+	pool := in.Pool
 	grantUser(t, pool, "pembaca@jsm.co.id", map[string][]string{"Pembaca": {"fiscal_period.read"}})
 	grantUser(t, pool, "gudang@jsm.co.id", map[string][]string{"Staf Gudang": nil})
-	srv := newServer(t, pool)
-	jan := createFiscalYear(t, srv.URL, login(t, srv.URL), 2024).Periods[0]
+	srv := in.srv
+	jan := createFiscalYear(t, srv.URL, in.admin, 2024).Periods[0]
 	reader := loginAs(t, srv.URL, "pembaca@jsm.co.id")
 	warehouse := loginAs(t, srv.URL, "gudang@jsm.co.id")
 
@@ -329,13 +336,13 @@ func TestFiscalPeriodsRequireTheirPermissions(t *testing.T) {
 // could then neither post it nor see why. Drafts do not wait on anyone, so they do not hold
 // a close back, and neither does a pending journal of another period.
 func TestAPeriodDoesNotCloseWhileAJournalDatedInItAwaitsPosting(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newJournalWorld(t, srv.URL, admin)
+	w := newWorld(t)
+	srv := w.srv
+	admin := w.admin
 	jan, feb := w.year.Periods[0], w.year.Periods[1]
 	pending := submittedDraft(t, srv.URL, admin, w, "2026-01-31")
-	createManualJournal(t, srv.URL, admin, journalBody("2026-01-15", "Draf Januari",
-		line(w.salaries, "DEBIT", "10"), line(w.cash, "CREDIT", "10")))
+	decodeInto[manualJournal](t, manualJournals.mustCreate(t, srv.URL, admin, journalBody("2026-01-15", "Draf Januari",
+		line(w.salaries, "DEBIT", "10"), line(w.cash, "CREDIT", "10"))))
 	submittedDraft(t, srv.URL, admin, w, "2026-02-01")
 
 	res := transitionPeriod(t, srv.URL, admin, "close", jan)
@@ -349,7 +356,7 @@ func TestAPeriodDoesNotCloseWhileAJournalDatedInItAwaitsPosting(t *testing.T) {
 		t.Errorf("January after the refused close = %s v%d, want still OPEN at v%d", got.Status, got.Version, jan.Version)
 	}
 
-	mustTransitionJournal(t, srv.URL, admin, "return-to-draft", pending)
+	manualJournals.mustTransition(t, srv.URL, admin, "return-to-draft", pending.ID, pending.Version)
 	if jan = mustTransition(t, srv.URL, admin, "close", jan); jan.Status != "CLOSED" {
 		t.Errorf("January once its journal is back to draft = %s, want CLOSED", jan.Status)
 	}

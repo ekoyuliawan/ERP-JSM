@@ -22,10 +22,11 @@ func readMe(t *testing.T, baseURL string, cookie *http.Cookie) me {
 }
 
 func TestPaymentInstructionsAreSavedAndHeadEveryUsersPrintedInvoices(t *testing.T) {
-	pool := provisionedInstance(t)
+	in := newInstance(t)
+	pool := in.Pool
 	grantUser(t, pool, "penjualan@jsm.co.id", map[string][]string{"Penjualan": {"sales_invoice.read"}})
-	srv := newServer(t, pool)
-	admin := login(t, srv.URL)
+	srv := in.srv
+	admin := in.admin
 	instructions := "Transfer ke BCA 123-456-7890\na.n. PT Jaya Sentosa Makmur Tbk"
 	update := validUpdate(1)
 	update.PaymentInstructions = "  " + instructions + "\n"
@@ -59,8 +60,9 @@ func TestPaymentInstructionsAreSavedAndHeadEveryUsersPrintedInvoices(t *testing.
 }
 
 func TestPaymentInstructionsHoldAtMostAThousandCharacters(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	atLimit := validUpdate(1)
 	atLimit.PaymentInstructions = strings.Repeat("é", 1000)
 	if res := call(t, http.MethodPut, srv.URL+"/api/v1/company-settings", atLimit, admin); res.status != http.StatusOK {

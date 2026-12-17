@@ -9,8 +9,9 @@ import (
 // Every module's "not found" reaches the client the same way, through one case: 404, NOT_FOUND,
 // and the entity's own message as the detail.
 func TestEveryEntityNotFoundIsA404NamingTheEntity(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	const unknown = "0190f1d2-7a3b-7c4d-8e5f-000000000000"
 	version := map[string]any{"version": 1}
 	master := map[string]any{"name": "X", "is_active": true, "version": 1}

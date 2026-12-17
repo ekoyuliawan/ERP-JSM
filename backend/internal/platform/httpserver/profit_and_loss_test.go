@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app/apptest"
 )
 
 type profitAndLossAccount struct {
@@ -84,28 +84,17 @@ func mustProfitAndLoss(t *testing.T, baseURL string, cookie *http.Cookie, query 
 //	2026-03-31 Beban Pajak Penghasilan D 900.000    2026-04-02 Pendapatan Jasa K 777 (after the range)
 //
 // each against Kas. 6401 Beban Lain-lain and the unmapped 6999 Beban Lama never move.
-type profitAndLossBooks struct {
-	journalChart
-}
-
-func newProfitAndLossBooks(t *testing.T, pool *pgxpool.Pool, baseURL string, cookie *http.Cookie) profitAndLossBooks {
+func postProfitAndLossBooks(t *testing.T, c world) {
 	t.Helper()
-	createFiscalYear(t, baseURL, cookie, 2025)
-	createFiscalYear(t, baseURL, cookie, 2026)
-	c := newJournalChart(t, baseURL, cookie)
-	leaf := func(code, name, accountType, line string) account {
-		return createAccount(t, baseURL, cookie, map[string]any{
-			"code": code, "name": name, "account_type": accountType, "is_postable": true, "report_line": line,
-		})
-	}
-	interest := leaf("4901", "Pendapatan Bunga", "REVENUE", "OTHER_INCOME")
-	oldRevenue := leaf("4999", "Pendapatan Lama", "REVENUE", "REVENUE")
-	cost := leaf("5101", "Beban Pokok Jasa", "EXPENSE", "COST_OF_REVENUE")
-	ads := leaf("6301", "Beban Iklan", "EXPENSE", "SELLING_EXPENSES")
-	leaf("6401", "Beban Lain-lain", "EXPENSE", "OTHER_EXPENSES")
-	oldExpense := leaf("6999", "Beban Lama", "EXPENSE", "OTHER_EXPENSES")
-	bank := leaf("7101", "Beban Bank", "EXPENSE", "FINANCE_COSTS")
-	tax := leaf("8101", "Beban Pajak Penghasilan", "EXPENSE", "INCOME_TAX_EXPENSE")
+	pool, baseURL, cookie := c.Pool, c.srv.URL, c.admin
+	interest := createAccount(t, baseURL, cookie, map[string]any{"code": "4901", "name": "Pendapatan Bunga", "account_type": "REVENUE", "is_postable": true, "report_line": "OTHER_INCOME"})
+	oldRevenue := createAccount(t, baseURL, cookie, map[string]any{"code": "4999", "name": "Pendapatan Lama", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE"})
+	cost := createAccount(t, baseURL, cookie, map[string]any{"code": "5101", "name": "Beban Pokok Jasa", "account_type": "EXPENSE", "is_postable": true, "report_line": "COST_OF_REVENUE"})
+	ads := createAccount(t, baseURL, cookie, map[string]any{"code": "6301", "name": "Beban Iklan", "account_type": "EXPENSE", "is_postable": true, "report_line": "SELLING_EXPENSES"})
+	createAccount(t, baseURL, cookie, map[string]any{"code": "6401", "name": "Beban Lain-lain", "account_type": "EXPENSE", "is_postable": true, "report_line": "OTHER_EXPENSES"})
+	oldExpense := createAccount(t, baseURL, cookie, map[string]any{"code": "6999", "name": "Beban Lama", "account_type": "EXPENSE", "is_postable": true, "report_line": "OTHER_EXPENSES"})
+	bank := createAccount(t, baseURL, cookie, map[string]any{"code": "7101", "name": "Beban Bank", "account_type": "EXPENSE", "is_postable": true, "report_line": "FINANCE_COSTS"})
+	tax := createAccount(t, baseURL, cookie, map[string]any{"code": "8101", "name": "Beban Pajak Penghasilan", "account_type": "EXPENSE", "is_postable": true, "report_line": "INCOME_TAX_EXPENSE"})
 	// Accounts from before Report Lines existed.
 	for _, a := range []account{oldRevenue, oldExpense} {
 		if _, err := pool.Exec(context.Background(), "UPDATE fin_accounts SET report_line = NULL WHERE id = $1", a.ID); err != nil {
@@ -118,8 +107,8 @@ func newProfitAndLossBooks(t *testing.T, pool *pgxpool.Pool, baseURL string, coo
 		if l["side"] == "CREDIT" {
 			side = "DEBIT"
 		}
-		draft := createManualJournal(t, baseURL, cookie, journalBody(date, "Transaksi "+date, l, line(c.cash, side, amount)))
-		mustPostJournal(t, baseURL, cookie, mustTransitionJournal(t, baseURL, cookie, "submit", draft).manualJournal)
+		draft := decodeInto[manualJournal](t, manualJournals.mustCreate(t, baseURL, cookie, journalBody(date, "Transaksi "+date, l, line(c.cash, side, amount))))
+		manualJournals.mustSubmitAndPost(t, baseURL, cookie, draft.ID, draft.Version)
 	}
 	post("2025-02-15", line(c.revenue, "CREDIT", "8000000"), "8000000")
 	post("2025-03-31", line(c.salaries, "DEBIT", "3000000"), "3000000")
@@ -135,14 +124,12 @@ func newProfitAndLossBooks(t *testing.T, pool *pgxpool.Pool, baseURL string, coo
 	post("2026-03-10", line(oldRevenue, "CREDIT", "300000"), "300000")
 	post("2026-03-31", line(tax, "DEBIT", "900000"), "900000")
 	post("2026-04-02", line(c.revenue, "CREDIT", "777"), "777")
-	return profitAndLossBooks{journalChart: c}
 }
 
 func TestTheProfitAndLossIsByFunctionWithAComparativeYear(t *testing.T) {
-	pool := provisionedInstance(t)
-	srv := newServer(t, pool)
-	admin := login(t, srv.URL)
-	newProfitAndLossBooks(t, pool, srv.URL, admin)
+	b := newWorld(t, apptest.FromYear(2025))
+	srv, admin := b.srv, b.admin
+	postProfitAndLossBooks(t, b)
 
 	report := mustProfitAndLoss(t, srv.URL, admin, "date_from=2026-01-01&date_to=2026-03-31&compare=true")
 
@@ -180,10 +167,9 @@ func TestTheProfitAndLossIsByFunctionWithAComparativeYear(t *testing.T) {
 }
 
 func TestTheProfitAndLossOfOneCostCenterCountsOnlyItsLines(t *testing.T) {
-	pool := provisionedInstance(t)
-	srv := newServer(t, pool)
-	admin := login(t, srv.URL)
-	b := newProfitAndLossBooks(t, pool, srv.URL, admin)
+	b := newWorld(t, apptest.FromYear(2025))
+	srv, admin := b.srv, b.admin
+	postProfitAndLossBooks(t, b)
 
 	report := mustProfitAndLoss(t, srv.URL, admin, "date_from=2026-01-01&date_to=2026-03-31&cost_center_id="+b.bpo.ID)
 
@@ -209,8 +195,9 @@ func TestTheProfitAndLossOfOneCostCenterCountsOnlyItsLines(t *testing.T) {
 }
 
 func TestTheComparativeRangeIsOneYearEarlierWithLeapDaysClamped(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 
 	cases := []struct{ query, from, to string }{
 		{"date_from=2024-02-29&date_to=2024-02-29", "2023-02-28", "2023-02-28"},
@@ -230,11 +217,12 @@ func TestTheComparativeRangeIsOneYearEarlierWithLeapDaysClamped(t *testing.T) {
 }
 
 func TestTheProfitAndLossRejectsWhatItCannotReport(t *testing.T) {
-	pool := provisionedInstance(t)
+	in := newInstance(t)
+	pool := in.Pool
 	grantUser(t, pool, "pembukuan@jsm.co.id", map[string][]string{"Pembukuan": {"journal_entry.read"}})
 	grantUser(t, pool, "direktur@jsm.co.id", map[string][]string{"Direksi": {"financial_report.read"}})
-	srv := newServer(t, pool)
-	admin := login(t, srv.URL)
+	srv := in.srv
+	admin := in.admin
 	bookkeeper := loginAs(t, srv.URL, "pembukuan@jsm.co.id")
 	director := loginAs(t, srv.URL, "direktur@jsm.co.id")
 
@@ -256,16 +244,15 @@ func TestTheProfitAndLossRejectsWhatItCannotReport(t *testing.T) {
 }
 
 func TestAReportLineWhoseAccountsCancelOutIsNotReported(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	createFiscalYear(t, srv.URL, admin, 2026)
-	c := newJournalChart(t, srv.URL, admin)
+	c := newWorld(t)
+	srv := c.srv
+	admin := c.admin
 	returns := createAccount(t, srv.URL, admin, map[string]any{
 		"code": "4102", "name": "Retur Pendapatan", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE",
 	})
-	draft := createManualJournal(t, srv.URL, admin, journalBody("2026-02-01", "Jasa lalu diretur",
-		line(c.revenue, "CREDIT", "500000"), line(returns, "DEBIT", "500000")))
-	mustPostJournal(t, srv.URL, admin, mustTransitionJournal(t, srv.URL, admin, "submit", draft).manualJournal)
+	draft := decodeInto[manualJournal](t, manualJournals.mustCreate(t, srv.URL, admin, journalBody("2026-02-01", "Jasa lalu diretur",
+		line(c.revenue, "CREDIT", "500000"), line(returns, "DEBIT", "500000"))))
+	manualJournals.mustSubmitAndPost(t, srv.URL, admin, draft.ID, draft.Version)
 
 	report := mustProfitAndLoss(t, srv.URL, admin, "date_from=2026-01-01&date_to=2026-03-31")
 

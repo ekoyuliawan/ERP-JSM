@@ -136,7 +136,7 @@ func (f *fakeDocument) checkVoid() func(context.Context, pgx.Tx, uuid.UUID) (fin
 // lifecycleWith is finance on b's database with doc registered beside the Manual Journal.
 func lifecycleWith(t *testing.T, b books, doc *fakeDocument) finance.Service {
 	t.Helper()
-	ledger, err := finance.New(b.pool, b.core, time.Now, adapter(doc.registration(b)))
+	ledger, err := finance.New(b.Pool, b.Core, time.Now, adapter(doc.registration(b)))
 	if err != nil {
 		t.Fatalf("register the fake document: %v", err)
 	}
@@ -150,8 +150,8 @@ func (doc *fakeDocument) ref() finance.DocumentRef {
 func TestARejectionNamesTheDocumentsOwnViolationsFirstAndEachOnce(t *testing.T) {
 	ctx := context.Background()
 	b := newBooks(t)
-	salaries := b.salaries
-	if _, err := b.finance.UpdateAccount(ctx, b.by, salaries.ID, finance.AccountChange{
+	salaries := b.Salaries
+	if _, err := b.Finance.UpdateAccount(ctx, b.By(), salaries.ID, finance.AccountChange{
 		Code: salaries.Code, Name: salaries.Name, Type: salaries.Type, IsPostable: true, ReportLine: salaries.ReportLine,
 		Version: int(salaries.Version),
 	}); err != nil {
@@ -163,7 +163,7 @@ func TestARejectionNamesTheDocumentsOwnViolationsFirstAndEachOnce(t *testing.T) 
 		{Code: finance.PostingAccountNotPostable, Field: "lines.0.account_id", Message: "Akun 6101 nonaktif"},
 	}}
 
-	err := lifecycleWith(t, b, doc).SubmitDocument(ctx, b.by, doc.ref())
+	err := lifecycleWith(t, b, doc).SubmitDocument(ctx, b.By(), doc.ref())
 
 	rejected, ok := errors.AsType[*finance.PostingRejectedError](err)
 	if !ok {
@@ -188,7 +188,7 @@ func TestADocumentSayingWhyItsJournalIsIncompleteIsNotAlsoRejectedAsUnbalanced(t
 		{Field: "total", Message: "Total faktur harus lebih dari 0"},
 	}}
 
-	err := lifecycleWith(t, b, doc).SubmitDocument(ctx, b.by, doc.ref())
+	err := lifecycleWith(t, b, doc).SubmitDocument(ctx, b.By(), doc.ref())
 
 	rejected, ok := errors.AsType[*finance.PostingRejectedError](err)
 	if !ok {
@@ -205,10 +205,10 @@ func TestAPostFailingAfterItsNumberGivesTheNumberBack(t *testing.T) {
 	doc := &fakeDocument{id: uuid.New(), status: finance.DocumentSubmitted, version: 2, postedWrites: []int64{0}}
 	ledger := lifecycleWith(t, b, doc)
 
-	if err := ledger.PostDocument(ctx, b.by, doc.ref()); !errors.Is(err, core.ErrVersionConflict) {
+	if err := ledger.PostDocument(ctx, b.By(), doc.ref()); !errors.Is(err, core.ErrVersionConflict) {
 		t.Fatalf("post whose status write changes nothing: %v, want a version conflict", err)
 	}
-	if err := ledger.PostDocument(ctx, b.by, doc.ref()); err != nil {
+	if err := ledger.PostDocument(ctx, b.By(), doc.ref()); err != nil {
 		t.Fatalf("post again: %v", err)
 	}
 	if doc.number != "JV/2026/03/0001" {
@@ -227,7 +227,7 @@ func TestAPeriodRefusesToCloseNamingEachPendingKindByTheLabelItRegistered(t *tes
 	}
 	january := years.Items[0].Periods[0]
 
-	_, err = ledger.CloseFiscalPeriod(ctx, b.by, january.ID, int(january.Version))
+	_, err = ledger.CloseFiscalPeriod(ctx, b.By(), january.ID, int(january.Version))
 
 	pending, ok := errors.AsType[*finance.FiscalPeriodHasPendingDocumentsError](err)
 	if !ok {
@@ -244,10 +244,10 @@ func TestAPeriodRefusesToCloseNamingEachPendingKindByTheLabelItRegistered(t *tes
 func TestOnlyADocumentRegisteringAControlAccountPostsToIt(t *testing.T) {
 	ctx := context.Background()
 	b := newBooks(t)
-	receivables := b.mapReceivables(t)
+	receivables := b.Receivables
 	// Cash received against receivables.
 	collection := b.salaryJournal("").JournalRequest
-	collection.Lines[0].AccountID, collection.Lines[1].AccountID = b.cash.ID, receivables.ID
+	collection.Lines[0].AccountID, collection.Lines[1].AccountID = b.Cash.ID, receivables.ID
 
 	for _, tc := range []struct {
 		name     string
@@ -260,13 +260,13 @@ func TestOnlyADocumentRegisteringAControlAccountPostsToIt(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			doc := &fakeDocument{id: uuid.New(), status: finance.DocumentDraft, version: 1, journal: &collection, controls: tc.controls}
 			ledger := lifecycleWith(t, b, doc)
-			if got := rejection(ledger.SubmitDocument(ctx, b.by, doc.ref())); got != tc.want {
+			if got := rejection(ledger.SubmitDocument(ctx, b.By(), doc.ref())); got != tc.want {
 				t.Fatalf("submit: %s, want %s", got, tc.want)
 			}
 			if doc.status != finance.DocumentSubmitted {
 				return
 			}
-			if err := ledger.PostDocument(ctx, b.by, doc.ref()); err != nil {
+			if err := ledger.PostDocument(ctx, b.By(), doc.ref()); err != nil {
 				t.Errorf("post to the control account it registered: %v", err)
 			}
 		})
@@ -276,18 +276,18 @@ func TestOnlyADocumentRegisteringAControlAccountPostsToIt(t *testing.T) {
 func TestAControlAccountRefusalNamesTheDocumentsRegisteredForIt(t *testing.T) {
 	ctx := context.Background()
 	b := newBooks(t)
-	receivables := b.mapReceivables(t)
+	receivables := b.Receivables
 	collection := b.salaryJournal("").JournalRequest
-	collection.Lines[0].AccountID, collection.Lines[1].AccountID = b.cash.ID, receivables.ID
+	collection.Lines[0].AccountID, collection.Lines[1].AccountID = b.Cash.ID, receivables.ID
 	doc := &fakeDocument{id: uuid.New(), status: finance.DocumentDraft, version: 1, journal: &collection}
 	poster := (&fakeDocument{controls: []finance.AccountMappingCode{finance.AccountMappingARTrade}}).registration(b)
 	poster.Type, poster.Label = "TEST_RECEIVABLE", "Piutang Uji"
-	ledger, err := finance.New(b.pool, b.core, time.Now, adapter(doc.registration(b)), adapter(poster))
+	ledger, err := finance.New(b.Pool, b.Core, time.Now, adapter(doc.registration(b)), adapter(poster))
 	if err != nil {
 		t.Fatalf("register the test documents: %v", err)
 	}
 
-	err = ledger.SubmitDocument(ctx, b.by, doc.ref())
+	err = ledger.SubmitDocument(ctx, b.By(), doc.ref())
 
 	rejected, ok := errors.AsType[*finance.PostingRejectedError](err)
 	if !ok || len(rejected.Violations) != 1 {
@@ -300,27 +300,12 @@ func TestAControlAccountRefusalNamesTheDocumentsRegisteredForIt(t *testing.T) {
 
 var errEffectFailed = errors.New("the effect failed")
 
-// closeThrough closes every Fiscal Period of 2026 up to and including month.
-func closeThrough(t *testing.T, ledger finance.Service, b books, month time.Month) {
-	t.Helper()
-	ctx := context.Background()
-	years, err := ledger.FiscalYears(ctx, core.Page{Number: 1, Size: 1})
-	if err != nil {
-		t.Fatalf("list fiscal years: %v", err)
-	}
-	for _, p := range years.Items[0].Periods[:month] {
-		if _, err := ledger.CloseFiscalPeriod(ctx, b.by, p.ID, int(p.Version)); err != nil {
-			t.Fatalf("close %s: %v", p.StartDate.Format(time.DateOnly), err)
-		}
-	}
-}
-
 // postedWithEffects is a fake document with effects, posted through ledger, its events cleared.
 func postedWithEffects(t *testing.T, b books) (*fakeDocument, finance.Service) {
 	t.Helper()
 	doc := &fakeDocument{id: uuid.New(), status: finance.DocumentSubmitted, version: 2, effects: true}
 	ledger := lifecycleWith(t, b, doc)
-	if err := ledger.PostDocument(context.Background(), b.by, doc.ref()); err != nil {
+	if err := ledger.PostDocument(context.Background(), b.By(), doc.ref()); err != nil {
 		t.Fatalf("post: %v", err)
 	}
 	doc.events = nil
@@ -331,7 +316,7 @@ func TestAPostingEffectRunsWithTheNumberAndJournalEntryBeforeTheStatusWrite(t *t
 	b := newBooks(t)
 	doc := &fakeDocument{id: uuid.New(), status: finance.DocumentSubmitted, version: 2, effects: true}
 
-	if err := lifecycleWith(t, b, doc).PostDocument(context.Background(), b.by, doc.ref()); err != nil {
+	if err := lifecycleWith(t, b, doc).PostDocument(context.Background(), b.By(), doc.ref()); err != nil {
 		t.Fatalf("post: %v", err)
 	}
 
@@ -354,7 +339,7 @@ func TestAFailingPostingEffectUndoesThePostAndGivesTheNumberBack(t *testing.T) {
 	doc := &fakeDocument{id: uuid.New(), status: finance.DocumentSubmitted, version: 2, effects: true, failPost: errEffectFailed}
 	ledger := lifecycleWith(t, b, doc)
 
-	err := ledger.PostDocument(ctx, b.by, doc.ref())
+	err := ledger.PostDocument(ctx, b.By(), doc.ref())
 
 	if !errors.Is(err, errEffectFailed) {
 		t.Fatalf("post: %v, want the effect's error", err)
@@ -366,7 +351,7 @@ func TestAFailingPostingEffectUndoesThePostAndGivesTheNumberBack(t *testing.T) {
 		t.Errorf("the Journal Entry of the undone post: %v, want it gone", err)
 	}
 	doc.failPost = nil
-	if err := ledger.PostDocument(ctx, b.by, doc.ref()); err != nil {
+	if err := ledger.PostDocument(ctx, b.By(), doc.ref()); err != nil {
 		t.Fatalf("post again: %v", err)
 	}
 	if doc.number != "JV/2026/03/0001" {
@@ -380,7 +365,7 @@ func TestAVoidEffectRunsWithTheReversalBeforeTheStatusWrite(t *testing.T) {
 	doc, ledger := postedWithEffects(t, b)
 	voidDate := time.Date(2026, time.April, 2, 0, 0, 0, 0, time.UTC)
 
-	if err := ledger.VoidDocument(ctx, b.by, doc.ref(), finance.DocumentVoid{Date: voidDate, Reason: "Salah input"}); err != nil {
+	if err := ledger.VoidDocument(ctx, b.By(), doc.ref(), finance.DocumentVoid{Date: voidDate, Reason: "Salah input"}); err != nil {
 		t.Fatalf("void: %v", err)
 	}
 
@@ -405,7 +390,7 @@ func TestAFailingVoidEffectUndoesTheVoid(t *testing.T) {
 	doc.failVoid = errEffectFailed
 	void := finance.DocumentVoid{Date: time.Date(2026, time.April, 2, 0, 0, 0, 0, time.UTC), Reason: "Salah input"}
 
-	err := ledger.VoidDocument(ctx, b.by, doc.ref(), void)
+	err := ledger.VoidDocument(ctx, b.By(), doc.ref(), void)
 
 	if !errors.Is(err, errEffectFailed) {
 		t.Fatalf("void: %v, want the effect's error", err)
@@ -417,7 +402,7 @@ func TestAFailingVoidEffectUndoesTheVoid(t *testing.T) {
 		t.Errorf("the Reversing Journal Entry of the undone void: %v, want it gone", err)
 	}
 	doc.failVoid = nil
-	if err := ledger.VoidDocument(ctx, b.by, doc.ref(), void); err != nil {
+	if err := ledger.VoidDocument(ctx, b.By(), doc.ref(), void); err != nil {
 		t.Errorf("void again, the Journal Entry no longer reversed: %v", err)
 	}
 }
@@ -438,10 +423,10 @@ func TestAVoidCheckIsRefusedTogetherWithTheReversalsOwnRefusal(t *testing.T) {
 			doc, ledger := postedWithEffects(t, b)
 			doc.voidViolations = []finance.PostingViolation{paid}
 			if tc.closed {
-				closeThrough(t, ledger, b, time.March)
+				b.CloseThrough(t, time.March)
 			}
 
-			err := ledger.VoidDocument(ctx, b.by, doc.ref(), finance.DocumentVoid{Date: time.Date(2026, time.March, 31, 0, 0, 0, 0, time.UTC), Reason: "Salah input"})
+			err := ledger.VoidDocument(ctx, b.By(), doc.ref(), finance.DocumentVoid{Date: time.Date(2026, time.March, 31, 0, 0, 0, 0, time.UTC), Reason: "Salah input"})
 
 			if got := rejection(err); got != strings.Join(tc.want, ", ") {
 				t.Errorf("void: %s, want one rejection naming %s, the document's own first", got, strings.Join(tc.want, ", "))
@@ -450,7 +435,7 @@ func TestAVoidCheckIsRefusedTogetherWithTheReversalsOwnRefusal(t *testing.T) {
 				t.Errorf("document %s after %q; want it still POSTED, its Void effect not run", doc.status, doc.events)
 			}
 			doc.voidViolations = nil
-			if err := ledger.VoidDocument(ctx, b.by, doc.ref(), finance.DocumentVoid{Date: time.Date(2026, time.April, 2, 0, 0, 0, 0, time.UTC), Reason: "Salah input"}); err != nil {
+			if err := ledger.VoidDocument(ctx, b.By(), doc.ref(), finance.DocumentVoid{Date: time.Date(2026, time.April, 2, 0, 0, 0, 0, time.UTC), Reason: "Salah input"}); err != nil {
 				t.Errorf("void once nothing refuses it: %v, want the refused void to have reversed nothing", err)
 			}
 		})

@@ -82,8 +82,9 @@ func codes(nodes []accountNode) string {
 }
 
 func TestAccountantBuildsAChartOfAccountsTree(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 
 	expenses := createAccount(t, srv.URL, admin, map[string]any{
 		"code": "6000", "name": "Beban", "account_type": "EXPENSE", "is_postable": false,
@@ -147,8 +148,9 @@ func (r response) invalidFields(t *testing.T) []string {
 }
 
 func TestAnAccountBreakingTheHierarchyRulesIsRejectedPerField(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	assets := createAccount(t, srv.URL, admin, map[string]any{
 		"code": "1000", "name": "Aset", "account_type": "ASSET", "is_postable": false,
 	})
@@ -213,8 +215,9 @@ func TestAnAccountBreakingTheHierarchyRulesIsRejectedPerField(t *testing.T) {
 }
 
 func TestAChildCannotBeAddedUnderAnInactiveHeader(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	assets := createAccount(t, srv.URL, admin, map[string]any{
 		"code": "1000", "name": "Aset", "account_type": "ASSET", "is_postable": false,
 	})
@@ -275,10 +278,11 @@ func smallChart(t *testing.T, baseURL string, cookie *http.Cookie) chart {
 }
 
 func TestEditingAnAccountWithTheCurrentVersionSavesAndRecordsWhoChangedIt(t *testing.T) {
-	pool := provisionedInstance(t)
+	in := newInstance(t)
+	pool := in.Pool
 	grantUser(t, pool, "akuntan@jsm.co.id", map[string][]string{"Akuntan": {"account.read", "account.update"}})
-	srv := newServer(t, pool)
-	c := smallChart(t, srv.URL, login(t, srv.URL))
+	srv := in.srv
+	c := smallChart(t, srv.URL, in.admin)
 
 	body := changeOf(c.cash)
 	body["code"], body["name"], body["is_cost_center_required"] = " 1101-01 ", "Kas Besar", true
@@ -295,8 +299,9 @@ func TestEditingAnAccountWithTheCurrentVersionSavesAndRecordsWhoChangedIt(t *tes
 }
 
 func TestEditingAnAccountWithAStaleVersionIsAConflictAndChangesNothing(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	c := smallChart(t, srv.URL, admin)
 	first := changeOf(c.cash)
 	first["name"] = "Kas Besar"
@@ -317,8 +322,9 @@ func TestEditingAnAccountWithAStaleVersionIsAConflictAndChangesNothing(t *testin
 }
 
 func TestEditingAnAccountNeedsAVersionAndAnExistingAccount(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	c := smallChart(t, srv.URL, admin)
 
 	body := changeOf(c.cash)
@@ -334,8 +340,9 @@ func TestEditingAnAccountNeedsAVersionAndAnExistingAccount(t *testing.T) {
 }
 
 func TestTheStructureOfAnAccountWithChildrenIsLocked(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	c := smallChart(t, srv.URL, admin)
 
 	body := changeOf(c.assets)
@@ -362,8 +369,9 @@ func TestTheStructureOfAnAccountWithChildrenIsLocked(t *testing.T) {
 }
 
 func TestAnAccountCannotBeMovedUnderItself(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	assets := createAccount(t, srv.URL, admin, map[string]any{
 		"code": "1000", "name": "Aset", "account_type": "ASSET", "is_postable": false,
 	})
@@ -394,8 +402,9 @@ func TestAnAccountCannotBeMovedUnderItself(t *testing.T) {
 }
 
 func TestDeactivatingAnAccountKeepsActiveAccountsUnderActiveHeaders(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	c := smallChart(t, srv.URL, admin)
 
 	body := changeOf(c.assets)
@@ -435,11 +444,12 @@ func TestDeactivatingAnAccountKeepsActiveAccountsUnderActiveHeaders(t *testing.T
 }
 
 func TestAccountsRequireTheirPermissions(t *testing.T) {
-	pool := provisionedInstance(t)
+	in := newInstance(t)
+	pool := in.Pool
 	grantUser(t, pool, "pembaca@jsm.co.id", map[string][]string{"Pembaca": {"account.read"}})
 	grantUser(t, pool, "gudang@jsm.co.id", map[string][]string{"Staf Gudang": nil})
-	srv := newServer(t, pool)
-	c := smallChart(t, srv.URL, login(t, srv.URL))
+	srv := in.srv
+	c := smallChart(t, srv.URL, in.admin)
 	reader := loginAs(t, srv.URL, "pembaca@jsm.co.id")
 	warehouse := loginAs(t, srv.URL, "gudang@jsm.co.id")
 	newAccount := map[string]any{"code": "3000", "name": "Ekuitas", "account_type": "EQUITY", "is_postable": false}
@@ -465,8 +475,9 @@ func TestAccountsRequireTheirPermissions(t *testing.T) {
 }
 
 func TestTheProjectDimensionCannotBeSwitchedOnByEditingEither(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	c := smallChart(t, srv.URL, admin)
 
 	body := changeOf(c.cash)

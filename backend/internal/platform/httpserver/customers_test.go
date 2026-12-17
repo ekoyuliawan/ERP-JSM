@@ -89,8 +89,9 @@ func updateCustomer(t *testing.T, baseURL string, cookie *http.Cookie, id string
 }
 
 func TestSalesAdminCreatesCustomersWhoseBranchesShareAnNPWP(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 
 	body := customerBody(" SJ-JKT ")
 	body["name"] = " PT Sinar Jaya "
@@ -120,8 +121,9 @@ func TestSalesAdminCreatesCustomersWhoseBranchesShareAnNPWP(t *testing.T) {
 }
 
 func TestCustomersAreSearchedByCodeNameOrNPWP(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	createCustomer(t, srv.URL, admin, customerBody("SJ-JKT"))
 	createCustomer(t, srv.URL, admin, map[string]any{
 		"code": "MAJU", "name": "CV Maju 100% Jaya", "npwp": "0098765432101000",
@@ -146,8 +148,9 @@ func TestCustomersAreSearchedByCodeNameOrNPWP(t *testing.T) {
 }
 
 func TestACustomerNeedsAUniqueCodeAndAnNITKUExtendingItsNPWP(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	createCustomer(t, srv.URL, admin, customerBody("SJ-JKT"))
 
 	with := func(changes map[string]any) map[string]any {
@@ -185,8 +188,9 @@ func TestACustomerNeedsAUniqueCodeAndAnNITKUExtendingItsNPWP(t *testing.T) {
 }
 
 func TestChangingACustomerKeepsItsCodeAndNeedsTheCurrentVersion(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	sj := createCustomer(t, srv.URL, admin, customerBody("SJ-JKT"))
 
 	// The code is not part of a change: sending it changes nothing.
@@ -229,11 +233,12 @@ func TestChangingACustomerKeepsItsCodeAndNeedsTheCurrentVersion(t *testing.T) {
 }
 
 func TestCustomersNeedTheirPermissions(t *testing.T) {
-	pool := provisionedInstance(t)
+	in := newInstance(t)
+	pool := in.Pool
 	grantUser(t, pool, "pembaca@jsm.co.id", map[string][]string{"Pembaca": {"customer.read"}})
 	grantUser(t, pool, "gudang@jsm.co.id", map[string][]string{"Staf Gudang": nil})
-	srv := newServer(t, pool)
-	sj := createCustomer(t, srv.URL, login(t, srv.URL), customerBody("SJ-JKT"))
+	srv := in.srv
+	sj := createCustomer(t, srv.URL, in.admin, customerBody("SJ-JKT"))
 	reader := loginAs(t, srv.URL, "pembaca@jsm.co.id")
 	warehouse := loginAs(t, srv.URL, "gudang@jsm.co.id")
 	change := map[string]any{"name": "X", "billing_address": "X", "payment_term_days": 0, "is_active": true, "version": sj.Version}
@@ -247,7 +252,7 @@ func TestCustomersNeedTheirPermissions(t *testing.T) {
 		{"create without customer.create", call(t, http.MethodPost, srv.URL+"/api/v1/customers", customerBody("BARU"), reader), http.StatusForbidden},
 		{"update without customer.update", updateCustomer(t, srv.URL, reader, sj.ID, change), http.StatusForbidden},
 		{"list without a Session", call(t, http.MethodGet, srv.URL+"/api/v1/customers", nil), http.StatusUnauthorized},
-		{"delete is not offered", call(t, http.MethodDelete, srv.URL+"/api/v1/customers/"+sj.ID, nil, login(t, srv.URL)), http.StatusMethodNotAllowed},
+		{"delete is not offered", call(t, http.MethodDelete, srv.URL+"/api/v1/customers/"+sj.ID, nil, in.admin), http.StatusMethodNotAllowed},
 	}
 	for _, tc := range cases {
 		if tc.res.status != tc.status {

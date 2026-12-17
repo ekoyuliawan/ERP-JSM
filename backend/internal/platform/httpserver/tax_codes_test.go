@@ -82,8 +82,9 @@ func updateTaxCode(t *testing.T, baseURL string, cookie *http.Cookie, id string,
 }
 
 func TestAccountantCreatesTaxCodesWithAFractionalDPPAndListsThemByCode(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 
 	body := ppn12(" PPN12 ")
 	body["name"] = " PPN 12% DPP 11/12 "
@@ -108,8 +109,9 @@ func TestAccountantCreatesTaxCodesWithAFractionalDPPAndListsThemByCode(t *testin
 }
 
 func TestATaxCodeNeedsAUniqueCodeAValidFractionAndRatesBelowOne(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	createTaxCode(t, srv.URL, admin, ppn12("PPN12"))
 
 	with := func(changes map[string]any) map[string]any {
@@ -144,8 +146,9 @@ func TestATaxCodeNeedsAUniqueCodeAValidFractionAndRatesBelowOne(t *testing.T) {
 }
 
 func TestRenamingAndDeactivatingATaxCodeKeepsItsRule(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	ppn := createTaxCode(t, srv.URL, admin, ppn12("PPN12"))
 
 	res := updateTaxCode(t, srv.URL, admin, ppn.ID, map[string]any{
@@ -178,11 +181,12 @@ func TestRenamingAndDeactivatingATaxCodeKeepsItsRule(t *testing.T) {
 }
 
 func TestTaxCodesNeedTheirPermissions(t *testing.T) {
-	pool := provisionedInstance(t)
+	in := newInstance(t)
+	pool := in.Pool
 	grantUser(t, pool, "pembaca@jsm.co.id", map[string][]string{"Pembaca": {"tax_code.read"}})
 	grantUser(t, pool, "gudang@jsm.co.id", map[string][]string{"Staf Gudang": nil})
-	srv := newServer(t, pool)
-	ppn := createTaxCode(t, srv.URL, login(t, srv.URL), ppn12("PPN12"))
+	srv := in.srv
+	ppn := createTaxCode(t, srv.URL, in.admin, ppn12("PPN12"))
 	reader := loginAs(t, srv.URL, "pembaca@jsm.co.id")
 	warehouse := loginAs(t, srv.URL, "gudang@jsm.co.id")
 
@@ -207,8 +211,9 @@ func TestTaxCodesNeedTheirPermissions(t *testing.T) {
 }
 
 func TestUpdatingATaxCodeRejectsEveryRuleFieldSent(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	ppn := createTaxCode(t, srv.URL, admin, ppn12("PPN12"))
 
 	// A new tax rule is a new Tax Code, so a rule field on an update is a mistake to report,
@@ -227,8 +232,9 @@ func TestUpdatingATaxCodeRejectsEveryRuleFieldSent(t *testing.T) {
 }
 
 func TestAnUpdateWithRuleFieldsReportsEveryOtherMistakeToo(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
 	ppn := createTaxCode(t, srv.URL, admin, ppn12("PPN12"))
 
 	res := updateTaxCode(t, srv.URL, admin, ppn.ID, map[string]any{

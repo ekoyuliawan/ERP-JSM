@@ -13,21 +13,6 @@ type submittedJournal struct {
 	SubmittedBy *userRef `json:"submitted_by"`
 }
 
-func transitionJournal(t *testing.T, baseURL string, cookie *http.Cookie, verb string, j manualJournal) response {
-	t.Helper()
-	return call(t, http.MethodPost, baseURL+"/api/v1/manual-journals/"+j.ID+"/"+verb, map[string]any{"version": j.Version}, cookie)
-}
-
-// mustTransitionJournal submits or returns j to draft and fails the test unless it answers 200.
-func mustTransitionJournal(t *testing.T, baseURL string, cookie *http.Cookie, verb string, j manualJournal) submittedJournal {
-	t.Helper()
-	res := transitionJournal(t, baseURL, cookie, verb, j)
-	if res.status != http.StatusOK {
-		t.Fatalf("%s %s: status %d, want 200; body %s", verb, j.DraftCode, res.status, res.body)
-	}
-	return decodeInto[submittedJournal](t, res)
-}
-
 // postingProblem is a 422 the Posting Engine answered: its code and, per offending field,
 // "field CODE".
 type postingProblem struct {
@@ -61,33 +46,16 @@ func (r response) postingProblem(t *testing.T) postingProblem {
 	return postingProblem{code: problem.Code, fields: fields}
 }
 
-// journalWorld is a Chart of Accounts and an open 2026 Fiscal Year to submit journals in.
-type journalWorld struct {
-	journalChart
-	rent account // 6201 Beban Sewa, which requires a Cost Center
-	year fiscalYear
-}
-
-func newJournalWorld(t *testing.T, baseURL string, cookie *http.Cookie) journalWorld {
-	t.Helper()
-	c := newJournalChart(t, baseURL, cookie)
-	rent := createAccount(t, baseURL, cookie, map[string]any{
-		"code": "6201", "name": "Beban Sewa", "account_type": "EXPENSE", "is_postable": true, "report_line": "GENERAL_AND_ADMINISTRATIVE_EXPENSES",
-		"is_cost_center_required": true,
-	})
-	return journalWorld{journalChart: c, rent: rent, year: createFiscalYear(t, baseURL, cookie, 2026)}
-}
-
 func withCostCenter(l map[string]any, cc costCenter) map[string]any {
 	l["cost_center_id"] = cc.ID
 	return l
 }
 
 func TestSubmitRejectsWhatThePostingEngineWouldWithAStableCodePerLine(t *testing.T) {
-	pool := provisionedInstance(t)
-	srv := newServer(t, pool)
-	admin := login(t, srv.URL)
-	w := newJournalWorld(t, srv.URL, admin)
+	w := newWorld(t)
+	srv := w.srv
+	admin := w.admin
+	assets := createAccount(t, srv.URL, admin, map[string]any{"code": "1000", "name": "Aset", "account_type": "ASSET", "is_postable": false})
 	inactive := createAccount(t, srv.URL, admin, map[string]any{
 		"code": "6102", "name": "Beban Lembur", "account_type": "EXPENSE", "is_postable": true, "report_line": "GENERAL_AND_ADMINISTRATIVE_EXPENSES",
 	})
@@ -125,7 +93,7 @@ func TestSubmitRejectsWhatThePostingEngineWouldWithAStableCodePerLine(t *testing
 		{
 			name:  "a header Account",
 			date:  "2026-03-31",
-			lines: []map[string]any{line(w.cash, "DEBIT", "5"), line(w.assets, "CREDIT", "5")},
+			lines: []map[string]any{line(w.cash, "DEBIT", "5"), line(assets, "CREDIT", "5")},
 			want:  postingProblem{"ACCOUNT_NOT_POSTABLE", []string{"lines.1.account_id ACCOUNT_NOT_POSTABLE"}},
 		},
 		{
@@ -175,7 +143,7 @@ func TestSubmitRejectsWhatThePostingEngineWouldWithAStableCodePerLine(t *testing
 			name: "every rule broken at once, each named, the period first",
 			date: "2027-01-04",
 			lines: []map[string]any{
-				line(w.assets, "DEBIT", "5"), line(w.rent, "DEBIT", "1"), line(w.cash, "CREDIT", "5"),
+				line(assets, "DEBIT", "5"), line(w.rent, "DEBIT", "1"), line(w.cash, "CREDIT", "5"),
 			},
 			want: postingProblem{"FISCAL_PERIOD_CLOSED", []string{
 				"journal_date FISCAL_PERIOD_CLOSED",
@@ -187,17 +155,17 @@ func TestSubmitRejectsWhatThePostingEngineWouldWithAStableCodePerLine(t *testing
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			draft := createManualJournal(t, srv.URL, admin, journalBody(tc.date, tc.name, tc.lines...))
+			draft := decodeInto[manualJournal](t, manualJournals.mustCreate(t, srv.URL, admin, journalBody(tc.date, tc.name, tc.lines...)))
 			if tc.before != nil {
 				tc.before(draft)
 			}
 
-			got := transitionJournal(t, srv.URL, admin, "submit", draft).postingProblem(t)
+			got := manualJournals.transition(t, srv.URL, admin, "submit", draft.ID, draft.Version).postingProblem(t)
 
 			if got.code != tc.want.code || !slices.Equal(got.fields, tc.want.fields) {
 				t.Errorf("problem = %s %v\nwant %s %v", got.code, got.fields, tc.want.code, tc.want.fields)
 			}
-			after := decodeInto[manualJournal](t, getManualJournal(t, srv.URL, admin, draft.ID))
+			after := decodeInto[manualJournal](t, manualJournals.get(t, srv.URL, admin, draft.ID))
 			if after.Status != "DRAFT" || after.Version != draft.Version {
 				t.Errorf("after a rejected submit: %s version %d, want the draft untouched", after.Status, after.Version)
 			}

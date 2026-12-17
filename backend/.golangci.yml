@@ -39,12 +39,14 @@ linters:
         # true: production never imports test support, and only the packages listed below
         # (each also denied in no-test-support) may import `testing` outside _test.go files.
         no-test-support:
-          files: ["$all", "!$test"]
+          files: ["$all", "!$test", "!**/internal/app/apptest/**"]
           deny:
             - pkg: github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/testdb
               desc: "pendukung tes hanya boleh diimpor file _test.go (coding-standards.md §1, Tes Ikut Setiap Perubahan)"
+            - pkg: github.com/ekoyuliawan/ERP-JSM/backend/internal/app/apptest
+              desc: "pendukung tes hanya boleh diimpor file _test.go (coding-standards.md §1, Tes Ikut Setiap Perubahan)"
         testing-only-in-test-support:
-          files: ["$all", "!$test", "!**/internal/platform/testdb/**"]
+          files: ["$all", "!$test", "!**/internal/platform/testdb/**", "!**/internal/app/apptest/**"]
           deny:
             - pkg: testing$
               desc: "hanya file _test.go dan paket pendukung tes terdaftar boleh mengimpor testing (coding-standards.md §1, Tes Ikut Setiap Perubahan)"

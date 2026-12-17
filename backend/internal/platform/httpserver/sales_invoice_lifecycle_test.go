@@ -13,34 +13,34 @@ import (
 // the Customer frozen on submit and dropped on return, the official number, the Journal Entry
 // and its Jurnal Pembalik as the API shows them, and the problems it maps.
 func TestASalesInvoiceRunsItsLifecycleOverHTTP(t *testing.T) {
-	pool := provisionedInstance(t)
+	w := newWorld(t)
+	pool := w.Pool
 	grantUser(t, pool, "penjualan@jsm.co.id", map[string][]string{"Penjualan": {"sales_invoice.read", "sales_invoice.submit"}})
 	grantUser(t, pool, "pemeriksa@jsm.co.id", map[string][]string{"Pemeriksa": {"sales_invoice.read", "sales_invoice.post"}})
 	grantUser(t, pool, "pembaca@jsm.co.id", map[string][]string{"Pembaca": {"sales_invoice.read"}})
-	srv := newServer(t, pool)
-	admin := login(t, srv.URL)
+	srv := w.srv
+	admin := w.admin
 	seller := loginAs(t, srv.URL, "penjualan@jsm.co.id")
 	reviewer := loginAs(t, srv.URL, "pemeriksa@jsm.co.id")
 	reader := loginAs(t, srv.URL, "pembaca@jsm.co.id")
-	w := newSubmitWorld(t, srv.URL, admin, "AR_TRADE", "PPN_OUT")
 	jasa := invoiceLine(w.jasa, "1", "12000000", &w.ppn)
 	jasa["description"], jasa["cost_center_id"] = "Jasa Outsourcing Maret", w.bpo.ID
 	body := w.invoiceBody("2026-03-10", "2026-04-09", jasa)
 	body["customer_reference"] = "PO-77"
-	draft := createSalesInvoice(t, srv.URL, admin, body)
+	draft := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, body))
 
 	// Segregation of duties: each action needs its own permission, not a sibling one.
 	for name, res := range map[string]response{
-		"submit by a reader":                  transitionInvoice(t, srv.URL, reader, "submit", draft.ID, 1),
-		"submit with only sales_invoice.post": transitionInvoice(t, srv.URL, reviewer, "submit", draft.ID, 1),
-		"return to draft by a reader":         transitionInvoice(t, srv.URL, reader, "return-to-draft", draft.ID, 1),
+		"submit by a reader":                  salesInvoices.transition(t, srv.URL, reader, "submit", draft.ID, 1),
+		"submit with only sales_invoice.post": salesInvoices.transition(t, srv.URL, reviewer, "submit", draft.ID, 1),
+		"return to draft by a reader":         salesInvoices.transition(t, srv.URL, reader, "return-to-draft", draft.ID, 1),
 	} {
 		if res.status != http.StatusForbidden {
 			t.Errorf("%s: status %d, want 403", name, res.status)
 		}
 	}
 
-	submitted := mustTransitionInvoice(t, srv.URL, seller, "submit", draft.ID, draft.Version)
+	submitted := decodeInto[submittedInvoice](t, salesInvoices.mustTransition(t, srv.URL, seller, "submit", draft.ID, draft.Version))
 	if submitted.Status != "SUBMITTED" || submitted.Version != 2 || submitted.Number != nil ||
 		submitted.SubmittedBy == nil || submitted.SubmittedBy.Email != "penjualan@jsm.co.id" || submitted.SubmittedAt == nil {
 		t.Errorf("submitted = %s version %d number %v by %v at %v, want SUBMITTED version 2 without a number, by the seller",
@@ -53,40 +53,40 @@ func TestASalesInvoiceRunsItsLifecycleOverHTTP(t *testing.T) {
 	mustUpdate(t, srv.URL, admin, "/api/v1/customers/"+w.sinar.ID, customerChange(w.sinar, map[string]any{
 		"name": "PT Sinar Jaya Abadi", "billing_address": "Jl. Baru 9, Bandung",
 	}))
-	if got := readSubmittedInvoice(t, srv.URL, admin, draft.ID).BilledCustomer; got == nil || *got != frozen {
+	if got := decodeInto[submittedInvoice](t, salesInvoices.mustGet(t, srv.URL, admin, draft.ID)).BilledCustomer; got == nil || *got != frozen {
 		t.Errorf("billed customer after the Customer changed = %+v, want still %+v", got, frozen)
 	}
-	edit := putSalesInvoice(t, srv.URL, admin, draft.ID, submitted.Version, w.invoiceBody("2026-03-10", "2026-04-09"))
+	edit := salesInvoices.update(t, srv.URL, admin, draft.ID, submitted.Version, w.invoiceBody("2026-03-10", "2026-04-09"))
 	for name, res := range map[string]response{
 		"edit":         edit,
-		"delete":       deleteSalesInvoice(t, srv.URL, admin, draft.ID, submitted.Version),
-		"submit again": transitionInvoice(t, srv.URL, seller, "submit", draft.ID, submitted.Version),
+		"delete":       salesInvoices.remove(t, srv.URL, admin, draft.ID, submitted.Version),
+		"submit again": salesInvoices.transition(t, srv.URL, seller, "submit", draft.ID, submitted.Version),
 	} {
 		if res.status != http.StatusConflict || res.problemCode(t) != "VERSION_CONFLICT" {
 			t.Errorf("%s of a SUBMITTED invoice: status %d body %s, want 409 VERSION_CONFLICT", name, res.status, res.body)
 		}
 	}
-	if res := transitionInvoice(t, srv.URL, seller, "post", draft.ID, submitted.Version); res.status != http.StatusForbidden {
+	if res := salesInvoices.transition(t, srv.URL, seller, "post", draft.ID, submitted.Version); res.status != http.StatusForbidden {
 		t.Errorf("post with only sales_invoice.submit: status %d, want 403", res.status)
 	}
 
-	rejected := mustTransitionInvoice(t, srv.URL, reviewer, "return-to-draft", draft.ID, submitted.Version)
+	rejected := decodeInto[submittedInvoice](t, salesInvoices.mustTransition(t, srv.URL, reviewer, "return-to-draft", draft.ID, submitted.Version))
 	if rejected.Status != "DRAFT" || rejected.Version != 3 || rejected.BilledCustomer != nil || rejected.SubmittedBy != nil ||
 		rejected.UpdatedBy.Email != "pemeriksa@jsm.co.id" {
 		t.Errorf("returned = %s version %d billed %v submitted by %v updated by %s, want a DRAFT at version 3 the reviewer sent back, with neither",
 			rejected.Status, rejected.Version, rejected.BilledCustomer, rejected.SubmittedBy, rejected.UpdatedBy.Email)
 	}
-	resubmitted := mustTransitionInvoice(t, srv.URL, seller, "submit", draft.ID, rejected.Version)
+	resubmitted := decodeInto[submittedInvoice](t, salesInvoices.mustTransition(t, srv.URL, seller, "submit", draft.ID, rejected.Version))
 	if got := resubmitted.BilledCustomer; got == nil || got.Name != "PT Sinar Jaya Abadi" || got.BillingAddress != "Jl. Baru 9, Bandung" {
 		t.Errorf("billed customer on resubmit = %+v, want the Customer as it is now", got)
 	}
-	withdrawn := mustTransitionInvoice(t, srv.URL, seller, "return-to-draft", draft.ID, resubmitted.Version)
+	withdrawn := decodeInto[submittedInvoice](t, salesInvoices.mustTransition(t, srv.URL, seller, "return-to-draft", draft.ID, resubmitted.Version))
 	if withdrawn.Status != "DRAFT" || withdrawn.UpdatedBy.Email != "penjualan@jsm.co.id" {
 		t.Errorf("withdrawn = %s by %s, want a DRAFT the seller withdrew", withdrawn.Status, withdrawn.UpdatedBy.Email)
 	}
-	again := mustTransitionInvoice(t, srv.URL, seller, "submit", draft.ID, withdrawn.Version)
+	again := decodeInto[submittedInvoice](t, salesInvoices.mustTransition(t, srv.URL, seller, "submit", draft.ID, withdrawn.Version))
 
-	posted := mustPostInvoice(t, srv.URL, reviewer, draft.ID, again.Version)
+	posted := decodeInto[postedInvoice](t, salesInvoices.mustTransition(t, srv.URL, reviewer, "post", draft.ID, again.Version))
 	if posted.Status != "POSTED" || valueOf(posted.Number) != "INV/2026/03/0001" || posted.Version != 7 ||
 		posted.PostedBy == nil || posted.PostedBy.Email != "pemeriksa@jsm.co.id" || posted.PostedAt == nil {
 		t.Errorf("posted = %s %s version %d by %v at %v, want POSTED as INV/2026/03/0001 at version 7 by the reviewer",
@@ -105,11 +105,11 @@ func TestASalesInvoiceRunsItsLifecycleOverHTTP(t *testing.T) {
 	if got := entryLineSummary(entry.Lines); got != wantLines {
 		t.Errorf("entry lines =\n%s\nwant\n%s", got, wantLines)
 	}
-	if res := voidInvoice(t, srv.URL, reviewer, draft.ID, posted.Version, "2026-04-02", "Salah harga"); res.status != http.StatusForbidden {
+	if res := salesInvoices.void(t, srv.URL, reviewer, draft.ID, posted.Version, "2026-04-02", "Salah harga"); res.status != http.StatusForbidden {
 		t.Errorf("void with only sales_invoice.post: status %d, want 403", res.status)
 	}
 
-	voided := mustVoidInvoice(t, srv.URL, admin, draft.ID, posted.Version, "2026-04-02", "  Salah harga  ")
+	voided := decodeInto[voidedInvoice](t, salesInvoices.mustVoid(t, srv.URL, admin, draft.ID, posted.Version, "2026-04-02", "  Salah harga  "))
 	if got := fmt.Sprintf("%s v%d %s %s %q", voided.Status, voided.Version, valueOf(voided.Number), valueOf(voided.VoidDate), valueOf(voided.VoidReason)); got != `VOIDED v8 INV/2026/03/0001 2026-04-02 "Salah harga"` {
 		t.Errorf("voided = %s", got)
 	}
@@ -133,7 +133,7 @@ func TestASalesInvoiceRunsItsLifecycleOverHTTP(t *testing.T) {
 	if got := entryLineSummary(reversal.Lines); got != wantReversed {
 		t.Errorf("reversal lines =\n%s\nwant\n%s", got, wantReversed)
 	}
-	reread := decodeInto[voidedInvoice](t, getSalesInvoice(t, srv.URL, admin, draft.ID))
+	reread := decodeInto[voidedInvoice](t, salesInvoices.get(t, srv.URL, admin, draft.ID))
 	if reread.Status != "VOIDED" || reread.ReversalJournalEntry == nil || reread.ReversalJournalEntry.ID != reversal.ID {
 		t.Errorf("re-read = %s reversal %+v, want the same voided invoice", reread.Status, reread.ReversalJournalEntry)
 	}
@@ -148,7 +148,7 @@ func TestASalesInvoiceRunsItsLifecycleOverHTTP(t *testing.T) {
 		t.Errorf("trial balance = %v totals %s, want %v totals 0/0 26640000/26640000 0/0", tb.rows(), tb.Totals, wantRows)
 	}
 
-	if res := voidInvoice(t, srv.URL, admin, "0190f1d2-0000-7000-8000-000000000000", 1, "2026-04-01", "Batal"); res.status != http.StatusNotFound {
+	if res := salesInvoices.void(t, srv.URL, admin, "0190f1d2-0000-7000-8000-000000000000", 1, "2026-04-01", "Batal"); res.status != http.StatusNotFound {
 		t.Errorf("void of no invoice: status %d, want 404", res.status)
 	}
 }

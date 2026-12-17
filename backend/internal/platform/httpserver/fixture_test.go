@@ -1,0 +1,97 @@
+package httpserver_test
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app/apptest"
+)
+
+// served is an apptest Instance behind a test server, with its administrator's session cookie.
+type served struct {
+	apptest.Instance
+	srv   *httptest.Server
+	admin *http.Cookie
+}
+
+func serve(t *testing.T, in apptest.Instance) served {
+	t.Helper()
+	return served{
+		Instance: in,
+		srv:      newServer(t, in.Pool),
+		admin:    &http.Cookie{Name: sessionCookie, Value: string(in.Admin.Token)},
+	}
+}
+
+// newInstance is a provisioned Instance with nothing else in it, served.
+func newInstance(t *testing.T, opts ...apptest.Option) served {
+	t.Helper()
+	return serve(t, apptest.Provisioned(t, opts...))
+}
+
+// world is the shared apptest.World served, each of its records as the API reads it.
+type world struct {
+	served
+	// cash 1101, receivables 1201 (AR_TRADE), outputVAT 2101 (PPN_OUT), retained 3201
+	// (RETAINED_EARNINGS), revenue 4101, salaries 6101 and rent 6201, which requires a Cost Center.
+	cash, receivables, outputVAT, retained, revenue, salaries, rent account
+	// bpo is Cost Center BPO.
+	bpo costCenter
+	// year is Fiscal Year 2026.
+	year fiscalYear
+	// ppn is Kode Pajak PPN12: 11/12 and 12%.
+	ppn taxCode
+	// sinar is Customer SINAR, PT Sinar Jaya, Net 30.
+	sinar customer
+	// jasa is Item JASA, sold by the Orang to 4101 with PPN12.
+	jasa item
+}
+
+func newWorld(t *testing.T, opts ...apptest.Option) world {
+	t.Helper()
+	fixture := apptest.New(t, opts...)
+	s := serve(t, fixture.Instance)
+	accounts := accountsByID(listAccounts(t, s.srv.URL, s.admin).Items)
+	w := world{
+		served:      s,
+		cash:        accounts[fixture.Cash.ID.String()],
+		receivables: accounts[fixture.Receivables.ID.String()],
+		outputVAT:   accounts[fixture.OutputVAT.ID.String()],
+		retained:    accounts[fixture.RetainedEarnings.ID.String()],
+		revenue:     accounts[fixture.Revenue.ID.String()],
+		salaries:    accounts[fixture.Salaries.ID.String()],
+		rent:        accounts[fixture.Rent.ID.String()],
+		bpo:         byID(t, listCostCenters(t, s.srv.URL, s.admin, "").Items, func(c costCenter) string { return c.ID }, fixture.CostCenter.ID.String()),
+		ppn:         byID(t, listTaxCodes(t, s.srv.URL, s.admin, "").Items, func(c taxCode) string { return c.ID }, fixture.PPN.ID.String()),
+		sinar:       byID(t, listCustomers(t, s.srv.URL, s.admin, "").Items, func(c customer) string { return c.ID }, fixture.Customer.ID.String()),
+		jasa:        byID(t, listItems(t, s.srv.URL, s.admin, "").Items, func(i item) string { return i.ID }, fixture.Item.ID.String()),
+	}
+	w.year = yearOf(t, s.srv.URL, s.admin, fixture.Year.Name)
+	return w
+}
+
+// accountsByID are the accounts of nodes and of every node under them, by id.
+func accountsByID(nodes []accountNode) map[string]account {
+	byID := map[string]account{}
+	for _, n := range nodes {
+		byID[n.Account.ID] = n.Account
+		for id, a := range accountsByID(n.Children) {
+			byID[id] = a
+		}
+	}
+	return byID
+}
+
+// byID is the record of records whose id is id.
+func byID[T any](t *testing.T, records []T, idOf func(T) string, id string) T {
+	t.Helper()
+	for _, r := range records {
+		if idOf(r) == id {
+			return r
+		}
+	}
+	t.Fatalf("no record %s in %+v", id, records)
+	var none T
+	return none
+}

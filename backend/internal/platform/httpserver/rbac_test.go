@@ -85,9 +85,10 @@ type companySettings struct {
 }
 
 func TestAdminSeesTheProvisionedCompanySettings(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
+	in := newInstance(t)
+	srv := in.srv
 
-	res := call(t, http.MethodGet, srv.URL+"/api/v1/company-settings", nil, login(t, srv.URL))
+	res := call(t, http.MethodGet, srv.URL+"/api/v1/company-settings", nil, in.admin)
 
 	if res.status != http.StatusOK {
 		t.Fatalf("status %d, want 200; body %s", res.status, res.body)
@@ -103,9 +104,10 @@ func TestAdminSeesTheProvisionedCompanySettings(t *testing.T) {
 }
 
 func TestCompanySettingsRequireTheReadPermission(t *testing.T) {
-	pool := provisionedInstance(t)
+	in := newInstance(t)
+	pool := in.Pool
 	grantUser(t, pool, "gudang@jsm.co.id", map[string][]string{"Staf Gudang": nil})
-	srv := newServer(t, pool)
+	srv := in.srv
 
 	res := call(t, http.MethodGet, srv.URL+"/api/v1/company-settings", nil, loginAs(t, srv.URL, "gudang@jsm.co.id"))
 	if res.status != http.StatusForbidden || res.problemCode(t) != "PERMISSION_DENIED" {
@@ -119,13 +121,14 @@ func TestCompanySettingsRequireTheReadPermission(t *testing.T) {
 }
 
 func TestMeListsTheEffectivePermissionsOfAllRoles(t *testing.T) {
-	pool := provisionedInstance(t)
+	in := newInstance(t)
+	pool := in.Pool
 	grantUser(t, pool, "keuangan@jsm.co.id", map[string][]string{
 		"Pembaca":    {"company_settings.read"},
 		"Penyunting": {"company_settings.update"},
 	})
 	grantUser(t, pool, "gudang@jsm.co.id", map[string][]string{"Staf Gudang": nil})
-	srv := newServer(t, pool)
+	srv := in.srv
 	both := []string{"company_settings.read", "company_settings.update"}
 	catalog, err := httpapi.PermissionCatalog()
 	if err != nil {
@@ -133,7 +136,7 @@ func TestMeListsTheEffectivePermissionsOfAllRoles(t *testing.T) {
 	}
 	slices.Sort(catalog)
 
-	if got := permissionsOf(t, srv.URL, login(t, srv.URL)); !slices.Equal(got, catalog) {
+	if got := permissionsOf(t, srv.URL, in.admin); !slices.Equal(got, catalog) {
 		t.Errorf("admin permissions = %v, want the whole catalog %v", got, catalog)
 	}
 	if got := permissionsOf(t, srv.URL, loginAs(t, srv.URL, "keuangan@jsm.co.id")); !slices.Equal(got, both) {

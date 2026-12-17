@@ -10,15 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
-	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
-	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/testdb"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app/apptest"
 )
 
 const (
-	adminEmail    = "admin@jsm.co.id"
-	adminPassword = "kata-sandi-admin-yang-panjang"
+	adminEmail    = apptest.AdminEmail
+	adminPassword = apptest.AdminPassword
 	sessionCookie = "erp_session"
 )
 
@@ -105,22 +102,6 @@ type me struct {
 	} `json:"company"`
 }
 
-func provisionedInstance(t *testing.T) *pgxpool.Pool {
-	t.Helper()
-	pool := testdb.New(t)
-	err := core.New(pool, time.Now).Provision(context.Background(), core.ProvisionInput{
-		LegalName:        "PT Jaya Sentosa Makmur",
-		NPWP:             "0123456789012345",
-		BaseCurrencyCode: "IDR",
-		AdminEmail:       adminEmail,
-		AdminPassword:    adminPassword,
-	})
-	if err != nil {
-		t.Fatalf("provision: %v", err)
-	}
-	return pool
-}
-
 func login(t *testing.T, baseURL string) *http.Cookie {
 	t.Helper()
 	res := call(t, http.MethodPost, baseURL+"/api/v1/auth/login", loginRequest{Email: adminEmail, Password: adminPassword})
@@ -131,7 +112,8 @@ func login(t *testing.T, baseURL string) *http.Cookie {
 }
 
 func TestProvisionedAdminCanLoginAndSeeTheirIdentity(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
+	in := newInstance(t)
+	srv := in.srv
 
 	res := call(t, http.MethodPost, srv.URL+"/api/v1/auth/login",
 		loginRequest{Email: "ADMIN@jsm.co.id", Password: adminPassword})
@@ -172,8 +154,7 @@ func TestProvisionedAdminCanLoginAndSeeTheirIdentity(t *testing.T) {
 }
 
 func TestSessionCookieIsNotSecureWhenDisabledForPlainHTTP(t *testing.T) {
-	pool := provisionedInstance(t)
-	srv := newServerWithDeps(t, depsFor(pool, time.Now, false))
+	srv := newServerWithDeps(t, depsFor(newInstance(t).Pool, time.Now, false))
 
 	if cookie := login(t, srv.URL); cookie.Secure {
 		t.Fatalf("session cookie = %+v, want no Secure attribute when SecureCookies is off", cookie)
@@ -181,7 +162,8 @@ func TestSessionCookieIsNotSecureWhenDisabledForPlainHTTP(t *testing.T) {
 }
 
 func TestFailedLoginsAreIndistinguishable(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
+	in := newInstance(t)
+	srv := in.srv
 
 	unknownEmail := call(t, http.MethodPost, srv.URL+"/api/v1/auth/login",
 		loginRequest{Email: "tidak-ada@jsm.co.id", Password: adminPassword})
@@ -202,8 +184,9 @@ func TestFailedLoginsAreIndistinguishable(t *testing.T) {
 }
 
 func TestLogoutRevokesTheSession(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	cookie := login(t, srv.URL)
+	in := newInstance(t)
+	srv := in.srv
+	cookie := in.admin
 
 	res := call(t, http.MethodPost, srv.URL+"/api/v1/auth/logout", nil, cookie)
 
@@ -222,7 +205,8 @@ func TestLogoutRevokesTheSession(t *testing.T) {
 }
 
 func TestAuthenticatedOperationsRejectRequestsWithoutAValidSession(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
+	in := newInstance(t)
+	srv := in.srv
 	forged := &http.Cookie{Name: sessionCookie, Value: "token-karangan"}
 
 	cases := []struct {
@@ -244,9 +228,8 @@ func TestAuthenticatedOperationsRejectRequestsWithoutAValidSession(t *testing.T)
 }
 
 func TestSessionTokenIsStoredOnlyAsItsHash(t *testing.T) {
-	pool := provisionedInstance(t)
-	srv := newServer(t, pool)
-	cookie := login(t, srv.URL)
+	in := newInstance(t)
+	pool, cookie := in.Pool, in.admin
 
 	var stored []byte
 	if err := pool.QueryRow(context.Background(), "SELECT token_hash FROM core_sessions").Scan(&stored); err != nil {

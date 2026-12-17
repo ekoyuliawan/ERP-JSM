@@ -46,29 +46,6 @@ type salesInvoice struct {
 	UpdatedBy         userRef            `json:"updated_by"`
 }
 
-// invoiceWorld is what a Draf Faktur names: Customer Sinar Jaya (Net 30), Item JASA (sold to
-// 4101 with Kode Pajak PPN12: 11/12 and 12%), Item REIMB (sold to 4102 with no Kode Pajak),
-// and Cost Center BPO.
-type invoiceWorld struct {
-	itemWorld
-	sinar       customer
-	jasa, reimb item
-}
-
-func newInvoiceWorld(t *testing.T, baseURL string, cookie *http.Cookie) invoiceWorld {
-	t.Helper()
-	w := newItemWorld(t, baseURL, cookie)
-	reimb := w.itemBody("REIMB")
-	reimb["name"], reimb["unit"], reimb["revenue_account_id"], reimb["default_tax_code_id"] =
-		"Reimbursement Biaya", "Paket", w.otherRevenue.ID, nil
-	return invoiceWorld{
-		itemWorld: w,
-		sinar:     createCustomer(t, baseURL, cookie, customerBody("SINAR")),
-		jasa:      createItem(t, baseURL, cookie, w.itemBody("JASA")),
-		reimb:     createItem(t, baseURL, cookie, reimb),
-	}
-}
-
 func invoiceLine(i item, quantity, unitPrice string, taxCode *taxCode) map[string]any {
 	l := map[string]any{"item_id": i.ID, "description": i.Name, "quantity": quantity, "unit_price": unitPrice}
 	if taxCode != nil {
@@ -77,28 +54,13 @@ func invoiceLine(i item, quantity, unitPrice string, taxCode *taxCode) map[strin
 	return l
 }
 
-func (w invoiceWorld) invoiceBody(invoiceDate, dueDate string, lines ...map[string]any) map[string]any {
+func (w world) invoiceBody(invoiceDate, dueDate string, lines ...map[string]any) map[string]any {
 	if lines == nil {
 		lines = []map[string]any{}
 	}
 	return map[string]any{
 		"customer_id": w.sinar.ID, "invoice_date": invoiceDate, "due_date": dueDate, "lines": lines,
 	}
-}
-
-func postSalesInvoice(t *testing.T, baseURL string, cookie *http.Cookie, body map[string]any) response {
-	t.Helper()
-	return call(t, http.MethodPost, baseURL+"/api/v1/sales-invoices", body, cookie)
-}
-
-// createSalesInvoice posts body and fails the test unless the draft is created.
-func createSalesInvoice(t *testing.T, baseURL string, cookie *http.Cookie, body map[string]any) salesInvoice {
-	t.Helper()
-	res := postSalesInvoice(t, baseURL, cookie, body)
-	if res.status != http.StatusCreated {
-		t.Fatalf("create sales invoice: status %d, want 201; body %s", res.status, res.body)
-	}
-	return decodeInto[salesInvoice](t, res)
 }
 
 // invoiceLineSummary renders lines as "JASA 1 Orang 12000000 = 12000000 PPN12 11000000 1320000
@@ -120,15 +82,15 @@ func invoiceLineSummary(lines []salesInvoiceLine) string {
 }
 
 func TestADraftInvoiceIsSavedWithItsLineTaxComputedByTheServer(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newInvoiceWorld(t, srv.URL, admin)
+	w := newWorld(t)
+	srv := w.srv
+	admin := w.admin
 	jasa := invoiceLine(w.jasa, "1", "12000000", &w.ppn)
 	jasa["cost_center_id"] = w.bpo.ID
 	body := w.invoiceBody("2026-03-10", "2026-04-09", jasa)
 	body["customer_reference"], body["notes"] = "PO-778", "Termin Maret"
 
-	created := createSalesInvoice(t, srv.URL, admin, body)
+	created := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, body))
 
 	if created.DraftCode != "DRAFT-0001" || created.Status != "DRAFT" || created.Number != nil || created.Version != 1 {
 		t.Errorf("created = %s %s number %v version %d, want DRAFT-0001 DRAFT without number, version 1",
@@ -156,16 +118,18 @@ func TestADraftInvoiceIsSavedWithItsLineTaxComputedByTheServer(t *testing.T) {
 }
 
 func TestEveryLineIsTaxedOnItsOwnAndAReimbursementBearsNoPPN(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newInvoiceWorld(t, srv.URL, admin)
+	w := newWorld(t)
+	srv := w.srv
+	admin := w.admin
+	otherRevenue := createAccount(t, srv.URL, admin, map[string]any{"code": "4102", "name": "Pendapatan Fee Manajemen", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE"})
+	reimb := createItem(t, srv.URL, admin, map[string]any{"code": "REIMB", "name": "Reimbursement Biaya", "unit": "Paket", "revenue_account_id": otherRevenue.ID})
 
-	created := createSalesInvoice(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09",
+	created := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09",
 		invoiceLine(w.jasa, "1", "100001", &w.ppn),
 		invoiceLine(w.jasa, "1", "1000000000", &w.ppn),
 		// 3 × 33.333,335 is 100.000,005: half-up to the sen.
-		invoiceLine(w.reimb, "3", "33333.335", nil),
-	))
+		invoiceLine(reimb, "3", "33333.335", nil),
+	)))
 
 	// Spec #54 worked examples: 100.001 → DPP 91.667,58 PPN 11.000,11; 1.000.000.000 →
 	// DPP 916.666.666,67 PPN 110.000.000,00. A line with no Kode Pajak has DPP and PPN 0.
@@ -183,9 +147,9 @@ func TestEveryLineIsTaxedOnItsOwnAndAReimbursementBearsNoPPN(t *testing.T) {
 }
 
 func TestADraftInvoiceIsRejectedPerFieldAndLineForWhatNoInvoiceMayHold(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newInvoiceWorld(t, srv.URL, admin)
+	w := newWorld(t)
+	srv := w.srv
+	admin := w.admin
 	nobody := "0190a000-0000-7000-8000-000000000000"
 	unknownItem := invoiceLine(w.jasa, "1", "1000", nil)
 	unknownItem["item_id"] = nobody
@@ -203,7 +167,7 @@ func TestADraftInvoiceIsRejectedPerFieldAndLineForWhatNoInvoiceMayHold(t *testin
 	)
 	body["customer_id"] = nobody
 
-	res := postSalesInvoice(t, srv.URL, admin, body)
+	res := salesInvoices.create(t, srv.URL, admin, body)
 
 	want := []string{
 		"customer_id", "due_date",
@@ -220,26 +184,16 @@ func TestADraftInvoiceIsRejectedPerFieldAndLineForWhatNoInvoiceMayHold(t *testin
 	}
 }
 
-func putSalesInvoice(t *testing.T, baseURL string, cookie *http.Cookie, id string, version int, body map[string]any) response {
-	t.Helper()
-	body["version"] = version
-	return call(t, http.MethodPut, baseURL+"/api/v1/sales-invoices/"+id, body, cookie)
-}
-
-func getSalesInvoice(t *testing.T, baseURL string, cookie *http.Cookie, id string) response {
-	t.Helper()
-	return call(t, http.MethodGet, baseURL+"/api/v1/sales-invoices/"+id, nil, cookie)
-}
-
 func TestSavingADraftAgainCopiesTheItemsUnitAndRevenueAccountAndNeedsTheCurrentVersion(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newInvoiceWorld(t, srv.URL, admin)
-	draft := createSalesInvoice(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09",
-		invoiceLine(w.jasa, "2", "500000", &w.ppn)))
+	w := newWorld(t)
+	srv := w.srv
+	admin := w.admin
+	otherRevenue := createAccount(t, srv.URL, admin, map[string]any{"code": "4102", "name": "Pendapatan Fee Manajemen", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE"})
+	draft := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09",
+		invoiceLine(w.jasa, "2", "500000", &w.ppn))))
 	// The Item now sells per Jam to 4102.
 	if res := updateItem(t, srv.URL, admin, w.jasa.ID, map[string]any{
-		"name": w.jasa.Name, "unit": "Jam", "revenue_account_id": w.otherRevenue.ID,
+		"name": w.jasa.Name, "unit": "Jam", "revenue_account_id": otherRevenue.ID,
 		"default_tax_code_id": w.ppn.ID, "is_active": true, "version": w.jasa.Version,
 	}); res.status != http.StatusOK {
 		t.Fatalf("update item: status %d; body %s", res.status, res.body)
@@ -247,7 +201,7 @@ func TestSavingADraftAgainCopiesTheItemsUnitAndRevenueAccountAndNeedsTheCurrentV
 
 	body := w.invoiceBody("2026-03-11", "2026-04-10", invoiceLine(w.jasa, "3", "500000", nil))
 	body["notes"] = "Revisi"
-	res := putSalesInvoice(t, srv.URL, admin, draft.ID, draft.Version, body)
+	res := salesInvoices.update(t, srv.URL, admin, draft.ID, draft.Version, body)
 
 	if res.status != http.StatusOK {
 		t.Fatalf("update: status %d, want 200; body %s", res.status, res.body)
@@ -261,41 +215,38 @@ func TestSavingADraftAgainCopiesTheItemsUnitAndRevenueAccountAndNeedsTheCurrentV
 		saved.Total != "1500000" || saved.Version != draft.Version+1 || saved.DraftCode != draft.DraftCode {
 		t.Errorf("saved = %+v, want the new header, total 1500000, version %d, same draft code", saved, draft.Version+1)
 	}
-	if got := decodeInto[salesInvoice](t, getSalesInvoice(t, srv.URL, admin, draft.ID)); invoiceLineSummary(got.Lines) != wantLines {
+	if got := decodeInto[salesInvoice](t, salesInvoices.get(t, srv.URL, admin, draft.ID)); invoiceLineSummary(got.Lines) != wantLines {
 		t.Errorf("read back lines = %s, want %s", invoiceLineSummary(got.Lines), wantLines)
 	}
 
-	stale := putSalesInvoice(t, srv.URL, admin, draft.ID, draft.Version, w.invoiceBody("2026-03-12", "2026-04-11"))
+	stale := salesInvoices.update(t, srv.URL, admin, draft.ID, draft.Version, w.invoiceBody("2026-03-12", "2026-04-11"))
 	if stale.status != http.StatusConflict {
 		t.Errorf("stale update: status %d, want 409; body %s", stale.status, stale.body)
 	}
-	if missing := getSalesInvoice(t, srv.URL, admin, "0190a000-0000-7000-8000-000000000000"); missing.status != http.StatusNotFound {
+	if missing := salesInvoices.get(t, srv.URL, admin, "0190a000-0000-7000-8000-000000000000"); missing.status != http.StatusNotFound {
 		t.Errorf("get an unknown invoice: status %d, want 404", missing.status)
 	}
 }
 
-func deleteSalesInvoice(t *testing.T, baseURL string, cookie *http.Cookie, id string, version int) response {
-	t.Helper()
-	return call(t, http.MethodDelete, fmt.Sprintf("%s/api/v1/sales-invoices/%s?version=%d", baseURL, id, version), nil, cookie)
-}
-
 func TestDeletingADraftInvoiceRemovesItWithItsLinesGivenTheCurrentVersion(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newInvoiceWorld(t, srv.URL, admin)
-	draft := createSalesInvoice(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09",
-		invoiceLine(w.jasa, "1", "12000000", &w.ppn), invoiceLine(w.reimb, "1", "250000", nil)))
+	w := newWorld(t)
+	srv := w.srv
+	admin := w.admin
+	otherRevenue := createAccount(t, srv.URL, admin, map[string]any{"code": "4102", "name": "Pendapatan Fee Manajemen", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE"})
+	reimb := createItem(t, srv.URL, admin, map[string]any{"code": "REIMB", "name": "Reimbursement Biaya", "unit": "Paket", "revenue_account_id": otherRevenue.ID})
+	draft := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09",
+		invoiceLine(w.jasa, "1", "12000000", &w.ppn), invoiceLine(reimb, "1", "250000", nil))))
 
-	if stale := deleteSalesInvoice(t, srv.URL, admin, draft.ID, draft.Version+1); stale.status != http.StatusConflict {
+	if stale := salesInvoices.remove(t, srv.URL, admin, draft.ID, draft.Version+1); stale.status != http.StatusConflict {
 		t.Errorf("delete with a stale version: status %d, want 409; body %s", stale.status, stale.body)
 	}
-	if res := deleteSalesInvoice(t, srv.URL, admin, draft.ID, draft.Version); res.status != http.StatusNoContent {
+	if res := salesInvoices.remove(t, srv.URL, admin, draft.ID, draft.Version); res.status != http.StatusNoContent {
 		t.Fatalf("delete: status %d, want 204; body %s", res.status, res.body)
 	}
-	if res := getSalesInvoice(t, srv.URL, admin, draft.ID); res.status != http.StatusNotFound {
+	if res := salesInvoices.get(t, srv.URL, admin, draft.ID); res.status != http.StatusNotFound {
 		t.Errorf("get a deleted draft: status %d, want 404", res.status)
 	}
-	if res := deleteSalesInvoice(t, srv.URL, admin, draft.ID, draft.Version); res.status != http.StatusNotFound {
+	if res := salesInvoices.remove(t, srv.URL, admin, draft.ID, draft.Version); res.status != http.StatusNotFound {
 		t.Errorf("delete it again: status %d, want 404", res.status)
 	}
 }
@@ -323,9 +274,11 @@ type invoiceFormOptions struct {
 }
 
 func TestTheInvoiceFormOffersOnlyActiveCustomersItemsTaxCodesAndCostCenters(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newInvoiceWorld(t, srv.URL, admin)
+	w := newWorld(t)
+	srv := w.srv
+	admin := w.admin
+	otherRevenue := createAccount(t, srv.URL, admin, map[string]any{"code": "4102", "name": "Pendapatan Fee Manajemen", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE"})
+	reimb := createItem(t, srv.URL, admin, map[string]any{"code": "REIMB", "name": "Reimbursement Biaya", "unit": "Paket", "revenue_account_id": otherRevenue.ID})
 	gone := createCustomer(t, srv.URL, admin, customerBody("ALPHA"))
 	goneBody := customerBody("ALPHA")
 	delete(goneBody, "code")
@@ -333,9 +286,9 @@ func TestTheInvoiceFormOffersOnlyActiveCustomersItemsTaxCodesAndCostCenters(t *t
 	if res := updateCustomer(t, srv.URL, admin, gone.ID, goneBody); res.status != http.StatusOK {
 		t.Fatalf("deactivate customer: status %d; body %s", res.status, res.body)
 	}
-	if res := updateItem(t, srv.URL, admin, w.reimb.ID, map[string]any{
-		"name": w.reimb.Name, "unit": w.reimb.Unit, "revenue_account_id": w.otherRevenue.ID,
-		"is_active": false, "version": w.reimb.Version,
+	if res := updateItem(t, srv.URL, admin, reimb.ID, map[string]any{
+		"name": reimb.Name, "unit": reimb.Unit, "revenue_account_id": otherRevenue.ID,
+		"is_active": false, "version": reimb.Version,
 	}); res.status != http.StatusOK {
 		t.Fatalf("deactivate item: status %d; body %s", res.status, res.body)
 	}
@@ -409,17 +362,17 @@ func invoiceDates(page salesInvoicePage) string {
 }
 
 func TestTheInvoiceListIsPagedLatestDateFirstAndFiltersByCustomerStatusAndDates(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newInvoiceWorld(t, srv.URL, admin)
+	w := newWorld(t)
+	srv := w.srv
+	admin := w.admin
 	budi := customerBody("BUDI")
 	budi["name"], budi["npwp"], budi["nitku"] = "CV Budi", nil, nil
 	budiID := createCustomer(t, srv.URL, admin, budi).ID
-	createSalesInvoice(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09", invoiceLine(w.jasa, "1", "12000000", &w.ppn)))
-	createSalesInvoice(t, srv.URL, admin, w.invoiceBody("2026-03-20", "2026-03-25"))
+	salesInvoices.mustCreate(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09", invoiceLine(w.jasa, "1", "12000000", &w.ppn)))
+	salesInvoices.mustCreate(t, srv.URL, admin, w.invoiceBody("2026-03-20", "2026-03-25"))
 	other := w.invoiceBody("2026-03-15", "2026-05-15")
 	other["customer_id"] = budiID
-	createSalesInvoice(t, srv.URL, admin, other)
+	salesInvoices.mustCreate(t, srv.URL, admin, other)
 
 	all := listSalesInvoices(t, srv.URL, admin, "")
 	if got := invoiceDates(all); got != "2026-03-20/SINAR 2026-03-15/BUDI 2026-03-10/SINAR " || all.Total != 3 {
@@ -451,13 +404,13 @@ func TestTheInvoiceListIsPagedLatestDateFirstAndFiltersByCustomerStatusAndDates(
 }
 
 func TestSalesInvoicesNeedTheirPermissions(t *testing.T) {
-	pool := provisionedInstance(t)
+	w := newWorld(t)
+	pool := w.Pool
 	grantUser(t, pool, "pembaca@jsm.co.id", map[string][]string{"Pembaca Faktur": {"sales_invoice.read"}})
 	grantUser(t, pool, "gudang@jsm.co.id", map[string][]string{"Staf Gudang": nil})
-	srv := newServer(t, pool)
-	admin := login(t, srv.URL)
-	w := newInvoiceWorld(t, srv.URL, admin)
-	draft := createSalesInvoice(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09"))
+	srv := w.srv
+	admin := w.admin
+	draft := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09")))
 	reader := loginAs(t, srv.URL, "pembaca@jsm.co.id")
 	warehouse := loginAs(t, srv.URL, "gudang@jsm.co.id")
 
@@ -467,11 +420,11 @@ func TestSalesInvoicesNeedTheirPermissions(t *testing.T) {
 		status int
 	}{
 		{"list without sales_invoice.read", call(t, http.MethodGet, srv.URL+"/api/v1/sales-invoices", nil, warehouse), http.StatusForbidden},
-		{"detail without sales_invoice.read", getSalesInvoice(t, srv.URL, warehouse, draft.ID), http.StatusForbidden},
-		{"create without sales_invoice.create", postSalesInvoice(t, srv.URL, reader, w.invoiceBody("2026-03-10", "2026-04-09")), http.StatusForbidden},
+		{"detail without sales_invoice.read", salesInvoices.get(t, srv.URL, warehouse, draft.ID), http.StatusForbidden},
+		{"create without sales_invoice.create", salesInvoices.create(t, srv.URL, reader, w.invoiceBody("2026-03-10", "2026-04-09")), http.StatusForbidden},
 		{"form options without sales_invoice.create", call(t, http.MethodGet, srv.URL+"/api/v1/sales-invoices/form-options", nil, reader), http.StatusForbidden},
-		{"update without sales_invoice.create", putSalesInvoice(t, srv.URL, reader, draft.ID, draft.Version, w.invoiceBody("2026-03-10", "2026-04-09")), http.StatusForbidden},
-		{"delete without sales_invoice.create", deleteSalesInvoice(t, srv.URL, reader, draft.ID, draft.Version), http.StatusForbidden},
+		{"update without sales_invoice.create", salesInvoices.update(t, srv.URL, reader, draft.ID, draft.Version, w.invoiceBody("2026-03-10", "2026-04-09")), http.StatusForbidden},
+		{"delete without sales_invoice.create", salesInvoices.remove(t, srv.URL, reader, draft.ID, draft.Version), http.StatusForbidden},
 		{"list without a Session", call(t, http.MethodGet, srv.URL+"/api/v1/sales-invoices", nil), http.StatusUnauthorized},
 	}
 	for _, tc := range cases {
@@ -479,17 +432,17 @@ func TestSalesInvoicesNeedTheirPermissions(t *testing.T) {
 			t.Errorf("%s: status %d body %s, want %d", tc.name, tc.res.status, tc.res.body, tc.status)
 		}
 	}
-	if res := getSalesInvoice(t, srv.URL, reader, draft.ID); res.status != http.StatusOK {
+	if res := salesInvoices.get(t, srv.URL, reader, draft.ID); res.status != http.StatusOK {
 		t.Errorf("reader opens the draft: status %d, want 200", res.status)
 	}
 }
 
 func TestTheInvoiceListFiltersByAnyCustomerEvenAnInactiveOne(t *testing.T) {
-	pool := provisionedInstance(t)
+	w := newWorld(t)
+	pool := w.Pool
 	grantUser(t, pool, "pembaca@jsm.co.id", map[string][]string{"Pembaca Faktur": {"sales_invoice.read"}})
-	srv := newServer(t, pool)
-	admin := login(t, srv.URL)
-	w := newInvoiceWorld(t, srv.URL, admin)
+	srv := w.srv
+	admin := w.admin
 	gone := createCustomer(t, srv.URL, admin, customerBody("ALPHA"))
 	goneBody := customerBody("ALPHA")
 	delete(goneBody, "code")
@@ -513,15 +466,15 @@ func TestTheInvoiceListFiltersByAnyCustomerEvenAnInactiveOne(t *testing.T) {
 }
 
 func TestADraftInvoiceKeepsItsTextsAndLinesWithinTheLimitsOfAJournal(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newInvoiceWorld(t, srv.URL, admin)
+	w := newWorld(t)
+	srv := w.srv
+	admin := w.admin
 	long := invoiceLine(w.jasa, "1", "1000", nil)
 	long["description"] = strings.Repeat("é", 501)
 	body := w.invoiceBody("2026-03-10", "2026-04-09", long)
 	body["customer_reference"], body["notes"] = strings.Repeat("R", 101), strings.Repeat("N", 501)
 
-	res := postSalesInvoice(t, srv.URL, admin, body)
+	res := salesInvoices.create(t, srv.URL, admin, body)
 
 	want := []string{"customer_reference", "lines.0.description", "notes"}
 	if got := res.invalidFields(t); !slices.Equal(got, want) {
@@ -531,19 +484,19 @@ func TestADraftInvoiceKeepsItsTextsAndLinesWithinTheLimitsOfAJournal(t *testing.
 	for i := range lines {
 		lines[i] = invoiceLine(w.jasa, "1", "1000", nil)
 	}
-	if got := postSalesInvoice(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09", lines...)).invalidFields(t); !slices.Equal(got, []string{"lines"}) {
+	if got := salesInvoices.create(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09", lines...)).invalidFields(t); !slices.Equal(got, []string{"lines"}) {
 		t.Errorf("501 lines: invalid fields = %v, want [lines]", got)
 	}
 	fits := w.invoiceBody("2026-03-10", "2026-04-09", invoiceLine(w.jasa, "1", "1000", nil))
 	fits["customer_reference"], fits["notes"] = strings.Repeat("R", 100), strings.Repeat("N", 500)
-	createSalesInvoice(t, srv.URL, admin, fits)
+	salesInvoices.mustCreate(t, srv.URL, admin, fits)
 }
 
 func TestADraftInvoiceNeedsACustomerStillActiveWhenSaved(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newInvoiceWorld(t, srv.URL, admin)
-	draft := createSalesInvoice(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09"))
+	w := newWorld(t)
+	srv := w.srv
+	admin := w.admin
+	draft := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09")))
 	gone := customerBody("SINAR")
 	delete(gone, "code")
 	gone["is_active"], gone["version"] = false, w.sinar.Version
@@ -552,8 +505,8 @@ func TestADraftInvoiceNeedsACustomerStillActiveWhenSaved(t *testing.T) {
 	}
 
 	for name, res := range map[string]response{
-		"create": postSalesInvoice(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09")),
-		"update": putSalesInvoice(t, srv.URL, admin, draft.ID, draft.Version, w.invoiceBody("2026-03-10", "2026-04-09")),
+		"create": salesInvoices.create(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09")),
+		"update": salesInvoices.update(t, srv.URL, admin, draft.ID, draft.Version, w.invoiceBody("2026-03-10", "2026-04-09")),
 	} {
 		if got := res.fieldMessage(t, "customer_id"); got != "harus Pelanggan yang aktif" {
 			t.Errorf("%s with an inactive Customer: customer_id = %q, want %q; body %s", name, got, "harus Pelanggan yang aktif", res.body)

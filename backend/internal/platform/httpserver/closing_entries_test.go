@@ -5,52 +5,20 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app/apptest"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 )
 
-// closingBooks is TF 2026 and TF 2027 with 3201 Laba Ditahan, which retained maps when
-// mapped, and the Accounts below. Each test posts its own journals against Kas.
-type closingBooks struct {
-	journalChart
-	rent, retained account
-}
-
-func newClosingBooks(t *testing.T, baseURL string, cookie *http.Cookie, mapped bool) closingBooks {
-	t.Helper()
-	createFiscalYear(t, baseURL, cookie, 2026)
-	createFiscalYear(t, baseURL, cookie, 2027)
-	c := newJournalChart(t, baseURL, cookie)
-	leaf := func(code, name, accountType, line string) account {
-		return createAccount(t, baseURL, cookie, map[string]any{
-			"code": code, "name": name, "account_type": accountType, "is_postable": true, "report_line": line,
-		})
-	}
-	b := closingBooks{
-		journalChart: c,
-		rent:         leaf("6201", "Beban Sewa", "EXPENSE", "GENERAL_AND_ADMINISTRATIVE_EXPENSES"),
-		retained:     leaf("3201", "Laba Ditahan", "EQUITY", "RETAINED_EARNINGS"),
-	}
-	if mapped {
-		b.mapRetained(t, baseURL, cookie)
-	}
-	return b
-}
-
-func (b closingBooks) mapRetained(t *testing.T, baseURL string, cookie *http.Cookie) {
-	t.Helper()
-	if res := mapAccount(t, baseURL, cookie, "RETAINED_EARNINGS", b.retained.ID, 0); res.status != http.StatusOK {
-		t.Fatalf("map Laba Ditahan: status %d body %s", res.status, res.body)
-	}
-}
-
 // post posts a journal on date moving amount between Kas and l, l on the side it names.
-func (b closingBooks) post(t *testing.T, baseURL string, cookie *http.Cookie, date string, l map[string]any, amount string) {
+func (w world) post(t *testing.T, date string, l map[string]any, amount string) {
 	t.Helper()
 	side := "CREDIT"
 	if l["side"] == "CREDIT" {
 		side = "DEBIT"
 	}
-	draft := createManualJournal(t, baseURL, cookie, journalBody(date, "Transaksi "+date, l, line(b.cash, side, amount)))
-	mustPostJournal(t, baseURL, cookie, mustTransitionJournal(t, baseURL, cookie, "submit", draft).manualJournal)
+	draft := decodeInto[manualJournal](t, manualJournals.mustCreate(t, w.srv.URL, w.admin, journalBody(date, "Transaksi "+date, l, line(w.cash, side, amount))))
+	manualJournals.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version)
 }
 
 // yearOf is the listed Fiscal Year named name.
@@ -93,13 +61,13 @@ func ledgerOn(t *testing.T, baseURL string, cookie *http.Cookie, a account, day,
 }
 
 func TestClosingDecemberPostsAJurnalPenutupThatMovesTheYearsProfitToLabaDitahan(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	b := newClosingBooks(t, srv.URL, admin, true)
-	b.post(t, srv.URL, admin, "2026-03-10", withCostCenter(line(b.revenue, "CREDIT", "10000000"), b.bpo), "10000000")
-	b.post(t, srv.URL, admin, "2026-04-10", line(b.revenue, "CREDIT", "2000000"), "2000000")
-	b.post(t, srv.URL, admin, "2026-06-30", withCostCenter(line(b.salaries, "DEBIT", "7000000"), b.bpo), "7000000")
-	b.post(t, srv.URL, admin, "2026-09-30", line(b.rent, "DEBIT", "1000000.25"), "1000000.25")
+	b := newWorld(t)
+	srv, admin := b.srv, b.admin
+	createFiscalYear(t, srv.URL, admin, 2027)
+	b.post(t, "2026-03-10", withCostCenter(line(b.revenue, "CREDIT", "10000000"), b.bpo), "10000000")
+	b.post(t, "2026-04-10", line(b.revenue, "CREDIT", "2000000"), "2000000")
+	b.post(t, "2026-06-30", withCostCenter(line(b.salaries, "DEBIT", "7000000"), b.bpo), "7000000")
+	b.post(t, "2026-09-30", withCostCenter(line(b.rent, "DEBIT", "1000000.25"), b.bpo), "1000000.25")
 	// Since then 6201 and BPO were retired, and 4101 now wants a Cost Center on every line.
 	rent := changeOf(b.rent)
 	rent["is_active"] = false
@@ -165,11 +133,11 @@ func TestClosingDecemberPostsAJurnalPenutupThatMovesTheYearsProfitToLabaDitahan(
 }
 
 func TestALossIsClosedToTheDebitOfLabaDitahan(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	b := newClosingBooks(t, srv.URL, admin, true)
-	b.post(t, srv.URL, admin, "2026-05-02", line(b.revenue, "CREDIT", "1000000"), "1000000")
-	b.post(t, srv.URL, admin, "2026-05-03", line(b.salaries, "DEBIT", "3000000"), "3000000")
+	b := newWorld(t)
+	srv, admin := b.srv, b.admin
+	createFiscalYear(t, srv.URL, admin, 2027)
+	b.post(t, "2026-05-02", line(b.revenue, "CREDIT", "1000000"), "1000000")
+	b.post(t, "2026-05-03", line(b.salaries, "DEBIT", "3000000"), "3000000")
 
 	mustTransition(t, srv.URL, admin, "close", closeUpToDecember(t, srv.URL, admin))
 
@@ -180,10 +148,10 @@ func TestALossIsClosedToTheDebitOfLabaDitahan(t *testing.T) {
 }
 
 func TestDecemberDoesNotCloseWithoutLabaDitahanAndNothingChanges(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	b := newClosingBooks(t, srv.URL, admin, false)
-	b.post(t, srv.URL, admin, "2026-05-02", line(b.revenue, "CREDIT", "1000000"), "1000000")
+	b := newWorld(t, apptest.Unmapped(finance.AccountMappingRetainedEarnings))
+	srv, admin := b.srv, b.admin
+	createFiscalYear(t, srv.URL, admin, 2027)
+	b.post(t, "2026-05-02", line(b.revenue, "CREDIT", "1000000"), "1000000")
 	dec := closeUpToDecember(t, srv.URL, admin)
 
 	res := transitionPeriod(t, srv.URL, admin, "close", dec)
@@ -195,7 +163,9 @@ func TestDecemberDoesNotCloseWithoutLabaDitahanAndNothingChanges(t *testing.T) {
 		t.Errorf("December is %s at version %d, want OPEN at %d", got.Status, got.Version, dec.Version)
 	}
 	// No number was used: the first Jurnal Penutup is still JP/2026/01.
-	b.mapRetained(t, srv.URL, admin)
+	if res := mapAccount(t, srv.URL, admin, "RETAINED_EARNINGS", b.retained.ID, 0); res.status != http.StatusOK {
+		t.Fatalf("map Laba Ditahan: status %d body %s", res.status, res.body)
+	}
 	mustTransition(t, srv.URL, admin, "close", dec)
 	if got := yearOf(t, srv.URL, admin, "TF 2026").ClosingEntryNumbers; !slices.Equal(got, []string{"JP/2026/01"}) {
 		t.Errorf("TF 2026 closing entries = %v, want [JP/2026/01]", got)
@@ -203,10 +173,10 @@ func TestDecemberDoesNotCloseWithoutLabaDitahanAndNothingChanges(t *testing.T) {
 }
 
 func TestClosingDecemberAgainClosesOnlyWhatWasPostedSince(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	b := newClosingBooks(t, srv.URL, admin, true)
-	b.post(t, srv.URL, admin, "2026-05-02", line(b.revenue, "CREDIT", "1000000"), "1000000")
+	b := newWorld(t)
+	srv, admin := b.srv, b.admin
+	createFiscalYear(t, srv.URL, admin, 2027)
+	b.post(t, "2026-05-02", line(b.revenue, "CREDIT", "1000000"), "1000000")
 	dec := mustTransition(t, srv.URL, admin, "close", closeUpToDecember(t, srv.URL, admin))
 
 	// Reopened and closed with nothing new: no Jurnal Penutup.
@@ -216,7 +186,7 @@ func TestClosingDecemberAgainClosesOnlyWhatWasPostedSince(t *testing.T) {
 	}
 
 	mustTransition(t, srv.URL, admin, "reopen", dec)
-	b.post(t, srv.URL, admin, "2026-12-15", line(b.revenue, "CREDIT", "500000"), "500000")
+	b.post(t, "2026-12-15", line(b.revenue, "CREDIT", "500000"), "500000")
 	mustTransition(t, srv.URL, admin, "close", december(t, srv.URL, admin))
 
 	if got := yearOf(t, srv.URL, admin, "TF 2026").ClosingEntryNumbers; !slices.Equal(got, []string{"JP/2026/01", "JP/2026/02"}) {
@@ -230,12 +200,12 @@ func TestClosingDecemberAgainClosesOnlyWhatWasPostedSince(t *testing.T) {
 }
 
 func TestAYearWithoutRevenueOrExpenseHasNoJurnalPenutup(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	b := newClosingBooks(t, srv.URL, admin, true)
+	b := newWorld(t)
+	srv, admin := b.srv, b.admin
+	createFiscalYear(t, srv.URL, admin, 2027)
 	// A balance that came and went is nothing to close either.
-	b.post(t, srv.URL, admin, "2026-05-02", line(b.revenue, "CREDIT", "1000000"), "1000000")
-	b.post(t, srv.URL, admin, "2026-05-03", line(b.revenue, "DEBIT", "1000000"), "1000000")
+	b.post(t, "2026-05-02", line(b.revenue, "CREDIT", "1000000"), "1000000")
+	b.post(t, "2026-05-03", line(b.revenue, "DEBIT", "1000000"), "1000000")
 
 	mustTransition(t, srv.URL, admin, "close", closeUpToDecember(t, srv.URL, admin))
 

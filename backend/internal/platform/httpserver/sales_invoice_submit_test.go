@@ -6,6 +6,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app/apptest"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 )
 
 // billedCustomer is the Customer's identity as frozen on a submitted Sales Invoice.
@@ -21,59 +24,6 @@ type submittedInvoice struct {
 	BilledCustomer *billedCustomer `json:"billed_customer"`
 	SubmittedAt    *string         `json:"submitted_at"`
 	SubmittedBy    *userRef        `json:"submitted_by"`
-}
-
-// submitWorld is a Draf Faktur world that may be submitted: an open 2026 Fiscal Year, and
-// Piutang Usaha (1201) and PPN Keluaran (2101) mapped to AR_TRADE and PPN_OUT.
-type submitWorld struct {
-	invoiceWorld
-	year                   fiscalYear
-	receivables, outputVAT account
-}
-
-func newSubmitWorld(t *testing.T, baseURL string, cookie *http.Cookie, mapped ...string) submitWorld {
-	t.Helper()
-	w := submitWorld{
-		invoiceWorld: newInvoiceWorld(t, baseURL, cookie),
-		year:         createFiscalYear(t, baseURL, cookie, 2026),
-		receivables: createAccount(t, baseURL, cookie, map[string]any{
-			"code": "1201", "name": "Piutang Usaha", "account_type": "ASSET", "is_postable": true, "report_line": "TRADE_RECEIVABLES",
-		}),
-		outputVAT: createAccount(t, baseURL, cookie, map[string]any{
-			"code": "2101", "name": "PPN Keluaran", "account_type": "LIABILITY", "is_postable": true, "report_line": "TAXES_PAYABLE",
-		}),
-	}
-	targets := map[string]account{"AR_TRADE": w.receivables, "PPN_OUT": w.outputVAT}
-	for _, code := range mapped {
-		if res := mapAccount(t, baseURL, cookie, code, targets[code].ID, 0); res.status != http.StatusOK {
-			t.Fatalf("map %s: status %d body %s", code, res.status, res.body)
-		}
-	}
-	return w
-}
-
-func transitionInvoice(t *testing.T, baseURL string, cookie *http.Cookie, verb string, id string, version int) response {
-	t.Helper()
-	return call(t, http.MethodPost, baseURL+"/api/v1/sales-invoices/"+id+"/"+verb, map[string]any{"version": version}, cookie)
-}
-
-// mustTransitionInvoice submits or returns the invoice to draft and fails unless it answers 200.
-func mustTransitionInvoice(t *testing.T, baseURL string, cookie *http.Cookie, verb string, id string, version int) submittedInvoice {
-	t.Helper()
-	res := transitionInvoice(t, baseURL, cookie, verb, id, version)
-	if res.status != http.StatusOK {
-		t.Fatalf("%s invoice: status %d, want 200; body %s", verb, res.status, res.body)
-	}
-	return decodeInto[submittedInvoice](t, res)
-}
-
-func readSubmittedInvoice(t *testing.T, baseURL string, cookie *http.Cookie, id string) submittedInvoice {
-	t.Helper()
-	res := call(t, http.MethodGet, baseURL+"/api/v1/sales-invoices/"+id, nil, cookie)
-	if res.status != http.StatusOK {
-		t.Fatalf("get invoice: status %d body %s", res.status, res.body)
-	}
-	return decodeInto[submittedInvoice](t, res)
 }
 
 // mustUpdate puts body to path and fails the test unless it answers 200.
@@ -96,12 +46,12 @@ func customerChange(c customer, change map[string]any) map[string]any {
 }
 
 func TestSubmitNamesEveryProblemOfTheInvoiceAtOnce(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newSubmitWorld(t, srv.URL, admin, "AR_TRADE")
+	w := newWorld(t, apptest.Unmapped(finance.AccountMappingPPNOut))
+	srv := w.srv
+	admin := w.admin
 	jasa := invoiceLine(w.jasa, "1", "12000000", &w.ppn)
 	jasa["cost_center_id"] = w.bpo.ID
-	draft := createSalesInvoice(t, srv.URL, admin, w.invoiceBody("2026-01-20", "2026-02-19", jasa))
+	draft := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, w.invoiceBody("2026-01-20", "2026-02-19", jasa)))
 
 	mustTransition(t, srv.URL, admin, "close", w.year.Periods[0])
 	mustUpdate(t, srv.URL, admin, "/api/v1/customers/"+w.sinar.ID, customerChange(w.sinar, map[string]any{"is_active": false}))
@@ -115,7 +65,7 @@ func TestSubmitNamesEveryProblemOfTheInvoiceAtOnce(t *testing.T) {
 	revenue["is_active"] = false
 	mustUpdate(t, srv.URL, admin, "/api/v1/accounts/"+w.revenue.ID, revenue)
 
-	got := transitionInvoice(t, srv.URL, admin, "submit", draft.ID, draft.Version).postingProblem(t)
+	got := salesInvoices.transition(t, srv.URL, admin, "submit", draft.ID, draft.Version).postingProblem(t)
 
 	want := []string{
 		"customer_id ",
@@ -131,7 +81,7 @@ func TestSubmitNamesEveryProblemOfTheInvoiceAtOnce(t *testing.T) {
 	if !slices.Equal(got.fields, want) {
 		t.Errorf("violations = %q\nwant %q", got.fields, want)
 	}
-	if still := readSubmittedInvoice(t, srv.URL, admin, draft.ID); still.Status != "DRAFT" || still.Version != 1 || still.BilledCustomer != nil {
+	if still := decodeInto[submittedInvoice](t, salesInvoices.mustGet(t, srv.URL, admin, draft.ID)); still.Status != "DRAFT" || still.Version != 1 || still.BilledCustomer != nil {
 		t.Errorf("after a refused submit = %s version %d billed %v, want an unchanged DRAFT", still.Status, still.Version, still.BilledCustomer)
 	}
 }
@@ -139,13 +89,13 @@ func TestSubmitNamesEveryProblemOfTheInvoiceAtOnce(t *testing.T) {
 // The problem's code is its first coded violation (writePostingProblem), so the order the Posting
 // Engine reports in is what the client sees: a missing mapping outranks the closed period.
 func TestAnInvoiceMissingAMappingInAClosedPeriodIsRefusedForTheMapping(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newSubmitWorld(t, srv.URL, admin, "AR_TRADE")
-	draft := createSalesInvoice(t, srv.URL, admin, w.invoiceBody("2026-01-20", "2026-02-19", invoiceLine(w.jasa, "1", "12000000", &w.ppn)))
+	w := newWorld(t, apptest.Unmapped(finance.AccountMappingPPNOut))
+	srv := w.srv
+	admin := w.admin
+	draft := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, w.invoiceBody("2026-01-20", "2026-02-19", invoiceLine(w.jasa, "1", "12000000", &w.ppn))))
 	mustTransition(t, srv.URL, admin, "close", w.year.Periods[0])
 
-	got := transitionInvoice(t, srv.URL, admin, "submit", draft.ID, draft.Version).postingProblem(t)
+	got := salesInvoices.transition(t, srv.URL, admin, "submit", draft.ID, draft.Version).postingProblem(t)
 
 	if got.code != "ACCOUNT_MAPPING_MISSING" {
 		t.Errorf("code = %s (violations %q), want ACCOUNT_MAPPING_MISSING", got.code, got.fields)
@@ -153,12 +103,14 @@ func TestAnInvoiceMissingAMappingInAClosedPeriodIsRefusedForTheMapping(t *testin
 }
 
 func TestSubmitNeedsALineATotalAndThePiutangUsahaMapping(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newSubmitWorld(t, srv.URL, admin)
-	empty := createSalesInvoice(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09"))
-	free := createSalesInvoice(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09",
-		invoiceLine(w.reimb, "1", "0", nil)))
+	w := newWorld(t, apptest.Unmapped(finance.AccountMappingARTrade, finance.AccountMappingPPNOut))
+	srv := w.srv
+	admin := w.admin
+	otherRevenue := createAccount(t, srv.URL, admin, map[string]any{"code": "4102", "name": "Pendapatan Fee Manajemen", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE"})
+	reimb := createItem(t, srv.URL, admin, map[string]any{"code": "REIMB", "name": "Reimbursement Biaya", "unit": "Paket", "revenue_account_id": otherRevenue.ID})
+	empty := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09")))
+	free := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09",
+		invoiceLine(reimb, "1", "0", nil))))
 
 	cases := []struct {
 		name string
@@ -170,7 +122,7 @@ func TestSubmitNeedsALineATotalAndThePiutangUsahaMapping(t *testing.T) {
 		{"a total of zero", free.ID, []string{"account_mappings.AR_TRADE ACCOUNT_MAPPING_MISSING", "total "}},
 	}
 	for _, tc := range cases {
-		got := transitionInvoice(t, srv.URL, admin, "submit", tc.id, 1).postingProblem(t)
+		got := salesInvoices.transition(t, srv.URL, admin, "submit", tc.id, 1).postingProblem(t)
 		slices.Sort(got.fields)
 		if !slices.Equal(got.fields, tc.want) {
 			t.Errorf("%s: violations = %q, want %q", tc.name, got.fields, tc.want)
@@ -187,7 +139,7 @@ func TestSubmitNeedsALineATotalAndThePiutangUsahaMapping(t *testing.T) {
 		id   string
 		want []string
 	}{{"no line", empty.ID, []string{"lines "}}, {"a total of zero", free.ID, []string{"total "}}} {
-		got := transitionInvoice(t, srv.URL, admin, "submit", tc.id, 1).postingProblem(t)
+		got := salesInvoices.transition(t, srv.URL, admin, "submit", tc.id, 1).postingProblem(t)
 		if !slices.Equal(got.fields, tc.want) || got.code != "VALIDATION_FAILED" {
 			t.Errorf("%s once mapped: %s %q, want VALIDATION_FAILED %q", tc.name, got.code, got.fields, tc.want)
 		}
@@ -200,20 +152,20 @@ type pendingDocument struct {
 }
 
 func TestAPeriodDoesNotCloseWhileAnInvoiceDatedInItAwaitsPosting(t *testing.T) {
-	srv := newServer(t, provisionedInstance(t))
-	admin := login(t, srv.URL)
-	w := newSubmitWorld(t, srv.URL, admin, "AR_TRADE", "PPN_OUT")
+	w := newWorld(t)
+	srv := w.srv
+	admin := w.admin
 	jan := w.year.Periods[0]
 	submit := func(date string) submittedInvoice {
-		draft := createSalesInvoice(t, srv.URL, admin, w.invoiceBody(date, "2026-03-31", invoiceLine(w.jasa, "1", "1000", &w.ppn)))
-		return mustTransitionInvoice(t, srv.URL, admin, "submit", draft.ID, draft.Version)
+		draft := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, w.invoiceBody(date, "2026-03-31", invoiceLine(w.jasa, "1", "1000", &w.ppn))))
+		return decodeInto[submittedInvoice](t, salesInvoices.mustTransition(t, srv.URL, admin, "submit", draft.ID, draft.Version))
 	}
 	january := submit("2026-01-31")
 	submit("2026-02-01")
-	createSalesInvoice(t, srv.URL, admin, w.invoiceBody("2026-01-15", "2026-01-31", invoiceLine(w.jasa, "1", "1000", &w.ppn)))
-	journal := createManualJournal(t, srv.URL, admin, journalBody("2026-01-20", "Gaji",
-		line(w.salaries, "DEBIT", "10"), line(w.cash, "CREDIT", "10")))
-	mustTransitionJournal(t, srv.URL, admin, "submit", journal)
+	salesInvoices.mustCreate(t, srv.URL, admin, w.invoiceBody("2026-01-15", "2026-01-31", invoiceLine(w.jasa, "1", "1000", &w.ppn)))
+	journal := decodeInto[manualJournal](t, manualJournals.mustCreate(t, srv.URL, admin, journalBody("2026-01-20", "Gaji",
+		line(w.salaries, "DEBIT", "10"), line(w.cash, "CREDIT", "10"))))
+	manualJournals.mustTransition(t, srv.URL, admin, "submit", journal.ID, journal.Version)
 
 	res := transitionPeriod(t, srv.URL, admin, "close", jan)
 
@@ -235,7 +187,7 @@ func TestAPeriodDoesNotCloseWhileAnInvoiceDatedInItAwaitsPosting(t *testing.T) {
 		t.Errorf("detail = %q, want it to count both kinds", problem.Detail)
 	}
 
-	mustTransitionInvoice(t, srv.URL, admin, "return-to-draft", january.ID, january.Version)
+	salesInvoices.mustTransition(t, srv.URL, admin, "return-to-draft", january.ID, january.Version)
 	again := transitionPeriod(t, srv.URL, admin, "close", jan)
 	var onlyJournal struct {
 		PendingDocuments []pendingDocument `json:"pending_documents"`
