@@ -5,16 +5,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TrialBalance, TrialBalanceRow } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { company, reportReader, warehouseStaff, signedInAs } from '../test/auth';
+import { account, idr } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { captureDownloads, xlsxResponse } from '../test/downloads';
 import { kopLines, linkSearch, pageRule } from '../test/print';
 import { http, server } from '../test/server';
 
 const text = messages.reports;
-
-function account(code: string, name: string) {
-  return { id: `0190f1d2-0000-7000-8000-0000000a${code}`, code, name };
-}
 
 function trialBalanceRow(
   code: string,
@@ -27,7 +24,7 @@ function trialBalanceRow(
 // March 2026, worked out by hand: opening Kas 12.500.000,50 against Ekuitas and Pendapatan,
 // then Gaji and Sewa paid from Kas.
 const march: TrialBalance = {
-  currency: { code: 'IDR', minor_unit: 2 },
+  currency: idr,
   date_from: '2026-03-01',
   date_to: '2026-03-31',
   rows: [

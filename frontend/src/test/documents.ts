@@ -1,0 +1,339 @@
+import type {
+  AccountRef,
+  CostCenterRef,
+  DocumentStatus,
+  DocumentTrail,
+  JournalEntry,
+  JournalEntryLine,
+  JournalSide,
+  ManualJournal,
+  Me,
+  SalesInvoice,
+} from '../lib/api/client';
+import { admin } from './auth';
+import {
+  bpo,
+  cash,
+  idr,
+  jasa,
+  ppn12,
+  ppnOut,
+  receivables,
+  revenue,
+  salaries,
+  sinar,
+} from './fixtures';
+
+/** What every Source Document carries apart from its own fields (ADR 0015). */
+interface SourceDocument {
+  id: string;
+  status: DocumentStatus;
+  number?: string;
+  currency: { code: string };
+  exchange_rate: string;
+  version: number;
+  trail: DocumentTrail;
+}
+
+/** Who submitted and who posted; anyone left out is admin, who also voids. */
+export interface Actors {
+  submittedBy?: Me;
+  postedBy?: Me;
+}
+
+/**
+ * Builds one Source Document at each status of its cycle, each from the Draf before it: Diajukan
+ * adds who submitted it, Diposting its official number and the Journal Entry it wrote, and
+ * Dibatalkan the void date, reason and Jurnal Pembalik. Fields given to any stage change the Draf
+ * every later stage is built from, so the Journal Entry always matches the lines it posts; a
+ * version given is the version of the document returned.
+ */
+export interface DocumentFixtures<D extends SourceDocument> {
+  draft(fields?: Partial<D>): D;
+  submitted(fields?: Partial<D>, actors?: Actors): D;
+  posted(fields?: Partial<D>, actors?: Actors): D;
+  voided(fields?: Partial<D>, actors?: Actors): D;
+}
+
+/** The parts of a Journal Entry a document decides; the rest follows from the document. */
+interface EntryPlan {
+  entry_date: string;
+  description: string;
+  lines: {
+    account: AccountRef;
+    side: JournalSide;
+    amount: string;
+    cost_center?: CostCenterRef;
+    memo?: string;
+  }[];
+}
+
+interface Cycle<D extends SourceDocument> {
+  draft: D;
+  sourceType: string;
+  number: string;
+  /** The moments the cycle steps happen at, in order. */
+  submittedAt: string;
+  postedAt: string;
+  voidedAt: string;
+  voidDate: string;
+  voidReason: string;
+  entryOf(posted: D): EntryPlan;
+  /** What submitting adds besides the trail, such as the billed customer a Sales Invoice freezes. */
+  onSubmit?: Partial<D>;
+}
+
+function actor(me: Me): { id: string; email: string } {
+  return { id: me.id, email: me.email };
+}
+
+/** The builders post at rate 1 only, so the base amount is the transaction amount. */
+function entryLine(document: SourceDocument, line: EntryPlan['lines'][number]): JournalEntryLine {
+  if (!/^1(\.0*)?$/.test(document.exchange_rate)) {
+    throw new Error('the document builders post at exchange rate 1 only');
+  }
+  return {
+    account: line.account,
+    side: line.side,
+    currency_code: document.currency.code,
+    exchange_rate: document.exchange_rate,
+    amount_tx: line.amount,
+    amount_base: line.amount,
+    ...(line.cost_center === undefined ? {} : { cost_center: line.cost_center }),
+    ...(line.memo === undefined ? {} : { memo: line.memo }),
+  };
+}
+
+function opposite(side: JournalSide): JournalSide {
+  return side === 'DEBIT' ? 'CREDIT' : 'DEBIT';
+}
+
+function documentFixtures<D extends SourceDocument>(cycle: Cycle<D>): DocumentFixtures<D> {
+  const entryId = `${cycle.draft.id.slice(0, -4)}e001`;
+  const reversalId = `${cycle.draft.id.slice(0, -4)}e002`;
+
+  function draft(fields: Partial<D> = {}): D {
+    return { ...cycle.draft, ...fields };
+  }
+
+  /** The Draf the fields describe, at the Draf's own version whatever version they give. */
+  function content(fields: Partial<D>): D {
+    return { ...draft(fields), version: cycle.draft.version };
+  }
+
+  function withVersion(document: D, fields: Partial<D>): D {
+    return fields.version === undefined ? document : { ...document, version: fields.version };
+  }
+
+  function submit(before: D, actors: Actors): D {
+    return {
+      ...cycle.onSubmit,
+      ...before,
+      status: 'SUBMITTED',
+      version: before.version + 1,
+      trail: {
+        ...before.trail,
+        updated_at: cycle.submittedAt,
+        updated_by: actor(actors.submittedBy ?? admin),
+        submitted_at: cycle.submittedAt,
+        submitted_by: actor(actors.submittedBy ?? admin),
+      },
+    };
+  }
+
+  function post(before: D, actors: Actors): D {
+    const numbered = { ...before, number: cycle.number, status: 'POSTED' as const };
+    const entry = cycle.entryOf(numbered);
+    const journalEntry: JournalEntry = {
+      id: entryId,
+      entry_date: entry.entry_date,
+      entry_kind: 'ORIGINAL',
+      source_type: cycle.sourceType,
+      source_number: cycle.number,
+      description: entry.description,
+      lines: entry.lines.map((line) => entryLine(numbered, line)),
+    };
+    return {
+      ...numbered,
+      version: before.version + 1,
+      trail: {
+        ...before.trail,
+        updated_at: cycle.postedAt,
+        updated_by: actor(actors.postedBy ?? admin),
+        posted_at: cycle.postedAt,
+        posted_by: actor(actors.postedBy ?? admin),
+        journal_entry: journalEntry,
+      },
+    };
+  }
+
+  function voidPosted(before: D): D {
+    const original = before.trail.journal_entry;
+    if (original === undefined) {
+      throw new Error('a posted document carries its Journal Entry');
+    }
+    return {
+      ...before,
+      status: 'VOIDED',
+      version: before.version + 1,
+      trail: {
+        ...before.trail,
+        updated_at: cycle.voidedAt,
+        updated_by: actor(admin),
+        voided_at: cycle.voidedAt,
+        voided_by: actor(admin),
+        void_date: cycle.voidDate,
+        void_reason: cycle.voidReason,
+        reversal_journal_entry: {
+          ...original,
+          id: reversalId,
+          entry_date: cycle.voidDate,
+          entry_kind: 'REVERSAL',
+          description: cycle.voidReason,
+          reverses_journal_entry_id: original.id,
+          lines: original.lines.map((line) => ({ ...line, side: opposite(line.side) })),
+        },
+      },
+    };
+  }
+
+  function submitted(fields: Partial<D> = {}, actors: Actors = {}): D {
+    return withVersion(submit(content(fields), actors), fields);
+  }
+
+  function posted(fields: Partial<D> = {}, actors: Actors = {}): D {
+    return withVersion(post(submit(content(fields), actors), actors), fields);
+  }
+
+  function voided(fields: Partial<D> = {}, actors: Actors = {}): D {
+    return withVersion(voidPosted(post(submit(content(fields), actors), actors)), fields);
+  }
+
+  return { draft, submitted, posted, voided };
+}
+
+/** The trail of a Draf created on day at 09:00 WIB and last changed an hour later. */
+function draftTrail(day: string): DocumentTrail {
+  return {
+    created_at: `${day}T02:00:00Z`,
+    created_by: actor(admin),
+    updated_at: `${day}T03:00:00Z`,
+    updated_by: actor(admin),
+  };
+}
+
+/** Gaji Desember: Beban Gaji against Kas, balanced, so every stage can post it. */
+export const manualJournal = documentFixtures<ManualJournal>({
+  draft: {
+    id: '0190f1d2-0000-7000-8000-00000000a001',
+    draft_code: 'DRAFT-0007',
+    journal_date: '2026-12-10',
+    description: 'Gaji Desember',
+    status: 'DRAFT',
+    currency: idr,
+    exchange_rate: '1',
+    total_debit: '1500000.5',
+    total_credit: '1500000.5',
+    lines: [
+      { account: salaries, side: 'DEBIT', amount: '1500000.5', cost_center: bpo, memo: 'BPO' },
+      { account: cash, side: 'CREDIT', amount: '1500000.5' },
+    ],
+    version: 3,
+    trail: draftTrail('2026-12-10'),
+  },
+  sourceType: 'MANUAL_JOURNAL',
+  number: 'JV/2026/12/0001',
+  submittedAt: '2026-12-11T01:00:00Z',
+  postedAt: '2026-12-11T02:00:00Z',
+  voidedAt: '2026-12-15T03:00:00Z',
+  voidDate: '2026-12-15',
+  voidReason: 'Salah Akun',
+  entryOf: (journal) => ({
+    entry_date: journal.journal_date,
+    description: journal.description,
+    lines: journal.lines,
+  }),
+});
+
+function isZero(amount: string): boolean {
+  return /^0(\.0*)?$/.test(amount);
+}
+
+/**
+ * One month of outsourcing for PT Sinar Jaya, taxed PPN 12% on DPP Nilai Lain 11/12. Posting
+ * writes the Journal Entry the server would (spec #54): Piutang Usaha debited by the Total, each
+ * line's Revenue Account credited by its amount, and PPN Keluaran by the total PPN.
+ */
+export const salesInvoice = documentFixtures<SalesInvoice>({
+  draft: {
+    id: '0190f1d2-0000-7000-8000-00000000f001',
+    draft_code: 'DRAFT-0001',
+    status: 'DRAFT',
+    customer: sinar,
+    invoice_date: '2026-03-10',
+    due_date: '2026-04-09',
+    currency: idr,
+    exchange_rate: '1',
+    lines: [
+      {
+        line_no: 1,
+        item: jasa,
+        description: 'Jasa Outsourcing Maret',
+        quantity: '1',
+        unit: 'Orang',
+        unit_price: '12000000',
+        amount: '12000000',
+        tax_code: ppn12,
+        dpp_amount: '11000000',
+        ppn_amount: '1320000',
+        revenue_account: revenue,
+        cost_center: bpo,
+      },
+    ],
+    subtotal: '12000000',
+    total_dpp: '11000000',
+    total_ppn: '1320000',
+    total: '13320000',
+    version: 3,
+    trail: draftTrail('2026-03-10'),
+  },
+  onSubmit: {
+    billed_customer: {
+      name: 'PT Sinar Jaya',
+      npwp: '0012345678901000',
+      nitku: '0012345678901000000000',
+      billing_address: 'Jl. Gatot Subroto 1, Jakarta',
+    },
+  },
+  sourceType: 'SALES_INVOICE',
+  number: 'INV/2026/03/0001',
+  submittedAt: '2026-03-11T02:00:00Z',
+  postedAt: '2026-03-12T02:00:00Z',
+  voidedAt: '2026-04-02T02:00:00Z',
+  voidDate: '2026-04-02',
+  voidReason: 'Salah harga',
+  entryOf: (invoice) => ({
+    entry_date: invoice.invoice_date,
+    description: `Faktur Penjualan ${invoice.number ?? ''} - ${invoice.billed_customer?.name ?? invoice.customer.name}`,
+    lines: [
+      {
+        account: receivables,
+        side: 'DEBIT',
+        amount: invoice.total,
+        ...(invoice.customer_reference === undefined ? {} : { memo: invoice.customer_reference }),
+      },
+      ...invoice.lines
+        .filter((line) => !isZero(line.amount))
+        .map((line) => ({
+          account: line.revenue_account,
+          side: 'CREDIT' as const,
+          amount: line.amount,
+          ...(line.cost_center === undefined ? {} : { cost_center: line.cost_center }),
+          memo: line.description,
+        })),
+      ...(isZero(invoice.total_ppn)
+        ? []
+        : [{ account: ppnOut, side: 'CREDIT' as const, amount: invoice.total_ppn }]),
+    ],
+  }),
+});

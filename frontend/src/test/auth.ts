@@ -1,4 +1,4 @@
-import type { Me } from '../lib/api/client';
+import type { Me, Permission } from '../lib/api/client';
 import { http } from './server';
 
 /** The Instance every test User belongs to, as the kop of a printed report names it. */
@@ -9,46 +9,60 @@ export const company: Me['company'] = {
   payment_instructions: 'Transfer ke BCA 123-456-7890\na.n. PT Jaya Sentosa Makmur',
 };
 
+/** Every Permission of the OpenAPI contract; one added there fails `tsc -b` until listed here. */
+export const everyPermission = [
+  'company_settings.read',
+  'company_settings.update',
+  'account.create',
+  'account.read',
+  'account.update',
+  'cost_center.create',
+  'cost_center.read',
+  'cost_center.update',
+  'fiscal_period.create',
+  'fiscal_period.read',
+  'fiscal_period.update',
+  'manual_journal.create',
+  'manual_journal.read',
+  'manual_journal.submit',
+  'manual_journal.post',
+  'manual_journal.void',
+  'journal_entry.read',
+  'account_mapping.read',
+  'account_mapping.update',
+  'financial_report.read',
+  'tax_code.create',
+  'tax_code.read',
+  'tax_code.update',
+  'customer.create',
+  'customer.read',
+  'customer.update',
+  'item.create',
+  'item.read',
+  'item.update',
+  'sales_invoice.create',
+  'sales_invoice.read',
+  'sales_invoice.submit',
+  'sales_invoice.post',
+  'sales_invoice.void',
+] satisfies Permission[];
+
+/** `true` while everyPermission lists every member of All, otherwise the members it leaves out. */
+export type EveryPermissionListed<All extends string = Permission> = [
+  Exclude<All, (typeof everyPermission)[number]>,
+] extends [never]
+  ? true
+  : Exclude<All, (typeof everyPermission)[number]>;
+
+export const everyPermissionListed: EveryPermissionListed = true;
+
+/** Holds every Permission, so no test needs a User of its own just to reach an action. */
 export const admin: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e1f',
   email: 'admin@jsm.co.id',
   fiscal_year_start_month: 1,
   company,
-  permissions: [
-    'company_settings.read',
-    'company_settings.update',
-    'account.create',
-    'account.read',
-    'account.update',
-    'cost_center.create',
-    'cost_center.read',
-    'cost_center.update',
-    'tax_code.create',
-    'tax_code.read',
-    'tax_code.update',
-    'customer.create',
-    'customer.read',
-    'customer.update',
-    'item.create',
-    'item.read',
-    'item.update',
-    'sales_invoice.create',
-    'sales_invoice.read',
-    'sales_invoice.submit',
-    'sales_invoice.post',
-    'fiscal_period.create',
-    'fiscal_period.read',
-    'fiscal_period.update',
-    'manual_journal.create',
-    'manual_journal.read',
-    'manual_journal.submit',
-    'manual_journal.post',
-    'manual_journal.void',
-    'journal_entry.read',
-    'account_mapping.read',
-    'account_mapping.update',
-    'financial_report.read',
-  ],
+  permissions: everyPermission,
 };
 
 export const accountMappingReader: Me = {

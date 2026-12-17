@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BalanceSheet, BalanceSheetRow, Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, company, financialReportReader, reportReader, signedInAs } from '../test/auth';
+import { account, cash, idr, retained } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { captureDownloads, xlsxResponse } from '../test/downloads';
 import { kopLines, linkSearch, pageRule } from '../test/print';
@@ -12,13 +13,7 @@ import { http, server } from '../test/server';
 
 const text = messages.reports;
 
-function account(code: string, name: string) {
-  return { id: `0190f1d2-0000-7000-8000-0000000b${code}`, code, name };
-}
-
-const cash = account('1101', 'Kas');
 const loan = account('2501', 'Pinjaman Bank');
-const retained = account('3201', 'Laba Ditahan');
 
 function row(
   kind: BalanceSheetRow['kind'],
@@ -33,7 +28,7 @@ function row(
 
 // March 2027 against the end of 2026, worked out by hand: a loss so far this year.
 const march: BalanceSheet = {
-  currency: { code: 'IDR', minor_unit: 2 },
+  currency: idr,
   as_of: '2027-03-31',
   fiscal_year_start: '2027-01-01',
   comparative_as_of: '2026-12-31',

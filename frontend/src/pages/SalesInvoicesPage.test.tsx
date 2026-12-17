@@ -5,13 +5,11 @@ import { describe, expect, it } from 'vitest';
 import type { SalesInvoiceSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, salesInvoiceReader, signedInAs, warehouseStaff } from '../test/auth';
+import { budi, idr, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
 const text = messages.salesInvoices;
-const idr = { code: 'IDR', minor_unit: 2 };
-const sinar = { id: '0190f1d2-0000-7000-8000-0000000c0001', code: 'SINAR', name: 'PT Sinar Jaya' };
-const budi = { id: '0190f1d2-0000-7000-8000-0000000c0002', code: 'BUDI', name: 'CV Budi' };
 
 function summary(
   fields: Partial<SalesInvoiceSummary> & Pick<SalesInvoiceSummary, 'id' | 'draft_code'>,

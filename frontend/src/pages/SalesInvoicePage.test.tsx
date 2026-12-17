@@ -3,37 +3,22 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type { Me, SalesInvoice } from '../lib/api/client';
+import { formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
+import { salesInvoice } from '../test/documents';
+import { bpo, jasa, otherRevenue, ppn12, receivables, reimb, revenue } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { trailRow } from '../test/trail';
 
 const text = messages.salesInvoices;
-const idr = { code: 'IDR', minor_unit: 2 };
-const sinar = { id: '0190f1d2-0000-7000-8000-0000000c0001', code: 'SINAR', name: 'PT Sinar Jaya' };
-const ppn12 = { id: '0190f1d2-0000-7000-8000-0000000d0012', code: 'PPN12', name: 'PPN 12%' };
-const jasa = { id: '0190f1d2-0000-7000-8000-0000000b0001', code: 'JASA', name: 'Jasa Outsourcing' };
-const reimb = { id: '0190f1d2-0000-7000-8000-0000000b0002', code: 'REIMB', name: 'Reimbursement' };
-const bpo = { id: '0190f1d2-0000-7000-8000-00000000c001', code: 'BPO', name: 'Business Process' };
-const revenue = {
-  id: '0190f1d2-0000-7000-8000-0000000a4101',
-  code: '4101',
-  name: 'Pendapatan Jasa',
-};
-const other = { id: '0190f1d2-0000-7000-8000-0000000a4102', code: '4102', name: 'Pendapatan Lain' };
-const invoiceId = '0190f1d2-0000-7000-8000-00000000f001';
+const invoiceId = salesInvoice.draft().id;
 
-const draft: SalesInvoice = {
-  id: invoiceId,
-  draft_code: 'DRAFT-0001',
-  status: 'DRAFT',
-  customer: sinar,
-  invoice_date: '2026-03-10',
-  due_date: '2026-04-09',
+/** Two lines whose rounding the page shows exactly as the server worked it out. */
+const content: Partial<SalesInvoice> = {
   customer_reference: 'PO-77',
   notes: 'Tagihan Maret',
-  currency: idr,
-  exchange_rate: '1',
   lines: [
     {
       line_no: 1,
@@ -43,7 +28,7 @@ const draft: SalesInvoice = {
       unit: 'Orang',
       unit_price: '100001',
       amount: '250002.5',
-      tax_code: { ...ppn12, is_active: true },
+      tax_code: ppn12,
       dpp_amount: '229168.96',
       ppn_amount: '27500.28',
       revenue_account: revenue,
@@ -59,37 +44,13 @@ const draft: SalesInvoice = {
       amount: '100000.01',
       dpp_amount: '0',
       ppn_amount: '0',
-      revenue_account: other,
+      revenue_account: otherRevenue,
     },
   ],
   subtotal: '350002.51',
   total_dpp: '229168.96',
   total_ppn: '27500.28',
   total: '377502.79',
-  version: 3,
-  trail: {
-    created_at: '2026-03-10T02:00:00Z',
-    created_by: { id: admin.id, email: admin.email },
-    updated_at: '2026-03-10T03:00:00Z',
-    updated_by: { id: admin.id, email: admin.email },
-  },
-};
-
-const submitted: SalesInvoice = {
-  ...draft,
-  status: 'SUBMITTED',
-  version: 4,
-  billed_customer: {
-    name: 'PT Sinar Jaya',
-    npwp: '0012345678901000',
-    nitku: '0012345678901000000000',
-    billing_address: 'Jl. Gatot Subroto 1, Jakarta',
-  },
-  trail: {
-    ...draft.trail,
-    submitted_at: '2026-03-11T02:00:00Z',
-    submitted_by: { id: admin.id, email: admin.email },
-  },
 };
 
 /** A reviewer who may post Sales Invoices but not submit them. */
@@ -100,51 +61,9 @@ const reviewer: Me = {
   permissions: ['sales_invoice.read', 'sales_invoice.post'],
 };
 
-const receivables = {
-  id: '0190f1d2-0000-7000-8000-0000000a1201',
-  code: '1201',
-  name: 'Piutang Usaha',
-};
-const posted: SalesInvoice = {
-  ...submitted,
-  number: 'INV/2026/03/0001',
-  status: 'POSTED',
-  version: 5,
-  trail: {
-    ...submitted.trail,
-    posted_at: '2026-03-12T02:00:00Z',
-    posted_by: { id: reviewer.id, email: reviewer.email },
-    journal_entry: {
-      id: '0190f1d2-0000-7000-8000-00000000e001',
-      entry_date: '2026-03-10',
-      entry_kind: 'ORIGINAL',
-      source_type: 'SALES_INVOICE',
-      source_number: 'INV/2026/03/0001',
-      description: 'Faktur Penjualan INV/2026/03/0001 - PT Sinar Jaya',
-      lines: [
-        {
-          account: receivables,
-          side: 'DEBIT',
-          currency_code: 'IDR',
-          exchange_rate: '1',
-          amount_tx: '377502.79',
-          amount_base: '377502.79',
-          memo: 'PO-77',
-        },
-        {
-          account: revenue,
-          side: 'CREDIT',
-          currency_code: 'IDR',
-          exchange_rate: '1',
-          amount_tx: '350002.51',
-          amount_base: '350002.51',
-          cost_center: bpo,
-          memo: 'Jasa Outsourcing Maret',
-        },
-      ],
-    },
-  },
-};
+const draft = salesInvoice.draft(content);
+const submitted = salesInvoice.submitted(content);
+const posted = salesInvoice.posted(content, { postedBy: reviewer });
 
 const serveDraft = http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
   response(200).json(draft),
@@ -455,55 +374,7 @@ describe('Detail Faktur Penjualan', () => {
   });
 
   describe('Void', () => {
-    /** May void Sales Invoices as well as read them. */
-    const voider: Me = {
-      ...salesInvoiceReader,
-      id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e35',
-      email: 'akuntan@jsm.co.id',
-      permissions: ['sales_invoice.read', 'sales_invoice.void'],
-    };
-    const voided: SalesInvoice = {
-      ...posted,
-      status: 'VOIDED',
-      version: 6,
-      trail: {
-        ...posted.trail,
-        voided_at: '2026-04-02T02:00:00Z',
-        voided_by: { id: voider.id, email: voider.email },
-        void_date: '2026-04-02',
-        void_reason: 'Salah harga',
-        reversal_journal_entry: {
-          id: '0190f1d2-0000-7000-8000-00000000e002',
-          entry_date: '2026-04-02',
-          entry_kind: 'REVERSAL',
-          source_type: 'SALES_INVOICE',
-          source_number: 'INV/2026/03/0001',
-          description: 'Salah harga',
-          reverses_journal_entry_id: '0190f1d2-0000-7000-8000-00000000e001',
-          lines: [
-            {
-              account: receivables,
-              side: 'CREDIT',
-              currency_code: 'IDR',
-              exchange_rate: '1',
-              amount_tx: '377502.79',
-              amount_base: '377502.79',
-              memo: 'PO-77',
-            },
-            {
-              account: revenue,
-              side: 'DEBIT',
-              currency_code: 'IDR',
-              exchange_rate: '1',
-              amount_tx: '350002.51',
-              amount_base: '350002.51',
-              cost_center: bpo,
-              memo: 'Jasa Outsourcing Maret',
-            },
-          ],
-        },
-      },
-    };
+    const voided = salesInvoice.voided(content, { postedBy: reviewer });
     const servePosted = http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
       response(200).json(posted),
     );
@@ -518,7 +389,7 @@ describe('Detail Faktur Penjualan', () => {
     it('mem-void dengan tanggal dan alasan lalu menampilkan Jurnal Pembalik yang menaut ke Buku Besar', async () => {
       const voids: unknown[] = [];
       server.use(
-        signedInAs(voider),
+        signedInAs(admin),
         servePosted,
         http.post('/api/v1/sales-invoices/{salesInvoiceId}/void', async ({ request, response }) => {
           voids.push(await request.json());
@@ -541,7 +412,9 @@ describe('Detail Faktur Penjualan', () => {
       expect(
         screen.getByText('Salah harga', { selector: '.ant-descriptions-item-content' }),
       ).toBeInTheDocument();
-      expect(screen.getByText(/oleh akuntan@jsm\.co\.id/)).toBeInTheDocument();
+      expect(trailRow(text.voidedLabel)).toHaveTextContent(
+        text.byAt(formatDateTime('2026-04-02T02:00:00Z'), admin.email),
+      );
       const reversal = screen.getByRole('region', { name: text.reversalTitle });
       const ledger = new URL(
         within(reversal)
@@ -557,7 +430,7 @@ describe('Detail Faktur Penjualan', () => {
 
     it('menempatkan penolakan tanggal void dari server pada field-nya dan membiarkan faktur Diposting', async () => {
       server.use(
-        signedInAs(voider),
+        signedInAs(admin),
         servePosted,
         http.post('/api/v1/sales-invoices/{salesInvoiceId}/void', ({ response }) =>
           response(422).json({

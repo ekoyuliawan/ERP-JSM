@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Me, ProfitAndLoss, ProfitAndLossRow } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, company, financialReportReader, reportReader, signedInAs } from '../test/auth';
+import { account, idr, revenue, salaries } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { captureDownloads, xlsxResponse } from '../test/downloads';
 import { kopLines, linkSearch, pageRule } from '../test/print';
@@ -12,13 +13,7 @@ import { http, server } from '../test/server';
 
 const text = messages.reports;
 
-function account(code: string, name: string) {
-  return { id: `0190f1d2-0000-7000-8000-0000000a${code}`, code, name };
-}
-
-const services = account('4101', 'Pendapatan Jasa');
 const oldRevenue = account('4999', 'Pendapatan Lama');
-const salaries = account('6101', 'Beban Gaji');
 
 function subtotal(code: string, label: string, amount: string, comparative: string | null) {
   return {
@@ -33,7 +28,7 @@ function subtotal(code: string, label: string, amount: string, comparative: stri
 
 // Q1 2026 against Q1 2025, worked out by hand: Gaji outgrew Pendapatan into a loss.
 const quarter: ProfitAndLoss = {
-  currency: { code: 'IDR', minor_unit: 2 },
+  currency: idr,
   date_from: '2026-01-01',
   date_to: '2026-03-31',
   comparative: { date_from: '2025-01-01', date_to: '2025-03-31' },
@@ -46,7 +41,7 @@ const quarter: ProfitAndLoss = {
       label: 'Pendapatan',
       amount: '2000000',
       comparative_amount: '8000000',
-      accounts: [{ account: services, amount: '2000000', comparative_amount: '8000000' }],
+      accounts: [{ account: revenue, amount: '2000000', comparative_amount: '8000000' }],
     },
     subtotal('GROSS_PROFIT', 'Laba (Rugi) Bruto', '2000000', '8000000'),
     {

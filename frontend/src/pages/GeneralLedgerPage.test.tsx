@@ -5,15 +5,12 @@ import { describe, expect, it } from 'vitest';
 import type { GeneralLedger, GeneralLedgerOptions } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, reportReader, warehouseStaff, signedInAs } from '../test/auth';
+import { bpo, cash, idr, rent } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { captureDownloads, xlsxResponse } from '../test/downloads';
 import { http, server } from '../test/server';
 
 const text = messages.reports;
-const idr = { code: 'IDR', minor_unit: 2 };
-const cash = { id: '0190f1d2-0000-7000-8000-0000000a1101', code: '1101', name: 'Kas' };
-const rent = { id: '0190f1d2-0000-7000-8000-0000000a6201', code: '6201', name: 'Beban Sewa' };
-const bpo = { id: '0190f1d2-0000-7000-8000-00000000c001', code: 'BPO', name: 'Business Process' };
 const rentJournalId = '0190f1d2-0000-7000-8000-00000000a003';
 
 const options: GeneralLedgerOptions = { accounts: [cash, rent], cost_centers: [bpo] };
