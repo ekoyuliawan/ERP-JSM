@@ -31,9 +31,8 @@ import {
   rangesValid,
   salesInvoicePageSize,
   salesInvoiceSearchSchema,
-  salesInvoiceStatuses,
 } from '../lib/salesInvoiceSearch';
-import { cycleText, salesInvoices } from '../lib/sourceDocuments';
+import { cycleText, documentStatuses, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.salesInvoices;
 const cycle = cycleText(salesInvoices);
@@ -49,7 +48,7 @@ export function SalesInvoicesPage() {
 
 const statusOptions: { value: SalesInvoiceSearch['status']; label: string }[] = [
   { value: 'all', label: text.allStatuses },
-  ...salesInvoiceStatuses.map((status) => ({
+  ...documentStatuses.map((status) => ({
     value: status,
     label: messages.documentStatus[status],
   })),

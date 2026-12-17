@@ -1,14 +1,7 @@
 import { z } from 'zod';
 
-import type { DocumentStatus } from './api/client';
 import type { operations } from './api/schema';
-
-export const salesInvoiceStatuses = [
-  'DRAFT',
-  'SUBMITTED',
-  'POSTED',
-  'VOIDED',
-] as const satisfies readonly DocumentStatus[];
+import { documentStatuses } from './sourceDocuments';
 
 export const salesInvoicePageSize = 50;
 
@@ -26,7 +19,7 @@ export const salesInvoiceSearchSchema = z.object({
     .default('')
     .catch(''),
   status: z
-    .enum(['all', ...salesInvoiceStatuses])
+    .enum(['all', ...documentStatuses])
     .default('all')
     .catch('all'),
   invoice_date_from: dateBound,

@@ -43,7 +43,7 @@ function row(code: string): HTMLElement {
 describe('Master record', () => {
   it('setelah konflik versi, membuka ulang dialog memakai data dan version terbaru', async () => {
     const sent: unknown[] = [];
-    const changedElsewhere = { ...ppn12, name: 'PPN 12% baru', version: 4 };
+    const changedElsewhere = { ...ppn12, name: 'PPN 12% baru', is_active: false, version: 4 };
     server.use(
       signedInAs(admin),
       serveList([ppn12]),
@@ -78,10 +78,11 @@ describe('Master record', () => {
     await user.click(within(row('PPN12')).getByRole('button', { name: text.edit }));
     dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN12') });
     expect(within(dialog).getByLabelText(text.nameLabel)).toHaveValue('PPN 12% baru');
+    expect(within(dialog).getByRole('checkbox', { name: 'Aktif' })).not.toBeChecked();
     expect(within(dialog).queryByText(text.conflict)).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
-    expect(sent[1]).toEqual({ name: 'PPN 12% baru', is_active: true, version: 4 });
+    expect(sent[1]).toEqual({ name: 'PPN 12% baru', is_active: false, version: 4 });
   });
 });

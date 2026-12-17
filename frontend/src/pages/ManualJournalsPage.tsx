@@ -25,12 +25,11 @@ import {
   type ManualJournalSearch,
   manualJournalPageSize,
   manualJournalSearchSchema,
-  manualJournalStatuses,
 } from '../lib/manualJournalSearch';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { can } from '../lib/permissions';
-import { cycleText, manualJournals } from '../lib/sourceDocuments';
+import { cycleText, documentStatuses, manualJournals } from '../lib/sourceDocuments';
 
 const text = messages.manualJournals;
 const cycle = cycleText(manualJournals);
@@ -46,7 +45,7 @@ export function ManualJournalsPage() {
 
 const statusOptions: { value: ManualJournalSearch['status']; label: string }[] = [
   { value: 'all', label: text.allStatuses },
-  ...manualJournalStatuses.map((status) => ({
+  ...documentStatuses.map((status) => ({
     value: status,
     label: messages.documentStatus[status],
   })),
