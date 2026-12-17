@@ -3,7 +3,9 @@ package finance_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -33,6 +35,20 @@ type fakeDocument struct {
 	controls []finance.AccountMappingCode
 	// submitted is how many documents of its kind CountSubmitted finds in any range.
 	submitted int64
+	// entryID is the Journal Entry it posted, once POSTED.
+	entryID uuid.UUID
+	// effects registers a Posting effect, a void check and a Void effect, each recording in
+	// events what it was given; failPost and failVoid make the effects fail, and voidViolations
+	// are what the void check finds.
+	effects            bool
+	failPost, failVoid error
+	voidViolations     []finance.PostingViolation
+	// events are the checks, effects and status writes, in the order the lifecycle ran them.
+	events []string
+	checks int
+	// posted and voided are what the effects were last given.
+	posted finance.PostedDocument
+	voided finance.VoidedDocument
 }
 
 func (f *fakeDocument) registration(b books) finance.SourceDocument {
@@ -45,9 +61,15 @@ func (f *fakeDocument) registration(b books) finance.SourceDocument {
 	return finance.SourceDocument{
 		Type: testDocument, Label: "Dokumen Uji", ControlAccounts: f.controls, Sequence: core.DocumentTypeManualJournal, ErrNotFound: core.NotFound("dokumen uji tidak ditemukan"),
 		Lock: func(context.Context, pgx.Tx, uuid.UUID) (finance.LockedDocument, error) {
-			return finance.LockedDocument{Status: f.status, Version: f.version}, nil
+			locked := finance.LockedDocument{Status: f.status, Version: f.version}
+			if f.entryID != uuid.Nil {
+				locked.JournalEntryID = &f.entryID
+			}
+			return locked, nil
 		},
-		Check: func(context.Context, pgx.Tx, uuid.UUID, finance.CheckStage) (finance.DocumentCheck, error) {
+		Check: func(_ context.Context, _ pgx.Tx, _ uuid.UUID, stage finance.CheckStage) (finance.DocumentCheck, error) {
+			f.checks++
+			f.events = append(f.events, "check "+string(stage))
 			journal := b.salaryJournal("").JournalRequest
 			if f.journal != nil {
 				journal = *f.journal
@@ -55,10 +77,20 @@ func (f *fakeDocument) registration(b books) finance.SourceDocument {
 			if f.incomplete {
 				journal.Lines = journal.Lines[:1]
 			}
-			return finance.DocumentCheck{
+			check := finance.DocumentCheck{
 				Journal: journal, Violations: f.violations, JournalIncomplete: f.incomplete,
 				Describe: func(number string) string { return "Dokumen " + number },
-			}, nil
+			}
+			if f.effects {
+				// What the check worked out reaches the effect without being worked out again.
+				workedOut := fmt.Sprintf("check #%d", f.checks)
+				check.AfterPost = func(_ context.Context, _ pgx.Tx, posted finance.PostedDocument) error {
+					f.posted = posted
+					f.events = append(f.events, fmt.Sprintf("after post %s %s from %s", posted.Number, posted.JournalEntryID, workedOut))
+					return f.failPost
+				}
+			}
+			return check, nil
 		},
 		MarkSubmitted: move(finance.DocumentSubmitted),
 		MarkDraft:     move(finance.DocumentDraft),
@@ -68,15 +100,36 @@ func (f *fakeDocument) registration(b books) finance.SourceDocument {
 				f.postedWrites = f.postedWrites[1:]
 				return rows, nil
 			}
-			f.status, f.version, f.number = finance.DocumentPosted, f.version+1, w.Number
+			f.events = append(f.events, fmt.Sprintf("mark posted %s %s", w.Number, w.JournalEntryID))
+			f.status, f.version, f.number, f.entryID = finance.DocumentPosted, f.version+1, w.Number, w.JournalEntryID
 			return 1, nil
 		},
-		MarkVoided: func(context.Context, pgx.Tx, finance.VoidedWrite) (int64, error) {
+		MarkVoided: func(_ context.Context, _ pgx.Tx, w finance.VoidedWrite) (int64, error) {
+			f.events = append(f.events, fmt.Sprintf("mark voided %s", w.ReversalID))
 			f.status, f.version = finance.DocumentVoided, f.version+1
 			return 1, nil
 		},
 		Delete:         func(context.Context, pgx.Tx, finance.DocumentWrite) (int64, error) { return 1, nil },
 		CountSubmitted: func(context.Context, pgx.Tx, time.Time, time.Time) (int64, error) { return f.submitted, nil },
+		CheckVoid:      f.checkVoid(),
+	}
+}
+
+// checkVoid is the fake's void check, nil unless it registers effects.
+func (f *fakeDocument) checkVoid() func(context.Context, pgx.Tx, uuid.UUID) (finance.VoidCheck, error) {
+	if !f.effects {
+		return nil
+	}
+	return func(context.Context, pgx.Tx, uuid.UUID) (finance.VoidCheck, error) {
+		f.events = append(f.events, "check void")
+		return finance.VoidCheck{
+			Violations: f.voidViolations,
+			AfterVoid: func(_ context.Context, _ pgx.Tx, voided finance.VoidedDocument) error {
+				f.voided = voided
+				f.events = append(f.events, fmt.Sprintf("after void %s on %s", voided.ReversalID, voided.Date.Format(time.DateOnly)))
+				return f.failVoid
+			},
+		}, nil
 	}
 }
 
@@ -242,5 +295,164 @@ func TestAControlAccountRefusalNamesTheDocumentsRegisteredForIt(t *testing.T) {
 	}
 	if got, want := rejected.Violations[0].Message, "Akun 1201 adalah akun kontrol Piutang Usaha; hanya Piutang Uji yang dapat mempostingnya"; got != want {
 		t.Errorf("message = %q, want %q", got, want)
+	}
+}
+
+var errEffectFailed = errors.New("the effect failed")
+
+// closeThrough closes every Fiscal Period of 2026 up to and including month.
+func closeThrough(t *testing.T, ledger finance.Service, b books, month time.Month) {
+	t.Helper()
+	ctx := context.Background()
+	years, err := ledger.FiscalYears(ctx, core.Page{Number: 1, Size: 1})
+	if err != nil {
+		t.Fatalf("list fiscal years: %v", err)
+	}
+	for _, p := range years.Items[0].Periods[:month] {
+		if _, err := ledger.CloseFiscalPeriod(ctx, b.by, p.ID, int(p.Version)); err != nil {
+			t.Fatalf("close %s: %v", p.StartDate.Format(time.DateOnly), err)
+		}
+	}
+}
+
+// postedWithEffects is a fake document with effects, posted through ledger, its events cleared.
+func postedWithEffects(t *testing.T, b books) (*fakeDocument, finance.Service) {
+	t.Helper()
+	doc := &fakeDocument{id: uuid.New(), status: finance.DocumentSubmitted, version: 2, effects: true}
+	ledger := lifecycleWith(t, b, doc)
+	if err := ledger.PostDocument(context.Background(), b.by, doc.ref()); err != nil {
+		t.Fatalf("post: %v", err)
+	}
+	doc.events = nil
+	return doc, ledger
+}
+
+func TestAPostingEffectRunsWithTheNumberAndJournalEntryBeforeTheStatusWrite(t *testing.T) {
+	b := newBooks(t)
+	doc := &fakeDocument{id: uuid.New(), status: finance.DocumentSubmitted, version: 2, effects: true}
+
+	if err := lifecycleWith(t, b, doc).PostDocument(context.Background(), b.by, doc.ref()); err != nil {
+		t.Fatalf("post: %v", err)
+	}
+
+	if doc.entryID == uuid.Nil {
+		t.Fatal("posted without a Journal Entry")
+	}
+	want := []string{
+		"check POST",
+		fmt.Sprintf("after post JV/2026/03/0001 %s from check #1", doc.entryID),
+		fmt.Sprintf("mark posted JV/2026/03/0001 %s", doc.entryID),
+	}
+	if !slices.Equal(doc.events, want) {
+		t.Errorf("events = %q, want %q", doc.events, want)
+	}
+}
+
+func TestAFailingPostingEffectUndoesThePostAndGivesTheNumberBack(t *testing.T) {
+	ctx := context.Background()
+	b := newBooks(t)
+	doc := &fakeDocument{id: uuid.New(), status: finance.DocumentSubmitted, version: 2, effects: true, failPost: errEffectFailed}
+	ledger := lifecycleWith(t, b, doc)
+
+	err := ledger.PostDocument(ctx, b.by, doc.ref())
+
+	if !errors.Is(err, errEffectFailed) {
+		t.Fatalf("post: %v, want the effect's error", err)
+	}
+	if doc.status != finance.DocumentSubmitted || doc.posted.JournalEntryID == uuid.Nil {
+		t.Fatalf("document %s, effect given %+v; want it still SUBMITTED after the effect ran", doc.status, doc.posted)
+	}
+	if _, err := ledger.JournalEntry(ctx, doc.posted.JournalEntryID); !errors.Is(err, finance.ErrJournalEntryNotFound) {
+		t.Errorf("the Journal Entry of the undone post: %v, want it gone", err)
+	}
+	doc.failPost = nil
+	if err := ledger.PostDocument(ctx, b.by, doc.ref()); err != nil {
+		t.Fatalf("post again: %v", err)
+	}
+	if doc.number != "JV/2026/03/0001" {
+		t.Errorf("posted as %s, want JV/2026/03/0001: the undone post gave its number back", doc.number)
+	}
+}
+
+func TestAVoidEffectRunsWithTheReversalBeforeTheStatusWrite(t *testing.T) {
+	ctx := context.Background()
+	b := newBooks(t)
+	doc, ledger := postedWithEffects(t, b)
+	voidDate := time.Date(2026, time.April, 2, 0, 0, 0, 0, time.UTC)
+
+	if err := ledger.VoidDocument(ctx, b.by, doc.ref(), finance.DocumentVoid{Date: voidDate, Reason: "Salah input"}); err != nil {
+		t.Fatalf("void: %v", err)
+	}
+
+	reversal, err := ledger.JournalEntry(ctx, doc.voided.ReversalID)
+	if err != nil || reversal.ReversesJournalEntryID == nil || *reversal.ReversesJournalEntryID != doc.entryID {
+		t.Fatalf("the effect was given %s: %+v, %v; want the Reversing Journal Entry of %s", doc.voided.ReversalID, reversal, err, doc.entryID)
+	}
+	want := []string{
+		"check void",
+		fmt.Sprintf("after void %s on 2026-04-02", reversal.ID),
+		fmt.Sprintf("mark voided %s", reversal.ID),
+	}
+	if !slices.Equal(doc.events, want) {
+		t.Errorf("events = %q, want %q", doc.events, want)
+	}
+}
+
+func TestAFailingVoidEffectUndoesTheVoid(t *testing.T) {
+	ctx := context.Background()
+	b := newBooks(t)
+	doc, ledger := postedWithEffects(t, b)
+	doc.failVoid = errEffectFailed
+	void := finance.DocumentVoid{Date: time.Date(2026, time.April, 2, 0, 0, 0, 0, time.UTC), Reason: "Salah input"}
+
+	err := ledger.VoidDocument(ctx, b.by, doc.ref(), void)
+
+	if !errors.Is(err, errEffectFailed) {
+		t.Fatalf("void: %v, want the effect's error", err)
+	}
+	if doc.status != finance.DocumentPosted || doc.voided.ReversalID == uuid.Nil {
+		t.Fatalf("document %s, effect given %+v; want it still POSTED after the effect ran", doc.status, doc.voided)
+	}
+	if _, err := ledger.JournalEntry(ctx, doc.voided.ReversalID); !errors.Is(err, finance.ErrJournalEntryNotFound) {
+		t.Errorf("the Reversing Journal Entry of the undone void: %v, want it gone", err)
+	}
+	doc.failVoid = nil
+	if err := ledger.VoidDocument(ctx, b.by, doc.ref(), void); err != nil {
+		t.Errorf("void again, the Journal Entry no longer reversed: %v", err)
+	}
+}
+
+func TestAVoidCheckIsRefusedTogetherWithTheReversalsOwnRefusal(t *testing.T) {
+	paid := finance.PostingViolation{Code: "INVOICE_PAID", Field: "payments", Message: "Faktur sudah dilunasi"}
+	for _, tc := range []struct {
+		name   string
+		closed bool
+		want   []string
+	}{
+		{"in an open period", false, []string{"payments INVOICE_PAID"}},
+		{"dated in a closed period", true, []string{"payments INVOICE_PAID", "void_date FISCAL_PERIOD_CLOSED"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			b := newBooks(t)
+			doc, ledger := postedWithEffects(t, b)
+			doc.voidViolations = []finance.PostingViolation{paid}
+			if tc.closed {
+				closeThrough(t, ledger, b, time.March)
+			}
+
+			err := ledger.VoidDocument(ctx, b.by, doc.ref(), finance.DocumentVoid{Date: time.Date(2026, time.March, 31, 0, 0, 0, 0, time.UTC), Reason: "Salah input"})
+
+			if got := rejection(err); got != strings.Join(tc.want, ", ") {
+				t.Errorf("void: %s, want one rejection naming %s, the document's own first", got, strings.Join(tc.want, ", "))
+			}
+			if want := []string{"check void"}; !slices.Equal(doc.events, want) || doc.status != finance.DocumentPosted {
+				t.Errorf("document %s after %q; want it still POSTED, its Void effect not run", doc.status, doc.events)
+			}
+			doc.voidViolations = nil
+			if err := ledger.VoidDocument(ctx, b.by, doc.ref(), finance.DocumentVoid{Date: time.Date(2026, time.April, 2, 0, 0, 0, 0, time.UTC), Reason: "Salah input"}); err != nil {
+				t.Errorf("void once nothing refuses it: %v, want the refused void to have reversed nothing", err)
+			}
+		})
 	}
 }
