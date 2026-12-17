@@ -136,8 +136,15 @@ func TestPostingRejectsWhatTheLedgerCannotHold(t *testing.T) {
 			want: "lines.0.amount_tx VALIDATION_FAILED, lines.1.amount_tx VALIDATION_FAILED",
 		},
 		{
+			// The Posting Engine's rules run before the ledger's own checks: one negative line is
+			// first a journal that does not balance.
+			name:   "one amount that is not positive",
+			change: func(r *finance.JournalRequest) { r.Lines[1].AmountTx = amount("-1500000.5") },
+			want:   "lines JOURNAL_UNBALANCED",
+		},
+		{
 			// Both sides negative, so the journal still balances and only the amounts are wrong.
-			name: "an amount that is not positive",
+			name: "amounts that are not positive",
 			change: func(r *finance.JournalRequest) {
 				r.Lines[0].AmountTx, r.Lines[1].AmountTx = amount("-1500000.5"), amount("-1500000.5")
 			},

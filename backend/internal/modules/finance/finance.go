@@ -120,11 +120,10 @@ type Service interface {
 	// gets the ledger without Items, then every line in order, for as long as it reads them.
 	GeneralLedgerAll(ctx context.Context, filter GeneralLedgerFilter, write func(GeneralLedger, iter.Seq2[GeneralLedgerLine, error]) error) error
 	GeneralLedgerOptions(ctx context.Context) (GeneralLedgerOptions, error)
-	// TrialBalance, ProfitAndLoss and BalanceSheet each read the books in one snapshot, so every
-	// column of a report, and the export built from it, shows one state of the ledger.
-
-	// TrialBalance is the Neraca Saldo of a range. Without closing entries yet, Pendapatan
-	// and Beban balances run on from the very first line rather than from each Fiscal Year.
+	// TrialBalance is the Neraca Saldo of a range. Without closing entries yet, Pendapatan and
+	// Beban balances run on from the very first line rather than from each Fiscal Year. It,
+	// ProfitAndLoss and BalanceSheet each read the books in one snapshot, so every column of a
+	// report, and the export built from it, shows one state of the ledger.
 	TrialBalance(ctx context.Context, r ReportRange) (TrialBalance, error)
 	// ProfitAndLoss is the Laba Rugi by function for filter: Report Lines with their Accounts,
 	// the Unmapped rows, and the subtotals.
