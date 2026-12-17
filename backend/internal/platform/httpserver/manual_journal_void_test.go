@@ -25,8 +25,8 @@ func postedRent(t *testing.T, baseURL string, cookie *http.Cookie, w world) post
 }
 
 // What a void needs (a reason, a date on or after the journal in an open Fiscal Period) and what
-// it does not (active Accounts and Cost Centers) is proven for every Source Document by
-// internal/app's suite; this test proves each refusal reaches the client with its problem code.
+// it does not (active master records) is proven for every Source Document by internal/app's
+// suite; this test proves each refusal reaches the client with its problem code.
 func TestAManualJournalVoidIsRefusedWithItsProblemCode(t *testing.T) {
 	w := newWorld(t)
 	srv := w.srv

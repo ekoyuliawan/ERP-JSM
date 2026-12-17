@@ -81,6 +81,9 @@ func TestSubmitNamesEveryProblemOfTheInvoiceAtOnce(t *testing.T) {
 	if !slices.Equal(got.fields, want) {
 		t.Errorf("violations = %q\nwant %q", got.fields, want)
 	}
+	if still := decodeInto[submittedInvoice](t, salesInvoices.mustGet(t, srv.URL, admin, draft.ID)); still.BilledCustomer != nil {
+		t.Errorf("billed customer after a refused submit = %+v, want none", still.BilledCustomer)
+	}
 }
 
 // The problem's code is its first coded violation (writePostingProblem), so the order the Posting

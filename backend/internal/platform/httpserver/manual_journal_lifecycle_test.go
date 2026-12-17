@@ -40,6 +40,9 @@ func TestAManualJournalRunsItsLifecycleOverHTTP(t *testing.T) {
 	if res := manualJournals.transition(t, srv.URL, accountant, "post", submitted.ID, submitted.Version); res.status != http.StatusForbidden {
 		t.Errorf("post with only manual_journal.submit: status %d, want 403", res.status)
 	}
+	if listed := listManualJournals(t, srv.URL, admin, "?status=SUBMITTED"); listed.Total != 1 || listed.Items[0].ID != draft.ID {
+		t.Errorf("SUBMITTED list = %s, want the submitted journal", journalDates(listed.Items))
+	}
 	withdrawn := decodeInto[submittedJournal](t, manualJournals.mustTransition(t, srv.URL, accountant, "return-to-draft", submitted.ID, submitted.Version))
 	if withdrawn.Status != "DRAFT" || withdrawn.UpdatedBy.Email != "akuntan@jsm.co.id" {
 		t.Errorf("withdrawn = %s by %s, want a DRAFT the accountant withdrew", withdrawn.Status, withdrawn.UpdatedBy.Email)
