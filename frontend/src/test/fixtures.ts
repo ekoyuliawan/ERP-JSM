@@ -1,0 +1,56 @@
+import type { AccountRef, CostCenterRef, Currency, CustomerRef } from '../lib/api/client';
+
+/** The Base Currency of every test Instance. */
+export const idr: Currency = { code: 'IDR', minor_unit: 2 };
+
+/** An Account of the standard chart, its id derived from its code. */
+export function account(code: string, name: string): AccountRef {
+  return { id: `0190f1d2-0000-7000-8000-0000000a${code}`, code, name };
+}
+
+export const cash = account('1101', 'Kas');
+/** The control Account mapped to AR_TRADE. */
+export const receivables = account('1201', 'Piutang Usaha');
+/** The Account mapped to PPN_OUT. */
+export const ppnOut = account('2101', 'PPN Keluaran');
+/** The Account mapped to RETAINED_EARNINGS. */
+export const retained = account('3201', 'Laba Ditahan');
+export const revenue = account('4101', 'Pendapatan Jasa');
+export const otherRevenue = account('4102', 'Pendapatan Lain');
+export const salaries = account('6101', 'Beban Gaji');
+export const rent = account('6201', 'Beban Sewa');
+
+export const bpo: CostCenterRef = {
+  id: '0190f1d2-0000-7000-8000-00000000c001',
+  code: 'BPO',
+  name: 'Business Process',
+};
+
+export const sinar: CustomerRef = {
+  id: '0190f1d2-0000-7000-8000-0000000c0001',
+  code: 'SINAR',
+  name: 'PT Sinar Jaya',
+};
+export const budi: CustomerRef = {
+  id: '0190f1d2-0000-7000-8000-0000000c0002',
+  code: 'BUDI',
+  name: 'CV Budi',
+};
+
+export const jasa = {
+  id: '0190f1d2-0000-7000-8000-0000000b0001',
+  code: 'JASA',
+  name: 'Jasa Outsourcing',
+};
+export const reimb = {
+  id: '0190f1d2-0000-7000-8000-0000000b0002',
+  code: 'REIMB',
+  name: 'Reimbursement',
+};
+
+/** PPN 12% on DPP Nilai Lain 11/12 (ADR 0011). */
+export const ppn12 = {
+  id: '0190f1d2-0000-7000-8000-0000000d0012',
+  code: 'PPN12',
+  name: 'PPN 12%',
+};

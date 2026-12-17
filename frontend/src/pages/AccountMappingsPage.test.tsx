@@ -5,12 +5,12 @@ import { describe, expect, it } from 'vitest';
 import type { AccountMapping } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { accountMappingReader, admin, signedInAs, warehouseStaff } from '../test/auth';
+import { ppnOut, receivables, retained } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
 const text = messages.accountMappings;
 
-const retained = { id: '0190f1d2-0000-7000-8000-00000000a201', code: '3201', name: 'Laba Ditahan' };
 const reserved = {
   id: '0190f1d2-0000-7000-8000-00000000a202',
   code: '3202',
@@ -98,16 +98,6 @@ describe('Pemetaan Akun', () => {
   });
 
   it('menunjuk Piutang Usaha dan PPN Keluaran dari kandidat yang disaring server', async () => {
-    const receivables = {
-      id: '0190f1d2-0000-7000-8000-00000000a301',
-      code: '1201',
-      name: 'Piutang Usaha',
-    };
-    const outputVat = {
-      id: '0190f1d2-0000-7000-8000-00000000a302',
-      code: '2101',
-      name: 'PPN Keluaran',
-    };
     const sent: unknown[] = [];
     server.use(
       signedInAs(admin),
@@ -116,7 +106,7 @@ describe('Pemetaan Akun', () => {
           items: [
             unmapped,
             { ...unmapped, code: 'AR_TRADE', candidates: [receivables] },
-            { ...unmapped, code: 'PPN_OUT', candidates: [outputVat] },
+            { ...unmapped, code: 'PPN_OUT', candidates: [ppnOut] },
           ],
         }),
       ),
@@ -148,11 +138,6 @@ describe('Pemetaan Akun', () => {
   });
 
   it('menampilkan Piutang Usaha yang terkunci tanpa pemilih, juga bagi pengubah', async () => {
-    const receivables = {
-      id: '0190f1d2-0000-7000-8000-00000000a301',
-      code: '1201',
-      name: 'Piutang Usaha',
-    };
     await openMappingsAs(admin, {
       code: 'AR_TRADE',
       account: receivables,

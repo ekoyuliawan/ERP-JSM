@@ -4,70 +4,26 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { SalesInvoice } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { admin, company, salesInvoiceReader, signedInAs } from '../test/auth';
+import { company, salesInvoiceReader, signedInAs } from '../test/auth';
+import { salesInvoice } from '../test/documents';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
 const text = messages.salesInvoicePrint;
-const invoiceId = '0190f1d2-0000-7000-8000-00000000f001';
-
-const posted: SalesInvoice = {
-  id: invoiceId,
-  draft_code: 'DRAFT-0001',
-  number: 'INV/2026/03/0001',
-  status: 'POSTED',
-  customer: { id: '0190f1d2-0000-7000-8000-0000000c0001', code: 'SINAR', name: 'PT Sinar Jaya' },
+const printed: Partial<SalesInvoice> = {
+  customer_reference: 'PO-77',
   billed_customer: {
     name: 'PT Sinar Jaya Abadi',
     npwp: '0012345678901000',
     nitku: '0012345678901000000000',
     billing_address: 'Jl. Gatot Subroto 1, Jakarta',
   },
-  invoice_date: '2026-03-10',
-  due_date: '2026-04-09',
-  customer_reference: 'PO-77',
-  currency: { code: 'IDR', minor_unit: 2 },
-  exchange_rate: '1',
-  lines: [
-    {
-      line_no: 1,
-      item: { id: '0190f1d2-0000-7000-8000-0000000b0001', code: 'JASA', name: 'Jasa Outsourcing' },
-      description: 'Jasa Outsourcing Maret',
-      quantity: '2.5',
-      unit: 'Orang',
-      unit_price: '4800000',
-      amount: '12000000',
-      tax_code: {
-        id: '0190f1d2-0000-7000-8000-0000000d0012',
-        code: 'PPN12',
-        name: 'PPN 12%',
-        is_active: true,
-      },
-      dpp_amount: '11000000',
-      ppn_amount: '1320000',
-      revenue_account: {
-        id: '0190f1d2-0000-7000-8000-0000000a4101',
-        code: '4101',
-        name: 'Pendapatan Jasa',
-      },
-    },
-  ],
-  subtotal: '12000000',
-  total_dpp: '11000000',
-  total_ppn: '1320000',
-  total: '13320000',
-  version: 3,
-  trail: {
-    created_at: '2026-03-10T02:00:00Z',
-    created_by: { id: admin.id, email: admin.email },
-    updated_at: '2026-03-12T02:00:00Z',
-    updated_by: { id: admin.id, email: admin.email },
-    submitted_at: '2026-03-11T02:00:00Z',
-    submitted_by: { id: admin.id, email: admin.email },
-    posted_at: '2026-03-12T02:00:00Z',
-    posted_by: { id: admin.id, email: admin.email },
-  },
+  lines: salesInvoice
+    .draft()
+    .lines.map((line) => ({ ...line, quantity: '2.5', unit_price: '4800000' })),
 };
+const posted = salesInvoice.posted(printed);
+const invoiceId = posted.id;
 
 function serving(invoice: SalesInvoice) {
   return http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
@@ -163,15 +119,7 @@ describe('Cetak Faktur Penjualan', () => {
   });
 
   it('menandai Faktur yang di-void dengan DIBATALKAN', async () => {
-    await openPrint({
-      ...posted,
-      status: 'VOIDED',
-      trail: {
-        ...posted.trail,
-        void_date: '2026-04-02',
-        void_reason: 'Salah harga',
-      },
-    });
+    await openPrint(salesInvoice.voided(printed));
 
     expect(screen.getByText(text.voided)).toBeInTheDocument();
   });

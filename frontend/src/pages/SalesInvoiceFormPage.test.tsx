@@ -10,23 +10,12 @@ import type {
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
+import { salesInvoice } from '../test/documents';
+import { bpo, budi, idr, jasa, ppn12, reimb, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
 const text = messages.salesInvoices;
-const idr = { code: 'IDR', minor_unit: 2 };
-
-const sinar = { id: '0190f1d2-0000-7000-8000-0000000c0001', code: 'SINAR', name: 'PT Sinar Jaya' };
-const budi = { id: '0190f1d2-0000-7000-8000-0000000c0002', code: 'BUDI', name: 'CV Budi' };
-const ppn12 = { id: '0190f1d2-0000-7000-8000-0000000d0012', code: 'PPN12', name: 'PPN 12%' };
-const jasa = { id: '0190f1d2-0000-7000-8000-0000000b0001', code: 'JASA', name: 'Jasa Outsourcing' };
-const reimb = { id: '0190f1d2-0000-7000-8000-0000000b0002', code: 'REIMB', name: 'Reimbursement' };
-const bpo = { id: '0190f1d2-0000-7000-8000-00000000c001', code: 'BPO', name: 'Business Process' };
-const revenue = {
-  id: '0190f1d2-0000-7000-8000-0000000a4101',
-  code: '4101',
-  name: 'Pendapatan Jasa',
-};
 
 const formOptions: SalesInvoiceFormOptions = {
   currency: idr,
@@ -42,48 +31,7 @@ const formOptions: SalesInvoiceFormOptions = {
   cost_centers: [bpo],
 };
 
-const invoiceId = '0190f1d2-0000-7000-8000-00000000f001';
-
-function invoice(fields: Partial<SalesInvoice> = {}): SalesInvoice {
-  return {
-    id: invoiceId,
-    draft_code: 'DRAFT-0001',
-    status: 'DRAFT',
-    customer: sinar,
-    invoice_date: '2026-03-10',
-    due_date: '2026-04-09',
-    currency: idr,
-    exchange_rate: '1',
-    lines: [
-      {
-        line_no: 1,
-        item: jasa,
-        description: 'Jasa Outsourcing Maret',
-        quantity: '1',
-        unit: 'Orang',
-        unit_price: '12000000',
-        amount: '12000000',
-        tax_code: { ...ppn12, is_active: true },
-        dpp_amount: '11000000',
-        ppn_amount: '1320000',
-        revenue_account: revenue,
-        cost_center: bpo,
-      },
-    ],
-    subtotal: '12000000',
-    total_dpp: '11000000',
-    total_ppn: '1320000',
-    total: '13320000',
-    version: 3,
-    trail: {
-      created_at: '2026-03-10T02:00:00Z',
-      created_by: { id: admin.id, email: admin.email },
-      updated_at: '2026-03-10T03:00:00Z',
-      updated_by: { id: admin.id, email: admin.email },
-    },
-    ...fields,
-  };
-}
+const invoiceId = salesInvoice.draft().id;
 
 const serveOptions = http.get('/api/v1/sales-invoices/form-options', ({ response }) =>
   response(200).json(formOptions),
@@ -150,9 +98,9 @@ describe('Form Faktur Penjualan', () => {
       serveOptions,
       http.post('/api/v1/sales-invoices', async ({ request, response }) => {
         bodies.push(await request.json());
-        return response(201).json(invoice());
+        return response(201).json(salesInvoice.draft());
       }),
-      serveInvoice(invoice()),
+      serveInvoice(salesInvoice.draft()),
     );
     const user = await openNew();
 
@@ -225,7 +173,7 @@ describe('Form Faktur Penjualan', () => {
       serveOptions,
       http.post('/api/v1/sales-invoices', ({ response }) => {
         posts += 1;
-        return response(201).json(invoice());
+        return response(201).json(salesInvoice.draft());
       }),
     );
     const user = await openNew();
@@ -285,7 +233,7 @@ describe('Form Faktur Penjualan', () => {
 
   it('mengubah Draf dari versi yang dibuka dan memuat ulang angka dari server', async () => {
     const updates: { body: SalesInvoiceInput; id: string }[] = [];
-    let current = invoice();
+    let current = salesInvoice.draft();
     server.use(
       signedInAs(admin),
       serveOptions,
@@ -294,7 +242,7 @@ describe('Form Faktur Penjualan', () => {
       ),
       http.put('/api/v1/sales-invoices/{salesInvoiceId}', async ({ request, params, response }) => {
         updates.push({ body: await request.json(), id: params.salesInvoiceId });
-        current = invoice({ version: 4, subtotal: '24000000', total: '26640000' });
+        current = salesInvoice.draft({ version: 4, subtotal: '24000000', total: '26640000' });
         return response(200).json(current);
       }),
     );
@@ -336,14 +284,14 @@ describe('Form Faktur Penjualan', () => {
   });
 
   it('tidak membuka form ubah untuk Faktur Penjualan yang bukan Draf', async () => {
-    server.use(signedInAs(admin), serveOptions, serveInvoice(invoice({ status: 'SUBMITTED' })));
+    server.use(signedInAs(admin), serveOptions, serveInvoice(salesInvoice.submitted()));
     renderApp(`/sales/invoices/${invoiceId}/edit`);
 
     expect(await screen.findByText(text.notDraft)).toBeInTheDocument();
   });
 
   it('menautkan kembali ke daftar Faktur Penjualan bila form tidak dapat dibuka', async () => {
-    server.use(signedInAs(admin), serveOptions, serveInvoice(invoice({ status: 'SUBMITTED' })));
+    server.use(signedInAs(admin), serveOptions, serveInvoice(salesInvoice.submitted()));
     renderApp(`/sales/invoices/${invoiceId}/edit`);
 
     expect(await screen.findByRole('link', { name: text.backToList })).toHaveAttribute(

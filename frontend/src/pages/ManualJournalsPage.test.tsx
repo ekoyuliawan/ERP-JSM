@@ -5,11 +5,11 @@ import { describe, expect, it } from 'vitest';
 import type { ManualJournalSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, manualJournalReader, signedInAs, warehouseStaff } from '../test/auth';
+import { idr } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
 const text = messages.manualJournals;
-const idr = { code: 'IDR', minor_unit: 2 };
 
 function summary(
   fields: Partial<ManualJournalSummary> & Pick<ManualJournalSummary, 'id' | 'draft_code'>,

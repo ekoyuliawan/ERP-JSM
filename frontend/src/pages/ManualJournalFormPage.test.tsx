@@ -7,6 +7,7 @@ import type {
   ManualJournal,
   ManualJournalFormOptions,
   ManualJournalInput,
+  Me,
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import {
@@ -16,53 +17,31 @@ import {
   manualJournalSubmitter,
   signedInAs,
 } from '../test/auth';
+import { manualJournal } from '../test/documents';
+import { bpo, cash, idr, revenue, salaries } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
 const text = messages.manualJournals;
-const idr = { code: 'IDR', minor_unit: 2 };
-
-const cash = { id: '0190f1d2-0000-7000-8000-0000000a1101', code: '1101', name: 'Kas' };
-const revenue = {
-  id: '0190f1d2-0000-7000-8000-0000000a4101',
-  code: '4101',
-  name: 'Pendapatan Jasa',
-};
-const salaries = { id: '0190f1d2-0000-7000-8000-0000000a6101', code: '6101', name: 'Beban Gaji' };
-const bpo = { id: '0190f1d2-0000-7000-8000-00000000c001', code: 'BPO', name: 'Business Process' };
-
 const formOptions: ManualJournalFormOptions = {
   currency: idr,
   accounts: [cash, revenue],
   cost_centers: [bpo],
 };
 
-const journalId = '0190f1d2-0000-7000-8000-00000000a001';
+const journalId = manualJournal.draft().id;
+
+/** As a Draf may be: Kas credits only 1.000.000 of the 1.500.000,50 Gaji. */
+const unbalanced: Partial<ManualJournal> = {
+  total_credit: '1000000',
+  lines: [
+    { account: salaries, side: 'DEBIT', amount: '1500000.5', cost_center: bpo, memo: 'BPO' },
+    { account: cash, side: 'CREDIT', amount: '1000000' },
+  ],
+};
 
 function journal(fields: Partial<ManualJournal> = {}): ManualJournal {
-  return {
-    id: journalId,
-    draft_code: 'DRAFT-0007',
-    journal_date: '2026-12-10',
-    description: 'Gaji Desember',
-    status: 'DRAFT',
-    currency: idr,
-    exchange_rate: '1',
-    total_debit: '1500000.5',
-    total_credit: '1000000',
-    lines: [
-      { account: salaries, side: 'DEBIT', amount: '1500000.5', cost_center: bpo, memo: 'BPO' },
-      { account: cash, side: 'CREDIT', amount: '1000000' },
-    ],
-    version: 3,
-    trail: {
-      created_at: '2026-12-10T02:00:00Z',
-      created_by: { id: admin.id, email: admin.email },
-      updated_at: '2026-12-10T03:00:00Z',
-      updated_by: { id: admin.id, email: admin.email },
-    },
-    ...fields,
-  };
+  return manualJournal.draft({ ...unbalanced, ...fields });
 }
 
 const serveOptions = http.get('/api/v1/manual-journals/form-options', ({ response }) =>
@@ -107,65 +86,16 @@ function rejected(errors: { field: string; code: ErrorCode; message: string }[])
   };
 }
 
-function submitted(by: { id: string; email: string }, fields: Partial<ManualJournal> = {}) {
-  return journal({
-    status: 'SUBMITTED',
-    version: 4,
-    trail: {
-      ...journal().trail,
-      submitted_at: '2026-12-11T01:00:00Z',
-      submitted_by: { id: by.id, email: by.email },
-    },
-    ...fields,
-  });
+function submitted(by: Me, fields: Partial<ManualJournal> = {}) {
+  return manualJournal.submitted({ ...unbalanced, ...fields }, { submittedBy: by });
 }
 
-/** The journal posted by the reviewer: numbered, with the Journal Entry it wrote. */
+/** The journal, balanced, posted by the reviewer: numbered, with the Journal Entry it wrote. */
 function posted(): ManualJournal {
-  const before = submitted(manualJournalSubmitter);
-  return submitted(manualJournalSubmitter, {
-    status: 'POSTED',
-    number: 'JV/2026/12/0001',
-    version: 5,
-    total_credit: '1500000.5',
-    lines: [
-      { account: salaries, side: 'DEBIT', amount: '1500000.5', cost_center: bpo, memo: 'BPO' },
-      { account: cash, side: 'CREDIT', amount: '1500000.5' },
-    ],
-    trail: {
-      ...before.trail,
-      posted_at: '2026-12-11T02:00:00Z',
-      posted_by: { id: manualJournalReviewer.id, email: manualJournalReviewer.email },
-      journal_entry: {
-        id: '0190f1d2-0000-7000-8000-00000000e001',
-        entry_date: '2026-12-10',
-        entry_kind: 'ORIGINAL',
-        source_type: 'MANUAL_JOURNAL',
-        source_number: 'JV/2026/12/0001',
-        description: 'Gaji Desember',
-        lines: [
-          {
-            account: salaries,
-            side: 'DEBIT',
-            currency_code: 'IDR',
-            exchange_rate: '1',
-            amount_tx: '1500000.5',
-            amount_base: '1500000.5',
-            cost_center: bpo,
-            memo: 'BPO',
-          },
-          {
-            account: cash,
-            side: 'CREDIT',
-            currency_code: 'IDR',
-            exchange_rate: '1',
-            amount_tx: '1500000.5',
-            amount_base: '1500000.5',
-          },
-        ],
-      },
-    },
-  });
+  return manualJournal.posted(
+    {},
+    { submittedBy: manualJournalSubmitter, postedBy: manualJournalReviewer },
+  );
 }
 
 /**

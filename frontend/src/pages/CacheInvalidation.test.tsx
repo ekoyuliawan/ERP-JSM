@@ -7,84 +7,23 @@ import type {
   Customer,
   GeneralLedger,
   InvoiceCustomer,
-  ManualJournal,
-  Me,
-  SalesInvoice,
   SalesInvoiceFormOptions,
   TrialBalance,
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
+import { admin, signedInAs } from '../test/auth';
+import { manualJournal, salesInvoice } from '../test/documents';
+import { budi, cash, idr, receivables, salaries, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
 // Cached data never goes stale on its own here, so only an invalidation can bring a change in.
 const neverStale = { staleTime: Infinity };
 
-const idr = { code: 'IDR', minor_unit: 2 };
-
-const sinar = {
-  id: '0190f1d2-0000-7000-8000-0000000c0001',
-  code: 'SINAR',
-  name: 'PT Sinar Jaya',
-};
-const jasa = { id: '0190f1d2-0000-7000-8000-0000000b0001', code: 'JASA', name: 'Jasa' };
-const revenue = {
-  id: '0190f1d2-0000-7000-8000-0000000a4101',
-  code: '4101',
-  name: 'Pendapatan Jasa',
-};
-const invoiceId = '0190f1d2-0000-7000-8000-00000000f001';
-/** A Faktur Penjualan waiting to be posted. */
-const submittedInvoice: SalesInvoice = {
-  id: invoiceId,
-  draft_code: 'DRAFT-0001',
-  status: 'SUBMITTED',
-  customer: sinar,
-  invoice_date: '2026-03-10',
-  due_date: '2026-04-09',
-  currency: idr,
-  exchange_rate: '1',
-  lines: [
-    {
-      line_no: 1,
-      item: jasa,
-      description: 'Jasa Maret',
-      quantity: '1',
-      unit: 'Orang',
-      unit_price: '1000000',
-      amount: '1000000',
-      dpp_amount: '0',
-      ppn_amount: '0',
-      revenue_account: revenue,
-    },
-  ],
-  subtotal: '1000000',
-  total_dpp: '0',
-  total_ppn: '0',
-  total: '1000000',
-  version: 4,
-  trail: {
-    created_at: '2026-03-10T02:00:00Z',
-    created_by: { id: admin.id, email: admin.email },
-    updated_at: '2026-03-10T03:00:00Z',
-    updated_by: { id: admin.id, email: admin.email },
-    submitted_at: '2026-03-11T02:00:00Z',
-    submitted_by: { id: admin.id, email: admin.email },
-  },
-};
-
-const postedInvoice: SalesInvoice = {
-  ...submittedInvoice,
-  number: 'INV/2026/03/0001',
-  status: 'POSTED',
-  version: 5,
-  trail: {
-    ...submittedInvoice.trail,
-    posted_at: '2026-03-12T02:00:00Z',
-    posted_by: { id: admin.id, email: admin.email },
-  },
-};
+/** A Faktur Penjualan waiting to be posted, and the same faktur once posted. */
+const submittedInvoice = salesInvoice.submitted();
+const postedInvoice = salesInvoice.posted();
+const invoiceId = submittedInvoice.id;
 
 type User = ReturnType<typeof userEvent.setup>;
 
@@ -102,13 +41,7 @@ async function optionsOf(user: User, label: string): Promise<string[]> {
 
 describe('Invalidasi lintas entitas', () => {
   it('Pelanggan baru muncul di pilihan form Faktur Penjualan tanpa memuat ulang halaman', async () => {
-    const sinar: InvoiceCustomer = {
-      id: '0190f1d2-0000-7000-8000-0000000c0001',
-      code: 'SINAR',
-      name: 'PT Sinar Jaya',
-      payment_term_days: 30,
-    };
-    const customers: InvoiceCustomer[] = [sinar];
+    const customers: InvoiceCustomer[] = [{ ...sinar, payment_term_days: 30 }];
     const formOptions = (): SalesInvoiceFormOptions => ({
       currency: idr,
       customers: [...customers],
@@ -116,10 +49,8 @@ describe('Invalidasi lintas entitas', () => {
       tax_codes: [],
       cost_centers: [],
     });
-    const budi: Customer = {
-      id: '0190f1d2-0000-7000-8000-0000000c0002',
-      code: 'BUDI',
-      name: 'CV Budi',
+    const created: Customer = {
+      ...budi,
       billing_address: 'Bandung',
       payment_term_days: 14,
       is_active: true,
@@ -134,8 +65,8 @@ describe('Invalidasi lintas entitas', () => {
       ),
       http.get('/api/v1/customers', ({ response }) => response(200).json({ items: [], total: 0 })),
       http.post('/api/v1/customers', ({ response }) => {
-        customers.push({ id: budi.id, code: budi.code, name: budi.name, payment_term_days: 14 });
-        return response(201).json(budi);
+        customers.push({ ...budi, payment_term_days: 14 });
+        return response(201).json(created);
       }),
     );
     const user = userEvent.setup();
@@ -165,48 +96,9 @@ describe('Invalidasi lintas entitas', () => {
   });
 
   it('Posting Jurnal Umum membuat Buku Besar yang sudah dibuka dimuat ulang', async () => {
-    const cash = { id: '0190f1d2-0000-7000-8000-0000000a1101', code: '1101', name: 'Kas' };
-    const salaries = {
-      id: '0190f1d2-0000-7000-8000-0000000a6101',
-      code: '6101',
-      name: 'Beban Gaji',
-    };
-    const journalId = '0190f1d2-0000-7000-8000-00000000a001';
-    const submitted: ManualJournal = {
-      id: journalId,
-      draft_code: 'DRAFT-0007',
-      journal_date: '2026-12-10',
-      description: 'Gaji Desember',
-      status: 'SUBMITTED',
-      currency: idr,
-      exchange_rate: '1',
-      total_debit: '1500000',
-      total_credit: '1500000',
-      lines: [
-        { account: salaries, side: 'DEBIT', amount: '1500000' },
-        { account: cash, side: 'CREDIT', amount: '1500000' },
-      ],
-      version: 4,
-      trail: {
-        created_at: '2026-12-10T02:00:00Z',
-        created_by: { id: admin.id, email: admin.email },
-        updated_at: '2026-12-10T03:00:00Z',
-        updated_by: { id: admin.id, email: admin.email },
-        submitted_at: '2026-12-11T01:00:00Z',
-        submitted_by: { id: admin.id, email: admin.email },
-      },
-    };
-    const posted: ManualJournal = {
-      ...submitted,
-      status: 'POSTED',
-      number: 'JV/2026/12/0001',
-      version: 5,
-      trail: {
-        ...submitted.trail,
-        posted_at: '2026-12-11T02:00:00Z',
-        posted_by: { id: admin.id, email: admin.email },
-      },
-    };
+    const submitted = manualJournal.submitted();
+    const posted = manualJournal.posted();
+    const journalId = submitted.id;
     const empty: GeneralLedger = {
       account: cash,
       currency: idr,
@@ -271,29 +163,7 @@ describe('Invalidasi lintas entitas', () => {
   });
 
   it('Void Faktur Penjualan membuat Neraca Saldo dan daftar Tahun Fiskal dimuat ulang', async () => {
-    const voider: Me = {
-      ...salesInvoiceReader,
-      id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e35',
-      email: 'akuntan@jsm.co.id',
-      permissions: [
-        'sales_invoice.read',
-        'sales_invoice.void',
-        'journal_entry.read',
-        'fiscal_period.read',
-      ],
-    };
-    const voided: SalesInvoice = {
-      ...postedInvoice,
-      status: 'VOIDED',
-      version: 6,
-      trail: {
-        ...postedInvoice.trail,
-        voided_at: '2026-04-02T02:00:00Z',
-        voided_by: { id: voider.id, email: voider.email },
-        void_date: '2026-04-02',
-        void_reason: 'Salah harga',
-      },
-    };
+    const voided = salesInvoice.voided();
     const zero = {
       opening_debit: '0',
       opening_credit: '0',
@@ -312,7 +182,7 @@ describe('Invalidasi lintas entitas', () => {
     let invoice = postedInvoice;
     const requests = { trialBalance: 0, fiscalYears: 0 };
     server.use(
-      signedInAs(voider),
+      signedInAs(admin),
       http.get('/api/v1/reports/trial-balance', ({ response }) => {
         requests.trialBalance += 1;
         return response(200).json(trialBalance);
@@ -365,11 +235,6 @@ describe('Invalidasi lintas entitas', () => {
   });
 
   it('Posting Faktur Penjualan mengunci Piutang Usaha di Pemetaan Akun yang sudah dibuka', async () => {
-    const receivables = {
-      id: '0190f1d2-0000-7000-8000-0000000a1201',
-      code: '1201',
-      name: 'Piutang Usaha',
-    };
     const arTrade: AccountMapping = {
       code: 'AR_TRADE',
       account: receivables,
