@@ -102,37 +102,15 @@ type Service interface {
 	// the Posting Engine writes its Journal Entry. A journal breaking any rule stays
 	// SUBMITTED and the error is a *PostingRejectedError.
 	PostManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (ManualJournal, error)
-	// VoidManualJournal voids a POSTED journal in one transaction: ReverseJournal writes the
+	// VoidManualJournal voids a POSTED journal in one transaction: the Posting Engine writes the
 	// Reversing Journal Entry of its Journal Entry on void.Date, and the journal becomes
 	// VOIDED. A void the ledger refuses leaves the journal POSTED: a *core.ValidationError
 	// for a missing reason or a date before the journal, a *PostingRejectedError for a date
 	// outside an OPEN Fiscal Period.
 	VoidManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void ManualJournalVoid) (ManualJournal, error)
 
-	// CheckJournal runs every Posting Engine rule on req, a journal from a sourceType document,
-	// inside the caller's tx, writing nothing. The Fiscal Period, Accounts, Cost Centers, the
-	// AR_TRADE mapping and every Account Mapping a line names stay locked FOR SHARE until tx
-	// ends, so none can be closed, deactivated or remapped under a journal that passed. It
-	// answers a *PostingRejectedError naming each violation once, by the caller's own fields
-	// (JournalRequest.DateField, JournalRequestLine.Fields), when req breaks any rule. PostJournal
-	// runs it again before writing.
-	CheckJournal(ctx context.Context, tx pgx.Tx, sourceType JournalSourceType, req JournalRequest) error
-	// PostJournal is the Posting Engine: it checks req against every rule and writes it as an
-	// ORIGINAL Journal Entry, all inside the caller's tx, so the entry commits or rolls back
-	// with the caller's own changes. It works out amount_base itself and returns the entry's
-	// id, to read with JournalEntry once tx commits. A request no ledger could hold is a
-	// *core.ValidationError; one breaking a posting rule is a *PostingRejectedError.
-	PostJournal(ctx context.Context, tx pgx.Tx, req PostJournalRequest) (uuid.UUID, error)
-	// ReverseJournal is the Posting Engine undoing a Journal Entry: inside the caller's tx it
-	// writes a REVERSAL entry on req.Date with every line of the original, sides swapped,
-	// under the original's source document and number. The original is never changed. The
-	// date must fall in an OPEN Fiscal Period (*PostingRejectedError, FISCAL_PERIOD_CLOSED)
-	// on or after the original's date, and a reason is required (*core.ValidationError);
-	// Accounts and Cost Centers deactivated since do not matter. An entry is reversed at
-	// most once (ErrJournalEntryAlreadyReversed) and a reversal never (ErrJournalEntryIsReversal).
-	ReverseJournal(ctx context.Context, tx pgx.Tx, req ReverseJournalRequest) (uuid.UUID, error)
 	// JournalEntry reads a committed Journal Entry with its lines; ErrJournalEntryNotFound
-	// if none has id, as after the caller of PostJournal rolled back.
+	// if none has id, as after the post that wrote it rolled back.
 	JournalEntry(ctx context.Context, id uuid.UUID) (JournalEntry, error)
 
 	// GeneralLedger is the Buku Besar: one page of an Account's lines in a range, each with
@@ -142,8 +120,10 @@ type Service interface {
 	// gets the ledger without Items, then every line in order, for as long as it reads them.
 	GeneralLedgerAll(ctx context.Context, filter GeneralLedgerFilter, write func(GeneralLedger, iter.Seq2[GeneralLedgerLine, error]) error) error
 	GeneralLedgerOptions(ctx context.Context) (GeneralLedgerOptions, error)
-	// TrialBalance is the Neraca Saldo of a range. Without closing entries yet, Pendapatan
-	// and Beban balances run on from the very first line rather than from each Fiscal Year.
+	// TrialBalance is the Neraca Saldo of a range. Without closing entries yet, Pendapatan and
+	// Beban balances run on from the very first line rather than from each Fiscal Year. It,
+	// ProfitAndLoss and BalanceSheet each read the books in one snapshot, so every column of a
+	// report, and the export built from it, shows one state of the ledger.
 	TrialBalance(ctx context.Context, r ReportRange) (TrialBalance, error)
 	// ProfitAndLoss is the Laba Rugi by function for filter: Report Lines with their Accounts,
 	// the Unmapped rows, and the subtotals.

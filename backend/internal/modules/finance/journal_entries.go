@@ -16,7 +16,13 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
-func (s *service) PostJournal(ctx context.Context, tx pgx.Tx, req PostJournalRequest) (uuid.UUID, error) {
+// postJournal is the Posting Engine, reached only through the Source Document lifecycle and the
+// Closing Entry (ADR 0003, ADR 0015): it checks req against every rule and writes it as an
+// ORIGINAL Journal Entry, all inside the caller's tx, so the entry commits or rolls back with the
+// caller's own changes. It works out amount_base itself and returns the entry's id. A request no
+// ledger could hold is a *core.ValidationError; one breaking a posting rule is a
+// *PostingRejectedError.
+func (s *service) postJournal(ctx context.Context, tx pgx.Tx, req postJournalRequest) (uuid.UUID, error) {
 	if fields := requestErrors(req); len(fields) > 0 {
 		return uuid.Nil, &core.ValidationError{Fields: fields}
 	}
@@ -57,7 +63,14 @@ func (s *service) PostJournal(ctx context.Context, tx pgx.Tx, req PostJournalReq
 	return id, nil
 }
 
-func (s *service) ReverseJournal(ctx context.Context, tx pgx.Tx, req ReverseJournalRequest) (uuid.UUID, error) {
+// reverseJournal is the Posting Engine undoing a Journal Entry: inside the caller's tx it writes a
+// REVERSAL entry on req.Date with every line of the original, sides swapped, under the original's
+// source document and number. The original is never changed. The date must fall in an OPEN Fiscal
+// Period (*PostingRejectedError, FISCAL_PERIOD_CLOSED) on or after the original's date, and a
+// reason is required (*core.ValidationError); Accounts and Cost Centers deactivated since do not
+// matter. An entry is reversed at most once (ErrJournalEntryAlreadyReversed) and a reversal never
+// (ErrJournalEntryIsReversal).
+func (s *service) reverseJournal(ctx context.Context, tx pgx.Tx, req reverseJournalRequest) (uuid.UUID, error) {
 	q := s.q.WithTx(tx)
 	original, err := q.LockJournalEntryToReverse(ctx, req.JournalEntryID)
 	switch {
@@ -111,7 +124,7 @@ func (s *service) ReverseJournal(ctx context.Context, tx pgx.Tx, req ReverseJour
 // its source document's official number (the caller takes it from the Document Sequence
 // first), a side other than Debit or Kredit, and an amount that is not positive or has more
 // decimals than its currency. An unknown currency is left to the CURRENCY_NOT_SUPPORTED rule.
-func requestErrors(req PostJournalRequest) []core.FieldError {
+func requestErrors(req postJournalRequest) []core.FieldError {
 	currency, currencyErr := CurrencyOf(req.CurrencyCode)
 	var fields []core.FieldError
 	if req.SourceNumber == "" {

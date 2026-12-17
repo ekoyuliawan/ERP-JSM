@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // SessionStart hook (.claude/settings.json): fetches origin and tells the agent where HEAD
 // stands against origin/main, so a ticket branch starts from the latest main rather than
-// from a stale local main (Slice 3 retro). Its stdout lands in the agent's context.
+// from a stale local main (Slice 3 retro), and whether Docker runs, which every backend test
+// needs (retro of #104/#106). Its stdout lands in the agent's context.
 import { execFileSync } from 'node:child_process';
 
 // Well inside the hook's 30 s timeout: 15 s for the fetch, 3 s for each local read.
@@ -29,4 +30,13 @@ try {
   console.log(lines.join('\n'));
 } catch (error) {
   console.log(`Git: posisi terhadap origin/main tidak terbaca (${error instanceof Error ? error.message.split('\n')[0] : error}).`);
+}
+
+// Within the hook's timeout after the fetch: `docker info` answers in well under a second when
+// the daemon runs, and fails at once when it does not.
+try {
+  execFileSync('docker', ['info', '--format', '{{.ServerVersion}}'], { stdio: 'ignore', timeout: 8_000 });
+  console.log('Docker: berjalan.');
+} catch {
+  console.log('Docker: tidak berjalan. Tes backend butuh Docker (testcontainers): nyalakan Docker Desktop sebelum go test.');
 }

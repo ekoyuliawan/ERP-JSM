@@ -23,7 +23,8 @@ require_docker() {
 }
 
 backend() { require_docker && (cd backend && sqlc generate && golangci-lint run && go test -race ./...); }
-frontend() { (cd frontend && npm run typecheck && npm run lint && npm run test -- --run); }
+# The doc drift check (scripts/check-doc-identifiers.mjs) runs with the frontend, whose CI job has Node.
+frontend() { node scripts/check-doc-identifiers.mjs && (cd frontend && npm run typecheck && npm run lint && npm run test -- --run); }
 
 case "${1:-all}" in
   backend) backend; exit ;;

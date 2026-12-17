@@ -315,7 +315,26 @@ func (s *service) TrialBalance(ctx context.Context, r ReportRange) (TrialBalance
 	if err != nil {
 		return TrialBalance{}, err
 	}
-	rows, err := s.q.TrialBalance(ctx, store.TrialBalanceParams{DateFrom: r.From, DateTo: r.To})
+	return inSnapshot(ctx, s, func(q *store.Queries) (TrialBalance, error) {
+		return trialBalanceOf(ctx, q, currency, r)
+	})
+}
+
+// inSnapshot runs build on one read-only snapshot of the books, so every query of a report, and
+// of its export, sees the same Journal Entries: no column is read before a post and another after.
+// build gets only the snapshot's queries, never the pool.
+func inSnapshot[T any](ctx context.Context, s *service, build func(q *store.Queries) (T, error)) (T, error) {
+	var report T
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
+		var err error
+		report, err = build(s.q.WithTx(tx))
+		return err
+	})
+	return report, err
+}
+
+func trialBalanceOf(ctx context.Context, q *store.Queries, currency Currency, r ReportRange) (TrialBalance, error) {
+	rows, err := q.TrialBalance(ctx, store.TrialBalanceParams{DateFrom: r.From, DateTo: r.To})
 	if err != nil {
 		return TrialBalance{}, fmt.Errorf("read trial balance: %w", err)
 	}

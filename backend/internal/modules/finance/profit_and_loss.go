@@ -136,14 +136,20 @@ func (s *service) ProfitAndLoss(ctx context.Context, filter ProfitAndLossFilter)
 		return ProfitAndLoss{}, err
 	}
 	report.Currency = currency
+	return inSnapshot(ctx, s, func(q *store.Queries) (ProfitAndLoss, error) {
+		return profitAndLossOf(ctx, q, report, filter)
+	})
+}
 
+// profitAndLossOf fills report, its head already set, with the Laba Rugi of filter read through q.
+func profitAndLossOf(ctx context.Context, q *store.Queries, report ProfitAndLoss, filter ProfitAndLossFilter) (ProfitAndLoss, error) {
 	params := store.ProfitAndLossTotalsParams{DateFrom: filter.Range.From, DateTo: filter.Range.To, CostCenterID: filter.CostCenterID, ClosingSourceType: string(JournalSourceClosingEntry)}
 	if filter.Compare {
 		earlier := ReportRange{From: oneYearEarlier(filter.Range.From), To: oneYearEarlier(filter.Range.To)}
 		report.Comparative = &earlier
 		params.CompareFrom, params.CompareTo = &earlier.From, &earlier.To
 	}
-	rows, err := s.q.ProfitAndLossTotals(ctx, params)
+	rows, err := q.ProfitAndLossTotals(ctx, params)
 	if err != nil {
 		return ProfitAndLoss{}, fmt.Errorf("sum profit and loss: %w", err)
 	}

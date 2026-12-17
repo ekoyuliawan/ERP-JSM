@@ -58,7 +58,7 @@ type Service interface {
 	// date, and the Posting Engine writes its Journal Entry (spec #54). On any failure it stays
 	// SUBMITTED and no number is used.
 	PostSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error)
-	// VoidSalesInvoice voids a POSTED invoice in one transaction: ReverseJournal writes the
+	// VoidSalesInvoice voids a POSTED invoice in one transaction: the Posting Engine writes the
 	// Reversing Journal Entry of its Journal Entry on void.Date, and the invoice becomes VOIDED
 	// with its number kept. A void the ledger refuses leaves it POSTED: a *core.ValidationError
 	// for a missing reason or a date before the invoice, a *finance.PostingRejectedError for a

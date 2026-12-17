@@ -380,3 +380,79 @@ func TestAVoidedDocumentAndItsReversalCancelOutInTheReports(t *testing.T) {
 		t.Errorf("rent ledger = %v closing %s, want %s closing 0", kinds, ledger.ClosingBalance, want)
 	}
 }
+
+// A posted Sales Invoice is Pendapatan in the Laba Rugi and Piutang Usaha and PPN Keluaran in the
+// Neraca; its void, dated in the next month, takes them out again from then on.
+func TestASalesInvoiceReachesTheStatementsAndItsVoidTakesItOut(t *testing.T) {
+	w := newWorld(t)
+	srv, admin := w.srv, w.admin
+	services := postedServices(t, srv.URL, admin, w)
+
+	march := mustProfitAndLoss(t, srv.URL, admin, "date_from=2026-03-01&date_to=2026-03-31")
+	wantMarch := []string{
+		"REPORT_LINE · REVENUE · Pendapatan · 12000000",
+		"  4101 Pendapatan Jasa · 12000000",
+		"SUBTOTAL · GROSS_PROFIT · Laba (Rugi) Bruto · 12000000",
+		"SUBTOTAL · OPERATING_PROFIT · Laba (Rugi) Usaha · 12000000",
+		"SUBTOTAL · PROFIT_BEFORE_TAX · Laba (Rugi) Sebelum Pajak · 12000000",
+		"SUBTOTAL · NET_PROFIT · Laba (Rugi) Bersih · 12000000",
+	}
+	if got := march.lines(); !slices.Equal(got, wantMarch) {
+		t.Errorf("profit and loss of March =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(wantMarch, "\n"))
+	}
+	posted := mustBalanceSheet(t, srv.URL, admin, "as_of=2026-03-31")
+	wantPosted := []string{
+		"HEADING · CURRENT_ASSET · Aset Lancar",
+		"REPORT_LINE · TRADE_RECEIVABLES · Piutang usaha · 13320000",
+		"  1201 Piutang Usaha · 13320000",
+		"SUBTOTAL · TOTAL_CURRENT_ASSETS · Jumlah Aset Lancar · 13320000",
+		"HEADING · NON_CURRENT_ASSET · Aset Tidak Lancar",
+		"SUBTOTAL · TOTAL_NON_CURRENT_ASSETS · Jumlah Aset Tidak Lancar · 0",
+		"TOTAL · TOTAL_ASSETS · Total Aset · 13320000",
+		"HEADING · CURRENT_LIABILITY · Liabilitas Jangka Pendek",
+		"REPORT_LINE · TAXES_PAYABLE · Utang pajak · 1320000",
+		"  2101 PPN Keluaran · 1320000",
+		"SUBTOTAL · TOTAL_CURRENT_LIABILITIES · Jumlah Liabilitas Jangka Pendek · 1320000",
+		"HEADING · NON_CURRENT_LIABILITY · Liabilitas Jangka Panjang",
+		"SUBTOTAL · TOTAL_NON_CURRENT_LIABILITIES · Jumlah Liabilitas Jangka Panjang · 0",
+		"HEADING · EQUITY · Ekuitas",
+		"CURRENT_YEAR_PROFIT · CURRENT_YEAR_PROFIT · Laba Tahun Berjalan · 12000000",
+		"SUBTOTAL · TOTAL_EQUITY · Jumlah Ekuitas · 12000000",
+		"TOTAL · TOTAL_LIABILITIES_AND_EQUITY · Total Liabilitas dan Ekuitas · 13320000",
+	}
+	if got := posted.lines(); !slices.Equal(got, wantPosted) {
+		t.Errorf("balance sheet of the posted invoice =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(wantPosted, "\n"))
+	}
+
+	salesInvoices.mustVoid(t, srv.URL, admin, services.ID, services.Version, "2026-04-02", "Salah harga")
+
+	marchAndApril := mustProfitAndLoss(t, srv.URL, admin, "date_from=2026-03-01&date_to=2026-04-30")
+	wantVoided := []string{
+		"SUBTOTAL · GROSS_PROFIT · Laba (Rugi) Bruto · 0",
+		"SUBTOTAL · OPERATING_PROFIT · Laba (Rugi) Usaha · 0",
+		"SUBTOTAL · PROFIT_BEFORE_TAX · Laba (Rugi) Sebelum Pajak · 0",
+		"SUBTOTAL · NET_PROFIT · Laba (Rugi) Bersih · 0",
+	}
+	if got := marchAndApril.lines(); !slices.Equal(got, wantVoided) {
+		t.Errorf("profit and loss of March and April =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(wantVoided, "\n"))
+	}
+	voided := mustBalanceSheet(t, srv.URL, admin, "as_of=2026-04-30")
+	wantEmpty := []string{
+		"HEADING · CURRENT_ASSET · Aset Lancar",
+		"SUBTOTAL · TOTAL_CURRENT_ASSETS · Jumlah Aset Lancar · 0",
+		"HEADING · NON_CURRENT_ASSET · Aset Tidak Lancar",
+		"SUBTOTAL · TOTAL_NON_CURRENT_ASSETS · Jumlah Aset Tidak Lancar · 0",
+		"TOTAL · TOTAL_ASSETS · Total Aset · 0",
+		"HEADING · CURRENT_LIABILITY · Liabilitas Jangka Pendek",
+		"SUBTOTAL · TOTAL_CURRENT_LIABILITIES · Jumlah Liabilitas Jangka Pendek · 0",
+		"HEADING · NON_CURRENT_LIABILITY · Liabilitas Jangka Panjang",
+		"SUBTOTAL · TOTAL_NON_CURRENT_LIABILITIES · Jumlah Liabilitas Jangka Panjang · 0",
+		"HEADING · EQUITY · Ekuitas",
+		"CURRENT_YEAR_PROFIT · CURRENT_YEAR_PROFIT · Laba Tahun Berjalan · 0",
+		"SUBTOTAL · TOTAL_EQUITY · Jumlah Ekuitas · 0",
+		"TOTAL · TOTAL_LIABILITIES_AND_EQUITY · Total Liabilitas dan Ekuitas · 0",
+	}
+	if got := voided.lines(); !slices.Equal(got, wantEmpty) {
+		t.Errorf("balance sheet after the void =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(wantEmpty, "\n"))
+	}
+}
