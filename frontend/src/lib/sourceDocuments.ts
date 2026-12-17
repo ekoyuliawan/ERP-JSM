@@ -146,12 +146,8 @@ export function cycleActions(
 /** One Permission of a document, e.g. its read Permission, which its pages require. */
 export function documentPermission(
   document: SourceDocumentAdapter<unknown>,
-  action: 'read' | 'create' | 'submit' | 'post' | 'void',
+  action: 'read' | 'create' | 'submit',
 ): Permission {
   const permission = `${document.permissions}.${action}` as const;
   return permission;
-}
-
-export function readPermission(document: SourceDocumentAdapter<unknown>): Permission {
-  return documentPermission(document, 'read');
 }

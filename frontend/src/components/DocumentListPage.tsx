@@ -29,12 +29,7 @@ import {
 } from '../lib/documentSearch';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
-import {
-  type SourceDocumentAdapter,
-  cycleText,
-  documentPermission,
-  readPermission,
-} from '../lib/sourceDocuments';
+import { type SourceDocumentAdapter, cycleText, documentPermission } from '../lib/sourceDocuments';
 import { ButtonLink } from './ButtonLink';
 import { DocumentStatusTag } from './DocumentStatusTag';
 import { Forbidden } from './Forbidden';
@@ -104,7 +99,7 @@ export function DocumentListPage<Summary extends DocumentSummary, Search extends
   props: DocumentListPageProps<Summary, Search>,
 ) {
   return (
-    <RequirePermission permission={readPermission(props.list.document)}>
+    <RequirePermission permission={documentPermission(props.list.document, 'read')}>
       <DocumentList {...props} />
     </RequirePermission>
   );

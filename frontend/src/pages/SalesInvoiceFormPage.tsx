@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
 import { Flex, Typography, theme } from 'antd';
+import { useMemo } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 
 import { DateField, LineText, NumberInput, RefSelect } from '../components/DocumentFormFields';
@@ -70,10 +71,15 @@ function catalogOf(options: SalesInvoiceFormOptions, invoice?: SalesInvoice): Ca
   };
 }
 
+/** The catalog of the form's choices, built once for them rather than on every line. */
+function useCatalog(options: SalesInvoiceFormOptions, current: SalesInvoice | undefined) {
+  return useMemo(() => catalogOf(options, current), [options, current]);
+}
+
 function InvoiceHeader({ form, options, current, idPrefix }: PartProps) {
   const { token } = theme.useToken();
   const { control, setValue, getValues } = form;
-  const catalog = catalogOf(options, current);
+  const catalog = useCatalog(options, current);
   // The due date follows the Customer's Termin pembayaran from the invoice date, as both change.
   const fillDueDate = (customerId: string, invoiceDate: string) => {
     const term = catalog.termOf.get(customerId);
@@ -143,14 +149,15 @@ function InvoiceLine({
 }: DocumentLineProps<SalesInvoice, SalesInvoiceFormOptions, SalesInvoiceValues>) {
   const no = index + 1;
   const { control, setValue } = form;
-  const catalog = catalogOf(options, current);
+  const catalog = useCatalog(options, current);
   return (
     <>
       <RefSelect
         control={control}
         idPrefix={idPrefix}
         name={linePath(index, 'item_id')}
-        label={inLine(text.itemLabel, no)}
+        label={text.itemLabel}
+        line={no}
         width={240}
         offered={options.items}
         onChosen={(itemId) => {
@@ -166,14 +173,16 @@ function InvoiceLine({
         control={control}
         idPrefix={idPrefix}
         name={linePath(index, 'description')}
-        label={inLine(text.descriptionLabel, no)}
+        label={text.descriptionLabel}
+        line={no}
         width={240}
       />
       <NumberInput
         control={control}
         idPrefix={idPrefix}
         name={linePath(index, 'quantity')}
-        label={inLine(text.quantityLabel, no)}
+        label={text.quantityLabel}
+        line={no}
         width={100}
         format={formatQuantity}
       />
@@ -182,7 +191,8 @@ function InvoiceLine({
         control={control}
         idPrefix={idPrefix}
         name={linePath(index, 'unit_price')}
-        label={inLine(text.unitPriceLabel, no)}
+        label={text.unitPriceLabel}
+        line={no}
         width={160}
         format={(price) => formatAmount(price, currency.minor_unit)}
       />
@@ -190,7 +200,8 @@ function InvoiceLine({
         control={control}
         idPrefix={idPrefix}
         name={linePath(index, 'tax_code_id')}
-        label={inLine(text.taxCodeLabel, no)}
+        label={text.taxCodeLabel}
+        line={no}
         placeholder={text.noTax}
         width={180}
         offered={options.tax_codes}
@@ -200,7 +211,8 @@ function InvoiceLine({
         control={control}
         idPrefix={idPrefix}
         name={linePath(index, 'cost_center_id')}
-        label={inLine(text.costCenterLabel, no)}
+        label={text.costCenterLabel}
+        line={no}
         width={200}
         offered={options.cost_centers}
         clearable
@@ -219,7 +231,7 @@ function InvoiceTotals({ form, options, current, currency }: PartProps) {
   return (
     <PreviewTotals
       control={form.control}
-      catalog={catalogOf(options, current)}
+      catalog={useCatalog(options, current)}
       minorUnit={currency.minor_unit}
     />
   );

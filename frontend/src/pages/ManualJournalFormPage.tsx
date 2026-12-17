@@ -87,7 +87,8 @@ function JournalLine({
         control={control}
         idPrefix={idPrefix}
         name={linePath(index, 'account_id')}
-        label={inLine(text.accountLabel, no)}
+        label={text.accountLabel}
+        line={no}
         width={280}
         offered={options.accounts}
       />
@@ -106,7 +107,8 @@ function JournalLine({
         control={control}
         idPrefix={idPrefix}
         name={linePath(index, 'amount')}
-        label={inLine(text.amountLabel, no)}
+        label={text.amountLabel}
+        line={no}
         width={180}
         format={(amount) => formatAmount(amount, currency.minor_unit)}
       />
@@ -114,7 +116,8 @@ function JournalLine({
         control={control}
         idPrefix={idPrefix}
         name={linePath(index, 'cost_center_id')}
-        label={inLine(text.costCenterLabel, no)}
+        label={text.costCenterLabel}
+        line={no}
         width={220}
         offered={options.cost_centers}
         clearable
@@ -123,7 +126,8 @@ function JournalLine({
         control={control}
         idPrefix={idPrefix}
         name={linePath(index, 'memo')}
-        label={inLine(text.memoLabel, no)}
+        label={text.memoLabel}
+        line={no}
         width={220}
       />
     </>

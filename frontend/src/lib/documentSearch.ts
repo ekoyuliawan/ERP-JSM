@@ -59,11 +59,16 @@ export function rangesValid<Search>(search: Search, ranges: readonly DateRange<S
   });
 }
 
-/** Whether the search narrows the list at all, whatever page it shows. */
-export function isFiltered(search: DocumentSearch): boolean {
-  return Object.entries(search).some(
+/** The filters a search sets, by key: neither its page nor an empty or "all" value. */
+function activeFilters(search: DocumentSearch): [string, unknown][] {
+  return Object.entries(search).filter(
     ([key, value]) => key !== 'page' && value !== '' && value !== 'all',
   );
+}
+
+/** Whether the search narrows the list at all, whatever page it shows. */
+export function isFiltered(search: DocumentSearch): boolean {
+  return activeFilters(search).length > 0;
 }
 
 /** The list query of a search: its page, and only the filters it sets. */
@@ -76,9 +81,7 @@ export interface DocumentListQuery {
 export function documentListQuery<Search extends DocumentSearch>(
   search: Search,
 ): DocumentListQuery & Partial<Omit<Search, 'page' | 'status'>> {
-  const filters = Object.entries(search).filter(
-    ([key, value]) => key !== 'page' && value !== '' && value !== 'all',
-  );
+  const filters = activeFilters(search);
   // Every key besides page and status is a filter the list endpoint takes under the same name.
   return {
     ...(Object.fromEntries(filters) as Partial<Omit<Search, 'page' | 'status'>>),

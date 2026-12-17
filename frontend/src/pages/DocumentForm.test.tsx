@@ -247,6 +247,9 @@ describe.each(cases)(
       await user.tab();
 
       expect(amount).toHaveValue('2.500.000,50');
+      // Its own label shows in it while empty; the line number is only in its accessible name.
+      await user.clear(amount);
+      expect(amount).toHaveAttribute('placeholder', amountLabel);
     });
 
     it('menolak teks yang melebihi batas server tanpa memanggil server', async () => {

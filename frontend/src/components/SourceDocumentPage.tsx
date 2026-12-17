@@ -17,7 +17,7 @@ import {
   type SourceDocumentAdapter,
   cycleActions,
   cycleText,
-  readPermission,
+  documentPermission,
 } from '../lib/sourceDocuments';
 import { ButtonLink } from './ButtonLink';
 import { DocumentStatusTag } from './DocumentStatusTag';
@@ -58,7 +58,7 @@ export function SourceDocumentPage<Document extends CycleDocument>(
   props: SourceDocumentPageProps<Document>,
 ) {
   return (
-    <RequirePermission permission={readPermission(props.document)}>
+    <RequirePermission permission={documentPermission(props.document, 'read')}>
       <SourceDocumentContent {...props} />
     </RequirePermission>
   );

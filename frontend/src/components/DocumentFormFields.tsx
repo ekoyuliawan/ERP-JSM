@@ -3,8 +3,13 @@ import { createContext, useContext } from 'react';
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 
 import { type Ref, refChoices } from '../lib/documentForm';
+import { messages } from '../lib/messages';
 import { parseAmount } from '../lib/money';
 import { FormField } from './FormField';
+
+function nameOf(label: string, line: number | undefined): string {
+  return line === undefined ? label : messages.documentForm.inLine(label, line);
+}
 
 /** The refs the Draf being changed holds, by id; none on a new document. */
 export const HeldRefs = createContext<Map<string, Ref>>(new Map());
@@ -13,8 +18,10 @@ interface DocumentFieldProps<Values extends FieldValues, Name extends FieldPath<
   control: Control<Values>;
   name: Name;
   idPrefix: string;
-  /** Names the input; in a line, built with messages.documentForm.inLine. */
+  /** Names the input, and shows in it while it is empty. */
   label: string;
+  /** The 1-based line the field belongs to, which its accessible name adds: "Akun baris 2". */
+  line?: number;
   width: number;
   /** For a header field: the input's id, which its visible label points to. */
   id?: string;
@@ -42,6 +49,7 @@ export function RefSelect<Values extends FieldValues, Name extends FieldPath<Val
   name,
   idPrefix,
   label,
+  line,
   width,
   id,
   offered,
@@ -60,7 +68,7 @@ export function RefSelect<Values extends FieldValues, Name extends FieldPath<Val
       {(field, describedBy) => (
         <Select
           {...(id === undefined ? {} : { id })}
-          aria-label={label}
+          aria-label={nameOf(label, line)}
           placeholder={placeholder ?? label}
           style={{ width }}
           allowClear={clearable}
@@ -93,6 +101,7 @@ export function NumberInput<Values extends FieldValues, Name extends FieldPath<V
   name,
   idPrefix,
   label,
+  line,
   width,
   format,
 }: NumberInputProps<Values, Name>) {
@@ -100,7 +109,7 @@ export function NumberInput<Values extends FieldValues, Name extends FieldPath<V
     <FormField control={control} name={name} idPrefix={idPrefix}>
       {(field, describedBy) => (
         <Input
-          aria-label={label}
+          aria-label={nameOf(label, line)}
           placeholder={label}
           style={{ width, textAlign: 'right' }}
           inputMode="decimal"
@@ -164,13 +173,14 @@ export function LineText<Values extends FieldValues, Name extends FieldPath<Valu
   name,
   idPrefix,
   label,
+  line,
   width,
 }: DocumentFieldProps<Values, Name>) {
   return (
     <FormField control={control} name={name} idPrefix={idPrefix}>
       {(field, describedBy) => (
         <Input
-          aria-label={label}
+          aria-label={nameOf(label, line)}
           placeholder={label}
           style={{ width }}
           value={field.value}

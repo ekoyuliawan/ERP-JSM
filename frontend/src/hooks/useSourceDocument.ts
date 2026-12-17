@@ -10,12 +10,12 @@ import type { SourceDocumentAdapter } from '../lib/sourceDocuments';
 export function useDocumentList<Search, Page>(
   document: SourceDocumentAdapter<unknown>,
   search: Search,
-  fetch: (search: Search) => Promise<Page>,
+  fetchList: (search: Search) => Promise<Page>,
   enabled: boolean,
 ) {
   return useQuery({
     queryKey: queryKeys[document.entity].list(search),
-    queryFn: () => fetch(search),
+    queryFn: () => fetchList(search),
     enabled,
     placeholderData: keepPreviousData,
     retry: false,
@@ -26,11 +26,11 @@ export function useDocumentList<Search, Page>(
 // saving one of those masters reloads them (lib/queryKeys).
 export function useDocumentFormOptions<Options>(
   document: SourceDocumentAdapter<unknown>,
-  fetch: () => Promise<Options>,
+  fetchOptions: () => Promise<Options>,
 ) {
   return useQuery({
     queryKey: queryKeys[document.entity].formOptions,
-    queryFn: fetch,
+    queryFn: fetchOptions,
     retry: false,
   });
 }
