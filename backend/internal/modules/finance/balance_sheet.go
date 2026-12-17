@@ -145,8 +145,8 @@ func (c balanceColumn) add(row string, ref AccountRef, amount decimal.Decimal) {
 // balancesOn sums the books up to asOf in the Fiscal Year starting yearStart. The profit of
 // earlier years not yet closed goes to the Retained Earnings Account, where the Jurnal
 // Penutup will put it, so the Neraca is the same before and after closing.
-func (s *service) balancesOn(ctx context.Context, asOf, yearStart time.Time, retained AccountRef) (balanceColumn, error) {
-	rows, err := s.q.BalanceSheetTotals(ctx, store.BalanceSheetTotalsParams{
+func balancesOn(ctx context.Context, q *store.Queries, asOf, yearStart time.Time, retained AccountRef) (balanceColumn, error) {
+	rows, err := q.BalanceSheetTotals(ctx, store.BalanceSheetTotalsParams{
 		YearStart: yearStart, AsOf: asOf, ClosingSourceType: string(JournalSourceClosingEntry),
 	})
 	if err != nil {
@@ -184,7 +184,17 @@ func (s *service) balancesOn(ctx context.Context, asOf, yearStart time.Time, ret
 }
 
 func (s *service) BalanceSheet(ctx context.Context, filter BalanceSheetFilter) (BalanceSheet, error) {
-	year, err := s.q.FiscalYearOn(ctx, filter.AsOf)
+	currency, err := s.baseCurrency(ctx)
+	if err != nil {
+		return BalanceSheet{}, err
+	}
+	return inSnapshot(ctx, s, func(q *store.Queries) (BalanceSheet, error) {
+		return balanceSheetOf(ctx, q, currency, filter)
+	})
+}
+
+func balanceSheetOf(ctx context.Context, q *store.Queries, currency Currency, filter BalanceSheetFilter) (BalanceSheet, error) {
+	year, err := q.FiscalYearOn(ctx, filter.AsOf)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return BalanceSheet{}, &core.ValidationError{Fields: []core.FieldError{
 			{Field: "as_of", Message: "tidak berada di Tahun Fiskal mana pun"},
@@ -193,7 +203,7 @@ func (s *service) BalanceSheet(ctx context.Context, filter BalanceSheetFilter) (
 	if err != nil {
 		return BalanceSheet{}, fmt.Errorf("find fiscal year of %s: %w", filter.AsOf.Format(time.DateOnly), err)
 	}
-	mapped, err := s.q.MappedAccount(ctx, string(AccountMappingRetainedEarnings))
+	mapped, err := q.MappedAccount(ctx, string(AccountMappingRetainedEarnings))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return BalanceSheet{}, &AccountMappingMissingError{Code: AccountMappingRetainedEarnings}
 	}
@@ -201,26 +211,22 @@ func (s *service) BalanceSheet(ctx context.Context, filter BalanceSheetFilter) (
 		return BalanceSheet{}, fmt.Errorf("find retained earnings account: %w", err)
 	}
 	retained := AccountRef{ID: mapped.ID, Code: mapped.Code, Name: mapped.Name}
-	currency, err := s.baseCurrency(ctx)
-	if err != nil {
-		return BalanceSheet{}, err
-	}
 	report := BalanceSheet{Currency: currency, AsOf: filter.AsOf, FiscalYearStart: year.StartDate}
 
-	current, err := s.balancesOn(ctx, filter.AsOf, year.StartDate, retained)
+	current, err := balancesOn(ctx, q, filter.AsOf, year.StartDate, retained)
 	if err != nil {
 		return BalanceSheet{}, err
 	}
 	comparative := newBalanceColumn()
 	if filter.Compare {
-		before, err := s.q.FiscalYearBefore(ctx, year.StartDate)
+		before, err := q.FiscalYearBefore(ctx, year.StartDate)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
 		case err != nil:
 			return BalanceSheet{}, fmt.Errorf("find fiscal year before %s: %w", year.StartDate.Format(time.DateOnly), err)
 		default:
 			report.ComparativeAsOf = &before.EndDate
-			if comparative, err = s.balancesOn(ctx, before.EndDate, before.StartDate, retained); err != nil {
+			if comparative, err = balancesOn(ctx, q, before.EndDate, before.StartDate, retained); err != nil {
 				return BalanceSheet{}, err
 			}
 		}
