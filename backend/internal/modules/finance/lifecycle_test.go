@@ -49,6 +49,11 @@ type fakeDocument struct {
 	// posted and voided are what the effects were last given.
 	posted finance.PostedDocument
 	voided finance.VoidedDocument
+	// reversalID is the Reversing Journal Entry the document was last marked VOIDED with.
+	reversalID uuid.UUID
+	// locked and submitting, when set, run in the lifecycle's tx as the document is locked and as
+	// it is marked SUBMITTED.
+	locked, submitting func(tx pgx.Tx)
 }
 
 func (f *fakeDocument) registration(b books) finance.SourceDocument {
@@ -60,7 +65,10 @@ func (f *fakeDocument) registration(b books) finance.SourceDocument {
 	}
 	return finance.SourceDocument{
 		Type: testDocument, Label: "Dokumen Uji", ControlAccounts: f.controls, Sequence: core.DocumentTypeManualJournal, ErrNotFound: core.NotFound("dokumen uji tidak ditemukan"),
-		Lock: func(context.Context, pgx.Tx, uuid.UUID) (finance.LockedDocument, error) {
+		Lock: func(_ context.Context, tx pgx.Tx, _ uuid.UUID) (finance.LockedDocument, error) {
+			if f.locked != nil {
+				f.locked(tx)
+			}
 			locked := finance.LockedDocument{Status: f.status, Version: f.version}
 			if f.entryID != uuid.Nil {
 				locked.JournalEntryID = &f.entryID
@@ -70,7 +78,7 @@ func (f *fakeDocument) registration(b books) finance.SourceDocument {
 		Check: func(_ context.Context, _ pgx.Tx, _ uuid.UUID, stage finance.CheckStage) (finance.DocumentCheck, error) {
 			f.checks++
 			f.events = append(f.events, "check "+string(stage))
-			journal := b.salaryJournal("").JournalRequest
+			journal := b.salaryJournal()
 			if f.journal != nil {
 				journal = *f.journal
 			}
@@ -92,8 +100,13 @@ func (f *fakeDocument) registration(b books) finance.SourceDocument {
 			}
 			return check, nil
 		},
-		MarkSubmitted: move(finance.DocumentSubmitted),
-		MarkDraft:     move(finance.DocumentDraft),
+		MarkSubmitted: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
+			if f.submitting != nil {
+				f.submitting(tx)
+			}
+			return move(finance.DocumentSubmitted)(ctx, tx, w)
+		},
+		MarkDraft: move(finance.DocumentDraft),
 		MarkPosted: func(_ context.Context, _ pgx.Tx, w finance.PostedWrite) (int64, error) {
 			if len(f.postedWrites) > 0 {
 				rows := f.postedWrites[0]
@@ -106,7 +119,7 @@ func (f *fakeDocument) registration(b books) finance.SourceDocument {
 		},
 		MarkVoided: func(_ context.Context, _ pgx.Tx, w finance.VoidedWrite) (int64, error) {
 			f.events = append(f.events, fmt.Sprintf("mark voided %s", w.ReversalID))
-			f.status, f.version = finance.DocumentVoided, f.version+1
+			f.status, f.version, f.reversalID = finance.DocumentVoided, f.version+1, w.ReversalID
 			return 1, nil
 		},
 		Delete:         func(context.Context, pgx.Tx, finance.DocumentWrite) (int64, error) { return 1, nil },
@@ -246,7 +259,7 @@ func TestOnlyADocumentRegisteringAControlAccountPostsToIt(t *testing.T) {
 	b := newBooks(t)
 	receivables := b.Receivables
 	// Cash received against receivables.
-	collection := b.salaryJournal("").JournalRequest
+	collection := b.salaryJournal()
 	collection.Lines[0].AccountID, collection.Lines[1].AccountID = b.Cash.ID, receivables.ID
 
 	for _, tc := range []struct {
@@ -254,6 +267,8 @@ func TestOnlyADocumentRegisteringAControlAccountPostsToIt(t *testing.T) {
 		controls []finance.AccountMappingCode
 		want     string
 	}{
+		// Every kind is refused unless it registers the control account, so a module added later
+		// cannot reach Piutang Usaha by default (ADR 0013).
 		{"registered without it", nil, "lines.1.account_id CONTROL_ACCOUNT"},
 		{"registered with AR_TRADE", []finance.AccountMappingCode{finance.AccountMappingARTrade}, "not rejected: <nil>"},
 	} {
@@ -263,11 +278,18 @@ func TestOnlyADocumentRegisteringAControlAccountPostsToIt(t *testing.T) {
 			if got := rejection(ledger.SubmitDocument(ctx, b.By(), doc.ref())); got != tc.want {
 				t.Fatalf("submit: %s, want %s", got, tc.want)
 			}
-			if doc.status != finance.DocumentSubmitted {
+			// Posting checks again: a document submitted before the control account was mapped is
+			// refused all the same.
+			doc.status, doc.version = finance.DocumentSubmitted, 2
+			if got := rejection(ledger.PostDocument(ctx, b.By(), doc.ref())); got != tc.want {
+				t.Fatalf("post: %s, want %s", got, tc.want)
+			}
+			if doc.status != finance.DocumentPosted {
 				return
 			}
-			if err := ledger.PostDocument(ctx, b.By(), doc.ref()); err != nil {
-				t.Errorf("post to the control account it registered: %v", err)
+			// Its reversal mirrors what was valid when it posted.
+			if err := ledger.VoidDocument(ctx, b.By(), doc.ref(), finance.DocumentVoid{Date: time.Date(2026, time.April, 2, 0, 0, 0, 0, time.UTC), Reason: "Faktur dibatalkan"}); err != nil {
+				t.Errorf("void what posted to the control account it registered: %v", err)
 			}
 		})
 	}
@@ -277,7 +299,7 @@ func TestAControlAccountRefusalNamesTheDocumentsRegisteredForIt(t *testing.T) {
 	ctx := context.Background()
 	b := newBooks(t)
 	receivables := b.Receivables
-	collection := b.salaryJournal("").JournalRequest
+	collection := b.salaryJournal()
 	collection.Lines[0].AccountID, collection.Lines[1].AccountID = b.Cash.ID, receivables.ID
 	doc := &fakeDocument{id: uuid.New(), status: finance.DocumentDraft, version: 1, journal: &collection}
 	poster := (&fakeDocument{controls: []finance.AccountMappingCode{finance.AccountMappingARTrade}}).registration(b)

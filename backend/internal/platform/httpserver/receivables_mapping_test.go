@@ -1,47 +1,23 @@
 package httpserver_test
 
 import (
-	"context"
 	"net/http"
 	"slices"
 	"testing"
-	"time"
-
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app/apptest"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
-	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
 )
 
 // unmappedReceivables leaves AR_TRADE and PPN_OUT to be mapped by the test.
 var unmappedReceivables = apptest.Unmapped(finance.AccountMappingARTrade, finance.AccountMappingPPNOut)
 
-// postSalesInvoiceEntry writes a Journal Entry the way a posted Sales Invoice will: Piutang
+// postSalesInvoice posts a Sales Invoice without PPN, which needs no PPN_OUT mapping: Piutang
 // Usaha debited, revenue credited.
-func postSalesInvoiceEntry(t *testing.T, w world) {
+func postSalesInvoice(t *testing.T, w world) {
 	t.Helper()
-	ctx := context.Background()
-	ledger := w.Finance
-	err := pgx.BeginFunc(ctx, w.Pool, func(tx pgx.Tx) error {
-		_, err := ledger.PostJournal(ctx, tx, finance.PostJournalRequest{
-			JournalRequest: finance.JournalRequest{
-				Date: time.Date(2026, time.March, 10, 0, 0, 0, 0, time.UTC), CurrencyCode: "IDR", ExchangeRate: decimal.NewFromInt(1),
-				Lines: []finance.JournalRequestLine{
-					{AccountID: uuid.MustParse(w.receivables.ID), Side: finance.JournalSideDebit, AmountTx: decimal.NewFromInt(1000)},
-					{AccountID: uuid.MustParse(w.revenue.ID), Side: finance.JournalSideCredit, AmountTx: decimal.NewFromInt(1000)},
-				},
-			},
-			SourceType: sales.JournalSourceSalesInvoice, SourceID: uuid.New(), SourceNumber: "INV/2026/03/0001",
-			Description: "Faktur Penjualan", By: w.By(),
-		})
-		return err
-	})
-	if err != nil {
-		t.Fatalf("post a sales invoice entry: %v", err)
-	}
+	invoice := submittedInvoiceOf(t, w.srv.URL, w.admin, w, "2026-03-10", invoiceLine(w.jasa, "1", "1000", nil))
+	salesInvoices.mustTransition(t, w.srv.URL, w.admin, "post", invoice.ID, invoice.Version)
 }
 
 func TestReceivablesAndOutputVATMapOnlyToCostCenterFreeAkunDetailOfTheirType(t *testing.T) {
@@ -108,7 +84,7 @@ func TestPiutangUsahaStartsOnAnAccountWithoutLinesAndLocksOnceItHasSome(t *testi
 		t.Fatalf("move AR_TRADE back to 1201: status %d body %s", res.status, res.body)
 	}
 
-	postSalesInvoiceEntry(t, w)
+	postSalesInvoice(t, w)
 	if got := mappingOf(t, listAccountMappings(t, srv.URL, admin), "AR_TRADE"); !got.Locked {
 		t.Errorf("AR_TRADE after a sales invoice = %+v, want locked", got)
 	}

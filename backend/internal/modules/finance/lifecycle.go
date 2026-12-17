@@ -36,9 +36,9 @@ type SourceDocumentLifecycle interface {
 	// stays SUBMITTED and its number is given back.
 	PostDocument(ctx context.Context, by uuid.UUID, ref DocumentRef) error
 	// VoidDocument voids a POSTED document: its void check runs (SourceDocument.CheckVoid),
-	// ReverseJournal writes the Reversing Journal Entry of its Journal Entry on void.Date, with the
+	// the Posting Engine writes the Reversing Journal Entry of its Journal Entry on void.Date, with the
 	// same refusals, the document's Void effect runs, and the document becomes VOIDED. The void
-	// check's violations and ReverseJournal's are one *PostingRejectedError.
+	// check's violations and the reversal's are one *PostingRejectedError.
 	VoidDocument(ctx context.Context, by uuid.UUID, ref DocumentRef, void DocumentVoid) error
 	// UpdateDraft runs write, the document's own change, on a locked DRAFT at its current version.
 	// write answers how many documents it changed; anything but one is ErrVersionConflict.
@@ -187,7 +187,7 @@ type SourceDocument struct {
 	Delete         func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error)
 	CountSubmitted func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error)
 	// CheckVoid, optional, checks what voiding the locked POSTED document id needs besides its
-	// reversal. It runs before ReverseJournal; a document without it voids on the reversal alone.
+	// reversal. It runs before the reversal; a document without it voids on the reversal alone.
 	CheckVoid func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (VoidCheck, error)
 }
 
@@ -325,7 +325,7 @@ func (s *service) PostDocument(ctx context.Context, by uuid.UUID, ref DocumentRe
 		if err != nil {
 			return fmt.Errorf("number %s: %w", doc.Type, err)
 		}
-		entryID, err := s.PostJournal(ctx, tx, PostJournalRequest{
+		entryID, err := s.postJournal(ctx, tx, postJournalRequest{
 			JournalRequest: check.Journal, SourceType: doc.Type, SourceID: ref.ID, SourceNumber: number,
 			Description: check.Describe(number), By: by,
 		})
@@ -354,7 +354,7 @@ func (s *service) VoidDocument(ctx context.Context, by uuid.UUID, ref DocumentRe
 				return fmt.Errorf("check void of %s: %w", doc.Type, err)
 			}
 		}
-		reversalID, err := s.ReverseJournal(ctx, tx, ReverseJournalRequest{
+		reversalID, err := s.reverseJournal(ctx, tx, reverseJournalRequest{
 			JournalEntryID: *locked.JournalEntryID, Date: void.Date, Reason: void.Reason, By: by,
 		})
 		// A reversal written despite the document's own violations is undone with tx.

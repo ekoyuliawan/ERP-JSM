@@ -58,7 +58,7 @@ func (s *service) closeYearOf(ctx context.Context, tx pgx.Tx, by, fiscalPeriodID
 	if err != nil {
 		return fmt.Errorf("make closing entry id: %w", err)
 	}
-	journalEntryID, err := s.PostJournal(ctx, tx, PostJournalRequest{
+	journalEntryID, err := s.postJournal(ctx, tx, postJournalRequest{
 		JournalRequest: JournalRequest{
 			Date: year.EndDate, CurrencyCode: currency.Code, ExchangeRate: currency.ExchangeRate, Lines: lines,
 		},

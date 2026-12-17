@@ -92,7 +92,7 @@ type JournalRequestLine struct {
 	// Fields names the line's parts in the caller's document, for the violations reported on it.
 	Fields JournalLineFields
 	// closing is the line's part in a Closing Entry. Only this package sets it, so
-	// PostJournal checks every other module's lines in full.
+	// postJournal checks every other line in full.
 	closing closingRole
 }
 
@@ -104,11 +104,11 @@ type JournalLineFields struct {
 	CostCenter string
 }
 
-// PostJournalRequest is a journal to write to the ledger, posted from the source document
+// postJournalRequest is a journal to write to the ledger, posted from the source document
 // SourceType/SourceID under its official number SourceNumber, on behalf of the User By. The
 // caller numbers its document from the Document Sequence in the same tx before posting; the
 // Posting Engine only checks and writes.
-type PostJournalRequest struct {
+type postJournalRequest struct {
 	JournalRequest
 	SourceType   JournalSourceType
 	SourceID     uuid.UUID
@@ -117,9 +117,9 @@ type PostJournalRequest struct {
 	By           uuid.UUID
 }
 
-// ReverseJournalRequest is a Journal Entry to reverse on Date, on behalf of the User By.
+// reverseJournalRequest is a Journal Entry to reverse on Date, on behalf of the User By.
 // Reason, trimmed, becomes the description of the Reversing Journal Entry.
-type ReverseJournalRequest struct {
+type reverseJournalRequest struct {
 	JournalEntryID uuid.UUID
 	Date           time.Time
 	Reason         string
@@ -131,13 +131,13 @@ func amountBase(amountTx, rate decimal.Decimal) decimal.Decimal {
 	return amountTx.Mul(rate).Round(4)
 }
 
-func (s *service) CheckJournal(ctx context.Context, tx pgx.Tx, sourceType JournalSourceType, req JournalRequest) error {
-	_, err := s.checkJournal(ctx, tx, sourceType, req)
-	return err
-}
-
-// checkJournal is CheckJournal returning req's lines with every Account Mapping resolved to its
-// Account, as PostJournal writes them.
+// checkJournal runs every Posting Engine rule on req, a journal from a sourceType document,
+// inside the caller's tx, writing nothing. The Fiscal Period, Accounts, Cost Centers, the
+// control account mappings and every Account Mapping a line names stay locked FOR SHARE until tx
+// ends, so none can be closed, deactivated or remapped under a journal that passed. It answers a
+// *PostingRejectedError naming each violation once, by the caller's own fields
+// (JournalRequest.DateField, JournalRequestLine.Fields), when req breaks any rule; otherwise
+// req's lines with every Account Mapping resolved to its Account, as postJournal writes them.
 func (s *service) checkJournal(ctx context.Context, tx pgx.Tx, sourceType JournalSourceType, req JournalRequest) ([]JournalRequestLine, error) {
 	q := s.q.WithTx(tx)
 	// A missing mapping comes first, as documents reported it before the engine took it over: the
