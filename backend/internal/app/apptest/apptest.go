@@ -169,7 +169,7 @@ type World struct {
 	PPN finance.TaxCode
 	// Customer is SINAR, PT Sinar Jaya, Net 30.
 	Customer sales.Customer
-	// Item is JASA, sold by the Orang to Revenue with PPN by default.
+	// Item is JASA, sold per Orang to Revenue with PPN by default.
 	Item sales.Item
 }
 

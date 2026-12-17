@@ -49,11 +49,11 @@ type hardenedInstance struct {
 func newHardenedInstance(t *testing.T) hardenedInstance {
 	t.Helper()
 	clock := newFakeClock()
-	deps := depsFor(apptest.Provisioned(t, apptest.WithClock(clock.Now)).Pool, clock.Now, true)
+	in := apptest.Provisioned(t, apptest.WithClock(clock.Now))
 	return hardenedInstance{
-		srv:   newServerWithDeps(t, deps),
+		srv:   newServerWithDeps(t, depsWith(in.Pool, in.Modules, true)),
 		clock: clock,
-		core:  deps.API.Modules.Core,
+		core:  in.Core,
 	}
 }
 

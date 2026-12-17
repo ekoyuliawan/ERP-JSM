@@ -113,7 +113,7 @@ func newPostedBooks(t *testing.T) postedBooks {
 	t.Helper()
 	w := newWorld(t)
 	baseURL, cookie := w.srv.URL, w.admin
-	assets := createAccount(t, baseURL, cookie, map[string]any{"code": "1000", "name": "Aset", "account_type": "ASSET", "is_postable": false})
+	assets := w.createAssetsHeader(t)
 	b := postedBooks{
 		world:  w,
 		assets: assets,
@@ -269,7 +269,7 @@ func TestReportsRejectARangeOrFilterTheyCannotReport(t *testing.T) {
 	w := newWorld(t)
 	srv := w.srv
 	admin := w.admin
-	assets := createAccount(t, srv.URL, admin, map[string]any{"code": "1000", "name": "Aset", "account_type": "ASSET", "is_postable": false})
+	assets := w.createAssetsHeader(t)
 	const unknown = "0190f1d2-0000-7000-8000-000000000000"
 	march := "&date_from=2026-03-01&date_to=2026-03-31"
 
@@ -302,7 +302,7 @@ func TestTheGeneralLedgerOffersEveryLeafAndCostCenterToFilterBy(t *testing.T) {
 	grantUser(t, pool, "akuntan@jsm.co.id", map[string][]string{"Pembaca Laporan": {"journal_entry.read"}})
 	srv := w.srv
 	admin := w.admin
-	createAccount(t, srv.URL, admin, map[string]any{"code": "1000", "name": "Aset", "account_type": "ASSET", "is_postable": false})
+	w.createAssetsHeader(t)
 	// An inactive leaf still has a ledger worth reading.
 	body := changeOf(w.salaries)
 	body["is_active"] = false

@@ -55,7 +55,7 @@ func TestSubmitRejectsWhatThePostingEngineWouldWithAStableCodePerLine(t *testing
 	w := newWorld(t)
 	srv := w.srv
 	admin := w.admin
-	assets := createAccount(t, srv.URL, admin, map[string]any{"code": "1000", "name": "Aset", "account_type": "ASSET", "is_postable": false})
+	assets := w.createAssetsHeader(t)
 	inactive := createAccount(t, srv.URL, admin, map[string]any{
 		"code": "6102", "name": "Beban Lembur", "account_type": "EXPENSE", "is_postable": true, "report_line": "GENERAL_AND_ADMINISTRATIVE_EXPENSES",
 	})

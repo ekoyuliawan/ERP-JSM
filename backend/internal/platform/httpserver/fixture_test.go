@@ -19,7 +19,7 @@ func serve(t *testing.T, in apptest.Instance) served {
 	t.Helper()
 	return served{
 		Instance: in,
-		srv:      newServer(t, in.Pool),
+		srv:      newServerWithDeps(t, depsWith(in.Pool, in.Modules, true)),
 		admin:    &http.Cookie{Name: sessionCookie, Value: string(in.Admin.Token)},
 	}
 }
@@ -44,7 +44,7 @@ type world struct {
 	ppn taxCode
 	// sinar is Customer SINAR, PT Sinar Jaya, Net 30.
 	sinar customer
-	// jasa is Item JASA, sold by the Orang to 4101 with PPN12.
+	// jasa is Item JASA, sold per Orang to 4101 with PPN12.
 	jasa item
 }
 
@@ -94,4 +94,19 @@ func byID[T any](t *testing.T, records []T, idOf func(T) string, id string) T {
 	t.Fatalf("no record %s in %+v", id, records)
 	var none T
 	return none
+}
+
+// createFeeRevenue adds 4102 Pendapatan Fee Manajemen, a second revenue Akun Detail beside the
+// world's 4101.
+func (w world) createFeeRevenue(t *testing.T) account {
+	t.Helper()
+	return createAccount(t, w.srv.URL, w.admin, map[string]any{
+		"code": "4102", "name": "Pendapatan Fee Manajemen", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE",
+	})
+}
+
+// createAssetsHeader adds 1000 Aset, an Akun Header the world's asset Akun Detail are not under.
+func (w world) createAssetsHeader(t *testing.T) account {
+	t.Helper()
+	return createAccount(t, w.srv.URL, w.admin, map[string]any{"code": "1000", "name": "Aset", "account_type": "ASSET", "is_postable": false})
 }

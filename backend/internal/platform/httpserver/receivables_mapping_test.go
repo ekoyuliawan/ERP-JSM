@@ -49,7 +49,7 @@ func TestReceivablesAndOutputVATMapOnlyToCostCenterFreeAkunDetailOfTheirType(t *
 	srv := w.srv
 	admin := w.admin
 	branchReceivables := createAccount(t, srv.URL, admin, map[string]any{"code": "1202", "name": "Piutang Cabang", "account_type": "ASSET", "is_postable": true, "report_line": "TRADE_RECEIVABLES", "is_cost_center_required": true})
-	assets := createAccount(t, srv.URL, admin, map[string]any{"code": "1000", "name": "Aset", "account_type": "ASSET", "is_postable": false})
+	assets := w.createAssetsHeader(t)
 	createAccount(t, srv.URL, admin, map[string]any{"code": "1203", "name": "Piutang Usaha Ekspor", "account_type": "ASSET", "is_postable": true, "report_line": "TRADE_RECEIVABLES"})
 	createAccount(t, srv.URL, admin, map[string]any{"code": "2102", "name": "PPN Keluaran Lain", "account_type": "LIABILITY", "is_postable": true, "report_line": "TAXES_PAYABLE"})
 

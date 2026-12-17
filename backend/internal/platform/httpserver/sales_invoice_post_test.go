@@ -24,7 +24,7 @@ func TestInvoiceNumbersRunWithoutGapsPerMonthOfTheInvoiceDate(t *testing.T) {
 	w := newWorld(t)
 	srv := w.srv
 	admin := w.admin
-	otherRevenue := createAccount(t, srv.URL, admin, map[string]any{"code": "4102", "name": "Pendapatan Fee Manajemen", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE"})
+	otherRevenue := w.createFeeRevenue(t)
 	reimbursement := createItem(t, srv.URL, admin, map[string]any{"code": "REIMB", "name": "Reimbursement Biaya", "unit": "Paket", "revenue_account_id": otherRevenue.ID})
 	april := submittedInvoiceOf(t, srv.URL, admin, w, "2026-04-01", invoiceLine(w.jasa, "1", "1000", &w.ppn))
 	march := submittedInvoiceOf(t, srv.URL, admin, w, "2026-03-31", invoiceLine(w.jasa, "1", "1000", &w.ppn))

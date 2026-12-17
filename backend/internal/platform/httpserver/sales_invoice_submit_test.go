@@ -106,7 +106,7 @@ func TestSubmitNeedsALineATotalAndThePiutangUsahaMapping(t *testing.T) {
 	w := newWorld(t, apptest.Unmapped(finance.AccountMappingARTrade, finance.AccountMappingPPNOut))
 	srv := w.srv
 	admin := w.admin
-	otherRevenue := createAccount(t, srv.URL, admin, map[string]any{"code": "4102", "name": "Pendapatan Fee Manajemen", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE"})
+	otherRevenue := w.createFeeRevenue(t)
 	reimb := createItem(t, srv.URL, admin, map[string]any{"code": "REIMB", "name": "Reimbursement Biaya", "unit": "Paket", "revenue_account_id": otherRevenue.ID})
 	empty := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09")))
 	free := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09",

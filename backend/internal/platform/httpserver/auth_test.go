@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app/apptest"
 )
@@ -154,7 +153,8 @@ func TestProvisionedAdminCanLoginAndSeeTheirIdentity(t *testing.T) {
 }
 
 func TestSessionCookieIsNotSecureWhenDisabledForPlainHTTP(t *testing.T) {
-	srv := newServerWithDeps(t, depsFor(newInstance(t).Pool, time.Now, false))
+	in := apptest.Provisioned(t)
+	srv := newServerWithDeps(t, depsWith(in.Pool, in.Modules, false))
 
 	if cookie := login(t, srv.URL); cookie.Secure {
 		t.Fatalf("session cookie = %+v, want no Secure attribute when SecureCookies is off", cookie)

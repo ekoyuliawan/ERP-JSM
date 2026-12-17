@@ -147,7 +147,7 @@ func TestADraftMayHoldWhatOnlySubmitRejects(t *testing.T) {
 	c := newWorld(t)
 	srv := c.srv
 	admin := c.admin
-	assets := createAccount(t, srv.URL, admin, map[string]any{"code": "1000", "name": "Aset", "account_type": "ASSET", "is_postable": false})
+	assets := c.createAssetsHeader(t)
 
 	// A header Account, one line only, and sen written with trailing zeros: the Posting
 	// Engine's rules (leaf Account, balance, at least two lines) wait for submit.
@@ -306,7 +306,7 @@ func TestTheFormOffersOnlyActiveLeafAccountsAndActiveCostCenters(t *testing.T) {
 	srv := c.srv
 	admin := c.admin
 	telco := createCostCenter(t, srv.URL, admin, "TELCO", "Telekomunikasi")
-	createAccount(t, srv.URL, admin, map[string]any{"code": "1000", "name": "Aset", "account_type": "ASSET", "is_postable": false})
+	c.createAssetsHeader(t)
 	retired := changeOf(c.revenue)
 	retired["is_active"] = false
 	if res := updateAccount(t, srv.URL, admin, c.revenue.ID, retired); res.status != http.StatusOK {

@@ -121,7 +121,7 @@ func TestEveryLineIsTaxedOnItsOwnAndAReimbursementBearsNoPPN(t *testing.T) {
 	w := newWorld(t)
 	srv := w.srv
 	admin := w.admin
-	otherRevenue := createAccount(t, srv.URL, admin, map[string]any{"code": "4102", "name": "Pendapatan Fee Manajemen", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE"})
+	otherRevenue := w.createFeeRevenue(t)
 	reimb := createItem(t, srv.URL, admin, map[string]any{"code": "REIMB", "name": "Reimbursement Biaya", "unit": "Paket", "revenue_account_id": otherRevenue.ID})
 
 	created := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09",
@@ -188,7 +188,7 @@ func TestSavingADraftAgainCopiesTheItemsUnitAndRevenueAccountAndNeedsTheCurrentV
 	w := newWorld(t)
 	srv := w.srv
 	admin := w.admin
-	otherRevenue := createAccount(t, srv.URL, admin, map[string]any{"code": "4102", "name": "Pendapatan Fee Manajemen", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE"})
+	otherRevenue := w.createFeeRevenue(t)
 	draft := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09",
 		invoiceLine(w.jasa, "2", "500000", &w.ppn))))
 	// The Item now sells per Jam to 4102.
@@ -232,7 +232,7 @@ func TestDeletingADraftInvoiceRemovesItWithItsLinesGivenTheCurrentVersion(t *tes
 	w := newWorld(t)
 	srv := w.srv
 	admin := w.admin
-	otherRevenue := createAccount(t, srv.URL, admin, map[string]any{"code": "4102", "name": "Pendapatan Fee Manajemen", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE"})
+	otherRevenue := w.createFeeRevenue(t)
 	reimb := createItem(t, srv.URL, admin, map[string]any{"code": "REIMB", "name": "Reimbursement Biaya", "unit": "Paket", "revenue_account_id": otherRevenue.ID})
 	draft := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09",
 		invoiceLine(w.jasa, "1", "12000000", &w.ppn), invoiceLine(reimb, "1", "250000", nil))))
@@ -277,7 +277,7 @@ func TestTheInvoiceFormOffersOnlyActiveCustomersItemsTaxCodesAndCostCenters(t *t
 	w := newWorld(t)
 	srv := w.srv
 	admin := w.admin
-	otherRevenue := createAccount(t, srv.URL, admin, map[string]any{"code": "4102", "name": "Pendapatan Fee Manajemen", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE"})
+	otherRevenue := w.createFeeRevenue(t)
 	reimb := createItem(t, srv.URL, admin, map[string]any{"code": "REIMB", "name": "Reimbursement Biaya", "unit": "Paket", "revenue_account_id": otherRevenue.ID})
 	gone := createCustomer(t, srv.URL, admin, customerBody("ALPHA"))
 	goneBody := customerBody("ALPHA")

@@ -216,7 +216,7 @@ func TestExportsRejectWhatTheirReportRejects(t *testing.T) {
 	w := newWorld(t)
 	srv := w.srv
 	admin := w.admin
-	assets := createAccount(t, srv.URL, admin, map[string]any{"code": "1000", "name": "Aset", "account_type": "ASSET", "is_postable": false})
+	assets := w.createAssetsHeader(t)
 
 	for _, path := range []string{
 		"trial-balance/export?date_from=2026-03-31&date_to=2026-03-01",

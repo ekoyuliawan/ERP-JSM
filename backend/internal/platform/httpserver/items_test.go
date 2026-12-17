@@ -45,6 +45,30 @@ func (w world) itemBody(code string) map[string]any {
 	}
 }
 
+// unfitSalesSettings are what an Item may not be sold with: 4103 Pendapatan Lama (inactive),
+// the Akun Header 4000 Pendapatan, and PPN11 (inactive).
+type unfitSalesSettings struct {
+	closedRevenue, revenueHeader account
+	oldPPN                       taxCode
+}
+
+func (w world) createUnfitSalesSettings(t *testing.T) unfitSalesSettings {
+	t.Helper()
+	srv, admin := w.srv, w.admin
+	closedRevenue := createAccount(t, srv.URL, admin, map[string]any{"code": "4103", "name": "Pendapatan Lama", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE"})
+	closing := changeOf(closedRevenue)
+	closing["is_active"] = false
+	if res := updateAccount(t, srv.URL, admin, closedRevenue.ID, closing); res.status != http.StatusOK {
+		t.Fatalf("deactivate 4103: status %d; body %s", res.status, res.body)
+	}
+	revenueHeader := createAccount(t, srv.URL, admin, map[string]any{"code": "4000", "name": "Pendapatan", "account_type": "REVENUE", "is_postable": false})
+	oldPPN := createTaxCode(t, srv.URL, admin, ppn12("PPN11"))
+	if res := updateTaxCode(t, srv.URL, admin, oldPPN.ID, map[string]any{"name": oldPPN.Name, "is_active": false, "version": oldPPN.Version}); res.status != http.StatusOK {
+		t.Fatalf("deactivate PPN11: status %d; body %s", res.status, res.body)
+	}
+	return unfitSalesSettings{closedRevenue: closedRevenue, revenueHeader: revenueHeader, oldPPN: oldPPN}
+}
+
 // createItem posts body and fails the test unless the Item is created.
 func createItem(t *testing.T, baseURL string, cookie *http.Cookie, body map[string]any) item {
 	t.Helper()
@@ -85,7 +109,7 @@ func TestAccountantCreatesServiceItemsWithTheirRevenueAccountAndDefaultTaxCode(t
 	w := newWorld(t)
 	srv := w.srv
 	admin := w.admin
-	otherRevenue := createAccount(t, srv.URL, admin, map[string]any{"code": "4102", "name": "Pendapatan Fee Manajemen", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE"})
+	otherRevenue := w.createFeeRevenue(t)
 
 	body := w.itemBody(" OS-01 ")
 	body["name"], body["unit"] = " Jasa Outsourcing Tenaga Kerja ", " Orang "
@@ -128,18 +152,8 @@ func TestTheItemFormOffersActiveRevenueAkunDetailAndActiveTaxCodes(t *testing.T)
 	w := newWorld(t)
 	srv := w.srv
 	admin := w.admin
-	createAccount(t, srv.URL, admin, map[string]any{"code": "4102", "name": "Pendapatan Fee Manajemen", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE"})
-	closedRevenue := createAccount(t, srv.URL, admin, map[string]any{"code": "4103", "name": "Pendapatan Lama", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE"})
-	closing := changeOf(closedRevenue)
-	closing["is_active"] = false
-	if res := updateAccount(t, srv.URL, admin, closedRevenue.ID, closing); res.status != http.StatusOK {
-		t.Fatalf("deactivate 4103: status %d; body %s", res.status, res.body)
-	}
-	createAccount(t, srv.URL, admin, map[string]any{"code": "4000", "name": "Pendapatan", "account_type": "REVENUE", "is_postable": false})
-	oldPPN := createTaxCode(t, srv.URL, admin, ppn12("PPN11"))
-	if res := updateTaxCode(t, srv.URL, admin, oldPPN.ID, map[string]any{"name": oldPPN.Name, "is_active": false, "version": oldPPN.Version}); res.status != http.StatusOK {
-		t.Fatalf("deactivate PPN11: status %d; body %s", res.status, res.body)
-	}
+	w.createFeeRevenue(t)
+	w.createUnfitSalesSettings(t)
 
 	res := call(t, http.MethodGet, srv.URL+"/api/v1/items/form-options", nil, admin)
 	if res.status != http.StatusOK {
@@ -171,17 +185,7 @@ func TestAnItemIsSavedTogetherWithItsSalesSettingsOrNotAtAll(t *testing.T) {
 	w := newWorld(t)
 	srv := w.srv
 	admin := w.admin
-	closedRevenue := createAccount(t, srv.URL, admin, map[string]any{"code": "4103", "name": "Pendapatan Lama", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE"})
-	closing := changeOf(closedRevenue)
-	closing["is_active"] = false
-	if res := updateAccount(t, srv.URL, admin, closedRevenue.ID, closing); res.status != http.StatusOK {
-		t.Fatalf("deactivate 4103: status %d; body %s", res.status, res.body)
-	}
-	revenueHeader := createAccount(t, srv.URL, admin, map[string]any{"code": "4000", "name": "Pendapatan", "account_type": "REVENUE", "is_postable": false})
-	oldPPN := createTaxCode(t, srv.URL, admin, ppn12("PPN11"))
-	if res := updateTaxCode(t, srv.URL, admin, oldPPN.ID, map[string]any{"name": oldPPN.Name, "is_active": false, "version": oldPPN.Version}); res.status != http.StatusOK {
-		t.Fatalf("deactivate PPN11: status %d; body %s", res.status, res.body)
-	}
+	unfit := w.createUnfitSalesSettings(t)
 	createItem(t, srv.URL, admin, w.itemBody("OS-01"))
 
 	with := func(changes map[string]any) map[string]any {
@@ -197,21 +201,21 @@ func TestAnItemIsSavedTogetherWithItsSalesSettingsOrNotAtAll(t *testing.T) {
 		wantFields []string
 	}{
 		{"an expense account", with(map[string]any{"revenue_account_id": w.salaries.ID}), []string{"revenue_account_id"}},
-		{"an Akun Header", with(map[string]any{"revenue_account_id": revenueHeader.ID}), []string{"revenue_account_id"}},
-		{"an inactive account", with(map[string]any{"revenue_account_id": closedRevenue.ID}), []string{"revenue_account_id"}},
+		{"an Akun Header", with(map[string]any{"revenue_account_id": unfit.revenueHeader.ID}), []string{"revenue_account_id"}},
+		{"an inactive account", with(map[string]any{"revenue_account_id": unfit.closedRevenue.ID}), []string{"revenue_account_id"}},
 		{"no such account", with(map[string]any{"revenue_account_id": "019a0000-0000-7000-8000-000000000000"}), []string{"revenue_account_id"}},
-		{"an inactive tax code", with(map[string]any{"default_tax_code_id": oldPPN.ID}), []string{"default_tax_code_id"}},
+		{"an inactive tax code", with(map[string]any{"default_tax_code_id": unfit.oldPPN.ID}), []string{"default_tax_code_id"}},
 		{"code taken, ignoring case", with(map[string]any{"code": "os-01"}), []string{"code"}},
 		// A taken code breaks the unique index, which ends the transaction: the settings are
 		// checked before it, so they are still in the same answer.
 		{
 			"code taken and an inactive account",
-			with(map[string]any{"code": "OS-01", "revenue_account_id": closedRevenue.ID}),
+			with(map[string]any{"code": "OS-01", "revenue_account_id": unfit.closedRevenue.ID}),
 			[]string{"code", "revenue_account_id"},
 		},
 		{
 			"every mistake at once",
-			with(map[string]any{"code": " ", "name": "", "unit": " ", "revenue_account_id": w.cash.ID, "default_tax_code_id": oldPPN.ID}),
+			with(map[string]any{"code": " ", "name": "", "unit": " ", "revenue_account_id": w.cash.ID, "default_tax_code_id": unfit.oldPPN.ID}),
 			[]string{"code", "default_tax_code_id", "name", "revenue_account_id", "unit"},
 		},
 	}
@@ -235,7 +239,7 @@ func TestChangingAnItemKeepsItsCodeAndNeedsTheCurrentVersion(t *testing.T) {
 	w := newWorld(t)
 	srv := w.srv
 	admin := w.admin
-	otherRevenue := createAccount(t, srv.URL, admin, map[string]any{"code": "4102", "name": "Pendapatan Fee Manajemen", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE"})
+	otherRevenue := w.createFeeRevenue(t)
 	os := createItem(t, srv.URL, admin, w.itemBody("OS-01"))
 
 	// The code is not part of a change: sending it changes nothing.

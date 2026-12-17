@@ -2,6 +2,7 @@ package httpserver_test
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"testing"
@@ -31,8 +32,9 @@ func (d documentClient) mustCreate(t *testing.T, baseURL string, cookie *http.Co
 // update saves body over the draft id at version.
 func (d documentClient) update(t *testing.T, baseURL string, cookie *http.Cookie, id string, version int, body map[string]any) response {
 	t.Helper()
-	body["version"] = version
-	return call(t, http.MethodPut, baseURL+string(d)+"/"+id, body, cookie)
+	versioned := maps.Clone(body)
+	versioned["version"] = version
+	return call(t, http.MethodPut, baseURL+string(d)+"/"+id, versioned, cookie)
 }
 
 // remove deletes the draft id at version.
