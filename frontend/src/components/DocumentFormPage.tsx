@@ -1,0 +1,358 @@
+import { Link, useNavigate } from '@tanstack/react-router';
+import { Button, Card, Flex, Form, Spin, theme } from 'antd';
+import { type ComponentType, useState } from 'react';
+import {
+  type DefaultValues,
+  type Path,
+  type Resolver,
+  type UseFormReturn,
+  useFieldArray,
+  useForm,
+} from 'react-hook-form';
+
+import { useMe } from '../hooks/useAuth';
+import {
+  useDocumentChange,
+  useDocumentFormOptions,
+  useDocumentTransition,
+  useSourceDocument,
+} from '../hooks/useSourceDocument';
+import type { Currency } from '../lib/api/client';
+import { NotFoundError, PermissionDeniedError } from '../lib/api/errors';
+import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
+import { today } from '../lib/dates';
+import { type LinedValues, type Ref, heldRefs, linesControl } from '../lib/documentForm';
+import { messages } from '../lib/messages';
+import { can } from '../lib/permissions';
+import { placeServerErrors } from '../lib/serverErrors';
+import { type SourceDocumentAdapter, cycleText, documentPermission } from '../lib/sourceDocuments';
+import { HeldRefs } from './DocumentFormFields';
+import { Forbidden } from './Forbidden';
+import { RequirePermission } from './RequirePermission';
+import { SaveErrors } from './SaveErrors';
+import type { CycleDocument } from './SourceDocumentPage';
+import { Unavailable } from './Unavailable';
+
+const text = messages.documentForm;
+
+/** The texts of one document's form, from its own messages. */
+export interface DocumentFormText {
+  newTitle: string;
+  editTitle: (code: string) => string;
+  optionsFailed: string;
+  notDraft: string;
+  saveFailed: string;
+}
+
+/** What each part of a document's form is given to draw its fields with. */
+export interface DocumentPartProps<Document, Options, Values extends LinedValues> {
+  form: UseFormReturn<Values>;
+  options: Options;
+  /** The Draf being changed; none for a new document. */
+  current: Document | undefined;
+  currency: Currency;
+  /** Makes the inputs' ids unique on the page, e.g. "sales-invoice". */
+  idPrefix: string;
+}
+
+export interface DocumentLineProps<
+  Document,
+  Options,
+  Values extends LinedValues,
+> extends DocumentPartProps<Document, Options, Values> {
+  /** The line's 0-based place in the form's lines. */
+  index: number;
+}
+
+/** What a document with lines declares about its form; the module does the rest. */
+export interface DocumentFormDeclaration<
+  Document extends CycleDocument,
+  Options extends { currency: Currency },
+  Values extends LinedValues,
+  Input,
+> {
+  document: SourceDocumentAdapter<Document>;
+  text: DocumentFormText;
+  idPrefix: string;
+  fetchOptions: () => Promise<Options>;
+  create: (body: Input) => Promise<Document>;
+  update: (change: DocumentUpdate<Input>) => Promise<Document>;
+  resolver: (currency: Currency) => Resolver<Values>;
+  /** The values a new document starts from on `day`, or a Draf's own. */
+  defaults: (current: Document | undefined, day: string) => DefaultValues<Values>;
+  /** Fields the form has an input for; server errors on any other field are shown above it. */
+  fields: (lineCount: number) => readonly Path<Values>[];
+  toInput: (values: Values) => Input;
+  /** A line as the Tambah baris button adds it. */
+  emptyLine: () => Values['lines'][number];
+  /** The master records a Draf refers to, which its form shows even once deactivated. */
+  held: (current: Document) => readonly (Ref | undefined)[];
+  /** The fields above the lines. */
+  Header: ComponentType<DocumentPartProps<Document, Options, Values>>;
+  /** The fields of one line, between its number and its Hapus button. */
+  Line: ComponentType<DocumentLineProps<Document, Options, Values>>;
+  /** What the lines add up to, under them. */
+  Totals: ComponentType<DocumentPartProps<Document, Options, Values>>;
+}
+
+interface DocumentFormPageProps<
+  Document extends CycleDocument,
+  Options extends { currency: Currency },
+  Values extends LinedValues,
+  Input,
+> {
+  form: DocumentFormDeclaration<Document, Options, Values, Input>;
+  /** The Draf to change; a new document when left out. */
+  id?: string;
+}
+
+/**
+ * The create and edit form of a document with lines: it loads the Draf and the choices, keeps
+ * the version the edit started from, places each server error on the field or line it names,
+ * and saves, or saves and submits, the Draf.
+ */
+export function DocumentFormPage<
+  Document extends CycleDocument,
+  Options extends { currency: Currency },
+  Values extends LinedValues,
+  Input,
+>(props: DocumentFormPageProps<Document, Options, Values, Input>) {
+  return (
+    <RequirePermission permission={documentPermission(props.form.document, 'create')}>
+      {props.id === undefined ? (
+        <NewDocument form={props.form} />
+      ) : (
+        <EditDocument form={props.form} id={props.id} />
+      )}
+    </RequirePermission>
+  );
+}
+
+function Loading() {
+  return (
+    <Flex justify="center">
+      <Spin />
+    </Flex>
+  );
+}
+
+function NewDocument<
+  Document extends CycleDocument,
+  Options extends { currency: Currency },
+  Values extends LinedValues,
+  Input,
+>({ form }: { form: DocumentFormDeclaration<Document, Options, Values, Input> }) {
+  const cycle = cycleText(form.document);
+  const options = useDocumentFormOptions(form.document, form.fetchOptions);
+  if (options.error instanceof PermissionDeniedError) {
+    return <Forbidden />;
+  }
+  if (options.isError) {
+    return (
+      <Unavailable
+        message={form.text.optionsFailed}
+        back={{ to: form.document.routes.list.to }}
+        backLabel={cycle.backToList}
+      />
+    );
+  }
+  if (options.data === undefined) {
+    return <Loading />;
+  }
+  return <DocumentForm form={form} options={options.data} />;
+}
+
+function EditDocument<
+  Document extends CycleDocument,
+  Options extends { currency: Currency },
+  Values extends LinedValues,
+  Input,
+>({ form, id }: { form: DocumentFormDeclaration<Document, Options, Values, Input>; id: string }) {
+  const cycle = cycleText(form.document);
+  const current = useSourceDocument(form.document, id);
+  const options = useDocumentFormOptions(form.document, form.fetchOptions);
+  const back = { to: form.document.routes.list.to };
+
+  if (
+    current.error instanceof PermissionDeniedError ||
+    options.error instanceof PermissionDeniedError
+  ) {
+    return <Forbidden />;
+  }
+  if (current.isError) {
+    return (
+      <Unavailable
+        message={current.error instanceof NotFoundError ? cycle.notFound : cycle.loadFailed}
+        back={back}
+        backLabel={cycle.backToList}
+      />
+    );
+  }
+  if (options.isError) {
+    return (
+      <Unavailable message={form.text.optionsFailed} back={back} backLabel={cycle.backToList} />
+    );
+  }
+  if (current.data === undefined || options.data === undefined) {
+    return <Loading />;
+  }
+  if (current.data.status !== 'DRAFT') {
+    return <Unavailable message={form.text.notDraft} back={back} backLabel={cycle.backToList} />;
+  }
+  // Keyed by id only: a reload after a conflict must not wipe what the User typed.
+  return (
+    <DocumentForm key={current.data.id} form={form} options={options.data} current={current.data} />
+  );
+}
+
+interface DocumentFormProps<
+  Document extends CycleDocument,
+  Options extends { currency: Currency },
+  Values extends LinedValues,
+  Input,
+> {
+  form: DocumentFormDeclaration<Document, Options, Values, Input>;
+  options: Options;
+  current?: Document;
+}
+
+function DocumentForm<
+  Document extends CycleDocument,
+  Options extends { currency: Currency },
+  Values extends LinedValues,
+  Input,
+>({ form: declaration, options, current }: DocumentFormProps<Document, Options, Values, Input>) {
+  const { token } = theme.useToken();
+  const { document, idPrefix, Header, Line, Totals } = declaration;
+  const cycle = cycleText(document);
+  const navigate = useNavigate();
+  const me = useMe();
+  const create = useDocumentChange(document, declaration.create);
+  const update = useDocumentChange(document, declaration.update);
+  const submit = useDocumentTransition(document, 'submit');
+  // The Draf as this form last saved it: the one opened for editing, or the one its first save
+  // created, so saving again updates it. Its version is the one this edit started from, even
+  // after the Draf reloads, so a change saved by someone else meanwhile is reported as a
+  // conflict instead of being overwritten.
+  const [saved, setSaved] = useState(
+    current === undefined ? undefined : { id: current.id, version: current.version },
+  );
+  const save = saved === undefined ? create : update;
+  const busy = save.isPending || submit.isPending;
+  const canSubmit = me.data !== undefined && can(me.data, documentPermission(document, 'submit'));
+  const currency = current?.currency ?? options.currency;
+  const form = useForm<Values>({
+    resolver: declaration.resolver(currency),
+    mode: 'onTouched',
+    defaultValues: declaration.defaults(current, today()),
+  });
+  const lines = useFieldArray({ control: linesControl(form.control), name: 'lines' });
+  const title =
+    current === undefined
+      ? declaration.text.newTitle
+      : declaration.text.editTitle(current.draft_code);
+  const fields = declaration.fields(lines.fields.length);
+  const parts = { form, options, current, currency, idPrefix };
+
+  // Saves the Draf and, when asked, submits it too. A Draf the Posting Engine rejects stays
+  // saved here, each rule it breaks shown on the field or line it names.
+  const persist = (andSubmit: boolean) =>
+    form.handleSubmit(async (values) => {
+      const body = declaration.toInput(values);
+      submit.reset();
+      try {
+        let latest =
+          saved === undefined
+            ? await create.mutateAsync(body)
+            : await update.mutateAsync({ ...saved, body });
+        setSaved({ id: latest.id, version: latest.version });
+        if (andSubmit) {
+          latest = await submit.mutateAsync({ id: latest.id, version: latest.version });
+        }
+        await navigate(document.routes.detail(latest.id));
+      } catch (error) {
+        placeServerErrors(error, fields, form.setError);
+      }
+    });
+
+  return (
+    <Card title={<h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{title}</h1>}>
+      <SaveErrors
+        error={submit.error ?? save.error}
+        fields={fields}
+        conflictMessage={cycle.conflict}
+        failedMessage={submit.error === null ? declaration.text.saveFailed : cycle.submitFailed}
+      />
+      <HeldRefs.Provider value={heldRefs(current === undefined ? [] : declaration.held(current))}>
+        <Form
+          layout="vertical"
+          aria-label={title}
+          onFinish={() => void persist(false)()}
+          noValidate
+        >
+          <Header {...parts} />
+          <h2 style={{ fontSize: token.fontSizeHeading5 }}>{text.linesTitle}</h2>
+          {lines.fields.map((line, index) => {
+            const no = index + 1;
+            return (
+              <Flex
+                key={line.id}
+                gap={token.marginSM}
+                align="start"
+                wrap
+                style={{
+                  borderBottom: `1px solid ${token.colorBorderSecondary}`,
+                  marginBottom: token.marginSM,
+                }}
+              >
+                <span style={{ lineHeight: `${String(token.controlHeight)}px`, minWidth: 24 }}>
+                  {no}.
+                </span>
+                <Line {...parts} index={index} />
+                <Button
+                  aria-label={text.removeLine(no)}
+                  onClick={() => {
+                    lines.remove(index);
+                  }}
+                >
+                  ✕
+                </Button>
+              </Flex>
+            );
+          })}
+          <Button
+            style={{ marginBottom: token.marginMD }}
+            onClick={() => {
+              lines.append(declaration.emptyLine());
+            }}
+          >
+            {text.addLine}
+          </Button>
+          <Totals {...parts} />
+          <Flex justify="end" gap={token.marginSM}>
+            <Link
+              {...(current === undefined
+                ? document.routes.list
+                : document.routes.detail(current.id))}
+            >
+              {cycle.cancel}
+            </Link>
+            <Button
+              type={canSubmit ? 'default' : 'primary'}
+              htmlType="submit"
+              loading={save.isPending && !submit.isPending}
+              disabled={busy}
+            >
+              {text.save}
+            </Button>
+            {canSubmit && (
+              <Button type="primary" loading={busy} onClick={() => void persist(true)()}>
+                {text.saveAndSubmit}
+              </Button>
+            )}
+          </Flex>
+        </Form>
+      </HeldRefs.Provider>
+    </Card>
+  );
+}

@@ -1,0 +1,93 @@
+import type { Control, FieldValues } from 'react-hook-form';
+import { z } from 'zod';
+
+import { documentLimits } from './documentLimits';
+import { messages } from './messages';
+
+const text = messages.documentForm;
+
+/** The form values of every document with lines, whatever else it holds. */
+export interface LinedValues extends FieldValues {
+  lines: object[];
+}
+
+/**
+ * The control of a document's form, seen as only its lines, so the module can add and remove
+ * them. Control is invariant in its values, but the module only appends a document's own empty
+ * line and removes lines by index.
+ */
+export function linesControl<Values extends LinedValues>(
+  control: Control<Values>,
+): Control<LinedValues> {
+  return control as unknown as Control<LinedValues>;
+}
+
+/** A text of a document, held to the server's limit: long (500) or short (100). */
+export function documentText(length: 'long' | 'short', required?: string) {
+  const max = length === 'long' ? documentLimits.longText : documentLimits.shortText;
+  const trimmed = z.string().trim();
+  return (required === undefined ? trimmed : trimmed.min(1, { error: required })).max(max, {
+    error: text.tooLong(max),
+  });
+}
+
+/** The lines of a document, no more than the server takes. */
+export function documentLines<Line extends z.ZodType>(line: Line) {
+  return z
+    .array(line)
+    .max(documentLimits.lines, { error: text.tooManyLines(documentLimits.lines) });
+}
+
+export type LinePath<Field extends string> = `lines.${number}.${Field}`;
+
+/** The form path of one line field, e.g. linePath(2, 'amount') is "lines.2.amount". */
+export function linePath<Field extends string>(index: number, field: Field): LinePath<Field> {
+  // String(index) of an integer index is what the template type stands for.
+  return `lines.${String(index)}.${field}` as LinePath<Field>;
+}
+
+/** The form path of a whole line, e.g. lineAt(2) is "lines.2". */
+export function lineAt(index: number): `lines.${number}` {
+  // String(index) of an integer index is what the template type stands for.
+  return `lines.${String(index)}` as `lines.${number}`;
+}
+
+/**
+ * Every field a form with `lineCount` lines shows a server error on. The server names a line
+ * field by its 0-based index ("lines.2.amount"), the same path react-hook-form uses. An error on
+ * `lines` as a whole has no field of its own and shows above the form.
+ */
+export function documentFields<Header extends string, Field extends string>(
+  header: readonly Header[],
+  lineFields: readonly Field[],
+  lineCount: number,
+): (Header | LinePath<Field>)[] {
+  const lines = Array.from({ length: lineCount }, (_, i) =>
+    lineFields.map((field) => linePath(i, field)),
+  ).flat();
+  return [...header, ...lines];
+}
+
+/** A master record a document refers to by id, as the API shows it. */
+export interface Ref {
+  id: string;
+  code: string;
+  name: string;
+}
+
+/** The refs a document holds, by id, so its form can still show those no longer offered. */
+export function heldRefs(refs: readonly (Ref | undefined)[]): Map<string, Ref> {
+  return new Map(refs.flatMap((ref) => (ref === undefined ? [] : [[ref.id, ref]])));
+}
+
+/**
+ * The choices of a ref field: what may be chosen now, plus the ref the field already holds when
+ * that is no longer offered (since deactivated), so a Draf shows it without letting another field
+ * pick it.
+ */
+export function refChoices(offered: readonly Ref[], held: Map<string, Ref>, value: string) {
+  const kept = held.get(value);
+  const refs =
+    kept === undefined || offered.some(({ id }) => id === value) ? offered : [...offered, kept];
+  return refs.map(({ id, code, name }) => ({ value: id, label: text.refLabel(code, name) }));
+}

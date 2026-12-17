@@ -17,6 +17,7 @@ import { http, server } from '../test/server';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.salesInvoices;
+const shared = messages.documentForm;
 const cycle = cycleText(salesInvoices);
 
 const formOptions: SalesInvoiceFormOptions = {
@@ -48,7 +49,7 @@ function serveInvoice(current: SalesInvoice) {
 type User = ReturnType<typeof userEvent.setup>;
 
 function field(label: string, line: number): HTMLElement {
-  return screen.getByRole('textbox', { name: text.inLine(label, line) });
+  return screen.getByRole('textbox', { name: shared.inLine(label, line) });
 }
 
 async function choose(user: User, label: string, option: string) {
@@ -107,30 +108,38 @@ describe('Form Faktur Penjualan', () => {
     const user = await openNew();
 
     await setDate(user, text.invoiceDateLabel, '2026-03-10');
-    await choose(user, text.customerLabel, text.refLabel('SINAR', 'PT Sinar Jaya'));
+    await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
     expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('2026-04-09');
     // Net 14 from the same date once the Customer changes, and again when the date moves.
-    await choose(user, text.customerLabel, text.refLabel('BUDI', 'CV Budi'));
+    await choose(user, text.customerLabel, shared.refLabel('BUDI', 'CV Budi'));
     expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('2026-03-24');
     await setDate(user, text.invoiceDateLabel, '2026-03-20');
     expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('2026-04-03');
-    await choose(user, text.customerLabel, text.refLabel('SINAR', 'PT Sinar Jaya'));
+    await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
     expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('2026-04-19');
 
-    await choose(user, text.inLine(text.itemLabel, 1), text.refLabel('JASA', 'Jasa Outsourcing'));
+    await choose(
+      user,
+      shared.inLine(text.itemLabel, 1),
+      shared.refLabel('JASA', 'Jasa Outsourcing'),
+    );
     expect(field(text.descriptionLabel, 1)).toHaveValue('Jasa Outsourcing');
-    expect(screen.getByLabelText(text.inLine(text.unitLabel, 1))).toHaveTextContent('Orang');
-    expect(screen.getByRole('combobox', { name: text.inLine(text.taxCodeLabel, 1) })).toBeVisible();
-    expect(screen.getByTitle(text.refLabel('PPN12', 'PPN 12%'))).toBeInTheDocument();
+    expect(screen.getByLabelText(shared.inLine(text.unitLabel, 1))).toHaveTextContent('Orang');
+    expect(
+      screen.getByRole('combobox', { name: shared.inLine(text.taxCodeLabel, 1) }),
+    ).toBeVisible();
+    expect(screen.getByTitle(shared.refLabel('PPN12', 'PPN 12%'))).toBeInTheDocument();
     await user.clear(field(text.descriptionLabel, 1));
     await user.type(field(text.descriptionLabel, 1), 'Jasa Outsourcing Maret');
     await user.type(field(text.quantityLabel, 1), '1');
     await user.type(field(text.unitPriceLabel, 1), '100001');
-    expect(screen.getByLabelText(text.inLine(text.amountLabel, 1))).toHaveTextContent('100.001,00');
+    expect(screen.getByLabelText(shared.inLine(text.amountLabel, 1))).toHaveTextContent(
+      '100.001,00',
+    );
 
-    await user.click(screen.getByRole('button', { name: text.addLine }));
-    await choose(user, text.inLine(text.itemLabel, 2), text.refLabel('REIMB', 'Reimbursement'));
-    expect(screen.getByLabelText(text.inLine(text.unitLabel, 2))).toHaveTextContent('Paket');
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await choose(user, shared.inLine(text.itemLabel, 2), shared.refLabel('REIMB', 'Reimbursement'));
+    expect(screen.getByLabelText(shared.inLine(text.unitLabel, 2))).toHaveTextContent('Paket');
     await user.type(field(text.quantityLabel, 2), '3');
     await user.type(field(text.unitPriceLabel, 2), '33333,335');
 
@@ -140,7 +149,7 @@ describe('Form Faktur Penjualan', () => {
     expect(total(text.totalPpnLabel)).toBe('11.000,11');
     expect(total(text.totalLabel)).toBe('211.001,12');
 
-    await user.click(screen.getByRole('button', { name: text.save }));
+    await user.click(screen.getByRole('button', { name: shared.save }));
 
     await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
     expect(bodies).toEqual([
@@ -181,11 +190,11 @@ describe('Form Faktur Penjualan', () => {
     const user = await openNew();
 
     await setDate(user, text.invoiceDateLabel, '2026-03-10');
-    await choose(user, text.customerLabel, text.refLabel('SINAR', 'PT Sinar Jaya'));
+    await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
     await setDate(user, text.dueDateLabel, '2026-03-01');
     await user.type(field(text.quantityLabel, 1), '0');
     await user.type(field(text.unitPriceLabel, 1), 'seribu');
-    await user.click(screen.getByRole('button', { name: text.save }));
+    await user.click(screen.getByRole('button', { name: shared.save }));
 
     expect(await screen.findByText(text.dueBeforeInvoice)).toBeInTheDocument();
     expect(screen.getByText(text.itemRequired)).toBeInTheDocument();
@@ -218,17 +227,16 @@ describe('Form Faktur Penjualan', () => {
     const user = await openNew();
 
     await setDate(user, text.invoiceDateLabel, '2026-03-10');
-    await choose(user, text.customerLabel, text.refLabel('SINAR', 'PT Sinar Jaya'));
-    await choose(user, text.inLine(text.itemLabel, 1), text.refLabel('REIMB', 'Reimbursement'));
+    await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
+    await choose(user, shared.inLine(text.itemLabel, 1), shared.refLabel('REIMB', 'Reimbursement'));
     await user.type(field(text.quantityLabel, 1), '1');
     await user.type(field(text.unitPriceLabel, 1), '1000');
-    await user.click(screen.getByRole('button', { name: text.save }));
+    await user.click(screen.getByRole('button', { name: shared.save }));
 
     const itemError = await screen.findByText('belum punya Akun Pendapatan');
-    expect(screen.getByRole('combobox', { name: text.inLine(text.itemLabel, 1) })).toHaveAttribute(
-      'aria-describedby',
-      itemError.id,
-    );
+    expect(
+      screen.getByRole('combobox', { name: shared.inLine(text.itemLabel, 1) }),
+    ).toHaveAttribute('aria-describedby', itemError.id);
     expect(screen.getByText('harus Pelanggan yang terdaftar')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: text.newTitle })).toBeInTheDocument();
   });
@@ -259,7 +267,7 @@ describe('Form Faktur Penjualan', () => {
     await user.clear(field(text.quantityLabel, 1));
     await user.type(field(text.quantityLabel, 1), '2');
     expect(total(text.totalLabel)).toBe('26.640.000,00');
-    await user.click(screen.getByRole('button', { name: text.save }));
+    await user.click(screen.getByRole('button', { name: shared.save }));
 
     await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
     expect(updates).toEqual([

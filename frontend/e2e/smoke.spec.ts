@@ -108,12 +108,12 @@ async function postJournal(
   await page.getByLabel(text.dateLabel, { exact: true }).fill(today);
   await page.getByLabel(text.descriptionLabel).fill(description);
   for (const [no, line] of [debit, credit].entries()) {
-    await search(page, text.inLine(text.accountLabel, no + 1), line.account);
+    await search(page, messages.documentForm.inLine(text.accountLabel, no + 1), line.account);
     await page
-      .getByRole('textbox', { name: text.inLine(text.amountLabel, no + 1) })
+      .getByRole('textbox', { name: messages.documentForm.inLine(text.amountLabel, no + 1) })
       .fill(line.amount);
   }
-  await page.getByRole('button', { name: text.saveAndSubmit }).click();
+  await page.getByRole('button', { name: messages.documentForm.saveAndSubmit }).click();
   await expect(
     page.locator('.ant-tag', { hasText: messages.documentStatus.SUBMITTED }),
   ).toBeVisible();
@@ -209,12 +209,11 @@ test('Bagan Akun, Tahun Fiskal, Jurnal Umum diajukan lalu diposting, Neraca Sald
 
   await createFiscalYear(page, year);
 
-  const journals = messages.manualJournals;
   await postJournal(
     page,
     'Setor kas ke bank',
-    { account: journals.refLabel('9102', 'Bank Smoke'), amount: '1500000,50' },
-    { account: journals.refLabel('9101', 'Kas Smoke'), amount: '1500000,50' },
+    { account: messages.documentForm.refLabel('9102', 'Bank Smoke'), amount: '1500000,50' },
+    { account: messages.documentForm.refLabel('9101', 'Kas Smoke'), amount: '1500000,50' },
   );
   await expect(
     page.getByRole('heading', { name: /Jurnal Umum JV\/\d{4}\/\d{2}\/\d{4}/ }),
@@ -232,7 +231,6 @@ test('Bagan Akun, Tahun Fiskal, Jurnal Umum diajukan lalu diposting, Neraca Sald
 test('Pos Laporan, Laba Ditahan, Laba Rugi dan Neraca, tutup tahun, Jurnal Penutup, ekspor Excel', async ({
   page,
 }) => {
-  const journals = messages.manualJournals;
   const reports = messages.reports;
   const periods = messages.fiscalPeriods;
   await login(page);
@@ -278,14 +276,14 @@ test('Pos Laporan, Laba Ditahan, Laba Rugi dan Neraca, tutup tahun, Jurnal Penut
   await postJournal(
     page,
     'Pendapatan jasa smoke',
-    { account: journals.refLabel('9111', 'Kas Kecil Smoke'), amount: '5000000,50' },
-    { account: journals.refLabel('9401', 'Pendapatan Smoke'), amount: '5000000,50' },
+    { account: messages.documentForm.refLabel('9111', 'Kas Kecil Smoke'), amount: '5000000,50' },
+    { account: messages.documentForm.refLabel('9401', 'Pendapatan Smoke'), amount: '5000000,50' },
   );
   await postJournal(
     page,
     'Beban umum smoke',
-    { account: journals.refLabel('9601', 'Beban Smoke'), amount: '1200000,25' },
-    { account: journals.refLabel('9111', 'Kas Kecil Smoke'), amount: '1200000,25' },
+    { account: messages.documentForm.refLabel('9601', 'Beban Smoke'), amount: '1200000,25' },
+    { account: messages.documentForm.refLabel('9111', 'Kas Kecil Smoke'), amount: '1200000,25' },
   );
 
   // CI provisions the default Fiscal Year: January to December.
@@ -451,18 +449,24 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   await page.getByRole('link', { name: messages.nav.salesInvoices }).click();
   await page.getByRole('link', { name: invoices.create }).click();
   await page.getByLabel(invoices.invoiceDateLabel, { exact: true }).fill(invoiceDate);
-  await search(page, invoices.customerLabel, invoices.refLabel(customer.code, customer.name));
   await search(
     page,
-    invoices.inLine(invoices.itemLabel, 1),
-    invoices.refLabel(item.code, item.name),
+    invoices.customerLabel,
+    messages.documentForm.refLabel(customer.code, customer.name),
   );
-  await page.getByRole('textbox', { name: invoices.inLine(invoices.quantityLabel, 1) }).fill('1');
+  await search(
+    page,
+    messages.documentForm.inLine(invoices.itemLabel, 1),
+    messages.documentForm.refLabel(item.code, item.name),
+  );
   await page
-    .getByRole('textbox', { name: invoices.inLine(invoices.unitPriceLabel, 1) })
+    .getByRole('textbox', { name: messages.documentForm.inLine(invoices.quantityLabel, 1) })
+    .fill('1');
+  await page
+    .getByRole('textbox', { name: messages.documentForm.inLine(invoices.unitPriceLabel, 1) })
     .fill('12000000');
   await expect(page.getByLabel(invoices.totalLabel, { exact: true })).toHaveText('13.320.000,00');
-  await page.getByRole('button', { name: invoices.save }).click();
+  await page.getByRole('button', { name: messages.documentForm.save }).click();
   await page.getByRole('button', { name: invoicesCycle.submit }).click();
   await expect(
     page.locator('.ant-tag', { hasText: messages.documentStatus.SUBMITTED }),
@@ -479,7 +483,7 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   // Debit, Kredit, Saldo.
   const invoiceUrl = page.url();
   for (const account of posted) {
-    const ref = invoices.refLabel(account.code, account.name);
+    const ref = messages.documentForm.refLabel(account.code, account.name);
     await page
       .getByRole('region', { name: invoicesCycle.journalEntryTitle })
       .getByRole('link', { name: ref })

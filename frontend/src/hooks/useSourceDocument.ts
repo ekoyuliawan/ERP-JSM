@@ -1,8 +1,39 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { DocumentVersion, DocumentVoid, Transition } from '../lib/api/sourceDocumentApi';
 import { invalidateEntity, invalidateLedger, queryKeys } from '../lib/queryKeys';
 import type { SourceDocumentAdapter } from '../lib/sourceDocuments';
+
+// One page of a document's list. The previous page stays on screen while the next one loads, so
+// the table does not flash. A search the server would reject (an inverted date range) is not
+// sent at all.
+export function useDocumentList<Search, Page>(
+  document: SourceDocumentAdapter<unknown>,
+  search: Search,
+  fetch: (search: Search) => Promise<Page>,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: queryKeys[document.entity].list(search),
+    queryFn: () => fetch(search),
+    enabled,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
+// The choices a document's form offers: Akun, Pelanggan, and the like, cached under its entity so
+// saving one of those masters reloads them (lib/queryKeys).
+export function useDocumentFormOptions<Options>(
+  document: SourceDocumentAdapter<unknown>,
+  fetch: () => Promise<Options>,
+) {
+  return useQuery({
+    queryKey: queryKeys[document.entity].formOptions,
+    queryFn: fetch,
+    retry: false,
+  });
+}
 
 export function useSourceDocument<Document>(document: SourceDocumentAdapter<Document>, id: string) {
   return useQuery({

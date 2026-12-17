@@ -1,156 +1,40 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link, getRouteApi, useNavigate } from '@tanstack/react-router';
-import { Button, Card, Flex, Form, Input, Select, Spin, Typography, theme } from 'antd';
-import { useState } from 'react';
-import { type Control, useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { getRouteApi } from '@tanstack/react-router';
+import { Flex, Typography, theme } from 'antd';
+import { type Control, useWatch } from 'react-hook-form';
 
-import { Forbidden } from '../components/Forbidden';
-import { FormField } from '../components/FormField';
-import { RequirePermission } from '../components/RequirePermission';
-import { SaveErrors } from '../components/SaveErrors';
-import { TextField } from '../components/TextField';
-import { Unavailable } from '../components/Unavailable';
+import { DateField, LineText, NumberInput, RefSelect } from '../components/DocumentFormFields';
 import {
-  useCreateSalesInvoice,
-  useSalesInvoice,
-  useSalesInvoiceFormOptions,
-  useUpdateSalesInvoice,
-} from '../hooks/useSalesInvoices';
-import type { SalesInvoice, SalesInvoiceFormOptions } from '../lib/api/client';
-import { NotFoundError, PermissionDeniedError } from '../lib/api/errors';
-import { addDays, today } from '../lib/dates';
+  type DocumentFormDeclaration,
+  type DocumentLineProps,
+  type DocumentPartProps,
+  DocumentFormPage,
+} from '../components/DocumentFormPage';
+import { TextField } from '../components/TextField';
+import { salesInvoiceFormApi } from '../hooks/useSalesInvoices';
+import type { SalesInvoice, SalesInvoiceFormOptions, SalesInvoiceInput } from '../lib/api/client';
+import { addDays } from '../lib/dates';
+import { lineAt, linePath } from '../lib/documentForm';
 import { type TaxRule, documentTotals, previewLine } from '../lib/lineTax';
 import { messages } from '../lib/messages';
-import { formatAmount, formatQuantity, parseAmount } from '../lib/money';
+import { formatAmount, formatQuantity } from '../lib/money';
 import {
   type SalesInvoiceLineValues,
   type SalesInvoiceValues,
   emptyLine,
-  lineAt,
-  linePath,
   newSalesInvoiceValues,
   salesInvoiceFields,
   salesInvoiceInput,
   salesInvoiceSchema,
   salesInvoiceValues,
 } from '../lib/salesInvoiceForm';
-import { placeServerErrors } from '../lib/serverErrors';
-import { cycleText, salesInvoices } from '../lib/sourceDocuments';
+import { salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.salesInvoices;
-const cycle = cycleText(salesInvoices);
+const { inLine } = messages.documentForm;
 const editRoute = getRouteApi('/shell/sales/invoices/$salesInvoiceId/edit');
 
-export function NewSalesInvoicePage() {
-  return (
-    <RequirePermission permission="sales_invoice.create">
-      <NewSalesInvoiceContent />
-    </RequirePermission>
-  );
-}
-
-function NewSalesInvoiceContent() {
-  const options = useSalesInvoiceFormOptions();
-  if (options.error instanceof PermissionDeniedError) {
-    return <Forbidden />;
-  }
-  if (options.isError) {
-    return (
-      <Unavailable
-        message={text.optionsFailed}
-        back={{ to: '/sales/invoices' }}
-        backLabel={cycle.backToList}
-      />
-    );
-  }
-  if (options.data === undefined) {
-    return <Loading />;
-  }
-  return <SalesInvoiceForm options={options.data} />;
-}
-
-export function EditSalesInvoicePage() {
-  return (
-    <RequirePermission permission="sales_invoice.create">
-      <EditSalesInvoiceContent />
-    </RequirePermission>
-  );
-}
-
-function EditSalesInvoiceContent() {
-  const { salesInvoiceId } = editRoute.useParams();
-  const invoice = useSalesInvoice(salesInvoiceId);
-  const options = useSalesInvoiceFormOptions();
-
-  if (
-    invoice.error instanceof PermissionDeniedError ||
-    options.error instanceof PermissionDeniedError
-  ) {
-    return <Forbidden />;
-  }
-  if (invoice.isError) {
-    return (
-      <Unavailable
-        message={invoice.error instanceof NotFoundError ? cycle.notFound : cycle.loadFailed}
-        back={{ to: '/sales/invoices' }}
-        backLabel={cycle.backToList}
-      />
-    );
-  }
-  if (options.isError) {
-    return (
-      <Unavailable
-        message={text.optionsFailed}
-        back={{ to: '/sales/invoices' }}
-        backLabel={cycle.backToList}
-      />
-    );
-  }
-  if (invoice.data === undefined || options.data === undefined) {
-    return <Loading />;
-  }
-  if (invoice.data.status !== 'DRAFT') {
-    return (
-      <Unavailable
-        message={text.notDraft}
-        back={{ to: '/sales/invoices' }}
-        backLabel={cycle.backToList}
-      />
-    );
-  }
-  // Keyed by id only: a reload after a conflict must not wipe what the User typed.
-  return <SalesInvoiceForm key={invoice.data.id} options={options.data} invoice={invoice.data} />;
-}
-
-function Loading() {
-  return (
-    <Flex justify="center">
-      <Spin />
-    </Flex>
-  );
-}
-
-interface Ref {
-  id: string;
-  code: string;
-  name: string;
-}
-
-/**
- * The choices for a field: what may be chosen now, plus the ref the invoice already holds when
- * that is no longer offered (since deactivated), so an edit shows it without letting another
- * line pick it.
- */
-function choices(offered: readonly Ref[], held: Map<string, Ref>, value: string) {
-  const kept = held.get(value);
-  const refs =
-    kept === undefined || offered.some(({ id }) => id === value) ? offered : [...offered, kept];
-  return refs.map(({ id, code, name }) => ({ value: id, label: text.refLabel(code, name) }));
-}
-
-function heldRefs(refs: (Ref | undefined)[]): Map<string, Ref> {
-  return new Map(refs.flatMap((ref) => (ref === undefined ? [] : [[ref.id, ref]])));
-}
+type PartProps = DocumentPartProps<SalesInvoice, SalesInvoiceFormOptions, SalesInvoiceValues>;
 
 /** What the form knows of the choices, for looking one up by id. */
 interface Catalog {
@@ -186,40 +70,10 @@ function catalogOf(options: SalesInvoiceFormOptions, invoice?: SalesInvoice): Ca
   };
 }
 
-interface SalesInvoiceFormProps {
-  options: SalesInvoiceFormOptions;
-  /** The draft being edited; a new draft when left out. */
-  invoice?: SalesInvoice;
-}
-
-function SalesInvoiceForm({ options, invoice }: SalesInvoiceFormProps) {
+function InvoiceHeader({ form, options, current, idPrefix }: PartProps) {
   const { token } = theme.useToken();
-  const navigate = useNavigate();
-  const create = useCreateSalesInvoice();
-  const update = useUpdateSalesInvoice();
-  // The invoice as this form last saved it: the draft opened for editing, or the one its first
-  // save created, so saving again updates it. Its version is the one this edit started from,
-  // so a change saved by someone else meanwhile is reported as a conflict, not overwritten.
-  const [saved, setSaved] = useState(
-    invoice === undefined ? undefined : { id: invoice.id, version: invoice.version },
-  );
-  const save = saved === undefined ? create : update;
-  const currency = invoice?.currency ?? options.currency;
-  const catalog = catalogOf(options, invoice);
-  const { control, handleSubmit, setError, setValue, getValues } = useForm<SalesInvoiceValues>({
-    resolver: zodResolver(salesInvoiceSchema),
-    mode: 'onTouched',
-    defaultValues:
-      invoice === undefined ? newSalesInvoiceValues(today()) : salesInvoiceValues(invoice),
-  });
-  const lines = useFieldArray({ control, name: 'lines' });
-  const heldCustomers = heldRefs(invoice === undefined ? [] : [invoice.customer]);
-  const heldItems = heldRefs(invoice?.lines.map((line) => line.item) ?? []);
-  const heldTaxCodes = heldRefs(invoice?.lines.map((line) => line.tax_code) ?? []);
-  const heldCostCenters = heldRefs(invoice?.lines.map((line) => line.cost_center) ?? []);
-  const title = invoice === undefined ? text.newTitle : text.editTitle(invoice.draft_code);
-  const fields = salesInvoiceFields(lines.fields.length);
-
+  const { control, setValue, getValues } = form;
+  const catalog = catalogOf(options, current);
   // The due date follows the Customer's Termin pembayaran from the invoice date, as both change.
   const fillDueDate = (customerId: string, invoiceDate: string) => {
     const term = catalog.termOf.get(customerId);
@@ -227,309 +81,184 @@ function SalesInvoiceForm({ options, invoice }: SalesInvoiceFormProps) {
       setValue('due_date', addDays(invoiceDate, term), { shouldValidate: true });
     }
   };
-
-  const persist = handleSubmit(async (values) => {
-    const body = salesInvoiceInput(values);
-    try {
-      const current =
-        saved === undefined
-          ? await create.mutateAsync(body)
-          : await update.mutateAsync({ ...saved, body });
-      setSaved({ id: current.id, version: current.version });
-      await navigate({
-        to: '/sales/invoices/$salesInvoiceId',
-        params: { salesInvoiceId: current.id },
-      });
-    } catch (error) {
-      placeServerErrors(error, fields, setError);
-    }
-  });
-
   return (
-    <Card title={<h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{title}</h1>}>
-      <SaveErrors
-        error={save.error}
-        fields={fields}
-        conflictMessage={cycle.conflict}
-        failedMessage={text.saveFailed}
-      />
-      <Form layout="vertical" aria-label={title} onFinish={() => void persist()} noValidate>
-        <Flex gap={token.marginMD} wrap>
-          <FormField
-            idPrefix="sales-invoice"
-            control={control}
-            name="customer_id"
-            label={text.customerLabel}
-            id="sales-invoice-customer"
-          >
-            {(field, describedBy) => (
-              <Select
-                id="sales-invoice-customer"
-                aria-label={text.customerLabel}
-                placeholder={text.customerLabel}
-                style={{ width: 320 }}
-                showSearch={{ optionFilterProp: 'label' }}
-                options={choices(options.customers, heldCustomers, field.value)}
-                value={field.value === '' ? undefined : field.value}
-                onChange={(value?: string) => {
-                  field.onChange(value ?? '');
-                  fillDueDate(value ?? '', getValues('invoice_date'));
-                }}
-                onBlur={field.onBlur}
-                {...describedBy}
-              />
-            )}
-          </FormField>
-          <FormField
-            idPrefix="sales-invoice"
-            control={control}
-            name="invoice_date"
-            label={text.invoiceDateLabel}
-            id="sales-invoice-date"
-          >
-            {(field, describedBy) => (
-              <Input
-                id="sales-invoice-date"
-                type="date"
-                value={field.value}
-                onChange={(event) => {
-                  field.onChange(event);
-                  fillDueDate(getValues('customer_id'), event.target.value);
-                }}
-                onBlur={field.onBlur}
-                {...describedBy}
-              />
-            )}
-          </FormField>
-          <FormField
-            idPrefix="sales-invoice"
-            control={control}
-            name="due_date"
-            label={text.dueDateLabel}
-            id="sales-invoice-due-date"
-          >
-            {(field, describedBy) => (
-              <Input
-                id="sales-invoice-due-date"
-                type="date"
-                value={field.value}
-                onChange={field.onChange}
-                onBlur={field.onBlur}
-                {...describedBy}
-              />
-            )}
-          </FormField>
-          <Flex vertical flex={1}>
-            <TextField
-              control={control}
-              idPrefix="sales-invoice"
-              name="customer_reference"
-              label={text.customerReferenceLabel}
-            />
-          </Flex>
-        </Flex>
-        <TextField
+    <>
+      <Flex gap={token.marginMD} wrap>
+        <RefSelect
           control={control}
-          idPrefix="sales-invoice"
-          name="notes"
-          label={text.notesLabel}
-          multiline
-        />
-        <h2 style={{ fontSize: token.fontSizeHeading5 }}>{text.linesTitle}</h2>
-        {lines.fields.map((line, index) => {
-          const no = index + 1;
-          return (
-            <Flex
-              key={line.id}
-              gap={token.marginSM}
-              align="start"
-              wrap
-              style={{
-                borderBottom: `1px solid ${token.colorBorderSecondary}`,
-                marginBottom: token.marginSM,
-              }}
-            >
-              <span style={{ lineHeight: `${String(token.controlHeight)}px`, minWidth: 24 }}>
-                {no}.
-              </span>
-              <FormField
-                idPrefix="sales-invoice"
-                control={control}
-                name={linePath(index, 'item_id')}
-              >
-                {(field, describedBy) => (
-                  <Select
-                    aria-label={text.inLine(text.itemLabel, no)}
-                    placeholder={text.itemLabel}
-                    style={{ width: 240 }}
-                    showSearch={{ optionFilterProp: 'label' }}
-                    options={choices(options.items, heldItems, field.value)}
-                    value={field.value === '' ? undefined : field.value}
-                    onChange={(value?: string) => {
-                      field.onChange(value ?? '');
-                      // A chosen Item fills the line as it sells: its name and Kode Pajak.
-                      const item = catalog.items.get(value ?? '');
-                      if (item !== undefined) {
-                        setValue(linePath(index, 'description'), item.name, {
-                          shouldValidate: true,
-                        });
-                        setValue(linePath(index, 'tax_code_id'), item.defaultTaxCodeId ?? '');
-                      }
-                    }}
-                    onBlur={field.onBlur}
-                    {...describedBy}
-                  />
-                )}
-              </FormField>
-              <FormField
-                idPrefix="sales-invoice"
-                control={control}
-                name={linePath(index, 'description')}
-              >
-                {(field, describedBy) => (
-                  <Input
-                    aria-label={text.inLine(text.descriptionLabel, no)}
-                    placeholder={text.descriptionLabel}
-                    style={{ width: 240 }}
-                    value={field.value}
-                    onChange={field.onChange}
-                    onBlur={field.onBlur}
-                    {...describedBy}
-                  />
-                )}
-              </FormField>
-              <FormField
-                idPrefix="sales-invoice"
-                control={control}
-                name={linePath(index, 'quantity')}
-              >
-                {(field, describedBy) => (
-                  <Input
-                    aria-label={text.inLine(text.quantityLabel, no)}
-                    placeholder={text.quantityLabel}
-                    style={{ width: 100, textAlign: 'right' }}
-                    inputMode="decimal"
-                    value={field.value}
-                    onChange={field.onChange}
-                    onBlur={() => {
-                      const quantity = parseAmount(field.value);
-                      if (quantity !== null) {
-                        field.onChange(formatQuantity(quantity));
-                      }
-                      field.onBlur();
-                    }}
-                    {...describedBy}
-                  />
-                )}
-              </FormField>
-              <LineUnit control={control} index={index} catalog={catalog} />
-              <FormField
-                idPrefix="sales-invoice"
-                control={control}
-                name={linePath(index, 'unit_price')}
-              >
-                {(field, describedBy) => (
-                  <Input
-                    aria-label={text.inLine(text.unitPriceLabel, no)}
-                    placeholder={text.unitPriceLabel}
-                    style={{ width: 160, textAlign: 'right' }}
-                    inputMode="decimal"
-                    value={field.value}
-                    onChange={field.onChange}
-                    onBlur={() => {
-                      // Shown back in id-ID form once typed, e.g. "1500000,5" → "1.500.000,50".
-                      const price = parseAmount(field.value);
-                      if (price !== null) {
-                        field.onChange(formatAmount(price, currency.minor_unit));
-                      }
-                      field.onBlur();
-                    }}
-                    {...describedBy}
-                  />
-                )}
-              </FormField>
-              <FormField
-                idPrefix="sales-invoice"
-                control={control}
-                name={linePath(index, 'tax_code_id')}
-              >
-                {(field, describedBy) => (
-                  <Select
-                    aria-label={text.inLine(text.taxCodeLabel, no)}
-                    placeholder={text.noTax}
-                    style={{ width: 180 }}
-                    allowClear
-                    options={choices(options.tax_codes, heldTaxCodes, field.value)}
-                    value={field.value === '' ? undefined : field.value}
-                    onChange={(value?: string) => {
-                      field.onChange(value ?? '');
-                    }}
-                    {...describedBy}
-                  />
-                )}
-              </FormField>
-              <FormField
-                idPrefix="sales-invoice"
-                control={control}
-                name={linePath(index, 'cost_center_id')}
-              >
-                {(field, describedBy) => (
-                  <Select
-                    aria-label={text.inLine(text.costCenterLabel, no)}
-                    placeholder={text.costCenterLabel}
-                    style={{ width: 200 }}
-                    allowClear
-                    showSearch={{ optionFilterProp: 'label' }}
-                    options={choices(options.cost_centers, heldCostCenters, field.value)}
-                    value={field.value === '' ? undefined : field.value}
-                    onChange={(value?: string) => {
-                      field.onChange(value ?? '');
-                    }}
-                    {...describedBy}
-                  />
-                )}
-              </FormField>
-              <LineAmount
-                control={control}
-                index={index}
-                catalog={catalog}
-                minorUnit={currency.minor_unit}
-              />
-              <Button
-                aria-label={text.removeLine(no)}
-                onClick={() => {
-                  lines.remove(index);
-                }}
-              >
-                ✕
-              </Button>
-            </Flex>
-          );
-        })}
-        <Button
-          style={{ marginBottom: token.marginMD }}
-          onClick={() => {
-            lines.append(emptyLine());
+          idPrefix={idPrefix}
+          name="customer_id"
+          label={text.customerLabel}
+          id="sales-invoice-customer"
+          width={320}
+          offered={options.customers}
+          onChosen={(customerId) => {
+            fillDueDate(customerId, getValues('invoice_date'));
           }}
-        >
-          {text.addLine}
-        </Button>
-        <PreviewTotals control={control} catalog={catalog} minorUnit={currency.minor_unit} />
-        <Flex justify="end" gap={token.marginSM}>
-          {invoice === undefined ? (
-            <Link to="/sales/invoices">{cycle.cancel}</Link>
-          ) : (
-            <Link to="/sales/invoices/$salesInvoiceId" params={{ salesInvoiceId: invoice.id }}>
-              {cycle.cancel}
-            </Link>
-          )}
-          <Button type="primary" htmlType="submit" loading={save.isPending}>
-            {text.save}
-          </Button>
+        />
+        <DateField
+          control={control}
+          idPrefix={idPrefix}
+          name="invoice_date"
+          label={text.invoiceDateLabel}
+          id="sales-invoice-date"
+          onChanged={(invoiceDate) => {
+            fillDueDate(getValues('customer_id'), invoiceDate);
+          }}
+        />
+        <DateField
+          control={control}
+          idPrefix={idPrefix}
+          name="due_date"
+          label={text.dueDateLabel}
+          id="sales-invoice-due-date"
+        />
+        <Flex vertical flex={1}>
+          <TextField
+            control={control}
+            idPrefix={idPrefix}
+            name="customer_reference"
+            label={text.customerReferenceLabel}
+          />
         </Flex>
-      </Form>
-    </Card>
+      </Flex>
+      <TextField
+        control={control}
+        idPrefix={idPrefix}
+        name="notes"
+        label={text.notesLabel}
+        multiline
+      />
+    </>
   );
+}
+
+function InvoiceLine({
+  form,
+  options,
+  current,
+  currency,
+  idPrefix,
+  index,
+}: DocumentLineProps<SalesInvoice, SalesInvoiceFormOptions, SalesInvoiceValues>) {
+  const no = index + 1;
+  const { control, setValue } = form;
+  const catalog = catalogOf(options, current);
+  return (
+    <>
+      <RefSelect
+        control={control}
+        idPrefix={idPrefix}
+        name={linePath(index, 'item_id')}
+        label={inLine(text.itemLabel, no)}
+        width={240}
+        offered={options.items}
+        onChosen={(itemId) => {
+          // A chosen Item fills the line as it sells: its name and Kode Pajak.
+          const item = catalog.items.get(itemId);
+          if (item !== undefined) {
+            setValue(linePath(index, 'description'), item.name, { shouldValidate: true });
+            setValue(linePath(index, 'tax_code_id'), item.defaultTaxCodeId ?? '');
+          }
+        }}
+      />
+      <LineText
+        control={control}
+        idPrefix={idPrefix}
+        name={linePath(index, 'description')}
+        label={inLine(text.descriptionLabel, no)}
+        width={240}
+      />
+      <NumberInput
+        control={control}
+        idPrefix={idPrefix}
+        name={linePath(index, 'quantity')}
+        label={inLine(text.quantityLabel, no)}
+        width={100}
+        format={formatQuantity}
+      />
+      <LineUnit control={control} index={index} catalog={catalog} />
+      <NumberInput
+        control={control}
+        idPrefix={idPrefix}
+        name={linePath(index, 'unit_price')}
+        label={inLine(text.unitPriceLabel, no)}
+        width={160}
+        format={(price) => formatAmount(price, currency.minor_unit)}
+      />
+      <RefSelect
+        control={control}
+        idPrefix={idPrefix}
+        name={linePath(index, 'tax_code_id')}
+        label={inLine(text.taxCodeLabel, no)}
+        placeholder={text.noTax}
+        width={180}
+        offered={options.tax_codes}
+        clearable
+      />
+      <RefSelect
+        control={control}
+        idPrefix={idPrefix}
+        name={linePath(index, 'cost_center_id')}
+        label={inLine(text.costCenterLabel, no)}
+        width={200}
+        offered={options.cost_centers}
+        clearable
+      />
+      <LineAmount
+        control={control}
+        index={index}
+        catalog={catalog}
+        minorUnit={currency.minor_unit}
+      />
+    </>
+  );
+}
+
+function InvoiceTotals({ form, options, current, currency }: PartProps) {
+  return (
+    <PreviewTotals
+      control={form.control}
+      catalog={catalogOf(options, current)}
+      minorUnit={currency.minor_unit}
+    />
+  );
+}
+
+const salesInvoiceForm: DocumentFormDeclaration<
+  SalesInvoice,
+  SalesInvoiceFormOptions,
+  SalesInvoiceValues,
+  SalesInvoiceInput
+> = {
+  document: salesInvoices,
+  text,
+  idPrefix: 'sales-invoice',
+  fetchOptions: salesInvoiceFormApi.fetchOptions,
+  create: salesInvoiceFormApi.create,
+  update: salesInvoiceFormApi.update,
+  resolver: () => zodResolver(salesInvoiceSchema),
+  defaults: (invoice, day) =>
+    invoice === undefined ? newSalesInvoiceValues(day) : salesInvoiceValues(invoice),
+  fields: salesInvoiceFields,
+  toInput: salesInvoiceInput,
+  emptyLine,
+  held: (invoice) => [
+    invoice.customer,
+    ...invoice.lines.flatMap((line) => [line.item, line.tax_code, line.cost_center]),
+  ],
+  Header: InvoiceHeader,
+  Line: InvoiceLine,
+  Totals: InvoiceTotals,
+};
+
+export function NewSalesInvoicePage() {
+  return <DocumentFormPage form={salesInvoiceForm} />;
+}
+
+export function EditSalesInvoicePage() {
+  const { salesInvoiceId } = editRoute.useParams();
+  return <DocumentFormPage form={salesInvoiceForm} id={salesInvoiceId} />;
 }
 
 interface LineProps {
@@ -544,7 +273,7 @@ function LineUnit({ control, index, catalog }: LineProps) {
   const itemId = useWatch({ control, name: linePath(index, 'item_id') });
   return (
     <output
-      aria-label={text.inLine(text.unitLabel, index + 1)}
+      aria-label={inLine(text.unitLabel, index + 1)}
       style={{ lineHeight: `${String(token.controlHeight)}px`, minWidth: 64 }}
     >
       {catalog.items.get(itemId)?.unit ?? ''}
@@ -572,7 +301,7 @@ function LineAmount({ control, index, catalog, minorUnit }: LineAmountProps) {
   const preview = previewOf(line, catalog, minorUnit);
   return (
     <output
-      aria-label={text.inLine(text.amountLabel, index + 1)}
+      aria-label={inLine(text.amountLabel, index + 1)}
       style={{
         lineHeight: `${String(token.controlHeight)}px`,
         minWidth: 140,

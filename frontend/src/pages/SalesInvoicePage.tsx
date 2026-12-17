@@ -11,6 +11,7 @@ import { isPrintable } from '../lib/salesInvoicePrint';
 import { salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.salesInvoices;
+const shared = messages.documentForm;
 const route = getRouteApi('/shell/sales/invoices/$salesInvoiceId');
 
 export function SalesInvoicePage() {
@@ -37,7 +38,7 @@ function invoiceFields(invoice: SalesInvoice) {
   return (
     <>
       <Descriptions.Item label={text.customerLabel}>
-        {text.refLabel(invoice.customer.code, invoice.customer.name)}
+        {shared.refLabel(invoice.customer.code, invoice.customer.name)}
       </Descriptions.Item>
       {invoice.billed_customer !== undefined && (
         <>
@@ -83,11 +84,11 @@ function invoiceFields(invoice: SalesInvoice) {
 function lineColumns(minorUnit: number): TableColumnsType<SalesInvoiceLine> {
   const money = (amount: string) => formatAmount(amount, minorUnit);
   return [
-    { title: text.lineNumberLabel, dataIndex: 'line_no', key: 'no' },
+    { title: shared.lineNumberLabel, dataIndex: 'line_no', key: 'no' },
     {
       title: text.itemLabel,
       key: 'item',
-      render: (_, { item }) => text.refLabel(item.code, item.name),
+      render: (_, { item }) => shared.refLabel(item.code, item.name),
     },
     { title: text.descriptionLabel, dataIndex: 'description', key: 'description' },
     {
@@ -113,7 +114,7 @@ function lineColumns(minorUnit: number): TableColumnsType<SalesInvoiceLine> {
       title: text.taxCodeLabel,
       key: 'tax-code',
       render: (_, { tax_code }) =>
-        tax_code === undefined ? text.noTax : text.refLabel(tax_code.code, tax_code.name),
+        tax_code === undefined ? text.noTax : shared.refLabel(tax_code.code, tax_code.name),
     },
     {
       title: text.dppLabel,
@@ -130,13 +131,14 @@ function lineColumns(minorUnit: number): TableColumnsType<SalesInvoiceLine> {
     {
       title: text.revenueAccountLabel,
       key: 'revenue-account',
-      render: (_, { revenue_account }) => text.refLabel(revenue_account.code, revenue_account.name),
+      render: (_, { revenue_account }) =>
+        shared.refLabel(revenue_account.code, revenue_account.name),
     },
     {
       title: text.costCenterLabel,
       key: 'cost-center',
       render: (_, { cost_center }) =>
-        cost_center === undefined ? '' : text.refLabel(cost_center.code, cost_center.name),
+        cost_center === undefined ? '' : shared.refLabel(cost_center.code, cost_center.name),
     },
   ];
 }

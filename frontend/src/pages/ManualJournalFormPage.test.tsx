@@ -25,6 +25,7 @@ import { trailRow } from '../test/trail';
 import { cycleText, manualJournals } from '../lib/sourceDocuments';
 
 const text = messages.manualJournals;
+const shared = messages.documentForm;
 const cycle = cycleText(manualJournals);
 const formOptions: ManualJournalFormOptions = {
   currency: idr,
@@ -62,7 +63,7 @@ const serveEmptyList = http.get('/api/v1/manual-journals', ({ response }) =>
 );
 
 function field(label: string, line: number): HTMLElement {
-  return screen.getByRole('textbox', { name: text.inLine(label, line) });
+  return screen.getByRole('textbox', { name: shared.inLine(label, line) });
 }
 
 async function choose(user: ReturnType<typeof userEvent.setup>, label: string, option: string) {
@@ -138,14 +139,18 @@ describe('Form Jurnal Umum', () => {
     await user.type(date, '2026-12-10');
     await user.type(screen.getByLabelText(text.descriptionLabel), 'Gaji Desember');
 
-    await choose(user, text.inLine(text.accountLabel, 1), text.refLabel('4101', 'Pendapatan Jasa'));
+    await choose(
+      user,
+      shared.inLine(text.accountLabel, 1),
+      shared.refLabel('4101', 'Pendapatan Jasa'),
+    );
     await user.type(field(text.amountLabel, 1), '1500000,5');
     await choose(
       user,
-      text.inLine(text.costCenterLabel, 1),
-      text.refLabel('BPO', 'Business Process'),
+      shared.inLine(text.costCenterLabel, 1),
+      shared.refLabel('BPO', 'Business Process'),
     );
-    await choose(user, text.inLine(text.accountLabel, 2), text.refLabel('1101', 'Kas'));
+    await choose(user, shared.inLine(text.accountLabel, 2), shared.refLabel('1101', 'Kas'));
     await user.type(field(text.amountLabel, 2), '1.000.000');
     await user.tab();
 
@@ -156,7 +161,7 @@ describe('Form Jurnal Umum', () => {
     expect(total(text.differenceLabel)).toBe('500.000,50');
     expect(screen.getByText(text.heavier(text.side.DEBIT))).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: text.save }));
+    await user.click(screen.getByRole('button', { name: shared.save }));
 
     await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0007') });
     expect(bodies).toEqual([
@@ -210,14 +215,14 @@ describe('Form Jurnal Umum', () => {
     await user.type(screen.getByLabelText(text.descriptionLabel), 'Koreksi');
     await user.type(field(text.amountLabel, 1), '10,505');
     await user.type(field(text.amountLabel, 2), '0');
-    await user.click(screen.getByRole('button', { name: text.save }));
+    await user.click(screen.getByRole('button', { name: shared.save }));
 
     await waitFor(() => {
       expect(field(text.amountLabel, 1)).toHaveAccessibleDescription(text.amountDecimals(2, 'IDR'));
     });
     expect(field(text.amountLabel, 2)).toHaveAccessibleDescription(text.amountPositive);
     expect(
-      screen.getByRole('combobox', { name: text.inLine(text.accountLabel, 1) }),
+      screen.getByRole('combobox', { name: shared.inLine(text.accountLabel, 1) }),
     ).toHaveAccessibleDescription(text.accountRequired);
     expect(posted).toBe(false);
   });
@@ -244,15 +249,19 @@ describe('Form Jurnal Umum', () => {
     await screen.findByRole('heading', { name: text.newTitle });
 
     await user.type(screen.getByLabelText(text.descriptionLabel), 'Koreksi');
-    await choose(user, text.inLine(text.accountLabel, 1), text.refLabel('1101', 'Kas'));
-    await choose(user, text.inLine(text.accountLabel, 2), text.refLabel('4101', 'Pendapatan Jasa'));
+    await choose(user, shared.inLine(text.accountLabel, 1), shared.refLabel('1101', 'Kas'));
+    await choose(
+      user,
+      shared.inLine(text.accountLabel, 2),
+      shared.refLabel('4101', 'Pendapatan Jasa'),
+    );
     await user.type(field(text.amountLabel, 1), '5');
     await user.type(field(text.amountLabel, 2), '5');
-    await user.click(screen.getByRole('button', { name: text.save }));
+    await user.click(screen.getByRole('button', { name: shared.save }));
 
     await waitFor(() => {
       expect(
-        screen.getByRole('combobox', { name: text.inLine(text.accountLabel, 2) }),
+        screen.getByRole('combobox', { name: shared.inLine(text.accountLabel, 2) }),
       ).toHaveAccessibleDescription('Akun tidak ditemukan');
     });
     expect(field(text.memoLabel, 1)).toHaveAccessibleDescription('paling banyak 500 karakter');
@@ -303,22 +312,26 @@ describe('Form Jurnal Umum', () => {
     await screen.findByRole('heading', { name: text.newTitle });
 
     await user.type(screen.getByLabelText(text.descriptionLabel), 'Koreksi');
-    await choose(user, text.inLine(text.accountLabel, 1), text.refLabel('1101', 'Kas'));
-    await choose(user, text.inLine(text.accountLabel, 2), text.refLabel('4101', 'Pendapatan Jasa'));
+    await choose(user, shared.inLine(text.accountLabel, 1), shared.refLabel('1101', 'Kas'));
+    await choose(
+      user,
+      shared.inLine(text.accountLabel, 2),
+      shared.refLabel('4101', 'Pendapatan Jasa'),
+    );
     await user.type(field(text.amountLabel, 1), '5');
     await user.type(field(text.amountLabel, 2), '4');
-    await user.click(screen.getByRole('button', { name: text.saveAndSubmit }));
+    await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
 
     await waitFor(() => {
       expect(
-        screen.getByRole('combobox', { name: text.inLine(text.costCenterLabel, 1) }),
+        screen.getByRole('combobox', { name: shared.inLine(text.costCenterLabel, 1) }),
       ).toHaveAccessibleDescription('Akun 1101 mewajibkan Pusat Biaya');
     });
     expect(screen.getByText('total Debit tidak sama dengan total Kredit')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: text.newTitle })).toBeInTheDocument();
 
     // The draft is saved already, so trying again updates it instead of creating another.
-    await user.click(await settledButton(text.saveAndSubmit));
+    await user.click(await settledButton(shared.saveAndSubmit));
     await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0007') });
     expect(creates).toHaveLength(1);
     expect(puts).toEqual([expect.objectContaining({ version: 1 })]);
@@ -351,15 +364,19 @@ describe('Form Jurnal Umum', () => {
     await screen.findByRole('heading', { name: text.newTitle });
 
     await user.type(screen.getByLabelText(text.descriptionLabel), 'Pelunasan');
-    await choose(user, text.inLine(text.accountLabel, 1), text.refLabel('1101', 'Kas'));
-    await choose(user, text.inLine(text.accountLabel, 2), text.refLabel('4101', 'Pendapatan Jasa'));
+    await choose(user, shared.inLine(text.accountLabel, 1), shared.refLabel('1101', 'Kas'));
+    await choose(
+      user,
+      shared.inLine(text.accountLabel, 2),
+      shared.refLabel('4101', 'Pendapatan Jasa'),
+    );
     await user.type(field(text.amountLabel, 1), '5');
     await user.type(field(text.amountLabel, 2), '5');
-    await user.click(screen.getByRole('button', { name: text.saveAndSubmit }));
+    await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
 
     await waitFor(() => {
       expect(
-        screen.getByRole('combobox', { name: text.inLine(text.accountLabel, 2) }),
+        screen.getByRole('combobox', { name: shared.inLine(text.accountLabel, 2) }),
       ).toHaveAccessibleDescription(
         'Akun 4101 adalah akun kontrol Piutang Usaha; hanya Faktur Penjualan yang dapat mempostingnya',
       );
@@ -374,8 +391,8 @@ describe('Form Jurnal Umum', () => {
     renderApp('/finance/manual-journals/new');
     await screen.findByRole('heading', { name: text.newTitle });
 
-    expect(screen.getByRole('button', { name: text.save })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: text.saveAndSubmit })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: shared.save })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: shared.saveAndSubmit })).not.toBeInTheDocument();
   });
 
   it('menambah dan menghapus baris', async () => {
@@ -384,11 +401,11 @@ describe('Form Jurnal Umum', () => {
     renderApp('/finance/manual-journals/new');
     await screen.findByRole('heading', { name: text.newTitle });
 
-    await user.click(screen.getByRole('button', { name: text.addLine }));
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
     await user.type(field(text.amountLabel, 3), '7');
-    await user.click(screen.getByRole('button', { name: text.removeLine(1) }));
+    await user.click(screen.getByRole('button', { name: shared.removeLine(1) }));
 
-    expect(screen.queryByRole('textbox', { name: text.inLine(text.amountLabel, 3) })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: shared.inLine(text.amountLabel, 3) })).toBeNull();
     expect(field(text.amountLabel, 2)).toHaveValue('7,00');
   });
 
@@ -415,24 +432,24 @@ describe('Form Jurnal Umum', () => {
     // The draft's own lines show, including an account no longer offered (6101).
     expect(screen.getByLabelText(text.descriptionLabel)).toHaveValue('Gaji Desember');
     expect(field(text.amountLabel, 1)).toHaveValue('1.500.000,50');
-    expect(screen.getByTitle(text.refLabel('6101', 'Beban Gaji'))).toBeInTheDocument();
+    expect(screen.getByTitle(shared.refLabel('6101', 'Beban Gaji'))).toBeInTheDocument();
     expect(field(text.memoLabel, 1)).toHaveValue('BPO');
     // That account stays on its own line only: no other line may pick it.
-    await user.click(screen.getByRole('combobox', { name: text.inLine(text.accountLabel, 2) }));
-    const offered = (await screen.findAllByTitle(text.refLabel('1101', 'Kas'))).filter((element) =>
-      element.classList.contains('ant-select-item-option'),
+    await user.click(screen.getByRole('combobox', { name: shared.inLine(text.accountLabel, 2) }));
+    const offered = (await screen.findAllByTitle(shared.refLabel('1101', 'Kas'))).filter(
+      (element) => element.classList.contains('ant-select-item-option'),
     );
     expect(offered).toHaveLength(1);
     expect(
       screen
-        .queryAllByTitle(text.refLabel('6101', 'Beban Gaji'))
+        .queryAllByTitle(shared.refLabel('6101', 'Beban Gaji'))
         .filter((element) => element.classList.contains('ant-select-item-option')),
     ).toHaveLength(0);
     await user.keyboard('{Escape}');
 
     await user.clear(screen.getByLabelText(text.descriptionLabel));
     await user.type(screen.getByLabelText(text.descriptionLabel), 'Gaji Desember (revisi)');
-    await user.click(screen.getByRole('button', { name: text.save }));
+    await user.click(screen.getByRole('button', { name: shared.save }));
 
     expect(await screen.findByText(cycle.conflict)).toBeInTheDocument();
     expect(puts).toEqual([
@@ -459,7 +476,7 @@ describe('Form Jurnal Umum', () => {
     renderApp(`/finance/manual-journals/${journalId}/edit`);
 
     expect(await screen.findByText(text.notDraft)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: text.save })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: shared.save })).not.toBeInTheDocument();
   });
 
   it('menautkan kembali ke daftar Jurnal Umum bila form tidak dapat dibuka', async () => {
@@ -488,12 +505,12 @@ describe('Detail Jurnal Umum', () => {
 
     expect(screen.getByText(text.currencyValue('IDR', '1'))).toBeInTheDocument();
     expect(screen.getByText(messages.documentStatus.DRAFT, statusTag)).toBeInTheDocument();
-    const salaryRow = screen.getByText(text.refLabel('6101', 'Beban Gaji')).closest('tr');
+    const salaryRow = screen.getByText(shared.refLabel('6101', 'Beban Gaji')).closest('tr');
     if (salaryRow === null) {
       throw new Error('no salary line');
     }
     expect(
-      within(salaryRow).getByText(text.refLabel('BPO', 'Business Process')),
+      within(salaryRow).getByText(shared.refLabel('BPO', 'Business Process')),
     ).toBeInTheDocument();
     expect(within(salaryRow).getAllByText('1.500.000,50')).toHaveLength(1);
     expect(screen.getAllByText('1.000.000,00')).toHaveLength(2);
@@ -675,20 +692,20 @@ describe('Detail Jurnal Umum', () => {
     expect(screen.getByText(messages.documentStatus.POSTED, statusTag)).toBeInTheDocument();
     expect(trailRow(cycle.postedLabel)).toHaveTextContent(/oleh pemeriksa@jsm\.co\.id/);
     const entry = screen.getByRole('region', { name: cycle.journalEntryTitle });
-    const salaryRow = within(entry).getByText(text.refLabel('6101', 'Beban Gaji')).closest('tr');
-    const cashRow = within(entry).getByText(text.refLabel('1101', 'Kas')).closest('tr');
+    const salaryRow = within(entry).getByText(shared.refLabel('6101', 'Beban Gaji')).closest('tr');
+    const cashRow = within(entry).getByText(shared.refLabel('1101', 'Kas')).closest('tr');
     if (salaryRow === null || cashRow === null) {
       throw new Error('no journal entry lines');
     }
     expect(
-      within(salaryRow).getByText(text.refLabel('BPO', 'Business Process')),
+      within(salaryRow).getByText(shared.refLabel('BPO', 'Business Process')),
     ).toBeInTheDocument();
     expect(within(salaryRow).getByText('1.500.000,50')).toBeInTheDocument();
     expect(within(cashRow).getByText('1.500.000,50')).toBeInTheDocument();
     // Each Account opens its General Ledger on the entry's date.
     const ledger = new URL(
       within(salaryRow)
-        .getByRole('link', { name: text.refLabel('6101', 'Beban Gaji') })
+        .getByRole('link', { name: shared.refLabel('6101', 'Beban Gaji') })
         .getAttribute('href') ?? '',
       'http://localhost',
     );
