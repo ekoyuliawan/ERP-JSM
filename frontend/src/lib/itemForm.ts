@@ -35,7 +35,19 @@ export const newItemDefaults: ItemValues = {
   is_active: true,
 };
 
-export function itemDefaults(item: Item): ItemValues {
+export const itemFields = [
+  'code',
+  'name',
+  'unit',
+  'revenue_account_id',
+  'default_tax_code_id',
+  'is_active',
+] as const;
+
+export function itemDefaults(item: Item | undefined): ItemValues {
+  if (item === undefined) {
+    return newItemDefaults;
+  }
   return {
     code: item.code,
     name: item.name,
@@ -64,8 +76,8 @@ export function createItemRequest(values: ItemValues): CreateItemRequest {
 }
 
 /** Everything but the code, which never changes. */
-export function updateItemRequest(values: ItemValues, version: number): UpdateItemRequest {
-  return { ...fieldsOf(values), is_active: values.is_active, version };
+export function updateItemRequest(values: ItemValues): Omit<UpdateItemRequest, 'version'> {
+  return { ...fieldsOf(values), is_active: values.is_active };
 }
 
 export function refLabel({ code, name }: AccountRef | TaxCodeRef): string {

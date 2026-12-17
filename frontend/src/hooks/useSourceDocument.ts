@@ -1,0 +1,77 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import type { DocumentVersion, DocumentVoid, Transition } from '../lib/api/sourceDocumentApi';
+import { invalidateEntity, invalidateLedger, queryKeys } from '../lib/queryKeys';
+import type { SourceDocumentAdapter } from '../lib/sourceDocuments';
+
+export function useSourceDocument<Document>(document: SourceDocumentAdapter<Document>, id: string) {
+  return useQuery({
+    queryKey: queryKeys[document.entity].detail(id),
+    queryFn: () => document.api.get(id),
+    retry: false,
+  });
+}
+
+// A save or status change answers with the document as it now is, so its detail is written in
+// place rather than reloaded; reloading first would show a page that no longer fits it (such as
+// its edit form) before the caller moves on. Its lists reload. A failed change reloads
+// everything, so a version conflict shows the newer data. Posting and voiding also move the
+// ledger.
+export function useDocumentChange<Document extends { id: string }, Variables>(
+  document: SourceDocumentAdapter<Document>,
+  change: (variables: Variables) => Promise<Document>,
+  { movesLedger = false } = {},
+) {
+  const queryClient = useQueryClient();
+  const keys = queryKeys[document.entity];
+  return useMutation({
+    mutationFn: change,
+    onSuccess: (saved) => {
+      queryClient.setQueryData(keys.detail(saved.id), saved);
+      void queryClient.invalidateQueries({ queryKey: keys.lists });
+      if (movesLedger) {
+        void invalidateLedger(queryClient);
+      }
+    },
+    onError: () => {
+      void invalidateEntity(queryClient, document.entity);
+    },
+  });
+}
+
+export function useDocumentTransition<Document extends { id: string }>(
+  document: SourceDocumentAdapter<Document>,
+  transition: Transition,
+) {
+  return useDocumentChange(
+    document,
+    (current: DocumentVersion) => document.api.transition(transition, current),
+    { movesLedger: transition === 'post' },
+  );
+}
+
+export function useVoidDocument<Document extends { id: string }>(
+  document: SourceDocumentAdapter<Document>,
+) {
+  return useDocumentChange(document, (change: DocumentVoid) => document.api.void(change), {
+    movesLedger: true,
+  });
+}
+
+// After a delete the document is gone: its detail is dropped rather than reloaded (which would
+// only answer 404 while the page navigates away), and the lists reload. A failed delete
+// reloads everything, so a version conflict shows the newer data.
+export function useDeleteDocument<Document>(document: SourceDocumentAdapter<Document>) {
+  const queryClient = useQueryClient();
+  const keys = queryKeys[document.entity];
+  return useMutation({
+    mutationFn: (current: DocumentVersion) => document.api.remove(current),
+    onSuccess: (_, { id }) => {
+      queryClient.removeQueries({ queryKey: keys.detail(id) });
+      void queryClient.invalidateQueries({ queryKey: keys.lists });
+    },
+    onError: () => {
+      void invalidateEntity(queryClient, document.entity);
+    },
+  });
+}

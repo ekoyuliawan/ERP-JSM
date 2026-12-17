@@ -11,8 +11,10 @@ import { bpo, jasa, otherRevenue, ppn12, receivables, reimb, revenue } from '../
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 import { trailRow } from '../test/trail';
+import { cycleText, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.salesInvoices;
+const cycle = cycleText(salesInvoices);
 const invoiceId = salesInvoice.draft().id;
 
 /** Two lines whose rounding the page shows exactly as the server worked it out. */
@@ -73,7 +75,7 @@ async function openDetailAs(me = admin) {
   server.use(signedInAs(me), serveDraft);
   const user = userEvent.setup();
   renderApp(`/sales/invoices/${invoiceId}`);
-  await screen.findByRole('heading', { name: text.detailTitle('DRAFT-0001') });
+  await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
   return user;
 }
 
@@ -95,7 +97,9 @@ describe('Detail Faktur Penjualan', () => {
     expect(screen.getByText('PO-77')).toBeInTheDocument();
     expect(screen.getByText('Tagihan Maret')).toBeInTheDocument();
     expect(screen.getByText(text.currencyValue('IDR', '1'))).toBeInTheDocument();
-    expect(screen.getByText(text.status.DRAFT, { selector: '.ant-tag' })).toBeInTheDocument();
+    expect(
+      screen.getByText(messages.documentStatus.DRAFT, { selector: '.ant-tag' }),
+    ).toBeInTheDocument();
 
     const service = within(lineRow('Jasa Outsourcing Maret'));
     expect(service.getByText('JASA — Jasa Outsourcing')).toBeInTheDocument();
@@ -138,12 +142,12 @@ describe('Detail Faktur Penjualan', () => {
     );
     const user = await openDetailAs();
 
-    expect(screen.getByRole('link', { name: text.edit })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: cycle.edit })).toHaveAttribute(
       'href',
       `/sales/invoices/${invoiceId}/edit`,
     );
-    await user.click(screen.getByRole('button', { name: text.delete }));
-    await user.click(await screen.findByRole('button', { name: text.confirmDelete }));
+    await user.click(screen.getByRole('button', { name: cycle.delete }));
+    await user.click(await screen.findByRole('button', { name: cycle.confirmDelete }));
 
     await screen.findByRole('heading', { name: text.title });
     expect(deletes).toEqual([{ id: invoiceId, version: '3' }]);
@@ -152,8 +156,8 @@ describe('Detail Faktur Penjualan', () => {
   it('tidak menawarkan ubah atau hapus kepada User tanpa sales_invoice.create', async () => {
     await openDetailAs(salesInvoiceReader);
 
-    expect(screen.queryByRole('link', { name: text.edit })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: text.delete })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: cycle.edit })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: cycle.delete })).not.toBeInTheDocument();
   });
 
   it('mengajukan Draf dengan versi yang dibuka lalu menampilkan Pelanggan yang dibekukan', async () => {
@@ -169,19 +173,19 @@ describe('Detail Faktur Penjualan', () => {
     );
     const user = await openDetailAs();
 
-    await user.click(screen.getByRole('button', { name: text.submit }));
+    await user.click(screen.getByRole('button', { name: cycle.submit }));
 
     expect(
-      await screen.findByText(text.status.SUBMITTED, { selector: '.ant-tag' }),
+      await screen.findByText(messages.documentStatus.SUBMITTED, { selector: '.ant-tag' }),
     ).toBeInTheDocument();
     expect(sent).toEqual([{ id: invoiceId, body: { version: 3 } }]);
     expect(screen.getByText('PT Sinar Jaya')).toBeInTheDocument();
     expect(screen.getByText('Jl. Gatot Subroto 1, Jakarta')).toBeInTheDocument();
     expect(screen.getByText('0012345678901000')).toBeInTheDocument();
     expect(screen.getByText('0012345678901000000000')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: text.edit })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: text.submit })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: text.returnToDraft })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: cycle.edit })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: cycle.submit })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: cycle.returnToDraft })).toBeInTheDocument();
   });
 
   it('menampilkan sekaligus semua alasan Faktur Penjualan belum dapat diajukan', async () => {
@@ -211,10 +215,10 @@ describe('Detail Faktur Penjualan', () => {
     );
     const user = await openDetailAs();
 
-    await user.click(screen.getByRole('button', { name: text.submit }));
+    await user.click(screen.getByRole('button', { name: cycle.submit }));
 
     const alert = await screen.findByRole('alert');
-    expect(within(alert).getByText(text.submitRejected)).toBeInTheDocument();
+    expect(within(alert).getByText(cycle.submitRejected)).toBeInTheDocument();
     expect(
       within(alert)
         .getAllByRole('listitem')
@@ -225,7 +229,9 @@ describe('Detail Faktur Penjualan', () => {
       'Akun PPN Keluaran belum dipetakan di Pemetaan Akun',
       'tanggal 2026-03-10 tidak berada di Periode Fiskal yang terbuka',
     ]);
-    expect(screen.getByText(text.status.DRAFT, { selector: '.ant-tag' })).toBeInTheDocument();
+    expect(
+      screen.getByText(messages.documentStatus.DRAFT, { selector: '.ant-tag' }),
+    ).toBeInTheDocument();
   });
 
   it('mengembalikan Faktur Diajukan ke Draf oleh pemeriksa yang hanya boleh memposting', async () => {
@@ -245,13 +251,13 @@ describe('Detail Faktur Penjualan', () => {
     );
     const user = userEvent.setup();
     renderApp(`/sales/invoices/${invoiceId}`);
-    await screen.findByRole('heading', { name: text.detailTitle('DRAFT-0001') });
-    expect(screen.queryByRole('button', { name: text.submit })).not.toBeInTheDocument();
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expect(screen.queryByRole('button', { name: cycle.submit })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: text.returnToDraft }));
+    await user.click(screen.getByRole('button', { name: cycle.returnToDraft }));
 
     expect(
-      await screen.findByText(text.status.DRAFT, { selector: '.ant-tag' }),
+      await screen.findByText(messages.documentStatus.DRAFT, { selector: '.ant-tag' }),
     ).toBeInTheDocument();
     expect(sent).toEqual([{ version: 4 }]);
     expect(screen.queryByText('PT Sinar Jaya')).not.toBeInTheDocument();
@@ -260,7 +266,7 @@ describe('Detail Faktur Penjualan', () => {
   it('tidak menawarkan Ajukan kepada User tanpa sales_invoice.submit', async () => {
     await openDetailAs(salesInvoiceReader);
 
-    expect(screen.queryByRole('button', { name: text.submit })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: cycle.submit })).not.toBeInTheDocument();
   });
 
   it('memberi tahu bila Faktur Penjualan tidak ditemukan dan menautkan kembali ke daftar', async () => {
@@ -277,8 +283,8 @@ describe('Detail Faktur Penjualan', () => {
     );
     renderApp(`/sales/invoices/${invoiceId}`);
 
-    expect(await screen.findByText(text.notFound)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: text.backToList })).toHaveAttribute(
+    expect(await screen.findByText(cycle.notFound)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: cycle.backToList })).toHaveAttribute(
       'href',
       '/sales/invoices',
     );
@@ -298,18 +304,20 @@ describe('Detail Faktur Penjualan', () => {
     );
     const user = userEvent.setup();
     renderApp(`/sales/invoices/${invoiceId}`);
-    await screen.findByRole('heading', { name: text.detailTitle('DRAFT-0001') });
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
 
-    await user.click(screen.getByRole('button', { name: text.post }));
+    await user.click(screen.getByRole('button', { name: cycle.post }));
 
     expect(
-      await screen.findByRole('heading', { name: text.detailTitle('INV/2026/03/0001') }),
+      await screen.findByRole('heading', { name: cycle.detailTitle('INV/2026/03/0001') }),
     ).toBeInTheDocument();
     expect(sent).toEqual([{ version: 4 }]);
-    expect(screen.getByText(text.status.POSTED, { selector: '.ant-tag' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: text.post })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: text.returnToDraft })).not.toBeInTheDocument();
-    const entry = screen.getByRole('region', { name: text.journalEntryTitle });
+    expect(
+      screen.getByText(messages.documentStatus.POSTED, { selector: '.ant-tag' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: cycle.post })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: cycle.returnToDraft })).not.toBeInTheDocument();
+    const entry = screen.getByRole('region', { name: cycle.journalEntryTitle });
     const ledger = new URL(
       within(entry)
         .getByRole('link', { name: text.refLabel('1201', 'Piutang Usaha') })
@@ -346,18 +354,20 @@ describe('Detail Faktur Penjualan', () => {
     );
     const user = userEvent.setup();
     renderApp(`/sales/invoices/${invoiceId}`);
-    await screen.findByRole('heading', { name: text.detailTitle('DRAFT-0001') });
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
 
-    await user.click(screen.getByRole('button', { name: text.post }));
+    await user.click(screen.getByRole('button', { name: cycle.post }));
 
     const alert = await screen.findByRole('alert');
-    expect(within(alert).getByText(text.postRejected)).toBeInTheDocument();
+    expect(within(alert).getByText(cycle.postRejected)).toBeInTheDocument();
     expect(
       within(alert)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual(['Baris 1: Akun 4101 nonaktif']);
-    expect(screen.getByText(text.status.SUBMITTED, { selector: '.ant-tag' })).toBeInTheDocument();
+    expect(
+      screen.getByText(messages.documentStatus.SUBMITTED, { selector: '.ant-tag' }),
+    ).toBeInTheDocument();
   });
 
   it('tidak menawarkan Posting kepada User tanpa sales_invoice.post', async () => {
@@ -368,9 +378,9 @@ describe('Detail Faktur Penjualan', () => {
       ),
     );
     renderApp(`/sales/invoices/${invoiceId}`);
-    await screen.findByRole('heading', { name: text.detailTitle('DRAFT-0001') });
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
 
-    expect(screen.queryByRole('button', { name: text.post })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: cycle.post })).not.toBeInTheDocument();
   });
 
   describe('Void', () => {
@@ -381,9 +391,9 @@ describe('Detail Faktur Penjualan', () => {
 
     async function openVoidDialog(user: ReturnType<typeof userEvent.setup>) {
       renderApp(`/sales/invoices/${invoiceId}`);
-      await screen.findByRole('heading', { name: text.detailTitle('INV/2026/03/0001') });
-      await user.click(screen.getByRole('button', { name: text.void }));
-      return screen.findByRole('dialog', { name: text.voidTitle('INV/2026/03/0001') });
+      await screen.findByRole('heading', { name: cycle.detailTitle('INV/2026/03/0001') });
+      await user.click(screen.getByRole('button', { name: cycle.void }));
+      return screen.findByRole('dialog', { name: cycle.voidTitle('INV/2026/03/0001') });
     }
 
     it('mem-void dengan tanggal dan alasan lalu menampilkan Jurnal Pembalik yang menaut ke Buku Besar', async () => {
@@ -403,19 +413,19 @@ describe('Detail Faktur Penjualan', () => {
       await user.clear(date);
       await user.type(date, '2026-04-02');
       await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah harga');
-      await user.click(within(dialog).getByRole('button', { name: text.confirmVoid }));
+      await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
 
       expect(
-        await screen.findByText(text.status.VOIDED, { selector: '.ant-tag' }),
+        await screen.findByText(messages.documentStatus.VOIDED, { selector: '.ant-tag' }),
       ).toBeInTheDocument();
       expect(voids).toEqual([{ version: 5, void_date: '2026-04-02', reason: 'Salah harga' }]);
       expect(
         screen.getByText('Salah harga', { selector: '.ant-descriptions-item-content' }),
       ).toBeInTheDocument();
-      expect(trailRow(text.voidedLabel)).toHaveTextContent(
-        text.byAt(formatDateTime('2026-04-02T02:00:00Z'), admin.email),
+      expect(trailRow(cycle.voidedLabel)).toHaveTextContent(
+        cycle.byAt(formatDateTime('2026-04-02T02:00:00Z'), admin.email),
       );
-      const reversal = screen.getByRole('region', { name: text.reversalTitle });
+      const reversal = screen.getByRole('region', { name: cycle.reversalTitle });
       const ledger = new URL(
         within(reversal)
           .getByRole('link', { name: text.refLabel('1201', 'Piutang Usaha') })
@@ -424,8 +434,8 @@ describe('Detail Faktur Penjualan', () => {
       );
       expect(ledger.searchParams.get('account_id')).toBe(receivables.id);
       expect(ledger.searchParams.get('date_from')).toBe('2026-04-02');
-      expect(screen.getByRole('region', { name: text.journalEntryTitle })).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: text.void })).not.toBeInTheDocument();
+      expect(screen.getByRole('region', { name: cycle.journalEntryTitle })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: cycle.void })).not.toBeInTheDocument();
     });
 
     it('menempatkan penolakan tanggal void dari server pada field-nya dan membiarkan faktur Diposting', async () => {
@@ -455,7 +465,7 @@ describe('Detail Faktur Penjualan', () => {
       await user.clear(date);
       await user.type(date, '2026-03-31');
       await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah harga');
-      await user.click(within(dialog).getByRole('button', { name: text.confirmVoid }));
+      await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
 
       expect(
         await within(dialog).findByText(
@@ -466,15 +476,17 @@ describe('Detail Faktur Penjualan', () => {
         'aria-invalid',
         'true',
       );
-      expect(screen.getByText(text.status.POSTED, { selector: '.ant-tag' })).toBeInTheDocument();
+      expect(
+        screen.getByText(messages.documentStatus.POSTED, { selector: '.ant-tag' }),
+      ).toBeInTheDocument();
     });
 
     it('hanya menawarkan Void kepada pemegang sales_invoice.void untuk faktur yang diposting', async () => {
       server.use(signedInAs(reviewer), servePosted);
       renderApp(`/sales/invoices/${invoiceId}`);
-      await screen.findByRole('heading', { name: text.detailTitle('INV/2026/03/0001') });
+      await screen.findByRole('heading', { name: cycle.detailTitle('INV/2026/03/0001') });
 
-      expect(screen.queryByRole('button', { name: text.void })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: cycle.void })).not.toBeInTheDocument();
     });
   });
 
@@ -486,7 +498,7 @@ describe('Detail Faktur Penjualan', () => {
       ),
     );
     renderApp(`/sales/invoices/${invoiceId}`);
-    await screen.findByRole('heading', { name: text.detailTitle('INV/2026/03/0001') });
+    await screen.findByRole('heading', { name: cycle.detailTitle('INV/2026/03/0001') });
 
     const print = screen.getByRole('link', { name: messages.reports.print });
     expect(print).toHaveAttribute('href', `/print/sales/invoices/${invoiceId}`);
@@ -501,7 +513,7 @@ describe('Detail Faktur Penjualan', () => {
       ),
     );
     renderApp(`/sales/invoices/${invoiceId}`);
-    await screen.findByRole('heading', { name: text.detailTitle('DRAFT-0001') });
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
 
     expect(screen.queryByRole('link', { name: messages.reports.print })).not.toBeInTheDocument();
   });

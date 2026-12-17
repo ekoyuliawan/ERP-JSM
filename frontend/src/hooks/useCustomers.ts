@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import {
   api,
@@ -8,8 +8,9 @@ import {
   type UpdateCustomerRequest,
 } from '../lib/api/client';
 import { unwrap } from '../lib/api/errors';
-import { invalidateEntity, queryKeys } from '../lib/queryKeys';
+import { queryKeys } from '../lib/queryKeys';
 import { type StatusAndTextSearch, recordListQuery } from '../lib/recordSearch';
+import type { MasterRecordApi } from './useMasterRecords';
 
 async function fetchCustomers(search: StatusAndTextSearch): Promise<CustomerPage> {
   return unwrap(
@@ -28,39 +29,21 @@ export function useCustomers(search: StatusAndTextSearch) {
   });
 }
 
-async function createCustomer(body: CreateCustomerRequest): Promise<Customer> {
-  return unwrap(await api.POST('/api/v1/customers', { body }), 'tambah Pelanggan');
-}
-
-interface CustomerUpdate {
-  id: string;
-  body: UpdateCustomerRequest;
-}
-
-async function updateCustomer({ id, body }: CustomerUpdate): Promise<Customer> {
-  return unwrap(
-    await api.PUT('/api/v1/customers/{customerId}', {
-      params: { path: { customerId: id } },
-      body,
-    }),
-    'ubah Pelanggan',
-  );
-}
-
-// Saving can move a Customer between pages or out of a filter, so every page reloads, also
-// after a failure: a version conflict must bring the newer data before the next try.
-export function useCreateCustomer() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: createCustomer,
-    onSettled: () => invalidateEntity(queryClient, 'customers'),
-  });
-}
-
-export function useUpdateCustomer() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: updateCustomer,
-    onSettled: () => invalidateEntity(queryClient, 'customers'),
-  });
-}
+export const customerApi: MasterRecordApi<
+  Customer,
+  CreateCustomerRequest,
+  Omit<UpdateCustomerRequest, 'version'>
+> = {
+  async create(body) {
+    return unwrap(await api.POST('/api/v1/customers', { body }), 'tambah Pelanggan');
+  },
+  async update(id, body) {
+    return unwrap(
+      await api.PUT('/api/v1/customers/{customerId}', {
+        params: { path: { customerId: id } },
+        body,
+      }),
+      'ubah Pelanggan',
+    );
+  },
+};

@@ -224,11 +224,11 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
         text.closePending('Maret 2026', '2 Jurnal Umum dan 1 Faktur Penjualan'),
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: text.pendingJournalsLink })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Lihat Jurnal Umum Diajukan' })).toHaveAttribute(
       'href',
       '/finance/manual-journals?status=SUBMITTED&date_from=2026-03-01&date_to=2026-03-31',
     );
-    expect(screen.getByRole('link', { name: text.pendingInvoicesLink })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Lihat Faktur Penjualan Diajukan' })).toHaveAttribute(
       'href',
       '/sales/invoices?status=SUBMITTED&invoice_date_from=2026-03-01&invoice_date_to=2026-03-31',
     );
@@ -253,8 +253,12 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     expect(
       await screen.findByText(text.closePending('Maret 2026', '3 Faktur Penjualan')),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: text.pendingInvoicesLink })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: text.pendingJournalsLink })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Lihat Faktur Penjualan Diajukan' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Lihat Jurnal Umum Diajukan' }),
+    ).not.toBeInTheDocument();
   });
 
   it('menampilkan nomor Jurnal Penutup milik tiap Tahun Fiskal', async () => {

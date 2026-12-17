@@ -1,14 +1,7 @@
 import { z } from 'zod';
 
-import type { DocumentStatus } from './api/client';
 import type { operations } from './api/schema';
-
-export const manualJournalStatuses = [
-  'DRAFT',
-  'SUBMITTED',
-  'POSTED',
-  'VOIDED',
-] as const satisfies readonly DocumentStatus[];
+import { documentStatuses } from './sourceDocuments';
 
 export const manualJournalPageSize = 50;
 
@@ -22,7 +15,7 @@ const dateBound = z
 export const manualJournalSearchSchema = z.object({
   page: z.number().int().min(1).default(1).catch(1),
   status: z
-    .enum(['all', ...manualJournalStatuses])
+    .enum(['all', ...documentStatuses])
     .default('all')
     .catch('all'),
   date_from: dateBound,

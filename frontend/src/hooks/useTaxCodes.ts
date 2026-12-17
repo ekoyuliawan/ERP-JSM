@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import {
   api,
@@ -8,8 +8,9 @@ import {
   type UpdateTaxCodeRequest,
 } from '../lib/api/client';
 import { unwrap } from '../lib/api/errors';
-import { invalidateEntity, queryKeys } from '../lib/queryKeys';
+import { queryKeys } from '../lib/queryKeys';
 import { type StatusSearch, recordListQuery } from '../lib/recordSearch';
+import type { MasterRecordApi } from './useMasterRecords';
 
 async function fetchTaxCodes(search: StatusSearch): Promise<TaxCodePage> {
   return unwrap(
@@ -28,36 +29,18 @@ export function useTaxCodes(search: StatusSearch) {
   });
 }
 
-async function createTaxCode(body: CreateTaxCodeRequest): Promise<TaxCode> {
-  return unwrap(await api.POST('/api/v1/tax-codes', { body }), 'tambah Kode Pajak');
-}
-
-interface TaxCodeUpdate {
-  id: string;
-  body: UpdateTaxCodeRequest;
-}
-
-async function updateTaxCode({ id, body }: TaxCodeUpdate): Promise<TaxCode> {
-  return unwrap(
-    await api.PUT('/api/v1/tax-codes/{taxCodeId}', { params: { path: { taxCodeId: id } }, body }),
-    'ubah Kode Pajak',
-  );
-}
-
-// Saving can move a Tax Code between pages or out of a filter, so every page reloads, also
-// after a failure: a version conflict must bring the newer data before the next try.
-export function useCreateTaxCode() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: createTaxCode,
-    onSettled: () => invalidateEntity(queryClient, 'taxCodes'),
-  });
-}
-
-export function useUpdateTaxCode() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: updateTaxCode,
-    onSettled: () => invalidateEntity(queryClient, 'taxCodes'),
-  });
-}
+export const taxCodeApi: MasterRecordApi<
+  TaxCode,
+  CreateTaxCodeRequest,
+  Omit<UpdateTaxCodeRequest, 'version'>
+> = {
+  async create(body) {
+    return unwrap(await api.POST('/api/v1/tax-codes', { body }), 'tambah Kode Pajak');
+  },
+  async update(id, body) {
+    return unwrap(
+      await api.PUT('/api/v1/tax-codes/{taxCodeId}', { params: { path: { taxCodeId: id } }, body }),
+      'ubah Kode Pajak',
+    );
+  },
+};

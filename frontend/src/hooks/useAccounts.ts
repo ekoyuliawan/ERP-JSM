@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 
 import {
   api,
@@ -9,7 +9,8 @@ import {
   type UpdateAccountRequest,
 } from '../lib/api/client';
 import { unwrap } from '../lib/api/errors';
-import { invalidateEntity, queryKeys } from '../lib/queryKeys';
+import { queryKeys } from '../lib/queryKeys';
+import type { MasterRecordApi } from './useMasterRecords';
 
 interface AccountsFilter {
   // Only Akun Detail without a Report Line, with the headers above them.
@@ -46,36 +47,18 @@ export function useReportLines() {
   });
 }
 
-async function createAccount(body: CreateAccountRequest): Promise<Account> {
-  return unwrap(await api.POST('/api/v1/accounts', { body }), 'tambah Akun');
-}
-
-interface AccountUpdate {
-  id: string;
-  body: UpdateAccountRequest;
-}
-
-async function updateAccount({ id, body }: AccountUpdate): Promise<Account> {
-  return unwrap(
-    await api.PUT('/api/v1/accounts/{accountId}', { params: { path: { accountId: id } }, body }),
-    'ubah Akun',
-  );
-}
-
-// A saved Account can move within the tree, so the whole tree is reloaded. A failed save
-// reloads too: after a version conflict the tree must show the newer data and version.
-export function useCreateAccount() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: createAccount,
-    onSettled: () => invalidateEntity(queryClient, 'accounts'),
-  });
-}
-
-export function useUpdateAccount() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: updateAccount,
-    onSettled: () => invalidateEntity(queryClient, 'accounts'),
-  });
-}
+export const accountApi: MasterRecordApi<
+  Account,
+  CreateAccountRequest,
+  Omit<UpdateAccountRequest, 'version'>
+> = {
+  async create(body) {
+    return unwrap(await api.POST('/api/v1/accounts', { body }), 'tambah Akun');
+  },
+  async update(id, body) {
+    return unwrap(
+      await api.PUT('/api/v1/accounts/{accountId}', { params: { path: { accountId: id } }, body }),
+      'ubah Akun',
+    );
+  },
+};

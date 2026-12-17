@@ -6,7 +6,6 @@ import {
   Checkbox,
   Flex,
   Form,
-  Modal,
   Radio,
   Select,
   Spin,
@@ -17,18 +16,17 @@ import {
 } from 'antd';
 import { getRouteApi } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
-import { type Control, Controller, type FieldPath, useForm, useWatch } from 'react-hook-form';
+import { type Control, Controller, type FieldPath, useWatch } from 'react-hook-form';
 
 import { Forbidden } from '../components/Forbidden';
 import { TextField } from '../components/TextField';
 import { RequirePermission } from '../components/RequirePermission';
-import { SaveErrors } from '../components/SaveErrors';
 import {
-  useAccounts,
-  useCreateAccount,
-  useReportLines,
-  useUpdateAccount,
-} from '../hooks/useAccounts';
+  type MasterFieldsProps,
+  type MasterForm,
+  MasterRecordDialog,
+} from '../components/MasterRecordDialog';
+import { accountApi, useAccounts, useReportLines } from '../hooks/useAccounts';
 import { useMe } from '../hooks/useAuth';
 import {
   type AccountFormValues,
@@ -43,10 +41,15 @@ import {
   toCreateRequest,
   toUpdateRequest,
 } from '../lib/accountForm';
-import type { Account, AccountTreeNode, ReportLine } from '../lib/api/client';
+import type {
+  Account,
+  AccountTreeNode,
+  CreateAccountRequest,
+  ReportLine,
+  UpdateAccountRequest,
+} from '../lib/api/client';
 import { AccountMappedError, PermissionDeniedError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
-import { placeServerErrors } from '../lib/serverErrors';
 import { can } from '../lib/permissions';
 
 const text = messages.accounts;
@@ -222,11 +225,10 @@ function ChartOfAccountsContent() {
         locale={{ emptyText: search.unmapped ? text.emptyUnmapped : text.empty }}
       />
       {editor !== null && (
-        <AccountEditor
+        <MasterRecordDialog
           key={editor.mode === 'edit' ? editor.account.id : 'new'}
-          editing={editor.mode === 'edit' ? editor.account : undefined}
-          tree={chart.data}
-          catalog={catalog.data}
+          form={accountsMaster(catalog.data)}
+          record={editor.mode === 'edit' ? editor.account : undefined}
           onClose={() => {
             setEditor(null);
           }}
@@ -248,154 +250,125 @@ function ReportLineCell({ account, catalog }: { account: Account; catalog: Repor
   return line === undefined ? <Tag color="warning">{text.unmapped}</Tag> : line.label;
 }
 
-interface AccountEditorProps {
-  // Absent when a new Account is being added.
-  editing: Account | undefined;
-  tree: AccountTreeNode[];
-  catalog: ReportLine[];
-  onClose: () => void;
-  onSaved: () => void;
+/**
+ * The Account dialog of the master module. Unlike other masters an Account's code may change,
+ * and an Account still mapped in Pemetaan Akun is explained rather than listed as a field error.
+ */
+function accountsMaster(
+  catalog: ReportLine[],
+): MasterForm<
+  Account,
+  AccountFormValues,
+  CreateAccountRequest,
+  Omit<UpdateAccountRequest, 'version'>
+> {
+  return {
+    entity: 'accounts',
+    api: accountApi,
+    text,
+    idPrefix: 'account',
+    codeLocked: false,
+    resolver: (editing) => zodResolver(accountFormSchemaFor(editing)),
+    defaults: (editing) => (editing === undefined ? newAccountValues() : accountValues(editing)),
+    fields: accountFormFields,
+    toCreate: (values) => toCreateRequest(values, catalog),
+    toUpdate: (values, account) => toUpdateRequest(values, account, catalog),
+    Fields: AccountFields,
+    explain: (error) => (error instanceof AccountMappedError ? <MappedAlert /> : null),
+  };
 }
 
-function AccountEditor({ editing, tree, catalog, onClose, onSaved }: AccountEditorProps) {
+function MappedAlert() {
   const { token } = theme.useToken();
-  const create = useCreateAccount();
-  const update = useUpdateAccount();
-  const mutation = editing === undefined ? create : update;
-  const { control, handleSubmit, setError, setValue } = useForm<AccountFormValues>({
-    resolver: zodResolver(accountFormSchemaFor(editing)),
-    mode: 'onTouched',
-    defaultValues: editing === undefined ? newAccountValues() : accountValues(editing),
-  });
-
-  const onSubmit = handleSubmit(async (values) => {
-    try {
-      if (editing === undefined) {
-        await create.mutateAsync(toCreateRequest(values, catalog));
-      } else {
-        await update.mutateAsync({
-          id: editing.id,
-          body: toUpdateRequest(values, editing, catalog),
-        });
-      }
-      onSaved();
-    } catch (error) {
-      placeServerErrors(error, accountFormFields, setError);
-    }
-  });
-
-  const title = editing === undefined ? text.addTitle : text.editTitle(editing.code);
-  const [accountType, isPostable] = useWatch({ control, name: ['account_type', 'is_postable'] });
-
   return (
-    <Modal open title={title} onCancel={onClose} footer={null} destroyOnHidden>
-      {mutation.error instanceof AccountMappedError ? (
-        <Alert type="error" showIcon style={{ marginBottom: token.marginMD }} title={text.mapped} />
-      ) : (
-        <SaveErrors
-          error={mutation.error}
-          fields={accountFormFields}
-          conflictMessage={text.conflict}
-          failedMessage={text.saveFailed}
-        />
-      )}
-      <Form layout="vertical" aria-label={title} onFinish={() => void onSubmit()} noValidate>
-        <TextField control={control} idPrefix="account" name="code" label={text.codeLabel} />
-        <TextField control={control} idPrefix="account" name="name" label={text.nameLabel} />
-        <Field control={control} name="account_type" label={text.typeLabel}>
-          {(field) => (
-            <Radio.Group
-              value={field.value}
-              onChange={(event) => {
-                // Radio values are untyped; map back to the option the User picked.
-                const picked = accountTypes.find((type) => type === event.target.value);
-                if (picked !== undefined) {
-                  field.onChange(picked);
-                  // A Report Line belongs to one type, so a new type starts over.
-                  setValue('report_line', '');
-                }
-              }}
-              options={accountTypes.map((type) => ({ value: type, label: text.type[type] }))}
-            />
-          )}
-        </Field>
-        <Field control={control} name="is_postable" label={text.kindLabel}>
-          {(field) => (
-            <Radio.Group
-              value={field.value}
-              onChange={(event) => {
-                field.onChange(event.target.value === true);
-              }}
-              options={[
-                { value: false, label: text.kind.header },
-                { value: true, label: text.kind.detail },
-              ]}
-            />
-          )}
-        </Field>
-        {isPostable && (
-          <Field
-            control={control}
-            name="report_line"
-            label={text.reportLineLabel}
-            htmlFor="account-report-line"
-          >
-            {(field) => (
-              <Select
-                id="account-report-line"
-                value={field.value === '' ? null : field.value}
-                onChange={field.onChange}
-                showSearch={{ optionFilterProp: 'label' }}
-                options={reportLineOptions(catalog, accountType)}
-              />
-            )}
-          </Field>
+    <Alert type="error" showIcon style={{ marginBottom: token.marginMD }} title={text.mapped} />
+  );
+}
+
+/** Everything but the code and status: the chart and catalog are already loaded by the page. */
+function AccountFields({
+  form: { control, setValue },
+  record: editing,
+}: MasterFieldsProps<Account, AccountFormValues>) {
+  const tree = useAccounts().data ?? [];
+  const catalog = useReportLines().data ?? [];
+  const [accountType, isPostable] = useWatch({ control, name: ['account_type', 'is_postable'] });
+  return (
+    <>
+      <TextField control={control} idPrefix="account" name="name" label={text.nameLabel} />
+      <Field control={control} name="account_type" label={text.typeLabel}>
+        {(field) => (
+          <Radio.Group
+            value={field.value}
+            onChange={(event) => {
+              // Radio values are untyped; map back to the option the User picked.
+              const picked = accountTypes.find((type) => type === event.target.value);
+              if (picked !== undefined) {
+                field.onChange(picked);
+                // A Report Line belongs to one type, so a new type starts over.
+                setValue('report_line', '');
+              }
+            }}
+            options={accountTypes.map((type) => ({ value: type, label: text.type[type] }))}
+          />
         )}
-        <Field control={control} name="parent_id" label={text.parentLabel} htmlFor="account-parent">
+      </Field>
+      <Field control={control} name="is_postable" label={text.kindLabel}>
+        {(field) => (
+          <Radio.Group
+            value={field.value}
+            onChange={(event) => {
+              field.onChange(event.target.value === true);
+            }}
+            options={[
+              { value: false, label: text.kind.header },
+              { value: true, label: text.kind.detail },
+            ]}
+          />
+        )}
+      </Field>
+      {isPostable && (
+        <Field
+          control={control}
+          name="report_line"
+          label={text.reportLineLabel}
+          htmlFor="account-report-line"
+        >
           {(field) => (
             <Select
-              id="account-parent"
-              value={field.value}
+              id="account-report-line"
+              value={field.value === '' ? null : field.value}
               onChange={field.onChange}
               showSearch={{ optionFilterProp: 'label' }}
-              options={[{ value: '', label: text.parentNone }, ...parentOptions(tree, editing)]}
+              options={reportLineOptions(catalog, accountType)}
             />
           )}
         </Field>
-        <Field control={control} name="is_cost_center_required">
-          {(field) => (
-            <Checkbox
-              checked={field.value}
-              onChange={(event) => {
-                field.onChange(event.target.checked);
-              }}
-            >
-              {text.costCenterRequiredLabel}
-            </Checkbox>
-          )}
-        </Field>
-        {editing !== undefined && (
-          <Field control={control} name="is_active">
-            {(field) => (
-              <Checkbox
-                checked={field.value}
-                onChange={(event) => {
-                  field.onChange(event.target.checked);
-                }}
-              >
-                {text.activeLabel}
-              </Checkbox>
-            )}
-          </Field>
+      )}
+      <Field control={control} name="parent_id" label={text.parentLabel} htmlFor="account-parent">
+        {(field) => (
+          <Select
+            id="account-parent"
+            value={field.value}
+            onChange={field.onChange}
+            showSearch={{ optionFilterProp: 'label' }}
+            options={[{ value: '', label: text.parentNone }, ...parentOptions(tree, editing)]}
+          />
         )}
-        <Flex justify="end" gap={token.marginSM}>
-          <Button onClick={onClose}>{text.cancel}</Button>
-          <Button type="primary" htmlType="submit" loading={mutation.isPending}>
-            {text.submit}
-          </Button>
-        </Flex>
-      </Form>
-    </Modal>
+      </Field>
+      <Field control={control} name="is_cost_center_required">
+        {(field) => (
+          <Checkbox
+            checked={field.value}
+            onChange={(event) => {
+              field.onChange(event.target.checked);
+            }}
+          >
+            {text.costCenterRequiredLabel}
+          </Checkbox>
+        )}
+      </Field>
+    </>
   );
 }
 

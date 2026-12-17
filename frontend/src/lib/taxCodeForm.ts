@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
-import type { CreateTaxCodeRequest } from './api/client';
+import type { CreateTaxCodeRequest, TaxCode, UpdateTaxCodeRequest } from './api/client';
 import { messages } from './messages';
-import { rateOfPercent } from './taxRate';
+import { percentOfRate, rateOfPercent } from './taxRate';
 
 const text = messages.taxCodes;
 
@@ -24,6 +24,7 @@ export const newTaxCodeSchema = z
     dpp_denominator: wholeNumber,
     ppn_rate: percent,
     pph23_rate: percent,
+    is_active: z.boolean(),
   })
   .refine(
     // DPP Nilai Lain is a part of the line amount, never more than all of it.
@@ -31,19 +32,54 @@ export const newTaxCodeSchema = z
     { error: text.denominatorBelowNumerator, path: ['dpp_denominator'] },
   );
 
-export type NewTaxCodeValues = z.infer<typeof newTaxCodeSchema>;
+export type TaxCodeValues = z.infer<typeof newTaxCodeSchema>;
 
-export const newTaxCodeDefaults: NewTaxCodeValues = {
-  code: '',
-  name: '',
-  dpp_numerator: '1',
-  dpp_denominator: '1',
-  ppn_rate: '',
-  pph23_rate: '',
-};
+// The code, ratio and rates never change once created: a change shows them as they are and
+// only checks and sends the name and status.
+export const taxCodeChangeSchema = z.object({
+  code: z.string(),
+  name: z.string().trim().min(1, { error: text.nameRequired }),
+  dpp_numerator: z.string(),
+  dpp_denominator: z.string(),
+  ppn_rate: z.string(),
+  pph23_rate: z.string(),
+  is_active: z.boolean(),
+});
+
+export const taxCodeFields = [
+  'code',
+  'name',
+  'dpp_numerator',
+  'dpp_denominator',
+  'ppn_rate',
+  'pph23_rate',
+  'is_active',
+] as const;
+
+export function taxCodeDefaults(taxCode: TaxCode | undefined): TaxCodeValues {
+  return taxCode === undefined
+    ? {
+        code: '',
+        name: '',
+        dpp_numerator: '1',
+        dpp_denominator: '1',
+        ppn_rate: '',
+        pph23_rate: '',
+        is_active: true,
+      }
+    : {
+        code: taxCode.code,
+        name: taxCode.name,
+        dpp_numerator: String(taxCode.dpp_numerator),
+        dpp_denominator: String(taxCode.dpp_denominator),
+        ppn_rate: percentOfRate(taxCode.ppn_rate),
+        pph23_rate: percentOfRate(taxCode.pph23_rate),
+        is_active: taxCode.is_active,
+      };
+}
 
 /** The request for values that passed newTaxCodeSchema: percents become fractions. */
-export function createTaxCodeRequest(values: NewTaxCodeValues): CreateTaxCodeRequest {
+export function createTaxCodeRequest(values: TaxCodeValues): CreateTaxCodeRequest {
   return {
     code: values.code,
     name: values.name,
@@ -54,11 +90,14 @@ export function createTaxCodeRequest(values: NewTaxCodeValues): CreateTaxCodeReq
   };
 }
 
-// The code, ratio and rates never change once created, so an edit only carries the name
-// and status.
-export const taxCodeChangeSchema = z.object({
-  name: z.string().trim().min(1, { error: text.nameRequired }),
-  is_active: z.boolean(),
-});
+export function updateTaxCodeRequest({
+  name,
+  is_active,
+}: TaxCodeValues): Omit<UpdateTaxCodeRequest, 'version'> {
+  return { name, is_active };
+}
 
-export type TaxCodeChangeValues = z.infer<typeof taxCodeChangeSchema>;
+/** The DPP ratio as written in the list, e.g. 11/12. */
+export function dppOf({ dpp_numerator, dpp_denominator }: TaxCode): string {
+  return `${String(dpp_numerator)}/${String(dpp_denominator)}`;
+}

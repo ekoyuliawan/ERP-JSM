@@ -8,8 +8,10 @@ import { admin, manualJournalReader, signedInAs, warehouseStaff } from '../test/
 import { idr } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { cycleText, manualJournals } from '../lib/sourceDocuments';
 
 const text = messages.manualJournals;
+const cycle = cycleText(manualJournals);
 
 function summary(
   fields: Partial<ManualJournalSummary> & Pick<ManualJournalSummary, 'id' | 'draft_code'>,
@@ -86,7 +88,7 @@ describe('Daftar Jurnal Umum', () => {
     expect(screen.getByRole('link', { name: messages.nav.manualJournals })).toBeInTheDocument();
     const draft = within(row('DRAFT-0002'));
     expect(draft.getByText('Gaji Desember')).toBeInTheDocument();
-    expect(draft.getByText(text.status.DRAFT)).toBeInTheDocument();
+    expect(draft.getByText(messages.documentStatus.DRAFT)).toBeInTheDocument();
     expect(draft.getByText('1.500.000,50')).toBeInTheDocument();
     expect(draft.getByText('1.000.000,00')).toBeInTheDocument();
     expect(draft.getByText('10 Des 2026')).toBeInTheDocument();
@@ -100,7 +102,7 @@ describe('Daftar Jurnal Umum', () => {
 
     const posted = within(row('JV/2026/12/0001'));
     expect(posted.getByRole('link', { name: 'JV/2026/12/0001' })).toBeInTheDocument();
-    expect(posted.getByText(text.status.POSTED)).toBeInTheDocument();
+    expect(posted.getByText(messages.documentStatus.POSTED)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'DRAFT-0001' })).not.toBeInTheDocument();
   });
 
@@ -130,8 +132,8 @@ describe('Daftar Jurnal Umum', () => {
     });
 
     // A different filter has different pages, so it starts from the first.
-    await user.click(screen.getByRole('combobox', { name: text.statusLabel }));
-    await user.click(await screen.findByTitle(text.status.DRAFT));
+    await user.click(screen.getByRole('combobox', { name: cycle.statusLabel }));
+    await user.click(await screen.findByTitle(messages.documentStatus.DRAFT));
     await waitFor(() => {
       expect(lastQuery(queries)).toEqual({ page: '1', page_size: '50', status: 'DRAFT' });
     });

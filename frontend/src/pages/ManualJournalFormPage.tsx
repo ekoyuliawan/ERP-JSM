@@ -42,8 +42,10 @@ import { messages } from '../lib/messages';
 import { formatAmount, parseAmount } from '../lib/money';
 import { can } from '../lib/permissions';
 import { placeServerErrors } from '../lib/serverErrors';
+import { cycleText, manualJournals } from '../lib/sourceDocuments';
 
 const text = messages.manualJournals;
+const cycle = cycleText(manualJournals);
 const editRoute = getRouteApi('/shell/finance/manual-journals/$manualJournalId/edit');
 
 export function NewManualJournalPage() {
@@ -64,7 +66,7 @@ function NewManualJournalContent() {
       <Unavailable
         message={text.optionsFailed}
         back={{ to: '/finance/manual-journals' }}
-        backLabel={text.backToList}
+        backLabel={cycle.backToList}
       />
     );
   }
@@ -96,9 +98,9 @@ function EditManualJournalContent() {
   if (journal.isError) {
     return (
       <Unavailable
-        message={journal.error instanceof NotFoundError ? text.notFound : text.loadFailed}
+        message={journal.error instanceof NotFoundError ? cycle.notFound : cycle.loadFailed}
         back={{ to: '/finance/manual-journals' }}
-        backLabel={text.backToList}
+        backLabel={cycle.backToList}
       />
     );
   }
@@ -107,7 +109,7 @@ function EditManualJournalContent() {
       <Unavailable
         message={text.optionsFailed}
         back={{ to: '/finance/manual-journals' }}
-        backLabel={text.backToList}
+        backLabel={cycle.backToList}
       />
     );
   }
@@ -119,7 +121,7 @@ function EditManualJournalContent() {
       <Unavailable
         message={text.notDraft}
         back={{ to: '/finance/manual-journals' }}
-        backLabel={text.backToList}
+        backLabel={cycle.backToList}
       />
     );
   }
@@ -218,8 +220,8 @@ function ManualJournalForm({ options, journal }: ManualJournalFormProps) {
       <SaveErrors
         error={submit.error ?? save.error}
         fields={fields}
-        conflictMessage={text.conflict}
-        failedMessage={submit.error === null ? text.saveFailed : text.submitFailed}
+        conflictMessage={cycle.conflict}
+        failedMessage={submit.error === null ? text.saveFailed : cycle.submitFailed}
       />
       <Form layout="vertical" aria-label={title} onFinish={() => void persist(false)()} noValidate>
         <Flex gap={token.marginMD} wrap>
@@ -390,13 +392,13 @@ function ManualJournalForm({ options, journal }: ManualJournalFormProps) {
         <RunningTotals control={control} minorUnit={currency.minor_unit} />
         <Flex justify="end" gap={token.marginSM}>
           {journal === undefined ? (
-            <Link to="/finance/manual-journals">{text.cancel}</Link>
+            <Link to="/finance/manual-journals">{cycle.cancel}</Link>
           ) : (
             <Link
               to="/finance/manual-journals/$manualJournalId"
               params={{ manualJournalId: journal.id }}
             >
-              {text.cancel}
+              {cycle.cancel}
             </Link>
           )}
           <Button

@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import {
   api,
@@ -9,8 +9,9 @@ import {
   type UpdateItemRequest,
 } from '../lib/api/client';
 import { unwrap } from '../lib/api/errors';
-import { invalidateEntity, queryKeys } from '../lib/queryKeys';
+import { queryKeys } from '../lib/queryKeys';
 import { type StatusAndTextSearch, recordListQuery } from '../lib/recordSearch';
+import type { MasterRecordApi } from './useMasterRecords';
 
 async function fetchItems(search: StatusAndTextSearch): Promise<ItemPage> {
   return unwrap(
@@ -42,36 +43,18 @@ export function useItemFormOptions() {
   });
 }
 
-async function createItem(body: CreateItemRequest): Promise<Item> {
-  return unwrap(await api.POST('/api/v1/items', { body }), 'tambah Barang/Jasa');
-}
-
-interface ItemUpdate {
-  id: string;
-  body: UpdateItemRequest;
-}
-
-async function updateItem({ id, body }: ItemUpdate): Promise<Item> {
-  return unwrap(
-    await api.PUT('/api/v1/items/{itemId}', { params: { path: { itemId: id } }, body }),
-    'ubah Barang/Jasa',
-  );
-}
-
-// Saving can move an Item between pages or out of a filter, so every page reloads, also after
-// a failure: a version conflict must bring the newer data before the next try.
-export function useCreateItem() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: createItem,
-    onSettled: () => invalidateEntity(queryClient, 'items'),
-  });
-}
-
-export function useUpdateItem() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: updateItem,
-    onSettled: () => invalidateEntity(queryClient, 'items'),
-  });
-}
+export const itemApi: MasterRecordApi<
+  Item,
+  CreateItemRequest,
+  Omit<UpdateItemRequest, 'version'>
+> = {
+  async create(body) {
+    return unwrap(await api.POST('/api/v1/items', { body }), 'tambah Barang/Jasa');
+  },
+  async update(id, body) {
+    return unwrap(
+      await api.PUT('/api/v1/items/{itemId}', { params: { path: { itemId: id } }, body }),
+      'ubah Barang/Jasa',
+    );
+  },
+};

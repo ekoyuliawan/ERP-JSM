@@ -360,43 +360,6 @@ describe('Bagan Akun', () => {
 
     expect(await within(dialog).findByText(text.mapped)).toBeInTheDocument();
   });
-
-  it('setelah konflik, membuka ulang dialog memakai data dan version terbaru', async () => {
-    const sent: unknown[] = [];
-    const changedElsewhere = { ...cash, name: 'Kas Kecil', version: 2 };
-    server.use(
-      http.put('/api/v1/accounts/{accountId}', async ({ request, response }) => {
-        sent.push(await request.json());
-        if (sent.length === 1) {
-          server.use(serveChart([node(assets, [node(changedElsewhere)]), node(expenses)]));
-          return response(409).json({
-            type: 'about:blank',
-            title: 'Conflict',
-            status: 409,
-            code: 'VERSION_CONFLICT',
-          });
-        }
-        return response(200).json({ ...changedElsewhere, version: 3 });
-      }),
-    );
-    const { user } = await openChartAs();
-
-    await user.click(within(row('1101')).getByRole('button', { name: text.edit }));
-    let dialog = await screen.findByRole('dialog', { name: text.editTitle('1101') });
-    await user.click(within(dialog).getByRole('button', { name: text.submit }));
-    expect(await within(dialog).findByText(text.conflict)).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: text.cancel }));
-
-    await waitFor(() => {
-      expect(within(row('1101')).getByText('Kas Kecil')).toBeInTheDocument();
-    });
-    await user.click(within(row('1101')).getByRole('button', { name: text.edit }));
-    dialog = await screen.findByRole('dialog', { name: text.editTitle('1101') });
-    await user.click(within(dialog).getByRole('button', { name: text.submit }));
-
-    expect(await screen.findByText(text.saved)).toBeInTheDocument();
-    expect(sent[1]).toMatchObject({ name: 'Kas Kecil', version: 2 });
-  });
 });
 
 describe('Pos Laporan di Bagan Akun', () => {
