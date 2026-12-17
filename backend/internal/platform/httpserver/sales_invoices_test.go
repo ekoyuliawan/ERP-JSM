@@ -42,8 +42,7 @@ type salesInvoice struct {
 	TotalPPN          string             `json:"total_ppn"`
 	Total             string             `json:"total"`
 	Version           int                `json:"version"`
-	CreatedBy         userRef            `json:"created_by"`
-	UpdatedBy         userRef            `json:"updated_by"`
+	Trail             documentTrail      `json:"trail"`
 }
 
 func invoiceLine(i item, quantity, unitPrice string, taxCode *taxCode) map[string]any {
@@ -112,8 +111,8 @@ func TestADraftInvoiceIsSavedWithItsLineTaxComputedByTheServer(t *testing.T) {
 		t.Errorf("totals = %s %s %s %s, want 12000000 11000000 1320000 13320000",
 			created.Subtotal, created.TotalDPP, created.TotalPPN, created.Total)
 	}
-	if created.CreatedBy.Email != adminEmail || created.UpdatedBy.Email != adminEmail {
-		t.Errorf("created by %s, updated by %s, want the administrator", created.CreatedBy.Email, created.UpdatedBy.Email)
+	if created.Trail.CreatedBy.Email != adminEmail || created.Trail.UpdatedBy.Email != adminEmail {
+		t.Errorf("created by %s, updated by %s, want the administrator", created.Trail.CreatedBy.Email, created.Trail.UpdatedBy.Email)
 	}
 }
 

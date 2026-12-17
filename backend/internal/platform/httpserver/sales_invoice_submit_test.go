@@ -22,8 +22,6 @@ type billedCustomer struct {
 type submittedInvoice struct {
 	salesInvoice
 	BilledCustomer *billedCustomer `json:"billed_customer"`
-	SubmittedAt    *string         `json:"submitted_at"`
-	SubmittedBy    *userRef        `json:"submitted_by"`
 }
 
 // mustUpdate puts body to path and fails the test unless it answers 200.

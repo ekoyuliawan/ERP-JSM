@@ -64,15 +64,17 @@ function posted(fields: Partial<ManualJournal> = {}): ManualJournal {
       { account: cash, side: 'CREDIT', amount: '1500000.5' },
     ],
     version: 5,
-    created_at: '2026-12-10T02:00:00Z',
-    created_by: by,
-    updated_at: '2026-12-11T02:00:00Z',
-    updated_by: by,
-    submitted_at: '2026-12-11T01:00:00Z',
-    submitted_by: by,
-    posted_at: '2026-12-11T02:00:00Z',
-    posted_by: by,
-    journal_entry: entry({}),
+    trail: {
+      created_at: '2026-12-10T02:00:00Z',
+      created_by: by,
+      updated_at: '2026-12-11T02:00:00Z',
+      updated_by: by,
+      submitted_at: '2026-12-11T01:00:00Z',
+      submitted_by: by,
+      posted_at: '2026-12-11T02:00:00Z',
+      posted_by: by,
+      journal_entry: entry({}),
+    },
     ...fields,
   };
 }
@@ -82,21 +84,24 @@ function voided(): ManualJournal {
   return posted({
     status: 'VOIDED',
     version: 6,
-    voided_at: '2026-12-15T03:00:00Z',
-    voided_by: by,
-    void_date: '2026-12-15',
-    void_reason: 'Salah Akun',
-    reversal_journal_entry: entry({
-      id: '0190f1d2-0000-7000-8000-00000000e002',
-      entry_date: '2026-12-15',
-      entry_kind: 'REVERSAL',
-      description: 'Salah Akun',
-      reverses_journal_entry_id: entryId,
-      lines: entry({}).lines.map((line) => ({
-        ...line,
-        side: line.side === 'DEBIT' ? 'CREDIT' : 'DEBIT',
-      })),
-    }),
+    trail: {
+      ...posted().trail,
+      voided_at: '2026-12-15T03:00:00Z',
+      voided_by: by,
+      void_date: '2026-12-15',
+      void_reason: 'Salah Akun',
+      reversal_journal_entry: entry({
+        id: '0190f1d2-0000-7000-8000-00000000e002',
+        entry_date: '2026-12-15',
+        entry_kind: 'REVERSAL',
+        description: 'Salah Akun',
+        reverses_journal_entry_id: entryId,
+        lines: entry({}).lines.map((line) => ({
+          ...line,
+          side: line.side === 'DEBIT' ? 'CREDIT' : 'DEBIT',
+        })),
+      }),
+    },
   });
 }
 

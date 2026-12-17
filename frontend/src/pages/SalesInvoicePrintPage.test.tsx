@@ -57,14 +57,16 @@ const posted: SalesInvoice = {
   total_ppn: '1320000',
   total: '13320000',
   version: 3,
-  created_at: '2026-03-10T02:00:00Z',
-  created_by: { id: admin.id, email: admin.email },
-  updated_at: '2026-03-12T02:00:00Z',
-  updated_by: { id: admin.id, email: admin.email },
-  submitted_at: '2026-03-11T02:00:00Z',
-  submitted_by: { id: admin.id, email: admin.email },
-  posted_at: '2026-03-12T02:00:00Z',
-  posted_by: { id: admin.id, email: admin.email },
+  trail: {
+    created_at: '2026-03-10T02:00:00Z',
+    created_by: { id: admin.id, email: admin.email },
+    updated_at: '2026-03-12T02:00:00Z',
+    updated_by: { id: admin.id, email: admin.email },
+    submitted_at: '2026-03-11T02:00:00Z',
+    submitted_by: { id: admin.id, email: admin.email },
+    posted_at: '2026-03-12T02:00:00Z',
+    posted_by: { id: admin.id, email: admin.email },
+  },
 };
 
 function serving(invoice: SalesInvoice) {
@@ -164,8 +166,11 @@ describe('Cetak Faktur Penjualan', () => {
     await openPrint({
       ...posted,
       status: 'VOIDED',
-      void_date: '2026-04-02',
-      void_reason: 'Salah harga',
+      trail: {
+        ...posted.trail,
+        void_date: '2026-04-02',
+        void_reason: 'Salah harga',
+      },
     });
 
     expect(screen.getByText(text.voided)).toBeInTheDocument();

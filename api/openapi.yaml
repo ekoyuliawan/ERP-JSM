@@ -703,7 +703,7 @@ paths:
           in: query
           description: Hanya Faktur Penjualan berstatus ini; semua status bila tidak dikirim
           schema:
-            $ref: "#/components/schemas/SalesInvoiceStatus"
+            $ref: "#/components/schemas/DocumentStatus"
         - name: invoice_date_from
           in: query
           description: Tanggal faktur paling awal yang ikut (inklusif)
@@ -904,7 +904,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SalesInvoiceTransitionRequest"
+              $ref: "#/components/schemas/DocumentTransitionRequest"
       responses:
         "200":
           description: Faktur Penjualan yang sudah SUBMITTED
@@ -943,7 +943,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SalesInvoiceTransitionRequest"
+              $ref: "#/components/schemas/DocumentTransitionRequest"
       responses:
         "200":
           description: Faktur Penjualan yang sudah POSTED, dengan nomor resmi dan Entri Jurnalnya
@@ -1019,7 +1019,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SalesInvoiceTransitionRequest"
+              $ref: "#/components/schemas/DocumentTransitionRequest"
       responses:
         "200":
           description: Faktur Penjualan yang kembali DRAFT
@@ -1177,7 +1177,7 @@ paths:
           in: query
           description: Hanya Jurnal Umum berstatus ini; semua status bila tidak dikirim
           schema:
-            $ref: "#/components/schemas/ManualJournalStatus"
+            $ref: "#/components/schemas/DocumentStatus"
         - name: date_from
           in: query
           description: Tanggal jurnal paling awal yang ikut (inklusif)
@@ -1344,7 +1344,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ManualJournalTransitionRequest"
+              $ref: "#/components/schemas/DocumentTransitionRequest"
       responses:
         "200":
           description: Jurnal Umum yang sudah SUBMITTED
@@ -1379,7 +1379,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ManualJournalTransitionRequest"
+              $ref: "#/components/schemas/DocumentTransitionRequest"
       responses:
         "200":
           description: Jurnal Umum yang kembali DRAFT
@@ -1417,7 +1417,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ManualJournalTransitionRequest"
+              $ref: "#/components/schemas/DocumentTransitionRequest"
       responses:
         "200":
           description: Jurnal Umum yang sudah POSTED, dengan nomor resmi dan Entri Jurnalnya
@@ -2585,17 +2585,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TaxCodeRef"
-    SalesInvoiceStatus:
-      description: >
-        Siklus Faktur Penjualan DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat
-        diubah atau dihapus.
-      type: string
-      enum: [DRAFT, SUBMITTED, POSTED, VOIDED]
-      x-enum-varnames:
-        - SalesInvoiceStatusDraft
-        - SalesInvoiceStatusSubmitted
-        - SalesInvoiceStatusPosted
-        - SalesInvoiceStatusVoided
     CustomerRef:
       type: object
       additionalProperties: false
@@ -2816,7 +2805,7 @@ components:
           description: Nomor resmi; baru ada setelah POSTED
           type: string
         status:
-          $ref: "#/components/schemas/SalesInvoiceStatus"
+          $ref: "#/components/schemas/DocumentStatus"
         customer:
           $ref: "#/components/schemas/CustomerRef"
         invoice_date:
@@ -2869,10 +2858,7 @@ components:
         - total_ppn
         - total
         - version
-        - created_at
-        - created_by
-        - updated_at
-        - updated_by
+        - trail
       properties:
         id:
           type: string
@@ -2884,7 +2870,7 @@ components:
           description: Nomor resmi; baru ada setelah POSTED
           type: string
         status:
-          $ref: "#/components/schemas/SalesInvoiceStatus"
+          $ref: "#/components/schemas/DocumentStatus"
         customer:
           $ref: "#/components/schemas/CustomerRef"
         invoice_date:
@@ -2923,48 +2909,8 @@ components:
           $ref: "#/components/schemas/BilledCustomer"
         version:
           type: integer
-        created_at:
-          type: string
-          format: date-time
-        created_by:
-          $ref: "#/components/schemas/UserRef"
-        updated_at:
-          type: string
-          format: date-time
-        updated_by:
-          $ref: "#/components/schemas/UserRef"
-        submitted_at:
-          description: Kapan diajukan; tidak ada selama DRAFT
-          type: string
-          format: date-time
-        submitted_by:
-          $ref: "#/components/schemas/UserRef"
-        posted_at:
-          description: Kapan diposting; hanya ada sejak POSTED
-          type: string
-          format: date-time
-        posted_by:
-          $ref: "#/components/schemas/UserRef"
-        journal_entry:
-          description: Entri Jurnal yang diposting faktur; hanya ada sejak POSTED
-          allOf:
-            - $ref: "#/components/schemas/JournalEntry"
-        voided_at:
-          description: Kapan di-void; hanya ada sejak VOIDED
-          type: string
-          format: date-time
-        voided_by:
-          $ref: "#/components/schemas/UserRef"
-        void_date:
-          description: Tanggal void, yaitu tanggal Jurnal Pembalik
-          type: string
-          format: date
-        void_reason:
-          type: string
-        reversal_journal_entry:
-          description: Jurnal Pembalik; hanya ada sejak VOIDED
-          allOf:
-            - $ref: "#/components/schemas/JournalEntry"
+        trail:
+          $ref: "#/components/schemas/DocumentTrail"
     BilledCustomer:
       description: >
         Identitas Pelanggan yang dibekukan pada Faktur Penjualan saat diajukan; tidak ada selama
@@ -2981,13 +2927,6 @@ components:
           type: string
         billing_address:
           type: string
-    SalesInvoiceTransitionRequest:
-      type: object
-      required: [version]
-      properties:
-        version:
-          description: "`version` dari Faktur Penjualan yang sedang diajukan atau dikembalikan"
-          type: integer
     SalesInvoiceVoidRequest:
       type: object
       required: [version, void_date, reason]
@@ -3142,12 +3081,13 @@ components:
         reason:
           description: Alasan void, wajib diisi
           type: string
-    ManualJournalTransitionRequest:
+    DocumentTransitionRequest:
+      description: Ajukan, Kembalikan ke Draf, atau Posting sebuah Source Document
       type: object
       required: [version]
       properties:
         version:
-          description: "`version` dari Jurnal Umum yang sedang diajukan atau dikembalikan"
+          description: "`version` dokumen yang dibaca pengirim"
           type: integer
     UserRef:
       type: object
@@ -3296,17 +3236,69 @@ components:
           $ref: "#/components/schemas/HealthStatus"
         database:
           $ref: "#/components/schemas/HealthStatus"
-    ManualJournalStatus:
+    DocumentStatus:
       description: >
-        Siklus Jurnal Umum DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat
-        diedit atau dihapus.
+        Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya
+        DRAFT yang dapat diubah atau dihapus.
       type: string
       enum: [DRAFT, SUBMITTED, POSTED, VOIDED]
       x-enum-varnames:
-        - ManualJournalStatusDraft
-        - ManualJournalStatusSubmitted
-        - ManualJournalStatusPosted
-        - ManualJournalStatusVoided
+        - DocumentStatusDraft
+        - DocumentStatusSubmitted
+        - DocumentStatusPosted
+        - DocumentStatusVoided
+    DocumentTrail:
+      description: >
+        Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan
+        kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal
+        dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi
+        milik dokumen itu sendiri.
+      type: object
+      additionalProperties: false
+      required: [created_at, created_by, updated_at, updated_by]
+      properties:
+        created_at:
+          type: string
+          format: date-time
+        created_by:
+          $ref: "#/components/schemas/UserRef"
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          $ref: "#/components/schemas/UserRef"
+        submitted_at:
+          description: Kapan diajukan; tidak ada selama DRAFT
+          type: string
+          format: date-time
+        submitted_by:
+          $ref: "#/components/schemas/UserRef"
+        posted_at:
+          description: Kapan diposting; hanya ada sejak POSTED
+          type: string
+          format: date-time
+        posted_by:
+          $ref: "#/components/schemas/UserRef"
+        journal_entry:
+          description: Entri Jurnal yang diposting dokumen; hanya ada sejak POSTED
+          allOf:
+            - $ref: "#/components/schemas/JournalEntry"
+        voided_at:
+          description: Kapan di-void; hanya ada sejak VOIDED
+          type: string
+          format: date-time
+        voided_by:
+          $ref: "#/components/schemas/UserRef"
+        void_date:
+          description: Tanggal void, yaitu tanggal Jurnal Pembalik
+          type: string
+          format: date
+        void_reason:
+          type: string
+        reversal_journal_entry:
+          description: Jurnal Pembalik; hanya ada sejak VOIDED
+          allOf:
+            - $ref: "#/components/schemas/JournalEntry"
     JournalSide:
       type: string
       enum: [DEBIT, CREDIT]
@@ -3432,7 +3424,7 @@ components:
         external_reference:
           type: string
         status:
-          $ref: "#/components/schemas/ManualJournalStatus"
+          $ref: "#/components/schemas/DocumentStatus"
         currency:
           $ref: "#/components/schemas/Currency"
         total_debit:
@@ -3454,10 +3446,7 @@ components:
         - total_debit
         - total_credit
         - version
-        - created_at
-        - created_by
-        - updated_at
-        - updated_by
+        - trail
       properties:
         id:
           type: string
@@ -3474,7 +3463,7 @@ components:
         external_reference:
           type: string
         status:
-          $ref: "#/components/schemas/ManualJournalStatus"
+          $ref: "#/components/schemas/DocumentStatus"
         currency:
           $ref: "#/components/schemas/Currency"
         exchange_rate:
@@ -3491,46 +3480,8 @@ components:
           $ref: "#/components/schemas/Decimal4"
         version:
           type: integer
-        created_at:
-          type: string
-          format: date-time
-        created_by:
-          $ref: "#/components/schemas/UserRef"
-        updated_at:
-          type: string
-          format: date-time
-        updated_by:
-          $ref: "#/components/schemas/UserRef"
-        submitted_at:
-          description: Kapan diajukan; tidak ada selama DRAFT
-          type: string
-          format: date-time
-        submitted_by:
-          $ref: "#/components/schemas/UserRef"
-        posted_at:
-          description: Kapan di-post; hanya ada sejak POSTED
-          type: string
-          format: date-time
-        posted_by:
-          $ref: "#/components/schemas/UserRef"
-        journal_entry:
-          $ref: "#/components/schemas/JournalEntry"
-        voided_at:
-          description: Kapan di-void; hanya ada sejak VOIDED
-          type: string
-          format: date-time
-        voided_by:
-          $ref: "#/components/schemas/UserRef"
-        void_date:
-          description: Tanggal void, yaitu tanggal Jurnal Pembalik
-          type: string
-          format: date
-        void_reason:
-          type: string
-        reversal_journal_entry:
-          description: Jurnal Pembalik; hanya ada sejak VOIDED
-          allOf:
-            - $ref: "#/components/schemas/JournalEntry"
+        trail:
+          $ref: "#/components/schemas/DocumentTrail"
     JournalEntry:
       description: >
         Entri Jurnal: catatan buku besar yang final sejak dibuat Posting Engine. Tidak punya

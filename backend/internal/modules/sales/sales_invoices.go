@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -19,17 +18,6 @@ import (
 )
 
 var ErrSalesInvoiceNotFound = core.NotFound("faktur penjualan tidak ditemukan")
-
-// SalesInvoiceStatus is the Document Status of a Sales Invoice: DRAFT → SUBMITTED → POSTED →
-// VOIDED. Only a DRAFT may be changed or deleted.
-type SalesInvoiceStatus string
-
-const (
-	SalesInvoiceStatusDraft     SalesInvoiceStatus = "DRAFT"
-	SalesInvoiceStatusSubmitted SalesInvoiceStatus = "SUBMITTED"
-	SalesInvoiceStatusPosted    SalesInvoiceStatus = "POSTED"
-	SalesInvoiceStatusVoided    SalesInvoiceStatus = "VOIDED"
-)
 
 // CustomerRef identifies a Customer where a Sales Invoice names it.
 type CustomerRef struct {
@@ -65,8 +53,9 @@ type SalesInvoice struct {
 	ID        uuid.UUID
 	DraftCode string
 	// Number is nil until the invoice is POSTED.
-	Number            *string
-	Status            SalesInvoiceStatus
+	Number *string
+	// Status is DRAFT → SUBMITTED → POSTED → VOIDED; only a DRAFT may be changed or deleted.
+	Status            finance.DocumentStatus
 	Customer          CustomerRef
 	InvoiceDate       time.Time
 	DueDate           time.Time
@@ -84,24 +73,7 @@ type SalesInvoice struct {
 	// BilledCustomer is nil while the invoice is a DRAFT.
 	BilledCustomer *BilledCustomer
 	Version        int32
-	CreatedAt      time.Time
-	CreatedBy      core.UserRef
-	UpdatedAt      time.Time
-	UpdatedBy      core.UserRef
-	// SubmittedAt and SubmittedBy are nil while the invoice is a DRAFT.
-	SubmittedAt *time.Time
-	SubmittedBy *core.UserRef
-	// PostedAt, PostedBy and JournalEntry are nil until the invoice is POSTED.
-	PostedAt     *time.Time
-	PostedBy     *core.UserRef
-	JournalEntry *finance.JournalEntry
-	// The void and its Reversing Journal Entry are nil, and VoidReason empty, until the invoice
-	// is VOIDED.
-	VoidedAt             *time.Time
-	VoidedBy             *core.UserRef
-	VoidDate             *time.Time
-	VoidReason           string
-	ReversalJournalEntry *finance.JournalEntry
+	Trail          finance.DocumentTrail
 }
 
 type SalesInvoiceLine struct {
@@ -138,7 +110,7 @@ func (s *service) CreateSalesInvoice(ctx context.Context, by uuid.UUID, draft Sa
 			return fmt.Errorf("next draft code: %w", err)
 		}
 		params := store.InsertSalesInvoiceParams{
-			DraftCode:         fmt.Sprintf("DRAFT-%04d", n),
+			DraftCode:         finance.DraftCode(n),
 			CustomerID:        draft.CustomerID,
 			InvoiceDate:       draft.InvoiceDate,
 			DueDate:           draft.DueDate,
@@ -366,10 +338,12 @@ func (s *service) lineRefs(ctx context.Context, q *store.Queries, lines []SalesI
 
 func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice, error) {
 	var (
-		row  store.GetSalesInvoiceRow
-		rows []store.ListSalesInvoiceLinesRow
+		row   store.GetSalesInvoiceRow
+		rows  []store.ListSalesInvoiceLinesRow
+		trail finance.DocumentTrail
 	)
-	// One snapshot, so the header, its totals and audit, and its lines are of the same save.
+	// One snapshot, so the header, its totals, its lines and its Document Trail are of the same
+	// save.
 	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		var err error
@@ -382,6 +356,17 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		}
 		if rows, err = q.ListSalesInvoiceLines(ctx, id); err != nil {
 			return fmt.Errorf("read sales invoice lines: %w", err)
+		}
+		trail, err = s.finance.DocumentTrail(ctx, tx, finance.DocumentTrailRecord{
+			CreatedAt: row.CreatedAt, CreatedByUserID: row.CreatedByUserID,
+			UpdatedAt: row.UpdatedAt, UpdatedByUserID: row.UpdatedByUserID,
+			SubmittedAt: row.SubmittedAt, SubmittedByUserID: row.SubmittedByUserID,
+			PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
+			VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
+			ReversalJournalEntryID: row.ReversalJournalEntryID,
+		})
+		if err != nil {
+			return fmt.Errorf("read sales invoice trail: %w", err)
 		}
 		return nil
 	})
@@ -396,21 +381,11 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 	if err != nil {
 		return SalesInvoice{}, err
 	}
-	userIDs := []uuid.UUID{row.CreatedByUserID, row.UpdatedByUserID}
-	for _, id := range []*uuid.UUID{row.SubmittedByUserID, row.PostedByUserID, row.VoidedByUserID} {
-		if id != nil {
-			userIDs = append(userIDs, *id)
-		}
-	}
-	users, err := s.core.UserRefs(ctx, userIDs)
-	if err != nil {
-		return SalesInvoice{}, fmt.Errorf("resolve sales invoice users: %w", err)
-	}
-	invoice := SalesInvoice{
+	return SalesInvoice{
 		ID:                row.ID,
 		DraftCode:         row.DraftCode,
 		Number:            row.Number,
-		Status:            SalesInvoiceStatus(row.Status),
+		Status:            finance.DocumentStatus(row.Status),
 		Customer:          CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
 		InvoiceDate:       row.InvoiceDate,
 		DueDate:           row.DueDate,
@@ -424,39 +399,9 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		TotalPPN:          row.TotalPpn,
 		Total:             row.Total,
 		Version:           row.Version,
-		CreatedAt:         row.CreatedAt,
-		CreatedBy:         users[row.CreatedByUserID],
-		UpdatedAt:         row.UpdatedAt,
-		UpdatedBy:         users[row.UpdatedByUserID],
 		BilledCustomer:    billedCustomerOf(row),
-		SubmittedAt:       row.SubmittedAt,
-		SubmittedBy:       userRefOf(users, row.SubmittedByUserID),
-		PostedAt:          row.PostedAt,
-		PostedBy:          userRefOf(users, row.PostedByUserID),
-		VoidedAt:          row.VoidedAt,
-		VoidedBy:          userRefOf(users, row.VoidedByUserID),
-		VoidDate:          row.VoidDate,
-		VoidReason:        textOf(row.VoidReason),
-	}
-	if invoice.JournalEntry, err = s.journalEntryOf(ctx, row.JournalEntryID); err != nil {
-		return SalesInvoice{}, fmt.Errorf("read sales invoice journal entry: %w", err)
-	}
-	if invoice.ReversalJournalEntry, err = s.journalEntryOf(ctx, row.ReversalJournalEntryID); err != nil {
-		return SalesInvoice{}, fmt.Errorf("read sales invoice reversal: %w", err)
-	}
-	return invoice, nil
-}
-
-// journalEntryOf reads the Journal Entry id names, or none while id is nil.
-func (s *service) journalEntryOf(ctx context.Context, id *uuid.UUID) (*finance.JournalEntry, error) {
-	if id == nil {
-		return nil, nil
-	}
-	entry, err := s.finance.JournalEntry(ctx, *id)
-	if err != nil {
-		return nil, err
-	}
-	return &entry, nil
+		Trail:             trail,
+	}, nil
 }
 
 // toInvoiceLines resolves what each line names through core and finance, in one call each.
@@ -621,7 +566,7 @@ func (s *service) invoiceItems(ctx context.Context) ([]InvoiceItem, error) {
 // Date ranges are inclusive.
 type SalesInvoiceFilter struct {
 	CustomerID      *uuid.UUID
-	Status          *SalesInvoiceStatus
+	Status          *finance.DocumentStatus
 	InvoiceDateFrom *time.Time
 	InvoiceDateTo   *time.Time
 	DueDateFrom     *time.Time
@@ -633,7 +578,7 @@ type SalesInvoiceSummary struct {
 	ID          uuid.UUID
 	DraftCode   string
 	Number      *string
-	Status      SalesInvoiceStatus
+	Status      finance.DocumentStatus
 	Customer    CustomerRef
 	InvoiceDate time.Time
 	DueDate     time.Time
@@ -647,23 +592,12 @@ type SalesInvoicePage struct {
 	Total int64
 }
 
-var salesInvoiceStatuses = []SalesInvoiceStatus{
-	SalesInvoiceStatusDraft, SalesInvoiceStatusSubmitted, SalesInvoiceStatusPosted, SalesInvoiceStatusVoided,
-}
-
 func (s *service) SalesInvoices(ctx context.Context, filter SalesInvoiceFilter, page core.Page) (SalesInvoicePage, error) {
-	var fields []core.FieldError
-	if st := filter.Status; st != nil && !slices.Contains(salesInvoiceStatuses, *st) {
-		fields = append(fields, core.FieldError{Field: "status", Message: "harus DRAFT, SUBMITTED, POSTED, atau VOIDED"})
-	}
-	if filter.InvoiceDateFrom != nil && filter.InvoiceDateTo != nil && filter.InvoiceDateTo.Before(*filter.InvoiceDateFrom) {
-		fields = append(fields, core.FieldError{Field: "invoice_date_to", Message: "tidak boleh sebelum invoice_date_from"})
-	}
-	if filter.DueDateFrom != nil && filter.DueDateTo != nil && filter.DueDateTo.Before(*filter.DueDateFrom) {
-		fields = append(fields, core.FieldError{Field: "due_date_to", Message: "tidak boleh sebelum due_date_from"})
-	}
-	if len(fields) > 0 {
-		return SalesInvoicePage{}, &core.ValidationError{Fields: fields}
+	if err := finance.CheckDocumentFilter(filter.Status,
+		finance.DateRangeFilter{FromField: "invoice_date_from", ToField: "invoice_date_to", From: filter.InvoiceDateFrom, To: filter.InvoiceDateTo},
+		finance.DateRangeFilter{FromField: "due_date_from", ToField: "due_date_to", From: filter.DueDateFrom, To: filter.DueDateTo},
+	); err != nil {
+		return SalesInvoicePage{}, err
 	}
 	params := store.CountSalesInvoicesParams{
 		CustomerID:      filter.CustomerID,
@@ -715,7 +649,7 @@ func (s *service) SalesInvoices(ctx context.Context, filter SalesInvoiceFilter, 
 			ID:          row.ID,
 			DraftCode:   row.DraftCode,
 			Number:      row.Number,
-			Status:      SalesInvoiceStatus(row.Status),
+			Status:      finance.DocumentStatus(row.Status),
 			Customer:    CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
 			InvoiceDate: row.InvoiceDate,
 			DueDate:     row.DueDate,
@@ -744,13 +678,4 @@ func billedCustomerOf(row store.GetSalesInvoiceRow) *BilledCustomer {
 		return nil
 	}
 	return &BilledCustomer{Name: *row.BilledName, NPWP: row.BilledNpwp, NITKU: row.BilledNitku, BillingAddress: textOf(row.BilledAddress)}
-}
-
-// userRefOf is the User id names among users, or nil when id is.
-func userRefOf(users map[uuid.UUID]core.UserRef, id *uuid.UUID) *core.UserRef {
-	if id == nil {
-		return nil
-	}
-	user := users[*id]
-	return &user
 }

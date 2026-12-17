@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { ManualJournalStatus } from './api/client';
+import type { DocumentStatus } from './api/client';
 import type { operations } from './api/schema';
 
 export const manualJournalStatuses = [
@@ -8,7 +8,7 @@ export const manualJournalStatuses = [
   'SUBMITTED',
   'POSTED',
   'VOIDED',
-] as const satisfies readonly ManualJournalStatus[];
+] as const satisfies readonly DocumentStatus[];
 
 export const manualJournalPageSize = 50;
 

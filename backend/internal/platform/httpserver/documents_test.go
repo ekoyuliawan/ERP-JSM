@@ -1,6 +1,7 @@
 package httpserver_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
 	"net/http"
@@ -130,4 +131,125 @@ func (d documentClient) must(t *testing.T, status int, action string, res respon
 		t.Fatalf("%s %s: status %d, want %d; body %s", action, d, res.status, status, res.body)
 	}
 	return res
+}
+
+// documentTrail is the trail object of every Source Document.
+type documentTrail struct {
+	CreatedAt            string        `json:"created_at"`
+	CreatedBy            userRef       `json:"created_by"`
+	UpdatedAt            string        `json:"updated_at"`
+	UpdatedBy            userRef       `json:"updated_by"`
+	SubmittedAt          *string       `json:"submitted_at"`
+	SubmittedBy          *userRef      `json:"submitted_by"`
+	PostedAt             *string       `json:"posted_at"`
+	PostedBy             *userRef      `json:"posted_by"`
+	JournalEntry         *journalEntry `json:"journal_entry"`
+	VoidedAt             *string       `json:"voided_at"`
+	VoidedBy             *userRef      `json:"voided_by"`
+	VoidDate             *string       `json:"void_date"`
+	VoidReason           *string       `json:"void_reason"`
+	ReversalJournalEntry *journalEntry `json:"reversal_journal_entry"`
+}
+
+// documentKind is one Source Document as the HTTP tests drive it: its client, a draft that passes
+// every check, and the request names of its date range filter.
+type documentKind struct {
+	name               string
+	client             documentClient
+	draft              func(w world) map[string]any
+	fromField, toField string
+}
+
+var documentKinds = []documentKind{
+	{
+		name: "Jurnal Umum", client: manualJournals, fromField: "date_from", toField: "date_to",
+		draft: func(w world) map[string]any {
+			return journalBody("2026-03-15", "Gaji", line(w.salaries, "DEBIT", "1000"), line(w.cash, "CREDIT", "1000"))
+		},
+	},
+	{
+		name: "Faktur Penjualan", client: salesInvoices, fromField: "invoice_date_from", toField: "invoice_date_to",
+		draft: func(w world) map[string]any {
+			return w.invoiceBody("2026-03-15", "2026-04-14", invoiceLine(w.jasa, "1", "1000", nil))
+		},
+	},
+}
+
+// trailFields are the top-level fields of a document's JSON and of its trail object, by name.
+func trailFields(t *testing.T, res response) (top, trail []string) {
+	t.Helper()
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal(res.body, &doc); err != nil {
+		t.Fatalf("decode document %s: %v", res.body, err)
+	}
+	var nested map[string]json.RawMessage
+	if raw, ok := doc["trail"]; ok {
+		if err := json.Unmarshal(raw, &nested); err != nil {
+			t.Fatalf("decode trail %s: %v", raw, err)
+		}
+	}
+	return slices.Sorted(maps.Keys(doc)), slices.Sorted(maps.Keys(nested))
+}
+
+func TestEverySourceDocumentAnswersItsDocumentTrailAsOneNestedObject(t *testing.T) {
+	w := newWorld(t)
+	audit := []string{
+		"created_at", "created_by", "journal_entry", "posted_at", "posted_by", "reversal_journal_entry", "submitted_at",
+		"submitted_by", "updated_at", "updated_by", "void_date", "void_reason", "voided_at", "voided_by",
+	}
+	for _, kind := range documentKinds {
+		t.Run(kind.name, func(t *testing.T) {
+			draft := kind.client.mustCreate(t, w.srv.URL, w.admin, kind.draft(w))
+			top, trail := trailFields(t, draft)
+			if !slices.Contains(top, "trail") || !slices.Equal(trail, []string{"created_at", "created_by", "updated_at", "updated_by"}) {
+				t.Errorf("draft trail = %v, want created and updated alone, nested under trail", trail)
+			}
+			created := decodeInto[struct {
+				ID      string `json:"id"`
+				Version int    `json:"version"`
+			}](t, draft)
+			posted := decodeInto[struct {
+				Version int `json:"version"`
+			}](t, kind.client.mustSubmitAndPost(t, w.srv.URL, w.admin, created.ID, created.Version))
+			voided := kind.client.mustVoid(t, w.srv.URL, w.admin, created.ID, posted.Version, "2026-04-02", "Salah input")
+
+			top, trail = trailFields(t, voided)
+			if !slices.Equal(trail, audit) {
+				t.Errorf("voided trail = %v, want %v", trail, audit)
+			}
+			for _, field := range audit {
+				if slices.Contains(top, field) {
+					t.Errorf("%s is on the document itself, want it in trail alone", field)
+				}
+			}
+			got := decodeInto[struct {
+				Status string `json:"status"`
+				Trail  struct {
+					VoidDate   string  `json:"void_date"`
+					VoidReason string  `json:"void_reason"`
+					VoidedBy   userRef `json:"voided_by"`
+				} `json:"trail"`
+			}](t, voided)
+			if got.Status != "VOIDED" || got.Trail.VoidDate != "2026-04-02" || got.Trail.VoidReason != "Salah input" || got.Trail.VoidedBy.Email != adminEmail {
+				t.Errorf("voided = %+v, want VOIDED on 2026-04-02 for Salah input by the administrator", got)
+			}
+		})
+	}
+}
+
+func TestEverySourceDocumentListRejectsABadFilterWithTheSameMessages(t *testing.T) {
+	w := newWorld(t)
+	for _, kind := range documentKinds {
+		t.Run(kind.name, func(t *testing.T) {
+			query := fmt.Sprintf("?status=APPROVED&%s=2026-03-02&%s=2026-03-01", kind.fromField, kind.toField)
+			res := call(t, http.MethodGet, w.srv.URL+string(kind.client)+query, nil, w.admin)
+
+			if got := res.fieldMessage(t, "status"); got != "harus DRAFT, SUBMITTED, POSTED, atau VOIDED" {
+				t.Errorf("status message = %q, want the shared one", got)
+			}
+			if got, want := res.fieldMessage(t, kind.toField), "tidak boleh sebelum "+kind.fromField; got != want {
+				t.Errorf("%s message = %q, want %q", kind.toField, got, want)
+			}
+		})
+	}
 }

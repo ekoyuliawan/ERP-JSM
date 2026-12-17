@@ -449,7 +449,15 @@ func hashToken(token SessionToken) []byte {
 }
 
 func (s *service) UserRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]UserRef, error) {
-	rows, err := s.q.ListUserRefs(ctx, ids)
+	return userRefs(ctx, s.q, ids)
+}
+
+func (s *service) UserRefsIn(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]UserRef, error) {
+	return userRefs(ctx, s.q.WithTx(tx), ids)
+}
+
+func userRefs(ctx context.Context, q *store.Queries, ids []uuid.UUID) (map[uuid.UUID]UserRef, error) {
+	rows, err := q.ListUserRefs(ctx, ids)
 	if err != nil {
 		return nil, fmt.Errorf("list user refs: %w", err)
 	}

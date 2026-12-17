@@ -41,9 +41,9 @@ func TestASalesInvoiceRunsItsLifecycleOverHTTP(t *testing.T) {
 
 	submitted := decodeInto[submittedInvoice](t, salesInvoices.mustTransition(t, srv.URL, seller, "submit", draft.ID, draft.Version))
 	if submitted.Status != "SUBMITTED" || submitted.Number != nil ||
-		submitted.SubmittedBy == nil || submitted.SubmittedBy.Email != "penjualan@jsm.co.id" || submitted.SubmittedAt == nil {
+		submitted.Trail.SubmittedBy == nil || submitted.Trail.SubmittedBy.Email != "penjualan@jsm.co.id" || submitted.Trail.SubmittedAt == nil {
 		t.Errorf("submitted = %s number %v by %v at %v, want SUBMITTED without a number, by the seller",
-			submitted.Status, submitted.Number, submitted.SubmittedBy, submitted.SubmittedAt)
+			submitted.Status, submitted.Number, submitted.Trail.SubmittedBy, submitted.Trail.SubmittedAt)
 	}
 	frozen := billedCustomer{Name: "PT Sinar Jaya", NPWP: sinarNPWP, NITKU: sinarHeadOffice, BillingAddress: "Jl. Gatot Subroto 1, Jakarta"}
 	if got := submitted.BilledCustomer; got == nil || *got != frozen {
@@ -60,28 +60,28 @@ func TestASalesInvoiceRunsItsLifecycleOverHTTP(t *testing.T) {
 	}
 
 	rejected := decodeInto[submittedInvoice](t, salesInvoices.mustTransition(t, srv.URL, reviewer, "return-to-draft", draft.ID, submitted.Version))
-	if rejected.Status != "DRAFT" || rejected.BilledCustomer != nil || rejected.SubmittedBy != nil ||
-		rejected.UpdatedBy.Email != "pemeriksa@jsm.co.id" {
+	if rejected.Status != "DRAFT" || rejected.BilledCustomer != nil || rejected.Trail.SubmittedBy != nil ||
+		rejected.Trail.UpdatedBy.Email != "pemeriksa@jsm.co.id" {
 		t.Errorf("returned = %s billed %v submitted by %v updated by %s, want a DRAFT the reviewer sent back, with neither",
-			rejected.Status, rejected.BilledCustomer, rejected.SubmittedBy, rejected.UpdatedBy.Email)
+			rejected.Status, rejected.BilledCustomer, rejected.Trail.SubmittedBy, rejected.Trail.UpdatedBy.Email)
 	}
 	resubmitted := decodeInto[submittedInvoice](t, salesInvoices.mustTransition(t, srv.URL, seller, "submit", draft.ID, rejected.Version))
 	if got := resubmitted.BilledCustomer; got == nil || got.Name != "PT Sinar Jaya Abadi" || got.BillingAddress != "Jl. Baru 9, Bandung" {
 		t.Errorf("billed customer on resubmit = %+v, want the Customer as it is now", got)
 	}
 	withdrawn := decodeInto[submittedInvoice](t, salesInvoices.mustTransition(t, srv.URL, seller, "return-to-draft", draft.ID, resubmitted.Version))
-	if withdrawn.Status != "DRAFT" || withdrawn.UpdatedBy.Email != "penjualan@jsm.co.id" {
-		t.Errorf("withdrawn = %s by %s, want a DRAFT the seller withdrew", withdrawn.Status, withdrawn.UpdatedBy.Email)
+	if withdrawn.Status != "DRAFT" || withdrawn.Trail.UpdatedBy.Email != "penjualan@jsm.co.id" {
+		t.Errorf("withdrawn = %s by %s, want a DRAFT the seller withdrew", withdrawn.Status, withdrawn.Trail.UpdatedBy.Email)
 	}
 	again := decodeInto[submittedInvoice](t, salesInvoices.mustTransition(t, srv.URL, seller, "submit", draft.ID, withdrawn.Version))
 
-	posted := decodeInto[postedInvoice](t, salesInvoices.mustTransition(t, srv.URL, reviewer, "post", draft.ID, again.Version))
+	posted := decodeInto[submittedInvoice](t, salesInvoices.mustTransition(t, srv.URL, reviewer, "post", draft.ID, again.Version))
 	if posted.Status != "POSTED" || valueOf(posted.Number) != "INV/2026/03/0001" ||
-		posted.PostedBy == nil || posted.PostedBy.Email != "pemeriksa@jsm.co.id" || posted.PostedAt == nil {
+		posted.Trail.PostedBy == nil || posted.Trail.PostedBy.Email != "pemeriksa@jsm.co.id" || posted.Trail.PostedAt == nil {
 		t.Errorf("posted = %s %s by %v at %v, want POSTED as INV/2026/03/0001 by the reviewer",
-			posted.Status, valueOf(posted.Number), posted.PostedBy, posted.PostedAt)
+			posted.Status, valueOf(posted.Number), posted.Trail.PostedBy, posted.Trail.PostedAt)
 	}
-	entry := posted.JournalEntry
+	entry := posted.Trail.JournalEntry
 	if entry == nil {
 		t.Fatalf("posted invoice has no Journal Entry; body %+v", posted)
 	}
@@ -98,17 +98,17 @@ func TestASalesInvoiceRunsItsLifecycleOverHTTP(t *testing.T) {
 		t.Errorf("void with only sales_invoice.post: status %d, want 403", res.status)
 	}
 
-	voided := decodeInto[voidedInvoice](t, salesInvoices.mustVoid(t, srv.URL, admin, draft.ID, posted.Version, "2026-04-02", "  Salah harga  "))
-	if got := fmt.Sprintf("%s %s %s %q", voided.Status, valueOf(voided.Number), valueOf(voided.VoidDate), valueOf(voided.VoidReason)); got != `VOIDED INV/2026/03/0001 2026-04-02 "Salah harga"` {
+	voided := decodeInto[submittedInvoice](t, salesInvoices.mustVoid(t, srv.URL, admin, draft.ID, posted.Version, "2026-04-02", "  Salah harga  "))
+	if got := fmt.Sprintf("%s %s %s %q", voided.Status, valueOf(voided.Number), valueOf(voided.Trail.VoidDate), valueOf(voided.Trail.VoidReason)); got != `VOIDED INV/2026/03/0001 2026-04-02 "Salah harga"` {
 		t.Errorf("voided = %s", got)
 	}
-	if voided.VoidedBy == nil || voided.VoidedBy.Email != adminEmail || voided.VoidedAt == nil {
-		t.Errorf("voided by %v at %v, want the administrator and a time", voided.VoidedBy, voided.VoidedAt)
+	if voided.Trail.VoidedBy == nil || voided.Trail.VoidedBy.Email != adminEmail || voided.Trail.VoidedAt == nil {
+		t.Errorf("voided by %v at %v, want the administrator and a time", voided.Trail.VoidedBy, voided.Trail.VoidedAt)
 	}
-	if voided.JournalEntry == nil || voided.JournalEntry.ID != entry.ID {
-		t.Errorf("original entry after void = %+v, want %s still shown", voided.JournalEntry, entry.ID)
+	if voided.Trail.JournalEntry == nil || voided.Trail.JournalEntry.ID != entry.ID {
+		t.Errorf("original entry after void = %+v, want %s still shown", voided.Trail.JournalEntry, entry.ID)
 	}
-	reversal := voided.ReversalJournalEntry
+	reversal := voided.Trail.ReversalJournalEntry
 	if reversal == nil {
 		t.Fatalf("voided invoice has no Jurnal Pembalik; body %+v", voided)
 	}
@@ -118,9 +118,9 @@ func TestASalesInvoiceRunsItsLifecycleOverHTTP(t *testing.T) {
 	if len(reversal.Lines) != len(entry.Lines) {
 		t.Errorf("reversal has %d lines, want one per original line (%d)", len(reversal.Lines), len(entry.Lines))
 	}
-	reread := decodeInto[voidedInvoice](t, salesInvoices.get(t, srv.URL, admin, draft.ID))
-	if reread.Status != "VOIDED" || reread.ReversalJournalEntry == nil || reread.ReversalJournalEntry.ID != reversal.ID {
-		t.Errorf("re-read = %s reversal %+v, want the same voided invoice", reread.Status, reread.ReversalJournalEntry)
+	reread := decodeInto[submittedInvoice](t, salesInvoices.get(t, srv.URL, admin, draft.ID))
+	if reread.Status != "VOIDED" || reread.Trail.ReversalJournalEntry == nil || reread.Trail.ReversalJournalEntry.ID != reversal.ID {
+		t.Errorf("re-read = %s reversal %+v, want the same voided invoice", reread.Status, reread.Trail.ReversalJournalEntry)
 	}
 
 	if res := salesInvoices.void(t, srv.URL, admin, "0190f1d2-0000-7000-8000-000000000000", 1, "2026-04-01", "Batal"); res.status != http.StatusNotFound {

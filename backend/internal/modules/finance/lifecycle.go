@@ -64,9 +64,6 @@ type DocumentVoid struct {
 // DocumentStatus is where a Source Document is in DRAFT → SUBMITTED → POSTED → VOIDED.
 type DocumentStatus string
 
-// ManualJournalStatus is the Document Status of a Manual Journal.
-type ManualJournalStatus = DocumentStatus
-
 const (
 	DocumentDraft     DocumentStatus = "DRAFT"
 	DocumentSubmitted DocumentStatus = "SUBMITTED"

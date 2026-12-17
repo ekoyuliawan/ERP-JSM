@@ -7,12 +7,6 @@ import (
 	"testing"
 )
 
-type submittedJournal struct {
-	manualJournal
-	SubmittedAt string   `json:"submitted_at"`
-	SubmittedBy *userRef `json:"submitted_by"`
-}
-
 // postingProblem is a 422 the Posting Engine answered: its code and, per offending field,
 // "field CODE".
 type postingProblem struct {
