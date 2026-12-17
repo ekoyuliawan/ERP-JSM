@@ -17,7 +17,7 @@
 set -uo pipefail
 
 usage() {
-  sed -n '2,17p' "$0" >&2
+  sed -n '2,16p' "$0" >&2
   exit 2
 }
 
@@ -36,12 +36,13 @@ if ! baseline=$("$@" 2>&1); then
   exit 4
 fi
 
-backups=$(mktemp -d)
+backups=$(mktemp -d) || exit 2
 files=()
+# Last first, so a file named twice in two spellings ends as its first backup left it.
 restore() {
   local i
-  for i in "${!files[@]}"; do
-    cp "$backups/$i" "${files[$i]}"
+  for ((i = ${#files[@]} - 1; i >= 0; i--)); do
+    cp "$backups/$i" "${files[i]}"
   done
   rm -rf "$backups"
 }
@@ -50,7 +51,7 @@ trap restore EXIT
 for ((m = 0; m < ${#mutations[@]}; m += 3)); do
   file=${mutations[m]}
   seen=false
-  for f in "${files[@]}"; do
+  for f in ${files[@]+"${files[@]}"}; do
     [[ "$f" == "$file" ]] && seen=true
   done
   if ! $seen; then

@@ -3,15 +3,16 @@ package app_test
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/shopspring/decimal"
 
-	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
-	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
 )
 
 // The lifecycle holds FOR SHARE what an action checked, the Fiscal Period of its date and the
@@ -50,6 +51,10 @@ func race(t *testing.T, in instance, table string, action, contender func() erro
 	if err != nil {
 		t.Fatalf("begin hold: %v", err)
 	}
+	// Deferred before release, so it runs after it: neither racer outlives the test, even one
+	// that failed while they were held.
+	var racers sync.WaitGroup
+	defer racers.Wait()
 	// SHARE MODE lets the action lock its document row FOR UPDATE but not write it.
 	if _, err := hold.Exec(ctx, "LOCK TABLE "+pgx.Identifier{table}.Sanitize()+" IN SHARE MODE"); err != nil {
 		t.Fatalf("hold %s: %v", table, err)
@@ -66,12 +71,13 @@ func race(t *testing.T, in instance, table string, action, contender func() erro
 	defer release()
 
 	actionDone := make(chan error, 1)
-	go func() { actionDone <- action() }()
+	racers.Go(func() { actionDone <- action() })
 	if done, err := untilWaiting(t, in, 1, actionDone); done {
 		t.Fatalf("the action finished before writing %s: %v", table, err)
 	}
 	contenderDone := make(chan error, 1)
-	go func() { contenderDone <- contender() }()
+	racers.Go(func() { contenderDone <- contender() })
+	// The contender cannot be waiting on the hold itself: none writes a document's table.
 	var r raced
 	r.contenderFirst, r.contender = untilWaiting(t, in, 2, contenderDone)
 	release()
@@ -118,25 +124,46 @@ func (r raced) heldBack(t *testing.T, action, contender string) {
 	}
 }
 
+// closePeriod closes p as read before the race.
+func (in instance) closePeriod(p finance.FiscalPeriod) func() error {
+	return func() error {
+		_, err := in.Finance.CloseFiscalPeriod(context.Background(), in.By(), p.ID, int(p.Version))
+		return err
+	}
+}
+
+// raceClose races action on the document in state before, from which it moves it to status to,
+// against closing March, and checks the end is one that could have happened one after the other.
+// A refused action names the date it would have put in March, as dateField FISCAL_PERIOD_CLOSED;
+// a close may only be refused for the document still pending in March (ADR 0012).
+func raceClose(t *testing.T, in instance, doc sourceDocument, before documentState, to, dateField string, action func(finance.DocumentRef) error) {
+	t.Helper()
+	r := race(t, in, doc.table, func() error { return action(ref(doc, before.ID, before.Version)) }, in.closePeriod(in.Period(t, time.March)))
+
+	r.heldBack(t, to+" of the document", "closing March")
+	after := doc.read(t, in, before.ID)
+	if r.action == nil && (after.Status != to || after.Version != before.Version+1) || r.action != nil && after != before {
+		t.Errorf("the action answered %v, yet the document is %+v", r.action, after)
+	}
+	if r.action != nil {
+		if got := rejectedFields(t, r.action); !slices.Equal(got, []string{dateField + " FISCAL_PERIOD_CLOSED"}) {
+			t.Errorf("the action was refused for %v, want %s FISCAL_PERIOD_CLOSED alone", got, dateField)
+		}
+	}
+	if _, pending := errors.AsType[*finance.FiscalPeriodHasPendingDocumentsError](r.contender); r.contender != nil && !pending {
+		t.Errorf("closing March: %v, want it done or refused for the document pending", r.contender)
+	}
+	if closed := in.Period(t, time.March).Status == finance.FiscalPeriodClosed; closed != (r.contender == nil) {
+		t.Errorf("closing March answered %v, yet March is closed: %t", r.contender, closed)
+	}
+}
+
 func TestAPeriodClosingWhileADocumentDatedInItPostsLeavesNoEntryInTheClosedPeriod(t *testing.T) {
 	forEachDocument(t, func(t *testing.T, in instance, doc sourceDocument) {
 		in.CloseThrough(t, time.February)
 		submitted := inStatus(t, in, doc, "SUBMITTED")
-		march := in.Period(t, time.March)
 
-		r := race(t, in, doc.table, func() error { return post(in)(ref(doc, submitted.ID, submitted.Version)) }, func() error {
-			_, err := in.Finance.CloseFiscalPeriod(context.Background(), in.By(), march.ID, int(march.Version))
-			return err
-		})
-
-		r.heldBack(t, "the post", "closing March")
-		after := doc.read(t, in, submitted.ID)
-		if r.action == nil && after.Status != "POSTED" || r.action != nil && after != submitted {
-			t.Errorf("post answered %v, yet the document is %+v", r.action, after)
-		}
-		if r.contender != nil && !errors.As(r.contender, new(*finance.FiscalPeriodHasPendingDocumentsError)) {
-			t.Errorf("closing March: %v, want it done or refused for the document pending", r.contender)
-		}
+		raceClose(t, in, doc, submitted, "POSTED", doc.dateField, post(in))
 	})
 }
 
@@ -144,77 +171,42 @@ func TestAPeriodClosingWhileADocumentIsVoidedInItLeavesNoReversalInTheClosedPeri
 	forEachDocument(t, func(t *testing.T, in instance, doc sourceDocument) {
 		in.CloseThrough(t, time.February)
 		posted := inStatus(t, in, doc, "POSTED")
-		march := in.Period(t, time.March)
 
-		r := race(t, in, doc.table, func() error { return voidOn(in, date(time.March, 31))(ref(doc, posted.ID, posted.Version)) }, func() error {
-			_, err := in.Finance.CloseFiscalPeriod(context.Background(), in.By(), march.ID, int(march.Version))
-			return err
-		})
-
-		r.heldBack(t, "the void", "closing March")
-		after := doc.read(t, in, posted.ID)
-		if r.action == nil && after.Status != "VOIDED" || r.action != nil && after != posted {
-			t.Errorf("void answered %v, yet the document is %+v", r.action, after)
-		}
-		if r.action != nil {
-			if got := rejectedFields(t, r.action); len(got) != 1 || got[0] != "void_date FISCAL_PERIOD_CLOSED" {
-				t.Errorf("void refused for %v, want void_date FISCAL_PERIOD_CLOSED alone", got)
-			}
-		}
+		raceClose(t, in, doc, posted, "VOIDED", "void_date", voidOn(in, date(time.March, 31)))
 	})
 }
 
-// masterRecords are the master records a Sales Invoice names, each with how to deactivate it.
-func masterRecords(in instance) []struct {
-	name       string
-	deactivate func() error
-} {
-	ctx := context.Background()
-	return []struct {
-		name       string
-		deactivate func() error
-	}{
-		{"Pelanggan", func() error {
-			c := in.Customer
-			_, err := in.Sales.UpdateCustomer(ctx, in.By(), c.ID, sales.CustomerChange{
-				CustomerFields: sales.CustomerFields{
-					Name: c.Name, NPWP: textOf(c.NPWP), NITKU: textOf(c.NITKU), BillingAddress: c.BillingAddress, PaymentTermDays: int(c.PaymentTermDays),
-				},
-				Version: int(c.Version),
-			})
-			return err
-		}},
-		{"Barang/Jasa", func() error {
-			i := in.Item
-			_, err := in.Sales.UpdateItem(ctx, in.By(), i.ID, sales.ItemChange{
-				Name: i.Name, Unit: i.Unit, Version: int(i.Version),
-				ItemSalesSettingsInput: sales.ItemSalesSettingsInput{RevenueAccountID: in.Revenue.ID, DefaultTaxCodeID: &in.PPN.ID},
-			})
-			return err
-		}},
-		{"Kode Pajak", func() error {
-			_, err := in.Finance.UpdateTaxCode(ctx, in.By(), in.PPN.ID, finance.TaxCodeChange{Name: in.PPN.Name, Version: int(in.PPN.Version)})
-			return err
-		}},
-		{"Pusat Biaya", func() error {
-			cc := in.CostCenter
-			_, err := in.Core.UpdateCostCenter(ctx, in.By(), cc.ID, core.CostCenterChange{Name: cc.Name, Version: int(cc.Version)})
-			return err
-		}},
-	}
+// masterRecord is a master record a Sales Invoice names.
+type masterRecord struct {
+	name string
+	// field is where a rejection names it on the invoice of the race.
+	field      string
+	deactivate func(in instance) error
+}
+
+var invoiceMasterRecords = []masterRecord{
+	{"Pelanggan", "customer_id", func(in instance) error {
+		_, err := in.changeCustomerActive(in.Customer, false)
+		return err
+	}},
+	{"Barang/Jasa", "lines.0.item_id", func(in instance) error { return in.changeItemActive(in.Item, false) }},
+	{"Kode Pajak", "lines.0.tax_code_id", func(in instance) error {
+		_, err := in.Finance.UpdateTaxCode(context.Background(), in.By(), in.PPN.ID, finance.TaxCodeChange{Name: in.PPN.Name, IsActive: false, Version: int(in.PPN.Version)})
+		return err
+	}},
+	{"Pusat Biaya", "lines.1.cost_center_id", func(in instance) error { return in.deactivateCostCenter() }},
 }
 
 func TestAnInvoiceIsNeverSubmittedOrPostedNamingAMasterRecordDeactivatedMeanwhile(t *testing.T) {
 	for _, action := range []struct {
-		name string
-		// from is the status the action runs from.
-		from string
-		run  func(in instance) func(finance.DocumentRef) error
+		name     string
+		from, to string
+		run      func(in instance) func(finance.DocumentRef) error
 	}{
-		{"Ajukan", "DRAFT", submit},
-		{"Posting", "SUBMITTED", post},
+		{"Ajukan", "DRAFT", "SUBMITTED", submit},
+		{"Posting", "SUBMITTED", "POSTED", post},
 	} {
-		for i, master := range masterRecords(instance{}) {
+		for _, master := range invoiceMasterRecords {
 			t.Run(action.name+" vs "+master.name, func(t *testing.T) {
 				t.Parallel()
 				ctx := context.Background()
@@ -243,20 +235,18 @@ func TestAnInvoiceIsNeverSubmittedOrPostedNamingAMasterRecordDeactivatedMeanwhil
 
 				r := race(t, in, salesInvoice.table, func() error {
 					return action.run(in)(ref(salesInvoice, before.ID, before.Version))
-				}, masterRecords(in)[i].deactivate)
+				}, func() error { return master.deactivate(in) })
 
 				r.heldBack(t, action.name, "deactivating the "+master.name)
 				if r.contender != nil {
 					t.Errorf("deactivate the %s: %v", master.name, r.contender)
 				}
 				after := salesInvoice.read(t, in, before.ID)
-				if r.action == nil && after.Version != before.Version+1 || r.action != nil && after != before {
+				if r.action == nil && (after.Status != action.to || after.Version != before.Version+1) || r.action != nil && after != before {
 					t.Errorf("%s answered %v, yet the invoice is %+v", action.name, r.action, after)
 				}
-				if r.action != nil {
-					if _, ok := errors.AsType[*finance.PostingRejectedError](r.action); !ok {
-						t.Errorf("%s: %v, want it refused for the inactive %s", action.name, r.action, master.name)
-					}
+				if r.action != nil && !slices.ContainsFunc(rejectedFields(t, r.action), func(f string) bool { return strings.HasPrefix(f, master.field+" ") }) {
+					t.Errorf("%s refused for %v, want the inactive %s on %s", action.name, rejectedFields(t, r.action), master.name, master.field)
 				}
 			})
 		}

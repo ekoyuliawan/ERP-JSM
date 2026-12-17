@@ -35,15 +35,20 @@ func newInstance(t *testing.T) instance {
 	return instance{apptest.New(t)}
 }
 
-// setCustomerActive changes whether the Customer may still be invoiced, and answers it changed.
-func (in instance) setCustomerActive(t *testing.T, c sales.Customer, active bool) sales.Customer {
-	t.Helper()
-	changed, err := in.Sales.UpdateCustomer(context.Background(), in.By(), c.ID, sales.CustomerChange{
+// changeCustomerActive changes whether the Customer may still be invoiced, and answers it changed.
+func (in instance) changeCustomerActive(c sales.Customer, active bool) (sales.Customer, error) {
+	return in.Sales.UpdateCustomer(context.Background(), in.By(), c.ID, sales.CustomerChange{
 		CustomerFields: sales.CustomerFields{
 			Name: c.Name, NPWP: textOf(c.NPWP), NITKU: textOf(c.NITKU), BillingAddress: c.BillingAddress, PaymentTermDays: int(c.PaymentTermDays),
 		},
 		IsActive: active, Version: int(c.Version),
 	})
+}
+
+// setCustomerActive is changeCustomerActive, failing t when it cannot.
+func (in instance) setCustomerActive(t *testing.T, c sales.Customer, active bool) sales.Customer {
+	t.Helper()
+	changed, err := in.changeCustomerActive(c, active)
 	if err != nil {
 		t.Fatalf("set customer %s active %t: %v", c.Code, active, err)
 	}
@@ -259,6 +264,13 @@ var manualJournal = sourceDocument{
 // setItemActive changes whether the Item may still be sold.
 func (in instance) setItemActive(t *testing.T, i sales.Item, active bool) {
 	t.Helper()
+	if err := in.changeItemActive(i, active); err != nil {
+		t.Fatalf("set item %s active %t: %v", i.Code, active, err)
+	}
+}
+
+// changeItemActive is setItemActive answering what stopped it.
+func (in instance) changeItemActive(i sales.Item, active bool) error {
 	settings := sales.ItemSalesSettingsInput{}
 	if i.RevenueAccount != nil {
 		settings.RevenueAccountID = i.RevenueAccount.ID
@@ -266,20 +278,25 @@ func (in instance) setItemActive(t *testing.T, i sales.Item, active bool) {
 	if i.DefaultTaxCode != nil {
 		settings.DefaultTaxCodeID = &i.DefaultTaxCode.ID
 	}
-	if _, err := in.Sales.UpdateItem(context.Background(), in.By(), i.ID, sales.ItemChange{
+	_, err := in.Sales.UpdateItem(context.Background(), in.By(), i.ID, sales.ItemChange{
 		Name: i.Name, Unit: i.Unit, IsActive: active, Version: int(i.Version), ItemSalesSettingsInput: settings,
-	}); err != nil {
-		t.Fatalf("set item %s active %t: %v", i.Code, active, err)
-	}
+	})
+	return err
 }
 
 // retireCostCenter deactivates BPO.
 func (in instance) retireCostCenter(t *testing.T) {
 	t.Helper()
-	cc := in.CostCenter
-	if _, err := in.Core.UpdateCostCenter(context.Background(), in.By(), cc.ID, core.CostCenterChange{Name: cc.Name, Version: int(cc.Version)}); err != nil {
-		t.Fatalf("deactivate cost center %s: %v", cc.Code, err)
+	if err := in.deactivateCostCenter(); err != nil {
+		t.Fatalf("deactivate cost center %s: %v", in.CostCenter.Code, err)
 	}
+}
+
+// deactivateCostCenter is retireCostCenter answering what stopped it.
+func (in instance) deactivateCostCenter() error {
+	cc := in.CostCenter
+	_, err := in.Core.UpdateCostCenter(context.Background(), in.By(), cc.ID, core.CostCenterChange{Name: cc.Name, IsActive: false, Version: int(cc.Version)})
+	return err
 }
 
 func manualJournalState(j finance.ManualJournal) documentState {
