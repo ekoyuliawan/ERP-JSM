@@ -35,7 +35,6 @@ type TaxInvoice struct {
 	RecordedBy core.UserRef
 }
 
-// TaxInvoiceInput is the number and date a User copies from Coretax.
 type TaxInvoiceInput struct {
 	Number string
 	Date   time.Time
@@ -107,7 +106,8 @@ func invalidField(field, message string) error {
 	return &core.ValidationError{Fields: []core.FieldError{{Field: field, Message: message}}}
 }
 
-// taxInvoiceOf is the Faktur Pajak recorded on the invoice, or nil when none is.
+// taxInvoiceOf dereferences the four columns together: the whole-or-none CHECK of migration 00032
+// keeps them all set or all null.
 func (s *service) taxInvoiceOf(ctx context.Context, row store.GetSalesInvoiceRow) (*TaxInvoice, error) {
 	if row.TaxInvoiceNumber == nil {
 		return nil, nil

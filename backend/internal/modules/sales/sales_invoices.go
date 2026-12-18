@@ -77,10 +77,9 @@ type SalesInvoice struct {
 	// BilledCustomer and PaymentTerm are nil while the invoice is a DRAFT.
 	BilledCustomer *BilledCustomer
 	PaymentTerm    *InvoiceTerm
-	// TaxInvoice is the Faktur Pajak recorded on the invoice, nil until one is.
-	TaxInvoice *TaxInvoice
-	Version    int32
-	Trail      finance.DocumentTrail
+	TaxInvoice     *TaxInvoice
+	Version        int32
+	Trail          finance.DocumentTrail
 }
 
 // InvoiceTerm is the Payment Term as the invoice froze it when it was submitted: the due date is
@@ -616,16 +615,15 @@ type SalesInvoiceFilter struct {
 
 // SalesInvoiceSummary is one row of the Sales Invoice list.
 type SalesInvoiceSummary struct {
-	ID          uuid.UUID
-	DraftCode   string
-	Number      *string
-	Status      finance.DocumentStatus
-	Customer    CustomerRef
-	InvoiceDate time.Time
-	DueDate     time.Time
-	Currency    finance.Currency
-	Total       decimal.Decimal
-	// TaxInvoiceNumber is nil until a Faktur Pajak is recorded.
+	ID               uuid.UUID
+	DraftCode        string
+	Number           *string
+	Status           finance.DocumentStatus
+	Customer         CustomerRef
+	InvoiceDate      time.Time
+	DueDate          time.Time
+	Currency         finance.Currency
+	Total            decimal.Decimal
 	TaxInvoiceNumber *string
 }
 

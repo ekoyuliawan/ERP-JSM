@@ -59,7 +59,6 @@ export function TaxInvoiceAction({ invoice }: { invoice: SalesInvoice }) {
 
 interface TaxInvoiceDialogProps {
   invoice: SalesInvoice;
-  /** Records the Faktur Pajak; the dialog closes once it resolves and shows why if it rejects. */
   onSave: (values: TaxInvoiceValues) => Promise<unknown>;
   pending: boolean;
   error: Error | null;

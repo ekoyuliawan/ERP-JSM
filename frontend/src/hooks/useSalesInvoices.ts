@@ -59,7 +59,6 @@ export interface TaxInvoiceChange extends TaxInvoiceInput {
   id: string;
 }
 
-/** Records or replaces the Faktur Pajak of a posted invoice; the answer is the invoice as it is. */
 export function useRecordTaxInvoice() {
   return useDocumentChange(salesInvoices, async ({ id, ...body }: TaxInvoiceChange) =>
     unwrap(

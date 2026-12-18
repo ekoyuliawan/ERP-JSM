@@ -88,7 +88,8 @@ WHERE (sqlc.narg(customer_id)::uuid IS NULL OR i.customer_id = sqlc.narg(custome
   AND (sqlc.narg(invoice_date_to)::date IS NULL OR i.invoice_date <= sqlc.narg(invoice_date_to)::date)
   AND (sqlc.narg(due_date_from)::date IS NULL OR i.due_date >= sqlc.narg(due_date_from)::date)
   AND (sqlc.narg(due_date_to)::date IS NULL OR i.due_date <= sqlc.narg(due_date_to)::date)
-  -- Not recorded: only a POSTED invoice that bears PPN waits for its Faktur Pajak.
+  -- Faktur Pajak: true keeps invoices with one recorded; false keeps only POSTED invoices bearing PPN
+  -- that still wait for theirs.
   AND (sqlc.narg(tax_invoice_recorded)::boolean IS NULL
        OR (sqlc.narg(tax_invoice_recorded)::boolean AND i.tax_invoice_number IS NOT NULL)
        OR (NOT sqlc.narg(tax_invoice_recorded)::boolean AND i.tax_invoice_number IS NULL
@@ -105,7 +106,8 @@ WHERE (sqlc.narg(customer_id)::uuid IS NULL OR i.customer_id = sqlc.narg(custome
   AND (sqlc.narg(invoice_date_to)::date IS NULL OR i.invoice_date <= sqlc.narg(invoice_date_to)::date)
   AND (sqlc.narg(due_date_from)::date IS NULL OR i.due_date >= sqlc.narg(due_date_from)::date)
   AND (sqlc.narg(due_date_to)::date IS NULL OR i.due_date <= sqlc.narg(due_date_to)::date)
-  -- Not recorded: only a POSTED invoice that bears PPN waits for its Faktur Pajak.
+  -- Faktur Pajak: true keeps invoices with one recorded; false keeps only POSTED invoices bearing PPN
+  -- that still wait for theirs.
   AND (sqlc.narg(tax_invoice_recorded)::boolean IS NULL
        OR (sqlc.narg(tax_invoice_recorded)::boolean AND i.tax_invoice_number IS NOT NULL)
        OR (NOT sqlc.narg(tax_invoice_recorded)::boolean AND i.tax_invoice_number IS NULL

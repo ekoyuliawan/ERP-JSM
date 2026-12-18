@@ -36,7 +36,8 @@ WHERE ($1::uuid IS NULL OR i.customer_id = $1::uuid)
   AND ($4::date IS NULL OR i.invoice_date <= $4::date)
   AND ($5::date IS NULL OR i.due_date >= $5::date)
   AND ($6::date IS NULL OR i.due_date <= $6::date)
-  -- Not recorded: only a POSTED invoice that bears PPN waits for its Faktur Pajak.
+  -- Faktur Pajak: true keeps invoices with one recorded; false keeps only POSTED invoices bearing PPN
+  -- that still wait for theirs.
   AND ($7::boolean IS NULL
        OR ($7::boolean AND i.tax_invoice_number IS NOT NULL)
        OR (NOT $7::boolean AND i.tax_invoice_number IS NULL
@@ -443,7 +444,8 @@ WHERE ($1::uuid IS NULL OR i.customer_id = $1::uuid)
   AND ($4::date IS NULL OR i.invoice_date <= $4::date)
   AND ($5::date IS NULL OR i.due_date >= $5::date)
   AND ($6::date IS NULL OR i.due_date <= $6::date)
-  -- Not recorded: only a POSTED invoice that bears PPN waits for its Faktur Pajak.
+  -- Faktur Pajak: true keeps invoices with one recorded; false keeps only POSTED invoices bearing PPN
+  -- that still wait for theirs.
   AND ($7::boolean IS NULL
        OR ($7::boolean AND i.tax_invoice_number IS NOT NULL)
        OR (NOT $7::boolean AND i.tax_invoice_number IS NULL
