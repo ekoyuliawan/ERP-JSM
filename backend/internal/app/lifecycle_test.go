@@ -39,7 +39,7 @@ func newInstance(t *testing.T) instance {
 func (in instance) changeCustomerActive(c sales.Customer, active bool) (sales.Customer, error) {
 	return in.Sales.UpdateCustomer(context.Background(), in.By(), c.ID, sales.CustomerChange{
 		CustomerFields: sales.CustomerFields{
-			Name: c.Name, NPWP: textOf(c.NPWP), NITKU: textOf(c.NITKU), BillingAddress: c.BillingAddress, PaymentTermDays: int(c.PaymentTermDays),
+			Name: c.Name, NPWP: textOf(c.NPWP), NITKU: textOf(c.NITKU), BillingAddress: c.BillingAddress, PaymentTermID: c.PaymentTerm.ID,
 		},
 		IsActive: active, Version: int(c.Version),
 	})

@@ -121,6 +121,7 @@ func toSalesInvoice(i sales.SalesInvoice) gen.SalesInvoice {
 		Total:             i.Total,
 		Version:           int(i.Version),
 		BilledCustomer:    toBilledCustomer(i.BilledCustomer),
+		PaymentTerm:       toInvoicePaymentTerm(i.PaymentTerm),
 		Trail:             toDocumentTrail(i.Trail),
 	}
 }
@@ -165,7 +166,7 @@ func (s *Server) GetSalesInvoiceFormOptions(ctx context.Context, _ gen.GetSalesI
 	}
 	for _, c := range options.Customers {
 		body.Customers = append(body.Customers, gen.InvoiceCustomer{
-			Id: c.ID, Code: c.Code, Name: c.Name, Npwp: c.NPWP, Nitku: c.NITKU, PaymentTermDays: int(c.PaymentTermDays),
+			Id: c.ID, Code: c.Code, Name: c.Name, Npwp: c.NPWP, Nitku: c.NITKU, PaymentTerm: toPaymentTermRef(c.PaymentTerm),
 		})
 	}
 	for _, i := range options.Items {

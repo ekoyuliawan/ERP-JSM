@@ -20,6 +20,16 @@ type Service interface {
 	// UpdateCustomer replaces everything but the code of a Customer, provided change.Version
 	// is still current; otherwise it fails with ErrVersionConflict.
 	UpdateCustomer(ctx context.Context, by uuid.UUID, id uuid.UUID, change CustomerChange) (Customer, error)
+	// PaymentTerms lists the Payment Terms matching filter, ordered by name, one page at a time.
+	PaymentTerms(ctx context.Context, filter PaymentTermFilter, page core.Page) (PaymentTermPage, error)
+	// CreatePaymentTerm adds an active Payment Term on behalf of the User by.
+	CreatePaymentTerm(ctx context.Context, by uuid.UUID, in NewPaymentTerm) (PaymentTerm, error)
+	// UpdatePaymentTerm replaces a Payment Term, provided change.Version is still current;
+	// otherwise it fails with ErrVersionConflict. Its Net N and discount change only while no
+	// Customer refers to it.
+	UpdatePaymentTerm(ctx context.Context, by uuid.UUID, id uuid.UUID, change PaymentTermChange) (PaymentTerm, error)
+	// CustomerFormOptions lists what a Customer form may choose: the active Payment Terms.
+	CustomerFormOptions(ctx context.Context) (CustomerFormOptions, error)
 	// Items lists the Items matching filter, ordered by code, one page at a time, each with
 	// what sales keeps for it (ADR 0014).
 	Items(ctx context.Context, filter core.ItemFilter, page core.Page) (ItemPage, error)
@@ -90,12 +100,12 @@ type Customer struct {
 	NPWP           *string
 	NITKU          *string
 	BillingAddress string
-	// PaymentTermDays is the Payment Term: days from a Sales Invoice to its due date.
-	PaymentTermDays int32
-	IsActive        bool
-	Version         int32
-	UpdatedAt       time.Time
-	UpdatedBy       core.UserRef
+	// PaymentTerm is how the Customer's invoices fall due and what they discount for early payment.
+	PaymentTerm PaymentTermRef
+	IsActive    bool
+	Version     int32
+	UpdatedAt   time.Time
+	UpdatedBy   core.UserRef
 }
 
 type CustomerFilter struct {
@@ -113,11 +123,17 @@ type CustomerPage struct {
 
 // CustomerFields is what a User fills in for a Customer, on create and on every change.
 type CustomerFields struct {
-	Name            string
-	NPWP            string
-	NITKU           string
-	BillingAddress  string
-	PaymentTermDays int
+	Name           string
+	NPWP           string
+	NITKU          string
+	BillingAddress string
+	// PaymentTermID is an active Payment Term, or the one the Customer already has.
+	PaymentTermID uuid.UUID
+}
+
+// CustomerFormOptions is what a Customer form may choose.
+type CustomerFormOptions struct {
+	PaymentTerms []PaymentTermRef
 }
 
 type NewCustomer struct {

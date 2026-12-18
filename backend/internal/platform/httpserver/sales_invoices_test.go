@@ -254,9 +254,9 @@ type invoiceFormOptions struct {
 	Currency  currency `json:"currency"`
 	Customers []struct {
 		ref
-		PaymentTermDays int     `json:"payment_term_days"`
-		NPWP            *string `json:"npwp"`
-		NITKU           *string `json:"nitku"`
+		PaymentTerm paymentTermRef `json:"payment_term"`
+		NPWP        *string        `json:"npwp"`
+		NITKU       *string        `json:"nitku"`
 	} `json:"customers"`
 	Items []struct {
 		ref
@@ -281,7 +281,7 @@ func TestTheInvoiceFormOffersOnlyActiveCustomersItemsTaxCodesAndCostCenters(t *t
 	gone := createCustomer(t, srv.URL, admin, customerBody("ALPHA"))
 	goneBody := customerBody("ALPHA")
 	delete(goneBody, "code")
-	goneBody["is_active"], goneBody["version"] = false, gone.Version
+	goneBody["is_active"], goneBody["version"], goneBody["payment_term_id"] = false, gone.Version, gone.PaymentTerm.ID
 	if res := updateCustomer(t, srv.URL, admin, gone.ID, goneBody); res.status != http.StatusOK {
 		t.Fatalf("deactivate customer: status %d; body %s", res.status, res.body)
 	}
@@ -307,7 +307,7 @@ func TestTheInvoiceFormOffersOnlyActiveCustomersItemsTaxCodesAndCostCenters(t *t
 	if got.Currency != (currency{Code: "IDR", MinorUnit: 2}) {
 		t.Errorf("currency = %+v, want IDR with 2 decimals", got.Currency)
 	}
-	if len(got.Customers) != 1 || got.Customers[0].Code != "SINAR" || got.Customers[0].PaymentTermDays != 30 {
+	if len(got.Customers) != 1 || got.Customers[0].Code != "SINAR" || got.Customers[0].PaymentTerm.NetDays != 30 {
 		t.Errorf("customers = %+v, want only SINAR with Net 30", got.Customers)
 	} else if c := got.Customers[0]; c.NPWP == nil || *c.NPWP != sinarNPWP || c.NITKU == nil || *c.NITKU != sinarHeadOffice {
 		t.Errorf("SINAR npwp/nitku = %v/%v, want %s/%s for e-Faktur", c.NPWP, c.NITKU, sinarNPWP, sinarHeadOffice)
@@ -445,7 +445,7 @@ func TestTheInvoiceListFiltersByAnyCustomerEvenAnInactiveOne(t *testing.T) {
 	gone := createCustomer(t, srv.URL, admin, customerBody("ALPHA"))
 	goneBody := customerBody("ALPHA")
 	delete(goneBody, "code")
-	goneBody["is_active"], goneBody["version"] = false, gone.Version
+	goneBody["is_active"], goneBody["version"], goneBody["payment_term_id"] = false, gone.Version, gone.PaymentTerm.ID
 	if res := updateCustomer(t, srv.URL, admin, gone.ID, goneBody); res.status != http.StatusOK {
 		t.Fatalf("deactivate customer: status %d; body %s", res.status, res.body)
 	}
@@ -498,7 +498,7 @@ func TestADraftInvoiceNeedsACustomerStillActiveWhenSaved(t *testing.T) {
 	draft := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09")))
 	gone := customerBody("SINAR")
 	delete(gone, "code")
-	gone["is_active"], gone["version"] = false, w.sinar.Version
+	gone["is_active"], gone["version"], gone["payment_term_id"] = false, w.sinar.Version, w.sinar.PaymentTerm.ID
 	if res := updateCustomer(t, srv.URL, admin, w.sinar.ID, gone); res.status != http.StatusOK {
 		t.Fatalf("deactivate customer: status %d; body %s", res.status, res.body)
 	}

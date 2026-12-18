@@ -40,6 +40,9 @@ export const everyPermission = [
   'customer.create',
   'customer.read',
   'customer.update',
+  'payment_term.create',
+  'payment_term.read',
+  'payment_term.update',
   'item.create',
   'item.read',
   'item.update',
@@ -114,6 +117,14 @@ export const taxCodeReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['tax_code.read'],
+};
+
+export const paymentTermReader: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e3f',
+  email: 'termin@jsm.co.id',
+  fiscal_year_start_month: 1,
+  company,
+  permissions: ['payment_term.read'],
 };
 
 export const cashAccountReader: Me = {

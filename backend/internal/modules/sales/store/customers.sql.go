@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/shopspring/decimal"
 )
 
 const countCustomers = `-- name: CountCustomers :one
@@ -35,24 +37,31 @@ func (q *Queries) CountCustomers(ctx context.Context, arg CountCustomersParams) 
 }
 
 const getCustomer = `-- name: GetCustomer :one
-SELECT id, code, name, npwp, nitku, billing_address, payment_term_days, is_active, version,
-       updated_at, updated_by_user_id
-FROM sls_customers
-WHERE id = $1
+SELECT c.id, c.code, c.name, c.npwp, c.nitku, c.billing_address, c.payment_term_id,
+       t.name AS payment_term_name, t.net_days AS payment_term_net_days,
+       t.discount_percent AS payment_term_discount_percent, t.discount_days AS payment_term_discount_days,
+       c.is_active, c.version, c.updated_at, c.updated_by_user_id
+FROM sls_customers c
+JOIN sls_payment_terms t ON t.id = c.payment_term_id
+WHERE c.id = $1
 `
 
 type GetCustomerRow struct {
-	ID              uuid.UUID
-	Code            string
-	Name            string
-	Npwp            *string
-	Nitku           *string
-	BillingAddress  string
-	PaymentTermDays int32
-	IsActive        bool
-	Version         int32
-	UpdatedAt       time.Time
-	UpdatedByUserID uuid.UUID
+	ID                         uuid.UUID
+	Code                       string
+	Name                       string
+	Npwp                       *string
+	Nitku                      *string
+	BillingAddress             string
+	PaymentTermID              uuid.UUID
+	PaymentTermName            string
+	PaymentTermNetDays         int32
+	PaymentTermDiscountPercent decimal.NullDecimal
+	PaymentTermDiscountDays    pgtype.Int4
+	IsActive                   bool
+	Version                    int32
+	UpdatedAt                  time.Time
+	UpdatedByUserID            uuid.UUID
 }
 
 func (q *Queries) GetCustomer(ctx context.Context, id uuid.UUID) (GetCustomerRow, error) {
@@ -65,7 +74,11 @@ func (q *Queries) GetCustomer(ctx context.Context, id uuid.UUID) (GetCustomerRow
 		&i.Npwp,
 		&i.Nitku,
 		&i.BillingAddress,
-		&i.PaymentTermDays,
+		&i.PaymentTermID,
+		&i.PaymentTermName,
+		&i.PaymentTermNetDays,
+		&i.PaymentTermDiscountPercent,
+		&i.PaymentTermDiscountDays,
 		&i.IsActive,
 		&i.Version,
 		&i.UpdatedAt,
@@ -75,7 +88,7 @@ func (q *Queries) GetCustomer(ctx context.Context, id uuid.UUID) (GetCustomerRow
 }
 
 const insertCustomer = `-- name: InsertCustomer :one
-INSERT INTO sls_customers (code, name, npwp, nitku, billing_address, payment_term_days,
+INSERT INTO sls_customers (code, name, npwp, nitku, billing_address, payment_term_id,
                            created_at, created_by_user_id, updated_at, updated_by_user_id)
 VALUES ($1, $2, $3, $4, $5, $6,
         $7, $8, $7, $8)
@@ -83,14 +96,14 @@ RETURNING id
 `
 
 type InsertCustomerParams struct {
-	Code            string
-	Name            string
-	Npwp            *string
-	Nitku           *string
-	BillingAddress  string
-	PaymentTermDays int32
-	Now             time.Time
-	By              uuid.UUID
+	Code           string
+	Name           string
+	Npwp           *string
+	Nitku          *string
+	BillingAddress string
+	PaymentTermID  uuid.UUID
+	Now            time.Time
+	By             uuid.UUID
 }
 
 func (q *Queries) InsertCustomer(ctx context.Context, arg InsertCustomerParams) (uuid.UUID, error) {
@@ -100,7 +113,7 @@ func (q *Queries) InsertCustomer(ctx context.Context, arg InsertCustomerParams) 
 		arg.Npwp,
 		arg.Nitku,
 		arg.BillingAddress,
-		arg.PaymentTermDays,
+		arg.PaymentTermID,
 		arg.Now,
 		arg.By,
 	)
@@ -110,19 +123,26 @@ func (q *Queries) InsertCustomer(ctx context.Context, arg InsertCustomerParams) 
 }
 
 const listActiveCustomerRefs = `-- name: ListActiveCustomerRefs :many
-SELECT id, code, name, npwp, nitku, payment_term_days
-FROM sls_customers
-WHERE is_active
-ORDER BY lower(code)
+SELECT c.id, c.code, c.name, c.npwp, c.nitku, c.payment_term_id,
+       t.name AS payment_term_name, t.net_days AS payment_term_net_days,
+       t.discount_percent AS payment_term_discount_percent, t.discount_days AS payment_term_discount_days
+FROM sls_customers c
+JOIN sls_payment_terms t ON t.id = c.payment_term_id
+WHERE c.is_active
+ORDER BY lower(c.code)
 `
 
 type ListActiveCustomerRefsRow struct {
-	ID              uuid.UUID
-	Code            string
-	Name            string
-	Npwp            *string
-	Nitku           *string
-	PaymentTermDays int32
+	ID                         uuid.UUID
+	Code                       string
+	Name                       string
+	Npwp                       *string
+	Nitku                      *string
+	PaymentTermID              uuid.UUID
+	PaymentTermName            string
+	PaymentTermNetDays         int32
+	PaymentTermDiscountPercent decimal.NullDecimal
+	PaymentTermDiscountDays    pgtype.Int4
 }
 
 func (q *Queries) ListActiveCustomerRefs(ctx context.Context) ([]ListActiveCustomerRefsRow, error) {
@@ -140,7 +160,11 @@ func (q *Queries) ListActiveCustomerRefs(ctx context.Context) ([]ListActiveCusto
 			&i.Name,
 			&i.Npwp,
 			&i.Nitku,
-			&i.PaymentTermDays,
+			&i.PaymentTermID,
+			&i.PaymentTermName,
+			&i.PaymentTermNetDays,
+			&i.PaymentTermDiscountPercent,
+			&i.PaymentTermDiscountDays,
 		); err != nil {
 			return nil, err
 		}
@@ -186,15 +210,18 @@ func (q *Queries) ListAllCustomerRefs(ctx context.Context) ([]ListAllCustomerRef
 }
 
 const listCustomers = `-- name: ListCustomers :many
-SELECT id, code, name, npwp, nitku, billing_address, payment_term_days, is_active, version,
-       updated_at, updated_by_user_id
-FROM sls_customers
-WHERE ($1::boolean IS NULL OR is_active = $1)
+SELECT c.id, c.code, c.name, c.npwp, c.nitku, c.billing_address, c.payment_term_id,
+       t.name AS payment_term_name, t.net_days AS payment_term_net_days,
+       t.discount_percent AS payment_term_discount_percent, t.discount_days AS payment_term_discount_days,
+       c.is_active, c.version, c.updated_at, c.updated_by_user_id
+FROM sls_customers c
+JOIN sls_payment_terms t ON t.id = c.payment_term_id
+WHERE ($1::boolean IS NULL OR c.is_active = $1)
   AND ($2::text IS NULL
-       OR code ILIKE '%' || $2 || '%'
-       OR name ILIKE '%' || $2 || '%'
-       OR npwp LIKE '%' || $2 || '%')
-ORDER BY lower(code), id
+       OR c.code ILIKE '%' || $2 || '%'
+       OR c.name ILIKE '%' || $2 || '%'
+       OR c.npwp LIKE '%' || $2 || '%')
+ORDER BY lower(c.code), c.id
 LIMIT $4::integer OFFSET $3::bigint
 `
 
@@ -206,17 +233,21 @@ type ListCustomersParams struct {
 }
 
 type ListCustomersRow struct {
-	ID              uuid.UUID
-	Code            string
-	Name            string
-	Npwp            *string
-	Nitku           *string
-	BillingAddress  string
-	PaymentTermDays int32
-	IsActive        bool
-	Version         int32
-	UpdatedAt       time.Time
-	UpdatedByUserID uuid.UUID
+	ID                         uuid.UUID
+	Code                       string
+	Name                       string
+	Npwp                       *string
+	Nitku                      *string
+	BillingAddress             string
+	PaymentTermID              uuid.UUID
+	PaymentTermName            string
+	PaymentTermNetDays         int32
+	PaymentTermDiscountPercent decimal.NullDecimal
+	PaymentTermDiscountDays    pgtype.Int4
+	IsActive                   bool
+	Version                    int32
+	UpdatedAt                  time.Time
+	UpdatedByUserID            uuid.UUID
 }
 
 // Case-insensitive, like the uniqueness of codes.
@@ -241,7 +272,11 @@ func (q *Queries) ListCustomers(ctx context.Context, arg ListCustomersParams) ([
 			&i.Npwp,
 			&i.Nitku,
 			&i.BillingAddress,
-			&i.PaymentTermDays,
+			&i.PaymentTermID,
+			&i.PaymentTermName,
+			&i.PaymentTermNetDays,
+			&i.PaymentTermDiscountPercent,
+			&i.PaymentTermDiscountDays,
 			&i.IsActive,
 			&i.Version,
 			&i.UpdatedAt,
@@ -258,17 +293,22 @@ func (q *Queries) ListCustomers(ctx context.Context, arg ListCustomersParams) ([
 }
 
 const lockCustomer = `-- name: LockCustomer :one
-SELECT version
+SELECT version, payment_term_id
 FROM sls_customers
 WHERE id = $1
 FOR UPDATE
 `
 
-func (q *Queries) LockCustomer(ctx context.Context, id uuid.UUID) (int32, error) {
+type LockCustomerRow struct {
+	Version       int32
+	PaymentTermID uuid.UUID
+}
+
+func (q *Queries) LockCustomer(ctx context.Context, id uuid.UUID) (LockCustomerRow, error) {
 	row := q.db.QueryRow(ctx, lockCustomer, id)
-	var version int32
-	err := row.Scan(&version)
-	return version, err
+	var i LockCustomerRow
+	err := row.Scan(&i.Version, &i.PaymentTermID)
+	return i, err
 }
 
 const lockCustomerActivity = `-- name: LockCustomerActivity :one
@@ -287,22 +327,27 @@ func (q *Queries) LockCustomerActivity(ctx context.Context, id uuid.UUID) (bool,
 }
 
 const lockCustomerToBill = `-- name: LockCustomerToBill :one
-SELECT name, npwp, nitku, billing_address, is_active
-FROM sls_customers
-WHERE id = $1
-FOR SHARE
+SELECT c.name, c.npwp, c.nitku, c.billing_address, c.is_active,
+       t.net_days AS term_net_days, t.discount_percent AS term_discount_percent, t.discount_days AS term_discount_days
+FROM sls_customers c
+JOIN sls_payment_terms t ON t.id = c.payment_term_id
+WHERE c.id = $1
+FOR SHARE OF c, t
 `
 
 type LockCustomerToBillRow struct {
-	Name           string
-	Npwp           *string
-	Nitku          *string
-	BillingAddress string
-	IsActive       bool
+	Name                string
+	Npwp                *string
+	Nitku               *string
+	BillingAddress      string
+	IsActive            bool
+	TermNetDays         int32
+	TermDiscountPercent decimal.NullDecimal
+	TermDiscountDays    pgtype.Int4
 }
 
-// The Customer as a submitted invoice freezes it, held until the submit ends so it cannot be
-// deactivated meanwhile.
+// The Customer and Payment Term as a submitted invoice freezes them, held until the submit ends
+// so neither can be deactivated, changed, or given another term meanwhile.
 func (q *Queries) LockCustomerToBill(ctx context.Context, id uuid.UUID) (LockCustomerToBillRow, error) {
 	row := q.db.QueryRow(ctx, lockCustomerToBill, id)
 	var i LockCustomerToBillRow
@@ -312,6 +357,9 @@ func (q *Queries) LockCustomerToBill(ctx context.Context, id uuid.UUID) (LockCus
 		&i.Nitku,
 		&i.BillingAddress,
 		&i.IsActive,
+		&i.TermNetDays,
+		&i.TermDiscountPercent,
+		&i.TermDiscountDays,
 	)
 	return i, err
 }
@@ -319,22 +367,22 @@ func (q *Queries) LockCustomerToBill(ctx context.Context, id uuid.UUID) (LockCus
 const updateCustomer = `-- name: UpdateCustomer :execrows
 UPDATE sls_customers
 SET name = $1, npwp = $2, nitku = $3,
-    billing_address = $4, payment_term_days = $5,
+    billing_address = $4, payment_term_id = $5,
     is_active = $6, version = version + 1, updated_at = $7, updated_by_user_id = $8
 WHERE id = $9 AND version = $10
 `
 
 type UpdateCustomerParams struct {
-	Name            string
-	Npwp            *string
-	Nitku           *string
-	BillingAddress  string
-	PaymentTermDays int32
-	IsActive        bool
-	Now             time.Time
-	By              uuid.UUID
-	ID              uuid.UUID
-	Version         int32
+	Name           string
+	Npwp           *string
+	Nitku          *string
+	BillingAddress string
+	PaymentTermID  uuid.UUID
+	IsActive       bool
+	Now            time.Time
+	By             uuid.UUID
+	ID             uuid.UUID
+	Version        int32
 }
 
 func (q *Queries) UpdateCustomer(ctx context.Context, arg UpdateCustomerParams) (int64, error) {
@@ -343,7 +391,7 @@ func (q *Queries) UpdateCustomer(ctx context.Context, arg UpdateCustomerParams) 
 		arg.Npwp,
 		arg.Nitku,
 		arg.BillingAddress,
-		arg.PaymentTermDays,
+		arg.PaymentTermID,
 		arg.IsActive,
 		arg.Now,
 		arg.By,

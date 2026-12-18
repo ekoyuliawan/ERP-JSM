@@ -10,16 +10,16 @@ import (
 )
 
 type customer struct {
-	ID              string  `json:"id"`
-	Code            string  `json:"code"`
-	Name            string  `json:"name"`
-	NPWP            *string `json:"npwp"`
-	NITKU           *string `json:"nitku"`
-	BillingAddress  string  `json:"billing_address"`
-	PaymentTermDays int     `json:"payment_term_days"`
-	IsActive        bool    `json:"is_active"`
-	Version         int     `json:"version"`
-	UpdatedBy       struct {
+	ID             string         `json:"id"`
+	Code           string         `json:"code"`
+	Name           string         `json:"name"`
+	NPWP           *string        `json:"npwp"`
+	NITKU          *string        `json:"nitku"`
+	BillingAddress string         `json:"billing_address"`
+	PaymentTerm    paymentTermRef `json:"payment_term"`
+	IsActive       bool           `json:"is_active"`
+	Version        int            `json:"version"`
+	UpdatedBy      struct {
 		Email string `json:"email"`
 	} `json:"updated_by"`
 }
@@ -48,13 +48,37 @@ const (
 func customerBody(code string) map[string]any {
 	return map[string]any{
 		"code": code, "name": "PT Sinar Jaya", "npwp": sinarNPWP, "nitku": sinarHeadOffice,
-		"billing_address": "Jl. Gatot Subroto 1, Jakarta", "payment_term_days": 30,
+		"billing_address": "Jl. Gatot Subroto 1, Jakarta",
 	}
+}
+
+// termNamed is the id of the Payment Term of that name, which it makes when there is none.
+func termNamed(t *testing.T, baseURL string, cookie *http.Cookie, name string, days int) string {
+	t.Helper()
+	res := call(t, http.MethodGet, baseURL+"/api/v1/payment-terms?search="+url.QueryEscape(name), nil, cookie)
+	var page paymentTermPage
+	if err := json.Unmarshal(res.body, &page); err != nil || res.status != http.StatusOK {
+		t.Fatalf("find payment term %s: status %d body %s err %v", name, res.status, res.body, err)
+	}
+	for _, term := range page.Items {
+		if term.Name == name {
+			return term.ID
+		}
+	}
+	made := call(t, http.MethodPost, baseURL+"/api/v1/payment-terms", netTerm(name, days), cookie)
+	if made.status != http.StatusCreated {
+		t.Fatalf("create payment term %s: status %d body %s", name, made.status, made.body)
+	}
+	return made.paymentTerm(t).ID
 }
 
 // createCustomer posts body and fails the test unless the Customer is created.
 func createCustomer(t *testing.T, baseURL string, cookie *http.Cookie, body map[string]any) customer {
 	t.Helper()
+	if _, chosen := body["payment_term_id"]; !chosen {
+		// A Customer on Net 30 unless the test chooses its term.
+		body["payment_term_id"] = termNamed(t, baseURL, cookie, "Net 30", 30)
+	}
 	res := call(t, http.MethodPost, baseURL+"/api/v1/customers", body, cookie)
 	if res.status != http.StatusCreated {
 		t.Fatalf("create customer %v: status %d, want 201; body %s", body["code"], res.status, res.body)
@@ -100,11 +124,12 @@ func TestSalesAdminCreatesCustomersWhoseBranchesShareAnNPWP(t *testing.T) {
 	branch["name"], branch["nitku"] = "PT Sinar Jaya Cabang Surabaya", sinarSurabaya
 	createCustomer(t, srv.URL, admin, branch)
 	cash := createCustomer(t, srv.URL, admin, map[string]any{
-		"code": "TUNAI", "name": "Pembeli Tunai", "npwp": "", "billing_address": "Jakarta", "payment_term_days": 0,
+		"code": "TUNAI", "name": "Pembeli Tunai", "npwp": "", "billing_address": "Jakarta",
+		"payment_term_id": termNamed(t, srv.URL, admin, "Net 0", 0),
 	})
 
-	if head.Code != "SJ-JKT" || head.Name != "PT Sinar Jaya" || !head.IsActive || head.Version != 1 || head.PaymentTermDays != 30 {
-		t.Errorf("created = %+v, want trimmed, active, version 1, 30 days", head)
+	if head.Code != "SJ-JKT" || head.Name != "PT Sinar Jaya" || !head.IsActive || head.Version != 1 || head.PaymentTerm.Name != "Net 30" || head.PaymentTerm.NetDays != 30 {
+		t.Errorf("created = %+v, want trimmed, active, version 1, on Net 30", head)
 	}
 	if head.NPWP == nil || *head.NPWP != sinarNPWP || head.NITKU == nil || *head.NITKU != sinarHeadOffice {
 		t.Errorf("created NPWP/NITKU = %v/%v, want %s/%s", head.NPWP, head.NITKU, sinarNPWP, sinarHeadOffice)
@@ -127,7 +152,7 @@ func TestCustomersAreSearchedByCodeNameOrNPWP(t *testing.T) {
 	createCustomer(t, srv.URL, admin, customerBody("SJ-JKT"))
 	createCustomer(t, srv.URL, admin, map[string]any{
 		"code": "MAJU", "name": "CV Maju 100% Jaya", "npwp": "0098765432101000",
-		"billing_address": "Bandung", "payment_term_days": 14,
+		"billing_address": "Bandung", "payment_term_id": termNamed(t, srv.URL, admin, "Net 14", 14),
 	})
 
 	for search, want := range map[string]string{
@@ -152,9 +177,14 @@ func TestACustomerNeedsAUniqueCodeAndAnNITKUExtendingItsNPWP(t *testing.T) {
 	srv := in.srv
 	admin := in.admin
 	createCustomer(t, srv.URL, admin, customerBody("SJ-JKT"))
+	gone := createPaymentTerm(t, in, netTerm("Net 7", 7))
+	if res := updatePaymentTerm(t, in, admin, gone.ID, map[string]any{"name": "Net 7", "net_days": 7, "is_active": false, "version": gone.Version}); res.status != http.StatusOK {
+		t.Fatalf("deactivate Net 7: status %d body %s", res.status, res.body)
+	}
 
 	with := func(changes map[string]any) map[string]any {
 		body := customerBody("BARU")
+		body["payment_term_id"] = termNamed(t, srv.URL, admin, "Net 30", 30)
 		for k, v := range changes {
 			body[k] = v
 		}
@@ -171,8 +201,8 @@ func TestACustomerNeedsAUniqueCodeAndAnNITKUExtendingItsNPWP(t *testing.T) {
 		{"NITKU of 21 digits", with(map[string]any{"nitku": sinarNPWP + "00000"}), []string{"nitku"}},
 		{"NITKU without an NPWP", with(map[string]any{"npwp": ""}), []string{"nitku"}},
 		{"NITKU of another NPWP", with(map[string]any{"nitku": "0099999999999000000000"}), []string{"nitku"}},
-		{"payment term beyond a year", with(map[string]any{"payment_term_days": 366}), []string{"payment_term_days"}},
-		{"negative payment term", with(map[string]any{"payment_term_days": -1}), []string{"payment_term_days"}},
+		{"an unknown payment term", with(map[string]any{"payment_term_id": "0198c5a8-0000-7000-8000-000000000000"}), []string{"payment_term_id"}},
+		{"an inactive payment term", with(map[string]any{"payment_term_id": gone.ID}), []string{"payment_term_id"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -196,14 +226,15 @@ func TestChangingACustomerKeepsItsCodeAndNeedsTheCurrentVersion(t *testing.T) {
 	// The code is not part of a change: sending it changes nothing.
 	res := updateCustomer(t, srv.URL, admin, sj.ID, map[string]any{
 		"code": "LAIN", "name": "PT Sinar Jaya Abadi", "npwp": "", "nitku": "",
-		"billing_address": " Jl. Sudirman 2, Jakarta ", "payment_term_days": 45, "is_active": false, "version": sj.Version,
+		"billing_address": " Jl. Sudirman 2, Jakarta ", "payment_term_id": termNamed(t, srv.URL, admin, "Net 45", 45),
+		"is_active": false, "version": sj.Version,
 	})
 	if res.status != http.StatusOK {
 		t.Fatalf("update: status %d, want 200; body %s", res.status, res.body)
 	}
 	got := res.customer(t)
 	if got.Code != "SJ-JKT" || got.Name != "PT Sinar Jaya Abadi" || got.BillingAddress != "Jl. Sudirman 2, Jakarta" ||
-		got.PaymentTermDays != 45 || got.IsActive || got.Version != sj.Version+1 {
+		got.PaymentTerm.NetDays != 45 || got.IsActive || got.Version != sj.Version+1 {
 		t.Errorf("updated = %+v, want same code, new data, inactive, next version", got)
 	}
 	if got.NPWP != nil || got.NITKU != nil {
@@ -216,12 +247,12 @@ func TestChangingACustomerKeepsItsCodeAndNeedsTheCurrentVersion(t *testing.T) {
 	}
 
 	invalid := updateCustomer(t, srv.URL, admin, sj.ID, map[string]any{
-		"name": "X", "nitku": sinarHeadOffice, "billing_address": "X", "payment_term_days": 0, "is_active": true, "version": got.Version,
+		"name": "X", "nitku": sinarHeadOffice, "billing_address": "X", "payment_term_id": got.PaymentTerm.ID, "is_active": true, "version": got.Version,
 	})
 	if fields := invalid.invalidFields(t); !slices.Equal(fields, []string{"nitku"}) {
 		t.Errorf("NITKU without NPWP on update: invalid fields %v, want [nitku]; body %s", fields, invalid.body)
 	}
-	change := map[string]any{"name": "Basi", "billing_address": "X", "payment_term_days": 0, "is_active": true, "version": sj.Version}
+	change := map[string]any{"name": "Basi", "billing_address": "X", "payment_term_id": got.PaymentTerm.ID, "is_active": true, "version": sj.Version}
 	stale := updateCustomer(t, srv.URL, admin, sj.ID, change)
 	if stale.status != http.StatusConflict || stale.problemCode(t) != "VERSION_CONFLICT" {
 		t.Errorf("stale update: status %d body %s, want 409 VERSION_CONFLICT", stale.status, stale.body)
@@ -241,7 +272,7 @@ func TestCustomersNeedTheirPermissions(t *testing.T) {
 	sj := createCustomer(t, srv.URL, in.admin, customerBody("SJ-JKT"))
 	reader := loginAs(t, srv.URL, "pembaca@jsm.co.id")
 	warehouse := loginAs(t, srv.URL, "gudang@jsm.co.id")
-	change := map[string]any{"name": "X", "billing_address": "X", "payment_term_days": 0, "is_active": true, "version": sj.Version}
+	change := map[string]any{"name": "X", "billing_address": "X", "payment_term_id": sj.PaymentTerm.ID, "is_active": true, "version": sj.Version}
 
 	cases := []struct {
 		name   string

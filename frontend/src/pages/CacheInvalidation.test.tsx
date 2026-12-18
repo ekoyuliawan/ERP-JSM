@@ -13,7 +13,7 @@ import type {
 import { messages } from '../lib/messages';
 import { admin, signedInAs } from '../test/auth';
 import { manualJournal, salesInvoice } from '../test/documents';
-import { budi, cash, idr, receivables, salaries, sinar } from '../test/fixtures';
+import { budi, cash, idr, net14, net30, receivables, salaries, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -41,7 +41,7 @@ async function optionsOf(user: User, label: string): Promise<string[]> {
 
 describe('Invalidasi lintas entitas', () => {
   it('Pelanggan baru muncul di pilihan form Faktur Penjualan tanpa memuat ulang halaman', async () => {
-    const customers: InvoiceCustomer[] = [{ ...sinar, payment_term_days: 30 }];
+    const customers: InvoiceCustomer[] = [{ ...sinar, payment_term: net30 }];
     const formOptions = (): SalesInvoiceFormOptions => ({
       currency: idr,
       customers: [...customers],
@@ -52,7 +52,7 @@ describe('Invalidasi lintas entitas', () => {
     const created: Customer = {
       ...budi,
       billing_address: 'Bandung',
-      payment_term_days: 14,
+      payment_term: net14,
       is_active: true,
       version: 1,
       updated_at: '2026-12-01T03:00:00Z',
@@ -64,8 +64,11 @@ describe('Invalidasi lintas entitas', () => {
         response(200).json(formOptions()),
       ),
       http.get('/api/v1/customers', ({ response }) => response(200).json({ items: [], total: 0 })),
+      http.get('/api/v1/customers/form-options', ({ response }) =>
+        response(200).json({ payment_terms: [net14, net30] }),
+      ),
       http.post('/api/v1/customers', ({ response }) => {
-        customers.push({ ...budi, payment_term_days: 14 });
+        customers.push({ ...budi, payment_term: net14 });
         return response(201).json(created);
       }),
     );
@@ -84,6 +87,14 @@ describe('Invalidasi lintas entitas', () => {
     await user.type(within(dialog).getByLabelText(customerText.codeLabel), 'BUDI');
     await user.type(within(dialog).getByLabelText(customerText.nameLabel), 'CV Budi');
     await user.type(within(dialog).getByLabelText(customerText.billingAddressLabel), 'Bandung');
+    await user.click(within(dialog).getByRole('combobox', { name: customerText.paymentTermLabel }));
+    const term = (await screen.findAllByTitle(net14.name)).find((option) =>
+      option.classList.contains('ant-select-item-option'),
+    );
+    if (term === undefined) {
+      throw new Error('no Payment Term option');
+    }
+    await user.click(term);
     await user.click(within(dialog).getByRole('button', { name: customerText.submit }));
     await screen.findByText(customerText.saved);
 

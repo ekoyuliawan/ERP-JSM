@@ -116,7 +116,8 @@ type invoiceChecker struct {
 // Engine cannot see: an inactive Customer, Item or Tax Code, an inactive Cost Center on a line of
 // no amount, and no line or no Total above zero. Everything checked stays locked until tx ends.
 // On submit it first copies each line's Revenue Account from its Item again and freezes the
-// Customer on the invoice; a rejected submit rolls both back with tx.
+// Customer and its Payment Term on the invoice, whose due date follows the term's Net N; a
+// rejected submit rolls all of it back with tx.
 func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage finance.CheckStage) (finance.DocumentCheck, error) {
 	q := c.q.WithTx(tx)
 	header, err := q.GetSalesInvoice(ctx, id)
@@ -146,7 +147,8 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 		}
 		if err := q.FreezeBilledCustomer(ctx, store.FreezeBilledCustomerParams{
 			CustomerName: customer.Name, CustomerNpwp: customer.Npwp, CustomerNitku: customer.Nitku,
-			CustomerAddress: customer.BillingAddress, ID: id,
+			CustomerAddress: customer.BillingAddress, TermNetDays: customer.TermNetDays,
+			TermDiscountPercent: customer.TermDiscountPercent, TermDiscountDays: customer.TermDiscountDays, ID: id,
 		}); err != nil {
 			return finance.DocumentCheck{}, fmt.Errorf("freeze billed customer: %w", err)
 		}

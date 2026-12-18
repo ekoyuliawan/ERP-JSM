@@ -70,10 +70,28 @@ type SalesInvoice struct {
 	TotalDPP decimal.Decimal
 	TotalPPN decimal.Decimal
 	Total    decimal.Decimal
-	// BilledCustomer is nil while the invoice is a DRAFT.
+	// BilledCustomer and PaymentTerm are nil while the invoice is a DRAFT.
 	BilledCustomer *BilledCustomer
+	PaymentTerm    *InvoiceTerm
 	Version        int32
 	Trail          finance.DocumentTrail
+}
+
+// InvoiceTerm is the Payment Term as the invoice froze it when it was submitted: the due date is
+// the invoice date plus NetDays.
+type InvoiceTerm struct {
+	NetDays int32
+	// Discount is nil when the invoice has none, as every invoice submitted before terms were
+	// masters.
+	Discount *InvoiceDiscount
+}
+
+// InvoiceDiscount is the discount for paying an invoice early, printed on it: Percent off when
+// paid by Deadline, the invoice date plus Days.
+type InvoiceDiscount struct {
+	Percent  decimal.Decimal
+	Days     int32
+	Deadline time.Time
 }
 
 type SalesInvoiceLine struct {
@@ -400,6 +418,7 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		Total:             row.Total,
 		Version:           row.Version,
 		BilledCustomer:    billedCustomerOf(row),
+		PaymentTerm:       invoiceTermOf(row),
 		Trail:             trail,
 	}, nil
 }
@@ -472,9 +491,9 @@ func textOf(s *string) string {
 // date starts from and the NPWP/NITKU its e-Faktur names (nil when not recorded).
 type InvoiceCustomer struct {
 	CustomerRef
-	NPWP            *string
-	NITKU           *string
-	PaymentTermDays int32
+	NPWP        *string
+	NITKU       *string
+	PaymentTerm PaymentTermRef
 }
 
 // InvoiceItem is an Item a Sales Invoice line may still choose, with the Tax Code a new line of
@@ -525,10 +544,10 @@ func (s *service) SalesInvoiceFormOptions(ctx context.Context) (SalesInvoiceForm
 	options := SalesInvoiceFormOptions{Currency: currency, Items: items, TaxCodes: taxCodes, CostCenters: costCenters}
 	for _, row := range customers {
 		options.Customers = append(options.Customers, InvoiceCustomer{
-			CustomerRef:     CustomerRef{ID: row.ID, Code: row.Code, Name: row.Name},
-			NPWP:            row.Npwp,
-			NITKU:           row.Nitku,
-			PaymentTermDays: row.PaymentTermDays,
+			CustomerRef: CustomerRef{ID: row.ID, Code: row.Code, Name: row.Name},
+			NPWP:        row.Npwp,
+			NITKU:       row.Nitku,
+			PaymentTerm: newPaymentTermRef(row.PaymentTermID, row.PaymentTermName, row.PaymentTermNetDays, row.PaymentTermDiscountPercent, row.PaymentTermDiscountDays),
 		})
 	}
 	return options, nil
@@ -670,6 +689,20 @@ func (s *service) AllCustomers(ctx context.Context) ([]CustomerRef, error) {
 		refs = append(refs, CustomerRef(row))
 	}
 	return refs, nil
+}
+
+// invoiceTermOf is the Payment Term frozen on the invoice, or nil for a DRAFT.
+func invoiceTermOf(row store.GetSalesInvoiceRow) *InvoiceTerm {
+	if !row.TermNetDays.Valid {
+		return nil
+	}
+	term := &InvoiceTerm{NetDays: row.TermNetDays.Int32}
+	if discount := discountOf(row.TermDiscountPercent, row.TermDiscountDays); discount != nil {
+		term.Discount = &InvoiceDiscount{
+			Percent: discount.Percent, Days: discount.Days, Deadline: row.InvoiceDate.AddDate(0, 0, int(discount.Days)),
+		}
+	}
+	return term
 }
 
 // billedCustomerOf is the Customer frozen on the invoice, or nil for a DRAFT.

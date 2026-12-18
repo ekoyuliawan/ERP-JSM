@@ -5,6 +5,7 @@ import {
   BookOutlined,
   CalculatorOutlined,
   CalendarOutlined,
+  ClockCircleOutlined,
   ClusterOutlined,
   DashboardOutlined,
   FileSearchOutlined,
@@ -63,6 +64,13 @@ function navigationItems(me: Me): MenuItems {
       key: '/sales/customers',
       icon: <TeamOutlined aria-hidden />,
       label: <Link to="/sales/customers">{messages.nav.customers}</Link>,
+    });
+  }
+  if (can(me, 'payment_term.read')) {
+    sales.push({
+      key: '/sales/payment-terms',
+      icon: <ClockCircleOutlined aria-hidden />,
+      label: <Link to="/sales/payment-terms">{messages.nav.paymentTerms}</Link>,
     });
   }
   if (can(me, 'item.read')) {

@@ -38,11 +38,11 @@ func (s *Server) CreateCustomer(ctx context.Context, request gen.CreateCustomerR
 	created, err := s.sales.CreateCustomer(ctx, user.ID, sales.NewCustomer{
 		Code: body.Code,
 		CustomerFields: sales.CustomerFields{
-			Name:            body.Name,
-			NPWP:            valueOr(body.Npwp),
-			NITKU:           valueOr(body.Nitku),
-			BillingAddress:  body.BillingAddress,
-			PaymentTermDays: body.PaymentTermDays,
+			Name:           body.Name,
+			NPWP:           valueOr(body.Npwp),
+			NITKU:          valueOr(body.Nitku),
+			BillingAddress: body.BillingAddress,
+			PaymentTermID:  body.PaymentTermId,
 		},
 	})
 	if err != nil {
@@ -62,11 +62,11 @@ func (s *Server) UpdateCustomer(ctx context.Context, request gen.UpdateCustomerR
 	body := request.Body
 	updated, err := s.sales.UpdateCustomer(ctx, user.ID, request.CustomerId, sales.CustomerChange{
 		CustomerFields: sales.CustomerFields{
-			Name:            body.Name,
-			NPWP:            valueOr(body.Npwp),
-			NITKU:           valueOr(body.Nitku),
-			BillingAddress:  body.BillingAddress,
-			PaymentTermDays: body.PaymentTermDays,
+			Name:           body.Name,
+			NPWP:           valueOr(body.Npwp),
+			NITKU:          valueOr(body.Nitku),
+			BillingAddress: body.BillingAddress,
+			PaymentTermID:  body.PaymentTermId,
 		},
 		IsActive: body.IsActive,
 		Version:  body.Version,
@@ -87,16 +87,16 @@ func valueOr(s *string) string {
 
 func toCustomer(c sales.Customer) gen.Customer {
 	return gen.Customer{
-		Id:              c.ID,
-		Code:            c.Code,
-		Name:            c.Name,
-		Npwp:            c.NPWP,
-		Nitku:           c.NITKU,
-		BillingAddress:  c.BillingAddress,
-		PaymentTermDays: int(c.PaymentTermDays),
-		IsActive:        c.IsActive,
-		Version:         int(c.Version),
-		UpdatedAt:       c.UpdatedAt,
-		UpdatedBy:       *toUserRef(c.UpdatedBy),
+		Id:             c.ID,
+		Code:           c.Code,
+		Name:           c.Name,
+		Npwp:           c.NPWP,
+		Nitku:          c.NITKU,
+		BillingAddress: c.BillingAddress,
+		PaymentTerm:    toPaymentTermRef(c.PaymentTerm),
+		IsActive:       c.IsActive,
+		Version:        int(c.Version),
+		UpdatedAt:      c.UpdatedAt,
+		UpdatedBy:      *toUserRef(c.UpdatedBy),
 	}
 }

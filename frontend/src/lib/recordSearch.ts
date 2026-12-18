@@ -36,6 +36,7 @@ type RecordListQuery = ListQuery<'listCostCenters'> &
   ListQuery<'listTaxCodes'> &
   ListQuery<'listCashAccounts'> &
   ListQuery<'listCustomers'> &
+  ListQuery<'listPaymentTerms'> &
   ListQuery<'listItems'>;
 
 /** The list query of a search, with no is_active for all statuses and no search when blank. */

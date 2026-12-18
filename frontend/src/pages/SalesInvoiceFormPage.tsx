@@ -60,7 +60,7 @@ function catalogOf(options: SalesInvoiceFormOptions, invoice?: SalesInvoice): Ca
     });
   }
   return {
-    termOf: new Map(options.customers.map((c) => [c.id, c.payment_term_days])),
+    termOf: new Map(options.customers.map((c) => [c.id, c.payment_term.net_days])),
     items,
     rules: new Map(
       options.tax_codes.map((t) => [

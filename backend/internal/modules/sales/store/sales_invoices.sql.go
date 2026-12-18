@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/shopspring/decimal"
 )
 
@@ -112,29 +113,40 @@ func (q *Queries) DeleteSalesInvoiceLines(ctx context.Context, salesInvoiceID uu
 
 const freezeBilledCustomer = `-- name: FreezeBilledCustomer :exec
 UPDATE sls_sales_invoices SET
-    customer_name    = $1::text,
-    customer_npwp    = $2,
-    customer_nitku   = $3,
-    customer_address = $4::text
-WHERE id = $5 AND status = 'DRAFT'
+    customer_name          = $1::text,
+    customer_npwp          = $2,
+    customer_nitku         = $3,
+    customer_address       = $4::text,
+    term_net_days          = $5::integer,
+    term_discount_percent  = $6::numeric,
+    term_discount_days     = $7::integer,
+    due_date               = invoice_date + $5::integer
+WHERE id = $8 AND status = 'DRAFT'
 `
 
 type FreezeBilledCustomerParams struct {
-	CustomerName    string
-	CustomerNpwp    *string
-	CustomerNitku   *string
-	CustomerAddress string
-	ID              uuid.UUID
+	CustomerName        string
+	CustomerNpwp        *string
+	CustomerNitku       *string
+	CustomerAddress     string
+	TermNetDays         int32
+	TermDiscountPercent decimal.NullDecimal
+	TermDiscountDays    pgtype.Int4
+	ID                  uuid.UUID
 }
 
-// The Customer is frozen on a DRAFT being submitted as it is now (GLOSSARY: Sales Invoice); the
-// submit's status write follows in the same transaction.
+// The Customer and its Payment Term are frozen on a DRAFT being submitted as they are now
+// (GLOSSARY: Sales Invoice), and the due date follows the frozen Net N; the submit's status write
+// follows in the same transaction.
 func (q *Queries) FreezeBilledCustomer(ctx context.Context, arg FreezeBilledCustomerParams) error {
 	_, err := q.db.Exec(ctx, freezeBilledCustomer,
 		arg.CustomerName,
 		arg.CustomerNpwp,
 		arg.CustomerNitku,
 		arg.CustomerAddress,
+		arg.TermNetDays,
+		arg.TermDiscountPercent,
+		arg.TermDiscountDays,
 		arg.ID,
 	)
 	return err
@@ -146,7 +158,9 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer
        i.exchange_rate, i.subtotal, i.total_dpp, i.total_ppn, i.total, i.version,
        i.created_at, i.created_by_user_id, i.updated_at, i.updated_by_user_id,
        i.customer_name AS billed_name, i.customer_npwp AS billed_npwp, i.customer_nitku AS billed_nitku,
-       i.customer_address AS billed_address, i.submitted_at, i.submitted_by_user_id,
+       i.customer_address AS billed_address,
+       i.term_net_days, i.term_discount_percent, i.term_discount_days,
+       i.submitted_at, i.submitted_by_user_id,
        i.posted_at, i.posted_by_user_id, i.journal_entry_id,
        i.voided_at, i.voided_by_user_id, i.void_date, i.void_reason, i.reversal_journal_entry_id
 FROM sls_sales_invoices i
@@ -181,6 +195,9 @@ type GetSalesInvoiceRow struct {
 	BilledNpwp             *string
 	BilledNitku            *string
 	BilledAddress          *string
+	TermNetDays            pgtype.Int4
+	TermDiscountPercent    decimal.NullDecimal
+	TermDiscountDays       pgtype.Int4
 	SubmittedAt            *time.Time
 	SubmittedByUserID      *uuid.UUID
 	PostedAt               *time.Time
@@ -223,6 +240,9 @@ func (q *Queries) GetSalesInvoice(ctx context.Context, id uuid.UUID) (GetSalesIn
 		&i.BilledNpwp,
 		&i.BilledNitku,
 		&i.BilledAddress,
+		&i.TermNetDays,
+		&i.TermDiscountPercent,
+		&i.TermDiscountDays,
 		&i.SubmittedAt,
 		&i.SubmittedByUserID,
 		&i.PostedAt,
@@ -548,6 +568,9 @@ UPDATE sls_sales_invoices SET
     customer_npwp        = NULL,
     customer_nitku       = NULL,
     customer_address     = NULL,
+    term_net_days        = NULL,
+    term_discount_percent = NULL,
+    term_discount_days   = NULL,
     submitted_at         = NULL,
     submitted_by_user_id = NULL,
     updated_at           = $1,
@@ -563,7 +586,7 @@ type ReturnSalesInvoiceToDraftParams struct {
 	Version int32
 }
 
-// The frozen Customer is dropped and taken again on the next submit.
+// The frozen Customer and Payment Term are dropped and taken again on the next submit.
 func (q *Queries) ReturnSalesInvoiceToDraft(ctx context.Context, arg ReturnSalesInvoiceToDraftParams) (int64, error) {
 	result, err := q.db.Exec(ctx, returnSalesInvoiceToDraft,
 		arg.Now,

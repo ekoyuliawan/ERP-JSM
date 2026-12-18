@@ -1,6 +1,12 @@
 import { z } from 'zod';
 
-import type { CreateCustomerRequest, Customer, UpdateCustomerRequest } from './api/client';
+import type {
+  CreateCustomerRequest,
+  Customer,
+  CustomerFormOptions,
+  PaymentTermRef,
+  UpdateCustomerRequest,
+} from './api/client';
 import { messages } from './messages';
 
 const text = messages.customers;
@@ -21,11 +27,7 @@ export const customerSchema = z
       .trim()
       .regex(/^(\d{22})?$/, { error: text.nitkuInvalid }),
     billing_address: z.string().trim().min(1, { error: text.billingAddressRequired }),
-    payment_term_days: z
-      .string()
-      .trim()
-      .regex(/^\d{1,3}$/, { error: text.paymentTermInvalid })
-      .refine((days) => Number(days) <= 365, { error: text.paymentTermInvalid }),
+    payment_term_id: z.string().min(1, { error: text.paymentTermRequired }),
     is_active: z.boolean(),
   })
   // A NITKU is the NPWP followed by six digits for the place of business.
@@ -46,7 +48,7 @@ export const newCustomerDefaults: CustomerValues = {
   npwp: '',
   nitku: '',
   billing_address: '',
-  payment_term_days: '30',
+  payment_term_id: '',
   is_active: true,
 };
 
@@ -56,7 +58,7 @@ export const customerFields = [
   'npwp',
   'nitku',
   'billing_address',
-  'payment_term_days',
+  'payment_term_id',
   'is_active',
 ] as const;
 
@@ -70,7 +72,7 @@ export function customerDefaults(customer: Customer | undefined): CustomerValues
     npwp: customer.npwp ?? '',
     nitku: customer.nitku ?? '',
     billing_address: customer.billing_address,
-    payment_term_days: String(customer.payment_term_days),
+    payment_term_id: customer.payment_term.id,
     is_active: customer.is_active,
   };
 }
@@ -81,7 +83,7 @@ function fieldsOf(values: CustomerValues) {
     npwp: values.npwp,
     nitku: values.nitku,
     billing_address: values.billing_address,
-    payment_term_days: Number(values.payment_term_days),
+    payment_term_id: values.payment_term_id,
   };
 }
 
@@ -95,4 +97,14 @@ export function updateCustomerRequest(
   values: CustomerValues,
 ): Omit<UpdateCustomerRequest, 'version'> {
   return { ...fieldsOf(values), is_active: values.is_active };
+}
+
+/** What the form may choose: the active Payment Terms, plus the one the Customer holds even if it was deactivated since. */
+export function paymentTermChoices(options: CustomerFormOptions, customer?: Customer) {
+  const held = customer?.payment_term;
+  const terms: PaymentTermRef[] =
+    held === undefined || options.payment_terms.some(({ id }) => id === held.id)
+      ? options.payment_terms
+      : [...options.payment_terms, held];
+  return terms.map(({ id, name }) => ({ value: id, label: name }));
 }

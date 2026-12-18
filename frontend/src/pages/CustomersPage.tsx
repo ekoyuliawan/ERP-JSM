@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Flex, theme } from 'antd';
+import { Alert, Flex, Spin, theme } from 'antd';
 
 import type { MasterFieldsProps } from '../components/MasterRecordDialog';
 import { type MasterRecordDeclaration, MasterRecordPage } from '../components/MasterRecordPage';
+import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
-import { customerApi, useCustomers } from '../hooks/useCustomers';
+import { customerApi, useCustomerFormOptions, useCustomers } from '../hooks/useCustomers';
 import type { CreateCustomerRequest, Customer, UpdateCustomerRequest } from '../lib/api/client';
 import {
   type CustomerValues,
@@ -13,6 +14,7 @@ import {
   customerDefaults,
   customerFields,
   customerSchema,
+  paymentTermChoices,
   updateCustomerRequest,
 } from '../lib/customerForm';
 import { messages } from '../lib/messages';
@@ -20,8 +22,35 @@ import { messages } from '../lib/messages';
 const text = messages.customers;
 const route = getRouteApi('/shell/sales/customers');
 
-function CustomerFields({ form: { control } }: MasterFieldsProps<Customer, CustomerValues>) {
+/** The Payment Term is chosen from the active ones once their choices load. */
+function CustomerFields({
+  form: { control },
+  record,
+}: MasterFieldsProps<Customer, CustomerValues>) {
   const { token } = theme.useToken();
+  const options = useCustomerFormOptions();
+  let choice;
+  if (options.isError) {
+    choice = <Alert type="error" showIcon title={text.optionsFailed} />;
+  } else if (options.data === undefined) {
+    choice = (
+      <Flex justify="center">
+        <Spin />
+      </Flex>
+    );
+  } else {
+    choice = (
+      <SelectField
+        control={control}
+        idPrefix="customer"
+        name="payment_term_id"
+        label={text.paymentTermLabel}
+        placeholder={text.paymentTermPlaceholder}
+        extra={text.paymentTermHelp}
+        options={paymentTermChoices(options.data, record)}
+      />
+    );
+  }
   return (
     <>
       <TextField control={control} idPrefix="customer" name="name" label={text.nameLabel} />
@@ -39,12 +68,7 @@ function CustomerFields({ form: { control } }: MasterFieldsProps<Customer, Custo
         label={text.billingAddressLabel}
         multiline
       />
-      <TextField
-        control={control}
-        idPrefix="customer"
-        name="payment_term_days"
-        label={text.paymentTermLabel}
-      />
+      {choice}
     </>
   );
 }
@@ -69,8 +93,7 @@ const customers: MasterRecordDeclaration<
     {
       title: text.paymentTermColumn,
       key: 'payment_term',
-      align: 'end',
-      render: (_, { payment_term_days }) => text.paymentTerm(payment_term_days),
+      render: (_, { payment_term }) => payment_term.name,
     },
   ],
   resolver: () => zodResolver(customerSchema),

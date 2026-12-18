@@ -26,37 +26,22 @@ var (
 )
 
 func (s *service) Customers(ctx context.Context, filter CustomerFilter, page core.Page) (CustomerPage, error) {
-	search := db.SearchPattern(filter.Search)
-	var rows []store.GetCustomerRow
-	var total int64
-	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
-		q := s.q.WithTx(tx)
-		listed, err := q.ListCustomers(ctx, store.ListCustomersParams{
-			IsActive:   filter.IsActive,
-			Search:     search,
-			PageOffset: page.Offset(),
-			PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
-		})
-		if err != nil {
-			return fmt.Errorf("list customers: %w", err)
-		}
-		for _, row := range listed {
-			rows = append(rows, store.GetCustomerRow(row))
-		}
-		total, err = q.CountCustomers(ctx, store.CountCustomersParams{IsActive: filter.IsActive, Search: search})
-		if err != nil {
-			return fmt.Errorf("count customers: %w", err)
-		}
-		return nil
-	})
-	if err != nil {
-		return CustomerPage{}, fmt.Errorf("read customer page: %w", err)
+	items, total, err := s.customerListing().read(ctx, s, filter.IsActive, filter.Search, page)
+	return CustomerPage{Items: items, Total: total}, err
+}
+
+func (s *service) customerListing() listing[store.ListCustomersRow, store.GetCustomerRow, Customer] {
+	return listing[store.ListCustomersRow, store.GetCustomerRow, Customer]{
+		what: "customers",
+		list: func(ctx context.Context, q *store.Queries, p listParams) ([]store.ListCustomersRow, error) {
+			return q.ListCustomers(ctx, store.ListCustomersParams(p))
+		},
+		count: func(ctx context.Context, q *store.Queries, f listFilter) (int64, error) {
+			return q.CountCustomers(ctx, store.CountCustomersParams(f))
+		},
+		asRow:   func(row store.ListCustomersRow) store.GetCustomerRow { return store.GetCustomerRow(row) },
+		toItems: s.toCustomers,
 	}
-	items, err := s.toCustomers(ctx, rows)
-	if err != nil {
-		return CustomerPage{}, err
-	}
-	return CustomerPage{Items: items, Total: total}, nil
 }
 
 func (s *service) CreateCustomer(ctx context.Context, by uuid.UUID, in NewCustomer) (Customer, error) {
@@ -71,16 +56,19 @@ func (s *service) CreateCustomer(ctx context.Context, by uuid.UUID, in NewCustom
 	var row store.GetCustomerRow
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
+		if err := requireActivePaymentTerm(ctx, q, fields.PaymentTermID); err != nil {
+			return err
+		}
 		now := s.now()
 		id, err := q.InsertCustomer(ctx, store.InsertCustomerParams{
-			Code:            in.Code,
-			Name:            fields.Name,
-			Npwp:            optional(fields.NPWP),
-			Nitku:           optional(fields.NITKU),
-			BillingAddress:  fields.BillingAddress,
-			PaymentTermDays: int32(fields.PaymentTermDays), //nolint:gosec // cleanCustomerFields bounds it to 0..365.
-			Now:             now,
-			By:              by,
+			Code:           in.Code,
+			Name:           fields.Name,
+			Npwp:           optional(fields.NPWP),
+			Nitku:          optional(fields.NITKU),
+			BillingAddress: fields.BillingAddress,
+			PaymentTermID:  fields.PaymentTermID,
+			Now:            now,
+			By:             by,
 		})
 		if db.IsUniqueViolation(err, customerCodeKey) {
 			return &core.ValidationError{Fields: []core.FieldError{{Field: "code", Message: "sudah dipakai Pelanggan lain"}}}
@@ -116,20 +104,26 @@ func (s *service) UpdateCustomer(ctx context.Context, by uuid.UUID, id uuid.UUID
 		if err != nil {
 			return fmt.Errorf("lock customer: %w", err)
 		}
-		if !core.IsCurrentVersion(change.Version, current) {
+		if !core.IsCurrentVersion(change.Version, current.Version) {
 			return ErrVersionConflict
 		}
+		// A Customer may keep a term that has since been deactivated; it may only move to an active one.
+		if fields.PaymentTermID != current.PaymentTermID {
+			if err := requireActivePaymentTerm(ctx, q, fields.PaymentTermID); err != nil {
+				return err
+			}
+		}
 		rows, err := q.UpdateCustomer(ctx, store.UpdateCustomerParams{
-			ID:              id,
-			Name:            fields.Name,
-			Npwp:            optional(fields.NPWP),
-			Nitku:           optional(fields.NITKU),
-			BillingAddress:  fields.BillingAddress,
-			PaymentTermDays: int32(fields.PaymentTermDays), //nolint:gosec // cleanCustomerFields bounds it to 0..365.
-			IsActive:        change.IsActive,
-			Now:             s.now(),
-			By:              by,
-			Version:         current,
+			ID:             id,
+			Name:           fields.Name,
+			Npwp:           optional(fields.NPWP),
+			Nitku:          optional(fields.NITKU),
+			BillingAddress: fields.BillingAddress,
+			PaymentTermID:  fields.PaymentTermID,
+			IsActive:       change.IsActive,
+			Now:            s.now(),
+			By:             by,
+			Version:        current.Version,
 		})
 		if err != nil {
 			return fmt.Errorf("update customer: %w", err)
@@ -152,11 +146,11 @@ func (s *service) UpdateCustomer(ctx context.Context, by uuid.UUID, id uuid.UUID
 // cleanCustomerFields trims in and lists every rule it breaks.
 func cleanCustomerFields(in CustomerFields) (CustomerFields, []core.FieldError) {
 	out := CustomerFields{
-		Name:            strings.TrimSpace(in.Name),
-		NPWP:            strings.TrimSpace(in.NPWP),
-		NITKU:           strings.TrimSpace(in.NITKU),
-		BillingAddress:  strings.TrimSpace(in.BillingAddress),
-		PaymentTermDays: in.PaymentTermDays,
+		Name:           strings.TrimSpace(in.Name),
+		NPWP:           strings.TrimSpace(in.NPWP),
+		NITKU:          strings.TrimSpace(in.NITKU),
+		BillingAddress: strings.TrimSpace(in.BillingAddress),
+		PaymentTermID:  in.PaymentTermID,
 	}
 	var fields []core.FieldError
 	if out.Name == "" {
@@ -178,10 +172,37 @@ func cleanCustomerFields(in CustomerFields) (CustomerFields, []core.FieldError) 
 	if out.BillingAddress == "" {
 		fields = append(fields, core.FieldError{Field: "billing_address", Message: "wajib diisi"})
 	}
-	if out.PaymentTermDays < 0 || out.PaymentTermDays > maxPaymentTermDays {
-		fields = append(fields, core.FieldError{Field: "payment_term_days", Message: "harus 0 sampai 365 hari"})
+	if out.PaymentTermID == uuid.Nil {
+		fields = append(fields, core.FieldError{Field: "payment_term_id", Message: "wajib diisi"})
 	}
 	return out, fields
+}
+
+// requireActivePaymentTerm fails with a validation error on payment_term_id unless the term exists
+// and is active, and keeps it so until the transaction ends.
+func requireActivePaymentTerm(ctx context.Context, q *store.Queries, id uuid.UUID) error {
+	active, err := q.LockPaymentTermToAssign(ctx, id)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return &core.ValidationError{Fields: []core.FieldError{{Field: "payment_term_id", Message: "harus Termin pembayaran yang terdaftar"}}}
+	case err != nil:
+		return fmt.Errorf("lock payment term: %w", err)
+	case !active:
+		return &core.ValidationError{Fields: []core.FieldError{{Field: "payment_term_id", Message: "harus Termin pembayaran yang aktif"}}}
+	}
+	return nil
+}
+
+func (s *service) CustomerFormOptions(ctx context.Context) (CustomerFormOptions, error) {
+	rows, err := s.q.ListActivePaymentTermRefs(ctx)
+	if err != nil {
+		return CustomerFormOptions{}, fmt.Errorf("list active payment terms: %w", err)
+	}
+	options := CustomerFormOptions{PaymentTerms: make([]PaymentTermRef, 0, len(rows))}
+	for _, row := range rows {
+		options.PaymentTerms = append(options.PaymentTerms, newPaymentTermRef(row.ID, row.Name, row.NetDays, row.DiscountPercent, row.DiscountDays))
+	}
+	return options, nil
 }
 
 func optional(s string) *string {
@@ -216,17 +237,20 @@ func (s *service) toCustomers(ctx context.Context, rows []store.GetCustomerRow) 
 			return nil, fmt.Errorf("customer %s: editor %s is not a User", row.ID, row.UpdatedByUserID)
 		}
 		customers = append(customers, Customer{
-			ID:              row.ID,
-			Code:            row.Code,
-			Name:            row.Name,
-			NPWP:            row.Npwp,
-			NITKU:           row.Nitku,
-			BillingAddress:  row.BillingAddress,
-			PaymentTermDays: row.PaymentTermDays,
-			IsActive:        row.IsActive,
-			Version:         row.Version,
-			UpdatedAt:       row.UpdatedAt,
-			UpdatedBy:       by,
+			ID:             row.ID,
+			Code:           row.Code,
+			Name:           row.Name,
+			NPWP:           row.Npwp,
+			NITKU:          row.Nitku,
+			BillingAddress: row.BillingAddress,
+			PaymentTerm: newPaymentTermRef(
+				row.PaymentTermID, row.PaymentTermName, row.PaymentTermNetDays,
+				row.PaymentTermDiscountPercent, row.PaymentTermDiscountDays,
+			),
+			IsActive:  row.IsActive,
+			Version:   row.Version,
+			UpdatedAt: row.UpdatedAt,
+			UpdatedBy: by,
 		})
 	}
 	return customers, nil

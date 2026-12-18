@@ -26,7 +26,9 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer
        i.exchange_rate, i.subtotal, i.total_dpp, i.total_ppn, i.total, i.version,
        i.created_at, i.created_by_user_id, i.updated_at, i.updated_by_user_id,
        i.customer_name AS billed_name, i.customer_npwp AS billed_npwp, i.customer_nitku AS billed_nitku,
-       i.customer_address AS billed_address, i.submitted_at, i.submitted_by_user_id,
+       i.customer_address AS billed_address,
+       i.term_net_days, i.term_discount_percent, i.term_discount_days,
+       i.submitted_at, i.submitted_by_user_id,
        i.posted_at, i.posted_by_user_id, i.journal_entry_id,
        i.voided_at, i.voided_by_user_id, i.void_date, i.void_reason, i.reversal_journal_entry_id
 FROM sls_sales_invoices i
@@ -106,13 +108,18 @@ FROM sls_item_sales_settings s
 WHERE l.item_id = s.item_id AND l.sales_invoice_id = @sales_invoice_id;
 
 -- name: FreezeBilledCustomer :exec
--- The Customer is frozen on a DRAFT being submitted as it is now (GLOSSARY: Sales Invoice); the
--- submit's status write follows in the same transaction.
+-- The Customer and its Payment Term are frozen on a DRAFT being submitted as they are now
+-- (GLOSSARY: Sales Invoice), and the due date follows the frozen Net N; the submit's status write
+-- follows in the same transaction.
 UPDATE sls_sales_invoices SET
-    customer_name    = sqlc.arg(customer_name)::text,
-    customer_npwp    = sqlc.narg(customer_npwp),
-    customer_nitku   = sqlc.narg(customer_nitku),
-    customer_address = sqlc.arg(customer_address)::text
+    customer_name          = sqlc.arg(customer_name)::text,
+    customer_npwp          = sqlc.narg(customer_npwp),
+    customer_nitku         = sqlc.narg(customer_nitku),
+    customer_address       = sqlc.arg(customer_address)::text,
+    term_net_days          = sqlc.arg(term_net_days)::integer,
+    term_discount_percent  = sqlc.narg(term_discount_percent)::numeric,
+    term_discount_days     = sqlc.narg(term_discount_days)::integer,
+    due_date               = invoice_date + sqlc.arg(term_net_days)::integer
 WHERE id = @id AND status = 'DRAFT';
 
 -- name: SubmitSalesInvoice :execrows
@@ -126,13 +133,16 @@ UPDATE sls_sales_invoices SET
 WHERE id = @id AND version = @version AND status = 'DRAFT';
 
 -- name: ReturnSalesInvoiceToDraft :execrows
--- The frozen Customer is dropped and taken again on the next submit.
+-- The frozen Customer and Payment Term are dropped and taken again on the next submit.
 UPDATE sls_sales_invoices SET
     status               = 'DRAFT',
     customer_name        = NULL,
     customer_npwp        = NULL,
     customer_nitku       = NULL,
     customer_address     = NULL,
+    term_net_days        = NULL,
+    term_discount_percent = NULL,
+    term_discount_days   = NULL,
     submitted_at         = NULL,
     submitted_by_user_id = NULL,
     updated_at           = @now,
