@@ -415,10 +415,13 @@ func (s *service) cashAccountChangeErrors(ctx context.Context, tx pgx.Tx, id, ac
 	return s.cashAccountOwnership(ctx, tx, accountID)
 }
 
-// cashAccountInUse says whether any cash document names the Cash Account. No cash document
-// exists yet; the first one's table is added here, and the rule above then holds.
-func cashAccountInUse(_ context.Context, _ *store.Queries, _ uuid.UUID) (bool, error) {
-	return false, nil
+// cashAccountInUse says whether any cash document names the Cash Account.
+func cashAccountInUse(ctx context.Context, q *store.Queries, id uuid.UUID) (bool, error) {
+	used, err := q.CashAccountHasCashDisbursements(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("find the cash documents of a cash account: %w", err)
+	}
+	return used, nil
 }
 
 func accountFieldError(message string) []core.FieldError {

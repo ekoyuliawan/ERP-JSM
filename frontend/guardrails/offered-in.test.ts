@@ -25,6 +25,7 @@ const offeringQueries: Record<string, QueryKey> = {
   SalesInvoiceFormOptions: queryKeys.salesInvoices.formOptions,
   SalesInvoiceFilterOptions: queryKeys.salesInvoices.filterOptions,
   OpeningReceivableFormOptions: queryKeys.openingReceivables.formOptions,
+  CashDisbursementFormOptions: queryKeys.cashDisbursements.formOptions,
   GeneralLedgerOptions: queryKeys.generalLedger.filterOptions,
   // Each Account Mapping offers its candidate Accounts.
   AccountMapping: queryKeys.accountMappings.all,
@@ -36,6 +37,7 @@ const refOwners: Record<string, Entity> = {
   CostCenterRef: 'costCenters',
   TaxCodeRef: 'taxCodes',
   InvoiceTaxCode: 'taxCodes',
+  CashAccountRef: 'cashAccounts',
   CustomerRef: 'customers',
   PaymentTermRef: 'paymentTerms',
   InvoiceCustomer: 'customers',

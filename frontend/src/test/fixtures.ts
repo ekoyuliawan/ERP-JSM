@@ -1,5 +1,6 @@
 import type {
   AccountRef,
+  CashAccountRef,
   CostCenterRef,
   Currency,
   CustomerRef,
@@ -16,6 +17,8 @@ export function account(code: string, name: string): AccountRef {
 }
 
 export const cash = account('1101', 'Kas');
+/** The Account of the Cash Account BCA. */
+export const bankBca = account('1102', 'Bank BCA');
 /** The control Account mapped to AR_TRADE. */
 export const receivables = account('1201', 'Piutang Usaha');
 /** The Account mapped to PPN_OUT. */
@@ -78,5 +81,26 @@ export const ppn12: TaxCodeRef = {
   id: '0190f1d2-0000-7000-8000-0000000d0012',
   code: 'PPN12',
   name: 'PPN 12%',
+  is_active: true,
+};
+
+/** A bank Cash Account as a document of cash refers to it. */
+export const bcaRef: CashAccountRef = {
+  id: '0190f1d2-0000-7000-8000-0000000b0002',
+  code: 'BCA',
+  name: 'Bank BCA Operasional',
+  kind: 'BANK',
+  account: bankBca,
+  allow_overdraft: false,
+  is_active: true,
+};
+
+export const kasKecilRef: CashAccountRef = {
+  id: '0190f1d2-0000-7000-8000-0000000b0001',
+  code: 'KAS',
+  name: 'Kas Kecil',
+  kind: 'CASH',
+  account: cash,
+  allow_overdraft: false,
   is_active: true,
 };

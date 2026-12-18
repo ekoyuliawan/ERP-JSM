@@ -6,12 +6,18 @@ import { describe, expect, it } from 'vitest';
 import { messages } from '../lib/messages';
 import {
   type SourceDocumentAdapter,
+  cashDisbursements,
   manualJournals,
   openingReceivables,
   salesInvoices,
 } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
-import { manualJournal, openingReceivable, salesInvoice } from '../test/documents';
+import {
+  cashDisbursement,
+  manualJournal,
+  openingReceivable,
+  salesInvoice,
+} from '../test/documents';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 
@@ -68,6 +74,12 @@ const cases: Case[] = [
     page: '/sales/opening-receivables',
     api: '/api/v1/opening-receivables',
     fixtures: openingReceivable,
+  },
+  {
+    document: cashDisbursements,
+    page: '/cash-bank/disbursements',
+    api: '/api/v1/cash-disbursements',
+    fixtures: cashDisbursement,
   },
 ];
 

@@ -1,5 +1,6 @@
 import type {
   AccountRef,
+  CashDisbursement,
   CostCenterRef,
   DocumentStatus,
   DocumentTrail,
@@ -13,6 +14,8 @@ import type {
 } from '../lib/api/client';
 import { admin } from './auth';
 import {
+  bankBca,
+  bcaRef,
   bpo,
   budi,
   cash,
@@ -22,6 +25,7 @@ import {
   ppn12,
   ppnOut,
   receivables,
+  rent,
   revenue,
   salaries,
   sinar,
@@ -401,6 +405,66 @@ export const openingReceivable = documentFixtures<OpeningReceivable>({
         amount: document.total,
         memo: 'Saldo awal piutang',
       },
+    ],
+  }),
+});
+
+/**
+ * A payment out of the bank BCA: a rent bill of 1.500.000,50 with a 500.000 discount given back,
+ * so the net total that leaves the bank, and is credited to its Account when posted, is
+ * 1.000.000,50.
+ */
+export const cashDisbursement = documentFixtures<CashDisbursement>({
+  draft: {
+    id: '0190f1d2-0000-7000-8000-00000000e001',
+    draft_code: 'DRAFT-0001',
+    status: 'DRAFT',
+    cash_account: bcaRef,
+    document_date: '2026-12-10',
+    payee: 'PT Graha Sewa',
+    reference: 'CEK-001',
+    currency: idr,
+    exchange_rate: '1',
+    lines: [
+      {
+        line_no: 1,
+        account: rent,
+        description: 'Sewa Desember',
+        side: 'DEBIT',
+        amount: '1500000.5',
+        cost_center: bpo,
+      },
+      {
+        line_no: 2,
+        account: rent,
+        description: 'Potongan sewa',
+        side: 'CREDIT',
+        amount: '500000',
+      },
+    ],
+    net_total: '1000000.5',
+    version: 3,
+    trail: draftTrail('2026-12-10'),
+  },
+  sourceType: 'CASH_DISBURSEMENT',
+  number: 'BKK/BCA/2026/12/0001',
+  submittedAt: '2026-12-11T02:00:00Z',
+  postedAt: '2026-12-12T02:00:00Z',
+  voidedAt: '2026-12-15T02:00:00Z',
+  voidDate: '2026-12-15',
+  voidReason: 'Salah penerima',
+  entryOf: (document) => ({
+    entry_date: document.document_date,
+    description: `Kas Keluar ${document.number ?? ''}`,
+    lines: [
+      ...document.lines.map((line) => ({
+        account: line.account,
+        side: line.side,
+        amount: line.amount,
+        ...(line.cost_center === undefined ? {} : { cost_center: line.cost_center }),
+        ...(line.description === undefined ? {} : { memo: line.description }),
+      })),
+      { account: bankBca, side: 'CREDIT' as const, amount: document.net_total },
     ],
   }),
 });

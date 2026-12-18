@@ -1617,6 +1617,322 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/cash-disbursements:
+    get:
+      operationId: listCashDisbursements
+      summary: Daftar Kas Keluar berhalaman, tanggal dokumen terbaru lebih dulu
+      x-required-permission: cash_disbursement.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: status
+          in: query
+          description: Hanya Kas Keluar berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: cash_account_id
+          in: query
+          description: Hanya Kas Keluar dari Rekening Kas/Bank ini
+          schema:
+            type: string
+            format: uuid
+        - name: date_from
+          in: query
+          description: Tanggal dokumen paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Satu halaman Kas Keluar beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashDisbursementPage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createCashDisbursement
+      summary: Membuat Kas Keluar DRAFT dengan kode sementara DRAFT-xxxx
+      description: >
+        Draf boleh belum lengkap; aturan Kas Keluar baru diperiksa saat diajukan. Mata uangnya
+        Base Currency dengan kurs 1. Total bersih dihitung server.
+      x-required-permission: cash_disbursement.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashDisbursementInput"
+      responses:
+        "201":
+          description: Kas Keluar DRAFT yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashDisbursement"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/cash-disbursements/form-options:
+    get:
+      operationId: getCashDisbursementFormOptions
+      summary: Pilihan untuk form Kas Keluar (mata uang, Rekening Kas/Bank aktif, Akun, dan Pusat Biaya)
+      x-required-permission: cash_disbursement.create
+      responses:
+        "200":
+          description: Pilihan yang dapat dipakai di Kas Keluar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashDisbursementFormOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/cash-disbursements/{cashDisbursementId}:
+    get:
+      operationId: getCashDisbursement
+      summary: Detail satu Kas Keluar beserta barisnya dan total bersihnya
+      x-required-permission: cash_disbursement.read
+      parameters:
+        - $ref: "#/components/parameters/CashDisbursementId"
+      responses:
+        "200":
+          description: Kas Keluar yang diminta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashDisbursement"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: updateCashDisbursement
+      summary: Mengganti header dan seluruh baris Kas Keluar DRAFT, dengan optimistic locking
+      x-required-permission: cash_disbursement.create
+      parameters:
+        - $ref: "#/components/parameters/CashDisbursementId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCashDisbursementRequest"
+      responses:
+        "200":
+          description: Kas Keluar setelah diganti
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashDisbursement"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      operationId: deleteCashDisbursement
+      summary: Menghapus Kas Keluar DRAFT beserta barisnya, dengan optimistic locking
+      x-required-permission: cash_disbursement.create
+      parameters:
+        - $ref: "#/components/parameters/CashDisbursementId"
+        - name: version
+          in: query
+          required: true
+          description: "`version` dari Kas Keluar yang sedang dihapus"
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Kas Keluar dan barisnya sudah dihapus
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/cash-disbursements/{cashDisbursementId}/submit:
+    post:
+      operationId: submitCashDisbursement
+      summary: Mengajukan Kas Keluar DRAFT untuk diperiksa
+      description: >
+        Dalam satu transaksi memeriksa Rekening Kas/Bank yang aktif, total bersih lebih dari 0, baris yang
+        tidak memakai Akun milik Rekening Kas/Bank mana pun (pindahkan dana lewat Transfer Kas/Bank),
+        Pusat Biaya pada Akun yang mewajibkannya, lalu seluruh aturan Posting Engine atas jurnalnya
+        (termasuk larangan Akun kontrol) tanpa menulis ke buku besar. Semua pelanggaran dijawab sekaligus
+        dalam satu 422; dokumen tetap DRAFT.
+      x-required-permission: cash_disbursement.submit
+      parameters:
+        - $ref: "#/components/parameters/CashDisbursementId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Kas Keluar yang sudah SUBMITTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashDisbursement"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/cash-disbursements/{cashDisbursementId}/post:
+    post:
+      operationId: postCashDisbursement
+      summary: Memposting Kas Keluar SUBMITTED
+      description: >
+        Dalam satu transaksi menjalankan ulang semua pemeriksaan Ajukan, mengambil nomor resmi berikutnya
+        dari urutan Rekening Kas/Bank-nya (`BKK/{kode rekening}/{YYYY}/{MM}/{SEQ:4}`), lalu Posting Engine
+        menulis Entri Jurnal: baris dokumen dan Kredit Akun rekening sebesar total bersih.
+      x-required-permission: cash_disbursement.post
+      parameters:
+        - $ref: "#/components/parameters/CashDisbursementId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Kas Keluar yang sudah POSTED, dengan Entri Jurnalnya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashDisbursement"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/cash-disbursements/{cashDisbursementId}/void:
+    post:
+      operationId: voidCashDisbursement
+      summary: Mem-void Kas Keluar POSTED dengan Jurnal Pembalik
+      description: >
+        Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar sisi
+        setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya tetap. Tanggal void harus
+        berada di Periode Fiskal yang terbuka (`FISCAL_PERIOD_CLOSED`) dan tidak lebih awal dari tanggal
+        dokumen; alasan wajib (`VALIDATION_FAILED`).
+      x-required-permission: cash_disbursement.void
+      parameters:
+        - $ref: "#/components/parameters/CashDisbursementId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentVoidRequest"
+      responses:
+        "200":
+          description: Kas Keluar yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashDisbursement"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/cash-disbursements/{cashDisbursementId}/return-to-draft:
+    post:
+      operationId: returnCashDisbursementToDraft
+      summary: Mengembalikan Kas Keluar SUBMITTED ke DRAFT
+      description: >
+        Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
+        `cash_disbursement.submit` atau `cash_disbursement.post`.
+      x-required-permission: [cash_disbursement.submit, cash_disbursement.post]
+      parameters:
+        - $ref: "#/components/parameters/CashDisbursementId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Kas Keluar yang kembali DRAFT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashDisbursement"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/fiscal-years:
     get:
       operationId: listFiscalYears
@@ -2396,6 +2712,13 @@ components:
       schema:
         type: string
         format: uuid
+    CashDisbursementId:
+      name: cashDisbursementId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     ManualJournalId:
       name: manualJournalId
       in: path
@@ -2481,6 +2804,11 @@ components:
         - opening_receivable.submit
         - opening_receivable.post
         - opening_receivable.void
+        - cash_disbursement.create
+        - cash_disbursement.read
+        - cash_disbursement.submit
+        - cash_disbursement.post
+        - cash_disbursement.void
         - faktur_pajak.update
       x-enum-varnames:
         - PermissionCompanySettingsRead
@@ -2528,6 +2856,11 @@ components:
         - PermissionOpeningReceivableSubmit
         - PermissionOpeningReceivablePost
         - PermissionOpeningReceivableVoid
+        - PermissionCashDisbursementCreate
+        - PermissionCashDisbursementRead
+        - PermissionCashDisbursementSubmit
+        - PermissionCashDisbursementPost
+        - PermissionCashDisbursementVoid
         - PermissionFakturPajakUpdate
     AccountType:
       description: >
@@ -4046,6 +4379,210 @@ components:
           type: integer
         trail:
           $ref: "#/components/schemas/DocumentTrail"
+    CashAccountRef:
+      description: Rekening Kas/Bank sebagaimana dokumen kas menyebutnya
+      type: object
+      additionalProperties: false
+      required: [id, code, name, kind, account, allow_overdraft, is_active]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        kind:
+          $ref: "#/components/schemas/CashAccountKind"
+        account:
+          $ref: "#/components/schemas/AccountRef"
+        allow_overdraft:
+          type: boolean
+        is_active:
+          type: boolean
+    CashDisbursementLineInput:
+      type: object
+      required: [account_id, side, amount]
+      properties:
+        account_id:
+          description: Akun Detail yang dibebani; bukan Akun kontrol dan bukan Akun milik Rekening Kas/Bank mana pun
+          type: string
+          format: uuid
+        side:
+          description: Sisi baris; bawaannya DEBIT, dan CREDIT untuk pengurang seperti potongan yang dikembalikan
+          allOf:
+            - $ref: "#/components/schemas/JournalSide"
+        amount:
+          description: Nominal baris; lebih dari 0
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        description:
+          description: Keterangan baris
+          type: string
+        cost_center_id:
+          description: Pusat Biaya; wajib bila Akunnya mewajibkannya
+          type: string
+          format: uuid
+    CashDisbursementInput:
+      description: >
+        Header dan seluruh baris Kas Keluar. Error per baris memakai field
+        `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.amount`.
+      type: object
+      required: [cash_account_id, document_date, lines]
+      properties:
+        cash_account_id:
+          description: Rekening Kas/Bank asal uang; harus aktif saat diajukan dan diposting
+          type: string
+          format: uuid
+        document_date:
+          description: Tanggal Kas Keluar; tanggal Entri Jurnalnya
+          type: string
+          format: date
+        payee:
+          description: Penerima, teks bebas
+          type: string
+        reference:
+          description: Referensi, misal nomor cek
+          type: string
+        notes:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashDisbursementLineInput"
+    UpdateCashDisbursementRequest:
+      allOf:
+        - $ref: "#/components/schemas/CashDisbursementInput"
+        - type: object
+          required: [version]
+          properties:
+            version:
+              description: "`version` dari Kas Keluar yang sedang diubah"
+              type: integer
+    CashDisbursementLine:
+      type: object
+      additionalProperties: false
+      required: [line_no, account, side, amount]
+      properties:
+        line_no:
+          type: integer
+        account:
+          $ref: "#/components/schemas/AccountRef"
+        description:
+          type: string
+        side:
+          $ref: "#/components/schemas/JournalSide"
+        amount:
+          $ref: "#/components/schemas/Decimal4"
+        cost_center:
+          $ref: "#/components/schemas/CostCenterRef"
+    CashDisbursementFormOptions:
+      type: object
+      additionalProperties: false
+      required: [currency, cash_accounts, accounts, cost_centers]
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        cash_accounts:
+          description: Rekening Kas/Bank aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/CashAccountRef"
+        accounts:
+          description: Akun leaf yang aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountRef"
+        cost_centers:
+          description: Pusat Biaya yang aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/CostCenterRef"
+    CashDisbursementSummary:
+      type: object
+      additionalProperties: false
+      required: [id, draft_code, status, cash_account, document_date, currency, net_total]
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          type: string
+        number:
+          description: Nomor resmi; baru ada setelah POSTED
+          type: string
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
+        cash_account:
+          $ref: "#/components/schemas/CashAccountRef"
+        document_date:
+          type: string
+          format: date
+        payee:
+          type: string
+        reference:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        net_total:
+          $ref: "#/components/schemas/Decimal4"
+    CashDisbursementPage:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashDisbursementSummary"
+        total:
+          description: Jumlah seluruh Kas Keluar yang cocok dengan filter, bukan hanya halaman ini
+          type: integer
+    CashDisbursement:
+      type: object
+      additionalProperties: false
+      required: [id, draft_code, status, cash_account, document_date, currency, exchange_rate, lines, net_total, version, trail]
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          description: Kode sementara DRAFT-xxxx, diberikan saat dibuat
+          type: string
+        number:
+          description: Nomor resmi `BKK/{kode rekening}/{YYYY}/{MM}/{SEQ:4}`; baru ada setelah POSTED
+          type: string
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
+        cash_account:
+          $ref: "#/components/schemas/CashAccountRef"
+        document_date:
+          type: string
+          format: date
+        payee:
+          type: string
+        reference:
+          type: string
+        notes:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        exchange_rate:
+          description: Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima
+          allOf:
+            - $ref: "#/components/schemas/Decimal6"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashDisbursementLine"
+        net_total:
+          description: Σ baris bersisi DEBIT − Σ baris bersisi CREDIT; yang keluar dari rekening, dan yang dikreditkan ke Akunnya saat POSTED
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        version:
+          type: integer
+        trail:
+          $ref: "#/components/schemas/DocumentTrail"
     PendingDocument:
       description: Jumlah dokumen satu jenis yang masih SUBMITTED di periode yang akan ditutup.
       type: object
@@ -4054,11 +4591,12 @@ components:
       properties:
         document_type:
           type: string
-          enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE]
+          enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE, CASH_DISBURSEMENT]
           x-enum-varnames:
             - PendingDocumentTypeManualJournal
             - PendingDocumentTypeSalesInvoice
             - PendingDocumentTypeOpeningReceivable
+            - PendingDocumentTypeCashDisbursement
         count:
           type: integer
           format: int64

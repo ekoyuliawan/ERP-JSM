@@ -32,6 +32,7 @@ export const queryKeys = {
   manualJournals: entityKeys('manual-journals'),
   salesInvoices: entityKeys('sales-invoices'),
   openingReceivables: entityKeys('opening-receivables'),
+  cashDisbursements: entityKeys('cash-disbursements'),
   generalLedger: entityKeys('general-ledger'),
   trialBalance: entityKeys('trial-balance'),
   profitAndLoss: entityKeys('profit-and-loss'),
@@ -43,6 +44,7 @@ export type Entity = keyof typeof queryKeys;
 const {
   accountMappings,
   cashAccounts,
+  cashDisbursements,
   customers,
   items,
   manualJournals,
@@ -63,16 +65,22 @@ const {
 const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
   accounts: [
     manualJournals.formOptions,
+    cashDisbursements.formOptions,
     items.formOptions,
     cashAccounts.formOptions,
     generalLedger.filterOptions,
     // Each Account Mapping offers the Accounts it may point to.
     accountMappings.all,
   ],
-  costCenters: [manualJournals.formOptions, salesInvoices.formOptions, generalLedger.filterOptions],
+  costCenters: [
+    manualJournals.formOptions,
+    cashDisbursements.formOptions,
+    salesInvoices.formOptions,
+    generalLedger.filterOptions,
+  ],
   taxCodes: [items.formOptions, salesInvoices.formOptions],
-  // A Cash Account takes an Account off the Account Mappings' candidates.
-  cashAccounts: [accountMappings.all],
+  // A Cash Account takes an Account off the Account Mappings' candidates, and is a choice of Kas Keluar.
+  cashAccounts: [accountMappings.all, cashDisbursements.formOptions],
   // A mapped Account is no longer offered to a Cash Account.
   accountMappings: [cashAccounts.formOptions],
   customers: [

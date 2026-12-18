@@ -124,11 +124,38 @@ export const openingReceivables = adapter('/api/v1/opening-receivables', {
   },
 });
 
+export const cashDisbursements = adapter('/api/v1/cash-disbursements', {
+  type: 'CASH_DISBURSEMENT',
+  label: 'Kas Keluar',
+  entity: 'cashDisbursements',
+  permissions: 'cash_disbursement',
+  routes: {
+    list: linkOptions({ to: '/cash-bank/disbursements' }),
+    create: linkOptions({ to: '/cash-bank/disbursements/new' }),
+    detail: (id) =>
+      linkOptions({
+        to: '/cash-bank/disbursements/$cashDisbursementId',
+        params: { cashDisbursementId: id },
+      }),
+    edit: (id) =>
+      linkOptions({
+        to: '/cash-bank/disbursements/$cashDisbursementId/edit',
+        params: { cashDisbursementId: id },
+      }),
+    submittedBetween: (from, to) =>
+      linkOptions({
+        to: '/cash-bank/disbursements',
+        search: { page: 1, status: 'SUBMITTED', date_from: from, date_to: to },
+      }),
+  },
+});
+
 /** Every Source Document, by the type the API names it with. */
 export const sourceDocuments: Readonly<Record<SourceDocumentType, SourceDocumentAdapter>> = {
   MANUAL_JOURNAL: manualJournals,
   SALES_INVOICE: salesInvoices,
   OPENING_RECEIVABLE: openingReceivables,
+  CASH_DISBURSEMENT: cashDisbursements,
 };
 
 /** The Source Document of a Journal Entry's source type; none for e.g. a Closing Entry. */
@@ -168,6 +195,11 @@ export function cycleActions(
     postable: submitted && may('post'),
     voidable: status === 'POSTED' && may('void'),
   };
+}
+
+/** Only a posted document has an official number to print; a voided one prints marked. */
+export function isPrintable(document: { status: DocumentStatus }): boolean {
+  return document.status === 'POSTED' || document.status === 'VOIDED';
 }
 
 /** One Permission of a document, e.g. its read Permission, which its pages require. */
