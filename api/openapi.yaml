@@ -2621,7 +2621,7 @@ components:
         berubah. Identitasnya dibekukan ke Faktur Penjualan saat diajukan.
       type: object
       additionalProperties: false
-      required: [id, code, name, billing_address, payment_term_days, is_active, version, updated_at, updated_by]
+      required: [id, code, name, billing_address, payment_term_days, withholds_pph23, is_active, version, updated_at, updated_by]
       properties:
         id:
           type: string
@@ -2642,6 +2642,9 @@ components:
         payment_term_days:
           description: Termin pembayaran dalam hari sejak tanggal Faktur Penjualan (0 = tunai)
           type: integer
+        withholds_pph23:
+          description: Pemotong PPh 23 (lihat GLOSSARY, Customer); Faktur Penjualannya menampilkan perkiraan PPh 23
+          type: boolean
         is_active:
           type: boolean
         version:
@@ -2682,6 +2685,9 @@ components:
         payment_term_days:
           description: 0 sampai 365 hari
           type: integer
+        withholds_pph23:
+          description: Pemotong PPh 23; tidak dikirim berarti bukan (bawaan), juga saat mengubah
+          type: boolean
     CreateCustomerRequest:
       allOf:
         - $ref: "#/components/schemas/CustomerFields"
@@ -2951,7 +2957,7 @@ components:
     InvoiceCustomer:
       type: object
       additionalProperties: false
-      required: [id, code, name, payment_term_days]
+      required: [id, code, name, payment_term_days, withholds_pph23]
       properties:
         id:
           type: string
@@ -2969,6 +2975,9 @@ components:
         payment_term_days:
           description: Termin pembayaran; jatuh tempo = tanggal faktur + hari ini
           type: integer
+        withholds_pph23:
+          description: Pemotong PPh 23; form menampilkan perkiraan PPh 23 hanya untuk Pelanggan ini
+          type: boolean
     InvoiceItem:
       type: object
       additionalProperties: false
@@ -2988,10 +2997,10 @@ components:
           type: string
           format: uuid
     InvoiceTaxCode:
-      description: Kode Pajak beserta aturannya, agar form dapat menghitung pratinjau DPP dan PPN
+      description: Kode Pajak beserta aturannya, agar form dapat menghitung pratinjau DPP, PPN, dan perkiraan PPh 23
       type: object
       additionalProperties: false
-      required: [id, code, name, dpp_numerator, dpp_denominator, ppn_rate]
+      required: [id, code, name, dpp_numerator, dpp_denominator, ppn_rate, pph23_rate]
       properties:
         id:
           type: string
@@ -3005,6 +3014,8 @@ components:
         dpp_denominator:
           type: integer
         ppn_rate:
+          $ref: "#/components/schemas/Decimal6"
+        pph23_rate:
           $ref: "#/components/schemas/Decimal6"
     SalesInvoiceFormOptions:
       type: object
@@ -3145,6 +3156,13 @@ components:
           $ref: "#/components/schemas/Decimal4"
         total:
           description: Subtotal + Total PPN
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        estimated_pph23:
+          description: >
+            Perkiraan PPh 23 yang dipotong Pelanggan: Σ pembulatan per baris (Jumlah baris × tarif
+            PPh 23 Kode Pajak baris). Hanya informasi, tidak mengurangi Total dan tidak dijurnal.
+            Tidak ada bila Pelanggan bukan Pemotong PPh 23.
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         billed_customer:

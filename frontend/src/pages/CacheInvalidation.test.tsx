@@ -41,7 +41,9 @@ async function optionsOf(user: User, label: string): Promise<string[]> {
 
 describe('Invalidasi lintas entitas', () => {
   it('Pelanggan baru muncul di pilihan form Faktur Penjualan tanpa memuat ulang halaman', async () => {
-    const customers: InvoiceCustomer[] = [{ ...sinar, payment_term_days: 30 }];
+    const customers: InvoiceCustomer[] = [
+      { ...sinar, payment_term_days: 30, withholds_pph23: false },
+    ];
     const formOptions = (): SalesInvoiceFormOptions => ({
       currency: idr,
       customers: [...customers],
@@ -53,6 +55,7 @@ describe('Invalidasi lintas entitas', () => {
       ...budi,
       billing_address: 'Bandung',
       payment_term_days: 14,
+      withholds_pph23: false,
       is_active: true,
       version: 1,
       updated_at: '2026-12-01T03:00:00Z',
@@ -65,7 +68,7 @@ describe('Invalidasi lintas entitas', () => {
       ),
       http.get('/api/v1/customers', ({ response }) => response(200).json({ items: [], total: 0 })),
       http.post('/api/v1/customers', ({ response }) => {
-        customers.push({ ...budi, payment_term_days: 14 });
+        customers.push({ ...budi, payment_term_days: 14, withholds_pph23: false });
         return response(201).json(created);
       }),
     );

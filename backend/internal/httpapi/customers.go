@@ -43,6 +43,7 @@ func (s *Server) CreateCustomer(ctx context.Context, request gen.CreateCustomerR
 			NITKU:           valueOr(body.Nitku),
 			BillingAddress:  body.BillingAddress,
 			PaymentTermDays: body.PaymentTermDays,
+			WithholdsPPh23:  body.WithholdsPph23 != nil && *body.WithholdsPph23,
 		},
 	})
 	if err != nil {
@@ -67,6 +68,7 @@ func (s *Server) UpdateCustomer(ctx context.Context, request gen.UpdateCustomerR
 			NITKU:           valueOr(body.Nitku),
 			BillingAddress:  body.BillingAddress,
 			PaymentTermDays: body.PaymentTermDays,
+			WithholdsPPh23:  body.WithholdsPph23 != nil && *body.WithholdsPph23,
 		},
 		IsActive: body.IsActive,
 		Version:  body.Version,
@@ -94,6 +96,7 @@ func toCustomer(c sales.Customer) gen.Customer {
 		Nitku:           c.NITKU,
 		BillingAddress:  c.BillingAddress,
 		PaymentTermDays: int(c.PaymentTermDays),
+		WithholdsPph23:  c.WithholdsPPh23,
 		IsActive:        c.IsActive,
 		Version:         int(c.Version),
 		UpdatedAt:       c.UpdatedAt,

@@ -1,6 +1,7 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { Descriptions, Flex, Table, theme, type TableColumnsType } from 'antd';
 
+import { EstimatedPph23 } from '../components/EstimatedPph23';
 import { PrintLink } from '../components/PrintLink';
 import { SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
@@ -169,6 +170,9 @@ function InvoiceLines({ invoice }: { invoice: SalesInvoice }) {
             <output aria-labelledby={id}>{formatAmount(amount, minorUnit)}</output>
           </span>
         ))}
+        {invoice.estimated_pph23 !== undefined && (
+          <EstimatedPph23 amount={invoice.estimated_pph23} minorUnit={minorUnit} />
+        )}
       </Flex>
     </>
   );

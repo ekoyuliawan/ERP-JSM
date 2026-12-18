@@ -92,10 +92,12 @@ type Customer struct {
 	BillingAddress string
 	// PaymentTermDays is the Payment Term: days from a Sales Invoice to its due date.
 	PaymentTermDays int32
-	IsActive        bool
-	Version         int32
-	UpdatedAt       time.Time
-	UpdatedBy       core.UserRef
+	// WithholdsPPh23 marks a Customer that withholds PPh 23 when it pays (Pemotong PPh 23).
+	WithholdsPPh23 bool
+	IsActive       bool
+	Version        int32
+	UpdatedAt      time.Time
+	UpdatedBy      core.UserRef
 }
 
 type CustomerFilter struct {
@@ -118,6 +120,7 @@ type CustomerFields struct {
 	NITKU           string
 	BillingAddress  string
 	PaymentTermDays int
+	WithholdsPPh23  bool
 }
 
 type NewCustomer struct {

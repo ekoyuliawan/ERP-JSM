@@ -16,6 +16,7 @@ function customer(fields: Partial<Customer> & Pick<Customer, 'id' | 'code' | 'na
   return {
     billing_address: 'Jakarta',
     payment_term_days: 30,
+    withholds_pph23: false,
     is_active: true,
     version: 1,
     updated_at: '2026-12-01T03:00:00Z',
@@ -156,7 +157,50 @@ describe('Pelanggan', () => {
       nitku: `${sinarNpwp}000000`,
       billing_address: 'Jakarta',
       payment_term_days: 45,
+      withholds_pph23: false,
     });
+  });
+
+  it('menandai Pelanggan sebagai Pemotong PPh 23, dan mengubah tandanya dari Pelanggan yang tersimpan', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.post('/api/v1/customers', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(201).json(sinar);
+      }),
+      http.put('/api/v1/customers/{customerId}', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(200).json({ ...sinar, withholds_pph23: false, version: 4 });
+      }),
+    );
+    const { user } = await openCustomersAs(admin, [{ ...sinar, withholds_pph23: true }, cash]);
+    expect(within(row('SJ-JKT')).getByText(text.withholdsPph23Yes)).toBeInTheDocument();
+    expect(within(row('TUNAI')).getByText(text.withholdsPph23No)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: text.add }));
+    let dialog = await screen.findByRole('dialog', { name: text.addTitle });
+    expect(
+      within(dialog).getByRole('checkbox', { name: text.withholdsPph23Label }),
+    ).not.toBeChecked();
+    await user.type(within(dialog).getByLabelText(text.codeLabel), 'BARU');
+    await user.type(within(dialog).getByLabelText(text.nameLabel), 'PT Baru');
+    await user.type(within(dialog).getByLabelText(text.billingAddressLabel), 'Jakarta');
+    await user.click(within(dialog).getByRole('checkbox', { name: text.withholdsPph23Label }));
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+
+    await user.click(within(row('SJ-JKT')).getByRole('button', { name: text.edit }));
+    dialog = await screen.findByRole('dialog', { name: text.editTitle('SJ-JKT') });
+    const mark = within(dialog).getByRole('checkbox', { name: text.withholdsPph23Label });
+    expect(mark).toBeChecked();
+    await user.click(mark);
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    await waitFor(() => {
+      expect(sent).toHaveLength(2);
+    });
+    expect(sent[0]).toMatchObject({ code: 'BARU', withholds_pph23: true });
+    expect(sent[1]).toMatchObject({ withholds_pph23: false, version: 3 });
   });
 
   it('menahan NPWP, NITKU, dan termin yang tidak sah tanpa mengirim request', async () => {
@@ -275,6 +319,7 @@ describe('Pelanggan', () => {
       nitku: '',
       billing_address: 'Jl. Gatot Subroto 1, Jakarta',
       payment_term_days: 0,
+      withholds_pph23: false,
       is_active: false,
       version: 3,
     });
