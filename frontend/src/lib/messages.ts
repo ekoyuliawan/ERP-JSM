@@ -456,7 +456,7 @@ export const messages = {
     discountHelp:
       'Isi bila Pelanggan mendapat diskon karena melunasi lebih cepat, mis. 2% bila lunas dalam 10 hari. Kosongkan keduanya bila tanpa diskon.',
     numbersFixed:
-      'Net dan diskon tidak dapat diubah selama Termin ini dipakai Pelanggan. Nonaktifkan Termin ini dan buat yang baru bila angkanya perlu berbeda.',
+      'Net dan diskon tidak dapat diubah selama Termin ini dipakai Pelanggan atau faktur. Nonaktifkan Termin ini dan buat yang baru bila angkanya perlu berbeda.',
     netColumn: 'Net',
     net: (days: number) => (days === 0 ? 'Tunai' : `${String(days)} hari`),
     discountColumn: 'Diskon pelunasan',

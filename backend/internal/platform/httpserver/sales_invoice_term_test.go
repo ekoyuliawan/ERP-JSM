@@ -103,3 +103,29 @@ func TestAnInvoiceSubmittedOnADeactivatedTermStillTakesItFromItsCustomer(t *test
 		t.Errorf("submitted = %s due %s, want net 30 due 2026-04-09", got, submitted.DueDate)
 	}
 }
+
+func TestAPaymentTermKeepsItsNumbersWhileAnInvoiceHoldsItEvenAfterTheCustomerLeft(t *testing.T) {
+	w := newWorld(t)
+	srv, admin := w.srv, w.admin
+	twoTen := createPaymentTerm(t, w.served, earlyPayTerm("2/10 Net 20", 20, "2", 10))
+	net45 := createPaymentTerm(t, w.served, netTerm("Net 45", 45))
+	mustUpdate(t, srv.URL, admin, "/api/v1/customers/"+w.sinar.ID, customerChange(w.sinar, map[string]any{"payment_term_id": twoTen.ID}))
+	draft := decodeInto[termedInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, w.invoiceBody("2026-03-10", "2026-04-09", invoiceLine(w.jasa, "1", "1000000", &w.ppn))))
+	submitted := decodeInto[termedInvoice](t, salesInvoices.mustTransition(t, srv.URL, admin, "submit", draft.ID, draft.Version))
+	mustUpdate(t, srv.URL, admin, "/api/v1/customers/"+w.sinar.ID, customerChange(currentCustomer(t, w, w.sinar.ID), map[string]any{"payment_term_id": net45.ID}))
+	change := func(version int) map[string]any {
+		return map[string]any{"name": twoTen.Name, "net_days": 30, "discount_percent": "2", "discount_days": 10, "is_active": true, "version": version}
+	}
+
+	// No Customer refers to the term now, but the submitted invoice was made under it.
+	res := updatePaymentTerm(t, w.served, admin, twoTen.ID, change(twoTen.Version))
+	if got := res.invalidFields(t); len(got) != 1 || got[0] != "net_days" {
+		t.Fatalf("change while an invoice holds the term: status %d invalid %v, want net_days refused", res.status, got)
+	}
+
+	// Returned to Draf, the invoice lets go of the term and its numbers may change again.
+	salesInvoices.mustTransition(t, srv.URL, admin, "return-to-draft", draft.ID, submitted.Version)
+	if res := updatePaymentTerm(t, w.served, admin, twoTen.ID, change(twoTen.Version)); res.status != http.StatusOK {
+		t.Errorf("change after the invoice returned to draft: status %d body %s, want 200", res.status, res.body)
+	}
+}

@@ -74,7 +74,8 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
   // A mapped Account is no longer offered to a Cash Account.
   accountMappings: [cashAccounts.formOptions],
   customers: [salesInvoices.formOptions, salesInvoices.filterOptions],
-  // A Customer takes a Payment Term from its form options, and an invoice form shows the Net days.
+  // A Customer takes a Payment Term from its form options and its list names it; an invoice form
+  // shows the Net days.
   paymentTerms: [customers.formOptions, customers.all, salesInvoices.formOptions],
   items: [salesInvoices.formOptions],
 };

@@ -117,11 +117,12 @@ UPDATE sls_sales_invoices SET
     customer_npwp          = $2,
     customer_nitku         = $3,
     customer_address       = $4::text,
-    term_net_days          = $5::integer,
-    term_discount_percent  = $6::numeric,
-    term_discount_days     = $7::integer,
-    due_date               = invoice_date + $5::integer
-WHERE id = $8 AND status = 'DRAFT'
+    term_id                = $5::uuid,
+    term_net_days          = $6::integer,
+    term_discount_percent  = $7::numeric,
+    term_discount_days     = $8::integer,
+    due_date               = invoice_date + $6::integer
+WHERE id = $9 AND status = 'DRAFT'
 `
 
 type FreezeBilledCustomerParams struct {
@@ -129,6 +130,7 @@ type FreezeBilledCustomerParams struct {
 	CustomerNpwp        *string
 	CustomerNitku       *string
 	CustomerAddress     string
+	TermID              uuid.UUID
 	TermNetDays         int32
 	TermDiscountPercent decimal.NullDecimal
 	TermDiscountDays    pgtype.Int4
@@ -144,6 +146,7 @@ func (q *Queries) FreezeBilledCustomer(ctx context.Context, arg FreezeBilledCust
 		arg.CustomerNpwp,
 		arg.CustomerNitku,
 		arg.CustomerAddress,
+		arg.TermID,
 		arg.TermNetDays,
 		arg.TermDiscountPercent,
 		arg.TermDiscountDays,
@@ -568,6 +571,7 @@ UPDATE sls_sales_invoices SET
     customer_npwp        = NULL,
     customer_nitku       = NULL,
     customer_address     = NULL,
+    term_id              = NULL,
     term_net_days        = NULL,
     term_discount_percent = NULL,
     term_discount_days   = NULL,

@@ -328,7 +328,8 @@ func (q *Queries) LockCustomerActivity(ctx context.Context, id uuid.UUID) (bool,
 
 const lockCustomerToBill = `-- name: LockCustomerToBill :one
 SELECT c.name, c.npwp, c.nitku, c.billing_address, c.is_active,
-       t.net_days AS term_net_days, t.discount_percent AS term_discount_percent, t.discount_days AS term_discount_days
+       t.id AS term_id, t.net_days AS term_net_days, t.discount_percent AS term_discount_percent,
+       t.discount_days AS term_discount_days
 FROM sls_customers c
 JOIN sls_payment_terms t ON t.id = c.payment_term_id
 WHERE c.id = $1
@@ -341,6 +342,7 @@ type LockCustomerToBillRow struct {
 	Nitku               *string
 	BillingAddress      string
 	IsActive            bool
+	TermID              uuid.UUID
 	TermNetDays         int32
 	TermDiscountPercent decimal.NullDecimal
 	TermDiscountDays    pgtype.Int4
@@ -357,6 +359,7 @@ func (q *Queries) LockCustomerToBill(ctx context.Context, id uuid.UUID) (LockCus
 		&i.Nitku,
 		&i.BillingAddress,
 		&i.IsActive,
+		&i.TermID,
 		&i.TermNetDays,
 		&i.TermDiscountPercent,
 		&i.TermDiscountDays,

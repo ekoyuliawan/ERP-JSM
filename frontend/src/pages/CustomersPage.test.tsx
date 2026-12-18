@@ -7,6 +7,7 @@ import { messages } from '../lib/messages';
 import { admin, customerReader, signedInAs, warehouseStaff } from '../test/auth';
 import { net30, net45 } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
+import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
 
 const text = messages.customers;
@@ -82,23 +83,6 @@ function filterButton(name: string): HTMLElement {
   return label;
 }
 
-async function choose(
-  user: ReturnType<typeof userEvent.setup>,
-  dialog: HTMLElement,
-  label: string,
-  option: string,
-) {
-  await user.click(within(dialog).getByRole('combobox', { name: label }));
-  const options = (await screen.findAllByTitle(option)).filter((element) =>
-    element.classList.contains('ant-select-item-option'),
-  );
-  const target = options.at(-1);
-  if (target === undefined) {
-    throw new Error(`no option ${option}`);
-  }
-  await user.click(target);
-}
-
 function row(code: string): HTMLElement {
   const tr = screen.getByText(code, { selector: 'td' }).closest('tr');
   if (tr === null) {
@@ -117,10 +101,10 @@ describe('Pelanggan', () => {
     expect(sj.getByText(sinarNpwp)).toBeInTheDocument();
     expect(sj.getByText('Net 30')).toBeInTheDocument();
     expect(sj.getByText(text.active)).toBeInTheDocument();
-    const tunai = within(row('TUNAI'));
-    expect(tunai.getByText('Tunai')).toBeInTheDocument();
-    expect(tunai.getByText(text.noNpwp)).toBeInTheDocument();
-    expect(tunai.getByText(text.inactive)).toBeInTheDocument();
+    const cashRow = within(row('TUNAI'));
+    expect(cashRow.getByText('Tunai')).toBeInTheDocument();
+    expect(cashRow.getByText(text.noNpwp)).toBeInTheDocument();
+    expect(cashRow.getByText(text.inactive)).toBeInTheDocument();
     expect(Object.fromEntries(queries.at(-1) ?? [])).toEqual({ page: '1', page_size: '50' });
   });
 
@@ -174,7 +158,7 @@ describe('Pelanggan', () => {
     await user.type(within(dialog).getByLabelText(text.npwpLabel), sinarNpwp);
     await user.type(within(dialog).getByLabelText(text.nitkuLabel), `${sinarNpwp}000000`);
     await user.type(within(dialog).getByLabelText(text.billingAddressLabel), 'Jakarta');
-    await choose(user, dialog, text.paymentTermLabel, 'Net 45');
+    await chooseOption(user, dialog, text.paymentTermLabel, 'Net 45');
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
@@ -222,7 +206,7 @@ describe('Pelanggan', () => {
     await user.type(within(dialog).getByLabelText(text.nameLabel), 'Salah');
     await user.type(within(dialog).getByLabelText(text.nitkuLabel), `${sinarNpwp}000000`);
     await user.type(within(dialog).getByLabelText(text.billingAddressLabel), 'Jakarta');
-    await choose(user, dialog, text.paymentTermLabel, 'Net 30');
+    await chooseOption(user, dialog, text.paymentTermLabel, 'Net 30');
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
     await waitFor(() => {
@@ -259,7 +243,7 @@ describe('Pelanggan', () => {
     await user.type(within(dialog).getByLabelText(text.codeLabel), 'sj-jkt');
     await user.type(within(dialog).getByLabelText(text.nameLabel), 'PT Lain');
     await user.type(within(dialog).getByLabelText(text.billingAddressLabel), 'Bandung');
-    await choose(user, dialog, text.paymentTermLabel, 'Net 30');
+    await chooseOption(user, dialog, text.paymentTermLabel, 'Net 30');
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
     await waitFor(() => {
@@ -290,7 +274,7 @@ describe('Pelanggan', () => {
     expect(within(dialog).getByTitle('Net 30')).toBeInTheDocument();
     await user.clear(within(dialog).getByLabelText(text.npwpLabel));
     await user.clear(within(dialog).getByLabelText(text.nitkuLabel));
-    await choose(user, dialog, text.paymentTermLabel, 'Net 45');
+    await chooseOption(user, dialog, text.paymentTermLabel, 'Net 45');
     await user.click(within(dialog).getByRole('checkbox', { name: text.activeLabel }));
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 

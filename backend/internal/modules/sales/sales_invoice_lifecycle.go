@@ -147,7 +147,7 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 		}
 		if err := q.FreezeBilledCustomer(ctx, store.FreezeBilledCustomerParams{
 			CustomerName: customer.Name, CustomerNpwp: customer.Npwp, CustomerNitku: customer.Nitku,
-			CustomerAddress: customer.BillingAddress, TermNetDays: customer.TermNetDays,
+			CustomerAddress: customer.BillingAddress, TermID: customer.TermID, TermNetDays: customer.TermNetDays,
 			TermDiscountPercent: customer.TermDiscountPercent, TermDiscountDays: customer.TermDiscountDays, ID: id,
 		}); err != nil {
 			return finance.DocumentCheck{}, fmt.Errorf("freeze billed customer: %w", err)

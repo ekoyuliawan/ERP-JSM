@@ -15,10 +15,7 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
-const (
-	customerCodeKey    = "sls_customers_code_key"
-	maxPaymentTermDays = 365
-)
+const customerCodeKey = "sls_customers_code_key"
 
 var (
 	npwpPattern  = regexp.MustCompile(`^[0-9]{16}$`)

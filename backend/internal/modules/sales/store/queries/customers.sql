@@ -78,7 +78,8 @@ FOR SHARE;
 -- The Customer and Payment Term as a submitted invoice freezes them, held until the submit ends
 -- so neither can be deactivated, changed, or given another term meanwhile.
 SELECT c.name, c.npwp, c.nitku, c.billing_address, c.is_active,
-       t.net_days AS term_net_days, t.discount_percent AS term_discount_percent, t.discount_days AS term_discount_days
+       t.id AS term_id, t.net_days AS term_net_days, t.discount_percent AS term_discount_percent,
+       t.discount_days AS term_discount_days
 FROM sls_customers c
 JOIN sls_payment_terms t ON t.id = c.payment_term_id
 WHERE c.id = @id

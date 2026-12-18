@@ -16,8 +16,9 @@ FROM core_roles r
 CROSS JOIN (VALUES ('payment_term.create'), ('payment_term.read'), ('payment_term.update')) AS p (code)
 WHERE r.is_system AND r.name = 'ADMINISTRATOR';
 
--- A Payment Term is never deleted, only deactivated. Its numbers do not change once a Customer
--- refers to it (a new rule is a new term), which sales enforces; an invoice keeps a copy of them.
+-- A Payment Term is never deleted, only deactivated. Its numbers do not change while a Customer or
+-- a Sales Invoice refers to it (a new rule is a new term), which sales enforces; an invoice also
+-- keeps a copy of the numbers it was submitted under.
 CREATE TABLE sls_payment_terms (
     id                 UUID PRIMARY KEY DEFAULT uuidv7(),
     name               TEXT NOT NULL CHECK (name = btrim(name) AND name <> ''),
@@ -53,15 +54,20 @@ ALTER TABLE sls_customers ADD COLUMN payment_term_id UUID REFERENCES sls_payment
 UPDATE sls_customers c SET payment_term_id = t.id FROM sls_payment_terms t WHERE t.net_days = c.payment_term_days;
 ALTER TABLE sls_customers ALTER COLUMN payment_term_id SET NOT NULL;
 ALTER TABLE sls_customers DROP COLUMN payment_term_days;
+CREATE INDEX sls_customers_payment_term_idx ON sls_customers (payment_term_id);
 
 -- The term as invoiced, frozen on submit like the Customer (GLOSSARY: Sales Invoice); null in a
 -- DRAFT. An invoice submitted before terms were masters has Net = due date - invoice date and no
 -- discount.
+-- term_id says which term the numbers came from, so the term stays fixed while the invoice holds it;
+-- an invoice submitted before terms were masters has none.
 ALTER TABLE sls_sales_invoices
+    ADD COLUMN term_id               UUID REFERENCES sls_payment_terms (id),
     ADD COLUMN term_net_days         INTEGER CHECK (term_net_days >= 0),
     ADD COLUMN term_discount_percent NUMERIC(20, 6) CHECK (term_discount_percent > 0 AND term_discount_percent < 100),
     ADD COLUMN term_discount_days    INTEGER CHECK (term_discount_days >= 0);
 UPDATE sls_sales_invoices SET term_net_days = due_date - invoice_date WHERE status <> 'DRAFT';
+CREATE INDEX sls_sales_invoices_term_idx ON sls_sales_invoices (term_id) WHERE term_id IS NOT NULL;
 -- Like the frozen Customer (00026), a DRAFT may carry the term for the moment of its submit.
 ALTER TABLE sls_sales_invoices
     ADD CONSTRAINT sls_sales_invoices_term_net_check CHECK (status = 'DRAFT' OR term_net_days IS NOT NULL),
@@ -75,6 +81,7 @@ ALTER TABLE sls_sales_invoices
 ALTER TABLE sls_sales_invoices
     DROP CONSTRAINT sls_sales_invoices_term_net_check,
     DROP CONSTRAINT sls_sales_invoices_term_discount_check,
+    DROP COLUMN term_id,
     DROP COLUMN term_net_days,
     DROP COLUMN term_discount_percent,
     DROP COLUMN term_discount_days;

@@ -17,7 +17,10 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
-const paymentTermNameKey = "sls_payment_terms_name_key"
+const (
+	paymentTermNameKey = "sls_payment_terms_name_key"
+	maxPaymentTermDays = 365
+)
 
 var ErrPaymentTermNotFound = core.NotFound("termin pembayaran tidak ditemukan")
 
@@ -56,7 +59,8 @@ type PaymentTermFilter struct {
 	Search string
 }
 
-// Total counts every match of the filter, not just this page.
+// PaymentTermPage is one page of Payment Terms; Total counts every match of the filter, not just
+// this page.
 type PaymentTermPage struct {
 	Items []PaymentTerm
 	Total int64
@@ -156,7 +160,7 @@ func (s *service) UpdatePaymentTerm(ctx context.Context, by uuid.UUID, id uuid.U
 				return fmt.Errorf("check payment term use: %w", err)
 			}
 			if used {
-				return &core.ValidationError{Fields: fixedRuleFields(current, fields)}
+				return &core.ValidationError{Fields: changedRuleFields(current, fields)}
 			}
 		}
 		rows, err := q.UpdatePaymentTerm(ctx, store.UpdatePaymentTermParams{
@@ -238,12 +242,12 @@ func discountDaysOf(f PaymentTermFields) pgtype.Int4 {
 
 // rulesDiffer says whether fields change the Net N or the discount that current has.
 func rulesDiffer(current store.LockPaymentTermRow, fields PaymentTermFields) bool {
-	return len(fixedRuleFields(current, fields)) > 0
+	return len(changedRuleFields(current, fields)) > 0
 }
 
-// fixedRuleFields names each number of the rule that fields would change, as an error for a term
+// changedRuleFields names each number of the rule that fields would change, as an error for a term
 // that a Customer refers to.
-func fixedRuleFields(current store.LockPaymentTermRow, fields PaymentTermFields) []core.FieldError {
+func changedRuleFields(current store.LockPaymentTermRow, fields PaymentTermFields) []core.FieldError {
 	const message = "tidak dapat diubah: sudah dipakai Pelanggan, buat Termin pembayaran baru"
 	var changed []core.FieldError
 	if int32(fields.NetDays) != current.NetDays { //nolint:gosec // cleanPaymentTermFields bounds it to 0..365.

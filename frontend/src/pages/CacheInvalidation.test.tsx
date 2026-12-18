@@ -15,6 +15,7 @@ import { admin, signedInAs } from '../test/auth';
 import { manualJournal, salesInvoice } from '../test/documents';
 import { budi, cash, idr, net14, net30, receivables, salaries, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
+import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
 
 // Cached data never goes stale on its own here, so only an invalidation can bring a change in.
@@ -87,14 +88,7 @@ describe('Invalidasi lintas entitas', () => {
     await user.type(within(dialog).getByLabelText(customerText.codeLabel), 'BUDI');
     await user.type(within(dialog).getByLabelText(customerText.nameLabel), 'CV Budi');
     await user.type(within(dialog).getByLabelText(customerText.billingAddressLabel), 'Bandung');
-    await user.click(within(dialog).getByRole('combobox', { name: customerText.paymentTermLabel }));
-    const term = (await screen.findAllByTitle(net14.name)).find((option) =>
-      option.classList.contains('ant-select-item-option'),
-    );
-    if (term === undefined) {
-      throw new Error('no Payment Term option');
-    }
-    await user.click(term);
+    await chooseOption(user, dialog, customerText.paymentTermLabel, net14.name);
     await user.click(within(dialog).getByRole('button', { name: customerText.submit }));
     await screen.findByText(customerText.saved);
 

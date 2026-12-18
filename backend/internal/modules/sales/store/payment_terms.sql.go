@@ -248,15 +248,17 @@ func (q *Queries) LockPaymentTermToAssign(ctx context.Context, id uuid.UUID) (bo
 }
 
 const paymentTermInUse = `-- name: PaymentTermInUse :one
-SELECT EXISTS (SELECT 1 FROM sls_customers WHERE payment_term_id = $1)
+SELECT (EXISTS (SELECT 1 FROM sls_customers WHERE payment_term_id = $1)
+    OR EXISTS (SELECT 1 FROM sls_sales_invoices WHERE term_id = $1))::boolean
 `
 
-// Whether a Customer refers to the term: its numbers are then fixed.
+// Whether a Customer refers to the term, or a submitted invoice was made under it: its numbers are
+// then fixed.
 func (q *Queries) PaymentTermInUse(ctx context.Context, id uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, paymentTermInUse, id)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const updatePaymentTerm = `-- name: UpdatePaymentTerm :execrows

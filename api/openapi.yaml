@@ -755,7 +755,7 @@ paths:
       operationId: updatePaymentTerm
       summary: >
         Mengubah Termin pembayaran dengan optimistic locking; Net hari dan diskonnya tidak dapat
-        diubah setelah dirujuk Pelanggan
+        diubah selama dirujuk Pelanggan atau faktur
       x-required-permission: payment_term.update
       parameters:
         - name: paymentTermId
@@ -2837,7 +2837,7 @@ components:
     PaymentTerm:
       description: >
         Master Termin pembayaran. Tidak pernah dihapus, hanya dinonaktifkan; angkanya tidak berubah
-        setelah dirujuk Pelanggan.
+        selama dirujuk Pelanggan atau Faktur Penjualan yang diajukan.
       type: object
       additionalProperties: false
       required: [id, name, net_days, is_active, version, updated_at, updated_by]
@@ -2896,7 +2896,7 @@ components:
     UpdatePaymentTermRequest:
       description: >
         Net hari dan diskon yang berbeda dari yang tersimpan ditolak (422) selama Termin dirujuk
-        Pelanggan; nama dan status tetap dapat diubah.
+        Pelanggan atau faktur; nama dan status tetap dapat diubah.
       allOf:
         - $ref: "#/components/schemas/PaymentTermFields"
         - type: object

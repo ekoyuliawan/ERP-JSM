@@ -39,8 +39,10 @@ SET name = @name, net_days = @net_days, discount_percent = sqlc.narg(discount_pe
 WHERE id = @id AND version = @version;
 
 -- name: PaymentTermInUse :one
--- Whether a Customer refers to the term: its numbers are then fixed.
-SELECT EXISTS (SELECT 1 FROM sls_customers WHERE payment_term_id = @id);
+-- Whether a Customer refers to the term, or a submitted invoice was made under it: its numbers are
+-- then fixed.
+SELECT (EXISTS (SELECT 1 FROM sls_customers WHERE payment_term_id = @id)
+    OR EXISTS (SELECT 1 FROM sls_sales_invoices WHERE term_id = @id))::boolean;
 
 -- name: ListActivePaymentTermRefs :many
 SELECT id, name, net_days, discount_percent, discount_days
