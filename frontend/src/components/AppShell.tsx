@@ -9,6 +9,7 @@ import {
   ClockCircleOutlined,
   ClusterOutlined,
   DashboardOutlined,
+  FileDoneOutlined,
   FileSearchOutlined,
   FileTextOutlined,
   LineChartOutlined,
@@ -153,6 +154,13 @@ function navigationItems(me: Me): MenuItems {
       label: <Link to="/cash-bank/accounts">{messages.nav.cashAccounts}</Link>,
     });
   }
+  if (can(me, 'bank_reconciliation.read')) {
+    cashAndBank.push({
+      key: '/cash-bank/reconciliations',
+      icon: <FileDoneOutlined aria-hidden />,
+      label: <Link to="/cash-bank/reconciliations">{messages.nav.bankReconciliations}</Link>,
+    });
+  }
   if (cashAndBank.length > 0) {
     items.push({
       type: 'group',
@@ -198,7 +206,7 @@ function navigationItems(me: Me): MenuItems {
 
 /** The menu entry a page belongs to: its own, or the entry its path is nested under. */
 function selectedKey(pathname: string): string {
-  const section = /^\/finance\/[^/]+/.exec(pathname);
+  const section = /^\/(?:finance|cash-bank)\/[^/]+/.exec(pathname);
   return section?.[0] ?? pathname;
 }
 

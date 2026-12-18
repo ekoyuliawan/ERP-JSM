@@ -1,0 +1,314 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import type { BankReconciliation, BankReconciliationLine } from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { admin, bankReconciliationReader, signedInAs } from '../test/auth';
+import { renderApp } from '../test/renderApp';
+import { http, server } from '../test/server';
+
+const text = messages.bankReconciliations;
+
+const kas = {
+  id: '0190f1d2-0000-7000-8000-0000000b0001',
+  code: 'KAS',
+  name: 'Kas Kecil',
+  kind: 'CASH',
+  account: { id: '0190f1d2-0000-7000-8000-0000000a1101', code: '1101', name: 'Kas' },
+} satisfies BankReconciliation['cash_account'];
+
+function line(
+  id: string,
+  fields: Pick<BankReconciliationLine, 'entry_date' | 'source_number' | 'side' | 'amount'> &
+    Partial<BankReconciliationLine>,
+): BankReconciliationLine {
+  return {
+    id,
+    source_type: 'MANUAL_JOURNAL',
+    description: 'Jurnal',
+    is_ticked: false,
+    ...fields,
+  };
+}
+
+const deposit = line('0190f1d2-0000-7000-8000-000000c00001', {
+  entry_date: '2026-03-02',
+  source_number: 'JV/2026/03/0001',
+  description: 'Setoran Maret',
+  side: 'DEBIT',
+  amount: '2000000',
+});
+const rent = line('0190f1d2-0000-7000-8000-000000c00002', {
+  entry_date: '2026-03-31',
+  source_number: 'JV/2026/03/0002',
+  description: 'Sewa Maret',
+  side: 'CREDIT',
+  amount: '1000000',
+});
+const cheque = line('0190f1d2-0000-7000-8000-000000c00003', {
+  entry_date: '2026-03-31',
+  source_number: 'JV/2026/03/0002',
+  description: 'Sewa Maret',
+  side: 'CREDIT',
+  amount: '500000.5',
+});
+
+/** The Draf of 31 March: the bank shows 1.000.000 and nothing is ticked yet. */
+const draft: BankReconciliation = {
+  id: '0190f1d2-0000-7000-8000-0000000d0001',
+  cash_account: kas,
+  statement_date: '2026-03-31',
+  statement_balance: '1000000',
+  status: 'DRAFT',
+  book_balance: '499999.5',
+  receipts_in_transit: '2000000',
+  payments_in_transit: '1500000.5',
+  difference: '1000000',
+  lines: [deposit, rent, cheque],
+  currency: { code: 'IDR', minor_unit: 2 },
+  version: 1,
+  updated_at: '2026-12-01T03:00:00Z',
+  updated_by: { id: admin.id, email: admin.email },
+};
+
+const completed: BankReconciliation = {
+  ...draft,
+  status: 'COMPLETED',
+  receipts_in_transit: '0',
+  payments_in_transit: '500000.5',
+  difference: '0',
+  lines: [{ ...deposit, is_ticked: true }, { ...rent, is_ticked: true }, cheque],
+  version: 3,
+  completed_by: { id: admin.id, email: admin.email },
+  completed_at: '2026-12-02T03:00:00Z',
+};
+
+function summary(label: string): string {
+  const value = screen.getByText(label, { selector: 'dt' }).nextElementSibling;
+  return value?.textContent ?? '';
+}
+
+async function openReconciliationAs(me = admin, reconciliation = draft) {
+  server.use(
+    signedInAs(me),
+    http.get('/api/v1/bank-reconciliations/{bankReconciliationId}', ({ response }) =>
+      response(200).json(reconciliation),
+    ),
+  );
+  const user = userEvent.setup();
+  renderApp(`/cash-bank/reconciliations/${reconciliation.id}`);
+  await screen.findByRole('heading', { name: text.heading('KAS', 'Kas Kecil', '31 Mar 2026') });
+  return { user };
+}
+
+function tickBox(number: string, amount: string): HTMLElement {
+  return screen.getByRole('checkbox', { name: text.tickLine(number, amount) });
+}
+
+describe('Rekonsiliasi Bank', () => {
+  it('menghitung ulang selisih setiap centang, dan Selesai nonaktif selama selisih bukan 0', async () => {
+    const { user } = await openReconciliationAs();
+
+    expect(summary(text.bookBalanceLabel)).toBe('499.999,50');
+    expect(summary(text.receiptsInTransitLabel)).toBe('2.000.000,00');
+    expect(summary(text.paymentsInTransitLabel)).toBe('1.500.000,50');
+    expect(summary(text.statementPerBooksLabel)).toBe('0,00');
+    expect(summary(text.differenceLabel)).toBe('1.000.000,00');
+    expect(screen.getByRole('button', { name: text.complete })).toBeDisabled();
+
+    await user.click(tickBox('JV/2026/03/0001', '2.000.000,00'));
+    expect(summary(text.receiptsInTransitLabel)).toBe('0,00');
+    expect(summary(text.differenceLabel)).toBe('-1.000.000,00');
+    expect(screen.getByRole('button', { name: text.complete })).toBeDisabled();
+
+    await user.click(tickBox('JV/2026/03/0002', '1.000.000,00'));
+    expect(summary(text.paymentsInTransitLabel)).toBe('500.000,50');
+    expect(summary(text.statementPerBooksLabel)).toBe('1.000.000,00');
+    expect(summary(text.differenceLabel)).toBe('0,00');
+    expect(screen.getByRole('button', { name: text.complete })).toBeEnabled();
+
+    // Unticked again, the deposit is in transit once more: the bank shows 2.000.000 more than it should.
+    await user.click(tickBox('JV/2026/03/0001', '2.000.000,00'));
+    expect(summary(text.differenceLabel)).toBe('2.000.000,00');
+    expect(screen.getByRole('button', { name: text.complete })).toBeDisabled();
+  });
+
+  it('menghitung ulang selisih saat saldo rekening koran diubah', async () => {
+    const { user } = await openReconciliationAs();
+
+    const balance = screen.getByLabelText(text.statementBalanceLabel);
+    await user.clear(balance);
+    await user.type(balance, '0');
+
+    expect(summary(text.differenceLabel)).toBe('0,00');
+    expect(screen.getByRole('button', { name: text.complete })).toBeEnabled();
+  });
+
+  it('menyimpan centang dengan versi yang dibaca, lalu menyelesaikan dengan versi hasil simpan', async () => {
+    const saved: unknown[] = [];
+    const completes: unknown[] = [];
+    const { user } = await openReconciliationAs();
+    server.use(
+      http.put(
+        '/api/v1/bank-reconciliations/{bankReconciliationId}',
+        async ({ request, response }) => {
+          saved.push(await request.json());
+          return response(200).json({ ...draft, version: 2, difference: '0' });
+        },
+      ),
+      http.post(
+        '/api/v1/bank-reconciliations/{bankReconciliationId}/complete',
+        async ({ request, response }) => {
+          completes.push(await request.json());
+          return response(200).json(completed);
+        },
+      ),
+    );
+
+    await user.click(tickBox('JV/2026/03/0001', '2.000.000,00'));
+    await user.click(tickBox('JV/2026/03/0002', '1.000.000,00'));
+    await user.click(screen.getByRole('button', { name: text.complete }));
+
+    await waitFor(() => {
+      expect(completes).toEqual([{ version: 2 }]);
+    });
+    expect(saved).toEqual([
+      {
+        statement_date: '2026-03-31',
+        statement_balance: '1000000',
+        ticked_line_ids: [deposit.id, rent.id],
+        version: 1,
+      },
+    ]);
+    expect(await screen.findByText(text.status.COMPLETED)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.complete })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: text.reopen })).toBeInTheDocument();
+  });
+
+  it('menyimpan Draf tanpa menyelesaikannya', async () => {
+    const saved: unknown[] = [];
+    const { user } = await openReconciliationAs();
+    server.use(
+      http.put(
+        '/api/v1/bank-reconciliations/{bankReconciliationId}',
+        async ({ request, response }) => {
+          saved.push(await request.json());
+          return response(200).json({
+            ...draft,
+            version: 2,
+            lines: [{ ...deposit, is_ticked: true }, rent, cheque],
+          });
+        },
+      ),
+    );
+
+    await user.click(tickBox('JV/2026/03/0001', '2.000.000,00'));
+    await user.click(screen.getByRole('button', { name: text.save }));
+
+    await waitFor(() => {
+      expect(saved).toHaveLength(1);
+    });
+    expect(await screen.findByRole('button', { name: text.save })).toBeDisabled();
+  });
+
+  it('menampilkan rekonsiliasi Selesai tanpa centang yang dapat diubah, dengan Buka kembali dan penyelesainya', async () => {
+    const reopens: unknown[] = [];
+    const { user } = await openReconciliationAs(admin, completed);
+    server.use(
+      http.post(
+        '/api/v1/bank-reconciliations/{bankReconciliationId}/reopen',
+        async ({ request, response }) => {
+          reopens.push(await request.json());
+          return response(200).json({ ...draft, version: 4 });
+        },
+      ),
+    );
+
+    expect(screen.getByText(text.status.COMPLETED)).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('alert')).getByText(new RegExp(admin.email)),
+    ).toBeInTheDocument();
+    expect(tickBox('JV/2026/03/0001', '2.000.000,00')).toBeDisabled();
+    expect(tickBox('JV/2026/03/0001', '2.000.000,00')).toBeChecked();
+    expect(screen.queryByRole('button', { name: text.save })).not.toBeInTheDocument();
+    expect(summary(text.differenceLabel)).toBe('0,00');
+
+    await user.click(screen.getByRole('button', { name: text.reopen }));
+
+    await waitFor(() => {
+      expect(reopens).toEqual([{ version: 3 }]);
+    });
+    expect(await screen.findByText(text.status.DRAFT)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: text.complete })).toBeInTheDocument();
+  });
+
+  it('hanya menampilkan aksi yang Permission-nya dipegang, dan hanya membaca bagi pemegang .read saja', async () => {
+    await openReconciliationAs(bankReconciliationReader);
+
+    expect(tickBox('JV/2026/03/0001', '2.000.000,00')).toBeDisabled();
+    expect(screen.queryByRole('button', { name: text.complete })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.save })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.reopen })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: messages.reports.print })).toBeInTheDocument();
+  });
+
+  it('menampilkan penolakan selisih dari server sebagai penolakan, dan konflik versi sebagai konflik', async () => {
+    const { user } = await openReconciliationAs();
+    server.use(
+      http.put('/api/v1/bank-reconciliations/{bankReconciliationId}', ({ response }) =>
+        response(200).json({ ...draft, version: 2 }),
+      ),
+      http.post('/api/v1/bank-reconciliations/{bankReconciliationId}/complete', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          errors: [{ field: 'difference', message: 'harus 0 sebelum rekonsiliasi diselesaikan' }],
+        }),
+      ),
+    );
+    const balance = screen.getByLabelText(text.statementBalanceLabel);
+    await user.clear(balance);
+    await user.type(balance, '0');
+
+    await user.click(screen.getByRole('button', { name: text.complete }));
+
+    expect(
+      await screen.findByText('harus 0 sebelum rekonsiliasi diselesaikan'),
+    ).toBeInTheDocument();
+
+    server.use(
+      http.put('/api/v1/bank-reconciliations/{bankReconciliationId}', ({ response }) =>
+        response(409).json({
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          code: 'VERSION_CONFLICT',
+        }),
+      ),
+    );
+    await user.click(screen.getByRole('button', { name: text.save }));
+
+    expect(await screen.findByText(text.conflict)).toBeInTheDocument();
+  });
+
+  it('menampilkan Rekonsiliasi yang tidak ditemukan sebagai tidak ditemukan', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/bank-reconciliations/{bankReconciliationId}', ({ response }) =>
+        response(404).json({
+          type: 'about:blank',
+          title: 'Not Found',
+          status: 404,
+          code: 'NOT_FOUND',
+        }),
+      ),
+    );
+    renderApp(`/cash-bank/reconciliations/${draft.id}`);
+
+    expect(await screen.findByText(text.notFound)).toBeInTheDocument();
+    expect(within(document.body).queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+});

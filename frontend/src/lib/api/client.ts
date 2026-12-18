@@ -47,6 +47,16 @@ export type CashAccount = components['schemas']['CashAccount'];
 export type CashAccountKind = components['schemas']['CashAccountKind'];
 export type CashAccountPage = components['schemas']['CashAccountPage'];
 export type CashAccountFormOptions = components['schemas']['CashAccountFormOptions'];
+export type CashAccountRef = components['schemas']['CashAccountRef'];
+export type BankReconciliation = components['schemas']['BankReconciliation'];
+export type BankReconciliationLine = components['schemas']['BankReconciliationLine'];
+export type BankReconciliationSummary = components['schemas']['BankReconciliationSummary'];
+export type BankReconciliationPage = components['schemas']['BankReconciliationPage'];
+export type BankReconciliationFormOptions = components['schemas']['BankReconciliationFormOptions'];
+export type CreateBankReconciliationRequest =
+  components['schemas']['CreateBankReconciliationRequest'];
+export type UpdateBankReconciliationRequest =
+  components['schemas']['UpdateBankReconciliationRequest'];
 export type CreateCashAccountRequest = components['schemas']['CreateCashAccountRequest'];
 export type UpdateCashAccountRequest = components['schemas']['UpdateCashAccountRequest'];
 export type FiscalYear = components['schemas']['FiscalYear'];
