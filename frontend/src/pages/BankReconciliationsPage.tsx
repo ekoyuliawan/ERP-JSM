@@ -23,7 +23,7 @@ import {
 } from '../hooks/useBankReconciliations';
 import type { BankReconciliationSummary } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
-import { bankReconciliationPageSize } from '../lib/bankReconciliation';
+import { bankReconciliationPageSize, cashAccountOptions } from '../lib/bankReconciliation';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
@@ -135,10 +135,7 @@ function BankReconciliationList() {
           style={{ minWidth: 280 }}
           loading={options.isPending}
           value={search.cash_account_id}
-          options={(options.data?.cash_accounts ?? []).map(({ id, code, name }) => ({
-            value: id,
-            label: `${code} - ${name}`,
-          }))}
+          options={cashAccountOptions(options.data?.cash_accounts ?? [])}
           onChange={(cashAccountId?: string) => {
             // Another account has other pages, so the list starts from the first.
             void navigate({ search: { page: 1, cash_account_id: cashAccountId } });

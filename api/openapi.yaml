@@ -3526,7 +3526,8 @@ components:
           format: date
         statement_balance:
           description: Saldo akhir rekening koran; boleh negatif, desimal tidak melebihi minor unit Mata Uang Dasar
-          $ref: "#/components/schemas/Decimal4"
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
     UpdateBankReconciliationRequest:
       type: object
       required: [statement_date, statement_balance, ticked_line_ids, version]
@@ -4615,7 +4616,7 @@ components:
           description: Alasan void, wajib diisi
           type: string
     DocumentTransitionRequest:
-      description: Ajukan, Kembalikan ke Draf, atau Posting sebuah Source Document
+      description: Satu aksi siklus hidup pada dokumen atau Bank Reconciliation (Ajukan, Kembalikan ke Draf, Posting, Selesai, Buka kembali)
       type: object
       required: [version]
       properties:

@@ -8,6 +8,7 @@ import {
 } from '../hooks/useBankReconciliations';
 import {
   type StartReconciliationValues,
+  cashAccountOptions,
   parseSignedAmount,
   startReconciliationDefaults,
   startReconciliationFields,
@@ -78,10 +79,7 @@ export function StartBankReconciliationDialog({
         name="cash_account_id"
         label={text.cashAccountLabel}
         placeholder={text.cashAccountPlaceholder}
-        options={options.data.cash_accounts.map(({ id, code, name }) => ({
-          value: id,
-          label: `${code} - ${name}`,
-        }))}
+        options={cashAccountOptions(options.data.cash_accounts)}
       />
     );
   }

@@ -2304,7 +2304,7 @@ export interface components {
       /** @description Alasan void, wajib diisi */
       reason: string;
     };
-    /** @description Ajukan, Kembalikan ke Draf, atau Posting sebuah Source Document */
+    /** @description Satu aksi siklus hidup pada dokumen atau Bank Reconciliation (Ajukan, Kembalikan ke Draf, Posting, Selesai, Buka kembali) */
     DocumentTransitionRequest: {
       /** @description `version` dokumen yang dibaca pengirim */
       version: number;

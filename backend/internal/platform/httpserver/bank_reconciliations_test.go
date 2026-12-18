@@ -282,6 +282,12 @@ func TestAReconciliationIsRefusedWhereTheStatementOrTheTickedLinesBreakItsRules(
 	if res := changeReconciliation(t, w.served, w.admin, april, "2026-04-30", "0", []string{deposit}); !slicesEqual(res.invalidFields(t), []string{"ticked_line_ids.0"}) {
 		t.Errorf("a line matched in the March reconciliation: body %s, want 422 on ticked_line_ids.0", res.body)
 	}
+	if res := changeReconciliation(t, w.served, w.admin, april, "2026-03-15", "0", nil); !slicesEqual(res.invalidFields(t), []string{"statement_date"}) {
+		t.Errorf("changing a Draft to a date before the completed one: body %s, want 422 on statement_date", res.body)
+	}
+	if res := changeReconciliation(t, w.served, w.admin, april, "2026-04-30", "10000000000000000", nil); !slicesEqual(res.invalidFields(t), []string{"statement_balance"}) {
+		t.Errorf("a statement balance the column cannot hold: body %s, want 422 on statement_balance", res.body)
+	}
 }
 
 func TestWhatWasNotTickedIsInTransitInTheNextReconciliationAndNotInTheOnesBefore(t *testing.T) {

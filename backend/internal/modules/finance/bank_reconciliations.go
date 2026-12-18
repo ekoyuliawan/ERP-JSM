@@ -16,7 +16,6 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
-// ErrBankReconciliationNotFound is returned when no Bank Reconciliation has the given id.
 var ErrBankReconciliationNotFound = core.NotFound("rekonsiliasi bank tidak ditemukan")
 
 // BankReconciliationStatus is DRAFT while lines are still being matched and COMPLETED once the
@@ -30,10 +29,12 @@ const (
 
 const dateLayout = "2006-01-02"
 
+// maxStatementBalance is what NUMERIC(20,4) of statement_balance cannot hold: 16 integer digits.
+var maxStatementBalance = decimal.New(1, 16)
+
 // ReconciliationLine is one Journal Entry line of a Cash Account's Account, as a Bank
 // Reconciliation shows it.
 type ReconciliationLine struct {
-	// ID is the id of the Journal Entry line.
 	ID           uuid.UUID
 	EntryDate    time.Time
 	SourceType   string
@@ -98,7 +99,6 @@ type BankReconciliationPage struct {
 	Currency Currency
 }
 
-// NewBankReconciliation starts the Draft of a Cash Account.
 type NewBankReconciliation struct {
 	CashAccountID    uuid.UUID
 	StatementDate    time.Time
@@ -417,7 +417,9 @@ func statementViolations(date time.Time, balance decimal.Decimal, currency Curre
 	if date.IsZero() {
 		fields = append(fields, core.FieldError{Field: "statement_date", Message: "wajib diisi"})
 	}
-	if !balance.Equal(balance.Truncate(int32(currency.MinorUnit))) { //nolint:gosec // ISO 4217 minor units are 0-4.
+	if balance.Abs().GreaterThanOrEqual(maxStatementBalance) {
+		fields = append(fields, core.FieldError{Field: "statement_balance", Message: "terlalu besar"})
+	} else if !balance.Equal(balance.Truncate(int32(currency.MinorUnit))) { //nolint:gosec // ISO 4217 minor units are 0-4.
 		fields = append(fields, core.FieldError{Field: "statement_balance", Message: fmt.Sprintf("paling banyak %d desimal untuk %s", currency.MinorUnit, currency.Code)})
 	}
 	return fields
@@ -503,7 +505,6 @@ func uniqueIDs(ids []uuid.UUID) []uuid.UUID {
 	return out
 }
 
-// reconciliationFigures are the numbers under a Bank Reconciliation's lines.
 type reconciliationFigures struct {
 	book, receipts, payments, difference decimal.Decimal
 }
@@ -546,8 +547,12 @@ func (s *service) reconciliationFigures(ctx context.Context, q *store.Queries, a
 			f.payments = f.payments.Add(l.Amount)
 		}
 	}
-	f.difference = statement.Sub(f.book.Sub(f.receipts).Add(f.payments))
+	f.difference = f.differenceFrom(statement)
 	return f, nil
+}
+
+func (f reconciliationFigures) differenceFrom(statement decimal.Decimal) decimal.Decimal {
+	return statement.Sub(f.book.Sub(f.receipts).Add(f.payments))
 }
 
 // readBankReconciliation reads a reconciliation in one snapshot. A Draft's lines and figures
@@ -570,8 +575,11 @@ func (s *service) readBankReconciliation(ctx context.Context, id uuid.UUID) (Ban
 			return fmt.Errorf("read bank reconciliation: %w", err)
 		}
 		refs, err := q.ListCashAccountRefs(ctx, []uuid.UUID{header.CashAccountID})
-		if err != nil || len(refs) != 1 {
+		if err != nil {
 			return fmt.Errorf("read cash account of bank reconciliation: %w", err)
+		}
+		if len(refs) != 1 {
+			return fmt.Errorf("read cash account of bank reconciliation: %d cash accounts for one id", len(refs))
 		}
 		cash = toCashAccountRef(refs[0])
 		if BankReconciliationStatus(header.Status) == BankReconciliationCompleted {
@@ -586,7 +594,7 @@ func (s *service) readBankReconciliation(ctx context.Context, id uuid.UUID) (Ban
 				})
 			}
 			figures = reconciliationFigures{book: header.BookBalance.Decimal, receipts: header.ReceiptsInTransit.Decimal, payments: header.PaymentsInTransit.Decimal}
-			figures.difference = header.StatementBalance.Sub(figures.book.Sub(figures.receipts).Add(figures.payments))
+			figures.difference = figures.differenceFrom(header.StatementBalance)
 			return nil
 		}
 		if lines, err = s.reconciliationCandidates(ctx, q, id, cash.Account.ID, header.StatementDate); err != nil {

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { BankReconciliationLine } from './api/client';
+import type { BankReconciliationLine, CashAccountRef } from './api/client';
 import { messages } from './messages';
 import { parseAmount, subtractAmounts, sumAmounts } from './money';
 
@@ -24,6 +24,10 @@ export function parseSignedAmount(typed: string): string | null {
     return magnitude === null ? null : `-${magnitude}`;
   }
   return parseAmount(trimmed);
+}
+
+export function cashAccountOptions(cashAccounts: readonly CashAccountRef[]) {
+  return cashAccounts.map(({ id, code, name }) => ({ value: id, label: `${code} - ${name}` }));
 }
 
 /** The Draf the dialog starts: field names follow the API, so a server error lands on its input. */

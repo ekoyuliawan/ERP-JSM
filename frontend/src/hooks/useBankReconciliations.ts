@@ -87,24 +87,27 @@ export function useStartBankReconciliation() {
   });
 }
 
+/** What a Draf is saved with: everything of the update but the version, which the hook adds. */
+export type DraftChange = Omit<UpdateBankReconciliationRequest, 'version'>;
+
 export type ReconciliationChange =
   | {
       action: 'save';
       current: BankReconciliation;
-      body: Omit<UpdateBankReconciliationRequest, 'version'>;
+      body: DraftChange;
     }
   | {
       action: 'complete';
       current: BankReconciliation;
       /** What was changed on the page since it was last saved; none when it was not. */
-      unsaved: Omit<UpdateBankReconciliationRequest, 'version'> | undefined;
+      unsaved: DraftChange | undefined;
     }
   | { action: 'reopen'; current: BankReconciliation };
 
 async function saveDraft(
   id: string,
   version: number,
-  body: Omit<UpdateBankReconciliationRequest, 'version'>,
+  body: DraftChange,
 ): Promise<BankReconciliation> {
   return unwrap(
     await api.PUT('/api/v1/bank-reconciliations/{bankReconciliationId}', {
