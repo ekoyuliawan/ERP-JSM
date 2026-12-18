@@ -1,0 +1,181 @@
+package httpapi
+
+import (
+	"context"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
+	"github.com/shopspring/decimal"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
+)
+
+func (s *Server) CreateOpeningReceivable(ctx context.Context, request gen.CreateOpeningReceivableRequestObject) (gen.CreateOpeningReceivableResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	created, err := s.sales.CreateOpeningReceivable(ctx, user.ID, openingReceivableDraftOf(*request.Body))
+	if err != nil {
+		return nil, err
+	}
+	return gen.CreateOpeningReceivable201JSONResponse(toOpeningReceivable(created)), nil
+}
+
+func (s *Server) GetOpeningReceivable(ctx context.Context, request gen.GetOpeningReceivableRequestObject) (gen.GetOpeningReceivableResponseObject, error) {
+	document, err := s.sales.OpeningReceivable(ctx, request.OpeningReceivableId)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetOpeningReceivable200JSONResponse(toOpeningReceivable(document)), nil
+}
+
+func (s *Server) UpdateOpeningReceivable(ctx context.Context, request gen.UpdateOpeningReceivableRequestObject) (gen.UpdateOpeningReceivableResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	body := request.Body
+	draft := openingReceivableDraftOf(gen.OpeningReceivableInput{DocumentDate: body.DocumentDate, Notes: body.Notes, Lines: body.Lines})
+	updated, err := s.sales.UpdateOpeningReceivable(ctx, user.ID, request.OpeningReceivableId, draft, body.Version)
+	if err != nil {
+		return nil, err
+	}
+	return gen.UpdateOpeningReceivable200JSONResponse(toOpeningReceivable(updated)), nil
+}
+
+func (s *Server) DeleteOpeningReceivable(ctx context.Context, request gen.DeleteOpeningReceivableRequestObject) (gen.DeleteOpeningReceivableResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.sales.DeleteOpeningReceivable(ctx, user.ID, request.OpeningReceivableId, request.Params.Version); err != nil {
+		return nil, err
+	}
+	return gen.DeleteOpeningReceivable204Response{}, nil
+}
+
+func (s *Server) ListOpeningReceivables(ctx context.Context, request gen.ListOpeningReceivablesRequestObject) (gen.ListOpeningReceivablesResponseObject, error) {
+	window, err := pageOf(request.Params.Page, request.Params.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	params := request.Params
+	page, err := s.sales.OpeningReceivables(ctx, sales.OpeningReceivableFilter{
+		Status: documentStatusOf(params.Status), DateFrom: dateOf(params.DateFrom), DateTo: dateOf(params.DateTo),
+	}, window)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]gen.OpeningReceivableSummary, 0, len(page.Items))
+	for _, d := range page.Items {
+		items = append(items, gen.OpeningReceivableSummary{
+			Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+			DocumentDate: openapi_types.Date{Time: d.DocumentDate}, Currency: toCurrency(d.Currency),
+			Total: d.Total, LineCount: int(d.LineCount),
+		})
+	}
+	return gen.ListOpeningReceivables200JSONResponse{Items: items, Total: int(page.Total)}, nil
+}
+
+func (s *Server) GetOpeningReceivableFormOptions(ctx context.Context, _ gen.GetOpeningReceivableFormOptionsRequestObject) (gen.GetOpeningReceivableFormOptionsResponseObject, error) {
+	options, err := s.sales.OpeningReceivableFormOptions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	body := gen.OpeningReceivableFormOptions{Currency: toCurrency(options.Currency), Customers: make([]gen.CustomerRef, 0, len(options.Customers))}
+	for _, c := range options.Customers {
+		body.Customers = append(body.Customers, gen.CustomerRef{Id: c.ID, Code: c.Code, Name: c.Name})
+	}
+	return gen.GetOpeningReceivableFormOptions200JSONResponse(body), nil
+}
+
+func (s *Server) SubmitOpeningReceivable(ctx context.Context, request gen.SubmitOpeningReceivableRequestObject) (gen.SubmitOpeningReceivableResponseObject, error) {
+	return transition(ctx, request.OpeningReceivableId, request.Body, s.sales.SubmitOpeningReceivable, func(d sales.OpeningReceivable) gen.SubmitOpeningReceivableResponseObject {
+		return gen.SubmitOpeningReceivable200JSONResponse(toOpeningReceivable(d))
+	})
+}
+
+func (s *Server) ReturnOpeningReceivableToDraft(ctx context.Context, request gen.ReturnOpeningReceivableToDraftRequestObject) (gen.ReturnOpeningReceivableToDraftResponseObject, error) {
+	return transition(ctx, request.OpeningReceivableId, request.Body, s.sales.ReturnOpeningReceivableToDraft, func(d sales.OpeningReceivable) gen.ReturnOpeningReceivableToDraftResponseObject {
+		return gen.ReturnOpeningReceivableToDraft200JSONResponse(toOpeningReceivable(d))
+	})
+}
+
+func (s *Server) PostOpeningReceivable(ctx context.Context, request gen.PostOpeningReceivableRequestObject) (gen.PostOpeningReceivableResponseObject, error) {
+	return transition(ctx, request.OpeningReceivableId, request.Body, s.sales.PostOpeningReceivable, func(d sales.OpeningReceivable) gen.PostOpeningReceivableResponseObject {
+		return gen.PostOpeningReceivable200JSONResponse(toOpeningReceivable(d))
+	})
+}
+
+func (s *Server) VoidOpeningReceivable(ctx context.Context, request gen.VoidOpeningReceivableRequestObject) (gen.VoidOpeningReceivableResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	voided, err := s.sales.VoidOpeningReceivable(ctx, user.ID, request.OpeningReceivableId, request.Body.Version, finance.DocumentVoid{
+		Date: request.Body.VoidDate.Time, Reason: request.Body.Reason,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return gen.VoidOpeningReceivable200JSONResponse(toOpeningReceivable(voided)), nil
+}
+
+func openingReceivableDraftOf(body gen.OpeningReceivableInput) sales.OpeningReceivableDraft {
+	lines := make([]sales.OpeningReceivableLineInput, 0, len(body.Lines))
+	for _, l := range body.Lines {
+		line := sales.OpeningReceivableLineInput{
+			CustomerID:        l.CustomerId,
+			InvoiceNumber:     l.InvoiceNumber,
+			InvoiceDate:       l.InvoiceDate.Time,
+			DueDate:           l.DueDate.Time,
+			OutstandingAmount: l.OutstandingAmount,
+			EstimatedPPh23:    decimal.Zero,
+		}
+		if l.EstimatedPph23 != nil {
+			line.EstimatedPPh23 = *l.EstimatedPph23
+		}
+		lines = append(lines, line)
+	}
+	return sales.OpeningReceivableDraft{DocumentDate: body.DocumentDate.Time, Notes: valueOr(body.Notes), Lines: lines}
+}
+
+func toOpeningReceivable(d sales.OpeningReceivable) gen.OpeningReceivable {
+	lines := make([]gen.OpeningReceivableLine, 0, len(d.Lines))
+	for _, l := range d.Lines {
+		lines = append(lines, gen.OpeningReceivableLine{
+			LineNo:            int(l.LineNo),
+			Customer:          gen.CustomerRef{Id: l.Customer.ID, Code: l.Customer.Code, Name: l.Customer.Name},
+			InvoiceNumber:     l.InvoiceNumber,
+			InvoiceDate:       openapi_types.Date{Time: l.InvoiceDate},
+			DueDate:           openapi_types.Date{Time: l.DueDate},
+			OutstandingAmount: l.OutstandingAmount,
+			EstimatedPph23:    l.EstimatedPPh23,
+		})
+	}
+	return gen.OpeningReceivable{
+		Id:           d.ID,
+		DraftCode:    d.DraftCode,
+		Number:       d.Number,
+		Status:       gen.DocumentStatus(d.Status),
+		DocumentDate: openapi_types.Date{Time: d.DocumentDate},
+		Notes:        optionalString(d.Notes),
+		Currency:     toCurrency(d.Currency),
+		ExchangeRate: d.ExchangeRate,
+		Lines:        lines,
+		Total:        d.Total,
+		Version:      int(d.Version),
+		Trail:        toDocumentTrail(d.Trail),
+	}
+}

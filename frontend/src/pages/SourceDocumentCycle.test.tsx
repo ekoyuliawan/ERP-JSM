@@ -4,9 +4,14 @@ import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import { messages } from '../lib/messages';
-import { type SourceDocumentAdapter, manualJournals, salesInvoices } from '../lib/sourceDocuments';
+import {
+  type SourceDocumentAdapter,
+  manualJournals,
+  openingReceivables,
+  salesInvoices,
+} from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
-import { manualJournal, salesInvoice } from '../test/documents';
+import { manualJournal, openingReceivable, salesInvoice } from '../test/documents';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 
@@ -57,6 +62,12 @@ const cases: Case[] = [
     page: '/sales/invoices',
     api: '/api/v1/sales-invoices',
     fixtures: salesInvoice,
+  },
+  {
+    document: openingReceivables,
+    page: '/sales/opening-receivables',
+    api: '/api/v1/opening-receivables',
+    fixtures: openingReceivable,
   },
 ];
 

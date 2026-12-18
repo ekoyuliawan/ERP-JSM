@@ -26,15 +26,18 @@ import (
 
 // Defines values for AccountMappingCode.
 const (
-	AccountMappingCodeArTrade          AccountMappingCode = "AR_TRADE"
-	AccountMappingCodePpnOut           AccountMappingCode = "PPN_OUT"
-	AccountMappingCodeRetainedEarnings AccountMappingCode = "RETAINED_EARNINGS"
+	AccountMappingCodeArTrade              AccountMappingCode = "AR_TRADE"
+	AccountMappingCodeOpeningBalanceEquity AccountMappingCode = "OPENING_BALANCE_EQUITY"
+	AccountMappingCodePpnOut               AccountMappingCode = "PPN_OUT"
+	AccountMappingCodeRetainedEarnings     AccountMappingCode = "RETAINED_EARNINGS"
 )
 
 // Valid indicates whether the value is a known member of the AccountMappingCode enum.
 func (e AccountMappingCode) Valid() bool {
 	switch e {
 	case AccountMappingCodeArTrade:
+		return true
+	case AccountMappingCodeOpeningBalanceEquity:
 		return true
 	case AccountMappingCodePpnOut:
 		return true
@@ -329,14 +332,17 @@ func (e JournalSide) Valid() bool {
 
 // Defines values for PendingDocumentDocumentType.
 const (
-	PendingDocumentTypeManualJournal PendingDocumentDocumentType = "MANUAL_JOURNAL"
-	PendingDocumentTypeSalesInvoice  PendingDocumentDocumentType = "SALES_INVOICE"
+	PendingDocumentTypeManualJournal     PendingDocumentDocumentType = "MANUAL_JOURNAL"
+	PendingDocumentTypeOpeningReceivable PendingDocumentDocumentType = "OPENING_RECEIVABLE"
+	PendingDocumentTypeSalesInvoice      PendingDocumentDocumentType = "SALES_INVOICE"
 )
 
 // Valid indicates whether the value is a known member of the PendingDocumentDocumentType enum.
 func (e PendingDocumentDocumentType) Valid() bool {
 	switch e {
 	case PendingDocumentTypeManualJournal:
+		return true
+	case PendingDocumentTypeOpeningReceivable:
 		return true
 	case PendingDocumentTypeSalesInvoice:
 		return true
@@ -347,46 +353,51 @@ func (e PendingDocumentDocumentType) Valid() bool {
 
 // Defines values for Permission.
 const (
-	PermissionAccountCreate         Permission = "account.create"
-	PermissionAccountMappingRead    Permission = "account_mapping.read"
-	PermissionAccountMappingUpdate  Permission = "account_mapping.update"
-	PermissionAccountRead           Permission = "account.read"
-	PermissionAccountUpdate         Permission = "account.update"
-	PermissionCashAccountCreate     Permission = "cash_account.create"
-	PermissionCashAccountRead       Permission = "cash_account.read"
-	PermissionCashAccountUpdate     Permission = "cash_account.update"
-	PermissionCompanySettingsRead   Permission = "company_settings.read"
-	PermissionCompanySettingsUpdate Permission = "company_settings.update"
-	PermissionCostCenterCreate      Permission = "cost_center.create"
-	PermissionCostCenterRead        Permission = "cost_center.read"
-	PermissionCostCenterUpdate      Permission = "cost_center.update"
-	PermissionCustomerCreate        Permission = "customer.create"
-	PermissionCustomerRead          Permission = "customer.read"
-	PermissionCustomerUpdate        Permission = "customer.update"
-	PermissionFinancialReportRead   Permission = "financial_report.read"
-	PermissionFiscalPeriodCreate    Permission = "fiscal_period.create"
-	PermissionFiscalPeriodRead      Permission = "fiscal_period.read"
-	PermissionFiscalPeriodUpdate    Permission = "fiscal_period.update"
-	PermissionItemCreate            Permission = "item.create"
-	PermissionItemRead              Permission = "item.read"
-	PermissionItemUpdate            Permission = "item.update"
-	PermissionJournalEntryRead      Permission = "journal_entry.read"
-	PermissionManualJournalCreate   Permission = "manual_journal.create"
-	PermissionManualJournalPost     Permission = "manual_journal.post"
-	PermissionManualJournalRead     Permission = "manual_journal.read"
-	PermissionManualJournalSubmit   Permission = "manual_journal.submit"
-	PermissionManualJournalVoid     Permission = "manual_journal.void"
-	PermissionPaymentTermCreate     Permission = "payment_term.create"
-	PermissionPaymentTermRead       Permission = "payment_term.read"
-	PermissionPaymentTermUpdate     Permission = "payment_term.update"
-	PermissionSalesInvoiceCreate    Permission = "sales_invoice.create"
-	PermissionSalesInvoicePost      Permission = "sales_invoice.post"
-	PermissionSalesInvoiceRead      Permission = "sales_invoice.read"
-	PermissionSalesInvoiceSubmit    Permission = "sales_invoice.submit"
-	PermissionSalesInvoiceVoid      Permission = "sales_invoice.void"
-	PermissionTaxCodeCreate         Permission = "tax_code.create"
-	PermissionTaxCodeRead           Permission = "tax_code.read"
-	PermissionTaxCodeUpdate         Permission = "tax_code.update"
+	PermissionAccountCreate           Permission = "account.create"
+	PermissionAccountMappingRead      Permission = "account_mapping.read"
+	PermissionAccountMappingUpdate    Permission = "account_mapping.update"
+	PermissionAccountRead             Permission = "account.read"
+	PermissionAccountUpdate           Permission = "account.update"
+	PermissionCashAccountCreate       Permission = "cash_account.create"
+	PermissionCashAccountRead         Permission = "cash_account.read"
+	PermissionCashAccountUpdate       Permission = "cash_account.update"
+	PermissionCompanySettingsRead     Permission = "company_settings.read"
+	PermissionCompanySettingsUpdate   Permission = "company_settings.update"
+	PermissionCostCenterCreate        Permission = "cost_center.create"
+	PermissionCostCenterRead          Permission = "cost_center.read"
+	PermissionCostCenterUpdate        Permission = "cost_center.update"
+	PermissionCustomerCreate          Permission = "customer.create"
+	PermissionCustomerRead            Permission = "customer.read"
+	PermissionCustomerUpdate          Permission = "customer.update"
+	PermissionFinancialReportRead     Permission = "financial_report.read"
+	PermissionFiscalPeriodCreate      Permission = "fiscal_period.create"
+	PermissionFiscalPeriodRead        Permission = "fiscal_period.read"
+	PermissionFiscalPeriodUpdate      Permission = "fiscal_period.update"
+	PermissionItemCreate              Permission = "item.create"
+	PermissionItemRead                Permission = "item.read"
+	PermissionItemUpdate              Permission = "item.update"
+	PermissionJournalEntryRead        Permission = "journal_entry.read"
+	PermissionManualJournalCreate     Permission = "manual_journal.create"
+	PermissionManualJournalPost       Permission = "manual_journal.post"
+	PermissionManualJournalRead       Permission = "manual_journal.read"
+	PermissionManualJournalSubmit     Permission = "manual_journal.submit"
+	PermissionManualJournalVoid       Permission = "manual_journal.void"
+	PermissionOpeningReceivableCreate Permission = "opening_receivable.create"
+	PermissionOpeningReceivablePost   Permission = "opening_receivable.post"
+	PermissionOpeningReceivableRead   Permission = "opening_receivable.read"
+	PermissionOpeningReceivableSubmit Permission = "opening_receivable.submit"
+	PermissionOpeningReceivableVoid   Permission = "opening_receivable.void"
+	PermissionPaymentTermCreate       Permission = "payment_term.create"
+	PermissionPaymentTermRead         Permission = "payment_term.read"
+	PermissionPaymentTermUpdate       Permission = "payment_term.update"
+	PermissionSalesInvoiceCreate      Permission = "sales_invoice.create"
+	PermissionSalesInvoicePost        Permission = "sales_invoice.post"
+	PermissionSalesInvoiceRead        Permission = "sales_invoice.read"
+	PermissionSalesInvoiceSubmit      Permission = "sales_invoice.submit"
+	PermissionSalesInvoiceVoid        Permission = "sales_invoice.void"
+	PermissionTaxCodeCreate           Permission = "tax_code.create"
+	PermissionTaxCodeRead             Permission = "tax_code.read"
+	PermissionTaxCodeUpdate           Permission = "tax_code.update"
 )
 
 // Valid indicates whether the value is a known member of the Permission enum.
@@ -449,6 +460,16 @@ func (e Permission) Valid() bool {
 	case PermissionManualJournalSubmit:
 		return true
 	case PermissionManualJournalVoid:
+		return true
+	case PermissionOpeningReceivableCreate:
+		return true
+	case PermissionOpeningReceivablePost:
+		return true
+	case PermissionOpeningReceivableRead:
+		return true
+	case PermissionOpeningReceivableSubmit:
+		return true
+	case PermissionOpeningReceivableVoid:
 		return true
 	case PermissionPaymentTermCreate:
 		return true
@@ -686,7 +707,7 @@ type AccountMapping struct {
 	// Candidates Akun yang sah dipilih untuk kode ini sekarang, diurutkan menurut kode
 	Candidates []AccountRef `json:"candidates"`
 
-	// Code Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya.
+	// Code Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang.
 	Code AccountMappingCode `json:"code"`
 
 	// Locked true bila pemetaan tidak dapat diganti lagi: `AR_TRADE` yang Akunnya sudah memiliki baris Entri Jurnal (ADR 0013)
@@ -696,7 +717,7 @@ type AccountMapping struct {
 	Version int `json:"version"`
 }
 
-// AccountMappingCode Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya.
+// AccountMappingCode Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang.
 type AccountMappingCode string
 
 // AccountMappingList defines model for AccountMappingList.
@@ -1130,6 +1151,18 @@ type DocumentTrail struct {
 type DocumentTransitionRequest struct {
 	// Version `version` dokumen yang dibaca pengirim
 	Version int `json:"version"`
+}
+
+// DocumentVoidRequest Void sebuah Source Document POSTED dengan Jurnal Pembalik
+type DocumentVoidRequest struct {
+	// Reason Alasan void, wajib diisi
+	Reason string `json:"reason"`
+
+	// Version `version` dokumen POSTED yang di-void
+	Version int `json:"version"`
+
+	// VoidDate Tanggal Jurnal Pembalik; default di klien adalah hari ini
+	VoidDate openapi_types.Date `json:"void_date"`
 }
 
 // ErrorCode Kode error stabil yang dibaca mesin. Frontend memetakan kode ini ke pesan UI; kode baru ditambahkan bersama fitur yang memunculkannya, kode lama tidak pernah diubah.
@@ -1599,6 +1632,122 @@ type Me struct {
 
 	// Permissions Permission efektif, gabungan seluruh Role milik User
 	Permissions []Permission `json:"permissions"`
+}
+
+// OpeningReceivable defines model for OpeningReceivable.
+type OpeningReceivable struct {
+	Currency     Currency           `json:"currency"`
+	DocumentDate openapi_types.Date `json:"document_date"`
+
+	// DraftCode Kode sementara DRAFT-xxxx, diberikan saat dibuat
+	DraftCode string `json:"draft_code"`
+
+	// ExchangeRate Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima
+	ExchangeRate Decimal6                `json:"exchange_rate"`
+	Id           openapi_types.UUID      `json:"id"`
+	Lines        []OpeningReceivableLine `json:"lines"`
+	Notes        *string                 `json:"notes,omitempty"`
+
+	// Number Nomor resmi; baru ada setelah POSTED
+	Number *string `json:"number,omitempty"`
+
+	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
+	Status DocumentStatus `json:"status"`
+
+	// Total Σ sisa piutang baris
+	Total Decimal4 `json:"total"`
+
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	Trail   DocumentTrail `json:"trail"`
+	Version int           `json:"version"`
+}
+
+// OpeningReceivableFormOptions defines model for OpeningReceivableFormOptions.
+type OpeningReceivableFormOptions struct {
+	Currency Currency `json:"currency"`
+
+	// Customers Pelanggan aktif, urut kode
+	Customers []CustomerRef `json:"customers"`
+}
+
+// OpeningReceivableInput Header dan seluruh baris Saldo Awal Piutang. Error per baris memakai field `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.invoice_number`.
+type OpeningReceivableInput struct {
+	// DocumentDate Tanggal Go-Live; tanggal Entri Jurnalnya
+	DocumentDate openapi_types.Date           `json:"document_date"`
+	Lines        []OpeningReceivableLineInput `json:"lines"`
+	Notes        *string                      `json:"notes,omitempty"`
+}
+
+// OpeningReceivableLine defines model for OpeningReceivableLine.
+type OpeningReceivableLine struct {
+	Customer CustomerRef        `json:"customer"`
+	DueDate  openapi_types.Date `json:"due_date"`
+
+	// EstimatedPph23 Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	EstimatedPph23 Decimal4           `json:"estimated_pph23"`
+	InvoiceDate    openapi_types.Date `json:"invoice_date"`
+	InvoiceNumber  string             `json:"invoice_number"`
+	LineNo         int                `json:"line_no"`
+
+	// OutstandingAmount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	OutstandingAmount Decimal4 `json:"outstanding_amount"`
+}
+
+// OpeningReceivableLineInput defines model for OpeningReceivableLineInput.
+type OpeningReceivableLineInput struct {
+	CustomerId openapi_types.UUID `json:"customer_id"`
+
+	// DueDate Jatuh tempo faktur lama; tidak boleh lebih awal dari invoice_date
+	DueDate openapi_types.Date `json:"due_date"`
+
+	// EstimatedPph23 Perkiraan PPh 23 yang akan dipotong Pelanggan; 0 bila tidak dikirim, dan kurang dari sisa piutang
+	EstimatedPph23 *Decimal4 `json:"estimated_pph23,omitempty"`
+
+	// InvoiceDate Tanggal faktur lama; tidak boleh sesudah document_date
+	InvoiceDate openapi_types.Date `json:"invoice_date"`
+
+	// InvoiceNumber Nomor faktur lama apa adanya; unik per Pelanggan di antara dokumen yang tidak VOIDED
+	InvoiceNumber string `json:"invoice_number"`
+
+	// OutstandingAmount Sisa piutang faktur lama; lebih dari 0
+	OutstandingAmount Decimal4 `json:"outstanding_amount"`
+}
+
+// OpeningReceivablePage defines model for OpeningReceivablePage.
+type OpeningReceivablePage struct {
+	Items []OpeningReceivableSummary `json:"items"`
+
+	// Total Jumlah seluruh Saldo Awal Piutang yang cocok dengan filter, bukan hanya halaman ini
+	Total int `json:"total"`
+}
+
+// OpeningReceivableSummary defines model for OpeningReceivableSummary.
+type OpeningReceivableSummary struct {
+	Currency     Currency           `json:"currency"`
+	DocumentDate openapi_types.Date `json:"document_date"`
+	DraftCode    string             `json:"draft_code"`
+	Id           openapi_types.UUID `json:"id"`
+
+	// LineCount Jumlah faktur lama di dokumen
+	LineCount int `json:"line_count"`
+
+	// Number Nomor resmi; baru ada setelah POSTED
+	Number *string `json:"number,omitempty"`
+
+	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
+	Status DocumentStatus `json:"status"`
+
+	// Total Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Total Decimal4 `json:"total"`
 }
 
 // PaymentTerm Master Termin pembayaran. Tidak pernah dihapus, hanya dinonaktifkan; angkanya tidak berubah selama dirujuk Pelanggan atau Faktur Penjualan yang diajukan.
@@ -2223,6 +2372,17 @@ type UpdateManualJournalRequest struct {
 	Version int `json:"version"`
 }
 
+// UpdateOpeningReceivableRequest defines model for UpdateOpeningReceivableRequest.
+type UpdateOpeningReceivableRequest struct {
+	// DocumentDate Tanggal Go-Live; tanggal Entri Jurnalnya
+	DocumentDate openapi_types.Date           `json:"document_date"`
+	Lines        []OpeningReceivableLineInput `json:"lines"`
+	Notes        *string                      `json:"notes,omitempty"`
+
+	// Version `version` dari Saldo Awal Piutang yang sedang diubah
+	Version int `json:"version"`
+}
+
 // UpdatePaymentTermRequest Net hari dan diskon yang berbeda dari yang tersimpan ditolak (422) selama Termin dirujuk Pelanggan atau faktur; nama dan status tetap dapat diubah.
 type UpdatePaymentTermRequest struct {
 	// DiscountDays 0 sampai `net_days`; wajib bersama `discount_percent`, atau keduanya kosong
@@ -2288,6 +2448,9 @@ type FiscalPeriodId = openapi_types.UUID
 
 // ManualJournalId defines model for ManualJournalId.
 type ManualJournalId = openapi_types.UUID
+
+// OpeningReceivableId defines model for OpeningReceivableId.
+type OpeningReceivableId = openapi_types.UUID
 
 // Page defines model for Page.
 type Page = int
@@ -2424,6 +2587,30 @@ type ListManualJournalsParams struct {
 // DeleteManualJournalParams defines parameters for DeleteManualJournal.
 type DeleteManualJournalParams struct {
 	// Version `version` dari Jurnal Umum yang sedang dihapus
+	Version int `form:"version" json:"version"`
+}
+
+// ListOpeningReceivablesParams defines parameters for ListOpeningReceivables.
+type ListOpeningReceivablesParams struct {
+	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
+	Page *Page `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// Status Hanya Saldo Awal Piutang berstatus ini; semua status bila tidak dikirim
+	Status *DocumentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// DateFrom Tanggal dokumen paling awal yang ikut (inklusif)
+	DateFrom *openapi_types.Date `form:"date_from,omitempty" json:"date_from,omitempty"`
+
+	// DateTo Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+	DateTo *openapi_types.Date `form:"date_to,omitempty" json:"date_to,omitempty"`
+}
+
+// DeleteOpeningReceivableParams defines parameters for DeleteOpeningReceivable.
+type DeleteOpeningReceivableParams struct {
+	// Version `version` dari Saldo Awal Piutang yang sedang dihapus
 	Version int `form:"version" json:"version"`
 }
 
@@ -2653,6 +2840,24 @@ type SubmitManualJournalJSONRequestBody = DocumentTransitionRequest
 // VoidManualJournalJSONRequestBody defines body for VoidManualJournal for application/json ContentType.
 type VoidManualJournalJSONRequestBody = ManualJournalVoidRequest
 
+// CreateOpeningReceivableJSONRequestBody defines body for CreateOpeningReceivable for application/json ContentType.
+type CreateOpeningReceivableJSONRequestBody = OpeningReceivableInput
+
+// UpdateOpeningReceivableJSONRequestBody defines body for UpdateOpeningReceivable for application/json ContentType.
+type UpdateOpeningReceivableJSONRequestBody = UpdateOpeningReceivableRequest
+
+// PostOpeningReceivableJSONRequestBody defines body for PostOpeningReceivable for application/json ContentType.
+type PostOpeningReceivableJSONRequestBody = DocumentTransitionRequest
+
+// ReturnOpeningReceivableToDraftJSONRequestBody defines body for ReturnOpeningReceivableToDraft for application/json ContentType.
+type ReturnOpeningReceivableToDraftJSONRequestBody = DocumentTransitionRequest
+
+// SubmitOpeningReceivableJSONRequestBody defines body for SubmitOpeningReceivable for application/json ContentType.
+type SubmitOpeningReceivableJSONRequestBody = DocumentTransitionRequest
+
+// VoidOpeningReceivableJSONRequestBody defines body for VoidOpeningReceivable for application/json ContentType.
+type VoidOpeningReceivableJSONRequestBody = DocumentVoidRequest
+
 // CreatePaymentTermJSONRequestBody defines body for CreatePaymentTerm for application/json ContentType.
 type CreatePaymentTermJSONRequestBody = PaymentTermFields
 
@@ -2802,6 +3007,36 @@ type ServerInterface interface {
 	// GetMe Identitas User pemilik Session saat ini
 	// (GET /api/v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+	// ListOpeningReceivables Daftar Saldo Awal Piutang berhalaman, tanggal dokumen terbaru lebih dulu
+	// (GET /api/v1/opening-receivables)
+	ListOpeningReceivables(w http.ResponseWriter, r *http.Request, params ListOpeningReceivablesParams)
+	// CreateOpeningReceivable Membuat Saldo Awal Piutang DRAFT dengan kode sementara DRAFT-xxxx
+	// (POST /api/v1/opening-receivables)
+	CreateOpeningReceivable(w http.ResponseWriter, r *http.Request)
+	// GetOpeningReceivableFormOptions Pilihan untuk form Saldo Awal Piutang (mata uang dan Pelanggan aktif)
+	// (GET /api/v1/opening-receivables/form-options)
+	GetOpeningReceivableFormOptions(w http.ResponseWriter, r *http.Request)
+	// DeleteOpeningReceivable Menghapus Saldo Awal Piutang DRAFT beserta barisnya, dengan optimistic locking
+	// (DELETE /api/v1/opening-receivables/{openingReceivableId})
+	DeleteOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId, params DeleteOpeningReceivableParams)
+	// GetOpeningReceivable Detail satu Saldo Awal Piutang beserta barisnya dan totalnya
+	// (GET /api/v1/opening-receivables/{openingReceivableId})
+	GetOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId)
+	// UpdateOpeningReceivable Mengganti header dan seluruh baris Saldo Awal Piutang DRAFT, dengan optimistic locking
+	// (PUT /api/v1/opening-receivables/{openingReceivableId})
+	UpdateOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId)
+	// PostOpeningReceivable Memposting Saldo Awal Piutang SUBMITTED ke buku besar
+	// (POST /api/v1/opening-receivables/{openingReceivableId}/post)
+	PostOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId)
+	// ReturnOpeningReceivableToDraft Mengembalikan Saldo Awal Piutang SUBMITTED ke DRAFT
+	// (POST /api/v1/opening-receivables/{openingReceivableId}/return-to-draft)
+	ReturnOpeningReceivableToDraft(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId)
+	// SubmitOpeningReceivable Mengajukan Saldo Awal Piutang DRAFT untuk diperiksa
+	// (POST /api/v1/opening-receivables/{openingReceivableId}/submit)
+	SubmitOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId)
+	// VoidOpeningReceivable Mem-void Saldo Awal Piutang POSTED dengan Jurnal Pembalik
+	// (POST /api/v1/opening-receivables/{openingReceivableId}/void)
+	VoidOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId)
 	// ListPaymentTerms Daftar Termin pembayaran berhalaman, diurutkan menurut nama
 	// (GET /api/v1/payment-terms)
 	ListPaymentTerms(w http.ResponseWriter, r *http.Request, params ListPaymentTermsParams)
@@ -3122,6 +3357,66 @@ func (_ Unimplemented) VoidManualJournal(w http.ResponseWriter, r *http.Request,
 // GetMe Identitas User pemilik Session saat ini
 // (GET /api/v1/me)
 func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListOpeningReceivables Daftar Saldo Awal Piutang berhalaman, tanggal dokumen terbaru lebih dulu
+// (GET /api/v1/opening-receivables)
+func (_ Unimplemented) ListOpeningReceivables(w http.ResponseWriter, r *http.Request, params ListOpeningReceivablesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateOpeningReceivable Membuat Saldo Awal Piutang DRAFT dengan kode sementara DRAFT-xxxx
+// (POST /api/v1/opening-receivables)
+func (_ Unimplemented) CreateOpeningReceivable(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetOpeningReceivableFormOptions Pilihan untuk form Saldo Awal Piutang (mata uang dan Pelanggan aktif)
+// (GET /api/v1/opening-receivables/form-options)
+func (_ Unimplemented) GetOpeningReceivableFormOptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteOpeningReceivable Menghapus Saldo Awal Piutang DRAFT beserta barisnya, dengan optimistic locking
+// (DELETE /api/v1/opening-receivables/{openingReceivableId})
+func (_ Unimplemented) DeleteOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId, params DeleteOpeningReceivableParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetOpeningReceivable Detail satu Saldo Awal Piutang beserta barisnya dan totalnya
+// (GET /api/v1/opening-receivables/{openingReceivableId})
+func (_ Unimplemented) GetOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateOpeningReceivable Mengganti header dan seluruh baris Saldo Awal Piutang DRAFT, dengan optimistic locking
+// (PUT /api/v1/opening-receivables/{openingReceivableId})
+func (_ Unimplemented) UpdateOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PostOpeningReceivable Memposting Saldo Awal Piutang SUBMITTED ke buku besar
+// (POST /api/v1/opening-receivables/{openingReceivableId}/post)
+func (_ Unimplemented) PostOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReturnOpeningReceivableToDraft Mengembalikan Saldo Awal Piutang SUBMITTED ke DRAFT
+// (POST /api/v1/opening-receivables/{openingReceivableId}/return-to-draft)
+func (_ Unimplemented) ReturnOpeningReceivableToDraft(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SubmitOpeningReceivable Mengajukan Saldo Awal Piutang DRAFT untuk diperiksa
+// (POST /api/v1/opening-receivables/{openingReceivableId}/submit)
+func (_ Unimplemented) SubmitOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// VoidOpeningReceivable Mem-void Saldo Awal Piutang POSTED dengan Jurnal Pembalik
+// (POST /api/v1/opening-receivables/{openingReceivableId}/void)
+func (_ Unimplemented) VoidOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4363,6 +4658,317 @@ func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request)
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListOpeningReceivables operation middleware
+func (siw *ServerInterfaceWrapper) ListOpeningReceivables(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListOpeningReceivablesParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_from", r.URL.Query(), &params.DateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_to", r.URL.Query(), &params.DateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOpeningReceivables(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateOpeningReceivable operation middleware
+func (siw *ServerInterfaceWrapper) CreateOpeningReceivable(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateOpeningReceivable(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetOpeningReceivableFormOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetOpeningReceivableFormOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOpeningReceivableFormOptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteOpeningReceivable operation middleware
+func (siw *ServerInterfaceWrapper) DeleteOpeningReceivable(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "openingReceivableId" -------------
+	var openingReceivableId OpeningReceivableId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "openingReceivableId", chi.URLParam(r, "openingReceivableId"), &openingReceivableId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "openingReceivableId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteOpeningReceivableParams
+
+	// ------------- Required query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "version", r.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteOpeningReceivable(w, r, openingReceivableId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetOpeningReceivable operation middleware
+func (siw *ServerInterfaceWrapper) GetOpeningReceivable(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "openingReceivableId" -------------
+	var openingReceivableId OpeningReceivableId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "openingReceivableId", chi.URLParam(r, "openingReceivableId"), &openingReceivableId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "openingReceivableId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOpeningReceivable(w, r, openingReceivableId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateOpeningReceivable operation middleware
+func (siw *ServerInterfaceWrapper) UpdateOpeningReceivable(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "openingReceivableId" -------------
+	var openingReceivableId OpeningReceivableId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "openingReceivableId", chi.URLParam(r, "openingReceivableId"), &openingReceivableId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "openingReceivableId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateOpeningReceivable(w, r, openingReceivableId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostOpeningReceivable operation middleware
+func (siw *ServerInterfaceWrapper) PostOpeningReceivable(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "openingReceivableId" -------------
+	var openingReceivableId OpeningReceivableId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "openingReceivableId", chi.URLParam(r, "openingReceivableId"), &openingReceivableId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "openingReceivableId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostOpeningReceivable(w, r, openingReceivableId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReturnOpeningReceivableToDraft operation middleware
+func (siw *ServerInterfaceWrapper) ReturnOpeningReceivableToDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "openingReceivableId" -------------
+	var openingReceivableId OpeningReceivableId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "openingReceivableId", chi.URLParam(r, "openingReceivableId"), &openingReceivableId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "openingReceivableId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReturnOpeningReceivableToDraft(w, r, openingReceivableId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SubmitOpeningReceivable operation middleware
+func (siw *ServerInterfaceWrapper) SubmitOpeningReceivable(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "openingReceivableId" -------------
+	var openingReceivableId OpeningReceivableId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "openingReceivableId", chi.URLParam(r, "openingReceivableId"), &openingReceivableId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "openingReceivableId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SubmitOpeningReceivable(w, r, openingReceivableId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VoidOpeningReceivable operation middleware
+func (siw *ServerInterfaceWrapper) VoidOpeningReceivable(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "openingReceivableId" -------------
+	var openingReceivableId OpeningReceivableId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "openingReceivableId", chi.URLParam(r, "openingReceivableId"), &openingReceivableId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "openingReceivableId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VoidOpeningReceivable(w, r, openingReceivableId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5732,6 +6338,36 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/sales-invoices/{salesInvoiceId}/return-to-draft", wrapper.ReturnSalesInvoiceToDraft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/opening-receivables", wrapper.ListOpeningReceivables)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/opening-receivables", wrapper.CreateOpeningReceivable)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/opening-receivables/form-options", wrapper.GetOpeningReceivableFormOptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/opening-receivables/{openingReceivableId}", wrapper.DeleteOpeningReceivable)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/opening-receivables/{openingReceivableId}", wrapper.GetOpeningReceivable)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/opening-receivables/{openingReceivableId}", wrapper.UpdateOpeningReceivable)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/opening-receivables/{openingReceivableId}/submit", wrapper.SubmitOpeningReceivable)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/opening-receivables/{openingReceivableId}/post", wrapper.PostOpeningReceivable)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/opening-receivables/{openingReceivableId}/void", wrapper.VoidOpeningReceivable)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/opening-receivables/{openingReceivableId}/return-to-draft", wrapper.ReturnOpeningReceivableToDraft)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/fiscal-years", wrapper.ListFiscalYears)
@@ -9286,6 +9922,1025 @@ func (response GetMe401ApplicationProblemPlusJSONResponse) VisitGetMeResponse(w 
 	return err
 }
 
+type ListOpeningReceivablesRequestObject struct {
+	Params ListOpeningReceivablesParams
+}
+
+type ListOpeningReceivablesResponseObject interface {
+	VisitListOpeningReceivablesResponse(w http.ResponseWriter) error
+}
+
+type ListOpeningReceivables200JSONResponse OpeningReceivablePage
+
+func (response ListOpeningReceivables200JSONResponse) VisitListOpeningReceivablesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpeningReceivables400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListOpeningReceivables400ApplicationProblemPlusJSONResponse) VisitListOpeningReceivablesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpeningReceivables401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListOpeningReceivables401ApplicationProblemPlusJSONResponse) VisitListOpeningReceivablesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpeningReceivables403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ListOpeningReceivables403ApplicationProblemPlusJSONResponse) VisitListOpeningReceivablesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpeningReceivables422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ListOpeningReceivables422ApplicationProblemPlusJSONResponse) VisitListOpeningReceivablesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOpeningReceivableRequestObject struct {
+	Body *CreateOpeningReceivableJSONRequestBody
+}
+
+type CreateOpeningReceivableResponseObject interface {
+	VisitCreateOpeningReceivableResponse(w http.ResponseWriter) error
+}
+
+type CreateOpeningReceivable201JSONResponse OpeningReceivable
+
+func (response CreateOpeningReceivable201JSONResponse) VisitCreateOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOpeningReceivable400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateOpeningReceivable400ApplicationProblemPlusJSONResponse) VisitCreateOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOpeningReceivable401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateOpeningReceivable401ApplicationProblemPlusJSONResponse) VisitCreateOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOpeningReceivable403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateOpeningReceivable403ApplicationProblemPlusJSONResponse) VisitCreateOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOpeningReceivable422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateOpeningReceivable422ApplicationProblemPlusJSONResponse) VisitCreateOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOpeningReceivableFormOptionsRequestObject struct {
+}
+
+type GetOpeningReceivableFormOptionsResponseObject interface {
+	VisitGetOpeningReceivableFormOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetOpeningReceivableFormOptions200JSONResponse OpeningReceivableFormOptions
+
+func (response GetOpeningReceivableFormOptions200JSONResponse) VisitGetOpeningReceivableFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOpeningReceivableFormOptions401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetOpeningReceivableFormOptions401ApplicationProblemPlusJSONResponse) VisitGetOpeningReceivableFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOpeningReceivableFormOptions403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetOpeningReceivableFormOptions403ApplicationProblemPlusJSONResponse) VisitGetOpeningReceivableFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteOpeningReceivableRequestObject struct {
+	OpeningReceivableId OpeningReceivableId `json:"openingReceivableId"`
+	Params              DeleteOpeningReceivableParams
+}
+
+type DeleteOpeningReceivableResponseObject interface {
+	VisitDeleteOpeningReceivableResponse(w http.ResponseWriter) error
+}
+
+type DeleteOpeningReceivable204Response struct {
+}
+
+func (response DeleteOpeningReceivable204Response) VisitDeleteOpeningReceivableResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteOpeningReceivable400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteOpeningReceivable400ApplicationProblemPlusJSONResponse) VisitDeleteOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteOpeningReceivable401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteOpeningReceivable401ApplicationProblemPlusJSONResponse) VisitDeleteOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteOpeningReceivable403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteOpeningReceivable403ApplicationProblemPlusJSONResponse) VisitDeleteOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteOpeningReceivable404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteOpeningReceivable404ApplicationProblemPlusJSONResponse) VisitDeleteOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteOpeningReceivable409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteOpeningReceivable409ApplicationProblemPlusJSONResponse) VisitDeleteOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteOpeningReceivable422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteOpeningReceivable422ApplicationProblemPlusJSONResponse) VisitDeleteOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOpeningReceivableRequestObject struct {
+	OpeningReceivableId OpeningReceivableId `json:"openingReceivableId"`
+}
+
+type GetOpeningReceivableResponseObject interface {
+	VisitGetOpeningReceivableResponse(w http.ResponseWriter) error
+}
+
+type GetOpeningReceivable200JSONResponse OpeningReceivable
+
+func (response GetOpeningReceivable200JSONResponse) VisitGetOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOpeningReceivable400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetOpeningReceivable400ApplicationProblemPlusJSONResponse) VisitGetOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOpeningReceivable401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetOpeningReceivable401ApplicationProblemPlusJSONResponse) VisitGetOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOpeningReceivable403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetOpeningReceivable403ApplicationProblemPlusJSONResponse) VisitGetOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOpeningReceivable404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetOpeningReceivable404ApplicationProblemPlusJSONResponse) VisitGetOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOpeningReceivableRequestObject struct {
+	OpeningReceivableId OpeningReceivableId `json:"openingReceivableId"`
+	Body                *UpdateOpeningReceivableJSONRequestBody
+}
+
+type UpdateOpeningReceivableResponseObject interface {
+	VisitUpdateOpeningReceivableResponse(w http.ResponseWriter) error
+}
+
+type UpdateOpeningReceivable200JSONResponse OpeningReceivable
+
+func (response UpdateOpeningReceivable200JSONResponse) VisitUpdateOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOpeningReceivable400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOpeningReceivable400ApplicationProblemPlusJSONResponse) VisitUpdateOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOpeningReceivable401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOpeningReceivable401ApplicationProblemPlusJSONResponse) VisitUpdateOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOpeningReceivable403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOpeningReceivable403ApplicationProblemPlusJSONResponse) VisitUpdateOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOpeningReceivable404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOpeningReceivable404ApplicationProblemPlusJSONResponse) VisitUpdateOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOpeningReceivable409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOpeningReceivable409ApplicationProblemPlusJSONResponse) VisitUpdateOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOpeningReceivable422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOpeningReceivable422ApplicationProblemPlusJSONResponse) VisitUpdateOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostOpeningReceivableRequestObject struct {
+	OpeningReceivableId OpeningReceivableId `json:"openingReceivableId"`
+	Body                *PostOpeningReceivableJSONRequestBody
+}
+
+type PostOpeningReceivableResponseObject interface {
+	VisitPostOpeningReceivableResponse(w http.ResponseWriter) error
+}
+
+type PostOpeningReceivable200JSONResponse OpeningReceivable
+
+func (response PostOpeningReceivable200JSONResponse) VisitPostOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostOpeningReceivable400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PostOpeningReceivable400ApplicationProblemPlusJSONResponse) VisitPostOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostOpeningReceivable401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PostOpeningReceivable401ApplicationProblemPlusJSONResponse) VisitPostOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostOpeningReceivable403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response PostOpeningReceivable403ApplicationProblemPlusJSONResponse) VisitPostOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostOpeningReceivable404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PostOpeningReceivable404ApplicationProblemPlusJSONResponse) VisitPostOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostOpeningReceivable409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PostOpeningReceivable409ApplicationProblemPlusJSONResponse) VisitPostOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostOpeningReceivable422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response PostOpeningReceivable422ApplicationProblemPlusJSONResponse) VisitPostOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnOpeningReceivableToDraftRequestObject struct {
+	OpeningReceivableId OpeningReceivableId `json:"openingReceivableId"`
+	Body                *ReturnOpeningReceivableToDraftJSONRequestBody
+}
+
+type ReturnOpeningReceivableToDraftResponseObject interface {
+	VisitReturnOpeningReceivableToDraftResponse(w http.ResponseWriter) error
+}
+
+type ReturnOpeningReceivableToDraft200JSONResponse OpeningReceivable
+
+func (response ReturnOpeningReceivableToDraft200JSONResponse) VisitReturnOpeningReceivableToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnOpeningReceivableToDraft400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnOpeningReceivableToDraft400ApplicationProblemPlusJSONResponse) VisitReturnOpeningReceivableToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnOpeningReceivableToDraft401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnOpeningReceivableToDraft401ApplicationProblemPlusJSONResponse) VisitReturnOpeningReceivableToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnOpeningReceivableToDraft403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnOpeningReceivableToDraft403ApplicationProblemPlusJSONResponse) VisitReturnOpeningReceivableToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnOpeningReceivableToDraft404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnOpeningReceivableToDraft404ApplicationProblemPlusJSONResponse) VisitReturnOpeningReceivableToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnOpeningReceivableToDraft409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnOpeningReceivableToDraft409ApplicationProblemPlusJSONResponse) VisitReturnOpeningReceivableToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnOpeningReceivableToDraft422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnOpeningReceivableToDraft422ApplicationProblemPlusJSONResponse) VisitReturnOpeningReceivableToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitOpeningReceivableRequestObject struct {
+	OpeningReceivableId OpeningReceivableId `json:"openingReceivableId"`
+	Body                *SubmitOpeningReceivableJSONRequestBody
+}
+
+type SubmitOpeningReceivableResponseObject interface {
+	VisitSubmitOpeningReceivableResponse(w http.ResponseWriter) error
+}
+
+type SubmitOpeningReceivable200JSONResponse OpeningReceivable
+
+func (response SubmitOpeningReceivable200JSONResponse) VisitSubmitOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitOpeningReceivable400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitOpeningReceivable400ApplicationProblemPlusJSONResponse) VisitSubmitOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitOpeningReceivable401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitOpeningReceivable401ApplicationProblemPlusJSONResponse) VisitSubmitOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitOpeningReceivable403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitOpeningReceivable403ApplicationProblemPlusJSONResponse) VisitSubmitOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitOpeningReceivable404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitOpeningReceivable404ApplicationProblemPlusJSONResponse) VisitSubmitOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitOpeningReceivable409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitOpeningReceivable409ApplicationProblemPlusJSONResponse) VisitSubmitOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitOpeningReceivable422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitOpeningReceivable422ApplicationProblemPlusJSONResponse) VisitSubmitOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidOpeningReceivableRequestObject struct {
+	OpeningReceivableId OpeningReceivableId `json:"openingReceivableId"`
+	Body                *VoidOpeningReceivableJSONRequestBody
+}
+
+type VoidOpeningReceivableResponseObject interface {
+	VisitVoidOpeningReceivableResponse(w http.ResponseWriter) error
+}
+
+type VoidOpeningReceivable200JSONResponse OpeningReceivable
+
+func (response VoidOpeningReceivable200JSONResponse) VisitVoidOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidOpeningReceivable400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response VoidOpeningReceivable400ApplicationProblemPlusJSONResponse) VisitVoidOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidOpeningReceivable401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidOpeningReceivable401ApplicationProblemPlusJSONResponse) VisitVoidOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidOpeningReceivable403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidOpeningReceivable403ApplicationProblemPlusJSONResponse) VisitVoidOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidOpeningReceivable404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response VoidOpeningReceivable404ApplicationProblemPlusJSONResponse) VisitVoidOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidOpeningReceivable409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response VoidOpeningReceivable409ApplicationProblemPlusJSONResponse) VisitVoidOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidOpeningReceivable422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidOpeningReceivable422ApplicationProblemPlusJSONResponse) VisitVoidOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListPaymentTermsRequestObject struct {
 	Params ListPaymentTermsParams
 }
@@ -11964,6 +13619,36 @@ type StrictServerInterface interface {
 	// GetMe Identitas User pemilik Session saat ini
 	// (GET /api/v1/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
+	// ListOpeningReceivables Daftar Saldo Awal Piutang berhalaman, tanggal dokumen terbaru lebih dulu
+	// (GET /api/v1/opening-receivables)
+	ListOpeningReceivables(ctx context.Context, request ListOpeningReceivablesRequestObject) (ListOpeningReceivablesResponseObject, error)
+	// CreateOpeningReceivable Membuat Saldo Awal Piutang DRAFT dengan kode sementara DRAFT-xxxx
+	// (POST /api/v1/opening-receivables)
+	CreateOpeningReceivable(ctx context.Context, request CreateOpeningReceivableRequestObject) (CreateOpeningReceivableResponseObject, error)
+	// GetOpeningReceivableFormOptions Pilihan untuk form Saldo Awal Piutang (mata uang dan Pelanggan aktif)
+	// (GET /api/v1/opening-receivables/form-options)
+	GetOpeningReceivableFormOptions(ctx context.Context, request GetOpeningReceivableFormOptionsRequestObject) (GetOpeningReceivableFormOptionsResponseObject, error)
+	// DeleteOpeningReceivable Menghapus Saldo Awal Piutang DRAFT beserta barisnya, dengan optimistic locking
+	// (DELETE /api/v1/opening-receivables/{openingReceivableId})
+	DeleteOpeningReceivable(ctx context.Context, request DeleteOpeningReceivableRequestObject) (DeleteOpeningReceivableResponseObject, error)
+	// GetOpeningReceivable Detail satu Saldo Awal Piutang beserta barisnya dan totalnya
+	// (GET /api/v1/opening-receivables/{openingReceivableId})
+	GetOpeningReceivable(ctx context.Context, request GetOpeningReceivableRequestObject) (GetOpeningReceivableResponseObject, error)
+	// UpdateOpeningReceivable Mengganti header dan seluruh baris Saldo Awal Piutang DRAFT, dengan optimistic locking
+	// (PUT /api/v1/opening-receivables/{openingReceivableId})
+	UpdateOpeningReceivable(ctx context.Context, request UpdateOpeningReceivableRequestObject) (UpdateOpeningReceivableResponseObject, error)
+	// PostOpeningReceivable Memposting Saldo Awal Piutang SUBMITTED ke buku besar
+	// (POST /api/v1/opening-receivables/{openingReceivableId}/post)
+	PostOpeningReceivable(ctx context.Context, request PostOpeningReceivableRequestObject) (PostOpeningReceivableResponseObject, error)
+	// ReturnOpeningReceivableToDraft Mengembalikan Saldo Awal Piutang SUBMITTED ke DRAFT
+	// (POST /api/v1/opening-receivables/{openingReceivableId}/return-to-draft)
+	ReturnOpeningReceivableToDraft(ctx context.Context, request ReturnOpeningReceivableToDraftRequestObject) (ReturnOpeningReceivableToDraftResponseObject, error)
+	// SubmitOpeningReceivable Mengajukan Saldo Awal Piutang DRAFT untuk diperiksa
+	// (POST /api/v1/opening-receivables/{openingReceivableId}/submit)
+	SubmitOpeningReceivable(ctx context.Context, request SubmitOpeningReceivableRequestObject) (SubmitOpeningReceivableResponseObject, error)
+	// VoidOpeningReceivable Mem-void Saldo Awal Piutang POSTED dengan Jurnal Pembalik
+	// (POST /api/v1/opening-receivables/{openingReceivableId}/void)
+	VoidOpeningReceivable(ctx context.Context, request VoidOpeningReceivableRequestObject) (VoidOpeningReceivableResponseObject, error)
 	// ListPaymentTerms Daftar Termin pembayaran berhalaman, diurutkan menurut nama
 	// (GET /api/v1/payment-terms)
 	ListPaymentTerms(ctx context.Context, request ListPaymentTermsRequestObject) (ListPaymentTermsResponseObject, error)
@@ -13227,6 +14912,305 @@ func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ListOpeningReceivables operation middleware
+func (sh *strictHandler) ListOpeningReceivables(w http.ResponseWriter, r *http.Request, params ListOpeningReceivablesParams) {
+	var request ListOpeningReceivablesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListOpeningReceivables(ctx, request.(ListOpeningReceivablesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListOpeningReceivables")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListOpeningReceivablesResponseObject); ok {
+		if err := validResponse.VisitListOpeningReceivablesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateOpeningReceivable operation middleware
+func (sh *strictHandler) CreateOpeningReceivable(w http.ResponseWriter, r *http.Request) {
+	var request CreateOpeningReceivableRequestObject
+
+	var body CreateOpeningReceivableJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateOpeningReceivable(ctx, request.(CreateOpeningReceivableRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateOpeningReceivable")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateOpeningReceivableResponseObject); ok {
+		if err := validResponse.VisitCreateOpeningReceivableResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetOpeningReceivableFormOptions operation middleware
+func (sh *strictHandler) GetOpeningReceivableFormOptions(w http.ResponseWriter, r *http.Request) {
+	var request GetOpeningReceivableFormOptionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetOpeningReceivableFormOptions(ctx, request.(GetOpeningReceivableFormOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetOpeningReceivableFormOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetOpeningReceivableFormOptionsResponseObject); ok {
+		if err := validResponse.VisitGetOpeningReceivableFormOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteOpeningReceivable operation middleware
+func (sh *strictHandler) DeleteOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId, params DeleteOpeningReceivableParams) {
+	var request DeleteOpeningReceivableRequestObject
+
+	request.OpeningReceivableId = openingReceivableId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteOpeningReceivable(ctx, request.(DeleteOpeningReceivableRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteOpeningReceivable")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteOpeningReceivableResponseObject); ok {
+		if err := validResponse.VisitDeleteOpeningReceivableResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetOpeningReceivable operation middleware
+func (sh *strictHandler) GetOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId) {
+	var request GetOpeningReceivableRequestObject
+
+	request.OpeningReceivableId = openingReceivableId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetOpeningReceivable(ctx, request.(GetOpeningReceivableRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetOpeningReceivable")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetOpeningReceivableResponseObject); ok {
+		if err := validResponse.VisitGetOpeningReceivableResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateOpeningReceivable operation middleware
+func (sh *strictHandler) UpdateOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId) {
+	var request UpdateOpeningReceivableRequestObject
+
+	request.OpeningReceivableId = openingReceivableId
+
+	var body UpdateOpeningReceivableJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateOpeningReceivable(ctx, request.(UpdateOpeningReceivableRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateOpeningReceivable")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateOpeningReceivableResponseObject); ok {
+		if err := validResponse.VisitUpdateOpeningReceivableResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostOpeningReceivable operation middleware
+func (sh *strictHandler) PostOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId) {
+	var request PostOpeningReceivableRequestObject
+
+	request.OpeningReceivableId = openingReceivableId
+
+	var body PostOpeningReceivableJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostOpeningReceivable(ctx, request.(PostOpeningReceivableRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostOpeningReceivable")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostOpeningReceivableResponseObject); ok {
+		if err := validResponse.VisitPostOpeningReceivableResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReturnOpeningReceivableToDraft operation middleware
+func (sh *strictHandler) ReturnOpeningReceivableToDraft(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId) {
+	var request ReturnOpeningReceivableToDraftRequestObject
+
+	request.OpeningReceivableId = openingReceivableId
+
+	var body ReturnOpeningReceivableToDraftJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReturnOpeningReceivableToDraft(ctx, request.(ReturnOpeningReceivableToDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReturnOpeningReceivableToDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReturnOpeningReceivableToDraftResponseObject); ok {
+		if err := validResponse.VisitReturnOpeningReceivableToDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubmitOpeningReceivable operation middleware
+func (sh *strictHandler) SubmitOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId) {
+	var request SubmitOpeningReceivableRequestObject
+
+	request.OpeningReceivableId = openingReceivableId
+
+	var body SubmitOpeningReceivableJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SubmitOpeningReceivable(ctx, request.(SubmitOpeningReceivableRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubmitOpeningReceivable")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SubmitOpeningReceivableResponseObject); ok {
+		if err := validResponse.VisitSubmitOpeningReceivableResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VoidOpeningReceivable operation middleware
+func (sh *strictHandler) VoidOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId) {
+	var request VoidOpeningReceivableRequestObject
+
+	request.OpeningReceivableId = openingReceivableId
+
+	var body VoidOpeningReceivableJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.VoidOpeningReceivable(ctx, request.(VoidOpeningReceivableRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VoidOpeningReceivable")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VoidOpeningReceivableResponseObject); ok {
+		if err := validResponse.VisitVoidOpeningReceivableResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListPaymentTerms operation middleware
 func (sh *strictHandler) ListPaymentTerms(w http.ResponseWriter, r *http.Request, params ListPaymentTermsParams) {
 	var request ListPaymentTermsRequestObject
@@ -14015,349 +15999,371 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

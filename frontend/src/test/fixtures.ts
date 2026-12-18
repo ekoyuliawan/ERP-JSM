@@ -22,6 +22,8 @@ export const receivables = account('1201', 'Piutang Usaha');
 export const ppnOut = account('2101', 'PPN Keluaran');
 /** The Account mapped to RETAINED_EARNINGS. */
 export const retained = account('3201', 'Laba Ditahan');
+/** The Account mapped to OPENING_BALANCE_EQUITY. */
+export const openingEquity = account('3901', 'Ekuitas Saldo Awal');
 export const revenue = account('4101', 'Pendapatan Jasa');
 export const otherRevenue = account('4102', 'Pendapatan Lain');
 export const salaries = account('6101', 'Beban Gaji');

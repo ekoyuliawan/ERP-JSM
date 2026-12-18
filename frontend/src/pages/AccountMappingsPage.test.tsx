@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { AccountMapping } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { accountMappingReader, admin, signedInAs, warehouseStaff } from '../test/auth';
-import { account, ppnOut, receivables, retained } from '../test/fixtures';
+import { account, openingEquity, ppnOut, receivables, retained } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -131,6 +131,46 @@ describe('Pemetaan Akun', () => {
 
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
     expect(sent).toEqual([['AR_TRADE', { account_id: receivables.id, version: 0 }]]);
+  });
+
+  it('menunjuk Ekuitas Saldo Awal dari kandidat bertipe Ekuitas', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/account-mappings', ({ response }) =>
+        response(200).json({
+          items: [{ ...unmapped, code: 'OPENING_BALANCE_EQUITY', candidates: [openingEquity] }],
+        }),
+      ),
+      http.put('/api/v1/account-mappings/{code}', async ({ params, request, response }) => {
+        sent.push([params.code, await request.json()]);
+        return response(200).json({
+          ...unmapped,
+          code: 'OPENING_BALANCE_EQUITY',
+          account: openingEquity,
+          candidates: [openingEquity],
+          version: 1,
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/finance/account-mappings');
+    await screen.findByRole('heading', { name: text.title });
+
+    const form = screen.getByRole('form', { name: text.codes.OPENING_BALANCE_EQUITY.label });
+    expect(
+      within(form).getByText(text.codes.OPENING_BALANCE_EQUITY.hint, { exact: false }),
+    ).toBeInTheDocument();
+    await user.click(
+      within(form).getByRole('combobox', { name: text.codes.OPENING_BALANCE_EQUITY.label }),
+    );
+    await user.click(await screen.findByTitle('3901 · Ekuitas Saldo Awal'));
+    await user.click(within(form).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent).toEqual([
+      ['OPENING_BALANCE_EQUITY', { account_id: openingEquity.id, version: 0 }],
+    ]);
   });
 
   it('menampilkan Piutang Usaha yang terkunci tanpa pemilih, juga bagi pengubah', async () => {

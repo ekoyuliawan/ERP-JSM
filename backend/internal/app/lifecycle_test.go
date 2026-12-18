@@ -84,7 +84,10 @@ type sourceDocument struct {
 	kind finance.JournalSourceType
 	// numberPrefix opens every official number of the document, as in "JV" for JV/2026/03/0001.
 	numberPrefix string
-	notFound     error
+	// yearly says the document is numbered from 1 again each year, not each month, as in
+	// SAP/2026/0001.
+	yearly   bool
+	notFound error
 	// table holds the document's rows. An action writes it only once its checks are done, except
 	// the Sales Invoice's submit, which freezes the Customer on it after its own check and before
 	// the Posting Engine's.
@@ -111,6 +114,9 @@ type sourceDocument struct {
 
 // number is the document's nth official number of month in 2026.
 func (doc sourceDocument) number(month time.Month, n int) string {
+	if doc.yearly {
+		return fmt.Sprintf("%s/2026/%04d", doc.numberPrefix, n)
+	}
 	return fmt.Sprintf("%s/2026/%02d/%04d", doc.numberPrefix, int(month), n)
 }
 
@@ -124,7 +130,7 @@ func (doc sourceDocument) read(t *testing.T, in instance, id uuid.UUID) document
 	return state
 }
 
-var sourceDocuments = []sourceDocument{manualJournal, salesInvoice}
+var sourceDocuments = []sourceDocument{manualJournal, salesInvoice, openingReceivable}
 
 var salesInvoice = sourceDocument{
 	name:         "Faktur Penjualan",
@@ -404,6 +410,9 @@ func mirrored(entry finance.JournalEntry) finance.JournalEntry {
 
 func TestPostingNumbersADocumentPerMonthOfItsDateWithoutGapsWhateverTheOrderOfPosting(t *testing.T) {
 	forEachDocument(t, func(t *testing.T, in instance, doc sourceDocument) {
+		if doc.yearly {
+			t.Skip("numbered per year: TestPostingNumbersAYearlyDocumentPerYearWithoutGapsWhateverItsMonth")
+		}
 		april := inStatusOn(t, in, doc, "POSTED", date(time.April, 1))
 		march := inStatusOn(t, in, doc, "POSTED", date(time.March, 31))
 		if april.Number != doc.number(time.April, 1) || march.Number != doc.number(time.March, 1) {

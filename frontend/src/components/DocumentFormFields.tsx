@@ -167,7 +167,15 @@ export function DateField<Values extends FieldValues, Name extends FieldPath<Val
   );
 }
 
-/** A line's own text, e.g. its memo or description. */
+interface LineTextProps<
+  Values extends FieldValues,
+  Name extends FieldPath<Values>,
+> extends DocumentFieldProps<Values, Name> {
+  /** A line date is typed in a date input; text by default. */
+  type?: 'text' | 'date';
+}
+
+/** A line's own text, e.g. its memo or description, or its date. */
 export function LineText<Values extends FieldValues, Name extends FieldPath<Values>>({
   control,
   name,
@@ -175,11 +183,13 @@ export function LineText<Values extends FieldValues, Name extends FieldPath<Valu
   label,
   line,
   width,
-}: DocumentFieldProps<Values, Name>) {
+  type = 'text',
+}: LineTextProps<Values, Name>) {
   return (
     <FormField control={control} name={name} idPrefix={idPrefix}>
       {(field, describedBy) => (
         <Input
+          type={type}
           aria-label={nameOf(label, line)}
           placeholder={label}
           style={{ width }}

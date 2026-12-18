@@ -82,6 +82,35 @@ type Service interface {
 	// AllCustomers lists every Customer, active or not, ordered by code, e.g. to filter Sales
 	// Invoices by one no longer active.
 	AllCustomers(ctx context.Context) ([]CustomerRef, error)
+	// CreateOpeningReceivable saves draft as a new DRAFT Opening Receivable with a temporary
+	// DRAFT-xxxx code, in the Base Currency at rate 1, its total worked out by the server.
+	CreateOpeningReceivable(ctx context.Context, by uuid.UUID, draft OpeningReceivableDraft) (OpeningReceivable, error)
+	// OpeningReceivables lists the Opening Receivables matching filter, latest document date
+	// first, one page at a time.
+	OpeningReceivables(ctx context.Context, filter OpeningReceivableFilter, page core.Page) (OpeningReceivablePage, error)
+	// OpeningReceivable reads one Opening Receivable with its lines; ErrOpeningReceivableNotFound
+	// if none.
+	OpeningReceivable(ctx context.Context, id uuid.UUID) (OpeningReceivable, error)
+	// UpdateOpeningReceivable replaces the header and every line of a DRAFT, provided version is
+	// still current; otherwise it fails with ErrVersionConflict, before draft is validated.
+	UpdateOpeningReceivable(ctx context.Context, by uuid.UUID, id uuid.UUID, draft OpeningReceivableDraft, version int) (OpeningReceivable, error)
+	// DeleteOpeningReceivable removes a DRAFT with its lines, provided version is still current.
+	DeleteOpeningReceivable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error
+	// SubmitOpeningReceivable moves a DRAFT to SUBMITTED in one transaction once it has a row, each
+	// Customer is active, no old invoice number is one a POSTED Opening Receivable already holds
+	// for the Customer, AR_TRADE and OPENING_BALANCE_EQUITY are mapped, and its journal passes
+	// every Posting Engine rule. Any failure is one *finance.PostingRejectedError naming them all.
+	SubmitOpeningReceivable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (OpeningReceivable, error)
+	// PostOpeningReceivable moves a SUBMITTED document to POSTED in one transaction: every submit
+	// check runs again with its Customers locked, it takes its SAP/{YYYY}/{SEQ:4} number, and the
+	// Posting Engine writes its Journal Entry.
+	PostOpeningReceivable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (OpeningReceivable, error)
+	// VoidOpeningReceivable voids a POSTED document with a Jurnal Pembalik on void.Date.
+	VoidOpeningReceivable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (OpeningReceivable, error)
+	// ReturnOpeningReceivableToDraft sends a SUBMITTED document back to DRAFT.
+	ReturnOpeningReceivableToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (OpeningReceivable, error)
+	// OpeningReceivableFormOptions lists what an Opening Receivable form may choose.
+	OpeningReceivableFormOptions(ctx context.Context) (OpeningReceivableFormOptions, error)
 }
 
 var (

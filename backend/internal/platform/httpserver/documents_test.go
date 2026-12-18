@@ -173,6 +173,12 @@ var documentKinds = []documentKind{
 			return w.invoiceBody("2026-03-15", "2026-04-14", invoiceLine(w.jasa, "1", "1000", nil))
 		},
 	},
+	{
+		name: "Saldo Awal Piutang", client: openingReceivables, fromField: "date_from", toField: "date_to",
+		draft: func(w world) map[string]any {
+			return openingBody("2026-03-15", openingLine(w.sinar, "FP-1", "2026-02-10", "2026-03-12", "1000", "0"))
+		},
+	},
 }
 
 // trailFields are the top-level fields of a document's JSON and of its trail object, by name.

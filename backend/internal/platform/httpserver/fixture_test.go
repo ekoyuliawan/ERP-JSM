@@ -34,8 +34,8 @@ func newInstance(t *testing.T, opts ...apptest.Option) served {
 type world struct {
 	served
 	// cash 1101, receivables 1201 (AR_TRADE), outputVAT 2101 (PPN_OUT), retained 3201
-	// (RETAINED_EARNINGS), revenue 4101, salaries 6101 and rent 6201, which requires a Cost Center.
-	cash, receivables, outputVAT, retained, revenue, salaries, rent account
+	// (RETAINED_EARNINGS), 3901 openingEquity (OPENING_BALANCE_EQUITY), revenue 4101, salaries 6101 and rent 6201, which requires a Cost Center.
+	cash, receivables, outputVAT, openingEquity, retained, revenue, salaries, rent account
 	// bpo is Cost Center BPO.
 	bpo costCenter
 	// year is Fiscal Year 2026.
@@ -54,18 +54,19 @@ func newWorld(t *testing.T, opts ...apptest.Option) world {
 	s := serve(t, fixture.Instance)
 	accounts := accountsByID(listAccounts(t, s.srv.URL, s.admin).Items)
 	w := world{
-		served:      s,
-		cash:        accounts[fixture.Cash.ID.String()],
-		receivables: accounts[fixture.Receivables.ID.String()],
-		outputVAT:   accounts[fixture.OutputVAT.ID.String()],
-		retained:    accounts[fixture.RetainedEarnings.ID.String()],
-		revenue:     accounts[fixture.Revenue.ID.String()],
-		salaries:    accounts[fixture.Salaries.ID.String()],
-		rent:        accounts[fixture.Rent.ID.String()],
-		bpo:         byID(t, listCostCenters(t, s.srv.URL, s.admin, "").Items, func(c costCenter) string { return c.ID }, fixture.CostCenter.ID.String()),
-		ppn:         byID(t, listTaxCodes(t, s.srv.URL, s.admin, "").Items, func(c taxCode) string { return c.ID }, fixture.PPN.ID.String()),
-		sinar:       byID(t, listCustomers(t, s.srv.URL, s.admin, "").Items, func(c customer) string { return c.ID }, fixture.Customer.ID.String()),
-		jasa:        byID(t, listItems(t, s.srv.URL, s.admin, "").Items, func(i item) string { return i.ID }, fixture.Item.ID.String()),
+		served:        s,
+		cash:          accounts[fixture.Cash.ID.String()],
+		receivables:   accounts[fixture.Receivables.ID.String()],
+		outputVAT:     accounts[fixture.OutputVAT.ID.String()],
+		openingEquity: accounts[fixture.OpeningEquity.ID.String()],
+		retained:      accounts[fixture.RetainedEarnings.ID.String()],
+		revenue:       accounts[fixture.Revenue.ID.String()],
+		salaries:      accounts[fixture.Salaries.ID.String()],
+		rent:          accounts[fixture.Rent.ID.String()],
+		bpo:           byID(t, listCostCenters(t, s.srv.URL, s.admin, "").Items, func(c costCenter) string { return c.ID }, fixture.CostCenter.ID.String()),
+		ppn:           byID(t, listTaxCodes(t, s.srv.URL, s.admin, "").Items, func(c taxCode) string { return c.ID }, fixture.PPN.ID.String()),
+		sinar:         byID(t, listCustomers(t, s.srv.URL, s.admin, "").Items, func(c customer) string { return c.ID }, fixture.Customer.ID.String()),
+		jasa:          byID(t, listItems(t, s.srv.URL, s.admin, "").Items, func(i item) string { return i.ID }, fixture.Item.ID.String()),
 	}
 	w.year = yearOf(t, s.srv.URL, s.admin, fixture.Year.Name)
 	return w

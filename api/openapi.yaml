@@ -1259,6 +1259,319 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/opening-receivables:
+    get:
+      operationId: listOpeningReceivables
+      summary: Daftar Saldo Awal Piutang berhalaman, tanggal dokumen terbaru lebih dulu
+      x-required-permission: opening_receivable.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: status
+          in: query
+          description: Hanya Saldo Awal Piutang berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: date_from
+          in: query
+          description: Tanggal dokumen paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Satu halaman Saldo Awal Piutang beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningReceivablePage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createOpeningReceivable
+      summary: Membuat Saldo Awal Piutang DRAFT dengan kode sementara DRAFT-xxxx
+      description: >
+        Draf boleh belum lengkap; kelengkapan baru diperiksa saat diajukan. Mata uangnya Base
+        Currency dengan kurs 1. Total dihitung server.
+      x-required-permission: opening_receivable.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpeningReceivableInput"
+      responses:
+        "201":
+          description: Saldo Awal Piutang DRAFT yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningReceivable"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/opening-receivables/form-options:
+    get:
+      operationId: getOpeningReceivableFormOptions
+      summary: Pilihan untuk form Saldo Awal Piutang (mata uang dan Pelanggan aktif)
+      x-required-permission: opening_receivable.create
+      responses:
+        "200":
+          description: Pilihan yang dapat dipakai di Saldo Awal Piutang
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningReceivableFormOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/opening-receivables/{openingReceivableId}:
+    get:
+      operationId: getOpeningReceivable
+      summary: Detail satu Saldo Awal Piutang beserta barisnya dan totalnya
+      x-required-permission: opening_receivable.read
+      parameters:
+        - $ref: "#/components/parameters/OpeningReceivableId"
+      responses:
+        "200":
+          description: Saldo Awal Piutang yang diminta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningReceivable"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: updateOpeningReceivable
+      summary: Mengganti header dan seluruh baris Saldo Awal Piutang DRAFT, dengan optimistic locking
+      x-required-permission: opening_receivable.create
+      parameters:
+        - $ref: "#/components/parameters/OpeningReceivableId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOpeningReceivableRequest"
+      responses:
+        "200":
+          description: Saldo Awal Piutang setelah diganti
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningReceivable"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      operationId: deleteOpeningReceivable
+      summary: Menghapus Saldo Awal Piutang DRAFT beserta barisnya, dengan optimistic locking
+      x-required-permission: opening_receivable.create
+      parameters:
+        - $ref: "#/components/parameters/OpeningReceivableId"
+        - name: version
+          in: query
+          required: true
+          description: "`version` dari Saldo Awal Piutang yang sedang dihapus"
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Saldo Awal Piutang dan barisnya sudah dihapus
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/opening-receivables/{openingReceivableId}/submit:
+    post:
+      operationId: submitOpeningReceivable
+      summary: Mengajukan Saldo Awal Piutang DRAFT untuk diperiksa
+      description: >
+        Dalam satu transaksi memeriksa tiap baris (Pelanggan aktif, tanggal faktur lama, jatuh
+        tempo, sisa piutang, perkiraan PPh 23), nomor faktur lama yang belum dipakai Pelanggan itu
+        di Saldo Awal Piutang lain yang POSTED, minimal satu baris, pemetaan `AR_TRADE` dan
+        `OPENING_BALANCE_EQUITY`, lalu seluruh aturan Posting Engine atas jurnalnya tanpa menulis
+        ke buku besar. Semua pelanggaran dijawab sekaligus dalam satu 422; dokumen tetap DRAFT.
+      x-required-permission: opening_receivable.submit
+      parameters:
+        - $ref: "#/components/parameters/OpeningReceivableId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Saldo Awal Piutang yang sudah SUBMITTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningReceivable"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/opening-receivables/{openingReceivableId}/post:
+    post:
+      operationId: postOpeningReceivable
+      summary: Memposting Saldo Awal Piutang SUBMITTED ke buku besar
+      description: >
+        Dalam satu transaksi: semua pemeriksaan Ajukan diulang (nomor faktur lama per Pelanggan
+        diperiksa di bawah kunci Pelanggan), dokumen mendapat nomor resmi tanpa celah dari
+        Document Sequence-nya sendiri (`SAP/{YYYY}/{SEQ:4}`, dihitung ulang tiap tahun), lalu
+        Posting Engine menulis Entri Jurnalnya: Debit Piutang Usaha per baris dan Kredit Ekuitas
+        Saldo Awal sebesar total. Bila ada yang dilanggar, 422 dengan semua pelanggarannya;
+        dokumen tetap SUBMITTED dan tidak ada nomor yang terpakai.
+      x-required-permission: opening_receivable.post
+      parameters:
+        - $ref: "#/components/parameters/OpeningReceivableId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Saldo Awal Piutang yang sudah POSTED, dengan nomor resmi dan Entri Jurnalnya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningReceivable"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/opening-receivables/{openingReceivableId}/void:
+    post:
+      operationId: voidOpeningReceivable
+      summary: Mem-void Saldo Awal Piutang POSTED dengan Jurnal Pembalik
+      description: >
+        Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang
+        menukar sisi setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya
+        tetap. Tanggal void harus berada di Periode Fiskal yang terbuka (`FISCAL_PERIOD_CLOSED`)
+        dan tidak lebih awal dari tanggal dokumen; alasan wajib (`VALIDATION_FAILED`).
+      x-required-permission: opening_receivable.void
+      parameters:
+        - $ref: "#/components/parameters/OpeningReceivableId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentVoidRequest"
+      responses:
+        "200":
+          description: Saldo Awal Piutang yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningReceivable"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/opening-receivables/{openingReceivableId}/return-to-draft:
+    post:
+      operationId: returnOpeningReceivableToDraft
+      summary: Mengembalikan Saldo Awal Piutang SUBMITTED ke DRAFT
+      description: >
+        Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
+        `opening_receivable.submit` atau `opening_receivable.post`.
+      x-required-permission: [opening_receivable.submit, opening_receivable.post]
+      parameters:
+        - $ref: "#/components/parameters/OpeningReceivableId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Saldo Awal Piutang yang kembali DRAFT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningReceivable"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/fiscal-years:
     get:
       operationId: listFiscalYears
@@ -2031,6 +2344,13 @@ components:
       schema:
         type: string
         format: uuid
+    OpeningReceivableId:
+      name: openingReceivableId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     ManualJournalId:
       name: manualJournalId
       in: path
@@ -2111,6 +2431,11 @@ components:
         - sales_invoice.submit
         - sales_invoice.post
         - sales_invoice.void
+        - opening_receivable.create
+        - opening_receivable.read
+        - opening_receivable.submit
+        - opening_receivable.post
+        - opening_receivable.void
       x-enum-varnames:
         - PermissionCompanySettingsRead
         - PermissionCompanySettingsUpdate
@@ -2152,6 +2477,11 @@ components:
         - PermissionSalesInvoiceSubmit
         - PermissionSalesInvoicePost
         - PermissionSalesInvoiceVoid
+        - PermissionOpeningReceivableCreate
+        - PermissionOpeningReceivableRead
+        - PermissionOpeningReceivableSubmit
+        - PermissionOpeningReceivablePost
+        - PermissionOpeningReceivableVoid
     AccountType:
       description: >
         Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
@@ -2254,9 +2584,15 @@ components:
         `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat
         Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran)
         menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya.
+        `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY
+        tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang.
       type: string
-      enum: [RETAINED_EARNINGS, AR_TRADE, PPN_OUT]
-      x-enum-varnames: [AccountMappingCodeRetainedEarnings, AccountMappingCodeArTrade, AccountMappingCodePpnOut]
+      enum: [RETAINED_EARNINGS, AR_TRADE, PPN_OUT, OPENING_BALANCE_EQUITY]
+      x-enum-varnames:
+        - AccountMappingCodeRetainedEarnings
+        - AccountMappingCodeArTrade
+        - AccountMappingCodePpnOut
+        - AccountMappingCodeOpeningBalanceEquity
     AccountMapping:
       type: object
       additionalProperties: false
@@ -3437,6 +3773,21 @@ components:
           type: string
         billing_address:
           type: string
+    DocumentVoidRequest:
+      description: Void sebuah Source Document POSTED dengan Jurnal Pembalik
+      type: object
+      required: [version, void_date, reason]
+      properties:
+        version:
+          description: "`version` dokumen POSTED yang di-void"
+          type: integer
+        void_date:
+          description: Tanggal Jurnal Pembalik; default di klien adalah hari ini
+          type: string
+          format: date
+        reason:
+          description: Alasan void, wajib diisi
+          type: string
     SalesInvoiceVoidRequest:
       type: object
       required: [version, void_date, reason]
@@ -3451,6 +3802,167 @@ components:
         reason:
           description: Alasan void, wajib diisi
           type: string
+    OpeningReceivableLineInput:
+      type: object
+      required: [customer_id, invoice_number, invoice_date, due_date, outstanding_amount]
+      properties:
+        customer_id:
+          type: string
+          format: uuid
+        invoice_number:
+          description: Nomor faktur lama apa adanya; unik per Pelanggan di antara dokumen yang tidak VOIDED
+          type: string
+        invoice_date:
+          description: Tanggal faktur lama; tidak boleh sesudah document_date
+          type: string
+          format: date
+        due_date:
+          description: Jatuh tempo faktur lama; tidak boleh lebih awal dari invoice_date
+          type: string
+          format: date
+        outstanding_amount:
+          description: Sisa piutang faktur lama; lebih dari 0
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        estimated_pph23:
+          description: Perkiraan PPh 23 yang akan dipotong Pelanggan; 0 bila tidak dikirim, dan kurang dari sisa piutang
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+    OpeningReceivableInput:
+      description: >
+        Header dan seluruh baris Saldo Awal Piutang. Error per baris memakai field
+        `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.invoice_number`.
+      type: object
+      required: [document_date, lines]
+      properties:
+        document_date:
+          description: Tanggal Go-Live; tanggal Entri Jurnalnya
+          type: string
+          format: date
+        notes:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpeningReceivableLineInput"
+    UpdateOpeningReceivableRequest:
+      allOf:
+        - $ref: "#/components/schemas/OpeningReceivableInput"
+        - type: object
+          required: [version]
+          properties:
+            version:
+              description: "`version` dari Saldo Awal Piutang yang sedang diubah"
+              type: integer
+    OpeningReceivableLine:
+      type: object
+      additionalProperties: false
+      required: [line_no, customer, invoice_number, invoice_date, due_date, outstanding_amount, estimated_pph23]
+      properties:
+        line_no:
+          type: integer
+        customer:
+          $ref: "#/components/schemas/CustomerRef"
+        invoice_number:
+          type: string
+        invoice_date:
+          type: string
+          format: date
+        due_date:
+          type: string
+          format: date
+        outstanding_amount:
+          $ref: "#/components/schemas/Decimal4"
+        estimated_pph23:
+          $ref: "#/components/schemas/Decimal4"
+    OpeningReceivableFormOptions:
+      type: object
+      additionalProperties: false
+      required: [currency, customers]
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        customers:
+          description: Pelanggan aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerRef"
+    OpeningReceivableSummary:
+      type: object
+      additionalProperties: false
+      required: [id, draft_code, status, document_date, currency, total, line_count]
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          type: string
+        number:
+          description: Nomor resmi; baru ada setelah POSTED
+          type: string
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
+        document_date:
+          type: string
+          format: date
+        currency:
+          $ref: "#/components/schemas/Currency"
+        total:
+          $ref: "#/components/schemas/Decimal4"
+        line_count:
+          description: Jumlah faktur lama di dokumen
+          type: integer
+    OpeningReceivablePage:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpeningReceivableSummary"
+        total:
+          description: Jumlah seluruh Saldo Awal Piutang yang cocok dengan filter, bukan hanya halaman ini
+          type: integer
+    OpeningReceivable:
+      type: object
+      additionalProperties: false
+      required: [id, draft_code, status, document_date, currency, exchange_rate, lines, total, version, trail]
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          description: Kode sementara DRAFT-xxxx, diberikan saat dibuat
+          type: string
+        number:
+          description: Nomor resmi; baru ada setelah POSTED
+          type: string
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
+        document_date:
+          type: string
+          format: date
+        notes:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        exchange_rate:
+          description: Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima
+          allOf:
+            - $ref: "#/components/schemas/Decimal6"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpeningReceivableLine"
+        total:
+          description: Σ sisa piutang baris
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        version:
+          type: integer
+        trail:
+          $ref: "#/components/schemas/DocumentTrail"
     PendingDocument:
       description: Jumlah dokumen satu jenis yang masih SUBMITTED di periode yang akan ditutup.
       type: object
@@ -3459,10 +3971,11 @@ components:
       properties:
         document_type:
           type: string
-          enum: [MANUAL_JOURNAL, SALES_INVOICE]
+          enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE]
           x-enum-varnames:
             - PendingDocumentTypeManualJournal
             - PendingDocumentTypeSalesInvoice
+            - PendingDocumentTypeOpeningReceivable
         count:
           type: integer
           format: int64

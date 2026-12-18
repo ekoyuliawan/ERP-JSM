@@ -22,6 +22,9 @@ const (
 	DocumentTypeManualJournal DocumentType = "MANUAL_JOURNAL"
 	DocumentTypeClosingEntry  DocumentType = "CLOSING_ENTRY"
 	DocumentTypeSalesInvoice  DocumentType = "SALES_INVOICE"
+	// DocumentTypeOpeningReceivable is numbered by a global sequence of its own, counted again
+	// every year, not that of the Sales Invoice.
+	DocumentTypeOpeningReceivable DocumentType = "OPENING_RECEIVABLE"
 )
 
 // ResetRule is when a Document Sequence's counter starts from 1 again, by the calendar of the
