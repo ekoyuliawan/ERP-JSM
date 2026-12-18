@@ -48,6 +48,11 @@ export const everyPermission = [
   'sales_invoice.submit',
   'sales_invoice.post',
   'sales_invoice.void',
+  'opening_receivable.create',
+  'opening_receivable.read',
+  'opening_receivable.submit',
+  'opening_receivable.post',
+  'opening_receivable.void',
 ] satisfies Permission[];
 
 /** `true` while everyPermission lists every member of All, otherwise the members it leaves out. */
@@ -215,4 +220,12 @@ export const salesInvoiceReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['sales_invoice.read'],
+};
+
+export const openingReceivableReader: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e35',
+  email: 'saldo.awal@jsm.co.id',
+  fiscal_year_start_month: 1,
+  company,
+  permissions: ['opening_receivable.read'],
 };

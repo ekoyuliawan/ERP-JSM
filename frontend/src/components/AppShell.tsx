@@ -1,6 +1,7 @@
 import {
   AppstoreOutlined,
   ApartmentOutlined,
+  AuditOutlined,
   BankOutlined,
   BookOutlined,
   CalculatorOutlined,
@@ -77,6 +78,13 @@ function navigationItems(me: Me): MenuItems {
       key: '/sales/invoices',
       icon: <FileTextOutlined aria-hidden />,
       label: <Link to="/sales/invoices">{messages.nav.salesInvoices}</Link>,
+    });
+  }
+  if (can(me, 'opening_receivable.read')) {
+    sales.push({
+      key: '/sales/opening-receivables',
+      icon: <AuditOutlined aria-hidden />,
+      label: <Link to="/sales/opening-receivables">{messages.nav.openingReceivables}</Link>,
     });
   }
   if (sales.length > 0) {

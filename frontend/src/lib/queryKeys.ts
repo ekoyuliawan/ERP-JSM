@@ -30,6 +30,7 @@ export const queryKeys = {
   fiscalYears: entityKeys('fiscal-years'),
   manualJournals: entityKeys('manual-journals'),
   salesInvoices: entityKeys('sales-invoices'),
+  openingReceivables: entityKeys('opening-receivables'),
   generalLedger: entityKeys('general-ledger'),
   trialBalance: entityKeys('trial-balance'),
   profitAndLoss: entityKeys('profit-and-loss'),
@@ -44,6 +45,7 @@ const {
   items,
   manualJournals,
   salesInvoices,
+  openingReceivables,
   generalLedger,
   trialBalance,
   profitAndLoss,
@@ -71,7 +73,11 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
   cashAccounts: [accountMappings.all],
   // A mapped Account is no longer offered to a Cash Account.
   accountMappings: [cashAccounts.formOptions],
-  customers: [salesInvoices.formOptions, salesInvoices.filterOptions],
+  customers: [
+    salesInvoices.formOptions,
+    salesInvoices.filterOptions,
+    openingReceivables.formOptions,
+  ],
   items: [salesInvoices.formOptions],
 };
 

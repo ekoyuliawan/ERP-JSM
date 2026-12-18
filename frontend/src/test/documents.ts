@@ -8,14 +8,17 @@ import type {
   JournalSide,
   ManualJournal,
   Me,
+  OpeningReceivable,
   SalesInvoice,
 } from '../lib/api/client';
 import { admin } from './auth';
 import {
   bpo,
+  budi,
   cash,
   idr,
   jasa,
+  openingEquity,
   ppn12,
   ppnOut,
   receivables,
@@ -334,6 +337,70 @@ export const salesInvoice = documentFixtures<SalesInvoice>({
       ...(isZero(invoice.total_ppn)
         ? []
         : [{ account: ppnOut, side: 'CREDIT' as const, amount: invoice.total_ppn }]),
+    ],
+  }),
+});
+
+/**
+ * Two old invoices of two Customers carried into the books at go-live. Posting writes the
+ * Journal Entry the server would (spec #144): Piutang Usaha debited once per row, Ekuitas Saldo
+ * Awal credited by the total.
+ */
+export const openingReceivable = documentFixtures<OpeningReceivable>({
+  draft: {
+    id: '0190f1d2-0000-7000-8000-00000000d001',
+    draft_code: 'DRAFT-0001',
+    status: 'DRAFT',
+    document_date: '2026-01-01',
+    currency: idr,
+    exchange_rate: '1',
+    lines: [
+      {
+        line_no: 1,
+        customer: sinar,
+        invoice_number: 'INV-2025/0412',
+        invoice_date: '2025-11-20',
+        due_date: '2025-12-20',
+        outstanding_amount: '13320000',
+        estimated_pph23: '240000',
+      },
+      {
+        line_no: 2,
+        customer: budi,
+        invoice_number: 'FP-0099',
+        invoice_date: '2025-12-05',
+        due_date: '2026-01-04',
+        outstanding_amount: '5000000.5',
+        estimated_pph23: '0',
+      },
+    ],
+    total: '18320000.5',
+    version: 3,
+    trail: draftTrail('2025-12-28'),
+  },
+  sourceType: 'OPENING_RECEIVABLE',
+  number: 'SAP/2026/0001',
+  submittedAt: '2025-12-29T02:00:00Z',
+  postedAt: '2025-12-30T02:00:00Z',
+  voidedAt: '2026-01-05T02:00:00Z',
+  voidDate: '2026-01-05',
+  voidReason: 'Salah angka',
+  entryOf: (document) => ({
+    entry_date: document.document_date,
+    description: `Saldo Awal Piutang ${document.number ?? ''}`,
+    lines: [
+      ...document.lines.map((line) => ({
+        account: receivables,
+        side: 'DEBIT' as const,
+        amount: line.outstanding_amount,
+        memo: `${line.customer.code} ${line.invoice_number}`,
+      })),
+      {
+        account: openingEquity,
+        side: 'CREDIT' as const,
+        amount: document.total,
+        memo: 'Saldo awal piutang',
+      },
     ],
   }),
 });

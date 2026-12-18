@@ -1,0 +1,158 @@
+-- name: NextOpeningReceivableDraftNumber :one
+SELECT nextval('sls_opening_receivable_draft_seq')::bigint;
+
+-- name: InsertOpeningReceivable :one
+INSERT INTO sls_opening_receivables (draft_code, document_date, notes, currency_code, exchange_rate, total,
+                                     created_at, created_by_user_id, updated_at, updated_by_user_id)
+VALUES (@draft_code, @document_date, sqlc.narg(notes), @currency_code, sqlc.arg(exchange_rate)::numeric,
+        sqlc.arg(total)::numeric, @now, @by, @now, @by)
+RETURNING id;
+
+-- name: InsertOpeningReceivableLine :exec
+INSERT INTO sls_opening_receivable_lines (opening_receivable_id, line_no, customer_id, invoice_number, invoice_date,
+                                          due_date, outstanding_amount, estimated_pph23)
+VALUES (@opening_receivable_id, @line_no, @customer_id, @invoice_number, @invoice_date, @due_date,
+        sqlc.arg(outstanding_amount)::numeric, sqlc.arg(estimated_pph23)::numeric);
+
+-- name: GetOpeningReceivable :one
+SELECT id, draft_code, number, status, document_date, notes, currency_code, exchange_rate, total, version,
+       created_at, created_by_user_id, updated_at, updated_by_user_id, submitted_at, submitted_by_user_id,
+       posted_at, posted_by_user_id, journal_entry_id,
+       voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id
+FROM sls_opening_receivables
+WHERE id = @id;
+
+-- name: ListOpeningReceivableLines :many
+SELECT l.line_no, l.customer_id, c.code AS customer_code, c.name AS customer_name, l.invoice_number,
+       l.invoice_date, l.due_date, l.outstanding_amount, l.estimated_pph23
+FROM sls_opening_receivable_lines l
+JOIN sls_customers c ON c.id = l.customer_id
+WHERE l.opening_receivable_id = @opening_receivable_id
+ORDER BY l.line_no;
+
+-- name: LockOpeningReceivable :one
+SELECT status, version, journal_entry_id
+FROM sls_opening_receivables
+WHERE id = @id
+FOR UPDATE;
+
+-- name: UpdateOpeningReceivable :execrows
+UPDATE sls_opening_receivables SET
+    document_date      = @document_date,
+    notes              = sqlc.narg(notes),
+    total              = sqlc.arg(total)::numeric,
+    updated_at         = @now,
+    updated_by_user_id = @by,
+    version            = version + 1
+WHERE id = @id AND version = @version AND status = 'DRAFT';
+
+-- name: DeleteOpeningReceivableLines :exec
+-- Lines may only be deleted while their document is a DRAFT (ADR 0003).
+DELETE FROM sls_opening_receivable_lines l
+USING sls_opening_receivables r
+WHERE l.opening_receivable_id = r.id AND r.id = @opening_receivable_id AND r.status = 'DRAFT';
+
+-- name: DeleteOpeningReceivable :execrows
+-- Only a DRAFT is deleted; its lines go with it (ON DELETE CASCADE).
+DELETE FROM sls_opening_receivables
+WHERE id = @id AND version = @version AND status = 'DRAFT';
+
+-- name: ListOpeningReceivables :many
+SELECT r.id, r.draft_code, r.number, r.status, r.document_date, r.currency_code, r.total,
+       (SELECT count(*) FROM sls_opening_receivable_lines l WHERE l.opening_receivable_id = r.id)::bigint AS line_count
+FROM sls_opening_receivables r
+WHERE (sqlc.narg(status)::text IS NULL OR r.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(date_from)::date IS NULL OR r.document_date >= sqlc.narg(date_from)::date)
+  AND (sqlc.narg(date_to)::date IS NULL OR r.document_date <= sqlc.narg(date_to)::date)
+ORDER BY r.document_date DESC, r.created_at DESC, r.id DESC
+LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
+
+-- name: CountOpeningReceivables :one
+SELECT count(*)
+FROM sls_opening_receivables r
+WHERE (sqlc.narg(status)::text IS NULL OR r.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(date_from)::date IS NULL OR r.document_date >= sqlc.narg(date_from)::date)
+  AND (sqlc.narg(date_to)::date IS NULL OR r.document_date <= sqlc.narg(date_to)::date);
+
+-- name: LockOpeningCustomersShared :many
+-- The Customers an Opening Receivable names, in id order, held until the submit ends so none is
+-- deactivated meanwhile.
+SELECT id, code, is_active
+FROM sls_customers
+WHERE id = ANY(@ids::uuid[])
+ORDER BY id
+FOR SHARE;
+
+-- name: LockOpeningCustomersExclusive :many
+-- The same Customers, locked so that two Opening Receivables posting an old invoice number of one
+-- Customer wait for each other: the second sees the first's rows (GLOSSARY: Opening Receivable).
+-- In id order, so two posts never wait on each other in a cycle.
+SELECT id, code, is_active
+FROM sls_customers
+WHERE id = ANY(@ids::uuid[])
+ORDER BY id
+FOR UPDATE;
+
+-- name: ListPostedOldInvoiceNumbers :many
+-- Rows of other POSTED Opening Receivables holding an old invoice number of a Customer; a VOIDED
+-- document releases its numbers. The caller pairs Customer and number.
+SELECT l.customer_id, l.invoice_number, r.number
+FROM sls_opening_receivable_lines l
+JOIN sls_opening_receivables r ON r.id = l.opening_receivable_id
+WHERE r.status = 'POSTED' AND r.id <> @id
+  AND l.customer_id = ANY(@customer_ids::uuid[])
+  AND l.invoice_number = ANY(@invoice_numbers::text[])
+ORDER BY r.number, l.line_no;
+
+-- name: SubmitOpeningReceivable :execrows
+UPDATE sls_opening_receivables SET
+    status               = 'SUBMITTED',
+    submitted_at         = sqlc.arg(now)::timestamptz,
+    submitted_by_user_id = sqlc.arg(by)::uuid,
+    updated_at           = sqlc.arg(now)::timestamptz,
+    updated_by_user_id   = sqlc.arg(by)::uuid,
+    version              = version + 1
+WHERE id = @id AND version = @version AND status = 'DRAFT';
+
+-- name: ReturnOpeningReceivableToDraft :execrows
+UPDATE sls_opening_receivables SET
+    status               = 'DRAFT',
+    submitted_at         = NULL,
+    submitted_by_user_id = NULL,
+    updated_at           = @now,
+    updated_by_user_id   = @by,
+    version              = version + 1
+WHERE id = @id AND version = @version AND status = 'SUBMITTED';
+
+-- name: PostOpeningReceivable :execrows
+-- The official number and Journal Entry are fixed for good once posted.
+UPDATE sls_opening_receivables SET
+    status             = 'POSTED',
+    number             = sqlc.arg(number)::text,
+    journal_entry_id   = sqlc.arg(journal_entry_id)::uuid,
+    posted_at          = sqlc.arg(now)::timestamptz,
+    posted_by_user_id  = sqlc.arg(by)::uuid,
+    updated_at         = sqlc.arg(now)::timestamptz,
+    updated_by_user_id = sqlc.arg(by)::uuid,
+    version            = version + 1
+WHERE id = @id AND version = @version AND status = 'SUBMITTED';
+
+-- name: VoidOpeningReceivable :execrows
+-- The document keeps its number and Journal Entry; the reversal undoes it in the ledger.
+UPDATE sls_opening_receivables SET
+    status                    = 'VOIDED',
+    void_date                 = sqlc.arg(void_date)::date,
+    void_reason               = sqlc.arg(void_reason)::text,
+    reversal_journal_entry_id = sqlc.arg(reversal_journal_entry_id)::uuid,
+    voided_at                 = sqlc.arg(now)::timestamptz,
+    voided_by_user_id         = sqlc.arg(by)::uuid,
+    updated_at                = sqlc.arg(now)::timestamptz,
+    updated_by_user_id        = sqlc.arg(by)::uuid,
+    version                   = version + 1
+WHERE id = @id AND version = @version AND status = 'POSTED';
+
+-- name: CountSubmittedOpeningReceivables :one
+-- A SUBMITTED document waits to be posted on its date, which a CLOSED period would refuse.
+SELECT count(*)
+FROM sls_opening_receivables
+WHERE status = 'SUBMITTED' AND document_date BETWEEN @from_date AND @to_date;

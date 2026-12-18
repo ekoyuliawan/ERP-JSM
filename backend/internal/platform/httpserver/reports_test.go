@@ -322,7 +322,7 @@ func TestTheGeneralLedgerOffersEveryLeafAndCostCenterToFilterBy(t *testing.T) {
 	for _, a := range options.Accounts {
 		codes = append(codes, a.Code)
 	}
-	if want := []string{"1101", "1201", "2101", "3201", "4101", "6101", "6201"}; !slices.Equal(codes, want) {
+	if want := []string{"1101", "1201", "2101", "3201", "3901", "4101", "6101", "6201"}; !slices.Equal(codes, want) {
 		t.Errorf("accounts = %v, want the leaves %v", codes, want)
 	}
 	if len(options.CostCenters) != 1 || options.CostCenters[0].Code != "BPO" {

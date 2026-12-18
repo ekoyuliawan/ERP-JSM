@@ -542,6 +542,143 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/opening-receivables': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar Saldo Awal Piutang berhalaman, tanggal dokumen terbaru lebih dulu */
+    get: operations['listOpeningReceivables'];
+    put?: never;
+    /**
+     * Membuat Saldo Awal Piutang DRAFT dengan kode sementara DRAFT-xxxx
+     * @description Draf boleh belum lengkap; kelengkapan baru diperiksa saat diajukan. Mata uangnya Base Currency dengan kurs 1. Total dihitung server.
+     */
+    post: operations['createOpeningReceivable'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/opening-receivables/form-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan untuk form Saldo Awal Piutang (mata uang dan Pelanggan aktif) */
+    get: operations['getOpeningReceivableFormOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/opening-receivables/{openingReceivableId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Detail satu Saldo Awal Piutang beserta barisnya dan totalnya */
+    get: operations['getOpeningReceivable'];
+    /** Mengganti header dan seluruh baris Saldo Awal Piutang DRAFT, dengan optimistic locking */
+    put: operations['updateOpeningReceivable'];
+    post?: never;
+    /** Menghapus Saldo Awal Piutang DRAFT beserta barisnya, dengan optimistic locking */
+    delete: operations['deleteOpeningReceivable'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/opening-receivables/{openingReceivableId}/submit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengajukan Saldo Awal Piutang DRAFT untuk diperiksa
+     * @description Dalam satu transaksi memeriksa tiap baris (Pelanggan aktif, tanggal faktur lama, jatuh tempo, sisa piutang, perkiraan PPh 23), nomor faktur lama yang belum dipakai Pelanggan itu di Saldo Awal Piutang lain yang POSTED, minimal satu baris, pemetaan `AR_TRADE` dan `OPENING_BALANCE_EQUITY`, lalu seluruh aturan Posting Engine atas jurnalnya tanpa menulis ke buku besar. Semua pelanggaran dijawab sekaligus dalam satu 422; dokumen tetap DRAFT.
+     */
+    post: operations['submitOpeningReceivable'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/opening-receivables/{openingReceivableId}/post': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Memposting Saldo Awal Piutang SUBMITTED ke buku besar
+     * @description Dalam satu transaksi: semua pemeriksaan Ajukan diulang (nomor faktur lama per Pelanggan diperiksa di bawah kunci Pelanggan), dokumen mendapat nomor resmi tanpa celah dari Document Sequence-nya sendiri (`SAP/{YYYY}/{SEQ:4}`, dihitung ulang tiap tahun), lalu Posting Engine menulis Entri Jurnalnya: Debit Piutang Usaha per baris dan Kredit Ekuitas Saldo Awal sebesar total. Bila ada yang dilanggar, 422 dengan semua pelanggarannya; dokumen tetap SUBMITTED dan tidak ada nomor yang terpakai.
+     */
+    post: operations['postOpeningReceivable'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/opening-receivables/{openingReceivableId}/void': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mem-void Saldo Awal Piutang POSTED dengan Jurnal Pembalik
+     * @description Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar sisi setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya tetap. Tanggal void harus berada di Periode Fiskal yang terbuka (`FISCAL_PERIOD_CLOSED`) dan tidak lebih awal dari tanggal dokumen; alasan wajib (`VALIDATION_FAILED`).
+     */
+    post: operations['voidOpeningReceivable'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/opening-receivables/{openingReceivableId}/return-to-draft': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengembalikan Saldo Awal Piutang SUBMITTED ke DRAFT
+     * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `opening_receivable.submit` atau `opening_receivable.post`.
+     */
+    post: operations['returnOpeningReceivableToDraft'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/fiscal-years': {
     parameters: {
       query?: never;
@@ -962,7 +1099,12 @@ export interface components {
       | 'sales_invoice.read'
       | 'sales_invoice.submit'
       | 'sales_invoice.post'
-      | 'sales_invoice.void';
+      | 'sales_invoice.void'
+      | 'opening_receivable.create'
+      | 'opening_receivable.read'
+      | 'opening_receivable.submit'
+      | 'opening_receivable.post'
+      | 'opening_receivable.void';
     /**
      * @description Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
      * @enum {string}
@@ -1033,10 +1175,10 @@ export interface components {
       items: components['schemas']['ReportLine'][];
     };
     /**
-     * @description Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya.
+     * @description Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang.
      * @enum {string}
      */
-    AccountMappingCode: 'RETAINED_EARNINGS' | 'AR_TRADE' | 'PPN_OUT';
+    AccountMappingCode: 'RETAINED_EARNINGS' | 'AR_TRADE' | 'PPN_OUT' | 'OPENING_BALANCE_EQUITY';
     AccountMapping: {
       code: components['schemas']['AccountMappingCode'];
       /** @description Akun yang dipetakan; null selama belum dipetakan */
@@ -1575,6 +1717,18 @@ export interface components {
       nitku?: string;
       billing_address: string;
     };
+    /** @description Void sebuah Source Document POSTED dengan Jurnal Pembalik */
+    DocumentVoidRequest: {
+      /** @description `version` dokumen POSTED yang di-void */
+      version: number;
+      /**
+       * Format: date
+       * @description Tanggal Jurnal Pembalik; default di klien adalah hari ini
+       */
+      void_date: string;
+      /** @description Alasan void, wajib diisi */
+      reason: string;
+    };
     SalesInvoiceVoidRequest: {
       /** @description `version` dari Faktur Penjualan POSTED yang di-void */
       version: number;
@@ -1586,10 +1740,99 @@ export interface components {
       /** @description Alasan void, wajib diisi */
       reason: string;
     };
+    OpeningReceivableLineInput: {
+      /** Format: uuid */
+      customer_id: string;
+      /** @description Nomor faktur lama apa adanya; unik per Pelanggan di antara dokumen yang tidak VOIDED */
+      invoice_number: string;
+      /**
+       * Format: date
+       * @description Tanggal faktur lama; tidak boleh sesudah document_date
+       */
+      invoice_date: string;
+      /**
+       * Format: date
+       * @description Jatuh tempo faktur lama; tidak boleh lebih awal dari invoice_date
+       */
+      due_date: string;
+      /** @description Sisa piutang faktur lama; lebih dari 0 */
+      outstanding_amount: components['schemas']['Decimal4'];
+      /** @description Perkiraan PPh 23 yang akan dipotong Pelanggan; 0 bila tidak dikirim, dan kurang dari sisa piutang */
+      estimated_pph23?: components['schemas']['Decimal4'];
+    };
+    /** @description Header dan seluruh baris Saldo Awal Piutang. Error per baris memakai field `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.invoice_number`. */
+    OpeningReceivableInput: {
+      /**
+       * Format: date
+       * @description Tanggal Go-Live; tanggal Entri Jurnalnya
+       */
+      document_date: string;
+      notes?: string;
+      lines: components['schemas']['OpeningReceivableLineInput'][];
+    };
+    UpdateOpeningReceivableRequest: components['schemas']['OpeningReceivableInput'] & {
+      /** @description `version` dari Saldo Awal Piutang yang sedang diubah */
+      version: number;
+    };
+    OpeningReceivableLine: {
+      line_no: number;
+      customer: components['schemas']['CustomerRef'];
+      invoice_number: string;
+      /** Format: date */
+      invoice_date: string;
+      /** Format: date */
+      due_date: string;
+      outstanding_amount: components['schemas']['Decimal4'];
+      estimated_pph23: components['schemas']['Decimal4'];
+    };
+    OpeningReceivableFormOptions: {
+      currency: components['schemas']['Currency'];
+      /** @description Pelanggan aktif, urut kode */
+      customers: components['schemas']['CustomerRef'][];
+    };
+    OpeningReceivableSummary: {
+      /** Format: uuid */
+      id: string;
+      draft_code: string;
+      /** @description Nomor resmi; baru ada setelah POSTED */
+      number?: string;
+      status: components['schemas']['DocumentStatus'];
+      /** Format: date */
+      document_date: string;
+      currency: components['schemas']['Currency'];
+      total: components['schemas']['Decimal4'];
+      /** @description Jumlah faktur lama di dokumen */
+      line_count: number;
+    };
+    OpeningReceivablePage: {
+      items: components['schemas']['OpeningReceivableSummary'][];
+      /** @description Jumlah seluruh Saldo Awal Piutang yang cocok dengan filter, bukan hanya halaman ini */
+      total: number;
+    };
+    OpeningReceivable: {
+      /** Format: uuid */
+      id: string;
+      /** @description Kode sementara DRAFT-xxxx, diberikan saat dibuat */
+      draft_code: string;
+      /** @description Nomor resmi; baru ada setelah POSTED */
+      number?: string;
+      status: components['schemas']['DocumentStatus'];
+      /** Format: date */
+      document_date: string;
+      notes?: string;
+      currency: components['schemas']['Currency'];
+      /** @description Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima */
+      exchange_rate: components['schemas']['Decimal6'];
+      lines: components['schemas']['OpeningReceivableLine'][];
+      /** @description Σ sisa piutang baris */
+      total: components['schemas']['Decimal4'];
+      version: number;
+      trail: components['schemas']['DocumentTrail'];
+    };
     /** @description Jumlah dokumen satu jenis yang masih SUBMITTED di periode yang akan ditutup. */
     PendingDocument: {
       /** @enum {string} */
-      document_type: 'MANUAL_JOURNAL' | 'SALES_INVOICE';
+      document_type: 'MANUAL_JOURNAL' | 'SALES_INVOICE' | 'OPENING_RECEIVABLE';
       /** Format: int64 */
       count: number;
     };
@@ -2259,6 +2502,7 @@ export interface components {
     /** @description Tanggal akhir laporan (inklusif); tidak boleh sebelum date_from (422) */
     ReportDateTo: string;
     SalesInvoiceId: string;
+    OpeningReceivableId: string;
     ManualJournalId: string;
     FiscalPeriodId: string;
     /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
@@ -3426,6 +3670,306 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['SalesInvoice'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  listOpeningReceivables: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya Saldo Awal Piutang berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Tanggal dokumen paling awal yang ikut (inklusif) */
+        date_from?: string;
+        /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
+        date_to?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman Saldo Awal Piutang beserta jumlah seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpeningReceivablePage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  createOpeningReceivable: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OpeningReceivableInput'];
+      };
+    };
+    responses: {
+      /** @description Saldo Awal Piutang DRAFT yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpeningReceivable'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getOpeningReceivableFormOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan yang dapat dipakai di Saldo Awal Piutang */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpeningReceivableFormOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  getOpeningReceivable: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        openingReceivableId: components['parameters']['OpeningReceivableId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Saldo Awal Piutang yang diminta */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpeningReceivable'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  updateOpeningReceivable: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        openingReceivableId: components['parameters']['OpeningReceivableId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateOpeningReceivableRequest'];
+      };
+    };
+    responses: {
+      /** @description Saldo Awal Piutang setelah diganti */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpeningReceivable'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  deleteOpeningReceivable: {
+    parameters: {
+      query: {
+        /** @description `version` dari Saldo Awal Piutang yang sedang dihapus */
+        version: number;
+      };
+      header?: never;
+      path: {
+        openingReceivableId: components['parameters']['OpeningReceivableId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Saldo Awal Piutang dan barisnya sudah dihapus */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  submitOpeningReceivable: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        openingReceivableId: components['parameters']['OpeningReceivableId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Saldo Awal Piutang yang sudah SUBMITTED */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpeningReceivable'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  postOpeningReceivable: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        openingReceivableId: components['parameters']['OpeningReceivableId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Saldo Awal Piutang yang sudah POSTED, dengan nomor resmi dan Entri Jurnalnya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpeningReceivable'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  voidOpeningReceivable: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        openingReceivableId: components['parameters']['OpeningReceivableId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentVoidRequest'];
+      };
+    };
+    responses: {
+      /** @description Saldo Awal Piutang yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpeningReceivable'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  returnOpeningReceivableToDraft: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        openingReceivableId: components['parameters']['OpeningReceivableId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Saldo Awal Piutang yang kembali DRAFT */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpeningReceivable'];
         };
       };
       400: components['responses']['InvalidRequest'];

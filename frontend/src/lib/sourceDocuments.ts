@@ -98,10 +98,37 @@ export const salesInvoices = adapter('/api/v1/sales-invoices', {
   },
 });
 
+export const openingReceivables = adapter('/api/v1/opening-receivables', {
+  type: 'OPENING_RECEIVABLE',
+  label: 'Saldo Awal Piutang',
+  entity: 'openingReceivables',
+  permissions: 'opening_receivable',
+  routes: {
+    list: linkOptions({ to: '/sales/opening-receivables' }),
+    create: linkOptions({ to: '/sales/opening-receivables/new' }),
+    detail: (id) =>
+      linkOptions({
+        to: '/sales/opening-receivables/$openingReceivableId',
+        params: { openingReceivableId: id },
+      }),
+    edit: (id) =>
+      linkOptions({
+        to: '/sales/opening-receivables/$openingReceivableId/edit',
+        params: { openingReceivableId: id },
+      }),
+    submittedBetween: (from, to) =>
+      linkOptions({
+        to: '/sales/opening-receivables',
+        search: { page: 1, status: 'SUBMITTED', date_from: from, date_to: to },
+      }),
+  },
+});
+
 /** Every Source Document, by the type the API names it with. */
 export const sourceDocuments: Readonly<Record<SourceDocumentType, SourceDocumentAdapter>> = {
   MANUAL_JOURNAL: manualJournals,
   SALES_INVOICE: salesInvoices,
+  OPENING_RECEIVABLE: openingReceivables,
 };
 
 /** The Source Document of a Journal Entry's source type; none for e.g. a Closing Entry. */

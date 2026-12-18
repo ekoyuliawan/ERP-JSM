@@ -338,37 +338,22 @@ func (s *service) lineRefs(ctx context.Context, q *store.Queries, lines []SalesI
 
 func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice, error) {
 	var (
-		row   store.GetSalesInvoiceRow
-		rows  []store.ListSalesInvoiceLinesRow
-		trail finance.DocumentTrail
+		row  store.GetSalesInvoiceRow
+		rows []store.ListSalesInvoiceLinesRow
 	)
-	// One snapshot, so the header, its totals, its lines and its Document Trail are of the same
-	// save.
-	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
-		q := s.q.WithTx(tx)
+	trail, err := s.readWithTrail(ctx, "sales invoice", func(q *store.Queries) (finance.DocumentTrailRecord, error) {
 		var err error
 		row, err = q.GetSalesInvoice(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrSalesInvoiceNotFound
+			return finance.DocumentTrailRecord{}, ErrSalesInvoiceNotFound
 		}
 		if err != nil {
-			return fmt.Errorf("read sales invoice: %w", err)
+			return finance.DocumentTrailRecord{}, fmt.Errorf("read sales invoice: %w", err)
 		}
 		if rows, err = q.ListSalesInvoiceLines(ctx, id); err != nil {
-			return fmt.Errorf("read sales invoice lines: %w", err)
+			return finance.DocumentTrailRecord{}, fmt.Errorf("read sales invoice lines: %w", err)
 		}
-		trail, err = s.finance.DocumentTrail(ctx, tx, finance.DocumentTrailRecord{
-			CreatedAt: row.CreatedAt, CreatedByUserID: row.CreatedByUserID,
-			UpdatedAt: row.UpdatedAt, UpdatedByUserID: row.UpdatedByUserID,
-			SubmittedAt: row.SubmittedAt, SubmittedByUserID: row.SubmittedByUserID,
-			PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
-			VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
-			ReversalJournalEntryID: row.ReversalJournalEntryID,
-		})
-		if err != nil {
-			return fmt.Errorf("read sales invoice trail: %w", err)
-		}
-		return nil
+		return invoiceTrailRecord(row), nil
 	})
 	if err != nil {
 		return SalesInvoice{}, err
@@ -678,4 +663,15 @@ func billedCustomerOf(row store.GetSalesInvoiceRow) *BilledCustomer {
 		return nil
 	}
 	return &BilledCustomer{Name: *row.BilledName, NPWP: row.BilledNpwp, NITKU: row.BilledNitku, BillingAddress: textOf(row.BilledAddress)}
+}
+
+func invoiceTrailRecord(row store.GetSalesInvoiceRow) finance.DocumentTrailRecord {
+	return finance.DocumentTrailRecord{
+		CreatedAt: row.CreatedAt, CreatedByUserID: row.CreatedByUserID,
+		UpdatedAt: row.UpdatedAt, UpdatedByUserID: row.UpdatedByUserID,
+		SubmittedAt: row.SubmittedAt, SubmittedByUserID: row.SubmittedByUserID,
+		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
+		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
+		ReversalJournalEntryID: row.ReversalJournalEntryID,
+	}
 }

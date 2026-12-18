@@ -25,6 +25,9 @@ const (
 	// AccountMappingPPNOut is PPN Keluaran. Unlike AR_TRADE it stays open to Manual Journals,
 	// which book the monthly PPN settlement.
 	AccountMappingPPNOut AccountMappingCode = "PPN_OUT"
+	// AccountMappingOpeningBalanceEquity is Ekuitas Saldo Awal, the Account an Opening
+	// Receivable credits against the receivables it brings in at Go-Live.
+	AccountMappingOpeningBalanceEquity AccountMappingCode = "OPENING_BALANCE_EQUITY"
 )
 
 // mappableAccount is what an event code demands of the Account mapped to it: an active
@@ -63,6 +66,10 @@ var accountMappingCodes = []struct {
 	{AccountMappingPPNOut, "PPN Keluaran", mappableAccount{
 		accountType: AccountTypeLiability, costCenterFree: true,
 		requirement: "harus Akun Detail aktif bertipe Liabilitas yang tidak mewajibkan Pusat Biaya",
+	}},
+	{AccountMappingOpeningBalanceEquity, "Ekuitas Saldo Awal", mappableAccount{
+		accountType: AccountTypeEquity, costCenterFree: true,
+		requirement: "harus Akun Detail aktif bertipe Ekuitas yang tidak mewajibkan Pusat Biaya",
 	}},
 }
 

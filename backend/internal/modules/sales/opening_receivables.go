@@ -1,0 +1,442 @@
+package sales
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/shopspring/decimal"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
+)
+
+var ErrOpeningReceivableNotFound = core.NotFound("saldo awal piutang tidak ditemukan")
+
+// OpeningReceivableDraft is what a User fills in for a draft Opening Receivable, on create and on
+// every change. Lines are numbered in the order given.
+type OpeningReceivableDraft struct {
+	DocumentDate time.Time
+	Notes        string
+	Lines        []OpeningReceivableLineInput
+}
+
+// OpeningReceivableLineInput is one old invoice still outstanding at Go-Live.
+type OpeningReceivableLineInput struct {
+	CustomerID uuid.UUID
+	// InvoiceNumber is the old invoice's number exactly as the old system had it.
+	InvoiceNumber string
+	InvoiceDate   time.Time
+	DueDate       time.Time
+	// OutstandingAmount is what the Customer still owes on the invoice.
+	OutstandingAmount decimal.Decimal
+	// EstimatedPPh23 is what the Customer is expected to withhold when paying it: 0 or more,
+	// and less than OutstandingAmount.
+	EstimatedPPh23 decimal.Decimal
+}
+
+// OpeningReceivable is an Opening Receivable (GLOSSARY: Opening Receivable, label Saldo Awal
+// Piutang).
+type OpeningReceivable struct {
+	ID        uuid.UUID
+	DraftCode string
+	// Number is nil until the document is POSTED.
+	Number       *string
+	Status       finance.DocumentStatus
+	DocumentDate time.Time
+	Notes        string
+	Currency     finance.Currency
+	ExchangeRate decimal.Decimal
+	Lines        []OpeningReceivableLine
+	// Total is Σ OutstandingAmount.
+	Total   decimal.Decimal
+	Version int32
+	Trail   finance.DocumentTrail
+}
+
+type OpeningReceivableLine struct {
+	LineNo            int32
+	Customer          CustomerRef
+	InvoiceNumber     string
+	InvoiceDate       time.Time
+	DueDate           time.Time
+	OutstandingAmount decimal.Decimal
+	EstimatedPPh23    decimal.Decimal
+}
+
+// OpeningReceivableFilter keeps the Opening Receivables matching every field set; nil fields keep
+// all. Date ranges are inclusive.
+type OpeningReceivableFilter struct {
+	Status   *finance.DocumentStatus
+	DateFrom *time.Time
+	DateTo   *time.Time
+}
+
+// OpeningReceivableSummary is one row of the Opening Receivable list.
+type OpeningReceivableSummary struct {
+	ID           uuid.UUID
+	DraftCode    string
+	Number       *string
+	Status       finance.DocumentStatus
+	DocumentDate time.Time
+	Currency     finance.Currency
+	Total        decimal.Decimal
+	LineCount    int64
+}
+
+// Total counts every match of the filter, not just this page.
+type OpeningReceivablePage struct {
+	Items []OpeningReceivableSummary
+	Total int64
+}
+
+// OpeningReceivableFormOptions is what an Opening Receivable form may choose: the Base Currency
+// and the active Customers, ordered by code.
+type OpeningReceivableFormOptions struct {
+	Currency  finance.Currency
+	Customers []CustomerRef
+}
+
+func (s *service) CreateOpeningReceivable(ctx context.Context, by uuid.UUID, draft OpeningReceivableDraft) (OpeningReceivable, error) {
+	var id uuid.UUID
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		currency, err := s.finance.DocumentCurrency(ctx, tx)
+		if err != nil {
+			return err
+		}
+		total, err := validateOpeningDraft(ctx, q, &draft, currency.Currency)
+		if err != nil {
+			return err
+		}
+		n, err := q.NextOpeningReceivableDraftNumber(ctx)
+		if err != nil {
+			return fmt.Errorf("next draft code: %w", err)
+		}
+		id, err = q.InsertOpeningReceivable(ctx, store.InsertOpeningReceivableParams{
+			DraftCode:    finance.DraftCode(n),
+			DocumentDate: draft.DocumentDate,
+			Notes:        optional(draft.Notes),
+			CurrencyCode: currency.Code,
+			ExchangeRate: currency.ExchangeRate,
+			Total:        total,
+			Now:          s.now(),
+			By:           by,
+		})
+		if err != nil {
+			return fmt.Errorf("insert opening receivable: %w", err)
+		}
+		return insertOpeningLines(ctx, q, id, draft.Lines)
+	})
+	if err != nil {
+		return OpeningReceivable{}, fmt.Errorf("create opening receivable: %w", err)
+	}
+	return s.OpeningReceivable(ctx, id)
+}
+
+func (s *service) UpdateOpeningReceivable(ctx context.Context, by uuid.UUID, id uuid.UUID, draft OpeningReceivableDraft, version int) (OpeningReceivable, error) {
+	// The draft is validated once the document is locked at its current version, so a stale edit
+	// is a version conflict before anything it holds is.
+	err := s.finance.UpdateDraft(ctx, by, openingRef(id, version), func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
+		q := s.q.WithTx(tx)
+		currency, err := s.finance.DocumentCurrency(ctx, tx)
+		if err != nil {
+			return 0, err
+		}
+		total, err := validateOpeningDraft(ctx, q, &draft, currency.Currency)
+		if err != nil {
+			return 0, err
+		}
+		rows, err := q.UpdateOpeningReceivable(ctx, store.UpdateOpeningReceivableParams{
+			ID: id, Version: w.Version, DocumentDate: draft.DocumentDate, Notes: optional(draft.Notes),
+			Total: total, Now: w.At, By: w.By,
+		})
+		if err != nil || rows != 1 {
+			// The lifecycle reads any row count but one as a version conflict.
+			return rows, err
+		}
+		if err := q.DeleteOpeningReceivableLines(ctx, id); err != nil {
+			return 0, fmt.Errorf("delete opening receivable lines: %w", err)
+		}
+		return rows, insertOpeningLines(ctx, q, id, draft.Lines)
+	})
+	return s.openingAfter(ctx, id, err)
+}
+
+func insertOpeningLines(ctx context.Context, q *store.Queries, id uuid.UUID, lines []OpeningReceivableLineInput) error {
+	for i, l := range lines {
+		err := q.InsertOpeningReceivableLine(ctx, store.InsertOpeningReceivableLineParams{
+			OpeningReceivableID: id,
+			LineNo:              int32(i + 1), //nolint:gosec // a draft holds far fewer lines than int32.
+			CustomerID:          l.CustomerID,
+			InvoiceNumber:       l.InvoiceNumber,
+			InvoiceDate:         l.InvoiceDate,
+			DueDate:             l.DueDate,
+			OutstandingAmount:   l.OutstandingAmount,
+			EstimatedPph23:      l.EstimatedPPh23,
+		})
+		if err != nil {
+			return fmt.Errorf("insert opening receivable line %d: %w", i+1, err)
+		}
+	}
+	return nil
+}
+
+// validateOpeningDraft trims draft and rejects, with every problem at once, what no draft may
+// hold: a Customer that is not an active one, a date or amount the old invoice cannot have, or
+// an old invoice number twice for one Customer. It answers the total of the lines. Whether the
+// Customers stay active, and whether another document already holds an old invoice number, wait
+// for submit and post.
+func validateOpeningDraft(ctx context.Context, q *store.Queries, draft *OpeningReceivableDraft, currency finance.Currency) (decimal.Decimal, error) {
+	var fields []core.FieldError
+	draft.Notes = strings.TrimSpace(draft.Notes)
+	fields = core.AppendTooLong(fields, "notes", draft.Notes, core.MaxLongText)
+	if draft.DocumentDate.IsZero() {
+		fields = append(fields, core.FieldError{Field: "document_date", Message: "wajib diisi"})
+	}
+	if len(draft.Lines) > core.MaxDocumentLines {
+		fields = append(fields, core.FieldError{Field: "lines", Message: fmt.Sprintf("paling banyak %d baris", core.MaxDocumentLines)})
+	}
+	customers, err := activeCustomers(ctx, q, draft.Lines)
+	if err != nil {
+		return decimal.Zero, err
+	}
+	type oldInvoice struct {
+		customer uuid.UUID
+		number   string
+	}
+	seen := map[oldInvoice]bool{}
+	total := decimal.Zero
+	for i := range draft.Lines {
+		l := &draft.Lines[i]
+		l.InvoiceNumber = strings.TrimSpace(l.InvoiceNumber)
+		at := func(field string) string { return lineField(i, field) }
+		switch active, found := customers[l.CustomerID]; {
+		case !found:
+			fields = append(fields, core.FieldError{Field: at("customer_id"), Message: "harus Pelanggan yang terdaftar"})
+		case !active:
+			fields = append(fields, core.FieldError{Field: at("customer_id"), Message: "harus Pelanggan yang aktif"})
+		}
+		if l.InvoiceNumber == "" {
+			fields = append(fields, core.FieldError{Field: at("invoice_number"), Message: "wajib diisi"})
+		} else {
+			fields = core.AppendTooLong(fields, at("invoice_number"), l.InvoiceNumber, core.MaxShortText)
+			key := oldInvoice{l.CustomerID, l.InvoiceNumber}
+			if seen[key] {
+				fields = append(fields, core.FieldError{Field: at("invoice_number"), Message: "nomor faktur lama ini sudah ada di dokumen ini untuk Pelanggan yang sama"})
+			}
+			seen[key] = true
+		}
+		fields = append(fields, openingDateViolations(l, draft.DocumentDate, at)...)
+		fields = append(fields, openingAmountViolations(l, currency, at)...)
+		total = total.Add(l.OutstandingAmount)
+	}
+	if core.IsAmountTooLarge(total) {
+		fields = append(fields, core.FieldError{Field: "lines", Message: "total terlalu besar"})
+	}
+	if len(fields) > 0 {
+		return decimal.Zero, &core.ValidationError{Fields: fields}
+	}
+	return total, nil
+}
+
+// activeCustomers is whether each Customer the lines name is active, locking them FOR SHARE so
+// none is deactivated while the draft is saved. Customers that do not exist are absent.
+func activeCustomers(ctx context.Context, q *store.Queries, lines []OpeningReceivableLineInput) (map[uuid.UUID]bool, error) {
+	ids := make([]uuid.UUID, 0, len(lines))
+	for _, l := range lines {
+		ids = append(ids, l.CustomerID)
+	}
+	rows, err := q.LockOpeningCustomersShared(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("lock customers: %w", err)
+	}
+	active := make(map[uuid.UUID]bool, len(rows))
+	for _, row := range rows {
+		active[row.ID] = row.IsActive
+	}
+	return active, nil
+}
+
+func openingDateViolations(l *OpeningReceivableLineInput, documentDate time.Time, at func(string) string) []core.FieldError {
+	var fields []core.FieldError
+	switch {
+	case l.InvoiceDate.IsZero():
+		fields = append(fields, core.FieldError{Field: at("invoice_date"), Message: "wajib diisi"})
+	case !documentDate.IsZero() && l.InvoiceDate.After(documentDate):
+		fields = append(fields, core.FieldError{Field: at("invoice_date"), Message: "tidak boleh sesudah tanggal dokumen"})
+	}
+	switch {
+	case l.DueDate.IsZero():
+		fields = append(fields, core.FieldError{Field: at("due_date"), Message: "wajib diisi"})
+	case !l.InvoiceDate.IsZero() && l.DueDate.Before(l.InvoiceDate):
+		fields = append(fields, core.FieldError{Field: at("due_date"), Message: "tidak boleh lebih awal dari tanggal faktur lama"})
+	}
+	return fields
+}
+
+func openingAmountViolations(l *OpeningReceivableLineInput, currency finance.Currency, at func(string) string) []core.FieldError {
+	var fields []core.FieldError
+	minor := int32(currency.MinorUnit) //nolint:gosec // ISO 4217 minor units are 0-4.
+	switch {
+	case !l.OutstandingAmount.IsPositive():
+		fields = append(fields, core.FieldError{Field: at("outstanding_amount"), Message: "harus lebih dari 0"})
+	case !l.OutstandingAmount.Equal(l.OutstandingAmount.Truncate(minor)):
+		fields = append(fields, core.FieldError{Field: at("outstanding_amount"), Message: fmt.Sprintf("paling banyak %d desimal untuk %s", currency.MinorUnit, currency.Code)})
+	case core.IsAmountTooLarge(l.OutstandingAmount):
+		fields = append(fields, core.FieldError{Field: at("outstanding_amount"), Message: "terlalu besar"})
+	}
+	switch {
+	case l.EstimatedPPh23.IsNegative():
+		fields = append(fields, core.FieldError{Field: at("estimated_pph23"), Message: "tidak boleh negatif"})
+	case !l.EstimatedPPh23.Equal(l.EstimatedPPh23.Truncate(minor)):
+		fields = append(fields, core.FieldError{Field: at("estimated_pph23"), Message: fmt.Sprintf("paling banyak %d desimal untuk %s", currency.MinorUnit, currency.Code)})
+	// Against an outstanding amount already refused, the comparison would only repeat it.
+	case l.OutstandingAmount.IsPositive() && l.EstimatedPPh23.GreaterThanOrEqual(l.OutstandingAmount):
+		fields = append(fields, core.FieldError{Field: at("estimated_pph23"), Message: "harus kurang dari sisa piutang"})
+	}
+	return fields
+}
+
+func (s *service) OpeningReceivable(ctx context.Context, id uuid.UUID) (OpeningReceivable, error) {
+	var (
+		row  store.GetOpeningReceivableRow
+		rows []store.ListOpeningReceivableLinesRow
+	)
+	trail, err := s.readWithTrail(ctx, "opening receivable", func(q *store.Queries) (finance.DocumentTrailRecord, error) {
+		var err error
+		row, err = q.GetOpeningReceivable(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return finance.DocumentTrailRecord{}, ErrOpeningReceivableNotFound
+		}
+		if err != nil {
+			return finance.DocumentTrailRecord{}, fmt.Errorf("read opening receivable: %w", err)
+		}
+		if rows, err = q.ListOpeningReceivableLines(ctx, id); err != nil {
+			return finance.DocumentTrailRecord{}, fmt.Errorf("read opening receivable lines: %w", err)
+		}
+		return openingTrailRecord(row), nil
+	})
+	if err != nil {
+		return OpeningReceivable{}, err
+	}
+	currency, err := finance.CurrencyOf(row.CurrencyCode)
+	if err != nil {
+		return OpeningReceivable{}, err
+	}
+	lines := make([]OpeningReceivableLine, 0, len(rows))
+	for _, l := range rows {
+		lines = append(lines, OpeningReceivableLine{
+			LineNo:            l.LineNo,
+			Customer:          CustomerRef{ID: l.CustomerID, Code: l.CustomerCode, Name: l.CustomerName},
+			InvoiceNumber:     l.InvoiceNumber,
+			InvoiceDate:       l.InvoiceDate,
+			DueDate:           l.DueDate,
+			OutstandingAmount: l.OutstandingAmount,
+			EstimatedPPh23:    l.EstimatedPph23,
+		})
+	}
+	return OpeningReceivable{
+		ID:           row.ID,
+		DraftCode:    row.DraftCode,
+		Number:       row.Number,
+		Status:       finance.DocumentStatus(row.Status),
+		DocumentDate: row.DocumentDate,
+		Notes:        textOf(row.Notes),
+		Currency:     currency,
+		ExchangeRate: row.ExchangeRate,
+		Lines:        lines,
+		Total:        row.Total,
+		Version:      row.Version,
+		Trail:        trail,
+	}, nil
+}
+
+func (s *service) OpeningReceivables(ctx context.Context, filter OpeningReceivableFilter, page core.Page) (OpeningReceivablePage, error) {
+	if err := finance.CheckDocumentFilter(filter.Status,
+		finance.DateRangeFilter{FromField: "date_from", ToField: "date_to", From: filter.DateFrom, To: filter.DateTo},
+	); err != nil {
+		return OpeningReceivablePage{}, err
+	}
+	var status *string
+	if filter.Status != nil {
+		value := string(*filter.Status)
+		status = &value
+	}
+	var (
+		rows  []store.ListOpeningReceivablesRow
+		total int64
+	)
+	// One snapshot for both queries, so the total always describes the listed items.
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		var err error
+		rows, err = q.ListOpeningReceivables(ctx, store.ListOpeningReceivablesParams{
+			Status: status, DateFrom: filter.DateFrom, DateTo: filter.DateTo,
+			PageOffset: page.Offset(),
+			PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+		})
+		if err != nil {
+			return fmt.Errorf("list opening receivables: %w", err)
+		}
+		if total, err = q.CountOpeningReceivables(ctx, store.CountOpeningReceivablesParams{
+			Status: status, DateFrom: filter.DateFrom, DateTo: filter.DateTo,
+		}); err != nil {
+			return fmt.Errorf("count opening receivables: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return OpeningReceivablePage{}, fmt.Errorf("read opening receivable page: %w", err)
+	}
+	items := make([]OpeningReceivableSummary, 0, len(rows))
+	for _, row := range rows {
+		currency, err := finance.CurrencyOf(row.CurrencyCode)
+		if err != nil {
+			return OpeningReceivablePage{}, err
+		}
+		items = append(items, OpeningReceivableSummary{
+			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
+			DocumentDate: row.DocumentDate, Currency: currency, Total: row.Total, LineCount: row.LineCount,
+		})
+	}
+	return OpeningReceivablePage{Items: items, Total: total}, nil
+}
+
+func (s *service) OpeningReceivableFormOptions(ctx context.Context) (OpeningReceivableFormOptions, error) {
+	var currency finance.Currency
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
+		documentCurrency, err := s.finance.DocumentCurrency(ctx, tx)
+		currency = documentCurrency.Currency
+		return err
+	})
+	if err != nil {
+		return OpeningReceivableFormOptions{}, fmt.Errorf("opening receivable currency: %w", err)
+	}
+	customers, err := s.q.ListActiveCustomerRefs(ctx)
+	if err != nil {
+		return OpeningReceivableFormOptions{}, fmt.Errorf("list active customers: %w", err)
+	}
+	options := OpeningReceivableFormOptions{Currency: currency, Customers: make([]CustomerRef, 0, len(customers))}
+	for _, row := range customers {
+		options.Customers = append(options.Customers, CustomerRef{ID: row.ID, Code: row.Code, Name: row.Name})
+	}
+	return options, nil
+}
+
+func openingTrailRecord(row store.GetOpeningReceivableRow) finance.DocumentTrailRecord {
+	return finance.DocumentTrailRecord{
+		CreatedAt: row.CreatedAt, CreatedByUserID: row.CreatedByUserID,
+		UpdatedAt: row.UpdatedAt, UpdatedByUserID: row.UpdatedByUserID,
+		SubmittedAt: row.SubmittedAt, SubmittedByUserID: row.SubmittedByUserID,
+		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
+		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
+		ReversalJournalEntryID: row.ReversalJournalEntryID,
+	}
+}

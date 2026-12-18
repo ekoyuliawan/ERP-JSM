@@ -4,7 +4,12 @@ import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import { messages } from '../lib/messages';
-import { type SourceDocumentAdapter, manualJournals, salesInvoices } from '../lib/sourceDocuments';
+import {
+  type SourceDocumentAdapter,
+  manualJournals,
+  openingReceivables,
+  salesInvoices,
+} from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
 import { idr, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
@@ -70,6 +75,27 @@ const cases: Case[] = [
       toLabel: messages.salesInvoices.invoiceDateToLabel,
     },
     emptyFiltered: messages.salesInvoices.emptyFiltered,
+  },
+  {
+    document: openingReceivables,
+    page: '/sales/opening-receivables',
+    api: '/api/v1/opening-receivables',
+    summary: {
+      id: '0190f1d2-0000-7000-8000-00000000d001',
+      draft_code: 'DRAFT-0001',
+      status: 'DRAFT',
+      document_date: '2026-01-01',
+      currency: idr,
+      total: '18320000.5',
+      line_count: 2,
+    },
+    range: {
+      from: 'date_from',
+      to: 'date_to',
+      fromLabel: messages.openingReceivables.dateFromLabel,
+      toLabel: messages.openingReceivables.dateToLabel,
+    },
+    emptyFiltered: messages.openingReceivables.emptyFiltered,
   },
 ];
 

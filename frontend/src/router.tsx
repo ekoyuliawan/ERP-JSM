@@ -17,6 +17,10 @@ import {
 } from './lib/recordSearch';
 import { fiscalYearSearchDefaults, fiscalYearSearchSchema } from './lib/fiscalYearSearch';
 import { manualJournalSearchDefaults, manualJournalSearchSchema } from './lib/manualJournalSearch';
+import {
+  openingReceivableSearchDefaults,
+  openingReceivableSearchSchema,
+} from './lib/openingReceivableSearch';
 import { salesInvoiceSearchDefaults, salesInvoiceSearchSchema } from './lib/salesInvoiceSearch';
 import { loginSearchSchema } from './lib/redirect';
 import {
@@ -52,6 +56,12 @@ import { EditSalesInvoicePage, NewSalesInvoicePage } from './pages/SalesInvoiceF
 import { SalesInvoicePage } from './pages/SalesInvoicePage';
 import { SalesInvoicePrintPage } from './pages/SalesInvoicePrintPage';
 import { SalesInvoicesPage } from './pages/SalesInvoicesPage';
+import {
+  EditOpeningReceivablePage,
+  NewOpeningReceivablePage,
+} from './pages/OpeningReceivableFormPage';
+import { OpeningReceivablePage } from './pages/OpeningReceivablePage';
+import { OpeningReceivablesPage } from './pages/OpeningReceivablesPage';
 import { TrialBalancePage } from './pages/TrialBalancePage';
 import { TrialBalancePrintPage } from './pages/TrialBalancePrintPage';
 
@@ -160,6 +170,32 @@ const editSalesInvoiceRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/invoices/$salesInvoiceId/edit',
   component: EditSalesInvoicePage,
+});
+
+const openingReceivablesRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/opening-receivables',
+  validateSearch: openingReceivableSearchSchema,
+  search: { middlewares: [stripSearchParams(openingReceivableSearchDefaults)] },
+  component: OpeningReceivablesPage,
+});
+
+const newOpeningReceivableRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/opening-receivables/new',
+  component: NewOpeningReceivablePage,
+});
+
+const openingReceivableRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/opening-receivables/$openingReceivableId',
+  component: OpeningReceivablePage,
+});
+
+const editOpeningReceivableRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/opening-receivables/$openingReceivableId/edit',
+  component: EditOpeningReceivablePage,
 });
 
 const taxCodesRoute = createRoute({
@@ -295,6 +331,10 @@ const routeTree = rootRoute.addChildren([
     newSalesInvoiceRoute,
     salesInvoiceRoute,
     editSalesInvoiceRoute,
+    openingReceivablesRoute,
+    newOpeningReceivableRoute,
+    openingReceivableRoute,
+    editOpeningReceivableRoute,
     fiscalYearsRoute,
     manualJournalsRoute,
     newManualJournalRoute,
