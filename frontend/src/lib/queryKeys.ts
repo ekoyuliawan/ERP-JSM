@@ -24,6 +24,7 @@ export const queryKeys = {
   accountMappings: entityKeys('account-mappings'),
   costCenters: entityKeys('cost-centers'),
   taxCodes: entityKeys('tax-codes'),
+  cashAccounts: entityKeys('cash-accounts'),
   customers: entityKeys('customers'),
   items: entityKeys('items'),
   fiscalYears: entityKeys('fiscal-years'),
@@ -39,6 +40,7 @@ export type Entity = keyof typeof queryKeys;
 
 const {
   accountMappings,
+  cashAccounts,
   items,
   manualJournals,
   salesInvoices,
@@ -58,19 +60,25 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
   accounts: [
     manualJournals.formOptions,
     items.formOptions,
+    cashAccounts.formOptions,
     generalLedger.filterOptions,
     // Each Account Mapping offers the Accounts it may point to.
     accountMappings.all,
   ],
   costCenters: [manualJournals.formOptions, salesInvoices.formOptions, generalLedger.filterOptions],
   taxCodes: [items.formOptions, salesInvoices.formOptions],
+  // A Cash Account takes an Account off the Account Mappings' candidates.
+  cashAccounts: [accountMappings.all],
+  // A mapped Account is no longer offered to a Cash Account.
+  accountMappings: [cashAccounts.formOptions],
   customers: [salesInvoices.formOptions, salesInvoices.filterOptions],
   items: [salesInvoices.formOptions],
 };
 
 /**
  * What a change to the ledger can make out of date: the reports; the Account Mappings, which
- * lock once their Account has Journal Entry lines (ADR 0013); and the Fiscal Years, so a close
+ * lock once their Account has Journal Entry lines (ADR 0013); the Cash Account list, with its
+ * balances; and the Fiscal Years, so a close
  * refused for documents still waiting to be posted is retried against the current periods.
  */
 const ledgerReaders: readonly QueryKey[] = [
@@ -80,6 +88,8 @@ const ledgerReaders: readonly QueryKey[] = [
   balanceSheet.lists,
   accountMappings.all,
   fiscalYears.all,
+  // Each Cash Account shows the balance today of its Account.
+  cashAccounts.lists,
 ];
 
 async function invalidateAll(queryClient: QueryClient, keys: readonly QueryKey[]) {

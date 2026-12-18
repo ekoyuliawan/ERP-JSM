@@ -211,6 +211,13 @@ func (s *service) MapAccount(ctx context.Context, by uuid.UUID, code AccountMapp
 		}) {
 			return &core.ValidationError{Fields: []core.FieldError{{Field: "account_id", Message: demand.requirement}}}
 		}
+		// A Cash Account's Account is no event code's: the balance of a Cash Account is the
+		// balance of its Account alone (GLOSSARY: Cash Account).
+		if _, err := q.CashAccountOfAccount(ctx, accountID); err == nil {
+			return &core.ValidationError{Fields: accountFieldError("dimiliki Rekening Kas/Bank; pilih Akun lain")}
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("find cash account of account: %w", err)
+		}
 		if demand.isControlAccount && (!mapped || current.AccountID != accountID) {
 			if err := guardControlAccount(ctx, q, mapped, current.AccountID, accountID); err != nil {
 				return err

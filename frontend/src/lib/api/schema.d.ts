@@ -246,6 +246,58 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/cash-accounts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar Rekening Kas/Bank berhalaman, diurutkan menurut kode, dengan saldo Akunnya per hari ini */
+    get: operations['listCashAccounts'];
+    put?: never;
+    /** Membuat Rekening Kas/Bank baru yang langsung aktif dan tanpa cerukan; kodenya tidak dapat diubah setelahnya */
+    post: operations['createCashAccount'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/cash-accounts/form-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan untuk form Rekening Kas/Bank (Akun Detail Aset aktif yang belum dimiliki rekening dan tidak dipetakan) */
+    get: operations['getCashAccountFormOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/cash-accounts/{cashAccountId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Mengubah Rekening Kas/Bank selain kodenya, dengan optimistic locking */
+    put: operations['updateCashAccount'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/customers': {
     parameters: {
       query?: never;
@@ -897,6 +949,9 @@ export interface components {
       | 'tax_code.create'
       | 'tax_code.read'
       | 'tax_code.update'
+      | 'cash_account.create'
+      | 'cash_account.read'
+      | 'cash_account.update'
       | 'customer.create'
       | 'customer.read'
       | 'customer.update'
@@ -1158,6 +1213,80 @@ export interface components {
       ppn_rate?: string;
       /** @description Tidak dapat diubah; bila dikirim ditolak 422 pada field ini */
       pph23_rate?: string;
+    };
+    /**
+     * @description Jenis rekening; Bank wajib memuat nama bank, nomor rekening, dan atas nama
+     * @enum {string}
+     */
+    CashAccountKind: 'CASH' | 'BANK';
+    /** @description Rekening Kas/Bank (GLOSSARY: Cash Account). Menunjuk tepat satu Akun Detail Aset; kodenya tidak berubah, dan rekening tidak pernah dihapus, hanya dinonaktifkan. */
+    CashAccount: {
+      /** Format: uuid */
+      id: string;
+      /** @description Kode unik (tanpa membedakan huruf besar/kecil), tidak dapat diubah setelah dibuat */
+      code: string;
+      name: string;
+      kind: components['schemas']['CashAccountKind'];
+      /** @description Hanya pada rekening Bank */
+      bank_name?: string;
+      /** @description Hanya angka, paling banyak 30; hanya pada rekening Bank */
+      account_number?: string;
+      /** @description Atas nama; hanya pada rekening Bank */
+      account_holder?: string;
+      account: components['schemas']['AccountRef'];
+      /** @description Dokumen kas boleh membuat saldo rekening negatif */
+      allow_overdraft: boolean;
+      is_active: boolean;
+      /** @description Saldo Akun rekening per hari ini (tanggal Jakarta), Debit positif, dalam Mata Uang Dasar */
+      balance: components['schemas']['Decimal4'];
+      /** @description Penanda optimistic locking; wajib dikirim kembali saat mengubah */
+      version: number;
+      /** Format: date-time */
+      updated_at: string;
+      updated_by: components['schemas']['UserRef'];
+    };
+    CashAccountPage: {
+      items: components['schemas']['CashAccount'][];
+      /** @description Mata Uang Dasar, satuan saldo semua rekening */
+      currency: components['schemas']['Currency'];
+      /** @description Jumlah seluruh rekening yang cocok dengan filter, di semua halaman */
+      total: number;
+    };
+    CashAccountFormOptions: {
+      /** @description Akun Detail Aset yang aktif, belum dimiliki Rekening Kas/Bank, dan tidak dipetakan di Pemetaan Akun, urut kode */
+      accounts: components['schemas']['AccountRef'][];
+    };
+    CreateCashAccountRequest: {
+      code: string;
+      name: string;
+      kind: components['schemas']['CashAccountKind'];
+      /** @description Wajib untuk Bank; ditolak untuk Kas */
+      bank_name?: string;
+      /** @description Wajib untuk Bank, hanya angka, paling banyak 30; ditolak untuk Kas */
+      account_number?: string;
+      /** @description Wajib untuk Bank; ditolak untuk Kas */
+      account_holder?: string;
+      /**
+       * Format: uuid
+       * @description Akun Detail Aset aktif yang belum dimiliki rekening lain dan tidak dipetakan di Pemetaan Akun
+       */
+      account_id: string;
+    };
+    /** @description Kode tidak dapat diubah. Tanda `allow_overdraft` hanya diatur di sini, di bawah izin `cash_account.update`; rekening baru selalu mulai tanpa cerukan. Akun tidak dapat diganti setelah rekening dipakai dokumen kas. Rekening tidak pernah dihapus, hanya dinonaktifkan. */
+    UpdateCashAccountRequest: {
+      /** @description Tidak dapat diubah; bila dikirim ditolak 422 pada field ini */
+      code?: string;
+      name: string;
+      kind: components['schemas']['CashAccountKind'];
+      bank_name?: string;
+      account_number?: string;
+      account_holder?: string;
+      /** Format: uuid */
+      account_id: string;
+      allow_overdraft: boolean;
+      is_active: boolean;
+      /** @description `version` dari rekening yang sedang diubah */
+      version: number;
     };
     /** @description Pelanggan (GLOSSARY: Customer). Tidak pernah dihapus, hanya dinonaktifkan; kodenya tidak berubah. Identitasnya dibekukan ke Faktur Penjualan saat diajukan. */
     Customer: {
@@ -2648,6 +2777,119 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['TaxCode'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  listCashAccounts: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya rekening aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim */
+        is_active?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman Rekening Kas/Bank beserta jumlah seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashAccountPage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  createCashAccount: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateCashAccountRequest'];
+      };
+    };
+    responses: {
+      /** @description Rekening yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashAccount'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getCashAccountFormOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan yang dapat dipakai di form Rekening Kas/Bank */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashAccountFormOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  updateCashAccount: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        cashAccountId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateCashAccountRequest'];
+      };
+    };
+    responses: {
+      /** @description Rekening setelah diubah */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashAccount'];
         };
       };
       400: components['responses']['InvalidRequest'];
