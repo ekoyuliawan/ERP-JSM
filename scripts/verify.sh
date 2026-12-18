@@ -3,7 +3,8 @@
 # race-enabled tests starve Vitest's page tests. CI runs each side through this script
 # (`scripts/verify.sh backend|frontend`), so the commands live here only.
 # With no argument it runs both, and on a tree that was clean before it started, the
-# generated-code check and the tests gate, which compare commits.
+# generated-code check and the gate, which compare commits. `generated` and `gate` also run
+# alone, to repeat the one stage that failed on a flake without running the rest again.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -26,11 +27,17 @@ backend() { require_docker && (cd backend && sqlc generate && golangci-lint run 
 # The doc drift check (scripts/check-doc-identifiers.mjs) runs with the frontend, whose CI job has Node.
 frontend() { node scripts/check-doc-identifiers.mjs && (cd frontend && npm run typecheck && npm run lint && npm run test -- --run); }
 
+# Both compare the branch with origin/main: the migration numbers (a clash raises no git
+# conflict) and the tests gate.
+gate() { node scripts/check-migrations.mjs origin/main && node scripts/check-tests.mjs origin/main; }
+
 case "${1:-all}" in
   backend) backend; exit ;;
   frontend) frontend; exit ;;
+  generated) scripts/check-generated.sh; exit ;;
+  gate) gate; exit ;;
   all) ;;
-  *) echo "usage: scripts/verify.sh [backend|frontend]" >&2; exit 2 ;;
+  *) echo "usage: scripts/verify.sh [backend|frontend|generated|gate]" >&2; exit 2 ;;
 esac
 
 clean_at_start=true
@@ -42,12 +49,12 @@ echo "== frontend"
 frontend
 
 if [[ "$clean_at_start" == false ]]; then
-  echo "== generated code and tests gate: skipped, the tree had uncommitted changes."
+  echo "== generated code, migrations and tests gate: skipped, the tree had uncommitted changes."
   echo "   Commit, then run scripts/verify.sh again before opening the PR."
   exit 0
 fi
 
 echo "== generated code"
 scripts/check-generated.sh
-echo "== tests gate"
-node scripts/check-tests.mjs origin/main
+echo "== migrations and tests gate"
+gate

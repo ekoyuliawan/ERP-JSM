@@ -2,7 +2,7 @@
 Aplikasi ERP B2B Single-Tenant Config-Driven dengan modul `core`, `finance`, `procurement`, `sales`, dan `inventory`. Seluruh transaksi akuntansi (Double-Entry) dan mutasi stok (Perpetual WMA) dieksekusi secara atomik di dalam satu `pgx.Tx`.
 
 ## Guardrails & References
-- **Architecture & Domain:** Baca seluruh file di `docs/adr/` dan `GLOSSARY.md` sebelum menulis spesifikasi atau kode.
+- **Architecture & Domain:** Baca `GLOSSARY.md` dan ADR di `docs/adr/` yang menyentuh area kerja (`ls docs/adr`) sebelum menulis kode; sesi `/grill-with-docs` untuk Slice baru membaca seluruh ADR.
 - **Coding Standards:** Patuhi `coding-standards.md` (Zero-float untuk uang/stok, isolasi package modul, tanpa `any`/`as`/raw `useEffect`).
 - **Baseline Desember 2026:** Selalu gunakan MCP `context7` untuk mengecek API terbaru (`Vite 8`, `Ant Design v6`, `Zod v4`) dan instal paket baru via `@latest`.
 
