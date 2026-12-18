@@ -129,6 +129,22 @@ function navigationItems(me: Me): MenuItems {
   if (finance.length > 0) {
     items.push({ type: 'group', key: 'finance', label: messages.nav.finance, children: finance });
   }
+  const cashAndBank: MenuItems = [];
+  if (can(me, 'cash_account.read')) {
+    cashAndBank.push({
+      key: '/cash-bank/accounts',
+      icon: <BankOutlined aria-hidden />,
+      label: <Link to="/cash-bank/accounts">{messages.nav.cashAccounts}</Link>,
+    });
+  }
+  if (cashAndBank.length > 0) {
+    items.push({
+      type: 'group',
+      key: 'cash-bank',
+      label: messages.nav.cashAndBank,
+      children: cashAndBank,
+    });
+  }
   const reports: MenuItems = [];
   if (can(me, 'financial_report.read')) {
     reports.push(

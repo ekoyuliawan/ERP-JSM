@@ -473,6 +473,112 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/cash-accounts:
+    get:
+      operationId: listCashAccounts
+      summary: Daftar Rekening Kas/Bank berhalaman, diurutkan menurut kode, dengan saldo Akunnya per hari ini
+      x-required-permission: cash_account.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: is_active
+          in: query
+          description: Hanya rekening aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Satu halaman Rekening Kas/Bank beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashAccountPage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createCashAccount
+      summary: Membuat Rekening Kas/Bank baru yang langsung aktif dan tanpa cerukan; kodenya tidak dapat diubah setelahnya
+      x-required-permission: cash_account.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCashAccountRequest"
+      responses:
+        "201":
+          description: Rekening yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashAccount"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/cash-accounts/form-options:
+    get:
+      operationId: getCashAccountFormOptions
+      summary: Pilihan untuk form Rekening Kas/Bank (Akun Detail Aset aktif yang belum dimiliki rekening dan tidak dipetakan)
+      x-required-permission: cash_account.read
+      responses:
+        "200":
+          description: Pilihan yang dapat dipakai di form Rekening Kas/Bank
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashAccountFormOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/cash-accounts/{cashAccountId}:
+    put:
+      operationId: updateCashAccount
+      summary: Mengubah Rekening Kas/Bank selain kodenya, dengan optimistic locking
+      x-required-permission: cash_account.update
+      parameters:
+        - name: cashAccountId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCashAccountRequest"
+      responses:
+        "200":
+          description: Rekening setelah diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashAccount"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/customers:
     get:
       operationId: listCustomers
@@ -1874,6 +1980,9 @@ components:
         - tax_code.create
         - tax_code.read
         - tax_code.update
+        - cash_account.create
+        - cash_account.read
+        - cash_account.update
         - customer.create
         - customer.read
         - customer.update
@@ -1909,6 +2018,9 @@ components:
         - PermissionTaxCodeCreate
         - PermissionTaxCodeRead
         - PermissionTaxCodeUpdate
+        - PermissionCashAccountCreate
+        - PermissionCashAccountRead
+        - PermissionCashAccountUpdate
         - PermissionCustomerCreate
         - PermissionCustomerRead
         - PermissionCustomerUpdate
@@ -2373,6 +2485,136 @@ components:
         pph23_rate:
           description: Tidak dapat diubah; bila dikirim ditolak 422 pada field ini
           type: string
+    CashAccountKind:
+      description: Jenis rekening; Bank wajib memuat nama bank, nomor rekening, dan atas nama
+      type: string
+      enum: [CASH, BANK]
+      x-enum-varnames: [CashAccountKindCash, CashAccountKindBank]
+    CashAccount:
+      description: >
+        Rekening Kas/Bank (GLOSSARY: Cash Account). Menunjuk tepat satu Akun Detail Aset; kodenya
+        tidak berubah, dan rekening tidak pernah dihapus, hanya dinonaktifkan.
+      type: object
+      additionalProperties: false
+      required: [id, code, name, kind, account, allow_overdraft, is_active, balance, version, updated_at, updated_by]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          description: Kode unik (tanpa membedakan huruf besar/kecil), tidak dapat diubah setelah dibuat
+          type: string
+        name:
+          type: string
+        kind:
+          $ref: "#/components/schemas/CashAccountKind"
+        bank_name:
+          description: Hanya pada rekening Bank
+          type: string
+        account_number:
+          description: Hanya angka; hanya pada rekening Bank
+          type: string
+        account_holder:
+          description: Atas nama; hanya pada rekening Bank
+          type: string
+        account:
+          $ref: "#/components/schemas/AccountRef"
+        allow_overdraft:
+          description: Dokumen kas boleh membuat saldo rekening negatif
+          type: boolean
+        is_active:
+          type: boolean
+        balance:
+          description: Saldo Akun rekening per hari ini (tanggal Jakarta), Debit positif, dalam Mata Uang Dasar
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        version:
+          description: Penanda optimistic locking; wajib dikirim kembali saat mengubah
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          $ref: "#/components/schemas/UserRef"
+    CashAccountPage:
+      type: object
+      additionalProperties: false
+      required: [items, total, currency]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashAccount"
+        currency:
+          description: Mata Uang Dasar, satuan saldo semua rekening
+          $ref: "#/components/schemas/Currency"
+        total:
+          description: Jumlah seluruh rekening yang cocok dengan filter, di semua halaman
+          type: integer
+    CashAccountFormOptions:
+      type: object
+      additionalProperties: false
+      required: [accounts]
+      properties:
+        accounts:
+          description: Akun Detail Aset yang aktif, belum dimiliki Rekening Kas/Bank, dan tidak dipetakan di Pemetaan Akun, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountRef"
+    CreateCashAccountRequest:
+      type: object
+      required: [code, name, kind, account_id]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        kind:
+          $ref: "#/components/schemas/CashAccountKind"
+        bank_name:
+          description: Wajib untuk Bank; ditolak untuk Kas
+          type: string
+        account_number:
+          description: Wajib untuk Bank, hanya angka; ditolak untuk Kas
+          type: string
+        account_holder:
+          description: Wajib untuk Bank; ditolak untuk Kas
+          type: string
+        account_id:
+          description: Akun Detail Aset aktif yang belum dimiliki rekening lain dan tidak dipetakan di Pemetaan Akun
+          type: string
+          format: uuid
+    UpdateCashAccountRequest:
+      description: >
+        Kode tidak dapat diubah. Tanda `allow_overdraft` hanya diatur di sini, di bawah izin
+        `cash_account.update`; rekening baru selalu mulai tanpa cerukan. Akun tidak dapat diganti
+        setelah rekening dipakai dokumen kas. Rekening tidak pernah dihapus, hanya dinonaktifkan.
+      type: object
+      required: [name, kind, account_id, allow_overdraft, is_active, version]
+      properties:
+        code:
+          description: Tidak dapat diubah; bila dikirim ditolak 422 pada field ini
+          type: string
+        name:
+          type: string
+        kind:
+          $ref: "#/components/schemas/CashAccountKind"
+        bank_name:
+          type: string
+        account_number:
+          type: string
+        account_holder:
+          type: string
+        account_id:
+          type: string
+          format: uuid
+        allow_overdraft:
+          type: boolean
+        is_active:
+          type: boolean
+        version:
+          description: "`version` dari rekening yang sedang diubah"
+          type: integer
     Customer:
       description: >
         Pelanggan (GLOSSARY: Customer). Tidak pernah dihapus, hanya dinonaktifkan; kodenya tidak

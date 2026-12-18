@@ -24,6 +24,7 @@ export const queryKeys = {
   accountMappings: entityKeys('account-mappings'),
   costCenters: entityKeys('cost-centers'),
   taxCodes: entityKeys('tax-codes'),
+  cashAccounts: entityKeys('cash-accounts'),
   customers: entityKeys('customers'),
   items: entityKeys('items'),
   fiscalYears: entityKeys('fiscal-years'),
@@ -39,6 +40,7 @@ export type Entity = keyof typeof queryKeys;
 
 const {
   accountMappings,
+  cashAccounts,
   items,
   manualJournals,
   salesInvoices,
@@ -58,6 +60,7 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
   accounts: [
     manualJournals.formOptions,
     items.formOptions,
+    cashAccounts.formOptions,
     generalLedger.filterOptions,
     // Each Account Mapping offers the Accounts it may point to.
     accountMappings.all,

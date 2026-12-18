@@ -34,6 +34,9 @@ export const everyPermission = [
   'tax_code.create',
   'tax_code.read',
   'tax_code.update',
+  'cash_account.create',
+  'cash_account.read',
+  'cash_account.update',
   'customer.create',
   'customer.read',
   'customer.update',
@@ -111,6 +114,14 @@ export const taxCodeReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['tax_code.read'],
+};
+
+export const cashAccountReader: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e31',
+  email: 'kas@jsm.co.id',
+  fiscal_year_start_month: 1,
+  company,
+  permissions: ['cash_account.read'],
 };
 
 export const customerReader: Me = {

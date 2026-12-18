@@ -34,6 +34,7 @@ type ListQuery<Operation extends keyof operations> = NonNullable<
 /** Fits the query of every master list: each ignores what it does not filter on. */
 type RecordListQuery = ListQuery<'listCostCenters'> &
   ListQuery<'listTaxCodes'> &
+  ListQuery<'listCashAccounts'> &
   ListQuery<'listCustomers'> &
   ListQuery<'listItems'>;
 

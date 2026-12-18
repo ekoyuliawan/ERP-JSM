@@ -36,6 +36,7 @@ import { ChartOfAccountsPage } from './pages/ChartOfAccountsPage';
 import { CompanySettingsPage } from './pages/CompanySettingsPage';
 import { CostCentersPage } from './pages/CostCentersPage';
 import { CustomersPage } from './pages/CustomersPage';
+import { CashAccountsPage } from './pages/CashAccountsPage';
 import { ItemsPage } from './pages/ItemsPage';
 import { TaxCodesPage } from './pages/TaxCodesPage';
 import { FiscalYearsPage } from './pages/FiscalYearsPage';
@@ -109,6 +110,14 @@ const costCentersRoute = createRoute({
   validateSearch: statusSearchSchema,
   search: { middlewares: [stripSearchParams(statusSearchDefaults)] },
   component: CostCentersPage,
+});
+
+const cashAccountsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/cash-bank/accounts',
+  validateSearch: statusSearchSchema,
+  search: { middlewares: [stripSearchParams(statusSearchDefaults)] },
+  component: CashAccountsPage,
 });
 
 const customersRoute = createRoute({
@@ -281,6 +290,7 @@ const routeTree = rootRoute.addChildren([
     taxCodesRoute,
     customersRoute,
     itemsRoute,
+    cashAccountsRoute,
     salesInvoicesRoute,
     newSalesInvoiceRoute,
     salesInvoiceRoute,

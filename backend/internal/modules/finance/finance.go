@@ -52,6 +52,26 @@ type Service interface {
 	LockTaxCodeRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]TaxCodeRef, error)
 	// ActiveTaxCodes lists the Tax Codes a new line may still choose, ordered by code.
 	ActiveTaxCodes(ctx context.Context) ([]TaxCodeRef, error)
+	// CashAccounts lists the Cash Accounts matching filter, ordered by code, one page at a time,
+	// each with its Account's balance today.
+	CashAccounts(ctx context.Context, filter CashAccountFilter, page core.Page) (CashAccountPage, error)
+	// CreateCashAccount adds an active Cash Account without overdraft on behalf of the User by.
+	// Its code never changes afterwards.
+	CreateCashAccount(ctx context.Context, by uuid.UUID, in NewCashAccount) (CashAccount, error)
+	// UpdateCashAccount replaces everything on a Cash Account but its code, provided
+	// change.Version is still current; otherwise it fails with ErrVersionConflict.
+	UpdateCashAccount(ctx context.Context, by uuid.UUID, id uuid.UUID, change CashAccountChange) (CashAccount, error)
+	// CashAccountRefs resolves Cash Account ids, active or not. Ids of no Cash Account are
+	// absent from the result.
+	CashAccountRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]CashAccountRef, error)
+	// LockCashAccountRefs is CashAccountRefs inside the caller's tx, keeping each Cash Account as
+	// it is (FOR SHARE) until tx ends, so a check made on it cannot be undone meanwhile.
+	LockCashAccountRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]CashAccountRef, error)
+	// ActiveCashAccounts lists the Cash Accounts a new cash document may still choose, by code.
+	ActiveCashAccounts(ctx context.Context) ([]CashAccountRef, error)
+	// CashAccountCandidates lists the Accounts a Cash Account may take: active Akun Detail Aset
+	// that no Cash Account owns and no Account Mapping uses, ordered by code.
+	CashAccountCandidates(ctx context.Context) ([]AccountRef, error)
 	// DocumentCurrency reads, inside the caller's tx, the currency every Source Document (and
 	// the Closing Entry) is written in and the rate it is written at.
 	DocumentCurrency(ctx context.Context, tx pgx.Tx) (DocumentCurrency, error)
