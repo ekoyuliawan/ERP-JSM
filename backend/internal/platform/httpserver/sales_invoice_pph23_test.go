@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// markWithholder marks the Customer as one that withholds PPh 23 when paying.
 func markWithholder(t *testing.T, w world, withholds bool) {
 	t.Helper()
 	current := listCustomers(t, w.srv.URL, w.admin, "?search=SINAR").Items[0]

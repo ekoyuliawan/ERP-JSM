@@ -37,7 +37,6 @@ type taxVectors struct {
 		TotalDPP decimal.Decimal `json:"total_dpp"`
 		TotalPPN decimal.Decimal `json:"total_ppn"`
 		Total    decimal.Decimal `json:"total"`
-		// EstimatedPPh23 is the PPh 23 estimate of the document.
 		EstimatedPPh23 decimal.Decimal `json:"estimated_pph23"`
 	} `json:"documents"`
 }
