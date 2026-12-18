@@ -23,14 +23,16 @@ const cycle = cycleText(salesInvoices);
 const formOptions: SalesInvoiceFormOptions = {
   currency: idr,
   customers: [
-    { ...budi, payment_term: net14 },
-    { ...sinar, payment_term: net30 },
+    { ...budi, payment_term: net14, withholds_pph23: false },
+    { ...sinar, payment_term: net30, withholds_pph23: true },
   ],
   items: [
     { ...jasa, unit: 'Orang', default_tax_code_id: ppn12.id },
     { ...reimb, unit: 'Paket' },
   ],
-  tax_codes: [{ ...ppn12, dpp_numerator: 11, dpp_denominator: 12, ppn_rate: '0.12' }],
+  tax_codes: [
+    { ...ppn12, dpp_numerator: 11, dpp_denominator: 12, ppn_rate: '0.12', pph23_rate: '0.02' },
+  ],
   cost_centers: [bpo],
 };
 
@@ -175,6 +177,32 @@ describe('Form Faktur Penjualan', () => {
       },
     ]);
     expect(window.location.pathname).toBe(`/sales/invoices/${invoiceId}`);
+  });
+
+  it('menampilkan perkiraan PPh 23 hanya untuk Pelanggan Pemotong PPh 23, tanpa mengubah Total', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await choose(user, text.customerLabel, shared.refLabel('BUDI', 'CV Budi'));
+    await choose(
+      user,
+      shared.inLine(text.itemLabel, 1),
+      shared.refLabel('JASA', 'Jasa Outsourcing'),
+    );
+    await user.type(field(text.quantityLabel, 1), '1');
+    await user.type(field(text.unitPriceLabel, 1), '100001');
+
+    expect(total(text.totalLabel)).toBe('111.001,11');
+    expect(screen.queryByLabelText(text.estimatedPph23Label)).not.toBeInTheDocument();
+
+    await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
+
+    // 2% of the line's 100.001, never of its DPP; Total is what it was.
+    expect(total(text.estimatedPph23Label)).toBe('2.000,02');
+    expect(total(text.totalLabel)).toBe('111.001,11');
+    expect(screen.getByText(text.estimatedPph23Help)).toBeInTheDocument();
+
+    await choose(user, text.customerLabel, shared.refLabel('BUDI', 'CV Budi'));
+    expect(screen.queryByLabelText(text.estimatedPph23Label)).not.toBeInTheDocument();
   });
 
   it('menolak jatuh tempo sebelum tanggal faktur dan baris tanpa Barang/Jasa tanpa memanggil server', async () => {

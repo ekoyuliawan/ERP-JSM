@@ -36,9 +36,11 @@ const journalOptions: ManualJournalFormOptions = {
 
 const invoiceOptions: SalesInvoiceFormOptions = {
   currency: idr,
-  customers: [{ ...sinar, payment_term: net30 }],
+  customers: [{ ...sinar, payment_term: net30, withholds_pph23: false }],
   items: [{ ...jasa, unit: 'Orang', default_tax_code_id: ppn12.id }],
-  tax_codes: [{ ...ppn12, dpp_numerator: 11, dpp_denominator: 12, ppn_rate: '0.12' }],
+  tax_codes: [
+    { ...ppn12, dpp_numerator: 11, dpp_denominator: 12, ppn_rate: '0.12', pph23_rate: '0.02' },
+  ],
   cost_centers: [ops],
 };
 

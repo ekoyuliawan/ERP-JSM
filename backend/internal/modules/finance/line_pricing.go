@@ -18,20 +18,26 @@ type PricingLine struct {
 }
 
 // PricedLine is a line's amount, DPP Nilai Lain and PPN, each rounded once to the currency's
-// minor unit. A stored line is read back as one to total it.
+// minor unit, with the PPh 23 its Customer may withhold. A stored line is read back as one to
+// total it.
 type PricedLine struct {
 	Amount decimal.Decimal
 	DPP    decimal.Decimal
 	PPN    decimal.Decimal
+	// PPh23 is an estimate, never part of what the document owes: the Customer decides what it
+	// withholds.
+	PPh23 decimal.Decimal
 }
 
 // DocumentTotals is what a document's header carries and its journal posts: Subtotal Σ Amount,
-// TotalDPP Σ DPP, TotalPPN Σ PPN, and Total Subtotal + TotalPPN.
+// TotalDPP Σ DPP, TotalPPN Σ PPN, and Total Subtotal + TotalPPN. EstimatedPPh23 is Σ PPh23 and
+// is not in Total.
 type DocumentTotals struct {
-	Subtotal decimal.Decimal
-	TotalDPP decimal.Decimal
-	TotalPPN decimal.Decimal
-	Total    decimal.Decimal
+	Subtotal       decimal.Decimal
+	TotalDPP       decimal.Decimal
+	TotalPPN       decimal.Decimal
+	Total          decimal.Decimal
+	EstimatedPPh23 decimal.Decimal
 }
 
 // PricedLines is the outcome of PriceLines: one PricedLine per line given, in order, even
@@ -54,7 +60,8 @@ func (p PricedLines) LineViolations(i int) []core.FieldError {
 
 // PriceLines prices each line in currency: Amount is Quantity × UnitPrice, DPP Nilai Lain is
 // Amount × the Tax Code's fraction, and PPN is DPP × its rate, each rounded half-up once
-// (ADR 0011), as in Coretax. Totals sum the rounded lines, never round a sum.
+// (ADR 0011), as in Coretax. PPh23 is Amount × the Tax Code's PPh 23 rate, rounded once too.
+// Totals sum the rounded lines, never round a sum.
 func PriceLines(lines []PricingLine, currency Currency) PricedLines {
 	minorUnit := int32(currency.MinorUnit) //nolint:gosec // ISO 4217 minor units are 0 to 4.
 	out := PricedLines{Lines: make([]PricedLine, 0, len(lines)), byLine: make([][]core.FieldError, len(lines))}
@@ -73,6 +80,7 @@ func PriceLines(lines []PricingLine, currency Currency) PricedLines {
 		}
 		if l.Tax != nil {
 			priced.DPP, priced.PPN = l.Tax.apply(priced.Amount, minorUnit)
+			priced.PPh23 = l.Tax.EstimatePPh23(priced.Amount, currency)
 		}
 		out.Lines = append(out.Lines, priced)
 		out.byLine[i] = violations
@@ -89,6 +97,7 @@ func TotalsOf(lines []PricedLine) DocumentTotals {
 		t.Subtotal = t.Subtotal.Add(l.Amount)
 		t.TotalDPP = t.TotalDPP.Add(l.DPP)
 		t.TotalPPN = t.TotalPPN.Add(l.PPN)
+		t.EstimatedPPh23 = t.EstimatedPPh23.Add(l.PPh23)
 	}
 	t.Total = t.Subtotal.Add(t.TotalPPN)
 	return t
@@ -99,4 +108,11 @@ func TotalsOf(lines []PricedLine) DocumentTotals {
 func (r TaxRule) apply(amount decimal.Decimal, minorUnit int32) (dpp, ppn decimal.Decimal) {
 	dpp = amount.Mul(decimal.NewFromInt32(r.DPPNumerator)).DivRound(decimal.NewFromInt32(r.DPPDenominator), minorUnit)
 	return dpp, dpp.Mul(r.PPNRate).Round(minorUnit)
+}
+
+// EstimatePPh23 is the PPh 23 a Customer may withhold from a line worth amount: amount × the
+// PPh 23 rate, rounded half-up once. It is worked out on the line's value alone, never on its DPP
+// Nilai Lain or its PPN, which a Customer does not withhold on.
+func (r TaxRule) EstimatePPh23(amount decimal.Decimal, currency Currency) decimal.Decimal {
+	return amount.Mul(r.PPh23Rate).Round(int32(currency.MinorUnit)) //nolint:gosec // ISO 4217 minor units are 0 to 4.
 }

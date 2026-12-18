@@ -2,6 +2,7 @@ package httpserver_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -17,6 +18,7 @@ type customer struct {
 	NITKU          *string        `json:"nitku"`
 	BillingAddress string         `json:"billing_address"`
 	PaymentTerm    paymentTermRef `json:"payment_term"`
+	WithholdsPPh23 bool           `json:"withholds_pph23"`
 	IsActive       bool           `json:"is_active"`
 	Version        int            `json:"version"`
 	UpdatedBy      struct {
@@ -292,5 +294,43 @@ func TestCustomersNeedTheirPermissions(t *testing.T) {
 	}
 	if page := listCustomers(t, srv.URL, reader, ""); customerCodes(page.Items) != "SJ-JKT" {
 		t.Errorf("reader sees %s, want SJ-JKT", customerCodes(page.Items))
+	}
+}
+
+func TestACustomerIsNoPPh23WithholderUntilItIsMarkedOneAndAChangeReplacesTheMark(t *testing.T) {
+	in := newInstance(t)
+	srv := in.srv
+	admin := in.admin
+	plain := createCustomer(t, srv.URL, admin, customerBody("SJ-JKT"))
+	body := customerBody("SJ-SBY")
+	body["withholds_pph23"] = true
+	withholder := createCustomer(t, srv.URL, admin, body)
+
+	if plain.WithholdsPPh23 || !withholder.WithholdsPPh23 {
+		t.Fatalf("created withholds_pph23 = %v and %v, want false by default and true when sent", plain.WithholdsPPh23, withholder.WithholdsPPh23)
+	}
+	change := func(c customer, withholds bool) response {
+		return updateCustomer(t, srv.URL, admin, c.ID, map[string]any{
+			"name": c.Name, "billing_address": c.BillingAddress, "payment_term_id": c.PaymentTerm.ID,
+			"is_active": true, "version": c.Version, "withholds_pph23": withholds,
+		})
+	}
+	if got := change(plain, true).customer(t); !got.WithholdsPPh23 {
+		t.Errorf("marked = %+v, want withholds_pph23 true", got)
+	}
+	// An update says everything about the Customer: leaving the mark out clears it.
+	cleared := updateCustomer(t, srv.URL, admin, withholder.ID, map[string]any{
+		"name": withholder.Name, "billing_address": withholder.BillingAddress, "payment_term_id": withholder.PaymentTerm.ID,
+		"is_active": true, "version": withholder.Version,
+	})
+	if got := cleared.customer(t); got.WithholdsPPh23 {
+		t.Errorf("update without the mark = %+v, want withholds_pph23 false", got)
+	}
+	var listed []string
+	for _, c := range listCustomers(t, srv.URL, admin, "").Items {
+		listed = append(listed, fmt.Sprintf("%s=%v", c.Code, c.WithholdsPPh23))
+	}
+	if got := strings.Join(listed, ","); got != "SJ-JKT=true,SJ-SBY=false" {
+		t.Errorf("listed marks = %s, want SJ-JKT=true,SJ-SBY=false", got)
 	}
 }

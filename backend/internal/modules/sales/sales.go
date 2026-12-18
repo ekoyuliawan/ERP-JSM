@@ -101,11 +101,12 @@ type Customer struct {
 	NITKU          *string
 	BillingAddress string
 	// PaymentTerm is how the Customer's invoices fall due and what they discount for early payment.
-	PaymentTerm PaymentTermRef
-	IsActive    bool
-	Version     int32
-	UpdatedAt   time.Time
-	UpdatedBy   core.UserRef
+	PaymentTerm    PaymentTermRef
+	WithholdsPPh23 bool
+	IsActive       bool
+	Version        int32
+	UpdatedAt      time.Time
+	UpdatedBy      core.UserRef
 }
 
 type CustomerFilter struct {
@@ -128,7 +129,8 @@ type CustomerFields struct {
 	NITKU          string
 	BillingAddress string
 	// PaymentTermID is an active Payment Term, or the one the Customer already has.
-	PaymentTermID uuid.UUID
+	PaymentTermID  uuid.UUID
+	WithholdsPPh23 bool
 }
 
 // CustomerFormOptions is what a Customer form may choose.

@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Flex, Spin, theme } from 'antd';
+import { Alert, Checkbox, Flex, Form, Spin, theme } from 'antd';
+import { Controller } from 'react-hook-form';
 
 import type { MasterFieldsProps } from '../components/MasterRecordDialog';
 import { type MasterRecordDeclaration, MasterRecordPage } from '../components/MasterRecordPage';
@@ -69,6 +70,22 @@ function CustomerFields({
         multiline
       />
       {choice}
+      <Controller
+        name="withholds_pph23"
+        control={control}
+        render={({ field }) => (
+          <Form.Item extra={text.withholdsPph23Help}>
+            <Checkbox
+              checked={field.value}
+              onChange={(event) => {
+                field.onChange(event.target.checked);
+              }}
+            >
+              {text.withholdsPph23Label}
+            </Checkbox>
+          </Form.Item>
+        )}
+      />
     </>
   );
 }
@@ -94,6 +111,12 @@ const customers: MasterRecordDeclaration<
       title: text.paymentTermColumn,
       key: 'payment_term',
       render: (_, { payment_term }) => payment_term.name,
+    },
+    {
+      title: text.withholdsPph23Label,
+      key: 'withholds_pph23',
+      render: (_, { withholds_pph23 }) =>
+        withholds_pph23 ? text.withholdsPph23Yes : text.withholdsPph23No,
     },
   ],
   resolver: () => zodResolver(customerSchema),

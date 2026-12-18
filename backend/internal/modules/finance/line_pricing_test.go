@@ -20,6 +20,7 @@ type taxVectors struct {
 		DPPNumerator   int32           `json:"dpp_numerator"`
 		DPPDenominator int32           `json:"dpp_denominator"`
 		PPNRate        decimal.Decimal `json:"ppn_rate"`
+		PPh23Rate      decimal.Decimal `json:"pph23_rate"`
 	} `json:"rules"`
 	Lines []struct {
 		Name string `json:"name"`
@@ -27,14 +28,16 @@ type taxVectors struct {
 		Amount decimal.Decimal `json:"amount"`
 		DPP    decimal.Decimal `json:"dpp"`
 		PPN    decimal.Decimal `json:"ppn"`
+		PPh23  decimal.Decimal `json:"pph23"`
 	} `json:"lines"`
 	Documents []struct {
-		Name     string          `json:"name"`
-		Lines    []vectorLine    `json:"lines"`
-		Subtotal decimal.Decimal `json:"subtotal"`
-		TotalDPP decimal.Decimal `json:"total_dpp"`
-		TotalPPN decimal.Decimal `json:"total_ppn"`
-		Total    decimal.Decimal `json:"total"`
+		Name           string          `json:"name"`
+		Lines          []vectorLine    `json:"lines"`
+		Subtotal       decimal.Decimal `json:"subtotal"`
+		TotalDPP       decimal.Decimal `json:"total_dpp"`
+		TotalPPN       decimal.Decimal `json:"total_ppn"`
+		Total          decimal.Decimal `json:"total"`
+		EstimatedPPh23 decimal.Decimal `json:"estimated_pph23"`
 	} `json:"documents"`
 }
 
@@ -66,7 +69,7 @@ func (v taxVectors) pricing(t *testing.T, l vectorLine) finance.PricingLine {
 		if !ok {
 			t.Fatalf("tax vectors name rule %q, which they do not define", *l.Rule)
 		}
-		line.Tax = &finance.TaxRule{DPPNumerator: rule.DPPNumerator, DPPDenominator: rule.DPPDenominator, PPNRate: rule.PPNRate}
+		line.Tax = &finance.TaxRule{DPPNumerator: rule.DPPNumerator, DPPDenominator: rule.DPPDenominator, PPNRate: rule.PPNRate, PPh23Rate: rule.PPh23Rate}
 	}
 	return line
 }
@@ -85,8 +88,9 @@ func TestEachLineIsPricedAsTheSharedTaxVectorsWorkItOut(t *testing.T) {
 				t.Fatalf("violations = %v, want none", priced.Violations)
 			}
 			got := priced.Lines[0]
-			if !got.Amount.Equal(tt.Amount) || !got.DPP.Equal(tt.DPP) || !got.PPN.Equal(tt.PPN) {
-				t.Errorf("line = %s DPP %s PPN %s, want %s DPP %s PPN %s", got.Amount, got.DPP, got.PPN, tt.Amount, tt.DPP, tt.PPN)
+			if !got.Amount.Equal(tt.Amount) || !got.DPP.Equal(tt.DPP) || !got.PPN.Equal(tt.PPN) || !got.PPh23.Equal(tt.PPh23) {
+				t.Errorf("line = %s DPP %s PPN %s PPh23 %s, want %s DPP %s PPN %s PPh23 %s",
+					got.Amount, got.DPP, got.PPN, got.PPh23, tt.Amount, tt.DPP, tt.PPN, tt.PPh23)
 			}
 		})
 	}
@@ -103,7 +107,7 @@ func TestADocumentTotalsItsRoundedLinesAsTheSharedTaxVectorsWorkItOut(t *testing
 
 			priced := finance.PriceLines(lines, v.currency())
 
-			want := finance.DocumentTotals{Subtotal: tt.Subtotal, TotalDPP: tt.TotalDPP, TotalPPN: tt.TotalPPN, Total: tt.Total}
+			want := finance.DocumentTotals{Subtotal: tt.Subtotal, TotalDPP: tt.TotalDPP, TotalPPN: tt.TotalPPN, Total: tt.Total, EstimatedPPh23: tt.EstimatedPPh23}
 			if !totalsEqual(priced.Totals, want) {
 				t.Errorf("priced totals = %+v, want %+v", priced.Totals, want)
 			}
@@ -116,7 +120,7 @@ func TestADocumentTotalsItsRoundedLinesAsTheSharedTaxVectorsWorkItOut(t *testing
 }
 
 func totalsEqual(a, b finance.DocumentTotals) bool {
-	return a.Subtotal.Equal(b.Subtotal) && a.TotalDPP.Equal(b.TotalDPP) && a.TotalPPN.Equal(b.TotalPPN) && a.Total.Equal(b.Total)
+	return a.Subtotal.Equal(b.Subtotal) && a.TotalDPP.Equal(b.TotalDPP) && a.TotalPPN.Equal(b.TotalPPN) && a.Total.Equal(b.Total) && a.EstimatedPPh23.Equal(b.EstimatedPPh23)
 }
 
 func TestALineIsRejectedOnItsOwnFieldsForAQuantityOrPriceNoLineMayHold(t *testing.T) {

@@ -2,7 +2,7 @@
 SELECT c.id, c.code, c.name, c.npwp, c.nitku, c.billing_address, c.payment_term_id,
        t.name AS payment_term_name, t.net_days AS payment_term_net_days,
        t.discount_percent AS payment_term_discount_percent, t.discount_days AS payment_term_discount_days,
-       c.is_active, c.version, c.updated_at, c.updated_by_user_id
+       c.withholds_pph23, c.is_active, c.version, c.updated_at, c.updated_by_user_id
 FROM sls_customers c
 JOIN sls_payment_terms t ON t.id = c.payment_term_id
 WHERE (sqlc.narg(is_active)::boolean IS NULL OR c.is_active = sqlc.narg(is_active))
@@ -27,16 +27,16 @@ WHERE (sqlc.narg(is_active)::boolean IS NULL OR is_active = sqlc.narg(is_active)
 SELECT c.id, c.code, c.name, c.npwp, c.nitku, c.billing_address, c.payment_term_id,
        t.name AS payment_term_name, t.net_days AS payment_term_net_days,
        t.discount_percent AS payment_term_discount_percent, t.discount_days AS payment_term_discount_days,
-       c.is_active, c.version, c.updated_at, c.updated_by_user_id
+       c.withholds_pph23, c.is_active, c.version, c.updated_at, c.updated_by_user_id
 FROM sls_customers c
 JOIN sls_payment_terms t ON t.id = c.payment_term_id
 WHERE c.id = @id;
 
 -- name: InsertCustomer :one
 INSERT INTO sls_customers (code, name, npwp, nitku, billing_address, payment_term_id,
-                           created_at, created_by_user_id, updated_at, updated_by_user_id)
+                           withholds_pph23, created_at, created_by_user_id, updated_at, updated_by_user_id)
 VALUES (@code, @name, sqlc.narg(npwp), sqlc.narg(nitku), @billing_address, @payment_term_id,
-        @now, @by, @now, @by)
+        @withholds_pph23, @now, @by, @now, @by)
 RETURNING id;
 
 -- name: LockCustomer :one
@@ -49,13 +49,14 @@ FOR UPDATE;
 UPDATE sls_customers
 SET name = @name, npwp = sqlc.narg(npwp), nitku = sqlc.narg(nitku),
     billing_address = @billing_address, payment_term_id = @payment_term_id,
-    is_active = @is_active, version = version + 1, updated_at = @now, updated_by_user_id = @by
+    withholds_pph23 = @withholds_pph23, is_active = @is_active, version = version + 1, updated_at = @now, updated_by_user_id = @by
 WHERE id = @id AND version = @version;
 
 -- name: ListActiveCustomerRefs :many
 SELECT c.id, c.code, c.name, c.npwp, c.nitku, c.payment_term_id,
        t.name AS payment_term_name, t.net_days AS payment_term_net_days,
-       t.discount_percent AS payment_term_discount_percent, t.discount_days AS payment_term_discount_days
+       t.discount_percent AS payment_term_discount_percent, t.discount_days AS payment_term_discount_days,
+       c.withholds_pph23
 FROM sls_customers c
 JOIN sls_payment_terms t ON t.id = c.payment_term_id
 WHERE c.is_active

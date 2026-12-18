@@ -28,6 +28,7 @@ export const customerSchema = z
       .regex(/^(\d{22})?$/, { error: text.nitkuInvalid }),
     billing_address: z.string().trim().min(1, { error: text.billingAddressRequired }),
     payment_term_id: z.string().min(1, { error: text.paymentTermRequired }),
+    withholds_pph23: z.boolean(),
     is_active: z.boolean(),
   })
   // A NITKU is the NPWP followed by six digits for the place of business.
@@ -49,6 +50,7 @@ export const newCustomerDefaults: CustomerValues = {
   nitku: '',
   billing_address: '',
   payment_term_id: '',
+  withholds_pph23: false,
   is_active: true,
 };
 
@@ -59,6 +61,7 @@ export const customerFields = [
   'nitku',
   'billing_address',
   'payment_term_id',
+  'withholds_pph23',
   'is_active',
 ] as const;
 
@@ -73,6 +76,7 @@ export function customerDefaults(customer: Customer | undefined): CustomerValues
     nitku: customer.nitku ?? '',
     billing_address: customer.billing_address,
     payment_term_id: customer.payment_term.id,
+    withholds_pph23: customer.withholds_pph23,
     is_active: customer.is_active,
   };
 }
@@ -84,6 +88,7 @@ function fieldsOf(values: CustomerValues) {
     nitku: values.nitku,
     billing_address: values.billing_address,
     payment_term_id: values.payment_term_id,
+    withholds_pph23: values.withholds_pph23,
   };
 }
 

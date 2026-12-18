@@ -64,6 +64,7 @@ func (s *service) CreateCustomer(ctx context.Context, by uuid.UUID, in NewCustom
 			Nitku:          optional(fields.NITKU),
 			BillingAddress: fields.BillingAddress,
 			PaymentTermID:  fields.PaymentTermID,
+			WithholdsPph23: fields.WithholdsPPh23,
 			Now:            now,
 			By:             by,
 		})
@@ -117,6 +118,7 @@ func (s *service) UpdateCustomer(ctx context.Context, by uuid.UUID, id uuid.UUID
 			Nitku:          optional(fields.NITKU),
 			BillingAddress: fields.BillingAddress,
 			PaymentTermID:  fields.PaymentTermID,
+			WithholdsPph23: fields.WithholdsPPh23,
 			IsActive:       change.IsActive,
 			Now:            s.now(),
 			By:             by,
@@ -148,6 +150,7 @@ func cleanCustomerFields(in CustomerFields) (CustomerFields, []core.FieldError) 
 		NITKU:          strings.TrimSpace(in.NITKU),
 		BillingAddress: strings.TrimSpace(in.BillingAddress),
 		PaymentTermID:  in.PaymentTermID,
+		WithholdsPPh23: in.WithholdsPPh23,
 	}
 	var fields []core.FieldError
 	if out.Name == "" {
@@ -244,10 +247,11 @@ func (s *service) toCustomers(ctx context.Context, rows []store.GetCustomerRow) 
 				row.PaymentTermID, row.PaymentTermName, row.PaymentTermNetDays,
 				row.PaymentTermDiscountPercent, row.PaymentTermDiscountDays,
 			),
-			IsActive:  row.IsActive,
-			Version:   row.Version,
-			UpdatedAt: row.UpdatedAt,
-			UpdatedBy: by,
+			WithholdsPPh23: row.WithholdsPph23,
+			IsActive:       row.IsActive,
+			Version:        row.Version,
+			UpdatedAt:      row.UpdatedAt,
+			UpdatedBy:      by,
 		})
 	}
 	return customers, nil
