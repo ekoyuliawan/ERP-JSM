@@ -130,6 +130,13 @@ func TestPostingNumbersAYearlyDocumentPerYearWithoutGapsWhateverItsMonth(t *test
 	if !slices.Equal(numbers, want) {
 		t.Errorf("%d posted at once are numbered %v, want %v", burst, numbers, want)
 	}
+
+	// A new year starts its own count again.
+	in.FiscalYear(t, 2027)
+	january := inStatusOn(t, in, doc, "POSTED", time.Date(2027, time.January, 5, 0, 0, 0, 0, time.UTC))
+	if january.Number != "SAP/2027/0001" {
+		t.Errorf("posted in January 2027 as %s, want SAP/2027/0001: the count restarts each year", january.Number)
+	}
 }
 
 // Two documents posting one old invoice number of one Customer queue behind the Customer's lock,
@@ -174,7 +181,7 @@ func TestTwoOpeningReceivablesPostingTheSameOldInvoiceNumberOfOneCustomerPostExa
 	}
 }
 
-func TestAnOpeningReceivableDoesNotPostOverAnInactiveCustomerOrWithoutItsMappings(t *testing.T) {
+func TestAnOpeningReceivableDoesNotPostOverACustomerDeactivatedAfterSubmit(t *testing.T) {
 	t.Parallel()
 	in := newInstance(t)
 	doc := openingReceivable

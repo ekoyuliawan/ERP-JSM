@@ -694,8 +694,6 @@ export const messages = {
     dateRequired: 'Tanggal saldo awal wajib diisi',
     customerRequired: 'Pilih Pelanggan',
     invoiceNumberRequired: 'No. faktur lama wajib diisi',
-    invoiceNumberDuplicate:
-      'No. faktur lama ini sudah dipakai di dokumen ini untuk Pelanggan yang sama',
     invoiceDateRequired: 'Tanggal faktur lama wajib diisi',
     invoiceAfterDate: 'Tanggal faktur lama tidak boleh setelah tanggal saldo awal',
     dueDateRequired: 'Jatuh tempo wajib diisi',

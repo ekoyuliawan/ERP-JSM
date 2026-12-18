@@ -410,18 +410,24 @@ func (s *service) OpeningReceivables(ctx context.Context, filter OpeningReceivab
 }
 
 func (s *service) OpeningReceivableFormOptions(ctx context.Context) (OpeningReceivableFormOptions, error) {
-	var currency finance.Currency
+	var (
+		currency  finance.Currency
+		customers []store.ListActiveCustomerRefsRow
+	)
+	// One snapshot, so the currency and the Customers on offer are of the same moment.
 	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		documentCurrency, err := s.finance.DocumentCurrency(ctx, tx)
+		if err != nil {
+			return fmt.Errorf("opening receivable currency: %w", err)
+		}
 		currency = documentCurrency.Currency
-		return err
+		if customers, err = s.q.WithTx(tx).ListActiveCustomerRefs(ctx); err != nil {
+			return fmt.Errorf("list active customers: %w", err)
+		}
+		return nil
 	})
 	if err != nil {
-		return OpeningReceivableFormOptions{}, fmt.Errorf("opening receivable currency: %w", err)
-	}
-	customers, err := s.q.ListActiveCustomerRefs(ctx)
-	if err != nil {
-		return OpeningReceivableFormOptions{}, fmt.Errorf("list active customers: %w", err)
+		return OpeningReceivableFormOptions{}, err
 	}
 	options := OpeningReceivableFormOptions{Currency: currency, Customers: make([]CustomerRef, 0, len(customers))}
 	for _, row := range customers {

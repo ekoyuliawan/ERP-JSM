@@ -86,12 +86,14 @@ FOR SHARE;
 -- name: LockOpeningCustomersExclusive :many
 -- The same Customers, locked so that two Opening Receivables posting an old invoice number of one
 -- Customer wait for each other: the second sees the first's rows (GLOSSARY: Opening Receivable).
--- In id order, so two posts never wait on each other in a cycle.
+-- In id order, so two posts never wait on each other in a cycle. FOR NO KEY UPDATE conflicts with
+-- itself and with FOR SHARE, but not with the FOR KEY SHARE that inserting a document naming the
+-- Customer takes, so a Go-Live post never holds up Sales Invoices.
 SELECT id, code, is_active
 FROM sls_customers
 WHERE id = ANY(@ids::uuid[])
 ORDER BY id
-FOR UPDATE;
+FOR NO KEY UPDATE;
 
 -- name: ListPostedOldInvoiceNumbers :many
 -- Rows of other POSTED Opening Receivables holding an old invoice number of a Customer; a VOIDED
