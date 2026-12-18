@@ -416,6 +416,23 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   await taxDialog.getByRole('button', { name: taxCodes.submit }).click();
   await expect(taxDialog).toBeHidden();
 
+  // The Customer takes its Payment Term from the master: a Net 30 with 2% off within 10 days.
+  const terms = messages.paymentTerms;
+  const term = { name: '2/10 Net 30 Smoke', net: '30', percent: '2', days: '10' };
+  await page.getByRole('link', { name: messages.nav.paymentTerms }).click();
+  await page.getByRole('button', { name: terms.add }).click();
+  const termDialog = page.getByRole('dialog', { name: terms.addTitle });
+  for (const [label, value] of [
+    [terms.codeLabel, term.name],
+    [terms.netDaysLabel, term.net],
+    [terms.discountPercentLabel, term.percent],
+    [terms.discountDaysLabel, term.days],
+  ] as const) {
+    await termDialog.getByLabel(label, { exact: true }).fill(value);
+  }
+  await termDialog.getByRole('button', { name: terms.submit }).click();
+  await expect(termDialog).toBeHidden();
+
   const customers = messages.customers;
   const customer = { code: 'SINAR', name: 'PT Sinar Jaya Smoke' };
   await page.getByRole('link', { name: messages.nav.customers }).click();
@@ -429,6 +446,7 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   ] as const) {
     await customerDialog.getByLabel(label, { exact: true }).fill(value);
   }
+  await choose(page, customers.paymentTermLabel, term.name);
   await customerDialog.getByRole('button', { name: customers.submit }).click();
   await expect(customerDialog).toBeHidden();
 

@@ -13,8 +13,9 @@ import type {
 import { messages } from '../lib/messages';
 import { admin, signedInAs } from '../test/auth';
 import { manualJournal, salesInvoice } from '../test/documents';
-import { budi, cash, idr, receivables, salaries, sinar } from '../test/fixtures';
+import { budi, cash, idr, net14, net30, receivables, salaries, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
+import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
 
 // Cached data never goes stale on its own here, so only an invalidation can bring a change in.
@@ -42,7 +43,7 @@ async function optionsOf(user: User, label: string): Promise<string[]> {
 describe('Invalidasi lintas entitas', () => {
   it('Pelanggan baru muncul di pilihan form Faktur Penjualan tanpa memuat ulang halaman', async () => {
     const customers: InvoiceCustomer[] = [
-      { ...sinar, payment_term_days: 30, withholds_pph23: false },
+      { ...sinar, payment_term: net30, withholds_pph23: false },
     ];
     const formOptions = (): SalesInvoiceFormOptions => ({
       currency: idr,
@@ -54,7 +55,7 @@ describe('Invalidasi lintas entitas', () => {
     const created: Customer = {
       ...budi,
       billing_address: 'Bandung',
-      payment_term_days: 14,
+      payment_term: net14,
       withholds_pph23: false,
       is_active: true,
       version: 1,
@@ -67,8 +68,11 @@ describe('Invalidasi lintas entitas', () => {
         response(200).json(formOptions()),
       ),
       http.get('/api/v1/customers', ({ response }) => response(200).json({ items: [], total: 0 })),
+      http.get('/api/v1/customers/form-options', ({ response }) =>
+        response(200).json({ payment_terms: [net14, net30] }),
+      ),
       http.post('/api/v1/customers', ({ response }) => {
-        customers.push({ ...budi, payment_term_days: 14, withholds_pph23: false });
+        customers.push({ ...budi, payment_term: net14, withholds_pph23: false });
         return response(201).json(created);
       }),
     );
@@ -87,6 +91,7 @@ describe('Invalidasi lintas entitas', () => {
     await user.type(within(dialog).getByLabelText(customerText.codeLabel), 'BUDI');
     await user.type(within(dialog).getByLabelText(customerText.nameLabel), 'CV Budi');
     await user.type(within(dialog).getByLabelText(customerText.billingAddressLabel), 'Bandung');
+    await chooseOption(user, dialog, customerText.paymentTermLabel, net14.name);
     await user.click(within(dialog).getByRole('button', { name: customerText.submit }));
     await screen.findByText(customerText.saved);
 

@@ -118,6 +118,26 @@ describe('Cetak Faktur Penjualan', () => {
     print.mockRestore();
   });
 
+  it('mencetak diskon pelunasan dengan tanggal batasnya dari Termin yang dibekukan', async () => {
+    await openPrint({
+      ...posted,
+      payment_term: {
+        net_days: 30,
+        discount_percent: '2.500000',
+        discount_days: 10,
+        discount_deadline: '2026-03-20',
+      },
+    });
+
+    expect(screen.getByText(text.earlyDiscount('2,5', '20 Mar 2026'))).toBeInTheDocument();
+  });
+
+  it('tidak mencetak diskon pada Termin tanpa diskon pelunasan', async () => {
+    await openPrint({ ...posted, payment_term: { net_days: 30 } });
+
+    expect(screen.queryByText(/^Diskon /)).not.toBeInTheDocument();
+  });
+
   it('menandai Faktur yang di-void dengan DIBATALKAN', async () => {
     await openPrint(salesInvoice.voided(printed));
 

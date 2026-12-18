@@ -12,6 +12,7 @@ import { NotFoundError, PermissionDeniedError } from '../lib/api/errors';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, formatQuantity } from '../lib/money';
+import { percentText } from '../lib/paymentTermForm';
 import { isPrintable, spellsRupiah } from '../lib/salesInvoicePrint';
 import { terbilangRupiah } from '../lib/terbilang';
 
@@ -119,6 +120,12 @@ function PrintedInvoice({ invoice, company }: PrintedInvoiceProps) {
   const { token } = theme.useToken();
   const minorUnit = invoice.currency.minor_unit;
   const billed = invoice.billed_customer;
+  const term = invoice.payment_term;
+  // The discount the Customer earns by paying early, with the last date it applies.
+  const discount =
+    term?.discount_percent === undefined || term.discount_deadline === undefined
+      ? undefined
+      : { percent: term.discount_percent, deadline: term.discount_deadline };
   const heading = [
     { label: text.numberLabel, value: invoice.number ?? invoice.draft_code },
     { label: text.dateLabel, value: formatDate(invoice.invoice_date) },
@@ -178,6 +185,11 @@ function PrintedInvoice({ invoice, company }: PrintedInvoiceProps) {
           ))}
         </dl>
       </Flex>
+      {discount !== undefined && (
+        <p style={{ margin: `${String(token.marginXS)}px 0 0`, textAlign: 'right' }}>
+          {text.earlyDiscount(percentText(discount.percent), formatDate(discount.deadline))}
+        </p>
+      )}
       {billed !== undefined && (
         <PrintedSection id="printed-invoice-billed-to" title={text.billedToTitle}>
           <div>{billed.name}</div>

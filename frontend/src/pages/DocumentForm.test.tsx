@@ -13,7 +13,7 @@ import { messages } from '../lib/messages';
 import { type SourceDocumentAdapter, manualJournals, salesInvoices } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
 import { manualJournal, salesInvoice } from '../test/documents';
-import { cash, idr, jasa, ppn12, revenue, sinar } from '../test/fixtures';
+import { cash, idr, jasa, net30, ppn12, revenue, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 
@@ -36,7 +36,7 @@ const journalOptions: ManualJournalFormOptions = {
 
 const invoiceOptions: SalesInvoiceFormOptions = {
   currency: idr,
-  customers: [{ ...sinar, payment_term_days: 30, withholds_pph23: false }],
+  customers: [{ ...sinar, payment_term: net30, withholds_pph23: false }],
   items: [{ ...jasa, unit: 'Orang', default_tax_code_id: ppn12.id }],
   tax_codes: [
     { ...ppn12, dpp_numerator: 11, dpp_denominator: 12, ppn_rate: '0.12', pph23_rate: '0.02' },

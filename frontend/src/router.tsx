@@ -38,6 +38,7 @@ import { CompanySettingsPage } from './pages/CompanySettingsPage';
 import { CostCentersPage } from './pages/CostCentersPage';
 import { CustomersPage } from './pages/CustomersPage';
 import { ItemsPage } from './pages/ItemsPage';
+import { PaymentTermsPage } from './pages/PaymentTermsPage';
 import { TaxCodesPage } from './pages/TaxCodesPage';
 import { FiscalYearsPage } from './pages/FiscalYearsPage';
 import { GeneralLedgerPage } from './pages/GeneralLedgerPage';
@@ -126,6 +127,14 @@ const customersRoute = createRoute({
   validateSearch: statusAndTextSearchSchema,
   search: { middlewares: [stripSearchParams(statusAndTextSearchDefaults)] },
   component: CustomersPage,
+});
+
+const paymentTermsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/payment-terms',
+  validateSearch: statusSearchSchema,
+  search: { middlewares: [stripSearchParams(statusSearchDefaults)] },
+  component: PaymentTermsPage,
 });
 
 const itemsRoute = createRoute({
@@ -289,6 +298,7 @@ const routeTree = rootRoute.addChildren([
     costCentersRoute,
     taxCodesRoute,
     customersRoute,
+    paymentTermsRoute,
     itemsRoute,
     cashAccountsRoute,
     salesInvoicesRoute,

@@ -11,7 +11,7 @@ import type {
 import { messages } from '../lib/messages';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { salesInvoice } from '../test/documents';
-import { bpo, budi, idr, jasa, ppn12, reimb, sinar } from '../test/fixtures';
+import { bpo, budi, idr, jasa, net14, net30, ppn12, reimb, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
@@ -23,8 +23,8 @@ const cycle = cycleText(salesInvoices);
 const formOptions: SalesInvoiceFormOptions = {
   currency: idr,
   customers: [
-    { ...budi, payment_term_days: 14, withholds_pph23: false },
-    { ...sinar, payment_term_days: 30, withholds_pph23: true },
+    { ...budi, payment_term: net14, withholds_pph23: false },
+    { ...sinar, payment_term: net30, withholds_pph23: true },
   ],
   items: [
     { ...jasa, unit: 'Orang', default_tax_code_id: ppn12.id },
