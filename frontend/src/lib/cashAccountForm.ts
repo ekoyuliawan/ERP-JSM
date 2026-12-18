@@ -1,13 +1,13 @@
 import { z } from 'zod';
 
 import type {
-  AccountRef,
   CashAccount,
   CashAccountFormOptions,
   CashAccountKind,
   CreateCashAccountRequest,
   UpdateCashAccountRequest,
 } from './api/client';
+import { refLabel } from './itemForm';
 import { messages } from './messages';
 
 const text = messages.cashAccounts;
@@ -122,10 +122,6 @@ export function updateCashAccountRequest(
   };
 }
 
-export function accountLabel({ code, name }: AccountRef): string {
-  return `${code} - ${name}`;
-}
-
 /**
  * The Accounts the form may choose, plus the one the Cash Account has even if it is no longer on
  * offer, so an edit shows the current choice instead of a bare id.
@@ -136,7 +132,7 @@ export function accountChoices(options: CashAccountFormOptions, account?: CashAc
     current === undefined || options.accounts.some(({ id }) => id === current.id)
       ? options.accounts
       : [...options.accounts, current];
-  return accounts.map((a) => ({ value: a.id, label: accountLabel(a) }));
+  return accounts.map((a) => ({ value: a.id, label: refLabel(a) }));
 }
 
 export function bankLineOf({ bank_name, account_number, account_holder }: CashAccount): string {

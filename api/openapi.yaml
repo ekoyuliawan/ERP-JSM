@@ -2512,7 +2512,7 @@ components:
           description: Hanya pada rekening Bank
           type: string
         account_number:
-          description: Hanya angka; hanya pada rekening Bank
+          description: Hanya angka, paling banyak 30; hanya pada rekening Bank
           type: string
         account_holder:
           description: Atas nama; hanya pada rekening Bank
@@ -2575,7 +2575,7 @@ components:
           description: Wajib untuk Bank; ditolak untuk Kas
           type: string
         account_number:
-          description: Wajib untuk Bank, hanya angka; ditolak untuk Kas
+          description: Wajib untuk Bank, hanya angka, paling banyak 30; ditolak untuk Kas
           type: string
         account_holder:
           description: Wajib untuk Bank; ditolak untuk Kas

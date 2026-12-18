@@ -20,7 +20,6 @@ import type {
 import {
   type CashAccountValues,
   accountChoices,
-  accountLabel,
   bankLineOf,
   cashAccountDefaults,
   cashAccountFields,
@@ -29,6 +28,7 @@ import {
   createCashAccountRequest,
   updateCashAccountRequest,
 } from '../lib/cashAccountForm';
+import { refLabel } from '../lib/itemForm';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 
@@ -146,7 +146,7 @@ function cashAccounts(
       {
         title: text.accountLabel,
         key: 'account',
-        render: (_, { account }) => accountLabel(account),
+        render: (_, { account }) => refLabel(account),
       },
       {
         title: text.balanceColumn,

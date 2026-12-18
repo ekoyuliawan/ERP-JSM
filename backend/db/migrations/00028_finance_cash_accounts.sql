@@ -23,7 +23,7 @@ CREATE TABLE fin_cash_accounts (
     name               TEXT NOT NULL CHECK (name = btrim(name) AND name <> ''),
     kind               TEXT NOT NULL CHECK (kind IN ('CASH', 'BANK')),
     bank_name          TEXT CHECK (bank_name = btrim(bank_name) AND bank_name <> ''),
-    account_number     TEXT CHECK (account_number ~ '^[0-9]+$'),
+    account_number     TEXT CHECK (account_number ~ '^[0-9]+$' AND char_length(account_number) <= 30),
     account_holder     TEXT CHECK (account_holder = btrim(account_holder) AND account_holder <> ''),
     account_id         UUID NOT NULL REFERENCES fin_accounts (id),
     allow_overdraft    BOOLEAN NOT NULL DEFAULT false,

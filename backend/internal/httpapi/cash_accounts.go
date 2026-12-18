@@ -33,15 +33,11 @@ func (s *Server) CreateCashAccount(ctx context.Context, request gen.CreateCashAc
 	}
 	body := request.Body
 	created, err := s.finance.CreateCashAccount(ctx, user.ID, finance.NewCashAccount{
-		Code:      body.Code,
-		Name:      body.Name,
-		Kind:      finance.CashAccountKind(body.Kind),
-		AccountID: body.AccountId,
-		BankDetails: finance.BankDetails{
-			BankName:      textOf(body.BankName),
-			AccountNumber: textOf(body.AccountNumber),
-			AccountHolder: textOf(body.AccountHolder),
-		},
+		Code:        body.Code,
+		Name:        body.Name,
+		Kind:        finance.CashAccountKind(body.Kind),
+		AccountID:   body.AccountId,
+		BankDetails: bankDetailsOf(body.BankName, body.AccountNumber, body.AccountHolder),
 	})
 	if err != nil {
 		return nil, err
@@ -65,12 +61,8 @@ func (s *Server) UpdateCashAccount(ctx context.Context, request gen.UpdateCashAc
 		AllowOverdraft: body.AllowOverdraft,
 		IsActive:       body.IsActive,
 		Version:        body.Version,
-		BankDetails: finance.BankDetails{
-			BankName:      textOf(body.BankName),
-			AccountNumber: textOf(body.AccountNumber),
-			AccountHolder: textOf(body.AccountHolder),
-		},
-		CodeSent: body.Code != nil,
+		BankDetails:    bankDetailsOf(body.BankName, body.AccountNumber, body.AccountHolder),
+		CodeSent:       body.Code != nil,
 	})
 	if err != nil {
 		return nil, err
@@ -96,9 +88,9 @@ func toCashAccount(c finance.CashAccount) gen.CashAccount {
 		Code:           c.Code,
 		Name:           c.Name,
 		Kind:           gen.CashAccountKind(c.Kind),
-		BankName:       optionalText(c.BankName),
-		AccountNumber:  optionalText(c.AccountNumber),
-		AccountHolder:  optionalText(c.AccountHolder),
+		BankName:       optionalString(c.BankName),
+		AccountNumber:  optionalString(c.AccountNumber),
+		AccountHolder:  optionalString(c.AccountHolder),
 		Account:        toAccountRef(c.Account),
 		AllowOverdraft: c.AllowOverdraft,
 		IsActive:       c.IsActive,
@@ -109,17 +101,11 @@ func toCashAccount(c finance.CashAccount) gen.CashAccount {
 	}
 }
 
-func textOf(s *string) string {
-	if s == nil {
-		return ""
+// bankDetailsOf gathers the three optional bank fields of a request.
+func bankDetailsOf(bankName, accountNumber, accountHolder *string) finance.BankDetails {
+	return finance.BankDetails{
+		BankName:      textOrEmpty(bankName),
+		AccountNumber: textOrEmpty(accountNumber),
+		AccountHolder: textOrEmpty(accountHolder),
 	}
-	return *s
-}
-
-// optionalText leaves an empty text out of the response.
-func optionalText(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
 }

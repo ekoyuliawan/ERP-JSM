@@ -1229,7 +1229,7 @@ export interface components {
       kind: components['schemas']['CashAccountKind'];
       /** @description Hanya pada rekening Bank */
       bank_name?: string;
-      /** @description Hanya angka; hanya pada rekening Bank */
+      /** @description Hanya angka, paling banyak 30; hanya pada rekening Bank */
       account_number?: string;
       /** @description Atas nama; hanya pada rekening Bank */
       account_holder?: string;
@@ -1262,7 +1262,7 @@ export interface components {
       kind: components['schemas']['CashAccountKind'];
       /** @description Wajib untuk Bank; ditolak untuk Kas */
       bank_name?: string;
-      /** @description Wajib untuk Bank, hanya angka; ditolak untuk Kas */
+      /** @description Wajib untuk Bank, hanya angka, paling banyak 30; ditolak untuk Kas */
       account_number?: string;
       /** @description Wajib untuk Bank; ditolak untuk Kas */
       account_holder?: string;

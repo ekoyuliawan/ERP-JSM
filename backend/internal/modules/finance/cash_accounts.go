@@ -19,7 +19,8 @@ import (
 const (
 	cashAccountCodeKey    = "fin_cash_accounts_code_key"
 	cashAccountAccountKey = "fin_cash_accounts_account_key"
-	// maxAccountNumber is the longest digit string a bank account number may be.
+	// maxAccountNumber is the longest digit string a bank account number may be; fin_cash_accounts
+	// checks the same limit. Indonesian bank account numbers run to 16 digits; 30 leaves room.
 	maxAccountNumber = 30
 )
 
@@ -154,7 +155,7 @@ func (s *service) CreateCashAccount(ctx context.Context, by uuid.UUID, in NewCas
 	if len(fields) > 0 {
 		return CashAccount{}, &core.ValidationError{Fields: fields}
 	}
-	var created CashAccount
+	var id uuid.UUID
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		if fields, err := s.cashAccountOwnership(ctx, tx, in.AccountID); err != nil || len(fields) > 0 {
@@ -163,13 +164,14 @@ func (s *service) CreateCashAccount(ctx context.Context, by uuid.UUID, in NewCas
 			}
 			return &core.ValidationError{Fields: fields}
 		}
-		id, err := q.InsertCashAccount(ctx, store.InsertCashAccountParams{
+		var err error
+		id, err = q.InsertCashAccount(ctx, store.InsertCashAccountParams{
 			Code:          in.Code,
 			Name:          in.Name,
 			Kind:          string(in.Kind),
-			BankName:      nilIfEmpty(in.BankName),
-			AccountNumber: nilIfEmpty(in.AccountNumber),
-			AccountHolder: nilIfEmpty(in.AccountHolder),
+			BankName:      optionalText(in.BankName),
+			AccountNumber: optionalText(in.AccountNumber),
+			AccountHolder: optionalText(in.AccountHolder),
 			AccountID:     in.AccountID,
 			Now:           s.now(),
 			By:            by,
@@ -180,13 +182,12 @@ func (s *service) CreateCashAccount(ctx context.Context, by uuid.UUID, in NewCas
 		if err != nil {
 			return fmt.Errorf("insert cash account: %w", err)
 		}
-		created, err = s.readCashAccount(ctx, q, id)
-		return err
+		return nil
 	})
 	if err != nil {
 		return CashAccount{}, fmt.Errorf("create cash account: %w", err)
 	}
-	return created, nil
+	return s.readCashAccount(ctx, id)
 }
 
 func (s *service) UpdateCashAccount(ctx context.Context, by uuid.UUID, id uuid.UUID, change CashAccountChange) (CashAccount, error) {
@@ -198,7 +199,6 @@ func (s *service) UpdateCashAccount(ctx context.Context, by uuid.UUID, id uuid.U
 	if len(fields) > 0 {
 		return CashAccount{}, &core.ValidationError{Fields: fields}
 	}
-	var updated CashAccount
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		current, err := q.LockCashAccount(ctx, id)
@@ -223,9 +223,9 @@ func (s *service) UpdateCashAccount(ctx context.Context, by uuid.UUID, id uuid.U
 			ID:             id,
 			Name:           change.Name,
 			Kind:           string(change.Kind),
-			BankName:       nilIfEmpty(change.BankName),
-			AccountNumber:  nilIfEmpty(change.AccountNumber),
-			AccountHolder:  nilIfEmpty(change.AccountHolder),
+			BankName:       optionalText(change.BankName),
+			AccountNumber:  optionalText(change.AccountNumber),
+			AccountHolder:  optionalText(change.AccountHolder),
 			AccountID:      change.AccountID,
 			AllowOverdraft: change.AllowOverdraft,
 			IsActive:       change.IsActive,
@@ -242,13 +242,12 @@ func (s *service) UpdateCashAccount(ctx context.Context, by uuid.UUID, id uuid.U
 		if rows == 0 {
 			return ErrVersionConflict
 		}
-		updated, err = s.readCashAccount(ctx, q, id)
-		return err
+		return nil
 	})
 	if err != nil {
 		return CashAccount{}, fmt.Errorf("save cash account: %w", err)
 	}
-	return updated, nil
+	return s.readCashAccount(ctx, id)
 }
 
 // CashAccountRefs resolves Cash Account ids, active or not. Ids of no Cash Account are absent.
@@ -376,13 +375,6 @@ func isDigits(s string) bool {
 	return s != ""
 }
 
-func nilIfEmpty(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
-}
-
 // cashAccountOwnership checks a Cash Account may take accountID as its Account: an active Akun
 // Detail Aset that no Account Mapping uses. That no other Cash Account owns it is the unique
 // index's to say (see cashAccountUniqueViolation). The Account is held FOR SHARE, so it cannot be
@@ -445,7 +437,10 @@ func cashAccountUniqueViolation(err error) error {
 	return nil
 }
 
-func (s *service) readCashAccount(ctx context.Context, q *store.Queries, id uuid.UUID) (CashAccount, error) {
+// readCashAccount reads a saved Cash Account after its transaction ended: resolving its editor
+// goes through core's own pool, which a still-open transaction could starve.
+func (s *service) readCashAccount(ctx context.Context, id uuid.UUID) (CashAccount, error) {
+	q := s.q
 	row, err := q.GetCashAccount(ctx, id)
 	if err != nil {
 		return CashAccount{}, fmt.Errorf("read cash account: %w", err)
@@ -514,9 +509,9 @@ func (s *service) toCashAccounts(ctx context.Context, rows []store.GetCashAccoun
 				AllowOverdraft: row.AllowOverdraft, IsActive: row.IsActive,
 			}),
 			BankDetails: BankDetails{
-				BankName:      deref(row.BankName),
-				AccountNumber: deref(row.AccountNumber),
-				AccountHolder: deref(row.AccountHolder),
+				BankName:      textOf(row.BankName),
+				AccountNumber: textOf(row.AccountNumber),
+				AccountHolder: textOf(row.AccountHolder),
 			},
 			Balance:   balances[row.AccountID],
 			Version:   row.Version,
@@ -525,11 +520,4 @@ func (s *service) toCashAccounts(ctx context.Context, rows []store.GetCashAccoun
 		})
 	}
 	return accounts, nil
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }
