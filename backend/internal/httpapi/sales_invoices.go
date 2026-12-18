@@ -119,6 +119,7 @@ func toSalesInvoice(i sales.SalesInvoice) gen.SalesInvoice {
 		TotalDpp:          i.TotalDPP,
 		TotalPpn:          i.TotalPPN,
 		Total:             i.Total,
+		EstimatedPph23:    i.EstimatedPPh23,
 		Version:           int(i.Version),
 		BilledCustomer:    toBilledCustomer(i.BilledCustomer),
 		Trail:             toDocumentTrail(i.Trail),
@@ -166,6 +167,7 @@ func (s *Server) GetSalesInvoiceFormOptions(ctx context.Context, _ gen.GetSalesI
 	for _, c := range options.Customers {
 		body.Customers = append(body.Customers, gen.InvoiceCustomer{
 			Id: c.ID, Code: c.Code, Name: c.Name, Npwp: c.NPWP, Nitku: c.NITKU, PaymentTermDays: int(c.PaymentTermDays),
+			WithholdsPph23: c.WithholdsPPh23,
 		})
 	}
 	for _, i := range options.Items {
@@ -176,7 +178,7 @@ func (s *Server) GetSalesInvoiceFormOptions(ctx context.Context, _ gen.GetSalesI
 	for _, t := range options.TaxCodes {
 		body.TaxCodes = append(body.TaxCodes, gen.InvoiceTaxCode{
 			Id: t.ID, Code: t.Code, Name: t.Name,
-			DppNumerator: int(t.DPPNumerator), DppDenominator: int(t.DPPDenominator), PpnRate: t.PPNRate,
+			DppNumerator: int(t.DPPNumerator), DppDenominator: int(t.DPPDenominator), PpnRate: t.PPNRate, Pph23Rate: t.PPh23Rate,
 		})
 	}
 	for _, c := range options.CostCenters {

@@ -12,8 +12,9 @@ import {
  * The price of a document line, worked out the way the server does (finance PriceLines,
  * ADR 0011) so a form shows the numbers that will be saved: Jumlah = quantity × unit price,
  * DPP Nilai Lain = Jumlah × numerator / denominator, PPN = DPP × rate, each rounded half-up once
- * to the currency's minor unit. Totals sum the rounded lines. api/tax-vectors.json holds the
- * worked examples both sides are tested against.
+ * to the currency's minor unit. Totals sum the rounded lines. The PPh 23 a Customer may withhold
+ * is estimated on Jumlah alone (never on DPP or PPN) and rounded per line too. api/tax-vectors.json
+ * holds the worked examples both sides are tested against.
  */
 
 export interface TaxRule {
@@ -21,12 +22,16 @@ export interface TaxRule {
   dppDenominator: number;
   /** A decimal fraction, as the API sends it: "0.12" for 12%. */
   ppnRate: string;
+  /** A decimal fraction, "0.02" for 2%; "0" for a Kode Pajak without PPh 23. */
+  pph23Rate: string;
 }
 
 export interface PricedLine {
   amount: string;
   dpp: string;
   ppn: string;
+  /** The estimate, not part of what the document owes. */
+  pph23: string;
 }
 
 export interface DocumentTotals {
@@ -34,6 +39,8 @@ export interface DocumentTotals {
   totalDpp: string;
   totalPpn: string;
   total: string;
+  /** Σ pph23 of the lines; not in total. */
+  estimatedPph23: string;
 }
 
 /** The amounts of a line from canonical decimals ("2.5"), with no Tax Code when rule is null. */
@@ -45,17 +52,22 @@ export function priceLine(
 ): PricedLine {
   const amount = roundScaled(multiplyScaled(scaledOf(quantity), scaledOf(unitPrice)), minorUnit);
   if (rule === null) {
-    return { amount: decimalOfUnits(amount, minorUnit), dpp: '0', ppn: '0' };
+    return { amount: decimalOfUnits(amount, minorUnit), dpp: '0', ppn: '0', pph23: '0' };
   }
   const dpp = divideHalfUp(amount * BigInt(rule.dppNumerator), BigInt(rule.dppDenominator));
   const ppn = roundScaled(
     multiplyScaled({ units: dpp, scale: minorUnit }, scaledOf(rule.ppnRate)),
     minorUnit,
   );
+  const pph23 = roundScaled(
+    multiplyScaled({ units: amount, scale: minorUnit }, scaledOf(rule.pph23Rate)),
+    minorUnit,
+  );
   return {
     amount: decimalOfUnits(amount, minorUnit),
     dpp: decimalOfUnits(dpp, minorUnit),
     ppn: decimalOfUnits(ppn, minorUnit),
+    pph23: decimalOfUnits(pph23, minorUnit),
   };
 }
 
@@ -84,5 +96,6 @@ export function documentTotals(lines: readonly (PricedLine | null)[]): DocumentT
     totalDpp: sumAmounts(known.map((line) => line.dpp)),
     totalPpn,
     total: sumAmounts([subtotal, totalPpn]),
+    estimatedPph23: sumAmounts(known.map((line) => line.pph23)),
   };
 }

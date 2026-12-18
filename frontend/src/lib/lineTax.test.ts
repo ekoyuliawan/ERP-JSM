@@ -15,10 +15,21 @@ const vectors = z
     minor_unit: z.number(),
     rules: z.record(
       z.string(),
-      z.object({ dpp_numerator: z.number(), dpp_denominator: z.number(), ppn_rate: z.string() }),
+      z.object({
+        dpp_numerator: z.number(),
+        dpp_denominator: z.number(),
+        ppn_rate: z.string(),
+        pph23_rate: z.string(),
+      }),
     ),
     lines: z.array(
-      vectorLine.extend({ name: z.string(), amount: z.string(), dpp: z.string(), ppn: z.string() }),
+      vectorLine.extend({
+        name: z.string(),
+        amount: z.string(),
+        dpp: z.string(),
+        ppn: z.string(),
+        pph23: z.string(),
+      }),
     ),
     documents: z.array(
       z.object({
@@ -28,6 +39,7 @@ const vectors = z
         total_dpp: z.string(),
         total_ppn: z.string(),
         total: z.string(),
+        estimated_pph23: z.string(),
       }),
     ),
   })
@@ -45,6 +57,7 @@ function ruleOf(name: string | null): TaxRule | null {
     dppNumerator: rule.dpp_numerator,
     dppDenominator: rule.dpp_denominator,
     ppnRate: rule.ppn_rate,
+    pph23Rate: rule.pph23_rate,
   };
 }
 
@@ -54,7 +67,12 @@ function priced(line: z.infer<typeof vectorLine>) {
 
 describe('harga baris pajak', () => {
   it.each(vectors.lines)('$name: seperti server', (line) => {
-    expect(priced(line)).toEqual({ amount: line.amount, dpp: line.dpp, ppn: line.ppn });
+    expect(priced(line)).toEqual({
+      amount: line.amount,
+      dpp: line.dpp,
+      ppn: line.ppn,
+      pph23: line.pph23,
+    });
   });
 
   it.each(vectors.documents)('$name: total dokumen seperti server', (document) => {
@@ -63,6 +81,7 @@ describe('harga baris pajak', () => {
       totalDpp: document.total_dpp,
       totalPpn: document.total_ppn,
       total: document.total,
+      estimatedPph23: document.estimated_pph23,
     });
   });
 
@@ -71,11 +90,12 @@ describe('harga baris pajak', () => {
       amount: '2501.25',
       dpp: '0',
       ppn: '0',
+      pph23: '0',
     });
   });
 
   it('tidak menghitung baris yang kuantitas atau harganya belum terbaca', () => {
-    const ppn12 = { dppNumerator: 11, dppDenominator: 12, ppnRate: '0.12' };
+    const ppn12 = { dppNumerator: 11, dppDenominator: 12, ppnRate: '0.12', pph23Rate: '0.02' };
     expect(previewLine('', '1000', ppn12, 2)).toBeNull();
     expect(previewLine('1', 'seribu', ppn12, 2)).toBeNull();
   });
@@ -86,6 +106,7 @@ describe('harga baris pajak', () => {
       totalDpp: '0',
       totalPpn: '0',
       total: '100001',
+      estimatedPph23: '0',
     });
   });
 });

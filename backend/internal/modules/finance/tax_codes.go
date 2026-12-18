@@ -26,11 +26,13 @@ const (
 // ErrTaxCodeNotFound is returned when no Tax Code has the given id.
 var ErrTaxCodeNotFound = core.NotFound("kode pajak tidak ditemukan")
 
-// TaxRule is the arithmetic of a Tax Code: the DPP Nilai Lain fraction and the PPN rate.
+// TaxRule is the arithmetic of a Tax Code: the DPP Nilai Lain fraction, the PPN rate and the
+// PPh 23 rate a Customer withholds when paying (ADR 0004).
 type TaxRule struct {
 	DPPNumerator   int32
 	DPPDenominator int32
 	PPNRate        decimal.Decimal
+	PPh23Rate      decimal.Decimal
 }
 
 // TaxCode is a rule for the tax of a transaction line (GLOSSARY: Tax Code). Its ratio and
@@ -48,8 +50,6 @@ type TaxCodeRef struct {
 	Code string
 	Name string
 	TaxRule
-	// PPh23Rate is kept for the PPh 23 a Customer withholds when paying (ADR 0004).
-	PPh23Rate decimal.Decimal
 	// IsActive is whether a new line may still choose this Tax Code.
 	IsActive bool
 }
@@ -289,12 +289,11 @@ func taxCodeRefsOf(rows []store.ListTaxCodeRefsRow, refs map[uuid.UUID]TaxCodeRe
 
 func toTaxCodeRef(row store.ListTaxCodeRefsRow) TaxCodeRef {
 	return TaxCodeRef{
-		ID:        row.ID,
-		Code:      row.Code,
-		Name:      row.Name,
-		TaxRule:   TaxRule{DPPNumerator: row.DppNumerator, DPPDenominator: row.DppDenominator, PPNRate: row.PpnRate},
-		PPh23Rate: row.Pph23Rate,
-		IsActive:  row.IsActive,
+		ID:       row.ID,
+		Code:     row.Code,
+		Name:     row.Name,
+		TaxRule:  TaxRule{DPPNumerator: row.DppNumerator, DPPDenominator: row.DppDenominator, PPNRate: row.PpnRate, PPh23Rate: row.Pph23Rate},
+		IsActive: row.IsActive,
 	}
 }
 

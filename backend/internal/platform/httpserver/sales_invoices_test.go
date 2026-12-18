@@ -41,8 +41,10 @@ type salesInvoice struct {
 	TotalDPP          string             `json:"total_dpp"`
 	TotalPPN          string             `json:"total_ppn"`
 	Total             string             `json:"total"`
-	Version           int                `json:"version"`
-	Trail             documentTrail      `json:"trail"`
+	// EstimatedPPh23 is absent unless the Customer withholds PPh 23.
+	EstimatedPPh23 *string       `json:"estimated_pph23"`
+	Version        int           `json:"version"`
+	Trail          documentTrail `json:"trail"`
 }
 
 func invoiceLine(i item, quantity, unitPrice string, taxCode *taxCode) map[string]any {
@@ -257,6 +259,7 @@ type invoiceFormOptions struct {
 		PaymentTermDays int     `json:"payment_term_days"`
 		NPWP            *string `json:"npwp"`
 		NITKU           *string `json:"nitku"`
+		WithholdsPPh23  bool    `json:"withholds_pph23"`
 	} `json:"customers"`
 	Items []struct {
 		ref
@@ -268,6 +271,7 @@ type invoiceFormOptions struct {
 		DPPNumerator   int    `json:"dpp_numerator"`
 		DPPDenominator int    `json:"dpp_denominator"`
 		PPNRate        string `json:"ppn_rate"`
+		PPh23Rate      string `json:"pph23_rate"`
 	} `json:"tax_codes"`
 	CostCenters []ref `json:"cost_centers"`
 }
@@ -307,8 +311,8 @@ func TestTheInvoiceFormOffersOnlyActiveCustomersItemsTaxCodesAndCostCenters(t *t
 	if got.Currency != (currency{Code: "IDR", MinorUnit: 2}) {
 		t.Errorf("currency = %+v, want IDR with 2 decimals", got.Currency)
 	}
-	if len(got.Customers) != 1 || got.Customers[0].Code != "SINAR" || got.Customers[0].PaymentTermDays != 30 {
-		t.Errorf("customers = %+v, want only SINAR with Net 30", got.Customers)
+	if len(got.Customers) != 1 || got.Customers[0].Code != "SINAR" || got.Customers[0].PaymentTermDays != 30 || got.Customers[0].WithholdsPPh23 {
+		t.Errorf("customers = %+v, want only SINAR with Net 30, not withholding PPh 23", got.Customers)
 	} else if c := got.Customers[0]; c.NPWP == nil || *c.NPWP != sinarNPWP || c.NITKU == nil || *c.NITKU != sinarHeadOffice {
 		t.Errorf("SINAR npwp/nitku = %v/%v, want %s/%s for e-Faktur", c.NPWP, c.NITKU, sinarNPWP, sinarHeadOffice)
 	}
@@ -317,8 +321,8 @@ func TestTheInvoiceFormOffersOnlyActiveCustomersItemsTaxCodesAndCostCenters(t *t
 		t.Errorf("items = %+v, want only JASA per Orang defaulting to PPN12", got.Items)
 	}
 	if len(got.TaxCodes) != 1 || got.TaxCodes[0].Code != "PPN12" || got.TaxCodes[0].DPPNumerator != 11 ||
-		got.TaxCodes[0].DPPDenominator != 12 || got.TaxCodes[0].PPNRate != "0.12" {
-		t.Errorf("tax codes = %+v, want only PPN12 at 11/12 and 0.12", got.TaxCodes)
+		got.TaxCodes[0].DPPDenominator != 12 || got.TaxCodes[0].PPNRate != "0.12" || got.TaxCodes[0].PPh23Rate != "0.02" {
+		t.Errorf("tax codes = %+v, want only PPN12 at 11/12, 0.12 and PPh 23 0.02", got.TaxCodes)
 	}
 	if refCodes(got.CostCenters) != "BPO " {
 		t.Errorf("cost centers = %s, want BPO only", refCodes(got.CostCenters))
