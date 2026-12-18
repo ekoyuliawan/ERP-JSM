@@ -1,6 +1,7 @@
 name: Tests gate
 
 # Separate from ci.yml so adding or removing the `tests-reviewed` label reruns only this.
+# It also holds the migration number check: both compare the branch with its base.
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
@@ -18,6 +19,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 26
+      - run: node scripts/check-migrations.mjs "origin/$BASE_REF"
+        env:
+          BASE_REF: ${{ github.base_ref }}
       - run: node scripts/check-tests.mjs "origin/$BASE_REF"
         env:
           BASE_REF: ${{ github.base_ref }}

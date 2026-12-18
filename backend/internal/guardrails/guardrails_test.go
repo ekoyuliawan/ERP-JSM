@@ -107,6 +107,9 @@ func runLinter(t *testing.T, bin, config, dir string) []finding {
 	out := filepath.Join(t.TempDir(), "report.json")
 	cmd := exec.CommandContext(t.Context(), bin, "run",
 		"--config", config,
+		// Another golangci-lint run on this machine (scripts/verify.sh, a parallel session) must
+		// not fail this one with "parallel golangci-lint is running".
+		"--allow-parallel-runners",
 		"--output.json.path", out,
 		"--output.text.path", os.DevNull,
 		"./...",
