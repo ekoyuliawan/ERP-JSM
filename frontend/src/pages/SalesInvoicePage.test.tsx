@@ -89,6 +89,26 @@ function lineRow(description: string): HTMLElement {
 }
 
 describe('Detail Faktur Penjualan', () => {
+  it('menampilkan perkiraan PPh 23 dari server hanya bila Pelanggan Pemotong PPh 23, di luar Total', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(200).json(salesInvoice.posted({ ...content, estimated_pph23: '5000.05' })),
+      ),
+    );
+    renderApp(`/sales/invoices/${invoiceId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('INV/2026/03/0001') });
+
+    expect(screen.getByLabelText(text.estimatedPph23Label)).toHaveTextContent('5.000,05');
+    expect(screen.getByLabelText(text.totalLabel)).toHaveTextContent('377.502,79');
+  });
+
+  it('tidak menampilkan perkiraan PPh 23 untuk Pelanggan yang bukan Pemotong', async () => {
+    await openDetailAs();
+
+    expect(screen.queryByLabelText(text.estimatedPph23Label)).not.toBeInTheDocument();
+  });
+
   it('menampilkan seluruh field, baris, dan total sebagaimana dihitung server', async () => {
     await openDetailAs();
 

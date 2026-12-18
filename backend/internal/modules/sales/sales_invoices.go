@@ -70,6 +70,10 @@ type SalesInvoice struct {
 	TotalDPP decimal.Decimal
 	TotalPPN decimal.Decimal
 	Total    decimal.Decimal
+	// EstimatedPPh23 is the PPh 23 the Customer may withhold when paying: Σ of each line's
+	// Amount × its Tax Code's PPh 23 rate, rounded per line. Information only, it is not in Total
+	// and not journalled. Nil unless the Customer withholds PPh 23.
+	EstimatedPPh23 *decimal.Decimal
 	// BilledCustomer is nil while the invoice is a DRAFT.
 	BilledCustomer *BilledCustomer
 	Version        int32
@@ -383,10 +387,30 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		TotalDPP:          row.TotalDpp,
 		TotalPPN:          row.TotalPpn,
 		Total:             row.Total,
+		EstimatedPPh23:    estimatedPPh23(row.CustomerWithholdsPph23, lines, currency),
 		Version:           row.Version,
 		BilledCustomer:    billedCustomerOf(row),
 		Trail:             trail,
 	}, nil
+}
+
+// estimatedPPh23 is what lines, as stored, estimate a Customer may withhold, or nil when the
+// Customer does not withhold PPh 23. A Tax Code's rates never change, so the estimate is worked
+// out as the draft was priced, from the stored amounts.
+func estimatedPPh23(withholds bool, lines []SalesInvoiceLine, currency finance.Currency) *decimal.Decimal {
+	if !withholds {
+		return nil
+	}
+	priced := make([]finance.PricedLine, 0, len(lines))
+	for _, l := range lines {
+		line := finance.PricedLine{Amount: l.Amount}
+		if l.TaxCode != nil {
+			line.PPh23 = l.TaxCode.EstimatePPh23(l.Amount, currency)
+		}
+		priced = append(priced, line)
+	}
+	estimate := finance.TotalsOf(priced).EstimatedPPh23
+	return &estimate
 }
 
 // toInvoiceLines resolves what each line names through core and finance, in one call each.
@@ -460,6 +484,8 @@ type InvoiceCustomer struct {
 	NPWP            *string
 	NITKU           *string
 	PaymentTermDays int32
+	// WithholdsPPh23 is whether a form shows the estimated PPh 23 of this Customer's invoice.
+	WithholdsPPh23 bool
 }
 
 // InvoiceItem is an Item a Sales Invoice line may still choose, with the Tax Code a new line of
@@ -514,6 +540,7 @@ func (s *service) SalesInvoiceFormOptions(ctx context.Context) (SalesInvoiceForm
 			NPWP:            row.Npwp,
 			NITKU:           row.Nitku,
 			PaymentTermDays: row.PaymentTermDays,
+			WithholdsPPh23:  row.WithholdsPph23,
 		})
 	}
 	return options, nil

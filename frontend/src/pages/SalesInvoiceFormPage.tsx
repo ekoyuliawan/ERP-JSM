@@ -4,6 +4,7 @@ import { Flex, Typography, theme } from 'antd';
 import { useMemo } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 
+import { EstimatedPph23 } from '../components/EstimatedPph23';
 import { DateField, LineText, NumberInput, RefSelect } from '../components/DocumentFormFields';
 import {
   type DocumentFormDeclaration,
@@ -43,6 +44,8 @@ interface Catalog {
   termOf: Map<string, number>;
   items: Map<string, { name: string; unit: string; defaultTaxCodeId?: string }>;
   rules: Map<string, TaxRule>;
+  /** Ids of the Customers on offer that withhold PPh 23. */
+  withholders: Set<string>;
 }
 
 function catalogOf(options: SalesInvoiceFormOptions, invoice?: SalesInvoice): Catalog {
@@ -65,9 +68,15 @@ function catalogOf(options: SalesInvoiceFormOptions, invoice?: SalesInvoice): Ca
     rules: new Map(
       options.tax_codes.map((t) => [
         t.id,
-        { dppNumerator: t.dpp_numerator, dppDenominator: t.dpp_denominator, ppnRate: t.ppn_rate },
+        {
+          dppNumerator: t.dpp_numerator,
+          dppDenominator: t.dpp_denominator,
+          ppnRate: t.ppn_rate,
+          pph23Rate: t.pph23_rate,
+        },
       ]),
     ),
+    withholders: new Set(options.customers.filter((c) => c.withholds_pph23).map((c) => c.id)),
   };
 }
 
@@ -338,6 +347,7 @@ interface PreviewTotalsProps {
 function PreviewTotals({ control, catalog, minorUnit }: PreviewTotalsProps) {
   const { token } = theme.useToken();
   const lines = useWatch({ control, name: 'lines' });
+  const customerId = useWatch({ control, name: 'customer_id' });
   const totals = documentTotals(lines.map((line) => previewOf(line, catalog, minorUnit)));
   const rows = [
     { id: 'sales-invoice-subtotal', label: text.subtotalLabel, amount: totals.subtotal },
@@ -353,6 +363,9 @@ function PreviewTotals({ control, catalog, minorUnit }: PreviewTotalsProps) {
           <output aria-labelledby={id}>{formatAmount(amount, minorUnit)}</output>
         </span>
       ))}
+      {catalog.withholders.has(customerId) && (
+        <EstimatedPph23 amount={totals.estimatedPph23} minorUnit={minorUnit} />
+      )}
       <Typography.Text type="secondary">{text.previewHelp}</Typography.Text>
     </Flex>
   );

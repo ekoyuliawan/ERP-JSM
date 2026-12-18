@@ -1444,6 +1444,8 @@ export interface components {
       billing_address: string;
       /** @description Termin pembayaran dalam hari sejak tanggal Faktur Penjualan (0 = tunai) */
       payment_term_days: number;
+      /** @description Pemotong PPh 23 (lihat GLOSSARY, Customer); Faktur Penjualannya menampilkan perkiraan PPh 23 */
+      withholds_pph23: boolean;
       is_active: boolean;
       /** @description Penanda optimistic locking; wajib dikirim kembali saat mengubah */
       version: number;
@@ -1466,6 +1468,8 @@ export interface components {
       billing_address: string;
       /** @description 0 sampai 365 hari */
       payment_term_days: number;
+      /** @description Pemotong PPh 23; tidak dikirim berarti bukan (bawaan), juga saat mengubah */
+      withholds_pph23?: boolean;
     };
     CreateCustomerRequest: components['schemas']['CustomerFields'] & {
       code: string;
@@ -1623,6 +1627,8 @@ export interface components {
       nitku?: string;
       /** @description Termin pembayaran; jatuh tempo = tanggal faktur + hari ini */
       payment_term_days: number;
+      /** @description Pemotong PPh 23; form menampilkan perkiraan PPh 23 hanya untuk Pelanggan ini */
+      withholds_pph23: boolean;
     };
     InvoiceItem: {
       /** Format: uuid */
@@ -1636,7 +1642,7 @@ export interface components {
        */
       default_tax_code_id?: string;
     };
-    /** @description Kode Pajak beserta aturannya, agar form dapat menghitung pratinjau DPP dan PPN */
+    /** @description Kode Pajak beserta aturannya, agar form dapat menghitung pratinjau DPP, PPN, dan perkiraan PPh 23 */
     InvoiceTaxCode: {
       /** Format: uuid */
       id: string;
@@ -1645,6 +1651,7 @@ export interface components {
       dpp_numerator: number;
       dpp_denominator: number;
       ppn_rate: components['schemas']['Decimal6'];
+      pph23_rate: components['schemas']['Decimal6'];
     };
     SalesInvoiceFormOptions: {
       currency: components['schemas']['Currency'];
@@ -1706,6 +1713,8 @@ export interface components {
       total_ppn: components['schemas']['Decimal4'];
       /** @description Subtotal + Total PPN */
       total: components['schemas']['Decimal4'];
+      /** @description Perkiraan PPh 23 yang dipotong Pelanggan: Σ pembulatan per baris (Jumlah baris × tarif PPh 23 Kode Pajak baris). Hanya informasi, tidak mengurangi Total dan tidak dijurnal. Tidak ada bila Pelanggan bukan Pemotong PPh 23. */
+      estimated_pph23?: components['schemas']['Decimal4'];
       billed_customer?: components['schemas']['BilledCustomer'];
       version: number;
       trail: components['schemas']['DocumentTrail'];
