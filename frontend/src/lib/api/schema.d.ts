@@ -574,6 +574,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/sales-invoices/{salesInvoiceId}/tax-invoice': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Mencatat atau mengganti nomor dan tanggal Faktur Pajak dari Coretax pada Faktur Penjualan POSTED
+     * @description Hanya Faktur Penjualan POSTED yang menerima Faktur Pajak; status lain ditolak 422 pada `status` (faktur VOIDED tetap menyimpan yang pernah dicatat). Nomor terdiri atas 17 angka tanpa pemisah (2 kode transaksi, 2 kode status, 13 nomor seri; PER-11/PJ/2025 Pasal 37) dan unik di antara Faktur Penjualan. Mencatat lagi mengganti nomor dan tanggal sebelumnya (misal Faktur Pajak Pengganti) selama belum ada Nota Kredit POSTED yang merujuk faktur itu. Pencatatan tidak menjurnal, tidak mengubah status, `version`, atau isi faktur; pelaku dan waktunya tersimpan pada `tax_invoice`.
+     */
+    put: operations['recordSalesInvoiceTaxInvoice'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/sales-invoices/{salesInvoiceId}/return-to-draft': {
     parameters: {
       query?: never;
@@ -1159,7 +1179,8 @@ export interface components {
       | 'opening_receivable.read'
       | 'opening_receivable.submit'
       | 'opening_receivable.post'
-      | 'opening_receivable.void';
+      | 'opening_receivable.void'
+      | 'faktur_pajak.update';
     /**
      * @description Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
      * @enum {string}
@@ -1787,6 +1808,8 @@ export interface components {
       due_date: string;
       currency: components['schemas']['Currency'];
       total: components['schemas']['Decimal4'];
+      /** @description Nomor Faktur Pajak yang tercatat; tidak ada bila belum dicatat */
+      tax_invoice_number?: string;
     };
     SalesInvoicePage: {
       items: components['schemas']['SalesInvoiceSummary'][];
@@ -1826,8 +1849,27 @@ export interface components {
       estimated_pph23?: components['schemas']['Decimal4'];
       billed_customer?: components['schemas']['BilledCustomer'];
       payment_term?: components['schemas']['InvoicePaymentTerm'];
+      tax_invoice?: components['schemas']['TaxInvoice'];
       version: number;
       trail: components['schemas']['DocumentTrail'];
+    };
+    TaxInvoiceInput: {
+      /** @description Kode dan Nomor Seri Faktur Pajak dari Coretax, 17 angka tanpa pemisah */
+      number: string;
+      /**
+       * Format: date
+       * @description Tanggal Faktur Pajak dibuat di Coretax
+       */
+      date: string;
+    };
+    /** @description Faktur Pajak (dari Coretax) yang dicatat pada Faktur Penjualan. Catatan pajak, bukan transaksi: tidak ada pada Document Trail dan tidak menaikkan `version` faktur. Tidak ada selama belum dicatat. */
+    TaxInvoice: {
+      number: string;
+      /** Format: date */
+      date: string;
+      /** Format: date-time */
+      recorded_at: string;
+      recorded_by: components['schemas']['UserRef'];
     };
     /** @description Termin pembayaran yang dibekukan pada Faktur Penjualan saat diajukan (dilepas saat Kembalikan ke Draf); tidak ada selama DRAFT. Jatuh tempo faktur = tanggal faktur + Net hari. Faktur yang diajukan sebelum Termin menjadi master membawa Net = jatuh tempo − tanggal faktur tanpa diskon. */
     InvoicePaymentTerm: {
@@ -3617,6 +3659,8 @@ export interface operations {
         due_date_from?: string;
         /** @description Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422) */
         due_date_to?: string;
+        /** @description `false` hanya memuat Faktur Penjualan POSTED ber-PPN yang Faktur Pajaknya belum dicatat; `true` hanya yang sudah dicatat; semua bila tidak dikirim */
+        tax_invoice_recorded?: boolean;
       };
       header?: never;
       path?: never;
@@ -3892,6 +3936,37 @@ export interface operations {
       404: components['responses']['NotFound'];
       409: components['responses']['VersionConflict'];
       422: components['responses']['PostingRejected'];
+    };
+  };
+  recordSalesInvoiceTaxInvoice: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        salesInvoiceId: components['parameters']['SalesInvoiceId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TaxInvoiceInput'];
+      };
+    };
+    responses: {
+      /** @description Faktur Penjualan beserta Faktur Pajak yang kini tercatat */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SalesInvoice'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      422: components['responses']['ValidationFailed'];
     };
   };
   returnSalesInvoiceToDraft: {

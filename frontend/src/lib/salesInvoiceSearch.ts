@@ -11,6 +11,9 @@ export const salesInvoiceSearchSchema = documentSearchSchema({
   invoice_date_to: dateBound,
   due_date_from: dateBound,
   due_date_to: dateBound,
+  // `missing` keeps the posted invoices whose Faktur Pajak is not recorded yet. Not `false`: the
+  // router would read that text back as a boolean.
+  tax_invoice_recorded: z.enum(['', 'missing']).default('').catch(''),
 });
 
 export type SalesInvoiceSearch = z.infer<typeof salesInvoiceSearchSchema>;
@@ -24,6 +27,7 @@ export const salesInvoiceSearchDefaults: SalesInvoiceSearch = {
   invoice_date_to: '',
   due_date_from: '',
   due_date_to: '',
+  tax_invoice_recorded: '',
 };
 
 export const invoiceDateRange: DateRange<SalesInvoiceSearch> = {

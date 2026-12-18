@@ -4,8 +4,9 @@ import { Descriptions, Flex, Table, theme, type TableColumnsType } from 'antd';
 import { EstimatedPph23 } from '../components/EstimatedPph23';
 import { PrintLink } from '../components/PrintLink';
 import { SourceDocumentPage } from '../components/SourceDocumentPage';
+import { TaxInvoiceAction } from '../components/TaxInvoiceAction';
 import type { SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
-import { formatDate } from '../lib/dates';
+import { formatDate, formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, formatQuantity } from '../lib/money';
 import { isPrintable } from '../lib/salesInvoicePrint';
@@ -23,14 +24,17 @@ export function SalesInvoicePage() {
       id={salesInvoiceId}
       fields={invoiceFields}
       body={(invoice) => <InvoiceLines invoice={invoice} />}
-      links={(invoice) =>
-        isPrintable(invoice) && (
-          <PrintLink
-            to="/print/sales/invoices/$salesInvoiceId"
-            params={{ salesInvoiceId: invoice.id }}
-          />
-        )
-      }
+      links={(invoice) => (
+        <>
+          <TaxInvoiceAction invoice={invoice} />
+          {isPrintable(invoice) && (
+            <PrintLink
+              to="/print/sales/invoices/$salesInvoiceId"
+              params={{ salesInvoiceId: invoice.id }}
+            />
+          )}
+        </>
+      )}
     />
   );
 }
@@ -77,6 +81,22 @@ function invoiceFields(invoice: SalesInvoice) {
       </Descriptions.Item>
       {invoice.notes !== undefined && (
         <Descriptions.Item label={text.notesLabel}>{invoice.notes}</Descriptions.Item>
+      )}
+      {invoice.tax_invoice !== undefined && (
+        <>
+          <Descriptions.Item label={text.taxInvoiceNumberLabel}>
+            {invoice.tax_invoice.number}
+          </Descriptions.Item>
+          <Descriptions.Item label={text.taxInvoiceDateLabel}>
+            {formatDate(invoice.tax_invoice.date)}
+          </Descriptions.Item>
+          <Descriptions.Item label={text.taxInvoiceRecordedLabel}>
+            {text.taxInvoiceRecordedBy(
+              formatDateTime(invoice.tax_invoice.recorded_at),
+              invoice.tax_invoice.recorded_by.email,
+            )}
+          </Descriptions.Item>
+        </>
       )}
     </>
   );

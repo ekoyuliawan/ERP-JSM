@@ -948,6 +948,13 @@ paths:
           schema:
             type: string
             format: date
+        - name: tax_invoice_recorded
+          description: >
+            `false` hanya memuat Faktur Penjualan POSTED ber-PPN yang Faktur Pajaknya belum dicatat;
+            `true` hanya yang sudah dicatat; semua bila tidak dikirim
+          in: query
+          schema:
+            type: boolean
       responses:
         "200":
           description: Satu halaman Faktur Penjualan beserta jumlah seluruh yang cocok dengan filter
@@ -1223,6 +1230,44 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/sales-invoices/{salesInvoiceId}/tax-invoice:
+    put:
+      operationId: recordSalesInvoiceTaxInvoice
+      summary: Mencatat atau mengganti nomor dan tanggal Faktur Pajak dari Coretax pada Faktur Penjualan POSTED
+      description: >
+        Hanya Faktur Penjualan POSTED yang menerima Faktur Pajak; status lain ditolak 422 pada
+        `status` (faktur VOIDED tetap menyimpan yang pernah dicatat). Nomor terdiri atas 17 angka tanpa pemisah (2 kode transaksi, 2
+        kode status, 13 nomor seri; PER-11/PJ/2025 Pasal 37) dan unik di antara Faktur Penjualan.
+        Mencatat lagi mengganti nomor dan tanggal sebelumnya (misal Faktur Pajak Pengganti) selama
+        belum ada Nota Kredit POSTED yang merujuk faktur itu. Pencatatan tidak menjurnal, tidak
+        mengubah status, `version`, atau isi faktur; pelaku dan waktunya tersimpan pada
+        `tax_invoice`.
+      x-required-permission: faktur_pajak.update
+      parameters:
+        - $ref: "#/components/parameters/SalesInvoiceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaxInvoiceInput"
+      responses:
+        "200":
+          description: Faktur Penjualan beserta Faktur Pajak yang kini tercatat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoice"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/sales-invoices/{salesInvoiceId}/return-to-draft:
     post:
       operationId: returnSalesInvoiceToDraft
@@ -2436,6 +2481,7 @@ components:
         - opening_receivable.submit
         - opening_receivable.post
         - opening_receivable.void
+        - faktur_pajak.update
       x-enum-varnames:
         - PermissionCompanySettingsRead
         - PermissionCompanySettingsUpdate
@@ -2482,6 +2528,7 @@ components:
         - PermissionOpeningReceivableSubmit
         - PermissionOpeningReceivablePost
         - PermissionOpeningReceivableVoid
+        - PermissionFakturPajakUpdate
     AccountType:
       description: >
         Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
@@ -3633,6 +3680,9 @@ components:
           $ref: "#/components/schemas/Currency"
         total:
           $ref: "#/components/schemas/Decimal4"
+        tax_invoice_number:
+          description: Nomor Faktur Pajak yang tercatat; tidak ada bila belum dicatat
+          type: string
     SalesInvoicePage:
       type: object
       additionalProperties: false
@@ -3731,10 +3781,43 @@ components:
           $ref: "#/components/schemas/BilledCustomer"
         payment_term:
           $ref: "#/components/schemas/InvoicePaymentTerm"
+        tax_invoice:
+          $ref: "#/components/schemas/TaxInvoice"
         version:
           type: integer
         trail:
           $ref: "#/components/schemas/DocumentTrail"
+    TaxInvoiceInput:
+      type: object
+      additionalProperties: false
+      required: [number, date]
+      properties:
+        number:
+          description: Kode dan Nomor Seri Faktur Pajak dari Coretax, 17 angka tanpa pemisah
+          type: string
+        date:
+          description: Tanggal Faktur Pajak dibuat di Coretax
+          type: string
+          format: date
+    TaxInvoice:
+      description: >
+        Faktur Pajak (dari Coretax) yang dicatat pada Faktur Penjualan. Catatan pajak, bukan
+        transaksi: tidak ada pada Document Trail dan tidak menaikkan `version` faktur. Tidak ada
+        selama belum dicatat.
+      type: object
+      additionalProperties: false
+      required: [number, date, recorded_at, recorded_by]
+      properties:
+        number:
+          type: string
+        date:
+          type: string
+          format: date
+        recorded_at:
+          type: string
+          format: date-time
+        recorded_by:
+          $ref: "#/components/schemas/UserRef"
     InvoicePaymentTerm:
       description: >
         Termin pembayaran yang dibekukan pada Faktur Penjualan saat diajukan (dilepas saat

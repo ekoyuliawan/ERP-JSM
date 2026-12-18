@@ -42,9 +42,18 @@ type salesInvoice struct {
 	TotalPPN          string             `json:"total_ppn"`
 	Total             string             `json:"total"`
 	// EstimatedPPh23 is absent unless the Customer withholds PPh 23.
-	EstimatedPPh23 *string       `json:"estimated_pph23"`
-	Version        int           `json:"version"`
-	Trail          documentTrail `json:"trail"`
+	EstimatedPPh23 *string `json:"estimated_pph23"`
+	// TaxInvoice is absent until a Faktur Pajak is recorded on the posted invoice.
+	TaxInvoice *taxInvoice   `json:"tax_invoice"`
+	Version    int           `json:"version"`
+	Trail      documentTrail `json:"trail"`
+}
+
+type taxInvoice struct {
+	Number     string  `json:"number"`
+	Date       string  `json:"date"`
+	RecordedAt string  `json:"recorded_at"`
+	RecordedBy userRef `json:"recorded_by"`
 }
 
 func invoiceLine(i item, quantity, unitPrice string, taxCode *taxCode) map[string]any {
@@ -339,6 +348,8 @@ type salesInvoiceSummary struct {
 	DueDate   string   `json:"due_date"`
 	Currency  currency `json:"currency"`
 	Total     string   `json:"total"`
+	// TaxInvoiceNumber is absent until a Faktur Pajak is recorded.
+	TaxInvoiceNumber *string `json:"tax_invoice_number"`
 }
 
 type salesInvoicePage struct {

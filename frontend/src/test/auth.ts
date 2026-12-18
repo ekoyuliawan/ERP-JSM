@@ -56,6 +56,7 @@ export const everyPermission = [
   'opening_receivable.submit',
   'opening_receivable.post',
   'opening_receivable.void',
+  'faktur_pajak.update',
 ] satisfies Permission[];
 
 /** `true` while everyPermission lists every member of All, otherwise the members it leaves out. */

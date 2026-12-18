@@ -77,8 +77,10 @@ type SalesInvoice struct {
 	// BilledCustomer and PaymentTerm are nil while the invoice is a DRAFT.
 	BilledCustomer *BilledCustomer
 	PaymentTerm    *InvoiceTerm
-	Version        int32
-	Trail          finance.DocumentTrail
+	// TaxInvoice is the Faktur Pajak recorded on the invoice, nil until one is.
+	TaxInvoice *TaxInvoice
+	Version    int32
+	Trail      finance.DocumentTrail
 }
 
 // InvoiceTerm is the Payment Term as the invoice froze it when it was submitted: the due date is
@@ -384,6 +386,10 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 	if err != nil {
 		return SalesInvoice{}, err
 	}
+	taxInvoice, err := s.taxInvoiceOf(ctx, row)
+	if err != nil {
+		return SalesInvoice{}, err
+	}
 	currency, err := finance.CurrencyOf(row.CurrencyCode)
 	if err != nil {
 		return SalesInvoice{}, err
@@ -409,6 +415,7 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		Version:           row.Version,
 		BilledCustomer:    billedCustomerOf(row),
 		PaymentTerm:       invoiceTermOf(row),
+		TaxInvoice:        taxInvoice,
 		Trail:             trail,
 	}, nil
 }
@@ -602,6 +609,9 @@ type SalesInvoiceFilter struct {
 	InvoiceDateTo   *time.Time
 	DueDateFrom     *time.Time
 	DueDateTo       *time.Time
+	// TaxInvoiceRecorded keeps the invoices whose Faktur Pajak is recorded (true) or still due
+	// (false: POSTED and bearing PPN, without one).
+	TaxInvoiceRecorded *bool
 }
 
 // SalesInvoiceSummary is one row of the Sales Invoice list.
@@ -615,6 +625,8 @@ type SalesInvoiceSummary struct {
 	DueDate     time.Time
 	Currency    finance.Currency
 	Total       decimal.Decimal
+	// TaxInvoiceNumber is nil until a Faktur Pajak is recorded.
+	TaxInvoiceNumber *string
 }
 
 // Total counts every match of the filter, not just this page.
@@ -631,11 +643,12 @@ func (s *service) SalesInvoices(ctx context.Context, filter SalesInvoiceFilter, 
 		return SalesInvoicePage{}, err
 	}
 	params := store.CountSalesInvoicesParams{
-		CustomerID:      filter.CustomerID,
-		InvoiceDateFrom: filter.InvoiceDateFrom,
-		InvoiceDateTo:   filter.InvoiceDateTo,
-		DueDateFrom:     filter.DueDateFrom,
-		DueDateTo:       filter.DueDateTo,
+		CustomerID:         filter.CustomerID,
+		InvoiceDateFrom:    filter.InvoiceDateFrom,
+		InvoiceDateTo:      filter.InvoiceDateTo,
+		DueDateFrom:        filter.DueDateFrom,
+		DueDateTo:          filter.DueDateTo,
+		TaxInvoiceRecorded: filter.TaxInvoiceRecorded,
 	}
 	if filter.Status != nil {
 		status := string(*filter.Status)
@@ -650,14 +663,15 @@ func (s *service) SalesInvoices(ctx context.Context, filter SalesInvoiceFilter, 
 		q := s.q.WithTx(tx)
 		var err error
 		rows, err = q.ListSalesInvoices(ctx, store.ListSalesInvoicesParams{
-			CustomerID:      params.CustomerID,
-			Status:          params.Status,
-			InvoiceDateFrom: params.InvoiceDateFrom,
-			InvoiceDateTo:   params.InvoiceDateTo,
-			DueDateFrom:     params.DueDateFrom,
-			DueDateTo:       params.DueDateTo,
-			PageOffset:      page.Offset(),
-			PageSize:        int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+			CustomerID:         params.CustomerID,
+			Status:             params.Status,
+			InvoiceDateFrom:    params.InvoiceDateFrom,
+			InvoiceDateTo:      params.InvoiceDateTo,
+			DueDateFrom:        params.DueDateFrom,
+			DueDateTo:          params.DueDateTo,
+			TaxInvoiceRecorded: params.TaxInvoiceRecorded,
+			PageOffset:         page.Offset(),
+			PageSize:           int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		})
 		if err != nil {
 			return fmt.Errorf("list sales invoices: %w", err)
@@ -677,15 +691,16 @@ func (s *service) SalesInvoices(ctx context.Context, filter SalesInvoiceFilter, 
 			return SalesInvoicePage{}, err
 		}
 		items = append(items, SalesInvoiceSummary{
-			ID:          row.ID,
-			DraftCode:   row.DraftCode,
-			Number:      row.Number,
-			Status:      finance.DocumentStatus(row.Status),
-			Customer:    CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
-			InvoiceDate: row.InvoiceDate,
-			DueDate:     row.DueDate,
-			Currency:    currency,
-			Total:       row.Total,
+			ID:               row.ID,
+			DraftCode:        row.DraftCode,
+			Number:           row.Number,
+			Status:           finance.DocumentStatus(row.Status),
+			Customer:         CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
+			InvoiceDate:      row.InvoiceDate,
+			DueDate:          row.DueDate,
+			Currency:         currency,
+			Total:            row.Total,
+			TaxInvoiceNumber: row.TaxInvoiceNumber,
 		})
 	}
 	return SalesInvoicePage{Items: items, Total: total}, nil

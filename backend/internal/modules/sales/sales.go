@@ -74,6 +74,12 @@ type Service interface {
 	// for a missing reason or a date before the invoice, a *finance.PostingRejectedError for a
 	// date outside an OPEN Fiscal Period. Inactive references do not matter.
 	VoidSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (SalesInvoice, error)
+	// RecordTaxInvoice records, or replaces, the Faktur Pajak number and date Coretax issued for a
+	// POSTED invoice, at the request of the User by: a number of 17 digits that no other invoice
+	// holds. It journals nothing and leaves the invoice's Document Status, version and trail as they
+	// are; the User and time are kept on the Faktur Pajak. A *core.ValidationError names every field
+	// refused, and "status" when the invoice is not POSTED.
+	RecordTaxInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, in TaxInvoiceInput) (SalesInvoice, error)
 	// ReturnSalesInvoiceToDraft sends a SUBMITTED invoice back to DRAFT, withdrawn by its
 	// submitter or rejected by its reviewer, dropping the frozen Customer.
 	ReturnSalesInvoiceToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error)

@@ -133,6 +133,17 @@ function PrintedInvoice({ invoice, company }: PrintedInvoiceProps) {
     ...(invoice.customer_reference === undefined
       ? []
       : [{ label: text.customerReferenceLabel, value: invoice.customer_reference }]),
+    ...(invoice.tax_invoice === undefined
+      ? []
+      : [
+          {
+            label: text.taxInvoiceLabel,
+            value: text.taxInvoice(
+              invoice.tax_invoice.number,
+              formatDate(invoice.tax_invoice.date),
+            ),
+          },
+        ]),
   ];
   const totals = [
     { label: text.subtotalLabel, amount: invoice.subtotal },
