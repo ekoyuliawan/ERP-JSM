@@ -60,6 +60,32 @@ func (q *Queries) CountItems(ctx context.Context, arg CountItemsParams) (int64, 
 	return count, err
 }
 
+const createDocumentSequence = `-- name: CreateDocumentSequence :exec
+INSERT INTO core_document_sequences (document_type, scope_key, format, reset_rule)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (document_type, scope_key) DO NOTHING
+`
+
+type CreateDocumentSequenceParams struct {
+	DocumentType string
+	ScopeKey     string
+	Format       string
+	ResetRule    string
+}
+
+// A scope's sequence is created by the first number asked of it. A concurrent creator waits on
+// the key until the first one commits, then finds the row there; one that rolls back leaves
+// no sequence behind.
+func (q *Queries) CreateDocumentSequence(ctx context.Context, arg CreateDocumentSequenceParams) error {
+	_, err := q.db.Exec(ctx, createDocumentSequence,
+		arg.DocumentType,
+		arg.ScopeKey,
+		arg.Format,
+		arg.ResetRule,
+	)
+	return err
+}
+
 const deactivateUser = `-- name: DeactivateUser :execrows
 UPDATE core_users SET is_active = false WHERE id = $1
 `
@@ -802,19 +828,24 @@ func (q *Queries) LockCostCenterRefs(ctx context.Context, ids []uuid.UUID) ([]Lo
 const lockDocumentSequence = `-- name: LockDocumentSequence :one
 SELECT format, reset_rule
 FROM core_document_sequences
-WHERE document_type = $1
+WHERE document_type = $1 AND scope_key = $2
 FOR UPDATE
 `
+
+type LockDocumentSequenceParams struct {
+	DocumentType string
+	ScopeKey     string
+}
 
 type LockDocumentSequenceRow struct {
 	Format    string
 	ResetRule string
 }
 
-// FOR UPDATE: numbers of one document type are given one at a time, so none is skipped or
+// FOR UPDATE: numbers of one Document Sequence are given one at a time, so none is skipped or
 // given twice; a transaction that rolls back gives its number back.
-func (q *Queries) LockDocumentSequence(ctx context.Context, documentType string) (LockDocumentSequenceRow, error) {
-	row := q.db.QueryRow(ctx, lockDocumentSequence, documentType)
+func (q *Queries) LockDocumentSequence(ctx context.Context, arg LockDocumentSequenceParams) (LockDocumentSequenceRow, error) {
+	row := q.db.QueryRow(ctx, lockDocumentSequence, arg.DocumentType, arg.ScopeKey)
 	var i LockDocumentSequenceRow
 	err := row.Scan(&i.Format, &i.ResetRule)
 	return i, err
@@ -919,20 +950,21 @@ func (q *Queries) LockUserForLogin(ctx context.Context, email string) (LockUserF
 }
 
 const nextDocumentSequenceValue = `-- name: NextDocumentSequenceValue :one
-INSERT INTO core_document_sequence_counters (document_type, period_key, last_value)
-VALUES ($1, $2, 1)
-ON CONFLICT (document_type, period_key)
+INSERT INTO core_document_sequence_counters (document_type, scope_key, period_key, last_value)
+VALUES ($1, $2, $3, 1)
+ON CONFLICT (document_type, scope_key, period_key)
 DO UPDATE SET last_value = core_document_sequence_counters.last_value + 1
 RETURNING last_value
 `
 
 type NextDocumentSequenceValueParams struct {
 	DocumentType string
+	ScopeKey     string
 	PeriodKey    string
 }
 
 func (q *Queries) NextDocumentSequenceValue(ctx context.Context, arg NextDocumentSequenceValueParams) (int32, error) {
-	row := q.db.QueryRow(ctx, nextDocumentSequenceValue, arg.DocumentType, arg.PeriodKey)
+	row := q.db.QueryRow(ctx, nextDocumentSequenceValue, arg.DocumentType, arg.ScopeKey, arg.PeriodKey)
 	var last_value int32
 	err := row.Scan(&last_value)
 	return last_value, err

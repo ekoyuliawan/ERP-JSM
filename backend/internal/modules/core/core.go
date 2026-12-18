@@ -59,6 +59,10 @@ type Service interface {
 	// documentDate, inside the caller's tx. The Document Sequence stays locked until tx ends,
 	// so numbers are gapless: a tx that rolls back leaves its number to the next one.
 	NextDocumentNumber(ctx context.Context, tx pgx.Tx, documentType DocumentType, documentDate time.Time) (string, error)
+	// NextScopedDocumentNumber is NextDocumentNumber for a document type counted per scope, e.g.
+	// per Cash Account: each (type, scope) has its own Document Sequence, created from
+	// numbering.Template when it gives its first number, under the same lock as every later one.
+	NextScopedDocumentNumber(ctx context.Context, tx pgx.Tx, numbering ScopedNumbering, documentDate time.Time) (string, error)
 	// ActiveCostCenters lists the Cost Centers that may still be chosen, ordered by code.
 	ActiveCostCenters(ctx context.Context) ([]CostCenterRef, error)
 	// AllCostCenters lists every Cost Center, active or not, ordered by code, e.g. to filter

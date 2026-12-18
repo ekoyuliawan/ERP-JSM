@@ -167,17 +167,25 @@ WHERE is_active
 ORDER BY lower(code);
 
 -- name: LockDocumentSequence :one
--- FOR UPDATE: numbers of one document type are given one at a time, so none is skipped or
+-- FOR UPDATE: numbers of one Document Sequence are given one at a time, so none is skipped or
 -- given twice; a transaction that rolls back gives its number back.
 SELECT format, reset_rule
 FROM core_document_sequences
-WHERE document_type = @document_type
+WHERE document_type = @document_type AND scope_key = @scope_key
 FOR UPDATE;
 
+-- name: CreateDocumentSequence :exec
+-- A scope's sequence is created by the first number asked of it. A concurrent creator waits on
+-- the key until the first one commits, then finds the row there; one that rolls back leaves
+-- no sequence behind.
+INSERT INTO core_document_sequences (document_type, scope_key, format, reset_rule)
+VALUES (@document_type, @scope_key, @format, @reset_rule)
+ON CONFLICT (document_type, scope_key) DO NOTHING;
+
 -- name: NextDocumentSequenceValue :one
-INSERT INTO core_document_sequence_counters (document_type, period_key, last_value)
-VALUES (@document_type, @period_key, 1)
-ON CONFLICT (document_type, period_key)
+INSERT INTO core_document_sequence_counters (document_type, scope_key, period_key, last_value)
+VALUES (@document_type, @scope_key, @period_key, 1)
+ON CONFLICT (document_type, scope_key, period_key)
 DO UPDATE SET last_value = core_document_sequence_counters.last_value + 1
 RETURNING last_value;
 

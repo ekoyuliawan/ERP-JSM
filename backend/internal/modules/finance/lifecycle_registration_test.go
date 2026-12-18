@@ -73,6 +73,24 @@ func TestSourceDocumentsRegisterOnlyWholeAndOncePerType(t *testing.T) {
 		{"a mapping that is no control account", []finance.SourceDocument{without(func(d *finance.SourceDocument) {
 			d.ControlAccounts = []finance.AccountMappingCode{finance.AccountMappingPPNOut}
 		})}, "PPN_OUT is not a control account"},
+		{"numbering per scope under a template", []finance.SourceDocument{
+			without(func(d *finance.SourceDocument) {
+				d.ScopedSequence = &core.SequenceTemplate{Format: "TD/{kode}/{YYYY}/{SEQ:4}", ResetRule: core.ResetYearly}
+			}),
+		}, ""},
+		{"numbering per scope without a template", []finance.SourceDocument{
+			without(func(d *finance.SourceDocument) { d.ScopedSequence = &core.SequenceTemplate{} }),
+		}, "ScopedSequence"},
+		{"a template that never counts", []finance.SourceDocument{
+			without(func(d *finance.SourceDocument) {
+				d.ScopedSequence = &core.SequenceTemplate{Format: "TD/{kode}", ResetRule: core.ResetNever}
+			}),
+		}, "ScopedSequence"},
+		{"a template without the scope's code", []finance.SourceDocument{
+			without(func(d *finance.SourceDocument) {
+				d.ScopedSequence = &core.SequenceTemplate{Format: "TD/{YYYY}/{SEQ:4}", ResetRule: core.ResetYearly}
+			}),
+		}, "ScopedSequence"},
 		{"one type twice", []finance.SourceDocument{
 			completeDocument(testDocument), completeDocument(testDocument),
 		}, "registered twice"},

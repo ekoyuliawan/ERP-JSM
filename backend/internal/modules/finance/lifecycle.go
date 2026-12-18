@@ -97,6 +97,9 @@ type DocumentCheck struct {
 	// a Total above zero, and Violations already say so; the Posting Engine's JOURNAL_UNBALANCED
 	// is then not repeated.
 	JournalIncomplete bool
+	// Scope is the scope whose Document Sequence numbers the document when posted: set by the post
+	// check of a document registered with SourceDocument.ScopedSequence, zero otherwise.
+	Scope core.DocumentScope
 	// Describe is the description of the Journal Entry posted under number; required.
 	Describe func(number string) string
 	// AfterPost, when a post check sets it, is the document's Posting effect: what posting does
@@ -170,6 +173,10 @@ type SourceDocument struct {
 	ControlAccounts []AccountMappingCode
 	// Sequence is the Document Sequence numbering the document when it is posted.
 	Sequence core.DocumentType
+	// ScopedSequence, when set, says the document is numbered per scope (e.g. per Cash Account)
+	// and gives the template each scope's Document Sequence is created from. Its post check then
+	// names the scope in DocumentCheck.Scope; without it the document has one Document Sequence.
+	ScopedSequence *core.SequenceTemplate
 	// ErrNotFound is the document's own "not found" error.
 	ErrNotFound error
 	// Lock locks the document id FOR UPDATE; pgx.ErrNoRows when there is none.
@@ -232,6 +239,11 @@ func registerDocuments(documents []SourceDocument) ([]SourceDocument, error) {
 		}
 		if !errors.Is(d.ErrNotFound, core.ErrNotFound) {
 			return nil, fmt.Errorf("register source document %q: ErrNotFound does not wrap core.ErrNotFound", d.Type)
+		}
+		if d.ScopedSequence != nil {
+			if err := d.ScopedSequence.Validate(); err != nil {
+				return nil, fmt.Errorf("register source document %q: ScopedSequence: %w", d.Type, err)
+			}
 		}
 		for _, code := range d.ControlAccounts {
 			if demand, ok := demandOf(code); !ok || !demand.isControlAccount {
@@ -318,7 +330,7 @@ func (s *service) PostDocument(ctx context.Context, by uuid.UUID, ref DocumentRe
 			return err
 		}
 		// The number is taken in this transaction: if posting fails, it is given back.
-		number, err := s.core.NextDocumentNumber(ctx, tx, doc.Sequence, check.Journal.Date)
+		number, err := s.numberDocument(ctx, tx, doc, check)
 		if err != nil {
 			return fmt.Errorf("number %s: %w", doc.Type, err)
 		}
@@ -337,6 +349,24 @@ func (s *service) PostDocument(ctx context.Context, by uuid.UUID, ref DocumentRe
 		rows, err := doc.MarkPosted(ctx, tx, PostedWrite{DocumentWrite: w, Number: number, JournalEntryID: entryID})
 		return changedOne(rows, err, fmt.Sprintf("mark %s posted", doc.Type))
 	})
+}
+
+// numberDocument takes the next official number of the Document Sequence the post check says
+// numbers doc: its one sequence, or that of the scope the check names for a document registered
+// with ScopedSequence.
+func (s *service) numberDocument(ctx context.Context, tx pgx.Tx, doc SourceDocument, check DocumentCheck) (string, error) {
+	if doc.ScopedSequence == nil {
+		if check.Scope != (core.DocumentScope{}) {
+			return "", fmt.Errorf("its post check names scope %s, but it is not registered with ScopedSequence", check.Scope.Code)
+		}
+		return s.core.NextDocumentNumber(ctx, tx, doc.Sequence, check.Journal.Date)
+	}
+	if check.Scope == (core.DocumentScope{}) {
+		return "", errors.New("registered with ScopedSequence, its post check names no scope")
+	}
+	return s.core.NextScopedDocumentNumber(ctx, tx, core.ScopedNumbering{
+		Type: doc.Sequence, Scope: check.Scope, Template: *doc.ScopedSequence,
+	}, check.Journal.Date)
 }
 
 func (s *service) VoidDocument(ctx context.Context, by uuid.UUID, ref DocumentRef, void DocumentVoid) error {

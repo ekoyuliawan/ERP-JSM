@@ -54,9 +54,21 @@ type fakeDocument struct {
 	// locked and submitting, when set, run in the lifecycle's tx as the document is locked and as
 	// it is marked SUBMITTED.
 	locked, submitting func(tx pgx.Tx)
+	// numbered, when set, registers the document as numbered per scope under that template,
+	// and scope is the one its post check says numbers it.
+	numbered *core.SequenceTemplate
+	scope    core.DocumentScope
 }
 
+// scopedDocument is the document type of the fakes that are numbered per scope: no migration
+// gives it a Document Sequence.
+const scopedDocument core.DocumentType = "TEST_DOCUMENT"
+
 func (f *fakeDocument) registration(b books) finance.SourceDocument {
+	sequence := core.DocumentTypeManualJournal
+	if f.numbered != nil {
+		sequence = scopedDocument
+	}
 	move := func(to finance.DocumentStatus) func(context.Context, pgx.Tx, finance.DocumentWrite) (int64, error) {
 		return func(context.Context, pgx.Tx, finance.DocumentWrite) (int64, error) {
 			f.status, f.version = to, f.version+1
@@ -64,7 +76,7 @@ func (f *fakeDocument) registration(b books) finance.SourceDocument {
 		}
 	}
 	return finance.SourceDocument{
-		Type: testDocument, Label: "Dokumen Uji", ControlAccounts: f.controls, Sequence: core.DocumentTypeManualJournal, ErrNotFound: core.NotFound("dokumen uji tidak ditemukan"),
+		Type: testDocument, Label: "Dokumen Uji", ControlAccounts: f.controls, Sequence: sequence, ScopedSequence: f.numbered, ErrNotFound: core.NotFound("dokumen uji tidak ditemukan"),
 		Lock: func(_ context.Context, tx pgx.Tx, _ uuid.UUID) (finance.LockedDocument, error) {
 			if f.locked != nil {
 				f.locked(tx)
@@ -88,6 +100,7 @@ func (f *fakeDocument) registration(b books) finance.SourceDocument {
 			check := finance.DocumentCheck{
 				Journal: journal, Violations: f.violations, JournalIncomplete: f.incomplete,
 				Describe: func(number string) string { return "Dokumen " + number },
+				Scope:    f.scope,
 			}
 			if f.effects {
 				// What the check worked out reaches the effect without being worked out again.
