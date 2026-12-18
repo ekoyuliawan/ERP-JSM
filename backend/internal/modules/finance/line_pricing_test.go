@@ -31,12 +31,12 @@ type taxVectors struct {
 		PPh23  decimal.Decimal `json:"pph23"`
 	} `json:"lines"`
 	Documents []struct {
-		Name     string          `json:"name"`
-		Lines    []vectorLine    `json:"lines"`
-		Subtotal decimal.Decimal `json:"subtotal"`
-		TotalDPP decimal.Decimal `json:"total_dpp"`
-		TotalPPN decimal.Decimal `json:"total_ppn"`
-		Total    decimal.Decimal `json:"total"`
+		Name           string          `json:"name"`
+		Lines          []vectorLine    `json:"lines"`
+		Subtotal       decimal.Decimal `json:"subtotal"`
+		TotalDPP       decimal.Decimal `json:"total_dpp"`
+		TotalPPN       decimal.Decimal `json:"total_ppn"`
+		Total          decimal.Decimal `json:"total"`
 		EstimatedPPh23 decimal.Decimal `json:"estimated_pph23"`
 	} `json:"documents"`
 }
