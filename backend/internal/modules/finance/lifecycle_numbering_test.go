@@ -3,6 +3,7 @@ package finance_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -70,8 +71,8 @@ func TestADocumentNumberedPerScopeNeedsTheScopeThatNumbersIt(t *testing.T) {
 	global.scope = core.DocumentScope{ID: uuid.New(), Code: "KAS1"}
 
 	for name, doc := range map[string]*fakeDocument{"scoped without its scope": scoped, "global with a scope": global} {
-		if err := lifecycleWith(t, b, doc).PostDocument(ctx, b.By(), doc.ref()); err == nil || errors.Is(err, core.ErrVersionConflict) {
-			t.Errorf("post of a %s: %v, want a refusal", name, err)
+		if err := lifecycleWith(t, b, doc).PostDocument(ctx, b.By(), doc.ref()); err == nil || !strings.Contains(err.Error(), "ScopedSequence") {
+			t.Errorf("post of a %s: %v, want a refusal naming ScopedSequence", name, err)
 		}
 		if doc.status != finance.DocumentSubmitted {
 			t.Errorf("%s: refused, yet the document is %s", name, doc.status)

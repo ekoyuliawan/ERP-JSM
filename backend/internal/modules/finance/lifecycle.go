@@ -351,9 +351,8 @@ func (s *service) PostDocument(ctx context.Context, by uuid.UUID, ref DocumentRe
 	})
 }
 
-// numberDocument takes the next official number of the Document Sequence the post check says
-// numbers doc: its one sequence, or that of the scope the check names for a document registered
-// with ScopedSequence.
+// numberDocument numbers doc by its one sequence, or by that of the scope its post check names
+// when it is registered with ScopedSequence; the two must agree.
 func (s *service) numberDocument(ctx context.Context, tx pgx.Tx, doc SourceDocument, check DocumentCheck) (string, error) {
 	if doc.ScopedSequence == nil {
 		if check.Scope != (core.DocumentScope{}) {

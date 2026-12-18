@@ -78,7 +78,7 @@ func TestSourceDocumentsRegisterOnlyWholeAndOncePerType(t *testing.T) {
 				d.ScopedSequence = &core.SequenceTemplate{Format: "TD/{kode}/{YYYY}/{SEQ:4}", ResetRule: core.ResetYearly}
 			}),
 		}, ""},
-		{"numbering per scope without a template", []finance.SourceDocument{
+		{"numbering per scope with an empty template", []finance.SourceDocument{
 			without(func(d *finance.SourceDocument) { d.ScopedSequence = &core.SequenceTemplate{} }),
 		}, "ScopedSequence"},
 		{"a template that never counts", []finance.SourceDocument{
@@ -86,6 +86,16 @@ func TestSourceDocumentsRegisterOnlyWholeAndOncePerType(t *testing.T) {
 				d.ScopedSequence = &core.SequenceTemplate{Format: "TD/{kode}", ResetRule: core.ResetNever}
 			}),
 		}, "ScopedSequence"},
+		{"a template counting twice", []finance.SourceDocument{
+			without(func(d *finance.SourceDocument) {
+				d.ScopedSequence = &core.SequenceTemplate{Format: "TD/{kode}/{SEQ:2}/{SEQ:4}", ResetRule: core.ResetYearly}
+			}),
+		}, "ScopedSequence"},
+		{"a template resetting by no known rule", []finance.SourceDocument{
+			without(func(d *finance.SourceDocument) {
+				d.ScopedSequence = &core.SequenceTemplate{Format: "TD/{kode}/{SEQ:4}", ResetRule: "WEEKLY"}
+			}),
+		}, "reset rule"},
 		{"a template without the scope's code", []finance.SourceDocument{
 			without(func(d *finance.SourceDocument) {
 				d.ScopedSequence = &core.SequenceTemplate{Format: "TD/{YYYY}/{SEQ:4}", ResetRule: core.ResetYearly}

@@ -105,16 +105,16 @@ func (s *service) NextScopedDocumentNumber(ctx context.Context, tx pgx.Tx, numbe
 	return s.nextNumber(ctx, tx, numbering.Type, scopeKey, documentDate)
 }
 
-// nextNumber gives the next number of the Document Sequence of documentType and scopeKey,
-// locked until tx ends.
+// nextNumber leaves the Document Sequence of documentType and scopeKey (” for a type with
+// one sequence) locked until tx ends.
 func (s *service) nextNumber(ctx context.Context, tx pgx.Tx, documentType DocumentType, scopeKey string, documentDate time.Time) (string, error) {
 	q := s.q.WithTx(tx)
 	sequence, err := q.LockDocumentSequence(ctx, store.LockDocumentSequenceParams{DocumentType: string(documentType), ScopeKey: scopeKey})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", fmt.Errorf("%w: %s", ErrDocumentSequenceMissing, documentType)
+		return "", fmt.Errorf("%w: %s %q", ErrDocumentSequenceMissing, documentType, scopeKey)
 	}
 	if err != nil {
-		return "", fmt.Errorf("lock document sequence %s: %w", documentType, err)
+		return "", fmt.Errorf("lock document sequence %s %q: %w", documentType, scopeKey, err)
 	}
 	value, err := q.NextDocumentSequenceValue(ctx, store.NextDocumentSequenceValueParams{
 		DocumentType: string(documentType),
@@ -122,17 +122,17 @@ func (s *service) nextNumber(ctx context.Context, tx pgx.Tx, documentType Docume
 		PeriodKey:    resetPeriod(sequence.ResetRule, documentDate),
 	})
 	if err != nil {
-		return "", fmt.Errorf("advance document sequence %s: %w", documentType, err)
+		return "", fmt.Errorf("advance document sequence %s %q: %w", documentType, scopeKey, err)
 	}
 	return documentNumber(sequence.Format, documentDate, int(value)), nil
 }
 
 // resetPeriod is the calendar period of date whose numbers count from 1 again.
 func resetPeriod(rule string, date time.Time) string {
-	switch rule {
-	case "YEARLY":
+	switch ResetRule(rule) {
+	case ResetYearly:
 		return date.Format("2006")
-	case "MONTHLY":
+	case ResetMonthly:
 		return date.Format("2006-01")
 	}
 	return ""
