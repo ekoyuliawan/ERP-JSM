@@ -1,0 +1,151 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import type { SalesInvoice } from '../lib/api/client';
+import { formatDateTime } from '../lib/dates';
+import { messages } from '../lib/messages';
+import { cycleText, salesInvoices } from '../lib/sourceDocuments';
+import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
+import { salesInvoice } from '../test/documents';
+import { renderApp } from '../test/renderApp';
+import { http, server } from '../test/server';
+
+const text = messages.salesInvoices;
+const cycle = cycleText(salesInvoices);
+const invoiceId = salesInvoice.draft().id;
+const number = '04002600000012345';
+const taxInvoice: SalesInvoice['tax_invoice'] = {
+  number,
+  date: '2026-03-12',
+  recorded_at: '2026-03-12T03:00:00Z',
+  recorded_by: { id: admin.id, email: admin.email },
+};
+
+function serve(invoice: SalesInvoice) {
+  return http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+    response(200).json(invoice),
+  );
+}
+
+async function openDetail(invoice: SalesInvoice, me = admin) {
+  server.use(signedInAs(me), serve(invoice));
+  renderApp(`/sales/invoices/${invoiceId}`);
+  await screen.findByRole('heading', {
+    name: cycle.detailTitle(invoice.number ?? invoice.draft_code),
+  });
+  return userEvent.setup();
+}
+
+async function openDialog(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: text.recordTaxInvoice }));
+  return screen.findByRole('dialog', { name: text.recordTaxInvoice });
+}
+
+describe('Catat Faktur Pajak', () => {
+  it('mencatat nomor dan tanggal dari dialog lalu menampilkannya beserta pencatatnya di halaman', async () => {
+    const sent: { id: string; body: unknown }[] = [];
+    server.use(
+      http.put(
+        '/api/v1/sales-invoices/{salesInvoiceId}/tax-invoice',
+        async ({ request, params, response }) => {
+          sent.push({ id: params.salesInvoiceId, body: await request.json() });
+          return response(200).json(salesInvoice.posted({ tax_invoice: taxInvoice }));
+        },
+      ),
+    );
+    const user = await openDetail(salesInvoice.posted());
+    expect(screen.queryByText(text.taxInvoiceNumberLabel)).not.toBeInTheDocument();
+
+    const dialog = await openDialog(user);
+    await user.type(within(dialog).getByLabelText(text.taxInvoiceNumberLabel), number);
+    await user.type(within(dialog).getByLabelText(text.taxInvoiceDateLabel), '2026-03-12');
+    await user.click(within(dialog).getByRole('button', { name: text.saveTaxInvoice }));
+
+    expect(await screen.findByText(number)).toBeInTheDocument();
+    expect(sent).toEqual([{ id: invoiceId, body: { number, date: '2026-03-12' } }]);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText(text.taxInvoiceNumberLabel)).toBeInTheDocument();
+    expect(
+      screen.getByText('12 Mar 2026', { selector: '.ant-descriptions-item-content' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(text.taxInvoiceRecordedLabel).closest('.ant-descriptions-item'),
+    ).toHaveTextContent(
+      text.taxInvoiceRecordedBy(formatDateTime(taxInvoice.recorded_at), admin.email),
+    );
+  });
+
+  it('mengganti Faktur Pajak yang tercatat dengan dialog yang sudah berisi nomor dan tanggalnya', async () => {
+    const user = await openDetail(salesInvoice.posted({ tax_invoice: taxInvoice }));
+
+    const dialog = await openDialog(user);
+
+    expect(within(dialog).getByLabelText(text.taxInvoiceNumberLabel)).toHaveValue(number);
+    expect(within(dialog).getByLabelText(text.taxInvoiceDateLabel)).toHaveValue('2026-03-12');
+  });
+
+  it('menolak nomor yang bukan 17 angka dan tanggal kosong tanpa memanggil server', async () => {
+    let called = false;
+    server.use(
+      http.put('/api/v1/sales-invoices/{salesInvoiceId}/tax-invoice', ({ response }) => {
+        called = true;
+        return response(200).json(salesInvoice.posted());
+      }),
+    );
+    const user = await openDetail(salesInvoice.posted());
+
+    const dialog = await openDialog(user);
+    await user.type(within(dialog).getByLabelText(text.taxInvoiceNumberLabel), '040.00.26');
+    await user.click(within(dialog).getByRole('button', { name: text.saveTaxInvoice }));
+
+    expect(within(dialog).getByLabelText(text.taxInvoiceNumberLabel)).toHaveAccessibleDescription(
+      text.taxInvoiceNumberInvalid,
+    );
+    expect(within(dialog).getByLabelText(text.taxInvoiceDateLabel)).toHaveAccessibleDescription(
+      text.taxInvoiceDateRequired,
+    );
+    expect(called).toBe(false);
+  });
+
+  it('menampilkan penolakan server di samping nomor, misal nomor yang sudah dipakai faktur lain', async () => {
+    server.use(
+      http.put('/api/v1/sales-invoices/{salesInvoiceId}/tax-invoice', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          errors: [{ field: 'number', message: 'sudah dicatat pada faktur penjualan lain' }],
+        }),
+      ),
+    );
+    const user = await openDetail(salesInvoice.posted());
+
+    const dialog = await openDialog(user);
+    await user.type(within(dialog).getByLabelText(text.taxInvoiceNumberLabel), number);
+    await user.type(within(dialog).getByLabelText(text.taxInvoiceDateLabel), '2026-03-12');
+    await user.click(within(dialog).getByRole('button', { name: text.saveTaxInvoice }));
+
+    expect(
+      await within(dialog).findByText('sudah dicatat pada faktur penjualan lain'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: text.recordTaxInvoice })).toBeInTheDocument();
+  });
+
+  it('hanya menawarkan aksi untuk Faktur Penjualan Diposting kepada User dengan faktur_pajak.update', async () => {
+    await openDetail(salesInvoice.draft());
+    expect(screen.queryByRole('button', { name: text.recordTaxInvoice })).not.toBeInTheDocument();
+  });
+
+  it('tidak menawarkan aksi pada Faktur Penjualan yang di-void', async () => {
+    await openDetail(salesInvoice.voided({ tax_invoice: taxInvoice }));
+    expect(screen.getByText(number)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.recordTaxInvoice })).not.toBeInTheDocument();
+  });
+
+  it('tidak menawarkan aksi kepada User tanpa faktur_pajak.update', async () => {
+    await openDetail(salesInvoice.posted(), salesInvoiceReader);
+    expect(screen.queryByRole('button', { name: text.recordTaxInvoice })).not.toBeInTheDocument();
+  });
+});

@@ -85,6 +85,7 @@ export type SalesInvoice = components['schemas']['SalesInvoice'];
 export type SalesInvoiceLine = components['schemas']['SalesInvoiceLine'];
 export type SalesInvoiceInput = components['schemas']['SalesInvoiceInput'];
 export type SalesInvoiceSummary = components['schemas']['SalesInvoiceSummary'];
+export type TaxInvoiceInput = components['schemas']['TaxInvoiceInput'];
 export type SalesInvoicePage = components['schemas']['SalesInvoicePage'];
 export type SalesInvoiceFormOptions = components['schemas']['SalesInvoiceFormOptions'];
 export type SalesInvoiceFilterOptions = components['schemas']['SalesInvoiceFilterOptions'];

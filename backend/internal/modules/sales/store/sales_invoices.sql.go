@@ -36,15 +36,22 @@ WHERE ($1::uuid IS NULL OR i.customer_id = $1::uuid)
   AND ($4::date IS NULL OR i.invoice_date <= $4::date)
   AND ($5::date IS NULL OR i.due_date >= $5::date)
   AND ($6::date IS NULL OR i.due_date <= $6::date)
+  -- Faktur Pajak: true keeps invoices with one recorded; false keeps only POSTED invoices bearing PPN
+  -- that still wait for theirs.
+  AND ($7::boolean IS NULL
+       OR ($7::boolean AND i.tax_invoice_number IS NOT NULL)
+       OR (NOT $7::boolean AND i.tax_invoice_number IS NULL
+           AND i.status = 'POSTED' AND i.total_ppn > 0))
 `
 
 type CountSalesInvoicesParams struct {
-	CustomerID      *uuid.UUID
-	Status          *string
-	InvoiceDateFrom *time.Time
-	InvoiceDateTo   *time.Time
-	DueDateFrom     *time.Time
-	DueDateTo       *time.Time
+	CustomerID         *uuid.UUID
+	Status             *string
+	InvoiceDateFrom    *time.Time
+	InvoiceDateTo      *time.Time
+	DueDateFrom        *time.Time
+	DueDateTo          *time.Time
+	TaxInvoiceRecorded *bool
 }
 
 func (q *Queries) CountSalesInvoices(ctx context.Context, arg CountSalesInvoicesParams) (int64, error) {
@@ -55,6 +62,7 @@ func (q *Queries) CountSalesInvoices(ctx context.Context, arg CountSalesInvoices
 		arg.InvoiceDateTo,
 		arg.DueDateFrom,
 		arg.DueDateTo,
+		arg.TaxInvoiceRecorded,
 	)
 	var count int64
 	err := row.Scan(&count)
@@ -165,53 +173,58 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer
        i.term_net_days, i.term_discount_percent, i.term_discount_days,
        i.submitted_at, i.submitted_by_user_id,
        i.posted_at, i.posted_by_user_id, i.journal_entry_id,
-       i.voided_at, i.voided_by_user_id, i.void_date, i.void_reason, i.reversal_journal_entry_id
+       i.voided_at, i.voided_by_user_id, i.void_date, i.void_reason, i.reversal_journal_entry_id,
+       i.tax_invoice_number, i.tax_invoice_date, i.tax_invoice_recorded_at, i.tax_invoice_recorded_by_user_id
 FROM sls_sales_invoices i
 JOIN sls_customers c ON c.id = i.customer_id
 WHERE i.id = $1
 `
 
 type GetSalesInvoiceRow struct {
-	ID                     uuid.UUID
-	DraftCode              string
-	Number                 *string
-	Status                 string
-	CustomerID             uuid.UUID
-	CustomerCode           string
-	CustomerName           string
-	CustomerWithholdsPph23 bool
-	InvoiceDate            time.Time
-	DueDate                time.Time
-	CustomerReference      *string
-	Notes                  *string
-	CurrencyCode           string
-	ExchangeRate           decimal.Decimal
-	Subtotal               decimal.Decimal
-	TotalDpp               decimal.Decimal
-	TotalPpn               decimal.Decimal
-	Total                  decimal.Decimal
-	Version                int32
-	CreatedAt              time.Time
-	CreatedByUserID        uuid.UUID
-	UpdatedAt              time.Time
-	UpdatedByUserID        uuid.UUID
-	BilledName             *string
-	BilledNpwp             *string
-	BilledNitku            *string
-	BilledAddress          *string
-	TermNetDays            pgtype.Int4
-	TermDiscountPercent    decimal.NullDecimal
-	TermDiscountDays       pgtype.Int4
-	SubmittedAt            *time.Time
-	SubmittedByUserID      *uuid.UUID
-	PostedAt               *time.Time
-	PostedByUserID         *uuid.UUID
-	JournalEntryID         *uuid.UUID
-	VoidedAt               *time.Time
-	VoidedByUserID         *uuid.UUID
-	VoidDate               *time.Time
-	VoidReason             *string
-	ReversalJournalEntryID *uuid.UUID
+	ID                         uuid.UUID
+	DraftCode                  string
+	Number                     *string
+	Status                     string
+	CustomerID                 uuid.UUID
+	CustomerCode               string
+	CustomerName               string
+	CustomerWithholdsPph23     bool
+	InvoiceDate                time.Time
+	DueDate                    time.Time
+	CustomerReference          *string
+	Notes                      *string
+	CurrencyCode               string
+	ExchangeRate               decimal.Decimal
+	Subtotal                   decimal.Decimal
+	TotalDpp                   decimal.Decimal
+	TotalPpn                   decimal.Decimal
+	Total                      decimal.Decimal
+	Version                    int32
+	CreatedAt                  time.Time
+	CreatedByUserID            uuid.UUID
+	UpdatedAt                  time.Time
+	UpdatedByUserID            uuid.UUID
+	BilledName                 *string
+	BilledNpwp                 *string
+	BilledNitku                *string
+	BilledAddress              *string
+	TermNetDays                pgtype.Int4
+	TermDiscountPercent        decimal.NullDecimal
+	TermDiscountDays           pgtype.Int4
+	SubmittedAt                *time.Time
+	SubmittedByUserID          *uuid.UUID
+	PostedAt                   *time.Time
+	PostedByUserID             *uuid.UUID
+	JournalEntryID             *uuid.UUID
+	VoidedAt                   *time.Time
+	VoidedByUserID             *uuid.UUID
+	VoidDate                   *time.Time
+	VoidReason                 *string
+	ReversalJournalEntryID     *uuid.UUID
+	TaxInvoiceNumber           *string
+	TaxInvoiceDate             *time.Time
+	TaxInvoiceRecordedAt       *time.Time
+	TaxInvoiceRecordedByUserID *uuid.UUID
 }
 
 func (q *Queries) GetSalesInvoice(ctx context.Context, id uuid.UUID) (GetSalesInvoiceRow, error) {
@@ -258,6 +271,10 @@ func (q *Queries) GetSalesInvoice(ctx context.Context, id uuid.UUID) (GetSalesIn
 		&i.VoidDate,
 		&i.VoidReason,
 		&i.ReversalJournalEntryID,
+		&i.TaxInvoiceNumber,
+		&i.TaxInvoiceDate,
+		&i.TaxInvoiceRecordedAt,
+		&i.TaxInvoiceRecordedByUserID,
 	)
 	return i, err
 }
@@ -418,7 +435,7 @@ func (q *Queries) ListSalesInvoiceLines(ctx context.Context, salesInvoiceID uuid
 
 const listSalesInvoices = `-- name: ListSalesInvoices :many
 SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer_code, c.name AS customer_name,
-       i.invoice_date, i.due_date, i.currency_code, i.total
+       i.invoice_date, i.due_date, i.currency_code, i.total, i.tax_invoice_number
 FROM sls_sales_invoices i
 JOIN sls_customers c ON c.id = i.customer_id
 WHERE ($1::uuid IS NULL OR i.customer_id = $1::uuid)
@@ -427,33 +444,41 @@ WHERE ($1::uuid IS NULL OR i.customer_id = $1::uuid)
   AND ($4::date IS NULL OR i.invoice_date <= $4::date)
   AND ($5::date IS NULL OR i.due_date >= $5::date)
   AND ($6::date IS NULL OR i.due_date <= $6::date)
+  -- Faktur Pajak: true keeps invoices with one recorded; false keeps only POSTED invoices bearing PPN
+  -- that still wait for theirs.
+  AND ($7::boolean IS NULL
+       OR ($7::boolean AND i.tax_invoice_number IS NOT NULL)
+       OR (NOT $7::boolean AND i.tax_invoice_number IS NULL
+           AND i.status = 'POSTED' AND i.total_ppn > 0))
 ORDER BY i.invoice_date DESC, i.created_at DESC, i.id DESC
-LIMIT $8::integer OFFSET $7::bigint
+LIMIT $9::integer OFFSET $8::bigint
 `
 
 type ListSalesInvoicesParams struct {
-	CustomerID      *uuid.UUID
-	Status          *string
-	InvoiceDateFrom *time.Time
-	InvoiceDateTo   *time.Time
-	DueDateFrom     *time.Time
-	DueDateTo       *time.Time
-	PageOffset      int64
-	PageSize        int32
+	CustomerID         *uuid.UUID
+	Status             *string
+	InvoiceDateFrom    *time.Time
+	InvoiceDateTo      *time.Time
+	DueDateFrom        *time.Time
+	DueDateTo          *time.Time
+	TaxInvoiceRecorded *bool
+	PageOffset         int64
+	PageSize           int32
 }
 
 type ListSalesInvoicesRow struct {
-	ID           uuid.UUID
-	DraftCode    string
-	Number       *string
-	Status       string
-	CustomerID   uuid.UUID
-	CustomerCode string
-	CustomerName string
-	InvoiceDate  time.Time
-	DueDate      time.Time
-	CurrencyCode string
-	Total        decimal.Decimal
+	ID               uuid.UUID
+	DraftCode        string
+	Number           *string
+	Status           string
+	CustomerID       uuid.UUID
+	CustomerCode     string
+	CustomerName     string
+	InvoiceDate      time.Time
+	DueDate          time.Time
+	CurrencyCode     string
+	Total            decimal.Decimal
+	TaxInvoiceNumber *string
 }
 
 func (q *Queries) ListSalesInvoices(ctx context.Context, arg ListSalesInvoicesParams) ([]ListSalesInvoicesRow, error) {
@@ -464,6 +489,7 @@ func (q *Queries) ListSalesInvoices(ctx context.Context, arg ListSalesInvoicesPa
 		arg.InvoiceDateTo,
 		arg.DueDateFrom,
 		arg.DueDateTo,
+		arg.TaxInvoiceRecorded,
 		arg.PageOffset,
 		arg.PageSize,
 	)
@@ -486,6 +512,7 @@ func (q *Queries) ListSalesInvoices(ctx context.Context, arg ListSalesInvoicesPa
 			&i.DueDate,
 			&i.CurrencyCode,
 			&i.Total,
+			&i.TaxInvoiceNumber,
 		); err != nil {
 			return nil, err
 		}
@@ -559,6 +586,38 @@ func (q *Queries) PostSalesInvoice(ctx context.Context, arg PostSalesInvoicePara
 		arg.By,
 		arg.ID,
 		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const recordTaxInvoice = `-- name: RecordTaxInvoice :execrows
+UPDATE sls_sales_invoices SET
+    tax_invoice_number              = $1::text,
+    tax_invoice_date                = $2::date,
+    tax_invoice_recorded_at         = $3::timestamptz,
+    tax_invoice_recorded_by_user_id = $4::uuid
+WHERE id = $5 AND status = 'POSTED'
+`
+
+type RecordTaxInvoiceParams struct {
+	Number string
+	Date   time.Time
+	Now    time.Time
+	By     uuid.UUID
+	ID     uuid.UUID
+}
+
+// The Faktur Pajak is a tax note: the invoice's version, trail and Document Status stay as they are.
+func (q *Queries) RecordTaxInvoice(ctx context.Context, arg RecordTaxInvoiceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, recordTaxInvoice,
+		arg.Number,
+		arg.Date,
+		arg.Now,
+		arg.By,
+		arg.ID,
 	)
 	if err != nil {
 		return 0, err

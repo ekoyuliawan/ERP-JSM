@@ -30,7 +30,8 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer
        i.term_net_days, i.term_discount_percent, i.term_discount_days,
        i.submitted_at, i.submitted_by_user_id,
        i.posted_at, i.posted_by_user_id, i.journal_entry_id,
-       i.voided_at, i.voided_by_user_id, i.void_date, i.void_reason, i.reversal_journal_entry_id
+       i.voided_at, i.voided_by_user_id, i.void_date, i.void_reason, i.reversal_journal_entry_id,
+       i.tax_invoice_number, i.tax_invoice_date, i.tax_invoice_recorded_at, i.tax_invoice_recorded_by_user_id
 FROM sls_sales_invoices i
 JOIN sls_customers c ON c.id = i.customer_id
 WHERE i.id = @id;
@@ -78,7 +79,7 @@ WHERE id = @id AND version = @version AND status = 'DRAFT';
 
 -- name: ListSalesInvoices :many
 SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer_code, c.name AS customer_name,
-       i.invoice_date, i.due_date, i.currency_code, i.total
+       i.invoice_date, i.due_date, i.currency_code, i.total, i.tax_invoice_number
 FROM sls_sales_invoices i
 JOIN sls_customers c ON c.id = i.customer_id
 WHERE (sqlc.narg(customer_id)::uuid IS NULL OR i.customer_id = sqlc.narg(customer_id)::uuid)
@@ -87,6 +88,12 @@ WHERE (sqlc.narg(customer_id)::uuid IS NULL OR i.customer_id = sqlc.narg(custome
   AND (sqlc.narg(invoice_date_to)::date IS NULL OR i.invoice_date <= sqlc.narg(invoice_date_to)::date)
   AND (sqlc.narg(due_date_from)::date IS NULL OR i.due_date >= sqlc.narg(due_date_from)::date)
   AND (sqlc.narg(due_date_to)::date IS NULL OR i.due_date <= sqlc.narg(due_date_to)::date)
+  -- Faktur Pajak: true keeps invoices with one recorded; false keeps only POSTED invoices bearing PPN
+  -- that still wait for theirs.
+  AND (sqlc.narg(tax_invoice_recorded)::boolean IS NULL
+       OR (sqlc.narg(tax_invoice_recorded)::boolean AND i.tax_invoice_number IS NOT NULL)
+       OR (NOT sqlc.narg(tax_invoice_recorded)::boolean AND i.tax_invoice_number IS NULL
+           AND i.status = 'POSTED' AND i.total_ppn > 0))
 ORDER BY i.invoice_date DESC, i.created_at DESC, i.id DESC
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
@@ -98,7 +105,13 @@ WHERE (sqlc.narg(customer_id)::uuid IS NULL OR i.customer_id = sqlc.narg(custome
   AND (sqlc.narg(invoice_date_from)::date IS NULL OR i.invoice_date >= sqlc.narg(invoice_date_from)::date)
   AND (sqlc.narg(invoice_date_to)::date IS NULL OR i.invoice_date <= sqlc.narg(invoice_date_to)::date)
   AND (sqlc.narg(due_date_from)::date IS NULL OR i.due_date >= sqlc.narg(due_date_from)::date)
-  AND (sqlc.narg(due_date_to)::date IS NULL OR i.due_date <= sqlc.narg(due_date_to)::date);
+  AND (sqlc.narg(due_date_to)::date IS NULL OR i.due_date <= sqlc.narg(due_date_to)::date)
+  -- Faktur Pajak: true keeps invoices with one recorded; false keeps only POSTED invoices bearing PPN
+  -- that still wait for theirs.
+  AND (sqlc.narg(tax_invoice_recorded)::boolean IS NULL
+       OR (sqlc.narg(tax_invoice_recorded)::boolean AND i.tax_invoice_number IS NOT NULL)
+       OR (NOT sqlc.narg(tax_invoice_recorded)::boolean AND i.tax_invoice_number IS NULL
+           AND i.status = 'POSTED' AND i.total_ppn > 0));
 
 -- name: CopyRevenueAccountsToInvoiceLines :exec
 -- Every line takes its Item's Revenue Account again, as on every save of a draft.
@@ -184,3 +197,12 @@ WHERE id = @id AND version = @version AND status = 'POSTED';
 SELECT count(*)
 FROM sls_sales_invoices
 WHERE status = 'SUBMITTED' AND invoice_date BETWEEN @from_date AND @to_date;
+
+-- name: RecordTaxInvoice :execrows
+-- The Faktur Pajak is a tax note: the invoice's version, trail and Document Status stay as they are.
+UPDATE sls_sales_invoices SET
+    tax_invoice_number              = sqlc.arg(number)::text,
+    tax_invoice_date                = sqlc.arg(date)::date,
+    tax_invoice_recorded_at         = sqlc.arg(now)::timestamptz,
+    tax_invoice_recorded_by_user_id = sqlc.arg(by)::uuid
+WHERE id = @id AND status = 'POSTED';

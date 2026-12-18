@@ -175,4 +175,31 @@ describe('Daftar Faktur Penjualan', () => {
     expect(screen.queryByText('DRAFT-0002')).not.toBeInTheDocument();
     expect(list.queries).toHaveLength(0);
   });
+
+  it('menampilkan nomor Faktur Pajak dan menyaring faktur yang Faktur Pajaknya belum dicatat', async () => {
+    const recorded = summary({
+      id: '0190f1d2-0000-7000-8000-00000000f003',
+      draft_code: 'DRAFT-0003',
+      number: 'INV/2026/03/0003',
+      status: 'POSTED',
+      tax_invoice_number: '04002600000012345',
+    });
+    const { user, queries } = await openListAs(admin, '/sales/invoices', [march, recorded]);
+
+    expect(within(row('INV/2026/03/0003')).getByText('04002600000012345')).toBeInTheDocument();
+    expect(lastQuery(queries)).toEqual({ page: '1', page_size: '50' });
+
+    await user.click(screen.getByRole('checkbox', { name: text.taxInvoiceMissingLabel }));
+
+    await waitFor(() => {
+      expect(lastQuery(queries)).toEqual({
+        page: '1',
+        page_size: '50',
+        tax_invoice_recorded: 'false',
+      });
+    });
+    expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({
+      tax_invoice_recorded: 'missing',
+    });
+  });
 });

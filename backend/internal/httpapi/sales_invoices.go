@@ -123,8 +123,16 @@ func toSalesInvoice(i sales.SalesInvoice) gen.SalesInvoice {
 		Version:           int(i.Version),
 		BilledCustomer:    toBilledCustomer(i.BilledCustomer),
 		PaymentTerm:       toInvoicePaymentTerm(i.PaymentTerm),
+		TaxInvoice:        toTaxInvoice(i.TaxInvoice),
 		Trail:             toDocumentTrail(i.Trail),
 	}
+}
+
+func toTaxInvoice(t *sales.TaxInvoice) *gen.TaxInvoice {
+	if t == nil {
+		return nil
+	}
+	return &gen.TaxInvoice{Number: t.Number, Date: openapi_types.Date{Time: t.Date}, RecordedAt: t.RecordedAt, RecordedBy: *toUserRef(t.RecordedBy)}
 }
 
 func optionalDate(d *time.Time) *openapi_types.Date {
@@ -195,12 +203,13 @@ func (s *Server) ListSalesInvoices(ctx context.Context, request gen.ListSalesInv
 	}
 	params := request.Params
 	filter := sales.SalesInvoiceFilter{
-		CustomerID:      params.CustomerId,
-		Status:          documentStatusOf(params.Status),
-		InvoiceDateFrom: dateOf(params.InvoiceDateFrom),
-		InvoiceDateTo:   dateOf(params.InvoiceDateTo),
-		DueDateFrom:     dateOf(params.DueDateFrom),
-		DueDateTo:       dateOf(params.DueDateTo),
+		CustomerID:         params.CustomerId,
+		Status:             documentStatusOf(params.Status),
+		InvoiceDateFrom:    dateOf(params.InvoiceDateFrom),
+		InvoiceDateTo:      dateOf(params.InvoiceDateTo),
+		DueDateFrom:        dateOf(params.DueDateFrom),
+		DueDateTo:          dateOf(params.DueDateTo),
+		TaxInvoiceRecorded: params.TaxInvoiceRecorded,
 	}
 	page, err := s.sales.SalesInvoices(ctx, filter, window)
 	if err != nil {
@@ -209,15 +218,16 @@ func (s *Server) ListSalesInvoices(ctx context.Context, request gen.ListSalesInv
 	items := make([]gen.SalesInvoiceSummary, 0, len(page.Items))
 	for _, i := range page.Items {
 		items = append(items, gen.SalesInvoiceSummary{
-			Id:          i.ID,
-			DraftCode:   i.DraftCode,
-			Number:      i.Number,
-			Status:      gen.DocumentStatus(i.Status),
-			Customer:    gen.CustomerRef{Id: i.Customer.ID, Code: i.Customer.Code, Name: i.Customer.Name},
-			InvoiceDate: openapi_types.Date{Time: i.InvoiceDate},
-			DueDate:     openapi_types.Date{Time: i.DueDate},
-			Currency:    toCurrency(i.Currency),
-			Total:       i.Total,
+			Id:               i.ID,
+			DraftCode:        i.DraftCode,
+			Number:           i.Number,
+			Status:           gen.DocumentStatus(i.Status),
+			Customer:         gen.CustomerRef{Id: i.Customer.ID, Code: i.Customer.Code, Name: i.Customer.Name},
+			InvoiceDate:      openapi_types.Date{Time: i.InvoiceDate},
+			DueDate:          openapi_types.Date{Time: i.DueDate},
+			Currency:         toCurrency(i.Currency),
+			Total:            i.Total,
+			TaxInvoiceNumber: i.TaxInvoiceNumber,
 		})
 	}
 	return gen.ListSalesInvoices200JSONResponse{Items: items, Total: int(page.Total)}, nil
@@ -253,6 +263,23 @@ func (s *Server) SubmitSalesInvoice(ctx context.Context, request gen.SubmitSales
 	return transition(ctx, request.SalesInvoiceId, request.Body, s.sales.SubmitSalesInvoice, func(i sales.SalesInvoice) gen.SubmitSalesInvoiceResponseObject {
 		return gen.SubmitSalesInvoice200JSONResponse(toSalesInvoice(i))
 	})
+}
+
+func (s *Server) RecordSalesInvoiceTaxInvoice(ctx context.Context, request gen.RecordSalesInvoiceTaxInvoiceRequestObject) (gen.RecordSalesInvoiceTaxInvoiceResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	recorded, err := s.sales.RecordTaxInvoice(ctx, user.ID, request.SalesInvoiceId, sales.TaxInvoiceInput{
+		Number: request.Body.Number, Date: request.Body.Date.Time,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return gen.RecordSalesInvoiceTaxInvoice200JSONResponse(toSalesInvoice(recorded)), nil
 }
 
 func (s *Server) ReturnSalesInvoiceToDraft(ctx context.Context, request gen.ReturnSalesInvoiceToDraftRequestObject) (gen.ReturnSalesInvoiceToDraftResponseObject, error) {

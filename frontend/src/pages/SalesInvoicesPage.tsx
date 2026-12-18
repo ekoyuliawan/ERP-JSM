@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Form, Select } from 'antd';
+import { Checkbox, Form, Select } from 'antd';
 
 import {
   type DocumentFiltersProps,
@@ -46,6 +46,31 @@ function CustomerFilter({ search, onSearch }: DocumentFiltersProps<SalesInvoiceS
   );
 }
 
+/** What a Faktur Penjualan list narrows by besides status and dates: its Pelanggan and Faktur Pajak. */
+function SalesInvoiceFilters(props: DocumentFiltersProps<SalesInvoiceSearch>) {
+  const { search, onSearch } = props;
+  return (
+    <>
+      <CustomerFilter {...props} />
+      <Form.Item>
+        <Checkbox
+          checked={search.tax_invoice_recorded === 'missing'}
+          onChange={(event) => {
+            onSearch(
+              filterChange<SalesInvoiceSearch>(
+                'tax_invoice_recorded',
+                event.target.checked ? 'missing' : '',
+              ),
+            );
+          }}
+        >
+          {text.taxInvoiceMissingLabel}
+        </Checkbox>
+      </Form.Item>
+    </>
+  );
+}
+
 const salesInvoiceList: DocumentListDeclaration<SalesInvoiceSummary, SalesInvoiceSearch> = {
   document: salesInvoices,
   text,
@@ -67,6 +92,11 @@ const salesInvoiceList: DocumentListDeclaration<SalesInvoiceSummary, SalesInvoic
       key: 'due-date',
       render: (_, invoice) => formatDate(invoice.due_date),
     },
+    {
+      title: text.taxInvoiceColumn,
+      key: 'tax-invoice',
+      render: (_, invoice) => invoice.tax_invoice_number ?? '',
+    },
   ],
   amounts: [
     {
@@ -84,7 +114,7 @@ const salesInvoiceList: DocumentListDeclaration<SalesInvoiceSummary, SalesInvoic
     },
     { ...dueDateRange, fromLabel: text.dueDateFromLabel, toLabel: text.dueDateToLabel },
   ],
-  Filters: CustomerFilter,
+  Filters: SalesInvoiceFilters,
 };
 
 export function SalesInvoicesPage() {

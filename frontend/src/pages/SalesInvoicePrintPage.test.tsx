@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { SalesInvoice } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { company, salesInvoiceReader, signedInAs } from '../test/auth';
+import { admin, company, salesInvoiceReader, signedInAs } from '../test/auth';
 import { salesInvoice } from '../test/documents';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
@@ -157,6 +157,27 @@ describe('Cetak Faktur Penjualan', () => {
       expect(screen.queryByRole('heading', { name: text.title })).not.toBeInTheDocument();
     },
   );
+
+  it('tidak mencetak baris Faktur Pajak selama belum dicatat', async () => {
+    await openPrint(posted);
+    expect(screen.queryByText(text.taxInvoiceLabel, { selector: 'dt' })).not.toBeInTheDocument();
+  });
+
+  it('mencetak Faktur Pajak yang tercatat bersama tanggalnya di kepala faktur', async () => {
+    await openPrint(
+      salesInvoice.posted({
+        ...printed,
+        tax_invoice: {
+          number: '04002600000012345',
+          date: '2026-03-12',
+          recorded_at: '2026-03-12T03:00:00Z',
+          recorded_by: { id: admin.id, email: admin.email },
+        },
+      }),
+    );
+
+    expect(valueOf(text.taxInvoiceLabel)).toBe('04002600000012345, 12 Mar 2026');
+  });
 
   it('tidak mengeja terbilang Rupiah bila Base Currency bukan IDR', async () => {
     await openPrint({ ...posted, currency: { code: 'USD', minor_unit: 2 } });
