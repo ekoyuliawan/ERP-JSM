@@ -4,6 +4,7 @@ import {
   api,
   type CreateCustomerRequest,
   type Customer,
+  type CustomerFormOptions,
   type CustomerPage,
   type UpdateCustomerRequest,
 } from '../lib/api/client';
@@ -25,6 +26,19 @@ export function useCustomers(search: StatusAndTextSearch) {
     queryKey: queryKeys.customers.list(search),
     queryFn: () => fetchCustomers(search),
     placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
+async function fetchCustomerFormOptions(): Promise<CustomerFormOptions> {
+  return unwrap(await api.GET('/api/v1/customers/form-options'), 'pilihan form Pelanggan');
+}
+
+// Saving a Payment Term reloads these choices (lib/queryKeys).
+export function useCustomerFormOptions() {
+  return useQuery({
+    queryKey: queryKeys.customers.formOptions,
+    queryFn: fetchCustomerFormOptions,
     retry: false,
   });
 }

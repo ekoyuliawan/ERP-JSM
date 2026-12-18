@@ -2,20 +2,29 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import type { Customer } from '../lib/api/client';
+import type { Customer, PaymentTermRef } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, customerReader, signedInAs, warehouseStaff } from '../test/auth';
+import { net30, net45 } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
+import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
 
 const text = messages.customers;
 
 const sinarNpwp = '0012345678901000';
 
+// Deactivated after Pembeli Tunai took it: still theirs, but no one else may take it.
+const tunai: PaymentTermRef = {
+  id: '0190f1d2-0000-7000-8000-0000000d0002',
+  name: 'Tunai',
+  net_days: 0,
+};
+
 function customer(fields: Partial<Customer> & Pick<Customer, 'id' | 'code' | 'name'>): Customer {
   return {
     billing_address: 'Jakarta',
-    payment_term_days: 30,
+    payment_term: net30,
     withholds_pph23: false,
     is_active: true,
     version: 1,
@@ -38,7 +47,7 @@ const cash = customer({
   id: '0190f1d2-0000-7000-8000-0000000c0002',
   code: 'TUNAI',
   name: 'Pembeli Tunai',
-  payment_term_days: 0,
+  payment_term: tunai,
   is_active: false,
 });
 
@@ -53,7 +62,13 @@ function serveList(items: Customer[]) {
 
 async function openCustomersAs(me = admin, items = [sinar, cash]) {
   const list = serveList(items);
-  server.use(signedInAs(me), list.handler);
+  server.use(
+    signedInAs(me),
+    list.handler,
+    http.get('/api/v1/customers/form-options', ({ response }) =>
+      response(200).json({ payment_terms: [net30, net45] }),
+    ),
+  );
   const user = userEvent.setup();
   renderApp('/sales/customers');
   await screen.findByRole('heading', { name: text.title });
@@ -85,12 +100,12 @@ describe('Pelanggan', () => {
     expect(screen.getByText(messages.nav.sales)).toBeInTheDocument();
     const sj = within(row('SJ-JKT'));
     expect(sj.getByText(sinarNpwp)).toBeInTheDocument();
-    expect(sj.getByText('30 hari')).toBeInTheDocument();
+    expect(sj.getByText('Net 30')).toBeInTheDocument();
     expect(sj.getByText(text.active)).toBeInTheDocument();
-    const tunai = within(row('TUNAI'));
-    expect(tunai.getByText('Tunai')).toBeInTheDocument();
-    expect(tunai.getByText(text.noNpwp)).toBeInTheDocument();
-    expect(tunai.getByText(text.inactive)).toBeInTheDocument();
+    const cashRow = within(row('TUNAI'));
+    expect(cashRow.getByText('Tunai')).toBeInTheDocument();
+    expect(cashRow.getByText(text.noNpwp)).toBeInTheDocument();
+    expect(cashRow.getByText(text.inactive)).toBeInTheDocument();
     expect(Object.fromEntries(queries.at(-1) ?? [])).toEqual({ page: '1', page_size: '50' });
   });
 
@@ -127,7 +142,7 @@ describe('Pelanggan', () => {
     expect(screen.queryByRole('button', { name: text.edit })).not.toBeInTheDocument();
   });
 
-  it('menambah Pelanggan dengan termin pembayaran sebagai angka', async () => {
+  it('menambah Pelanggan dengan Termin pembayaran yang dipilih dari yang aktif', async () => {
     let sent: unknown;
     server.use(
       http.post('/api/v1/customers', async ({ request, response }) => {
@@ -144,9 +159,7 @@ describe('Pelanggan', () => {
     await user.type(within(dialog).getByLabelText(text.npwpLabel), sinarNpwp);
     await user.type(within(dialog).getByLabelText(text.nitkuLabel), `${sinarNpwp}000000`);
     await user.type(within(dialog).getByLabelText(text.billingAddressLabel), 'Jakarta');
-    const term = within(dialog).getByLabelText(text.paymentTermLabel);
-    await user.clear(term);
-    await user.type(term, '45');
+    await chooseOption(user, dialog, text.paymentTermLabel, 'Net 45');
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
@@ -156,7 +169,7 @@ describe('Pelanggan', () => {
       npwp: sinarNpwp,
       nitku: `${sinarNpwp}000000`,
       billing_address: 'Jakarta',
-      payment_term_days: 45,
+      payment_term_id: net45.id,
       withholds_pph23: false,
     });
   });
@@ -185,6 +198,7 @@ describe('Pelanggan', () => {
     await user.type(within(dialog).getByLabelText(text.codeLabel), 'BARU');
     await user.type(within(dialog).getByLabelText(text.nameLabel), 'PT Baru');
     await user.type(within(dialog).getByLabelText(text.billingAddressLabel), 'Jakarta');
+    await chooseOption(user, dialog, text.paymentTermLabel, 'Net 30');
     await user.click(within(dialog).getByRole('checkbox', { name: text.withholdsPph23Label }));
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
@@ -203,7 +217,7 @@ describe('Pelanggan', () => {
     expect(sent[1]).toMatchObject({ withholds_pph23: false, version: 3 });
   });
 
-  it('menahan NPWP, NITKU, dan termin yang tidak sah tanpa mengirim request', async () => {
+  it('menahan NPWP, NITKU, dan Termin yang belum dipilih tanpa mengirim request', async () => {
     let requests = 0;
     server.use(
       http.post('/api/v1/customers', ({ response }) => {
@@ -219,9 +233,6 @@ describe('Pelanggan', () => {
     await user.type(within(dialog).getByLabelText(text.nameLabel), 'Salah');
     await user.type(within(dialog).getByLabelText(text.npwpLabel), '123');
     await user.type(within(dialog).getByLabelText(text.billingAddressLabel), 'Jakarta');
-    const term = within(dialog).getByLabelText(text.paymentTermLabel);
-    await user.clear(term);
-    await user.type(term, '366');
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
     await waitFor(() => {
@@ -229,9 +240,9 @@ describe('Pelanggan', () => {
         text.npwpInvalid,
       );
     });
-    expect(within(dialog).getByLabelText(text.paymentTermLabel)).toHaveAccessibleDescription(
-      text.paymentTermInvalid,
-    );
+    expect(
+      within(dialog).getByRole('combobox', { name: text.paymentTermLabel }),
+    ).toHaveAccessibleDescription(text.paymentTermRequired);
 
     await user.click(within(dialog).getByRole('button', { name: text.cancel }));
     await user.click(screen.getByRole('button', { name: text.add }));
@@ -240,6 +251,7 @@ describe('Pelanggan', () => {
     await user.type(within(dialog).getByLabelText(text.nameLabel), 'Salah');
     await user.type(within(dialog).getByLabelText(text.nitkuLabel), `${sinarNpwp}000000`);
     await user.type(within(dialog).getByLabelText(text.billingAddressLabel), 'Jakarta');
+    await chooseOption(user, dialog, text.paymentTermLabel, 'Net 30');
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
     await waitFor(() => {
@@ -276,6 +288,7 @@ describe('Pelanggan', () => {
     await user.type(within(dialog).getByLabelText(text.codeLabel), 'sj-jkt');
     await user.type(within(dialog).getByLabelText(text.nameLabel), 'PT Lain');
     await user.type(within(dialog).getByLabelText(text.billingAddressLabel), 'Bandung');
+    await chooseOption(user, dialog, text.paymentTermLabel, 'Net 30');
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
     await waitFor(() => {
@@ -303,12 +316,10 @@ describe('Pelanggan', () => {
     await user.click(within(row('SJ-JKT')).getByRole('button', { name: text.edit }));
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('SJ-JKT') });
     expect(within(dialog).getByLabelText(text.codeLabel)).toBeDisabled();
-    expect(within(dialog).getByLabelText(text.paymentTermLabel)).toHaveValue('30');
+    expect(within(dialog).getByTitle('Net 30')).toBeInTheDocument();
     await user.clear(within(dialog).getByLabelText(text.npwpLabel));
     await user.clear(within(dialog).getByLabelText(text.nitkuLabel));
-    const term = within(dialog).getByLabelText(text.paymentTermLabel);
-    await user.clear(term);
-    await user.type(term, '0');
+    await chooseOption(user, dialog, text.paymentTermLabel, 'Net 45');
     await user.click(within(dialog).getByRole('checkbox', { name: text.activeLabel }));
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
@@ -318,10 +329,21 @@ describe('Pelanggan', () => {
       npwp: '',
       nitku: '',
       billing_address: 'Jl. Gatot Subroto 1, Jakarta',
-      payment_term_days: 0,
+      payment_term_id: net45.id,
       withholds_pph23: false,
       is_active: false,
       version: 3,
     });
+  });
+
+  it('menunjukkan Termin yang sudah dinonaktifkan tetapi masih dipegang Pelanggan', async () => {
+    const { user } = await openCustomersAs();
+
+    await user.click(within(row('TUNAI')).getByRole('button', { name: text.edit }));
+    const dialog = await screen.findByRole('dialog', { name: text.editTitle('TUNAI') });
+
+    expect(within(dialog).getByTitle('Tunai')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('combobox', { name: text.paymentTermLabel }));
+    expect(await screen.findAllByTitle('Net 45')).not.toHaveLength(0);
   });
 });

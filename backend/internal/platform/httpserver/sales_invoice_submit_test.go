@@ -35,7 +35,7 @@ func mustUpdate(t *testing.T, baseURL string, cookie *http.Cookie, path string, 
 func customerChange(c customer, change map[string]any) map[string]any {
 	body := map[string]any{
 		"name": c.Name, "npwp": c.NPWP, "nitku": c.NITKU, "billing_address": c.BillingAddress,
-		"payment_term_days": c.PaymentTermDays, "is_active": c.IsActive, "version": c.Version,
+		"payment_term_id": c.PaymentTerm.ID, "is_active": c.IsActive, "version": c.Version,
 	}
 	for k, v := range change {
 		body[k] = v

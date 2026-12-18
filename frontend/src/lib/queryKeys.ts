@@ -26,6 +26,7 @@ export const queryKeys = {
   taxCodes: entityKeys('tax-codes'),
   cashAccounts: entityKeys('cash-accounts'),
   customers: entityKeys('customers'),
+  paymentTerms: entityKeys('payment-terms'),
   items: entityKeys('items'),
   fiscalYears: entityKeys('fiscal-years'),
   manualJournals: entityKeys('manual-journals'),
@@ -42,6 +43,7 @@ export type Entity = keyof typeof queryKeys;
 const {
   accountMappings,
   cashAccounts,
+  customers,
   items,
   manualJournals,
   salesInvoices,
@@ -78,6 +80,9 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
     salesInvoices.filterOptions,
     openingReceivables.formOptions,
   ],
+  // A Customer takes a Payment Term from its form options and its list names it; an invoice form
+  // shows the Net days.
+  paymentTerms: [customers.formOptions, customers.all, salesInvoices.formOptions],
   items: [salesInvoices.formOptions],
 };
 

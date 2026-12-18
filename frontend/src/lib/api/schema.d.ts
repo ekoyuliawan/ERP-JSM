@@ -333,6 +333,58 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/customers/form-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan untuk form Pelanggan (Termin pembayaran aktif) */
+    get: operations['getCustomerFormOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/payment-terms': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar Termin pembayaran berhalaman, diurutkan menurut nama */
+    get: operations['listPaymentTerms'];
+    put?: never;
+    /** Membuat Termin pembayaran baru yang langsung aktif */
+    post: operations['createPaymentTerm'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/payment-terms/{paymentTermId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Mengubah Termin pembayaran dengan optimistic locking; Net hari dan diskonnya tidak dapat diubah selama dirujuk Pelanggan atau faktur */
+    put: operations['updatePaymentTerm'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/items': {
     parameters: {
       query?: never;
@@ -1092,6 +1144,9 @@ export interface components {
       | 'customer.create'
       | 'customer.read'
       | 'customer.update'
+      | 'payment_term.create'
+      | 'payment_term.read'
+      | 'payment_term.update'
       | 'item.create'
       | 'item.read'
       | 'item.update'
@@ -1442,8 +1497,7 @@ export interface components {
       /** @description NITKU 22 digit (NPWP diikuti 6 digit tempat usaha); tidak ada bila tidak diisi */
       nitku?: string;
       billing_address: string;
-      /** @description Termin pembayaran dalam hari sejak tanggal Faktur Penjualan (0 = tunai) */
-      payment_term_days: number;
+      payment_term: components['schemas']['PaymentTermRef'];
       /** @description Pemotong PPh 23 (lihat GLOSSARY, Customer); Faktur Penjualannya menampilkan perkiraan PPh 23 */
       withholds_pph23: boolean;
       is_active: boolean;
@@ -1466,10 +1520,65 @@ export interface components {
       /** @description 22 digit angka diawali NPWP; hanya bila NPWP diisi */
       nitku?: string;
       billing_address: string;
-      /** @description 0 sampai 365 hari */
-      payment_term_days: number;
+      /**
+       * Format: uuid
+       * @description Termin pembayaran yang aktif, atau yang sudah dimiliki Pelanggan
+       */
+      payment_term_id: string;
       /** @description Pemotong PPh 23; tidak dikirim berarti bukan (bawaan), juga saat mengubah */
       withholds_pph23?: boolean;
+    };
+    CustomerFormOptions: {
+      /** @description Termin pembayaran yang aktif, urut nama */
+      payment_terms: components['schemas']['PaymentTermRef'][];
+    };
+    /** @description Termin pembayaran (GLOSSARY: Payment Term): jatuh tempo Net hari sejak tanggal faktur, dan opsional diskon pelunasan persen bila dibayar paling lambat sekian hari sejak tanggal faktur. */
+    PaymentTermRef: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      net_days: number;
+      /** @description Persen diskon pelunasan (di atas 0, di bawah 100); tidak ada bila tanpa diskon */
+      discount_percent?: components['schemas']['Decimal6'];
+      /** @description Batas hari diskon sejak tanggal faktur; ada bila dan hanya bila ada diskon */
+      discount_days?: number;
+    };
+    /** @description Master Termin pembayaran. Tidak pernah dihapus, hanya dinonaktifkan; angkanya tidak berubah selama dirujuk Pelanggan atau Faktur Penjualan yang diajukan. */
+    PaymentTerm: {
+      /** Format: uuid */
+      id: string;
+      /** @description Nama unik (tanpa membedakan huruf besar/kecil) */
+      name: string;
+      net_days: number;
+      discount_percent?: components['schemas']['Decimal6'];
+      discount_days?: number;
+      is_active: boolean;
+      /** @description Penanda optimistic locking; wajib dikirim kembali saat mengubah */
+      version: number;
+      /** Format: date-time */
+      updated_at: string;
+      updated_by: components['schemas']['UserRef'];
+    };
+    PaymentTermPage: {
+      items: components['schemas']['PaymentTerm'][];
+      /** @description Jumlah seluruh Termin yang cocok dengan filter, di semua halaman */
+      total: number;
+    };
+    /** @description Data Termin pembayaran yang diisi User, sama saat membuat dan mengubah. */
+    PaymentTermFields: {
+      name: string;
+      /** @description 0 sampai 365 hari */
+      net_days: number;
+      /** @description Di atas 0 dan di bawah 100; wajib bersama `discount_days`, atau keduanya kosong */
+      discount_percent?: components['schemas']['Decimal6'];
+      /** @description 0 sampai `net_days`; wajib bersama `discount_percent`, atau keduanya kosong */
+      discount_days?: number;
+    };
+    /** @description Net hari dan diskon yang berbeda dari yang tersimpan ditolak (422) selama Termin dirujuk Pelanggan atau faktur; nama dan status tetap dapat diubah. */
+    UpdatePaymentTermRequest: components['schemas']['PaymentTermFields'] & {
+      is_active: boolean;
+      /** @description `version` dari Termin yang sedang diubah */
+      version: number;
     };
     CreateCustomerRequest: components['schemas']['CustomerFields'] & {
       code: string;
@@ -1625,8 +1734,8 @@ export interface components {
       npwp?: string;
       /** @description NITKU Pelanggan untuk e-Faktur; tidak ada bila belum dicatat */
       nitku?: string;
-      /** @description Termin pembayaran; jatuh tempo = tanggal faktur + hari ini */
-      payment_term_days: number;
+      /** @description Termin pembayaran Pelanggan; jatuh tempo awal = tanggal faktur + Net hari */
+      payment_term: components['schemas']['PaymentTermRef'];
       /** @description Pemotong PPh 23; form menampilkan perkiraan PPh 23 hanya untuk Pelanggan ini */
       withholds_pph23: boolean;
     };
@@ -1716,8 +1825,21 @@ export interface components {
       /** @description Perkiraan PPh 23 yang dipotong Pelanggan: Σ pembulatan per baris (Jumlah baris × tarif PPh 23 Kode Pajak baris). Hanya informasi, tidak mengurangi Total dan tidak dijurnal. Tidak ada bila Pelanggan bukan Pemotong PPh 23. */
       estimated_pph23?: components['schemas']['Decimal4'];
       billed_customer?: components['schemas']['BilledCustomer'];
+      payment_term?: components['schemas']['InvoicePaymentTerm'];
       version: number;
       trail: components['schemas']['DocumentTrail'];
+    };
+    /** @description Termin pembayaran yang dibekukan pada Faktur Penjualan saat diajukan (dilepas saat Kembalikan ke Draf); tidak ada selama DRAFT. Jatuh tempo faktur = tanggal faktur + Net hari. Faktur yang diajukan sebelum Termin menjadi master membawa Net = jatuh tempo − tanggal faktur tanpa diskon. */
+    InvoicePaymentTerm: {
+      net_days: number;
+      /** @description Persen diskon pelunasan yang tercetak di faktur; tidak ada bila tanpa diskon */
+      discount_percent?: components['schemas']['Decimal6'];
+      discount_days?: number;
+      /**
+       * Format: date
+       * @description Tanggal terakhir diskon berlaku = tanggal faktur + `discount_days`
+       */
+      discount_deadline?: string;
     };
     /** @description Identitas Pelanggan yang dibekukan pada Faktur Penjualan saat diajukan; tidak ada selama DRAFT. Perubahan Pelanggan sesudahnya tidak mengubah faktur. */
     BilledCustomer: {
@@ -3236,6 +3358,121 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['Customer'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getCustomerFormOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan yang dapat dipakai di form Pelanggan */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerFormOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  listPaymentTerms: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya Termin aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim */
+        is_active?: boolean;
+        /** @description Hanya Termin yang namanya memuat teks ini (tanpa membedakan huruf besar/kecil) */
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman Termin pembayaran beserta jumlah seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PaymentTermPage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  createPaymentTerm: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PaymentTermFields'];
+      };
+    };
+    responses: {
+      /** @description Termin pembayaran yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PaymentTerm'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  updatePaymentTerm: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        paymentTermId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdatePaymentTermRequest'];
+      };
+    };
+    responses: {
+      /** @description Termin pembayaran setelah diubah */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PaymentTerm'];
         };
       };
       400: components['responses']['InvalidRequest'];

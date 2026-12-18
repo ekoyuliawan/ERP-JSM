@@ -3,6 +3,7 @@ import type {
   CostCenterRef,
   Currency,
   CustomerRef,
+  PaymentTermRef,
   TaxCodeRef,
 } from '../lib/api/client';
 
@@ -43,6 +44,22 @@ export const budi: CustomerRef = {
   id: '0190f1d2-0000-7000-8000-0000000c0002',
   code: 'BUDI',
   name: 'CV Budi',
+};
+
+export const net14: PaymentTermRef = {
+  id: '0190f1d2-0000-7000-8000-0000000d0014',
+  name: 'Net 14',
+  net_days: 14,
+};
+export const net30: PaymentTermRef = {
+  id: '0190f1d2-0000-7000-8000-0000000d0030',
+  name: 'Net 30',
+  net_days: 30,
+};
+export const net45: PaymentTermRef = {
+  id: '0190f1d2-0000-7000-8000-0000000d0045',
+  name: 'Net 45',
+  net_days: 45,
 };
 
 export const jasa = {

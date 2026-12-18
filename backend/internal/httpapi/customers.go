@@ -38,12 +38,12 @@ func (s *Server) CreateCustomer(ctx context.Context, request gen.CreateCustomerR
 	created, err := s.sales.CreateCustomer(ctx, user.ID, sales.NewCustomer{
 		Code: body.Code,
 		CustomerFields: sales.CustomerFields{
-			Name:            body.Name,
-			NPWP:            valueOr(body.Npwp),
-			NITKU:           valueOr(body.Nitku),
-			BillingAddress:  body.BillingAddress,
-			PaymentTermDays: body.PaymentTermDays,
-			WithholdsPPh23:  body.WithholdsPph23 != nil && *body.WithholdsPph23,
+			Name:           body.Name,
+			NPWP:           valueOr(body.Npwp),
+			NITKU:          valueOr(body.Nitku),
+			BillingAddress: body.BillingAddress,
+			PaymentTermID:  body.PaymentTermId,
+			WithholdsPPh23: body.WithholdsPph23 != nil && *body.WithholdsPph23,
 		},
 	})
 	if err != nil {
@@ -63,12 +63,12 @@ func (s *Server) UpdateCustomer(ctx context.Context, request gen.UpdateCustomerR
 	body := request.Body
 	updated, err := s.sales.UpdateCustomer(ctx, user.ID, request.CustomerId, sales.CustomerChange{
 		CustomerFields: sales.CustomerFields{
-			Name:            body.Name,
-			NPWP:            valueOr(body.Npwp),
-			NITKU:           valueOr(body.Nitku),
-			BillingAddress:  body.BillingAddress,
-			PaymentTermDays: body.PaymentTermDays,
-			WithholdsPPh23:  body.WithholdsPph23 != nil && *body.WithholdsPph23,
+			Name:           body.Name,
+			NPWP:           valueOr(body.Npwp),
+			NITKU:          valueOr(body.Nitku),
+			BillingAddress: body.BillingAddress,
+			PaymentTermID:  body.PaymentTermId,
+			WithholdsPPh23: body.WithholdsPph23 != nil && *body.WithholdsPph23,
 		},
 		IsActive: body.IsActive,
 		Version:  body.Version,
@@ -89,17 +89,17 @@ func valueOr(s *string) string {
 
 func toCustomer(c sales.Customer) gen.Customer {
 	return gen.Customer{
-		Id:              c.ID,
-		Code:            c.Code,
-		Name:            c.Name,
-		Npwp:            c.NPWP,
-		Nitku:           c.NITKU,
-		BillingAddress:  c.BillingAddress,
-		PaymentTermDays: int(c.PaymentTermDays),
-		WithholdsPph23:  c.WithholdsPPh23,
-		IsActive:        c.IsActive,
-		Version:         int(c.Version),
-		UpdatedAt:       c.UpdatedAt,
-		UpdatedBy:       *toUserRef(c.UpdatedBy),
+		Id:             c.ID,
+		Code:           c.Code,
+		Name:           c.Name,
+		Npwp:           c.NPWP,
+		Nitku:          c.NITKU,
+		BillingAddress: c.BillingAddress,
+		PaymentTerm:    toPaymentTermRef(c.PaymentTerm),
+		WithholdsPph23: c.WithholdsPPh23,
+		IsActive:       c.IsActive,
+		Version:        int(c.Version),
+		UpdatedAt:      c.UpdatedAt,
+		UpdatedBy:      *toUserRef(c.UpdatedBy),
 	}
 }

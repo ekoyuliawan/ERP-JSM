@@ -10,7 +10,7 @@ func markWithholder(t *testing.T, w world, withholds bool) {
 	current := listCustomers(t, w.srv.URL, w.admin, "?search=SINAR").Items[0]
 	res := updateCustomer(t, w.srv.URL, w.admin, w.sinar.ID, map[string]any{
 		"name": current.Name, "npwp": sinarNPWP, "nitku": sinarHeadOffice, "billing_address": current.BillingAddress,
-		"payment_term_days": current.PaymentTermDays, "is_active": true, "version": current.Version, "withholds_pph23": withholds,
+		"payment_term_id": current.PaymentTerm.ID, "is_active": true, "version": current.Version, "withholds_pph23": withholds,
 	})
 	if res.status != http.StatusOK {
 		t.Fatalf("mark withholder %v: status %d; body %s", withholds, res.status, res.body)

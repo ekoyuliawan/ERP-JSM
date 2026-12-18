@@ -675,6 +675,120 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/customers/form-options:
+    get:
+      operationId: getCustomerFormOptions
+      summary: Pilihan untuk form Pelanggan (Termin pembayaran aktif)
+      x-required-permission: customer.read
+      responses:
+        "200":
+          description: Pilihan yang dapat dipakai di form Pelanggan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerFormOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/payment-terms:
+    get:
+      operationId: listPaymentTerms
+      summary: Daftar Termin pembayaran berhalaman, diurutkan menurut nama
+      x-required-permission: payment_term.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: is_active
+          in: query
+          description: Hanya Termin aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
+          schema:
+            type: boolean
+        - name: search
+          in: query
+          description: Hanya Termin yang namanya memuat teks ini (tanpa membedakan huruf besar/kecil)
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        "200":
+          description: Satu halaman Termin pembayaran beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentTermPage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createPaymentTerm
+      summary: Membuat Termin pembayaran baru yang langsung aktif
+      x-required-permission: payment_term.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentTermFields"
+      responses:
+        "201":
+          description: Termin pembayaran yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentTerm"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/payment-terms/{paymentTermId}:
+    put:
+      operationId: updatePaymentTerm
+      summary: >
+        Mengubah Termin pembayaran dengan optimistic locking; Net hari dan diskonnya tidak dapat
+        diubah selama dirujuk Pelanggan atau faktur
+      x-required-permission: payment_term.update
+      parameters:
+        - name: paymentTermId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePaymentTermRequest"
+      responses:
+        "200":
+          description: Termin pembayaran setelah diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentTerm"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/items:
     get:
       operationId: listItems
@@ -2306,6 +2420,9 @@ components:
         - customer.create
         - customer.read
         - customer.update
+        - payment_term.create
+        - payment_term.read
+        - payment_term.update
         - item.create
         - item.read
         - item.update
@@ -2349,6 +2466,9 @@ components:
         - PermissionCustomerCreate
         - PermissionCustomerRead
         - PermissionCustomerUpdate
+        - PermissionPaymentTermCreate
+        - PermissionPaymentTermRead
+        - PermissionPaymentTermUpdate
         - PermissionItemCreate
         - PermissionItemRead
         - PermissionItemUpdate
@@ -2957,7 +3077,7 @@ components:
         berubah. Identitasnya dibekukan ke Faktur Penjualan saat diajukan.
       type: object
       additionalProperties: false
-      required: [id, code, name, billing_address, payment_term_days, withholds_pph23, is_active, version, updated_at, updated_by]
+      required: [id, code, name, billing_address, payment_term, withholds_pph23, is_active, version, updated_at, updated_by]
       properties:
         id:
           type: string
@@ -2975,9 +3095,8 @@ components:
           type: string
         billing_address:
           type: string
-        payment_term_days:
-          description: Termin pembayaran dalam hari sejak tanggal Faktur Penjualan (0 = tunai)
-          type: integer
+        payment_term:
+          $ref: "#/components/schemas/PaymentTermRef"
         withholds_pph23:
           description: Pemotong PPh 23 (lihat GLOSSARY, Customer); Faktur Penjualannya menampilkan perkiraan PPh 23
           type: boolean
@@ -3006,7 +3125,7 @@ components:
     CustomerFields:
       description: Data Pelanggan yang diisi User, sama saat membuat dan mengubah.
       type: object
-      required: [name, billing_address, payment_term_days]
+      required: [name, billing_address, payment_term_id]
       properties:
         name:
           type: string
@@ -3018,12 +3137,118 @@ components:
           type: string
         billing_address:
           type: string
-        payment_term_days:
-          description: 0 sampai 365 hari
-          type: integer
+        payment_term_id:
+          description: Termin pembayaran yang aktif, atau yang sudah dimiliki Pelanggan
+          type: string
+          format: uuid
         withholds_pph23:
           description: Pemotong PPh 23; tidak dikirim berarti bukan (bawaan), juga saat mengubah
           type: boolean
+    CustomerFormOptions:
+      type: object
+      additionalProperties: false
+      required: [payment_terms]
+      properties:
+        payment_terms:
+          description: Termin pembayaran yang aktif, urut nama
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentTermRef"
+    PaymentTermRef:
+      description: >
+        Termin pembayaran (GLOSSARY: Payment Term): jatuh tempo Net hari sejak tanggal faktur, dan
+        opsional diskon pelunasan persen bila dibayar paling lambat sekian hari sejak tanggal faktur.
+      type: object
+      additionalProperties: false
+      required: [id, name, net_days]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        net_days:
+          type: integer
+        discount_percent:
+          description: Persen diskon pelunasan (di atas 0, di bawah 100); tidak ada bila tanpa diskon
+          allOf:
+            - $ref: "#/components/schemas/Decimal6"
+        discount_days:
+          description: Batas hari diskon sejak tanggal faktur; ada bila dan hanya bila ada diskon
+          type: integer
+    PaymentTerm:
+      description: >
+        Master Termin pembayaran. Tidak pernah dihapus, hanya dinonaktifkan; angkanya tidak berubah
+        selama dirujuk Pelanggan atau Faktur Penjualan yang diajukan.
+      type: object
+      additionalProperties: false
+      required: [id, name, net_days, is_active, version, updated_at, updated_by]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          description: Nama unik (tanpa membedakan huruf besar/kecil)
+          type: string
+        net_days:
+          type: integer
+        discount_percent:
+          $ref: "#/components/schemas/Decimal6"
+        discount_days:
+          type: integer
+        is_active:
+          type: boolean
+        version:
+          description: Penanda optimistic locking; wajib dikirim kembali saat mengubah
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          $ref: "#/components/schemas/UserRef"
+    PaymentTermPage:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentTerm"
+        total:
+          description: Jumlah seluruh Termin yang cocok dengan filter, di semua halaman
+          type: integer
+    PaymentTermFields:
+      description: Data Termin pembayaran yang diisi User, sama saat membuat dan mengubah.
+      type: object
+      required: [name, net_days]
+      properties:
+        name:
+          type: string
+        net_days:
+          description: 0 sampai 365 hari
+          type: integer
+        discount_percent:
+          description: Di atas 0 dan di bawah 100; wajib bersama `discount_days`, atau keduanya kosong
+          allOf:
+            - $ref: "#/components/schemas/Decimal6"
+        discount_days:
+          description: 0 sampai `net_days`; wajib bersama `discount_percent`, atau keduanya kosong
+          type: integer
+    UpdatePaymentTermRequest:
+      description: >
+        Net hari dan diskon yang berbeda dari yang tersimpan ditolak (422) selama Termin dirujuk
+        Pelanggan atau faktur; nama dan status tetap dapat diubah.
+      allOf:
+        - $ref: "#/components/schemas/PaymentTermFields"
+        - type: object
+          required: [is_active, version]
+          properties:
+            is_active:
+              type: boolean
+            version:
+              description: "`version` dari Termin yang sedang diubah"
+              type: integer
     CreateCustomerRequest:
       allOf:
         - $ref: "#/components/schemas/CustomerFields"
@@ -3293,7 +3518,7 @@ components:
     InvoiceCustomer:
       type: object
       additionalProperties: false
-      required: [id, code, name, payment_term_days, withholds_pph23]
+      required: [id, code, name, payment_term, withholds_pph23]
       properties:
         id:
           type: string
@@ -3308,9 +3533,10 @@ components:
         nitku:
           description: NITKU Pelanggan untuk e-Faktur; tidak ada bila belum dicatat
           type: string
-        payment_term_days:
-          description: Termin pembayaran; jatuh tempo = tanggal faktur + hari ini
-          type: integer
+        payment_term:
+          description: Termin pembayaran Pelanggan; jatuh tempo awal = tanggal faktur + Net hari
+          allOf:
+            - $ref: "#/components/schemas/PaymentTermRef"
         withholds_pph23:
           description: Pemotong PPh 23; form menampilkan perkiraan PPh 23 hanya untuk Pelanggan ini
           type: boolean
@@ -3503,10 +3729,34 @@ components:
             - $ref: "#/components/schemas/Decimal4"
         billed_customer:
           $ref: "#/components/schemas/BilledCustomer"
+        payment_term:
+          $ref: "#/components/schemas/InvoicePaymentTerm"
         version:
           type: integer
         trail:
           $ref: "#/components/schemas/DocumentTrail"
+    InvoicePaymentTerm:
+      description: >
+        Termin pembayaran yang dibekukan pada Faktur Penjualan saat diajukan (dilepas saat
+        Kembalikan ke Draf); tidak ada selama DRAFT. Jatuh tempo faktur = tanggal faktur + Net hari.
+        Faktur yang diajukan sebelum Termin menjadi master membawa Net = jatuh tempo − tanggal faktur
+        tanpa diskon.
+      type: object
+      additionalProperties: false
+      required: [net_days]
+      properties:
+        net_days:
+          type: integer
+        discount_percent:
+          description: Persen diskon pelunasan yang tercetak di faktur; tidak ada bila tanpa diskon
+          allOf:
+            - $ref: "#/components/schemas/Decimal6"
+        discount_days:
+          type: integer
+        discount_deadline:
+          description: Tanggal terakhir diskon berlaku = tanggal faktur + `discount_days`
+          type: string
+          format: date
     BilledCustomer:
       description: >
         Identitas Pelanggan yang dibekukan pada Faktur Penjualan saat diajukan; tidak ada selama

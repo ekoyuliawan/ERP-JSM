@@ -19,6 +19,7 @@ const schemas = openapi.components.schemas;
 /** The schemas that offer master records for choosing, by the query that reads each. */
 const offeringQueries: Record<string, QueryKey> = {
   ItemFormOptions: queryKeys.items.formOptions,
+  CustomerFormOptions: queryKeys.customers.formOptions,
   CashAccountFormOptions: queryKeys.cashAccounts.formOptions,
   ManualJournalFormOptions: queryKeys.manualJournals.formOptions,
   SalesInvoiceFormOptions: queryKeys.salesInvoices.formOptions,
@@ -36,6 +37,7 @@ const refOwners: Record<string, Entity> = {
   TaxCodeRef: 'taxCodes',
   InvoiceTaxCode: 'taxCodes',
   CustomerRef: 'customers',
+  PaymentTermRef: 'paymentTerms',
   InvoiceCustomer: 'customers',
   InvoiceItem: 'items',
 };

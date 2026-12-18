@@ -24,7 +24,7 @@ func TestEveryEntityNotFoundIsA404NamingTheEntity(t *testing.T) {
 		{"a Cost Center", http.MethodPut, "/api/v1/cost-centers/" + unknown, master, "pusat biaya tidak ditemukan"},
 		{"a Tax Code", http.MethodPut, "/api/v1/tax-codes/" + unknown, master, "kode pajak tidak ditemukan"},
 		{"a Customer", http.MethodPut, "/api/v1/customers/" + unknown, map[string]any{
-			"name": "X", "billing_address": "X", "payment_term_days": 0, "is_active": true, "version": 1,
+			"name": "X", "billing_address": "X", "payment_term_id": unknown, "is_active": true, "version": 1,
 		}, "pelanggan tidak ditemukan"},
 		{"an Account", http.MethodPut, "/api/v1/accounts/" + unknown, map[string]any{
 			"code": "1101", "name": "Kas", "account_type": "ASSET", "is_postable": true, "is_active": true,
