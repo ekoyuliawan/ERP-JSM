@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/google/uuid"
+
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
@@ -56,6 +58,9 @@ func writePostingProblem(w http.ResponseWriter, rejected *finance.PostingRejecte
 	coded := false
 	for _, v := range rejected.Violations {
 		field := gen.FieldError{Field: v.Field, Message: v.Message}
+		if v.BankReconciliationID != uuid.Nil {
+			field.ReconciliationId = &v.BankReconciliationID
+		}
 		if v.Code != "" {
 			violated := gen.ErrorCode(v.Code)
 			field.Code = &violated

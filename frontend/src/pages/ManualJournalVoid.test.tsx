@@ -153,6 +153,46 @@ describe('Void Jurnal Umum', () => {
     expect(screen.getByText(messages.documentStatus.POSTED, statusTag)).toBeInTheDocument();
   });
 
+  it('menampilkan penolakan karena baris jurnal tercocokkan beserta tautan ke rekonsiliasinya', async () => {
+    const reconciliationId = '0190f1d2-1111-7000-8000-000000000001';
+    server.use(
+      signedInAs(admin),
+      serveJournal(posted()),
+      http.post('/api/v1/manual-journals/{manualJournalId}/void', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'DOCUMENT_RECONCILED',
+          errors: [
+            {
+              field: 'bank_reconciliation',
+              code: 'DOCUMENT_RECONCILED',
+              message:
+                'sudah tercocokkan di Rekonsiliasi Bank Kas Kecil tanggal 2026-03-31; buka kembali rekonsiliasinya lebih dulu',
+              reconciliation_id: reconciliationId,
+            },
+          ],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/finance/manual-journals/${journalId}`);
+
+    const dialog = await openVoid(user);
+    await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah Akun');
+    await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
+
+    expect(
+      await within(dialog).findByText(/Rekonsiliasi Bank Kas Kecil tanggal 2026-03-31/),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('link', { name: messages.bankReconciliations.view }),
+    ).toHaveAttribute('href', `/cash-bank/reconciliations/${reconciliationId}`);
+    expect(within(dialog).queryByText(cycle.conflict)).not.toBeInTheDocument();
+    expect(screen.getByText(messages.documentStatus.POSTED, statusTag)).toBeInTheDocument();
+  });
+
   it('melaporkan konflik bila Jurnal Umum sudah berubah sebelum di-void', async () => {
     server.use(
       signedInAs(admin),

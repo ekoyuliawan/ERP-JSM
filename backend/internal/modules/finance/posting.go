@@ -38,6 +38,9 @@ const (
 	PostingControlAccount PostingCode = "CONTROL_ACCOUNT"
 	// PostingAccountMappingMissing: a line names an Account Mapping no one has made yet.
 	PostingAccountMappingMissing PostingCode = "ACCOUNT_MAPPING_MISSING"
+	// PostingDocumentReconciled: a line the Void would reverse is ticked in a completed Bank
+	// Reconciliation.
+	PostingDocumentReconciled PostingCode = "DOCUMENT_RECONCILED"
 )
 
 // PostingViolation is one rule a journal breaks. Field names the offending part by the
@@ -49,6 +52,9 @@ type PostingViolation struct {
 	Code    PostingCode
 	Field   string
 	Message string
+	// BankReconciliationID, when set, is the Bank Reconciliation the violation is about, for a
+	// caller to link to.
+	BankReconciliationID uuid.UUID
 }
 
 // PostingRejectedError lists every rule a journal breaks: missing Account Mappings first, then

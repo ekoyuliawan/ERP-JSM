@@ -142,6 +142,7 @@ export const errorOfCode: Readonly<Record<ErrorCode, ErrorOfProblem>> = {
   ACCOUNT_MAPPING_MISSING: () => new AccountMappingMissingError(),
   ACCOUNT_MAPPING_LOCKED: () => new AccountMappingLockedError(),
   CONTROL_ACCOUNT: validation,
+  DOCUMENT_RECONCILED: validation,
 };
 
 function isErrorCode(code: string): code is ErrorCode {

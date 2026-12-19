@@ -51,6 +51,8 @@ type fakeDocument struct {
 	voided finance.VoidedDocument
 	// reversalID is the Reversing Journal Entry the document was last marked VOIDED with.
 	reversalID uuid.UUID
+	// voiding, when set, runs inside the void check, before the document's own findings.
+	voiding func()
 	// locked and submitting, when set, run in the lifecycle's tx as the document is locked and as
 	// it is marked SUBMITTED.
 	locked, submitting func(tx pgx.Tx)
@@ -141,12 +143,15 @@ func (f *fakeDocument) registration(b books) finance.SourceDocument {
 	}
 }
 
-// checkVoid is the fake's void check, nil unless it registers effects.
+// checkVoid is the fake's void check: it finds nothing unless the fake registers effects.
 func (f *fakeDocument) checkVoid() func(context.Context, pgx.Tx, uuid.UUID) (finance.VoidCheck, error) {
-	if !f.effects {
-		return nil
-	}
 	return func(context.Context, pgx.Tx, uuid.UUID) (finance.VoidCheck, error) {
+		if f.voiding != nil {
+			f.voiding()
+		}
+		if !f.effects {
+			return finance.VoidCheck{}, nil
+		}
 		f.events = append(f.events, "check void")
 		return finance.VoidCheck{
 			Violations: f.voidViolations,

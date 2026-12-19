@@ -128,7 +128,8 @@ func lineSummaries(lines []reconciliationLine) string {
 // is matched against.
 type bankWorld struct {
 	world
-	kas cashAccount
+	kas  cashAccount
+	rent manualJournal
 }
 
 func newBankWorld(t *testing.T) bankWorld {
@@ -140,8 +141,8 @@ func newBankWorld(t *testing.T) bankWorld {
 			line(w.cash, "DEBIT", deposit.amount), line(w.revenue, "CREDIT", deposit.amount))))
 		manualJournals.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version)
 	}
-	postedRent(t, w.srv.URL, w.admin, w)
-	return bankWorld{world: w, kas: kas}
+	rent := postedRent(t, w.srv.URL, w.admin, w)
+	return bankWorld{world: w, kas: kas, rent: rent}
 }
 
 func TestADraftReconciliationListsTheAccountsLinesUpToTheStatementDateAndWhatIsInTransit(t *testing.T) {
