@@ -13,8 +13,8 @@ import (
 )
 
 // reconciledDocument is a test document posted on 31 March whose Journal Entry credits the
-// Account of the Cash Account KAS, with that line ticked in a Bank Reconciliation of the month
-// that is left a Draft or completed. The reconciliation is what its Cash Account tells the user.
+// Account of the Cash Account KAS, with that line ticked in a Bank Reconciliation of the month,
+// left a Draft or completed as the test asks.
 type reconciledDocument struct {
 	doc            *fakeDocument
 	ledger         finance.Service
@@ -110,5 +110,35 @@ func TestAVoidIsAllowedOnceTheReconciliationHoldingTheDocumentIsReopened(t *test
 
 	if err := matched.void(t, b); err != nil {
 		t.Errorf("void after the reopening: %v, want it voided", err)
+	}
+}
+
+// A Selesai that commits between the void's check and its commit would leave a completed
+// reconciliation that disagrees with the books it was agreed to.
+func TestASelesaStartedDuringAVoidWaitsForTheVoid(t *testing.T) {
+	ctx := context.Background()
+	b := newBooks(t)
+	ticked := reconcile(t, b, false)
+	done := make(chan error, 1)
+	ticked.doc.voiding = func() {
+		go func() {
+			_, err := ticked.ledger.CompleteBankReconciliation(ctx, b.By(), ticked.reconciliation.ID, int(ticked.reconciliation.Version))
+			done <- err
+		}()
+		// Long enough for an unserialised Selesai to commit.
+		time.Sleep(time.Second)
+	}
+
+	if err := ticked.void(t, b); err != nil {
+		t.Errorf("void: %v, want it voided before the Selesai that started during it", err)
+	}
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Errorf("Selesai after the void: %v", err)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("the Selesai never finished")
 	}
 }

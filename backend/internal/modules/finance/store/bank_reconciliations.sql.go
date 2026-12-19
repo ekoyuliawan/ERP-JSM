@@ -252,7 +252,6 @@ type ListCompletedReconciliationsOfEntryRow struct {
 	CashAccountName string
 }
 
-// The completed reconciliations that ticked a line of the Journal Entry, earliest statement first.
 func (q *Queries) ListCompletedReconciliationsOfEntry(ctx context.Context, journalEntryID uuid.UUID) ([]ListCompletedReconciliationsOfEntryRow, error) {
 	rows, err := q.db.Query(ctx, listCompletedReconciliationsOfEntry, journalEntryID)
 	if err != nil {
@@ -490,6 +489,21 @@ func (q *Queries) LockBankReconciliation(ctx context.Context, id uuid.UUID) (Loc
 		&i.Version,
 	)
 	return i, err
+}
+
+const lockCashAccountsOfEntry = `-- name: LockCashAccountsOfEntry :exec
+SELECT c.id
+FROM fin_cash_accounts c
+WHERE c.account_id IN (SELECT l.account_id FROM fin_journal_entry_lines l WHERE l.journal_entry_id = $1)
+ORDER BY c.id
+FOR UPDATE
+`
+
+// In id order, so two voids never wait on each other. Selesai locks its Cash Account too, which
+// makes a void and a Selesai over the same lines run one after the other.
+func (q *Queries) LockCashAccountsOfEntry(ctx context.Context, journalEntryID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockCashAccountsOfEntry, journalEntryID)
+	return err
 }
 
 const reopenBankReconciliation = `-- name: ReopenBankReconciliation :execrows

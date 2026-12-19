@@ -373,6 +373,11 @@ func (s *service) VoidDocument(ctx context.Context, by uuid.UUID, ref DocumentRe
 		if locked.JournalEntryID == nil {
 			return fmt.Errorf("posted %s %s has no journal entry", doc.Type, ref.ID)
 		}
+		// Locked before anything is read, so a Selesai cannot commit between the check and the
+		// reversal, and the check's answer stays true until the void commits.
+		if err := s.q.WithTx(tx).LockCashAccountsOfEntry(ctx, *locked.JournalEntryID); err != nil {
+			return fmt.Errorf("lock cash accounts of journal entry %s: %w", *locked.JournalEntryID, err)
+		}
 		var check VoidCheck
 		if doc.CheckVoid != nil {
 			var err error

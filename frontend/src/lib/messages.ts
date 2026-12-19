@@ -15,7 +15,6 @@ export const messages = {
     loginFailed: 'Login gagal. Coba lagi beberapa saat lagi.',
   },
   rejected: 'Ditolak server',
-  openBankReconciliation: 'Buka Rekonsiliasi Bank',
   documentStatus: {
     DRAFT: 'Draf',
     SUBMITTED: 'Diajukan',
@@ -395,6 +394,7 @@ export const messages = {
   },
   bankReconciliations: {
     title: 'Rekonsiliasi Bank',
+    view: 'Lihat Rekonsiliasi Bank',
     loadFailed: 'Rekonsiliasi Bank gagal dimuat. Coba lagi beberapa saat lagi.',
     notFound: 'Rekonsiliasi Bank tidak ditemukan.',
     empty: 'Belum ada Rekonsiliasi Bank.',

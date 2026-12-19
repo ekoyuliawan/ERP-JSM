@@ -187,7 +187,7 @@ describe('Void Jurnal Umum', () => {
       await within(dialog).findByText(/Rekonsiliasi Bank Kas Kecil tanggal 2026-03-31/),
     ).toBeInTheDocument();
     expect(
-      within(dialog).getByRole('link', { name: messages.openBankReconciliation }),
+      within(dialog).getByRole('link', { name: messages.bankReconciliations.view }),
     ).toHaveAttribute('href', `/cash-bank/reconciliations/${reconciliationId}`);
     expect(within(dialog).queryByText(cycle.conflict)).not.toBeInTheDocument();
     expect(screen.getByText(messages.documentStatus.POSTED, statusTag)).toBeInTheDocument();
