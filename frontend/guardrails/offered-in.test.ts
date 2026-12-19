@@ -109,9 +109,9 @@ it('setiap ref di schema pilihan dikenal pemiliknya', () => {
 });
 
 it('menyimpan master membatalkan setiap pilihan yang menawarkannya', async () => {
-  const offers = Object.entries(offeringQueries).flatMap(([name, queryKeys]) =>
+  const offers = Object.entries(offeringQueries).flatMap(([name, offered]) =>
     [...new Set(refsIn(schemas[name]).flatMap((ref) => refOwners[ref] ?? []))].flatMap((entity) =>
-      queryKeys.map((queryKey) => ({ name, queryKey, entity })),
+      offered.map((queryKey) => ({ name, queryKey, entity })),
     ),
   );
   const missed: string[] = [];

@@ -2552,7 +2552,7 @@ export interface components {
        * @description Akun Detail yang dibebani atau diisi; bukan Akun kontrol dan bukan Akun milik Rekening Kas/Bank mana pun
        */
       account_id: string;
-      /** @description Sisi baris; CREDIT atau DEBIT untuk pengurang seperti potongan atau pajak jasa giro yang dipotong bank */
+      /** @description Sisi baris. Bawaan Kas Keluar DEBIT (pengeluaran) dan bawaan Kas Masuk CREDIT (penerimaan); sisi sebaliknya untuk pengurang seperti potongan yang dikembalikan atau pajak jasa giro yang dipotong bank */
       side: components['schemas']['JournalSide'];
       /** @description Nominal baris; lebih dari 0 */
       amount: components['schemas']['Decimal4'];

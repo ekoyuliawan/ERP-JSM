@@ -66,6 +66,25 @@ func revenueLine(w world) map[string]any {
 	return receiptLine(w.revenue, "CREDIT", "10", "Jasa")
 }
 
+// A Cash Account counts its Kas Masuk vouchers apart from its Kas Keluar ones: each document type
+// has its own sequence on the account, so both start at 0001 in the same month.
+func TestAKasMasukAndAKasKeluarOnTheSameCashAccountAreNumberedApart(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+
+	disbursement := decodeInto[cashDisbursement](t, cashDisbursements.mustCreate(t, w.srv.URL, w.admin,
+		disbursementBody(bank, "2026-03-10", "", withCostCenter(salariesLine(w), w.bpo))))
+	receipt := decodeInto[cashReceipt](t, cashReceipts.mustCreate(t, w.srv.URL, w.admin,
+		receiptBody(bank, "2026-03-10", "", withCostCenter(revenueLine(w), w.bpo))))
+
+	paidOut := decodeInto[cashDisbursement](t, cashDisbursements.mustSubmitAndPost(t, w.srv.URL, w.admin, disbursement.ID, disbursement.Version))
+	paidIn := decodeInto[cashReceipt](t, cashReceipts.mustSubmitAndPost(t, w.srv.URL, w.admin, receipt.ID, receipt.Version))
+	if valueOf(paidOut.Number) != "BKK/BCA/2026/03/0001" || valueOf(paidIn.Number) != "BKM/BCA/2026/03/0001" {
+		t.Errorf("numbers = %s and %s, want BKK/BCA/2026/03/0001 beside BKM/BCA/2026/03/0001",
+			valueOf(paidOut.Number), valueOf(paidIn.Number))
+	}
+}
+
 func TestACashReceiptRunsItsCycleAndPostsItsNetTotalIntoTheCashAccountNumberedPerCashAccount(t *testing.T) {
 	w := newWorld(t)
 	bank := createCashAccount(t, w.served, bca("BCA", w.cash))

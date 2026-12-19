@@ -1165,7 +1165,7 @@ type CashMovementLineInput struct {
 	// Description Keterangan baris
 	Description *string `json:"description,omitempty"`
 
-	// Side Sisi baris; CREDIT atau DEBIT untuk pengurang seperti potongan atau pajak jasa giro yang dipotong bank
+	// Side Sisi baris. Bawaan Kas Keluar DEBIT (pengeluaran) dan bawaan Kas Masuk CREDIT (penerimaan); sisi sebaliknya untuk pengurang seperti potongan yang dikembalikan atau pajak jasa giro yang dipotong bank
 	Side JournalSide `json:"side"`
 }
 

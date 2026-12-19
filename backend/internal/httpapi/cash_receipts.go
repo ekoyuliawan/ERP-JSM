@@ -1,6 +1,6 @@
 // Kas Masuk's rules are shared with Kas Keluar in modules/finance/cash_movement.go, the
 // CRUD/cycle pattern itself through cashMovementAction, voidCashMovement, currentUserWithBody,
-// mapSlice and mapIndexed in this package's own cash_movement.go, and now their wire types too
+// mapSlice and mapIndexed in this package's own cash_movement.go, and their wire types
 // (CashMovementCashAccount, CashMovementLine, CashMovementLineInput, CashMovementFormOptions,
 // CashMovementFilterOptions in api/openapi.yaml). What is left is one Go method per operationId,
 // each a distinct name the generated gen.StrictServerInterface demands, calling straight into
