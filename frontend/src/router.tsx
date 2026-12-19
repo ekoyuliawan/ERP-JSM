@@ -16,6 +16,10 @@ import {
   statusAndTextSearchSchema,
 } from './lib/recordSearch';
 import { fiscalYearSearchDefaults, fiscalYearSearchSchema } from './lib/fiscalYearSearch';
+import {
+  cashDisbursementSearchDefaults,
+  cashDisbursementSearchSchema,
+} from './lib/cashDisbursementSearch';
 import { manualJournalSearchDefaults, manualJournalSearchSchema } from './lib/manualJournalSearch';
 import {
   openingReceivableSearchDefaults,
@@ -60,6 +64,13 @@ import { ProfitAndLossPrintPage } from './pages/ProfitAndLossPrintPage';
 import { EditSalesInvoicePage, NewSalesInvoicePage } from './pages/SalesInvoiceFormPage';
 import { SalesInvoicePage } from './pages/SalesInvoicePage';
 import { SalesInvoicePrintPage } from './pages/SalesInvoicePrintPage';
+import { CashDisbursementPage } from './pages/CashDisbursementPage';
+import { CashDisbursementPrintPage } from './pages/CashDisbursementPrintPage';
+import {
+  EditCashDisbursementPage,
+  NewCashDisbursementPage,
+} from './pages/CashDisbursementFormPage';
+import { CashDisbursementsPage } from './pages/CashDisbursementsPage';
 import { SalesInvoicesPage } from './pages/SalesInvoicesPage';
 import {
   EditOpeningReceivablePage,
@@ -224,6 +235,32 @@ const editOpeningReceivableRoute = createRoute({
   component: EditOpeningReceivablePage,
 });
 
+const cashDisbursementsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/cash-bank/disbursements',
+  validateSearch: cashDisbursementSearchSchema,
+  search: { middlewares: [stripSearchParams(cashDisbursementSearchDefaults)] },
+  component: CashDisbursementsPage,
+});
+
+const newCashDisbursementRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/cash-bank/disbursements/new',
+  component: NewCashDisbursementPage,
+});
+
+const cashDisbursementRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/cash-bank/disbursements/$cashDisbursementId',
+  component: CashDisbursementPage,
+});
+
+const editCashDisbursementRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/cash-bank/disbursements/$cashDisbursementId/edit',
+  component: EditCashDisbursementPage,
+});
+
 const taxCodesRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/finance/tax-codes',
@@ -336,6 +373,12 @@ const salesInvoicePrintRoute = createRoute({
   component: SalesInvoicePrintPage,
 });
 
+const cashDisbursementPrintRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/cash-bank/disbursements/$cashDisbursementId',
+  component: CashDisbursementPrintPage,
+});
+
 const bankReconciliationPrintRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/cash-bank/reconciliations/$bankReconciliationId',
@@ -349,6 +392,7 @@ const routeTree = rootRoute.addChildren([
     profitAndLossPrintRoute,
     balanceSheetPrintRoute,
     salesInvoicePrintRoute,
+    cashDisbursementPrintRoute,
     bankReconciliationPrintRoute,
   ]),
   shellRoute.addChildren([
@@ -371,6 +415,10 @@ const routeTree = rootRoute.addChildren([
     newOpeningReceivableRoute,
     openingReceivableRoute,
     editOpeningReceivableRoute,
+    cashDisbursementsRoute,
+    newCashDisbursementRoute,
+    cashDisbursementRoute,
+    editCashDisbursementRoute,
     fiscalYearsRoute,
     manualJournalsRoute,
     newManualJournalRoute,

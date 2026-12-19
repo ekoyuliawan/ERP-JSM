@@ -156,26 +156,33 @@ type documentTrail struct {
 type documentKind struct {
 	name               string
 	client             documentClient
-	draft              func(w world) map[string]any
+	draft              func(t *testing.T, w world) map[string]any
 	fromField, toField string
 }
 
 var documentKinds = []documentKind{
 	{
 		name: "Jurnal Umum", client: manualJournals, fromField: "date_from", toField: "date_to",
-		draft: func(w world) map[string]any {
+		draft: func(t *testing.T, w world) map[string]any {
 			return journalBody("2026-03-15", "Gaji", line(w.salaries, "DEBIT", "1000"), line(w.cash, "CREDIT", "1000"))
 		},
 	},
 	{
 		name: "Faktur Penjualan", client: salesInvoices, fromField: "invoice_date_from", toField: "invoice_date_to",
-		draft: func(w world) map[string]any {
+		draft: func(t *testing.T, w world) map[string]any {
 			return w.invoiceBody("2026-03-15", "2026-04-14", invoiceLine(w.jasa, "1", "1000", nil))
 		},
 	},
 	{
+		name: "Kas Keluar", client: cashDisbursements, fromField: "date_from", toField: "date_to",
+		draft: func(t *testing.T, w world) map[string]any {
+			bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+			return disbursementBody(bank, "2026-03-15", "", salariesLine(w))
+		},
+	},
+	{
 		name: "Saldo Awal Piutang", client: openingReceivables, fromField: "date_from", toField: "date_to",
-		draft: func(w world) map[string]any {
+		draft: func(t *testing.T, w world) map[string]any {
 			return openingBody("2026-03-15", openingLine(w.sinar, "FP-1", "2026-02-10", "2026-03-12", "1000", "0"))
 		},
 	},
@@ -205,7 +212,7 @@ func TestEverySourceDocumentAnswersItsDocumentTrailAsOneNestedObject(t *testing.
 	}
 	for _, kind := range documentKinds {
 		t.Run(kind.name, func(t *testing.T) {
-			draft := kind.client.mustCreate(t, w.srv.URL, w.admin, kind.draft(w))
+			draft := kind.client.mustCreate(t, w.srv.URL, w.admin, kind.draft(t, w))
 			top, trail := trailFields(t, draft)
 			if !slices.Contains(top, "trail") || !slices.Equal(trail, []string{"created_at", "created_by", "updated_at", "updated_by"}) {
 				t.Errorf("draft trail = %v, want created and updated alone, nested under trail", trail)

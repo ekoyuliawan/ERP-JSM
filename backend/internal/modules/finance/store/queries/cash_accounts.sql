@@ -59,12 +59,13 @@ JOIN fin_accounts a ON a.id = c.account_id
 WHERE c.id = ANY(@ids::uuid[])
 FOR SHARE OF c;
 
--- name: ListActiveCashAccountRefs :many
+-- name: ListCashAccountRefsByCode :many
+-- Every Cash Account, or only the active ones, by code.
 SELECT c.id, c.code, c.name, c.kind, c.account_id, a.code AS account_code, a.name AS account_name,
        c.allow_overdraft, c.is_active
 FROM fin_cash_accounts c
 JOIN fin_accounts a ON a.id = c.account_id
-WHERE c.is_active
+WHERE c.is_active OR NOT @active_only::boolean
 ORDER BY lower(c.code);
 
 -- name: ListCashAccountCandidates :many

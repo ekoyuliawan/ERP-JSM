@@ -6,12 +6,13 @@ import { describe, expect, it } from 'vitest';
 import { messages } from '../lib/messages';
 import {
   type SourceDocumentAdapter,
+  cashDisbursements,
   manualJournals,
   openingReceivables,
   salesInvoices,
 } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
-import { idr, sinar } from '../test/fixtures';
+import { bcaRef, idr, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 
@@ -97,6 +98,27 @@ const cases: Case[] = [
     },
     emptyFiltered: messages.openingReceivables.emptyFiltered,
   },
+  {
+    document: cashDisbursements,
+    page: '/cash-bank/disbursements',
+    api: '/api/v1/cash-disbursements',
+    summary: {
+      id: '0190f1d2-0000-7000-8000-00000000e001',
+      draft_code: 'DRAFT-0001',
+      status: 'DRAFT',
+      cash_account: bcaRef,
+      document_date: '2026-12-10',
+      currency: idr,
+      net_total: '1000000.5',
+    },
+    range: {
+      from: 'date_from',
+      to: 'date_to',
+      fromLabel: messages.cashDisbursements.dateFromLabel,
+      toLabel: messages.cashDisbursements.dateToLabel,
+    },
+    emptyFiltered: messages.cashDisbursements.emptyFiltered,
+  },
 ];
 
 describe.each(cases)(
@@ -114,7 +136,7 @@ describe.each(cases)(
         }),
         // A list may offer filters of its own, such as Pelanggan.
         http.get(`${window.location.origin}${api}/filter-options`, () =>
-          HttpResponse.json({ customers: [] }),
+          HttpResponse.json({ customers: [], cash_accounts: [] }),
         ),
       );
       return queries;

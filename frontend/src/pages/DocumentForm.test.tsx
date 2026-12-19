@@ -4,16 +4,22 @@ import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import type {
+  CashDisbursementFormOptions,
   CostCenterRef,
   ManualJournalFormOptions,
   Permission,
   SalesInvoiceFormOptions,
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { type SourceDocumentAdapter, manualJournals, salesInvoices } from '../lib/sourceDocuments';
+import {
+  type SourceDocumentAdapter,
+  cashDisbursements,
+  manualJournals,
+  salesInvoices,
+} from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
-import { manualJournal, salesInvoice } from '../test/documents';
-import { cash, idr, jasa, net30, ppn12, revenue, sinar } from '../test/fixtures';
+import { cashDisbursement, manualJournal, salesInvoice } from '../test/documents';
+import { bcaRef, cash, idr, jasa, net30, ppn12, rent, revenue, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 
@@ -41,6 +47,13 @@ const invoiceOptions: SalesInvoiceFormOptions = {
   tax_codes: [
     { ...ppn12, dpp_numerator: 11, dpp_denominator: 12, ppn_rate: '0.12', pph23_rate: '0.02' },
   ],
+  cost_centers: [ops],
+};
+
+const disbursementOptions: CashDisbursementFormOptions = {
+  currency: idr,
+  cash_accounts: [bcaRef],
+  accounts: [rent, cash],
   cost_centers: [ops],
 };
 
@@ -86,6 +99,16 @@ const cases: Case[] = [
     amountLabel: messages.salesInvoices.unitPriceLabel,
     shortTextLabel: messages.salesInvoices.customerReferenceLabel,
     costCenterLabel: messages.salesInvoices.costCenterLabel,
+  },
+  {
+    document: cashDisbursements,
+    page: '/cash-bank/disbursements',
+    api: '/api/v1/cash-disbursements',
+    options: disbursementOptions,
+    fixtures: cashDisbursement,
+    amountLabel: messages.cashDisbursements.amountLabel,
+    shortTextLabel: messages.cashDisbursements.referenceLabel,
+    costCenterLabel: messages.cashDisbursements.costCenterLabel,
   },
 ];
 

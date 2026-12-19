@@ -9,6 +9,7 @@ import {
   ClockCircleOutlined,
   ClusterOutlined,
   DashboardOutlined,
+  ExportOutlined,
   FileDoneOutlined,
   FileSearchOutlined,
   FileTextOutlined,
@@ -152,6 +153,13 @@ function navigationItems(me: Me): MenuItems {
       key: '/cash-bank/accounts',
       icon: <BankOutlined aria-hidden />,
       label: <Link to="/cash-bank/accounts">{messages.nav.cashAccounts}</Link>,
+    });
+  }
+  if (can(me, 'cash_disbursement.read')) {
+    cashAndBank.push({
+      key: '/cash-bank/disbursements',
+      icon: <ExportOutlined aria-hidden />,
+      label: <Link to="/cash-bank/disbursements">{messages.nav.cashDisbursements}</Link>,
     });
   }
   if (can(me, 'bank_reconciliation.read')) {

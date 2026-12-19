@@ -9,7 +9,7 @@ The touch points of a ticket that adds a Source Document (Saldo Awal Piutang #14
 - **Migration** `backend/db/migrations/NNNNN_<module>_<name>.sql`: tables, permissions `<doc>.create/read/submit/post/void` for ADMINISTRATOR, the Document Sequence, any Account Mapping code. Number it above `origin/main`'s highest (`scripts/check-migrations.mjs`).
 - **Queries** `backend/internal/modules/<module>/store/queries/<doc>.sql`, then `sqlc generate`.
 - **Module code** `backend/internal/modules/<module>/<doc>.go` (draft rules, reads, form options) and `<doc>_lifecycle.go` (the `finance.DocumentAdapter`: submit and post checks, the Journal). Reads that return the audit trail go through `readWithTrail`.
-- **Registration**: the adapter passed to `finance.New` in `backend/internal/app/app.go`; its `DocumentType` in `backend/internal/modules/core/document_sequence.go`.
+- **Registration**: the adapter passed to `finance.New` in `backend/internal/app/app.go` (a document `finance` owns itself, such as Kas Keluar, is registered inside `finance.New` instead); its `DocumentType` in `backend/internal/modules/core/document_sequence.go`.
 - **HTTP**: `api/openapi.yaml` first, then `go generate ./...`, then `backend/internal/httpapi/<doc>.go`.
 - **Tests**: the generic suites (`sourceDocuments` in `backend/internal/app/lifecycle_test.go`, `documentKinds` in `backend/internal/platform/httpserver/documents_test.go`) take one entry for the new document; its own rules get a file at the same seams (`httpserver/<doc>_test.go`, plus a concurrency test in `app/` when Posting takes a lock).
 

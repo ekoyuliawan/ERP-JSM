@@ -9,8 +9,7 @@ import type { SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
 import { formatDate, formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, formatQuantity } from '../lib/money';
-import { isPrintable } from '../lib/salesInvoicePrint';
-import { salesInvoices } from '../lib/sourceDocuments';
+import { isPrintable, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.salesInvoices;
 const shared = messages.documentForm;

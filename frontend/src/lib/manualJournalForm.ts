@@ -1,27 +1,21 @@
 import { z } from 'zod';
 
 import type { Currency, JournalSide, ManualJournal, ManualJournalInput } from './api/client';
-import { documentFields, documentLines, documentText } from './documentForm';
-import { messages } from './messages';
 import {
-  decimalPlaces,
-  formatAmount,
-  isPositive,
-  parseAmount,
-  subtractAmounts,
-  sumAmounts,
-} from './money';
+  type AmountLineValues,
+  documentFields,
+  documentLines,
+  documentText,
+  journalSides,
+  positiveAmount,
+} from './documentForm';
+import { messages } from './messages';
+import { formatAmount, parseAmount, subtractAmounts, sumAmounts } from './money';
 
 const text = messages.manualJournals;
 
-export const journalSides = ['DEBIT', 'CREDIT'] as const satisfies readonly JournalSide[];
-
 /** A line as the form holds it: the amount as typed (id-ID), an unchosen id as "". */
-export interface ManualJournalLineValues {
-  account_id: string;
-  side: JournalSide;
-  amount: string;
-  cost_center_id: string;
+export interface ManualJournalLineValues extends AmountLineValues {
   memo: string;
 }
 
@@ -33,20 +27,8 @@ export interface ManualJournalValues {
 }
 
 /** The draft rules the server also checks, so most mistakes show before saving. */
-export function manualJournalSchema({ code, minor_unit }: Currency) {
-  const amount = z.string().superRefine((value, ctx) => {
-    const parsed = parseAmount(value);
-    if (parsed === null) {
-      ctx.addIssue({
-        code: 'custom',
-        message: value.trim() === '' ? text.amountRequired : text.amountInvalid,
-      });
-    } else if (!isPositive(parsed)) {
-      ctx.addIssue({ code: 'custom', message: text.amountPositive });
-    } else if (decimalPlaces(parsed) > minor_unit) {
-      ctx.addIssue({ code: 'custom', message: text.amountDecimals(minor_unit, code) });
-    }
-  });
+export function manualJournalSchema(currency: Currency) {
+  const amount = positiveAmount(currency, text);
   return z.object({
     journal_date: z.iso.date({ error: text.dateRequired }),
     description: documentText('long', text.descriptionRequired),

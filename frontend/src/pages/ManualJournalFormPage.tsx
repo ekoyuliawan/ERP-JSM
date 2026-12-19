@@ -1,16 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Flex, Select, Tag, theme } from 'antd';
+import { Flex, Tag, theme } from 'antd';
 import { useWatch } from 'react-hook-form';
 
-import { DateField, LineText, NumberInput, RefSelect } from '../components/DocumentFormFields';
+import { AmountLineFields } from '../components/AmountLineFields';
+import { DateField, LineText } from '../components/DocumentFormFields';
 import {
   type DocumentFormDeclaration,
   type DocumentLineProps,
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
-import { FormField } from '../components/FormField';
 import { TextField } from '../components/TextField';
 import { manualJournalFormApi } from '../hooks/useManualJournals';
 import type {
@@ -18,11 +18,10 @@ import type {
   ManualJournalFormOptions,
   ManualJournalInput,
 } from '../lib/api/client';
-import { linePath } from '../lib/documentForm';
+import { amountLinesControl, linePath } from '../lib/documentForm';
 import {
   type ManualJournalValues,
   emptyLine,
-  journalSides,
   lineTotals,
   manualJournalFields,
   manualJournalInput,
@@ -35,7 +34,6 @@ import { formatAmount } from '../lib/money';
 import { manualJournals } from '../lib/sourceDocuments';
 
 const text = messages.manualJournals;
-const { inLine } = messages.documentForm;
 const editRoute = getRouteApi('/shell/finance/manual-journals/$manualJournalId/edit');
 
 type PartProps = DocumentPartProps<ManualJournal, ManualJournalFormOptions, ManualJournalValues>;
@@ -83,44 +81,14 @@ function JournalLine({
   const { control } = form;
   return (
     <>
-      <RefSelect
-        control={control}
+      <AmountLineFields
+        control={amountLinesControl(control)}
         idPrefix={idPrefix}
-        name={linePath(index, 'account_id')}
-        label={text.accountLabel}
-        line={no}
-        width={280}
-        offered={options.accounts}
-      />
-      <FormField idPrefix={idPrefix} control={control} name={linePath(index, 'side')}>
-        {(field) => (
-          <Select
-            aria-label={inLine(text.sideLabel, no)}
-            style={{ width: 110 }}
-            options={journalSides.map((side) => ({ value: side, label: text.side[side] }))}
-            value={field.value}
-            onChange={field.onChange}
-          />
-        )}
-      </FormField>
-      <NumberInput
-        control={control}
-        idPrefix={idPrefix}
-        name={linePath(index, 'amount')}
-        label={text.amountLabel}
-        line={no}
-        width={180}
-        format={(amount) => formatAmount(amount, currency.minor_unit)}
-      />
-      <RefSelect
-        control={control}
-        idPrefix={idPrefix}
-        name={linePath(index, 'cost_center_id')}
-        label={text.costCenterLabel}
-        line={no}
-        width={220}
-        offered={options.cost_centers}
-        clearable
+        index={index}
+        currency={currency}
+        accounts={options.accounts}
+        costCenters={options.cost_centers}
+        text={text}
       />
       <LineText
         control={control}

@@ -15,7 +15,7 @@ type service struct {
 	q    *store.Queries
 	core core.Service
 	now  func() time.Time
-	// documents are the registered Source Documents: Manual Journals first, then those of the
+	// documents are the registered Source Documents: those of finance first, then those of the
 	// other modules in the order New was given them.
 	documents []SourceDocument
 }
@@ -23,12 +23,12 @@ type service struct {
 // New returns the finance Service. finance reaches core data, such as who changed a record,
 // only through coreService. now is injected so recorded timestamps can be tested. adapters build
 // the other modules' Source Documents (ADR 0015): the lifecycle runs their actions, and a Fiscal
-// Period does not close while one is SUBMITTED in it. Manual Journals register themselves. A
-// document lacking a part, or a type registered twice, is an error.
+// Period does not close while one is SUBMITTED in it. Finance registers its own (Manual Journal,
+// Cash Disbursement). A document lacking a part, or a type registered twice, is an error.
 func New(pool *pgxpool.Pool, coreService core.Service, now func() time.Time, adapters ...DocumentAdapter) (Service, error) {
 	q := store.New(pool)
 	s := &service{pool: pool, q: q, core: coreService, now: now}
-	documents := []SourceDocument{manualJournalDocument(q)}
+	documents := []SourceDocument{manualJournalDocument(q), cashDisbursementDocument(s)}
 	for _, adapter := range adapters {
 		documents = append(documents, adapter(s))
 	}

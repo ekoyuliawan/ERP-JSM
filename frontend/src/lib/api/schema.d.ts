@@ -853,6 +853,160 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/cash-disbursements': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar Kas Keluar berhalaman, tanggal dokumen terbaru lebih dulu */
+    get: operations['listCashDisbursements'];
+    put?: never;
+    /**
+     * Membuat Kas Keluar DRAFT dengan kode sementara DRAFT-xxxx
+     * @description Draf boleh belum lengkap; aturan Kas Keluar baru diperiksa saat diajukan. Mata uangnya Base Currency dengan kurs 1. Total bersih dihitung server.
+     */
+    post: operations['createCashDisbursement'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/cash-disbursements/filter-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan saringan daftar Kas Keluar (semua Rekening Kas/Bank, termasuk yang nonaktif) */
+    get: operations['getCashDisbursementFilterOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/cash-disbursements/form-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan untuk form Kas Keluar (mata uang, Rekening Kas/Bank aktif, Akun, dan Pusat Biaya) */
+    get: operations['getCashDisbursementFormOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/cash-disbursements/{cashDisbursementId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Detail satu Kas Keluar beserta barisnya dan total bersihnya */
+    get: operations['getCashDisbursement'];
+    /** Mengganti header dan seluruh baris Kas Keluar DRAFT, dengan optimistic locking */
+    put: operations['updateCashDisbursement'];
+    post?: never;
+    /** Menghapus Kas Keluar DRAFT beserta barisnya, dengan optimistic locking */
+    delete: operations['deleteCashDisbursement'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/cash-disbursements/{cashDisbursementId}/submit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengajukan Kas Keluar DRAFT untuk diperiksa
+     * @description Dalam satu transaksi memeriksa Rekening Kas/Bank yang aktif, total bersih lebih dari 0, baris yang tidak memakai Akun milik Rekening Kas/Bank mana pun (pindahkan dana lewat Transfer Kas/Bank), Pusat Biaya pada Akun yang mewajibkannya, lalu seluruh aturan Posting Engine atas jurnalnya (termasuk larangan Akun kontrol) tanpa menulis ke buku besar. Semua pelanggaran dijawab sekaligus dalam satu 422; dokumen tetap DRAFT.
+     */
+    post: operations['submitCashDisbursement'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/cash-disbursements/{cashDisbursementId}/post': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Memposting Kas Keluar SUBMITTED
+     * @description Dalam satu transaksi menjalankan ulang semua pemeriksaan Ajukan, mengambil nomor resmi berikutnya dari urutan Rekening Kas/Bank-nya (`BKK/{kode rekening}/{YYYY}/{MM}/{SEQ:4}`), lalu Posting Engine menulis Entri Jurnal: baris dokumen dan Kredit Akun rekening sebesar total bersih.
+     */
+    post: operations['postCashDisbursement'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/cash-disbursements/{cashDisbursementId}/void': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mem-void Kas Keluar POSTED dengan Jurnal Pembalik
+     * @description Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar sisi setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya tetap. Tanggal void harus berada di Periode Fiskal yang terbuka (`FISCAL_PERIOD_CLOSED`) dan tidak lebih awal dari tanggal dokumen; alasan wajib (`VALIDATION_FAILED`).
+     */
+    post: operations['voidCashDisbursement'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/cash-disbursements/{cashDisbursementId}/return-to-draft': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengembalikan Kas Keluar SUBMITTED ke DRAFT
+     * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `cash_disbursement.submit` atau `cash_disbursement.post`.
+     */
+    post: operations['returnCashDisbursementToDraft'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/fiscal-years': {
     parameters: {
       query?: never;
@@ -1286,6 +1440,11 @@ export interface components {
       | 'opening_receivable.submit'
       | 'opening_receivable.post'
       | 'opening_receivable.void'
+      | 'cash_disbursement.create'
+      | 'cash_disbursement.read'
+      | 'cash_disbursement.submit'
+      | 'cash_disbursement.post'
+      | 'cash_disbursement.void'
       | 'faktur_pajak.update';
     /**
      * @description Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
@@ -2216,10 +2375,127 @@ export interface components {
       version: number;
       trail: components['schemas']['DocumentTrail'];
     };
+    /** @description Rekening Kas/Bank sebagaimana dokumen kas menyebutnya */
+    CashDisbursementCashAccount: {
+      /** Format: uuid */
+      id: string;
+      code: string;
+      name: string;
+      kind: components['schemas']['CashAccountKind'];
+      account: components['schemas']['AccountRef'];
+      allow_overdraft: boolean;
+      is_active: boolean;
+    };
+    CashDisbursementLineInput: {
+      /**
+       * Format: uuid
+       * @description Akun Detail yang dibebani; bukan Akun kontrol dan bukan Akun milik Rekening Kas/Bank mana pun
+       */
+      account_id: string;
+      /** @description Sisi baris; bawaannya DEBIT, dan CREDIT untuk pengurang seperti potongan yang dikembalikan */
+      side: components['schemas']['JournalSide'];
+      /** @description Nominal baris; lebih dari 0 */
+      amount: components['schemas']['Decimal4'];
+      /** @description Keterangan baris */
+      description?: string;
+      /**
+       * Format: uuid
+       * @description Pusat Biaya; wajib bila Akunnya mewajibkannya
+       */
+      cost_center_id?: string;
+    };
+    /** @description Header dan seluruh baris Kas Keluar. Error per baris memakai field `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.amount`. */
+    CashDisbursementInput: {
+      /**
+       * Format: uuid
+       * @description Rekening Kas/Bank asal uang; harus aktif saat diajukan dan diposting
+       */
+      cash_account_id: string;
+      /**
+       * Format: date
+       * @description Tanggal Kas Keluar; tanggal Entri Jurnalnya
+       */
+      document_date: string;
+      /** @description Penerima, teks bebas */
+      payee?: string;
+      /** @description Referensi, misal nomor cek */
+      reference?: string;
+      notes?: string;
+      lines: components['schemas']['CashDisbursementLineInput'][];
+    };
+    UpdateCashDisbursementRequest: components['schemas']['CashDisbursementInput'] & {
+      /** @description `version` dari Kas Keluar yang sedang diubah */
+      version: number;
+    };
+    CashDisbursementLine: {
+      line_no: number;
+      account: components['schemas']['AccountRef'];
+      description?: string;
+      side: components['schemas']['JournalSide'];
+      amount: components['schemas']['Decimal4'];
+      cost_center?: components['schemas']['CostCenterRef'];
+    };
+    CashDisbursementFormOptions: {
+      currency: components['schemas']['Currency'];
+      /** @description Rekening Kas/Bank aktif, urut kode */
+      cash_accounts: components['schemas']['CashDisbursementCashAccount'][];
+      /** @description Akun leaf yang aktif, urut kode */
+      accounts: components['schemas']['AccountRef'][];
+      /** @description Pusat Biaya yang aktif, urut kode */
+      cost_centers: components['schemas']['CostCenterRef'][];
+    };
+    CashDisbursementFilterOptions: {
+      /** @description Semua Rekening Kas/Bank, urut kode; yang nonaktif tetap ada karena Kas Keluar lamanya masih di daftar */
+      cash_accounts: components['schemas']['CashDisbursementCashAccount'][];
+    };
+    CashDisbursementSummary: {
+      /** Format: uuid */
+      id: string;
+      draft_code: string;
+      /** @description Nomor resmi; baru ada setelah POSTED */
+      number?: string;
+      status: components['schemas']['DocumentStatus'];
+      cash_account: components['schemas']['CashDisbursementCashAccount'];
+      /** Format: date */
+      document_date: string;
+      payee?: string;
+      reference?: string;
+      currency: components['schemas']['Currency'];
+      net_total: components['schemas']['Decimal4'];
+    };
+    CashDisbursementPage: {
+      items: components['schemas']['CashDisbursementSummary'][];
+      /** @description Jumlah seluruh Kas Keluar yang cocok dengan filter, bukan hanya halaman ini */
+      total: number;
+    };
+    CashDisbursement: {
+      /** Format: uuid */
+      id: string;
+      /** @description Kode sementara DRAFT-xxxx, diberikan saat dibuat */
+      draft_code: string;
+      /** @description Nomor resmi `BKK/{kode rekening}/{YYYY}/{MM}/{SEQ:4}`; baru ada setelah POSTED */
+      number?: string;
+      status: components['schemas']['DocumentStatus'];
+      cash_account: components['schemas']['CashDisbursementCashAccount'];
+      /** Format: date */
+      document_date: string;
+      payee?: string;
+      reference?: string;
+      notes?: string;
+      currency: components['schemas']['Currency'];
+      /** @description Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima */
+      exchange_rate: components['schemas']['Decimal6'];
+      lines: components['schemas']['CashDisbursementLine'][];
+      /** @description Σ baris bersisi DEBIT − Σ baris bersisi CREDIT; yang keluar dari rekening, dan yang dikreditkan ke Akunnya saat POSTED */
+      net_total: components['schemas']['Decimal4'];
+      version: number;
+      trail: components['schemas']['DocumentTrail'];
+    };
     /** @description Jumlah dokumen satu jenis yang masih SUBMITTED di periode yang akan ditutup. */
     PendingDocument: {
       /** @enum {string} */
-      document_type: 'MANUAL_JOURNAL' | 'SALES_INVOICE' | 'OPENING_RECEIVABLE';
+      document_type:
+        'MANUAL_JOURNAL' | 'SALES_INVOICE' | 'OPENING_RECEIVABLE' | 'CASH_DISBURSEMENT';
       /** Format: int64 */
       count: number;
     };
@@ -2896,6 +3172,7 @@ export interface components {
     ReportDateTo: string;
     SalesInvoiceId: string;
     OpeningReceivableId: string;
+    CashDisbursementId: string;
     BankReconciliationId: string;
     ManualJournalId: string;
     FiscalPeriodId: string;
@@ -4714,6 +4991,330 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['OpeningReceivable'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  listCashDisbursements: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya Kas Keluar berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Hanya Kas Keluar dari Rekening Kas/Bank ini */
+        cash_account_id?: string;
+        /** @description Tanggal dokumen paling awal yang ikut (inklusif) */
+        date_from?: string;
+        /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
+        date_to?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman Kas Keluar beserta jumlah seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashDisbursementPage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  createCashDisbursement: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CashDisbursementInput'];
+      };
+    };
+    responses: {
+      /** @description Kas Keluar DRAFT yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashDisbursement'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getCashDisbursementFilterOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Rekening Kas/Bank yang dapat dipakai menyaring daftar */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashDisbursementFilterOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  getCashDisbursementFormOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan yang dapat dipakai di Kas Keluar */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashDisbursementFormOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  getCashDisbursement: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        cashDisbursementId: components['parameters']['CashDisbursementId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Kas Keluar yang diminta */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashDisbursement'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  updateCashDisbursement: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        cashDisbursementId: components['parameters']['CashDisbursementId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateCashDisbursementRequest'];
+      };
+    };
+    responses: {
+      /** @description Kas Keluar setelah diganti */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashDisbursement'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  deleteCashDisbursement: {
+    parameters: {
+      query: {
+        /** @description `version` dari Kas Keluar yang sedang dihapus */
+        version: number;
+      };
+      header?: never;
+      path: {
+        cashDisbursementId: components['parameters']['CashDisbursementId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Kas Keluar dan barisnya sudah dihapus */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  submitCashDisbursement: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        cashDisbursementId: components['parameters']['CashDisbursementId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Kas Keluar yang sudah SUBMITTED */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashDisbursement'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  postCashDisbursement: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        cashDisbursementId: components['parameters']['CashDisbursementId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Kas Keluar yang sudah POSTED, dengan Entri Jurnalnya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashDisbursement'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  voidCashDisbursement: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        cashDisbursementId: components['parameters']['CashDisbursementId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentVoidRequest'];
+      };
+    };
+    responses: {
+      /** @description Kas Keluar yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashDisbursement'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  returnCashDisbursementToDraft: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        cashDisbursementId: components['parameters']['CashDisbursementId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Kas Keluar yang kembali DRAFT */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashDisbursement'];
         };
       };
       400: components['responses']['InvalidRequest'];
