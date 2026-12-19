@@ -15,6 +15,7 @@ export const messages = {
     loginFailed: 'Login gagal. Coba lagi beberapa saat lagi.',
   },
   rejected: 'Ditolak server',
+  openBankReconciliation: 'Buka Rekonsiliasi Bank',
   documentStatus: {
     DRAFT: 'Draf',
     SUBMITTED: 'Diajukan',

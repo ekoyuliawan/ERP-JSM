@@ -236,6 +236,43 @@ func (q *Queries) ListBankReconciliations(ctx context.Context, arg ListBankRecon
 	return items, nil
 }
 
+const listCompletedReconciliationsOfEntry = `-- name: ListCompletedReconciliationsOfEntry :many
+SELECT DISTINCT r.id, r.statement_date, c.name AS cash_account_name
+FROM fin_bank_reconciliation_lines rl
+JOIN fin_bank_reconciliations r ON r.id = rl.reconciliation_id
+JOIN fin_cash_accounts c ON c.id = r.cash_account_id
+JOIN fin_journal_entry_lines l ON l.id = rl.journal_entry_line_id
+WHERE l.journal_entry_id = $1 AND rl.is_ticked AND r.status = 'COMPLETED'
+ORDER BY r.statement_date, r.id
+`
+
+type ListCompletedReconciliationsOfEntryRow struct {
+	ID              uuid.UUID
+	StatementDate   time.Time
+	CashAccountName string
+}
+
+// The completed reconciliations that ticked a line of the Journal Entry, earliest statement first.
+func (q *Queries) ListCompletedReconciliationsOfEntry(ctx context.Context, journalEntryID uuid.UUID) ([]ListCompletedReconciliationsOfEntryRow, error) {
+	rows, err := q.db.Query(ctx, listCompletedReconciliationsOfEntry, journalEntryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCompletedReconciliationsOfEntryRow
+	for rows.Next() {
+		var i ListCompletedReconciliationsOfEntryRow
+		if err := rows.Scan(&i.ID, &i.StatementDate, &i.CashAccountName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLinesForTicking = `-- name: ListLinesForTicking :many
 SELECT l.id, l.account_id, e.entry_date
 FROM fin_journal_entry_lines l

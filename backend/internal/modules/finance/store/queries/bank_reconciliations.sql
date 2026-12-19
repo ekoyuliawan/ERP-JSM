@@ -112,3 +112,13 @@ DELETE FROM fin_bank_reconciliation_lines WHERE reconciliation_id = @reconciliat
 -- name: InsertReconciliationLines :exec
 INSERT INTO fin_bank_reconciliation_lines (reconciliation_id, journal_entry_line_id, is_ticked)
 SELECT @reconciliation_id, line_id, @is_ticked FROM unnest(@line_ids::uuid[]) AS line_id;
+
+-- name: ListCompletedReconciliationsOfEntry :many
+-- The completed reconciliations that ticked a line of the Journal Entry, earliest statement first.
+SELECT DISTINCT r.id, r.statement_date, c.name AS cash_account_name
+FROM fin_bank_reconciliation_lines rl
+JOIN fin_bank_reconciliations r ON r.id = rl.reconciliation_id
+JOIN fin_cash_accounts c ON c.id = r.cash_account_id
+JOIN fin_journal_entry_lines l ON l.id = rl.journal_entry_line_id
+WHERE l.journal_entry_id = @journal_entry_id AND rl.is_ticked AND r.status = 'COMPLETED'
+ORDER BY r.statement_date, r.id;

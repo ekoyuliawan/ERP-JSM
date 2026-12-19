@@ -1,6 +1,8 @@
+import { Link } from '@tanstack/react-router';
 import { Alert, theme } from 'antd';
 
 import { ServerValidationError } from '../lib/api/errors';
+import { messages } from '../lib/messages';
 import { refusalAlert } from './RefusalAlert';
 
 interface SaveErrorsProps {
@@ -25,8 +27,24 @@ export function SaveErrors({ error, fields, conflictMessage, failedMessage }: Sa
   if (error instanceof ServerValidationError) {
     return error.fields
       .filter(({ field }) => !fields.includes(field))
-      .map(({ field, message }) => (
-        <Alert key={field} type="error" showIcon style={style} title={message} />
+      .map(({ field, message, reconciliation_id: reconciliationId }) => (
+        <Alert
+          key={field}
+          type="error"
+          showIcon
+          style={style}
+          title={message}
+          description={
+            reconciliationId === undefined ? undefined : (
+              <Link
+                to="/cash-bank/reconciliations/$bankReconciliationId"
+                params={{ bankReconciliationId: reconciliationId }}
+              >
+                {messages.openBankReconciliation}
+              </Link>
+            )
+          }
+        />
       ));
   }
   return <Alert type="error" showIcon style={style} title={failedMessage} />;
