@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type {
   CashDisbursement,
-  CashDisbursementFormOptions,
+  CashMovementFormOptions,
   CashDisbursementInput,
   ErrorCode,
 } from '../lib/api/client';
@@ -19,7 +19,7 @@ import { http, server } from '../test/server';
 const text = messages.cashDisbursements;
 const shared = messages.documentForm;
 const cycle = cycleText(cashDisbursements);
-const formOptions: CashDisbursementFormOptions = {
+const formOptions: CashMovementFormOptions = {
   currency: idr,
   cash_accounts: [bcaRef, kasKecilRef],
   accounts: [rent, salaries, cash],

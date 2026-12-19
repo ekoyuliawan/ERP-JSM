@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 import { type DateRange, dateBound, documentSearchSchema } from './documentSearch';
 
-export const cashDisbursementSearchSchema = documentSearchSchema({
+/** The search of the Kas Keluar and Kas Masuk lists, which filter alike. */
+export const cashMovementSearchSchema = documentSearchSchema({
   cash_account_id: z
     .union([z.uuid(), z.literal('')])
     .default('')
@@ -11,10 +12,10 @@ export const cashDisbursementSearchSchema = documentSearchSchema({
   date_to: dateBound,
 });
 
-export type CashDisbursementSearch = z.infer<typeof cashDisbursementSearchSchema>;
+export type CashMovementSearch = z.infer<typeof cashMovementSearchSchema>;
 
 /** Left out of the URL, so a plain link and the first page of everything look the same. */
-export const cashDisbursementSearchDefaults: CashDisbursementSearch = {
+export const cashMovementSearchDefaults: CashMovementSearch = {
   page: 1,
   status: 'all',
   cash_account_id: '',
@@ -22,7 +23,7 @@ export const cashDisbursementSearchDefaults: CashDisbursementSearch = {
   date_to: '',
 };
 
-export const cashDisbursementDateRange: DateRange<CashDisbursementSearch> = {
+export const cashMovementDateRange: DateRange<CashMovementSearch> = {
   from: 'date_from',
   to: 'date_to',
 };

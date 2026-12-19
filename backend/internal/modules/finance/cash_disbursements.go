@@ -44,47 +44,20 @@ type CashDisbursementDraftLine struct {
 	CostCenterID *uuid.UUID
 }
 
+// CashDisbursement is a Kas Keluar once read: it shares everything but Payee, who it paid, with
+// a Cash Receipt.
 type CashDisbursement struct {
-	ID        uuid.UUID
-	DraftCode string
-	// Number is the official number, nil until the document is POSTED.
-	Number       *string
-	Status       DocumentStatus
-	CashAccount  CashAccountRef
-	DocumentDate time.Time
-	Payee        string
-	Reference    string
-	Notes        string
-	Currency     Currency
-	ExchangeRate decimal.Decimal
-	Lines        []CashDisbursementLine
-	// NetTotal is what leaves the Cash Account: the lines on the default side less those on the
-	// other.
-	NetTotal decimal.Decimal
-	Version  int32
-	Trail    DocumentTrail
+	cashMovementDoc
+	Payee string
 }
 
-type CashDisbursementLine struct {
-	Account     AccountRef
-	Side        JournalSide
-	Amount      decimal.Decimal
-	Description string
-	CostCenter  *core.CostCenterRef
-}
+// CashDisbursementLine is a Cash Disbursement line: the same shape a Cash Receipt line holds.
+type CashDisbursementLine = CashMovementLine
 
 // CashDisbursementSummary is a Cash Disbursement as a list shows it, without its lines.
 type CashDisbursementSummary struct {
-	ID           uuid.UUID
-	DraftCode    string
-	Number       *string
-	Status       DocumentStatus
-	CashAccount  CashAccountRef
-	DocumentDate time.Time
-	Payee        string
-	Reference    string
-	Currency     Currency
-	NetTotal     decimal.Decimal
+	cashMovementSummary
+	Payee string
 }
 
 // CashDisbursementFilter keeps only documents with Status, of CashAccountID, dated from DateFrom
@@ -113,18 +86,12 @@ type CashDisbursementFormOptions struct {
 // cashDisbursementSequence numbers Kas Keluar per Cash Account, every month from 1 again.
 var cashDisbursementSequence = core.SequenceTemplate{Format: "BKK/{kode}/{YYYY}/{MM}/{SEQ:4}", ResetRule: core.ResetMonthly}
 
-// netCashTotal is what a cash document moves through its Cash Account: the lines on defaultSide
-// less those on the other.
-func netCashTotal(defaultSide JournalSide, lines []CashDisbursementDraftLine) decimal.Decimal {
-	total := decimal.Zero
-	for _, l := range lines {
-		if l.Side == defaultSide {
-			total = total.Add(l.Amount)
-		} else {
-			total = total.Sub(l.Amount)
-		}
+func cashDisbursementSideAmounts(lines []CashDisbursementDraftLine) []sideAmount {
+	out := make([]sideAmount, len(lines))
+	for i, l := range lines {
+		out[i] = sideAmount{Side: l.Side, Amount: l.Amount}
 	}
-	return total
+	return out
 }
 
 func (s *service) CashDisbursementFormOptions(ctx context.Context) (CashDisbursementFormOptions, error) {
@@ -166,7 +133,7 @@ func (s *service) CreateCashDisbursement(ctx context.Context, by uuid.UUID, draf
 			Notes:         optionalText(draft.Notes),
 			CurrencyCode:  currency.Code,
 			ExchangeRate:  currency.ExchangeRate,
-			NetTotal:      netCashTotal(cashDisbursementDefaultSide, draft.Lines),
+			NetTotal:      netCashTotal(cashDisbursementDefaultSide, cashDisbursementSideAmounts(draft.Lines)),
 			Now:           s.now(),
 			By:            by,
 		})
@@ -203,7 +170,7 @@ func (s *service) UpdateCashDisbursement(ctx context.Context, by uuid.UUID, id u
 			Payee:         optionalText(draft.Payee),
 			Reference:     optionalText(draft.Reference),
 			Notes:         optionalText(draft.Notes),
-			NetTotal:      netCashTotal(cashDisbursementDefaultSide, draft.Lines),
+			NetTotal:      netCashTotal(cashDisbursementDefaultSide, cashDisbursementSideAmounts(draft.Lines)),
 			Now:           w.At,
 			By:            w.By,
 		})
@@ -316,90 +283,37 @@ func (s *service) CashDisbursement(ctx context.Context, id uuid.UUID) (CashDisbu
 }
 
 func (s *service) toCashDisbursement(ctx context.Context, tx pgx.Tx, row store.GetCashDisbursementRow, rows []store.ListCashDisbursementLinesRow) (CashDisbursement, error) {
-	currency, err := CurrencyOf(row.CurrencyCode)
-	if err != nil {
-		return CashDisbursement{}, fmt.Errorf("cash disbursement %s: %w", row.ID, err)
-	}
-	trail, err := s.DocumentTrail(ctx, tx, DocumentTrailRecord{
-		CreatedAt: row.CreatedAt, CreatedByUserID: row.CreatedByUserID,
-		UpdatedAt: row.UpdatedAt, UpdatedByUserID: row.UpdatedByUserID,
-		SubmittedAt: row.SubmittedAt, SubmittedByUserID: row.SubmittedByUserID,
-		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
-		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
-		ReversalJournalEntryID: row.ReversalJournalEntryID,
-	})
-	if err != nil {
-		return CashDisbursement{}, fmt.Errorf("cash disbursement %s: %w", row.ID, err)
-	}
-	cashAccount, err := s.cashAccountIn(ctx, tx, row.CashAccountID)
-	if err != nil {
-		return CashDisbursement{}, fmt.Errorf("cash disbursement %s: %w", row.ID, err)
-	}
-	var costCenterIDs []uuid.UUID
-	for _, l := range rows {
-		if l.CostCenterID != nil {
-			costCenterIDs = append(costCenterIDs, *l.CostCenterID)
+	lines := make([]cashMovementLineRow, len(rows))
+	for i, l := range rows {
+		lines[i] = cashMovementLineRow{
+			accountID: l.AccountID, accountCode: l.AccountCode, accountName: l.AccountName,
+			side: l.Side, amount: l.Amount, description: l.Description, costCenterID: l.CostCenterID,
 		}
 	}
-	costCenters, err := s.core.CostCenterRefsIn(ctx, tx, costCenterIDs)
+	doc, err := s.toCashMovement(ctx, tx, "cash disbursement", cashMovementRow{
+		id: row.ID, cashAccountID: row.CashAccountID, draftCode: row.DraftCode, number: row.Number, status: row.Status,
+		documentDate: row.DocumentDate, reference: row.Reference, notes: row.Notes, currencyCode: row.CurrencyCode,
+		exchangeRate: row.ExchangeRate, netTotal: row.NetTotal, version: row.Version,
+		trail: DocumentTrailRecord{
+			CreatedAt: row.CreatedAt, CreatedByUserID: row.CreatedByUserID,
+			UpdatedAt: row.UpdatedAt, UpdatedByUserID: row.UpdatedByUserID,
+			SubmittedAt: row.SubmittedAt, SubmittedByUserID: row.SubmittedByUserID,
+			PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
+			VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
+			ReversalJournalEntryID: row.ReversalJournalEntryID,
+		},
+	}, lines)
 	if err != nil {
-		return CashDisbursement{}, fmt.Errorf("look up cost centers of cash disbursement %s: %w", row.ID, err)
+		return CashDisbursement{}, err
 	}
-	document := CashDisbursement{
-		ID:           row.ID,
-		DraftCode:    row.DraftCode,
-		Number:       row.Number,
-		Status:       DocumentStatus(row.Status),
-		CashAccount:  cashAccount,
-		DocumentDate: row.DocumentDate,
-		Payee:        textOf(row.Payee),
-		Reference:    textOf(row.Reference),
-		Notes:        textOf(row.Notes),
-		Currency:     currency,
-		ExchangeRate: row.ExchangeRate,
-		Lines:        make([]CashDisbursementLine, 0, len(rows)),
-		NetTotal:     row.NetTotal,
-		Version:      row.Version,
-		Trail:        trail,
-	}
-	for _, l := range rows {
-		line := CashDisbursementLine{
-			Account:     AccountRef{ID: l.AccountID, Code: l.AccountCode, Name: l.AccountName},
-			Side:        JournalSide(l.Side),
-			Amount:      l.Amount,
-			Description: textOf(l.Description),
-		}
-		if l.CostCenterID != nil {
-			ref := costCenters[*l.CostCenterID]
-			line.CostCenter = &ref
-		}
-		document.Lines = append(document.Lines, line)
-	}
-	return document, nil
-}
-
-// cashAccountIn reads the Cash Account through the caller's transaction, so a document is shown
-// with the Cash Account as of the same snapshot as its own rows.
-func (s *service) cashAccountIn(ctx context.Context, tx pgx.Tx, id uuid.UUID) (CashAccountRef, error) {
-	rows, err := s.q.WithTx(tx).ListCashAccountRefs(ctx, []uuid.UUID{id})
-	if err != nil {
-		return CashAccountRef{}, fmt.Errorf("read cash account: %w", err)
-	}
-	if len(rows) != 1 {
-		return CashAccountRef{}, fmt.Errorf("cash account %s: %w", id, ErrCashAccountNotFound)
-	}
-	return toCashAccountRef(rows[0]), nil
+	return CashDisbursement{cashMovementDoc: doc, Payee: textOf(row.Payee)}, nil
 }
 
 func (s *service) CashDisbursements(ctx context.Context, filter CashDisbursementFilter, page core.Page) (CashDisbursementPage, error) {
 	if err := CheckDocumentFilter(filter.Status, DateRangeFilter{FromField: "date_from", ToField: "date_to", From: filter.DateFrom, To: filter.DateTo}); err != nil {
 		return CashDisbursementPage{}, err
 	}
-	var status *string
-	if filter.Status != nil {
-		st := string(*filter.Status)
-		status = &st
-	}
+	status := statusFilterOf(filter.Status)
 	var (
 		rows  []store.ListCashDisbursementsRow
 		total int64
@@ -432,26 +346,19 @@ func (s *service) CashDisbursements(ctx context.Context, filter CashDisbursement
 	}
 	items := make([]CashDisbursementSummary, 0, len(rows))
 	for _, row := range rows {
-		currency, err := CurrencyOf(row.CurrencyCode)
-		if err != nil {
-			return CashDisbursementPage{}, fmt.Errorf("cash disbursement %s: %w", row.ID, err)
-		}
-		items = append(items, CashDisbursementSummary{
-			ID:        row.ID,
-			DraftCode: row.DraftCode,
-			Number:    row.Number,
-			Status:    DocumentStatus(row.Status),
-			CashAccount: toCashAccountRef(store.ListCashAccountRefsRow{
+		summary, err := toCashMovementSummary("cash disbursement", cashMovementSummaryRow{
+			id: row.ID, draftCode: row.DraftCode, number: row.Number, status: row.Status,
+			cashAccountRow: store.ListCashAccountRefsRow{
 				ID: row.CashAccountID, Code: row.CashAccountCode, Name: row.CashAccountName, Kind: row.CashAccountKind,
 				AccountID: row.AccountID, AccountCode: row.AccountCode, AccountName: row.AccountName,
 				AllowOverdraft: row.AllowOverdraft, IsActive: row.IsActive,
-			}),
-			DocumentDate: row.DocumentDate,
-			Payee:        textOf(row.Payee),
-			Reference:    textOf(row.Reference),
-			Currency:     currency,
-			NetTotal:     row.NetTotal,
+			},
+			documentDate: row.DocumentDate, reference: row.Reference, currencyCode: row.CurrencyCode, netTotal: row.NetTotal,
 		})
+		if err != nil {
+			return CashDisbursementPage{}, err
+		}
+		items = append(items, CashDisbursementSummary{cashMovementSummary: summary, Payee: textOf(row.Payee)})
 	}
 	return CashDisbursementPage{Items: items, Total: total}, nil
 }

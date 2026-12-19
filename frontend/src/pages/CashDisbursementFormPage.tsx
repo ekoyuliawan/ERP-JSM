@@ -1,10 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Flex, Tag, Typography, theme } from 'antd';
-import { useWatch } from 'react-hook-form';
 
-import { AmountLineFields } from '../components/AmountLineFields';
-import { DateField, LineText, RefSelect } from '../components/DocumentFormFields';
+import {
+  CashMovementHeader,
+  CashMovementLineFields,
+  CashMovementNetTotal,
+} from '../components/CashMovementFormParts';
 import {
   type DocumentFormDeclaration,
   type DocumentLineProps,
@@ -14,8 +15,8 @@ import {
 import { TextField } from '../components/TextField';
 import { cashDisbursementFormApi } from '../hooks/useCashDisbursements';
 import type {
+  CashMovementFormOptions,
   CashDisbursement,
-  CashDisbursementFormOptions,
   CashDisbursementInput,
 } from '../lib/api/client';
 import {
@@ -25,12 +26,9 @@ import {
   cashDisbursementSchema,
   cashDisbursementValues,
   emptyLine,
-  netTotal,
   newCashDisbursementValues,
 } from '../lib/cashDisbursementForm';
-import { amountLinesControl, linePath } from '../lib/documentForm';
 import { messages } from '../lib/messages';
-import { formatAmount, isPositive } from '../lib/money';
 import { cashDisbursements } from '../lib/sourceDocuments';
 
 const text = messages.cashDisbursements;
@@ -38,114 +36,42 @@ const editRoute = getRouteApi('/shell/cash-bank/disbursements/$cashDisbursementI
 
 type PartProps = DocumentPartProps<
   CashDisbursement,
-  CashDisbursementFormOptions,
+  CashMovementFormOptions,
   CashDisbursementValues
 >;
 
-function DisbursementHeader({ form, options, idPrefix }: PartProps) {
-  const { token } = theme.useToken();
-  const { control } = form;
+function DisbursementHeader(props: PartProps) {
+  const { form, idPrefix } = props;
   return (
-    <>
-      <Flex gap={token.marginMD} wrap>
-        <RefSelect
-          control={control}
+    <CashMovementHeader
+      {...props}
+      text={text}
+      counterparty={
+        <TextField
+          control={form.control}
           idPrefix={idPrefix}
-          name="cash_account_id"
-          label={text.cashAccountLabel}
-          id="cash-disbursement-cash-account"
-          width={280}
-          offered={options.cash_accounts}
+          name="payee"
+          label={text.payeeLabel}
         />
-        <DateField
-          control={control}
-          idPrefix={idPrefix}
-          name="document_date"
-          label={text.dateLabel}
-          id="cash-disbursement-date"
-        />
-        <Flex vertical flex={1}>
-          <TextField control={control} idPrefix={idPrefix} name="payee" label={text.payeeLabel} />
-        </Flex>
-        <Flex vertical flex={1}>
-          <TextField
-            control={control}
-            idPrefix={idPrefix}
-            name="reference"
-            label={text.referenceLabel}
-          />
-        </Flex>
-      </Flex>
-      <TextField
-        control={control}
-        idPrefix={idPrefix}
-        name="notes"
-        label={text.notesLabel}
-        multiline
-      />
-      <Typography.Paragraph type="secondary">{text.linesHelp}</Typography.Paragraph>
-    </>
+      }
+    />
   );
 }
 
-function DisbursementLine({
-  form,
-  options,
-  currency,
-  idPrefix,
-  index,
-}: DocumentLineProps<CashDisbursement, CashDisbursementFormOptions, CashDisbursementValues>) {
-  const no = index + 1;
-  const { control } = form;
-  return (
-    <>
-      <AmountLineFields
-        control={amountLinesControl(control)}
-        idPrefix={idPrefix}
-        index={index}
-        currency={currency}
-        accounts={options.accounts}
-        costCenters={options.cost_centers}
-        text={text}
-      />
-      <LineText
-        control={control}
-        idPrefix={idPrefix}
-        name={linePath(index, 'description')}
-        label={text.descriptionLabel}
-        line={no}
-        width={220}
-      />
-    </>
-  );
+function DisbursementLine(
+  props: DocumentLineProps<CashDisbursement, CashMovementFormOptions, CashDisbursementValues>,
+) {
+  return <CashMovementLineFields {...props} text={text} />;
 }
 
 /** The total that leaves the Rekening Kas/Bank, recomputed as the User types. */
-function NetTotal({ form, currency }: PartProps) {
-  const { token } = theme.useToken();
-  const lines = useWatch({ control: form.control, name: 'lines' });
-  const total = netTotal(lines);
-  return (
-    <Flex
-      justify="end"
-      align="center"
-      gap={token.marginLG}
-      style={{ marginBottom: token.marginMD }}
-    >
-      <span style={{ whiteSpace: 'nowrap' }}>
-        <span id="cash-disbursement-net-total">{text.netTotalLabel}</span>:{' '}
-        <output aria-labelledby="cash-disbursement-net-total">
-          {formatAmount(total, currency.minor_unit)}
-        </output>
-      </span>
-      {!isPositive(total) && <Tag color="warning">{text.notPositive}</Tag>}
-    </Flex>
-  );
+function NetTotal(props: PartProps) {
+  return <CashMovementNetTotal {...props} text={text} positiveSide="DEBIT" />;
 }
 
 const cashDisbursementForm: DocumentFormDeclaration<
   CashDisbursement,
-  CashDisbursementFormOptions,
+  CashMovementFormOptions,
   CashDisbursementValues,
   CashDisbursementInput
 > = {

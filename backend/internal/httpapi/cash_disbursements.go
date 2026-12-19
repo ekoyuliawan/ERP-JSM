@@ -1,3 +1,12 @@
+// Kas Keluar's rules are shared with Kas Masuk in modules/finance/cash_movement.go, the
+// CRUD/cycle pattern itself through cashMovementAction, voidCashMovement, currentUserWithBody,
+// mapSlice and mapIndexed in this package's own cash_movement.go, and now their wire types too
+// (CashMovementCashAccount, CashMovementLine, CashMovementLineInput, CashMovementFormOptions,
+// CashMovementFilterOptions in api/openapi.yaml). What is left is one Go method per operationId,
+// each a distinct name the generated gen.StrictServerInterface demands, calling straight into
+// that shared form; there is no further logic or type left here to extract.
+//
+//nolint:dupl // mirrors cash_receipts.go method for method; see the comment above for why.
 package httpapi
 
 import (
@@ -23,22 +32,7 @@ func (s *Server) ListCashDisbursements(ctx context.Context, request gen.ListCash
 	if err != nil {
 		return nil, err
 	}
-	items := make([]gen.CashDisbursementSummary, 0, len(page.Items))
-	for _, d := range page.Items {
-		items = append(items, gen.CashDisbursementSummary{
-			Id:           d.ID,
-			DraftCode:    d.DraftCode,
-			Number:       d.Number,
-			Status:       gen.DocumentStatus(d.Status),
-			CashAccount:  toCashDisbursementCashAccount(d.CashAccount),
-			DocumentDate: openapi_types.Date{Time: d.DocumentDate},
-			Payee:        optionalString(d.Payee),
-			Reference:    optionalString(d.Reference),
-			Currency:     toCurrency(d.Currency),
-			NetTotal:     d.NetTotal,
-		})
-	}
-	return gen.ListCashDisbursements200JSONResponse{Items: items, Total: int(page.Total)}, nil
+	return gen.ListCashDisbursements200JSONResponse{Items: mapSlice(page.Items, toCashDisbursementSummary), Total: int(page.Total)}, nil
 }
 
 func (s *Server) GetCashDisbursementFormOptions(ctx context.Context, _ gen.GetCashDisbursementFormOptionsRequestObject) (gen.GetCashDisbursementFormOptionsResponseObject, error) {
@@ -46,21 +40,9 @@ func (s *Server) GetCashDisbursementFormOptions(ctx context.Context, _ gen.GetCa
 	if err != nil {
 		return nil, err
 	}
-	cashAccounts := make([]gen.CashDisbursementCashAccount, 0, len(options.CashAccounts))
-	for _, c := range options.CashAccounts {
-		cashAccounts = append(cashAccounts, toCashDisbursementCashAccount(c))
-	}
-	accounts := make([]gen.AccountRef, 0, len(options.Accounts))
-	for _, a := range options.Accounts {
-		accounts = append(accounts, toAccountRef(a))
-	}
-	costCenters := make([]gen.CostCenterRef, 0, len(options.CostCenters))
-	for _, c := range options.CostCenters {
-		costCenters = append(costCenters, toCostCenterRef(c))
-	}
-	return gen.GetCashDisbursementFormOptions200JSONResponse{
-		Currency: toCurrency(options.Currency), CashAccounts: cashAccounts, Accounts: accounts, CostCenters: costCenters,
-	}, nil
+	return gen.GetCashDisbursementFormOptions200JSONResponse(
+		cashMovementFormOptions(options.Currency, options.CashAccounts, options.Accounts, options.CostCenters),
+	), nil
 }
 
 func (s *Server) GetCashDisbursementFilterOptions(ctx context.Context, _ gen.GetCashDisbursementFilterOptionsRequestObject) (gen.GetCashDisbursementFilterOptionsResponseObject, error) {
@@ -68,11 +50,7 @@ func (s *Server) GetCashDisbursementFilterOptions(ctx context.Context, _ gen.Get
 	if err != nil {
 		return nil, err
 	}
-	cashAccounts := make([]gen.CashDisbursementCashAccount, 0, len(accounts))
-	for _, c := range accounts {
-		cashAccounts = append(cashAccounts, toCashDisbursementCashAccount(c))
-	}
-	return gen.GetCashDisbursementFilterOptions200JSONResponse{CashAccounts: cashAccounts}, nil
+	return gen.GetCashDisbursementFilterOptions200JSONResponse{CashAccounts: mapSlice(accounts, toCashMovementCashAccount)}, nil
 }
 
 func (s *Server) GetCashDisbursement(ctx context.Context, request gen.GetCashDisbursementRequestObject) (gen.GetCashDisbursementResponseObject, error) {
@@ -84,14 +62,11 @@ func (s *Server) GetCashDisbursement(ctx context.Context, request gen.GetCashDis
 }
 
 func (s *Server) CreateCashDisbursement(ctx context.Context, request gen.CreateCashDisbursementRequestObject) (gen.CreateCashDisbursementResponseObject, error) {
-	user, err := currentUser(ctx)
+	userID, err := currentUserWithBody(ctx, request.Body)
 	if err != nil {
 		return nil, err
 	}
-	if request.Body == nil {
-		return nil, errMissingBody
-	}
-	created, err := s.finance.CreateCashDisbursement(ctx, user.ID, cashDisbursementDraftOf(*request.Body))
+	created, err := s.finance.CreateCashDisbursement(ctx, userID, cashDisbursementDraftOf(*request.Body))
 	if err != nil {
 		return nil, err
 	}
@@ -99,19 +74,16 @@ func (s *Server) CreateCashDisbursement(ctx context.Context, request gen.CreateC
 }
 
 func (s *Server) UpdateCashDisbursement(ctx context.Context, request gen.UpdateCashDisbursementRequestObject) (gen.UpdateCashDisbursementResponseObject, error) {
-	user, err := currentUser(ctx)
+	userID, err := currentUserWithBody(ctx, request.Body)
 	if err != nil {
 		return nil, err
-	}
-	if request.Body == nil {
-		return nil, errMissingBody
 	}
 	body := request.Body
 	draft := cashDisbursementDraftOf(gen.CashDisbursementInput{
 		CashAccountId: body.CashAccountId, DocumentDate: body.DocumentDate, Payee: body.Payee,
 		Reference: body.Reference, Notes: body.Notes, Lines: body.Lines,
 	})
-	updated, err := s.finance.UpdateCashDisbursement(ctx, user.ID, request.CashDisbursementId, draft, body.Version)
+	updated, err := s.finance.UpdateCashDisbursement(ctx, userID, request.CashDisbursementId, draft, body.Version)
 	if err != nil {
 		return nil, err
 	}
@@ -131,37 +103,34 @@ func (s *Server) DeleteCashDisbursement(ctx context.Context, request gen.DeleteC
 }
 
 func (s *Server) SubmitCashDisbursement(ctx context.Context, request gen.SubmitCashDisbursementRequestObject) (gen.SubmitCashDisbursementResponseObject, error) {
-	return transition(ctx, request.CashDisbursementId, request.Body, s.cashDisbursementAction(s.finance.SubmitDocument), func(d finance.CashDisbursement) gen.SubmitCashDisbursementResponseObject {
+	run := cashMovementAction(s.finance.SubmitDocument, cashDisbursementRef, s.finance.CashDisbursement)
+	return transition(ctx, request.CashDisbursementId, request.Body, run, func(d finance.CashDisbursement) gen.SubmitCashDisbursementResponseObject {
 		return gen.SubmitCashDisbursement200JSONResponse(toCashDisbursement(d))
 	})
 }
 
 func (s *Server) PostCashDisbursement(ctx context.Context, request gen.PostCashDisbursementRequestObject) (gen.PostCashDisbursementResponseObject, error) {
-	return transition(ctx, request.CashDisbursementId, request.Body, s.cashDisbursementAction(s.finance.PostDocument), func(d finance.CashDisbursement) gen.PostCashDisbursementResponseObject {
+	run := cashMovementAction(s.finance.PostDocument, cashDisbursementRef, s.finance.CashDisbursement)
+	return transition(ctx, request.CashDisbursementId, request.Body, run, func(d finance.CashDisbursement) gen.PostCashDisbursementResponseObject {
 		return gen.PostCashDisbursement200JSONResponse(toCashDisbursement(d))
 	})
 }
 
 func (s *Server) ReturnCashDisbursementToDraft(ctx context.Context, request gen.ReturnCashDisbursementToDraftRequestObject) (gen.ReturnCashDisbursementToDraftResponseObject, error) {
-	return transition(ctx, request.CashDisbursementId, request.Body, s.cashDisbursementAction(s.finance.ReturnDocumentToDraft), func(d finance.CashDisbursement) gen.ReturnCashDisbursementToDraftResponseObject {
+	run := cashMovementAction(s.finance.ReturnDocumentToDraft, cashDisbursementRef, s.finance.CashDisbursement)
+	return transition(ctx, request.CashDisbursementId, request.Body, run, func(d finance.CashDisbursement) gen.ReturnCashDisbursementToDraftResponseObject {
 		return gen.ReturnCashDisbursementToDraft200JSONResponse(toCashDisbursement(d))
 	})
 }
 
 func (s *Server) VoidCashDisbursement(ctx context.Context, request gen.VoidCashDisbursementRequestObject) (gen.VoidCashDisbursementResponseObject, error) {
-	user, err := currentUser(ctx)
+	userID, err := currentUserWithBody(ctx, request.Body)
 	if err != nil {
 		return nil, err
 	}
-	if request.Body == nil {
-		return nil, errMissingBody
-	}
 	ref := cashDisbursementRef(request.CashDisbursementId, request.Body.Version)
 	void := finance.DocumentVoid{Date: request.Body.VoidDate.Time, Reason: request.Body.Reason}
-	if err := s.finance.VoidDocument(ctx, user.ID, ref, void); err != nil {
-		return nil, err
-	}
-	voided, err := s.finance.CashDisbursement(ctx, request.CashDisbursementId)
+	voided, err := voidCashMovement(ctx, userID, ref, void, s.finance.VoidDocument, s.finance.CashDisbursement)
 	if err != nil {
 		return nil, err
 	}
@@ -172,78 +141,35 @@ func cashDisbursementRef(id uuid.UUID, version int) finance.DocumentRef {
 	return finance.DocumentRef{Type: finance.JournalSourceCashDisbursement, ID: id, Version: version}
 }
 
-// cashDisbursementAction is a Document Status action of the lifecycle as the Cash Disbursement
-// it left behind, for transition.
-func (s *Server) cashDisbursementAction(
-	act func(ctx context.Context, by uuid.UUID, ref finance.DocumentRef) error,
-) func(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (finance.CashDisbursement, error) {
-	return func(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (finance.CashDisbursement, error) {
-		if err := act(ctx, by, cashDisbursementRef(id, version)); err != nil {
-			return finance.CashDisbursement{}, err
-		}
-		return s.finance.CashDisbursement(ctx, id)
-	}
-}
-
 func cashDisbursementDraftOf(in gen.CashDisbursementInput) finance.CashDisbursementDraft {
-	draft := finance.CashDisbursementDraft{
-		CashAccountID: in.CashAccountId,
-		DocumentDate:  in.DocumentDate.Time,
-		Payee:         textOrEmpty(in.Payee),
-		Reference:     textOrEmpty(in.Reference),
-		Notes:         textOrEmpty(in.Notes),
-		Lines:         make([]finance.CashDisbursementDraftLine, 0, len(in.Lines)),
+	return finance.CashDisbursementDraft{
+		CashAccountID: in.CashAccountId, DocumentDate: in.DocumentDate.Time, Payee: textOrEmpty(in.Payee),
+		Reference: textOrEmpty(in.Reference), Notes: textOrEmpty(in.Notes),
+		Lines: mapSlice(in.Lines, cashDisbursementDraftLineOf),
 	}
-	for _, l := range in.Lines {
-		draft.Lines = append(draft.Lines, finance.CashDisbursementDraftLine{
-			AccountID:    l.AccountId,
-			Side:         finance.JournalSide(l.Side),
-			Amount:       l.Amount,
-			Description:  textOrEmpty(l.Description),
-			CostCenterID: l.CostCenterId,
-		})
-	}
-	return draft
 }
 
-func toCashDisbursementCashAccount(c finance.CashAccountRef) gen.CashDisbursementCashAccount {
-	return gen.CashDisbursementCashAccount{
-		Id: c.ID, Code: c.Code, Name: c.Name, Kind: gen.CashAccountKind(c.Kind), Account: toAccountRef(c.Account),
-		AllowOverdraft: c.AllowOverdraft, IsActive: c.IsActive,
+func cashDisbursementDraftLineOf(l gen.CashMovementLineInput) finance.CashDisbursementDraftLine {
+	return finance.CashDisbursementDraftLine{
+		AccountID: l.AccountId, Side: finance.JournalSide(l.Side), Amount: l.Amount,
+		Description: textOrEmpty(l.Description), CostCenterID: l.CostCenterId,
+	}
+}
+
+func toCashDisbursementSummary(d finance.CashDisbursementSummary) gen.CashDisbursementSummary {
+	return gen.CashDisbursementSummary{
+		Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+		CashAccount: toCashMovementCashAccount(d.CashAccount), DocumentDate: openapi_types.Date{Time: d.DocumentDate},
+		Payee: optionalString(d.Payee), Reference: optionalString(d.Reference), Currency: toCurrency(d.Currency), NetTotal: d.NetTotal,
 	}
 }
 
 func toCashDisbursement(d finance.CashDisbursement) gen.CashDisbursement {
-	lines := make([]gen.CashDisbursementLine, 0, len(d.Lines))
-	for i, l := range d.Lines {
-		line := gen.CashDisbursementLine{
-			LineNo:      i + 1,
-			Account:     toAccountRef(l.Account),
-			Description: optionalString(l.Description),
-			Side:        gen.JournalSide(l.Side),
-			Amount:      l.Amount,
-		}
-		if l.CostCenter != nil {
-			ref := toCostCenterRef(*l.CostCenter)
-			line.CostCenter = &ref
-		}
-		lines = append(lines, line)
-	}
 	return gen.CashDisbursement{
-		Id:           d.ID,
-		DraftCode:    d.DraftCode,
-		Number:       d.Number,
-		Status:       gen.DocumentStatus(d.Status),
-		CashAccount:  toCashDisbursementCashAccount(d.CashAccount),
-		DocumentDate: openapi_types.Date{Time: d.DocumentDate},
-		Payee:        optionalString(d.Payee),
-		Reference:    optionalString(d.Reference),
-		Notes:        optionalString(d.Notes),
-		Currency:     toCurrency(d.Currency),
-		ExchangeRate: d.ExchangeRate,
-		Lines:        lines,
-		NetTotal:     d.NetTotal,
-		Version:      int(d.Version),
-		Trail:        toDocumentTrail(d.Trail),
+		Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+		CashAccount: toCashMovementCashAccount(d.CashAccount), DocumentDate: openapi_types.Date{Time: d.DocumentDate},
+		Payee: optionalString(d.Payee), Reference: optionalString(d.Reference), Notes: optionalString(d.Notes),
+		Currency: toCurrency(d.Currency), ExchangeRate: d.ExchangeRate, Lines: mapIndexed(d.Lines, toCashMovementLine),
+		NetTotal: d.NetTotal, Version: int(d.Version), Trail: toDocumentTrail(d.Trail),
 	}
 }

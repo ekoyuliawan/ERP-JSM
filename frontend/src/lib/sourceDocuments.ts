@@ -150,12 +150,36 @@ export const cashDisbursements = adapter('/api/v1/cash-disbursements', {
   },
 });
 
+export const cashReceipts = adapter('/api/v1/cash-receipts', {
+  type: 'CASH_RECEIPT',
+  label: 'Kas Masuk',
+  entity: 'cashReceipts',
+  permissions: 'cash_receipt',
+  routes: {
+    list: linkOptions({ to: '/cash-bank/receipts' }),
+    create: linkOptions({ to: '/cash-bank/receipts/new' }),
+    detail: (id) =>
+      linkOptions({ to: '/cash-bank/receipts/$cashReceiptId', params: { cashReceiptId: id } }),
+    edit: (id) =>
+      linkOptions({
+        to: '/cash-bank/receipts/$cashReceiptId/edit',
+        params: { cashReceiptId: id },
+      }),
+    submittedBetween: (from, to) =>
+      linkOptions({
+        to: '/cash-bank/receipts',
+        search: { page: 1, status: 'SUBMITTED', date_from: from, date_to: to },
+      }),
+  },
+});
+
 /** Every Source Document, by the type the API names it with. */
 export const sourceDocuments: Readonly<Record<SourceDocumentType, SourceDocumentAdapter>> = {
   MANUAL_JOURNAL: manualJournals,
   SALES_INVOICE: salesInvoices,
   OPENING_RECEIVABLE: openingReceivables,
   CASH_DISBURSEMENT: cashDisbursements,
+  CASH_RECEIPT: cashReceipts,
 };
 
 /** The Source Document of a Journal Entry's source type; none for e.g. a Closing Entry. */

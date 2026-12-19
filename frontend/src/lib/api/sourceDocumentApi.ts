@@ -7,7 +7,8 @@ export type SourceDocumentPath =
   | '/api/v1/manual-journals'
   | '/api/v1/sales-invoices'
   | '/api/v1/opening-receivables'
-  | '/api/v1/cash-disbursements';
+  | '/api/v1/cash-disbursements'
+  | '/api/v1/cash-receipts';
 
 type ItemPath<Base extends SourceDocumentPath> = Extract<keyof paths, `${Base}/{${string}}`>;
 

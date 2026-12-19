@@ -24,11 +24,12 @@ type service struct {
 // only through coreService. now is injected so recorded timestamps can be tested. adapters build
 // the other modules' Source Documents (ADR 0015): the lifecycle runs their actions, and a Fiscal
 // Period does not close while one is SUBMITTED in it. Finance registers its own (Manual Journal,
-// Cash Disbursement). A document lacking a part, or a type registered twice, is an error.
+// Cash Disbursement, Cash Receipt). A document lacking a part, or a type registered twice, is an
+// error.
 func New(pool *pgxpool.Pool, coreService core.Service, now func() time.Time, adapters ...DocumentAdapter) (Service, error) {
 	q := store.New(pool)
 	s := &service{pool: pool, q: q, core: coreService, now: now}
-	documents := []SourceDocument{manualJournalDocument(q), cashDisbursementDocument(s)}
+	documents := []SourceDocument{manualJournalDocument(q), cashDisbursementDocument(s), cashReceiptDocument(s)}
 	for _, adapter := range adapters {
 		documents = append(documents, adapter(s))
 	}

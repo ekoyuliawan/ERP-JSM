@@ -1904,7 +1904,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/CashDisbursementFilterOptions"
+                $ref: "#/components/schemas/CashMovementFilterOptions"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
@@ -1920,7 +1920,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/CashDisbursementFormOptions"
+                $ref: "#/components/schemas/CashMovementFormOptions"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
@@ -2151,6 +2151,338 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/cash-receipts:
+    get:
+      operationId: listCashReceipts
+      summary: Daftar Kas Masuk berhalaman, tanggal dokumen terbaru lebih dulu
+      x-required-permission: cash_receipt.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: status
+          in: query
+          description: Hanya Kas Masuk berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: cash_account_id
+          in: query
+          description: Hanya Kas Masuk ke Rekening Kas/Bank ini
+          schema:
+            type: string
+            format: uuid
+        - name: date_from
+          in: query
+          description: Tanggal dokumen paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Satu halaman Kas Masuk beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashReceiptPage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createCashReceipt
+      summary: Membuat Kas Masuk DRAFT dengan kode sementara DRAFT-xxxx
+      description: >
+        Draf boleh belum lengkap; aturan Kas Masuk baru diperiksa saat diajukan. Mata uangnya
+        Base Currency dengan kurs 1. Total bersih dihitung server.
+      x-required-permission: cash_receipt.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashReceiptInput"
+      responses:
+        "201":
+          description: Kas Masuk DRAFT yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashReceipt"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/cash-receipts/filter-options:
+    get:
+      operationId: getCashReceiptFilterOptions
+      summary: Pilihan saringan daftar Kas Masuk (semua Rekening Kas/Bank, termasuk yang nonaktif)
+      x-required-permission: cash_receipt.read
+      responses:
+        "200":
+          description: Rekening Kas/Bank yang dapat dipakai menyaring daftar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashMovementFilterOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/cash-receipts/form-options:
+    get:
+      operationId: getCashReceiptFormOptions
+      summary: Pilihan untuk form Kas Masuk (mata uang, Rekening Kas/Bank aktif, Akun, dan Pusat Biaya)
+      x-required-permission: cash_receipt.create
+      responses:
+        "200":
+          description: Pilihan yang dapat dipakai di Kas Masuk
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashMovementFormOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/cash-receipts/{cashReceiptId}:
+    get:
+      operationId: getCashReceipt
+      summary: Detail satu Kas Masuk beserta barisnya dan total bersihnya
+      x-required-permission: cash_receipt.read
+      parameters:
+        - $ref: "#/components/parameters/CashReceiptId"
+      responses:
+        "200":
+          description: Kas Masuk yang diminta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashReceipt"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: updateCashReceipt
+      summary: Mengganti header dan seluruh baris Kas Masuk DRAFT, dengan optimistic locking
+      x-required-permission: cash_receipt.create
+      parameters:
+        - $ref: "#/components/parameters/CashReceiptId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCashReceiptRequest"
+      responses:
+        "200":
+          description: Kas Masuk setelah diganti
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashReceipt"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      operationId: deleteCashReceipt
+      summary: Menghapus Kas Masuk DRAFT beserta barisnya, dengan optimistic locking
+      x-required-permission: cash_receipt.create
+      parameters:
+        - $ref: "#/components/parameters/CashReceiptId"
+        - name: version
+          in: query
+          required: true
+          description: "`version` dari Kas Masuk yang sedang dihapus"
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Kas Masuk dan barisnya sudah dihapus
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/cash-receipts/{cashReceiptId}/submit:
+    post:
+      operationId: submitCashReceipt
+      summary: Mengajukan Kas Masuk DRAFT untuk diperiksa
+      description: >
+        Dalam satu transaksi memeriksa Rekening Kas/Bank yang aktif, total bersih lebih dari 0, baris yang
+        tidak memakai Akun milik Rekening Kas/Bank mana pun (pindahkan dana lewat Transfer Kas/Bank),
+        Pusat Biaya pada Akun yang mewajibkannya, lalu seluruh aturan Posting Engine atas jurnalnya
+        (termasuk larangan Akun kontrol) tanpa menulis ke buku besar. Semua pelanggaran dijawab sekaligus
+        dalam satu 422; dokumen tetap DRAFT.
+      x-required-permission: cash_receipt.submit
+      parameters:
+        - $ref: "#/components/parameters/CashReceiptId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Kas Masuk yang sudah SUBMITTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashReceipt"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/cash-receipts/{cashReceiptId}/post:
+    post:
+      operationId: postCashReceipt
+      summary: Memposting Kas Masuk SUBMITTED
+      description: >
+        Dalam satu transaksi menjalankan ulang semua pemeriksaan Ajukan, mengambil nomor resmi berikutnya
+        dari urutan Rekening Kas/Bank-nya (`BKM/{kode rekening}/{YYYY}/{MM}/{SEQ:4}`), lalu Posting Engine
+        menulis Entri Jurnal: baris dokumen dan Debit Akun rekening sebesar total bersih.
+      x-required-permission: cash_receipt.post
+      parameters:
+        - $ref: "#/components/parameters/CashReceiptId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Kas Masuk yang sudah POSTED, dengan Entri Jurnalnya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashReceipt"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/cash-receipts/{cashReceiptId}/void:
+    post:
+      operationId: voidCashReceipt
+      summary: Mem-void Kas Masuk POSTED dengan Jurnal Pembalik
+      description: >
+        Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar sisi
+        setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya tetap. Tanggal void harus
+        berada di Periode Fiskal yang terbuka (`FISCAL_PERIOD_CLOSED`) dan tidak lebih awal dari tanggal
+        dokumen; alasan wajib (`VALIDATION_FAILED`).
+      x-required-permission: cash_receipt.void
+      parameters:
+        - $ref: "#/components/parameters/CashReceiptId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentVoidRequest"
+      responses:
+        "200":
+          description: Kas Masuk yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashReceipt"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/cash-receipts/{cashReceiptId}/return-to-draft:
+    post:
+      operationId: returnCashReceiptToDraft
+      summary: Mengembalikan Kas Masuk SUBMITTED ke DRAFT
+      description: >
+        Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
+        `cash_receipt.submit` atau `cash_receipt.post`.
+      x-required-permission: [cash_receipt.submit, cash_receipt.post]
+      parameters:
+        - $ref: "#/components/parameters/CashReceiptId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Kas Masuk yang kembali DRAFT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashReceipt"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/fiscal-years:
     get:
       operationId: listFiscalYears
@@ -2937,6 +3269,13 @@ components:
       schema:
         type: string
         format: uuid
+    CashReceiptId:
+      name: cashReceiptId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     BankReconciliationId:
       name: bankReconciliationId
       in: path
@@ -3038,6 +3377,11 @@ components:
         - cash_disbursement.submit
         - cash_disbursement.post
         - cash_disbursement.void
+        - cash_receipt.create
+        - cash_receipt.read
+        - cash_receipt.submit
+        - cash_receipt.post
+        - cash_receipt.void
         - faktur_pajak.update
       x-enum-varnames:
         - PermissionCompanySettingsRead
@@ -3094,6 +3438,11 @@ components:
         - PermissionCashDisbursementSubmit
         - PermissionCashDisbursementPost
         - PermissionCashDisbursementVoid
+        - PermissionCashReceiptCreate
+        - PermissionCashReceiptRead
+        - PermissionCashReceiptSubmit
+        - PermissionCashReceiptPost
+        - PermissionCashReceiptVoid
         - PermissionFakturPajakUpdate
     AccountType:
       description: >
@@ -4823,8 +5172,10 @@ components:
           type: integer
         trail:
           $ref: "#/components/schemas/DocumentTrail"
-    CashDisbursementCashAccount:
-      description: Rekening Kas/Bank sebagaimana dokumen kas menyebutnya
+    CashMovementCashAccount:
+      description: >
+        Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk
+        bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
       type: object
       additionalProperties: false
       required: [id, code, name, kind, account, allow_overdraft, is_active]
@@ -4844,16 +5195,17 @@ components:
           type: boolean
         is_active:
           type: boolean
-    CashDisbursementLineInput:
+    CashMovementLineInput:
+      description: Bentuk bersama satu baris Kas Keluar atau Kas Masuk yang dikirim; keduanya hanya berbeda sisi bawaannya.
       type: object
       required: [account_id, side, amount]
       properties:
         account_id:
-          description: Akun Detail yang dibebani; bukan Akun kontrol dan bukan Akun milik Rekening Kas/Bank mana pun
+          description: Akun Detail yang dibebani atau diisi; bukan Akun kontrol dan bukan Akun milik Rekening Kas/Bank mana pun
           type: string
           format: uuid
         side:
-          description: Sisi baris; bawaannya DEBIT, dan CREDIT untuk pengurang seperti potongan yang dikembalikan
+          description: Sisi baris; CREDIT atau DEBIT untuk pengurang seperti potongan atau pajak jasa giro yang dipotong bank
           allOf:
             - $ref: "#/components/schemas/JournalSide"
         amount:
@@ -4893,7 +5245,7 @@ components:
         lines:
           type: array
           items:
-            $ref: "#/components/schemas/CashDisbursementLineInput"
+            $ref: "#/components/schemas/CashMovementLineInput"
     UpdateCashDisbursementRequest:
       allOf:
         - $ref: "#/components/schemas/CashDisbursementInput"
@@ -4903,7 +5255,8 @@ components:
             version:
               description: "`version` dari Kas Keluar yang sedang diubah"
               type: integer
-    CashDisbursementLine:
+    CashMovementLine:
+      description: Bentuk bersama satu baris Kas Keluar atau Kas Masuk yang tersimpan.
       type: object
       additionalProperties: false
       required: [line_no, account, side, amount]
@@ -4920,7 +5273,8 @@ components:
           $ref: "#/components/schemas/Decimal4"
         cost_center:
           $ref: "#/components/schemas/CostCenterRef"
-    CashDisbursementFormOptions:
+    CashMovementFormOptions:
+      description: Bentuk bersama pilihan isian Kas Keluar atau Kas Masuk.
       type: object
       additionalProperties: false
       required: [currency, cash_accounts, accounts, cost_centers]
@@ -4931,7 +5285,7 @@ components:
           description: Rekening Kas/Bank aktif, urut kode
           type: array
           items:
-            $ref: "#/components/schemas/CashDisbursementCashAccount"
+            $ref: "#/components/schemas/CashMovementCashAccount"
         accounts:
           description: Akun leaf yang aktif, urut kode
           type: array
@@ -4942,16 +5296,17 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CostCenterRef"
-    CashDisbursementFilterOptions:
+    CashMovementFilterOptions:
+      description: Bentuk bersama pilihan filter Kas Keluar atau Kas Masuk.
       type: object
       additionalProperties: false
       required: [cash_accounts]
       properties:
         cash_accounts:
-          description: Semua Rekening Kas/Bank, urut kode; yang nonaktif tetap ada karena Kas Keluar lamanya masih di daftar
+          description: Semua Rekening Kas/Bank, urut kode; yang nonaktif tetap ada karena dokumen lamanya masih di daftar
           type: array
           items:
-            $ref: "#/components/schemas/CashDisbursementCashAccount"
+            $ref: "#/components/schemas/CashMovementCashAccount"
     CashDisbursementSummary:
       type: object
       additionalProperties: false
@@ -4968,7 +5323,7 @@ components:
         status:
           $ref: "#/components/schemas/DocumentStatus"
         cash_account:
-          $ref: "#/components/schemas/CashDisbursementCashAccount"
+          $ref: "#/components/schemas/CashMovementCashAccount"
         document_date:
           type: string
           format: date
@@ -5009,7 +5364,7 @@ components:
         status:
           $ref: "#/components/schemas/DocumentStatus"
         cash_account:
-          $ref: "#/components/schemas/CashDisbursementCashAccount"
+          $ref: "#/components/schemas/CashMovementCashAccount"
         document_date:
           type: string
           format: date
@@ -5028,9 +5383,130 @@ components:
         lines:
           type: array
           items:
-            $ref: "#/components/schemas/CashDisbursementLine"
+            $ref: "#/components/schemas/CashMovementLine"
         net_total:
           description: Σ baris bersisi DEBIT − Σ baris bersisi CREDIT; yang keluar dari rekening, dan yang dikreditkan ke Akunnya saat POSTED
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        version:
+          type: integer
+        trail:
+          $ref: "#/components/schemas/DocumentTrail"
+    CashReceiptInput:
+      description: >
+        Header dan seluruh baris Kas Masuk. Error per baris memakai field
+        `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.amount`.
+      type: object
+      required: [cash_account_id, document_date, lines]
+      properties:
+        cash_account_id:
+          description: Rekening Kas/Bank tujuan uang; harus aktif saat diajukan dan diposting
+          type: string
+          format: uuid
+        document_date:
+          description: Tanggal Kas Masuk; tanggal Entri Jurnalnya
+          type: string
+          format: date
+        payer:
+          description: Pemberi, teks bebas
+          type: string
+        reference:
+          description: Referensi, misal nomor cek
+          type: string
+        notes:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashMovementLineInput"
+    UpdateCashReceiptRequest:
+      allOf:
+        - $ref: "#/components/schemas/CashReceiptInput"
+        - type: object
+          required: [version]
+          properties:
+            version:
+              description: "`version` dari Kas Masuk yang sedang diubah"
+              type: integer
+    CashReceiptSummary:
+      type: object
+      additionalProperties: false
+      required: [id, draft_code, status, cash_account, document_date, currency, net_total]
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          type: string
+        number:
+          description: Nomor resmi; baru ada setelah POSTED
+          type: string
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
+        cash_account:
+          $ref: "#/components/schemas/CashMovementCashAccount"
+        document_date:
+          type: string
+          format: date
+        payer:
+          type: string
+        reference:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        net_total:
+          $ref: "#/components/schemas/Decimal4"
+    CashReceiptPage:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashReceiptSummary"
+        total:
+          description: Jumlah seluruh Kas Masuk yang cocok dengan filter, bukan hanya halaman ini
+          type: integer
+    CashReceipt:
+      type: object
+      additionalProperties: false
+      required: [id, draft_code, status, cash_account, document_date, currency, exchange_rate, lines, net_total, version, trail]
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          description: Kode sementara DRAFT-xxxx, diberikan saat dibuat
+          type: string
+        number:
+          description: Nomor resmi `BKM/{kode rekening}/{YYYY}/{MM}/{SEQ:4}`; baru ada setelah POSTED
+          type: string
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
+        cash_account:
+          $ref: "#/components/schemas/CashMovementCashAccount"
+        document_date:
+          type: string
+          format: date
+        payer:
+          type: string
+        reference:
+          type: string
+        notes:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        exchange_rate:
+          description: Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima
+          allOf:
+            - $ref: "#/components/schemas/Decimal6"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashMovementLine"
+        net_total:
+          description: Σ baris bersisi CREDIT − Σ baris bersisi DEBIT; yang masuk ke rekening, dan yang didebitkan ke Akunnya saat POSTED
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         version:
@@ -5045,12 +5521,13 @@ components:
       properties:
         document_type:
           type: string
-          enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE, CASH_DISBURSEMENT]
+          enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE, CASH_DISBURSEMENT, CASH_RECEIPT]
           x-enum-varnames:
             - PendingDocumentTypeManualJournal
             - PendingDocumentTypeSalesInvoice
             - PendingDocumentTypeOpeningReceivable
             - PendingDocumentTypeCashDisbursement
+            - PendingDocumentTypeCashReceipt
         count:
           type: integer
           format: int64

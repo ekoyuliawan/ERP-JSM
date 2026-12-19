@@ -4,7 +4,7 @@ import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import type {
-  CashDisbursementFormOptions,
+  CashMovementFormOptions,
   CostCenterRef,
   ManualJournalFormOptions,
   Permission,
@@ -14,12 +14,24 @@ import { messages } from '../lib/messages';
 import {
   type SourceDocumentAdapter,
   cashDisbursements,
+  cashReceipts,
   manualJournals,
   salesInvoices,
 } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
-import { cashDisbursement, manualJournal, salesInvoice } from '../test/documents';
-import { bcaRef, cash, idr, jasa, net30, ppn12, rent, revenue, sinar } from '../test/fixtures';
+import { cashDisbursement, cashReceipt, manualJournal, salesInvoice } from '../test/documents';
+import {
+  bcaRef,
+  cash,
+  idr,
+  jasa,
+  net30,
+  ppn12,
+  rent,
+  revenue,
+  salaries,
+  sinar,
+} from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 
@@ -50,10 +62,17 @@ const invoiceOptions: SalesInvoiceFormOptions = {
   cost_centers: [ops],
 };
 
-const disbursementOptions: CashDisbursementFormOptions = {
+const disbursementOptions: CashMovementFormOptions = {
   currency: idr,
   cash_accounts: [bcaRef],
   accounts: [rent, cash],
+  cost_centers: [ops],
+};
+
+const receiptOptions: CashMovementFormOptions = {
+  currency: idr,
+  cash_accounts: [bcaRef],
+  accounts: [revenue, salaries, cash],
   cost_centers: [ops],
 };
 
@@ -109,6 +128,16 @@ const cases: Case[] = [
     amountLabel: messages.cashDisbursements.amountLabel,
     shortTextLabel: messages.cashDisbursements.referenceLabel,
     costCenterLabel: messages.cashDisbursements.costCenterLabel,
+  },
+  {
+    document: cashReceipts,
+    page: '/cash-bank/receipts',
+    api: '/api/v1/cash-receipts',
+    options: receiptOptions,
+    fixtures: cashReceipt,
+    amountLabel: messages.cashReceipts.amountLabel,
+    shortTextLabel: messages.cashReceipts.referenceLabel,
+    costCenterLabel: messages.cashReceipts.costCenterLabel,
   },
 ];
 

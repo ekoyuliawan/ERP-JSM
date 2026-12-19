@@ -34,6 +34,7 @@ export const queryKeys = {
   salesInvoices: entityKeys('sales-invoices'),
   openingReceivables: entityKeys('opening-receivables'),
   cashDisbursements: entityKeys('cash-disbursements'),
+  cashReceipts: entityKeys('cash-receipts'),
   generalLedger: entityKeys('general-ledger'),
   trialBalance: entityKeys('trial-balance'),
   profitAndLoss: entityKeys('profit-and-loss'),
@@ -47,6 +48,7 @@ const {
   bankReconciliations,
   cashAccounts,
   cashDisbursements,
+  cashReceipts,
   customers,
   items,
   manualJournals,
@@ -68,6 +70,7 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
   accounts: [
     manualJournals.formOptions,
     cashDisbursements.formOptions,
+    cashReceipts.formOptions,
     items.formOptions,
     cashAccounts.formOptions,
     generalLedger.filterOptions,
@@ -77,17 +80,20 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
   costCenters: [
     manualJournals.formOptions,
     cashDisbursements.formOptions,
+    cashReceipts.formOptions,
     salesInvoices.formOptions,
     generalLedger.filterOptions,
   ],
   taxCodes: [items.formOptions, salesInvoices.formOptions],
   // A Cash Account takes an Account off the Account Mappings' candidates, and is offered for a
-  // Bank Reconciliation, as a choice of Kas Keluar, and as a filter of its list.
+  // Bank Reconciliation, as a choice of Kas Keluar or Kas Masuk, and as a filter of each's list.
   cashAccounts: [
     accountMappings.all,
     bankReconciliations.formOptions,
     cashDisbursements.formOptions,
     cashDisbursements.filterOptions,
+    cashReceipts.formOptions,
+    cashReceipts.filterOptions,
   ],
   // A mapped Account is no longer offered to a Cash Account.
   accountMappings: [cashAccounts.formOptions],

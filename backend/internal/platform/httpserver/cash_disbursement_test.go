@@ -1,3 +1,11 @@
+// These tests exercise Kas Keluar's own business rules (what a line, a Cash Account or a period
+// demands of it) with literal, document-specific amounts and Indonesian wording; that is what
+// makes them readable as a spec. documents_test.go's documentKinds table already shares the
+// generic, domain-free shape every Source Document has (trail fields, create/submit/post/void);
+// that is the level at which this codebase shares document tests (see also Kas Masuk's own
+// cash_receipt_test.go, which mirrors this file for the same reason, one rule at a time).
+//
+//nolint:dupl // mirrors cash_receipt_test.go structurally; see the comment above for why.
 package httpserver_test
 
 import (

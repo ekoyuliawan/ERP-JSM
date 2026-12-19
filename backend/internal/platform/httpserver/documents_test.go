@@ -186,6 +186,14 @@ var documentKinds = []documentKind{
 			return openingBody("2026-03-15", openingLine(w.sinar, "FP-1", "2026-02-10", "2026-03-12", "1000", "0"))
 		},
 	},
+	{
+		name: "Kas Masuk", client: cashReceipts, fromField: "date_from", toField: "date_to",
+		draft: func(t *testing.T, w world) map[string]any {
+			// A Cash Account of its own: Kas Keluar's case above already claims BCA over w.cash.
+			bank := createCashAccount(t, w.served, bca("BRI", w.createBankAsset(t, "1104", "Bank BRI")))
+			return receiptBody(bank, "2026-03-15", "", revenueLine(w))
+		},
+	},
 }
 
 // trailFields are the top-level fields of a document's JSON and of its trail object, by name.
