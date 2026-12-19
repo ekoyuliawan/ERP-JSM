@@ -1,10 +1,14 @@
 package httpapi
 
 import (
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
 )
 
 func loadSpec(t *testing.T, path string) *openapi3.T {
@@ -46,5 +50,30 @@ func TestAccessMarkerCheckNamesEveryUnguardedOperation(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), "/guarded:") || strings.Contains(err.Error(), "/guarded-by-any:") {
 		t.Errorf("a well-guarded operation was reported:\n%v", err)
+	}
+}
+
+// The server reads its access markers and Permission catalog from the contract embedded in
+// gen, so that copy must be the contract itself, every operation and every Permission.
+func TestTheServerGuardsWithTheContractInApi(t *testing.T) {
+	source := loadSpec(t, "../../../api/openapi.yaml")
+	embedded, err := gen.GetSpec()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want, err := accessRules(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := accessRules(embedded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("embedded contract guards %d operations differently from api/openapi.yaml (%d)", len(got), len(want))
+	}
+	if !slices.Equal(permissionCatalog(embedded), permissionCatalog(source)) {
+		t.Fatal("embedded contract defines another Permission catalog than api/openapi.yaml")
 	}
 }

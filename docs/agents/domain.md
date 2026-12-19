@@ -44,6 +44,10 @@ When your output names a domain concept (in an issue title, a refactor proposal,
 
 If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `/domain-modeling`).
 
+## An ADR records a decision
+
+Edit an ADR only where its decision changes. Leave its Status line and its examples alone when a ticket merely applies the decision (a new Source Document, one more adapter): `git log` and the PR record that. Every ticket of a Slice that appended itself there wrote the same line, and parallel PRs conflicted on it (#158, #168).
+
 ## Flag ADR conflicts
 
 If your output contradicts an existing ADR, surface it explicitly rather than silently overriding:

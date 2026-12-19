@@ -22,4 +22,4 @@ The touch points of a ticket that adds a Source Document (Saldo Awal Piutang #14
 
 ## Docs
 
-`GLOSSARY.md` (the document's term and Label UI), and the ADR sentences the new document changes (e.g. ADR 0012's pending counters, ADR 0013's control accounts).
+`GLOSSARY.md` (the document's term and Label UI). An ADR only where the document changes its decision (e.g. a new control account under ADR 0013); the new document is not added to an ADR's Status line or list of examples (`docs/agents/domain.md`).
