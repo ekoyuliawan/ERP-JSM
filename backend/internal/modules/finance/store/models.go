@@ -11,6 +11,26 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+type FinBankReconciliation struct {
+	ID                uuid.UUID
+	CashAccountID     uuid.UUID
+	StatementDate     time.Time
+	StatementBalance  decimal.Decimal
+	Status            string
+	BookBalance       decimal.NullDecimal
+	ReceiptsInTransit decimal.NullDecimal
+	PaymentsInTransit decimal.NullDecimal
+	CompletedAt       *time.Time
+	CompletedByUserID *uuid.UUID
+	ReopenedAt        *time.Time
+	ReopenedByUserID  *uuid.UUID
+	Version           int32
+	CreatedAt         time.Time
+	CreatedByUserID   uuid.UUID
+	UpdatedAt         time.Time
+	UpdatedByUserID   uuid.UUID
+}
+
 type FinFiscalPeriod struct {
 	ID               uuid.UUID
 	FiscalYearID     uuid.UUID

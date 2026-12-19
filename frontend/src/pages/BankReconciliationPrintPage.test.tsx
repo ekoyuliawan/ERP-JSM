@@ -1,0 +1,86 @@
+import { screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import type { BankReconciliation } from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { admin, signedInAs } from '../test/auth';
+import { renderApp } from '../test/renderApp';
+import { http, server } from '../test/server';
+
+const text = messages.bankReconciliations;
+
+const reconciliation: BankReconciliation = {
+  id: '0190f1d2-0000-7000-8000-0000000d0001',
+  cash_account: {
+    id: '0190f1d2-0000-7000-8000-0000000b0001',
+    code: 'KAS',
+    name: 'Kas Kecil',
+    kind: 'CASH',
+    account: { id: '0190f1d2-0000-7000-8000-0000000a1101', code: '1101', name: 'Kas' },
+  },
+  statement_date: '2026-03-31',
+  statement_balance: '1000000',
+  status: 'COMPLETED',
+  book_balance: '499999.5',
+  receipts_in_transit: '0',
+  payments_in_transit: '500000.5',
+  difference: '0',
+  lines: [
+    {
+      id: '0190f1d2-0000-7000-8000-000000c00001',
+      entry_date: '2026-03-02',
+      source_type: 'MANUAL_JOURNAL',
+      source_number: 'JV/2026/03/0001',
+      description: 'Setoran Maret',
+      side: 'DEBIT',
+      amount: '2000000',
+      is_ticked: true,
+    },
+    {
+      id: '0190f1d2-0000-7000-8000-000000c00003',
+      entry_date: '2026-03-31',
+      source_type: 'MANUAL_JOURNAL',
+      source_number: 'JV/2026/03/0002',
+      description: 'Sewa Maret',
+      memo: 'Cek 0042',
+      side: 'CREDIT',
+      amount: '500000.5',
+      is_ticked: false,
+    },
+  ],
+  currency: { code: 'IDR', minor_unit: 2 },
+  version: 3,
+  completed_by: { id: admin.id, email: admin.email },
+  completed_at: '2026-12-02T03:00:00Z',
+  updated_at: '2026-12-02T03:00:00Z',
+  updated_by: { id: admin.id, email: admin.email },
+};
+
+describe('Laporan Rekonsiliasi Bank', () => {
+  it('memuat saldo rekening koran, saldo buku, mutasi dalam perjalanan, dan selisih', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/bank-reconciliations/{bankReconciliationId}', ({ response }) =>
+        response(200).json(reconciliation),
+      ),
+    );
+    renderApp(`/print/cash-bank/reconciliations/${reconciliation.id}`);
+
+    expect(await screen.findByRole('heading', { name: text.printTitle })).toBeInTheDocument();
+    expect(screen.getByText(text.printAccount('KAS', 'Kas Kecil'))).toBeInTheDocument();
+    expect(screen.getByText('PT Jaya Sentosa Makmur')).toBeInTheDocument();
+    expect(screen.getByText('31 Maret 2026', { exact: false })).toBeInTheDocument();
+    const figure = (label: string) =>
+      screen.getByText(label, { selector: 'dt' }).nextElementSibling?.textContent;
+    expect(figure(text.statementBalanceLabel)).toBe('1.000.000,00');
+    expect(figure(text.bookBalanceLabel)).toBe('499.999,50');
+    expect(figure(text.receiptsInTransitLabel)).toBe('0,00');
+    expect(figure(text.paymentsInTransitLabel)).toBe('500.000,50');
+    expect(figure(text.differenceLabel)).toBe('0,00');
+
+    const inTransit = screen.getByRole('table', { name: text.inTransitTitle });
+    expect(within(inTransit).getByText('Cek 0042', { exact: false })).toBeInTheDocument();
+    expect(within(inTransit).queryByText('JV/2026/03/0001')).not.toBeInTheDocument();
+    expect(within(inTransit).getByText('500.000,50')).toBeInTheDocument();
+  });
+});

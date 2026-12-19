@@ -579,6 +579,208 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/bank-reconciliations:
+    get:
+      operationId: listBankReconciliations
+      summary: Daftar Rekonsiliasi Bank berhalaman, tanggal rekening koran terbaru dulu
+      x-required-permission: bank_reconciliation.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: cash_account_id
+          in: query
+          description: Hanya rekonsiliasi Rekening Kas/Bank ini; semua rekening bila tidak dikirim
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Satu halaman rekonsiliasi beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankReconciliationPage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createBankReconciliation
+      summary: Memulai Draf Rekonsiliasi Bank sebuah rekening
+      description: >
+        Satu Draf per rekening, dan tanggal rekening koran harus sesudah rekonsiliasi Selesai
+        terakhir rekening itu; selain itu 422 pada field yang bersangkutan.
+      x-required-permission: bank_reconciliation.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBankReconciliationRequest"
+      responses:
+        "201":
+          description: Draf yang baru dibuat, dengan baris yang dapat dicentang
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankReconciliation"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/bank-reconciliations/form-options:
+    get:
+      operationId: getBankReconciliationFormOptions
+      summary: Pilihan untuk Rekonsiliasi Bank (Rekening Kas/Bank aktif)
+      x-required-permission: bank_reconciliation.read
+      responses:
+        "200":
+          description: Pilihan yang dapat dipakai di halaman Rekonsiliasi Bank
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankReconciliationFormOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/bank-reconciliations/{bankReconciliationId}:
+    get:
+      operationId: getBankReconciliation
+      summary: Membaca Rekonsiliasi Bank beserta barisnya
+      description: >
+        Draf menampilkan baris Akun rekening sampai tanggal rekening koran yang belum tercocokkan di
+        rekonsiliasi Selesai mana pun, dengan angka yang dihitung ulang dari buku besar. Yang Selesai
+        menampilkan baris dan angka seperti saat diselesaikan.
+      x-required-permission: bank_reconciliation.read
+      parameters:
+        - $ref: "#/components/parameters/BankReconciliationId"
+      responses:
+        "200":
+          description: Rekonsiliasi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankReconciliation"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: updateBankReconciliation
+      summary: Mengubah tanggal, saldo rekening koran, dan baris yang dicentang pada sebuah Draf
+      description: >
+        Baris yang dicentang diganti seluruhnya oleh `ticked_line_ids`. Baris Akun lain, baris
+        bertanggal sesudah tanggal rekening koran, dan baris yang sudah tercocokkan di rekonsiliasi
+        Selesai ditolak 422 pada `ticked_line_ids.<indeks>`.
+      x-required-permission: bank_reconciliation.create
+      parameters:
+        - $ref: "#/components/parameters/BankReconciliationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBankReconciliationRequest"
+      responses:
+        "200":
+          description: Draf setelah diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankReconciliation"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/bank-reconciliations/{bankReconciliationId}/complete:
+    post:
+      operationId: completeBankReconciliation
+      summary: Menyelesaikan Draf Rekonsiliasi Bank (aksi Selesai), hanya bila selisihnya 0
+      description: >
+        Selisih yang bukan 0 ditolak 422 pada field `difference`. Angka dan baris dalam perjalanan
+        dibekukan sebagai laporan rekonsiliasi tanggal itu.
+      x-required-permission: bank_reconciliation.post
+      parameters:
+        - $ref: "#/components/parameters/BankReconciliationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Rekonsiliasi yang sudah Selesai
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankReconciliation"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/bank-reconciliations/{bankReconciliationId}/reopen:
+    post:
+      operationId: reopenBankReconciliation
+      summary: Membuka kembali rekonsiliasi Selesai terakhir sebuah rekening menjadi Draf
+      description: >
+        Hanya untuk rekonsiliasi Selesai terakhir rekening itu, dan hanya bila rekening itu tidak
+        punya Draf; selain itu 422 pada field `status`.
+      x-required-permission: bank_reconciliation.void
+      parameters:
+        - $ref: "#/components/parameters/BankReconciliationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Rekonsiliasi yang kembali menjadi Draf
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankReconciliation"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/customers:
     get:
       operationId: listCustomers
@@ -2396,6 +2598,13 @@ components:
       schema:
         type: string
         format: uuid
+    BankReconciliationId:
+      name: bankReconciliationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     ManualJournalId:
       name: manualJournalId
       in: path
@@ -2462,6 +2671,10 @@ components:
         - cash_account.create
         - cash_account.read
         - cash_account.update
+        - bank_reconciliation.create
+        - bank_reconciliation.read
+        - bank_reconciliation.post
+        - bank_reconciliation.void
         - customer.create
         - customer.read
         - customer.update
@@ -2509,6 +2722,10 @@ components:
         - PermissionCashAccountCreate
         - PermissionCashAccountRead
         - PermissionCashAccountUpdate
+        - PermissionBankReconciliationCreate
+        - PermissionBankReconciliationRead
+        - PermissionBankReconciliationPost
+        - PermissionBankReconciliationVoid
         - PermissionCustomerCreate
         - PermissionCustomerRead
         - PermissionCustomerUpdate
@@ -3117,6 +3334,217 @@ components:
           type: boolean
         version:
           description: "`version` dari rekening yang sedang diubah"
+          type: integer
+    CashAccountRef:
+      type: object
+      additionalProperties: false
+      required: [id, code, name, kind, account]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        kind:
+          $ref: "#/components/schemas/CashAccountKind"
+        account:
+          $ref: "#/components/schemas/AccountRef"
+    BankReconciliationStatus:
+      description: Draf selama baris masih dicentang; Selesai setelah rekening koran dan buku cocok
+      type: string
+      enum: [DRAFT, COMPLETED]
+      x-enum-varnames: [BankReconciliationStatusDraft, BankReconciliationStatusCompleted]
+    BankReconciliationLine:
+      description: Satu baris Entri Jurnal Akun rekening, apa pun sumber dokumennya
+      type: object
+      additionalProperties: false
+      required: [id, entry_date, source_type, source_number, description, side, amount, is_ticked]
+      properties:
+        id:
+          description: Id baris Entri Jurnal
+          type: string
+          format: uuid
+        entry_date:
+          type: string
+          format: date
+        source_type:
+          type: string
+        source_number:
+          type: string
+        description:
+          description: Keterangan Entri Jurnal
+          type: string
+        memo:
+          description: Keterangan baris
+          type: string
+        side:
+          $ref: "#/components/schemas/JournalSide"
+        amount:
+          description: Nominal dalam Mata Uang Dasar
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        is_ticked:
+          description: Tercocokkan dengan rekening koran
+          type: boolean
+    BankReconciliation:
+      description: >
+        Rekonsiliasi Bank (GLOSSARY: Bank Reconciliation) sebuah Rekening Kas/Bank per tanggal
+        rekening koran. Selisih = saldo rekening koran − (saldo buku − penerimaan dalam perjalanan +
+        pengeluaran dalam perjalanan).
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - cash_account
+        - statement_date
+        - statement_balance
+        - status
+        - book_balance
+        - receipts_in_transit
+        - payments_in_transit
+        - difference
+        - lines
+        - currency
+        - version
+        - updated_at
+        - updated_by
+      properties:
+        id:
+          type: string
+          format: uuid
+        cash_account:
+          $ref: "#/components/schemas/CashAccountRef"
+        statement_date:
+          type: string
+          format: date
+        statement_balance:
+          description: Saldo akhir rekening koran
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        status:
+          $ref: "#/components/schemas/BankReconciliationStatus"
+        book_balance:
+          description: Saldo Akun rekening pada tanggal rekening koran, Debit positif
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        receipts_in_transit:
+          description: Jumlah baris Debit yang belum dicentang
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        payments_in_transit:
+          description: Jumlah baris Kredit yang belum dicentang
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        difference:
+          description: Harus 0 agar dapat Selesai
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/BankReconciliationLine"
+        currency:
+          $ref: "#/components/schemas/Currency"
+        version:
+          type: integer
+        completed_by:
+          $ref: "#/components/schemas/UserRef"
+        completed_at:
+          type: string
+          format: date-time
+        reopened_by:
+          $ref: "#/components/schemas/UserRef"
+        reopened_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          $ref: "#/components/schemas/UserRef"
+    BankReconciliationSummary:
+      type: object
+      additionalProperties: false
+      required: [id, cash_account, statement_date, statement_balance, status, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        cash_account:
+          $ref: "#/components/schemas/CashAccountRef"
+        statement_date:
+          type: string
+          format: date
+        statement_balance:
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        status:
+          $ref: "#/components/schemas/BankReconciliationStatus"
+        completed_by:
+          $ref: "#/components/schemas/UserRef"
+        completed_at:
+          type: string
+          format: date-time
+        version:
+          type: integer
+    BankReconciliationPage:
+      type: object
+      additionalProperties: false
+      required: [items, total, currency]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BankReconciliationSummary"
+        currency:
+          $ref: "#/components/schemas/Currency"
+        total:
+          description: Jumlah seluruh rekonsiliasi yang cocok dengan filter, di semua halaman
+          type: integer
+    BankReconciliationFormOptions:
+      type: object
+      additionalProperties: false
+      required: [cash_accounts]
+      properties:
+        cash_accounts:
+          description: Rekening Kas/Bank aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/CashAccountRef"
+    CreateBankReconciliationRequest:
+      type: object
+      required: [cash_account_id, statement_date, statement_balance]
+      properties:
+        cash_account_id:
+          type: string
+          format: uuid
+        statement_date:
+          description: Harus sesudah tanggal rekonsiliasi Selesai terakhir rekening itu
+          type: string
+          format: date
+        statement_balance:
+          description: Saldo akhir rekening koran; boleh negatif, desimal tidak melebihi minor unit Mata Uang Dasar
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+    UpdateBankReconciliationRequest:
+      type: object
+      required: [statement_date, statement_balance, ticked_line_ids, version]
+      properties:
+        statement_date:
+          type: string
+          format: date
+        statement_balance:
+          $ref: "#/components/schemas/Decimal4"
+        ticked_line_ids:
+          description: Id baris Entri Jurnal yang dicentang; menggantikan centang sebelumnya
+          type: array
+          items:
+            type: string
+            format: uuid
+        version:
+          description: "`version` Draf yang sedang diubah"
           type: integer
     Customer:
       description: >
@@ -4188,7 +4616,7 @@ components:
           description: Alasan void, wajib diisi
           type: string
     DocumentTransitionRequest:
-      description: Ajukan, Kembalikan ke Draf, atau Posting sebuah Source Document
+      description: Satu aksi siklus hidup pada dokumen atau Bank Reconciliation (Ajukan, Kembalikan ke Draf, Posting, Selesai, Buka kembali)
       type: object
       required: [version]
       properties:

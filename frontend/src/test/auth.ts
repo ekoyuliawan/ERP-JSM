@@ -37,6 +37,10 @@ export const everyPermission = [
   'cash_account.create',
   'cash_account.read',
   'cash_account.update',
+  'bank_reconciliation.create',
+  'bank_reconciliation.read',
+  'bank_reconciliation.post',
+  'bank_reconciliation.void',
   'customer.create',
   'customer.read',
   'customer.update',
@@ -139,6 +143,14 @@ export const cashAccountReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['cash_account.read'],
+};
+
+export const bankReconciliationReader: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e32',
+  email: 'auditor.bank@jsm.co.id',
+  fiscal_year_start_month: 1,
+  company,
+  permissions: ['bank_reconciliation.read'],
 };
 
 export const customerReader: Me = {

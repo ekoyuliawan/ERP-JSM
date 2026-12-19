@@ -72,6 +72,22 @@ type Service interface {
 	// CashAccountCandidates lists the Accounts a Cash Account may take: active Akun Detail Aset
 	// that no Cash Account owns and no Account Mapping uses, ordered by code.
 	CashAccountCandidates(ctx context.Context) ([]AccountRef, error)
+	// BankReconciliations lists the Bank Reconciliations matching filter, latest statement first.
+	BankReconciliations(ctx context.Context, filter BankReconciliationFilter, page core.Page) (BankReconciliationPage, error)
+	// BankReconciliation reads one with its lines: a Draft as the ledger stands, a completed one
+	// as it was completed.
+	BankReconciliation(ctx context.Context, id uuid.UUID) (BankReconciliation, error)
+	// CreateBankReconciliation starts the Draft of a Cash Account. A Cash Account has one Draft
+	// at a time, and its statement date comes after its latest completed reconciliation.
+	CreateBankReconciliation(ctx context.Context, by uuid.UUID, in NewBankReconciliation) (BankReconciliation, error)
+	// UpdateBankReconciliation replaces the statement and the ticked lines of a Draft, provided
+	// change.Version is still current; otherwise it fails with ErrVersionConflict.
+	UpdateBankReconciliation(ctx context.Context, by uuid.UUID, id uuid.UUID, change BankReconciliationChange) (BankReconciliation, error)
+	// CompleteBankReconciliation completes a Draft, only when its difference is zero.
+	CompleteBankReconciliation(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (BankReconciliation, error)
+	// ReopenBankReconciliation makes the latest completed reconciliation of a Cash Account its
+	// Draft again, provided the Cash Account has no Draft.
+	ReopenBankReconciliation(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (BankReconciliation, error)
 	// DocumentCurrency reads, inside the caller's tx, the currency every Source Document (and
 	// the Closing Entry) is written in and the rate it is written at.
 	DocumentCurrency(ctx context.Context, tx pgx.Tx) (DocumentCurrency, error)
