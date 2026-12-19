@@ -178,7 +178,7 @@ test('login, ubah alamat Company Settings, muat ulang, logout', async ({ page })
   await expect(page.getByLabel(messages.companySettings.addressLabel)).toHaveValue(newAddress);
 
   await page.getByRole('button', { name: adminEmail }).click();
-  await page.getByText(messages.auth.logout).click();
+  await page.getByText(messages.auth.logout, { exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByLabel(messages.auth.emailLabel)).toBeVisible();
 });

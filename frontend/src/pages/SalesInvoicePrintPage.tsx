@@ -1,60 +1,32 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Flex, Spin, Table, type TableColumnsType, theme } from 'antd';
+import { Flex, Table, type TableColumnsType, theme } from 'antd';
 import type { ReactNode } from 'react';
 
-import { Forbidden } from '../components/Forbidden';
 import { PrintedPage } from '../components/PrintedPage';
-import { RequirePermission } from '../components/RequirePermission';
-import { useMe } from '../hooks/useAuth';
-import { useSalesInvoice } from '../hooks/useSalesInvoices';
+import {
+  CompanyLetterhead,
+  PrintedSourceDocument,
+  VoidedStamp,
+} from '../components/PrintedSourceDocument';
 import type { Me, SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
-import { NotFoundError, PermissionDeniedError } from '../lib/api/errors';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, formatQuantity } from '../lib/money';
 import { percentText } from '../lib/paymentTermForm';
-import { isPrintable, spellsRupiah } from '../lib/salesInvoicePrint';
+import { spellsRupiah } from '../lib/salesInvoicePrint';
+import { salesInvoices } from '../lib/sourceDocuments';
 import { terbilangRupiah } from '../lib/terbilang';
 
 const text = messages.salesInvoicePrint;
 const route = getRouteApi('/print/sales/invoices/$salesInvoiceId');
 
 export function SalesInvoicePrintPage() {
-  return (
-    <RequirePermission permission="sales_invoice.read">
-      <SalesInvoicePrint />
-    </RequirePermission>
-  );
-}
-
-function SalesInvoicePrint() {
   const { salesInvoiceId } = route.useParams();
-  const query = useSalesInvoice(salesInvoiceId);
-  const me = useMe();
-
-  if (query.error instanceof PermissionDeniedError) {
-    return <Forbidden />;
-  }
-  if (query.isError) {
-    return (
-      <Alert
-        type="error"
-        showIcon
-        title={query.error instanceof NotFoundError ? text.notFound : text.loadFailed}
-      />
-    );
-  }
-  if (query.data === undefined || me.data === undefined) {
-    return (
-      <Flex justify="center">
-        <Spin />
-      </Flex>
-    );
-  }
-  if (!isPrintable(query.data)) {
-    return <Alert type="warning" showIcon title={text.notPrintable} />;
-  }
-  return <PrintedInvoice invoice={query.data} company={me.data.company} />;
+  return (
+    <PrintedSourceDocument document={salesInvoices} id={salesInvoiceId} text={text}>
+      {(invoice, company) => <PrintedInvoice invoice={invoice} company={company} />}
+    </PrintedSourceDocument>
+  );
 }
 
 function lineColumns(minorUnit: number): TableColumnsType<SalesInvoiceLine> {
@@ -153,32 +125,11 @@ function PrintedInvoice({ invoice, company }: PrintedInvoiceProps) {
   ];
   return (
     <PrintedPage orientation="portrait">
-      <header style={{ marginBottom: token.marginLG }}>
-        <div style={{ fontSize: token.fontSizeLG, fontWeight: token.fontWeightStrong }}>
-          {company.legal_name}
-        </div>
-        <div>{messages.reports.printNpwp(company.npwp)}</div>
-        <div style={{ whiteSpace: 'pre-line' }}>{company.address}</div>
-      </header>
+      <CompanyLetterhead company={company} />
       <Flex justify="space-between" align="start" gap={token.marginLG}>
         <div>
           <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.title}</h1>
-          {invoice.status === 'VOIDED' && (
-            <div
-              style={{
-                display: 'inline-block',
-                marginTop: token.marginXS,
-                padding: `0 ${String(token.paddingXS)}px`,
-                border: `2px solid ${token.colorError}`,
-                color: token.colorError,
-                fontSize: token.fontSizeHeading4,
-                fontWeight: token.fontWeightStrong,
-                letterSpacing: 2,
-              }}
-            >
-              {text.voided}
-            </div>
-          )}
+          {invoice.status === 'VOIDED' && <VoidedStamp>{text.voided}</VoidedStamp>}
         </div>
         <dl
           style={{

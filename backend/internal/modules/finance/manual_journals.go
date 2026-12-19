@@ -2,7 +2,6 @@ package finance
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -310,7 +309,7 @@ func (s *service) checkDraft(ctx context.Context, tx pgx.Tx, draft ManualJournal
 		fields = core.AppendTooLong(fields, at("memo"), l.Memo, core.MaxLongText)
 	}
 	draft.Lines = lines
-	missing, err := s.missingReferences(ctx, tx, lines)
+	missing, err := s.missingReferences(ctx, tx, journalLineRefs(lines))
 	if err != nil {
 		return draft, err
 	}
@@ -333,9 +332,24 @@ func amountError(amount decimal.Decimal, currency Currency) string {
 	return ""
 }
 
+// lineRefs are the Account and Cost Center a document line names, the references a draft's
+// check finds missing.
+type lineRefs struct {
+	AccountID    uuid.UUID
+	CostCenterID *uuid.UUID
+}
+
+func journalLineRefs(lines []ManualJournalDraftLine) []lineRefs {
+	refs := make([]lineRefs, 0, len(lines))
+	for _, l := range lines {
+		refs = append(refs, lineRefs{AccountID: l.AccountID, CostCenterID: l.CostCenterID})
+	}
+	return refs
+}
+
 // missingReferences names the lines whose Account or Cost Center does not exist, reading in tx.
 // Neither is ever deleted, so what exists now still exists when the draft is saved.
-func (s *service) missingReferences(ctx context.Context, tx pgx.Tx, lines []ManualJournalDraftLine) ([]core.FieldError, error) {
+func (s *service) missingReferences(ctx context.Context, tx pgx.Tx, lines []lineRefs) ([]core.FieldError, error) {
 	var accountIDs, costCenterIDs []uuid.UUID
 	for _, l := range lines {
 		if l.AccountID != uuid.Nil {
@@ -374,28 +388,17 @@ func (s *service) missingReferences(ctx context.Context, tx pgx.Tx, lines []Manu
 }
 
 func (s *service) ManualJournal(ctx context.Context, id uuid.UUID) (ManualJournal, error) {
-	var journal ManualJournal
-	// One snapshot, so the header, its lines and its Document Trail are of the same save.
-	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
-		q := s.q.WithTx(tx)
-		row, err := q.GetManualJournal(ctx, id)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrManualJournalNotFound
-		}
-		if err != nil {
-			return fmt.Errorf("read manual journal: %w", err)
-		}
-		lines, err := q.ListManualJournalLines(ctx, id)
-		if err != nil {
-			return fmt.Errorf("read manual journal lines: %w", err)
-		}
-		journal, err = s.toManualJournal(ctx, tx, row, lines)
-		return err
+	return readDocumentOf(ctx, s, documentReader[store.FinManualJournal, store.ListManualJournalLinesRow, ManualJournal]{
+		kind:     "manual journal",
+		notFound: ErrManualJournalNotFound,
+		header:   func(q *store.Queries) (store.FinManualJournal, error) { return q.GetManualJournal(ctx, id) },
+		lines: func(q *store.Queries) ([]store.ListManualJournalLinesRow, error) {
+			return q.ListManualJournalLines(ctx, id)
+		},
+		build: func(tx pgx.Tx, row store.FinManualJournal, lines []store.ListManualJournalLinesRow) (ManualJournal, error) {
+			return s.toManualJournal(ctx, tx, row, lines)
+		},
 	})
-	if err != nil {
-		return ManualJournal{}, fmt.Errorf("read manual journal: %w", err)
-	}
-	return journal, nil
 }
 
 func (s *service) toManualJournal(ctx context.Context, tx pgx.Tx, row store.FinManualJournal, rows []store.ListManualJournalLinesRow) (ManualJournal, error) {

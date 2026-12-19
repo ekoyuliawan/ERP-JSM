@@ -15,7 +15,7 @@ import { documentListQuery } from '../lib/documentSearch';
 import { queryKeys } from '../lib/queryKeys';
 import type { SalesInvoiceSearch } from '../lib/salesInvoiceSearch';
 import { salesInvoices } from '../lib/sourceDocuments';
-import { useDocumentChange, useSourceDocument } from './useSourceDocument';
+import { useDocumentChange } from './useSourceDocument';
 
 const keys = queryKeys.salesInvoices;
 
@@ -49,10 +49,6 @@ export function useSalesInvoiceFilterOptions() {
     queryFn: fetchFilterOptions,
     retry: false,
   });
-}
-
-export function useSalesInvoice(id: string) {
-  return useSourceDocument(salesInvoices, id);
 }
 
 export interface TaxInvoiceChange extends TaxInvoiceInput {

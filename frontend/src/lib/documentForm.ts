@@ -1,8 +1,10 @@
 import type { Control, FieldValues } from 'react-hook-form';
 import { z } from 'zod';
 
+import type { Currency, JournalSide } from './api/client';
 import { documentLimits } from './documentLimits';
 import { messages } from './messages';
+import { decimalPlaces, isPositive, parseAmount } from './money';
 
 const text = messages.documentForm;
 
@@ -20,6 +22,57 @@ export function linesControl<Values extends LinedValues>(
   control: Control<Values>,
 ): Control<LinedValues> {
   return control as unknown as Control<LinedValues>;
+}
+
+/** The Sisi a line of a document may take. */
+export const journalSides = ['DEBIT', 'CREDIT'] as const satisfies readonly JournalSide[];
+
+/** What the shared fields of an amount line hold, whatever else its document's lines do. */
+export interface AmountLineValues {
+  account_id: string;
+  side: JournalSide;
+  amount: string;
+  cost_center_id: string;
+}
+
+/** The form of a document whose lines are amount lines. */
+export interface AmountLinedValues extends FieldValues {
+  lines: AmountLineValues[];
+}
+
+/**
+ * The control of a document's form, seen as only the fields every amount line shares, so one
+ * component can draw them. Like linesControl, it only reads and writes those fields by path.
+ */
+export function amountLinesControl<Values extends AmountLinedValues>(
+  control: Control<Values>,
+): Control<AmountLinedValues> {
+  return control as unknown as Control<AmountLinedValues>;
+}
+
+/** The messages a line amount is refused with. */
+export interface AmountText {
+  amountRequired: string;
+  amountInvalid: string;
+  amountPositive: string;
+  amountDecimals: (decimals: number, currency: string) => string;
+}
+
+/** A line amount typed in id-ID form: more than 0, with no more decimals than the currency has. */
+export function positiveAmount({ code, minor_unit }: Currency, amountText: AmountText) {
+  return z.string().superRefine((value, ctx) => {
+    const parsed = parseAmount(value);
+    if (parsed === null) {
+      ctx.addIssue({
+        code: 'custom',
+        message: value.trim() === '' ? amountText.amountRequired : amountText.amountInvalid,
+      });
+    } else if (!isPositive(parsed)) {
+      ctx.addIssue({ code: 'custom', message: amountText.amountPositive });
+    } else if (decimalPlaces(parsed) > minor_unit) {
+      ctx.addIssue({ code: 'custom', message: amountText.amountDecimals(minor_unit, code) });
+    }
+  });
 }
 
 /** A text of a document, held to the server's limit: long (500) or short (100). */

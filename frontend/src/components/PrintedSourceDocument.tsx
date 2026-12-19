@@ -1,0 +1,114 @@
+import { Alert, Flex, Spin, theme } from 'antd';
+import type { ReactNode } from 'react';
+
+import { useMe } from '../hooks/useAuth';
+import { useSourceDocument } from '../hooks/useSourceDocument';
+import type { Me } from '../lib/api/client';
+import { NotFoundError, PermissionDeniedError } from '../lib/api/errors';
+import { messages } from '../lib/messages';
+import {
+  type SourceDocumentAdapter,
+  documentPermission,
+  isPrintable,
+} from '../lib/sourceDocuments';
+import type { CycleDocument } from './SourceDocumentPage';
+import { Forbidden } from './Forbidden';
+import { RequirePermission } from './RequirePermission';
+
+/** What the print of a document says when it cannot be printed. */
+export interface PrintedDocumentText {
+  notFound: string;
+  loadFailed: string;
+  notPrintable: string;
+}
+
+interface PrintedSourceDocumentProps<Document extends CycleDocument> {
+  document: SourceDocumentAdapter<Document>;
+  id: string;
+  text: PrintedDocumentText;
+  /** The page itself, drawn once the document is loaded and printable. */
+  children: (document: Document, company: Me['company']) => ReactNode;
+}
+
+/**
+ * The print of a posted or voided Source Document, which stands alone without the shell: it
+ * loads the document and answers for one that is missing, not allowed, or not yet printable.
+ */
+export function PrintedSourceDocument<Document extends CycleDocument>(
+  props: PrintedSourceDocumentProps<Document>,
+) {
+  return (
+    <RequirePermission permission={documentPermission(props.document, 'read')}>
+      <LoadedDocument {...props} />
+    </RequirePermission>
+  );
+}
+
+function LoadedDocument<Document extends CycleDocument>({
+  document,
+  id,
+  text,
+  children,
+}: PrintedSourceDocumentProps<Document>) {
+  const query = useSourceDocument(document, id);
+  const me = useMe();
+
+  if (query.error instanceof PermissionDeniedError) {
+    return <Forbidden />;
+  }
+  if (query.isError) {
+    return (
+      <Alert
+        type="error"
+        showIcon
+        title={query.error instanceof NotFoundError ? text.notFound : text.loadFailed}
+      />
+    );
+  }
+  if (query.data === undefined || me.data === undefined) {
+    return (
+      <Flex justify="center">
+        <Spin />
+      </Flex>
+    );
+  }
+  if (!isPrintable(query.data)) {
+    return <Alert type="warning" showIcon title={text.notPrintable} />;
+  }
+  return children(query.data, me.data.company);
+}
+
+/** The kop of a printed document: the company's name, NPWP and address. */
+export function CompanyLetterhead({ company }: { company: Me['company'] }) {
+  const { token } = theme.useToken();
+  return (
+    <header style={{ marginBottom: token.marginLG }}>
+      <div style={{ fontSize: token.fontSizeLG, fontWeight: token.fontWeightStrong }}>
+        {company.legal_name}
+      </div>
+      <div>{messages.reports.printNpwp(company.npwp)}</div>
+      <div style={{ whiteSpace: 'pre-line' }}>{company.address}</div>
+    </header>
+  );
+}
+
+/** The mark across a printed document that has been voided. */
+export function VoidedStamp({ children }: { children: ReactNode }) {
+  const { token } = theme.useToken();
+  return (
+    <div
+      style={{
+        display: 'inline-block',
+        marginTop: token.marginXS,
+        padding: `0 ${String(token.paddingXS)}px`,
+        border: `2px solid ${token.colorError}`,
+        color: token.colorError,
+        fontSize: token.fontSizeHeading4,
+        fontWeight: token.fontWeightStrong,
+        letterSpacing: 2,
+      }}
+    >
+      {children}
+    </div>
+  );
+}

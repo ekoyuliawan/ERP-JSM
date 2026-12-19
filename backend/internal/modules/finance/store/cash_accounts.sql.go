@@ -172,57 +172,6 @@ func (q *Queries) InsertCashAccount(ctx context.Context, arg InsertCashAccountPa
 	return id, err
 }
 
-const listActiveCashAccountRefs = `-- name: ListActiveCashAccountRefs :many
-SELECT c.id, c.code, c.name, c.kind, c.account_id, a.code AS account_code, a.name AS account_name,
-       c.allow_overdraft, c.is_active
-FROM fin_cash_accounts c
-JOIN fin_accounts a ON a.id = c.account_id
-WHERE c.is_active
-ORDER BY lower(c.code)
-`
-
-type ListActiveCashAccountRefsRow struct {
-	ID             uuid.UUID
-	Code           string
-	Name           string
-	Kind           string
-	AccountID      uuid.UUID
-	AccountCode    string
-	AccountName    string
-	AllowOverdraft bool
-	IsActive       bool
-}
-
-func (q *Queries) ListActiveCashAccountRefs(ctx context.Context) ([]ListActiveCashAccountRefsRow, error) {
-	rows, err := q.db.Query(ctx, listActiveCashAccountRefs)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListActiveCashAccountRefsRow
-	for rows.Next() {
-		var i ListActiveCashAccountRefsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Code,
-			&i.Name,
-			&i.Kind,
-			&i.AccountID,
-			&i.AccountCode,
-			&i.AccountName,
-			&i.AllowOverdraft,
-			&i.IsActive,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listCashAccountCandidates = `-- name: ListCashAccountCandidates :many
 SELECT a.id, a.code, a.name
 FROM fin_accounts a
@@ -289,6 +238,58 @@ func (q *Queries) ListCashAccountRefs(ctx context.Context, ids []uuid.UUID) ([]L
 	var items []ListCashAccountRefsRow
 	for rows.Next() {
 		var i ListCashAccountRefsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.Kind,
+			&i.AccountID,
+			&i.AccountCode,
+			&i.AccountName,
+			&i.AllowOverdraft,
+			&i.IsActive,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCashAccountRefsByCode = `-- name: ListCashAccountRefsByCode :many
+SELECT c.id, c.code, c.name, c.kind, c.account_id, a.code AS account_code, a.name AS account_name,
+       c.allow_overdraft, c.is_active
+FROM fin_cash_accounts c
+JOIN fin_accounts a ON a.id = c.account_id
+WHERE c.is_active OR NOT $1::boolean
+ORDER BY lower(c.code)
+`
+
+type ListCashAccountRefsByCodeRow struct {
+	ID             uuid.UUID
+	Code           string
+	Name           string
+	Kind           string
+	AccountID      uuid.UUID
+	AccountCode    string
+	AccountName    string
+	AllowOverdraft bool
+	IsActive       bool
+}
+
+// Every Cash Account, or only the active ones, by code.
+func (q *Queries) ListCashAccountRefsByCode(ctx context.Context, activeOnly bool) ([]ListCashAccountRefsByCodeRow, error) {
+	rows, err := q.db.Query(ctx, listCashAccountRefsByCode, activeOnly)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCashAccountRefsByCodeRow
+	for rows.Next() {
+		var i ListCashAccountRefsByCodeRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Code,

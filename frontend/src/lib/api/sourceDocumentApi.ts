@@ -4,7 +4,10 @@ import type { paths } from './schema';
 
 /** The API collection of each Source Document (ADR 0015). */
 export type SourceDocumentPath =
-  '/api/v1/manual-journals' | '/api/v1/sales-invoices' | '/api/v1/opening-receivables';
+  | '/api/v1/manual-journals'
+  | '/api/v1/sales-invoices'
+  | '/api/v1/opening-receivables'
+  | '/api/v1/cash-disbursements';
 
 type ItemPath<Base extends SourceDocumentPath> = Extract<keyof paths, `${Base}/{${string}}`>;
 

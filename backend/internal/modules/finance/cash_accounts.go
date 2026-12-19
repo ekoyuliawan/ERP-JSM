@@ -284,9 +284,17 @@ func (s *service) LockCashAccountRefs(ctx context.Context, tx pgx.Tx, ids []uuid
 }
 
 func (s *service) ActiveCashAccounts(ctx context.Context) ([]CashAccountRef, error) {
-	rows, err := s.q.ListActiveCashAccountRefs(ctx)
+	return s.cashAccountRefsByCode(ctx, true)
+}
+
+func (s *service) AllCashAccounts(ctx context.Context) ([]CashAccountRef, error) {
+	return s.cashAccountRefsByCode(ctx, false)
+}
+
+func (s *service) cashAccountRefsByCode(ctx context.Context, activeOnly bool) ([]CashAccountRef, error) {
+	rows, err := s.q.ListCashAccountRefsByCode(ctx, activeOnly)
 	if err != nil {
-		return nil, fmt.Errorf("list active cash accounts: %w", err)
+		return nil, fmt.Errorf("list cash accounts: %w", err)
 	}
 	refs := make([]CashAccountRef, 0, len(rows))
 	for _, row := range rows {
@@ -415,10 +423,13 @@ func (s *service) cashAccountChangeErrors(ctx context.Context, tx pgx.Tx, id, ac
 	return s.cashAccountOwnership(ctx, tx, accountID)
 }
 
-// cashAccountInUse says whether any cash document names the Cash Account. No cash document
-// exists yet; the first one's table is added here, and the rule above then holds.
-func cashAccountInUse(_ context.Context, _ *store.Queries, _ uuid.UUID) (bool, error) {
-	return false, nil
+// cashAccountInUse says whether any cash document names the Cash Account.
+func cashAccountInUse(ctx context.Context, q *store.Queries, id uuid.UUID) (bool, error) {
+	used, err := q.CashAccountHasCashDisbursements(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("find the cash documents of a cash account: %w", err)
+	}
+	return used, nil
 }
 
 func accountFieldError(message string) []core.FieldError {

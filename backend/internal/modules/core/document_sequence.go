@@ -25,6 +25,8 @@ const (
 	// DocumentTypeOpeningReceivable is numbered by a global sequence of its own, counted again
 	// every year, not that of the Sales Invoice.
 	DocumentTypeOpeningReceivable DocumentType = "OPENING_RECEIVABLE"
+	// DocumentTypeCashDisbursement is numbered per Cash Account (ScopedNumbering), not globally.
+	DocumentTypeCashDisbursement DocumentType = "CASH_DISBURSEMENT"
 )
 
 // ResetRule is when a Document Sequence's counter starts from 1 again, by the calendar of the

@@ -259,6 +259,30 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     );
   });
 
+  it('menyebut Kas Keluar Diajukan yang menahan penutupan dan menautkan daftarnya', async () => {
+    server.use(
+      http.post('/api/v1/fiscal-periods/{fiscalPeriodId}/close', ({ response }) =>
+        response(409).json({
+          ...outOfOrder,
+          code: 'FISCAL_PERIOD_HAS_PENDING_DOCUMENTS',
+          pending_documents: [{ document_type: 'CASH_DISBURSEMENT', count: 2 }],
+        }),
+      ),
+    );
+    const { user } = await openFiscalYearsAs();
+
+    await user.click(within(row('Maret 2026')).getByRole('button', { name: text.close }));
+    await user.click(await screen.findByRole('button', { name: text.confirmClose }));
+
+    expect(
+      await screen.findByText(text.closePending('Maret 2026', '2 Kas Keluar')),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Lihat Kas Keluar Diajukan' })).toHaveAttribute(
+      'href',
+      '/cash-bank/disbursements?status=SUBMITTED&date_from=2026-03-01&date_to=2026-03-31',
+    );
+  });
+
   it('hanya menautkan daftar jenis dokumen yang menahan penutupan', async () => {
     server.use(
       http.post('/api/v1/fiscal-periods/{fiscalPeriodId}/close', ({ response }) =>
