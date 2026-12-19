@@ -1691,6 +1691,22 @@ paths:
           $ref: "#/components/responses/PermissionDenied"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/cash-disbursements/filter-options:
+    get:
+      operationId: getCashDisbursementFilterOptions
+      summary: Pilihan saringan daftar Kas Keluar (semua Rekening Kas/Bank, termasuk yang nonaktif)
+      x-required-permission: cash_disbursement.read
+      responses:
+        "200":
+          description: Rekening Kas/Bank yang dapat dipakai menyaring daftar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashDisbursementFilterOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
   /api/v1/cash-disbursements/form-options:
     get:
       operationId: getCashDisbursementFormOptions
@@ -4498,6 +4514,16 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CostCenterRef"
+    CashDisbursementFilterOptions:
+      type: object
+      additionalProperties: false
+      required: [cash_accounts]
+      properties:
+        cash_accounts:
+          description: Semua Rekening Kas/Bank, urut kode; yang nonaktif tetap ada karena Kas Keluar lamanya masih di daftar
+          type: array
+          items:
+            $ref: "#/components/schemas/CashAccountRef"
     CashDisbursementSummary:
       type: object
       additionalProperties: false

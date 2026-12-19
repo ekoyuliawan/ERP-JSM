@@ -69,6 +69,9 @@ type Service interface {
 	LockCashAccountRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]CashAccountRef, error)
 	// ActiveCashAccounts lists the Cash Accounts a new cash document may still choose, by code.
 	ActiveCashAccounts(ctx context.Context) ([]CashAccountRef, error)
+	// AllCashAccounts lists every Cash Account, inactive ones too, by code: what a list of cash
+	// documents may be filtered by.
+	AllCashAccounts(ctx context.Context) ([]CashAccountRef, error)
 	// CashAccountCandidates lists the Accounts a Cash Account may take: active Akun Detail Aset
 	// that no Cash Account owns and no Account Mapping uses, ordered by code.
 	CashAccountCandidates(ctx context.Context) ([]AccountRef, error)

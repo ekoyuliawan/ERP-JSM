@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { CashDisbursementSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, cashDisbursementReader, signedInAs, warehouseStaff } from '../test/auth';
-import { bcaRef, idr, kasKecilRef, rent } from '../test/fixtures';
+import { bcaRef, idr, kasKecilRef } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -42,13 +42,8 @@ function serveList(items: CashDisbursementSummary[]) {
       queries.push(new URL(request.url).searchParams);
       return response(200).json({ items, total: items.length });
     }),
-    http.get('/api/v1/cash-disbursements/form-options', ({ response }) =>
-      response(200).json({
-        currency: idr,
-        cash_accounts: [bcaRef, kasKecilRef],
-        accounts: [rent],
-        cost_centers: [],
-      }),
+    http.get('/api/v1/cash-disbursements/filter-options', ({ response }) =>
+      response(200).json({ cash_accounts: [bcaRef, kasKecilRef] }),
     ),
   );
   return queries;
@@ -100,6 +95,15 @@ describe('Daftar Kas Keluar', () => {
       expect(queries.at(-1)?.get('cash_account_id')).toBe(bcaRef.id);
     });
     expect(new URLSearchParams(window.location.search).get('cash_account_id')).toBe(bcaRef.id);
+  });
+
+  it('menawarkan penyaringan per rekening kepada pembaca yang tidak boleh membuat Kas Keluar', async () => {
+    await openListAs(cashDisbursementReader);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('combobox', { name: text.cashAccountLabel }));
+
+    expect(await screen.findByTitle('KAS — Kas Kecil')).toBeInTheDocument();
   });
 
   it('tidak tampil bagi User tanpa cash_disbursement.read, dan rutenya menampilkan 403', async () => {

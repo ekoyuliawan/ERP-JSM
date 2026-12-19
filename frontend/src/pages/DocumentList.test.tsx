@@ -136,10 +136,7 @@ describe.each(cases)(
         }),
         // A list may offer filters of its own, such as Pelanggan.
         http.get(`${window.location.origin}${api}/filter-options`, () =>
-          HttpResponse.json({ customers: [] }),
-        ),
-        http.get(`${window.location.origin}${api}/form-options`, () =>
-          HttpResponse.json({ cash_accounts: [] }),
+          HttpResponse.json({ customers: [], cash_accounts: [] }),
         ),
       );
       return queries;

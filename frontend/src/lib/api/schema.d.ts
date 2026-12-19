@@ -772,6 +772,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/cash-disbursements/filter-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan saringan daftar Kas Keluar (semua Rekening Kas/Bank, termasuk yang nonaktif) */
+    get: operations['getCashDisbursementFilterOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/cash-disbursements/form-options': {
     parameters: {
       query?: never;
@@ -2212,6 +2229,10 @@ export interface components {
       accounts: components['schemas']['AccountRef'][];
       /** @description Pusat Biaya yang aktif, urut kode */
       cost_centers: components['schemas']['CostCenterRef'][];
+    };
+    CashDisbursementFilterOptions: {
+      /** @description Semua Rekening Kas/Bank, urut kode; yang nonaktif tetap ada karena Kas Keluar lamanya masih di daftar */
+      cash_accounts: components['schemas']['CashAccountRef'][];
     };
     CashDisbursementSummary: {
       /** Format: uuid */
@@ -4620,6 +4641,28 @@ export interface operations {
       401: components['responses']['Unauthenticated'];
       403: components['responses']['PermissionDenied'];
       422: components['responses']['ValidationFailed'];
+    };
+  };
+  getCashDisbursementFilterOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Rekening Kas/Bank yang dapat dipakai menyaring daftar */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashDisbursementFilterOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
     };
   };
   getCashDisbursementFormOptions: {

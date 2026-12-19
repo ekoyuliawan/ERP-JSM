@@ -26,6 +26,7 @@ const offeringQueries: Record<string, QueryKey> = {
   SalesInvoiceFilterOptions: queryKeys.salesInvoices.filterOptions,
   OpeningReceivableFormOptions: queryKeys.openingReceivables.formOptions,
   CashDisbursementFormOptions: queryKeys.cashDisbursements.formOptions,
+  CashDisbursementFilterOptions: queryKeys.cashDisbursements.filterOptions,
   GeneralLedgerOptions: queryKeys.generalLedger.filterOptions,
   // Each Account Mapping offers its candidate Accounts.
   AccountMapping: queryKeys.accountMappings.all,

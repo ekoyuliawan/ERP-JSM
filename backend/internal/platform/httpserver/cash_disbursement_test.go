@@ -244,7 +244,7 @@ func TestPostingARefusedCashDisbursementChecksEverythingAgainAndKeepsItSubmitted
 	submitted := decodeInto[cashDisbursement](t, cashDisbursements.mustTransition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version))
 
 	// What the master says changes while the document waits.
-	setCashAccountActive(t, w.served, bank, false)
+	inactive := setCashAccountActive(t, w.served, bank, false)
 	res := cashDisbursements.transition(t, w.srv.URL, w.admin, "post", submitted.ID, submitted.Version)
 
 	if got := res.postingProblem(t).fields; !slices.Equal(got, []string{"cash_account_id "}) {
@@ -253,6 +253,13 @@ func TestPostingARefusedCashDisbursementChecksEverythingAgainAndKeepsItSubmitted
 	after := decodeInto[cashDisbursement](t, cashDisbursements.mustGet(t, w.srv.URL, w.admin, draft.ID))
 	if after.Status != "SUBMITTED" || after.Number != nil || after.Version != submitted.Version {
 		t.Errorf("after the refused post: %s %v v%d, want SUBMITTED without a number at v%d", after.Status, after.Number, after.Version, submitted.Version)
+	}
+
+	// The refusal took no number from the sequence: the post that follows is the first.
+	setCashAccountActive(t, w.served, inactive, true)
+	posted := decodeInto[cashDisbursement](t, cashDisbursements.mustTransition(t, w.srv.URL, w.admin, "post", submitted.ID, submitted.Version))
+	if posted.Number == nil || *posted.Number != "BKK/BCA/2026/03/0001" {
+		t.Errorf("number after the refused post = %v, want BKK/BCA/2026/03/0001", posted.Number)
 	}
 }
 
@@ -314,7 +321,7 @@ func TestACashDisbursementDraftIsEditedAndDeletedOnlyAtItsCurrentVersionWhileDra
 	}
 
 	// The version the editor read is stale now: nothing of the stale edit may land.
-	if res := cashDisbursements.update(t, w.srv.URL, w.admin, draft.ID, draft.Version, disbursementBody(bank, "2026-03-20", "", good(w))); res.status != http.StatusConflict || res.problemCode(t) != "VERSION_CONFLICT" {
+	if res := cashDisbursements.update(t, w.srv.URL, w.admin, draft.ID, draft.Version, disbursementBody(bank, "2026-03-20", "", salariesLine(w))); res.status != http.StatusConflict || res.problemCode(t) != "VERSION_CONFLICT" {
 		t.Errorf("stale update: status %d body %s, want 409 VERSION_CONFLICT", res.status, res.body)
 	}
 	if res := cashDisbursements.remove(t, w.srv.URL, w.admin, draft.ID, draft.Version); res.status != http.StatusConflict {
@@ -341,8 +348,8 @@ func TestACashDisbursementDraftIsEditedAndDeletedOnlyAtItsCurrentVersionWhileDra
 	}
 }
 
-// good is a line that passes every rule of a Cash Disbursement.
-func good(w world) map[string]any {
+// salariesLine is a line that passes every rule of a Cash Disbursement.
+func salariesLine(w world) map[string]any {
 	return disbursementLine(w.salaries, "DEBIT", "10", "Gaji")
 }
 
@@ -360,7 +367,7 @@ func TestACashAccountKeepsItsAccountOnceAKasKeluarNamesIt(t *testing.T) {
 		t.Fatalf("move the Account of a Cash Account no document names: status %d body %s, want 200", res.status, res.body)
 	}
 
-	cashDisbursements.mustCreate(t, w.srv.URL, w.admin, disbursementBody(bank, "2026-03-15", "", good(w)))
+	cashDisbursements.mustCreate(t, w.srv.URL, w.admin, disbursementBody(bank, "2026-03-15", "", salariesLine(w)))
 
 	// A free Account that fits: only the Kas Keluar stops the move.
 	res := move(bank, w.createBankAsset(t, "1104", "Bank Cadangan"))
@@ -375,7 +382,7 @@ func TestACashAccountKeepsItsAccountOnceAKasKeluarNamesIt(t *testing.T) {
 func TestAPeriodHeldOpenBySubmittedKasKeluarIsRefusedNamingIt(t *testing.T) {
 	w := newWorld(t)
 	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
-	draft := decodeInto[cashDisbursement](t, cashDisbursements.mustCreate(t, w.srv.URL, w.admin, disbursementBody(bank, "2026-01-20", "", good(w))))
+	draft := decodeInto[cashDisbursement](t, cashDisbursements.mustCreate(t, w.srv.URL, w.admin, disbursementBody(bank, "2026-01-20", "", salariesLine(w))))
 	cashDisbursements.mustTransition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version)
 
 	res := transitionPeriod(t, w.srv.URL, w.admin, "close", w.year.Periods[0])
@@ -404,7 +411,7 @@ func TestCashDisbursementsNeedTheirPermissionsAndTheAdministratorHasThemAll(t *t
 	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
 	reader, cashier := loginAs(t, w.srv.URL, "pembaca@jsm.co.id"), loginAs(t, w.srv.URL, "kasir@jsm.co.id")
 	reviewer, warehouse := loginAs(t, w.srv.URL, "pemeriksa@jsm.co.id"), loginAs(t, w.srv.URL, "gudang@jsm.co.id")
-	body := disbursementBody(bank, "2026-03-15", "", good(w))
+	body := disbursementBody(bank, "2026-03-15", "", salariesLine(w))
 
 	if res := cashDisbursements.create(t, w.srv.URL, reader, body); res.status != http.StatusForbidden {
 		t.Errorf("create with only cash_disbursement.read: status %d, want 403", res.status)
@@ -443,7 +450,7 @@ func TestCashDisbursementsAreListedPerStatusDateAndCashAccount(t *testing.T) {
 	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
 	kas := createCashAccount(t, w.served, pettyCash("KAS", w.createBankAsset(t, "1102", "Kas Kecil")))
 	mk := func(c cashAccount, date, payee string) cashDisbursement {
-		return decodeInto[cashDisbursement](t, cashDisbursements.mustCreate(t, w.srv.URL, w.admin, disbursementBody(c, date, payee, good(w))))
+		return decodeInto[cashDisbursement](t, cashDisbursements.mustCreate(t, w.srv.URL, w.admin, disbursementBody(c, date, payee, salariesLine(w))))
 	}
 	march := mk(bank, "2026-03-05", "Maret")
 	mk(bank, "2026-04-05", "April")
@@ -479,5 +486,35 @@ func TestCashDisbursementsAreListedPerStatusDateAndCashAccount(t *testing.T) {
 		if got := names(query); got != want {
 			t.Errorf("list%s = %s, want %s", query, got, want)
 		}
+	}
+}
+
+func TestCashDisbursementFilterOptionsOfferEveryCashAccountToAReaderOnly(t *testing.T) {
+	w := newWorld(t)
+	grantUser(t, w.Pool, "pembaca@jsm.co.id", map[string][]string{"Pembaca": {"cash_disbursement.read"}})
+	grantUser(t, w.Pool, "gudang@jsm.co.id", map[string][]string{"Staf Gudang": nil})
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	createCashAccount(t, w.served, pettyCash("KAS", w.createBankAsset(t, "1102", "Kas Kecil")))
+	setCashAccountActive(t, w.served, bank, false)
+
+	res := call(t, http.MethodGet, w.srv.URL+string(cashDisbursements)+"/filter-options", nil, loginAs(t, w.srv.URL, "pembaca@jsm.co.id"))
+	if res.status != http.StatusOK {
+		t.Fatalf("filter options with cash_disbursement.read: status %d body %s, want 200", res.status, res.body)
+	}
+	options := decodeInto[struct {
+		CashAccounts []struct {
+			Code     string `json:"code"`
+			IsActive bool   `json:"is_active"`
+		} `json:"cash_accounts"`
+	}](t, res)
+	got := ""
+	for _, c := range options.CashAccounts {
+		got += c.Code + strconv.FormatBool(c.IsActive) + ","
+	}
+	if got != "BCAfalse,KAStrue," {
+		t.Errorf("cash accounts = %s, want the inactive BCA and the active KAS, by code", got)
+	}
+	if res := call(t, http.MethodGet, w.srv.URL+string(cashDisbursements)+"/filter-options", nil, loginAs(t, w.srv.URL, "gudang@jsm.co.id")); res.status != http.StatusForbidden {
+		t.Errorf("filter options without cash_disbursement.read: status %d, want 403", res.status)
 	}
 }

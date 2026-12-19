@@ -1,6 +1,9 @@
+import { useQuery } from '@tanstack/react-query';
+
 import {
   api,
   type CashDisbursement,
+  type CashDisbursementFilterOptions,
   type CashDisbursementFormOptions,
   type CashDisbursementInput,
   type CashDisbursementPage,
@@ -9,8 +12,7 @@ import { unwrap } from '../lib/api/errors';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import type { CashDisbursementSearch } from '../lib/cashDisbursementSearch';
 import { documentListQuery } from '../lib/documentSearch';
-import { cashDisbursements } from '../lib/sourceDocuments';
-import { useDocumentFormOptions, useSourceDocument } from './useSourceDocument';
+import { queryKeys } from '../lib/queryKeys';
 
 /** One page of the list, for the document list module. */
 export async function fetchCashDisbursements(
@@ -45,11 +47,18 @@ export const cashDisbursementFormApi = {
   },
 };
 
-export function useCashDisbursement(id: string) {
-  return useSourceDocument(cashDisbursements, id);
+async function fetchFilterOptions(): Promise<CashDisbursementFilterOptions> {
+  return unwrap(
+    await api.GET('/api/v1/cash-disbursements/filter-options'),
+    'pilihan filter Kas Keluar',
+  );
 }
 
-/** The Rekening Kas/Bank the list can be narrowed to: those the form offers. */
-export function useCashDisbursementCashAccounts() {
-  return useDocumentFormOptions(cashDisbursements, cashDisbursementFormApi.fetchOptions);
+/** The Rekening Kas/Bank the list can be narrowed to: every one, inactive ones too. */
+export function useCashDisbursementFilterOptions() {
+  return useQuery({
+    queryKey: queryKeys.cashDisbursements.filterOptions,
+    queryFn: fetchFilterOptions,
+    retry: false,
+  });
 }

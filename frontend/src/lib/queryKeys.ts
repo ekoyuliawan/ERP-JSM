@@ -79,8 +79,13 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
     generalLedger.filterOptions,
   ],
   taxCodes: [items.formOptions, salesInvoices.formOptions],
-  // A Cash Account takes an Account off the Account Mappings' candidates, and is a choice of Kas Keluar.
-  cashAccounts: [accountMappings.all, cashDisbursements.formOptions],
+  // A Cash Account takes an Account off the Account Mappings' candidates, and is a choice of
+  // Kas Keluar and a filter of its list.
+  cashAccounts: [
+    accountMappings.all,
+    cashDisbursements.formOptions,
+    cashDisbursements.filterOptions,
+  ],
   // A mapped Account is no longer offered to a Cash Account.
   accountMappings: [cashAccounts.formOptions],
   customers: [

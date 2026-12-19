@@ -63,6 +63,18 @@ func (s *Server) GetCashDisbursementFormOptions(ctx context.Context, _ gen.GetCa
 	}, nil
 }
 
+func (s *Server) GetCashDisbursementFilterOptions(ctx context.Context, _ gen.GetCashDisbursementFilterOptionsRequestObject) (gen.GetCashDisbursementFilterOptionsResponseObject, error) {
+	accounts, err := s.finance.AllCashAccounts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cashAccounts := make([]gen.CashAccountRef, 0, len(accounts))
+	for _, c := range accounts {
+		cashAccounts = append(cashAccounts, toCashAccountRef(c))
+	}
+	return gen.GetCashDisbursementFilterOptions200JSONResponse{CashAccounts: cashAccounts}, nil
+}
+
 func (s *Server) GetCashDisbursement(ctx context.Context, request gen.GetCashDisbursementRequestObject) (gen.GetCashDisbursementResponseObject, error) {
 	document, err := s.finance.CashDisbursement(ctx, request.CashDisbursementId)
 	if err != nil {

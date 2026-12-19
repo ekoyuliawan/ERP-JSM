@@ -284,9 +284,17 @@ func (s *service) LockCashAccountRefs(ctx context.Context, tx pgx.Tx, ids []uuid
 }
 
 func (s *service) ActiveCashAccounts(ctx context.Context) ([]CashAccountRef, error) {
-	rows, err := s.q.ListActiveCashAccountRefs(ctx)
+	return s.cashAccountRefsByCode(ctx, true)
+}
+
+func (s *service) AllCashAccounts(ctx context.Context) ([]CashAccountRef, error) {
+	return s.cashAccountRefsByCode(ctx, false)
+}
+
+func (s *service) cashAccountRefsByCode(ctx context.Context, activeOnly bool) ([]CashAccountRef, error) {
+	rows, err := s.q.ListCashAccountRefsByCode(ctx, activeOnly)
 	if err != nil {
-		return nil, fmt.Errorf("list active cash accounts: %w", err)
+		return nil, fmt.Errorf("list cash accounts: %w", err)
 	}
 	refs := make([]CashAccountRef, 0, len(rows))
 	for _, row := range rows {

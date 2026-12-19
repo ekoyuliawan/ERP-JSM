@@ -277,7 +277,7 @@ func (s *service) checkCashDisbursementDraft(ctx context.Context, tx pgx.Tx, dra
 	for i, l := range draft.Lines {
 		l.Description = strings.TrimSpace(l.Description)
 		lines[i], refs[i] = l, lineRefs{AccountID: l.AccountID, CostCenterID: l.CostCenterID}
-		at := func(field string) string { return fmt.Sprintf("lines.%d.%s", i, field) }
+		at := func(field string) string { return lineField(i, field) }
 		if l.AccountID == uuid.Nil {
 			fields = append(fields, core.FieldError{Field: at("account_id"), Message: "wajib diisi"})
 		}
@@ -378,7 +378,8 @@ func (s *service) toCashDisbursement(ctx context.Context, tx pgx.Tx, row store.G
 	return document, nil
 }
 
-// cashAccountIn is the Cash Account id as the caller's snapshot reads it.
+// cashAccountIn reads the Cash Account through the caller's transaction, so a document is shown
+// with the Cash Account as of the same snapshot as its own rows.
 func (s *service) cashAccountIn(ctx context.Context, tx pgx.Tx, id uuid.UUID) (CashAccountRef, error) {
 	rows, err := s.q.WithTx(tx).ListCashAccountRefs(ctx, []uuid.UUID{id})
 	if err != nil {

@@ -102,6 +102,7 @@ export type CashDisbursementInput = components['schemas']['CashDisbursementInput
 export type CashDisbursementSummary = components['schemas']['CashDisbursementSummary'];
 export type CashDisbursementPage = components['schemas']['CashDisbursementPage'];
 export type CashDisbursementFormOptions = components['schemas']['CashDisbursementFormOptions'];
+export type CashDisbursementFilterOptions = components['schemas']['CashDisbursementFilterOptions'];
 export type InvoiceCustomer = components['schemas']['InvoiceCustomer'];
 export type InvoiceItem = components['schemas']['InvoiceItem'];
 export type InvoiceTaxCode = components['schemas']['InvoiceTaxCode'];

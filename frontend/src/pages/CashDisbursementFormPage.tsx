@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Flex, Tag, theme } from 'antd';
+import { Flex, Tag, Typography, theme } from 'antd';
 import { useWatch } from 'react-hook-form';
 
 import { AmountLineFields } from '../components/AmountLineFields';
@@ -83,6 +83,7 @@ function DisbursementHeader({ form, options, idPrefix }: PartProps) {
         label={text.notesLabel}
         multiline
       />
+      <Typography.Paragraph type="secondary">{text.linesHelp}</Typography.Paragraph>
     </>
   );
 }

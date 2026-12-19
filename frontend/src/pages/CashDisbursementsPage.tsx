@@ -8,7 +8,7 @@ import {
 } from '../components/DocumentListPage';
 import {
   fetchCashDisbursements,
-  useCashDisbursementCashAccounts,
+  useCashDisbursementFilterOptions,
 } from '../hooks/useCashDisbursements';
 import type { CashDisbursementSummary } from '../lib/api/client';
 import {
@@ -27,7 +27,7 @@ const route = getRouteApi('/shell/cash-bank/disbursements');
 
 /** The Rekening Kas/Bank filter, from the accounts a Kas Keluar may be paid from. */
 function CashAccountFilter({ search, onSearch }: DocumentFiltersProps<CashDisbursementSearch>) {
-  const options = useCashDisbursementCashAccounts();
+  const options = useCashDisbursementFilterOptions();
   return (
     <Form.Item label={text.cashAccountLabel} htmlFor="cash-disbursement-cash-account-filter">
       <Select
