@@ -26,6 +26,7 @@ import {
   openingReceivableSearchSchema,
 } from './lib/openingReceivableSearch';
 import { salesInvoiceSearchDefaults, salesInvoiceSearchSchema } from './lib/salesInvoiceSearch';
+import { bankReconciliationSearchSchema } from './lib/bankReconciliation';
 import { loginSearchSchema } from './lib/redirect';
 import {
   balanceSheetSearchDefaults,
@@ -40,6 +41,9 @@ import {
 import { AccountMappingsPage } from './pages/AccountMappingsPage';
 import { BalanceSheetPage } from './pages/BalanceSheetPage';
 import { BalanceSheetPrintPage } from './pages/BalanceSheetPrintPage';
+import { BankReconciliationPage } from './pages/BankReconciliationPage';
+import { BankReconciliationPrintPage } from './pages/BankReconciliationPrintPage';
+import { BankReconciliationsPage } from './pages/BankReconciliationsPage';
 import { CashAccountsPage } from './pages/CashAccountsPage';
 import { ChartOfAccountsPage } from './pages/ChartOfAccountsPage';
 import { CompanySettingsPage } from './pages/CompanySettingsPage';
@@ -140,6 +144,19 @@ const cashAccountsRoute = createRoute({
   validateSearch: statusSearchSchema,
   search: { middlewares: [stripSearchParams(statusSearchDefaults)] },
   component: CashAccountsPage,
+});
+
+const bankReconciliationsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/cash-bank/reconciliations',
+  validateSearch: bankReconciliationSearchSchema,
+  component: BankReconciliationsPage,
+});
+
+const bankReconciliationRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/cash-bank/reconciliations/$bankReconciliationId',
+  component: BankReconciliationPage,
 });
 
 const customersRoute = createRoute({
@@ -362,6 +379,12 @@ const cashDisbursementPrintRoute = createRoute({
   component: CashDisbursementPrintPage,
 });
 
+const bankReconciliationPrintRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/cash-bank/reconciliations/$bankReconciliationId',
+  component: BankReconciliationPrintPage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
   printRoute.addChildren([
@@ -370,6 +393,7 @@ const routeTree = rootRoute.addChildren([
     balanceSheetPrintRoute,
     salesInvoicePrintRoute,
     cashDisbursementPrintRoute,
+    bankReconciliationPrintRoute,
   ]),
   shellRoute.addChildren([
     indexRoute,
@@ -381,6 +405,8 @@ const routeTree = rootRoute.addChildren([
     paymentTermsRoute,
     itemsRoute,
     cashAccountsRoute,
+    bankReconciliationsRoute,
+    bankReconciliationRoute,
     salesInvoicesRoute,
     newSalesInvoiceRoute,
     salesInvoiceRoute,

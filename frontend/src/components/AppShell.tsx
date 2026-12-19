@@ -10,6 +10,7 @@ import {
   ClusterOutlined,
   DashboardOutlined,
   ExportOutlined,
+  FileDoneOutlined,
   FileSearchOutlined,
   FileTextOutlined,
   LineChartOutlined,
@@ -159,6 +160,13 @@ function navigationItems(me: Me): MenuItems {
       key: '/cash-bank/disbursements',
       icon: <ExportOutlined aria-hidden />,
       label: <Link to="/cash-bank/disbursements">{messages.nav.cashDisbursements}</Link>,
+    });
+  }
+  if (can(me, 'bank_reconciliation.read')) {
+    cashAndBank.push({
+      key: '/cash-bank/reconciliations',
+      icon: <FileDoneOutlined aria-hidden />,
+      label: <Link to="/cash-bank/reconciliations">{messages.nav.bankReconciliations}</Link>,
     });
   }
   if (cashAndBank.length > 0) {

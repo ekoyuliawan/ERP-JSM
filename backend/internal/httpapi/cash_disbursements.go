@@ -30,7 +30,7 @@ func (s *Server) ListCashDisbursements(ctx context.Context, request gen.ListCash
 			DraftCode:    d.DraftCode,
 			Number:       d.Number,
 			Status:       gen.DocumentStatus(d.Status),
-			CashAccount:  toCashAccountRef(d.CashAccount),
+			CashAccount:  toCashDisbursementCashAccount(d.CashAccount),
 			DocumentDate: openapi_types.Date{Time: d.DocumentDate},
 			Payee:        optionalString(d.Payee),
 			Reference:    optionalString(d.Reference),
@@ -46,9 +46,9 @@ func (s *Server) GetCashDisbursementFormOptions(ctx context.Context, _ gen.GetCa
 	if err != nil {
 		return nil, err
 	}
-	cashAccounts := make([]gen.CashAccountRef, 0, len(options.CashAccounts))
+	cashAccounts := make([]gen.CashDisbursementCashAccount, 0, len(options.CashAccounts))
 	for _, c := range options.CashAccounts {
-		cashAccounts = append(cashAccounts, toCashAccountRef(c))
+		cashAccounts = append(cashAccounts, toCashDisbursementCashAccount(c))
 	}
 	accounts := make([]gen.AccountRef, 0, len(options.Accounts))
 	for _, a := range options.Accounts {
@@ -68,9 +68,9 @@ func (s *Server) GetCashDisbursementFilterOptions(ctx context.Context, _ gen.Get
 	if err != nil {
 		return nil, err
 	}
-	cashAccounts := make([]gen.CashAccountRef, 0, len(accounts))
+	cashAccounts := make([]gen.CashDisbursementCashAccount, 0, len(accounts))
 	for _, c := range accounts {
-		cashAccounts = append(cashAccounts, toCashAccountRef(c))
+		cashAccounts = append(cashAccounts, toCashDisbursementCashAccount(c))
 	}
 	return gen.GetCashDisbursementFilterOptions200JSONResponse{CashAccounts: cashAccounts}, nil
 }
@@ -206,8 +206,8 @@ func cashDisbursementDraftOf(in gen.CashDisbursementInput) finance.CashDisbursem
 	return draft
 }
 
-func toCashAccountRef(c finance.CashAccountRef) gen.CashAccountRef {
-	return gen.CashAccountRef{
+func toCashDisbursementCashAccount(c finance.CashAccountRef) gen.CashDisbursementCashAccount {
+	return gen.CashDisbursementCashAccount{
 		Id: c.ID, Code: c.Code, Name: c.Name, Kind: gen.CashAccountKind(c.Kind), Account: toAccountRef(c.Account),
 		AllowOverdraft: c.AllowOverdraft, IsActive: c.IsActive,
 	}
@@ -234,7 +234,7 @@ func toCashDisbursement(d finance.CashDisbursement) gen.CashDisbursement {
 		DraftCode:    d.DraftCode,
 		Number:       d.Number,
 		Status:       gen.DocumentStatus(d.Status),
-		CashAccount:  toCashAccountRef(d.CashAccount),
+		CashAccount:  toCashDisbursementCashAccount(d.CashAccount),
 		DocumentDate: openapi_types.Date{Time: d.DocumentDate},
 		Payee:        optionalString(d.Payee),
 		Reference:    optionalString(d.Reference),

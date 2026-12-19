@@ -298,6 +298,108 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/bank-reconciliations': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar Rekonsiliasi Bank berhalaman, tanggal rekening koran terbaru dulu */
+    get: operations['listBankReconciliations'];
+    put?: never;
+    /**
+     * Memulai Draf Rekonsiliasi Bank sebuah rekening
+     * @description Satu Draf per rekening, dan tanggal rekening koran harus sesudah rekonsiliasi Selesai terakhir rekening itu; selain itu 422 pada field yang bersangkutan.
+     */
+    post: operations['createBankReconciliation'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/bank-reconciliations/form-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan untuk Rekonsiliasi Bank (Rekening Kas/Bank aktif) */
+    get: operations['getBankReconciliationFormOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/bank-reconciliations/{bankReconciliationId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Membaca Rekonsiliasi Bank beserta barisnya
+     * @description Draf menampilkan baris Akun rekening sampai tanggal rekening koran yang belum tercocokkan di rekonsiliasi Selesai mana pun, dengan angka yang dihitung ulang dari buku besar. Yang Selesai menampilkan baris dan angka seperti saat diselesaikan.
+     */
+    get: operations['getBankReconciliation'];
+    /**
+     * Mengubah tanggal, saldo rekening koran, dan baris yang dicentang pada sebuah Draf
+     * @description Baris yang dicentang diganti seluruhnya oleh `ticked_line_ids`. Baris Akun lain, baris bertanggal sesudah tanggal rekening koran, dan baris yang sudah tercocokkan di rekonsiliasi Selesai ditolak 422 pada `ticked_line_ids.<indeks>`.
+     */
+    put: operations['updateBankReconciliation'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/bank-reconciliations/{bankReconciliationId}/complete': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Menyelesaikan Draf Rekonsiliasi Bank (aksi Selesai), hanya bila selisihnya 0
+     * @description Selisih yang bukan 0 ditolak 422 pada field `difference`. Angka dan baris dalam perjalanan dibekukan sebagai laporan rekonsiliasi tanggal itu.
+     */
+    post: operations['completeBankReconciliation'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/bank-reconciliations/{bankReconciliationId}/reopen': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Membuka kembali rekonsiliasi Selesai terakhir sebuah rekening menjadi Draf
+     * @description Hanya untuk rekonsiliasi Selesai terakhir rekening itu, dan hanya bila rekening itu tidak punya Draf; selain itu 422 pada field `status`.
+     */
+    post: operations['reopenBankReconciliation'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/customers': {
     parameters: {
       query?: never;
@@ -1315,6 +1417,10 @@ export interface components {
       | 'cash_account.create'
       | 'cash_account.read'
       | 'cash_account.update'
+      | 'bank_reconciliation.create'
+      | 'bank_reconciliation.read'
+      | 'bank_reconciliation.post'
+      | 'bank_reconciliation.void'
       | 'customer.create'
       | 'customer.read'
       | 'customer.update'
@@ -1663,6 +1769,114 @@ export interface components {
       allow_overdraft: boolean;
       is_active: boolean;
       /** @description `version` dari rekening yang sedang diubah */
+      version: number;
+    };
+    CashAccountRef: {
+      /** Format: uuid */
+      id: string;
+      code: string;
+      name: string;
+      kind: components['schemas']['CashAccountKind'];
+      account: components['schemas']['AccountRef'];
+    };
+    /**
+     * @description Draf selama baris masih dicentang; Selesai setelah rekening koran dan buku cocok
+     * @enum {string}
+     */
+    BankReconciliationStatus: 'DRAFT' | 'COMPLETED';
+    /** @description Satu baris Entri Jurnal Akun rekening, apa pun sumber dokumennya */
+    BankReconciliationLine: {
+      /**
+       * Format: uuid
+       * @description Id baris Entri Jurnal
+       */
+      id: string;
+      /** Format: date */
+      entry_date: string;
+      source_type: string;
+      source_number: string;
+      /** @description Keterangan Entri Jurnal */
+      description: string;
+      /** @description Keterangan baris */
+      memo?: string;
+      side: components['schemas']['JournalSide'];
+      /** @description Nominal dalam Mata Uang Dasar */
+      amount: components['schemas']['Decimal4'];
+      /** @description Tercocokkan dengan rekening koran */
+      is_ticked: boolean;
+    };
+    /** @description Rekonsiliasi Bank (GLOSSARY: Bank Reconciliation) sebuah Rekening Kas/Bank per tanggal rekening koran. Selisih = saldo rekening koran − (saldo buku − penerimaan dalam perjalanan + pengeluaran dalam perjalanan). */
+    BankReconciliation: {
+      /** Format: uuid */
+      id: string;
+      cash_account: components['schemas']['CashAccountRef'];
+      /** Format: date */
+      statement_date: string;
+      /** @description Saldo akhir rekening koran */
+      statement_balance: components['schemas']['Decimal4'];
+      status: components['schemas']['BankReconciliationStatus'];
+      /** @description Saldo Akun rekening pada tanggal rekening koran, Debit positif */
+      book_balance: components['schemas']['Decimal4'];
+      /** @description Jumlah baris Debit yang belum dicentang */
+      receipts_in_transit: components['schemas']['Decimal4'];
+      /** @description Jumlah baris Kredit yang belum dicentang */
+      payments_in_transit: components['schemas']['Decimal4'];
+      /** @description Harus 0 agar dapat Selesai */
+      difference: components['schemas']['Decimal4'];
+      lines: components['schemas']['BankReconciliationLine'][];
+      currency: components['schemas']['Currency'];
+      version: number;
+      completed_by?: components['schemas']['UserRef'];
+      /** Format: date-time */
+      completed_at?: string;
+      reopened_by?: components['schemas']['UserRef'];
+      /** Format: date-time */
+      reopened_at?: string;
+      /** Format: date-time */
+      updated_at: string;
+      updated_by: components['schemas']['UserRef'];
+    };
+    BankReconciliationSummary: {
+      /** Format: uuid */
+      id: string;
+      cash_account: components['schemas']['CashAccountRef'];
+      /** Format: date */
+      statement_date: string;
+      statement_balance: components['schemas']['Decimal4'];
+      status: components['schemas']['BankReconciliationStatus'];
+      completed_by?: components['schemas']['UserRef'];
+      /** Format: date-time */
+      completed_at?: string;
+      version: number;
+    };
+    BankReconciliationPage: {
+      items: components['schemas']['BankReconciliationSummary'][];
+      currency: components['schemas']['Currency'];
+      /** @description Jumlah seluruh rekonsiliasi yang cocok dengan filter, di semua halaman */
+      total: number;
+    };
+    BankReconciliationFormOptions: {
+      /** @description Rekening Kas/Bank aktif, urut kode */
+      cash_accounts: components['schemas']['CashAccountRef'][];
+    };
+    CreateBankReconciliationRequest: {
+      /** Format: uuid */
+      cash_account_id: string;
+      /**
+       * Format: date
+       * @description Harus sesudah tanggal rekonsiliasi Selesai terakhir rekening itu
+       */
+      statement_date: string;
+      /** @description Saldo akhir rekening koran; boleh negatif, desimal tidak melebihi minor unit Mata Uang Dasar */
+      statement_balance: components['schemas']['Decimal4'];
+    };
+    UpdateBankReconciliationRequest: {
+      /** Format: date */
+      statement_date: string;
+      statement_balance: components['schemas']['Decimal4'];
+      /** @description Id baris Entri Jurnal yang dicentang; menggantikan centang sebelumnya */
+      ticked_line_ids: string[];
+      /** @description `version` Draf yang sedang diubah */
       version: number;
     };
     /** @description Pelanggan (GLOSSARY: Customer). Tidak pernah dihapus, hanya dinonaktifkan; kodenya tidak berubah. Identitasnya dibekukan ke Faktur Penjualan saat diajukan. */
@@ -2162,7 +2376,7 @@ export interface components {
       trail: components['schemas']['DocumentTrail'];
     };
     /** @description Rekening Kas/Bank sebagaimana dokumen kas menyebutnya */
-    CashAccountRef: {
+    CashDisbursementCashAccount: {
       /** Format: uuid */
       id: string;
       code: string;
@@ -2224,7 +2438,7 @@ export interface components {
     CashDisbursementFormOptions: {
       currency: components['schemas']['Currency'];
       /** @description Rekening Kas/Bank aktif, urut kode */
-      cash_accounts: components['schemas']['CashAccountRef'][];
+      cash_accounts: components['schemas']['CashDisbursementCashAccount'][];
       /** @description Akun leaf yang aktif, urut kode */
       accounts: components['schemas']['AccountRef'][];
       /** @description Pusat Biaya yang aktif, urut kode */
@@ -2232,7 +2446,7 @@ export interface components {
     };
     CashDisbursementFilterOptions: {
       /** @description Semua Rekening Kas/Bank, urut kode; yang nonaktif tetap ada karena Kas Keluar lamanya masih di daftar */
-      cash_accounts: components['schemas']['CashAccountRef'][];
+      cash_accounts: components['schemas']['CashDisbursementCashAccount'][];
     };
     CashDisbursementSummary: {
       /** Format: uuid */
@@ -2241,7 +2455,7 @@ export interface components {
       /** @description Nomor resmi; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
-      cash_account: components['schemas']['CashAccountRef'];
+      cash_account: components['schemas']['CashDisbursementCashAccount'];
       /** Format: date */
       document_date: string;
       payee?: string;
@@ -2262,7 +2476,7 @@ export interface components {
       /** @description Nomor resmi `BKK/{kode rekening}/{YYYY}/{MM}/{SEQ:4}`; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
-      cash_account: components['schemas']['CashAccountRef'];
+      cash_account: components['schemas']['CashDisbursementCashAccount'];
       /** Format: date */
       document_date: string;
       payee?: string;
@@ -2366,7 +2580,7 @@ export interface components {
       /** @description Alasan void, wajib diisi */
       reason: string;
     };
-    /** @description Ajukan, Kembalikan ke Draf, atau Posting sebuah Source Document */
+    /** @description Satu aksi siklus hidup pada dokumen atau Bank Reconciliation (Ajukan, Kembalikan ke Draf, Posting, Selesai, Buka kembali) */
     DocumentTransitionRequest: {
       /** @description `version` dokumen yang dibaca pengirim */
       version: number;
@@ -2953,6 +3167,7 @@ export interface components {
     SalesInvoiceId: string;
     OpeningReceivableId: string;
     CashDisbursementId: string;
+    BankReconciliationId: string;
     ManualJournalId: string;
     FiscalPeriodId: string;
     /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
@@ -3584,6 +3799,208 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CashAccount'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  listBankReconciliations: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya rekonsiliasi Rekening Kas/Bank ini; semua rekening bila tidak dikirim */
+        cash_account_id?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman rekonsiliasi beserta jumlah seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BankReconciliationPage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  createBankReconciliation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateBankReconciliationRequest'];
+      };
+    };
+    responses: {
+      /** @description Draf yang baru dibuat, dengan baris yang dapat dicentang */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BankReconciliation'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getBankReconciliationFormOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan yang dapat dipakai di halaman Rekonsiliasi Bank */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BankReconciliationFormOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  getBankReconciliation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bankReconciliationId: components['parameters']['BankReconciliationId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Rekonsiliasi */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BankReconciliation'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  updateBankReconciliation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bankReconciliationId: components['parameters']['BankReconciliationId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateBankReconciliationRequest'];
+      };
+    };
+    responses: {
+      /** @description Draf setelah diubah */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BankReconciliation'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  completeBankReconciliation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bankReconciliationId: components['parameters']['BankReconciliationId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Rekonsiliasi yang sudah Selesai */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BankReconciliation'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  reopenBankReconciliation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bankReconciliationId: components['parameters']['BankReconciliationId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Rekonsiliasi yang kembali menjadi Draf */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BankReconciliation'];
         };
       };
       400: components['responses']['InvalidRequest'];

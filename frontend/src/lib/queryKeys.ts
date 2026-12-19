@@ -25,6 +25,7 @@ export const queryKeys = {
   costCenters: entityKeys('cost-centers'),
   taxCodes: entityKeys('tax-codes'),
   cashAccounts: entityKeys('cash-accounts'),
+  bankReconciliations: entityKeys('bank-reconciliations'),
   customers: entityKeys('customers'),
   paymentTerms: entityKeys('payment-terms'),
   items: entityKeys('items'),
@@ -43,6 +44,7 @@ export type Entity = keyof typeof queryKeys;
 
 const {
   accountMappings,
+  bankReconciliations,
   cashAccounts,
   cashDisbursements,
   customers,
@@ -79,10 +81,11 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
     generalLedger.filterOptions,
   ],
   taxCodes: [items.formOptions, salesInvoices.formOptions],
-  // A Cash Account takes an Account off the Account Mappings' candidates, and is a choice of
-  // Kas Keluar and a filter of its list.
+  // A Cash Account takes an Account off the Account Mappings' candidates, and is offered for a
+  // Bank Reconciliation, as a choice of Kas Keluar, and as a filter of its list.
   cashAccounts: [
     accountMappings.all,
+    bankReconciliations.formOptions,
     cashDisbursements.formOptions,
     cashDisbursements.filterOptions,
   ],
@@ -114,6 +117,8 @@ const ledgerReaders: readonly QueryKey[] = [
   fiscalYears.all,
   // Each Cash Account shows the balance today of its Account.
   cashAccounts.lists,
+  // A Draft of a Bank Reconciliation lists the lines of the ledger up to its statement date.
+  bankReconciliations.all,
 ];
 
 async function invalidateAll(queryClient: QueryClient, keys: readonly QueryKey[]) {

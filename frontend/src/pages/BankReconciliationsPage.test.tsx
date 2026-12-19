@@ -1,0 +1,222 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import type { BankReconciliationSummary, CashAccountRef } from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { admin, bankReconciliationReader, signedInAs, warehouseStaff } from '../test/auth';
+import { renderApp } from '../test/renderApp';
+import { http, server } from '../test/server';
+
+const text = messages.bankReconciliations;
+
+const kas: CashAccountRef = {
+  id: '0190f1d2-0000-7000-8000-0000000b0001',
+  code: 'KAS',
+  name: 'Kas Kecil',
+  kind: 'CASH',
+  account: { id: '0190f1d2-0000-7000-8000-0000000a1101', code: '1101', name: 'Kas' },
+};
+const bca: CashAccountRef = {
+  id: '0190f1d2-0000-7000-8000-0000000b0002',
+  code: 'BCA',
+  name: 'Bank BCA Operasional',
+  kind: 'BANK',
+  account: { id: '0190f1d2-0000-7000-8000-0000000a1102', code: '1102', name: 'Bank BCA' },
+};
+
+const march: BankReconciliationSummary = {
+  id: '0190f1d2-0000-7000-8000-0000000d0001',
+  cash_account: kas,
+  statement_date: '2026-03-31',
+  statement_balance: '1000000',
+  status: 'COMPLETED',
+  completed_by: { id: admin.id, email: admin.email },
+  completed_at: '2026-12-02T03:00:00Z',
+  version: 3,
+};
+const april: BankReconciliationSummary = {
+  id: '0190f1d2-0000-7000-8000-0000000d0002',
+  cash_account: kas,
+  statement_date: '2026-04-30',
+  statement_balance: '-250.5',
+  status: 'DRAFT',
+  version: 1,
+};
+
+function serve(items: BankReconciliationSummary[]) {
+  const queries: URLSearchParams[] = [];
+  server.use(
+    http.get('/api/v1/bank-reconciliations', ({ request, response }) => {
+      queries.push(new URL(request.url).searchParams);
+      return response(200).json({
+        items,
+        total: items.length,
+        currency: { code: 'IDR', minor_unit: 2 },
+      });
+    }),
+    http.get('/api/v1/bank-reconciliations/form-options', ({ response }) =>
+      response(200).json({ cash_accounts: [bca, kas] }),
+    ),
+  );
+  return queries;
+}
+
+async function openListAs(me = admin, items = [april, march]) {
+  server.use(signedInAs(me));
+  const queries = serve(items);
+  const user = userEvent.setup();
+  renderApp('/cash-bank/reconciliations');
+  await screen.findByRole('heading', { name: text.title });
+  return { user, queries };
+}
+
+function row(date: string): HTMLElement {
+  const tr = screen.getByText(date, { selector: 'td' }).closest('tr');
+  if (tr === null) {
+    throw new Error(`no row for ${date}`);
+  }
+  return tr;
+}
+
+describe('Daftar Rekonsiliasi Bank', () => {
+  it('menampilkan rekening, tanggal, saldo rekening koran, status, dan penyelesainya di grup Kas & Bank', async () => {
+    await openListAs();
+
+    expect(
+      screen.getByRole('link', { name: messages.nav.bankReconciliations }),
+    ).toBeInTheDocument();
+    const done = within(row('31 Mar 2026'));
+    expect(done.getByText('KAS')).toBeInTheDocument();
+    expect(done.getByText('1.000.000,00')).toBeInTheDocument();
+    expect(done.getByText(text.status.COMPLETED)).toBeInTheDocument();
+    expect(done.getByText(admin.email)).toBeInTheDocument();
+    expect(done.getByRole('link', { name: text.openLabel('KAS', '31 Mar 2026') })).toHaveAttribute(
+      'href',
+      `/cash-bank/reconciliations/${march.id}`,
+    );
+    const draft = within(row('30 Apr 2026'));
+    expect(draft.getByText('-250,50')).toBeInTheDocument();
+    expect(draft.getByText(text.status.DRAFT)).toBeInTheDocument();
+  });
+
+  it('menyaring menurut rekening dengan cash_account_id', async () => {
+    const { user, queries } = await openListAs();
+
+    await user.click(screen.getByLabelText(text.cashAccountLabel));
+    await user.click(await screen.findByText('KAS - Kas Kecil'));
+
+    await waitFor(() => {
+      expect(queries.at(-1)?.get('cash_account_id')).toBe(kas.id);
+    });
+  });
+
+  it('tidak tampil bagi User tanpa bank_reconciliation.read, dan hanya membaca bagi pemegang .read saja', async () => {
+    server.use(signedInAs(warehouseStaff));
+    renderApp('/cash-bank/reconciliations');
+    expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: messages.nav.bankReconciliations }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('menyembunyikan Mulai Rekonsiliasi dari pemegang .read saja', async () => {
+    await openListAs(bankReconciliationReader);
+
+    expect(screen.queryByRole('button', { name: text.start })).not.toBeInTheDocument();
+  });
+
+  it('memulai Draf dengan rekening, tanggal, dan saldo rekening koran, lalu membuka halamannya', async () => {
+    let sent: unknown;
+    const { user } = await openListAs();
+    await user.click(screen.getByRole('button', { name: text.start }));
+    const dialog = await screen.findByRole('dialog', { name: text.startTitle });
+    await user.click(within(dialog).getByLabelText(text.cashAccountLabel));
+    await user.click(await screen.findByText('KAS - Kas Kecil'));
+    await user.type(within(dialog).getByLabelText(text.statementDateLabel), '2026-04-30');
+    await user.type(within(dialog).getByLabelText(text.statementBalanceLabel), '-250,5');
+    server.use(
+      http.post('/api/v1/bank-reconciliations', async ({ request, response }) => {
+        sent = await request.json();
+        return response(201).json({
+          ...april,
+          cash_account: kas,
+          status: 'DRAFT',
+          book_balance: '0',
+          receipts_in_transit: '0',
+          payments_in_transit: '0',
+          difference: '-250.5',
+          lines: [],
+          currency: { code: 'IDR', minor_unit: 2 },
+          updated_at: '2026-12-01T03:00:00Z',
+          updated_by: { id: admin.id, email: admin.email },
+        });
+      }),
+      http.get('/api/v1/bank-reconciliations/{bankReconciliationId}', ({ response }) =>
+        response(200).json({
+          ...april,
+          book_balance: '0',
+          receipts_in_transit: '0',
+          payments_in_transit: '0',
+          difference: '-250.5',
+          lines: [],
+          currency: { code: 'IDR', minor_unit: 2 },
+          updated_at: '2026-12-01T03:00:00Z',
+          updated_by: { id: admin.id, email: admin.email },
+        }),
+      ),
+    );
+    await user.click(within(dialog).getByRole('button', { name: text.startSubmit }));
+
+    await waitFor(() => {
+      expect(sent).toEqual({
+        cash_account_id: kas.id,
+        statement_date: '2026-04-30',
+        statement_balance: '-250.5',
+      });
+    });
+    expect(
+      await screen.findByRole('heading', { name: text.heading('KAS', 'Kas Kecil', '30 Apr 2026') }),
+    ).toBeInTheDocument();
+  });
+
+  it('menandai field yang ditolak server dan memeriksa isian sebelum mengirim', async () => {
+    const { user } = await openListAs();
+    server.use(
+      http.post('/api/v1/bank-reconciliations', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          errors: [
+            {
+              field: 'statement_date',
+              message: 'harus sesudah tanggal rekonsiliasi Selesai terakhir rekening ini',
+            },
+          ],
+        }),
+      ),
+    );
+
+    await user.click(screen.getByRole('button', { name: text.start }));
+    const dialog = await screen.findByRole('dialog', { name: text.startTitle });
+    await user.click(within(dialog).getByRole('button', { name: text.startSubmit }));
+    expect(await within(dialog).findByText(text.cashAccountRequired)).toBeInTheDocument();
+    expect(within(dialog).getByText(text.statementDateRequired)).toBeInTheDocument();
+    expect(within(dialog).getByText(text.statementBalanceInvalid)).toBeInTheDocument();
+
+    await user.click(within(dialog).getByLabelText(text.cashAccountLabel));
+    await user.click(await screen.findByText('KAS - Kas Kecil'));
+    await user.type(within(dialog).getByLabelText(text.statementDateLabel), '2026-03-31');
+    await user.type(within(dialog).getByLabelText(text.statementBalanceLabel), '0');
+    await user.click(within(dialog).getByRole('button', { name: text.startSubmit }));
+
+    expect(
+      await within(dialog).findByText(
+        'harus sesudah tanggal rekonsiliasi Selesai terakhir rekening ini',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: text.startTitle })).toBeInTheDocument();
+  });
+});
