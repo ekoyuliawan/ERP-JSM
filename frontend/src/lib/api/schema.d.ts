@@ -3024,13 +3024,19 @@ export interface components {
       | 'ACCOUNT_MAPPED'
       | 'ACCOUNT_MAPPING_MISSING'
       | 'ACCOUNT_MAPPING_LOCKED'
-      | 'CONTROL_ACCOUNT';
+      | 'CONTROL_ACCOUNT'
+      | 'DOCUMENT_RECONCILED';
     FieldError: {
       /** @description Nama field yang tidak valid, misal `npwp`; baris memakai indeksnya, misal `lines.2.account_id`, dan `lines` untuk seluruh baris. */
       field: string;
       message: string;
       /** @description Aturan Posting Engine yang dilanggar field ini, atau `ACCOUNT_MAPPING_MISSING` untuk pemetaan `account_mappings.<kode>` yang belum ada; tidak ada untuk pelanggaran biasa. */
       code?: components['schemas']['ErrorCode'];
+      /**
+       * Format: uuid
+       * @description Rekonsiliasi Bank yang menahan void (`DOCUMENT_RECONCILED`), untuk ditautkan; tidak ada untuk pelanggaran lain.
+       */
+      reconciliation_id?: string;
     };
     /** @description Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil. */
     Problem: {
@@ -3122,7 +3128,7 @@ export interface components {
         'application/problem+json': components['schemas']['Problem'];
       };
     };
-    /** @description Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2 baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, `CURRENCY_NOT_SUPPORTED`, atau `CONTROL_ACCOUNT` (baris Jurnal Umum pada Akun Piutang Usaha). Setiap pelanggaran tercantum di `errors` beserta field dan kodenya. Ajukan Faktur Penjualan menambahkan `ACCOUNT_MAPPING_MISSING` untuk pemetaan yang belum ada, serta pelanggaran tanpa kode (misal Pelanggan atau Barang/Jasa nonaktif). Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`. */
+    /** @description Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2 baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, `CURRENCY_NOT_SUPPORTED`, atau `CONTROL_ACCOUNT` (baris Jurnal Umum pada Akun Piutang Usaha). Void dokumen apa pun juga ditolak dengan `DOCUMENT_RECONCILED` bila salah satu baris Entri Jurnal yang dibalik dicentang di Rekonsiliasi Bank Selesai (`reconciliation_id` menyebutnya); centang di rekonsiliasi Draf tidak menahan. Setiap pelanggaran tercantum di `errors` beserta field dan kodenya. Ajukan Faktur Penjualan menambahkan `ACCOUNT_MAPPING_MISSING` untuk pemetaan yang belum ada, serta pelanggaran tanpa kode (misal Pelanggan atau Barang/Jasa nonaktif). Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`. */
     PostingRejected: {
       headers: {
         [name: string]: unknown;

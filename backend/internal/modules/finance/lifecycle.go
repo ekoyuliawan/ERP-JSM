@@ -373,6 +373,11 @@ func (s *service) VoidDocument(ctx context.Context, by uuid.UUID, ref DocumentRe
 		if locked.JournalEntryID == nil {
 			return fmt.Errorf("posted %s %s has no journal entry", doc.Type, ref.ID)
 		}
+		// Locked before anything is read, so a Selesai cannot commit between the check and the
+		// reversal, and the check's answer stays true until the void commits.
+		if err := s.q.WithTx(tx).LockCashAccountsOfEntry(ctx, *locked.JournalEntryID); err != nil {
+			return fmt.Errorf("lock cash accounts of journal entry %s: %w", *locked.JournalEntryID, err)
+		}
 		var check VoidCheck
 		if doc.CheckVoid != nil {
 			var err error
@@ -380,6 +385,11 @@ func (s *service) VoidDocument(ctx context.Context, by uuid.UUID, ref DocumentRe
 				return fmt.Errorf("check void of %s: %w", doc.Type, err)
 			}
 		}
+		reconciled, err := s.reconciledViolations(ctx, tx, *locked.JournalEntryID)
+		if err != nil {
+			return err
+		}
+		check.Violations = append(slices.Clone(check.Violations), reconciled...)
 		reversalID, err := s.reverseJournal(ctx, tx, reverseJournalRequest{
 			JournalEntryID: *locked.JournalEntryID, Date: void.Date, Reason: void.Reason, By: by,
 		})
@@ -411,6 +421,25 @@ func (s *service) DeleteDraft(ctx context.Context, by uuid.UUID, ref DocumentRef
 		rows, err := doc.Delete(ctx, tx, w)
 		return changedOne(rows, err, fmt.Sprintf("delete %s", doc.Type))
 	})
+}
+
+// reconciledViolations is why the Journal Entry may not be reversed while a completed Bank
+// Reconciliation holds one of its lines as matched with the statement: reversing it would change
+// a balance the statement was agreed to. Owned here rather than by each document's void check, so
+// every Source Document is held to it. A Draft's ticks are only intentions and hold nothing.
+func (s *service) reconciledViolations(ctx context.Context, tx pgx.Tx, entryID uuid.UUID) ([]PostingViolation, error) {
+	completed, err := s.q.WithTx(tx).ListCompletedReconciliationsOfEntry(ctx, entryID)
+	if err != nil {
+		return nil, fmt.Errorf("read reconciliations of journal entry %s: %w", entryID, err)
+	}
+	violations := make([]PostingViolation, 0, len(completed))
+	for _, r := range completed {
+		violations = append(violations, PostingViolation{
+			Code: PostingDocumentReconciled, Field: "bank_reconciliation", BankReconciliationID: r.ID,
+			Message: "sudah tercocokkan di Rekonsiliasi Bank " + r.CashAccountName + " tanggal " + r.StatementDate.Format(dateLayout) + "; buka kembali rekonsiliasinya lebih dulu",
+		})
+	}
+	return violations, nil
 }
 
 // withViolations is err, what refused a reversal, with the document's own violations before it

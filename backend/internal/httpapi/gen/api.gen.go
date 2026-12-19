@@ -169,6 +169,7 @@ const (
 	ErrorCodeControlAccount                  ErrorCode = "CONTROL_ACCOUNT"
 	ErrorCodeCurrencyNotSupported            ErrorCode = "CURRENCY_NOT_SUPPORTED"
 	ErrorCodeDimensionRequired               ErrorCode = "DIMENSION_REQUIRED"
+	ErrorCodeDocumentReconciled              ErrorCode = "DOCUMENT_RECONCILED"
 	ErrorCodeFiscalPeriodClosed              ErrorCode = "FISCAL_PERIOD_CLOSED"
 	ErrorCodeFiscalPeriodHasPendingDocuments ErrorCode = "FISCAL_PERIOD_HAS_PENDING_DOCUMENTS"
 	ErrorCodeFiscalPeriodOutOfOrder          ErrorCode = "FISCAL_PERIOD_OUT_OF_ORDER"
@@ -203,6 +204,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeCurrencyNotSupported:
 		return true
 	case ErrorCodeDimensionRequired:
+		return true
+	case ErrorCodeDocumentReconciled:
 		return true
 	case ErrorCodeFiscalPeriodClosed:
 		return true
@@ -1476,6 +1479,9 @@ type FieldError struct {
 	// Field Nama field yang tidak valid, misal `npwp`; baris memakai indeksnya, misal `lines.2.account_id`, dan `lines` untuk seluruh baris.
 	Field   string `json:"field"`
 	Message string `json:"message"`
+
+	// ReconciliationId Rekonsiliasi Bank yang menahan void (`DOCUMENT_RECONCILED`), untuk ditautkan; tidak ada untuk pelanggaran lain.
+	ReconciliationId *openapi_types.UUID `json:"reconciliation_id,omitempty"`
 }
 
 // FiscalPeriod defines model for FiscalPeriod.

@@ -395,6 +395,7 @@ export const messages = {
   },
   bankReconciliations: {
     title: 'Rekonsiliasi Bank',
+    view: 'Lihat Rekonsiliasi Bank',
     loadFailed: 'Rekonsiliasi Bank gagal dimuat. Coba lagi beberapa saat lagi.',
     notFound: 'Rekonsiliasi Bank tidak ditemukan.',
     empty: 'Belum ada Rekonsiliasi Bank.',

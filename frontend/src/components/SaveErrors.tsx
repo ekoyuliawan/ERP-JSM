@@ -1,6 +1,7 @@
 import { Alert, theme } from 'antd';
 
 import { ServerValidationError } from '../lib/api/errors';
+import { BankReconciliationLink } from './BankReconciliationLink';
 import { refusalAlert } from './RefusalAlert';
 
 interface SaveErrorsProps {
@@ -25,8 +26,19 @@ export function SaveErrors({ error, fields, conflictMessage, failedMessage }: Sa
   if (error instanceof ServerValidationError) {
     return error.fields
       .filter(({ field }) => !fields.includes(field))
-      .map(({ field, message }) => (
-        <Alert key={field} type="error" showIcon style={style} title={message} />
+      .map(({ field, message, reconciliation_id: reconciliationId }) => (
+        <Alert
+          key={`${field}-${reconciliationId ?? ''}`}
+          type="error"
+          showIcon
+          style={style}
+          title={message}
+          description={
+            reconciliationId === undefined ? undefined : (
+              <BankReconciliationLink id={reconciliationId} />
+            )
+          }
+        />
       ));
   }
   return <Alert type="error" showIcon style={style} title={failedMessage} />;
