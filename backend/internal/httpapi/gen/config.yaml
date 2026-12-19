@@ -4,7 +4,8 @@ generate:
   models: true
   chi-server: true
   strict-server: true
-  embedded-spec: true
+  # No embedded-spec: it copies all of api/openapi.yaml into api.gen.go as one gzip blob, so
+  # any two branches that touch the spec conflict there, and nothing reads it (GetSwagger).
 output: api.gen.go
 output-options:
   # Shared conventions (Decimal4/6, Problem) must be generated before any operation uses them.

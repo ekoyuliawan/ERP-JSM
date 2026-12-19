@@ -6,7 +6,7 @@ The skills are installed once, globally, in `~/.agents/skills` (linked into `~/.
 
 ## Route by situation
 
-- **New feature or Slice**: `/grill-with-docs` → `/to-spec` (a GitHub issue) → `/to-tickets` (sub-issues with blocking edges), in one unbroken session. The user types `/to-spec` and `/to-tickets` (the agent cannot invoke them): end the grill by asking for `/to-spec`, and the published spec by asking for `/to-tickets #N`.
+- **New feature or Slice**: `/grill-with-docs` → `/to-spec` (a GitHub issue) → `/to-tickets` (sub-issues with blocking edges), in one unbroken session. `/to-tickets` adds a blocking edge between two tickets that would edit the same hand-written file, even with no logical dependency (see **Parallel tickets**), so the Spec frontier never offers both at once. The user types `/to-spec` and `/to-tickets` (the agent cannot invoke them): end the grill by asking for `/to-spec`, and the published spec by asking for `/to-tickets #N`.
   - A question only runnable code can settle (a state model, a UI to look at): `/handoff` out, `/prototype` in a fresh session, `/handoff` back, then carry on.
   - Facts to gather from docs or standards (a tax rule, an API): `/research` in the background, then bring its file into the grilling.
 - **A module too big and foggy for one grilling** (e.g. `procurement` or `inventory` from nothing): `/wayfinder`, then join the main flow at `/to-spec` once the map clears.
@@ -29,7 +29,7 @@ The skills are installed once, globally, in `~/.agents/skills` (linked into `~/.
 - **Full suite**: `scripts/verify.sh`, started in the background (the harness reports when it ends; a `sleep` loop only re-reads the whole context each turn). On failure, read `.verify.log` (its whole output) rather than a filtered copy. A stage that failed on a flake (`scripts/verify.sh generated`, `gate`, `backend`, `frontend`) repeats alone; the run that ends the ticket is the whole `scripts/verify.sh`. Commit messages end with `Closes #N` (one per ticket). `/code-review` uses `origin/main` as the fixed point, and hands the reviewers the diff without generated files (`git diff --merge-base origin/main -- . ':(exclude)*.gen.go' ':(exclude)*.sql.go' ':(exclude)frontend/src/lib/api/schema.d.ts'`): `scripts/check-generated.sh` already holds them.
 - **Merging `origin/main`** (a PR conflicts when a parallel ticket merged first; tickets of one Slice share `api/openapi.yaml`, `messages.ts`, `queryKeys.ts`, `router.tsx`, `AppShell.tsx`, `GLOSSARY.md` and the migration folder):
   - Registry files (`messages.ts`, `queryKeys.ts`, `router.tsx`, `AppShell.tsx`, `test/auth.ts`, `GLOSSARY.md`): keep both sides' entries. Sources (`api/openapi.yaml`, `*.sql`): resolve by hand.
-  - Generated files (`*.gen.go`, `*.sql.go`, `schema.d.ts`): `git checkout --theirs` them, then regenerate from the merged sources with `sqlc generate` and `go generate ./...` in `backend`, and `npm run gen:api` in `frontend`.
+  - Generated files (`*.gen.go`, `*.sql.go`, `schema.d.ts`, `backend/internal/httpapi/gen/openapi.yaml`): `git checkout --theirs` them, then regenerate from the merged sources with `sqlc generate` and `go generate ./...` in `backend`, and `npm run gen:api` in `frontend`.
   - Migrations: `node scripts/check-migrations.mjs origin/main` after every merge; it names a version two branches took, and `verify.sh` and CI run it too.
   - Checks: a merge whose conflicts were only registry or generated files is **done when** `go build ./...`, `npm run typecheck` and `npm run lint` pass; push it and CI runs the suite. A conflict in logic, or a rule that changed under the ticket, gets the whole `scripts/verify.sh`.
 
@@ -40,11 +40,21 @@ After `/implement` has committed its review fixes:
 3. **Hand CI to a watcher.** Where the harness offers PR auto-fix (the Claude desktop app), turn it on for the PR and report the checks as they stand. Elsewhere, `gh pr checks <N> --watch` (jobs in `.github/workflows/`) and report the result, never a pending one. **Done when auto-fix is on or every check has passed or failed.**
 4. **Hand over the next step.** Run the **Spec frontier** query (`docs/agents/issue-tracker.md`) on the ticket's spec, and recommend the first case that applies:
    - this ticket went sideways (rework, a reverted approach, a red that took long to explain): `/retro` now, in this session, before `/clear`;
-   - the frontier has a ticket: `/implement #M` in a new session, once this PR is merged if `#M` builds on it;
+   - the frontier has a ticket: `/implement #M` in a new session, once this PR is merged if `#M` builds on it or collides with it (**Parallel tickets**);
    - every open ticket is blocked: name the open PR each waits on, to merge first;
    - no open ticket remains: close the spec with a comment, then the **Slice's last ticket merged** route above.
 
    **Done when one next step is stated with the command that starts it.**
+
+## Parallel tickets
+
+Two tickets run side by side only when they edit no common hand-written file; generated files merge cleanly once their sources do. Before recommending a ticket while another is open (claimed or in a PR), list both tickets' touch points (`docs/agents/new-source-document.md` for a Source Document) and compare. They **collide**, and run one after the other, when both:
+
+- add a Source Document, a master or a page: they share the registries (`sourceDocuments.ts`, `queryKeys.ts`, `router.tsx`, `AppShell.tsx`, `messages.ts`, `test/auth.ts`, the generic test suites);
+- change the same module's lifecycle, Posting or the same `Service` file;
+- change the same GLOSSARY entry or ADR decision.
+
+A collision is named in the recommendation with the shared files, and the second ticket waits for the first PR to merge. Two PRs that still conflict are merged one at a time: squash-merge the first, let the second's Auto-fix merge `origin/main`, then merge it once its checks are green again.
 
 ## Why
 
