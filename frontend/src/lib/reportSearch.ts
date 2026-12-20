@@ -151,6 +151,27 @@ export const balanceSheetSearchDefaults: BalanceSheetSearch = { as_of: '', compa
 
 export type BalanceSheetQuery = operations['getBalanceSheet']['parameters']['query'];
 
+export const receivablesAgingSearchSchema = z.object({ as_of: dateBound });
+
+export type ReceivablesAgingSearch = z.infer<typeof receivablesAgingSearchSchema>;
+
+export const receivablesAgingSearchDefaults: ReceivablesAgingSearch = { as_of: '' };
+
+export type ReceivablesAgingQuery = operations['getReceivablesAging']['parameters']['query'];
+
+/** Umur Piutang's date is the one in the URL, or else today in the User's own calendar. */
+export function receivablesAgingQuery(
+  search: ReceivablesAgingSearch,
+  today: Date,
+): ReceivablesAgingQuery {
+  return {
+    as_of:
+      search.as_of === ''
+        ? isoDate(today.getFullYear(), today.getMonth() + 1, today.getDate())
+        : search.as_of,
+  };
+}
+
 /** The Neraca's date is the one in the URL, or else today in the User's own calendar. */
 export function balanceSheetQuery(search: BalanceSheetSearch, today: Date): BalanceSheetQuery {
   const query: BalanceSheetQuery = {

@@ -159,6 +159,11 @@ type Service interface {
 	// sources dated no later: the credit a payment of that date can draw. ErrCustomerNotFound when
 	// there is no such Customer.
 	CustomerCredit(ctx context.Context, customerID uuid.UUID, asOf *time.Time) (CustomerCredit, error)
+	// ReceivablesAging is Umur Piutang: what each Customer owed on asOf, read in one snapshot as the
+	// ledger stood that day (payments dated later and voids dated later are ignored), per open invoice
+	// grouped by days past due, with the Customer's Kredit Pelanggan as a deduction. Its total is the
+	// balance of AR_TRADE on asOf.
+	ReceivablesAging(ctx context.Context, asOf time.Time) (ReceivablesAging, error)
 }
 
 var (

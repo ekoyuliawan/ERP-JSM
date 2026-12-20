@@ -7,6 +7,7 @@ import type {
   BalanceSheetQuery,
   GeneralLedgerFilter,
   ProfitAndLossQuery,
+  ReceivablesAgingQuery,
   TrialBalanceQuery,
 } from '../lib/reportSearch';
 
@@ -49,6 +50,16 @@ export async function exportBalanceSheet(query: BalanceSheetQuery): Promise<Repo
   return reportFile(
     await api.GET('/api/v1/reports/balance-sheet/export', { params: { query }, parseAs: 'blob' }),
     'Neraca.xlsx',
+  );
+}
+
+export async function exportReceivablesAging(query: ReceivablesAgingQuery): Promise<ReportFile> {
+  return reportFile(
+    await api.GET('/api/v1/reports/receivables-aging/export', {
+      params: { query },
+      parseAs: 'blob',
+    }),
+    'Umur-Piutang.xlsx',
   );
 }
 

@@ -75,6 +75,33 @@ func (e AccountType) Valid() bool {
 	}
 }
 
+// Defines values for AgingBucket.
+const (
+	AgingBucketCurrent    AgingBucket = "CURRENT"
+	AgingBucketDays1To30  AgingBucket = "DAYS_1_30"
+	AgingBucketDays31To60 AgingBucket = "DAYS_31_60"
+	AgingBucketDays61To90 AgingBucket = "DAYS_61_90"
+	AgingBucketOver90     AgingBucket = "OVER_90"
+)
+
+// Valid indicates whether the value is a known member of the AgingBucket enum.
+func (e AgingBucket) Valid() bool {
+	switch e {
+	case AgingBucketCurrent:
+		return true
+	case AgingBucketDays1To30:
+		return true
+	case AgingBucketDays31To60:
+		return true
+	case AgingBucketDays61To90:
+		return true
+	case AgingBucketOver90:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BalanceSheetRowKind.
 const (
 	BalanceSheetRowKindCurrentYearProfit BalanceSheetRowKind = "CURRENT_YEAR_PROFIT"
@@ -950,6 +977,74 @@ type AccountTreeNode struct {
 
 // AccountType Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
 type AccountType string
+
+// AgingAmounts defines model for AgingAmounts.
+type AgingAmounts struct {
+	// Current Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Current Decimal4 `json:"current"`
+
+	// Days130 Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Days130 Decimal4 `json:"days_1_30"`
+
+	// Days3160 Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Days3160 Decimal4 `json:"days_31_60"`
+
+	// Days6190 Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Days6190 Decimal4 `json:"days_61_90"`
+
+	// Over90 Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Over90 Decimal4 `json:"over_90"`
+
+	// Total Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Total Decimal4 `json:"total"`
+}
+
+// AgingBucket Kelompok umur sebuah faktur terbuka menurut hari lewat jatuh tempo
+type AgingBucket string
+
+// AgingInvoice Satu faktur terbuka dengan sisanya pada tanggal laporan
+type AgingInvoice struct {
+	// Bucket Kelompok umur sebuah faktur terbuka menurut hari lewat jatuh tempo
+	Bucket AgingBucket `json:"bucket"`
+
+	// DaysOverdue Hari dari jatuh tempo sampai tanggal laporan; 0 selama belum lewat jatuh tempo
+	DaysOverdue int                `json:"days_overdue"`
+	DueDate     openapi_types.Date `json:"due_date"`
+
+	// Id Id Faktur Penjualan, atau id baris Saldo Awal Piutang
+	Id          openapi_types.UUID `json:"id"`
+	InvoiceDate openapi_types.Date `json:"invoice_date"`
+
+	// Kind Jenis faktur terbuka yang dilunasi sebuah alokasi
+	Kind InvoiceKind `json:"kind"`
+
+	// Number Nomor resmi Faktur Penjualan, atau nomor faktur lama apa adanya
+	Number string `json:"number"`
+
+	// Outstanding Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Outstanding Decimal4 `json:"outstanding"`
+}
 
 // Balance Saldo menurut arahnya. `side` tidak ada bila saldonya nol.
 type Balance struct {
@@ -2817,6 +2912,50 @@ type ProfitAndLossRow struct {
 // ProfitAndLossRowKind `REPORT_LINE`: satu Pos Laporan. `UNMAPPED`: Akun satu tipe yang belum punya Pos. `SUBTOTAL`: laba berjalan dari semua baris di atasnya.
 type ProfitAndLossRowKind string
 
+// ReceivablesAging defines model for ReceivablesAging.
+type ReceivablesAging struct {
+	AsOf     openapi_types.Date `json:"as_of"`
+	Currency Currency           `json:"currency"`
+
+	// Customers Pelanggan yang masih berpiutang atau bersaldo Kredit Pelanggan, menurut kode
+	Customers []ReceivablesAgingCustomer `json:"customers"`
+	Totals    ReceivablesAgingTotals     `json:"totals"`
+}
+
+// ReceivablesAgingCustomer defines model for ReceivablesAgingCustomer.
+type ReceivablesAgingCustomer struct {
+	// Balance Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Balance Decimal4     `json:"balance"`
+	Buckets AgingAmounts `json:"buckets"`
+
+	// Credit Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Credit   Decimal4       `json:"credit"`
+	Customer CustomerRef    `json:"customer"`
+	Invoices []AgingInvoice `json:"invoices"`
+}
+
+// ReceivablesAgingTotals defines model for ReceivablesAgingTotals.
+type ReceivablesAgingTotals struct {
+	// Balance Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Balance Decimal4     `json:"balance"`
+	Buckets AgingAmounts `json:"buckets"`
+
+	// Credit Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Credit Decimal4 `json:"credit"`
+}
+
 // ReceiveWithholdingCertificatesInput defines model for ReceiveWithholdingCertificatesInput.
 type ReceiveWithholdingCertificatesInput struct {
 	CertificateIds []openapi_types.UUID `json:"certificate_ids"`
@@ -4085,6 +4224,18 @@ type ExportProfitAndLossParams struct {
 	Compare *bool `form:"compare,omitempty" json:"compare,omitempty"`
 }
 
+// GetReceivablesAgingParams defines parameters for GetReceivablesAging.
+type GetReceivablesAgingParams struct {
+	// AsOf Tanggal sisa dan umur dihitung
+	AsOf openapi_types.Date `form:"as_of" json:"as_of"`
+}
+
+// ExportReceivablesAgingParams defines parameters for ExportReceivablesAging.
+type ExportReceivablesAgingParams struct {
+	// AsOf Tanggal sisa dan umur dihitung
+	AsOf openapi_types.Date `form:"as_of" json:"as_of"`
+}
+
 // GetTrialBalanceParams defines parameters for GetTrialBalance.
 type GetTrialBalanceParams struct {
 	// DateFrom Tanggal awal laporan (inklusif)
@@ -4726,6 +4877,12 @@ type ServerInterface interface {
 	// ExportProfitAndLoss Laporan Laba Rugi sebagai file Excel
 	// (GET /api/v1/reports/profit-and-loss/export)
 	ExportProfitAndLoss(w http.ResponseWriter, r *http.Request, params ExportProfitAndLossParams)
+	// GetReceivablesAging Umur Piutang per tanggal, per Pelanggan dan per faktur terbuka
+	// (GET /api/v1/reports/receivables-aging)
+	GetReceivablesAging(w http.ResponseWriter, r *http.Request, params GetReceivablesAgingParams)
+	// ExportReceivablesAging Umur Piutang sebagai file Excel
+	// (GET /api/v1/reports/receivables-aging/export)
+	ExportReceivablesAging(w http.ResponseWriter, r *http.Request, params ExportReceivablesAgingParams)
 	// GetTrialBalance Neraca Saldo per Akun leaf untuk rentang tanggal
 	// (GET /api/v1/reports/trial-balance)
 	GetTrialBalance(w http.ResponseWriter, r *http.Request, params GetTrialBalanceParams)
@@ -5475,6 +5632,18 @@ func (_ Unimplemented) GetProfitAndLoss(w http.ResponseWriter, r *http.Request, 
 // ExportProfitAndLoss Laporan Laba Rugi sebagai file Excel
 // (GET /api/v1/reports/profit-and-loss/export)
 func (_ Unimplemented) ExportProfitAndLoss(w http.ResponseWriter, r *http.Request, params ExportProfitAndLossParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetReceivablesAging Umur Piutang per tanggal, per Pelanggan dan per faktur terbuka
+// (GET /api/v1/reports/receivables-aging)
+func (_ Unimplemented) GetReceivablesAging(w http.ResponseWriter, r *http.Request, params GetReceivablesAgingParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportReceivablesAging Umur Piutang sebagai file Excel
+// (GET /api/v1/reports/receivables-aging/export)
+func (_ Unimplemented) ExportReceivablesAging(w http.ResponseWriter, r *http.Request, params ExportReceivablesAgingParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -9196,6 +9365,72 @@ func (siw *ServerInterfaceWrapper) ExportProfitAndLoss(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// GetReceivablesAging operation middleware
+func (siw *ServerInterfaceWrapper) GetReceivablesAging(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetReceivablesAgingParams
+
+	// ------------- Required query parameter "as_of" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "as_of", r.URL.Query(), &params.AsOf, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "as_of"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "as_of", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetReceivablesAging(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportReceivablesAging operation middleware
+func (siw *ServerInterfaceWrapper) ExportReceivablesAging(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportReceivablesAgingParams
+
+	// ------------- Required query parameter "as_of" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "as_of", r.URL.Query(), &params.AsOf, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "as_of"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "as_of", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportReceivablesAging(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTrialBalance operation middleware
 func (siw *ServerInterfaceWrapper) GetTrialBalance(w http.ResponseWriter, r *http.Request) {
 
@@ -10492,6 +10727,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/reports/balance-sheet/export", wrapper.ExportBalanceSheet)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/reports/receivables-aging", wrapper.GetReceivablesAging)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/reports/receivables-aging/export", wrapper.ExportReceivablesAging)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/reports/profit-and-loss", wrapper.GetProfitAndLoss)
@@ -21092,6 +21333,190 @@ func (response ExportProfitAndLoss422ApplicationProblemPlusJSONResponse) VisitEx
 	return err
 }
 
+type GetReceivablesAgingRequestObject struct {
+	Params GetReceivablesAgingParams
+}
+
+type GetReceivablesAgingResponseObject interface {
+	VisitGetReceivablesAgingResponse(w http.ResponseWriter) error
+}
+
+type GetReceivablesAging200JSONResponse ReceivablesAging
+
+func (response GetReceivablesAging200JSONResponse) VisitGetReceivablesAgingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReceivablesAging400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetReceivablesAging400ApplicationProblemPlusJSONResponse) VisitGetReceivablesAgingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReceivablesAging401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetReceivablesAging401ApplicationProblemPlusJSONResponse) VisitGetReceivablesAgingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReceivablesAging403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetReceivablesAging403ApplicationProblemPlusJSONResponse) VisitGetReceivablesAgingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReceivablesAging422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response GetReceivablesAging422ApplicationProblemPlusJSONResponse) VisitGetReceivablesAgingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportReceivablesAgingRequestObject struct {
+	Params ExportReceivablesAgingParams
+}
+
+type ExportReceivablesAgingResponseObject interface {
+	VisitExportReceivablesAgingResponse(w http.ResponseWriter) error
+}
+
+type ExportReceivablesAging200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse struct {
+	ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse
+}
+
+func (response ExportReceivablesAging200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse) VisitExportReceivablesAgingResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+		}
+		w.Header().Set("Content-Disposition", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportReceivablesAging400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportReceivablesAging400ApplicationProblemPlusJSONResponse) VisitExportReceivablesAgingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportReceivablesAging401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportReceivablesAging401ApplicationProblemPlusJSONResponse) VisitExportReceivablesAgingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportReceivablesAging403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportReceivablesAging403ApplicationProblemPlusJSONResponse) VisitExportReceivablesAgingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportReceivablesAging422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportReceivablesAging422ApplicationProblemPlusJSONResponse) VisitExportReceivablesAgingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetTrialBalanceRequestObject struct {
 	Params GetTrialBalanceParams
 }
@@ -23515,6 +23940,12 @@ type StrictServerInterface interface {
 	// ExportProfitAndLoss Laporan Laba Rugi sebagai file Excel
 	// (GET /api/v1/reports/profit-and-loss/export)
 	ExportProfitAndLoss(ctx context.Context, request ExportProfitAndLossRequestObject) (ExportProfitAndLossResponseObject, error)
+	// GetReceivablesAging Umur Piutang per tanggal, per Pelanggan dan per faktur terbuka
+	// (GET /api/v1/reports/receivables-aging)
+	GetReceivablesAging(ctx context.Context, request GetReceivablesAgingRequestObject) (GetReceivablesAgingResponseObject, error)
+	// ExportReceivablesAging Umur Piutang sebagai file Excel
+	// (GET /api/v1/reports/receivables-aging/export)
+	ExportReceivablesAging(ctx context.Context, request ExportReceivablesAgingRequestObject) (ExportReceivablesAgingResponseObject, error)
 	// GetTrialBalance Neraca Saldo per Akun leaf untuk rentang tanggal
 	// (GET /api/v1/reports/trial-balance)
 	GetTrialBalance(ctx context.Context, request GetTrialBalanceRequestObject) (GetTrialBalanceResponseObject, error)
@@ -26900,6 +27331,58 @@ func (sh *strictHandler) ExportProfitAndLoss(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ExportProfitAndLossResponseObject); ok {
 		if err := validResponse.VisitExportProfitAndLossResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetReceivablesAging operation middleware
+func (sh *strictHandler) GetReceivablesAging(w http.ResponseWriter, r *http.Request, params GetReceivablesAgingParams) {
+	var request GetReceivablesAgingRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetReceivablesAging(ctx, request.(GetReceivablesAgingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetReceivablesAging")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetReceivablesAgingResponseObject); ok {
+		if err := validResponse.VisitGetReceivablesAgingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportReceivablesAging operation middleware
+func (sh *strictHandler) ExportReceivablesAging(w http.ResponseWriter, r *http.Request, params ExportReceivablesAgingParams) {
+	var request ExportReceivablesAgingRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportReceivablesAging(ctx, request.(ExportReceivablesAgingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportReceivablesAging")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportReceivablesAgingResponseObject); ok {
+		if err := validResponse.VisitExportReceivablesAgingResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

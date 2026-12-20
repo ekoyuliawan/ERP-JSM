@@ -6,6 +6,7 @@ import {
   type BalanceSheet,
   type GeneralLedgerOptions,
   type ProfitAndLoss,
+  type ReceivablesAging,
   type TrialBalance,
 } from '../lib/api/client';
 import { unwrap } from '../lib/api/errors';
@@ -14,6 +15,7 @@ import type {
   BalanceSheetQuery,
   GeneralLedgerQuery,
   ProfitAndLossQuery,
+  ReceivablesAgingQuery,
   TrialBalanceQuery,
 } from '../lib/reportSearch';
 
@@ -91,6 +93,22 @@ export function useBalanceSheet(query: BalanceSheetQuery) {
   return useQuery({
     queryKey: queryKeys.balanceSheet.list(query),
     queryFn: () => fetchBalanceSheet(query),
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
+async function fetchReceivablesAging(query: ReceivablesAgingQuery): Promise<ReceivablesAging> {
+  return unwrap(
+    await api.GET('/api/v1/reports/receivables-aging', { params: { query } }),
+    'Umur Piutang',
+  );
+}
+
+export function useReceivablesAging(query: ReceivablesAgingQuery) {
+  return useQuery({
+    queryKey: queryKeys.receivablesAging.list(query),
+    queryFn: () => fetchReceivablesAging(query),
     placeholderData: keepPreviousData,
     retry: false,
   });
