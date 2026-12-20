@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Red proof for a test that passed on its first run (docs/agents/workflow.md, Red first): run the
+# Red proof for a test that passed on its first run (docs/agents/implement.md, Red first): run the
 # test command once as is, which must pass, then switch the behaviour off by replacing OLD with
 # NEW in FILE and run it again, then put FILE back, whatever happens.
 #
