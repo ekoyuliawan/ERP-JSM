@@ -1,3 +1,4 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
 import { Button, Flex, Select, Typography, theme } from 'antd';
 import { type Control, useWatch } from 'react-hook-form';
@@ -32,8 +33,7 @@ import {
 import { formatDate } from '../lib/dates';
 import { lineAt, linePath } from '../lib/documentForm';
 import { messages } from '../lib/messages';
-import { formatAmount, parseAmount, subtractAmounts } from '../lib/money';
-import { zodResolver } from '@hookform/resolvers/zod';
+import { compareAmounts, formatAmount, parseAmount, subtractAmounts } from '../lib/money';
 import { customerPayments } from '../lib/sourceDocuments';
 
 const text = messages.customerPayments;
@@ -65,16 +65,26 @@ function LoadOpenInvoices({ form, currency }: PartProps) {
   return (
     <Flex vertical gap={4} style={{ marginBottom: 16 }}>
       <Flex gap={8} align="center" wrap>
-        <Button disabled={!ready || open.isFetching} onClick={load}>
+        <Button
+          aria-describedby="customer-payment-load-help"
+          disabled={!ready || open.isFetching}
+          onClick={load}
+        >
           {text.loadOpenInvoices}
         </Button>
-        <Typography.Text type="secondary">
+        <Typography.Text id="customer-payment-load-help" type="secondary">
           {ready ? text.loadOpenInvoicesHelp : text.chooseCustomerAndDate}
         </Typography.Text>
       </Flex>
-      {open.isError && <Typography.Text type="danger">{text.openInvoicesFailed}</Typography.Text>}
+      {open.isError && (
+        <Typography.Text type="danger" role="alert">
+          {text.openInvoicesFailed}
+        </Typography.Text>
+      )}
       {open.data?.length === 0 && (
-        <Typography.Text type="warning">{text.noOpenInvoices}</Typography.Text>
+        <Typography.Text type="warning" role="status">
+          {text.noOpenInvoices}
+        </Typography.Text>
       )}
     </Flex>
   );
@@ -166,6 +176,7 @@ function DocumentLine({
   const format = (amount: string) => formatAmount(amount, currency.minor_unit);
   // An invoice already on another line is not offered here.
   const taken = new Set(getValues('lines').map(({ invoice_id }) => invoice_id));
+  const remaining = remainingAfter(line.outstanding, line.cash);
   return (
     <>
       <FormField control={control} name={linePath(index, 'invoice_id')} idPrefix={idPrefix}>
@@ -218,8 +229,26 @@ function DocumentLine({
         width={170}
         format={format}
       />
+      {remaining !== null && (
+        <span
+          style={{ lineHeight: '32px', minWidth: 190, whiteSpace: 'nowrap' }}
+          aria-label={messages.documentForm.inLine(text.remainingAfterLabel, no)}
+        >
+          {text.remainingAfterLabel}:{' '}
+          {compareAmounts(remaining, '0') < 0 ? (
+            <Typography.Text type="danger">{format(remaining)}</Typography.Text>
+          ) : (
+            format(remaining)
+          )}
+        </span>
+      )}
     </>
   );
+}
+
+/** What is left of the invoice once this row's Tunai is taken; null before an invoice is chosen. */
+function remainingAfter(outstanding: string, cash: string): string | null {
+  return outstanding === '' ? null : subtractAmounts(outstanding, parseAmount(cash) ?? '0');
 }
 
 interface TotalProps {

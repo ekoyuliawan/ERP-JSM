@@ -62,7 +62,7 @@ function paymentFields(payment: CustomerPayment) {
   );
 }
 
-/** The columns of the allocations table, here and on the printed proof. */
+/** The columns of the allocations table on the detail page. */
 function allocationColumns(minorUnit: number): TableColumnsType<CustomerPaymentAllocation> {
   const money = (amount: string) => formatAmount(amount, minorUnit);
   return [

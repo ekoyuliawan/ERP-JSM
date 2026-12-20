@@ -1053,6 +1053,7 @@ export const messages = {
     dueDateLabel: 'Jatuh tempo',
     outstandingLabel: 'Sisa faktur',
     cashLabel: 'Tunai',
+    remainingAfterLabel: 'Sisa setelah penerimaan',
     settledLabel: 'Dilunasi',
     allocatedLabel: 'Total Tunai alokasi',
     differenceLabel: 'Selisih',
@@ -1115,9 +1116,6 @@ export const messages = {
     statusLabel: 'Status pelunasan',
     status: { UNPAID: 'Belum lunas', PARTIAL: 'Lunas sebagian', PAID: 'Lunas' },
     paymentsTitle: 'Penerimaan Pelanggan yang melunasinya',
-    paymentNumberLabel: 'Penerimaan',
-    paymentDateLabel: 'Tanggal',
-    paymentSettledLabel: 'Dilunasi',
     noPayments: 'Belum ada Penerimaan Pelanggan yang diposting untuk faktur ini.',
   },
   health: {

@@ -244,6 +244,30 @@ describe('Form Penerimaan Pelanggan', () => {
     ]);
   });
 
+  it('menghitung ulang sisa faktur setelah penerimaan setiap Tunai berubah, merahkan yang melampaui sisa', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices());
+    const user = await openNew();
+    await startPayment(user);
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+    await waitFor(() => {
+      expect(cashLines()).toBe(2);
+    });
+    const remaining = (line: number) =>
+      screen.getByLabelText(shared.inLine(text.remainingAfterLabel, line));
+    expect(remaining(1)).toHaveTextContent('0,00');
+    expect(remaining(2)).toHaveTextContent('0,00');
+
+    await user.clear(cashOf(2));
+    await user.type(cashOf(2), '250000');
+    expect(remaining(2)).toHaveTextContent('750.000,00');
+    await user.clear(cashOf(1));
+    await user.type(cashOf(1), '500000');
+
+    expect(remaining(1)).toHaveTextContent('-100.000,00');
+    expect(within(remaining(1)).getByText('-100.000,00')).toHaveClass('ant-typography-danger');
+    expect(remaining(2)).not.toHaveTextContent('-');
+  });
+
   it('mengosongkan baris bila Pelanggan diganti, dan tidak memuat bila Pelanggan belum dipilih', async () => {
     server.use(signedInAs(admin), serveOptions, serveOpenInvoices());
     const user = await openNew();
