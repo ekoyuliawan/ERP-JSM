@@ -80,7 +80,6 @@ func (e *AccountMappingMissingError) Error() string {
 // (see accountMappingCodes), so the profit not yet closed is shown under that Account.
 const retainedEarningsLine ReportLineCode = "RETAINED_EARNINGS"
 
-// customerCreditCode is the code of the Kredit pelanggan row.
 const customerCreditCode = "CUSTOMER_CREDIT"
 
 type balanceSheetStep struct {
@@ -221,7 +220,7 @@ func (s *service) BalanceSheet(ctx context.Context, filter BalanceSheetFilter) (
 
 // receivableControlOf is how the Neraca treats the Account mapped to AR_TRADE, nil while none is mapped:
 // then no Document can post to it and there is nothing to reconcile.
-func receivableControlOf(ctx context.Context, q *store.Queries, receivables func(asOf time.Time) ([]CustomerReceivable, error)) (*receivableControl, error) {
+func receivableControlOf(ctx context.Context, q *store.Queries, receivables receivablesOn) (*receivableControl, error) {
 	mapped, err := q.MappedAccount(ctx, string(AccountMappingARTrade))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -240,7 +239,7 @@ func receivableControlOf(ctx context.Context, q *store.Queries, receivables func
 	return &receivableControl{account: AccountRef{ID: mapped.ID, Code: mapped.Code, Name: mapped.Name}, row: row, receivables: receivables}, nil
 }
 
-func balanceSheetOf(ctx context.Context, q *store.Queries, receivables func(asOf time.Time) ([]CustomerReceivable, error), currency Currency, filter BalanceSheetFilter) (BalanceSheet, error) {
+func balanceSheetOf(ctx context.Context, q *store.Queries, receivables receivablesOn, currency Currency, filter BalanceSheetFilter) (BalanceSheet, error) {
 	year, err := q.FiscalYearOn(ctx, filter.AsOf)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return BalanceSheet{}, &core.ValidationError{Fields: []core.FieldError{

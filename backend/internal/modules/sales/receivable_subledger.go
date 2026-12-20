@@ -19,12 +19,12 @@ import (
 func ReceivableSubledger(pool *pgxpool.Pool) finance.ReceivableSubledger {
 	q := store.New(pool)
 	return func(ctx context.Context, tx pgx.Tx, asOf time.Time) ([]finance.CustomerReceivable, error) {
-		q := q.WithTx(tx)
-		invoices, err := q.ListAgingInvoices(ctx, asOf)
+		inTx := q.WithTx(tx)
+		invoices, err := inTx.ListAgingInvoices(ctx, asOf)
 		if err != nil {
 			return nil, fmt.Errorf("list the invoices owed: %w", err)
 		}
-		credits, err := q.ListAgingCredits(ctx, asOf)
+		credits, err := inTx.ListAgingCredits(ctx, asOf)
 		if err != nil {
 			return nil, fmt.Errorf("list the customer credit: %w", err)
 		}

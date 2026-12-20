@@ -38,6 +38,9 @@ func (e *ReceivableSubledgerMismatchError) Error() string {
 		e.Subledger, e.Ledger, e.AsOf.Format(time.DateOnly))
 }
 
+// receivablesOn reads what Customers owe on a date, in the snapshot the Neraca is built in.
+type receivablesOn func(asOf time.Time) ([]CustomerReceivable, error)
+
 // receivableControl is how the Neraca reclassifies the Account mapped to AR_TRADE (ADR 0016): it is shown
 // as what Customers owe, and what Customers hold as credit goes to a liability. There is none until
 // an Account is mapped to AR_TRADE.
@@ -45,7 +48,7 @@ type receivableControl struct {
 	account AccountRef
 	// row is the row of the Neraca the Account sits in: its Report Line, or the unmapped Assets.
 	row         string
-	receivables func(asOf time.Time) ([]CustomerReceivable, error)
+	receivables receivablesOn
 }
 
 // reclassify turns the ledger balance of the control Account on asOf into what Customers owe and what they

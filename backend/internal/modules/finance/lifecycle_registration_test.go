@@ -38,7 +38,6 @@ func completeDocument(t finance.JournalSourceType) finance.SourceDocument {
 	}
 }
 
-// noReceivables is the receivable subledger of finance without any Customer: nothing is owed.
 func noReceivables(context.Context, pgx.Tx, time.Time) ([]finance.CustomerReceivable, error) {
 	return nil, nil
 }

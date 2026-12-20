@@ -9,12 +9,12 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app/apptest"
 )
 
-// rowsOf renders the rows of the Neraca whose code is one of codes, in report order, and the Accounts of
-// each, as lines() does for the whole report.
+// rowsOf renders the rows of the Neraca whose code is one of codes, every row without codes, in report order,
+// one line per row and the Accounts of each indented below it.
 func (b balanceSheet) rowsOf(codes ...string) []string {
 	var out []string
 	for _, r := range b.Rows {
-		if !slices.Contains(codes, r.Code) {
+		if len(codes) > 0 && !slices.Contains(codes, r.Code) {
 			continue
 		}
 		line := r.Kind + " · " + r.Code + " · " + r.Label
@@ -127,6 +127,34 @@ func TestTheBalanceSheetShowsNoKreditPelangganRowWhenNoCustomerHoldsAny(t *testi
 	want := []string{"REPORT_LINE · TRADE_RECEIVABLES · Piutang usaha · 300000", "  1201 Piutang Usaha · 300000"}
 	if got := report.rowsOf("TRADE_RECEIVABLES"); !slices.Equal(got, want) {
 		t.Errorf("Piutang usaha = %v, want %v", got, want)
+	}
+	report.requireBalanced(t)
+}
+
+func TestTheBalanceSheetShowsReceivablesOfAnAccountWithoutAReportLineAmongTheUnmappedAssets(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	bayu := createCustomer(t, w.srv.URL, w.admin, customerBody("BAYU"))
+	// BAYU owes 100.000 and SINAR holds 100.000 of credit: 1201 stands at 0 and sits on no Report Line.
+	w.invoiceOfDueOn(t, bayu, "2026-04-10", "100000")
+	invoice := w.invoiceDueOn(t, "2026-04-20", "300000")
+	w.postedOverpayment(t, bank, "2026-04-25", invoice, "400000", "300000")
+	if _, err := w.Pool.Exec(context.Background(), "UPDATE fin_accounts SET report_line = NULL WHERE id = $1", w.receivables.ID); err != nil {
+		t.Fatalf("unmap 1201: %v", err)
+	}
+
+	report := mustBalanceSheet(t, w.srv.URL, w.admin, "as_of=2026-04-30")
+
+	want := []string{
+		"UNMAPPED · UNMAPPED_ASSET · Aset belum dipetakan · 100000",
+		"  1201 Piutang Usaha · 100000",
+		"CUSTOMER_CREDIT · CUSTOMER_CREDIT · Kredit pelanggan · 100000",
+	}
+	if got := report.rowsOf("UNMAPPED_ASSET", "CUSTOMER_CREDIT"); !slices.Equal(got, want) {
+		t.Errorf("balance sheet rows =\n%v\nwant\n%v", got, want)
+	}
+	if !report.HasUnmapped {
+		t.Error("has_unmapped = false, want true: the receivables sit on no Report Line")
 	}
 	report.requireBalanced(t)
 }
