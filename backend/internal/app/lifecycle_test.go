@@ -865,7 +865,8 @@ func TestTheDocumentTrailRecordsWhoTookEachActionWhenAndTheEntriesItPosted(t *te
 	}
 }
 
-// cashAccount is the Cash Account BCA over the Account Kas, created the first time it is asked for.
+// cashAccount is the Cash Account BCA over the Account Kas, created the first time it is asked for,
+// and allowed to overdraw.
 func (in instance) cashAccount(t *testing.T) finance.CashAccount {
 	t.Helper()
 	ctx := context.Background()
@@ -883,7 +884,9 @@ func (in instance) cashAccount(t *testing.T) finance.CashAccount {
 	if err != nil {
 		t.Fatalf("create cash account: %v", err)
 	}
-	return created
+	// The suites below post Kas Keluar from it without funding it first; the rule of the balance
+	// is cash_balance_concurrency_test.go's and the HTTP suite's.
+	return in.allowOverdraft(t, created, true)
 }
 
 // cashMovementKind is what tells a Kas Keluar from a Kas Masuk in these tests: the rest of their

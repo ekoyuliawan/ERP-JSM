@@ -60,6 +60,9 @@ func cashMovementDocument(s *service, kind cashMovementKind) SourceDocument {
 		CountSubmitted: func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error) {
 			return q.WithTx(tx).CountPendingCashMovements(ctx, store.CountPendingCashMovementsParams{Kind: k, FromDate: from, ToDate: to})
 		},
+		CheckVoid: func(ctx context.Context, tx pgx.Tx, id uuid.UUID, void DocumentVoid) (VoidCheck, error) {
+			return s.checkCashMovementVoid(ctx, tx, kind, id, void)
+		},
 	}
 }
 
@@ -77,13 +80,12 @@ func (s *service) checkCashMovement(ctx context.Context, tx pgx.Tx, kind cashMov
 	if err != nil {
 		return DocumentCheck{}, fmt.Errorf("read %s lines: %w", kind.name, err)
 	}
-	cashAccounts, err := s.LockCashAccountRefs(ctx, tx, []uuid.UUID{header.CashAccountID})
+	// Posting a document that takes money out checks the balance, which only holds while no other
+	// document touches it: the Cash Account is locked FOR UPDATE at once.
+	forUpdate := stage == CheckPost && kind.takesMoneyOutOnPost()
+	cashAccount, err := s.lockCashAccountOf(ctx, tx, kind, id, header.CashAccountID, forUpdate)
 	if err != nil {
 		return DocumentCheck{}, err
-	}
-	cashAccount, ok := cashAccounts[header.CashAccountID]
-	if !ok {
-		return DocumentCheck{}, fmt.Errorf("%s %s: %w", kind.name, id, ErrCashAccountNotFound)
 	}
 
 	var violations []PostingViolation
@@ -130,6 +132,14 @@ func (s *service) checkCashMovement(ctx context.Context, tx pgx.Tx, kind cashMov
 		})
 	}
 
+	if forUpdate && !incomplete {
+		overdrawn, err := s.cashBalanceViolations(ctx, tx, cashAccount, cashBalanceEffect{Date: header.DocumentDate, Change: net.Neg()})
+		if err != nil {
+			return DocumentCheck{}, err
+		}
+		violations = append(violations, overdrawn...)
+	}
+
 	counterparty := textOf(header.Counterparty)
 	check := DocumentCheck{
 		Journal: request, Violations: violations, JournalIncomplete: incomplete,
@@ -139,4 +149,42 @@ func (s *service) checkCashMovement(ctx context.Context, tx pgx.Tx, kind cashMov
 		check.Scope = core.DocumentScope{ID: cashAccount.ID, Code: cashAccount.Code}
 	}
 	return check, nil
+}
+
+// checkCashMovementVoid is what voiding a Kas Keluar or Kas Masuk needs besides its reversal: a
+// document that took money in may not be voided into a negative balance, since the reversal takes
+// that money out again on the void date. A voided Kas Keluar only gives money back. The void
+// already holds the Cash Account FOR UPDATE (LockCashAccountsOfEntry); locking it here again waits
+// for nothing and only reads its flags.
+func (s *service) checkCashMovementVoid(ctx context.Context, tx pgx.Tx, kind cashMovementKind, id uuid.UUID, void DocumentVoid) (VoidCheck, error) {
+	if kind.takesMoneyOutOnPost() {
+		return VoidCheck{}, nil
+	}
+	header, err := s.q.WithTx(tx).GetCashMovement(ctx, store.GetCashMovementParams{Kind: string(kind.source), ID: id})
+	if err != nil {
+		return VoidCheck{}, fmt.Errorf("read %s: %w", kind.name, err)
+	}
+	cashAccount, err := s.lockCashAccountOf(ctx, tx, kind, id, header.CashAccountID, true)
+	if err != nil {
+		return VoidCheck{}, err
+	}
+	violations, err := s.cashBalanceViolations(ctx, tx, cashAccount, cashBalanceEffect{Date: void.Date, Change: header.NetTotal.Neg()})
+	if err != nil {
+		return VoidCheck{}, err
+	}
+	return VoidCheck{Violations: violations}, nil
+}
+
+// lockCashAccountOf locks the Cash Account cashAccountID of the document id until tx ends, FOR
+// UPDATE or else FOR SHARE, and answers it.
+func (s *service) lockCashAccountOf(ctx context.Context, tx pgx.Tx, kind cashMovementKind, id, cashAccountID uuid.UUID, forUpdate bool) (CashAccountRef, error) {
+	cashAccounts, err := s.lockCashAccountRefs(ctx, tx, []uuid.UUID{cashAccountID}, forUpdate)
+	if err != nil {
+		return CashAccountRef{}, err
+	}
+	cashAccount, ok := cashAccounts[cashAccountID]
+	if !ok {
+		return CashAccountRef{}, fmt.Errorf("%s %s: %w", kind.name, id, ErrCashAccountNotFound)
+	}
+	return cashAccount, nil
 }

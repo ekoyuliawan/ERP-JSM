@@ -170,6 +170,7 @@ func (k cashKind) counterpartyOf(d cashMovement) string {
 func TestAKasMasukAndAKasKeluarOnTheSameCashAccountAreNumberedApart(t *testing.T) {
 	w := newWorld(t)
 	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	w.fundCash(t, "2026-01-01", enough)
 
 	disbursement := decodeInto[cashMovement](t, cashDisbursements.mustCreate(t, w.srv.URL, w.admin,
 		kasKeluar.body(bank, "2026-03-10", "", withCostCenter(kasKeluar.passingLine(w), w.bpo))))
@@ -226,6 +227,8 @@ func TestACashMovementRunsItsCycleAndPostsItsNetTotalToTheCashAccountNumberedPer
 		bank := createCashAccount(t, w.served, bca("BCA", w.cash))
 		mandiriAccount := w.createBankAsset(t, "1102", "Bank Mandiri")
 		mandiri := createCashAccount(t, w.served, bca("MDR", mandiriAccount))
+		w.fundCash(t, "2026-01-01", enough)
+		w.fund(t, mandiriAccount, "2026-01-01", enough)
 
 		main := withCostCenter(k.line(c.main(w), c.mainAmount, c.mainDescription), w.bpo)
 		offset := k.againstLine(c.offset(w), c.offsetAmount, c.offsetDescription)
@@ -395,6 +398,7 @@ func TestPostingARefusedCashMovementChecksEverythingAgainAndKeepsItSubmitted(t *
 	forEachCashKind(t, func(t *testing.T, k cashKind) {
 		w := newWorld(t)
 		bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+		w.fundCash(t, "2026-01-01", enough)
 		draft := decodeInto[cashMovement](t, k.client.mustCreate(t, w.srv.URL, w.admin,
 			k.body(bank, "2026-03-15", "", withCostCenter(k.line(w.rent, "100", "Sewa"), w.bpo))))
 		submitted := decodeInto[cashMovement](t, k.client.mustTransition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version))
@@ -578,6 +582,7 @@ func TestCashMovementsNeedTheirPermissionsAndTheAdministratorHasThemAll(t *testi
 		grantUser(t, w.Pool, "pemeriksa@jsm.co.id", map[string][]string{"Pemeriksa": {p("read"), p("post")}})
 		grantUser(t, w.Pool, "gudang@jsm.co.id", map[string][]string{"Staf Gudang": nil})
 		bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+		w.fundCash(t, "2026-01-01", enough)
 		reader, cashier := loginAs(t, w.srv.URL, "pembaca@jsm.co.id"), loginAs(t, w.srv.URL, "kasir@jsm.co.id")
 		reviewer, warehouse := loginAs(t, w.srv.URL, "pemeriksa@jsm.co.id"), loginAs(t, w.srv.URL, "gudang@jsm.co.id")
 		body := k.body(bank, "2026-03-15", "", k.passingLine(w))
@@ -620,6 +625,7 @@ func TestCashMovementsAreListedPerStatusDateAndCashAccount(t *testing.T) {
 		w := newWorld(t)
 		bank := createCashAccount(t, w.served, bca("BCA", w.cash))
 		kas := createCashAccount(t, w.served, pettyCash("KAS", w.createBankAsset(t, "1102", "Kas Kecil")))
+		w.fundCash(t, "2026-01-01", enough)
 		mk := func(c cashAccount, date, counterparty string) cashMovement {
 			return decodeInto[cashMovement](t, k.client.mustCreate(t, w.srv.URL, w.admin, k.body(c, date, counterparty, k.passingLine(w))))
 		}

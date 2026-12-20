@@ -144,8 +144,8 @@ func (f *fakeDocument) registration(b books) finance.SourceDocument {
 }
 
 // checkVoid is the fake's void check: it finds nothing unless the fake registers effects.
-func (f *fakeDocument) checkVoid() func(context.Context, pgx.Tx, uuid.UUID) (finance.VoidCheck, error) {
-	return func(context.Context, pgx.Tx, uuid.UUID) (finance.VoidCheck, error) {
+func (f *fakeDocument) checkVoid() func(context.Context, pgx.Tx, uuid.UUID, finance.DocumentVoid) (finance.VoidCheck, error) {
+	return func(context.Context, pgx.Tx, uuid.UUID, finance.DocumentVoid) (finance.VoidCheck, error) {
 		if f.voiding != nil {
 			f.voiding()
 		}

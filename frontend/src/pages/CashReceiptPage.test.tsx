@@ -81,6 +81,37 @@ describe('Detail Kas Masuk', () => {
     );
   });
 
+  it('menampilkan penolakan saldo minus saat Void sebagai penolakan, bukan konflik versi', async () => {
+    const message =
+      'saldo Rekening Kas/Bank BCA menjadi negatif mulai tanggal 2026-12-12, kurang 600000';
+    server.use(
+      signedInAs(admin),
+      serving(cashReceipt.posted()),
+      http.post('/api/v1/cash-receipts/{cashReceiptId}/void', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'CASH_BALANCE_NEGATIVE',
+          errors: [{ field: 'cash_account_id', code: 'CASH_BALANCE_NEGATIVE', message }],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/cash-bank/receipts/${documentId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('BKM/BCA/2026/12/0001') });
+
+    await user.click(screen.getByRole('button', { name: cycle.void }));
+    const dialog = await screen.findByRole('dialog', {
+      name: cycle.voidTitle('BKM/BCA/2026/12/0001'),
+    });
+    await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah input');
+    await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
+
+    expect(await within(dialog).findByText(message)).toBeInTheDocument();
+    expect(within(dialog).queryByText(cycle.conflict)).not.toBeInTheDocument();
+  });
+
   it('menawarkan cetak hanya setelah diposting', async () => {
     server.use(signedInAs(admin), serving(cashReceipt.submitted()));
     renderApp(`/cash-bank/receipts/${documentId}`);

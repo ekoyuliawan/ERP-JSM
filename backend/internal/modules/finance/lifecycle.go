@@ -190,9 +190,10 @@ type SourceDocument struct {
 	MarkVoided     func(ctx context.Context, tx pgx.Tx, w VoidedWrite) (int64, error)
 	Delete         func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error)
 	CountSubmitted func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error)
-	// CheckVoid, optional, checks what voiding the locked POSTED document id needs besides its
-	// reversal. It runs before the reversal; a document without it voids on the reversal alone.
-	CheckVoid func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (VoidCheck, error)
+	// CheckVoid, optional, checks what voiding the locked POSTED document id as void asks needs
+	// besides its reversal. It runs before the reversal; a document without it voids on the
+	// reversal alone.
+	CheckVoid func(ctx context.Context, tx pgx.Tx, id uuid.UUID, void DocumentVoid) (VoidCheck, error)
 }
 
 // DocumentAdapter builds the SourceDocument of another module once finance exists, so that its
@@ -381,7 +382,7 @@ func (s *service) VoidDocument(ctx context.Context, by uuid.UUID, ref DocumentRe
 		var check VoidCheck
 		if doc.CheckVoid != nil {
 			var err error
-			if check, err = doc.CheckVoid(ctx, tx, ref.ID); err != nil {
+			if check, err = doc.CheckVoid(ctx, tx, ref.ID, void); err != nil {
 				return fmt.Errorf("check void of %s: %w", doc.Type, err)
 			}
 		}

@@ -177,6 +177,7 @@ var documentKinds = []documentKind{
 		name: "Kas Keluar", client: cashDisbursements, fromField: "date_from", toField: "date_to",
 		draft: func(t *testing.T, w world) map[string]any {
 			bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+			w.fundCash(t, "2026-01-01", enough)
 			return kasKeluar.body(bank, "2026-03-15", "", kasKeluar.passingLine(w))
 		},
 	},
