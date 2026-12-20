@@ -20,6 +20,7 @@ import {
   LinkOutlined,
   LogoutOutlined,
   PercentageOutlined,
+  RollbackOutlined,
   SafetyCertificateOutlined,
   SettingOutlined,
   SwapOutlined,
@@ -107,6 +108,13 @@ function navigationItems(me: Me): MenuItems {
       key: '/sales/customer-payments',
       icon: <DollarOutlined aria-hidden />,
       label: <Link to="/sales/customer-payments">{messages.nav.customerPayments}</Link>,
+    });
+  }
+  if (can(me, 'credit_note.read')) {
+    sales.push({
+      key: '/sales/credit-notes',
+      icon: <RollbackOutlined aria-hidden />,
+      label: <Link to="/sales/credit-notes">{messages.nav.creditNotes}</Link>,
     });
   }
   if (can(me, 'withholding_certificate.read')) {

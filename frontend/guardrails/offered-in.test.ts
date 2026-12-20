@@ -32,6 +32,7 @@ const offeringQueries: Record<string, readonly QueryKey[]> = {
   OpeningReceivableFormOptions: [queryKeys.openingReceivables.formOptions],
   CustomerPaymentFormOptions: [queryKeys.customerPayments.formOptions],
   CustomerPaymentFilterOptions: [queryKeys.customerPayments.filterOptions],
+  CreditNoteFormOptions: [queryKeys.creditNotes.formOptions],
   WithholdingCertificateFilterOptions: [queryKeys.withholdingCertificates.filterOptions],
   CashMovementFormOptions: [
     queryKeys.cashDisbursements.formOptions,
@@ -60,6 +61,8 @@ const refOwners: Record<string, Entity> = {
   PaymentTermRef: 'paymentTerms',
   InvoiceCustomer: 'customers',
   InvoiceItem: 'items',
+  // A Nota Kredit form offers the posted Faktur Penjualan that still owe.
+  CancellableInvoice: 'salesInvoices',
 };
 
 /** Refs inside options schemas that are values, not saved master records. */

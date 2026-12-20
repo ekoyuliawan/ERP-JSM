@@ -7,6 +7,7 @@ import { messages } from '../lib/messages';
 import {
   type SourceDocumentAdapter,
   cashDisbursements,
+  creditNotes,
   manualJournals,
   openingReceivables,
   salesInvoices,
@@ -14,6 +15,7 @@ import {
 import { admin, signedInAs } from '../test/auth';
 import {
   cashDisbursement,
+  creditNote,
   manualJournal,
   openingReceivable,
   salesInvoice,
@@ -80,6 +82,12 @@ const cases: Case[] = [
     page: '/cash-bank/disbursements',
     api: '/api/v1/cash-disbursements',
     fixtures: cashDisbursement,
+  },
+  {
+    document: creditNotes,
+    page: '/sales/credit-notes',
+    api: '/api/v1/credit-notes',
+    fixtures: creditNote,
   },
 ];
 

@@ -1047,6 +1047,163 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/credit-notes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar Nota Kredit berhalaman, tanggal dokumen terbaru lebih dulu */
+    get: operations['listCreditNotes'];
+    put?: never;
+    /**
+     * Membuat Nota Kredit DRAFT dengan kode sementara DRAFT-xxxx atas satu Faktur Penjualan POSTED
+     * @description Identitas Pelanggan diambil dari faktur. Setiap baris menyebut nomor baris faktur dan Nilai dibatalkan (lebih dari 0, tidak melebihi sisa baris yang belum dibatalkan Nota Kredit POSTED lain); DPP Nilai Lain dan PPN dihitung server dengan Kode Pajak baris faktur, sedangkan Akun Pendapatan dan Pusat Biaya mengikuti baris faktur. Mata uangnya Base Currency dengan kurs 1.
+     */
+    post: operations['createCreditNote'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/credit-notes/form-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan form Nota Kredit */
+    get: operations['getCreditNoteFormOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/credit-notes/invoice-lines': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Baris sebuah Faktur Penjualan POSTED beserta bagian yang sudah dibatalkan Nota Kredit POSTED
+     * @description Sisa yang dapat dibatalkan sebuah baris adalah `amount` dikurangi `cancelled`. 404 bila fakturnya tidak ada atau belum POSTED.
+     */
+    get: operations['listCancellableLines'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/credit-notes/{creditNoteId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Detail satu Nota Kredit beserta barisnya */
+    get: operations['getCreditNote'];
+    /** Mengganti header dan seluruh baris Nota Kredit DRAFT, dengan optimistic locking */
+    put: operations['updateCreditNote'];
+    post?: never;
+    /** Menghapus Nota Kredit DRAFT beserta barisnya, dengan optimistic locking */
+    delete: operations['deleteCreditNote'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/credit-notes/{creditNoteId}/submit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengajukan Nota Kredit DRAFT untuk diperiksa
+     * @description Dalam satu transaksi memeriksa fakturnya masih POSTED, tanggal tidak lebih awal dari tanggal faktur, setiap baris tidak melebihi sisa baris faktur yang belum dibatalkan Nota Kredit POSTED lain (`CREDIT_NOTE_LINE_EXCEEDED`), Total tidak melebihi sisa faktur (kelebihannya kelak menjadi Kredit Pelanggan), minimal satu baris, pemetaan `AR_TRADE` dan `PPN_OUT`, lalu seluruh aturan Posting Engine atas jurnalnya tanpa menulis ke buku besar. Semua pelanggaran dijawab sekaligus dalam satu 422; dokumen tetap DRAFT.
+     */
+    post: operations['submitCreditNote'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/credit-notes/{creditNoteId}/post': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Memposting Nota Kredit SUBMITTED ke buku besar
+     * @description Dalam satu transaksi: faktur dan barisnya dikunci, lalu semua pemeriksaan Ajukan diulang, sehingga dua Nota Kredit atas baris yang sama yang bersama melebihi nilai baris tidak keduanya lolos; dokumen mendapat nomor resmi tanpa celah (`NK/{YYYY}/{MM}/{SEQ:4}`, dihitung ulang tiap bulan); lalu Posting Engine menulis Entri Jurnalnya: Debit Akun Pendapatan per baris, Debit PPN Keluaran, dan Kredit Piutang Usaha sebesar Total. Nilainya mengurangi sisa faktur. Bila ada yang dilanggar, 422 dengan semua pelanggarannya; dokumen tetap SUBMITTED dan tidak ada nomor yang terpakai.
+     */
+    post: operations['postCreditNote'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/credit-notes/{creditNoteId}/void': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mem-void Nota Kredit POSTED dengan Jurnal Pembalik
+     * @description Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar sisi setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya tetap dan fakturnya mendapat sisanya kembali serta nilai barisnya dapat dibatalkan lagi.
+     */
+    post: operations['voidCreditNote'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/credit-notes/{creditNoteId}/return-to-draft': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengembalikan Nota Kredit SUBMITTED ke DRAFT
+     * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `credit_note.submit` atau `credit_note.post`.
+     */
+    post: operations['returnCreditNoteToDraft'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/withholding-certificates': {
     parameters: {
       query?: never;
@@ -2081,6 +2238,11 @@ export interface components {
       | 'customer_payment.submit'
       | 'customer_payment.post'
       | 'customer_payment.void'
+      | 'credit_note.create'
+      | 'credit_note.read'
+      | 'credit_note.submit'
+      | 'credit_note.post'
+      | 'credit_note.void'
       | 'withholding_certificate.read'
       | 'withholding_certificate.update'
       | 'cash_disbursement.create'
@@ -3217,6 +3379,152 @@ export interface components {
       version: number;
       trail: components['schemas']['DocumentTrail'];
     };
+    CreditNoteLineInput: {
+      /** @description Nomor baris Faktur Penjualan yang dibatalkan; sebuah baris faktur hanya boleh sekali per Nota Kredit */
+      invoice_line_no: number;
+      /** @description Nilai dibatalkan: lebih dari 0 dan tidak melebihi nilai baris faktur dikurangi Σ Nilai dibatalkan Nota Kredit POSTED lain atas baris itu */
+      amount: components['schemas']['Decimal4'];
+    };
+    /** @description Header dan seluruh baris Nota Kredit. Error per baris memakai field `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.amount`. */
+    CreditNoteInput: {
+      /**
+       * Format: uuid
+       * @description Faktur Penjualan POSTED yang dibatalkan sebagian atau seluruhnya
+       */
+      sales_invoice_id: string;
+      /**
+       * Format: date
+       * @description Tanggal Nota Kredit, tidak lebih awal dari tanggal faktur; tanggal Entri Jurnalnya
+       */
+      document_date: string;
+      /** @description Alasan pembatalan; wajib */
+      reason: string;
+      /** @description Nomor nota pembatalan yang dibuat pembeli; diisi bersama `buyer_note_date` */
+      buyer_note_number?: string;
+      /**
+       * Format: date
+       * @description Tanggal nota pembatalan pembeli; diisi bersama `buyer_note_number`
+       */
+      buyer_note_date?: string;
+      notes?: string;
+      lines: components['schemas']['CreditNoteLineInput'][];
+    };
+    UpdateCreditNoteRequest: components['schemas']['CreditNoteInput'] & {
+      /** @description `version` dari Nota Kredit yang sedang diubah */
+      version: number;
+    };
+    /** @description Faktur Penjualan yang dibatalkan sebuah Nota Kredit */
+    CreditNoteInvoiceRef: {
+      /** Format: uuid */
+      id: string;
+      number: string;
+      /** Format: date */
+      invoice_date: string;
+    };
+    CreditNoteLine: {
+      line_no: number;
+      /** @description Nomor baris Faktur Penjualan yang dibatalkan */
+      invoice_line_no: number;
+      item: components['schemas']['ItemRef'];
+      /** @description Uraian baris faktur */
+      description: string;
+      /** @description Nilai baris faktur yang dibatalkan */
+      invoice_line_amount: components['schemas']['Decimal4'];
+      tax_code?: components['schemas']['TaxCodeRef'];
+      /** @description Nilai dibatalkan */
+      amount: components['schemas']['Decimal4'];
+      /** @description DPP Nilai Lain atas Nilai dibatalkan; 0 tanpa Kode Pajak */
+      dpp_amount: components['schemas']['Decimal4'];
+      /** @description PPN atas Nilai dibatalkan; 0 tanpa Kode Pajak */
+      ppn_amount: components['schemas']['Decimal4'];
+      /** @description Akun Pendapatan baris faktur */
+      revenue_account: components['schemas']['AccountRef'];
+      cost_center?: components['schemas']['CostCenterRef'];
+    };
+    CreditNote: {
+      /** Format: uuid */
+      id: string;
+      /** @description Kode sementara DRAFT-xxxx, diberikan saat dibuat */
+      draft_code: string;
+      /** @description Nomor resmi `NK/{YYYY}/{MM}/{SEQ:4}`; baru ada setelah POSTED */
+      number?: string;
+      status: components['schemas']['DocumentStatus'];
+      customer: components['schemas']['CustomerRef'];
+      sales_invoice: components['schemas']['CreditNoteInvoiceRef'];
+      /** Format: date */
+      document_date: string;
+      reason: string;
+      buyer_note_number?: string;
+      /** Format: date */
+      buyer_note_date?: string;
+      notes?: string;
+      currency: components['schemas']['Currency'];
+      /** @description Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima */
+      exchange_rate: components['schemas']['Decimal6'];
+      lines: components['schemas']['CreditNoteLine'][];
+      /** @description Σ Nilai dibatalkan */
+      subtotal: components['schemas']['Decimal4'];
+      total_dpp: components['schemas']['Decimal4'];
+      total_ppn: components['schemas']['Decimal4'];
+      /** @description Σ Nilai dibatalkan + Σ PPN */
+      total: components['schemas']['Decimal4'];
+      version: number;
+      trail: components['schemas']['DocumentTrail'];
+    };
+    CreditNoteSummary: {
+      /** Format: uuid */
+      id: string;
+      draft_code: string;
+      /** @description Nomor resmi; baru ada setelah POSTED */
+      number?: string;
+      status: components['schemas']['DocumentStatus'];
+      customer: components['schemas']['CustomerRef'];
+      sales_invoice: components['schemas']['CreditNoteInvoiceRef'];
+      /** Format: date */
+      document_date: string;
+      currency: components['schemas']['Currency'];
+      total: components['schemas']['Decimal4'];
+    };
+    CreditNotePage: {
+      items: components['schemas']['CreditNoteSummary'][];
+      /** @description Jumlah seluruh Nota Kredit yang cocok dengan filter, bukan hanya halaman ini */
+      total: number;
+    };
+    /** @description Faktur Penjualan POSTED yang masih punya sisa, yang boleh dipilih sebuah Nota Kredit */
+    CancellableInvoice: {
+      /** Format: uuid */
+      id: string;
+      number: string;
+      /** Format: date */
+      invoice_date: string;
+      customer: components['schemas']['CustomerRef'];
+      total: components['schemas']['Decimal4'];
+      /** @description Sisa faktur; paling banyak sebesar ini Total sebuah Nota Kredit atasnya */
+      outstanding: components['schemas']['Decimal4'];
+    };
+    CreditNoteFormOptions: {
+      currency: components['schemas']['Currency'];
+      invoices: components['schemas']['CancellableInvoice'][];
+    };
+    /** @description Baris Faktur Penjualan POSTED dengan bagian yang sudah dibatalkan Nota Kredit POSTED */
+    CancellableLine: {
+      invoice_line_no: number;
+      item: components['schemas']['ItemRef'];
+      description: string;
+      tax_code?: components['schemas']['TaxCodeRef'];
+      /** @description Aturan Kode Pajak baris faktur (rasio DPP Nilai Lain dan tarif PPN), agar form menghitung DPP dan PPN sebuah Nilai dibatalkan seperti server; tidak ada tanpa Kode Pajak */
+      tax_rule?: {
+        dpp_numerator: number;
+        dpp_denominator: number;
+        ppn_rate: components['schemas']['Decimal6'];
+      };
+      /** @description Nilai baris faktur */
+      amount: components['schemas']['Decimal4'];
+      /** @description Σ Nilai dibatalkan Nota Kredit POSTED atas baris ini; sisa yang dapat dibatalkan adalah `amount` dikurangi ini */
+      cancelled: components['schemas']['Decimal4'];
+      revenue_account: components['schemas']['AccountRef'];
+      cost_center?: components['schemas']['CostCenterRef'];
+    };
     /** @description Bagian kredit sebuah sumber yang dipakai satu Penerimaan Pelanggan POSTED */
     CreditUse: {
       /** Format: uuid */
@@ -3697,7 +4005,8 @@ export interface components {
         | 'CASH_DISBURSEMENT'
         | 'CASH_RECEIPT'
         | 'CASH_TRANSFER'
-        | 'CUSTOMER_PAYMENT';
+        | 'CUSTOMER_PAYMENT'
+        | 'CREDIT_NOTE';
       /** Format: int64 */
       count: number;
     };
@@ -4238,7 +4547,8 @@ export interface components {
       | 'DOCUMENT_SETTLED'
       | 'WITHHOLDING_CERTIFICATE_RECEIVED'
       | 'CUSTOMER_CREDIT_INSUFFICIENT'
-      | 'CUSTOMER_CREDIT_USED';
+      | 'CUSTOMER_CREDIT_USED'
+      | 'CREDIT_NOTE_LINE_EXCEEDED';
     FieldError: {
       /** @description Nama field yang tidak valid, misal `npwp`; baris memakai indeksnya, misal `lines.2.account_id`, dan `lines` untuk seluruh baris. */
       field: string;
@@ -4386,6 +4696,7 @@ export interface components {
     SalesInvoiceId: string;
     OpeningReceivableId: string;
     CustomerPaymentId: string;
+    CreditNoteId: string;
     CashDisbursementId: string;
     CashReceiptId: string;
     CashTransferId: string;
@@ -6598,6 +6909,335 @@ export interface operations {
       404: components['responses']['NotFound'];
       409: components['responses']['VersionConflict'];
       422: components['responses']['PostingRejected'];
+    };
+  };
+  listCreditNotes: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya Nota Kredit berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Hanya Nota Kredit atas faktur Pelanggan ini */
+        customer_id?: string;
+        /** @description Tanggal dokumen paling awal yang ikut (inklusif) */
+        date_from?: string;
+        /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
+        date_to?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman Nota Kredit beserta jumlah seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CreditNotePage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  createCreditNote: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreditNoteInput'];
+      };
+    };
+    responses: {
+      /** @description Nota Kredit DRAFT yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CreditNote'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getCreditNoteFormOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Base Currency dan Faktur Penjualan POSTED yang masih punya sisa, faktur terbaru lebih dulu */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CreditNoteFormOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  listCancellableLines: {
+    parameters: {
+      query: {
+        sales_invoice_id: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Baris faktur, urut nomor baris */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: components['schemas']['CancellableLine'][];
+          };
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  getCreditNote: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        creditNoteId: components['parameters']['CreditNoteId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Nota Kredit yang diminta */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CreditNote'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  updateCreditNote: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        creditNoteId: components['parameters']['CreditNoteId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateCreditNoteRequest'];
+      };
+    };
+    responses: {
+      /** @description Nota Kredit setelah diganti */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CreditNote'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  deleteCreditNote: {
+    parameters: {
+      query: {
+        /** @description `version` dari Nota Kredit yang sedang dihapus */
+        version: number;
+      };
+      header?: never;
+      path: {
+        creditNoteId: components['parameters']['CreditNoteId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Nota Kredit dan barisnya sudah dihapus */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  submitCreditNote: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        creditNoteId: components['parameters']['CreditNoteId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Nota Kredit yang sudah SUBMITTED */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CreditNote'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  postCreditNote: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        creditNoteId: components['parameters']['CreditNoteId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Nota Kredit yang sudah POSTED, dengan nomor resmi dan Entri Jurnalnya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CreditNote'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  voidCreditNote: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        creditNoteId: components['parameters']['CreditNoteId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentVoidRequest'];
+      };
+    };
+    responses: {
+      /** @description Nota Kredit yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CreditNote'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  returnCreditNoteToDraft: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        creditNoteId: components['parameters']['CreditNoteId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Nota Kredit yang kembali DRAFT */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CreditNote'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
     };
   };
   listWithholdingCertificates: {

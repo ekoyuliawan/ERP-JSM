@@ -2,7 +2,8 @@
 -- What each invoice and old invoice still owed on as_of, as the ledger stood that day: a document counts
 -- from the date its Journal Entry was written (an Opening Receivable from its own date, not its old
 -- invoices') until the date its reversal was, so a VOIDED document counts on days before its void date.
--- A payment settles from its document date, and a VOIDED one settled until its void date. Ordered by
+-- A payment settles from its document date, and a VOIDED one settled until its void date; a Credit Note
+-- reduces its invoice the same way. Ordered by
 -- Customer code, then oldest due date first.
 WITH effective_payments AS (
     SELECT p.id
@@ -12,6 +13,12 @@ WITH effective_payments AS (
     SELECT a.sales_invoice_id, a.opening_receivable_line_id, a.cash + a.discount + a.pph23_withheld + a.credit_used AS amount
     FROM sls_customer_payment_allocations a
     WHERE a.customer_payment_id IN (SELECT id FROM effective_payments)
+    UNION ALL
+    -- A Credit Note takes its total off its invoice from its date, as a payment settles from its own, and
+    -- until its void date.
+    SELECT n.sales_invoice_id, NULL::uuid, n.total
+    FROM sls_credit_notes n
+    WHERE n.document_date <= @as_of::date AND (n.status = 'POSTED' OR (n.status = 'VOIDED' AND n.void_date > @as_of::date))
 )
 SELECT * FROM (
     SELECT c.id AS customer_id, c.code AS customer_code, c.name AS customer_name,

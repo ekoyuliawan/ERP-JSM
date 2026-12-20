@@ -164,6 +164,35 @@ type Service interface {
 	// grouped by days past due, with the Customer's Kredit Pelanggan as a deduction. Its total is the
 	// balance of AR_TRADE on asOf.
 	ReceivablesAging(ctx context.Context, asOf time.Time) (ReceivablesAging, error)
+	// CreateCreditNote saves draft as a new DRAFT Credit Note (Nota Kredit) with a temporary draft code,
+	// pricing each line from the value it cancels with the Tax Code of its invoice line.
+	CreateCreditNote(ctx context.Context, by uuid.UUID, draft CreditNoteDraft) (CreditNote, error)
+	// CreditNotes lists the Credit Notes matching filter, latest document date first, with the total
+	// number of matches.
+	CreditNotes(ctx context.Context, filter CreditNoteFilter, page core.Page) (CreditNotePage, error)
+	// CreditNote reads one Credit Note with its lines; ErrCreditNoteNotFound when there is none.
+	CreditNote(ctx context.Context, id uuid.UUID) (CreditNote, error)
+	// UpdateCreditNote replaces the header and every line of a DRAFT, provided version is still current.
+	UpdateCreditNote(ctx context.Context, by uuid.UUID, id uuid.UUID, draft CreditNoteDraft, version int) (CreditNote, error)
+	// DeleteCreditNote removes a DRAFT with its lines, provided version is still current.
+	DeleteCreditNote(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error
+	// SubmitCreditNote moves a DRAFT to SUBMITTED in one transaction once each line is within what is left
+	// of its invoice line and the Total within what the invoice still owes.
+	SubmitCreditNote(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CreditNote, error)
+	// PostCreditNote moves a SUBMITTED document to POSTED in one transaction: every submit check runs
+	// again with the invoice and its lines locked, the document gets its number, and its Journal Entry is
+	// written. From then on its Total is off what the invoice owes.
+	PostCreditNote(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CreditNote, error)
+	// VoidCreditNote voids a POSTED document with a Jurnal Pembalik on void.Date, which gives the invoice
+	// its balance back.
+	VoidCreditNote(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (CreditNote, error)
+	// ReturnCreditNoteToDraft sends a SUBMITTED document back to DRAFT.
+	ReturnCreditNoteToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CreditNote, error)
+	// CreditNoteFormOptions lists what a Credit Note form may choose.
+	CreditNoteFormOptions(ctx context.Context) (CreditNoteFormOptions, error)
+	// CancellableLines lists the lines of a POSTED Sales Invoice with what POSTED Credit Notes cancelled of
+	// each; ErrSalesInvoiceNotFound when there is no such POSTED invoice.
+	CancellableLines(ctx context.Context, salesInvoiceID uuid.UUID) ([]CancellableLine, error)
 }
 
 var (

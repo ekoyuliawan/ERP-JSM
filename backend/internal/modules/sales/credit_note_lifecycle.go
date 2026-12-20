@@ -1,0 +1,195 @@
+package sales
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/shopspring/decimal"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales/store"
+)
+
+// JournalSourceCreditNote is the kind a Credit Note registers with the finance lifecycle, and the
+// source of every Journal Entry it posts.
+const JournalSourceCreditNote finance.JournalSourceType = "CREDIT_NOTE"
+
+func creditNoteRef(id uuid.UUID, version int) finance.DocumentRef {
+	return finance.DocumentRef{Type: JournalSourceCreditNote, ID: id, Version: version}
+}
+
+// creditNoteAfter is the document id read again once the action that answered err committed, or err.
+func (s *service) creditNoteAfter(ctx context.Context, id uuid.UUID, err error) (CreditNote, error) {
+	if err != nil {
+		return CreditNote{}, err
+	}
+	return s.CreditNote(ctx, id)
+}
+
+func (s *service) SubmitCreditNote(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CreditNote, error) {
+	return s.creditNoteAfter(ctx, id, s.finance.SubmitDocument(ctx, by, creditNoteRef(id, version)))
+}
+
+func (s *service) PostCreditNote(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CreditNote, error) {
+	return s.creditNoteAfter(ctx, id, s.finance.PostDocument(ctx, by, creditNoteRef(id, version)))
+}
+
+func (s *service) VoidCreditNote(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (CreditNote, error) {
+	return s.creditNoteAfter(ctx, id, s.finance.VoidDocument(ctx, by, creditNoteRef(id, version), void))
+}
+
+func (s *service) ReturnCreditNoteToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CreditNote, error) {
+	return s.creditNoteAfter(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, creditNoteRef(id, version)))
+}
+
+func (s *service) DeleteCreditNote(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
+	return s.finance.DeleteDraft(ctx, by, creditNoteRef(id, version))
+}
+
+// CreditNoteDocument is the Credit Note as a Source Document of the finance lifecycle (ADR 0015). Like
+// the Sales Invoice it posts to AR_TRADE, which no other source may (ADR 0013).
+func CreditNoteDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
+	return func(finance.Service) finance.SourceDocument {
+		q := store.New(pool)
+		return finance.SourceDocument{
+			Type:            JournalSourceCreditNote,
+			Label:           "Nota Kredit",
+			ControlAccounts: []finance.AccountMappingCode{finance.AccountMappingARTrade},
+			Sequence:        core.DocumentTypeCreditNote,
+			ErrNotFound:     ErrCreditNoteNotFound,
+			Lock: func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (finance.LockedDocument, error) {
+				row, err := q.WithTx(tx).LockCreditNote(ctx, id)
+				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID}, err
+			},
+			Check: creditNoteChecker{q: q}.check,
+			MarkSubmitted: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
+				return q.WithTx(tx).SubmitCreditNote(ctx, store.SubmitCreditNoteParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
+			},
+			MarkDraft: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
+				return q.WithTx(tx).ReturnCreditNoteToDraft(ctx, store.ReturnCreditNoteToDraftParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
+			},
+			MarkPosted: func(ctx context.Context, tx pgx.Tx, w finance.PostedWrite) (int64, error) {
+				return q.WithTx(tx).PostCreditNote(ctx, store.PostCreditNoteParams{
+					Number: w.Number, JournalEntryID: w.JournalEntryID, Now: w.At, By: w.By, ID: w.ID, Version: w.Version,
+				})
+			},
+			MarkVoided: func(ctx context.Context, tx pgx.Tx, w finance.VoidedWrite) (int64, error) {
+				return q.WithTx(tx).VoidCreditNote(ctx, store.VoidCreditNoteParams{
+					VoidDate: w.VoidDate, VoidReason: w.Reason, ReversalJournalEntryID: w.ReversalID,
+					Now: w.At, By: w.By, ID: w.ID, Version: w.Version,
+				})
+			},
+			Delete: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
+				return q.WithTx(tx).DeleteCreditNote(ctx, store.DeleteCreditNoteParams{ID: w.ID, Version: w.Version})
+			},
+			CountSubmitted: func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error) {
+				return q.WithTx(tx).CountSubmittedCreditNotes(ctx, store.CountSubmittedCreditNotesParams{FromDate: from, ToDate: to})
+			},
+		}
+	}
+}
+
+// creditNoteChecker runs the Credit Note's own check for the lifecycle, with only what it needs.
+type creditNoteChecker struct {
+	q *store.Queries
+}
+
+// check builds the journal of the Credit Note id and names, inside tx, every violation the Posting Engine
+// cannot see: an invoice no longer POSTED, a date before the invoice's, a line cancelling more than POSTED
+// Credit Notes left of its invoice line, and a Total beyond what the invoice still owes. The invoice and
+// its lines stay locked until tx ends, so a payment or another Credit Note posting against them waits;
+// submit and post check the same rules, since all of it may change while the document waits.
+func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, _ finance.CheckStage) (finance.DocumentCheck, error) {
+	q := c.q.WithTx(tx)
+	header, err := q.GetCreditNote(ctx, id)
+	if err != nil {
+		return finance.DocumentCheck{}, fmt.Errorf("read credit note: %w", err)
+	}
+	lines, err := q.ListCreditNoteLines(ctx, id)
+	if err != nil {
+		return finance.DocumentCheck{}, fmt.Errorf("read credit note lines: %w", err)
+	}
+	// The invoice is locked as a payment settling it locks it, and before its lines, so the two never wait
+	// on each other.
+	invoices, err := q.LockSalesInvoicesToSettle(ctx, []uuid.UUID{header.SalesInvoiceID})
+	if err != nil {
+		return finance.DocumentCheck{}, fmt.Errorf("lock sales invoice: %w", err)
+	}
+	if err := q.LockSalesInvoiceLinesToCancel(ctx, header.SalesInvoiceID); err != nil {
+		return finance.DocumentCheck{}, fmt.Errorf("lock sales invoice lines: %w", err)
+	}
+	invoiceLines, err := q.ListInvoiceLinesToCancel(ctx, store.ListInvoiceLinesToCancelParams{SalesInvoiceID: header.SalesInvoiceID, ExcludedCreditNoteID: id})
+	if err != nil {
+		return finance.DocumentCheck{}, fmt.Errorf("read sales invoice lines: %w", err)
+	}
+	settled, err := q.SettledOfSalesInvoices(ctx, store.SettledOfSalesInvoicesParams{Ids: []uuid.UUID{header.SalesInvoiceID}, ExcludedPaymentID: uuid.Nil})
+	if err != nil {
+		return finance.DocumentCheck{}, fmt.Errorf("read what the sales invoice has settled: %w", err)
+	}
+
+	var violations []finance.PostingViolation
+	incomplete := false
+	switch {
+	case len(invoices) == 0 || invoices[0].Status != string(finance.DocumentPosted):
+		violations = append(violations, finance.PostingViolation{Field: "sales_invoice_id", Message: fmt.Sprintf("faktur %s belum diposting atau sudah di-void", textOf(header.InvoiceNumber))})
+	default:
+		if header.DocumentDate.Before(invoices[0].InvoiceDate) {
+			violations = append(violations, finance.PostingViolation{Field: "document_date", Message: "tanggal tidak boleh lebih awal dari tanggal faktur " + invoices[0].InvoiceDate.Format(time.DateOnly)})
+		}
+		if len(settled) > 0 {
+			if outstanding := invoices[0].Total.Sub(settled[0].Settled); header.Total.GreaterThan(outstanding) {
+				violations = append(violations, finance.PostingViolation{
+					Field:   "total",
+					Message: fmt.Sprintf("Total %s melebihi sisa faktur %s, yaitu %s", header.Total, textOf(header.InvoiceNumber), outstanding),
+				})
+			}
+		}
+	}
+	left := make(map[uuid.UUID]decimal.Decimal, len(invoiceLines))
+	for _, r := range invoiceLines {
+		left[r.ID] = r.Amount.Sub(r.Cancelled)
+	}
+	for i, l := range lines {
+		if l.Amount.GreaterThan(left[l.SalesInvoiceLineID]) {
+			violations = append(violations, finance.PostingViolation{
+				Code: finance.PostingCreditNoteLineExceeded, Field: lineField(i, "amount"),
+				Message: fmt.Sprintf("Nilai dibatalkan %s melebihi sisa baris faktur %d yang dapat dibatalkan, yaitu %s", l.Amount, l.InvoiceLineNo, left[l.SalesInvoiceLineID]),
+			})
+		}
+	}
+	if len(lines) == 0 {
+		violations = append(violations, finance.PostingViolation{Field: "lines", Message: "Nota Kredit membutuhkan minimal satu baris"})
+		incomplete = true
+	}
+	return finance.DocumentCheck{
+		Journal:           creditNoteJournal(header, lines),
+		Violations:        violations,
+		JournalIncomplete: incomplete,
+		Describe: func(number string) string {
+			return fmt.Sprintf("Nota Kredit %s atas %s - %s", number, textOf(header.InvoiceNumber), textOf(header.BilledName))
+		},
+	}, nil
+}
+
+// creditNoteJournal is the Journal Entry a Credit Note posts: Debit each line's Revenue Account by the
+// value it cancels, Debit PPN Keluaran by the total PPN when above zero, and Kredit Piutang Usaha by the
+// Total. It reverses the invoice for the part cancelled.
+func creditNoteJournal(header store.GetCreditNoteRow, lines []store.ListCreditNoteLinesRow) finance.JournalRequest {
+	j := finance.JournalRequest{Date: header.DocumentDate, DateField: "document_date", CurrencyCode: header.CurrencyCode, ExchangeRate: header.ExchangeRate}
+	for i, l := range lines {
+		j.Lines = append(j.Lines, finance.JournalRequestLine{
+			AccountID: l.RevenueAccountID, Side: finance.JournalSideDebit, AmountTx: l.Amount, CostCenterID: l.CostCenterID, Memo: l.Description,
+			Fields: finance.JournalLineFields{Account: lineField(i, "revenue_account_id"), CostCenter: lineField(i, "cost_center_id")},
+		})
+	}
+	if header.TotalPpn.IsPositive() {
+		j.Lines = append(j.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingPPNOut, Side: finance.JournalSideDebit, AmountTx: header.TotalPpn})
+	}
+	j.Lines = append(j.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideCredit, AmountTx: header.Total})
+	return j
+}

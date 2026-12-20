@@ -225,6 +225,28 @@ export const customerPayments = adapter('/api/v1/customer-payments', {
   },
 });
 
+export const creditNotes = adapter('/api/v1/credit-notes', {
+  type: 'CREDIT_NOTE',
+  label: 'Nota Kredit',
+  entity: 'creditNotes',
+  permissions: 'credit_note',
+  // Posting or voiding one changes what its Faktur Penjualan still owes.
+  settles: ['salesInvoices'],
+  routes: {
+    list: linkOptions({ to: '/sales/credit-notes' }),
+    create: linkOptions({ to: '/sales/credit-notes/new' }),
+    detail: (id) =>
+      linkOptions({ to: '/sales/credit-notes/$creditNoteId', params: { creditNoteId: id } }),
+    edit: (id) =>
+      linkOptions({ to: '/sales/credit-notes/$creditNoteId/edit', params: { creditNoteId: id } }),
+    submittedBetween: (from, to) =>
+      linkOptions({
+        to: '/sales/credit-notes',
+        search: { page: 1, status: 'SUBMITTED', date_from: from, date_to: to },
+      }),
+  },
+});
+
 /** Every Source Document, by the type the API names it with. */
 export const sourceDocuments: Readonly<Record<SourceDocumentType, SourceDocumentAdapter>> = {
   MANUAL_JOURNAL: manualJournals,
@@ -234,6 +256,7 @@ export const sourceDocuments: Readonly<Record<SourceDocumentType, SourceDocument
   CASH_RECEIPT: cashReceipts,
   CASH_TRANSFER: cashTransfers,
   CUSTOMER_PAYMENT: customerPayments,
+  CREDIT_NOTE: creditNotes,
 };
 
 /** The Source Document of a Journal Entry's source type; none for e.g. a Closing Entry. */

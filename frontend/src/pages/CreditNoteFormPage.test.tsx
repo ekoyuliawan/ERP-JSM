@@ -1,0 +1,290 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import type {
+  CancellableLine,
+  CreditNote,
+  CreditNoteFormOptions,
+  CreditNoteInput,
+  ErrorCode,
+} from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { creditNotes, cycleText } from '../lib/sourceDocuments';
+import { admin, signedInAs } from '../test/auth';
+import { creditNote } from '../test/documents';
+import { bpo, idr, jasa, ppn12, revenue, sinar } from '../test/fixtures';
+import { renderApp } from '../test/renderApp';
+import { chooseOption } from '../test/select';
+import { http, server } from '../test/server';
+
+const text = messages.creditNotes;
+const shared = messages.documentForm;
+const cycle = cycleText(creditNotes);
+const documentId = creditNote.draft().id;
+const invoiceId = creditNote.draft().sales_invoice.id;
+
+function optionsOf(outstanding: string): CreditNoteFormOptions {
+  return {
+    currency: idr,
+    invoices: [
+      {
+        id: invoiceId,
+        number: 'INV/2026/03/0001',
+        invoice_date: '2026-03-10',
+        customer: sinar,
+        total: '13000000',
+        outstanding,
+      },
+    ],
+  };
+}
+
+/** The invoice's lines: Jasa with PPN 12% (DPP 11/12) of which 2.000.000 is cancelled already, and a plain one. */
+const taxedLine: CancellableLine = {
+  invoice_line_no: 1,
+  item: jasa,
+  description: 'Jasa Outsourcing Maret',
+  tax_code: ppn12,
+  tax_rule: { dpp_numerator: 11, dpp_denominator: 12, ppn_rate: '0.12' },
+  amount: '12000000',
+  cancelled: '2000000',
+  revenue_account: revenue,
+  cost_center: bpo,
+};
+const plainLine: CancellableLine = {
+  invoice_line_no: 2,
+  item: jasa,
+  description: 'Biaya administrasi',
+  amount: '1000000',
+  cancelled: '0',
+  revenue_account: revenue,
+};
+
+const serveOptions = (outstanding = '13000000') =>
+  http.get('/api/v1/credit-notes/form-options', ({ response }) =>
+    response(200).json(optionsOf(outstanding)),
+  );
+
+const serveInvoiceLines = http.get('/api/v1/credit-notes/invoice-lines', ({ response }) =>
+  response(200).json({ items: [taxedLine, plainLine] }),
+);
+
+type User = ReturnType<typeof userEvent.setup>;
+
+function amountOf(line: number): HTMLElement {
+  return screen.getByRole('textbox', { name: shared.inLine(text.amountLabel, line) });
+}
+
+function figure(label: string): string | null {
+  return screen.getByLabelText(label).textContent;
+}
+
+async function setDate(user: User, label: string, date: string) {
+  const input = screen.getByLabelText(label);
+  await user.clear(input);
+  await user.type(input, date);
+}
+
+async function openNew() {
+  const user = userEvent.setup();
+  renderApp('/sales/credit-notes/new');
+  await screen.findByRole('heading', { name: text.newTitle });
+  return user;
+}
+
+/** Chooses the invoice, 20 Maret 2026 and a reason, as every Nota Kredit here starts. */
+async function startNote(user: User) {
+  await user.click(screen.getByRole('combobox', { name: text.invoiceLabel }));
+  await user.click(await screen.findByTitle(/INV\/2026\/03\/0001/));
+  await setDate(user, text.dateLabel, '2026-03-20');
+  await user.type(screen.getByLabelText(text.reasonLabel), 'Jasa dibatalkan sebagian');
+}
+
+function rejected(errors: { field: string; code: ErrorCode; message: string }[]) {
+  return {
+    type: 'about:blank',
+    title: 'Unprocessable Entity',
+    status: 422,
+    code: 'VALIDATION_FAILED' as const,
+    errors,
+  };
+}
+
+describe('Form Nota Kredit', () => {
+  it('memuat sisa setiap baris faktur, menghitung DPP dan PPN seperti server, dan menyimpan Nilai dibatalkan', async () => {
+    const bodies: CreditNoteInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      serveInvoiceLines,
+      http.post('/api/v1/credit-notes', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(creditNote.draft());
+      }),
+      http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) =>
+        response(200).json(creditNote.draft()),
+      ),
+    );
+    const user = await openNew();
+    await startNote(user);
+
+    await user.click(screen.getByRole('button', { name: text.loadInvoiceLines }));
+
+    await waitFor(() => {
+      expect(amountOf(2)).toHaveValue('1.000.000,00');
+    });
+    // 12.000.000 less the 2.000.000 cancelled before: 10.000.000 is left of line 1.
+    expect(amountOf(1)).toHaveValue('10.000.000,00');
+    expect(figure(text.subtotalLabel)).toBe('11.000.000,00');
+    expect(figure(text.dppLabel)).toBe('9.166.666,67');
+    expect(figure(text.ppnLabel)).toBe('1.100.000,00');
+    expect(figure(text.totalLabel)).toBe('12.100.000,00');
+    expect(figure(text.outstandingLabel)).toBe('13.000.000,00');
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expect(bodies).toEqual([
+      {
+        sales_invoice_id: invoiceId,
+        document_date: '2026-03-20',
+        reason: 'Jasa dibatalkan sebagian',
+        lines: [
+          { invoice_line_no: 1, amount: '10000000' },
+          { invoice_line_no: 2, amount: '1000000' },
+        ],
+      },
+    ]);
+    expect(window.location.pathname).toBe(`/sales/credit-notes/${documentId}`);
+  });
+
+  it('menawarkan baris faktur yang masih bersisa, mengisi sisanya, dan menghitung ulang ringkasan saat Nilai dibatalkan diubah', async () => {
+    server.use(signedInAs(admin), serveOptions(), serveInvoiceLines);
+    const user = await openNew();
+    await startNote(user);
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+
+    await chooseOption(
+      user,
+      document.body,
+      shared.inLine(text.invoiceLineLabel, 1),
+      text.invoiceLineOption(1, 'Jasa Outsourcing Maret', '10.000.000,00'),
+    );
+
+    expect(amountOf(1)).toHaveValue('10.000.000,00');
+    await user.clear(amountOf(1));
+    await user.type(amountOf(1), '5000000');
+    expect(figure(text.subtotalLabel)).toBe('5.000.000,00');
+    expect(figure(text.dppLabel)).toBe('4.583.333,33');
+    expect(figure(text.ppnLabel)).toBe('550.000,00');
+    expect(figure(text.totalLabel)).toBe('5.550.000,00');
+    expect(screen.getByLabelText(shared.inLine(text.ppnLabel, 1))).toHaveTextContent(
+      `${text.dppLabel} 4.583.333,33, ${text.ppnLabel} 550.000,00`,
+    );
+  });
+
+  it('memperingatkan Nilai dibatalkan yang melebihi sisa baris dan Total yang melebihi sisa faktur', async () => {
+    server.use(signedInAs(admin), serveOptions('9000000'), serveInvoiceLines);
+    const user = await openNew();
+    await startNote(user);
+    await user.click(screen.getByRole('button', { name: text.loadInvoiceLines }));
+    await waitFor(() => {
+      expect(amountOf(2)).toHaveValue('1.000.000,00');
+    });
+
+    // The full 12.100.000 owes more than the 9.000.000 the invoice still has.
+    expect(screen.getByText(text.exceedsInvoice('9.000.000,00'))).toBeInTheDocument();
+    await user.clear(amountOf(2));
+    await user.type(amountOf(2), '1500000');
+    expect(screen.getByText(text.exceedsLine('1.000.000,00'))).toBeInTheDocument();
+  });
+
+  it('menolak alasan kosong dan nomor nota pembatalan tanpa tanggal sebelum mengirim', async () => {
+    let posted = 0;
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      serveInvoiceLines,
+      http.post('/api/v1/credit-notes', ({ response }) => {
+        posted += 1;
+        return response(201).json(creditNote.draft());
+      }),
+    );
+    const user = await openNew();
+    await user.click(screen.getByRole('combobox', { name: text.invoiceLabel }));
+    await user.click(await screen.findByTitle(/INV\/2026\/03\/0001/));
+    await user.type(screen.getByLabelText(text.buyerNoteNumberLabel), 'NP-0042');
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    expect(await screen.findByText(text.reasonRequired)).toBeInTheDocument();
+    expect(screen.getByText(text.buyerNotePair)).toBeInTheDocument();
+    expect(posted).toBe(0);
+  });
+
+  it('menampilkan galat server atas Nilai dibatalkan pada baris yang disebutnya', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      serveInvoiceLines,
+      http.post('/api/v1/credit-notes', ({ response }) =>
+        response(422).json(
+          rejected([
+            {
+              field: 'lines.1.amount',
+              code: 'CREDIT_NOTE_LINE_EXCEEDED',
+              message: 'Nilai dibatalkan melebihi sisa baris faktur',
+            },
+          ]),
+        ),
+      ),
+    );
+    const user = await openNew();
+    await startNote(user);
+    await user.click(screen.getByRole('button', { name: text.loadInvoiceLines }));
+    await waitFor(() => {
+      expect(amountOf(2)).toHaveValue('1.000.000,00');
+    });
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    const error = await screen.findByText(/melebihi sisa baris faktur$/);
+    expect(amountOf(2)).toHaveAttribute('aria-describedby', error.id);
+  });
+
+  it('memuat Draf: faktur, alasan, dan Nilai dibatalkan tersimpan, lalu menyimpan perubahan dengan versinya', async () => {
+    const saved: (CreditNoteInput & { version: number })[] = [];
+    const draft: CreditNote = creditNote.draft();
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      serveInvoiceLines,
+      http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) => response(200).json(draft)),
+      http.put('/api/v1/credit-notes/{creditNoteId}', async ({ request, response }) => {
+        saved.push(await request.json());
+        return response(200).json(draft);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/credit-notes/${documentId}/edit`);
+    await screen.findByRole('heading', { name: text.editTitle('DRAFT-0001') });
+
+    expect(screen.getByLabelText(text.reasonLabel)).toHaveValue('Jasa dibatalkan sebagian');
+    expect(amountOf(1)).toHaveValue('5.000.000,00');
+    await user.type(screen.getByLabelText(text.notesLabel), 'Catatan baru');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expect(saved).toEqual([
+      {
+        sales_invoice_id: invoiceId,
+        document_date: '2026-03-20',
+        reason: 'Jasa dibatalkan sebagian',
+        notes: 'Catatan baru',
+        lines: [{ invoice_line_no: 1, amount: '5000000' }],
+        version: 3,
+      },
+    ]);
+  });
+});

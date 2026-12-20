@@ -366,6 +366,7 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		row  store.GetSalesInvoiceRow
 		rows []store.ListSalesInvoiceLinesRow
 		paid []store.ListSalesInvoiceSettlementsRow
+		cuts []store.ListSalesInvoiceCreditNotesRow
 	)
 	trail, err := s.readWithTrail(ctx, "sales invoice", func(q *store.Queries) (finance.DocumentTrailRecord, error) {
 		var err error
@@ -382,6 +383,9 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		if row.Status == string(finance.DocumentPosted) {
 			if paid, err = q.ListSalesInvoiceSettlements(ctx, &id); err != nil {
 				return finance.DocumentTrailRecord{}, fmt.Errorf("read sales invoice settlements: %w", err)
+			}
+			if cuts, err = q.ListSalesInvoiceCreditNotes(ctx, id); err != nil {
+				return finance.DocumentTrailRecord{}, fmt.Errorf("read sales invoice credit notes: %w", err)
 			}
 		}
 		return invoiceTrailRecord(row), nil
@@ -423,17 +427,22 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		BilledCustomer:    billedCustomerOf(row),
 		PaymentTerm:       invoiceTermOf(row),
 		TaxInvoice:        taxInvoice,
-		Settlement:        invoiceSettlement(row, paid),
+		Settlement:        invoiceSettlement(row, paid, cuts),
 		Trail:             trail,
 	}, nil
 }
 
-// invoiceSettlement is what is left of a POSTED invoice after paid, or nil for any other.
-func invoiceSettlement(row store.GetSalesInvoiceRow, paid []store.ListSalesInvoiceSettlementsRow) *Settlement {
+// invoiceSettlement is what is left of a POSTED invoice after paid and what cuts took off, or nil for
+// any other.
+func invoiceSettlement(row store.GetSalesInvoiceRow, paid []store.ListSalesInvoiceSettlementsRow, cuts []store.ListSalesInvoiceCreditNotesRow) *Settlement {
 	if row.Status != string(finance.DocumentPosted) {
 		return nil
 	}
-	settlement := settlementOf(row.Total, paymentsOf(paid))
+	reduced := decimal.Zero
+	for _, c := range cuts {
+		reduced = reduced.Add(c.Total)
+	}
+	settlement := settlementOf(row.Total, paymentsOf(paid), reduced)
 	return &settlement
 }
 

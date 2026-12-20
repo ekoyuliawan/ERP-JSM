@@ -205,6 +205,13 @@ var documentKinds = []documentKind{
 		},
 	},
 	{
+		name: "Nota Kredit", client: creditNotes, fromField: "date_from", toField: "date_to",
+		draft: func(t *testing.T, w world) map[string]any {
+			invoice := w.postedPlainInvoice(t, "2026-03-10", "1000")
+			return creditNoteBody(invoice, "2026-03-15", "Jasa dibatalkan", cancelLine(1, "1000"))
+		},
+	},
+	{
 		name: "Transfer Kas/Bank", client: cashTransfers, fromField: "date_from", toField: "date_to",
 		draft: func(t *testing.T, w world) map[string]any {
 			// Two Cash Accounts of their own, the source funded to give what the Transfer takes.

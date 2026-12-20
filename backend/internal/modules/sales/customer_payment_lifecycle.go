@@ -147,7 +147,7 @@ func invoiceStates(ctx context.Context, q *store.Queries, paymentID uuid.UUID, a
 	}
 	settled := map[uuid.UUID]decimal.Decimal{}
 	for _, r := range salesSettled {
-		settled[*r.InvoiceID] = r.Settled
+		settled[r.InvoiceID] = r.Settled
 	}
 	for _, r := range sales {
 		states[r.ID] = openInvoice{

@@ -27,7 +27,8 @@ const (
 // Settlement is what is left of a POSTED Sales Invoice or old invoice (Faktur terbuka) and the
 // POSTED Customer Payments that settled the rest, in the order they were posted.
 type Settlement struct {
-	// Outstanding is the invoice's value less Σ Settled of Payments; Sisa in the UI.
+	// Outstanding is the invoice's value less Σ Settled of Payments and the total of its POSTED Credit
+	// Notes; Sisa in the UI.
 	Outstanding decimal.Decimal
 	Status      SettlementStatus
 	Payments    []SettlementPayment
@@ -42,15 +43,16 @@ type SettlementPayment struct {
 	Settled decimal.Decimal
 }
 
-// settlementOf is what is left of an invoice worth value after payments settled their parts.
-func settlementOf(value decimal.Decimal, payments []SettlementPayment) Settlement {
-	outstanding := value
+// settlementOf is what is left of an invoice worth value after payments settled their parts and its
+// POSTED Credit Notes took off creditNotes in all.
+func settlementOf(value decimal.Decimal, payments []SettlementPayment, creditNotes decimal.Decimal) Settlement {
+	outstanding := value.Sub(creditNotes)
 	for _, p := range payments {
 		outstanding = outstanding.Sub(p.Settled)
 	}
 	status := SettlementPartial
 	switch {
-	case len(payments) == 0:
+	case len(payments) == 0 && !creditNotes.IsPositive():
 		status = SettlementUnpaid
 	case !outstanding.IsPositive():
 		status = SettlementPaid
@@ -85,9 +87,9 @@ func voidedBeforePaymentVoidViolation(what string, payments []string, voidDate t
 	}}
 }
 
-// checkSalesInvoiceVoid refuses to void a Sales Invoice a POSTED Customer Payment settled, or on a
-// date before the Void of a payment that settled it. The lifecycle holds the invoice FOR UPDATE,
-// which a payment posting waits for.
+// checkSalesInvoiceVoid refuses to void a Sales Invoice a POSTED Customer Payment settled or a POSTED
+// Credit Note cancelled part of, or on a date before the Void of a payment that settled it. The
+// lifecycle holds the invoice FOR UPDATE, which a payment or Credit Note posting waits for.
 func checkSalesInvoiceVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.UUID, voidDate time.Time) (finance.VoidCheck, error) {
 	numbers, err := q.WithTx(tx).ListPostedPaymentNumbersOfSalesInvoice(ctx, &id)
 	if err != nil {
@@ -101,8 +103,18 @@ func checkSalesInvoiceVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, id 
 	for _, r := range later {
 		voided = append(voided, voidedPayment(r.Number, r.VoidDate))
 	}
+	creditNotes, err := q.WithTx(tx).ListPostedCreditNoteNumbersOfSalesInvoice(ctx, id)
+	if err != nil {
+		return finance.VoidCheck{}, fmt.Errorf("read the credit notes of sales invoice %s: %w", id, err)
+	}
 	violations := settledInvoiceViolation("Faktur Penjualan", numbers)
 	violations = append(violations, voidedBeforePaymentVoidViolation("Faktur Penjualan", voided, voidDate)...)
+	if len(creditNotes) > 0 {
+		violations = append(violations, finance.PostingViolation{
+			Code: finance.PostingDocumentSettled, Field: "credit_note",
+			Message: "Faktur Penjualan sudah dibatalkan sebagian oleh Nota Kredit " + strings.Join(creditNotes, ", ") + "; void Nota Kredit lebih dulu",
+		})
+	}
 	return finance.VoidCheck{Violations: violations}, nil
 }
 
