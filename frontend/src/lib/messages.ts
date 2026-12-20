@@ -1112,7 +1112,7 @@ export const messages = {
     invoiceLabel: 'Faktur',
     amountLabel: 'PPh 23 dipotong',
     withheldDateLabel: 'Tanggal penerimaan uang',
-    numberLabel: 'No. Bukti Potong',
+    numberLabel: 'Nomor Bukti Potong',
     receivedDateLabel: 'Tanggal Bukti Potong',
     receive: 'Terima Bukti Potong',
     cancelReceipt: 'Batalkan penerimaan',

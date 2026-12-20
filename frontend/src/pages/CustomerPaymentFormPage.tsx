@@ -27,6 +27,7 @@ import {
   customerPaymentSchema,
   customerPaymentValues,
   emptyLine,
+  expectedWithheld,
   linesForOpenInvoices,
   newCustomerPaymentValues,
   withheldOf,
@@ -35,7 +36,13 @@ import {
 import { formatDate } from '../lib/dates';
 import { lineAt, linePath } from '../lib/documentForm';
 import { messages } from '../lib/messages';
-import { compareAmounts, formatAmount, parseAmount, subtractAmounts } from '../lib/money';
+import {
+  compareAmounts,
+  formatAmount,
+  isPositive,
+  parseAmount,
+  subtractAmounts,
+} from '../lib/money';
 import { customerPayments } from '../lib/sourceDocuments';
 
 const text = messages.customerPayments;
@@ -210,12 +217,11 @@ function DocumentLine({
                   setValue(linePath(index, 'due_date'), chosen.due_date);
                   setValue(linePath(index, 'outstanding'), chosen.outstanding);
                   setValue(linePath(index, 'estimated_pph23'), chosen.estimated_pph23);
-                  if (compareAmounts(chosen.estimated_pph23, '0') > 0) {
-                    setValue(
-                      linePath(index, 'pph23_withheld'),
-                      formatAmount(chosen.estimated_pph23, currency.minor_unit),
-                    );
-                  }
+                  const withheld = expectedWithheld(chosen);
+                  setValue(
+                    linePath(index, 'pph23_withheld'),
+                    isPositive(withheld) ? formatAmount(withheld, currency.minor_unit) : '',
+                  );
                 }
               }}
               {...describedBy}

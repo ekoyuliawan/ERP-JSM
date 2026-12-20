@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { WithholdingCertificateStatus } from './api/client';
-import { dateBound } from './documentSearch';
+import { dateBound, rangesValid } from './documentSearch';
 import { today } from './dates';
 
 // The URL search of the Bukti Potong page: the list's filters and page, and the date the ages of
@@ -71,9 +71,9 @@ export function isWithholdingFiltered(search: WithholdingCertificateSearch): boo
   );
 }
 
-/** Whether the range ends on or after it starts; ISO dates compare correctly as text. */
+/** Whether the range of dates ends on or after it starts. */
 export function isWithholdingRangeValid(search: WithholdingCertificateSearch): boolean {
-  return search.date_from === '' || search.date_to === '' || search.date_from <= search.date_to;
+  return rangesValid(search, [{ from: 'date_from', to: 'date_to' }]);
 }
 
 /** The date the report's ages are counted to: the one chosen, else today. */

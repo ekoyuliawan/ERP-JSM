@@ -211,8 +211,11 @@ function lineOf(
   };
 }
 
-/** What a Pelanggan is expected to withhold of an invoice, never more than what the invoice owes. */
-function expectedWithheld(invoice: OpenInvoice): string {
+/**
+ * What the PPh 23 dipotong of an invoice starts as: what is left of its estimate. An invoice the
+ * estimate would cover whole starts at 0, so that some Tunai is left to receive for it.
+ */
+export function expectedWithheld(invoice: OpenInvoice): string {
   return compareAmounts(invoice.estimated_pph23, invoice.outstanding) < 0
     ? invoice.estimated_pph23
     : '0';

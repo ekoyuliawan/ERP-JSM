@@ -2,6 +2,8 @@ package httpserver_test
 
 import (
 	"testing"
+
+	"github.com/shopspring/decimal"
 )
 
 // withPPh23 is allocation a with pph23 withheld by the Customer besides its cash.
@@ -68,5 +70,30 @@ func TestAnOpenInvoiceOffersWhatIsLeftOfItsEstimatedPPh23OnlyForACustomerThatWit
 	customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, first.ID, first.Version)
 	if got, want := estimates(w.openInvoices(t, w.sinar, "2026-03-31")), "FP/2025/0117 0; "+valueOf(invoice.Number)+" 140000; "; got != want {
 		t.Errorf("estimates after the payment = %q, want %q", got, want)
+	}
+}
+
+func TestAnOpenInvoiceNeverOffersMoreEstimatedPPh23ThanItStillOwes(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	markWithholder(t, w, true)
+	// The estimate is 240.000, whatever the PPN adds to what the invoice owes.
+	draft := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, w.srv.URL, w.admin, w.invoiceBody("2026-03-10", "2026-04-09",
+		invoiceLine(w.jasa, "1", "12000000", &w.ppn))))
+	invoice := decodeInto[submittedInvoice](t, salesInvoices.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
+	total, err := decimal.NewFromString(w.openInvoices(t, w.sinar, "2026-03-31")[0].Outstanding)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The Customer paid cash first, leaving 100.000 owed while all 240.000 of the estimate is untouched.
+	cash := total.Sub(decimal.NewFromInt(100000)).String()
+	payment := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin, paymentBody(w.sinar, bank, "2026-03-31", cash,
+		invoiceAllocation(invoice, cash))))
+	customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, payment.ID, payment.Version)
+
+	open := w.openInvoices(t, w.sinar, "2026-03-31")
+	if len(open) != 1 || open[0].Outstanding != "100000" || open[0].EstimatedPPh23 != "100000" {
+		t.Errorf("open invoices = %+v, want one owing 100000 with an estimate of 100000: never more than it owes", open)
 	}
 }

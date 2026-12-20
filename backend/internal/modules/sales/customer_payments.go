@@ -556,10 +556,10 @@ func (s *service) OpenInvoices(ctx context.Context, customerID uuid.UUID, asOf t
 		return nil, &core.ValidationError{Fields: []core.FieldError{{Field: "date", Message: "wajib diisi"}}}
 	}
 	var (
-		rows      []store.ListOpenInvoicesRow
-		customer  store.GetCustomerRow
-		currency  finance.Currency
-		estimates map[uuid.UUID]decimal.Decimal
+		rows     []store.ListOpenInvoicesRow
+		customer store.GetCustomerRow
+		currency finance.Currency
+		lines    []store.ListLinesOfSalesInvoicesRow
 	)
 	// One snapshot, so the invoices, what payments settled of them and their lines are of one moment.
 	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
@@ -576,9 +576,18 @@ func (s *service) OpenInvoices(ctx context.Context, customerID uuid.UUID, asOf t
 			return fmt.Errorf("open invoice currency: %w", err)
 		}
 		currency = documentCurrency.Currency
-		estimates, err = s.salesInvoiceEstimates(ctx, q, rows, currency)
-		return err
+		lines, err = q.ListLinesOfSalesInvoices(ctx, salesInvoiceIDs(rows))
+		if err != nil {
+			return fmt.Errorf("read the lines of the open sales invoices: %w", err)
+		}
+		return nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	// A Tax Code's rule never changes once made, so resolving it after the snapshot reads what the
+	// snapshot's lines were priced with.
+	estimates, err := s.salesInvoiceEstimates(ctx, lines, currency)
 	if err != nil {
 		return nil, err
 	}
@@ -593,26 +602,26 @@ func (s *service) OpenInvoices(ctx context.Context, customerID uuid.UUID, asOf t
 			if r.Kind == string(InvoiceKindSales) {
 				estimate = estimates[r.ID]
 			}
-			invoice.EstimatedPPh23 = decimal.Max(estimate.Sub(r.Withheld), decimal.Zero)
+			invoice.EstimatedPPh23 = decimal.Min(decimal.Max(estimate.Sub(r.Withheld), decimal.Zero), r.Outstanding)
 		}
 		invoices = append(invoices, invoice)
 	}
 	return invoices, nil
 }
 
-// salesInvoiceEstimates is the Estimated PPh 23 of each Sales Invoice among rows, worked out from
-// its lines as a draft is priced: no invoice is read one line at a time.
-func (s *service) salesInvoiceEstimates(ctx context.Context, q *store.Queries, rows []store.ListOpenInvoicesRow, currency finance.Currency) (map[uuid.UUID]decimal.Decimal, error) {
+func salesInvoiceIDs(rows []store.ListOpenInvoicesRow) []uuid.UUID {
 	var ids []uuid.UUID
 	for _, r := range rows {
 		if r.Kind == string(InvoiceKindSales) {
 			ids = append(ids, r.ID)
 		}
 	}
-	lines, err := q.ListLinesOfSalesInvoices(ctx, ids)
-	if err != nil {
-		return nil, fmt.Errorf("read the lines of the open sales invoices: %w", err)
-	}
+	return ids
+}
+
+// salesInvoiceEstimates is the Estimated PPh 23 of each Sales Invoice among lines, worked out as a
+// draft is priced: no invoice is read one line at a time.
+func (s *service) salesInvoiceEstimates(ctx context.Context, lines []store.ListLinesOfSalesInvoicesRow, currency finance.Currency) (map[uuid.UUID]decimal.Decimal, error) {
 	var taxCodeIDs []uuid.UUID
 	for _, l := range lines {
 		if l.TaxCodeID != nil {
