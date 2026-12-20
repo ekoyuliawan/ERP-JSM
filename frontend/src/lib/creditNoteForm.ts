@@ -1,0 +1,191 @@
+import { z } from 'zod';
+
+import type { CancellableLine, CreditNote, CreditNoteInput, Currency } from './api/client';
+import { documentFields, documentLines, documentText, positiveAmount } from './documentForm';
+import {
+  type DocumentTotals,
+  type PricedLine,
+  documentTotals,
+  previewLine,
+  taxRuleOf,
+} from './lineTax';
+import { messages } from './messages';
+import { formatAmount, isPositive, parseAmount, subtractAmounts } from './money';
+
+const text = messages.creditNotes;
+
+/**
+ * A line as the form holds it: the Faktur Penjualan line it cancels ("" until chosen, else its
+ * number) and the Nilai dibatalkan typed in id-ID form. What the invoice line is, and what is left
+ * of it, is read from the invoice's lines when they are shown.
+ */
+export interface CreditNoteLineValues {
+  invoice_line_no: string;
+  amount: string;
+}
+
+export interface CreditNoteValues {
+  sales_invoice_id: string;
+  document_date: string;
+  reason: string;
+  buyer_note_number: string;
+  buyer_note_date: string;
+  notes: string;
+  lines: CreditNoteLineValues[];
+}
+
+/** The draft rules the server also checks, so most mistakes show before saving. */
+export function creditNoteSchema(currency: Currency) {
+  const line = z.object({
+    invoice_line_no: z.string().min(1, { error: text.invoiceLineRequired }),
+    amount: positiveAmount(currency, text),
+  });
+  return z
+    .object({
+      sales_invoice_id: z.string().min(1, { error: text.invoiceRequired }),
+      document_date: z.iso.date({ error: text.dateRequired }),
+      reason: documentText('long', text.reasonRequired),
+      buyer_note_number: documentText('short'),
+      buyer_note_date: z.union([z.iso.date(), z.literal('')]),
+      notes: documentText('long'),
+      lines: documentLines(line),
+    })
+    .superRefine((values, ctx) => {
+      // The number and date of the buyer's note come together.
+      if ((values.buyer_note_number === '') !== (values.buyer_note_date === '')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [values.buyer_note_number === '' ? 'buyer_note_number' : 'buyer_note_date'],
+          message: text.buyerNotePair,
+        });
+      }
+    }) satisfies z.ZodType<CreditNoteValues>;
+}
+
+const headerFields = [
+  'sales_invoice_id',
+  'document_date',
+  'reason',
+  'buyer_note_number',
+  'buyer_note_date',
+  'notes',
+] as const;
+const lineFields = ['invoice_line_no', 'amount'] as const;
+
+/** Every field the form shows a server error on, for a form with `lineCount` lines. */
+export function creditNoteFields(lineCount: number) {
+  return documentFields(headerFields, lineFields, lineCount);
+}
+
+export function emptyLine(): CreditNoteLineValues {
+  return { invoice_line_no: '', amount: '' };
+}
+
+export function newCreditNoteValues(today: string): CreditNoteValues {
+  return {
+    sales_invoice_id: '',
+    document_date: today,
+    reason: '',
+    buyer_note_number: '',
+    buyer_note_date: '',
+    notes: '',
+    lines: [],
+  };
+}
+
+export function creditNoteValues(document: CreditNote): CreditNoteValues {
+  const minorUnit = document.currency.minor_unit;
+  return {
+    sales_invoice_id: document.sales_invoice.id,
+    document_date: document.document_date,
+    reason: document.reason,
+    buyer_note_number: document.buyer_note_number ?? '',
+    buyer_note_date: document.buyer_note_date ?? '',
+    notes: document.notes ?? '',
+    lines: document.lines.map((line) => ({
+      invoice_line_no: String(line.invoice_line_no),
+      amount: formatAmount(line.amount, minorUnit),
+    })),
+  };
+}
+
+/** The request for values that passed the schema: amounts become exact decimal strings. */
+export function creditNoteInput(values: CreditNoteValues): CreditNoteInput {
+  return {
+    sales_invoice_id: values.sales_invoice_id,
+    document_date: values.document_date,
+    reason: values.reason,
+    ...(values.buyer_note_number === ''
+      ? {}
+      : { buyer_note_number: values.buyer_note_number, buyer_note_date: values.buyer_note_date }),
+    ...(values.notes === '' ? {} : { notes: values.notes }),
+    lines: values.lines.map((line) => ({
+      invoice_line_no: Number(line.invoice_line_no),
+      amount: parseAmount(line.amount) ?? line.amount,
+    })),
+  };
+}
+
+/** What is left of an invoice line to cancel: its value less what POSTED Nota Kredit cancelled. */
+export function leftOf(line: CancellableLine): string {
+  return subtractAmounts(line.amount, line.cancelled);
+}
+
+/** The invoice line a form line cancels, among the invoice's lines. */
+export function invoiceLineOf(
+  invoiceLines: readonly CancellableLine[],
+  line: CreditNoteLineValues,
+): CancellableLine | undefined {
+  return invoiceLineNo(invoiceLines, line.invoice_line_no);
+}
+
+/** The invoice line with this number, as a form line holds it (text). */
+export function invoiceLineNo(
+  invoiceLines: readonly CancellableLine[],
+  no: string,
+): CancellableLine | undefined {
+  return invoiceLines.find((candidate) => String(candidate.invoice_line_no) === no);
+}
+
+/** A line cancelling all that is left of each invoice line that has something left. */
+export function linesForInvoiceLines(
+  invoiceLines: readonly CancellableLine[],
+  minorUnit: number,
+): CreditNoteLineValues[] {
+  return invoiceLines
+    .filter((line) => isPositive(leftOf(line)))
+    .map((line) => ({
+      invoice_line_no: String(line.invoice_line_no),
+      amount: formatAmount(leftOf(line), minorUnit),
+    }));
+}
+
+/**
+ * What the server will price a Nilai dibatalkan at: the amount, with the DPP Nilai Lain and PPN of
+ * the invoice line's Tax Code; null while the invoice line or the amount is not known.
+ */
+export function pricedLine(
+  invoiceLine: CancellableLine | undefined,
+  line: CreditNoteLineValues,
+  minorUnit: number,
+): PricedLine | null {
+  return invoiceLine === undefined
+    ? null
+    : previewLine(
+        '1',
+        line.amount,
+        invoiceLine.tax_code === undefined ? null : taxRuleOf(invoiceLine.tax_code),
+        minorUnit,
+      );
+}
+
+/** The totals of the lines typed so far; a line not yet priced counts as nothing. */
+export function creditNoteTotals(
+  invoiceLines: readonly CancellableLine[],
+  lines: readonly CreditNoteLineValues[],
+  minorUnit: number,
+): DocumentTotals {
+  return documentTotals(
+    lines.map((line) => pricedLine(invoiceLineOf(invoiceLines, line), line, minorUnit)),
+  );
+}

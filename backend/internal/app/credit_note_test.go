@@ -1,0 +1,136 @@
+package app_test
+
+import (
+	"context"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/shopspring/decimal"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
+)
+
+// A Nota Kredit cancels part of a Sales Invoice that is already Posted, so every draft of it here
+// brings its own, posted on the day of the draft and worth 1000 (invoiceDraft), and cancels 400 of it.
+var creditNote = sourceDocument{
+	name:         "Nota Kredit",
+	kind:         sales.JournalSourceCreditNote,
+	numberPrefix: "NK",
+	notFound:     sales.ErrCreditNoteNotFound,
+	table:        "sls_credit_notes",
+	newDraft: func(t *testing.T, in instance, date time.Time) documentState {
+		t.Helper()
+		invoice := inStatusOn(t, in, salesInvoice, "POSTED", date)
+		note, err := in.Sales.CreateCreditNote(context.Background(), in.By(), in.creditNoteDraft(invoice.ID, date, decimal.NewFromInt(400)))
+		if err != nil {
+			t.Fatalf("create credit note: %v", err)
+		}
+		return creditNoteState(note)
+	},
+	dateField: "document_date",
+	find: func(in instance, id uuid.UUID) (documentState, error) {
+		note, err := in.Sales.CreditNote(context.Background(), id)
+		return creditNoteState(note), err
+	},
+	trail: func(in instance, id uuid.UUID) (finance.DocumentTrail, error) {
+		note, err := in.Sales.CreditNote(context.Background(), id)
+		return note.Trail, err
+	},
+	edit: func(in instance, id uuid.UUID, version int) error {
+		current, err := in.Sales.CreditNote(context.Background(), id)
+		if err != nil {
+			return err
+		}
+		draft := in.creditNoteDraft(current.SalesInvoice.ID, date(time.March, 15), decimal.NewFromInt(300))
+		draft.Notes = "Diubah"
+		_, err = in.Sales.UpdateCreditNote(context.Background(), in.By(), id, draft, version)
+		return err
+	},
+	editInvalid: func(in instance, id uuid.UUID, version int) error {
+		_, err := in.Sales.UpdateCreditNote(context.Background(), in.By(), id, sales.CreditNoteDraft{DocumentDate: date(time.March, 15)}, version)
+		return err
+	},
+	breakChecks: func(t *testing.T, in instance) ([]string, func(t *testing.T)) {
+		t.Helper()
+		revenue := in.setActive(t, in.Revenue, false)
+		return []string{"lines.0.revenue_account_id ACCOUNT_NOT_POSTABLE"}, func(t *testing.T) { in.setActive(t, revenue, true) }
+	},
+	retire: func(t *testing.T, in instance) {
+		t.Helper()
+		in.setCustomerActive(t, in.Customer, false)
+		in.setItemActive(t, in.Item, false)
+		in.setActive(t, in.Revenue, false)
+		in.retireCostCenter(t)
+	},
+}
+
+func creditNoteState(n sales.CreditNote) documentState {
+	return stateOf(n.ID, n.Status, n.Version, n.Number, n.Trail)
+}
+
+// creditNoteDraft is a Nota Kredit dated date that cancels amount of the first line of the Sales Invoice
+// invoiceID, for a reason.
+func (in instance) creditNoteDraft(invoiceID uuid.UUID, date time.Time, amount decimal.Decimal) sales.CreditNoteDraft {
+	return sales.CreditNoteDraft{
+		SalesInvoiceID: invoiceID, DocumentDate: date, Reason: "Jasa dibatalkan",
+		Lines: []sales.CreditNoteLineInput{{InvoiceLineNo: 1, Amount: amount}},
+	}
+}
+
+// A line of a Sales Invoice that two Nota Kredit together would cancel beyond what it is worth may be
+// cancelled by only one of them: each checks the remainder of the line at Posting with the invoice and
+// its lines locked, and the second must find what the first cancelled. The race holds the first
+// Posting just before it writes its document and starts the second alongside it.
+func TestTwoCreditNotesPostedTogetherThatExceedAnInvoiceLineCancelItOnlyOnce(t *testing.T) {
+	in := newInstance(t)
+	invoice := inStatusOn(t, in, salesInvoice, "POSTED", date(time.March, 10))
+	submitted := func() documentState {
+		draft, err := in.Sales.CreateCreditNote(context.Background(), in.By(), in.creditNoteDraft(invoice.ID, date(time.March, 15), decimal.NewFromInt(600)))
+		if err != nil {
+			t.Fatalf("create credit note: %v", err)
+		}
+		state := creditNoteState(draft)
+		if _, err := in.Sales.SubmitCreditNote(context.Background(), in.By(), state.ID, state.Version); err != nil {
+			t.Fatalf("submit credit note: %v", err)
+		}
+		return creditNote.read(t, in, state.ID)
+	}
+	// Posted through sales.Service, the seam the ticket names, not through finance's lifecycle.
+	post := func(s documentState) func() error {
+		return func() error {
+			_, err := in.Sales.PostCreditNote(context.Background(), in.By(), s.ID, s.Version)
+			return err
+		}
+	}
+	first, second := submitted(), submitted()
+
+	r := race(t, in, creditNote.table,
+		post(first), post(second))
+
+	posted := 0
+	for _, state := range []documentState{creditNote.read(t, in, first.ID), creditNote.read(t, in, second.ID)} {
+		if state.Status == "POSTED" {
+			posted++
+		}
+	}
+	if posted != 1 || (r.action == nil) == (r.contender == nil) {
+		t.Fatalf("%d Nota Kredit posted (the first answered %v, the second %v), want exactly one, the other refused", posted, r.action, r.contender)
+	}
+	refused := r.action
+	if refused == nil {
+		refused = r.contender
+	}
+	if got, want := rejectedFields(t, refused), []string{"total ", "lines.0.amount CREDIT_NOTE_LINE_EXCEEDED"}; !slices.Equal(got, want) {
+		t.Errorf("the refused Posting named %v, want %v", got, want)
+	}
+	reduced, err := in.Sales.SalesInvoice(context.Background(), invoice.ID)
+	if err != nil {
+		t.Fatalf("read the invoice: %v", err)
+	}
+	if got := reduced.Settlement; got == nil || !got.Outstanding.Equal(decimal.NewFromInt(400)) || got.Status != sales.SettlementPartial {
+		t.Errorf("the invoice's settlement is %+v, want 400 left, partly settled", got)
+	}
+}

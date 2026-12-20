@@ -49,6 +49,13 @@ export const queryKeys = {
     openInvoicesOf: (customerId: string, date: string) =>
       ['customer-payments', 'open-invoices', customerId, date] as const,
   },
+  creditNotes: {
+    ...entityKeys('credit-notes'),
+    /** The lines of a Faktur Penjualan a Nota Kredit form offers to cancel, by invoice. */
+    invoiceLines: ['credit-notes', 'invoice-lines'] as const,
+    invoiceLinesOf: (salesInvoiceId: string) =>
+      ['credit-notes', 'invoice-lines', salesInvoiceId] as const,
+  },
   withholdingCertificates: {
     ...entityKeys('withholding-certificates'),
     /** The Bukti Potong belum diterima report, by the date its ages are counted to. */
@@ -70,6 +77,7 @@ const {
   cashDisbursements,
   cashReceipts,
   cashTransfers,
+  creditNotes,
   customerPayments,
   customers,
   items,
@@ -133,12 +141,16 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
     openingReceivables.formOptions,
     customerPayments.formOptions,
     customerPayments.filterOptions,
+    // A Nota Kredit form offers each posted invoice that still owes, with its Pelanggan.
+    creditNotes.formOptions,
     withholdingCertificates.all,
   ],
   // A Customer takes a Payment Term from its form options and its list names it; an invoice form
   // shows the Net days.
   paymentTerms: [customers.formOptions, customers.all, salesInvoices.formOptions],
   items: [salesInvoices.formOptions],
+  // A Faktur Penjualan saved, posted or voided changes which invoices a Nota Kredit may cancel.
+  salesInvoices: [creditNotes.formOptions, creditNotes.invoiceLines],
 };
 
 /**
@@ -162,6 +174,9 @@ const ledgerReaders: readonly QueryKey[] = [
   bankReconciliations.all,
   // A posted or voided invoice or payment changes which invoices are open to settle.
   customerPayments.openInvoices,
+  // ...and which invoices, and which of their lines, a Nota Kredit may still cancel.
+  creditNotes.formOptions,
+  creditNotes.invoiceLines,
   // A posted payment makes Kredit Pelanggan of its overpayment or draws it, and a void gives it back.
   customers.credits,
   // Posting a Penerimaan Pelanggan with PPh 23 makes Bukti Potong, and voiding one removes them.

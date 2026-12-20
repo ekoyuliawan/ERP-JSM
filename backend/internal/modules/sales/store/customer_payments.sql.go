@@ -601,7 +601,9 @@ SELECT kind, id, number, invoice_date, due_date, total, outstanding, estimated_p
            (i.total - COALESCE((SELECT sum(a.cash + a.discount + a.pph23_withheld + a.credit_used)
                                 FROM sls_customer_payment_allocations a
                                 JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-                                WHERE p.status = 'POSTED' AND a.sales_invoice_id = i.id), 0))::numeric AS outstanding,
+                                WHERE p.status = 'POSTED' AND a.sales_invoice_id = i.id), 0)
+                    - COALESCE((SELECT sum(n.total) FROM sls_credit_notes n
+                                WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS outstanding,
            0::numeric AS estimated_pph23,
            COALESCE((SELECT sum(a.pph23_withheld)
                      FROM sls_customer_payment_allocations a
@@ -652,7 +654,7 @@ type ListOpenInvoicesRow struct {
 // The POSTED Sales Invoices and old invoices of a Customer in the books on or before a date (a Sales
 // Invoice from its invoice date, an old invoice from the date of its Opening Receivable, which is the date
 // of its Journal Entry) that still owe something, oldest due date first. Outstanding is the invoice's value less what POSTED
-// payments settled; withheld is the PPh 23 those payments withheld of it. estimated_pph23 is what the
+// payments settled and, for a Sales Invoice, what its POSTED Credit Notes took off; withheld is the PPh 23 those payments withheld of it. estimated_pph23 is what the
 // old invoice stored, and 0 for a Sales Invoice, whose estimate is worked out from its lines.
 // term_discount_percent and term_discount_days are the early payment discount the Sales Invoice froze
 // when it was submitted; an old invoice has none.
@@ -871,6 +873,46 @@ func (q *Queries) ListPostedPaymentNumbersOfSalesInvoice(ctx context.Context, sa
 			return nil, err
 		}
 		items = append(items, number)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSalesInvoiceCreditNotes = `-- name: ListSalesInvoiceCreditNotes :many
+SELECT n.id AS credit_note_id, n.number::text AS number, n.document_date, n.total
+FROM sls_credit_notes n
+WHERE n.status = 'POSTED' AND n.sales_invoice_id = $1
+ORDER BY n.posted_at, n.id
+`
+
+type ListSalesInvoiceCreditNotesRow struct {
+	CreditNoteID uuid.UUID
+	Number       string
+	DocumentDate time.Time
+	Total        decimal.Decimal
+}
+
+// The POSTED Credit Notes that took something off a Sales Invoice, in the order they were posted.
+func (q *Queries) ListSalesInvoiceCreditNotes(ctx context.Context, salesInvoiceID uuid.UUID) ([]ListSalesInvoiceCreditNotesRow, error) {
+	rows, err := q.db.Query(ctx, listSalesInvoiceCreditNotes, salesInvoiceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSalesInvoiceCreditNotesRow
+	for rows.Next() {
+		var i ListSalesInvoiceCreditNotesRow
+		if err := rows.Scan(
+			&i.CreditNoteID,
+			&i.Number,
+			&i.DocumentDate,
+			&i.Total,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -1181,11 +1223,15 @@ func (q *Queries) SettledOfOldInvoices(ctx context.Context, arg SettledOfOldInvo
 }
 
 const settledOfSalesInvoices = `-- name: SettledOfSalesInvoices :many
-SELECT a.sales_invoice_id AS invoice_id, sum(a.cash + a.discount + a.pph23_withheld + a.credit_used)::numeric AS settled
-FROM sls_customer_payment_allocations a
-JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-WHERE p.status = 'POSTED' AND p.id <> $1 AND a.sales_invoice_id = ANY($2::uuid[])
-GROUP BY a.sales_invoice_id
+SELECT i.id AS invoice_id,
+       (COALESCE((SELECT sum(a.cash + a.discount + a.pph23_withheld + a.credit_used)
+                  FROM sls_customer_payment_allocations a
+                  JOIN sls_customer_payments p ON p.id = a.customer_payment_id
+                  WHERE p.status = 'POSTED' AND p.id <> $1 AND a.sales_invoice_id = i.id), 0)
+        + COALESCE((SELECT sum(n.total) FROM sls_credit_notes n
+                    WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS settled
+FROM sls_sales_invoices i
+WHERE i.id = ANY($2::uuid[])
 `
 
 type SettledOfSalesInvoicesParams struct {
@@ -1194,11 +1240,12 @@ type SettledOfSalesInvoicesParams struct {
 }
 
 type SettledOfSalesInvoicesRow struct {
-	InvoiceID *uuid.UUID
+	InvoiceID uuid.UUID
 	Settled   decimal.Decimal
 }
 
-// What POSTED payments other than excluded_payment_id settled of each Sales Invoice.
+// What POSTED payments other than excluded_payment_id settled of each Sales Invoice, and what its POSTED
+// Credit Notes took off it: both reduce what the invoice still owes. Every invoice named has a row.
 func (q *Queries) SettledOfSalesInvoices(ctx context.Context, arg SettledOfSalesInvoicesParams) ([]SettledOfSalesInvoicesRow, error) {
 	rows, err := q.db.Query(ctx, settledOfSalesInvoices, arg.ExcludedPaymentID, arg.Ids)
 	if err != nil {

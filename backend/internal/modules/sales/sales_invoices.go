@@ -366,6 +366,7 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		row  store.GetSalesInvoiceRow
 		rows []store.ListSalesInvoiceLinesRow
 		paid []store.ListSalesInvoiceSettlementsRow
+		cuts []store.ListSalesInvoiceCreditNotesRow
 	)
 	trail, err := s.readWithTrail(ctx, "sales invoice", func(q *store.Queries) (finance.DocumentTrailRecord, error) {
 		var err error
@@ -382,6 +383,9 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		if row.Status == string(finance.DocumentPosted) {
 			if paid, err = q.ListSalesInvoiceSettlements(ctx, &id); err != nil {
 				return finance.DocumentTrailRecord{}, fmt.Errorf("read sales invoice settlements: %w", err)
+			}
+			if cuts, err = q.ListSalesInvoiceCreditNotes(ctx, id); err != nil {
+				return finance.DocumentTrailRecord{}, fmt.Errorf("read sales invoice credit notes: %w", err)
 			}
 		}
 		return invoiceTrailRecord(row), nil
@@ -423,17 +427,22 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		BilledCustomer:    billedCustomerOf(row),
 		PaymentTerm:       invoiceTermOf(row),
 		TaxInvoice:        taxInvoice,
-		Settlement:        invoiceSettlement(row, paid),
+		Settlement:        invoiceSettlement(row, paid, cuts),
 		Trail:             trail,
 	}, nil
 }
 
-// invoiceSettlement is what is left of a POSTED invoice after paid, or nil for any other.
-func invoiceSettlement(row store.GetSalesInvoiceRow, paid []store.ListSalesInvoiceSettlementsRow) *Settlement {
+// invoiceSettlement is what is left of a POSTED invoice after paid and what cuts took off, or nil for
+// any other.
+func invoiceSettlement(row store.GetSalesInvoiceRow, paid []store.ListSalesInvoiceSettlementsRow, cuts []store.ListSalesInvoiceCreditNotesRow) *Settlement {
 	if row.Status != string(finance.DocumentPosted) {
 		return nil
 	}
-	settlement := settlementOf(row.Total, paymentsOf(paid))
+	reduced := decimal.Zero
+	for _, c := range cuts {
+		reduced = reduced.Add(c.Total)
+	}
+	settlement := settlementOf(row.Total, paymentsOf(paid), reduced)
 	return &settlement
 }
 
@@ -458,38 +467,19 @@ func estimatedPPh23(withholds bool, lines []SalesInvoiceLine, currency finance.C
 
 // toInvoiceLines resolves what each line names through core and finance, in one call each.
 func (s *service) toInvoiceLines(ctx context.Context, rows []store.ListSalesInvoiceLinesRow) ([]SalesInvoiceLine, error) {
-	var itemIDs, taxCodeIDs, accountIDs, costCenterIDs []uuid.UUID
+	var ids lineRefIDs
 	for _, row := range rows {
-		itemIDs = append(itemIDs, row.ItemID)
-		accountIDs = append(accountIDs, row.RevenueAccountID)
-		if row.TaxCodeID != nil {
-			taxCodeIDs = append(taxCodeIDs, *row.TaxCodeID)
-		}
-		if row.CostCenterID != nil {
-			costCenterIDs = append(costCenterIDs, *row.CostCenterID)
-		}
+		ids.add(row.ItemID, row.RevenueAccountID, row.TaxCodeID, row.CostCenterID)
 	}
-	items, err := s.core.ItemRefs(ctx, itemIDs)
+	refs, err := s.resolveLineRefs(ctx, ids)
 	if err != nil {
-		return nil, fmt.Errorf("resolve items: %w", err)
-	}
-	taxCodes, err := s.finance.TaxCodeRefs(ctx, taxCodeIDs)
-	if err != nil {
-		return nil, fmt.Errorf("resolve tax codes: %w", err)
-	}
-	accounts, err := s.finance.PostingAccountRefs(ctx, accountIDs)
-	if err != nil {
-		return nil, fmt.Errorf("resolve revenue accounts: %w", err)
-	}
-	costCenters, err := s.core.CostCenterRefs(ctx, costCenterIDs)
-	if err != nil {
-		return nil, fmt.Errorf("resolve cost centers: %w", err)
+		return nil, err
 	}
 	lines := make([]SalesInvoiceLine, 0, len(rows))
 	for _, row := range rows {
 		l := SalesInvoiceLine{
 			LineNo:         row.LineNo,
-			Item:           items[row.ItemID],
+			Item:           refs.items[row.ItemID],
 			Description:    row.Description,
 			Quantity:       row.Quantity,
 			Unit:           row.Unit,
@@ -497,16 +487,9 @@ func (s *service) toInvoiceLines(ctx context.Context, rows []store.ListSalesInvo
 			Amount:         row.Amount,
 			DPPAmount:      row.DppAmount,
 			PPNAmount:      row.PpnAmount,
-			RevenueAccount: accounts[row.RevenueAccountID].AccountRef,
+			RevenueAccount: refs.accounts[row.RevenueAccountID].AccountRef,
 		}
-		if row.TaxCodeID != nil {
-			taxCode := taxCodes[*row.TaxCodeID]
-			l.TaxCode = &taxCode
-		}
-		if row.CostCenterID != nil {
-			costCenter := costCenters[*row.CostCenterID]
-			l.CostCenter = &costCenter
-		}
+		l.TaxCode, l.CostCenter = refs.taxCode(row.TaxCodeID), refs.costCenter(row.CostCenterID)
 		lines = append(lines, l)
 	}
 	return lines, nil

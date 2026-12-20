@@ -347,7 +347,7 @@ func (s *service) OpeningReceivable(ctx context.Context, id uuid.UUID) (OpeningR
 	for _, l := range rows {
 		var settlement *Settlement
 		if row.Status == string(finance.DocumentPosted) {
-			value := settlementOf(l.OutstandingAmount, paid[l.LineNo])
+			value := settlementOf(l.OutstandingAmount, paid[l.LineNo], decimal.Zero)
 			settlement = &value
 		}
 		lines = append(lines, OpeningReceivableLine{

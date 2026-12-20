@@ -1,0 +1,569 @@
+package sales
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/shopspring/decimal"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
+)
+
+var ErrCreditNoteNotFound = core.NotFound("nota kredit tidak ditemukan")
+
+// CreditNoteDraft is what a User fills in for a draft Credit Note, on create and on every change.
+// Lines are numbered in the order given. The Customer is the invoice's, taken when the draft is saved.
+type CreditNoteDraft struct {
+	SalesInvoiceID uuid.UUID
+	DocumentDate   time.Time
+	// Reason (Alasan pembatalan) is why the services were cancelled.
+	Reason string
+	// BuyerNoteNumber and BuyerNoteDate are the number and date of the buyer's own cancellation note
+	// (nota pembatalan); both or neither. Nil date means none.
+	BuyerNoteNumber string
+	BuyerNoteDate   *time.Time
+	Notes           string
+	Lines           []CreditNoteLineInput
+}
+
+// CreditNoteLineInput cancels Amount (Nilai dibatalkan) of the line of the invoice numbered InvoiceLineNo.
+type CreditNoteLineInput struct {
+	InvoiceLineNo int32
+	Amount        decimal.Decimal
+}
+
+// CreditNote is a Credit Note (GLOSSARY: Credit Note, label Nota Kredit) with every amount as the
+// server worked it out.
+type CreditNote struct {
+	ID        uuid.UUID
+	DraftCode string
+	// Number is nil until the document is POSTED.
+	Number          *string
+	Status          finance.DocumentStatus
+	Customer        CustomerRef
+	SalesInvoice    CreditNoteInvoice
+	DocumentDate    time.Time
+	Reason          string
+	BuyerNoteNumber string
+	BuyerNoteDate   *time.Time
+	Notes           string
+	Currency        finance.Currency
+	ExchangeRate    decimal.Decimal
+	Lines           []CreditNoteLine
+	// Subtotal is Σ Amount, TotalDPP Σ DPPAmount, TotalPPN Σ PPNAmount, and Total Subtotal + TotalPPN.
+	Subtotal decimal.Decimal
+	TotalDPP decimal.Decimal
+	TotalPPN decimal.Decimal
+	Total    decimal.Decimal
+	Version  int32
+	Trail    finance.DocumentTrail
+}
+
+// CreditNoteInvoice is the Sales Invoice a Credit Note cancels part of.
+type CreditNoteInvoice struct {
+	ID          uuid.UUID
+	Number      string
+	InvoiceDate time.Time
+}
+
+// CreditNoteLine is one invoice line a Credit Note cancels part of: what the invoice line says of its
+// Item, Tax Code, Revenue Account and Cost Center, and the value cancelled with its DPP Nilai Lain and PPN.
+type CreditNoteLine struct {
+	LineNo        int32
+	InvoiceLineNo int32
+	Item          core.ItemRef
+	Description   string
+	// InvoiceLineAmount is the value of the invoice line.
+	InvoiceLineAmount decimal.Decimal
+	TaxCode           *finance.TaxCodeRef
+	// Amount is the value cancelled (Nilai dibatalkan).
+	Amount         decimal.Decimal
+	DPPAmount      decimal.Decimal
+	PPNAmount      decimal.Decimal
+	RevenueAccount finance.AccountRef
+	CostCenter     *core.CostCenterRef
+}
+
+// CreditNoteFilter keeps the Credit Notes matching every field set; nil fields keep all. Date ranges are
+// inclusive.
+type CreditNoteFilter struct {
+	Status     *finance.DocumentStatus
+	CustomerID *uuid.UUID
+	DateFrom   *time.Time
+	DateTo     *time.Time
+}
+
+// CreditNoteSummary is one row of the Credit Note list.
+type CreditNoteSummary struct {
+	ID           uuid.UUID
+	DraftCode    string
+	Number       *string
+	Status       finance.DocumentStatus
+	Customer     CustomerRef
+	SalesInvoice CreditNoteInvoice
+	DocumentDate time.Time
+	Currency     finance.Currency
+	Total        decimal.Decimal
+}
+
+// CreditNotePage is one page of the list; Total counts every match of the filter, not just this page.
+type CreditNotePage struct {
+	Items []CreditNoteSummary
+	Total int64
+}
+
+// CancellableInvoice is a POSTED Sales Invoice that still owes something, which a Credit Note may name.
+type CancellableInvoice struct {
+	ID          uuid.UUID
+	Number      string
+	InvoiceDate time.Time
+	Customer    CustomerRef
+	Total       decimal.Decimal
+	// Outstanding is what the invoice still owes: the most a Credit Note over it may be worth.
+	Outstanding decimal.Decimal
+}
+
+// CreditNoteFormOptions is what a Credit Note form may choose: the Base Currency and the invoices to cancel.
+type CreditNoteFormOptions struct {
+	Currency finance.Currency
+	Invoices []CancellableInvoice
+}
+
+// CancellableLine is a line of a POSTED Sales Invoice with what POSTED Credit Notes cancelled of it, so a
+// form shows what is left to cancel (Amount − Cancelled).
+type CancellableLine struct {
+	InvoiceLineNo  int32
+	Item           core.ItemRef
+	Description    string
+	TaxCode        *finance.TaxCodeRef
+	Amount         decimal.Decimal
+	Cancelled      decimal.Decimal
+	RevenueAccount finance.AccountRef
+	CostCenter     *core.CostCenterRef
+}
+
+func (s *service) CreateCreditNote(ctx context.Context, by uuid.UUID, draft CreditNoteDraft) (CreditNote, error) {
+	var id uuid.UUID
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		currency, err := s.finance.DocumentCurrency(ctx, tx)
+		if err != nil {
+			return err
+		}
+		priced, err := s.priceCreditNote(ctx, q, &draft, currency.Currency)
+		if err != nil {
+			return err
+		}
+		n, err := q.NextCreditNoteDraftNumber(ctx)
+		if err != nil {
+			return fmt.Errorf("next draft code: %w", err)
+		}
+		id, err = q.InsertCreditNote(ctx, store.InsertCreditNoteParams{
+			DraftCode: finance.DraftCode(n), SalesInvoiceID: draft.SalesInvoiceID, CustomerID: priced.customerID,
+			DocumentDate: draft.DocumentDate, Reason: draft.Reason, BuyerNoteNumber: optional(draft.BuyerNoteNumber),
+			BuyerNoteDate: draft.BuyerNoteDate, Notes: optional(draft.Notes), CurrencyCode: currency.Code,
+			ExchangeRate: currency.ExchangeRate, Subtotal: priced.totals.Subtotal, TotalDpp: priced.totals.TotalDPP,
+			TotalPpn: priced.totals.TotalPPN, Total: priced.totals.Total, Now: s.now(), By: by,
+		})
+		if err != nil {
+			return fmt.Errorf("insert credit note: %w", err)
+		}
+		return insertCreditNoteLines(ctx, q, id, priced.lines)
+	})
+	if err != nil {
+		return CreditNote{}, fmt.Errorf("create credit note: %w", err)
+	}
+	return s.CreditNote(ctx, id)
+}
+
+func (s *service) UpdateCreditNote(ctx context.Context, by uuid.UUID, id uuid.UUID, draft CreditNoteDraft, version int) (CreditNote, error) {
+	// The draft is priced once the document is locked at its current version, so a stale edit is a
+	// version conflict before anything it holds is.
+	err := s.finance.UpdateDraft(ctx, by, creditNoteRef(id, version), func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
+		q := s.q.WithTx(tx)
+		currency, err := s.finance.DocumentCurrency(ctx, tx)
+		if err != nil {
+			return 0, err
+		}
+		priced, err := s.priceCreditNote(ctx, q, &draft, currency.Currency)
+		if err != nil {
+			return 0, err
+		}
+		rows, err := q.UpdateCreditNote(ctx, store.UpdateCreditNoteParams{
+			ID: id, Version: w.Version, SalesInvoiceID: draft.SalesInvoiceID, CustomerID: priced.customerID,
+			DocumentDate: draft.DocumentDate, Reason: draft.Reason, BuyerNoteNumber: optional(draft.BuyerNoteNumber),
+			BuyerNoteDate: draft.BuyerNoteDate, Notes: optional(draft.Notes), Subtotal: priced.totals.Subtotal,
+			TotalDpp: priced.totals.TotalDPP, TotalPpn: priced.totals.TotalPPN, Total: priced.totals.Total, Now: w.At, By: w.By,
+		})
+		if err != nil || rows != 1 {
+			// The lifecycle reads any row count but one as a version conflict.
+			return rows, err
+		}
+		if err := q.DeleteCreditNoteLines(ctx, id); err != nil {
+			return 0, fmt.Errorf("delete credit note lines: %w", err)
+		}
+		return rows, insertCreditNoteLines(ctx, q, id, priced.lines)
+	})
+	return s.creditNoteAfter(ctx, id, err)
+}
+
+func insertCreditNoteLines(ctx context.Context, q *store.Queries, id uuid.UUID, lines []store.InsertCreditNoteLineParams) error {
+	for _, l := range lines {
+		l.CreditNoteID = id
+		if err := q.InsertCreditNoteLine(ctx, l); err != nil {
+			return fmt.Errorf("insert credit note line %d: %w", l.LineNo, err)
+		}
+	}
+	return nil
+}
+
+// pricedCreditNote is a draft as it is stored: its lines, the totals its header carries, and the invoice's Customer.
+type pricedCreditNote struct {
+	customerID uuid.UUID
+	lines      []store.InsertCreditNoteLineParams
+	totals     finance.DocumentTotals
+}
+
+// priceCreditNote trims draft, rejects what no draft may hold with every problem at once, and works out
+// each line as it is stored: its DPP Nilai Lain and PPN priced by finance from the value cancelled with
+// the Tax Code of the invoice line. The cancelled value may not exceed what POSTED Credit Notes left of the
+// invoice line; that is checked again when the document is submitted and posted.
+func (s *service) priceCreditNote(ctx context.Context, q *store.Queries, draft *CreditNoteDraft, currency finance.Currency) (pricedCreditNote, error) {
+	var fields []core.FieldError
+	draft.Reason, draft.BuyerNoteNumber, draft.Notes = strings.TrimSpace(draft.Reason), strings.TrimSpace(draft.BuyerNoteNumber), strings.TrimSpace(draft.Notes)
+	if draft.Reason == "" {
+		fields = append(fields, core.FieldError{Field: "reason", Message: "wajib diisi"})
+	} else {
+		fields = core.AppendTooLong(fields, "reason", draft.Reason, core.MaxLongText)
+	}
+	fields = core.AppendTooLong(fields, "buyer_note_number", draft.BuyerNoteNumber, core.MaxShortText)
+	fields = core.AppendTooLong(fields, "notes", draft.Notes, core.MaxLongText)
+	switch {
+	case draft.BuyerNoteNumber != "" && draft.BuyerNoteDate == nil:
+		fields = append(fields, core.FieldError{Field: "buyer_note_date", Message: "wajib diisi bersama nomor nota pembatalan"})
+	case draft.BuyerNoteNumber == "" && draft.BuyerNoteDate != nil:
+		fields = append(fields, core.FieldError{Field: "buyer_note_number", Message: "wajib diisi bersama tanggal nota pembatalan"})
+	}
+	if draft.DocumentDate.IsZero() {
+		fields = append(fields, core.FieldError{Field: "document_date", Message: "wajib diisi"})
+	}
+	if len(draft.Lines) > core.MaxDocumentLines {
+		fields = append(fields, core.FieldError{Field: "lines", Message: fmt.Sprintf("paling banyak %d baris", core.MaxDocumentLines)})
+		return pricedCreditNote{}, &core.ValidationError{Fields: fields}
+	}
+
+	var invoiceLines map[int32]store.ListInvoiceLinesToCancelRow
+	var customerID uuid.UUID
+	invoice, err := q.GetSalesInvoice(ctx, draft.SalesInvoiceID)
+	switch {
+	case draft.SalesInvoiceID == uuid.Nil:
+		fields = append(fields, core.FieldError{Field: "sales_invoice_id", Message: "wajib diisi"})
+	case errors.Is(err, pgx.ErrNoRows):
+		fields = append(fields, core.FieldError{Field: "sales_invoice_id", Message: "harus Faktur Penjualan yang terdaftar"})
+	case err != nil:
+		return pricedCreditNote{}, fmt.Errorf("read sales invoice: %w", err)
+	case invoice.Status != string(finance.DocumentPosted):
+		fields = append(fields, core.FieldError{Field: "sales_invoice_id", Message: "harus Faktur Penjualan yang diposting"})
+	default:
+		customerID = invoice.CustomerID
+		if !draft.DocumentDate.IsZero() && draft.DocumentDate.Before(invoice.InvoiceDate) {
+			fields = append(fields, core.FieldError{Field: "document_date", Message: "tidak boleh lebih awal dari tanggal faktur"})
+		}
+		rows, err := q.ListInvoiceLinesToCancel(ctx, store.ListInvoiceLinesToCancelParams{SalesInvoiceID: draft.SalesInvoiceID, ExcludedCreditNoteID: uuid.Nil})
+		if err != nil {
+			return pricedCreditNote{}, fmt.Errorf("read sales invoice lines: %w", err)
+		}
+		invoiceLines = make(map[int32]store.ListInvoiceLinesToCancelRow, len(rows))
+		for _, r := range rows {
+			invoiceLines[r.LineNo] = r
+		}
+	}
+
+	lineFields, pricing, err := s.creditNoteLineFields(ctx, draft.Lines, invoiceLines, currency)
+	if err != nil {
+		return pricedCreditNote{}, err
+	}
+	if fields = append(fields, lineFields...); len(fields) > 0 {
+		return pricedCreditNote{}, &core.ValidationError{Fields: fields}
+	}
+	priced := finance.PriceLines(pricing, currency)
+	out := pricedCreditNote{customerID: customerID, lines: make([]store.InsertCreditNoteLineParams, 0, len(draft.Lines)), totals: priced.Totals}
+	for i, l := range draft.Lines {
+		out.lines = append(out.lines, store.InsertCreditNoteLineParams{
+			LineNo:             int32(i + 1), //nolint:gosec // a draft holds far fewer lines than int32.
+			SalesInvoiceLineID: invoiceLines[l.InvoiceLineNo].ID,
+			Amount:             priced.Lines[i].Amount,
+			DppAmount:          priced.Lines[i].DPP,
+			PpnAmount:          priced.Lines[i].PPN,
+		})
+	}
+	return out, nil
+}
+
+// creditNoteLineFields is what refuses the lines of a draft: an invoice line the invoice lacks or that is
+// named twice, a value no line may have or that is more than is left of the invoice line, and the lines
+// as finance prices them, each at 1 × its cancelled value with the Tax Code of its invoice line. No
+// line is priced when the invoice itself is not one a draft may name.
+func (s *service) creditNoteLineFields(ctx context.Context, lines []CreditNoteLineInput, invoiceLines map[int32]store.ListInvoiceLinesToCancelRow, currency finance.Currency) ([]core.FieldError, []finance.PricingLine, error) {
+	var fields []core.FieldError
+	var taxCodeIDs []uuid.UUID
+	for _, row := range invoiceLines {
+		if row.TaxCodeID != nil {
+			taxCodeIDs = append(taxCodeIDs, *row.TaxCodeID)
+		}
+	}
+	taxCodes, err := s.finance.TaxCodeRefs(ctx, taxCodeIDs)
+	if err != nil {
+		return nil, nil, fmt.Errorf("resolve tax codes: %w", err)
+	}
+	seen := map[int32]bool{}
+	pricing := make([]finance.PricingLine, 0, len(lines))
+	for i, l := range lines {
+		at := func(field string) string { return fmt.Sprintf("lines.%d.%s", i, field) }
+		priced := finance.PricingLine{Quantity: decimal.NewFromInt(1), UnitPrice: l.Amount}
+		invoiceLine, found := invoiceLines[l.InvoiceLineNo]
+		switch {
+		case invoiceLines == nil:
+			// The invoice was refused above; its lines are not known.
+		case !found:
+			fields = append(fields, core.FieldError{Field: at("invoice_line_no"), Message: "harus baris Faktur Penjualan yang dipilih"})
+		case seen[l.InvoiceLineNo]:
+			fields = append(fields, core.FieldError{Field: at("invoice_line_no"), Message: "baris faktur ini sudah ada di dokumen ini"})
+		default:
+			if invoiceLine.TaxCodeID != nil {
+				if taxCode, ok := taxCodes[*invoiceLine.TaxCodeID]; ok {
+					priced.Tax = &taxCode.TaxRule
+				}
+			}
+		}
+		seen[l.InvoiceLineNo] = true
+		amountFields := amountFieldErrors(at("amount"), l.Amount, currency)
+		if len(amountFields) == 0 && !l.Amount.IsPositive() {
+			amountFields = []core.FieldError{{Field: at("amount"), Message: "harus lebih dari 0"}}
+		}
+		fields = append(fields, amountFields...)
+		if left := invoiceLine.Amount.Sub(invoiceLine.Cancelled); found && len(amountFields) == 0 && l.Amount.GreaterThan(left) {
+			fields = append(fields, core.FieldError{Field: at("amount"), Message: fmt.Sprintf("melebihi sisa baris faktur yang dapat dibatalkan, yaitu %s", left)})
+		}
+		pricing = append(pricing, priced)
+	}
+	return fields, pricing, nil
+}
+
+func (s *service) CreditNote(ctx context.Context, id uuid.UUID) (CreditNote, error) {
+	var (
+		row  store.GetCreditNoteRow
+		rows []store.ListCreditNoteLinesRow
+	)
+	trail, err := s.readWithTrail(ctx, "credit note", func(q *store.Queries) (finance.DocumentTrailRecord, error) {
+		var err error
+		row, err = q.GetCreditNote(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return finance.DocumentTrailRecord{}, ErrCreditNoteNotFound
+		}
+		if err != nil {
+			return finance.DocumentTrailRecord{}, fmt.Errorf("read credit note: %w", err)
+		}
+		if rows, err = q.ListCreditNoteLines(ctx, id); err != nil {
+			return finance.DocumentTrailRecord{}, fmt.Errorf("read credit note lines: %w", err)
+		}
+		return creditNoteTrailRecord(row), nil
+	})
+	if err != nil {
+		return CreditNote{}, err
+	}
+	currency, err := finance.CurrencyOf(row.CurrencyCode)
+	if err != nil {
+		return CreditNote{}, err
+	}
+	lines, err := s.toCreditNoteLines(ctx, rows)
+	if err != nil {
+		return CreditNote{}, err
+	}
+	return CreditNote{
+		ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
+		Customer:        CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
+		SalesInvoice:    CreditNoteInvoice{ID: row.SalesInvoiceID, Number: textOf(row.InvoiceNumber), InvoiceDate: row.InvoiceDate},
+		DocumentDate:    row.DocumentDate,
+		Reason:          row.Reason,
+		BuyerNoteNumber: textOf(row.BuyerNoteNumber),
+		BuyerNoteDate:   row.BuyerNoteDate,
+		Notes:           textOf(row.Notes),
+		Currency:        currency,
+		ExchangeRate:    row.ExchangeRate,
+		Lines:           lines,
+		Subtotal:        row.Subtotal,
+		TotalDPP:        row.TotalDpp,
+		TotalPPN:        row.TotalPpn,
+		Total:           row.Total,
+		Version:         row.Version,
+		Trail:           trail,
+	}, nil
+}
+
+// toCreditNoteLines resolves what each line names through core and finance, in one call each.
+func (s *service) toCreditNoteLines(ctx context.Context, rows []store.ListCreditNoteLinesRow) ([]CreditNoteLine, error) {
+	var ids lineRefIDs
+	for _, row := range rows {
+		ids.add(row.ItemID, row.RevenueAccountID, row.TaxCodeID, row.CostCenterID)
+	}
+	refs, err := s.resolveLineRefs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	lines := make([]CreditNoteLine, 0, len(rows))
+	for _, row := range rows {
+		l := CreditNoteLine{
+			LineNo: row.LineNo, InvoiceLineNo: row.InvoiceLineNo, Item: refs.items[row.ItemID], Description: row.Description,
+			InvoiceLineAmount: row.InvoiceLineAmount, Amount: row.Amount, DPPAmount: row.DppAmount, PPNAmount: row.PpnAmount,
+			RevenueAccount: refs.accounts[row.RevenueAccountID].AccountRef,
+		}
+		l.TaxCode, l.CostCenter = refs.taxCode(row.TaxCodeID), refs.costCenter(row.CostCenterID)
+		lines = append(lines, l)
+	}
+	return lines, nil
+}
+
+func (s *service) CreditNotes(ctx context.Context, filter CreditNoteFilter, page core.Page) (CreditNotePage, error) {
+	if err := finance.CheckDocumentFilter(filter.Status,
+		finance.DateRangeFilter{FromField: "date_from", ToField: "date_to", From: filter.DateFrom, To: filter.DateTo},
+	); err != nil {
+		return CreditNotePage{}, err
+	}
+	var status *string
+	if filter.Status != nil {
+		value := string(*filter.Status)
+		status = &value
+	}
+	var (
+		rows  []store.ListCreditNotesRow
+		total int64
+	)
+	// One snapshot for both queries, so the total always describes the listed items.
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		var err error
+		rows, err = q.ListCreditNotes(ctx, store.ListCreditNotesParams{
+			CustomerID: filter.CustomerID, Status: status, DateFrom: filter.DateFrom, DateTo: filter.DateTo,
+			PageOffset: page.Offset(),
+			PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+		})
+		if err != nil {
+			return fmt.Errorf("list credit notes: %w", err)
+		}
+		if total, err = q.CountCreditNotes(ctx, store.CountCreditNotesParams{
+			CustomerID: filter.CustomerID, Status: status, DateFrom: filter.DateFrom, DateTo: filter.DateTo,
+		}); err != nil {
+			return fmt.Errorf("count credit notes: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return CreditNotePage{}, fmt.Errorf("read credit note page: %w", err)
+	}
+	items := make([]CreditNoteSummary, 0, len(rows))
+	for _, row := range rows {
+		currency, err := finance.CurrencyOf(row.CurrencyCode)
+		if err != nil {
+			return CreditNotePage{}, err
+		}
+		items = append(items, CreditNoteSummary{
+			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
+			Customer:     CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
+			SalesInvoice: CreditNoteInvoice{ID: row.SalesInvoiceID, Number: textOf(row.InvoiceNumber)},
+			DocumentDate: row.DocumentDate, Currency: currency, Total: row.Total,
+		})
+	}
+	return CreditNotePage{Items: items, Total: total}, nil
+}
+
+func (s *service) CreditNoteFormOptions(ctx context.Context) (CreditNoteFormOptions, error) {
+	var (
+		currency finance.Currency
+		rows     []store.ListCancellableInvoicesRow
+	)
+	// One snapshot, so the currency and the invoices on offer are of the same moment.
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
+		documentCurrency, err := s.finance.DocumentCurrency(ctx, tx)
+		if err != nil {
+			return fmt.Errorf("credit note currency: %w", err)
+		}
+		currency = documentCurrency.Currency
+		if rows, err = s.q.WithTx(tx).ListCancellableInvoices(ctx); err != nil {
+			return fmt.Errorf("list cancellable invoices: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return CreditNoteFormOptions{}, err
+	}
+	options := CreditNoteFormOptions{Currency: currency, Invoices: make([]CancellableInvoice, 0, len(rows))}
+	for _, r := range rows {
+		options.Invoices = append(options.Invoices, CancellableInvoice{
+			ID: r.ID, Number: r.Number, InvoiceDate: r.InvoiceDate, Customer: CustomerRef{ID: r.CustomerID, Code: r.CustomerCode, Name: r.CustomerName},
+			Total: r.Total, Outstanding: r.Outstanding,
+		})
+	}
+	return options, nil
+}
+
+func (s *service) CancellableLines(ctx context.Context, salesInvoiceID uuid.UUID) ([]CancellableLine, error) {
+	var rows []store.ListInvoiceLinesToCancelRow
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		invoice, err := q.GetSalesInvoice(ctx, salesInvoiceID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrSalesInvoiceNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("read sales invoice: %w", err)
+		}
+		if invoice.Status != string(finance.DocumentPosted) {
+			return ErrSalesInvoiceNotFound
+		}
+		if rows, err = q.ListInvoiceLinesToCancel(ctx, store.ListInvoiceLinesToCancelParams{SalesInvoiceID: salesInvoiceID, ExcludedCreditNoteID: uuid.Nil}); err != nil {
+			return fmt.Errorf("read sales invoice lines: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	var ids lineRefIDs
+	for _, r := range rows {
+		ids.add(r.ItemID, r.RevenueAccountID, r.TaxCodeID, r.CostCenterID)
+	}
+	refs, err := s.resolveLineRefs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	lines := make([]CancellableLine, 0, len(rows))
+	for _, r := range rows {
+		l := CancellableLine{
+			InvoiceLineNo: r.LineNo, Item: refs.items[r.ItemID], Description: r.Description, Amount: r.Amount, Cancelled: r.Cancelled,
+			RevenueAccount: refs.accounts[r.RevenueAccountID].AccountRef,
+		}
+		l.TaxCode, l.CostCenter = refs.taxCode(r.TaxCodeID), refs.costCenter(r.CostCenterID)
+		lines = append(lines, l)
+	}
+	return lines, nil
+}
+
+func creditNoteTrailRecord(row store.GetCreditNoteRow) finance.DocumentTrailRecord {
+	return finance.DocumentTrailRecord{
+		CreatedAt: row.CreatedAt, CreatedByUserID: row.CreatedByUserID,
+		UpdatedAt: row.UpdatedAt, UpdatedByUserID: row.UpdatedByUserID,
+		SubmittedAt: row.SubmittedAt, SubmittedByUserID: row.SubmittedByUserID,
+		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
+		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
+		ReversalJournalEntryID: row.ReversalJournalEntryID,
+	}
+}

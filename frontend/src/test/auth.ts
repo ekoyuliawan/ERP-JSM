@@ -80,6 +80,11 @@ export const everyPermission = [
   'customer_payment.submit',
   'customer_payment.post',
   'customer_payment.void',
+  'credit_note.create',
+  'credit_note.read',
+  'credit_note.submit',
+  'credit_note.post',
+  'credit_note.void',
   'withholding_certificate.read',
   'withholding_certificate.update',
   'faktur_pajak.update',
@@ -283,6 +288,14 @@ export const openingReceivableReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['opening_receivable.read'],
+};
+
+export const creditNoteReader: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e3c',
+  email: 'nota.kredit@jsm.co.id',
+  fiscal_year_start_month: 1,
+  company,
+  permissions: ['credit_note.read'],
 };
 
 export const customerPaymentReader: Me = {

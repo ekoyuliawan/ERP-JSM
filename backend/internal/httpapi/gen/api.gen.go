@@ -222,6 +222,7 @@ const (
 	ErrorCodeCashBalanceNegative             ErrorCode = "CASH_BALANCE_NEGATIVE"
 	ErrorCodeCompanySettingsVersionConflict  ErrorCode = "COMPANY_SETTINGS_VERSION_CONFLICT"
 	ErrorCodeControlAccount                  ErrorCode = "CONTROL_ACCOUNT"
+	ErrorCodeCreditNoteLineExceeded          ErrorCode = "CREDIT_NOTE_LINE_EXCEEDED"
 	ErrorCodeCurrencyNotSupported            ErrorCode = "CURRENCY_NOT_SUPPORTED"
 	ErrorCodeCustomerCreditInsufficient      ErrorCode = "CUSTOMER_CREDIT_INSUFFICIENT"
 	ErrorCodeCustomerCreditUsed              ErrorCode = "CUSTOMER_CREDIT_USED"
@@ -261,6 +262,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeCompanySettingsVersionConflict:
 		return true
 	case ErrorCodeControlAccount:
+		return true
+	case ErrorCodeCreditNoteLineExceeded:
 		return true
 	case ErrorCodeCurrencyNotSupported:
 		return true
@@ -437,6 +440,7 @@ const (
 	PendingDocumentTypeCashDisbursement  PendingDocumentDocumentType = "CASH_DISBURSEMENT"
 	PendingDocumentTypeCashReceipt       PendingDocumentDocumentType = "CASH_RECEIPT"
 	PendingDocumentTypeCashTransfer      PendingDocumentDocumentType = "CASH_TRANSFER"
+	PendingDocumentTypeCreditNote        PendingDocumentDocumentType = "CREDIT_NOTE"
 	PendingDocumentTypeCustomerPayment   PendingDocumentDocumentType = "CUSTOMER_PAYMENT"
 	PendingDocumentTypeManualJournal     PendingDocumentDocumentType = "MANUAL_JOURNAL"
 	PendingDocumentTypeOpeningReceivable PendingDocumentDocumentType = "OPENING_RECEIVABLE"
@@ -451,6 +455,8 @@ func (e PendingDocumentDocumentType) Valid() bool {
 	case PendingDocumentTypeCashReceipt:
 		return true
 	case PendingDocumentTypeCashTransfer:
+		return true
+	case PendingDocumentTypeCreditNote:
 		return true
 	case PendingDocumentTypeCustomerPayment:
 		return true
@@ -501,6 +507,11 @@ const (
 	PermissionCostCenterCreate         Permission = "cost_center.create"
 	PermissionCostCenterRead           Permission = "cost_center.read"
 	PermissionCostCenterUpdate         Permission = "cost_center.update"
+	PermissionCreditNoteCreate         Permission = "credit_note.create"
+	PermissionCreditNotePost           Permission = "credit_note.post"
+	PermissionCreditNoteRead           Permission = "credit_note.read"
+	PermissionCreditNoteSubmit         Permission = "credit_note.submit"
+	PermissionCreditNoteVoid           Permission = "credit_note.void"
 	PermissionCustomerCreate           Permission = "customer.create"
 	PermissionCustomerPaymentCreate    Permission = "customer_payment.create"
 	PermissionCustomerPaymentPost      Permission = "customer_payment.post"
@@ -611,6 +622,16 @@ func (e Permission) Valid() bool {
 	case PermissionCostCenterRead:
 		return true
 	case PermissionCostCenterUpdate:
+		return true
+	case PermissionCreditNoteCreate:
+		return true
+	case PermissionCreditNotePost:
+		return true
+	case PermissionCreditNoteRead:
+		return true
+	case PermissionCreditNoteSubmit:
+		return true
+	case PermissionCreditNoteVoid:
 		return true
 	case PermissionCustomerCreate:
 		return true
@@ -1199,6 +1220,40 @@ type BilledCustomer struct {
 // CancelWithholdingCertificateReceiptInput defines model for CancelWithholdingCertificateReceiptInput.
 type CancelWithholdingCertificateReceiptInput struct {
 	CertificateIds []openapi_types.UUID `json:"certificate_ids"`
+}
+
+// CancellableInvoice Faktur Penjualan POSTED yang masih punya sisa, yang boleh dipilih sebuah Nota Kredit
+type CancellableInvoice struct {
+	Customer    CustomerRef        `json:"customer"`
+	Id          openapi_types.UUID `json:"id"`
+	InvoiceDate openapi_types.Date `json:"invoice_date"`
+	Number      string             `json:"number"`
+
+	// Outstanding Sisa faktur; paling banyak sebesar ini Total sebuah Nota Kredit atasnya
+	Outstanding Decimal4 `json:"outstanding"`
+
+	// Total Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Total Decimal4 `json:"total"`
+}
+
+// CancellableLine Baris Faktur Penjualan POSTED dengan bagian yang sudah dibatalkan Nota Kredit POSTED
+type CancellableLine struct {
+	// Amount Nilai baris faktur
+	Amount Decimal4 `json:"amount"`
+
+	// Cancelled Σ Nilai dibatalkan Nota Kredit POSTED atas baris ini; sisa yang dapat dibatalkan adalah `amount` dikurangi ini
+	Cancelled      Decimal4       `json:"cancelled"`
+	CostCenter     *CostCenterRef `json:"cost_center,omitempty"`
+	Description    string         `json:"description"`
+	InvoiceLineNo  int            `json:"invoice_line_no"`
+	Item           ItemRef        `json:"item"`
+	RevenueAccount AccountRef     `json:"revenue_account"`
+
+	// TaxCode Kode Pajak baris faktur beserta aturannya, agar form menghitung DPP dan PPN sebuah Nilai dibatalkan seperti server
+	TaxCode *InvoiceTaxCode `json:"tax_code,omitempty"`
 }
 
 // CashAccount Rekening Kas/Bank (GLOSSARY: Cash Account). Menunjuk tepat satu Akun Detail Aset; kodenya tidak berubah, dan rekening tidak pernah dihapus, hanya dinonaktifkan.
@@ -1803,6 +1858,148 @@ type CreateTaxCodeRequest struct {
 
 	// PpnRate 0 ≤ tarif < 1, maksimal 6 desimal
 	PpnRate Decimal6 `json:"ppn_rate"`
+}
+
+// CreditNote defines model for CreditNote.
+type CreditNote struct {
+	BuyerNoteDate   *openapi_types.Date `json:"buyer_note_date,omitempty"`
+	BuyerNoteNumber *string             `json:"buyer_note_number,omitempty"`
+	Currency        Currency            `json:"currency"`
+	Customer        CustomerRef         `json:"customer"`
+	DocumentDate    openapi_types.Date  `json:"document_date"`
+
+	// DraftCode Kode sementara DRAFT-xxxx, diberikan saat dibuat
+	DraftCode string `json:"draft_code"`
+
+	// ExchangeRate Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima
+	ExchangeRate Decimal6           `json:"exchange_rate"`
+	Id           openapi_types.UUID `json:"id"`
+	Lines        []CreditNoteLine   `json:"lines"`
+	Notes        *string            `json:"notes,omitempty"`
+
+	// Number Nomor resmi `NK/{YYYY}/{MM}/{SEQ:4}`; baru ada setelah POSTED
+	Number *string `json:"number,omitempty"`
+	Reason string  `json:"reason"`
+
+	// SalesInvoice Faktur Penjualan yang dibatalkan sebuah Nota Kredit
+	SalesInvoice CreditNoteInvoiceRef `json:"sales_invoice"`
+
+	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
+	Status DocumentStatus `json:"status"`
+
+	// Subtotal Σ Nilai dibatalkan
+	Subtotal Decimal4 `json:"subtotal"`
+
+	// Total Σ Nilai dibatalkan + Σ PPN
+	Total    Decimal4 `json:"total"`
+	TotalDpp Decimal4 `json:"total_dpp"`
+	TotalPpn Decimal4 `json:"total_ppn"`
+
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	Trail   DocumentTrail `json:"trail"`
+	Version int           `json:"version"`
+}
+
+// CreditNoteFormOptions defines model for CreditNoteFormOptions.
+type CreditNoteFormOptions struct {
+	Currency Currency             `json:"currency"`
+	Invoices []CancellableInvoice `json:"invoices"`
+}
+
+// CreditNoteInput Header dan seluruh baris Nota Kredit. Error per baris memakai field `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.amount`.
+type CreditNoteInput struct {
+	// BuyerNoteDate Tanggal nota pembatalan pembeli; diisi bersama `buyer_note_number`
+	BuyerNoteDate *openapi_types.Date `json:"buyer_note_date,omitempty"`
+
+	// BuyerNoteNumber Nomor nota pembatalan yang dibuat pembeli; diisi bersama `buyer_note_date`
+	BuyerNoteNumber *string `json:"buyer_note_number,omitempty"`
+
+	// DocumentDate Tanggal Nota Kredit, tidak lebih awal dari tanggal faktur; tanggal Entri Jurnalnya
+	DocumentDate openapi_types.Date    `json:"document_date"`
+	Lines        []CreditNoteLineInput `json:"lines"`
+	Notes        *string               `json:"notes,omitempty"`
+
+	// Reason Alasan pembatalan; wajib
+	Reason string `json:"reason"`
+
+	// SalesInvoiceId Faktur Penjualan POSTED yang dibatalkan sebagian atau seluruhnya
+	SalesInvoiceId openapi_types.UUID `json:"sales_invoice_id"`
+}
+
+// CreditNoteInvoiceRef Faktur Penjualan yang dibatalkan sebuah Nota Kredit
+type CreditNoteInvoiceRef struct {
+	Id          openapi_types.UUID `json:"id"`
+	InvoiceDate openapi_types.Date `json:"invoice_date"`
+	Number      string             `json:"number"`
+}
+
+// CreditNoteLine defines model for CreditNoteLine.
+type CreditNoteLine struct {
+	// Amount Nilai dibatalkan
+	Amount     Decimal4       `json:"amount"`
+	CostCenter *CostCenterRef `json:"cost_center,omitempty"`
+
+	// Description Uraian baris faktur
+	Description string `json:"description"`
+
+	// DppAmount DPP Nilai Lain atas Nilai dibatalkan; 0 tanpa Kode Pajak
+	DppAmount Decimal4 `json:"dpp_amount"`
+
+	// InvoiceLineAmount Nilai baris faktur yang dibatalkan
+	InvoiceLineAmount Decimal4 `json:"invoice_line_amount"`
+
+	// InvoiceLineNo Nomor baris Faktur Penjualan yang dibatalkan
+	InvoiceLineNo int     `json:"invoice_line_no"`
+	Item          ItemRef `json:"item"`
+	LineNo        int     `json:"line_no"`
+
+	// PpnAmount PPN atas Nilai dibatalkan; 0 tanpa Kode Pajak
+	PpnAmount Decimal4 `json:"ppn_amount"`
+
+	// RevenueAccount Akun Pendapatan baris faktur
+	RevenueAccount AccountRef  `json:"revenue_account"`
+	TaxCode        *TaxCodeRef `json:"tax_code,omitempty"`
+}
+
+// CreditNoteLineInput defines model for CreditNoteLineInput.
+type CreditNoteLineInput struct {
+	// Amount Nilai dibatalkan: lebih dari 0 dan tidak melebihi nilai baris faktur dikurangi Σ Nilai dibatalkan Nota Kredit POSTED lain atas baris itu
+	Amount Decimal4 `json:"amount"`
+
+	// InvoiceLineNo Nomor baris Faktur Penjualan yang dibatalkan; sebuah baris faktur hanya boleh sekali per Nota Kredit
+	InvoiceLineNo int `json:"invoice_line_no"`
+}
+
+// CreditNotePage defines model for CreditNotePage.
+type CreditNotePage struct {
+	Items []CreditNoteSummary `json:"items"`
+
+	// Total Jumlah seluruh Nota Kredit yang cocok dengan filter, bukan hanya halaman ini
+	Total int `json:"total"`
+}
+
+// CreditNoteSummary defines model for CreditNoteSummary.
+type CreditNoteSummary struct {
+	Currency     Currency           `json:"currency"`
+	Customer     CustomerRef        `json:"customer"`
+	DocumentDate openapi_types.Date `json:"document_date"`
+	DraftCode    string             `json:"draft_code"`
+	Id           openapi_types.UUID `json:"id"`
+
+	// Number Nomor resmi; baru ada setelah POSTED
+	Number *string `json:"number,omitempty"`
+
+	// SalesInvoice Faktur Penjualan yang dibatalkan sebuah Nota Kredit
+	SalesInvoice CreditNoteInvoiceRef `json:"sales_invoice"`
+
+	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
+	Status DocumentStatus `json:"status"`
+
+	// Total Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Total Decimal4 `json:"total"`
 }
 
 // CreditSource Lebih bayar satu Penerimaan Pelanggan POSTED dan pemakaiannya
@@ -3600,6 +3797,29 @@ type UpdateCostCenterRequest struct {
 	Version int `json:"version"`
 }
 
+// UpdateCreditNoteRequest defines model for UpdateCreditNoteRequest.
+type UpdateCreditNoteRequest struct {
+	// BuyerNoteDate Tanggal nota pembatalan pembeli; diisi bersama `buyer_note_number`
+	BuyerNoteDate *openapi_types.Date `json:"buyer_note_date,omitempty"`
+
+	// BuyerNoteNumber Nomor nota pembatalan yang dibuat pembeli; diisi bersama `buyer_note_date`
+	BuyerNoteNumber *string `json:"buyer_note_number,omitempty"`
+
+	// DocumentDate Tanggal Nota Kredit, tidak lebih awal dari tanggal faktur; tanggal Entri Jurnalnya
+	DocumentDate openapi_types.Date    `json:"document_date"`
+	Lines        []CreditNoteLineInput `json:"lines"`
+	Notes        *string               `json:"notes,omitempty"`
+
+	// Reason Alasan pembatalan; wajib
+	Reason string `json:"reason"`
+
+	// SalesInvoiceId Faktur Penjualan POSTED yang dibatalkan sebagian atau seluruhnya
+	SalesInvoiceId openapi_types.UUID `json:"sales_invoice_id"`
+
+	// Version `version` dari Nota Kredit yang sedang diubah
+	Version int `json:"version"`
+}
+
 // UpdateCustomerPaymentRequest defines model for UpdateCustomerPaymentRequest.
 type UpdateCustomerPaymentRequest struct {
 	Allocations   []CustomerPaymentAllocationInput `json:"allocations"`
@@ -3819,6 +4039,9 @@ type CashReceiptId = openapi_types.UUID
 // CashTransferId defines model for CashTransferId.
 type CashTransferId = openapi_types.UUID
 
+// CreditNoteId defines model for CreditNoteId.
+type CreditNoteId = openapi_types.UUID
+
 // CustomerPaymentId defines model for CustomerPaymentId.
 type CustomerPaymentId = openapi_types.UUID
 
@@ -3997,6 +4220,38 @@ type ListCostCentersParams struct {
 
 	// IsActive Hanya Pusat Biaya aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
 	IsActive *bool `form:"is_active,omitempty" json:"is_active,omitempty"`
+}
+
+// ListCreditNotesParams defines parameters for ListCreditNotes.
+type ListCreditNotesParams struct {
+	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
+	Page *Page `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// Status Hanya Nota Kredit berstatus ini; semua status bila tidak dikirim
+	Status *DocumentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// CustomerId Hanya Nota Kredit atas faktur Pelanggan ini
+	CustomerId *openapi_types.UUID `form:"customer_id,omitempty" json:"customer_id,omitempty"`
+
+	// DateFrom Tanggal dokumen paling awal yang ikut (inklusif)
+	DateFrom *openapi_types.Date `form:"date_from,omitempty" json:"date_from,omitempty"`
+
+	// DateTo Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+	DateTo *openapi_types.Date `form:"date_to,omitempty" json:"date_to,omitempty"`
+}
+
+// ListCancellableLinesParams defines parameters for ListCancellableLines.
+type ListCancellableLinesParams struct {
+	SalesInvoiceId openapi_types.UUID `form:"sales_invoice_id" json:"sales_invoice_id"`
+}
+
+// DeleteCreditNoteParams defines parameters for DeleteCreditNote.
+type DeleteCreditNoteParams struct {
+	// Version `version` dari Nota Kredit yang sedang dihapus
+	Version int `form:"version" json:"version"`
 }
 
 // ListCustomerPaymentsParams defines parameters for ListCustomerPayments.
@@ -4425,6 +4680,24 @@ type CreateCostCenterJSONRequestBody = CreateCostCenterRequest
 // UpdateCostCenterJSONRequestBody defines body for UpdateCostCenter for application/json ContentType.
 type UpdateCostCenterJSONRequestBody = UpdateCostCenterRequest
 
+// CreateCreditNoteJSONRequestBody defines body for CreateCreditNote for application/json ContentType.
+type CreateCreditNoteJSONRequestBody = CreditNoteInput
+
+// UpdateCreditNoteJSONRequestBody defines body for UpdateCreditNote for application/json ContentType.
+type UpdateCreditNoteJSONRequestBody = UpdateCreditNoteRequest
+
+// PostCreditNoteJSONRequestBody defines body for PostCreditNote for application/json ContentType.
+type PostCreditNoteJSONRequestBody = DocumentTransitionRequest
+
+// ReturnCreditNoteToDraftJSONRequestBody defines body for ReturnCreditNoteToDraft for application/json ContentType.
+type ReturnCreditNoteToDraftJSONRequestBody = DocumentTransitionRequest
+
+// SubmitCreditNoteJSONRequestBody defines body for SubmitCreditNote for application/json ContentType.
+type SubmitCreditNoteJSONRequestBody = DocumentTransitionRequest
+
+// VoidCreditNoteJSONRequestBody defines body for VoidCreditNote for application/json ContentType.
+type VoidCreditNoteJSONRequestBody = DocumentVoidRequest
+
 // CreateCustomerPaymentJSONRequestBody defines body for CreateCustomerPayment for application/json ContentType.
 type CreateCustomerPaymentJSONRequestBody = CustomerPaymentInput
 
@@ -4709,6 +4982,39 @@ type ServerInterface interface {
 	// UpdateCostCenter Mengubah nama atau status aktif Pusat Biaya, dengan optimistic locking
 	// (PUT /api/v1/cost-centers/{costCenterId})
 	UpdateCostCenter(w http.ResponseWriter, r *http.Request, costCenterId openapi_types.UUID)
+	// ListCreditNotes Daftar Nota Kredit berhalaman, tanggal dokumen terbaru lebih dulu
+	// (GET /api/v1/credit-notes)
+	ListCreditNotes(w http.ResponseWriter, r *http.Request, params ListCreditNotesParams)
+	// CreateCreditNote Membuat Nota Kredit DRAFT dengan kode sementara DRAFT-xxxx atas satu Faktur Penjualan POSTED
+	// (POST /api/v1/credit-notes)
+	CreateCreditNote(w http.ResponseWriter, r *http.Request)
+	// GetCreditNoteFormOptions Pilihan form Nota Kredit
+	// (GET /api/v1/credit-notes/form-options)
+	GetCreditNoteFormOptions(w http.ResponseWriter, r *http.Request)
+	// ListCancellableLines Baris sebuah Faktur Penjualan POSTED beserta bagian yang sudah dibatalkan Nota Kredit POSTED
+	// (GET /api/v1/credit-notes/invoice-lines)
+	ListCancellableLines(w http.ResponseWriter, r *http.Request, params ListCancellableLinesParams)
+	// DeleteCreditNote Menghapus Nota Kredit DRAFT beserta barisnya, dengan optimistic locking
+	// (DELETE /api/v1/credit-notes/{creditNoteId})
+	DeleteCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId, params DeleteCreditNoteParams)
+	// GetCreditNote Detail satu Nota Kredit beserta barisnya
+	// (GET /api/v1/credit-notes/{creditNoteId})
+	GetCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId)
+	// UpdateCreditNote Mengganti header dan seluruh baris Nota Kredit DRAFT, dengan optimistic locking
+	// (PUT /api/v1/credit-notes/{creditNoteId})
+	UpdateCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId)
+	// PostCreditNote Memposting Nota Kredit SUBMITTED ke buku besar
+	// (POST /api/v1/credit-notes/{creditNoteId}/post)
+	PostCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId)
+	// ReturnCreditNoteToDraft Mengembalikan Nota Kredit SUBMITTED ke DRAFT
+	// (POST /api/v1/credit-notes/{creditNoteId}/return-to-draft)
+	ReturnCreditNoteToDraft(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId)
+	// SubmitCreditNote Mengajukan Nota Kredit DRAFT untuk diperiksa
+	// (POST /api/v1/credit-notes/{creditNoteId}/submit)
+	SubmitCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId)
+	// VoidCreditNote Mem-void Nota Kredit POSTED dengan Jurnal Pembalik
+	// (POST /api/v1/credit-notes/{creditNoteId}/void)
+	VoidCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId)
 	// ListCustomerPayments Daftar Penerimaan Pelanggan berhalaman, tanggal dokumen terbaru lebih dulu
 	// (GET /api/v1/customer-payments)
 	ListCustomerPayments(w http.ResponseWriter, r *http.Request, params ListCustomerPaymentsParams)
@@ -5293,6 +5599,72 @@ func (_ Unimplemented) CreateCostCenter(w http.ResponseWriter, r *http.Request) 
 // UpdateCostCenter Mengubah nama atau status aktif Pusat Biaya, dengan optimistic locking
 // (PUT /api/v1/cost-centers/{costCenterId})
 func (_ Unimplemented) UpdateCostCenter(w http.ResponseWriter, r *http.Request, costCenterId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListCreditNotes Daftar Nota Kredit berhalaman, tanggal dokumen terbaru lebih dulu
+// (GET /api/v1/credit-notes)
+func (_ Unimplemented) ListCreditNotes(w http.ResponseWriter, r *http.Request, params ListCreditNotesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateCreditNote Membuat Nota Kredit DRAFT dengan kode sementara DRAFT-xxxx atas satu Faktur Penjualan POSTED
+// (POST /api/v1/credit-notes)
+func (_ Unimplemented) CreateCreditNote(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCreditNoteFormOptions Pilihan form Nota Kredit
+// (GET /api/v1/credit-notes/form-options)
+func (_ Unimplemented) GetCreditNoteFormOptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListCancellableLines Baris sebuah Faktur Penjualan POSTED beserta bagian yang sudah dibatalkan Nota Kredit POSTED
+// (GET /api/v1/credit-notes/invoice-lines)
+func (_ Unimplemented) ListCancellableLines(w http.ResponseWriter, r *http.Request, params ListCancellableLinesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteCreditNote Menghapus Nota Kredit DRAFT beserta barisnya, dengan optimistic locking
+// (DELETE /api/v1/credit-notes/{creditNoteId})
+func (_ Unimplemented) DeleteCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId, params DeleteCreditNoteParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCreditNote Detail satu Nota Kredit beserta barisnya
+// (GET /api/v1/credit-notes/{creditNoteId})
+func (_ Unimplemented) GetCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateCreditNote Mengganti header dan seluruh baris Nota Kredit DRAFT, dengan optimistic locking
+// (PUT /api/v1/credit-notes/{creditNoteId})
+func (_ Unimplemented) UpdateCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PostCreditNote Memposting Nota Kredit SUBMITTED ke buku besar
+// (POST /api/v1/credit-notes/{creditNoteId}/post)
+func (_ Unimplemented) PostCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReturnCreditNoteToDraft Mengembalikan Nota Kredit SUBMITTED ke DRAFT
+// (POST /api/v1/credit-notes/{creditNoteId}/return-to-draft)
+func (_ Unimplemented) ReturnCreditNoteToDraft(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SubmitCreditNote Mengajukan Nota Kredit DRAFT untuk diperiksa
+// (POST /api/v1/credit-notes/{creditNoteId}/submit)
+func (_ Unimplemented) SubmitCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// VoidCreditNote Mem-void Nota Kredit POSTED dengan Jurnal Pembalik
+// (POST /api/v1/credit-notes/{creditNoteId}/void)
+func (_ Unimplemented) VoidCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -7374,6 +7746,363 @@ func (siw *ServerInterfaceWrapper) UpdateCostCenter(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateCostCenter(w, r, costCenterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCreditNotes operation middleware
+func (siw *ServerInterfaceWrapper) ListCreditNotes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCreditNotesParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "customer_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "customer_id", r.URL.Query(), &params.CustomerId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "customer_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customer_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_from", r.URL.Query(), &params.DateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_to", r.URL.Query(), &params.DateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCreditNotes(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCreditNote operation middleware
+func (siw *ServerInterfaceWrapper) CreateCreditNote(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCreditNote(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCreditNoteFormOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetCreditNoteFormOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCreditNoteFormOptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCancellableLines operation middleware
+func (siw *ServerInterfaceWrapper) ListCancellableLines(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCancellableLinesParams
+
+	// ------------- Required query parameter "sales_invoice_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "sales_invoice_id", r.URL.Query(), &params.SalesInvoiceId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sales_invoice_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sales_invoice_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCancellableLines(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCreditNote operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCreditNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "creditNoteId" -------------
+	var creditNoteId CreditNoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "creditNoteId", chi.URLParam(r, "creditNoteId"), &creditNoteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "creditNoteId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteCreditNoteParams
+
+	// ------------- Required query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "version", r.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCreditNote(w, r, creditNoteId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCreditNote operation middleware
+func (siw *ServerInterfaceWrapper) GetCreditNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "creditNoteId" -------------
+	var creditNoteId CreditNoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "creditNoteId", chi.URLParam(r, "creditNoteId"), &creditNoteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "creditNoteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCreditNote(w, r, creditNoteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateCreditNote operation middleware
+func (siw *ServerInterfaceWrapper) UpdateCreditNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "creditNoteId" -------------
+	var creditNoteId CreditNoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "creditNoteId", chi.URLParam(r, "creditNoteId"), &creditNoteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "creditNoteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateCreditNote(w, r, creditNoteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostCreditNote operation middleware
+func (siw *ServerInterfaceWrapper) PostCreditNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "creditNoteId" -------------
+	var creditNoteId CreditNoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "creditNoteId", chi.URLParam(r, "creditNoteId"), &creditNoteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "creditNoteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostCreditNote(w, r, creditNoteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReturnCreditNoteToDraft operation middleware
+func (siw *ServerInterfaceWrapper) ReturnCreditNoteToDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "creditNoteId" -------------
+	var creditNoteId CreditNoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "creditNoteId", chi.URLParam(r, "creditNoteId"), &creditNoteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "creditNoteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReturnCreditNoteToDraft(w, r, creditNoteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SubmitCreditNote operation middleware
+func (siw *ServerInterfaceWrapper) SubmitCreditNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "creditNoteId" -------------
+	var creditNoteId CreditNoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "creditNoteId", chi.URLParam(r, "creditNoteId"), &creditNoteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "creditNoteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SubmitCreditNote(w, r, creditNoteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VoidCreditNote operation middleware
+func (siw *ServerInterfaceWrapper) VoidCreditNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "creditNoteId" -------------
+	var creditNoteId CreditNoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "creditNoteId", chi.URLParam(r, "creditNoteId"), &creditNoteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "creditNoteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VoidCreditNote(w, r, creditNoteId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10553,6 +11282,39 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/customer-payments/{customerPaymentId}/return-to-draft", wrapper.ReturnCustomerPaymentToDraft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/credit-notes", wrapper.ListCreditNotes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/credit-notes", wrapper.CreateCreditNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/credit-notes/form-options", wrapper.GetCreditNoteFormOptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/credit-notes/invoice-lines", wrapper.ListCancellableLines)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/credit-notes/{creditNoteId}", wrapper.DeleteCreditNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/credit-notes/{creditNoteId}", wrapper.GetCreditNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/credit-notes/{creditNoteId}", wrapper.UpdateCreditNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/credit-notes/{creditNoteId}/submit", wrapper.SubmitCreditNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/credit-notes/{creditNoteId}/post", wrapper.PostCreditNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/credit-notes/{creditNoteId}/void", wrapper.VoidCreditNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/credit-notes/{creditNoteId}/return-to-draft", wrapper.ReturnCreditNoteToDraft)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/withholding-certificates", wrapper.ListWithholdingCertificates)
@@ -15933,6 +16695,1097 @@ func (response UpdateCostCenter422ApplicationProblemPlusJSONResponse) VisitUpdat
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCreditNotesRequestObject struct {
+	Params ListCreditNotesParams
+}
+
+type ListCreditNotesResponseObject interface {
+	VisitListCreditNotesResponse(w http.ResponseWriter) error
+}
+
+type ListCreditNotes200JSONResponse CreditNotePage
+
+func (response ListCreditNotes200JSONResponse) VisitListCreditNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCreditNotes400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListCreditNotes400ApplicationProblemPlusJSONResponse) VisitListCreditNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCreditNotes401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCreditNotes401ApplicationProblemPlusJSONResponse) VisitListCreditNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCreditNotes403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCreditNotes403ApplicationProblemPlusJSONResponse) VisitListCreditNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCreditNotes422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCreditNotes422ApplicationProblemPlusJSONResponse) VisitListCreditNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCreditNoteRequestObject struct {
+	Body *CreateCreditNoteJSONRequestBody
+}
+
+type CreateCreditNoteResponseObject interface {
+	VisitCreateCreditNoteResponse(w http.ResponseWriter) error
+}
+
+type CreateCreditNote201JSONResponse CreditNote
+
+func (response CreateCreditNote201JSONResponse) VisitCreateCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCreditNote400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCreditNote400ApplicationProblemPlusJSONResponse) VisitCreateCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCreditNote401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCreditNote401ApplicationProblemPlusJSONResponse) VisitCreateCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCreditNote403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCreditNote403ApplicationProblemPlusJSONResponse) VisitCreateCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCreditNote422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCreditNote422ApplicationProblemPlusJSONResponse) VisitCreateCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCreditNoteFormOptionsRequestObject struct {
+}
+
+type GetCreditNoteFormOptionsResponseObject interface {
+	VisitGetCreditNoteFormOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetCreditNoteFormOptions200JSONResponse CreditNoteFormOptions
+
+func (response GetCreditNoteFormOptions200JSONResponse) VisitGetCreditNoteFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCreditNoteFormOptions401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCreditNoteFormOptions401ApplicationProblemPlusJSONResponse) VisitGetCreditNoteFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCreditNoteFormOptions403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCreditNoteFormOptions403ApplicationProblemPlusJSONResponse) VisitGetCreditNoteFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCancellableLinesRequestObject struct {
+	Params ListCancellableLinesParams
+}
+
+type ListCancellableLinesResponseObject interface {
+	VisitListCancellableLinesResponse(w http.ResponseWriter) error
+}
+
+type ListCancellableLines200JSONResponse struct {
+	Items []CancellableLine `json:"items"`
+}
+
+func (response ListCancellableLines200JSONResponse) VisitListCancellableLinesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCancellableLines400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListCancellableLines400ApplicationProblemPlusJSONResponse) VisitListCancellableLinesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCancellableLines401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCancellableLines401ApplicationProblemPlusJSONResponse) VisitListCancellableLinesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCancellableLines403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCancellableLines403ApplicationProblemPlusJSONResponse) VisitListCancellableLinesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCancellableLines404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListCancellableLines404ApplicationProblemPlusJSONResponse) VisitListCancellableLinesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCreditNoteRequestObject struct {
+	CreditNoteId CreditNoteId `json:"creditNoteId"`
+	Params       DeleteCreditNoteParams
+}
+
+type DeleteCreditNoteResponseObject interface {
+	VisitDeleteCreditNoteResponse(w http.ResponseWriter) error
+}
+
+type DeleteCreditNote204Response struct {
+}
+
+func (response DeleteCreditNote204Response) VisitDeleteCreditNoteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteCreditNote400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCreditNote400ApplicationProblemPlusJSONResponse) VisitDeleteCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCreditNote401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCreditNote401ApplicationProblemPlusJSONResponse) VisitDeleteCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCreditNote403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCreditNote403ApplicationProblemPlusJSONResponse) VisitDeleteCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCreditNote404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCreditNote404ApplicationProblemPlusJSONResponse) VisitDeleteCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCreditNote409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCreditNote409ApplicationProblemPlusJSONResponse) VisitDeleteCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCreditNote422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCreditNote422ApplicationProblemPlusJSONResponse) VisitDeleteCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCreditNoteRequestObject struct {
+	CreditNoteId CreditNoteId `json:"creditNoteId"`
+}
+
+type GetCreditNoteResponseObject interface {
+	VisitGetCreditNoteResponse(w http.ResponseWriter) error
+}
+
+type GetCreditNote200JSONResponse CreditNote
+
+func (response GetCreditNote200JSONResponse) VisitGetCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCreditNote400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetCreditNote400ApplicationProblemPlusJSONResponse) VisitGetCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCreditNote401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCreditNote401ApplicationProblemPlusJSONResponse) VisitGetCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCreditNote403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCreditNote403ApplicationProblemPlusJSONResponse) VisitGetCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCreditNote404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetCreditNote404ApplicationProblemPlusJSONResponse) VisitGetCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCreditNoteRequestObject struct {
+	CreditNoteId CreditNoteId `json:"creditNoteId"`
+	Body         *UpdateCreditNoteJSONRequestBody
+}
+
+type UpdateCreditNoteResponseObject interface {
+	VisitUpdateCreditNoteResponse(w http.ResponseWriter) error
+}
+
+type UpdateCreditNote200JSONResponse CreditNote
+
+func (response UpdateCreditNote200JSONResponse) VisitUpdateCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCreditNote400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCreditNote400ApplicationProblemPlusJSONResponse) VisitUpdateCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCreditNote401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCreditNote401ApplicationProblemPlusJSONResponse) VisitUpdateCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCreditNote403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCreditNote403ApplicationProblemPlusJSONResponse) VisitUpdateCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCreditNote404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCreditNote404ApplicationProblemPlusJSONResponse) VisitUpdateCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCreditNote409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCreditNote409ApplicationProblemPlusJSONResponse) VisitUpdateCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCreditNote422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCreditNote422ApplicationProblemPlusJSONResponse) VisitUpdateCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCreditNoteRequestObject struct {
+	CreditNoteId CreditNoteId `json:"creditNoteId"`
+	Body         *PostCreditNoteJSONRequestBody
+}
+
+type PostCreditNoteResponseObject interface {
+	VisitPostCreditNoteResponse(w http.ResponseWriter) error
+}
+
+type PostCreditNote200JSONResponse CreditNote
+
+func (response PostCreditNote200JSONResponse) VisitPostCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCreditNote400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PostCreditNote400ApplicationProblemPlusJSONResponse) VisitPostCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCreditNote401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PostCreditNote401ApplicationProblemPlusJSONResponse) VisitPostCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCreditNote403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response PostCreditNote403ApplicationProblemPlusJSONResponse) VisitPostCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCreditNote404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PostCreditNote404ApplicationProblemPlusJSONResponse) VisitPostCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCreditNote409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PostCreditNote409ApplicationProblemPlusJSONResponse) VisitPostCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCreditNote422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response PostCreditNote422ApplicationProblemPlusJSONResponse) VisitPostCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCreditNoteToDraftRequestObject struct {
+	CreditNoteId CreditNoteId `json:"creditNoteId"`
+	Body         *ReturnCreditNoteToDraftJSONRequestBody
+}
+
+type ReturnCreditNoteToDraftResponseObject interface {
+	VisitReturnCreditNoteToDraftResponse(w http.ResponseWriter) error
+}
+
+type ReturnCreditNoteToDraft200JSONResponse CreditNote
+
+func (response ReturnCreditNoteToDraft200JSONResponse) VisitReturnCreditNoteToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCreditNoteToDraft400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnCreditNoteToDraft400ApplicationProblemPlusJSONResponse) VisitReturnCreditNoteToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCreditNoteToDraft401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnCreditNoteToDraft401ApplicationProblemPlusJSONResponse) VisitReturnCreditNoteToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCreditNoteToDraft403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnCreditNoteToDraft403ApplicationProblemPlusJSONResponse) VisitReturnCreditNoteToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCreditNoteToDraft404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnCreditNoteToDraft404ApplicationProblemPlusJSONResponse) VisitReturnCreditNoteToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCreditNoteToDraft409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnCreditNoteToDraft409ApplicationProblemPlusJSONResponse) VisitReturnCreditNoteToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCreditNoteRequestObject struct {
+	CreditNoteId CreditNoteId `json:"creditNoteId"`
+	Body         *SubmitCreditNoteJSONRequestBody
+}
+
+type SubmitCreditNoteResponseObject interface {
+	VisitSubmitCreditNoteResponse(w http.ResponseWriter) error
+}
+
+type SubmitCreditNote200JSONResponse CreditNote
+
+func (response SubmitCreditNote200JSONResponse) VisitSubmitCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCreditNote400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitCreditNote400ApplicationProblemPlusJSONResponse) VisitSubmitCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCreditNote401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitCreditNote401ApplicationProblemPlusJSONResponse) VisitSubmitCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCreditNote403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitCreditNote403ApplicationProblemPlusJSONResponse) VisitSubmitCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCreditNote404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitCreditNote404ApplicationProblemPlusJSONResponse) VisitSubmitCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCreditNote409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitCreditNote409ApplicationProblemPlusJSONResponse) VisitSubmitCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCreditNote422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitCreditNote422ApplicationProblemPlusJSONResponse) VisitSubmitCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCreditNoteRequestObject struct {
+	CreditNoteId CreditNoteId `json:"creditNoteId"`
+	Body         *VoidCreditNoteJSONRequestBody
+}
+
+type VoidCreditNoteResponseObject interface {
+	VisitVoidCreditNoteResponse(w http.ResponseWriter) error
+}
+
+type VoidCreditNote200JSONResponse CreditNote
+
+func (response VoidCreditNote200JSONResponse) VisitVoidCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCreditNote400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response VoidCreditNote400ApplicationProblemPlusJSONResponse) VisitVoidCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCreditNote401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidCreditNote401ApplicationProblemPlusJSONResponse) VisitVoidCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCreditNote403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidCreditNote403ApplicationProblemPlusJSONResponse) VisitVoidCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCreditNote404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response VoidCreditNote404ApplicationProblemPlusJSONResponse) VisitVoidCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCreditNote409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response VoidCreditNote409ApplicationProblemPlusJSONResponse) VisitVoidCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCreditNote422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidCreditNote422ApplicationProblemPlusJSONResponse) VisitVoidCreditNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -23772,6 +25625,39 @@ type StrictServerInterface interface {
 	// UpdateCostCenter Mengubah nama atau status aktif Pusat Biaya, dengan optimistic locking
 	// (PUT /api/v1/cost-centers/{costCenterId})
 	UpdateCostCenter(ctx context.Context, request UpdateCostCenterRequestObject) (UpdateCostCenterResponseObject, error)
+	// ListCreditNotes Daftar Nota Kredit berhalaman, tanggal dokumen terbaru lebih dulu
+	// (GET /api/v1/credit-notes)
+	ListCreditNotes(ctx context.Context, request ListCreditNotesRequestObject) (ListCreditNotesResponseObject, error)
+	// CreateCreditNote Membuat Nota Kredit DRAFT dengan kode sementara DRAFT-xxxx atas satu Faktur Penjualan POSTED
+	// (POST /api/v1/credit-notes)
+	CreateCreditNote(ctx context.Context, request CreateCreditNoteRequestObject) (CreateCreditNoteResponseObject, error)
+	// GetCreditNoteFormOptions Pilihan form Nota Kredit
+	// (GET /api/v1/credit-notes/form-options)
+	GetCreditNoteFormOptions(ctx context.Context, request GetCreditNoteFormOptionsRequestObject) (GetCreditNoteFormOptionsResponseObject, error)
+	// ListCancellableLines Baris sebuah Faktur Penjualan POSTED beserta bagian yang sudah dibatalkan Nota Kredit POSTED
+	// (GET /api/v1/credit-notes/invoice-lines)
+	ListCancellableLines(ctx context.Context, request ListCancellableLinesRequestObject) (ListCancellableLinesResponseObject, error)
+	// DeleteCreditNote Menghapus Nota Kredit DRAFT beserta barisnya, dengan optimistic locking
+	// (DELETE /api/v1/credit-notes/{creditNoteId})
+	DeleteCreditNote(ctx context.Context, request DeleteCreditNoteRequestObject) (DeleteCreditNoteResponseObject, error)
+	// GetCreditNote Detail satu Nota Kredit beserta barisnya
+	// (GET /api/v1/credit-notes/{creditNoteId})
+	GetCreditNote(ctx context.Context, request GetCreditNoteRequestObject) (GetCreditNoteResponseObject, error)
+	// UpdateCreditNote Mengganti header dan seluruh baris Nota Kredit DRAFT, dengan optimistic locking
+	// (PUT /api/v1/credit-notes/{creditNoteId})
+	UpdateCreditNote(ctx context.Context, request UpdateCreditNoteRequestObject) (UpdateCreditNoteResponseObject, error)
+	// PostCreditNote Memposting Nota Kredit SUBMITTED ke buku besar
+	// (POST /api/v1/credit-notes/{creditNoteId}/post)
+	PostCreditNote(ctx context.Context, request PostCreditNoteRequestObject) (PostCreditNoteResponseObject, error)
+	// ReturnCreditNoteToDraft Mengembalikan Nota Kredit SUBMITTED ke DRAFT
+	// (POST /api/v1/credit-notes/{creditNoteId}/return-to-draft)
+	ReturnCreditNoteToDraft(ctx context.Context, request ReturnCreditNoteToDraftRequestObject) (ReturnCreditNoteToDraftResponseObject, error)
+	// SubmitCreditNote Mengajukan Nota Kredit DRAFT untuk diperiksa
+	// (POST /api/v1/credit-notes/{creditNoteId}/submit)
+	SubmitCreditNote(ctx context.Context, request SubmitCreditNoteRequestObject) (SubmitCreditNoteResponseObject, error)
+	// VoidCreditNote Mem-void Nota Kredit POSTED dengan Jurnal Pembalik
+	// (POST /api/v1/credit-notes/{creditNoteId}/void)
+	VoidCreditNote(ctx context.Context, request VoidCreditNoteRequestObject) (VoidCreditNoteResponseObject, error)
 	// ListCustomerPayments Daftar Penerimaan Pelanggan berhalaman, tanggal dokumen terbaru lebih dulu
 	// (GET /api/v1/customer-payments)
 	ListCustomerPayments(ctx context.Context, request ListCustomerPaymentsRequestObject) (ListCustomerPaymentsResponseObject, error)
@@ -25691,6 +27577,331 @@ func (sh *strictHandler) UpdateCostCenter(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateCostCenterResponseObject); ok {
 		if err := validResponse.VisitUpdateCostCenterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCreditNotes operation middleware
+func (sh *strictHandler) ListCreditNotes(w http.ResponseWriter, r *http.Request, params ListCreditNotesParams) {
+	var request ListCreditNotesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCreditNotes(ctx, request.(ListCreditNotesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCreditNotes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCreditNotesResponseObject); ok {
+		if err := validResponse.VisitListCreditNotesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateCreditNote operation middleware
+func (sh *strictHandler) CreateCreditNote(w http.ResponseWriter, r *http.Request) {
+	var request CreateCreditNoteRequestObject
+
+	var body CreateCreditNoteJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateCreditNote(ctx, request.(CreateCreditNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateCreditNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateCreditNoteResponseObject); ok {
+		if err := validResponse.VisitCreateCreditNoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCreditNoteFormOptions operation middleware
+func (sh *strictHandler) GetCreditNoteFormOptions(w http.ResponseWriter, r *http.Request) {
+	var request GetCreditNoteFormOptionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCreditNoteFormOptions(ctx, request.(GetCreditNoteFormOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCreditNoteFormOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCreditNoteFormOptionsResponseObject); ok {
+		if err := validResponse.VisitGetCreditNoteFormOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCancellableLines operation middleware
+func (sh *strictHandler) ListCancellableLines(w http.ResponseWriter, r *http.Request, params ListCancellableLinesParams) {
+	var request ListCancellableLinesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCancellableLines(ctx, request.(ListCancellableLinesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCancellableLines")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCancellableLinesResponseObject); ok {
+		if err := validResponse.VisitListCancellableLinesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteCreditNote operation middleware
+func (sh *strictHandler) DeleteCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId, params DeleteCreditNoteParams) {
+	var request DeleteCreditNoteRequestObject
+
+	request.CreditNoteId = creditNoteId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteCreditNote(ctx, request.(DeleteCreditNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteCreditNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteCreditNoteResponseObject); ok {
+		if err := validResponse.VisitDeleteCreditNoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCreditNote operation middleware
+func (sh *strictHandler) GetCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId) {
+	var request GetCreditNoteRequestObject
+
+	request.CreditNoteId = creditNoteId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCreditNote(ctx, request.(GetCreditNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCreditNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCreditNoteResponseObject); ok {
+		if err := validResponse.VisitGetCreditNoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateCreditNote operation middleware
+func (sh *strictHandler) UpdateCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId) {
+	var request UpdateCreditNoteRequestObject
+
+	request.CreditNoteId = creditNoteId
+
+	var body UpdateCreditNoteJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateCreditNote(ctx, request.(UpdateCreditNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateCreditNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateCreditNoteResponseObject); ok {
+		if err := validResponse.VisitUpdateCreditNoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostCreditNote operation middleware
+func (sh *strictHandler) PostCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId) {
+	var request PostCreditNoteRequestObject
+
+	request.CreditNoteId = creditNoteId
+
+	var body PostCreditNoteJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostCreditNote(ctx, request.(PostCreditNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostCreditNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostCreditNoteResponseObject); ok {
+		if err := validResponse.VisitPostCreditNoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReturnCreditNoteToDraft operation middleware
+func (sh *strictHandler) ReturnCreditNoteToDraft(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId) {
+	var request ReturnCreditNoteToDraftRequestObject
+
+	request.CreditNoteId = creditNoteId
+
+	var body ReturnCreditNoteToDraftJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReturnCreditNoteToDraft(ctx, request.(ReturnCreditNoteToDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReturnCreditNoteToDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReturnCreditNoteToDraftResponseObject); ok {
+		if err := validResponse.VisitReturnCreditNoteToDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubmitCreditNote operation middleware
+func (sh *strictHandler) SubmitCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId) {
+	var request SubmitCreditNoteRequestObject
+
+	request.CreditNoteId = creditNoteId
+
+	var body SubmitCreditNoteJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SubmitCreditNote(ctx, request.(SubmitCreditNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubmitCreditNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SubmitCreditNoteResponseObject); ok {
+		if err := validResponse.VisitSubmitCreditNoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VoidCreditNote operation middleware
+func (sh *strictHandler) VoidCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId) {
+	var request VoidCreditNoteRequestObject
+
+	request.CreditNoteId = creditNoteId
+
+	var body VoidCreditNoteJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.VoidCreditNote(ctx, request.(VoidCreditNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VoidCreditNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VoidCreditNoteResponseObject); ok {
+		if err := validResponse.VisitVoidCreditNoteResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -1,3 +1,4 @@
+import type { InvoiceTaxCode } from './api/client';
 import {
   decimalOfUnits,
   divideHalfUp,
@@ -24,6 +25,16 @@ export interface TaxRule {
   ppnRate: string;
   /** A decimal fraction, "0.02" for 2%; "0" for a Kode Pajak without PPh 23. */
   pph23Rate: string;
+}
+
+/** The rule of a Tax Code as the API sends it, in the form priceLine prices with. */
+export function taxRuleOf(taxCode: InvoiceTaxCode): TaxRule {
+  return {
+    dppNumerator: taxCode.dpp_numerator,
+    dppDenominator: taxCode.dpp_denominator,
+    ppnRate: taxCode.ppn_rate,
+    pph23Rate: taxCode.pph23_rate,
+  };
 }
 
 export interface PricedLine {

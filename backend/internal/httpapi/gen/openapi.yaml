@@ -2250,6 +2250,362 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/credit-notes:
+    get:
+      operationId: listCreditNotes
+      summary: Daftar Nota Kredit berhalaman, tanggal dokumen terbaru lebih dulu
+      x-required-permission: credit_note.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: status
+          in: query
+          description: Hanya Nota Kredit berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: customer_id
+          in: query
+          description: Hanya Nota Kredit atas faktur Pelanggan ini
+          schema:
+            type: string
+            format: uuid
+        - name: date_from
+          in: query
+          description: Tanggal dokumen paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Satu halaman Nota Kredit beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditNotePage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createCreditNote
+      summary: Membuat Nota Kredit DRAFT dengan kode sementara DRAFT-xxxx atas satu Faktur Penjualan POSTED
+      description: >
+        Identitas Pelanggan diambil dari faktur. Setiap baris menyebut nomor baris faktur dan Nilai
+        dibatalkan (lebih dari 0, tidak melebihi sisa baris yang belum dibatalkan Nota Kredit POSTED
+        lain); DPP Nilai Lain dan PPN dihitung server dengan Kode Pajak baris faktur, sedangkan Akun
+        Pendapatan dan Pusat Biaya mengikuti baris faktur. Mata uangnya Base Currency dengan kurs 1.
+      x-required-permission: credit_note.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreditNoteInput"
+      responses:
+        "201":
+          description: Nota Kredit DRAFT yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditNote"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/credit-notes/form-options:
+    get:
+      operationId: getCreditNoteFormOptions
+      summary: Pilihan form Nota Kredit
+      x-required-permission: credit_note.create
+      responses:
+        "200":
+          description: Base Currency dan Faktur Penjualan POSTED yang masih punya sisa, faktur terbaru lebih dulu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditNoteFormOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/credit-notes/invoice-lines:
+    get:
+      operationId: listCancellableLines
+      summary: Baris sebuah Faktur Penjualan POSTED beserta bagian yang sudah dibatalkan Nota Kredit POSTED
+      description: >
+        Sisa yang dapat dibatalkan sebuah baris adalah `amount` dikurangi `cancelled`. 404 bila
+        fakturnya tidak ada atau belum POSTED.
+      x-required-permission: credit_note.create
+      parameters:
+        - name: sales_invoice_id
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Baris faktur, urut nomor baris
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CancellableLine"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/credit-notes/{creditNoteId}:
+    get:
+      operationId: getCreditNote
+      summary: Detail satu Nota Kredit beserta barisnya
+      x-required-permission: credit_note.read
+      parameters:
+        - $ref: "#/components/parameters/CreditNoteId"
+      responses:
+        "200":
+          description: Nota Kredit yang diminta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditNote"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: updateCreditNote
+      summary: Mengganti header dan seluruh baris Nota Kredit DRAFT, dengan optimistic locking
+      x-required-permission: credit_note.create
+      parameters:
+        - $ref: "#/components/parameters/CreditNoteId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCreditNoteRequest"
+      responses:
+        "200":
+          description: Nota Kredit setelah diganti
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditNote"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      operationId: deleteCreditNote
+      summary: Menghapus Nota Kredit DRAFT beserta barisnya, dengan optimistic locking
+      x-required-permission: credit_note.create
+      parameters:
+        - $ref: "#/components/parameters/CreditNoteId"
+        - name: version
+          in: query
+          required: true
+          description: "`version` dari Nota Kredit yang sedang dihapus"
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Nota Kredit dan barisnya sudah dihapus
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/credit-notes/{creditNoteId}/submit:
+    post:
+      operationId: submitCreditNote
+      summary: Mengajukan Nota Kredit DRAFT untuk diperiksa
+      description: >
+        Dalam satu transaksi memeriksa fakturnya masih POSTED, tanggal tidak lebih awal dari tanggal
+        faktur, setiap baris tidak melebihi sisa baris faktur yang belum dibatalkan Nota Kredit POSTED
+        lain (`CREDIT_NOTE_LINE_EXCEEDED`), Total tidak melebihi sisa faktur (kelebihannya kelak menjadi
+        Kredit Pelanggan), minimal satu baris, pemetaan `AR_TRADE` dan `PPN_OUT`, lalu seluruh aturan
+        Posting Engine atas jurnalnya tanpa menulis ke buku besar. Semua pelanggaran dijawab sekaligus
+        dalam satu 422; dokumen tetap DRAFT.
+      x-required-permission: credit_note.submit
+      parameters:
+        - $ref: "#/components/parameters/CreditNoteId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Nota Kredit yang sudah SUBMITTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditNote"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/credit-notes/{creditNoteId}/post:
+    post:
+      operationId: postCreditNote
+      summary: Memposting Nota Kredit SUBMITTED ke buku besar
+      description: >
+        Dalam satu transaksi: faktur dan barisnya dikunci, lalu semua pemeriksaan Ajukan diulang,
+        sehingga dua Nota Kredit atas baris yang sama yang bersama melebihi nilai baris tidak keduanya
+        lolos; dokumen mendapat nomor resmi tanpa celah (`NK/{YYYY}/{MM}/{SEQ:4}`, dihitung ulang tiap
+        bulan); lalu Posting Engine menulis Entri Jurnalnya: Debit Akun Pendapatan per baris, Debit PPN
+        Keluaran, dan Kredit Piutang Usaha sebesar Total. Nilainya mengurangi sisa faktur. Bila ada yang
+        dilanggar, 422 dengan semua pelanggarannya; dokumen tetap SUBMITTED dan tidak ada nomor yang terpakai.
+      x-required-permission: credit_note.post
+      parameters:
+        - $ref: "#/components/parameters/CreditNoteId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Nota Kredit yang sudah POSTED, dengan nomor resmi dan Entri Jurnalnya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditNote"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/credit-notes/{creditNoteId}/void:
+    post:
+      operationId: voidCreditNote
+      summary: Mem-void Nota Kredit POSTED dengan Jurnal Pembalik
+      description: >
+        Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar sisi
+        setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya tetap dan fakturnya
+        mendapat sisanya kembali serta nilai barisnya dapat dibatalkan lagi.
+      x-required-permission: credit_note.void
+      parameters:
+        - $ref: "#/components/parameters/CreditNoteId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentVoidRequest"
+      responses:
+        "200":
+          description: Nota Kredit yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditNote"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/credit-notes/{creditNoteId}/return-to-draft:
+    post:
+      operationId: returnCreditNoteToDraft
+      summary: Mengembalikan Nota Kredit SUBMITTED ke DRAFT
+      description: >
+        Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
+        `credit_note.submit` atau `credit_note.post`.
+      x-required-permission: [credit_note.submit, credit_note.post]
+      parameters:
+        - $ref: "#/components/parameters/CreditNoteId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Nota Kredit yang kembali DRAFT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditNote"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
   /api/v1/withholding-certificates:
     get:
       operationId: listWithholdingCertificates
@@ -4257,6 +4613,13 @@ components:
       schema:
         type: string
         format: uuid
+    CreditNoteId:
+      name: creditNoteId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     CashDisbursementId:
       name: cashDisbursementId
       in: path
@@ -4379,6 +4742,11 @@ components:
         - customer_payment.submit
         - customer_payment.post
         - customer_payment.void
+        - credit_note.create
+        - credit_note.read
+        - credit_note.submit
+        - credit_note.post
+        - credit_note.void
         - withholding_certificate.read
         - withholding_certificate.update
         - cash_disbursement.create
@@ -4452,6 +4820,11 @@ components:
         - PermissionCustomerPaymentSubmit
         - PermissionCustomerPaymentPost
         - PermissionCustomerPaymentVoid
+        - PermissionCreditNoteCreate
+        - PermissionCreditNoteRead
+        - PermissionCreditNoteSubmit
+        - PermissionCreditNotePost
+        - PermissionCreditNoteVoid
         - PermissionCashDisbursementCreate
         - PermissionCashDisbursementRead
         - PermissionCashDisbursementSubmit
@@ -6552,6 +6925,272 @@ components:
           type: integer
         trail:
           $ref: "#/components/schemas/DocumentTrail"
+    CreditNoteLineInput:
+      type: object
+      additionalProperties: false
+      required: [invoice_line_no, amount]
+      properties:
+        invoice_line_no:
+          description: Nomor baris Faktur Penjualan yang dibatalkan; sebuah baris faktur hanya boleh sekali per Nota Kredit
+          type: integer
+        amount:
+          description: >
+            Nilai dibatalkan: lebih dari 0 dan tidak melebihi nilai baris faktur dikurangi Σ Nilai
+            dibatalkan Nota Kredit POSTED lain atas baris itu
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+    CreditNoteInput:
+      description: >
+        Header dan seluruh baris Nota Kredit. Error per baris memakai field `lines.<indeks>.<field>`
+        dengan indeks mulai 0, misal `lines.1.amount`.
+      type: object
+      required: [sales_invoice_id, document_date, reason, lines]
+      properties:
+        sales_invoice_id:
+          description: Faktur Penjualan POSTED yang dibatalkan sebagian atau seluruhnya
+          type: string
+          format: uuid
+        document_date:
+          description: Tanggal Nota Kredit, tidak lebih awal dari tanggal faktur; tanggal Entri Jurnalnya
+          type: string
+          format: date
+        reason:
+          description: Alasan pembatalan; wajib
+          type: string
+        buyer_note_number:
+          description: Nomor nota pembatalan yang dibuat pembeli; diisi bersama `buyer_note_date`
+          type: string
+        buyer_note_date:
+          description: Tanggal nota pembatalan pembeli; diisi bersama `buyer_note_number`
+          type: string
+          format: date
+        notes:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreditNoteLineInput"
+    UpdateCreditNoteRequest:
+      allOf:
+        - $ref: "#/components/schemas/CreditNoteInput"
+        - type: object
+          required: [version]
+          properties:
+            version:
+              description: "`version` dari Nota Kredit yang sedang diubah"
+              type: integer
+    CreditNoteInvoiceRef:
+      description: Faktur Penjualan yang dibatalkan sebuah Nota Kredit
+      type: object
+      additionalProperties: false
+      required: [id, number, invoice_date]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        invoice_date:
+          type: string
+          format: date
+    CreditNoteLine:
+      type: object
+      additionalProperties: false
+      required: [line_no, invoice_line_no, item, description, invoice_line_amount, amount, dpp_amount, ppn_amount, revenue_account]
+      properties:
+        line_no:
+          type: integer
+        invoice_line_no:
+          description: Nomor baris Faktur Penjualan yang dibatalkan
+          type: integer
+        item:
+          $ref: "#/components/schemas/ItemRef"
+        description:
+          description: Uraian baris faktur
+          type: string
+        invoice_line_amount:
+          description: Nilai baris faktur yang dibatalkan
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        tax_code:
+          $ref: "#/components/schemas/TaxCodeRef"
+        amount:
+          description: Nilai dibatalkan
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        dpp_amount:
+          description: DPP Nilai Lain atas Nilai dibatalkan; 0 tanpa Kode Pajak
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        ppn_amount:
+          description: PPN atas Nilai dibatalkan; 0 tanpa Kode Pajak
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        revenue_account:
+          description: Akun Pendapatan baris faktur
+          allOf:
+            - $ref: "#/components/schemas/AccountRef"
+        cost_center:
+          $ref: "#/components/schemas/CostCenterRef"
+    CreditNote:
+      type: object
+      additionalProperties: false
+      required: [id, draft_code, status, customer, sales_invoice, document_date, reason, currency, exchange_rate, lines, subtotal, total_dpp, total_ppn, total, version, trail]
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          description: Kode sementara DRAFT-xxxx, diberikan saat dibuat
+          type: string
+        number:
+          description: Nomor resmi `NK/{YYYY}/{MM}/{SEQ:4}`; baru ada setelah POSTED
+          type: string
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
+        customer:
+          $ref: "#/components/schemas/CustomerRef"
+        sales_invoice:
+          $ref: "#/components/schemas/CreditNoteInvoiceRef"
+        document_date:
+          type: string
+          format: date
+        reason:
+          type: string
+        buyer_note_number:
+          type: string
+        buyer_note_date:
+          type: string
+          format: date
+        notes:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        exchange_rate:
+          description: Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima
+          allOf:
+            - $ref: "#/components/schemas/Decimal6"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreditNoteLine"
+        subtotal:
+          description: Σ Nilai dibatalkan
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        total_dpp:
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        total_ppn:
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        total:
+          description: Σ Nilai dibatalkan + Σ PPN
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        version:
+          type: integer
+        trail:
+          $ref: "#/components/schemas/DocumentTrail"
+    CreditNoteSummary:
+      type: object
+      additionalProperties: false
+      required: [id, draft_code, status, customer, sales_invoice, document_date, currency, total]
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          type: string
+        number:
+          description: Nomor resmi; baru ada setelah POSTED
+          type: string
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
+        customer:
+          $ref: "#/components/schemas/CustomerRef"
+        sales_invoice:
+          $ref: "#/components/schemas/CreditNoteInvoiceRef"
+        document_date:
+          type: string
+          format: date
+        currency:
+          $ref: "#/components/schemas/Currency"
+        total:
+          $ref: "#/components/schemas/Decimal4"
+    CreditNotePage:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreditNoteSummary"
+        total:
+          description: Jumlah seluruh Nota Kredit yang cocok dengan filter, bukan hanya halaman ini
+          type: integer
+    CancellableInvoice:
+      description: Faktur Penjualan POSTED yang masih punya sisa, yang boleh dipilih sebuah Nota Kredit
+      type: object
+      additionalProperties: false
+      required: [id, number, invoice_date, customer, total, outstanding]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        invoice_date:
+          type: string
+          format: date
+        customer:
+          $ref: "#/components/schemas/CustomerRef"
+        total:
+          $ref: "#/components/schemas/Decimal4"
+        outstanding:
+          description: Sisa faktur; paling banyak sebesar ini Total sebuah Nota Kredit atasnya
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+    CreditNoteFormOptions:
+      type: object
+      additionalProperties: false
+      required: [currency, invoices]
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        invoices:
+          type: array
+          items:
+            $ref: "#/components/schemas/CancellableInvoice"
+    CancellableLine:
+      description: Baris Faktur Penjualan POSTED dengan bagian yang sudah dibatalkan Nota Kredit POSTED
+      type: object
+      additionalProperties: false
+      required: [invoice_line_no, item, description, amount, cancelled, revenue_account]
+      properties:
+        invoice_line_no:
+          type: integer
+        item:
+          $ref: "#/components/schemas/ItemRef"
+        description:
+          type: string
+        tax_code:
+          description: Kode Pajak baris faktur beserta aturannya, agar form menghitung DPP dan PPN sebuah Nilai dibatalkan seperti server
+          allOf:
+            - $ref: "#/components/schemas/InvoiceTaxCode"
+        amount:
+          description: Nilai baris faktur
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        cancelled:
+          description: Σ Nilai dibatalkan Nota Kredit POSTED atas baris ini; sisa yang dapat dibatalkan adalah `amount` dikurangi ini
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        revenue_account:
+          $ref: "#/components/schemas/AccountRef"
+        cost_center:
+          $ref: "#/components/schemas/CostCenterRef"
     CreditUse:
       description: Bagian kredit sebuah sumber yang dipakai satu Penerimaan Pelanggan POSTED
       type: object
@@ -7420,7 +8059,7 @@ components:
       properties:
         document_type:
           type: string
-          enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE, CASH_DISBURSEMENT, CASH_RECEIPT, CASH_TRANSFER, CUSTOMER_PAYMENT]
+          enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE, CASH_DISBURSEMENT, CASH_RECEIPT, CASH_TRANSFER, CUSTOMER_PAYMENT, CREDIT_NOTE]
           x-enum-varnames:
             - PendingDocumentTypeManualJournal
             - PendingDocumentTypeSalesInvoice
@@ -7429,6 +8068,7 @@ components:
             - PendingDocumentTypeCashReceipt
             - PendingDocumentTypeCashTransfer
             - PendingDocumentTypeCustomerPayment
+            - PendingDocumentTypeCreditNote
         count:
           type: integer
           format: int64
@@ -8433,6 +9073,7 @@ components:
         - WITHHOLDING_CERTIFICATE_RECEIVED
         - CUSTOMER_CREDIT_INSUFFICIENT
         - CUSTOMER_CREDIT_USED
+        - CREDIT_NOTE_LINE_EXCEEDED
       x-enum-varnames:
         - ErrorCodeInvalidRequest
         - ErrorCodeValidationFailed
@@ -8462,6 +9103,7 @@ components:
         - ErrorCodeWithholdingCertificateReceived
         - ErrorCodeCustomerCreditInsufficient
         - ErrorCodeCustomerCreditUsed
+        - ErrorCodeCreditNoteLineExceeded
     FieldError:
       type: object
       additionalProperties: false

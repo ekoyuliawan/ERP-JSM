@@ -1,0 +1,198 @@
+-- name: NextCreditNoteDraftNumber :one
+SELECT nextval('sls_credit_note_draft_seq')::bigint;
+
+-- name: InsertCreditNote :one
+INSERT INTO sls_credit_notes (draft_code, sales_invoice_id, customer_id, document_date, reason, buyer_note_number,
+                              buyer_note_date, notes, currency_code, exchange_rate, subtotal, total_dpp, total_ppn,
+                              total, created_at, created_by_user_id, updated_at, updated_by_user_id)
+VALUES (@draft_code, @sales_invoice_id, @customer_id, @document_date, @reason, sqlc.narg(buyer_note_number),
+        sqlc.narg(buyer_note_date), sqlc.narg(notes), @currency_code, sqlc.arg(exchange_rate)::numeric,
+        sqlc.arg(subtotal)::numeric, sqlc.arg(total_dpp)::numeric, sqlc.arg(total_ppn)::numeric,
+        sqlc.arg(total)::numeric, @now, @by, @now, @by)
+RETURNING id;
+
+-- name: InsertCreditNoteLine :exec
+INSERT INTO sls_credit_note_lines (credit_note_id, line_no, sales_invoice_line_id, amount, dpp_amount, ppn_amount)
+VALUES (@credit_note_id, @line_no, @sales_invoice_line_id, sqlc.arg(amount)::numeric,
+        sqlc.arg(dpp_amount)::numeric, sqlc.arg(ppn_amount)::numeric);
+
+-- name: GetCreditNote :one
+SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, i.number AS invoice_number, i.invoice_date,
+       i.customer_name AS billed_name, n.customer_id, c.code AS customer_code, c.name AS customer_name,
+       n.document_date, n.reason, n.buyer_note_number, n.buyer_note_date, n.notes, n.currency_code, n.exchange_rate,
+       n.subtotal, n.total_dpp, n.total_ppn, n.total, n.version,
+       n.created_at, n.created_by_user_id, n.updated_at, n.updated_by_user_id,
+       n.submitted_at, n.submitted_by_user_id, n.posted_at, n.posted_by_user_id, n.journal_entry_id,
+       n.voided_at, n.voided_by_user_id, n.void_date, n.void_reason, n.reversal_journal_entry_id
+FROM sls_credit_notes n
+JOIN sls_sales_invoices i ON i.id = n.sales_invoice_id
+JOIN sls_customers c ON c.id = n.customer_id
+WHERE n.id = @id;
+
+-- name: ListCreditNoteLines :many
+-- Each line with the invoice line it cancels: what the invoice line says of its Item, value, Tax Code,
+-- Revenue Account and Cost Center is what the Credit Note line posts to.
+SELECT l.line_no, l.sales_invoice_line_id, l.amount, l.dpp_amount, l.ppn_amount,
+       il.line_no AS invoice_line_no, il.item_id, il.description, il.amount AS invoice_line_amount, il.tax_code_id,
+       il.revenue_account_id, il.cost_center_id
+FROM sls_credit_note_lines l
+JOIN sls_sales_invoice_lines il ON il.id = l.sales_invoice_line_id
+WHERE l.credit_note_id = @credit_note_id
+ORDER BY l.line_no;
+
+-- name: LockCreditNote :one
+SELECT status, version, journal_entry_id
+FROM sls_credit_notes
+WHERE id = @id
+FOR UPDATE;
+
+-- name: UpdateCreditNote :execrows
+UPDATE sls_credit_notes SET
+    sales_invoice_id   = @sales_invoice_id,
+    customer_id        = @customer_id,
+    document_date      = @document_date,
+    reason             = @reason,
+    buyer_note_number  = sqlc.narg(buyer_note_number),
+    buyer_note_date    = sqlc.narg(buyer_note_date),
+    notes              = sqlc.narg(notes),
+    subtotal           = sqlc.arg(subtotal)::numeric,
+    total_dpp          = sqlc.arg(total_dpp)::numeric,
+    total_ppn          = sqlc.arg(total_ppn)::numeric,
+    total              = sqlc.arg(total)::numeric,
+    updated_at         = @now,
+    updated_by_user_id = @by,
+    version            = version + 1
+WHERE id = @id AND version = @version AND status = 'DRAFT';
+
+-- name: DeleteCreditNoteLines :exec
+-- Lines may only be deleted while their Credit Note is a DRAFT (ADR 0003).
+DELETE FROM sls_credit_note_lines l
+USING sls_credit_notes n
+WHERE l.credit_note_id = n.id AND n.id = @credit_note_id AND n.status = 'DRAFT';
+
+-- name: DeleteCreditNote :execrows
+-- Only a DRAFT is deleted; its lines go with it (ON DELETE CASCADE).
+DELETE FROM sls_credit_notes
+WHERE id = @id AND version = @version AND status = 'DRAFT';
+
+-- name: ListCreditNotes :many
+SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, i.number AS invoice_number,
+       n.customer_id, c.code AS customer_code, c.name AS customer_name,
+       n.document_date, n.currency_code, n.total
+FROM sls_credit_notes n
+JOIN sls_sales_invoices i ON i.id = n.sales_invoice_id
+JOIN sls_customers c ON c.id = n.customer_id
+WHERE (sqlc.narg(customer_id)::uuid IS NULL OR n.customer_id = sqlc.narg(customer_id)::uuid)
+  AND (sqlc.narg(status)::text IS NULL OR n.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(date_from)::date IS NULL OR n.document_date >= sqlc.narg(date_from)::date)
+  AND (sqlc.narg(date_to)::date IS NULL OR n.document_date <= sqlc.narg(date_to)::date)
+ORDER BY n.document_date DESC, n.created_at DESC, n.id DESC
+LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
+
+-- name: CountCreditNotes :one
+SELECT count(*)
+FROM sls_credit_notes n
+WHERE (sqlc.narg(customer_id)::uuid IS NULL OR n.customer_id = sqlc.narg(customer_id)::uuid)
+  AND (sqlc.narg(status)::text IS NULL OR n.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(date_from)::date IS NULL OR n.document_date >= sqlc.narg(date_from)::date)
+  AND (sqlc.narg(date_to)::date IS NULL OR n.document_date <= sqlc.narg(date_to)::date);
+
+-- name: SubmitCreditNote :execrows
+UPDATE sls_credit_notes SET
+    status               = 'SUBMITTED',
+    submitted_at         = sqlc.arg(now)::timestamptz,
+    submitted_by_user_id = sqlc.arg(by)::uuid,
+    updated_at           = sqlc.arg(now)::timestamptz,
+    updated_by_user_id   = sqlc.arg(by)::uuid,
+    version              = version + 1
+WHERE id = @id AND version = @version AND status = 'DRAFT';
+
+-- name: ReturnCreditNoteToDraft :execrows
+UPDATE sls_credit_notes SET
+    status               = 'DRAFT',
+    submitted_at         = NULL,
+    submitted_by_user_id = NULL,
+    updated_at           = @now,
+    updated_by_user_id   = @by,
+    version              = version + 1
+WHERE id = @id AND version = @version AND status = 'SUBMITTED';
+
+-- name: PostCreditNote :execrows
+-- The official number and Journal Entry are fixed for good once posted.
+UPDATE sls_credit_notes SET
+    status             = 'POSTED',
+    number             = sqlc.arg(number)::text,
+    journal_entry_id   = sqlc.arg(journal_entry_id)::uuid,
+    posted_at          = sqlc.arg(now)::timestamptz,
+    posted_by_user_id  = sqlc.arg(by)::uuid,
+    updated_at         = sqlc.arg(now)::timestamptz,
+    updated_by_user_id = sqlc.arg(by)::uuid,
+    version            = version + 1
+WHERE id = @id AND version = @version AND status = 'SUBMITTED';
+
+-- name: VoidCreditNote :execrows
+-- The Credit Note keeps its number and Journal Entry; the reversal undoes it in the ledger.
+UPDATE sls_credit_notes SET
+    status                    = 'VOIDED',
+    void_date                 = sqlc.arg(void_date)::date,
+    void_reason               = sqlc.arg(void_reason)::text,
+    reversal_journal_entry_id = sqlc.arg(reversal_journal_entry_id)::uuid,
+    voided_at                 = sqlc.arg(now)::timestamptz,
+    voided_by_user_id         = sqlc.arg(by)::uuid,
+    updated_at                = sqlc.arg(now)::timestamptz,
+    updated_by_user_id        = sqlc.arg(by)::uuid,
+    version                   = version + 1
+WHERE id = @id AND version = @version AND status = 'POSTED';
+
+-- name: CountSubmittedCreditNotes :one
+-- A SUBMITTED document waits to be posted on its date, which a CLOSED period would refuse.
+SELECT count(*)
+FROM sls_credit_notes
+WHERE status = 'SUBMITTED' AND document_date BETWEEN @from_date AND @to_date;
+
+-- name: ListInvoiceLinesToCancel :many
+-- The lines of a Sales Invoice with what POSTED Credit Notes other than excluded_credit_note_id already
+-- cancelled of each: its value less that is what is left to cancel. Ordered by line number.
+SELECT il.id, il.sales_invoice_id, il.line_no, il.item_id, il.description, il.amount, il.tax_code_id,
+       il.revenue_account_id, il.cost_center_id,
+       COALESCE((SELECT sum(l.amount)
+                 FROM sls_credit_note_lines l
+                 JOIN sls_credit_notes n ON n.id = l.credit_note_id
+                 WHERE n.status = 'POSTED' AND n.id <> @excluded_credit_note_id AND l.sales_invoice_line_id = il.id), 0)::numeric AS cancelled
+FROM sls_sales_invoice_lines il
+WHERE il.sales_invoice_id = @sales_invoice_id
+ORDER BY il.line_no;
+
+-- name: LockSalesInvoiceLinesToCancel :exec
+-- The lines of a Sales Invoice, in id order, held until the transaction ends so that no other Credit Note
+-- posts against them meanwhile. FOR NO KEY UPDATE conflicts with itself but not with the FOR KEY SHARE that
+-- saving another draft naming a line takes.
+SELECT id
+FROM sls_sales_invoice_lines
+WHERE sales_invoice_id = @sales_invoice_id
+ORDER BY id
+FOR NO KEY UPDATE;
+
+-- name: ListPostedCreditNoteNumbersOfSalesInvoice :many
+-- The numbers of the POSTED Credit Notes that cancelled part of a Sales Invoice.
+SELECT n.number::text AS number
+FROM sls_credit_notes n
+WHERE n.status = 'POSTED' AND n.sales_invoice_id = @sales_invoice_id
+ORDER BY n.number;
+
+-- name: ListCancellableInvoices :many
+-- The POSTED Sales Invoices that still owe something, newest first: the ones a Credit Note may name.
+SELECT * FROM (
+    SELECT i.id, i.number::text AS number, i.invoice_date, i.customer_id, c.code AS customer_code, c.name AS customer_name, i.total,
+           (i.total - COALESCE((SELECT sum(a.cash + a.discount + a.pph23_withheld + a.credit_used)
+                                FROM sls_customer_payment_allocations a
+                                JOIN sls_customer_payments p ON p.id = a.customer_payment_id
+                                WHERE p.status = 'POSTED' AND a.sales_invoice_id = i.id), 0)
+                    - COALESCE((SELECT sum(n.total) FROM sls_credit_notes n
+                                WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS outstanding
+    FROM sls_sales_invoices i
+    JOIN sls_customers c ON c.id = i.customer_id
+    WHERE i.status = 'POSTED'
+) owed
+WHERE outstanding > 0
+ORDER BY invoice_date DESC, number DESC, id;

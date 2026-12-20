@@ -26,6 +26,7 @@ import {
   customerPaymentSearchDefaults,
   customerPaymentSearchSchema,
 } from './lib/customerPaymentSearch';
+import { creditNoteSearchDefaults, creditNoteSearchSchema } from './lib/creditNoteSearch';
 import {
   withholdingCertificateSearchDefaults,
   withholdingCertificateSearchSchema,
@@ -98,6 +99,9 @@ import { CustomerPaymentPage } from './pages/CustomerPaymentPage';
 import { EditCustomerPaymentPage, NewCustomerPaymentPage } from './pages/CustomerPaymentFormPage';
 import { CustomerPaymentPrintPage } from './pages/CustomerPaymentPrintPage';
 import { CustomerPaymentsPage } from './pages/CustomerPaymentsPage';
+import { CreditNotePage } from './pages/CreditNotePage';
+import { EditCreditNotePage, NewCreditNotePage } from './pages/CreditNoteFormPage';
+import { CreditNotesPage } from './pages/CreditNotesPage';
 import { WithholdingCertificatesPage } from './pages/WithholdingCertificatesPage';
 import { TrialBalancePage } from './pages/TrialBalancePage';
 import { TrialBalancePrintPage } from './pages/TrialBalancePrintPage';
@@ -280,6 +284,32 @@ const editCustomerPaymentRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/customer-payments/$customerPaymentId/edit',
   component: EditCustomerPaymentPage,
+});
+
+const creditNotesRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/credit-notes',
+  validateSearch: creditNoteSearchSchema,
+  search: { middlewares: [stripSearchParams(creditNoteSearchDefaults)] },
+  component: CreditNotesPage,
+});
+
+const newCreditNoteRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/credit-notes/new',
+  component: NewCreditNotePage,
+});
+
+const creditNoteRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/credit-notes/$creditNoteId',
+  component: CreditNotePage,
+});
+
+const editCreditNoteRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/credit-notes/$creditNoteId/edit',
+  component: EditCreditNotePage,
 });
 
 const withholdingCertificatesRoute = createRoute({
@@ -557,6 +587,10 @@ const routeTree = rootRoute.addChildren([
     newCustomerPaymentRoute,
     customerPaymentRoute,
     editCustomerPaymentRoute,
+    creditNotesRoute,
+    newCreditNoteRoute,
+    creditNoteRoute,
+    editCreditNoteRoute,
     withholdingCertificatesRoute,
     cashDisbursementsRoute,
     newCashDisbursementRoute,

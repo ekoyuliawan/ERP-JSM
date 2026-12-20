@@ -56,6 +56,9 @@ const (
 	// PostingCustomerCreditUsed: a Void would take away a Customer Payment whose overpayment, the
 	// Customer Credit, another POSTED Customer Payment used.
 	PostingCustomerCreditUsed PostingCode = "CUSTOMER_CREDIT_USED"
+	// PostingCreditNoteLineExceeded: a Credit Note would cancel more of an invoice line than POSTED
+	// Credit Notes left of it.
+	PostingCreditNoteLineExceeded PostingCode = "CREDIT_NOTE_LINE_EXCEEDED"
 )
 
 // PostingViolation is one rule a journal breaks. Field names the offending part by the

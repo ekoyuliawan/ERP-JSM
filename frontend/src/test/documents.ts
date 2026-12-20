@@ -4,6 +4,7 @@ import type {
   CashReceipt,
   CashTransfer,
   CostCenterRef,
+  CreditNote,
   CustomerPayment,
   DocumentStatus,
   DocumentTrail,
@@ -601,6 +602,74 @@ export const customerPayment = documentFixtures<CustomerPayment>({
     lines: [
       { account: bankBca, side: 'DEBIT' as const, amount: document.cash_received },
       { account: receivables, side: 'CREDIT' as const, amount: document.total_settled },
+    ],
+  }),
+});
+
+/**
+ * A Nota Kredit cancelling 5.000.000 of the 12.000.000 Jasa Outsourcing line of invoice
+ * INV/2026/03/0001, with the PPN 12% of that line (DPP 11/12). Posting writes the Journal Entry the
+ * server would: Pendapatan and PPN Keluaran debited, Piutang Usaha credited by the total.
+ */
+export const creditNote = documentFixtures<CreditNote>({
+  draft: {
+    id: '0190f1d2-0000-7000-8000-00000000f201',
+    draft_code: 'DRAFT-0001',
+    status: 'DRAFT',
+    customer: sinar,
+    sales_invoice: {
+      id: '0190f1d2-0000-7000-8000-00000000f001',
+      number: 'INV/2026/03/0001',
+      invoice_date: '2026-03-10',
+    },
+    document_date: '2026-03-20',
+    reason: 'Jasa dibatalkan sebagian',
+    currency: idr,
+    exchange_rate: '1',
+    lines: [
+      {
+        line_no: 1,
+        invoice_line_no: 1,
+        item: jasa,
+        description: 'Jasa Outsourcing Maret',
+        invoice_line_amount: '12000000',
+        tax_code: ppn12,
+        amount: '5000000',
+        dpp_amount: '4583333.33',
+        ppn_amount: '550000',
+        revenue_account: revenue,
+        cost_center: bpo,
+      },
+    ],
+    subtotal: '5000000',
+    total_dpp: '4583333.33',
+    total_ppn: '550000',
+    total: '5550000',
+    version: 3,
+    trail: draftTrail('2026-03-20'),
+  },
+  sourceType: 'CREDIT_NOTE',
+  number: 'NK/2026/03/0001',
+  submittedAt: '2026-03-21T02:00:00Z',
+  postedAt: '2026-03-22T02:00:00Z',
+  voidedAt: '2026-03-25T02:00:00Z',
+  voidDate: '2026-03-25',
+  voidReason: 'Salah faktur',
+  entryOf: (note) => ({
+    entry_date: note.document_date,
+    description: `Nota Kredit ${note.number ?? ''} atas ${note.sales_invoice.number} - ${note.customer.name}`,
+    lines: [
+      ...note.lines.map((line) => ({
+        account: line.revenue_account,
+        side: 'DEBIT' as const,
+        amount: line.amount,
+        ...(line.cost_center === undefined ? {} : { cost_center: line.cost_center }),
+        memo: line.description,
+      })),
+      ...(isZero(note.total_ppn)
+        ? []
+        : [{ account: ppnOut, side: 'DEBIT' as const, amount: note.total_ppn }]),
+      { account: receivables, side: 'CREDIT' as const, amount: note.total },
     ],
   }),
 });

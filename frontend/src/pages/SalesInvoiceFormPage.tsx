@@ -18,7 +18,7 @@ import { salesInvoiceFormApi } from '../hooks/useSalesInvoices';
 import type { SalesInvoice, SalesInvoiceFormOptions, SalesInvoiceInput } from '../lib/api/client';
 import { addDays } from '../lib/dates';
 import { lineAt, linePath } from '../lib/documentForm';
-import { type TaxRule, documentTotals, previewLine } from '../lib/lineTax';
+import { type TaxRule, documentTotals, previewLine, taxRuleOf } from '../lib/lineTax';
 import { messages } from '../lib/messages';
 import { formatAmount, formatQuantity } from '../lib/money';
 import {
@@ -66,17 +66,7 @@ function catalogOf(options: SalesInvoiceFormOptions, invoice?: SalesInvoice): Ca
   return {
     termOf: new Map(options.customers.map((c) => [c.id, c.payment_term.net_days])),
     items,
-    rules: new Map(
-      options.tax_codes.map((t) => [
-        t.id,
-        {
-          dppNumerator: t.dpp_numerator,
-          dppDenominator: t.dpp_denominator,
-          ppnRate: t.ppn_rate,
-          pph23Rate: t.pph23_rate,
-        },
-      ]),
-    ),
+    rules: new Map(options.tax_codes.map((t) => [t.id, taxRuleOf(t)])),
     withholders: new Set(options.customers.filter((c) => c.withholds_pph23).map((c) => c.id)),
   };
 }
