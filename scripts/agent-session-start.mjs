@@ -3,11 +3,16 @@
 // stands against origin/main, so a ticket branch starts from the latest main rather than
 // from a stale local main (Slice 3 retro), and whether Docker runs, which every backend test
 // needs (retro of #104/#106). Its stdout lands in the agent's context.
+// Local main is a mirror of origin/main, and tickets live in worktrees, so nothing else ever
+// moves it: a clean main with no commits of its own is fast-forwarded here, or the agent reads
+// the docs and runs the hook of the last time someone pulled (retro of #151).
 import { execFileSync } from 'node:child_process';
 
-// Well inside the hook's 30 s timeout: 15 s for the fetch, 3 s for each local read.
+// Inside the hook's 30 s timeout in the usual case, where each step answers in well under a
+// second: 15 s for the fetch, 8 s for the fast-forward, 3 s for each local read.
+const timeouts = { fetch: 15_000, merge: 8_000 };
 const git = (...args) =>
-  execFileSync('git', args, { encoding: 'utf8', timeout: args[0] === 'fetch' ? 15_000 : 3_000 }).trim();
+  execFileSync('git', args, { encoding: 'utf8', timeout: timeouts[args[0]] ?? 3_000 }).trim();
 
 let fetched = true;
 try {
@@ -18,11 +23,29 @@ try {
 
 try {
   const branch = git('rev-parse', '--abbrev-ref', 'HEAD');
+  const divergence = () => git('rev-list', '--left-right', '--count', 'origin/main...HEAD').split(/\s+/).map(Number);
+  let [behind, ahead] = divergence();
+  // --ff-only never makes a merge commit and refuses rather than overwrite a change; the clean
+  // tree check keeps it from ever moving files under uncommitted work.
+  let advanced = 0;
+  if (branch === 'main' && behind > 0 && ahead === 0 && git('status', '--porcelain', '--untracked-files=no') === '') {
+    try {
+      git('merge', '--ff-only', '--quiet', 'origin/main');
+      advanced = behind;
+      [behind, ahead] = divergence();
+    } catch {
+      // Left behind; the message below says so.
+    }
+  }
   const head = git('rev-parse', '--short', 'HEAD');
   const main = git('rev-parse', '--short', 'origin/main');
-  const [behind, ahead] = git('rev-list', '--left-right', '--count', 'origin/main...HEAD').split(/\s+/).map(Number);
   const lines = [`Git: ${branch} @ ${head}; origin/main @ ${main}${fetched ? '' : ' (fetch gagal, mungkin basi)'}.`];
-  if (behind > 0 && ahead === 0) {
+  if (advanced > 0) {
+    lines.push(`main dimajukan ${advanced} commit ke origin/main (git merge --ff-only), jadi docs dan skrip di folder ini terbaru.`);
+  }
+  if (behind > 0 && ahead === 0 && branch === 'main') {
+    lines.push(`main tertinggal ${behind} commit dari origin/main dan tidak bisa dimajukan otomatis (ada perubahan belum di-commit?). Setelah bersih: git merge --ff-only origin/main`);
+  } else if (behind > 0 && ahead === 0) {
     lines.push(`HEAD tertinggal ${behind} commit dari origin/main. Cabang tiket baru, di worktree sendiri: git worktree add ../ERP-JSM-<N> -b <cabang> origin/main`);
   } else if (behind > 0) {
     lines.push(`Cabang ini ${ahead} commit di depan dan ${behind} commit di belakang origin/main.`);
