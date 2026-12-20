@@ -10,6 +10,7 @@ import {
   DocumentFormPage,
 } from '../components/DocumentFormPage';
 import { FormField } from '../components/FormField';
+import { FormTotals } from '../components/FormTotals';
 import { TextField } from '../components/TextField';
 import { customerPaymentFormApi, useOpenInvoices } from '../hooks/useCustomerPayments';
 import type {
@@ -228,7 +229,6 @@ interface TotalProps {
 
 /** What the rows typed so far add up to against the Tunai received; Ajukan needs them equal. */
 function PreviewTotals({ control, minorUnit }: TotalProps) {
-  const { token } = theme.useToken();
   const lines = useWatch({ control, name: 'lines' });
   const received = useWatch({ control, name: 'cash_received' });
   const allocated = allocatedCash(lines);
@@ -237,16 +237,7 @@ function PreviewTotals({ control, minorUnit }: TotalProps) {
     { id: 'customer-payment-allocated', label: text.allocatedLabel, amount: allocated },
     { id: 'customer-payment-difference', label: text.differenceLabel, amount: difference },
   ];
-  return (
-    <Flex vertical align="end" gap={token.marginXXS} style={{ marginBottom: token.marginMD }}>
-      {rows.map(({ id, label, amount }) => (
-        <span key={id} style={{ whiteSpace: 'nowrap' }}>
-          <span id={id}>{label}</span>:{' '}
-          <output aria-labelledby={id}>{formatAmount(amount, minorUnit)}</output>
-        </span>
-      ))}
-    </Flex>
-  );
+  return <FormTotals rows={rows} minorUnit={minorUnit} />;
 }
 
 function DocumentTotal({ form, currency }: PartProps) {

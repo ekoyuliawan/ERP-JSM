@@ -49,7 +49,10 @@ const salesInvoice: OpenInvoice = {
 };
 
 /** What the server was asked for the open invoices, newest last. */
-type OpenInvoiceQuery = { customer_id: string; date: string };
+interface OpenInvoiceQuery {
+  customer_id: string;
+  date: string;
+}
 
 function serveOpenInvoices(asked: OpenInvoiceQuery[] = []) {
   return http.get('/api/v1/customer-payments/open-invoices', ({ request, response }) => {
