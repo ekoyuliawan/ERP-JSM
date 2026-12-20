@@ -584,6 +584,7 @@ export const customerPayment = documentFixtures<CustomerPayment>({
       },
     ],
     total_settled: '1000000',
+    overpayment: '0',
     version: 3,
     trail: draftTrail('2026-12-10'),
   },

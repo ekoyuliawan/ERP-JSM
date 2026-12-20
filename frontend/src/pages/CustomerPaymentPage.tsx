@@ -6,7 +6,7 @@ import { SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { CustomerPayment, CustomerPaymentAllocation } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
+import { formatAmount, isPositive } from '../lib/money';
 import { customerPayments, isPrintable } from '../lib/sourceDocuments';
 
 const text = messages.customerPayments;
@@ -49,6 +49,11 @@ function paymentFields(payment: CustomerPayment) {
       <Descriptions.Item label={text.cashReceivedLabel}>
         {formatAmount(payment.cash_received, minorUnit)}
       </Descriptions.Item>
+      {isPositive(payment.overpayment) && (
+        <Descriptions.Item label={text.overpaymentLabel}>
+          {formatAmount(payment.overpayment, minorUnit)}
+        </Descriptions.Item>
+      )}
       {payment.reference !== undefined && (
         <Descriptions.Item label={text.referenceLabel}>{payment.reference}</Descriptions.Item>
       )}
@@ -94,6 +99,12 @@ function allocationColumns(minorUnit: number): TableColumnsType<CustomerPaymentA
       key: 'pph23',
       align: 'right',
       render: (_, line) => money(line.pph23_withheld),
+    },
+    {
+      title: text.creditUsedLabel,
+      key: 'credit-used',
+      align: 'right',
+      render: (_, line) => money(line.credit_used),
     },
     {
       title: text.settledLabel,

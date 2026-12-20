@@ -26,7 +26,12 @@ export const queryKeys = {
   taxCodes: entityKeys('tax-codes'),
   cashAccounts: entityKeys('cash-accounts'),
   bankReconciliations: entityKeys('bank-reconciliations'),
-  customers: entityKeys('customers'),
+  customers: {
+    ...entityKeys('customers'),
+    /** The Kredit Pelanggan of every Pelanggan, which a posted or voided payment changes. */
+    credits: ['customers', 'credit'] as const,
+    creditOf: (customerId: string) => ['customers', 'credit', customerId] as const,
+  },
   paymentTerms: entityKeys('payment-terms'),
   items: entityKeys('items'),
   fiscalYears: entityKeys('fiscal-years'),
@@ -152,6 +157,8 @@ const ledgerReaders: readonly QueryKey[] = [
   bankReconciliations.all,
   // A posted or voided invoice or payment changes which invoices are open to settle.
   customerPayments.openInvoices,
+  // A posted payment makes Kredit Pelanggan of its overpayment or draws it, and a void gives it back.
+  customers.credits,
   // Posting a Penerimaan Pelanggan with PPh 23 makes Bukti Potong, and voiding one removes them.
   withholdingCertificates.all,
 ];

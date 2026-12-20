@@ -206,9 +206,10 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	if len(customers) == 0 || !customers[0].IsActive {
 		violations = append(violations, finance.PostingViolation{Field: "customer_id", Message: fmt.Sprintf("Pelanggan %s nonaktif", header.CustomerCode)})
 	}
-	totalSettled, totalCash, totalPPh23, totalDiscount := decimal.Zero, decimal.Zero, decimal.Zero, decimal.Zero
+	totalSettled, totalCash, totalPPh23, totalDiscount, totalCredit := decimal.Zero, decimal.Zero, decimal.Zero, decimal.Zero, decimal.Zero
 	for i, a := range allocations {
 		totalSettled, totalCash, totalPPh23, totalDiscount = totalSettled.Add(a.Settled), totalCash.Add(a.Cash), totalPPh23.Add(a.Pph23Withheld), totalDiscount.Add(a.Discount)
+		totalCredit = totalCredit.Add(a.CreditUsed)
 		invoiceID := uuid.Nil
 		if a.SalesInvoiceID != nil {
 			invoiceID = *a.SalesInvoiceID
@@ -219,7 +220,16 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 			violations = append(violations, violation)
 		}
 	}
-	incomplete := len(allocations) == 0 || !totalCash.Equal(header.CashReceived)
+	// The cash received beyond what the allocations took is the overpayment (Lebih bayar), the Customer Credit.
+	overpayment := header.CashReceived.Sub(totalCash)
+	incomplete := len(allocations) == 0 || overpayment.IsNegative()
+	sources, available, err := creditUsedBy(ctx, q, header.CustomerID, totalCredit)
+	if err != nil {
+		return finance.DocumentCheck{}, err
+	}
+	if violation, found := creditUsedViolation(allocations, available); found && totalCredit.IsPositive() {
+		violations = append(violations, violation)
+	}
 	if len(allocations) == 0 {
 		violations = append(violations, finance.PostingViolation{
 			Field:   "allocations",
@@ -228,7 +238,7 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	} else if incomplete {
 		violations = append(violations, finance.PostingViolation{
 			Field:   "cash_received",
-			Message: fmt.Sprintf("Tunai diterima %s harus sama dengan jumlah Tunai alokasi %s", header.CashReceived, totalCash),
+			Message: fmt.Sprintf("Tunai diterima %s kurang dari jumlah Tunai alokasi %s", header.CashReceived, totalCash),
 		})
 	}
 
@@ -249,7 +259,12 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 		if totalDiscount.IsPositive() {
 			request.Lines = append(request.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingSalesDiscount, Side: finance.JournalSideDebit, AmountTx: totalDiscount})
 		}
-		request.Lines = append(request.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideCredit, AmountTx: totalSettled})
+		// Gross lines: the credit used is debited and what was settled and overpaid credited, both to AR_TRADE,
+		// so the ledger shows each as it happened rather than their difference.
+		if totalCredit.IsPositive() {
+			request.Lines = append(request.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideDebit, AmountTx: totalCredit})
+		}
+		request.Lines = append(request.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideCredit, AmountTx: totalSettled.Add(overpayment)})
 	}
 	customerCode := header.CustomerCode
 	check := finance.DocumentCheck{
@@ -258,7 +273,11 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	}
 	if stage == finance.CheckPost {
 		check.Scope = core.DocumentScope{ID: cash.ID, Code: cash.Code}
+		draws, _ := drawCredit(sources, totalCredit)
 		check.AfterPost = func(ctx context.Context, tx pgx.Tx, posted finance.PostedDocument) error {
+			if err := recordCreditUses(ctx, c.q.WithTx(tx), id, draws); err != nil {
+				return err
+			}
 			return c.finance.CreateWithholdingCertificates(ctx, tx, withholdingCertificatesOf(header, allocations, posted.Number))
 		}
 	}
@@ -324,10 +343,12 @@ func (c paymentChecker) cashAccountOf(ctx context.Context, tx pgx.Tx, header sto
 }
 
 // checkVoid is what voiding a Customer Payment needs besides its reversal: the cash it took in
-// is taken out again on the void date, which may not leave the Cash Account below zero, and no
-// Withholding Certificate of it may have its Bukti Potong received. The void already holds the Cash
-// Account FOR UPDATE (it locks those of the entry it reverses); the certificates are locked here, so
-// none is received while the void runs, and its Void effect deletes the PENDING ones.
+// is taken out again on the void date, which may not leave the Cash Account below zero, no
+// Withholding Certificate of it may have its Bukti Potong received, and no other POSTED payment may have
+// drawn its overpayment. The void already holds the Cash Account FOR UPDATE (it locks those of the entry
+// it reverses) and the payment itself, which a payment drawing its credit waits for; the certificates are
+// locked here, so none is received while the void runs. Its Void effect deletes the PENDING certificates
+// and gives back the credit it drew.
 func (c paymentChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, void finance.DocumentVoid) (finance.VoidCheck, error) {
 	header, err := c.q.WithTx(tx).GetCustomerPayment(ctx, id)
 	if err != nil {
@@ -351,7 +372,15 @@ func (c paymentChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 			Message: "Bukti Potong " + strings.Join(received, ", ") + " atas penerimaan ini sudah diterima; batalkan penerimaannya lebih dulu",
 		})
 	}
+	users, err := c.q.WithTx(tx).ListCreditUserNumbersOfPayment(ctx, id)
+	if err != nil {
+		return finance.VoidCheck{}, fmt.Errorf("read the payments that drew the credit of %s: %w", id, err)
+	}
+	violations = append(violations, creditUsedViolations(users)...)
 	return finance.VoidCheck{Violations: violations, AfterVoid: func(ctx context.Context, tx pgx.Tx, _ finance.VoidedDocument) error {
+		if err := c.q.WithTx(tx).DeleteCreditUsesOfPayment(ctx, id); err != nil {
+			return fmt.Errorf("give back the credit drawn by %s: %w", id, err)
+		}
 		return c.finance.DeletePendingWithholdingCertificates(ctx, tx, id)
 	}}, nil
 }

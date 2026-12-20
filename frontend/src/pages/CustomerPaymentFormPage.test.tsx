@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type {
+  CustomerCredit,
   CustomerPayment,
   CustomerPaymentFormOptions,
   CustomerPaymentInput,
@@ -92,6 +93,41 @@ function pph23Of(line: number): HTMLElement {
 
 function discountOf(line: number): HTMLElement {
   return screen.getByRole('textbox', { name: shared.inLine(text.discountLabel, line) });
+}
+
+function creditOf(line: number): HTMLElement {
+  return screen.getByRole('textbox', { name: shared.inLine(text.creditUsedLabel, line) });
+}
+
+/** Sinar's Kredit Pelanggan: 400.000 left of the 500.000 that PP/BCA/2026/11/0003 overpaid. */
+const sinarCredit: CustomerCredit = {
+  currency: idr,
+  available: '400000',
+  sources: [
+    {
+      customer_payment_id: '0190f1d2-0000-7000-8000-00000000f301',
+      number: 'PP/BCA/2026/11/0003',
+      document_date: '2026-11-28',
+      amount: '500000',
+      used: '100000',
+      available: '400000',
+      uses: [
+        {
+          customer_payment_id: '0190f1d2-0000-7000-8000-00000000f302',
+          number: 'PP/BCA/2026/12/0001',
+          amount: '100000',
+        },
+      ],
+    },
+  ],
+};
+
+function serveCredit(credit: CustomerCredit = sinarCredit) {
+  return http.get('/api/v1/customers/{customerId}/credit', ({ params, response }) =>
+    response(200).json(
+      params.customerId === sinar.id ? credit : { currency: idr, available: '0', sources: [] },
+    ),
+  );
 }
 
 function cashLines(): number {
@@ -329,6 +365,149 @@ describe('Form Penerimaan Pelanggan', () => {
     );
 
     expect(discountOf(1)).toHaveValue('20.000,00');
+  });
+
+  it('menampilkan Kredit Pelanggan tersedia, memakainya di sebuah baris, dan menandai lebih bayar sebelum Ajukan', async () => {
+    const bodies: CustomerPaymentInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenInvoices(),
+      serveCredit(),
+      http.post('/api/v1/customer-payments', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(customerPayment.draft());
+      }),
+      serveDocument(customerPayment.draft()),
+    );
+    const user = await openNew();
+    await startPayment(user);
+
+    await waitFor(() => {
+      expect(figure(text.creditAvailableLabel)).toBe('400.000,00');
+    });
+    expect(screen.queryByText(/melebihi Total Tunai alokasi/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+    await waitFor(() => {
+      expect(cashLines()).toBe(2);
+    });
+
+    // 300.000 of the credit settles the sales invoice beside 700.000 of Tunai; 300.000 more Tunai
+    // than the rows take is received.
+    await user.clear(cashOf(2));
+    await user.type(cashOf(2), '700000');
+    await user.type(creditOf(2), '300000');
+    expect(screen.getByLabelText(shared.inLine(text.remainingAfterLabel, 2))).toHaveTextContent(
+      '0,00',
+    );
+    expect(figure(text.creditUsedTotalLabel)).toBe('300.000,00');
+    expect(figure(text.differenceLabel)).toBe('300.000,00');
+    expect(figure(text.overpaymentLabel)).toBe('300.000,00');
+    expect(screen.getByText(text.overpaymentWarning('300.000,00'))).toBeInTheDocument();
+    expect(screen.queryByText(text.creditExceeds('400.000,00'))).not.toBeInTheDocument();
+
+    await user.clear(creditOf(2));
+    await user.type(creditOf(2), '500000');
+    expect(screen.getByText(text.creditExceeds('400.000,00'))).toBeInTheDocument();
+    await user.clear(creditOf(2));
+    await user.type(creditOf(2), '300000');
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expect(bodies.at(0)?.allocations).toEqual([
+      { invoice_kind: 'OPENING_RECEIVABLE', invoice_id: oldInvoice.id, cash: '400000' },
+      {
+        invoice_kind: 'SALES_INVOICE',
+        invoice_id: salesInvoice.id,
+        cash: '700000',
+        credit_used: '300000',
+      },
+    ]);
+  });
+
+  it('memperingatkan bila Tunai diterima kurang dari Total Tunai alokasi, yang akan ditolak Ajukan', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices(), serveCredit());
+    const user = await openNew();
+    await startPayment(user);
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+    await waitFor(() => {
+      expect(cashLines()).toBe(2);
+    });
+
+    await user.clear(screen.getByLabelText(text.cashReceivedLabel));
+    await user.type(screen.getByLabelText(text.cashReceivedLabel), '1000000');
+
+    expect(figure(text.differenceLabel)).toBe('-400.000,00');
+    expect(figure(text.overpaymentLabel)).toBe('0,00');
+    expect(screen.getByText(text.cashShort('400.000,00'))).toBeInTheDocument();
+    expect(screen.queryByText(/melebihi Total Tunai alokasi/)).not.toBeInTheDocument();
+  });
+
+  it('mengizinkan Tunai diterima 0 bila baris dilunasi dengan Kredit dipakai', async () => {
+    const bodies: CustomerPaymentInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenInvoices(),
+      serveCredit(),
+      http.post('/api/v1/customer-payments', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(customerPayment.draft());
+      }),
+      serveDocument(customerPayment.draft()),
+    );
+    const user = await openNew();
+    await startPayment(user);
+    await user.type(screen.getByLabelText(text.cashReceivedLabel), '0');
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await choose(
+      user,
+      shared.inLine(text.invoiceLabel, 1),
+      text.openInvoiceOption('INV-2025/0412', text.invoiceKind.OPENING_RECEIVABLE, '400.000,00'),
+    );
+    await user.type(cashOf(1), '0');
+    await user.type(creditOf(1), '400000');
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expect(bodies.at(0)).toMatchObject({
+      cash_received: '0',
+      allocations: [{ invoice_id: oldInvoice.id, cash: '0', credit_used: '400000' }],
+    });
+  });
+
+  it('menampilkan galat server Kredit dipakai pada baris yang disebutnya', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenInvoices(),
+      serveCredit(),
+      http.post('/api/v1/customer-payments', ({ response }) =>
+        response(422).json(
+          rejected([
+            {
+              field: 'allocations.0.credit_used',
+              code: 'CUSTOMER_CREDIT_INSUFFICIENT',
+              message: 'Kredit dipakai melebihi Kredit Pelanggan tersedia',
+            },
+          ]),
+        ),
+      ),
+    );
+    const user = await openNew();
+    await startPayment(user);
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+    await waitFor(() => {
+      expect(cashLines()).toBe(2);
+    });
+    await user.type(creditOf(1), '1');
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    const error = await screen.findByText(/melebihi Kredit Pelanggan tersedia/);
+    expect(creditOf(1)).toHaveAttribute('aria-describedby', error.id);
   });
 
   it('mengalokasikan Tunai diterima dari jatuh tempo terlama hingga habis, dan hanya memuat faktur yang terjangkau', async () => {

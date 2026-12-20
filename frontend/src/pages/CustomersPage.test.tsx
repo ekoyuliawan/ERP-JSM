@@ -2,10 +2,10 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import type { Customer, PaymentTermRef } from '../lib/api/client';
+import type { Customer, CustomerCredit, PaymentTermRef } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, customerReader, signedInAs, warehouseStaff } from '../test/auth';
-import { net30, net45 } from '../test/fixtures';
+import { idr, net30, net45 } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
@@ -334,6 +334,84 @@ describe('Pelanggan', () => {
       is_active: false,
       version: 3,
     });
+  });
+
+  it('menampilkan Kredit Pelanggan beserta penerimaan asal dan pemakainya, dan pesan kosong bila tidak ada', async () => {
+    const credit: CustomerCredit = {
+      currency: idr,
+      available: '450000',
+      sources: [
+        {
+          customer_payment_id: '0190f1d2-0000-7000-8000-00000000f301',
+          number: 'PP/BCA/2026/11/0003',
+          document_date: '2026-11-28',
+          amount: '500000',
+          used: '500000',
+          available: '0',
+          uses: [
+            {
+              customer_payment_id: '0190f1d2-0000-7000-8000-00000000f302',
+              number: 'PP/BCA/2026/12/0001',
+              amount: '300000',
+            },
+            {
+              customer_payment_id: '0190f1d2-0000-7000-8000-00000000f303',
+              number: 'PP/BCA/2026/12/0002',
+              amount: '200000',
+            },
+          ],
+        },
+        {
+          customer_payment_id: '0190f1d2-0000-7000-8000-00000000f304',
+          number: 'PP/BCA/2026/12/0003',
+          document_date: '2026-12-05',
+          amount: '450000',
+          used: '0',
+          available: '450000',
+          uses: [],
+        },
+      ],
+    };
+    server.use(
+      http.get('/api/v1/customers/{customerId}/credit', ({ params, response }) =>
+        response(200).json(
+          params.customerId === sinar.id ? credit : { currency: idr, available: '0', sources: [] },
+        ),
+      ),
+    );
+    const { user } = await openCustomersAs(customerReader);
+
+    await user.click(within(row('SJ-JKT')).getByRole('button', { name: text.creditAction }));
+    const dialog = await screen.findByRole('dialog', { name: text.creditTitle('PT Sinar Jaya') });
+
+    expect(await within(dialog).findByLabelText(text.creditAvailableLabel)).toHaveTextContent(
+      '450.000,00',
+    );
+    const used = within(dialog).getByText('PP/BCA/2026/11/0003').closest('tr');
+    if (used === null) {
+      throw new Error('no row for the oldest source');
+    }
+    expect(
+      within(used)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    ).toEqual([
+      'PP/BCA/2026/11/0003',
+      '28 Nov 2026',
+      '500.000,00',
+      '500.000,00',
+      '0,00',
+      'PP/BCA/2026/12/0001 (300.000,00), PP/BCA/2026/12/0002 (200.000,00)',
+    ]);
+    const open = within(dialog).getByText('PP/BCA/2026/12/0003').closest('tr');
+    if (open === null) {
+      throw new Error('no row for the newer source');
+    }
+    expect(within(open).getAllByRole('cell').at(-1)).toHaveTextContent(text.creditNotUsed);
+
+    await user.click(within(dialog).getByRole('button', { name: text.creditClose }));
+    await user.click(within(row('TUNAI')).getByRole('button', { name: text.creditAction }));
+    expect(await screen.findByText(text.creditEmpty)).toBeInTheDocument();
   });
 
   it('menunjukkan Termin yang sudah dinonaktifkan tetapi masih dipegang Pelanggan', async () => {

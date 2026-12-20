@@ -270,3 +270,51 @@ SELECT id FROM sls_sales_invoices WHERE id = ANY(@ids::uuid[]);
 -- name: ExistingOldInvoiceIDs :many
 -- Which of the ids are old invoices of an Opening Receivable, whatever its status.
 SELECT id FROM sls_opening_receivable_lines WHERE id = ANY(@ids::uuid[]);
+
+-- name: LockCreditSourcesOfCustomer :exec
+-- Every POSTED payment of a Customer that took in cash, in id order (a lock order every payment shares),
+-- held until the tx ends: no other payment draws the same Customer Credit and no source is voided
+-- meanwhile. A payment that is not POSTED is not matched, so it is never waited for (two payments that
+-- each wait for the other's row cannot happen).
+SELECT id
+FROM sls_customer_payments
+WHERE customer_id = @customer_id AND status = 'POSTED' AND cash_received > 0
+ORDER BY id
+FOR UPDATE;
+
+-- name: ListCreditSources :many
+-- The POSTED payments of a Customer whose cash no allocation took all of: amount is that overpayment,
+-- used what other payments drew of it. Oldest first, the order credit is used in.
+SELECT p.id, p.number::text AS number, p.document_date,
+       (p.cash_received - COALESCE((SELECT sum(a.cash) FROM sls_customer_payment_allocations a
+                                    WHERE a.customer_payment_id = p.id), 0))::numeric AS amount,
+       COALESCE((SELECT sum(u.amount) FROM sls_customer_credit_uses u WHERE u.source_payment_id = p.id), 0)::numeric AS used
+FROM sls_customer_payments p
+WHERE p.customer_id = @customer_id AND p.status = 'POSTED'
+  AND p.cash_received > COALESCE((SELECT sum(a.cash) FROM sls_customer_payment_allocations a
+                                  WHERE a.customer_payment_id = p.id), 0)
+ORDER BY p.document_date, p.posted_at, p.id;
+
+-- name: ListCreditUses :many
+-- What was drawn of the credit of the given source payments, by which POSTED payment.
+SELECT u.source_payment_id, u.user_payment_id, p.number::text AS user_number, u.amount
+FROM sls_customer_credit_uses u
+JOIN sls_customer_payments p ON p.id = u.user_payment_id
+WHERE u.source_payment_id = ANY(@source_ids::uuid[])
+ORDER BY p.posted_at, p.id;
+
+-- name: InsertCreditUse :exec
+INSERT INTO sls_customer_credit_uses (user_payment_id, source_payment_id, amount)
+VALUES (@user_payment_id, @source_payment_id, sqlc.arg(amount)::numeric);
+
+-- name: DeleteCreditUsesOfPayment :exec
+-- A Void of the payment that drew the credit gives it back.
+DELETE FROM sls_customer_credit_uses WHERE user_payment_id = @user_payment_id;
+
+-- name: ListCreditUserNumbersOfPayment :many
+-- The numbers of the POSTED payments that drew the credit of a source payment.
+SELECT DISTINCT p.number::text AS number
+FROM sls_customer_credit_uses u
+JOIN sls_customer_payments p ON p.id = u.user_payment_id
+WHERE u.source_payment_id = @source_payment_id
+ORDER BY 1;

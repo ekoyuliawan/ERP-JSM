@@ -47,6 +47,7 @@ type customerPayment struct {
 	ExchangeRate string        `json:"exchange_rate"`
 	Allocations  []allocation  `json:"allocations"`
 	TotalSettled string        `json:"total_settled"`
+	Overpayment  string        `json:"overpayment"`
 	Version      int           `json:"version"`
 	Trail        documentTrail `json:"trail"`
 }
@@ -253,7 +254,7 @@ func TestACustomerPaymentDraftIsRefusedForWhatNoDraftMayHold(t *testing.T) {
 	invoice := w.postedPlainInvoice(t, "2026-03-10", "10000000")
 	missing := "01926f1e-0000-7000-8000-000000000000"
 	reserved := invoiceAllocation(invoice, "1000")
-	reserved["discount"], reserved["pph23_withheld"], reserved["credit_used"] = "1.005", "-2", "3"
+	reserved["discount"], reserved["pph23_withheld"], reserved["credit_used"] = "1.005", "-2", "-3"
 
 	body := paymentBody(w.sinar, bank, "2026-03-31", "-1",
 		invoiceAllocation(invoice, "1000.005"), invoiceAllocation(invoice, "1000"), paymentAllocation("SALES_INVOICE", missing, "1000"),

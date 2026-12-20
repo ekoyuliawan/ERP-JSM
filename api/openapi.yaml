@@ -877,6 +877,38 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/customers/{customerId}/credit:
+    get:
+      operationId: getCustomerCredit
+      summary: Kredit Pelanggan seorang Pelanggan beserta asal dan pemakaiannya
+      description: >
+        Kredit Pelanggan bukan dokumen: itu lebih bayar (Tunai diterima dikurangi Σ Tunai alokasi)
+        Penerimaan Pelanggan POSTED yang belum dipakai. Sumbernya tampil dari yang tertua, urutan
+        pemakaiannya, dengan penerimaan POSTED yang memakai tiap sumber. Hanya penerimaan POSTED yang
+        dihitung.
+      x-required-permission: [customer.read, customer_payment.read, customer_payment.create]
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Kredit Pelanggan tersedia dan sumbernya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerCredit"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /api/v1/customers/form-options:
     get:
       operationId: getCustomerFormOptions
@@ -2139,8 +2171,10 @@ paths:
         tidak boleh cerukan menjadi negatif (`CASH_BALANCE_NEGATIVE`) atau barisnya tercocokkan di
         Rekonsiliasi Bank Selesai (`DOCUMENT_RECONCILED`), selain aturan tanggal void seperti
         dokumen lain. Void juga ditolak bila ada Bukti Potong atas penerimaan ini yang RECEIVED
-        (`WITHHOLDING_CERTIFICATE_RECEIVED`); Batalkan penerimaannya lebih dulu. Bukti Potong
-        PENDING-nya dihapus.
+        (`WITHHOLDING_CERTIFICATE_RECEIVED`); Batalkan penerimaannya lebih dulu, atau bila lebih
+        bayarnya sudah dipakai Penerimaan Pelanggan POSTED lain (`CUSTOMER_CREDIT_USED`); void
+        penerimaan pemakai lebih dulu. Bukti Potong PENDING-nya dihapus dan Kredit dipakai yang
+        diambilnya kembali ke sumbernya.
       x-required-permission: customer_payment.void
       parameters:
         - $ref: "#/components/parameters/CustomerPaymentId"
@@ -6214,7 +6248,7 @@ components:
           type: string
           format: uuid
         cash:
-          description: Tunai yang melunasi faktur ini; jumlah seluruh Tunai alokasi sama dengan Tunai diterima
+          description: Tunai yang melunasi faktur ini; jumlah seluruh Tunai alokasi tidak boleh melebihi Tunai diterima (selisihnya lebih bayar) dan Ajukan menolak yang melebihinya
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         discount:
@@ -6228,7 +6262,10 @@ components:
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         credit_used:
-          description: Kredit dipakai; belum dipakai, harus 0 bila dikirim
+          description: >
+            Kredit dipakai dari Kredit Pelanggan; bawaan 0. Diambil dari sumber tertua saat Posting;
+            jumlah seluruh Kredit dipakai tidak boleh melebihi Kredit Pelanggan tersedia
+            (`CUSTOMER_CREDIT_INSUFFICIENT`, diperiksa saat Ajukan dan Posting).
           allOf:
             - $ref: "#/components/schemas/Decimal4"
     CustomerPaymentInput:
@@ -6249,7 +6286,9 @@ components:
           type: string
           format: date
         cash_received:
-          description: Tunai diterima; 0 atau lebih
+          description: >
+            Tunai diterima; 0 atau lebih. 0 diizinkan bila Dilunasi > 0 (misal memakai Kredit
+            Pelanggan). Kelebihannya atas Σ Tunai alokasi menjadi Kredit Pelanggan.
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         reference:
@@ -6387,7 +6426,7 @@ components:
     CustomerPayment:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, customer, cash_account, document_date, cash_received, currency, exchange_rate, allocations, total_settled, version, trail]
+      required: [id, draft_code, status, customer, cash_account, document_date, cash_received, currency, exchange_rate, allocations, total_settled, overpayment, version, trail]
       properties:
         id:
           type: string
@@ -6427,10 +6466,76 @@ components:
           description: Σ Dilunasi alokasi
           allOf:
             - $ref: "#/components/schemas/Decimal4"
+        overpayment:
+          description: >
+            Lebih bayar: Tunai diterima dikurangi Σ Tunai alokasi. Setelah POSTED itu Kredit
+            Pelanggan; negatif pada Draf yang Tunai diterimanya belum menjangkau alokasinya (Ajukan menolaknya).
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
         version:
           type: integer
         trail:
           $ref: "#/components/schemas/DocumentTrail"
+    CreditUse:
+      description: Bagian kredit sebuah sumber yang dipakai satu Penerimaan Pelanggan POSTED
+      type: object
+      additionalProperties: false
+      required: [customer_payment_id, number, amount]
+      properties:
+        customer_payment_id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        amount:
+          $ref: "#/components/schemas/Decimal4"
+    CreditSource:
+      description: Lebih bayar satu Penerimaan Pelanggan POSTED dan pemakaiannya
+      type: object
+      additionalProperties: false
+      required: [customer_payment_id, number, document_date, amount, used, available, uses]
+      properties:
+        customer_payment_id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        document_date:
+          type: string
+          format: date
+        amount:
+          description: Lebih bayar penerimaan itu
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        used:
+          description: Σ Kredit dipakai yang diambil dari sumber ini
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        available:
+          description: Lebih bayar dikurangi yang sudah dipakai
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        uses:
+          description: Penerimaan yang memakainya, menurut urutan posting
+          type: array
+          items:
+            $ref: "#/components/schemas/CreditUse"
+    CustomerCredit:
+      description: Kredit Pelanggan seorang Pelanggan, dari sumber tertua
+      type: object
+      additionalProperties: false
+      required: [currency, available, sources]
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        available:
+          description: Σ tersedia semua sumber
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreditSource"
     CashMovementCashAccount:
       description: >
         Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk
@@ -8145,6 +8250,8 @@ components:
         - CASH_BALANCE_NEGATIVE
         - DOCUMENT_SETTLED
         - WITHHOLDING_CERTIFICATE_RECEIVED
+        - CUSTOMER_CREDIT_INSUFFICIENT
+        - CUSTOMER_CREDIT_USED
       x-enum-varnames:
         - ErrorCodeInvalidRequest
         - ErrorCodeValidationFailed
@@ -8172,6 +8279,8 @@ components:
         - ErrorCodeCashBalanceNegative
         - ErrorCodeDocumentSettled
         - ErrorCodeWithholdingCertificateReceived
+        - ErrorCodeCustomerCreditInsufficient
+        - ErrorCodeCustomerCreditUsed
     FieldError:
       type: object
       additionalProperties: false
@@ -8311,7 +8420,10 @@ components:
         Penerimaan Pelanggan POSTED yang melunasinya; pesannya menyebut nomor penerimaannya. Void
         Penerimaan Pelanggan ditolak dengan `WITHHOLDING_CERTIFICATE_RECEIVED` (field
         `withholding_certificates`) bila ada Bukti Potong atasnya yang sudah diterima; pesannya menyebut
-        nomor Bukti Potongnya. Setiap pelanggaran tercantum di `errors` beserta field dan
+        nomor Bukti Potongnya, atau dengan `CUSTOMER_CREDIT_USED` (field `customer_credit`) bila lebih
+        bayarnya sudah dipakai Penerimaan Pelanggan POSTED lain; pesannya menyebut nomor pemakainya.
+        Ajukan dan Posting Penerimaan Pelanggan menolak Kredit dipakai yang melebihi Kredit Pelanggan
+        tersedia dengan `CUSTOMER_CREDIT_INSUFFICIENT` (field `allocations.<i>.credit_used`). Setiap pelanggaran tercantum di `errors` beserta field dan
         kodenya. Ajukan Faktur Penjualan menambahkan `ACCOUNT_MAPPING_MISSING` untuk pemetaan yang
         belum ada, serta pelanggaran tanpa kode (misal Pelanggan atau Barang/Jasa nonaktif). Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau
         tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`.

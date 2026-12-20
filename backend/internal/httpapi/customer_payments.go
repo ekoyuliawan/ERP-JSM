@@ -125,6 +125,25 @@ func (s *Server) ListOpenInvoices(ctx context.Context, request gen.ListOpenInvoi
 	return gen.ListOpenInvoices200JSONResponse{Items: items}, nil
 }
 
+func (s *Server) GetCustomerCredit(ctx context.Context, request gen.GetCustomerCreditRequestObject) (gen.GetCustomerCreditResponseObject, error) {
+	credit, err := s.sales.CustomerCredit(ctx, request.CustomerId)
+	if err != nil {
+		return nil, err
+	}
+	sources := make([]gen.CreditSource, 0, len(credit.Sources))
+	for _, source := range credit.Sources {
+		uses := make([]gen.CreditUse, 0, len(source.Uses))
+		for _, u := range source.Uses {
+			uses = append(uses, gen.CreditUse{CustomerPaymentId: u.CustomerPaymentID, Number: u.Number, Amount: u.Amount})
+		}
+		sources = append(sources, gen.CreditSource{
+			CustomerPaymentId: source.CustomerPaymentID, Number: source.Number, DocumentDate: openapi_types.Date{Time: source.DocumentDate},
+			Amount: source.Amount, Used: source.Used, Available: source.Available, Uses: uses,
+		})
+	}
+	return gen.GetCustomerCredit200JSONResponse{Currency: toCurrency(credit.Currency), Available: credit.Available, Sources: sources}, nil
+}
+
 func (s *Server) SubmitCustomerPayment(ctx context.Context, request gen.SubmitCustomerPaymentRequestObject) (gen.SubmitCustomerPaymentResponseObject, error) {
 	return transition(ctx, request.CustomerPaymentId, request.Body, s.sales.SubmitCustomerPayment, func(d sales.CustomerPayment) gen.SubmitCustomerPaymentResponseObject {
 		return gen.SubmitCustomerPayment200JSONResponse(toCustomerPayment(d))
@@ -238,6 +257,7 @@ func toCustomerPayment(d sales.CustomerPayment) gen.CustomerPayment {
 		ExchangeRate: d.ExchangeRate,
 		Allocations:  allocations,
 		TotalSettled: d.TotalSettled,
+		Overpayment:  d.Overpayment,
 		Version:      int(d.Version),
 		Trail:        toDocumentTrail(d.Trail),
 	}

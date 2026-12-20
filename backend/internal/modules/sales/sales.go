@@ -154,6 +154,10 @@ type Service interface {
 	// OpenInvoices lists the POSTED Sales Invoices and old invoices of a Customer dated on or
 	// before asOf that still owe something, oldest due date first.
 	OpenInvoices(ctx context.Context, customerID uuid.UUID, asOf time.Time) ([]OpenInvoice, error)
+	// CustomerCredit is the Customer Credit (Kredit Pelanggan) of a Customer: the sources that
+	// overpaid, oldest first, what each has left and which payments drew the rest. ErrCustomerNotFound
+	// when there is no such Customer.
+	CustomerCredit(ctx context.Context, customerID uuid.UUID) (CustomerCredit, error)
 }
 
 var (

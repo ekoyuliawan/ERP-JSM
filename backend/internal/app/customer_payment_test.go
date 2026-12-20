@@ -128,3 +128,80 @@ func TestTwoCustomerPaymentsPostedTogetherThatExceedTheRemainderOfAnInvoiceSettl
 		t.Errorf("the invoice's settlement is %+v, want 400 left, partly settled", got)
 	}
 }
+
+// Customer Credit that two Penerimaan Pelanggan together would use beyond what is available may be
+// used by only one of them: each checks the credit at Posting with its sources locked, and the second
+// must find what the first drew. The race holds the first Posting just before it writes its document,
+// the sources locked and the credit checked, and starts the second alongside it.
+func TestTwoCustomerPaymentsPostedTogetherThatUseMoreCreditThanIsAvailableUseItOnlyOnce(t *testing.T) {
+	in := newInstance(t)
+	ctx := context.Background()
+	cash := in.cashAccount(t).ID
+	// A payment of 1500 settles an invoice worth 1000, and the 500 over is credit.
+	source := inStatusOn(t, in, salesInvoice, "POSTED", date(time.March, 10))
+	overpaid := in.paymentDraft(cash, date(time.March, 15), source.ID, decimal.NewFromInt(1000))
+	overpaid.CashReceived = decimal.NewFromInt(1500)
+	draft, err := in.Sales.CreateCustomerPayment(ctx, in.By(), overpaid)
+	if err != nil {
+		t.Fatalf("create the overpaid payment: %v", err)
+	}
+	for _, step := range []func(finance.DocumentRef) error{submit(in), post(in)} {
+		if err := step(ref(customerPayment, draft.ID, int(draft.Version))); err != nil {
+			t.Fatalf("move the overpaid payment to POSTED: %v", err)
+		}
+		draft = mustPayment(t, in, draft.ID)
+	}
+	// Each of two payments draws 300 of the 500 on an invoice of its own.
+	submitted := func() documentState {
+		invoice := inStatusOn(t, in, salesInvoice, "POSTED", date(time.March, 12))
+		drawing := in.paymentDraft(cash, date(time.March, 20), invoice.ID, decimal.Zero)
+		drawing.Allocations[0].CreditUsed = decimal.NewFromInt(300)
+		created, err := in.Sales.CreateCustomerPayment(ctx, in.By(), drawing)
+		if err != nil {
+			t.Fatalf("create the payment that draws credit: %v", err)
+		}
+		state := customerPaymentState(created)
+		if err := submit(in)(ref(customerPayment, state.ID, state.Version)); err != nil {
+			t.Fatalf("submit the payment that draws credit: %v", err)
+		}
+		return customerPayment.read(t, in, state.ID)
+	}
+	first, second := submitted(), submitted()
+
+	r := race(t, in, customerPayment.table,
+		func() error { return post(in)(ref(customerPayment, first.ID, first.Version)) },
+		func() error { return post(in)(ref(customerPayment, second.ID, second.Version)) })
+
+	posted := 0
+	for _, state := range []documentState{customerPayment.read(t, in, first.ID), customerPayment.read(t, in, second.ID)} {
+		if state.Status == "POSTED" {
+			posted++
+		}
+	}
+	if posted != 1 || (r.action == nil) == (r.contender == nil) {
+		t.Fatalf("%d Penerimaan Pelanggan posted (the first answered %v, the second %v), want exactly one, the other refused", posted, r.action, r.contender)
+	}
+	refused := r.action
+	if refused == nil {
+		refused = r.contender
+	}
+	if got, want := rejectedFields(t, refused), []string{"allocations.0.credit_used CUSTOMER_CREDIT_INSUFFICIENT"}; !slices.Equal(got, want) {
+		t.Errorf("the refused Posting named %v, want %v", got, want)
+	}
+	credit, err := in.Sales.CustomerCredit(ctx, in.Customer.ID)
+	if err != nil {
+		t.Fatalf("read the credit: %v", err)
+	}
+	if want := decimal.NewFromInt(200); !credit.Available.Equal(want) {
+		t.Errorf("the credit available is %s, want %s: 300 of 500 was drawn once", credit.Available, want)
+	}
+}
+
+func mustPayment(t *testing.T, in instance, id uuid.UUID) sales.CustomerPayment {
+	t.Helper()
+	payment, err := in.Sales.CustomerPayment(context.Background(), id)
+	if err != nil {
+		t.Fatalf("read customer payment: %v", err)
+	}
+	return payment
+}

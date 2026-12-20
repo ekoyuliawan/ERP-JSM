@@ -193,6 +193,8 @@ const (
 	ErrorCodeCompanySettingsVersionConflict  ErrorCode = "COMPANY_SETTINGS_VERSION_CONFLICT"
 	ErrorCodeControlAccount                  ErrorCode = "CONTROL_ACCOUNT"
 	ErrorCodeCurrencyNotSupported            ErrorCode = "CURRENCY_NOT_SUPPORTED"
+	ErrorCodeCustomerCreditInsufficient      ErrorCode = "CUSTOMER_CREDIT_INSUFFICIENT"
+	ErrorCodeCustomerCreditUsed              ErrorCode = "CUSTOMER_CREDIT_USED"
 	ErrorCodeDimensionRequired               ErrorCode = "DIMENSION_REQUIRED"
 	ErrorCodeDocumentReconciled              ErrorCode = "DOCUMENT_RECONCILED"
 	ErrorCodeDocumentSettled                 ErrorCode = "DOCUMENT_SETTLED"
@@ -231,6 +233,10 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeControlAccount:
 		return true
 	case ErrorCodeCurrencyNotSupported:
+		return true
+	case ErrorCodeCustomerCreditInsufficient:
+		return true
+	case ErrorCodeCustomerCreditUsed:
 		return true
 	case ErrorCodeDimensionRequired:
 		return true
@@ -1701,6 +1707,35 @@ type CreateTaxCodeRequest struct {
 	PpnRate Decimal6 `json:"ppn_rate"`
 }
 
+// CreditSource Lebih bayar satu Penerimaan Pelanggan POSTED dan pemakaiannya
+type CreditSource struct {
+	// Amount Lebih bayar penerimaan itu
+	Amount Decimal4 `json:"amount"`
+
+	// Available Lebih bayar dikurangi yang sudah dipakai
+	Available         Decimal4           `json:"available"`
+	CustomerPaymentId openapi_types.UUID `json:"customer_payment_id"`
+	DocumentDate      openapi_types.Date `json:"document_date"`
+	Number            string             `json:"number"`
+
+	// Used Σ Kredit dipakai yang diambil dari sumber ini
+	Used Decimal4 `json:"used"`
+
+	// Uses Penerimaan yang memakainya, menurut urutan posting
+	Uses []CreditUse `json:"uses"`
+}
+
+// CreditUse Bagian kredit sebuah sumber yang dipakai satu Penerimaan Pelanggan POSTED
+type CreditUse struct {
+	// Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Amount            Decimal4           `json:"amount"`
+	CustomerPaymentId openapi_types.UUID `json:"customer_payment_id"`
+	Number            string             `json:"number"`
+}
+
 // Currency defines model for Currency.
 type Currency struct {
 	// Code Kode ISO 4217
@@ -1736,6 +1771,14 @@ type Customer struct {
 
 	// WithholdsPph23 Pemotong PPh 23 (lihat GLOSSARY, Customer); Faktur Penjualannya menampilkan perkiraan PPh 23
 	WithholdsPph23 bool `json:"withholds_pph23"`
+}
+
+// CustomerCredit Kredit Pelanggan seorang Pelanggan, dari sumber tertua
+type CustomerCredit struct {
+	// Available Σ tersedia semua sumber
+	Available Decimal4       `json:"available"`
+	Currency  Currency       `json:"currency"`
+	Sources   []CreditSource `json:"sources"`
 }
 
 // CustomerFields Data Pelanggan yang diisi User, sama saat membuat dan mengubah.
@@ -1795,8 +1838,11 @@ type CustomerPayment struct {
 	Notes        *string            `json:"notes,omitempty"`
 
 	// Number Nomor resmi; baru ada setelah POSTED
-	Number    *string `json:"number,omitempty"`
-	Reference *string `json:"reference,omitempty"`
+	Number *string `json:"number,omitempty"`
+
+	// Overpayment Lebih bayar: Tunai diterima dikurangi Σ Tunai alokasi. Setelah POSTED itu Kredit Pelanggan; negatif pada Draf yang Tunai diterimanya belum menjangkau alokasinya (Ajukan menolaknya).
+	Overpayment Decimal4 `json:"overpayment"`
+	Reference   *string  `json:"reference,omitempty"`
 
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
@@ -1845,10 +1891,10 @@ type CustomerPaymentAllocation struct {
 
 // CustomerPaymentAllocationInput defines model for CustomerPaymentAllocationInput.
 type CustomerPaymentAllocationInput struct {
-	// Cash Tunai yang melunasi faktur ini; jumlah seluruh Tunai alokasi sama dengan Tunai diterima
+	// Cash Tunai yang melunasi faktur ini; jumlah seluruh Tunai alokasi tidak boleh melebihi Tunai diterima (selisihnya lebih bayar) dan Ajukan menolak yang melebihinya
 	Cash Decimal4 `json:"cash"`
 
-	// CreditUsed Kredit dipakai; belum dipakai, harus 0 bila dikirim
+	// CreditUsed Kredit dipakai dari Kredit Pelanggan; bawaan 0. Diambil dari sumber tertua saat Posting; jumlah seluruh Kredit dipakai tidak boleh melebihi Kredit Pelanggan tersedia (`CUSTOMER_CREDIT_INSUFFICIENT`, diperiksa saat Ajukan dan Posting).
 	CreditUsed *Decimal4 `json:"credit_used,omitempty"`
 
 	// Discount Diskon pelunasan, boleh diubah atau diisi tangan; tidak boleh negatif, dan Dilunasi (jumlah keempat komponen) tidak boleh melebihi sisa faktur. Bawaan 0.
@@ -1888,7 +1934,7 @@ type CustomerPaymentInput struct {
 	Allocations   []CustomerPaymentAllocationInput `json:"allocations"`
 	CashAccountId openapi_types.UUID               `json:"cash_account_id"`
 
-	// CashReceived Tunai diterima; 0 atau lebih
+	// CashReceived Tunai diterima; 0 atau lebih. 0 diizinkan bila Dilunasi > 0 (misal memakai Kredit Pelanggan). Kelebihannya atas Σ Tunai alokasi menjadi Kredit Pelanggan.
 	CashReceived Decimal4           `json:"cash_received"`
 	CustomerId   openapi_types.UUID `json:"customer_id"`
 
@@ -3417,7 +3463,7 @@ type UpdateCustomerPaymentRequest struct {
 	Allocations   []CustomerPaymentAllocationInput `json:"allocations"`
 	CashAccountId openapi_types.UUID               `json:"cash_account_id"`
 
-	// CashReceived Tunai diterima; 0 atau lebih
+	// CashReceived Tunai diterima; 0 atau lebih. 0 diizinkan bila Dilunasi > 0 (misal memakai Kredit Pelanggan). Kelebihannya atas Σ Tunai alokasi menjadi Kredit Pelanggan.
 	CashReceived Decimal4           `json:"cash_received"`
 	CustomerId   openapi_types.UUID `json:"customer_id"`
 
@@ -4551,6 +4597,9 @@ type ServerInterface interface {
 	// UpdateCustomer Mengubah data Pelanggan selain kodenya, dengan optimistic locking
 	// (PUT /api/v1/customers/{customerId})
 	UpdateCustomer(w http.ResponseWriter, r *http.Request, customerId openapi_types.UUID)
+	// GetCustomerCredit Kredit Pelanggan seorang Pelanggan beserta asal dan pemakaiannya
+	// (GET /api/v1/customers/{customerId}/credit)
+	GetCustomerCredit(w http.ResponseWriter, r *http.Request, customerId openapi_types.UUID)
 	// CloseFiscalPeriod Menutup Periode Fiskal
 	// (POST /api/v1/fiscal-periods/{fiscalPeriodId}/close)
 	CloseFiscalPeriod(w http.ResponseWriter, r *http.Request, fiscalPeriodId FiscalPeriodId)
@@ -5174,6 +5223,12 @@ func (_ Unimplemented) GetCustomerFormOptions(w http.ResponseWriter, r *http.Req
 // UpdateCustomer Mengubah data Pelanggan selain kodenya, dengan optimistic locking
 // (PUT /api/v1/customers/{customerId})
 func (_ Unimplemented) UpdateCustomer(w http.ResponseWriter, r *http.Request, customerId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCustomerCredit Kredit Pelanggan seorang Pelanggan beserta asal dan pemakaiannya
+// (GET /api/v1/customers/{customerId}/credit)
+func (_ Unimplemented) GetCustomerCredit(w http.ResponseWriter, r *http.Request, customerId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -7673,6 +7728,32 @@ func (siw *ServerInterfaceWrapper) UpdateCustomer(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetCustomerCredit operation middleware
+func (siw *ServerInterfaceWrapper) GetCustomerCredit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "customerId" -------------
+	var customerId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "customerId", chi.URLParam(r, "customerId"), &customerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customerId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCustomerCredit(w, r, customerId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CloseFiscalPeriod operation middleware
 func (siw *ServerInterfaceWrapper) CloseFiscalPeriod(w http.ResponseWriter, r *http.Request) {
 
@@ -10083,6 +10164,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/customers/{customerId}", wrapper.UpdateCustomer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/customers/{customerId}/credit", wrapper.GetCustomerCredit)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/customers/form-options", wrapper.GetCustomerFormOptions)
@@ -17093,6 +17177,92 @@ func (response UpdateCustomer422ApplicationProblemPlusJSONResponse) VisitUpdateC
 	return err
 }
 
+type GetCustomerCreditRequestObject struct {
+	CustomerId openapi_types.UUID `json:"customerId"`
+}
+
+type GetCustomerCreditResponseObject interface {
+	VisitGetCustomerCreditResponse(w http.ResponseWriter) error
+}
+
+type GetCustomerCredit200JSONResponse CustomerCredit
+
+func (response GetCustomerCredit200JSONResponse) VisitGetCustomerCreditResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerCredit400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetCustomerCredit400ApplicationProblemPlusJSONResponse) VisitGetCustomerCreditResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerCredit401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCustomerCredit401ApplicationProblemPlusJSONResponse) VisitGetCustomerCreditResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerCredit403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCustomerCredit403ApplicationProblemPlusJSONResponse) VisitGetCustomerCreditResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerCredit404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetCustomerCredit404ApplicationProblemPlusJSONResponse) VisitGetCustomerCreditResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CloseFiscalPeriodRequestObject struct {
 	FiscalPeriodId FiscalPeriodId `json:"fiscalPeriodId"`
 	Body           *CloseFiscalPeriodJSONRequestBody
@@ -23199,6 +23369,9 @@ type StrictServerInterface interface {
 	// UpdateCustomer Mengubah data Pelanggan selain kodenya, dengan optimistic locking
 	// (PUT /api/v1/customers/{customerId})
 	UpdateCustomer(ctx context.Context, request UpdateCustomerRequestObject) (UpdateCustomerResponseObject, error)
+	// GetCustomerCredit Kredit Pelanggan seorang Pelanggan beserta asal dan pemakaiannya
+	// (GET /api/v1/customers/{customerId}/credit)
+	GetCustomerCredit(ctx context.Context, request GetCustomerCreditRequestObject) (GetCustomerCreditResponseObject, error)
 	// CloseFiscalPeriod Menutup Periode Fiskal
 	// (POST /api/v1/fiscal-periods/{fiscalPeriodId}/close)
 	CloseFiscalPeriod(ctx context.Context, request CloseFiscalPeriodRequestObject) (CloseFiscalPeriodResponseObject, error)
@@ -25524,6 +25697,32 @@ func (sh *strictHandler) UpdateCustomer(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateCustomerResponseObject); ok {
 		if err := validResponse.VisitUpdateCustomerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCustomerCredit operation middleware
+func (sh *strictHandler) GetCustomerCredit(w http.ResponseWriter, r *http.Request, customerId openapi_types.UUID) {
+	var request GetCustomerCreditRequestObject
+
+	request.CustomerId = customerId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCustomerCredit(ctx, request.(GetCustomerCreditRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCustomerCredit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCustomerCreditResponseObject); ok {
+		if err := validResponse.VisitGetCustomerCreditResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
