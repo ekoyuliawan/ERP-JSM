@@ -92,7 +92,7 @@ func TestTheBalanceSheetPresentsKreditPelangganAsALiabilityAndPiutangUsahaWithou
 	for _, r := range report.Rows {
 		codes = append(codes, r.Code)
 	}
-	if credit, heading, subtotal := slices.Index(codes, "CUSTOMER_CREDIT"), slices.Index(codes, "CURRENT_LIABILITY"), slices.Index(codes, "TOTAL_CURRENT_LIABILITIES"); !(heading < credit && credit < subtotal) {
+	if credit, heading, subtotal := slices.Index(codes, "CUSTOMER_CREDIT"), slices.Index(codes, "CURRENT_LIABILITY"), slices.Index(codes, "TOTAL_CURRENT_LIABILITIES"); heading >= credit || credit >= subtotal {
 		t.Errorf("rows %v: want Kredit pelanggan between the Liabilitas Jangka Pendek heading and its subtotal", codes)
 	}
 	report.requireBalanced(t)

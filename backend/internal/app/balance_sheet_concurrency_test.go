@@ -2,7 +2,6 @@ package app_test
 
 import (
 	"context"
-	"sync"
 	"testing"
 	"time"
 
@@ -22,33 +21,7 @@ func TestTheBalanceSheetIsReadWholeWhilePaymentsArePostedAndVoided(t *testing.T)
 	invoice := inStatusOn(t, in, salesInvoice, "POSTED", date(time.March, 10))
 	bank := in.cashAccount(t)
 
-	var wg sync.WaitGroup
-	done := make(chan struct{})
-	wg.Go(func() {
-		defer close(done)
-		for range 25 {
-			// 1500 received settle the invoice (1000) and leave 500 of Kredit Pelanggan.
-			draft := in.paymentDraft(bank.ID, date(time.March, 15), invoice.ID, decimal.NewFromInt(1000))
-			draft.CashReceived = decimal.NewFromInt(1500)
-			created, err := in.Sales.CreateCustomerPayment(ctx, in.By(), draft)
-			if err != nil {
-				t.Errorf("create customer payment: %v", err)
-				return
-			}
-			for _, step := range []func(state documentState) error{
-				func(s documentState) error { return submit(in)(ref(customerPayment, s.ID, s.Version)) },
-				func(s documentState) error { return post(in)(ref(customerPayment, s.ID, s.Version)) },
-				func(s documentState) error {
-					return voidOn(in, date(time.March, 20))(ref(customerPayment, s.ID, s.Version))
-				},
-			} {
-				if err := step(customerPayment.read(t, in, created.ID)); err != nil {
-					t.Errorf("move the payment along: %v", err)
-					return
-				}
-			}
-		}
-	})
+	done, wait := churnOverpayments(t, in, invoice, bank)
 	readings := 0
 	for stop := false; !stop; {
 		select {
@@ -74,5 +47,5 @@ func TestTheBalanceSheetIsReadWholeWhilePaymentsArePostedAndVoided(t *testing.T)
 			t.Fatalf("Total Aset %s, Total Liabilitas dan Ekuitas %s after %d readings: torn read", assets, other, readings)
 		}
 	}
-	wg.Wait()
+	wait()
 }
