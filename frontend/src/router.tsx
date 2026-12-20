@@ -72,6 +72,9 @@ import { CashReceiptPage } from './pages/CashReceiptPage';
 import { CashReceiptPrintPage } from './pages/CashReceiptPrintPage';
 import { EditCashReceiptPage, NewCashReceiptPage } from './pages/CashReceiptFormPage';
 import { CashReceiptsPage } from './pages/CashReceiptsPage';
+import { CashTransferPage } from './pages/CashTransferPage';
+import { EditCashTransferPage, NewCashTransferPage } from './pages/CashTransferFormPage';
+import { CashTransfersPage } from './pages/CashTransfersPage';
 import { SalesInvoicesPage } from './pages/SalesInvoicesPage';
 import {
   EditOpeningReceivablePage,
@@ -288,6 +291,32 @@ const editCashReceiptRoute = createRoute({
   component: EditCashReceiptPage,
 });
 
+const cashTransfersRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/cash-bank/transfers',
+  validateSearch: cashMovementSearchSchema,
+  search: { middlewares: [stripSearchParams(cashMovementSearchDefaults)] },
+  component: CashTransfersPage,
+});
+
+const newCashTransferRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/cash-bank/transfers/new',
+  component: NewCashTransferPage,
+});
+
+const cashTransferRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/cash-bank/transfers/$cashTransferId',
+  component: CashTransferPage,
+});
+
+const editCashTransferRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/cash-bank/transfers/$cashTransferId/edit',
+  component: EditCashTransferPage,
+});
+
 const taxCodesRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/finance/tax-codes',
@@ -457,6 +486,10 @@ const routeTree = rootRoute.addChildren([
     newCashReceiptRoute,
     cashReceiptRoute,
     editCashReceiptRoute,
+    cashTransfersRoute,
+    newCashTransferRoute,
+    cashTransferRoute,
+    editCashTransferRoute,
     fiscalYearsRoute,
     manualJournalsRoute,
     newManualJournalRoute,

@@ -130,7 +130,7 @@ func (doc sourceDocument) read(t *testing.T, in instance, id uuid.UUID) document
 	return state
 }
 
-var sourceDocuments = []sourceDocument{manualJournal, salesInvoice, openingReceivable, cashDisbursement, cashReceipt}
+var sourceDocuments = []sourceDocument{manualJournal, salesInvoice, openingReceivable, cashDisbursement, cashReceipt, cashTransfer}
 
 var salesInvoice = sourceDocument{
 	name:         "Faktur Penjualan",
@@ -976,3 +976,121 @@ var cashReceipt = cashMovementSourceDocument(cashMovementKind{
 	book:    func(in instance) finance.CashMovements { return in.Finance.CashReceipts() },
 	account: func(in instance) finance.Account { return in.Revenue }, side: finance.JournalSideCredit,
 })
+
+// transferTarget is the Cash Account MDR over Bank Mandiri, the destination of every Transfer
+// Kas/Bank here, created the first time it is asked for and allowed to overdraw so a Void of
+// what it received is not held to its balance.
+func (in instance) transferTarget(t *testing.T) finance.CashAccount {
+	t.Helper()
+	ctx := context.Background()
+	page, err := in.Finance.CashAccounts(ctx, finance.CashAccountFilter{}, core.Page{Number: 1, Size: 10})
+	if err != nil {
+		t.Fatalf("list cash accounts: %v", err)
+	}
+	for _, c := range page.Items {
+		if c.Code == "MDR" {
+			return c
+		}
+	}
+	asset := in.Leaf(t, "1102", "Bank Mandiri", finance.AccountTypeAsset, "CASH_AND_CASH_EQUIVALENTS")
+	created, err := in.Finance.CreateCashAccount(ctx, in.By(), finance.NewCashAccount{
+		Code: "MDR", Name: "Bank Mandiri", Kind: finance.CashAccountKindBank, AccountID: asset.ID,
+		BankDetails: finance.BankDetails{BankName: "Bank Mandiri", AccountNumber: "9876543210", AccountHolder: "PT Jasa Mitra"},
+	})
+	if err != nil {
+		t.Fatalf("create cash account: %v", err)
+	}
+	return in.allowOverdraft(t, created, true)
+}
+
+// A Transfer Kas/Bank moves money from BCA to MDR, the fee of its bank borne by BCA as a Beban Gaji
+// of the Cost Center, so its journal touches both Cash Accounts' Accounts and the fee's.
+var cashTransfer = func() sourceDocument {
+	ctx := context.Background()
+	draftOf := func(in instance, source, destination uuid.UUID, date time.Time, amount int64) finance.CashTransferDraft {
+		fee := decimal.NewFromInt(500)
+		return finance.CashTransferDraft{
+			SourceCashAccountID: source, DestinationCashAccountID: destination, DocumentDate: date,
+			Amount: decimal.NewFromInt(amount), Reference: "TRF-1",
+			Fee: finance.CashTransferFeeDraft{
+				AccountID: in.Salaries.ID, Amount: &fee, CostCenterID: &in.CostCenter.ID, Bearer: finance.FeeBearerSource,
+			},
+		}
+	}
+	state := func(d finance.CashTransfer) documentState {
+		return stateOf(d.ID, d.Status, d.Version, d.Number, d.Trail)
+	}
+	return sourceDocument{
+		name: "Transfer Kas/Bank", kind: finance.JournalSourceCashTransfer, numberPrefix: "TRF/BCA", notFound: finance.ErrCashTransferNotFound,
+		table: "fin_cash_transfers",
+		newDraft: func(t *testing.T, in instance, date time.Time) documentState {
+			t.Helper()
+			source := in.cashAccount(t)
+			d, err := in.Finance.CashTransfers().Create(ctx, in.By(), draftOf(in, source.ID, in.transferTarget(t).ID, date, 1000))
+			if err != nil {
+				t.Fatalf("create Transfer Kas/Bank: %v", err)
+			}
+			return state(d)
+		},
+		dateField: "document_date",
+		find: func(in instance, id uuid.UUID) (documentState, error) {
+			d, err := in.Finance.CashTransfers().Get(ctx, id)
+			return state(d), err
+		},
+		trail: func(in instance, id uuid.UUID) (finance.DocumentTrail, error) {
+			d, err := in.Finance.CashTransfers().Get(ctx, id)
+			return d.Trail, err
+		},
+		edit: func(in instance, id uuid.UUID, version int) error {
+			current, err := in.Finance.CashTransfers().Get(ctx, id)
+			if err != nil {
+				return err
+			}
+			_, err = in.Finance.CashTransfers().Update(ctx, in.By(), id,
+				draftOf(in, current.SourceCashAccount.ID, current.DestinationCashAccount.ID, date(time.March, 15), 2000), version)
+			return err
+		},
+		editInvalid: func(in instance, id uuid.UUID, version int) error {
+			_, err := in.Finance.CashTransfers().Update(ctx, in.By(), id, finance.CashTransferDraft{DocumentDate: date(time.March, 15)}, version)
+			return err
+		},
+		breakChecks: func(t *testing.T, in instance) ([]string, func(t *testing.T)) {
+			t.Helper()
+			inactive := in.setActive(t, in.Salaries, false)
+			return []string{"fee_account_id ACCOUNT_NOT_POSTABLE"}, func(t *testing.T) { in.setActive(t, inactive, true) }
+		},
+		retire: func(t *testing.T, in instance) {
+			t.Helper()
+			in.setActive(t, in.Salaries, false)
+			in.setActive(t, in.Cash, false)
+			in.setActive(t, in.accountByCode(t, in.transferTarget(t).Account.Code), false)
+			in.retireCostCenter(t)
+		},
+	}
+}()
+
+// accountByCode is the Account with code, failing t when the chart has none.
+func (in instance) accountByCode(t *testing.T, code string) finance.Account {
+	t.Helper()
+	nodes, err := in.Finance.Accounts(context.Background(), finance.AccountFilter{})
+	if err != nil {
+		t.Fatalf("list accounts: %v", err)
+	}
+	var find func(nodes []finance.AccountNode) (finance.Account, bool)
+	find = func(nodes []finance.AccountNode) (finance.Account, bool) {
+		for _, n := range nodes {
+			if n.Account.Code == code {
+				return n.Account, true
+			}
+			if found, ok := find(n.Children); ok {
+				return found, true
+			}
+		}
+		return finance.Account{}, false
+	}
+	account, ok := find(nodes)
+	if !ok {
+		t.Fatalf("no account %s", code)
+	}
+	return account
+}

@@ -14,10 +14,15 @@ import (
 )
 
 const cashAccountHasCashMovements = `-- name: CashAccountHasCashMovements :one
-SELECT EXISTS (SELECT 1 FROM fin_cash_movements WHERE cash_account_id = $1)
+SELECT EXISTS (
+    SELECT 1 FROM fin_cash_movements WHERE cash_account_id = $1
+    UNION ALL
+    SELECT 1 FROM fin_cash_transfers
+    WHERE source_cash_account_id = $1 OR destination_cash_account_id = $1
+)
 `
 
-// Whether any Kas Keluar or Kas Masuk names the Cash Account.
+// Whether any Kas Keluar, Kas Masuk or Transfer Kas/Bank names the Cash Account.
 func (q *Queries) CashAccountHasCashMovements(ctx context.Context, cashAccountID uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, cashAccountHasCashMovements, cashAccountID)
 	var exists bool

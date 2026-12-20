@@ -103,12 +103,19 @@ export function NumberInput<Values extends FieldValues, Name extends FieldPath<V
   label,
   line,
   width,
+  id,
   format,
 }: NumberInputProps<Values, Name>) {
   return (
-    <FormField control={control} name={name} idPrefix={idPrefix}>
+    <FormField
+      control={control}
+      name={name}
+      idPrefix={idPrefix}
+      {...(id === undefined ? {} : { id, label })}
+    >
       {(field, describedBy) => (
         <Input
+          {...(id === undefined ? {} : { id })}
           aria-label={nameOf(label, line)}
           placeholder={label}
           style={{ width, textAlign: 'right' }}

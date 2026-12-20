@@ -139,5 +139,10 @@ FROM fin_cash_movements
 WHERE kind = @kind AND status = 'SUBMITTED' AND document_date BETWEEN @from_date AND @to_date;
 
 -- name: CashAccountHasCashMovements :one
--- Whether any Kas Keluar or Kas Masuk names the Cash Account.
-SELECT EXISTS (SELECT 1 FROM fin_cash_movements WHERE cash_account_id = @cash_account_id);
+-- Whether any Kas Keluar, Kas Masuk or Transfer Kas/Bank names the Cash Account.
+SELECT EXISTS (
+    SELECT 1 FROM fin_cash_movements WHERE cash_account_id = @cash_account_id
+    UNION ALL
+    SELECT 1 FROM fin_cash_transfers
+    WHERE source_cash_account_id = @cash_account_id OR destination_cash_account_id = @cash_account_id
+);

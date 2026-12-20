@@ -483,6 +483,7 @@ SELECT c.id, c.code, c.name, c.kind, c.account_id, a.code AS account_code, a.nam
 FROM fin_cash_accounts c
 JOIN fin_accounts a ON a.id = c.account_id
 WHERE c.id = ANY($1::uuid[])
+ORDER BY c.id
 FOR SHARE OF c
 `
 
@@ -498,7 +499,9 @@ type LockCashAccountRefsRow struct {
 	IsActive       bool
 }
 
-// FOR SHARE: the Cash Accounts stay as checked until the caller's transaction ends.
+// FOR SHARE: the Cash Accounts stay as checked until the caller's transaction ends. In id order like
+// LockCashAccountRefsForUpdate, so a transaction that locks two of them never waits on one that holds
+// them the other way round.
 func (q *Queries) LockCashAccountRefs(ctx context.Context, ids []uuid.UUID) ([]LockCashAccountRefsRow, error) {
 	rows, err := q.db.Query(ctx, lockCashAccountRefs, ids)
 	if err != nil {

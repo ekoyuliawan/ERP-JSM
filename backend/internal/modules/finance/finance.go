@@ -79,6 +79,9 @@ type Service interface {
 	// (Kas Masuk): one shape, told apart by kind (ADR 0017).
 	CashDisbursements() CashMovements
 	CashReceipts() CashMovements
+	// CashTransfers is the Cash Transfers (Transfer Kas/Bank): money from one Cash Account to
+	// another, with an optional fee either side bears.
+	CashTransfers() CashTransfers
 	// BankReconciliations lists the Bank Reconciliations matching filter, latest statement first.
 	BankReconciliations(ctx context.Context, filter BankReconciliationFilter, page core.Page) (BankReconciliationPage, error)
 	// BankReconciliation reads one with its lines: a Draft as the ledger stands, a completed one

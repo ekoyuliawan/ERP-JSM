@@ -51,12 +51,15 @@ JOIN fin_accounts a ON a.id = c.account_id
 WHERE c.id = ANY(@ids::uuid[]);
 
 -- name: LockCashAccountRefs :many
--- FOR SHARE: the Cash Accounts stay as checked until the caller's transaction ends.
+-- FOR SHARE: the Cash Accounts stay as checked until the caller's transaction ends. In id order like
+-- LockCashAccountRefsForUpdate, so a transaction that locks two of them never waits on one that holds
+-- them the other way round.
 SELECT c.id, c.code, c.name, c.kind, c.account_id, a.code AS account_code, a.name AS account_name,
        c.allow_overdraft, c.is_active
 FROM fin_cash_accounts c
 JOIN fin_accounts a ON a.id = c.account_id
 WHERE c.id = ANY(@ids::uuid[])
+ORDER BY c.id
 FOR SHARE OF c;
 
 -- name: ListCashAccountRefsByCode :many

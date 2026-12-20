@@ -1161,6 +1161,160 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/cash-transfers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar Transfer Kas/Bank berhalaman, tanggal dokumen terbaru lebih dulu */
+    get: operations['listCashTransfers'];
+    put?: never;
+    /**
+     * Membuat Transfer Kas/Bank DRAFT dengan kode sementara DRAFT-xxxx
+     * @description Draf boleh belum lengkap; aturan Transfer Kas/Bank yang bergantung pada master (rekening aktif, Akun biaya, Pusat Biaya) baru diperiksa saat diajukan. Yang ditolak sejak disimpan: rekening asal sama dengan rekening tujuan, nominal tidak lebih dari 0, biaya yang tidak lengkap (Akun, nominal, dan penanggung harus ada bersama), dan biaya ditanggung rekening tujuan yang tidak lebih kecil dari nominal. Mata uangnya Base Currency dengan kurs 1. Jumlah yang keluar dan yang diterima dihitung server.
+     */
+    post: operations['createCashTransfer'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/cash-transfers/filter-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan saringan daftar Transfer Kas/Bank (semua Rekening Kas/Bank, termasuk yang nonaktif) */
+    get: operations['getCashTransferFilterOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/cash-transfers/form-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan untuk form Transfer Kas/Bank (mata uang, Rekening Kas/Bank aktif, Akun Beban, dan Pusat Biaya) */
+    get: operations['getCashTransferFormOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/cash-transfers/{cashTransferId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Detail satu Transfer Kas/Bank beserta barisnya dan total bersihnya */
+    get: operations['getCashTransfer'];
+    /** Mengganti isi Transfer Kas/Bank DRAFT, dengan optimistic locking */
+    put: operations['updateCashTransfer'];
+    post?: never;
+    /** Menghapus Transfer Kas/Bank DRAFT, dengan optimistic locking */
+    delete: operations['deleteCashTransfer'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/cash-transfers/{cashTransferId}/submit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengajukan Transfer Kas/Bank DRAFT untuk diperiksa
+     * @description Dalam satu transaksi memeriksa kedua Rekening Kas/Bank yang aktif, Akun biaya yang berjenis Beban dan bukan Akun milik Rekening Kas/Bank mana pun, Pusat Biaya pada Akun yang mewajibkannya, lalu seluruh aturan Posting Engine atas jurnalnya (termasuk larangan Akun kontrol) tanpa menulis ke buku besar. Semua pelanggaran dijawab sekaligus dalam satu 422; dokumen tetap DRAFT.
+     */
+    post: operations['submitCashTransfer'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/cash-transfers/{cashTransferId}/post': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Memposting Transfer Kas/Bank SUBMITTED
+     * @description Dalam satu transaksi menjalankan ulang semua pemeriksaan Ajukan, mengunci kedua rekening, memeriksa bahwa saldo rekening asal tidak menjadi negatif pada tanggal dokumen atau sesudahnya kecuali Boleh cerukan (`CASH_BALANCE_NEGATIVE` pada `source_cash_account_id`), mengambil nomor resmi berikutnya dari urutan rekening asal (`TRF/{kode rekening asal}/{YYYY}/{MM}/{SEQ:4}`), lalu Posting Engine menulis Entri Jurnal: Debit rekening tujuan, Debit Akun biaya bila ada, Kredit rekening asal (lihat `CashTransfer`).
+     */
+    post: operations['postCashTransfer'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/cash-transfers/{cashTransferId}/void': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mem-void Transfer Kas/Bank POSTED dengan Jurnal Pembalik
+     * @description Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar sisi setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya tetap. Tanggal void harus berada di Periode Fiskal yang terbuka (`FISCAL_PERIOD_CLOSED`) dan tidak lebih awal dari tanggal dokumen; alasan wajib (`VALIDATION_FAILED`). Pembalikan mengeluarkan uang dari rekening tujuan pada tanggal void, sehingga ditolak bila saldo rekening tujuan menjadi negatif pada tanggal itu atau sesudahnya kecuali Boleh cerukan (`CASH_BALANCE_NEGATIVE` pada `destination_cash_account_id`).
+     */
+    post: operations['voidCashTransfer'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/cash-transfers/{cashTransferId}/return-to-draft': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengembalikan Transfer Kas/Bank SUBMITTED ke DRAFT
+     * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `cash_transfer.submit` atau `cash_transfer.post`.
+     */
+    post: operations['returnCashTransferToDraft'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/fiscal-years': {
     parameters: {
       query?: never;
@@ -1604,6 +1758,11 @@ export interface components {
       | 'cash_receipt.submit'
       | 'cash_receipt.post'
       | 'cash_receipt.void'
+      | 'cash_transfer.create'
+      | 'cash_transfer.read'
+      | 'cash_transfer.submit'
+      | 'cash_transfer.post'
+      | 'cash_transfer.void'
       | 'faktur_pajak.update';
     /**
      * @description Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
@@ -2720,6 +2879,111 @@ export interface components {
       version: number;
       trail: components['schemas']['DocumentTrail'];
     };
+    /**
+     * @description Siapa yang menanggung biaya transfer. SOURCE mengurangi rekening asal sebesar nominal + biaya; DESTINATION membuat rekening tujuan menerima nominal − biaya.
+     * @enum {string}
+     */
+    CashTransferFeeBearer: 'SOURCE' | 'DESTINATION';
+    /** @description Isi Transfer Kas/Bank. Biaya transfer opsional: `fee_account_id`, `fee_amount`, dan `fee_bearer` harus ada bersama atau tidak sama sekali; `fee_cost_center_id` boleh menyertainya. */
+    CashTransferInput: {
+      /**
+       * Format: uuid
+       * @description Rekening Kas/Bank asal uang; harus aktif saat diajukan dan diposting
+       */
+      source_cash_account_id: string;
+      /**
+       * Format: uuid
+       * @description Rekening Kas/Bank tujuan uang; harus aktif, dan tidak boleh sama dengan rekening asal
+       */
+      destination_cash_account_id: string;
+      /**
+       * Format: date
+       * @description Tanggal Transfer Kas/Bank; tanggal Entri Jurnalnya
+       */
+      document_date: string;
+      /** @description Nominal yang dipindahkan; lebih dari 0 */
+      amount: components['schemas']['Decimal4'];
+      /** @description Referensi, misal nomor bukti transfer */
+      reference?: string;
+      notes?: string;
+      /**
+       * Format: uuid
+       * @description Akun Detail Beban untuk biaya transfer
+       */
+      fee_account_id?: string;
+      /** @description Nominal biaya transfer; lebih dari 0, dan lebih kecil dari `amount` bila ditanggung rekening tujuan */
+      fee_amount?: components['schemas']['Decimal4'];
+      /**
+       * Format: uuid
+       * @description Pusat Biaya biaya transfer; wajib bila Akun biayanya mewajibkannya
+       */
+      fee_cost_center_id?: string;
+      fee_bearer?: components['schemas']['CashTransferFeeBearer'];
+    };
+    UpdateCashTransferRequest: components['schemas']['CashTransferInput'] & {
+      /** @description `version` dari Transfer Kas/Bank yang sedang diubah */
+      version: number;
+    };
+    /** @description Pilihan isian form Transfer Kas/Bank. */
+    CashTransferFormOptions: {
+      currency: components['schemas']['Currency'];
+      /** @description Rekening Kas/Bank aktif, urut kode */
+      cash_accounts: components['schemas']['CashMovementCashAccount'][];
+      /** @description Akun Detail Beban yang aktif dan bukan milik Rekening Kas/Bank, urut kode */
+      fee_accounts: components['schemas']['AccountRef'][];
+      /** @description Pusat Biaya yang aktif, urut kode */
+      cost_centers: components['schemas']['CostCenterRef'][];
+    };
+    CashTransferSummary: {
+      /** Format: uuid */
+      id: string;
+      draft_code: string;
+      /** @description Nomor resmi; baru ada setelah POSTED */
+      number?: string;
+      status: components['schemas']['DocumentStatus'];
+      source_cash_account: components['schemas']['CashMovementCashAccount'];
+      destination_cash_account: components['schemas']['CashMovementCashAccount'];
+      /** Format: date */
+      document_date: string;
+      reference?: string;
+      currency: components['schemas']['Currency'];
+      amount: components['schemas']['Decimal4'];
+    };
+    CashTransferPage: {
+      items: components['schemas']['CashTransferSummary'][];
+      /** @description Jumlah seluruh Transfer Kas/Bank yang cocok dengan filter, bukan hanya halaman ini */
+      total: number;
+    };
+    /** @description Jurnal saat POSTED. Tanpa biaya: Debit rekening tujuan dan Kredit rekening asal sebesar nominal. Biaya ditanggung rekening asal: Debit tujuan nominal, Debit Akun biaya, Kredit asal nominal + biaya. Biaya ditanggung rekening tujuan: Debit tujuan nominal − biaya, Debit Akun biaya, Kredit asal nominal. */
+    CashTransfer: {
+      /** Format: uuid */
+      id: string;
+      /** @description Kode sementara DRAFT-xxxx, diberikan saat dibuat */
+      draft_code: string;
+      /** @description Nomor resmi `TRF/{kode rekening asal}/{YYYY}/{MM}/{SEQ:4}`; baru ada setelah POSTED */
+      number?: string;
+      status: components['schemas']['DocumentStatus'];
+      source_cash_account: components['schemas']['CashMovementCashAccount'];
+      destination_cash_account: components['schemas']['CashMovementCashAccount'];
+      /** Format: date */
+      document_date: string;
+      amount: components['schemas']['Decimal4'];
+      reference?: string;
+      notes?: string;
+      fee_account?: components['schemas']['AccountRef'];
+      fee_amount?: components['schemas']['Decimal4'];
+      fee_cost_center?: components['schemas']['CostCenterRef'];
+      fee_bearer?: components['schemas']['CashTransferFeeBearer'];
+      /** @description Yang keluar dari rekening asal (dikreditkan ke Akunnya), yaitu nominal ditambah biaya bila ditanggung rekening asal */
+      outflow_amount: components['schemas']['Decimal4'];
+      /** @description Yang diterima rekening tujuan (didebitkan ke Akunnya), yaitu nominal dikurangi biaya bila ditanggung rekening tujuan */
+      inflow_amount: components['schemas']['Decimal4'];
+      currency: components['schemas']['Currency'];
+      /** @description Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima */
+      exchange_rate: components['schemas']['Decimal6'];
+      version: number;
+      trail: components['schemas']['DocumentTrail'];
+    };
     /** @description Jumlah dokumen satu jenis yang masih SUBMITTED di periode yang akan ditutup. */
     PendingDocument: {
       /** @enum {string} */
@@ -2728,7 +2992,8 @@ export interface components {
         | 'SALES_INVOICE'
         | 'OPENING_RECEIVABLE'
         | 'CASH_DISBURSEMENT'
-        | 'CASH_RECEIPT';
+        | 'CASH_RECEIPT'
+        | 'CASH_TRANSFER';
       /** Format: int64 */
       count: number;
     };
@@ -3408,6 +3673,7 @@ export interface components {
     OpeningReceivableId: string;
     CashDisbursementId: string;
     CashReceiptId: string;
+    CashTransferId: string;
     BankReconciliationId: string;
     ManualJournalId: string;
     FiscalPeriodId: string;
@@ -5874,6 +6140,330 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CashReceipt'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  listCashTransfers: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya Transfer Kas/Bank berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Hanya Transfer Kas/Bank yang rekening asal atau rekening tujuannya Rekening Kas/Bank ini */
+        cash_account_id?: string;
+        /** @description Tanggal dokumen paling awal yang ikut (inklusif) */
+        date_from?: string;
+        /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
+        date_to?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman Transfer Kas/Bank beserta jumlah seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashTransferPage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  createCashTransfer: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CashTransferInput'];
+      };
+    };
+    responses: {
+      /** @description Transfer Kas/Bank DRAFT yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashTransfer'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getCashTransferFilterOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Rekening Kas/Bank yang dapat dipakai menyaring daftar */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashMovementFilterOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  getCashTransferFormOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan yang dapat dipakai di Transfer Kas/Bank */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashTransferFormOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  getCashTransfer: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        cashTransferId: components['parameters']['CashTransferId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Transfer Kas/Bank yang diminta */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashTransfer'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  updateCashTransfer: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        cashTransferId: components['parameters']['CashTransferId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateCashTransferRequest'];
+      };
+    };
+    responses: {
+      /** @description Transfer Kas/Bank setelah diganti */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashTransfer'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  deleteCashTransfer: {
+    parameters: {
+      query: {
+        /** @description `version` dari Transfer Kas/Bank yang sedang dihapus */
+        version: number;
+      };
+      header?: never;
+      path: {
+        cashTransferId: components['parameters']['CashTransferId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Transfer Kas/Bank sudah dihapus */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  submitCashTransfer: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        cashTransferId: components['parameters']['CashTransferId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Transfer Kas/Bank yang sudah SUBMITTED */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashTransfer'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  postCashTransfer: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        cashTransferId: components['parameters']['CashTransferId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Transfer Kas/Bank yang sudah POSTED, dengan Entri Jurnalnya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashTransfer'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  voidCashTransfer: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        cashTransferId: components['parameters']['CashTransferId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentVoidRequest'];
+      };
+    };
+    responses: {
+      /** @description Transfer Kas/Bank yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashTransfer'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  returnCashTransferToDraft: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        cashTransferId: components['parameters']['CashTransferId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Transfer Kas/Bank yang kembali DRAFT */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashTransfer'];
         };
       };
       400: components['responses']['InvalidRequest'];

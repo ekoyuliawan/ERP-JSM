@@ -19,6 +19,7 @@ import {
   LogoutOutlined,
   PercentageOutlined,
   SettingOutlined,
+  SwapOutlined,
   TeamOutlined,
   UserOutlined,
 } from '@ant-design/icons';
@@ -168,6 +169,13 @@ function navigationItems(me: Me): MenuItems {
       key: '/cash-bank/receipts',
       icon: <ImportOutlined aria-hidden />,
       label: <Link to="/cash-bank/receipts">{messages.nav.cashReceipts}</Link>,
+    });
+  }
+  if (can(me, 'cash_transfer.read')) {
+    cashAndBank.push({
+      key: '/cash-bank/transfers',
+      icon: <SwapOutlined aria-hidden />,
+      label: <Link to="/cash-bank/transfers">{messages.nav.cashTransfers}</Link>,
     });
   }
   if (can(me, 'bank_reconciliation.read')) {
