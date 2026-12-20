@@ -30,20 +30,7 @@ type balanceSheet struct {
 
 // lines renders the Neraca one line per row, a heading without figures, and the Accounts
 // of a row indented below it.
-func (b balanceSheet) lines() []string {
-	var out []string
-	for _, r := range b.Rows {
-		parts := []string{r.Kind, r.Code, r.Label}
-		if r.Amount != nil {
-			parts = append(parts, amounts(*r.Amount, r.ComparativeAmount))
-		}
-		out = append(out, strings.Join(parts, " · "))
-		for _, a := range r.Accounts {
-			out = append(out, "  "+a.Account.Code+" "+a.Account.Name+" · "+amounts(a.Amount, a.ComparativeAmount))
-		}
-	}
-	return out
-}
+func (b balanceSheet) lines() []string { return b.rowsOf() }
 
 func getBalanceSheet(t *testing.T, baseURL string, cookie *http.Cookie, query string) response {
 	t.Helper()

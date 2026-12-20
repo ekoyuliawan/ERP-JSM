@@ -324,10 +324,17 @@ func (s *service) TrialBalance(ctx context.Context, r ReportRange) (TrialBalance
 // of its export, sees the same Journal Entries: no column is read before a post and another after.
 // build gets only the snapshot's queries, never the pool.
 func inSnapshot[T any](ctx context.Context, s *service, build func(q *store.Queries) (T, error)) (T, error) {
+	return inSnapshotWith(ctx, s, func(q *store.Queries, _ pgx.Tx) (T, error) { return build(q) })
+}
+
+// inSnapshotWith is inSnapshot for a report that also asks another module through an injected interface
+// (the Neraca asks the receivables of Customers): build gets the snapshot's transaction to hand it on, so
+// what the other module reads is of the same moment as the books.
+func inSnapshotWith[T any](ctx context.Context, s *service, build func(q *store.Queries, tx pgx.Tx) (T, error)) (T, error) {
 	var report T
 	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		var err error
-		report, err = build(s.q.WithTx(tx))
+		report, err = build(s.q.WithTx(tx), tx)
 		return err
 	})
 	return report, err

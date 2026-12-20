@@ -38,6 +38,18 @@ func completeDocument(t finance.JournalSourceType) finance.SourceDocument {
 	}
 }
 
+func noReceivables(context.Context, pgx.Tx, time.Time) ([]finance.CustomerReceivable, error) {
+	return nil, nil
+}
+
+func TestFinanceIsNotAssembledWithoutTheReceivableSubledgerOfAnotherModule(t *testing.T) {
+	_, err := finance.New(nil, nil, time.Now, nil)
+
+	if err == nil || !strings.Contains(err.Error(), "missing receivable subledger") {
+		t.Errorf("err = %v, want a refusal for a missing receivable subledger", err)
+	}
+}
+
 // adapter is a DocumentAdapter building d whatever finance it is given.
 func adapter(d finance.SourceDocument) finance.DocumentAdapter {
 	return func(finance.Service) finance.SourceDocument { return d }
@@ -111,7 +123,7 @@ func TestSourceDocumentsRegisterOnlyWholeAndOncePerType(t *testing.T) {
 			for _, d := range tc.documents {
 				adapters = append(adapters, adapter(d))
 			}
-			_, err := finance.New(nil, nil, time.Now, adapters...)
+			_, err := finance.New(nil, nil, time.Now, noReceivables, adapters...)
 			switch {
 			case tc.refusal == "" && err != nil:
 				t.Errorf("refused: %v", err)

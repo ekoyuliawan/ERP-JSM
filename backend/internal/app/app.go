@@ -22,10 +22,11 @@ type Modules struct {
 
 // New assembles core, finance and sales on pool, with now as their clock. Every Source Document
 // another module owns is registered with finance here (ADR 0015), so a Fiscal Period never closes
-// over one still SUBMITTED, without finance importing its module (ADR 0012).
+// over one still SUBMITTED, without finance importing its module (ADR 0012), and so does the subledger
+// of receivables the Neraca reconciles AR_TRADE with (ADR 0016).
 func New(pool *pgxpool.Pool, now func() time.Time) (Modules, error) {
 	coreService := core.New(pool, now)
-	financeService, err := finance.New(pool, coreService, now,
+	financeService, err := finance.New(pool, coreService, now, sales.ReceivableSubledger(pool),
 		sales.SalesInvoiceDocument(pool, coreService), sales.OpeningReceivableDocument(pool), sales.CustomerPaymentDocument(pool))
 	if err != nil {
 		return Modules{}, err
