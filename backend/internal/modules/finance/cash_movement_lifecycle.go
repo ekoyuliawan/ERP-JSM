@@ -1,0 +1,142 @@
+package finance
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/store"
+)
+
+// cashMovementDocument is a Kas Keluar or Kas Masuk, by kind, as a Source Document of the
+// lifecycle. It names no control account: only the documents of the receivables and payables
+// change those.
+func cashMovementDocument(s *service, kind cashMovementKind) SourceDocument {
+	q, k := s.q, string(kind.source)
+	statusWrite := func(from, to DocumentStatus) func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
+		return func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
+			change := store.ChangeCashMovementStatusParams{
+				Kind: k, ID: w.ID, Version: w.Version, FromStatus: string(from), ToStatus: string(to), Now: w.At, By: w.By,
+			}
+			if to == DocumentSubmitted {
+				change.SubmittedAt, change.SubmittedByUserID = &w.At, &w.By
+			}
+			return q.WithTx(tx).ChangeCashMovementStatus(ctx, change)
+		}
+	}
+	return SourceDocument{
+		Type:           kind.source,
+		Label:          kind.label,
+		Sequence:       kind.sequence,
+		ScopedSequence: &kind.numbering,
+		ErrNotFound:    kind.notFound,
+		Lock: func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (LockedDocument, error) {
+			row, err := q.WithTx(tx).LockCashMovement(ctx, store.LockCashMovementParams{Kind: k, ID: id})
+			return LockedDocument{Status: DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID}, err
+		},
+		Check: func(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage CheckStage) (DocumentCheck, error) {
+			return s.checkCashMovement(ctx, tx, kind, id, stage)
+		},
+		MarkSubmitted: statusWrite(DocumentDraft, DocumentSubmitted),
+		MarkDraft:     statusWrite(DocumentSubmitted, DocumentDraft),
+		MarkPosted: func(ctx context.Context, tx pgx.Tx, w PostedWrite) (int64, error) {
+			return q.WithTx(tx).PostCashMovement(ctx, store.PostCashMovementParams{
+				Kind: k, ID: w.ID, Version: w.Version, Number: w.Number, JournalEntryID: w.JournalEntryID, Now: w.At, By: w.By,
+			})
+		},
+		MarkVoided: func(ctx context.Context, tx pgx.Tx, w VoidedWrite) (int64, error) {
+			return q.WithTx(tx).VoidCashMovement(ctx, store.VoidCashMovementParams{
+				Kind: k, Now: w.At, By: w.By, VoidDate: w.VoidDate, VoidReason: w.Reason,
+				ReversalJournalEntryID: w.ReversalID, ID: w.ID, Version: w.Version,
+			})
+		},
+		Delete: func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
+			return q.WithTx(tx).DeleteCashMovement(ctx, store.DeleteCashMovementParams{Kind: k, ID: w.ID, Version: w.Version})
+		},
+		CountSubmitted: func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error) {
+			return q.WithTx(tx).CountPendingCashMovements(ctx, store.CountPendingCashMovementsParams{Kind: k, FromDate: from, ToDate: to})
+		},
+	}
+}
+
+// checkCashMovement is the check of a Kas Keluar or Kas Masuk at stage: what the document itself
+// must satisfy, and its journal, which takes what the lines say and posts their net total to the
+// Cash Account's Account on the kind's cashAccountSide. Submit and post check the same rules,
+// since the Cash Account and the Accounts may change while the document waits.
+func (s *service) checkCashMovement(ctx context.Context, tx pgx.Tx, kind cashMovementKind, id uuid.UUID, stage CheckStage) (DocumentCheck, error) {
+	q := s.q.WithTx(tx)
+	header, err := q.GetCashMovement(ctx, store.GetCashMovementParams{Kind: string(kind.source), ID: id})
+	if err != nil {
+		return DocumentCheck{}, fmt.Errorf("read %s: %w", kind.name, err)
+	}
+	lines, err := q.ListCashMovementLines(ctx, id)
+	if err != nil {
+		return DocumentCheck{}, fmt.Errorf("read %s lines: %w", kind.name, err)
+	}
+	cashAccounts, err := s.LockCashAccountRefs(ctx, tx, []uuid.UUID{header.CashAccountID})
+	if err != nil {
+		return DocumentCheck{}, err
+	}
+	cashAccount, ok := cashAccounts[header.CashAccountID]
+	if !ok {
+		return DocumentCheck{}, fmt.Errorf("%s %s: %w", kind.name, id, ErrCashAccountNotFound)
+	}
+
+	var violations []PostingViolation
+	if !cashAccount.IsActive {
+		violations = append(violations, PostingViolation{Field: "cash_account_id", Message: fmt.Sprintf("Rekening Kas/Bank %s nonaktif", cashAccount.Code)})
+	}
+	ids := make([]uuid.UUID, len(lines))
+	for i, l := range lines {
+		ids[i] = l.AccountID
+	}
+	owners, err := s.cashAccountOwners(ctx, tx, ids)
+	if err != nil {
+		return DocumentCheck{}, err
+	}
+	sides := make([]sideAmount, len(lines))
+	request := JournalRequest{
+		Date: header.DocumentDate, DateField: "document_date", CurrencyCode: header.CurrencyCode, ExchangeRate: header.ExchangeRate,
+		Lines: make([]JournalRequestLine, 0, len(lines)+1),
+	}
+	for i, l := range lines {
+		side := JournalSide(l.Side)
+		sides[i] = sideAmount{Side: side, Amount: l.Amount}
+		if owner, owned := owners[l.AccountID]; owned {
+			violations = append(violations, PostingViolation{
+				Field:   lineField(i, "account_id"),
+				Message: fmt.Sprintf("Akun %s milik Rekening Kas/Bank %s; pindahkan dana antarrekening lewat Transfer Kas/Bank", l.AccountCode, owner),
+			})
+		}
+		request.Lines = append(request.Lines, JournalRequestLine{
+			AccountID: l.AccountID, Side: side, AmountTx: l.Amount, CostCenterID: l.CostCenterID, Memo: textOf(l.Description),
+		})
+	}
+	net := netCashTotal(kind.defaultSide, sides)
+	if !net.Equal(header.NetTotal) {
+		return DocumentCheck{}, fmt.Errorf("%s %s: its lines sum to %s, but it holds a net total of %s", kind.name, id, net, header.NetTotal)
+	}
+	incomplete := !net.IsPositive()
+	if incomplete {
+		violations = append(violations, PostingViolation{Field: "net_total", Message: "Total bersih harus lebih dari 0"})
+	} else {
+		request.Lines = append(request.Lines, JournalRequestLine{
+			AccountID: cashAccount.Account.ID, Side: kind.cashAccountSide(), AmountTx: net,
+			Fields: JournalLineFields{Account: "cash_account_id"},
+		})
+	}
+
+	counterparty := textOf(header.Counterparty)
+	check := DocumentCheck{
+		Journal: request, Violations: violations, JournalIncomplete: incomplete,
+		Describe: func(number string) string { return kind.description(number, counterparty) },
+	}
+	if stage == CheckPost {
+		check.Scope = core.DocumentScope{ID: cashAccount.ID, Code: cashAccount.Code}
+	}
+	return check, nil
+}

@@ -92,3 +92,9 @@ FROM fin_journal_entry_lines l
 JOIN fin_journal_entries e ON e.id = l.journal_entry_id
 WHERE l.account_id = ANY(@ids::uuid[]) AND e.entry_date <= @as_of
 GROUP BY l.account_id;
+
+-- name: CashAccountsOfAccounts :many
+-- The Cash Account that owns each of the Accounts, for the Accounts that have one.
+SELECT id, code, account_id
+FROM fin_cash_accounts
+WHERE account_id = ANY(@account_ids::uuid[]);

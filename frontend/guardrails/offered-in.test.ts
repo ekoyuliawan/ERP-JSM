@@ -16,21 +16,31 @@ const openapi = z
   .parse(parse(readFileSync(new URL('../../api/openapi.yaml', import.meta.url), 'utf8')));
 const schemas = openapi.components.schemas;
 
-/** The schemas that offer master records for choosing, by the query that reads each. */
-const offeringQueries: Record<string, QueryKey> = {
-  ItemFormOptions: queryKeys.items.formOptions,
-  CustomerFormOptions: queryKeys.customers.formOptions,
-  CashAccountFormOptions: queryKeys.cashAccounts.formOptions,
-  BankReconciliationFormOptions: queryKeys.bankReconciliations.formOptions,
-  ManualJournalFormOptions: queryKeys.manualJournals.formOptions,
-  SalesInvoiceFormOptions: queryKeys.salesInvoices.formOptions,
-  SalesInvoiceFilterOptions: queryKeys.salesInvoices.filterOptions,
-  OpeningReceivableFormOptions: queryKeys.openingReceivables.formOptions,
-  CashDisbursementFormOptions: queryKeys.cashDisbursements.formOptions,
-  CashDisbursementFilterOptions: queryKeys.cashDisbursements.filterOptions,
-  GeneralLedgerOptions: queryKeys.generalLedger.filterOptions,
+/**
+ * The schemas that offer master records for choosing, by the queries that read each. A schema
+ * shared by more than one document kind (CashMovement*, between Kas Keluar and Kas Masuk) names
+ * every query it is cached under.
+ */
+const offeringQueries: Record<string, readonly QueryKey[]> = {
+  ItemFormOptions: [queryKeys.items.formOptions],
+  CustomerFormOptions: [queryKeys.customers.formOptions],
+  CashAccountFormOptions: [queryKeys.cashAccounts.formOptions],
+  BankReconciliationFormOptions: [queryKeys.bankReconciliations.formOptions],
+  ManualJournalFormOptions: [queryKeys.manualJournals.formOptions],
+  SalesInvoiceFormOptions: [queryKeys.salesInvoices.formOptions],
+  SalesInvoiceFilterOptions: [queryKeys.salesInvoices.filterOptions],
+  OpeningReceivableFormOptions: [queryKeys.openingReceivables.formOptions],
+  CashMovementFormOptions: [
+    queryKeys.cashDisbursements.formOptions,
+    queryKeys.cashReceipts.formOptions,
+  ],
+  CashMovementFilterOptions: [
+    queryKeys.cashDisbursements.filterOptions,
+    queryKeys.cashReceipts.filterOptions,
+  ],
+  GeneralLedgerOptions: [queryKeys.generalLedger.filterOptions],
   // Each Account Mapping offers its candidate Accounts.
-  AccountMapping: queryKeys.accountMappings.all,
+  AccountMapping: [queryKeys.accountMappings.all],
 };
 
 /** The entity whose saved records each ref describes. */
@@ -41,7 +51,7 @@ const refOwners: Record<string, Entity> = {
   InvoiceTaxCode: 'taxCodes',
   CashAccountRef: 'cashAccounts',
   CustomerRef: 'customers',
-  CashDisbursementCashAccount: 'cashAccounts',
+  CashMovementCashAccount: 'cashAccounts',
   PaymentTermRef: 'paymentTerms',
   InvoiceCustomer: 'customers',
   InvoiceItem: 'items',
@@ -99,12 +109,10 @@ it('setiap ref di schema pilihan dikenal pemiliknya', () => {
 });
 
 it('menyimpan master membatalkan setiap pilihan yang menawarkannya', async () => {
-  const offers = Object.entries(offeringQueries).flatMap(([name, queryKey]) =>
-    [...new Set(refsIn(schemas[name]).flatMap((ref) => refOwners[ref] ?? []))].map((entity) => ({
-      name,
-      queryKey,
-      entity,
-    })),
+  const offers = Object.entries(offeringQueries).flatMap(([name, offered]) =>
+    [...new Set(refsIn(schemas[name]).flatMap((ref) => refOwners[ref] ?? []))].flatMap((entity) =>
+      offered.map((queryKey) => ({ name, queryKey, entity })),
+    ),
   );
   const missed: string[] = [];
   for (const { name, queryKey, entity } of offers) {

@@ -1,6 +1,7 @@
 import type {
   AccountRef,
   CashDisbursement,
+  CashReceipt,
   CostCenterRef,
   DocumentStatus,
   DocumentTrail,
@@ -465,6 +466,65 @@ export const cashDisbursement = documentFixtures<CashDisbursement>({
         ...(line.description === undefined ? {} : { memo: line.description }),
       })),
       { account: bankBca, side: 'CREDIT' as const, amount: document.net_total },
+    ],
+  }),
+});
+
+/**
+ * A jasa giro credited to the bank BCA: 250.000, less the 50.000 the bank withholds as tax, so
+ * the net total that enters the bank, and is debited to its Account when posted, is 200.000.
+ */
+export const cashReceipt = documentFixtures<CashReceipt>({
+  draft: {
+    id: '0190f1d2-0000-7000-8000-00000000f001',
+    draft_code: 'DRAFT-0001',
+    status: 'DRAFT',
+    cash_account: bcaRef,
+    document_date: '2026-12-10',
+    payer: 'Bank BCA',
+    reference: 'REK-001',
+    currency: idr,
+    exchange_rate: '1',
+    lines: [
+      {
+        line_no: 1,
+        account: revenue,
+        description: 'Jasa giro Desember',
+        side: 'CREDIT',
+        amount: '250000',
+        cost_center: bpo,
+      },
+      {
+        line_no: 2,
+        account: salaries,
+        description: 'Pajak jasa giro',
+        side: 'DEBIT',
+        amount: '50000',
+      },
+    ],
+    net_total: '200000',
+    version: 3,
+    trail: draftTrail('2026-12-10'),
+  },
+  sourceType: 'CASH_RECEIPT',
+  number: 'BKM/BCA/2026/12/0001',
+  submittedAt: '2026-12-11T02:00:00Z',
+  postedAt: '2026-12-12T02:00:00Z',
+  voidedAt: '2026-12-15T02:00:00Z',
+  voidDate: '2026-12-15',
+  voidReason: 'Salah pemberi',
+  entryOf: (document) => ({
+    entry_date: document.document_date,
+    description: `Kas Masuk ${document.number ?? ''}`,
+    lines: [
+      ...document.lines.map((line) => ({
+        account: line.account,
+        side: line.side,
+        amount: line.amount,
+        ...(line.cost_center === undefined ? {} : { cost_center: line.cost_center }),
+        ...(line.description === undefined ? {} : { memo: line.description }),
+      })),
+      { account: bankBca, side: 'DEBIT' as const, amount: document.net_total },
     ],
   }),
 });

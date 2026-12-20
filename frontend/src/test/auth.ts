@@ -65,6 +65,11 @@ export const everyPermission = [
   'cash_disbursement.submit',
   'cash_disbursement.post',
   'cash_disbursement.void',
+  'cash_receipt.create',
+  'cash_receipt.read',
+  'cash_receipt.submit',
+  'cash_receipt.post',
+  'cash_receipt.void',
   'faktur_pajak.update',
 ] satisfies Permission[];
 
@@ -265,4 +270,12 @@ export const cashDisbursementReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['cash_disbursement.read'],
+};
+
+export const cashReceiptReader: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e37',
+  email: 'kas.masuk@jsm.co.id',
+  fiscal_year_start_month: 1,
+  company,
+  permissions: ['cash_receipt.read'],
 };

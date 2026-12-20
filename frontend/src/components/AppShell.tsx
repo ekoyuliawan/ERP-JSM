@@ -13,6 +13,7 @@ import {
   FileDoneOutlined,
   FileSearchOutlined,
   FileTextOutlined,
+  ImportOutlined,
   LineChartOutlined,
   LinkOutlined,
   LogoutOutlined,
@@ -160,6 +161,13 @@ function navigationItems(me: Me): MenuItems {
       key: '/cash-bank/disbursements',
       icon: <ExportOutlined aria-hidden />,
       label: <Link to="/cash-bank/disbursements">{messages.nav.cashDisbursements}</Link>,
+    });
+  }
+  if (can(me, 'cash_receipt.read')) {
+    cashAndBank.push({
+      key: '/cash-bank/receipts',
+      icon: <ImportOutlined aria-hidden />,
+      label: <Link to="/cash-bank/receipts">{messages.nav.cashReceipts}</Link>,
     });
   }
   if (can(me, 'bank_reconciliation.read')) {

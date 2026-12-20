@@ -72,6 +72,39 @@ func (q *Queries) CashAccountOfAccount(ctx context.Context, accountID uuid.UUID)
 	return i, err
 }
 
+const cashAccountsOfAccounts = `-- name: CashAccountsOfAccounts :many
+SELECT id, code, account_id
+FROM fin_cash_accounts
+WHERE account_id = ANY($1::uuid[])
+`
+
+type CashAccountsOfAccountsRow struct {
+	ID        uuid.UUID
+	Code      string
+	AccountID uuid.UUID
+}
+
+// The Cash Account that owns each of the Accounts, for the Accounts that have one.
+func (q *Queries) CashAccountsOfAccounts(ctx context.Context, accountIds []uuid.UUID) ([]CashAccountsOfAccountsRow, error) {
+	rows, err := q.db.Query(ctx, cashAccountsOfAccounts, accountIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CashAccountsOfAccountsRow
+	for rows.Next() {
+		var i CashAccountsOfAccountsRow
+		if err := rows.Scan(&i.ID, &i.Code, &i.AccountID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countCashAccounts = `-- name: CountCashAccounts :one
 SELECT count(*)
 FROM fin_cash_accounts

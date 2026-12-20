@@ -425,7 +425,7 @@ func (s *service) cashAccountChangeErrors(ctx context.Context, tx pgx.Tx, id, ac
 
 // cashAccountInUse says whether any cash document names the Cash Account.
 func cashAccountInUse(ctx context.Context, q *store.Queries, id uuid.UUID) (bool, error) {
-	used, err := q.CashAccountHasCashDisbursements(ctx, id)
+	used, err := q.CashAccountHasCashMovements(ctx, id)
 	if err != nil {
 		return false, fmt.Errorf("find the cash documents of a cash account: %w", err)
 	}

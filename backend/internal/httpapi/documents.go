@@ -31,6 +31,26 @@ func transition[D, R any](
 	return respond(doc), nil
 }
 
+// mapSlice converts every element of in on its own, for a wire list that is just its domain
+// slice's elements converted one by one.
+func mapSlice[In, Out any](in []In, convert func(In) Out) []Out {
+	out := make([]Out, 0, len(in))
+	for _, v := range in {
+		out = append(out, convert(v))
+	}
+	return out
+}
+
+// mapIndexed is mapSlice for a conversion that also needs the element's position, such as a
+// Source Document line's LineNo.
+func mapIndexed[In, Out any](in []In, convert func(i int, v In) Out) []Out {
+	out := make([]Out, 0, len(in))
+	for i, v := range in {
+		out = append(out, convert(i, v))
+	}
+	return out
+}
+
 // toDocumentTrail is the one mapper of every Source Document's Document Trail.
 func toDocumentTrail(t finance.DocumentTrail) gen.DocumentTrail {
 	return gen.DocumentTrail{

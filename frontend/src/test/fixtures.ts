@@ -1,6 +1,6 @@
 import type {
   AccountRef,
-  CashDisbursementCashAccount,
+  CashMovementCashAccount,
   CostCenterRef,
   Currency,
   CustomerRef,
@@ -85,7 +85,7 @@ export const ppn12: TaxCodeRef = {
 };
 
 /** A bank Cash Account as a document of cash refers to it. */
-export const bcaRef: CashDisbursementCashAccount = {
+export const bcaRef: CashMovementCashAccount = {
   id: '0190f1d2-0000-7000-8000-0000000b0002',
   code: 'BCA',
   name: 'Bank BCA Operasional',
@@ -95,7 +95,7 @@ export const bcaRef: CashDisbursementCashAccount = {
   is_active: true,
 };
 
-export const kasKecilRef: CashDisbursementCashAccount = {
+export const kasKecilRef: CashMovementCashAccount = {
   id: '0190f1d2-0000-7000-8000-0000000b0001',
   code: 'KAS',
   name: 'Kas Kecil',
