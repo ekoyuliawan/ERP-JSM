@@ -37,7 +37,9 @@ const offeringQueries: Record<string, readonly QueryKey[]> = {
   CashMovementFilterOptions: [
     queryKeys.cashDisbursements.filterOptions,
     queryKeys.cashReceipts.filterOptions,
+    queryKeys.cashTransfers.filterOptions,
   ],
+  CashTransferFormOptions: [queryKeys.cashTransfers.formOptions],
   GeneralLedgerOptions: [queryKeys.generalLedger.filterOptions],
   // Each Account Mapping offers its candidate Accounts.
   AccountMapping: [queryKeys.accountMappings.all],

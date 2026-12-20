@@ -1,4 +1,5 @@
 import { Form, Select } from 'antd';
+import type { ComponentType } from 'react';
 
 import type { CashMovementFilterOptions } from '../lib/api/client';
 import { type CashMovementSearch, cashMovementDateRange } from '../lib/cashMovementSearch';
@@ -46,14 +47,21 @@ interface CashMovementListSpec<Summary extends CashMovementSummary> {
   counterparty: Counterparty<Summary> & { key: string };
 }
 
-/** The list declaration of a Kas Keluar or Kas Masuk, for the document list module. */
-export function cashMovementList<Summary extends CashMovementSummary>(
-  spec: CashMovementListSpec<Summary>,
-): DocumentListDeclaration<Summary, CashMovementSearch> {
-  const { text, idPrefix, useFilterOptions, counterparty } = spec;
+interface CashAccountFilterSpec {
+  text: Pick<CashMovementListText, 'cashAccountLabel' | 'allCashAccounts'>;
+  idPrefix: string;
+  useFilterOptions: () => { data: CashMovementFilterOptions | undefined };
+}
+
+/** The Rekening Kas/Bank filter of a cash document's list, which every such list offers alike. */
+export function cashAccountFilter({
+  text,
+  idPrefix,
+  useFilterOptions,
+}: CashAccountFilterSpec): ComponentType<DocumentFiltersProps<CashMovementSearch>> {
   const filterId = `${idPrefix}-cash-account-filter`;
 
-  function CashAccountFilter({ search, onSearch }: DocumentFiltersProps<CashMovementSearch>) {
+  return function CashAccountFilter({ search, onSearch }) {
     const options = useFilterOptions();
     return (
       <Form.Item label={text.cashAccountLabel} htmlFor={filterId}>
@@ -76,7 +84,14 @@ export function cashMovementList<Summary extends CashMovementSummary>(
         />
       </Form.Item>
     );
-  }
+  };
+}
+
+/** The list declaration of a Kas Keluar or Kas Masuk, for the document list module. */
+export function cashMovementList<Summary extends CashMovementSummary>(
+  spec: CashMovementListSpec<Summary>,
+): DocumentListDeclaration<Summary, CashMovementSearch> {
+  const { text, idPrefix, counterparty } = spec;
 
   return {
     document: spec.document,
@@ -111,6 +126,6 @@ export function cashMovementList<Summary extends CashMovementSummary>(
     dateRanges: [
       { ...cashMovementDateRange, fromLabel: text.dateFromLabel, toLabel: text.dateToLabel },
     ],
-    Filters: CashAccountFilter,
+    Filters: cashAccountFilter(spec),
   };
 }

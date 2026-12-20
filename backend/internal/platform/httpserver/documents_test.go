@@ -195,6 +195,17 @@ var documentKinds = []documentKind{
 			return kasMasuk.body(bank, "2026-03-15", "", kasMasuk.passingLine(w))
 		},
 	},
+	{
+		name: "Transfer Kas/Bank", client: cashTransfers, fromField: "date_from", toField: "date_to",
+		draft: func(t *testing.T, w world) map[string]any {
+			// Two Cash Accounts of their own, the source funded to give what the Transfer takes.
+			bniAsset := w.createBankAsset(t, "1105", "Bank BNI")
+			source := createCashAccount(t, w.served, bca("BNI", bniAsset))
+			destination := createCashAccount(t, w.served, bca("MDR", w.createBankAsset(t, "1106", "Bank Mandiri")))
+			w.fund(t, bniAsset, "2026-01-01", enough)
+			return transferBody(source, destination, "2026-03-15", "1000")
+		},
+	},
 }
 
 // trailFields are the top-level fields of a document's JSON and of its trail object, by name.

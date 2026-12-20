@@ -18,7 +18,7 @@ export interface LinedValues extends FieldValues {
  * them. Control is invariant in its values, but the module only appends a document's own empty
  * line and removes lines by index.
  */
-export function linesControl<Values extends LinedValues>(
+export function linesControl<Values extends FieldValues>(
   control: Control<Values>,
 ): Control<LinedValues> {
   return control as unknown as Control<LinedValues>;

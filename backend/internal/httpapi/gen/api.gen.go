@@ -135,6 +135,24 @@ func (e CashAccountKind) Valid() bool {
 	}
 }
 
+// Defines values for CashTransferFeeBearer.
+const (
+	CashTransferFeeBearerDestination CashTransferFeeBearer = "DESTINATION"
+	CashTransferFeeBearerSource      CashTransferFeeBearer = "SOURCE"
+)
+
+// Valid indicates whether the value is a known member of the CashTransferFeeBearer enum.
+func (e CashTransferFeeBearer) Valid() bool {
+	switch e {
+	case CashTransferFeeBearerDestination:
+		return true
+	case CashTransferFeeBearerSource:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DocumentStatus.
 const (
 	DocumentStatusDraft     DocumentStatus = "DRAFT"
@@ -352,6 +370,7 @@ func (e JournalSide) Valid() bool {
 const (
 	PendingDocumentTypeCashDisbursement  PendingDocumentDocumentType = "CASH_DISBURSEMENT"
 	PendingDocumentTypeCashReceipt       PendingDocumentDocumentType = "CASH_RECEIPT"
+	PendingDocumentTypeCashTransfer      PendingDocumentDocumentType = "CASH_TRANSFER"
 	PendingDocumentTypeManualJournal     PendingDocumentDocumentType = "MANUAL_JOURNAL"
 	PendingDocumentTypeOpeningReceivable PendingDocumentDocumentType = "OPENING_RECEIVABLE"
 	PendingDocumentTypeSalesInvoice      PendingDocumentDocumentType = "SALES_INVOICE"
@@ -363,6 +382,8 @@ func (e PendingDocumentDocumentType) Valid() bool {
 	case PendingDocumentTypeCashDisbursement:
 		return true
 	case PendingDocumentTypeCashReceipt:
+		return true
+	case PendingDocumentTypeCashTransfer:
 		return true
 	case PendingDocumentTypeManualJournal:
 		return true
@@ -399,6 +420,11 @@ const (
 	PermissionCashReceiptRead          Permission = "cash_receipt.read"
 	PermissionCashReceiptSubmit        Permission = "cash_receipt.submit"
 	PermissionCashReceiptVoid          Permission = "cash_receipt.void"
+	PermissionCashTransferCreate       Permission = "cash_transfer.create"
+	PermissionCashTransferPost         Permission = "cash_transfer.post"
+	PermissionCashTransferRead         Permission = "cash_transfer.read"
+	PermissionCashTransferSubmit       Permission = "cash_transfer.submit"
+	PermissionCashTransferVoid         Permission = "cash_transfer.void"
 	PermissionCompanySettingsRead      Permission = "company_settings.read"
 	PermissionCompanySettingsUpdate    Permission = "company_settings.update"
 	PermissionCostCenterCreate         Permission = "cost_center.create"
@@ -485,6 +511,16 @@ func (e Permission) Valid() bool {
 	case PermissionCashReceiptSubmit:
 		return true
 	case PermissionCashReceiptVoid:
+		return true
+	case PermissionCashTransferCreate:
+		return true
+	case PermissionCashTransferPost:
+		return true
+	case PermissionCashTransferRead:
+		return true
+	case PermissionCashTransferSubmit:
+		return true
+	case PermissionCashTransferVoid:
 		return true
 	case PermissionCompanySettingsRead:
 		return true
@@ -1248,6 +1284,140 @@ type CashReceiptSummary struct {
 	Number       *string `json:"number,omitempty"`
 	Counterparty *string `json:"payer,omitempty"`
 	Reference    *string `json:"reference,omitempty"`
+
+	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
+	Status DocumentStatus `json:"status"`
+}
+
+// CashTransfer Jurnal saat POSTED. Tanpa biaya: Debit rekening tujuan dan Kredit rekening asal sebesar nominal. Biaya ditanggung rekening asal: Debit tujuan nominal, Debit Akun biaya, Kredit asal nominal + biaya. Biaya ditanggung rekening tujuan: Debit tujuan nominal − biaya, Debit Akun biaya, Kredit asal nominal.
+type CashTransfer struct {
+	// Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Amount   Decimal4 `json:"amount"`
+	Currency Currency `json:"currency"`
+
+	// DestinationCashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
+	DestinationCashAccount CashMovementCashAccount `json:"destination_cash_account"`
+	DocumentDate           openapi_types.Date      `json:"document_date"`
+
+	// DraftCode Kode sementara DRAFT-xxxx, diberikan saat dibuat
+	DraftCode string `json:"draft_code"`
+
+	// ExchangeRate Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima
+	ExchangeRate Decimal6    `json:"exchange_rate"`
+	FeeAccount   *AccountRef `json:"fee_account,omitempty"`
+
+	// FeeAmount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	FeeAmount *Decimal4 `json:"fee_amount,omitempty"`
+
+	// FeeBearer Siapa yang menanggung biaya transfer. SOURCE mengurangi rekening asal sebesar nominal + biaya; DESTINATION membuat rekening tujuan menerima nominal − biaya.
+	FeeBearer     *CashTransferFeeBearer `json:"fee_bearer,omitempty"`
+	FeeCostCenter *CostCenterRef         `json:"fee_cost_center,omitempty"`
+	Id            openapi_types.UUID     `json:"id"`
+
+	// InflowAmount Yang diterima rekening tujuan (didebitkan ke Akunnya), yaitu nominal dikurangi biaya bila ditanggung rekening tujuan
+	InflowAmount Decimal4 `json:"inflow_amount"`
+	Notes        *string  `json:"notes,omitempty"`
+
+	// Number Nomor resmi `TRF/{kode rekening asal}/{YYYY}/{MM}/{SEQ:4}`; baru ada setelah POSTED
+	Number *string `json:"number,omitempty"`
+
+	// OutflowAmount Yang keluar dari rekening asal (dikreditkan ke Akunnya), yaitu nominal ditambah biaya bila ditanggung rekening asal
+	OutflowAmount Decimal4 `json:"outflow_amount"`
+	Reference     *string  `json:"reference,omitempty"`
+
+	// SourceCashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
+	SourceCashAccount CashMovementCashAccount `json:"source_cash_account"`
+
+	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
+	Status DocumentStatus `json:"status"`
+
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	Trail   DocumentTrail `json:"trail"`
+	Version int           `json:"version"`
+}
+
+// CashTransferFeeBearer Siapa yang menanggung biaya transfer. SOURCE mengurangi rekening asal sebesar nominal + biaya; DESTINATION membuat rekening tujuan menerima nominal − biaya.
+type CashTransferFeeBearer string
+
+// CashTransferFormOptions Pilihan isian form Transfer Kas/Bank.
+type CashTransferFormOptions struct {
+	// CashAccounts Rekening Kas/Bank aktif, urut kode
+	CashAccounts []CashMovementCashAccount `json:"cash_accounts"`
+
+	// CostCenters Pusat Biaya yang aktif, urut kode
+	CostCenters []CostCenterRef `json:"cost_centers"`
+	Currency    Currency        `json:"currency"`
+
+	// FeeAccounts Akun Detail Beban yang aktif dan bukan milik Rekening Kas/Bank, urut kode
+	FeeAccounts []AccountRef `json:"fee_accounts"`
+}
+
+// CashTransferInput Isi Transfer Kas/Bank. Biaya transfer opsional: `fee_account_id`, `fee_amount`, dan `fee_bearer` harus ada bersama atau tidak sama sekali; `fee_cost_center_id` boleh menyertainya.
+type CashTransferInput struct {
+	// Amount Nominal yang dipindahkan; lebih dari 0
+	Amount Decimal4 `json:"amount"`
+
+	// DestinationCashAccountId Rekening Kas/Bank tujuan uang; harus aktif, dan tidak boleh sama dengan rekening asal
+	DestinationCashAccountId openapi_types.UUID `json:"destination_cash_account_id"`
+
+	// DocumentDate Tanggal Transfer Kas/Bank; tanggal Entri Jurnalnya
+	DocumentDate openapi_types.Date `json:"document_date"`
+
+	// FeeAccountId Akun Detail Beban untuk biaya transfer
+	FeeAccountId *openapi_types.UUID `json:"fee_account_id,omitempty"`
+
+	// FeeAmount Nominal biaya transfer; lebih dari 0, dan lebih kecil dari `amount` bila ditanggung rekening tujuan
+	FeeAmount *Decimal4 `json:"fee_amount,omitempty"`
+
+	// FeeBearer Siapa yang menanggung biaya transfer. SOURCE mengurangi rekening asal sebesar nominal + biaya; DESTINATION membuat rekening tujuan menerima nominal − biaya.
+	FeeBearer *CashTransferFeeBearer `json:"fee_bearer,omitempty"`
+
+	// FeeCostCenterId Pusat Biaya biaya transfer; wajib bila Akun biayanya mewajibkannya
+	FeeCostCenterId *openapi_types.UUID `json:"fee_cost_center_id,omitempty"`
+	Notes           *string             `json:"notes,omitempty"`
+
+	// Reference Referensi, misal nomor bukti transfer
+	Reference *string `json:"reference,omitempty"`
+
+	// SourceCashAccountId Rekening Kas/Bank asal uang; harus aktif saat diajukan dan diposting
+	SourceCashAccountId openapi_types.UUID `json:"source_cash_account_id"`
+}
+
+// CashTransferPage defines model for CashTransferPage.
+type CashTransferPage struct {
+	Items []CashTransferSummary `json:"items"`
+
+	// Total Jumlah seluruh Transfer Kas/Bank yang cocok dengan filter, bukan hanya halaman ini
+	Total int `json:"total"`
+}
+
+// CashTransferSummary defines model for CashTransferSummary.
+type CashTransferSummary struct {
+	// Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Amount   Decimal4 `json:"amount"`
+	Currency Currency `json:"currency"`
+
+	// DestinationCashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
+	DestinationCashAccount CashMovementCashAccount `json:"destination_cash_account"`
+	DocumentDate           openapi_types.Date      `json:"document_date"`
+	DraftCode              string                  `json:"draft_code"`
+	Id                     openapi_types.UUID      `json:"id"`
+
+	// Number Nomor resmi; baru ada setelah POSTED
+	Number    *string `json:"number,omitempty"`
+	Reference *string `json:"reference,omitempty"`
+
+	// SourceCashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
+	SourceCashAccount CashMovementCashAccount `json:"source_cash_account"`
 
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
@@ -2777,6 +2947,40 @@ type UpdateCashReceiptRequest struct {
 	Version int `json:"version"`
 }
 
+// UpdateCashTransferRequest defines model for UpdateCashTransferRequest.
+type UpdateCashTransferRequest struct {
+	// Amount Nominal yang dipindahkan; lebih dari 0
+	Amount Decimal4 `json:"amount"`
+
+	// DestinationCashAccountId Rekening Kas/Bank tujuan uang; harus aktif, dan tidak boleh sama dengan rekening asal
+	DestinationCashAccountId openapi_types.UUID `json:"destination_cash_account_id"`
+
+	// DocumentDate Tanggal Transfer Kas/Bank; tanggal Entri Jurnalnya
+	DocumentDate openapi_types.Date `json:"document_date"`
+
+	// FeeAccountId Akun Detail Beban untuk biaya transfer
+	FeeAccountId *openapi_types.UUID `json:"fee_account_id,omitempty"`
+
+	// FeeAmount Nominal biaya transfer; lebih dari 0, dan lebih kecil dari `amount` bila ditanggung rekening tujuan
+	FeeAmount *Decimal4 `json:"fee_amount,omitempty"`
+
+	// FeeBearer Siapa yang menanggung biaya transfer. SOURCE mengurangi rekening asal sebesar nominal + biaya; DESTINATION membuat rekening tujuan menerima nominal − biaya.
+	FeeBearer *CashTransferFeeBearer `json:"fee_bearer,omitempty"`
+
+	// FeeCostCenterId Pusat Biaya biaya transfer; wajib bila Akun biayanya mewajibkannya
+	FeeCostCenterId *openapi_types.UUID `json:"fee_cost_center_id,omitempty"`
+	Notes           *string             `json:"notes,omitempty"`
+
+	// Reference Referensi, misal nomor bukti transfer
+	Reference *string `json:"reference,omitempty"`
+
+	// SourceCashAccountId Rekening Kas/Bank asal uang; harus aktif saat diajukan dan diposting
+	SourceCashAccountId openapi_types.UUID `json:"source_cash_account_id"`
+
+	// Version `version` dari Transfer Kas/Bank yang sedang diubah
+	Version int `json:"version"`
+}
+
 // UpdateCompanySettingsRequest Base Currency sengaja tidak ada di sini: ia ditetapkan saat Provisioning dan tidak dapat diubah lewat aplikasi. Field yang tidak dikenal diabaikan.
 type UpdateCompanySettingsRequest struct {
 	Address string `json:"address"`
@@ -2939,6 +3143,9 @@ type CashDisbursementId = openapi_types.UUID
 // CashReceiptId defines model for CashReceiptId.
 type CashReceiptId = openapi_types.UUID
 
+// CashTransferId defines model for CashTransferId.
+type CashTransferId = openapi_types.UUID
+
 // FiscalPeriodId defines model for FiscalPeriodId.
 type FiscalPeriodId = openapi_types.UUID
 
@@ -3074,6 +3281,33 @@ type ListCashReceiptsParams struct {
 // DeleteCashReceiptParams defines parameters for DeleteCashReceipt.
 type DeleteCashReceiptParams struct {
 	// Version `version` dari Kas Masuk yang sedang dihapus
+	Version int `form:"version" json:"version"`
+}
+
+// ListCashTransfersParams defines parameters for ListCashTransfers.
+type ListCashTransfersParams struct {
+	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
+	Page *Page `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// Status Hanya Transfer Kas/Bank berstatus ini; semua status bila tidak dikirim
+	Status *DocumentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// CashAccountId Hanya Transfer Kas/Bank yang rekening asal atau rekening tujuannya Rekening Kas/Bank ini
+	CashAccountId *openapi_types.UUID `form:"cash_account_id,omitempty" json:"cash_account_id,omitempty"`
+
+	// DateFrom Tanggal dokumen paling awal yang ikut (inklusif)
+	DateFrom *openapi_types.Date `form:"date_from,omitempty" json:"date_from,omitempty"`
+
+	// DateTo Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+	DateTo *openapi_types.Date `form:"date_to,omitempty" json:"date_to,omitempty"`
+}
+
+// DeleteCashTransferParams defines parameters for DeleteCashTransfer.
+type DeleteCashTransferParams struct {
+	// Version `version` dari Transfer Kas/Bank yang sedang dihapus
 	Version int `form:"version" json:"version"`
 }
 
@@ -3405,6 +3639,24 @@ type SubmitCashReceiptJSONRequestBody = DocumentTransitionRequest
 // VoidCashReceiptJSONRequestBody defines body for VoidCashReceipt for application/json ContentType.
 type VoidCashReceiptJSONRequestBody = DocumentVoidRequest
 
+// CreateCashTransferJSONRequestBody defines body for CreateCashTransfer for application/json ContentType.
+type CreateCashTransferJSONRequestBody = CashTransferInput
+
+// UpdateCashTransferJSONRequestBody defines body for UpdateCashTransfer for application/json ContentType.
+type UpdateCashTransferJSONRequestBody = UpdateCashTransferRequest
+
+// PostCashTransferJSONRequestBody defines body for PostCashTransfer for application/json ContentType.
+type PostCashTransferJSONRequestBody = DocumentTransitionRequest
+
+// ReturnCashTransferToDraftJSONRequestBody defines body for ReturnCashTransferToDraft for application/json ContentType.
+type ReturnCashTransferToDraftJSONRequestBody = DocumentTransitionRequest
+
+// SubmitCashTransferJSONRequestBody defines body for SubmitCashTransfer for application/json ContentType.
+type SubmitCashTransferJSONRequestBody = DocumentTransitionRequest
+
+// VoidCashTransferJSONRequestBody defines body for VoidCashTransfer for application/json ContentType.
+type VoidCashTransferJSONRequestBody = DocumentVoidRequest
+
 // UpdateCompanySettingsJSONRequestBody defines body for UpdateCompanySettings for application/json ContentType.
 type UpdateCompanySettingsJSONRequestBody = UpdateCompanySettingsRequest
 
@@ -3626,6 +3878,39 @@ type ServerInterface interface {
 	// VoidCashReceipt Mem-void Kas Masuk POSTED dengan Jurnal Pembalik
 	// (POST /api/v1/cash-receipts/{cashReceiptId}/void)
 	VoidCashReceipt(w http.ResponseWriter, r *http.Request, cashReceiptId CashReceiptId)
+	// ListCashTransfers Daftar Transfer Kas/Bank berhalaman, tanggal dokumen terbaru lebih dulu
+	// (GET /api/v1/cash-transfers)
+	ListCashTransfers(w http.ResponseWriter, r *http.Request, params ListCashTransfersParams)
+	// CreateCashTransfer Membuat Transfer Kas/Bank DRAFT dengan kode sementara DRAFT-xxxx
+	// (POST /api/v1/cash-transfers)
+	CreateCashTransfer(w http.ResponseWriter, r *http.Request)
+	// GetCashTransferFilterOptions Pilihan saringan daftar Transfer Kas/Bank (semua Rekening Kas/Bank, termasuk yang nonaktif)
+	// (GET /api/v1/cash-transfers/filter-options)
+	GetCashTransferFilterOptions(w http.ResponseWriter, r *http.Request)
+	// GetCashTransferFormOptions Pilihan untuk form Transfer Kas/Bank (mata uang, Rekening Kas/Bank aktif, Akun Beban, dan Pusat Biaya)
+	// (GET /api/v1/cash-transfers/form-options)
+	GetCashTransferFormOptions(w http.ResponseWriter, r *http.Request)
+	// DeleteCashTransfer Menghapus Transfer Kas/Bank DRAFT, dengan optimistic locking
+	// (DELETE /api/v1/cash-transfers/{cashTransferId})
+	DeleteCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId, params DeleteCashTransferParams)
+	// GetCashTransfer Detail satu Transfer Kas/Bank beserta barisnya dan total bersihnya
+	// (GET /api/v1/cash-transfers/{cashTransferId})
+	GetCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId)
+	// UpdateCashTransfer Mengganti isi Transfer Kas/Bank DRAFT, dengan optimistic locking
+	// (PUT /api/v1/cash-transfers/{cashTransferId})
+	UpdateCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId)
+	// PostCashTransfer Memposting Transfer Kas/Bank SUBMITTED
+	// (POST /api/v1/cash-transfers/{cashTransferId}/post)
+	PostCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId)
+	// ReturnCashTransferToDraft Mengembalikan Transfer Kas/Bank SUBMITTED ke DRAFT
+	// (POST /api/v1/cash-transfers/{cashTransferId}/return-to-draft)
+	ReturnCashTransferToDraft(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId)
+	// SubmitCashTransfer Mengajukan Transfer Kas/Bank DRAFT untuk diperiksa
+	// (POST /api/v1/cash-transfers/{cashTransferId}/submit)
+	SubmitCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId)
+	// VoidCashTransfer Mem-void Transfer Kas/Bank POSTED dengan Jurnal Pembalik
+	// (POST /api/v1/cash-transfers/{cashTransferId}/void)
+	VoidCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId)
 	// GetCompanySettings Identitas PT pemilik Instance
 	// (GET /api/v1/company-settings)
 	GetCompanySettings(w http.ResponseWriter, r *http.Request)
@@ -4069,6 +4354,72 @@ func (_ Unimplemented) SubmitCashReceipt(w http.ResponseWriter, r *http.Request,
 // VoidCashReceipt Mem-void Kas Masuk POSTED dengan Jurnal Pembalik
 // (POST /api/v1/cash-receipts/{cashReceiptId}/void)
 func (_ Unimplemented) VoidCashReceipt(w http.ResponseWriter, r *http.Request, cashReceiptId CashReceiptId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListCashTransfers Daftar Transfer Kas/Bank berhalaman, tanggal dokumen terbaru lebih dulu
+// (GET /api/v1/cash-transfers)
+func (_ Unimplemented) ListCashTransfers(w http.ResponseWriter, r *http.Request, params ListCashTransfersParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateCashTransfer Membuat Transfer Kas/Bank DRAFT dengan kode sementara DRAFT-xxxx
+// (POST /api/v1/cash-transfers)
+func (_ Unimplemented) CreateCashTransfer(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCashTransferFilterOptions Pilihan saringan daftar Transfer Kas/Bank (semua Rekening Kas/Bank, termasuk yang nonaktif)
+// (GET /api/v1/cash-transfers/filter-options)
+func (_ Unimplemented) GetCashTransferFilterOptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCashTransferFormOptions Pilihan untuk form Transfer Kas/Bank (mata uang, Rekening Kas/Bank aktif, Akun Beban, dan Pusat Biaya)
+// (GET /api/v1/cash-transfers/form-options)
+func (_ Unimplemented) GetCashTransferFormOptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteCashTransfer Menghapus Transfer Kas/Bank DRAFT, dengan optimistic locking
+// (DELETE /api/v1/cash-transfers/{cashTransferId})
+func (_ Unimplemented) DeleteCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId, params DeleteCashTransferParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCashTransfer Detail satu Transfer Kas/Bank beserta barisnya dan total bersihnya
+// (GET /api/v1/cash-transfers/{cashTransferId})
+func (_ Unimplemented) GetCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateCashTransfer Mengganti isi Transfer Kas/Bank DRAFT, dengan optimistic locking
+// (PUT /api/v1/cash-transfers/{cashTransferId})
+func (_ Unimplemented) UpdateCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PostCashTransfer Memposting Transfer Kas/Bank SUBMITTED
+// (POST /api/v1/cash-transfers/{cashTransferId}/post)
+func (_ Unimplemented) PostCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReturnCashTransferToDraft Mengembalikan Transfer Kas/Bank SUBMITTED ke DRAFT
+// (POST /api/v1/cash-transfers/{cashTransferId}/return-to-draft)
+func (_ Unimplemented) ReturnCashTransferToDraft(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SubmitCashTransfer Mengajukan Transfer Kas/Bank DRAFT untuk diperiksa
+// (POST /api/v1/cash-transfers/{cashTransferId}/submit)
+func (_ Unimplemented) SubmitCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// VoidCashTransfer Mem-void Transfer Kas/Bank POSTED dengan Jurnal Pembalik
+// (POST /api/v1/cash-transfers/{cashTransferId}/void)
+func (_ Unimplemented) VoidCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5595,6 +5946,344 @@ func (siw *ServerInterfaceWrapper) VoidCashReceipt(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.VoidCashReceipt(w, r, cashReceiptId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCashTransfers operation middleware
+func (siw *ServerInterfaceWrapper) ListCashTransfers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCashTransfersParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cash_account_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cash_account_id", r.URL.Query(), &params.CashAccountId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cash_account_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cash_account_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_from", r.URL.Query(), &params.DateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_to", r.URL.Query(), &params.DateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCashTransfers(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCashTransfer operation middleware
+func (siw *ServerInterfaceWrapper) CreateCashTransfer(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCashTransfer(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCashTransferFilterOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetCashTransferFilterOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCashTransferFilterOptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCashTransferFormOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetCashTransferFormOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCashTransferFormOptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCashTransfer operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCashTransfer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "cashTransferId" -------------
+	var cashTransferId CashTransferId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "cashTransferId", chi.URLParam(r, "cashTransferId"), &cashTransferId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cashTransferId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteCashTransferParams
+
+	// ------------- Required query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "version", r.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCashTransfer(w, r, cashTransferId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCashTransfer operation middleware
+func (siw *ServerInterfaceWrapper) GetCashTransfer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "cashTransferId" -------------
+	var cashTransferId CashTransferId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "cashTransferId", chi.URLParam(r, "cashTransferId"), &cashTransferId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cashTransferId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCashTransfer(w, r, cashTransferId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateCashTransfer operation middleware
+func (siw *ServerInterfaceWrapper) UpdateCashTransfer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "cashTransferId" -------------
+	var cashTransferId CashTransferId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "cashTransferId", chi.URLParam(r, "cashTransferId"), &cashTransferId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cashTransferId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateCashTransfer(w, r, cashTransferId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostCashTransfer operation middleware
+func (siw *ServerInterfaceWrapper) PostCashTransfer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "cashTransferId" -------------
+	var cashTransferId CashTransferId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "cashTransferId", chi.URLParam(r, "cashTransferId"), &cashTransferId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cashTransferId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostCashTransfer(w, r, cashTransferId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReturnCashTransferToDraft operation middleware
+func (siw *ServerInterfaceWrapper) ReturnCashTransferToDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "cashTransferId" -------------
+	var cashTransferId CashTransferId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "cashTransferId", chi.URLParam(r, "cashTransferId"), &cashTransferId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cashTransferId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReturnCashTransferToDraft(w, r, cashTransferId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SubmitCashTransfer operation middleware
+func (siw *ServerInterfaceWrapper) SubmitCashTransfer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "cashTransferId" -------------
+	var cashTransferId CashTransferId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "cashTransferId", chi.URLParam(r, "cashTransferId"), &cashTransferId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cashTransferId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SubmitCashTransfer(w, r, cashTransferId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VoidCashTransfer operation middleware
+func (siw *ServerInterfaceWrapper) VoidCashTransfer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "cashTransferId" -------------
+	var cashTransferId CashTransferId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "cashTransferId", chi.URLParam(r, "cashTransferId"), &cashTransferId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cashTransferId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VoidCashTransfer(w, r, cashTransferId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8250,6 +8939,39 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/cash-receipts/{cashReceiptId}/return-to-draft", wrapper.ReturnCashReceiptToDraft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/cash-transfers", wrapper.ListCashTransfers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/cash-transfers", wrapper.CreateCashTransfer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/cash-transfers/filter-options", wrapper.GetCashTransferFilterOptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/cash-transfers/form-options", wrapper.GetCashTransferFormOptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/cash-transfers/{cashTransferId}", wrapper.DeleteCashTransfer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/cash-transfers/{cashTransferId}", wrapper.GetCashTransfer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/cash-transfers/{cashTransferId}", wrapper.UpdateCashTransfer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/cash-transfers/{cashTransferId}/submit", wrapper.SubmitCashTransfer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/cash-transfers/{cashTransferId}/post", wrapper.PostCashTransfer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/cash-transfers/{cashTransferId}/void", wrapper.VoidCashTransfer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/cash-transfers/{cashTransferId}/return-to-draft", wrapper.ReturnCashTransferToDraft)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/fiscal-years", wrapper.ListFiscalYears)
@@ -11991,6 +12713,1078 @@ type VoidCashReceipt422ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response VoidCashReceipt422ApplicationProblemPlusJSONResponse) VisitVoidCashReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCashTransfersRequestObject struct {
+	Params ListCashTransfersParams
+}
+
+type ListCashTransfersResponseObject interface {
+	VisitListCashTransfersResponse(w http.ResponseWriter) error
+}
+
+type ListCashTransfers200JSONResponse CashTransferPage
+
+func (response ListCashTransfers200JSONResponse) VisitListCashTransfersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCashTransfers400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListCashTransfers400ApplicationProblemPlusJSONResponse) VisitListCashTransfersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCashTransfers401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCashTransfers401ApplicationProblemPlusJSONResponse) VisitListCashTransfersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCashTransfers403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCashTransfers403ApplicationProblemPlusJSONResponse) VisitListCashTransfersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCashTransfers422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCashTransfers422ApplicationProblemPlusJSONResponse) VisitListCashTransfersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCashTransferRequestObject struct {
+	Body *CreateCashTransferJSONRequestBody
+}
+
+type CreateCashTransferResponseObject interface {
+	VisitCreateCashTransferResponse(w http.ResponseWriter) error
+}
+
+type CreateCashTransfer201JSONResponse CashTransfer
+
+func (response CreateCashTransfer201JSONResponse) VisitCreateCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCashTransfer400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCashTransfer400ApplicationProblemPlusJSONResponse) VisitCreateCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCashTransfer401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCashTransfer401ApplicationProblemPlusJSONResponse) VisitCreateCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCashTransfer403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCashTransfer403ApplicationProblemPlusJSONResponse) VisitCreateCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCashTransfer422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCashTransfer422ApplicationProblemPlusJSONResponse) VisitCreateCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCashTransferFilterOptionsRequestObject struct {
+}
+
+type GetCashTransferFilterOptionsResponseObject interface {
+	VisitGetCashTransferFilterOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetCashTransferFilterOptions200JSONResponse CashMovementFilterOptions
+
+func (response GetCashTransferFilterOptions200JSONResponse) VisitGetCashTransferFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCashTransferFilterOptions401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCashTransferFilterOptions401ApplicationProblemPlusJSONResponse) VisitGetCashTransferFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCashTransferFilterOptions403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCashTransferFilterOptions403ApplicationProblemPlusJSONResponse) VisitGetCashTransferFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCashTransferFormOptionsRequestObject struct {
+}
+
+type GetCashTransferFormOptionsResponseObject interface {
+	VisitGetCashTransferFormOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetCashTransferFormOptions200JSONResponse CashTransferFormOptions
+
+func (response GetCashTransferFormOptions200JSONResponse) VisitGetCashTransferFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCashTransferFormOptions401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCashTransferFormOptions401ApplicationProblemPlusJSONResponse) VisitGetCashTransferFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCashTransferFormOptions403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCashTransferFormOptions403ApplicationProblemPlusJSONResponse) VisitGetCashTransferFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCashTransferRequestObject struct {
+	CashTransferId CashTransferId `json:"cashTransferId"`
+	Params         DeleteCashTransferParams
+}
+
+type DeleteCashTransferResponseObject interface {
+	VisitDeleteCashTransferResponse(w http.ResponseWriter) error
+}
+
+type DeleteCashTransfer204Response struct {
+}
+
+func (response DeleteCashTransfer204Response) VisitDeleteCashTransferResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteCashTransfer400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCashTransfer400ApplicationProblemPlusJSONResponse) VisitDeleteCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCashTransfer401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCashTransfer401ApplicationProblemPlusJSONResponse) VisitDeleteCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCashTransfer403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCashTransfer403ApplicationProblemPlusJSONResponse) VisitDeleteCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCashTransfer404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCashTransfer404ApplicationProblemPlusJSONResponse) VisitDeleteCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCashTransfer409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCashTransfer409ApplicationProblemPlusJSONResponse) VisitDeleteCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCashTransfer422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCashTransfer422ApplicationProblemPlusJSONResponse) VisitDeleteCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCashTransferRequestObject struct {
+	CashTransferId CashTransferId `json:"cashTransferId"`
+}
+
+type GetCashTransferResponseObject interface {
+	VisitGetCashTransferResponse(w http.ResponseWriter) error
+}
+
+type GetCashTransfer200JSONResponse CashTransfer
+
+func (response GetCashTransfer200JSONResponse) VisitGetCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCashTransfer400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetCashTransfer400ApplicationProblemPlusJSONResponse) VisitGetCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCashTransfer401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCashTransfer401ApplicationProblemPlusJSONResponse) VisitGetCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCashTransfer403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCashTransfer403ApplicationProblemPlusJSONResponse) VisitGetCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCashTransfer404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetCashTransfer404ApplicationProblemPlusJSONResponse) VisitGetCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCashTransferRequestObject struct {
+	CashTransferId CashTransferId `json:"cashTransferId"`
+	Body           *UpdateCashTransferJSONRequestBody
+}
+
+type UpdateCashTransferResponseObject interface {
+	VisitUpdateCashTransferResponse(w http.ResponseWriter) error
+}
+
+type UpdateCashTransfer200JSONResponse CashTransfer
+
+func (response UpdateCashTransfer200JSONResponse) VisitUpdateCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCashTransfer400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCashTransfer400ApplicationProblemPlusJSONResponse) VisitUpdateCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCashTransfer401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCashTransfer401ApplicationProblemPlusJSONResponse) VisitUpdateCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCashTransfer403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCashTransfer403ApplicationProblemPlusJSONResponse) VisitUpdateCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCashTransfer404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCashTransfer404ApplicationProblemPlusJSONResponse) VisitUpdateCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCashTransfer409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCashTransfer409ApplicationProblemPlusJSONResponse) VisitUpdateCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCashTransfer422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCashTransfer422ApplicationProblemPlusJSONResponse) VisitUpdateCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCashTransferRequestObject struct {
+	CashTransferId CashTransferId `json:"cashTransferId"`
+	Body           *PostCashTransferJSONRequestBody
+}
+
+type PostCashTransferResponseObject interface {
+	VisitPostCashTransferResponse(w http.ResponseWriter) error
+}
+
+type PostCashTransfer200JSONResponse CashTransfer
+
+func (response PostCashTransfer200JSONResponse) VisitPostCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCashTransfer400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PostCashTransfer400ApplicationProblemPlusJSONResponse) VisitPostCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCashTransfer401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PostCashTransfer401ApplicationProblemPlusJSONResponse) VisitPostCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCashTransfer403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response PostCashTransfer403ApplicationProblemPlusJSONResponse) VisitPostCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCashTransfer404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PostCashTransfer404ApplicationProblemPlusJSONResponse) VisitPostCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCashTransfer409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PostCashTransfer409ApplicationProblemPlusJSONResponse) VisitPostCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCashTransfer422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response PostCashTransfer422ApplicationProblemPlusJSONResponse) VisitPostCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCashTransferToDraftRequestObject struct {
+	CashTransferId CashTransferId `json:"cashTransferId"`
+	Body           *ReturnCashTransferToDraftJSONRequestBody
+}
+
+type ReturnCashTransferToDraftResponseObject interface {
+	VisitReturnCashTransferToDraftResponse(w http.ResponseWriter) error
+}
+
+type ReturnCashTransferToDraft200JSONResponse CashTransfer
+
+func (response ReturnCashTransferToDraft200JSONResponse) VisitReturnCashTransferToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCashTransferToDraft400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnCashTransferToDraft400ApplicationProblemPlusJSONResponse) VisitReturnCashTransferToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCashTransferToDraft401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnCashTransferToDraft401ApplicationProblemPlusJSONResponse) VisitReturnCashTransferToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCashTransferToDraft403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnCashTransferToDraft403ApplicationProblemPlusJSONResponse) VisitReturnCashTransferToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCashTransferToDraft404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnCashTransferToDraft404ApplicationProblemPlusJSONResponse) VisitReturnCashTransferToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCashTransferToDraft409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnCashTransferToDraft409ApplicationProblemPlusJSONResponse) VisitReturnCashTransferToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCashTransferToDraft422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnCashTransferToDraft422ApplicationProblemPlusJSONResponse) VisitReturnCashTransferToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCashTransferRequestObject struct {
+	CashTransferId CashTransferId `json:"cashTransferId"`
+	Body           *SubmitCashTransferJSONRequestBody
+}
+
+type SubmitCashTransferResponseObject interface {
+	VisitSubmitCashTransferResponse(w http.ResponseWriter) error
+}
+
+type SubmitCashTransfer200JSONResponse CashTransfer
+
+func (response SubmitCashTransfer200JSONResponse) VisitSubmitCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCashTransfer400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitCashTransfer400ApplicationProblemPlusJSONResponse) VisitSubmitCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCashTransfer401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitCashTransfer401ApplicationProblemPlusJSONResponse) VisitSubmitCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCashTransfer403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitCashTransfer403ApplicationProblemPlusJSONResponse) VisitSubmitCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCashTransfer404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitCashTransfer404ApplicationProblemPlusJSONResponse) VisitSubmitCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCashTransfer409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitCashTransfer409ApplicationProblemPlusJSONResponse) VisitSubmitCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCashTransfer422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitCashTransfer422ApplicationProblemPlusJSONResponse) VisitSubmitCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCashTransferRequestObject struct {
+	CashTransferId CashTransferId `json:"cashTransferId"`
+	Body           *VoidCashTransferJSONRequestBody
+}
+
+type VoidCashTransferResponseObject interface {
+	VisitVoidCashTransferResponse(w http.ResponseWriter) error
+}
+
+type VoidCashTransfer200JSONResponse CashTransfer
+
+func (response VoidCashTransfer200JSONResponse) VisitVoidCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCashTransfer400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response VoidCashTransfer400ApplicationProblemPlusJSONResponse) VisitVoidCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCashTransfer401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidCashTransfer401ApplicationProblemPlusJSONResponse) VisitVoidCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCashTransfer403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidCashTransfer403ApplicationProblemPlusJSONResponse) VisitVoidCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCashTransfer404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response VoidCashTransfer404ApplicationProblemPlusJSONResponse) VisitVoidCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCashTransfer409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response VoidCashTransfer409ApplicationProblemPlusJSONResponse) VisitVoidCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCashTransfer422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidCashTransfer422ApplicationProblemPlusJSONResponse) VisitVoidCashTransferResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
@@ -18403,6 +20197,39 @@ type StrictServerInterface interface {
 	// VoidCashReceipt Mem-void Kas Masuk POSTED dengan Jurnal Pembalik
 	// (POST /api/v1/cash-receipts/{cashReceiptId}/void)
 	VoidCashReceipt(ctx context.Context, request VoidCashReceiptRequestObject) (VoidCashReceiptResponseObject, error)
+	// ListCashTransfers Daftar Transfer Kas/Bank berhalaman, tanggal dokumen terbaru lebih dulu
+	// (GET /api/v1/cash-transfers)
+	ListCashTransfers(ctx context.Context, request ListCashTransfersRequestObject) (ListCashTransfersResponseObject, error)
+	// CreateCashTransfer Membuat Transfer Kas/Bank DRAFT dengan kode sementara DRAFT-xxxx
+	// (POST /api/v1/cash-transfers)
+	CreateCashTransfer(ctx context.Context, request CreateCashTransferRequestObject) (CreateCashTransferResponseObject, error)
+	// GetCashTransferFilterOptions Pilihan saringan daftar Transfer Kas/Bank (semua Rekening Kas/Bank, termasuk yang nonaktif)
+	// (GET /api/v1/cash-transfers/filter-options)
+	GetCashTransferFilterOptions(ctx context.Context, request GetCashTransferFilterOptionsRequestObject) (GetCashTransferFilterOptionsResponseObject, error)
+	// GetCashTransferFormOptions Pilihan untuk form Transfer Kas/Bank (mata uang, Rekening Kas/Bank aktif, Akun Beban, dan Pusat Biaya)
+	// (GET /api/v1/cash-transfers/form-options)
+	GetCashTransferFormOptions(ctx context.Context, request GetCashTransferFormOptionsRequestObject) (GetCashTransferFormOptionsResponseObject, error)
+	// DeleteCashTransfer Menghapus Transfer Kas/Bank DRAFT, dengan optimistic locking
+	// (DELETE /api/v1/cash-transfers/{cashTransferId})
+	DeleteCashTransfer(ctx context.Context, request DeleteCashTransferRequestObject) (DeleteCashTransferResponseObject, error)
+	// GetCashTransfer Detail satu Transfer Kas/Bank beserta barisnya dan total bersihnya
+	// (GET /api/v1/cash-transfers/{cashTransferId})
+	GetCashTransfer(ctx context.Context, request GetCashTransferRequestObject) (GetCashTransferResponseObject, error)
+	// UpdateCashTransfer Mengganti isi Transfer Kas/Bank DRAFT, dengan optimistic locking
+	// (PUT /api/v1/cash-transfers/{cashTransferId})
+	UpdateCashTransfer(ctx context.Context, request UpdateCashTransferRequestObject) (UpdateCashTransferResponseObject, error)
+	// PostCashTransfer Memposting Transfer Kas/Bank SUBMITTED
+	// (POST /api/v1/cash-transfers/{cashTransferId}/post)
+	PostCashTransfer(ctx context.Context, request PostCashTransferRequestObject) (PostCashTransferResponseObject, error)
+	// ReturnCashTransferToDraft Mengembalikan Transfer Kas/Bank SUBMITTED ke DRAFT
+	// (POST /api/v1/cash-transfers/{cashTransferId}/return-to-draft)
+	ReturnCashTransferToDraft(ctx context.Context, request ReturnCashTransferToDraftRequestObject) (ReturnCashTransferToDraftResponseObject, error)
+	// SubmitCashTransfer Mengajukan Transfer Kas/Bank DRAFT untuk diperiksa
+	// (POST /api/v1/cash-transfers/{cashTransferId}/submit)
+	SubmitCashTransfer(ctx context.Context, request SubmitCashTransferRequestObject) (SubmitCashTransferResponseObject, error)
+	// VoidCashTransfer Mem-void Transfer Kas/Bank POSTED dengan Jurnal Pembalik
+	// (POST /api/v1/cash-transfers/{cashTransferId}/void)
+	VoidCashTransfer(ctx context.Context, request VoidCashTransferRequestObject) (VoidCashTransferResponseObject, error)
 	// GetCompanySettings Identitas PT pemilik Instance
 	// (GET /api/v1/company-settings)
 	GetCompanySettings(ctx context.Context, request GetCompanySettingsRequestObject) (GetCompanySettingsResponseObject, error)
@@ -19809,6 +21636,329 @@ func (sh *strictHandler) VoidCashReceipt(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(VoidCashReceiptResponseObject); ok {
 		if err := validResponse.VisitVoidCashReceiptResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCashTransfers operation middleware
+func (sh *strictHandler) ListCashTransfers(w http.ResponseWriter, r *http.Request, params ListCashTransfersParams) {
+	var request ListCashTransfersRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCashTransfers(ctx, request.(ListCashTransfersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCashTransfers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCashTransfersResponseObject); ok {
+		if err := validResponse.VisitListCashTransfersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateCashTransfer operation middleware
+func (sh *strictHandler) CreateCashTransfer(w http.ResponseWriter, r *http.Request) {
+	var request CreateCashTransferRequestObject
+
+	var body CreateCashTransferJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateCashTransfer(ctx, request.(CreateCashTransferRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateCashTransfer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateCashTransferResponseObject); ok {
+		if err := validResponse.VisitCreateCashTransferResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCashTransferFilterOptions operation middleware
+func (sh *strictHandler) GetCashTransferFilterOptions(w http.ResponseWriter, r *http.Request) {
+	var request GetCashTransferFilterOptionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCashTransferFilterOptions(ctx, request.(GetCashTransferFilterOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCashTransferFilterOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCashTransferFilterOptionsResponseObject); ok {
+		if err := validResponse.VisitGetCashTransferFilterOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCashTransferFormOptions operation middleware
+func (sh *strictHandler) GetCashTransferFormOptions(w http.ResponseWriter, r *http.Request) {
+	var request GetCashTransferFormOptionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCashTransferFormOptions(ctx, request.(GetCashTransferFormOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCashTransferFormOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCashTransferFormOptionsResponseObject); ok {
+		if err := validResponse.VisitGetCashTransferFormOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteCashTransfer operation middleware
+func (sh *strictHandler) DeleteCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId, params DeleteCashTransferParams) {
+	var request DeleteCashTransferRequestObject
+
+	request.CashTransferId = cashTransferId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteCashTransfer(ctx, request.(DeleteCashTransferRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteCashTransfer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteCashTransferResponseObject); ok {
+		if err := validResponse.VisitDeleteCashTransferResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCashTransfer operation middleware
+func (sh *strictHandler) GetCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId) {
+	var request GetCashTransferRequestObject
+
+	request.CashTransferId = cashTransferId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCashTransfer(ctx, request.(GetCashTransferRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCashTransfer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCashTransferResponseObject); ok {
+		if err := validResponse.VisitGetCashTransferResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateCashTransfer operation middleware
+func (sh *strictHandler) UpdateCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId) {
+	var request UpdateCashTransferRequestObject
+
+	request.CashTransferId = cashTransferId
+
+	var body UpdateCashTransferJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateCashTransfer(ctx, request.(UpdateCashTransferRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateCashTransfer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateCashTransferResponseObject); ok {
+		if err := validResponse.VisitUpdateCashTransferResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostCashTransfer operation middleware
+func (sh *strictHandler) PostCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId) {
+	var request PostCashTransferRequestObject
+
+	request.CashTransferId = cashTransferId
+
+	var body PostCashTransferJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostCashTransfer(ctx, request.(PostCashTransferRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostCashTransfer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostCashTransferResponseObject); ok {
+		if err := validResponse.VisitPostCashTransferResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReturnCashTransferToDraft operation middleware
+func (sh *strictHandler) ReturnCashTransferToDraft(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId) {
+	var request ReturnCashTransferToDraftRequestObject
+
+	request.CashTransferId = cashTransferId
+
+	var body ReturnCashTransferToDraftJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReturnCashTransferToDraft(ctx, request.(ReturnCashTransferToDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReturnCashTransferToDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReturnCashTransferToDraftResponseObject); ok {
+		if err := validResponse.VisitReturnCashTransferToDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubmitCashTransfer operation middleware
+func (sh *strictHandler) SubmitCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId) {
+	var request SubmitCashTransferRequestObject
+
+	request.CashTransferId = cashTransferId
+
+	var body SubmitCashTransferJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SubmitCashTransfer(ctx, request.(SubmitCashTransferRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubmitCashTransfer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SubmitCashTransferResponseObject); ok {
+		if err := validResponse.VisitSubmitCashTransferResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VoidCashTransfer operation middleware
+func (sh *strictHandler) VoidCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId) {
+	var request VoidCashTransferRequestObject
+
+	request.CashTransferId = cashTransferId
+
+	var body VoidCashTransferJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.VoidCashTransfer(ctx, request.(VoidCashTransferRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VoidCashTransfer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VoidCashTransferResponseObject); ok {
+		if err := validResponse.VisitVoidCashTransferResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

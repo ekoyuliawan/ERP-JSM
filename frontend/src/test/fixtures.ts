@@ -31,6 +31,8 @@ export const revenue = account('4101', 'Pendapatan Jasa');
 export const otherRevenue = account('4102', 'Pendapatan Lain');
 export const salaries = account('6101', 'Beban Gaji');
 export const rent = account('6201', 'Beban Sewa');
+/** The Beban of the fee a bank charges for a transfer. */
+export const bankCharges = account('6301', 'Beban Administrasi Bank');
 
 export const bpo: CostCenterRef = {
   id: '0190f1d2-0000-7000-8000-00000000c001',

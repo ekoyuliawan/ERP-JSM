@@ -2483,6 +2483,344 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/cash-transfers:
+    get:
+      operationId: listCashTransfers
+      summary: Daftar Transfer Kas/Bank berhalaman, tanggal dokumen terbaru lebih dulu
+      x-required-permission: cash_transfer.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: status
+          in: query
+          description: Hanya Transfer Kas/Bank berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: cash_account_id
+          in: query
+          description: Hanya Transfer Kas/Bank yang rekening asal atau rekening tujuannya Rekening Kas/Bank ini
+          schema:
+            type: string
+            format: uuid
+        - name: date_from
+          in: query
+          description: Tanggal dokumen paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Satu halaman Transfer Kas/Bank beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashTransferPage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createCashTransfer
+      summary: Membuat Transfer Kas/Bank DRAFT dengan kode sementara DRAFT-xxxx
+      description: >
+        Draf boleh belum lengkap; aturan Transfer Kas/Bank yang bergantung pada master (rekening aktif, Akun biaya,
+        Pusat Biaya) baru diperiksa saat diajukan. Yang ditolak sejak disimpan: rekening asal sama dengan rekening
+        tujuan, nominal tidak lebih dari 0, biaya yang tidak lengkap (Akun, nominal, dan penanggung harus ada bersama),
+        dan biaya ditanggung rekening tujuan yang tidak lebih kecil dari nominal. Mata uangnya Base Currency dengan
+        kurs 1. Jumlah yang keluar dan yang diterima dihitung server.
+      x-required-permission: cash_transfer.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashTransferInput"
+      responses:
+        "201":
+          description: Transfer Kas/Bank DRAFT yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashTransfer"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/cash-transfers/filter-options:
+    get:
+      operationId: getCashTransferFilterOptions
+      summary: Pilihan saringan daftar Transfer Kas/Bank (semua Rekening Kas/Bank, termasuk yang nonaktif)
+      x-required-permission: cash_transfer.read
+      responses:
+        "200":
+          description: Rekening Kas/Bank yang dapat dipakai menyaring daftar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashMovementFilterOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/cash-transfers/form-options:
+    get:
+      operationId: getCashTransferFormOptions
+      summary: Pilihan untuk form Transfer Kas/Bank (mata uang, Rekening Kas/Bank aktif, Akun Beban, dan Pusat Biaya)
+      x-required-permission: cash_transfer.create
+      responses:
+        "200":
+          description: Pilihan yang dapat dipakai di Transfer Kas/Bank
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashTransferFormOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/cash-transfers/{cashTransferId}:
+    get:
+      operationId: getCashTransfer
+      summary: Detail satu Transfer Kas/Bank beserta barisnya dan total bersihnya
+      x-required-permission: cash_transfer.read
+      parameters:
+        - $ref: "#/components/parameters/CashTransferId"
+      responses:
+        "200":
+          description: Transfer Kas/Bank yang diminta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashTransfer"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: updateCashTransfer
+      summary: Mengganti isi Transfer Kas/Bank DRAFT, dengan optimistic locking
+      x-required-permission: cash_transfer.create
+      parameters:
+        - $ref: "#/components/parameters/CashTransferId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCashTransferRequest"
+      responses:
+        "200":
+          description: Transfer Kas/Bank setelah diganti
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashTransfer"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      operationId: deleteCashTransfer
+      summary: Menghapus Transfer Kas/Bank DRAFT, dengan optimistic locking
+      x-required-permission: cash_transfer.create
+      parameters:
+        - $ref: "#/components/parameters/CashTransferId"
+        - name: version
+          in: query
+          required: true
+          description: "`version` dari Transfer Kas/Bank yang sedang dihapus"
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Transfer Kas/Bank sudah dihapus
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/cash-transfers/{cashTransferId}/submit:
+    post:
+      operationId: submitCashTransfer
+      summary: Mengajukan Transfer Kas/Bank DRAFT untuk diperiksa
+      description: >
+        Dalam satu transaksi memeriksa kedua Rekening Kas/Bank yang aktif, Akun biaya yang berjenis Beban dan
+        bukan Akun milik Rekening Kas/Bank mana pun, Pusat Biaya pada Akun yang mewajibkannya, lalu seluruh
+        aturan Posting Engine atas jurnalnya (termasuk larangan Akun kontrol) tanpa menulis ke buku besar.
+        Semua pelanggaran dijawab sekaligus dalam satu 422; dokumen tetap DRAFT.
+      x-required-permission: cash_transfer.submit
+      parameters:
+        - $ref: "#/components/parameters/CashTransferId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Transfer Kas/Bank yang sudah SUBMITTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashTransfer"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/cash-transfers/{cashTransferId}/post:
+    post:
+      operationId: postCashTransfer
+      summary: Memposting Transfer Kas/Bank SUBMITTED
+      description: >
+        Dalam satu transaksi menjalankan ulang semua pemeriksaan Ajukan, mengunci kedua rekening, memeriksa bahwa
+        saldo rekening asal tidak menjadi negatif pada tanggal dokumen atau sesudahnya kecuali Boleh cerukan
+        (`CASH_BALANCE_NEGATIVE` pada `source_cash_account_id`), mengambil nomor resmi berikutnya dari urutan
+        rekening asal (`TRF/{kode rekening asal}/{YYYY}/{MM}/{SEQ:4}`), lalu Posting Engine menulis Entri Jurnal:
+        Debit rekening tujuan, Debit Akun biaya bila ada, Kredit rekening asal (lihat `CashTransfer`).
+      x-required-permission: cash_transfer.post
+      parameters:
+        - $ref: "#/components/parameters/CashTransferId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Transfer Kas/Bank yang sudah POSTED, dengan Entri Jurnalnya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashTransfer"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/cash-transfers/{cashTransferId}/void:
+    post:
+      operationId: voidCashTransfer
+      summary: Mem-void Transfer Kas/Bank POSTED dengan Jurnal Pembalik
+      description: >
+        Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar sisi
+        setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya tetap. Tanggal void harus
+        berada di Periode Fiskal yang terbuka (`FISCAL_PERIOD_CLOSED`) dan tidak lebih awal dari tanggal
+        dokumen; alasan wajib (`VALIDATION_FAILED`). Pembalikan mengeluarkan uang dari rekening tujuan pada
+        tanggal void, sehingga ditolak bila saldo rekening tujuan menjadi negatif pada tanggal itu atau sesudahnya
+        kecuali Boleh cerukan (`CASH_BALANCE_NEGATIVE` pada `destination_cash_account_id`).
+      x-required-permission: cash_transfer.void
+      parameters:
+        - $ref: "#/components/parameters/CashTransferId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentVoidRequest"
+      responses:
+        "200":
+          description: Transfer Kas/Bank yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashTransfer"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/cash-transfers/{cashTransferId}/return-to-draft:
+    post:
+      operationId: returnCashTransferToDraft
+      summary: Mengembalikan Transfer Kas/Bank SUBMITTED ke DRAFT
+      description: >
+        Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
+        `cash_transfer.submit` atau `cash_transfer.post`.
+      x-required-permission: [cash_transfer.submit, cash_transfer.post]
+      parameters:
+        - $ref: "#/components/parameters/CashTransferId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Transfer Kas/Bank yang kembali DRAFT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashTransfer"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/fiscal-years:
     get:
       operationId: listFiscalYears
@@ -3276,6 +3614,13 @@ components:
       schema:
         type: string
         format: uuid
+    CashTransferId:
+      name: cashTransferId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     BankReconciliationId:
       name: bankReconciliationId
       in: path
@@ -3382,6 +3727,11 @@ components:
         - cash_receipt.submit
         - cash_receipt.post
         - cash_receipt.void
+        - cash_transfer.create
+        - cash_transfer.read
+        - cash_transfer.submit
+        - cash_transfer.post
+        - cash_transfer.void
         - faktur_pajak.update
       x-enum-varnames:
         - PermissionCompanySettingsRead
@@ -3443,6 +3793,11 @@ components:
         - PermissionCashReceiptSubmit
         - PermissionCashReceiptPost
         - PermissionCashReceiptVoid
+        - PermissionCashTransferCreate
+        - PermissionCashTransferRead
+        - PermissionCashTransferSubmit
+        - PermissionCashTransferPost
+        - PermissionCashTransferVoid
         - PermissionFakturPajakUpdate
     AccountType:
       description: >
@@ -5519,6 +5874,186 @@ components:
           type: integer
         trail:
           $ref: "#/components/schemas/DocumentTrail"
+    CashTransferFeeBearer:
+      description: Siapa yang menanggung biaya transfer. SOURCE mengurangi rekening asal sebesar nominal + biaya; DESTINATION membuat rekening tujuan menerima nominal − biaya.
+      type: string
+      enum: [SOURCE, DESTINATION]
+      x-enum-varnames:
+        - CashTransferFeeBearerSource
+        - CashTransferFeeBearerDestination
+    CashTransferInput:
+      description: >
+        Isi Transfer Kas/Bank. Biaya transfer opsional: `fee_account_id`, `fee_amount`, dan `fee_bearer`
+        harus ada bersama atau tidak sama sekali; `fee_cost_center_id` boleh menyertainya.
+      type: object
+      required: [source_cash_account_id, destination_cash_account_id, document_date, amount]
+      properties:
+        source_cash_account_id:
+          description: Rekening Kas/Bank asal uang; harus aktif saat diajukan dan diposting
+          type: string
+          format: uuid
+        destination_cash_account_id:
+          description: Rekening Kas/Bank tujuan uang; harus aktif, dan tidak boleh sama dengan rekening asal
+          type: string
+          format: uuid
+        document_date:
+          description: Tanggal Transfer Kas/Bank; tanggal Entri Jurnalnya
+          type: string
+          format: date
+        amount:
+          description: Nominal yang dipindahkan; lebih dari 0
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        reference:
+          description: Referensi, misal nomor bukti transfer
+          type: string
+        notes:
+          type: string
+        fee_account_id:
+          description: Akun Detail Beban untuk biaya transfer
+          type: string
+          format: uuid
+        fee_amount:
+          description: Nominal biaya transfer; lebih dari 0, dan lebih kecil dari `amount` bila ditanggung rekening tujuan
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        fee_cost_center_id:
+          description: Pusat Biaya biaya transfer; wajib bila Akun biayanya mewajibkannya
+          type: string
+          format: uuid
+        fee_bearer:
+          $ref: "#/components/schemas/CashTransferFeeBearer"
+    UpdateCashTransferRequest:
+      allOf:
+        - $ref: "#/components/schemas/CashTransferInput"
+        - type: object
+          required: [version]
+          properties:
+            version:
+              description: "`version` dari Transfer Kas/Bank yang sedang diubah"
+              type: integer
+    CashTransferFormOptions:
+      description: Pilihan isian form Transfer Kas/Bank.
+      type: object
+      additionalProperties: false
+      required: [currency, cash_accounts, fee_accounts, cost_centers]
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        cash_accounts:
+          description: Rekening Kas/Bank aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/CashMovementCashAccount"
+        fee_accounts:
+          description: Akun Detail Beban yang aktif dan bukan milik Rekening Kas/Bank, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountRef"
+        cost_centers:
+          description: Pusat Biaya yang aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/CostCenterRef"
+    CashTransferSummary:
+      type: object
+      additionalProperties: false
+      required: [id, draft_code, status, source_cash_account, destination_cash_account, document_date, currency, amount]
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          type: string
+        number:
+          description: Nomor resmi; baru ada setelah POSTED
+          type: string
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
+        source_cash_account:
+          $ref: "#/components/schemas/CashMovementCashAccount"
+        destination_cash_account:
+          $ref: "#/components/schemas/CashMovementCashAccount"
+        document_date:
+          type: string
+          format: date
+        reference:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        amount:
+          $ref: "#/components/schemas/Decimal4"
+    CashTransferPage:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashTransferSummary"
+        total:
+          description: Jumlah seluruh Transfer Kas/Bank yang cocok dengan filter, bukan hanya halaman ini
+          type: integer
+    CashTransfer:
+      description: >
+        Jurnal saat POSTED. Tanpa biaya: Debit rekening tujuan dan Kredit rekening asal sebesar nominal. Biaya ditanggung
+        rekening asal: Debit tujuan nominal, Debit Akun biaya, Kredit asal nominal + biaya. Biaya ditanggung rekening
+        tujuan: Debit tujuan nominal − biaya, Debit Akun biaya, Kredit asal nominal.
+      type: object
+      additionalProperties: false
+      required: [id, draft_code, status, source_cash_account, destination_cash_account, document_date, amount, outflow_amount, inflow_amount, currency, exchange_rate, version, trail]
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          description: Kode sementara DRAFT-xxxx, diberikan saat dibuat
+          type: string
+        number:
+          description: Nomor resmi `TRF/{kode rekening asal}/{YYYY}/{MM}/{SEQ:4}`; baru ada setelah POSTED
+          type: string
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
+        source_cash_account:
+          $ref: "#/components/schemas/CashMovementCashAccount"
+        destination_cash_account:
+          $ref: "#/components/schemas/CashMovementCashAccount"
+        document_date:
+          type: string
+          format: date
+        amount:
+          $ref: "#/components/schemas/Decimal4"
+        reference:
+          type: string
+        notes:
+          type: string
+        fee_account:
+          $ref: "#/components/schemas/AccountRef"
+        fee_amount:
+          $ref: "#/components/schemas/Decimal4"
+        fee_cost_center:
+          $ref: "#/components/schemas/CostCenterRef"
+        fee_bearer:
+          $ref: "#/components/schemas/CashTransferFeeBearer"
+        outflow_amount:
+          description: Yang keluar dari rekening asal (dikreditkan ke Akunnya), yaitu nominal ditambah biaya bila ditanggung rekening asal
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        inflow_amount:
+          description: Yang diterima rekening tujuan (didebitkan ke Akunnya), yaitu nominal dikurangi biaya bila ditanggung rekening tujuan
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        currency:
+          $ref: "#/components/schemas/Currency"
+        exchange_rate:
+          description: Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima
+          allOf:
+            - $ref: "#/components/schemas/Decimal6"
+        version:
+          type: integer
+        trail:
+          $ref: "#/components/schemas/DocumentTrail"
     PendingDocument:
       description: Jumlah dokumen satu jenis yang masih SUBMITTED di periode yang akan ditutup.
       type: object
@@ -5527,13 +6062,14 @@ components:
       properties:
         document_type:
           type: string
-          enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE, CASH_DISBURSEMENT, CASH_RECEIPT]
+          enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE, CASH_DISBURSEMENT, CASH_RECEIPT, CASH_TRANSFER]
           x-enum-varnames:
             - PendingDocumentTypeManualJournal
             - PendingDocumentTypeSalesInvoice
             - PendingDocumentTypeOpeningReceivable
             - PendingDocumentTypeCashDisbursement
             - PendingDocumentTypeCashReceipt
+            - PendingDocumentTypeCashTransfer
         count:
           type: integer
           format: int64

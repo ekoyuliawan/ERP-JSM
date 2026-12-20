@@ -3,6 +3,7 @@ import { Button, Card, Flex, Form, Spin, theme } from 'antd';
 import { type ComponentType, useState } from 'react';
 import {
   type DefaultValues,
+  type FieldValues,
   type Path,
   type Resolver,
   type UseFormReturn,
@@ -21,7 +22,7 @@ import type { Currency } from '../lib/api/client';
 import { NotFoundError, PermissionDeniedError } from '../lib/api/errors';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import { today } from '../lib/dates';
-import { type LinedValues, type Ref, heldRefs, linesControl } from '../lib/documentForm';
+import { type Ref, heldRefs, linesControl } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
 import { placeServerErrors } from '../lib/serverErrors';
@@ -45,7 +46,7 @@ export interface DocumentFormText {
 }
 
 /** What each part of a document's form is given to draw its fields with. */
-export interface DocumentPartProps<Document, Options, Values extends LinedValues> {
+export interface DocumentPartProps<Document, Options, Values extends FieldValues> {
   form: UseFormReturn<Values>;
   options: Options;
   /** The Draf being changed; none for a new document. */
@@ -58,17 +59,21 @@ export interface DocumentPartProps<Document, Options, Values extends LinedValues
 export interface DocumentLineProps<
   Document,
   Options,
-  Values extends LinedValues,
+  Values extends FieldValues,
 > extends DocumentPartProps<Document, Options, Values> {
   /** The line's 0-based place in the form's lines. */
   index: number;
 }
 
-/** What a document with lines declares about its form; the module does the rest. */
+/**
+ * What a document declares about its form; the module does the rest. A document with lines
+ * declares `Line` and `emptyLine` and has a `lines` value; one without, such as a Transfer
+ * Kas/Bank, declares neither and the form shows no lines.
+ */
 export interface DocumentFormDeclaration<
   Document extends CycleDocument,
   Options extends { currency: Currency },
-  Values extends LinedValues,
+  Values extends FieldValues,
   Input,
 > {
   document: SourceDocumentAdapter<Document>;
@@ -84,21 +89,21 @@ export interface DocumentFormDeclaration<
   fields: (lineCount: number) => readonly Path<Values>[];
   toInput: (values: Values) => Input;
   /** A line as the Tambah baris button adds it. */
-  emptyLine: () => Values['lines'][number];
+  emptyLine?: () => object;
   /** The master records a Draf refers to, which its form shows even once deactivated. */
   held: (current: Document) => readonly (Ref | undefined)[];
   /** The fields above the lines. */
   Header: ComponentType<DocumentPartProps<Document, Options, Values>>;
   /** The fields of one line, between its number and its Hapus button. */
-  Line: ComponentType<DocumentLineProps<Document, Options, Values>>;
-  /** What the lines add up to, under them. */
+  Line?: ComponentType<DocumentLineProps<Document, Options, Values>>;
+  /** What the lines add up to, under them; the figures of a document without lines. */
   Totals: ComponentType<DocumentPartProps<Document, Options, Values>>;
 }
 
 interface DocumentFormPageProps<
   Document extends CycleDocument,
   Options extends { currency: Currency },
-  Values extends LinedValues,
+  Values extends FieldValues,
   Input,
 > {
   form: DocumentFormDeclaration<Document, Options, Values, Input>;
@@ -114,7 +119,7 @@ interface DocumentFormPageProps<
 export function DocumentFormPage<
   Document extends CycleDocument,
   Options extends { currency: Currency },
-  Values extends LinedValues,
+  Values extends FieldValues,
   Input,
 >(props: DocumentFormPageProps<Document, Options, Values, Input>) {
   return (
@@ -139,7 +144,7 @@ function Loading() {
 function NewDocument<
   Document extends CycleDocument,
   Options extends { currency: Currency },
-  Values extends LinedValues,
+  Values extends FieldValues,
   Input,
 >({ form }: { form: DocumentFormDeclaration<Document, Options, Values, Input> }) {
   const cycle = cycleText(form.document);
@@ -165,7 +170,7 @@ function NewDocument<
 function EditDocument<
   Document extends CycleDocument,
   Options extends { currency: Currency },
-  Values extends LinedValues,
+  Values extends FieldValues,
   Input,
 >({ form, id }: { form: DocumentFormDeclaration<Document, Options, Values, Input>; id: string }) {
   const cycle = cycleText(form.document);
@@ -208,7 +213,7 @@ function EditDocument<
 interface DocumentFormProps<
   Document extends CycleDocument,
   Options extends { currency: Currency },
-  Values extends LinedValues,
+  Values extends FieldValues,
   Input,
 > {
   form: DocumentFormDeclaration<Document, Options, Values, Input>;
@@ -219,11 +224,11 @@ interface DocumentFormProps<
 function DocumentForm<
   Document extends CycleDocument,
   Options extends { currency: Currency },
-  Values extends LinedValues,
+  Values extends FieldValues,
   Input,
 >({ form: declaration, options, current }: DocumentFormProps<Document, Options, Values, Input>) {
   const { token } = theme.useToken();
-  const { document, idPrefix, Header, Line, Totals } = declaration;
+  const { document, idPrefix, Header, Line, emptyLine, Totals } = declaration;
   const cycle = cycleText(document);
   const navigate = useNavigate();
   const me = useMe();
@@ -246,6 +251,7 @@ function DocumentForm<
     mode: 'onTouched',
     defaultValues: declaration.defaults(current, today()),
   });
+  // A document without lines holds no `lines` value, so this stays empty and draws nothing.
   const lines = useFieldArray({ control: linesControl(form.control), name: 'lines' });
   const title =
     current === undefined
@@ -291,43 +297,47 @@ function DocumentForm<
           noValidate
         >
           <Header {...parts} />
-          <h2 style={{ fontSize: token.fontSizeHeading5 }}>{text.linesTitle}</h2>
-          {lines.fields.map((line, index) => {
-            const no = index + 1;
-            return (
-              <Flex
-                key={line.id}
-                gap={token.marginSM}
-                align="start"
-                wrap
-                style={{
-                  borderBottom: `1px solid ${token.colorBorderSecondary}`,
-                  marginBottom: token.marginSM,
+          {Line !== undefined && emptyLine !== undefined && (
+            <>
+              <h2 style={{ fontSize: token.fontSizeHeading5 }}>{text.linesTitle}</h2>
+              {lines.fields.map((line, index) => {
+                const no = index + 1;
+                return (
+                  <Flex
+                    key={line.id}
+                    gap={token.marginSM}
+                    align="start"
+                    wrap
+                    style={{
+                      borderBottom: `1px solid ${token.colorBorderSecondary}`,
+                      marginBottom: token.marginSM,
+                    }}
+                  >
+                    <span style={{ lineHeight: `${String(token.controlHeight)}px`, minWidth: 24 }}>
+                      {no}.
+                    </span>
+                    <Line {...parts} index={index} />
+                    <Button
+                      aria-label={text.removeLine(no)}
+                      onClick={() => {
+                        lines.remove(index);
+                      }}
+                    >
+                      ✕
+                    </Button>
+                  </Flex>
+                );
+              })}
+              <Button
+                style={{ marginBottom: token.marginMD }}
+                onClick={() => {
+                  lines.append(emptyLine());
                 }}
               >
-                <span style={{ lineHeight: `${String(token.controlHeight)}px`, minWidth: 24 }}>
-                  {no}.
-                </span>
-                <Line {...parts} index={index} />
-                <Button
-                  aria-label={text.removeLine(no)}
-                  onClick={() => {
-                    lines.remove(index);
-                  }}
-                >
-                  ✕
-                </Button>
-              </Flex>
-            );
-          })}
-          <Button
-            style={{ marginBottom: token.marginMD }}
-            onClick={() => {
-              lines.append(declaration.emptyLine());
-            }}
-          >
-            {text.addLine}
-          </Button>
+                {text.addLine}
+              </Button>
+            </>
+          )}
           <Totals {...parts} />
           <Flex justify="end" gap={token.marginSM}>
             <Link

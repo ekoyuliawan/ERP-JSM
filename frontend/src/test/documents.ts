@@ -2,6 +2,7 @@ import type {
   AccountRef,
   CashDisbursement,
   CashReceipt,
+  CashTransfer,
   CostCenterRef,
   DocumentStatus,
   DocumentTrail,
@@ -16,12 +17,14 @@ import type {
 import { admin } from './auth';
 import {
   bankBca,
+  bankCharges,
   bcaRef,
   bpo,
   budi,
   cash,
   idr,
   jasa,
+  kasKecilRef,
   openingEquity,
   ppn12,
   ppnOut,
@@ -525,6 +528,58 @@ export const cashReceipt = documentFixtures<CashReceipt>({
         ...(line.description === undefined ? {} : { memo: line.description }),
       })),
       { account: bankBca, side: 'DEBIT' as const, amount: document.net_total },
+    ],
+  }),
+});
+
+/**
+ * One million moved from the bank BCA to Kas Kecil, with the bank's 6.500 fee borne by the
+ * Rekening asal: 1.006.500 leaves BCA, 1.000.000 reaches Kas Kecil.
+ */
+export const cashTransfer = documentFixtures<CashTransfer>({
+  draft: {
+    id: '0190f1d2-0000-7000-8000-00000000f001',
+    draft_code: 'DRAFT-0001',
+    status: 'DRAFT',
+    source_cash_account: bcaRef,
+    destination_cash_account: kasKecilRef,
+    document_date: '2026-12-10',
+    amount: '1000000',
+    reference: 'TRF-001',
+    fee_account: bankCharges,
+    fee_amount: '6500',
+    fee_bearer: 'SOURCE',
+    outflow_amount: '1006500',
+    inflow_amount: '1000000',
+    currency: idr,
+    exchange_rate: '1',
+    version: 3,
+    trail: draftTrail('2026-12-10'),
+  },
+  sourceType: 'CASH_TRANSFER',
+  number: 'TRF/BCA/2026/12/0001',
+  submittedAt: '2026-12-11T02:00:00Z',
+  postedAt: '2026-12-12T02:00:00Z',
+  voidedAt: '2026-12-15T02:00:00Z',
+  voidDate: '2026-12-15',
+  voidReason: 'Salah rekening tujuan',
+  entryOf: (document) => ({
+    entry_date: document.document_date,
+    description: `Transfer Kas/Bank ${document.number ?? ''}`,
+    lines: [
+      {
+        account: document.destination_cash_account.account,
+        side: 'DEBIT' as const,
+        amount: document.inflow_amount,
+      },
+      ...(document.fee_account === undefined || document.fee_amount === undefined
+        ? []
+        : [{ account: document.fee_account, side: 'DEBIT' as const, amount: document.fee_amount }]),
+      {
+        account: document.source_cash_account.account,
+        side: 'CREDIT' as const,
+        amount: document.outflow_amount,
+      },
     ],
   }),
 });

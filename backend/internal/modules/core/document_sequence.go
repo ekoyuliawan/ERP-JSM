@@ -29,6 +29,8 @@ const (
 	DocumentTypeCashDisbursement DocumentType = "CASH_DISBURSEMENT"
 	// DocumentTypeCashReceipt is numbered per Cash Account (ScopedNumbering), not globally.
 	DocumentTypeCashReceipt DocumentType = "CASH_RECEIPT"
+	// DocumentTypeCashTransfer is numbered per source Cash Account (ScopedNumbering), not globally.
+	DocumentTypeCashTransfer DocumentType = "CASH_TRANSFER"
 )
 
 // ResetRule is when a Document Sequence's counter starts from 1 again, by the calendar of the
