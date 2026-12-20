@@ -131,8 +131,8 @@ type cashMovementLine struct {
 	CostCenter  *costCenter `json:"cost_center"`
 }
 
-// cashMovement is a Kas Keluar or Kas Masuk as the API answers it; only one of Payee and Payer
-// is ever there.
+// cashMovement is a Kas Keluar or Kas Masuk as the API answers it; only the kind's own one of
+// Payee and Payer may be there (counterpartyOf).
 type cashMovement struct {
 	ID           string             `json:"id"`
 	DraftCode    string             `json:"draft_code"`
@@ -152,7 +152,18 @@ type cashMovement struct {
 	Trail        documentTrail      `json:"trail"`
 }
 
-func (d cashMovement) counterparty() string { return d.Payee + d.Payer }
+// counterpartyOf is who d names under the kind's own key; a name under the other kind's key is
+// answered as such, so no comparison with a plain name passes on it.
+func (k cashKind) counterpartyOf(d cashMovement) string {
+	own, other := d.Payee, d.Payer
+	if k.counterparty == "payer" {
+		own, other = other, own
+	}
+	if other != "" {
+		return "under the other kind's key: " + other
+	}
+	return own
+}
 
 // A Cash Account counts its Kas Masuk vouchers apart from its Kas Keluar ones: each document type
 // has its own sequence on the account, so both start at 0001 in the same month.
@@ -174,31 +185,41 @@ func TestAKasMasukAndAKasKeluarOnTheSameCashAccountAreNumberedApart(t *testing.T
 }
 
 // One kind's document is no document of the other kind, though both are kept in one table.
-func TestACashDocumentIsNotFoundAsTheOtherKind(t *testing.T) {
-	w := newWorld(t)
-	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
-	receipt := decodeInto[cashMovement](t, cashReceipts.mustCreate(t, w.srv.URL, w.admin, kasMasuk.body(bank, "2026-03-10", "", kasMasuk.passingLine(w))))
+func TestACashMovementIsNotFoundAsTheOtherKind(t *testing.T) {
+	for _, pair := range [][2]cashKind{{kasMasuk, kasKeluar}, {kasKeluar, kasMasuk}} {
+		k, other := pair[0], pair[1]
+		t.Run(k.name, func(t *testing.T) {
+			w := newWorld(t)
+			bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+			body := k.body(bank, "2026-03-10", "", k.passingLine(w))
+			doc := decodeInto[cashMovement](t, k.client.mustCreate(t, w.srv.URL, w.admin, body))
+			as := " a " + k.name + " as a " + other.name
 
-	if res := cashDisbursements.get(t, w.srv.URL, w.admin, receipt.ID); res.status != http.StatusNotFound {
-		t.Errorf("get a Kas Masuk as a Kas Keluar: status %d, want 404", res.status)
-	}
-	if res := cashDisbursements.transition(t, w.srv.URL, w.admin, "submit", receipt.ID, receipt.Version); res.status != http.StatusNotFound {
-		t.Errorf("submit a Kas Masuk as a Kas Keluar: status %d body %s, want 404", res.status, res.body)
-	}
-	if res := cashDisbursements.remove(t, w.srv.URL, w.admin, receipt.ID, receipt.Version); res.status != http.StatusNotFound {
-		t.Errorf("delete a Kas Masuk as a Kas Keluar: status %d body %s, want 404", res.status, res.body)
-	}
-	if res := cashReceipts.get(t, w.srv.URL, w.admin, receipt.ID); res.status != http.StatusOK {
-		t.Errorf("get the Kas Masuk after: status %d, want 200", res.status)
-	}
-	if total := decodeInto[struct {
-		Total int `json:"total"`
-	}](t, call(t, http.MethodGet, w.srv.URL+string(cashDisbursements), nil, w.admin)).Total; total != 0 {
-		t.Errorf("Kas Keluar listed = %d, want 0", total)
+			if res := other.client.get(t, w.srv.URL, w.admin, doc.ID); res.status != http.StatusNotFound {
+				t.Errorf("get%s: status %d, want 404", as, res.status)
+			}
+			if res := other.client.update(t, w.srv.URL, w.admin, doc.ID, doc.Version, other.body(bank, "2026-03-11", "", other.passingLine(w))); res.status != http.StatusNotFound {
+				t.Errorf("update%s: status %d body %s, want 404", as, res.status, res.body)
+			}
+			if res := other.client.transition(t, w.srv.URL, w.admin, "submit", doc.ID, doc.Version); res.status != http.StatusNotFound {
+				t.Errorf("submit%s: status %d body %s, want 404", as, res.status, res.body)
+			}
+			if res := other.client.remove(t, w.srv.URL, w.admin, doc.ID, doc.Version); res.status != http.StatusNotFound {
+				t.Errorf("delete%s: status %d body %s, want 404", as, res.status, res.body)
+			}
+			if after := decodeInto[cashMovement](t, k.client.mustGet(t, w.srv.URL, w.admin, doc.ID)); after.Status != "DRAFT" || after.Version != doc.Version {
+				t.Errorf("the %s after: %s v%d, want the DRAFT unchanged at v%d", k.name, after.Status, after.Version, doc.Version)
+			}
+			if total := decodeInto[struct {
+				Total int `json:"total"`
+			}](t, call(t, http.MethodGet, w.srv.URL+string(other.client), nil, w.admin)).Total; total != 0 {
+				t.Errorf("%s listed = %d, want 0", other.name, total)
+			}
+		})
 	}
 }
 
-func TestACashDocumentRunsItsCycleAndPostsItsNetTotalToTheCashAccountNumberedPerCashAccount(t *testing.T) {
+func TestACashMovementRunsItsCycleAndPostsItsNetTotalToTheCashAccountNumberedPerCashAccount(t *testing.T) {
 	forEachCashKind(t, func(t *testing.T, k cashKind) {
 		w := newWorld(t)
 		c := k.cycle
@@ -214,7 +235,7 @@ func TestACashDocumentRunsItsCycleAndPostsItsNetTotalToTheCashAccountNumberedPer
 		draft := decodeInto[cashMovement](t, k.client.mustCreate(t, w.srv.URL, w.admin, body))
 
 		if draft.Status != "DRAFT" || draft.Number != nil || draft.NetTotal != c.netTotal || draft.CashAccount.Code != "BCA" ||
-			draft.counterparty() != c.counterparty || draft.Reference != c.reference || draft.Currency.Code != "IDR" || draft.ExchangeRate != "1" {
+			k.counterpartyOf(draft) != c.counterparty || draft.Reference != c.reference || draft.Currency.Code != "IDR" || draft.ExchangeRate != "1" {
 			t.Errorf("draft = %+v, want a DRAFT without a number, net total %s on BCA, in IDR at 1", draft, c.netTotal)
 		}
 
@@ -298,7 +319,7 @@ func setCashAccountActive(t *testing.T, s served, c cashAccount, active bool) ca
 	return res.cashAccount(t)
 }
 
-func TestACashDocumentIsRefusedAtSubmitForWhatItsRulesDemandAllAtOnce(t *testing.T) {
+func TestACashMovementIsRefusedAtSubmitForWhatItsRulesDemandAllAtOnce(t *testing.T) {
 	forEachCashKind(t, func(t *testing.T, k cashKind) {
 		w := newWorld(t)
 		bank := createCashAccount(t, w.served, bca("BCA", w.cash))
@@ -370,7 +391,7 @@ func TestACashDocumentIsRefusedAtSubmitForWhatItsRulesDemandAllAtOnce(t *testing
 	})
 }
 
-func TestPostingARefusedCashDocumentChecksEverythingAgainAndKeepsItSubmitted(t *testing.T) {
+func TestPostingARefusedCashMovementChecksEverythingAgainAndKeepsItSubmitted(t *testing.T) {
 	forEachCashKind(t, func(t *testing.T, k cashKind) {
 		w := newWorld(t)
 		bank := createCashAccount(t, w.served, bca("BCA", w.cash))
@@ -399,7 +420,7 @@ func TestPostingARefusedCashDocumentChecksEverythingAgainAndKeepsItSubmitted(t *
 	})
 }
 
-func TestACashDocumentDraftIsRefusedForWhatNoDraftMayHold(t *testing.T) {
+func TestACashMovementDraftIsRefusedForWhatNoDraftMayHold(t *testing.T) {
 	forEachCashKind(t, func(t *testing.T, k cashKind) {
 		w := newWorld(t)
 		bank := createCashAccount(t, w.served, bca("BCA", w.cash))
@@ -450,7 +471,7 @@ func TestACashDocumentDraftIsRefusedForWhatNoDraftMayHold(t *testing.T) {
 	})
 }
 
-func TestACashDocumentDraftIsEditedAndDeletedOnlyAtItsCurrentVersionWhileDraft(t *testing.T) {
+func TestACashMovementDraftIsEditedAndDeletedOnlyAtItsCurrentVersionWhileDraft(t *testing.T) {
 	forEachCashKind(t, func(t *testing.T, k cashKind) {
 		w := newWorld(t)
 		bank := createCashAccount(t, w.served, bca("BCA", w.cash))
@@ -460,7 +481,7 @@ func TestACashDocumentDraftIsEditedAndDeletedOnlyAtItsCurrentVersionWhileDraft(t
 
 		replacement := k.body(kas, "2026-03-16", " Toko B ", k.line(k.passing(w), "300", "Bonus"), k.againstLine(k.offset(w), "50.5", "Potongan"))
 		edited := decodeInto[cashMovement](t, k.client.must(t, http.StatusOK, "update", k.client.update(t, w.srv.URL, w.admin, draft.ID, draft.Version, replacement)))
-		if edited.CashAccount.Code != "KAS" || edited.DocumentDate != "2026-03-16" || edited.counterparty() != "Toko B" || len(edited.Lines) != 2 ||
+		if edited.CashAccount.Code != "KAS" || edited.DocumentDate != "2026-03-16" || k.counterpartyOf(edited) != "Toko B" || len(edited.Lines) != 2 ||
 			edited.NetTotal != "249.5" || edited.Version != draft.Version+1 || edited.Trail.UpdatedBy.Email != adminEmail {
 			t.Errorf("edited = %+v, want everything replaced, net total 249.5 and the version moved on", edited)
 		}
@@ -495,7 +516,7 @@ func TestACashDocumentDraftIsEditedAndDeletedOnlyAtItsCurrentVersionWhileDraft(t
 	})
 }
 
-func TestACashAccountKeepsItsAccountOnceACashDocumentNamesIt(t *testing.T) {
+func TestACashAccountKeepsItsAccountOnceACashMovementNamesIt(t *testing.T) {
 	forEachCashKind(t, func(t *testing.T, k cashKind) {
 		w := newWorld(t)
 		bank := createCashAccount(t, w.served, bca("BCA", w.cash))
@@ -523,7 +544,7 @@ func TestACashAccountKeepsItsAccountOnceACashDocumentNamesIt(t *testing.T) {
 	})
 }
 
-func TestAPeriodHeldOpenBySubmittedCashDocumentsIsRefusedNamingThem(t *testing.T) {
+func TestAPeriodHeldOpenBySubmittedCashMovementsIsRefusedNamingThem(t *testing.T) {
 	forEachCashKind(t, func(t *testing.T, k cashKind) {
 		w := newWorld(t)
 		bank := createCashAccount(t, w.served, bca("BCA", w.cash))
@@ -548,7 +569,7 @@ func TestAPeriodHeldOpenBySubmittedCashDocumentsIsRefusedNamingThem(t *testing.T
 	})
 }
 
-func TestCashDocumentsNeedTheirPermissionsAndTheAdministratorHasThemAll(t *testing.T) {
+func TestCashMovementsNeedTheirPermissionsAndTheAdministratorHasThemAll(t *testing.T) {
 	forEachCashKind(t, func(t *testing.T, k cashKind) {
 		w := newWorld(t)
 		p := func(action string) string { return k.permission + "." + action }
@@ -594,7 +615,7 @@ func TestCashDocumentsNeedTheirPermissionsAndTheAdministratorHasThemAll(t *testi
 	})
 }
 
-func TestCashDocumentsAreListedPerStatusDateAndCashAccount(t *testing.T) {
+func TestCashMovementsAreListedPerStatusDateAndCashAccount(t *testing.T) {
 	forEachCashKind(t, func(t *testing.T, k cashKind) {
 		w := newWorld(t)
 		bank := createCashAccount(t, w.served, bca("BCA", w.cash))
@@ -617,7 +638,7 @@ func TestCashDocumentsAreListedPerStatusDateAndCashAccount(t *testing.T) {
 			}](t, res)
 			out := ""
 			for _, i := range page.Items {
-				out += i.counterparty() + "@" + i.CashAccount.Code + ","
+				out += k.counterpartyOf(i) + "@" + i.CashAccount.Code + ","
 			}
 			return out + "=" + strconv.Itoa(page.Total)
 		}
@@ -636,7 +657,7 @@ func TestCashDocumentsAreListedPerStatusDateAndCashAccount(t *testing.T) {
 	})
 }
 
-func TestCashDocumentFilterOptionsOfferEveryCashAccountToAReaderOnly(t *testing.T) {
+func TestCashMovementFilterOptionsOfferEveryCashAccountToAReaderOnly(t *testing.T) {
 	forEachCashKind(t, func(t *testing.T, k cashKind) {
 		w := newWorld(t)
 		grantUser(t, w.Pool, "pembaca@jsm.co.id", map[string][]string{"Pembaca": {k.permission + ".read"}})

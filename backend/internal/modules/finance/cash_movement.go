@@ -105,6 +105,8 @@ func (k cashMovementKind) description(number, counterparty string) string {
 // it out (CashDisbursements, CashReceipts). The other actions of its Document Status run
 // through SourceDocumentLifecycle on its JournalSourceType.
 type CashMovements interface {
+	// Source is the kind's JournalSourceType, the Type of a DocumentRef to one of its documents.
+	Source() JournalSourceType
 	// List is the documents matching filter, latest date first.
 	List(ctx context.Context, filter CashMovementFilter, page core.Page) (CashMovementPage, error)
 	Get(ctx context.Context, id uuid.UUID) (CashMovement, error)
@@ -203,7 +205,6 @@ type CashMovementFormOptions struct {
 	CostCenters  []core.CostCenterRef
 }
 
-// cashMovements is CashMovements of one kind.
 type cashMovements struct {
 	s    *service
 	kind cashMovementKind
@@ -214,6 +215,8 @@ func (s *service) CashDisbursements() CashMovements {
 }
 
 func (s *service) CashReceipts() CashMovements { return cashMovements{s: s, kind: cashReceiptKind} }
+
+func (m cashMovements) Source() JournalSourceType { return m.kind.source }
 
 func (m cashMovements) FormOptions(ctx context.Context) (CashMovementFormOptions, error) {
 	journal, err := m.s.ManualJournalFormOptions(ctx)

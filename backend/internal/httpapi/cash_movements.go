@@ -162,20 +162,24 @@ func toCashMovementWire(d finance.CashMovement) cashMovementWire {
 	}
 }
 
-// cashMovementKindAPI is one kind as its handlers reach it: its finance.CashMovements, and the
-// JournalSourceType its Document Status actions run on through the lifecycle of ledger.
+// cashMovementKindAPI is one kind as its handlers reach it: its finance.CashMovements, whose
+// Document Status actions run through the lifecycle of ledger.
 type cashMovementKindAPI struct {
 	ledger finance.Service
 	book   finance.CashMovements
-	source finance.JournalSourceType
 }
 
 func (s *Server) cashDisbursements() cashMovementKindAPI {
-	return cashMovementKindAPI{ledger: s.finance, book: s.finance.CashDisbursements(), source: finance.JournalSourceCashDisbursement}
+	return cashMovementKindAPI{ledger: s.finance, book: s.finance.CashDisbursements()}
 }
 
 func (s *Server) cashReceipts() cashMovementKindAPI {
-	return cashMovementKindAPI{ledger: s.finance, book: s.finance.CashReceipts(), source: finance.JournalSourceCashReceipt}
+	return cashMovementKindAPI{ledger: s.finance, book: s.finance.CashReceipts()}
+}
+
+// ref is the lifecycle's reference to one of the kind's documents.
+func (k cashMovementKindAPI) ref(id uuid.UUID, version int) finance.DocumentRef {
+	return finance.DocumentRef{Type: k.book.Source(), ID: id, Version: version}
 }
 
 func (k cashMovementKindAPI) list(ctx context.Context, p cashMovementListParams) (cashMovementPageWire, error) {
@@ -255,7 +259,7 @@ func (k cashMovementKindAPI) delete(ctx context.Context, id uuid.UUID, version i
 	if err != nil {
 		return err
 	}
-	return k.ledger.DeleteDraft(ctx, user.ID, finance.DocumentRef{Type: k.source, ID: id, Version: version})
+	return k.ledger.DeleteDraft(ctx, user.ID, k.ref(id, version))
 }
 
 // move runs a Document Status action of the lifecycle (Ajukan, Kembalikan ke Draf, Posting) and
@@ -265,7 +269,7 @@ func (k cashMovementKindAPI) move(
 	id uuid.UUID, body *gen.DocumentTransitionRequest,
 ) (cashMovementWire, error) {
 	run := func(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (cashMovementWire, error) {
-		if err := act(k.ledger, ctx, by, finance.DocumentRef{Type: k.source, ID: id, Version: version}); err != nil {
+		if err := act(k.ledger, ctx, by, k.ref(id, version)); err != nil {
 			return cashMovementWire{}, err
 		}
 		return k.get(ctx, id)
@@ -279,7 +283,7 @@ func (k cashMovementKindAPI) void(ctx context.Context, id uuid.UUID, body *gen.D
 	if err != nil {
 		return cashMovementWire{}, err
 	}
-	ref := finance.DocumentRef{Type: k.source, ID: id, Version: body.Version}
+	ref := k.ref(id, body.Version)
 	if err := k.ledger.VoidDocument(ctx, userID, ref, finance.DocumentVoid{Date: body.VoidDate.Time, Reason: body.Reason}); err != nil {
 		return cashMovementWire{}, err
 	}
@@ -299,7 +303,6 @@ func cashMovementDraftOf(in cashMovementInput) finance.CashMovementDraft {
 	}
 }
 
-// toCashMovementCashAccount is a Cash Account as a Kas Keluar or Kas Masuk names it.
 func toCashMovementCashAccount(c finance.CashAccountRef) gen.CashMovementCashAccount {
 	return gen.CashMovementCashAccount{
 		Id: c.ID, Code: c.Code, Name: c.Name, Kind: gen.CashAccountKind(c.Kind), Account: toAccountRef(c.Account),
@@ -307,7 +310,6 @@ func toCashMovementCashAccount(c finance.CashAccountRef) gen.CashMovementCashAcc
 	}
 }
 
-// toCashMovementLine is one line of a Kas Keluar or Kas Masuk.
 func toCashMovementLine(i int, l finance.CashMovementLine) gen.CashMovementLine {
 	line := gen.CashMovementLine{
 		LineNo: i + 1, Account: toAccountRef(l.Account), Description: optionalString(l.Description),
