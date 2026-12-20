@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/shopspring/decimal"
 )
 
 const customerPayments documentClient = "/api/v1/customer-payments"
@@ -383,6 +385,80 @@ func TestVoidingAnInvoiceThatAPaymentSettledIsRefusedNamingThePayment(t *testing
 	customerPayments.mustVoid(t, w.srv.URL, w.admin, payment.ID, payment.Version, "2026-04-02", "Salah input")
 	salesInvoices.mustVoid(t, w.srv.URL, w.admin, invoice.ID, invoice.Version, "2026-04-03", "Salah harga")
 	openingReceivables.mustVoid(t, w.srv.URL, w.admin, old.ID, old.Version, "2026-04-03", "Salah input")
+}
+
+// An old invoice enters the books on the date of its Opening Receivable, not on its own old date, so a
+// receipt dated between the two would credit AR_TRADE before the debit it settles.
+func TestACustomerPaymentCannotSettleAnOldInvoiceBeforeTheDateOfItsOpeningReceivable(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	draft := decodeInto[openingReceivable](t, openingReceivables.mustCreate(t, w.srv.URL, w.admin,
+		openingBody("2026-02-01", openingLine(w.sinar, "FP-1", "2026-01-10", "2026-01-31", "500000", "0"))))
+	old := decodeInto[openingReceivable](t, openingReceivables.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
+	line := paymentAllocation("OPENING_RECEIVABLE", old.Lines[0].ID, "500000")
+
+	if got := openInvoiceSummary(w.openInvoices(t, w.sinar, "2026-01-20")); got != "" {
+		t.Errorf("open invoices on 2026-01-20 = %q, want none: the old invoice enters the books on 2026-02-01", got)
+	}
+	if got, want := openInvoiceSummary(w.openInvoices(t, w.sinar, "2026-02-01")), "FP-1 500000/500000; "; got != want {
+		t.Errorf("open invoices on 2026-02-01 = %q, want %q", got, want)
+	}
+	early := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin, paymentBody(w.sinar, bank, "2026-01-20", "500000", line)))
+	res := customerPayments.transition(t, w.srv.URL, w.admin, "submit", early.ID, early.Version)
+	if got, want := res.postingProblem(t).fields, []string{"allocations.0.invoice_id "}; !slices.Equal(got, want) {
+		t.Fatalf("fields = %v, want %v; body %s", got, want, res.body)
+	}
+	if message := res.postingMessage(t, "allocations.0.invoice_id"); !strings.Contains(message, "Saldo Awal Piutang") || !strings.Contains(message, "2026-02-01") {
+		t.Errorf("message = %q, want it to name the Saldo Awal Piutang and its date 2026-02-01", message)
+	}
+
+	onTheDate := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin, paymentBody(w.sinar, bank, "2026-02-01", "500000", line)))
+	customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, onTheDate.ID, onTheDate.Version)
+	for _, day := range []string{"2026-01-25", "2026-02-01"} {
+		if report, ledger := w.agingOn(t, day), w.arTradeBalance(t, day); !decimal.RequireFromString(report.Totals.Balance).Equal(ledger) {
+			t.Errorf("aging total on %s = %s, want the balance of AR_TRADE %s", day, report.Totals.Balance, ledger)
+		}
+	}
+}
+
+// Voiding the invoice before the receipt that settled it is voided leaves the ledger, on the days between,
+// with the receipt's credit and no invoice for it to settle.
+func TestVoidingAnInvoiceDatedBeforeTheVoidOfTheReceiptThatSettledItIsRefused(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	invoice := w.postedPlainInvoice(t, "2026-03-10", "1000000")
+	old := w.postedOldInvoices(t, openingLine(w.sinar, "FP-1", "2025-12-01", "2025-12-31", "500000", "0"))
+	draft := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin, paymentBody(w.sinar, bank, "2026-03-31", "600000",
+		invoiceAllocation(invoice, "100000"), paymentAllocation("OPENING_RECEIVABLE", old.Lines[0].ID, "500000"))))
+	payment := decodeInto[customerPayment](t, customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
+	customerPayments.mustVoid(t, w.srv.URL, w.admin, payment.ID, payment.Version, "2026-04-10", "Salah input")
+
+	for name, void := range map[string]func(date string) response{
+		"a Faktur Penjualan": func(date string) response {
+			return salesInvoices.void(t, w.srv.URL, w.admin, invoice.ID, invoice.Version, date, "Salah harga")
+		},
+		"a Saldo Awal Piutang": func(date string) response {
+			return openingReceivables.void(t, w.srv.URL, w.admin, old.ID, old.Version, date, "Salah input")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			res := void("2026-04-05")
+			if problem := res.postingProblem(t); problem.code != "DOCUMENT_SETTLED" || !slices.Equal(problem.fields, []string{"void_date DOCUMENT_SETTLED"}) {
+				t.Errorf("void refusal = %s %v, want DOCUMENT_SETTLED on void_date; body %s", problem.code, problem.fields, res.body)
+			}
+			if message := res.postingMessage(t, "void_date"); !strings.Contains(message, valueOf(payment.Number)) || !strings.Contains(message, "2026-04-10") {
+				t.Errorf("message = %q, want it to name %s and its void date 2026-04-10", message, valueOf(payment.Number))
+			}
+		})
+	}
+
+	salesInvoices.mustVoid(t, w.srv.URL, w.admin, invoice.ID, invoice.Version, "2026-04-10", "Salah harga")
+	openingReceivables.mustVoid(t, w.srv.URL, w.admin, old.ID, old.Version, "2026-04-10", "Salah input")
+	for _, day := range []string{"2026-04-07", "2026-04-09", "2026-04-10"} {
+		if report, ledger := w.agingOn(t, day), w.arTradeBalance(t, day); !decimal.RequireFromString(report.Totals.Balance).Equal(ledger) {
+			t.Errorf("aging total on %s = %s, want the balance of AR_TRADE %s", day, report.Totals.Balance, ledger)
+		}
+	}
 }
 
 func TestVoidingAPaymentThatWouldLeaveTheCashAccountBelowZeroIsRefused(t *testing.T) {

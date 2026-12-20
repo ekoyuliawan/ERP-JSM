@@ -111,10 +111,15 @@ type paymentChecker struct {
 // openInvoice is an invoice a payment names as the checks find it, locked until the transaction
 // ends, with what is left of it once the other POSTED payments settled their parts.
 type openInvoice struct {
-	posted      bool
-	customerID  uuid.UUID
-	invoiceDate time.Time
-	outstanding decimal.Decimal
+	posted     bool
+	customerID uuid.UUID
+	// bookedOn is the date the invoice entered the ledger, the date of its Journal Entry: a Sales
+	// Invoice's own date, but an old invoice's is the date of its Opening Receivable, not its old
+	// invoice date. A payment dated before it would credit AR_TRADE before the debit it settles.
+	bookedOn time.Time
+	// openingNumber is the number of the Opening Receivable an old invoice belongs to, and empty for a Sales Invoice.
+	openingNumber string
+	outstanding   decimal.Decimal
 }
 
 // invoiceStates locks the invoices of allocations in an order every payment shares, and says what
@@ -146,7 +151,7 @@ func invoiceStates(ctx context.Context, q *store.Queries, paymentID uuid.UUID, a
 	}
 	for _, r := range sales {
 		states[r.ID] = openInvoice{
-			posted: r.Status == string(finance.DocumentPosted), customerID: r.CustomerID, invoiceDate: r.InvoiceDate,
+			posted: r.Status == string(finance.DocumentPosted), customerID: r.CustomerID, bookedOn: r.InvoiceDate,
 			outstanding: r.Total.Sub(settled[r.ID]),
 		}
 	}
@@ -163,8 +168,12 @@ func invoiceStates(ctx context.Context, q *store.Queries, paymentID uuid.UUID, a
 		settled[*r.InvoiceID] = r.Settled
 	}
 	for _, r := range old {
+		openingNumber := ""
+		if r.DocumentNumber != nil {
+			openingNumber = *r.DocumentNumber
+		}
 		states[r.ID] = openInvoice{
-			posted: r.Status == string(finance.DocumentPosted), customerID: r.CustomerID, invoiceDate: r.InvoiceDate,
+			posted: r.Status == string(finance.DocumentPosted), customerID: r.CustomerID, bookedOn: r.DocumentDate, openingNumber: openingNumber,
 			outstanding: r.OutstandingAmount.Sub(settled[r.ID]),
 		}
 	}
@@ -321,11 +330,13 @@ func allocationViolation(i int, a store.ListCustomerPaymentAllocationsRow, invoi
 		return finance.PostingViolation{Field: at("invoice_id"), Message: fmt.Sprintf("faktur %s belum diposting atau sudah di-void", a.InvoiceNumber)}, true
 	case invoice.customerID != header.CustomerID:
 		return finance.PostingViolation{Field: at("invoice_id"), Message: fmt.Sprintf("faktur %s milik Pelanggan lain", a.InvoiceNumber)}, true
-	case invoice.invoiceDate.After(header.DocumentDate):
-		return finance.PostingViolation{
-			Field:   at("invoice_id"),
-			Message: fmt.Sprintf("faktur %s bertanggal %s, sesudah tanggal penerimaan %s", a.InvoiceNumber, invoice.invoiceDate.Format(time.DateOnly), header.DocumentDate.Format(time.DateOnly)),
-		}, true
+	case invoice.bookedOn.After(header.DocumentDate):
+		received := header.DocumentDate.Format(time.DateOnly)
+		message := fmt.Sprintf("faktur %s bertanggal %s, sesudah tanggal penerimaan %s", a.InvoiceNumber, invoice.bookedOn.Format(time.DateOnly), received)
+		if invoice.openingNumber != "" {
+			message = fmt.Sprintf("faktur lama %s tercatat di Saldo Awal Piutang %s bertanggal %s, sesudah tanggal penerimaan %s", a.InvoiceNumber, invoice.openingNumber, invoice.bookedOn.Format(time.DateOnly), received)
+		}
+		return finance.PostingViolation{Field: at("invoice_id"), Message: message}, true
 	case a.Settled.GreaterThan(invoice.outstanding):
 		return finance.PostingViolation{
 			Field:   at("cash"),

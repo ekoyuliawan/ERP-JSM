@@ -160,8 +160,9 @@ FOR NO KEY UPDATE;
 
 -- name: LockOldInvoicesToSettle :many
 -- The old invoices a payment names, in id order: each row of a POSTED Opening Receivable is held
--- FOR NO KEY UPDATE and its document FOR SHARE, which a void of the document waits for.
-SELECT l.id, r.number AS document_number, r.status, l.customer_id, l.invoice_number, l.invoice_date, l.due_date,
+-- FOR NO KEY UPDATE and its document FOR SHARE, which a void of the document waits for. document_date is
+-- when the old invoice entered the books: the date of its Journal Entry, not its own old invoice_date.
+SELECT l.id, r.number AS document_number, r.document_date, r.status, l.customer_id, l.invoice_number, l.invoice_date, l.due_date,
        l.outstanding_amount
 FROM sls_opening_receivable_lines l
 JOIN sls_opening_receivables r ON r.id = l.opening_receivable_id
@@ -187,8 +188,9 @@ WHERE p.status = 'POSTED' AND p.id <> @excluded_payment_id AND a.opening_receiva
 GROUP BY a.opening_receivable_line_id;
 
 -- name: ListOpenInvoices :many
--- The POSTED Sales Invoices and old invoices of a Customer dated on or before a date that still
--- owe something, oldest due date first. Outstanding is the invoice's value less what POSTED
+-- The POSTED Sales Invoices and old invoices of a Customer in the books on or before a date (a Sales
+-- Invoice from its invoice date, an old invoice from the date of its Opening Receivable, which is the date
+-- of its Journal Entry) that still owe something, oldest due date first. Outstanding is the invoice's value less what POSTED
 -- payments settled; withheld is the PPh 23 those payments withheld of it. estimated_pph23 is what the
 -- old invoice stored, and 0 for a Sales Invoice, whose estimate is worked out from its lines.
 -- term_discount_percent and term_discount_days are the early payment discount the Sales Invoice froze
@@ -221,7 +223,7 @@ SELECT * FROM (
            NULL::numeric, NULL::integer
     FROM sls_opening_receivable_lines l
     JOIN sls_opening_receivables r ON r.id = l.opening_receivable_id
-    WHERE r.status = 'POSTED' AND l.customer_id = @customer_id AND l.invoice_date <= @as_of
+    WHERE r.status = 'POSTED' AND l.customer_id = @customer_id AND r.document_date <= @as_of
 ) open_invoices
 WHERE outstanding > 0
 ORDER BY due_date, number, id;
@@ -254,6 +256,29 @@ JOIN sls_customer_payments p ON p.id = a.customer_payment_id
 JOIN sls_opening_receivable_lines l ON l.id = a.opening_receivable_line_id
 WHERE p.status = 'POSTED' AND l.opening_receivable_id = @opening_receivable_id
 ORDER BY 1;
+
+-- name: ListPaymentVoidsAfterOfOpeningReceivable :many
+-- The VOIDED payments that settled any old invoice of an Opening Receivable and were voided after
+-- void_date, with that date: a void of the document dated before them would take its debit away while
+-- their credit still stands.
+SELECT p.number::text AS number, p.void_date::date AS void_date
+FROM sls_customer_payments p
+WHERE p.status = 'VOIDED' AND p.void_date > @void_date AND EXISTS (
+    SELECT 1
+    FROM sls_customer_payment_allocations a
+    JOIN sls_opening_receivable_lines l ON l.id = a.opening_receivable_line_id
+    WHERE a.customer_payment_id = p.id AND l.opening_receivable_id = @opening_receivable_id)
+ORDER BY p.void_date, p.number;
+
+-- name: ListPaymentVoidsAfterOfSalesInvoice :many
+-- The VOIDED payments that settled a Sales Invoice and were voided after void_date, with that date.
+SELECT p.number::text AS number, p.void_date::date AS void_date
+FROM sls_customer_payments p
+WHERE p.status = 'VOIDED' AND p.void_date > @void_date AND EXISTS (
+    SELECT 1
+    FROM sls_customer_payment_allocations a
+    WHERE a.customer_payment_id = p.id AND a.sales_invoice_id = @sales_invoice_id)
+ORDER BY p.void_date, p.number;
 
 -- name: ListPostedPaymentNumbersOfSalesInvoice :many
 -- The numbers of the POSTED payments that settled a Sales Invoice.
