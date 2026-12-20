@@ -32,6 +32,7 @@ func serve(t *testing.T, in apptest.Instance) served {
 // newInstance is a provisioned Instance with nothing else in it, served.
 func newInstance(t *testing.T, opts ...apptest.Option) served {
 	t.Helper()
+	t.Parallel()
 	return serve(t, apptest.Provisioned(t, opts...))
 }
 
@@ -55,6 +56,7 @@ type world struct {
 
 func newWorld(t *testing.T, opts ...apptest.Option) world {
 	t.Helper()
+	t.Parallel()
 	fixture := apptest.New(t, opts...)
 	s := serve(t, fixture.Instance)
 	accounts := accountsByID(listAccounts(t, s.srv.URL, s.admin).Items)

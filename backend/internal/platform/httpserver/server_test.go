@@ -111,6 +111,7 @@ func decodeHealth(t *testing.T, body string) health {
 }
 
 func TestHealthzReportsOKWhenDatabaseReachable(t *testing.T) {
+	t.Parallel()
 	srv := newServer(t, testdb.New(t))
 
 	status, body := get(t, srv.URL+"/healthz")
