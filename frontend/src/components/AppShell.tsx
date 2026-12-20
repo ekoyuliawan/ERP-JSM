@@ -8,6 +8,7 @@ import {
   CalendarOutlined,
   ClockCircleOutlined,
   ClusterOutlined,
+  DollarOutlined,
   DashboardOutlined,
   ExportOutlined,
   FileDoneOutlined,
@@ -97,6 +98,13 @@ function navigationItems(me: Me): MenuItems {
       key: '/sales/opening-receivables',
       icon: <AuditOutlined aria-hidden />,
       label: <Link to="/sales/opening-receivables">{messages.nav.openingReceivables}</Link>,
+    });
+  }
+  if (can(me, 'customer_payment.read')) {
+    sales.push({
+      key: '/sales/customer-payments',
+      icon: <DollarOutlined aria-hidden />,
+      label: <Link to="/sales/customer-payments">{messages.nav.customerPayments}</Link>,
     });
   }
   if (sales.length > 0) {

@@ -4,6 +4,7 @@ import type {
   CashReceipt,
   CashTransfer,
   CostCenterRef,
+  CustomerPayment,
   DocumentStatus,
   DocumentTrail,
   JournalEntry,
@@ -364,6 +365,7 @@ export const openingReceivable = documentFixtures<OpeningReceivable>({
     exchange_rate: '1',
     lines: [
       {
+        id: '0190f1d2-0000-7000-8000-00000000d101',
         line_no: 1,
         customer: sinar,
         invoice_number: 'INV-2025/0412',
@@ -373,6 +375,7 @@ export const openingReceivable = documentFixtures<OpeningReceivable>({
         estimated_pph23: '240000',
       },
       {
+        id: '0190f1d2-0000-7000-8000-00000000d102',
         line_no: 2,
         customer: budi,
         invoice_number: 'FP-0099',
@@ -528,6 +531,75 @@ export const cashReceipt = documentFixtures<CashReceipt>({
         ...(line.description === undefined ? {} : { memo: line.description }),
       })),
       { account: bankBca, side: 'DEBIT' as const, amount: document.net_total },
+    ],
+  }),
+});
+
+/**
+ * A receipt of 1.000.000 from PT Sinar Jaya into the bank BCA that settles 600.000 of a Sales
+ * Invoice and the 400.000 left of an old invoice: the bank is debited, Piutang Usaha credited.
+ */
+export const customerPayment = documentFixtures<CustomerPayment>({
+  draft: {
+    id: '0190f1d2-0000-7000-8000-00000000f101',
+    draft_code: 'DRAFT-0001',
+    status: 'DRAFT',
+    customer: sinar,
+    cash_account: bcaRef,
+    document_date: '2026-12-10',
+    cash_received: '1000000',
+    reference: 'TRF-001',
+    currency: idr,
+    exchange_rate: '1',
+    allocations: [
+      {
+        line_no: 1,
+        invoice: {
+          kind: 'SALES_INVOICE',
+          id: '0190f1d2-0000-7000-8000-00000000a001',
+          number: 'INV/2026/12/0001',
+          invoice_date: '2026-12-01',
+          due_date: '2026-12-31',
+        },
+        cash: '600000',
+        discount: '0',
+        pph23_withheld: '0',
+        credit_used: '0',
+        settled: '600000',
+      },
+      {
+        line_no: 2,
+        invoice: {
+          kind: 'OPENING_RECEIVABLE',
+          id: '0190f1d2-0000-7000-8000-00000000d101',
+          number: 'INV-2025/0412',
+          invoice_date: '2025-11-20',
+          due_date: '2025-12-20',
+        },
+        cash: '400000',
+        discount: '0',
+        pph23_withheld: '0',
+        credit_used: '0',
+        settled: '400000',
+      },
+    ],
+    total_settled: '1000000',
+    version: 3,
+    trail: draftTrail('2026-12-10'),
+  },
+  sourceType: 'CUSTOMER_PAYMENT',
+  number: 'PP/BCA/2026/12/0001',
+  submittedAt: '2026-12-11T02:00:00Z',
+  postedAt: '2026-12-12T02:00:00Z',
+  voidedAt: '2026-12-15T02:00:00Z',
+  voidDate: '2026-12-15',
+  voidReason: 'Salah Pelanggan',
+  entryOf: (document) => ({
+    entry_date: document.document_date,
+    description: `Penerimaan Pelanggan ${document.number ?? ''} dari ${document.customer.code}`,
+    lines: [
+      { account: bankBca, side: 'DEBIT' as const, amount: document.cash_received },
+      { account: receivables, side: 'CREDIT' as const, amount: document.total_settled },
     ],
   }),
 });

@@ -92,6 +92,45 @@ export function CompanyLetterhead({ company }: { company: Me['company'] }) {
   );
 }
 
+/** The labelled facts at the head of a printed voucher: number, date, who, and the like. */
+export function VoucherHeading({ items }: { items: readonly { label: string; value: string }[] }) {
+  const { token } = theme.useToken();
+  return (
+    <dl
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'auto 1fr',
+        columnGap: token.marginSM,
+        margin: `${String(token.marginMD)}px 0`,
+      }}
+    >
+      {items.map(({ label, value }) => (
+        <div key={label} style={{ display: 'contents' }}>
+          <dt>{label}</dt>
+          <dd style={{ margin: 0, whiteSpace: 'pre-line' }}>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** The signature boxes closing a printed voucher, one per role, left to right. */
+export function SignatureRow({ signers }: { signers: readonly string[] }) {
+  const { token } = theme.useToken();
+  return (
+    <Flex justify="space-between" gap={token.marginLG} style={{ marginTop: token.marginLG }}>
+      {signers.map((role) => (
+        <div key={role} style={{ flex: 1, textAlign: 'center' }}>
+          <div>{role}</div>
+          {/* Room for the signature. */}
+          <div style={{ height: 80 }} />
+          <div style={{ borderTop: `1px solid ${token.colorText}` }} />
+        </div>
+      ))}
+    </Flex>
+  );
+}
+
 /** The mark across a printed document that has been voided. */
 export function VoidedStamp({ children }: { children: ReactNode }) {
   const { token } = theme.useToken();

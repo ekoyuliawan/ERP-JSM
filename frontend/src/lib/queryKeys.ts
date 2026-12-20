@@ -36,6 +36,13 @@ export const queryKeys = {
   cashDisbursements: entityKeys('cash-disbursements'),
   cashReceipts: entityKeys('cash-receipts'),
   cashTransfers: entityKeys('cash-transfers'),
+  customerPayments: {
+    ...entityKeys('customer-payments'),
+    /** The open invoices of a Pelanggan a payment form offers to settle, by Pelanggan and date. */
+    openInvoices: ['customer-payments', 'open-invoices'] as const,
+    openInvoicesOf: (customerId: string, date: string) =>
+      ['customer-payments', 'open-invoices', customerId, date] as const,
+  },
   generalLedger: entityKeys('general-ledger'),
   trialBalance: entityKeys('trial-balance'),
   profitAndLoss: entityKeys('profit-and-loss'),
@@ -51,6 +58,7 @@ const {
   cashDisbursements,
   cashReceipts,
   cashTransfers,
+  customerPayments,
   customers,
   items,
   manualJournals,
@@ -100,6 +108,8 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
     cashReceipts.filterOptions,
     cashTransfers.formOptions,
     cashTransfers.filterOptions,
+    customerPayments.formOptions,
+    customerPayments.filterOptions,
   ],
   // A mapped Account is no longer offered to a Cash Account.
   accountMappings: [cashAccounts.formOptions],
@@ -107,6 +117,8 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
     salesInvoices.formOptions,
     salesInvoices.filterOptions,
     openingReceivables.formOptions,
+    customerPayments.formOptions,
+    customerPayments.filterOptions,
   ],
   // A Customer takes a Payment Term from its form options and its list names it; an invoice form
   // shows the Net days.
@@ -131,6 +143,8 @@ const ledgerReaders: readonly QueryKey[] = [
   cashAccounts.lists,
   // A Draft of a Bank Reconciliation lists the lines of the ledger up to its statement date.
   bankReconciliations.all,
+  // A posted or voided invoice or payment changes which invoices are open to settle.
+  customerPayments.openInvoices,
 ];
 
 async function invalidateAll(queryClient: QueryClient, keys: readonly QueryKey[]) {

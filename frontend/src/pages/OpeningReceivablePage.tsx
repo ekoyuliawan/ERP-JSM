@@ -1,6 +1,7 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { Descriptions, Flex, Table, theme, type TableColumnsType } from 'antd';
 
+import { SettlementPayments, SettlementTag } from '../components/Settlement';
 import { SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { OpeningReceivable, OpeningReceivableLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
@@ -10,6 +11,7 @@ import { openingReceivables } from '../lib/sourceDocuments';
 
 const text = messages.openingReceivables;
 const shared = messages.documentForm;
+const settlementText = messages.settlement;
 const route = getRouteApi('/shell/sales/opening-receivables/$openingReceivableId');
 
 export function OpeningReceivablePage() {
@@ -40,7 +42,45 @@ function documentFields(document: OpeningReceivable) {
   );
 }
 
-function lineColumns(minorUnit: number): TableColumnsType<OpeningReceivableLine> {
+/** What each old invoice still owes, and the receipts that settled it, once the document posted. */
+function settlementColumns(
+  minorUnit: number,
+  lines: readonly OpeningReceivableLine[],
+): TableColumnsType<OpeningReceivableLine> {
+  if (!lines.some((line) => line.settlement !== undefined)) {
+    return [];
+  }
+  return [
+    {
+      title: settlementText.outstandingLabel,
+      key: 'settlement-outstanding',
+      align: 'right',
+      render: (_, { settlement }) =>
+        settlement === undefined ? '' : formatAmount(settlement.outstanding, minorUnit),
+    },
+    {
+      title: settlementText.statusLabel,
+      key: 'settlement-status',
+      render: (_, { settlement }) =>
+        settlement === undefined ? '' : <SettlementTag status={settlement.status} />,
+    },
+    {
+      title: settlementText.paymentsTitle,
+      key: 'settlement-payments',
+      render: (_, { settlement }) =>
+        settlement === undefined ? (
+          ''
+        ) : (
+          <SettlementPayments settlement={settlement} minorUnit={minorUnit} />
+        ),
+    },
+  ];
+}
+
+function lineColumns(
+  minorUnit: number,
+  lines: readonly OpeningReceivableLine[],
+): TableColumnsType<OpeningReceivableLine> {
   const money = (amount: string) => formatAmount(amount, minorUnit);
   return [
     { title: shared.lineNumberLabel, dataIndex: 'line_no', key: 'no' },
@@ -72,6 +112,7 @@ function lineColumns(minorUnit: number): TableColumnsType<OpeningReceivableLine>
       align: 'right',
       render: (_, line) => money(line.estimated_pph23),
     },
+    ...settlementColumns(minorUnit, lines),
   ];
 }
 
@@ -82,7 +123,7 @@ function Lines({ document }: { document: OpeningReceivable }) {
     <>
       <Table<OpeningReceivableLine>
         rowKey="line_no"
-        columns={lineColumns(minorUnit)}
+        columns={lineColumns(minorUnit, document.lines)}
         dataSource={document.lines}
         pagination={false}
         scroll={{ x: 'max-content' }}

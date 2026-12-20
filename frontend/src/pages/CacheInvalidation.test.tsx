@@ -7,12 +7,14 @@ import type {
   Customer,
   GeneralLedger,
   InvoiceCustomer,
+  OpenInvoice,
+  Settlement,
   SalesInvoiceFormOptions,
   TrialBalance,
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, signedInAs } from '../test/auth';
-import { manualJournal, salesInvoice } from '../test/documents';
+import { customerPayment, manualJournal, salesInvoice } from '../test/documents';
 import { budi, cash, idr, net14, net30, receivables, salaries, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { chooseOption } from '../test/select';
@@ -286,5 +288,64 @@ describe('Invalidasi lintas entitas', () => {
       expect(within(form()).getByText(mappingText.locked)).toBeInTheDocument();
     });
     expect(within(form()).queryByRole('combobox')).not.toBeInTheDocument();
+  });
+  it('Posting Penerimaan Pelanggan memuat ulang sisa faktur yang dilunasinya dan faktur terbuka Pelanggan', async () => {
+    const unpaid: Settlement = { outstanding: '377502.79', status: 'UNPAID', payments: [] };
+    const partlyPaid: Settlement = {
+      outstanding: '277502.79',
+      status: 'PARTIAL',
+      payments: [
+        {
+          customer_payment_id: customerPayment.draft().id,
+          number: 'PP/BCA/2026/12/0001',
+          document_date: '2026-12-10',
+          settled: '100000',
+        },
+      ],
+    };
+    const open = (outstanding: string): OpenInvoice => ({
+      kind: 'SALES_INVOICE',
+      id: invoiceId,
+      number: 'INV/2026/03/0001',
+      invoice_date: '2026-03-10',
+      due_date: '2026-04-09',
+      total: '377502.79',
+      outstanding,
+    });
+    let invoice = salesInvoice.posted({ settlement: unpaid });
+    let openInvoices = [open('377502.79')];
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(200).json(invoice),
+      ),
+      http.get('/api/v1/customer-payments/open-invoices', ({ response }) =>
+        response(200).json({ items: openInvoices }),
+      ),
+      http.get('/api/v1/customer-payments/form-options', ({ response }) =>
+        response(200).json({ currency: idr, customers: [sinar], cash_accounts: [] }),
+      ),
+      http.get('/api/v1/customer-payments/{customerPaymentId}', ({ response }) =>
+        response(200).json(customerPayment.submitted()),
+      ),
+      http.post('/api/v1/customer-payments/{customerPaymentId}/post', ({ response }) => {
+        invoice = salesInvoice.posted({ settlement: partlyPaid });
+        openInvoices = [open('277502.79')];
+        return response(200).json(customerPayment.posted());
+      }),
+    );
+    const user = userEvent.setup();
+    const { router } = renderApp(`/sales/invoices/${invoiceId}`, neverStale);
+    const settlementText = messages.settlement;
+    await screen.findByText(settlementText.status.UNPAID);
+    const paymentCycle = messages.sourceDocument('Penerimaan Pelanggan');
+
+    await router.navigate({ href: `/sales/customer-payments/${customerPayment.draft().id}` });
+    await user.click(await screen.findByRole('button', { name: paymentCycle.post }));
+    await screen.findByRole('heading', { name: paymentCycle.detailTitle('PP/BCA/2026/12/0001') });
+
+    await router.navigate({ href: `/sales/invoices/${invoiceId}` });
+    expect(await screen.findByText(settlementText.status.PARTIAL)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'PP/BCA/2026/12/0001' })).toBeInTheDocument();
   });
 });

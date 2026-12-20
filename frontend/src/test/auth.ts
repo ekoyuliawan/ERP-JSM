@@ -75,6 +75,11 @@ export const everyPermission = [
   'cash_transfer.submit',
   'cash_transfer.post',
   'cash_transfer.void',
+  'customer_payment.create',
+  'customer_payment.read',
+  'customer_payment.submit',
+  'customer_payment.post',
+  'customer_payment.void',
   'faktur_pajak.update',
 ] satisfies Permission[];
 
@@ -267,6 +272,14 @@ export const openingReceivableReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['opening_receivable.read'],
+};
+
+export const customerPaymentReader: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e3b',
+  email: 'penerimaan@jsm.co.id',
+  fiscal_year_start_month: 1,
+  company,
+  permissions: ['customer_payment.read'],
 };
 
 export const cashDisbursementReader: Me = {

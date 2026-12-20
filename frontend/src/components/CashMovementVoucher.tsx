@@ -1,4 +1,4 @@
-import { Flex, type TableColumnsType, theme } from 'antd';
+import { type TableColumnsType, theme } from 'antd';
 
 import type { CashMovementLine, Me } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
@@ -7,7 +7,12 @@ import { formatAmount } from '../lib/money';
 import { terbilangRupiah } from '../lib/terbilang';
 import { type CashMovement, CashMovementLinesTable, type Counterparty } from './CashMovementDetail';
 import { PrintedPage } from './PrintedPage';
-import { CompanyLetterhead, VoidedStamp } from './PrintedSourceDocument';
+import {
+  CompanyLetterhead,
+  SignatureRow,
+  VoidedStamp,
+  VoucherHeading,
+} from './PrintedSourceDocument';
 
 /** The words of a printed voucher; each document's print messages hold them under these names. */
 export interface CashMovementVoucherText {
@@ -101,21 +106,7 @@ export function CashMovementVoucher<Movement extends CashMovement>({
       <CompanyLetterhead company={company} />
       <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.title}</h1>
       {movement.status === 'VOIDED' && <VoidedStamp>{text.voided}</VoidedStamp>}
-      <dl
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'auto 1fr',
-          columnGap: token.marginSM,
-          margin: `${String(token.marginMD)}px 0`,
-        }}
-      >
-        {heading.map(({ label, value }) => (
-          <div key={label} style={{ display: 'contents' }}>
-            <dt>{label}</dt>
-            <dd style={{ margin: 0, whiteSpace: 'pre-line' }}>{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <VoucherHeading items={heading} />
       <CashMovementLinesTable
         movement={movement}
         columns={lineColumns(text, minorUnit)}
@@ -126,16 +117,7 @@ export function CashMovementVoucher<Movement extends CashMovement>({
           {text.inWords(terbilangRupiah(movement.net_total))}
         </p>
       )}
-      <Flex justify="space-between" gap={token.marginLG} style={{ marginTop: token.marginLG }}>
-        {signers.map((role) => (
-          <div key={role} style={{ flex: 1, textAlign: 'center' }}>
-            <div>{role}</div>
-            {/* Room for the signature. */}
-            <div style={{ height: 80 }} />
-            <div style={{ borderTop: `1px solid ${token.colorText}` }} />
-          </div>
-        ))}
-      </Flex>
+      <SignatureRow signers={signers} />
     </PrintedPage>
   );
 }
