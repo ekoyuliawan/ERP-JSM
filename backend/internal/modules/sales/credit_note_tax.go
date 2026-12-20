@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/shopspring/decimal"
-
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 )
 
@@ -15,15 +13,15 @@ import (
 // needs none of them. Submit does not ask for these, as the buyer's note may come after it.
 //
 // The violations are listed in the order the form shows them, and each is on the field that mends it.
-func taxNoteGaps(invoicePPN decimal.Decimal, taxInvoiceNumber, buyerNoteNumber *string, buyerNoteDate *time.Time, documentDate time.Time) []finance.PostingViolation {
-	if !invoicePPN.IsPositive() {
+func taxNoteGaps(tax CreditNoteInvoiceTax, buyerNoteNumber *string, buyerNoteDate *time.Time, documentDate time.Time) []finance.PostingViolation {
+	if !tax.TotalPPN.IsPositive() {
 		return nil
 	}
 	gap := func(field, message string) finance.PostingViolation {
 		return finance.PostingViolation{Code: finance.PostingCreditNoteTaxIncomplete, Field: field, Message: message}
 	}
 	var gaps []finance.PostingViolation
-	if taxInvoiceNumber == nil {
+	if tax.TaxInvoiceNumber == nil {
 		gaps = append(gaps, gap("sales_invoice_id", "Faktur Pajak faktur ini belum dicatat; catat dulu di halaman Faktur Penjualan"))
 	}
 	switch {

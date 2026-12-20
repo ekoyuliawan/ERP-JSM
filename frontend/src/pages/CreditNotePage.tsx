@@ -24,7 +24,7 @@ export function CreditNotePage() {
       fields={creditNoteFields}
       body={(note) => (
         <>
-          <WaitingNote note={note} />
+          <BuyerNoteWhileWaiting note={note} />
           <Lines note={note} />
         </>
       )}
@@ -70,7 +70,7 @@ function creditNoteFields(note: CreditNote) {
 }
 
 /** The warning while the Nota Kredit still waits for the buyer's note: once it is POSTED it is complete. */
-function WaitingNote({ note }: { note: CreditNote }) {
+function BuyerNoteWhileWaiting({ note }: { note: CreditNote }) {
   if (note.status !== 'DRAFT' && note.status !== 'SUBMITTED') {
     return null;
   }
