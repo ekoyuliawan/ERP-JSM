@@ -1135,7 +1135,7 @@ export interface paths {
     put?: never;
     /**
      * Mengajukan Nota Kredit DRAFT untuk diperiksa
-     * @description Dalam satu transaksi memeriksa fakturnya masih POSTED, tanggal tidak lebih awal dari tanggal faktur, setiap baris tidak melebihi sisa baris faktur yang belum dibatalkan Nota Kredit POSTED lain (`CREDIT_NOTE_LINE_EXCEEDED`), Total tidak melebihi sisa faktur (kelebihannya kelak menjadi Kredit Pelanggan), minimal satu baris, pemetaan `AR_TRADE` dan `PPN_OUT`, lalu seluruh aturan Posting Engine atas jurnalnya tanpa menulis ke buku besar. Semua pelanggaran dijawab sekaligus dalam satu 422; dokumen tetap DRAFT.
+     * @description Dalam satu transaksi memeriksa fakturnya masih POSTED, tanggal tidak lebih awal dari tanggal faktur, setiap baris tidak melebihi sisa baris faktur yang belum dibatalkan Nota Kredit POSTED lain (`CREDIT_NOTE_LINE_EXCEEDED`), Total tidak melebihi sisa faktur (kelebihannya kelak menjadi Kredit Pelanggan), minimal satu baris, pemetaan `AR_TRADE` dan `PPN_OUT`, lalu seluruh aturan Posting Engine atas jurnalnya tanpa menulis ke buku besar. Semua pelanggaran dijawab sekaligus dalam satu 422; dokumen tetap DRAFT. Kelengkapan pajak atas faktur ber-PPN (Faktur Pajak faktur tercatat, nota pembatalan pembeli terisi, tanggal sama) tidak diperiksa di sini, karena nota pembeli bisa datang belakangan: form hanya memperingatkannya, dan Posting yang menolak.
      */
     post: operations['submitCreditNote'];
     delete?: never;
@@ -1155,7 +1155,7 @@ export interface paths {
     put?: never;
     /**
      * Memposting Nota Kredit SUBMITTED ke buku besar
-     * @description Dalam satu transaksi: faktur dan barisnya dikunci, lalu semua pemeriksaan Ajukan diulang, sehingga dua Nota Kredit atas baris yang sama yang bersama melebihi nilai baris tidak keduanya lolos; dokumen mendapat nomor resmi tanpa celah (`NK/{YYYY}/{MM}/{SEQ:4}`, dihitung ulang tiap bulan); lalu Posting Engine menulis Entri Jurnalnya: Debit Akun Pendapatan per baris, Debit PPN Keluaran, dan Kredit Piutang Usaha sebesar Total. Nilainya mengurangi sisa faktur. Bila ada yang dilanggar, 422 dengan semua pelanggarannya; dokumen tetap SUBMITTED dan tidak ada nomor yang terpakai.
+     * @description Dalam satu transaksi: faktur dan barisnya dikunci, lalu semua pemeriksaan Ajukan diulang, sehingga dua Nota Kredit atas baris yang sama yang bersama melebihi nilai baris tidak keduanya lolos; dokumen mendapat nomor resmi tanpa celah (`NK/{YYYY}/{MM}/{SEQ:4}`, dihitung ulang tiap bulan); lalu Posting Engine menulis Entri Jurnalnya: Debit Akun Pendapatan per baris, Debit PPN Keluaran, dan Kredit Piutang Usaha sebesar Total. Nilainya mengurangi sisa faktur. Bila ada yang dilanggar, 422 dengan semua pelanggarannya; dokumen tetap SUBMITTED dan tidak ada nomor yang terpakai. Untuk faktur dengan PPN > 0, Posting juga mensyaratkan Faktur Pajak faktur tercatat (field `sales_invoice_id`), nomor dan tanggal nota pembatalan pembeli terisi (`buyer_note_number`), dan tanggal Nota Kredit sama dengan tanggal nota itu (`document_date`); kekurangannya dijawab dengan kode `CREDIT_NOTE_TAX_INCOMPLETE`. Faktur tanpa PPN tidak mensyaratkannya.
      */
     post: operations['postCreditNote'];
     delete?: never;
@@ -3421,6 +3421,13 @@ export interface components {
       /** Format: date */
       invoice_date: string;
     };
+    /** @description Pajak faktur yang dibatalkan, untuk kelengkapan nota pembatalan: bila `total_ppn` > 0, Posting mensyaratkan Faktur Pajak faktur tercatat serta nomor dan tanggal nota pembatalan pembeli */
+    CreditNoteInvoiceTax: {
+      /** @description PPN pada faktur */
+      total_ppn: components['schemas']['Decimal4'];
+      /** @description Nomor Faktur Pajak yang tercatat pada faktur; tidak ada bila belum dicatat */
+      tax_invoice_number?: string;
+    };
     CreditNoteLine: {
       line_no: number;
       /** @description Nomor baris Faktur Penjualan yang dibatalkan */
@@ -3451,6 +3458,7 @@ export interface components {
       status: components['schemas']['DocumentStatus'];
       customer: components['schemas']['CustomerRef'];
       sales_invoice: components['schemas']['CreditNoteInvoiceRef'];
+      invoice_tax: components['schemas']['CreditNoteInvoiceTax'];
       /** Format: date */
       document_date: string;
       reason: string;
@@ -3501,6 +3509,7 @@ export interface components {
       total: components['schemas']['Decimal4'];
       /** @description Sisa faktur; paling banyak sebesar ini Total sebuah Nota Kredit atasnya */
       outstanding: components['schemas']['Decimal4'];
+      tax: components['schemas']['CreditNoteInvoiceTax'];
     };
     CreditNoteFormOptions: {
       currency: components['schemas']['Currency'];
@@ -4543,7 +4552,8 @@ export interface components {
       | 'WITHHOLDING_CERTIFICATE_RECEIVED'
       | 'CUSTOMER_CREDIT_INSUFFICIENT'
       | 'CUSTOMER_CREDIT_USED'
-      | 'CREDIT_NOTE_LINE_EXCEEDED';
+      | 'CREDIT_NOTE_LINE_EXCEEDED'
+      | 'CREDIT_NOTE_TAX_INCOMPLETE';
     FieldError: {
       /** @description Nama field yang tidak valid, misal `npwp`; baris memakai indeksnya, misal `lines.2.account_id`, dan `lines` untuk seluruh baris. */
       field: string;

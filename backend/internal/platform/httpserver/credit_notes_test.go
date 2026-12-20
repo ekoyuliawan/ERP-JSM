@@ -92,13 +92,13 @@ func TestACreditNoteCancelsPartOfAPostedInvoiceAndGivesBackWhatItReducedOnVoid(t
 	w := newWorld(t)
 	taxed := invoiceLine(w.jasa, "1", "10000000", &w.ppn)
 	taxed["cost_center_id"] = w.bpo.ID
-	invoice := w.postedInvoice(t, "2026-03-10", taxed, invoiceLine(w.jasa, "1", "2000000", nil))
+	invoice := w.withTaxInvoice(t, w.postedInvoice(t, "2026-03-10", taxed, invoiceLine(w.jasa, "1", "2000000", nil)))
 	if invoice.Total != "13100000" {
 		t.Fatalf("invoice total = %s, want 13100000 (10000000 + 1100000 PPN + 2000000)", invoice.Total)
 	}
 
 	draft := decodeInto[creditNote](t, creditNotes.mustCreate(t, w.srv.URL, w.admin,
-		creditNoteBody(invoice, "2026-03-20", "Jasa dibatalkan sebagian", cancelLine(1, "5000000"), cancelLine(2, "2000000"))))
+		withBuyerNote(creditNoteBody(invoice, "2026-03-20", "Jasa dibatalkan sebagian", cancelLine(1, "5000000"), cancelLine(2, "2000000")), "NP-1")))
 	if draft.Status != "DRAFT" || draft.Number != nil || draft.Customer.Code != "SINAR" || draft.SalesInvoice.ID != invoice.ID ||
 		draft.SalesInvoice.Number != valueOf(invoice.Number) || draft.Reason != "Jasa dibatalkan sebagian" || draft.Currency.Code != "IDR" {
 		t.Fatalf("draft = %+v, want a DRAFT of SINAR over the invoice, with its reason, in IDR", draft)
@@ -144,7 +144,7 @@ func TestACreditNoteCancelsPartOfAPostedInvoiceAndGivesBackWhatItReducedOnVoid(t
 	}
 
 	// The void also frees the cancelled value of the lines for a credit note again.
-	again := decodeInto[creditNote](t, creditNotes.mustCreate(t, w.srv.URL, w.admin, creditNoteBody(invoice, "2026-03-26", "Ulang", cancelLine(1, "10000000"))))
+	again := decodeInto[creditNote](t, creditNotes.mustCreate(t, w.srv.URL, w.admin, withBuyerNote(creditNoteBody(invoice, "2026-03-26", "Ulang", cancelLine(1, "10000000")), "NP-2")))
 	creditNotes.mustSubmitAndPost(t, w.srv.URL, w.admin, again.ID, again.Version)
 }
 
@@ -332,7 +332,7 @@ func (w world) cancellableLines(t *testing.T, invoice submittedInvoice) []cancel
 
 func TestTheFormOfACreditNoteOffersTheInvoicesThatStillOweAndTheirLinesWithWhatIsLeftToCancelAndTheTaxRule(t *testing.T) {
 	w := newWorld(t)
-	invoice := w.postedInvoice(t, "2026-03-10", invoiceLine(w.jasa, "1", "10000000", &w.ppn), invoiceLine(w.jasa, "1", "2000000", nil))
+	invoice := w.withTaxInvoice(t, w.postedInvoice(t, "2026-03-10", invoiceLine(w.jasa, "1", "10000000", &w.ppn), invoiceLine(w.jasa, "1", "2000000", nil)))
 
 	options := decodeInto[struct {
 		Currency currency `json:"currency"`
@@ -349,7 +349,7 @@ func TestTheFormOfACreditNoteOffersTheInvoicesThatStillOweAndTheirLinesWithWhatI
 		t.Fatalf("form options = %+v, want IDR and the posted invoice of SINAR owing 13100000", options)
 	}
 
-	draft := decodeInto[creditNote](t, creditNotes.mustCreate(t, w.srv.URL, w.admin, creditNoteBody(invoice, "2026-03-20", "Sebagian", cancelLine(1, "4000000"))))
+	draft := decodeInto[creditNote](t, creditNotes.mustCreate(t, w.srv.URL, w.admin, withBuyerNote(creditNoteBody(invoice, "2026-03-20", "Sebagian", cancelLine(1, "4000000")), "NP-1")))
 	creditNotes.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version)
 
 	lines := w.cancellableLines(t, invoice)

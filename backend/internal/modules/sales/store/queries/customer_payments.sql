@@ -152,7 +152,7 @@ WHERE status = 'SUBMITTED' AND document_date BETWEEN @from_date AND @to_date;
 -- The Sales Invoices a payment names, in id order, held until its tx ends so that none is voided or
 -- settled by another payment meanwhile. FOR NO KEY UPDATE conflicts with the FOR UPDATE a void takes
 -- and with itself, but not with the FOR KEY SHARE that saving another draft naming the invoice takes.
-SELECT id, number, status, customer_id, invoice_date, due_date, total
+SELECT id, number, status, customer_id, invoice_date, due_date, total, total_ppn, tax_invoice_number
 FROM sls_sales_invoices
 WHERE id = ANY(@ids::uuid[])
 ORDER BY id

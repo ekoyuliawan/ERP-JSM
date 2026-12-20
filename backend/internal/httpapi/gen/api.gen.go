@@ -223,6 +223,7 @@ const (
 	ErrorCodeCompanySettingsVersionConflict  ErrorCode = "COMPANY_SETTINGS_VERSION_CONFLICT"
 	ErrorCodeControlAccount                  ErrorCode = "CONTROL_ACCOUNT"
 	ErrorCodeCreditNoteLineExceeded          ErrorCode = "CREDIT_NOTE_LINE_EXCEEDED"
+	ErrorCodeCreditNoteTaxIncomplete         ErrorCode = "CREDIT_NOTE_TAX_INCOMPLETE"
 	ErrorCodeCurrencyNotSupported            ErrorCode = "CURRENCY_NOT_SUPPORTED"
 	ErrorCodeCustomerCreditInsufficient      ErrorCode = "CUSTOMER_CREDIT_INSUFFICIENT"
 	ErrorCodeCustomerCreditUsed              ErrorCode = "CUSTOMER_CREDIT_USED"
@@ -264,6 +265,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeControlAccount:
 		return true
 	case ErrorCodeCreditNoteLineExceeded:
+		return true
+	case ErrorCodeCreditNoteTaxIncomplete:
 		return true
 	case ErrorCodeCurrencyNotSupported:
 		return true
@@ -1232,6 +1235,9 @@ type CancellableInvoice struct {
 	// Outstanding Sisa faktur; paling banyak sebesar ini Total sebuah Nota Kredit atasnya
 	Outstanding Decimal4 `json:"outstanding"`
 
+	// Tax Pajak faktur yang dibatalkan, untuk kelengkapan nota pembatalan: bila `total_ppn` > 0, Posting mensyaratkan Faktur Pajak faktur tercatat serta nomor dan tanggal nota pembatalan pembeli
+	Tax CreditNoteInvoiceTax `json:"tax"`
+
 	// Total Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
 	//
 	//
@@ -1874,8 +1880,11 @@ type CreditNote struct {
 	// ExchangeRate Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima
 	ExchangeRate Decimal6           `json:"exchange_rate"`
 	Id           openapi_types.UUID `json:"id"`
-	Lines        []CreditNoteLine   `json:"lines"`
-	Notes        *string            `json:"notes,omitempty"`
+
+	// InvoiceTax Pajak faktur yang dibatalkan, untuk kelengkapan nota pembatalan: bila `total_ppn` > 0, Posting mensyaratkan Faktur Pajak faktur tercatat serta nomor dan tanggal nota pembatalan pembeli
+	InvoiceTax CreditNoteInvoiceTax `json:"invoice_tax"`
+	Lines      []CreditNoteLine     `json:"lines"`
+	Notes      *string              `json:"notes,omitempty"`
 
 	// Number Nomor resmi `NK/{YYYY}/{MM}/{SEQ:4}`; baru ada setelah POSTED
 	Number *string `json:"number,omitempty"`
@@ -1931,6 +1940,15 @@ type CreditNoteInvoiceRef struct {
 	Id          openapi_types.UUID `json:"id"`
 	InvoiceDate openapi_types.Date `json:"invoice_date"`
 	Number      string             `json:"number"`
+}
+
+// CreditNoteInvoiceTax Pajak faktur yang dibatalkan, untuk kelengkapan nota pembatalan: bila `total_ppn` > 0, Posting mensyaratkan Faktur Pajak faktur tercatat serta nomor dan tanggal nota pembatalan pembeli
+type CreditNoteInvoiceTax struct {
+	// TaxInvoiceNumber Nomor Faktur Pajak yang tercatat pada faktur; tidak ada bila belum dicatat
+	TaxInvoiceNumber *string `json:"tax_invoice_number,omitempty"`
+
+	// TotalPpn PPN pada faktur
+	TotalPpn Decimal4 `json:"total_ppn"`
 }
 
 // CreditNoteLine defines model for CreditNoteLine.

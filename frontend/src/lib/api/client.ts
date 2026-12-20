@@ -117,6 +117,7 @@ export type CustomerPaymentFormOptions = components['schemas']['CustomerPaymentF
 export type CustomerPaymentFilterOptions = components['schemas']['CustomerPaymentFilterOptions'];
 export type CreditNote = components['schemas']['CreditNote'];
 export type CreditNoteLine = components['schemas']['CreditNoteLine'];
+export type CreditNoteInvoiceTax = components['schemas']['CreditNoteInvoiceTax'];
 export type CreditNoteInput = components['schemas']['CreditNoteInput'];
 export type CreditNoteSummary = components['schemas']['CreditNoteSummary'];
 export type CreditNotePage = components['schemas']['CreditNotePage'];

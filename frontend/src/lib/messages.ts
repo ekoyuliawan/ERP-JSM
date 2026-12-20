@@ -1126,6 +1126,13 @@ export const messages = {
     saveFailed: 'Nota Kredit gagal disimpan. Coba lagi beberapa saat lagi.',
     notDraft: 'Hanya Nota Kredit berstatus Draf yang dapat diubah.',
     optionsFailed: 'Pilihan Faktur Penjualan gagal dimuat. Coba lagi beberapa saat lagi.',
+    buyerNoteIncomplete: 'Nota pembatalan belum lengkap',
+    buyerNoteIncompleteHelp:
+      'Nota Kredit atas faktur ber-PPN baru dapat diposting setelah ini lengkap. Boleh diajukan lebih dulu.',
+    taxInvoiceMissing: 'Faktur Pajak faktur ini belum dicatat. Catat di halaman Faktur Penjualan.',
+    buyerNoteMissing: 'Nomor dan tanggal nota pembatalan dari pembeli belum diisi.',
+    buyerNoteDateDiffers: (date: string) =>
+      `Tanggal Nota Kredit harus sama dengan tanggal nota pembatalan pembeli (${date}).`,
   },
   customerPayments: {
     title: 'Penerimaan Pelanggan',

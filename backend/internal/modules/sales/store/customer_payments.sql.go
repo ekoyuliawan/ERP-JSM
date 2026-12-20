@@ -1055,7 +1055,7 @@ func (q *Queries) LockPostedPayments(ctx context.Context, ids []uuid.UUID) error
 }
 
 const lockSalesInvoicesToSettle = `-- name: LockSalesInvoicesToSettle :many
-SELECT id, number, status, customer_id, invoice_date, due_date, total
+SELECT id, number, status, customer_id, invoice_date, due_date, total, total_ppn, tax_invoice_number
 FROM sls_sales_invoices
 WHERE id = ANY($1::uuid[])
 ORDER BY id
@@ -1063,13 +1063,15 @@ FOR NO KEY UPDATE
 `
 
 type LockSalesInvoicesToSettleRow struct {
-	ID          uuid.UUID
-	Number      *string
-	Status      string
-	CustomerID  uuid.UUID
-	InvoiceDate time.Time
-	DueDate     time.Time
-	Total       decimal.Decimal
+	ID               uuid.UUID
+	Number           *string
+	Status           string
+	CustomerID       uuid.UUID
+	InvoiceDate      time.Time
+	DueDate          time.Time
+	Total            decimal.Decimal
+	TotalPpn         decimal.Decimal
+	TaxInvoiceNumber *string
 }
 
 // The Sales Invoices a payment names, in id order, held until its tx ends so that none is voided or
@@ -1092,6 +1094,8 @@ func (q *Queries) LockSalesInvoicesToSettle(ctx context.Context, ids []uuid.UUID
 			&i.InvoiceDate,
 			&i.DueDate,
 			&i.Total,
+			&i.TotalPpn,
+			&i.TaxInvoiceNumber,
 		); err != nil {
 			return nil, err
 		}
