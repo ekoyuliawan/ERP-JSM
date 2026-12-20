@@ -8,6 +8,11 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app/apptest"
 )
 
+// worldLeafCodes are the active Akun Detail of apptest.World in code order, the one list that a
+// form or report offering every postable Account is held against. A new World Account is added
+// here and nowhere else; a test that retires or adds an Account of its own says so beside its want.
+var worldLeafCodes = []string{"1101", "1201", "1301", "2101", "3201", "3901", "4101", "4201", "6101", "6201"}
+
 // served is an apptest Instance behind a test server, with its administrator's session cookie.
 type served struct {
 	apptest.Instance

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -321,8 +322,10 @@ func TestTheFormOffersOnlyActiveLeafAccountsAndActiveCostCenters(t *testing.T) {
 	if got.Currency != (currency{Code: "IDR", MinorUnit: 2}) {
 		t.Errorf("currency = %+v, want IDR with 2 decimals", got.Currency)
 	}
-	if codes := refCodes(got.Accounts); codes != "1101 1201 1301 2101 3201 3901 4201 6101 6201 " {
-		t.Errorf("accounts = %s, want the active leaves 1101 1201 1301 2101 3201 3901 4201 6101 6201 (no header 1000, not inactive 4101)", codes)
+	// The test retires 4101 above, so it is the one leaf of the world the form no longer offers.
+	want := slices.DeleteFunc(slices.Clone(worldLeafCodes), func(code string) bool { return code == "4101" })
+	if codes, wantCodes := refCodes(got.Accounts), strings.Join(want, " ")+" "; codes != wantCodes {
+		t.Errorf("accounts = %s, want the active leaves %s (no header 1000, not inactive 4101)", codes, wantCodes)
 	}
 	if codes := refCodes(got.CostCenters); codes != "BPO " || got.CostCenters[0].Name != "Business Process Outsourcing" {
 		t.Errorf("cost centers = %+v, want only active BPO", got.CostCenters)
