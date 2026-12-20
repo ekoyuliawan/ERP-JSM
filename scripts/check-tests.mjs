@@ -118,6 +118,6 @@ if (process.env.TESTS_REVIEWED === '1') {
   process.exit(0);
 }
 console.error(
-  `${report}\n\nTulis atau pulihkan tesnya (docs/agents/workflow.md), atau minta reviewer memberi label tests-reviewed bila pengecualian ini disengaja.`,
+  `${report}\n\nTulis atau pulihkan tesnya (docs/agents/implement.md), atau minta reviewer memberi label tests-reviewed bila pengecualian ini disengaja.`,
 );
 process.exit(1);

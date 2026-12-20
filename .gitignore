@@ -7,5 +7,5 @@ frontend/test-results/
 # Whole output of the last scripts/verify.sh run.
 .verify.log
 
-# Working notes of an agent run (docs/agents/workflow.md), never committed.
+# Working notes of an agent run (docs/agents/implement.md), never committed.
 .scratch/
