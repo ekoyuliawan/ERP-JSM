@@ -14,10 +14,14 @@
 # mutation), 1 when it passes (the mutation survived), 2 on bad usage, 3 when the mutation does
 # not build, 4 when the command fails before any mutation (e.g. Docker is down): neither a build
 # failure nor a broken environment proves anything about the test.
+#
+# FILE holds the mutation until the command returns, so run this in the foreground, one call at a
+# time, with no test run or edit beside it (several mutations: one script, called once): whatever
+# runs meanwhile sees the mutation, and #151 spent six minutes on a "flaky" test that was this.
 set -uo pipefail
 
 usage() {
-  sed -n '2,16p' "$0" >&2
+  sed -n '2,20p' "$0" >&2
   exit 2
 }
 

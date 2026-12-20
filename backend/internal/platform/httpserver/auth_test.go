@@ -153,6 +153,7 @@ func TestProvisionedAdminCanLoginAndSeeTheirIdentity(t *testing.T) {
 }
 
 func TestSessionCookieIsNotSecureWhenDisabledForPlainHTTP(t *testing.T) {
+	t.Parallel()
 	in := apptest.Provisioned(t)
 	srv := newServerWithDeps(t, depsWith(in.Pool, in.Modules, false))
 

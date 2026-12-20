@@ -48,6 +48,7 @@ type hardenedInstance struct {
 
 func newHardenedInstance(t *testing.T) hardenedInstance {
 	t.Helper()
+	t.Parallel()
 	clock := newFakeClock()
 	in := apptest.Provisioned(t, apptest.WithClock(clock.Now))
 	return hardenedInstance{
