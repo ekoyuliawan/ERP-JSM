@@ -41,6 +41,8 @@ export interface CustomerPaymentLineValues {
   discount: string;
   /** PPh 23 dipotong typed, in id-ID form; "" is none. */
   pph23_withheld: string;
+  /** Kredit dipakai typed, in id-ID form; "" is none. */
+  credit_used: string;
 }
 
 export interface CustomerPaymentValues {
@@ -90,6 +92,13 @@ export function customerPaymentSchema(currency: Currency) {
         z.literal(''),
         typedAmount(currency, { required: text.pph23Required, invalid: text.pph23Required }),
       ]),
+      credit_used: z.union([
+        z.literal(''),
+        typedAmount(currency, {
+          required: text.creditUsedRequired,
+          invalid: text.creditUsedRequired,
+        }),
+      ]),
     })
     .superRefine((value, ctx) => {
       const cash = parseAmount(value.cash);
@@ -97,7 +106,8 @@ export function customerPaymentSchema(currency: Currency) {
         cash !== null &&
         !isPositive(cash) &&
         withheldOf(value) === '0' &&
-        discountOf(value) === '0'
+        discountOf(value) === '0' &&
+        creditUsedOf(value) === '0'
       ) {
         ctx.addIssue({ code: 'custom', path: ['cash'], message: text.cashPositive });
       }
@@ -124,7 +134,7 @@ const headerFields = [
   'reference',
   'notes',
 ] as const;
-const lineFields = ['invoice_id', 'cash', 'discount', 'pph23_withheld'] as const;
+const lineFields = ['invoice_id', 'cash', 'discount', 'pph23_withheld', 'credit_used'] as const;
 
 /** Every field the form shows a server error on, for a form with `lineCount` lines. */
 export function customerPaymentFields(lineCount: number) {
@@ -142,6 +152,7 @@ export function emptyLine(): CustomerPaymentLineValues {
     cash: '',
     discount: '',
     pph23_withheld: '',
+    credit_used: '',
   };
 }
 
@@ -166,7 +177,7 @@ export function customerPaymentValues(document: CustomerPayment): CustomerPaymen
     cash_received: formatAmount(document.cash_received, minorUnit),
     reference: document.reference ?? '',
     notes: document.notes ?? '',
-    lines: document.allocations.map(({ invoice, cash, discount, pph23_withheld }) => ({
+    lines: document.allocations.map(({ invoice, cash, discount, pph23_withheld, credit_used }) => ({
       invoice_kind: invoice.kind,
       invoice_id: invoice.id,
       number: invoice.number,
@@ -176,6 +187,7 @@ export function customerPaymentValues(document: CustomerPayment): CustomerPaymen
       cash: formatAmount(cash, minorUnit),
       discount: optionalAmount(discount, minorUnit),
       pph23_withheld: optionalAmount(pph23_withheld, minorUnit),
+      credit_used: optionalAmount(credit_used, minorUnit),
     })),
   };
 }
@@ -192,12 +204,14 @@ export function customerPaymentInput(values: CustomerPaymentValues): CustomerPay
     allocations: values.lines.map((line) => {
       const withheld = withheldOf(line);
       const discount = discountOf(line);
+      const credit = creditUsedOf(line);
       return {
         invoice_kind: line.invoice_kind,
         invoice_id: line.invoice_id,
         cash: parseAmount(line.cash) ?? line.cash,
         ...(isPositive(discount) ? { discount } : {}),
         ...(isPositive(withheld) ? { pph23_withheld: withheld } : {}),
+        ...(isPositive(credit) ? { credit_used: credit } : {}),
       };
     }),
   };
@@ -218,6 +232,11 @@ export function discountOf(line: Pick<CustomerPaymentLineValues, 'discount'>): s
   return amountOf(line.discount);
 }
 
+/** The Kredit dipakai of a line as an exact decimal; "0" while none is typed. */
+export function creditUsedOf(line: Pick<CustomerPaymentLineValues, 'credit_used'>): string {
+  return amountOf(line.credit_used);
+}
+
 /** The line's own Diskon pelunasan, PPh 23 dipotong and Tunai: the part of the invoice they settle together. */
 function lineOf(
   invoice: OpenInvoice,
@@ -235,6 +254,8 @@ function lineOf(
     cash: formatAmount(cash, minorUnit),
     discount: optionalAmount(deductions.discount, minorUnit),
     pph23_withheld: optionalAmount(deductions.withheld, minorUnit),
+    // Credit is drawn on purpose, never offered: it starts at none.
+    credit_used: '',
   };
 }
 
@@ -327,4 +348,20 @@ export function discountTotal(lines: readonly CustomerPaymentLineValues[]): stri
 /** Σ PPh 23 dipotong of the lines typed so far; a line not yet a valid amount counts as nothing. */
 export function withheldTotal(lines: readonly CustomerPaymentLineValues[]): string {
   return sumAmounts(lines.map(withheldOf));
+}
+
+/** Σ Kredit dipakai of the lines typed so far; a line not yet a valid amount counts as nothing. */
+export function creditUsedTotal(lines: readonly CustomerPaymentLineValues[]): string {
+  return sumAmounts(lines.map(creditUsedOf));
+}
+
+/**
+ * The Tunai diterima less Σ Tunai of the lines: positive, it is the overpayment (Lebih bayar) that
+ * becomes Kredit Pelanggan; negative, the Tunai received do not reach the rows and Ajukan refuses.
+ */
+export function cashDifference(
+  cashReceived: string,
+  lines: readonly CustomerPaymentLineValues[],
+): string {
+  return subtractAmounts(parseAmount(cashReceived) ?? '0', allocatedCash(lines));
 }

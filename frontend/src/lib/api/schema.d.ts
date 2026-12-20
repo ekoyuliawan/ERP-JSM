@@ -435,6 +435,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/customers/{customerId}/credit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Kredit Pelanggan seorang Pelanggan beserta asal dan pemakaiannya
+     * @description Kredit Pelanggan bukan dokumen: itu lebih bayar (Tunai diterima dikurangi Σ Tunai alokasi) Penerimaan Pelanggan POSTED yang belum dipakai. Sumbernya tampil dari yang tertua, urutan pemakaiannya, dengan penerimaan POSTED yang memakai tiap sumber. Hanya penerimaan POSTED yang dihitung. Dengan `date`, hanya sumber yang bertanggal paling lambat itu: Kredit tidak bisa dipakai sebelum penerimaan yang melahirkannya, jadi itulah Kredit yang bisa dipakai penerimaan bertanggal `date`.
+     */
+    get: operations['getCustomerCredit'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/customers/form-options': {
     parameters: {
       query?: never;
@@ -998,7 +1018,7 @@ export interface paths {
     put?: never;
     /**
      * Mem-void Penerimaan Pelanggan POSTED dengan Jurnal Pembalik
-     * @description Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar sisi setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya tetap dan faktur yang dilunasinya mendapat sisanya kembali. Void ditolak bila saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif (`CASH_BALANCE_NEGATIVE`) atau barisnya tercocokkan di Rekonsiliasi Bank Selesai (`DOCUMENT_RECONCILED`), selain aturan tanggal void seperti dokumen lain. Void juga ditolak bila ada Bukti Potong atas penerimaan ini yang RECEIVED (`WITHHOLDING_CERTIFICATE_RECEIVED`); Batalkan penerimaannya lebih dulu. Bukti Potong PENDING-nya dihapus.
+     * @description Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar sisi setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya tetap dan faktur yang dilunasinya mendapat sisanya kembali. Void ditolak bila saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif (`CASH_BALANCE_NEGATIVE`) atau barisnya tercocokkan di Rekonsiliasi Bank Selesai (`DOCUMENT_RECONCILED`), selain aturan tanggal void seperti dokumen lain. Void juga ditolak bila ada Bukti Potong atas penerimaan ini yang RECEIVED (`WITHHOLDING_CERTIFICATE_RECEIVED`); Batalkan penerimaannya lebih dulu, atau bila lebih bayarnya sudah dipakai Penerimaan Pelanggan POSTED lain (`CUSTOMER_CREDIT_USED`); void penerimaan pemakai lebih dulu. Bukti Potong PENDING-nya dihapus dan Kredit dipakai yang diambilnya kembali ke sumbernya.
      */
     post: operations['voidCustomerPayment'];
     delete?: never;
@@ -3045,13 +3065,13 @@ export interface components {
        * @description Faktur terbuka milik Pelanggan yang sama, bertanggal paling lambat tanggal penerimaan; satu alokasi per faktur
        */
       invoice_id: string;
-      /** @description Tunai yang melunasi faktur ini; jumlah seluruh Tunai alokasi sama dengan Tunai diterima */
+      /** @description Tunai yang melunasi faktur ini; jumlah seluruh Tunai alokasi tidak boleh melebihi Tunai diterima (selisihnya lebih bayar) dan Ajukan menolak yang melebihinya */
       cash: components['schemas']['Decimal4'];
       /** @description Diskon pelunasan, boleh diubah atau diisi tangan; tidak boleh negatif, dan Dilunasi (jumlah keempat komponen) tidak boleh melebihi sisa faktur. Bawaan 0. */
       discount?: components['schemas']['Decimal4'];
       /** @description PPh 23 dipotong sesuai Bukti Potong pelanggan; bawaan 0 */
       pph23_withheld?: components['schemas']['Decimal4'];
-      /** @description Kredit dipakai; belum dipakai, harus 0 bila dikirim */
+      /** @description Kredit dipakai dari Kredit Pelanggan; bawaan 0. Diambil dari sumber tertua saat Posting; jumlah seluruh Kredit dipakai tidak boleh melebihi Kredit Pelanggan tersedia (`CUSTOMER_CREDIT_INSUFFICIENT`, diperiksa saat Ajukan dan Posting). */
       credit_used?: components['schemas']['Decimal4'];
     };
     /** @description Header dan seluruh alokasi Penerimaan Pelanggan. Error per alokasi memakai field `allocations.<indeks>.<field>` dengan indeks mulai 0, misal `allocations.1.cash`. */
@@ -3065,7 +3085,7 @@ export interface components {
        * @description Tanggal penerimaan; tanggal Entri Jurnalnya
        */
       document_date: string;
-      /** @description Tunai diterima; 0 atau lebih */
+      /** @description Tunai diterima; 0 atau lebih. 0 diizinkan bila Dilunasi > 0 (misal memakai Kredit Pelanggan). Kelebihannya atas Σ Tunai alokasi menjadi Kredit Pelanggan. */
       cash_received: components['schemas']['Decimal4'];
       /** @description Referensi pembayaran, misal nomor transfer */
       reference?: string;
@@ -3152,8 +3172,40 @@ export interface components {
       allocations: components['schemas']['CustomerPaymentAllocation'][];
       /** @description Σ Dilunasi alokasi */
       total_settled: components['schemas']['Decimal4'];
+      /** @description Lebih bayar: Tunai diterima dikurangi Σ Tunai alokasi. Setelah POSTED itu Kredit Pelanggan; negatif pada Draf yang Tunai diterimanya belum menjangkau alokasinya (Ajukan menolaknya). */
+      overpayment: components['schemas']['Decimal4'];
       version: number;
       trail: components['schemas']['DocumentTrail'];
+    };
+    /** @description Bagian kredit sebuah sumber yang dipakai satu Penerimaan Pelanggan POSTED */
+    CreditUse: {
+      /** Format: uuid */
+      customer_payment_id: string;
+      number: string;
+      amount: components['schemas']['Decimal4'];
+    };
+    /** @description Lebih bayar satu Penerimaan Pelanggan POSTED dan pemakaiannya */
+    CreditSource: {
+      /** Format: uuid */
+      customer_payment_id: string;
+      number: string;
+      /** Format: date */
+      document_date: string;
+      /** @description Lebih bayar penerimaan itu */
+      amount: components['schemas']['Decimal4'];
+      /** @description Σ Kredit dipakai yang diambil dari sumber ini */
+      used: components['schemas']['Decimal4'];
+      /** @description Lebih bayar dikurangi yang sudah dipakai */
+      available: components['schemas']['Decimal4'];
+      /** @description Penerimaan yang memakainya, menurut urutan posting */
+      uses: components['schemas']['CreditUse'][];
+    };
+    /** @description Kredit Pelanggan seorang Pelanggan, dari sumber tertua */
+    CustomerCredit: {
+      currency: components['schemas']['Currency'];
+      /** @description Σ tersedia semua sumber */
+      available: components['schemas']['Decimal4'];
+      sources: components['schemas']['CreditSource'][];
     };
     /** @description Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi. */
     CashMovementCashAccount: {
@@ -4080,7 +4132,9 @@ export interface components {
       | 'DOCUMENT_RECONCILED'
       | 'CASH_BALANCE_NEGATIVE'
       | 'DOCUMENT_SETTLED'
-      | 'WITHHOLDING_CERTIFICATE_RECEIVED';
+      | 'WITHHOLDING_CERTIFICATE_RECEIVED'
+      | 'CUSTOMER_CREDIT_INSUFFICIENT'
+      | 'CUSTOMER_CREDIT_USED';
     FieldError: {
       /** @description Nama field yang tidak valid, misal `npwp`; baris memakai indeksnya, misal `lines.2.account_id`, dan `lines` untuk seluruh baris. */
       field: string;
@@ -4183,7 +4237,7 @@ export interface components {
         'application/problem+json': components['schemas']['Problem'];
       };
     };
-    /** @description Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2 baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, `CURRENCY_NOT_SUPPORTED`, atau `CONTROL_ACCOUNT` (baris Jurnal Umum pada Akun Piutang Usaha). Void dokumen apa pun juga ditolak dengan `DOCUMENT_RECONCILED` bila salah satu baris Entri Jurnal yang dibalik dicentang di Rekonsiliasi Bank Selesai (`reconciliation_id` menyebutnya); centang di rekonsiliasi Draf tidak menahan. Posting Kas Keluar dan Void Kas Masuk ditolak dengan `CASH_BALANCE_NEGATIVE` (field `cash_account_id`) bila saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif pada tanggal efek jurnalnya atau pada tanggal bermutasi sesudahnya; pesannya menyebut rekening, tanggal pertama negatif, dan kekurangannya. Void Faktur Penjualan dan Saldo Awal Piutang ditolak dengan `DOCUMENT_SETTLED` (field `customer_payment`) bila sudah ada Penerimaan Pelanggan POSTED yang melunasinya; pesannya menyebut nomor penerimaannya. Void Penerimaan Pelanggan ditolak dengan `WITHHOLDING_CERTIFICATE_RECEIVED` (field `withholding_certificates`) bila ada Bukti Potong atasnya yang sudah diterima; pesannya menyebut nomor Bukti Potongnya. Setiap pelanggaran tercantum di `errors` beserta field dan kodenya. Ajukan Faktur Penjualan menambahkan `ACCOUNT_MAPPING_MISSING` untuk pemetaan yang belum ada, serta pelanggaran tanpa kode (misal Pelanggan atau Barang/Jasa nonaktif). Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`. */
+    /** @description Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2 baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, `CURRENCY_NOT_SUPPORTED`, atau `CONTROL_ACCOUNT` (baris Jurnal Umum pada Akun Piutang Usaha). Void dokumen apa pun juga ditolak dengan `DOCUMENT_RECONCILED` bila salah satu baris Entri Jurnal yang dibalik dicentang di Rekonsiliasi Bank Selesai (`reconciliation_id` menyebutnya); centang di rekonsiliasi Draf tidak menahan. Posting Kas Keluar dan Void Kas Masuk ditolak dengan `CASH_BALANCE_NEGATIVE` (field `cash_account_id`) bila saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif pada tanggal efek jurnalnya atau pada tanggal bermutasi sesudahnya; pesannya menyebut rekening, tanggal pertama negatif, dan kekurangannya. Void Faktur Penjualan dan Saldo Awal Piutang ditolak dengan `DOCUMENT_SETTLED` (field `customer_payment`) bila sudah ada Penerimaan Pelanggan POSTED yang melunasinya; pesannya menyebut nomor penerimaannya. Void Penerimaan Pelanggan ditolak dengan `WITHHOLDING_CERTIFICATE_RECEIVED` (field `withholding_certificates`) bila ada Bukti Potong atasnya yang sudah diterima; pesannya menyebut nomor Bukti Potongnya, atau dengan `CUSTOMER_CREDIT_USED` (field `customer_credit`) bila lebih bayarnya sudah dipakai Penerimaan Pelanggan POSTED lain; pesannya menyebut nomor pemakainya. Ajukan dan Posting Penerimaan Pelanggan menolak Kredit dipakai yang melebihi Kredit Pelanggan tersedia dengan `CUSTOMER_CREDIT_INSUFFICIENT` (field `allocations.<i>.credit_used`). Setiap pelanggaran tercantum di `errors` beserta field dan kodenya. Ajukan Faktur Penjualan menambahkan `ACCOUNT_MAPPING_MISSING` untuk pemetaan yang belum ada, serta pelanggaran tanpa kode (misal Pelanggan atau Barang/Jasa nonaktif). Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`. */
     PostingRejected: {
       headers: {
         [name: string]: unknown;
@@ -5166,6 +5220,35 @@ export interface operations {
       404: components['responses']['NotFound'];
       409: components['responses']['VersionConflict'];
       422: components['responses']['ValidationFailed'];
+    };
+  };
+  getCustomerCredit: {
+    parameters: {
+      query?: {
+        /** @description Tanggal penerimaan yang memakai Kredit; sumber yang bertanggal sesudahnya tidak ikut */
+        date?: string;
+      };
+      header?: never;
+      path: {
+        customerId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Kredit Pelanggan tersedia dan sumbernya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerCredit'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
     };
   };
   getCustomerFormOptions: {

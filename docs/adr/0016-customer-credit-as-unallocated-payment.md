@@ -4,6 +4,8 @@ Pelanggan kadang membayar lebih dari faktur yang dilunasinya, dan **Credit Note*
 
 Penyajiannya diatur di laporan, bukan di jurnal. Umur Piutang menampilkan Customer Credit sebagai baris pengurang berlabel. **Balance Sheet** mereklasifikasi saldo kredit neto per Customer ke liabilitas, seperti dituntut SAK, tanpa jurnal reklasifikasi.
 
+Kredit hanya bisa dipakai oleh Customer Payment bertanggal sama atau lebih akhir dari penerimaan sumbernya. Tanpa aturan ini, piutang Customer pada tanggal di antaranya terbaca lebih rendah daripada yang sebenarnya karena baris debit `AR_TRADE` pemakai mendahului baris kredit sumbernya, dan Umur Piutang per tanggal menjadi salah. Aturan ini sejalan dengan syarat bahwa faktur yang dilunasi tidak bertanggal sesudah penerimaan.
+
 ## Considered Options
 - **Saldo kredit di `AR_TRADE` tanpa catatan alokasi (Accurate):** Ditolak. Kredit hanya terlihat sebagai baris jurnal, sehingga Umur Piutang menyesatkan dan Balance Sheet menetokan saldo lawan arah diam-diam.
 - **Dokumen Customer Credit terpisah yang dibuat otomatis:** Ditolak. Satu kejadian ekonomi (satu penerimaan uang) memakai dua dokumen dan dua nomor, dan dokumen kedua tidak pernah diajukan oleh User.

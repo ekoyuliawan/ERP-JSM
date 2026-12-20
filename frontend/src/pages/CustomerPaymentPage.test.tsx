@@ -83,9 +83,42 @@ describe('Detail Penerimaan Pelanggan', () => {
     const cells = within(allocationRow('INV/2026/12/0001'))
       .getAllByRole('cell')
       .map((cell) => cell.textContent);
-    expect(cells.slice(-4)).toEqual(['560.000,00', '20.000,00', '20.000,00', '600.000,00']);
+    expect(cells.slice(-5)).toEqual(['560.000,00', '20.000,00', '20.000,00', '0,00', '600.000,00']);
     expect(screen.getByRole('columnheader', { name: text.discountLabel })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: text.pph23Label })).toBeInTheDocument();
+  });
+
+  it('menampilkan Kredit dipakai di samping Tunai tiap faktur dan Lebih bayar yang menjadi Kredit Pelanggan', async () => {
+    const draft = customerPayment.draft();
+    const [first, second] = draft.allocations;
+    if (first === undefined || second === undefined) {
+      throw new Error('the fixture has two allocations');
+    }
+    // 300.000 of the first invoice is settled with credit, and 150.000 of the 650.000 received is overpaid.
+    server.use(
+      signedInAs(admin),
+      serve({
+        ...draft,
+        cash_received: '650000',
+        allocations: [
+          { ...first, cash: '300000', credit_used: '300000' },
+          { ...second, cash: '200000', settled: '200000' },
+        ],
+        total_settled: '800000',
+        overpayment: '150000',
+      }),
+    );
+    renderApp(`/sales/customer-payments/${documentId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+
+    expect(screen.getByRole('columnheader', { name: text.creditUsedLabel })).toBeInTheDocument();
+    const cells = within(allocationRow('INV/2026/12/0001'))
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent);
+    expect(cells.slice(-2)).toEqual(['300.000,00', '600.000,00']);
+    expect(
+      screen.getByText(text.overpaymentLabel).closest('.ant-descriptions-item'),
+    ).toHaveTextContent('150.000,00');
   });
 
   it('memposting lalu menampilkan Debit rekening dan Kredit Piutang Usaha, dan menawarkan cetak', async () => {

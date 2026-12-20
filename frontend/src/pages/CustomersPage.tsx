@@ -3,6 +3,7 @@ import { getRouteApi } from '@tanstack/react-router';
 import { Alert, Checkbox, Flex, Form, Spin, theme } from 'antd';
 import { Controller } from 'react-hook-form';
 
+import { CustomerCreditButton } from '../components/CustomerCreditButton';
 import type { MasterFieldsProps } from '../components/MasterRecordDialog';
 import { type MasterRecordDeclaration, MasterRecordPage } from '../components/MasterRecordPage';
 import { SelectField } from '../components/SelectField';
@@ -117,6 +118,11 @@ const customers: MasterRecordDeclaration<
       key: 'withholds_pph23',
       render: (_, { withholds_pph23 }) =>
         withholds_pph23 ? text.withholdsPph23Yes : text.withholdsPph23No,
+    },
+    {
+      title: text.creditAction,
+      key: 'credit',
+      render: (_, customer) => <CustomerCreditButton customer={customer} />,
     },
   ],
   resolver: () => zodResolver(customerSchema),

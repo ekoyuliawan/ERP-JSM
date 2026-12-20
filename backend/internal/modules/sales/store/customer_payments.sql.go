@@ -64,6 +64,16 @@ func (q *Queries) CountSubmittedCustomerPayments(ctx context.Context, arg CountS
 	return count, err
 }
 
+const deleteCreditUsesOfPayment = `-- name: DeleteCreditUsesOfPayment :exec
+DELETE FROM sls_customer_credit_uses WHERE user_payment_id = $1
+`
+
+// A Void of the payment that drew the credit gives it back.
+func (q *Queries) DeleteCreditUsesOfPayment(ctx context.Context, userPaymentID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteCreditUsesOfPayment, userPaymentID)
+	return err
+}
+
 const deleteCustomerPayment = `-- name: DeleteCustomerPayment :execrows
 DELETE FROM sls_customer_payments
 WHERE id = $1 AND version = $2 AND status = 'DRAFT'
@@ -225,6 +235,22 @@ func (q *Queries) GetCustomerPayment(ctx context.Context, id uuid.UUID) (GetCust
 	return i, err
 }
 
+const insertCreditUse = `-- name: InsertCreditUse :exec
+INSERT INTO sls_customer_credit_uses (user_payment_id, source_payment_id, amount)
+VALUES ($1, $2, $3::numeric)
+`
+
+type InsertCreditUseParams struct {
+	UserPaymentID   uuid.UUID
+	SourcePaymentID uuid.UUID
+	Amount          decimal.Decimal
+}
+
+func (q *Queries) InsertCreditUse(ctx context.Context, arg InsertCreditUseParams) error {
+	_, err := q.db.Exec(ctx, insertCreditUse, arg.UserPaymentID, arg.SourcePaymentID, arg.Amount)
+	return err
+}
+
 const insertCustomerPayment = `-- name: InsertCustomerPayment :one
 INSERT INTO sls_customer_payments (draft_code, customer_id, cash_account_id, document_date, cash_received, reference,
                                    notes, currency_code, exchange_rate, created_at, created_by_user_id,
@@ -299,6 +325,131 @@ func (q *Queries) InsertCustomerPaymentAllocation(ctx context.Context, arg Inser
 		arg.CreditUsed,
 	)
 	return err
+}
+
+const listCreditSources = `-- name: ListCreditSources :many
+SELECT p.id, p.number::text AS number, p.document_date,
+       (p.cash_received - COALESCE((SELECT sum(a.cash) FROM sls_customer_payment_allocations a
+                                    WHERE a.customer_payment_id = p.id), 0))::numeric AS amount,
+       COALESCE((SELECT sum(u.amount) FROM sls_customer_credit_uses u WHERE u.source_payment_id = p.id), 0)::numeric AS used
+FROM sls_customer_payments p
+WHERE p.customer_id = $1 AND p.status = 'POSTED'
+  AND ($2::date IS NULL OR p.document_date <= $2::date)
+  AND p.cash_received > COALESCE((SELECT sum(a.cash) FROM sls_customer_payment_allocations a
+                                  WHERE a.customer_payment_id = p.id), 0)
+ORDER BY p.document_date, p.posted_at, p.id
+`
+
+type ListCreditSourcesParams struct {
+	CustomerID uuid.UUID
+	AsOf       *time.Time
+}
+
+type ListCreditSourcesRow struct {
+	ID           uuid.UUID
+	Number       string
+	DocumentDate time.Time
+	Amount       decimal.Decimal
+	Used         decimal.Decimal
+}
+
+// The POSTED payments of a Customer whose cash no allocation took all of: amount is that overpayment,
+// used what other payments drew of it. Oldest first, the order credit is used in. With as_of, only
+// the payments dated no later: credit is not drawn before the receipt that made it.
+func (q *Queries) ListCreditSources(ctx context.Context, arg ListCreditSourcesParams) ([]ListCreditSourcesRow, error) {
+	rows, err := q.db.Query(ctx, listCreditSources, arg.CustomerID, arg.AsOf)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCreditSourcesRow
+	for rows.Next() {
+		var i ListCreditSourcesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Number,
+			&i.DocumentDate,
+			&i.Amount,
+			&i.Used,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCreditUserNumbersOfPayment = `-- name: ListCreditUserNumbersOfPayment :many
+SELECT DISTINCT p.number::text AS number
+FROM sls_customer_credit_uses u
+JOIN sls_customer_payments p ON p.id = u.user_payment_id
+WHERE u.source_payment_id = $1
+ORDER BY 1
+`
+
+// The numbers of the POSTED payments that drew the credit of a source payment.
+func (q *Queries) ListCreditUserNumbersOfPayment(ctx context.Context, sourcePaymentID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listCreditUserNumbersOfPayment, sourcePaymentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var number string
+		if err := rows.Scan(&number); err != nil {
+			return nil, err
+		}
+		items = append(items, number)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCreditUses = `-- name: ListCreditUses :many
+SELECT u.source_payment_id, u.user_payment_id, p.number::text AS user_number, u.amount
+FROM sls_customer_credit_uses u
+JOIN sls_customer_payments p ON p.id = u.user_payment_id
+WHERE u.source_payment_id = ANY($1::uuid[])
+ORDER BY p.posted_at, p.id
+`
+
+type ListCreditUsesRow struct {
+	SourcePaymentID uuid.UUID
+	UserPaymentID   uuid.UUID
+	UserNumber      string
+	Amount          decimal.Decimal
+}
+
+// What was drawn of the credit of the given source payments, by which POSTED payment.
+func (q *Queries) ListCreditUses(ctx context.Context, sourceIds []uuid.UUID) ([]ListCreditUsesRow, error) {
+	rows, err := q.db.Query(ctx, listCreditUses, sourceIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCreditUsesRow
+	for rows.Next() {
+		var i ListCreditUsesRow
+		if err := rows.Scan(
+			&i.SourcePaymentID,
+			&i.UserPaymentID,
+			&i.UserNumber,
+			&i.Amount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listCustomerPaymentAllocations = `-- name: ListCustomerPaymentAllocations :many
@@ -754,6 +905,22 @@ func (q *Queries) LockOldInvoicesToSettle(ctx context.Context, ids []uuid.UUID) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockPostedPayments = `-- name: LockPostedPayments :exec
+SELECT id
+FROM sls_customer_payments
+WHERE id = ANY($1::uuid[]) AND status = 'POSTED'
+ORDER BY id
+FOR UPDATE
+`
+
+// The given payments that are POSTED, in id order (a lock order every payment shares), held until the
+// tx ends: no source of credit is voided while a payment draws on it. A payment that is not POSTED is
+// not matched, so it is never waited for (two payments that each wait for the other's row cannot happen).
+func (q *Queries) LockPostedPayments(ctx context.Context, ids []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockPostedPayments, ids)
+	return err
 }
 
 const lockSalesInvoicesToSettle = `-- name: LockSalesInvoicesToSettle :many

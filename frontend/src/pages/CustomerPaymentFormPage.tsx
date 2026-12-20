@@ -13,6 +13,7 @@ import {
 import { FormField } from '../components/FormField';
 import { FormTotals } from '../components/FormTotals';
 import { TextField } from '../components/TextField';
+import { useCustomerCredit } from '../hooks/useCustomerCredit';
 import { customerPaymentFormApi, useOpenInvoices } from '../hooks/useCustomerPayments';
 import type {
   CustomerPayment,
@@ -22,6 +23,9 @@ import type {
 import {
   type CustomerPaymentValues,
   allocatedCash,
+  cashDifference,
+  creditUsedOf,
+  creditUsedTotal,
   customerPaymentFields,
   customerPaymentInput,
   customerPaymentSchema,
@@ -41,6 +45,7 @@ import { messages } from '../lib/messages';
 import {
   compareAmounts,
   formatAmount,
+  isPositive,
   optionalAmount,
   parseAmount,
   subtractAmounts,
@@ -190,6 +195,7 @@ function DocumentLine({
   const remaining = remainingAfter(line.outstanding, line.cash, [
     discountOf(line),
     withheldOf(line),
+    creditUsedOf(line),
   ]);
   const estimated = line.estimated_pph23;
   const differs = estimated !== '' && compareAmounts(withheldOf(line), estimated) !== 0;
@@ -273,6 +279,15 @@ function DocumentLine({
         width={170}
         format={format}
       />
+      <NumberInput
+        control={control}
+        idPrefix={idPrefix}
+        name={linePath(index, 'credit_used')}
+        label={text.creditUsedLabel}
+        line={no}
+        width={170}
+        format={format}
+      />
       {differs && (
         <Typography.Text type="warning" role="status" style={{ lineHeight: '32px' }}>
           {text.pph23Differs(format(estimated))}
@@ -311,12 +326,24 @@ interface TotalProps {
   minorUnit: number;
 }
 
-/** What the rows typed so far add up to against the Tunai received; Ajukan needs them equal. */
+/**
+ * What the rows typed so far add up to against the Tunai received: Ajukan needs the Tunai received
+ * to reach the Tunai of the rows, and what it exceeds them by is the Lebih bayar, which becomes
+ * Kredit Pelanggan. The Kredit Pelanggan the Pelanggan has available is shown beside the Kredit
+ * dipakai, which may not exceed it.
+ */
 function PreviewTotals({ control, minorUnit }: TotalProps) {
   const lines = useWatch({ control, name: 'lines' });
   const received = useWatch({ control, name: 'cash_received' });
+  const customerId = useWatch({ control, name: 'customer_id' });
+  const date = useWatch({ control, name: 'document_date' });
+  const credit = useCustomerCredit(customerId, date);
   const allocated = allocatedCash(lines);
-  const difference = subtractAmounts(parseAmount(received) ?? '0', allocated);
+  const difference = cashDifference(received, lines);
+  const overpayment = isPositive(difference) ? difference : '0';
+  const creditUsed = creditUsedTotal(lines);
+  const available = credit.data?.available;
+  const format = (amount: string) => formatAmount(amount, minorUnit);
   const rows = [
     { id: 'customer-payment-allocated', label: text.allocatedLabel, amount: allocated },
     {
@@ -325,9 +352,43 @@ function PreviewTotals({ control, minorUnit }: TotalProps) {
       amount: discountTotal(lines),
     },
     { id: 'customer-payment-pph23', label: text.pph23TotalLabel, amount: withheldTotal(lines) },
+    { id: 'customer-payment-credit-used', label: text.creditUsedTotalLabel, amount: creditUsed },
     { id: 'customer-payment-difference', label: text.differenceLabel, amount: difference },
+    { id: 'customer-payment-overpayment', label: text.overpaymentLabel, amount: overpayment },
+    ...(available === undefined
+      ? []
+      : [
+          {
+            id: 'customer-payment-credit-available',
+            label: text.creditAvailableLabel,
+            amount: available,
+          },
+        ]),
   ];
-  return <FormTotals rows={rows} minorUnit={minorUnit} />;
+  return (
+    <FormTotals rows={rows} minorUnit={minorUnit}>
+      {credit.isError && (
+        <Typography.Text type="danger" role="alert">
+          {text.creditFailed}
+        </Typography.Text>
+      )}
+      {isPositive(overpayment) && (
+        <Typography.Text type="warning" role="status">
+          {text.overpaymentWarning(format(overpayment))}
+        </Typography.Text>
+      )}
+      {compareAmounts(difference, '0') < 0 && (
+        <Typography.Text type="danger" role="status">
+          {text.cashShort(format(subtractAmounts('0', difference)))}
+        </Typography.Text>
+      )}
+      {available !== undefined && compareAmounts(creditUsed, available) > 0 && (
+        <Typography.Text type="danger" role="status">
+          {text.creditExceeds(format(available))}
+        </Typography.Text>
+      )}
+    </FormTotals>
+  );
 }
 
 function DocumentTotal({ form, currency }: PartProps) {

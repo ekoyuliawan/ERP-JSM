@@ -43,8 +43,8 @@ type CustomerPaymentDraft struct {
 }
 
 // AllocationInput is the part of a payment that settles one open invoice. Settled (Dilunasi) is
-// the sum of its four components; CreditUsed is accepted as 0 only until the ticket that gives it
-// meaning.
+// the sum of its four components; CreditUsed (Kredit dipakai) is drawn from the Customer's Customer
+// Credit, oldest source first, when the payment is POSTED.
 type AllocationInput struct {
 	InvoiceKind   InvoiceKind
 	InvoiceID     uuid.UUID
@@ -82,8 +82,11 @@ type CustomerPayment struct {
 	Allocations  []PaymentAllocation
 	// TotalSettled is Σ Settled of the allocations.
 	TotalSettled decimal.Decimal
-	Version      int32
-	Trail        finance.DocumentTrail
+	// Overpayment (Lebih bayar) is the cash received beyond Σ Cash of the allocations: once POSTED, the
+	// Customer's Customer Credit. Negative in a draft whose cash does not reach its allocations.
+	Overpayment decimal.Decimal
+	Version     int32
+	Trail       finance.DocumentTrail
 }
 
 type PaymentAllocation struct {
@@ -347,11 +350,9 @@ func allocationFieldErrors(ctx context.Context, q *store.Queries, allocations []
 		fields = append(fields, amountFieldErrors(at("cash"), a.Cash, currency)...)
 		fields = append(fields, amountFieldErrors(at("discount"), a.Discount, currency)...)
 		fields = append(fields, amountFieldErrors(at("pph23_withheld"), a.PPh23Withheld, currency)...)
+		fields = append(fields, amountFieldErrors(at("credit_used"), a.CreditUsed, currency)...)
 		if a.Cash.IsZero() && a.Discount.IsZero() && a.PPh23Withheld.IsZero() && a.CreditUsed.IsZero() {
 			fields = append(fields, core.FieldError{Field: at("cash"), Message: "harus lebih dari 0"})
-		}
-		if !a.CreditUsed.IsZero() {
-			fields = append(fields, core.FieldError{Field: at("credit_used"), Message: "belum dapat dipakai; harus 0"})
 		}
 	}
 	return fields, nil
@@ -407,7 +408,7 @@ func (s *service) CustomerPayment(ctx context.Context, id uuid.UUID) (CustomerPa
 		return CustomerPayment{}, fmt.Errorf("customer payment %s: %w", id, finance.ErrCashAccountNotFound)
 	}
 	allocations := make([]PaymentAllocation, 0, len(rows))
-	total := decimal.Zero
+	total, cash := decimal.Zero, decimal.Zero
 	for _, a := range rows {
 		invoice := InvoiceRef{Kind: InvoiceKindSales, Number: a.InvoiceNumber, InvoiceDate: a.InvoiceDate, DueDate: a.DueDate}
 		if a.SalesInvoiceID != nil {
@@ -420,6 +421,7 @@ func (s *service) CustomerPayment(ctx context.Context, id uuid.UUID) (CustomerPa
 			CreditUsed: a.CreditUsed, Settled: a.Settled,
 		})
 		total = total.Add(a.Settled)
+		cash = cash.Add(a.Cash)
 	}
 	return CustomerPayment{
 		ID:           row.ID,
@@ -436,6 +438,7 @@ func (s *service) CustomerPayment(ctx context.Context, id uuid.UUID) (CustomerPa
 		ExchangeRate: row.ExchangeRate,
 		Allocations:  allocations,
 		TotalSettled: total,
+		Overpayment:  row.CashReceived.Sub(cash),
 		Version:      row.Version,
 		Trail:        trail,
 	}, nil
