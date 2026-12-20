@@ -271,14 +271,13 @@ SELECT id FROM sls_sales_invoices WHERE id = ANY(@ids::uuid[]);
 -- Which of the ids are old invoices of an Opening Receivable, whatever its status.
 SELECT id FROM sls_opening_receivable_lines WHERE id = ANY(@ids::uuid[]);
 
--- name: LockCreditSourcesOfCustomer :exec
--- Every POSTED payment of a Customer that took in cash, in id order (a lock order every payment shares),
--- held until the tx ends: no other payment draws the same Customer Credit and no source is voided
--- meanwhile. A payment that is not POSTED is not matched, so it is never waited for (two payments that
--- each wait for the other's row cannot happen).
+-- name: LockPostedPayments :exec
+-- The given payments that are POSTED, in id order (a lock order every payment shares), held until the
+-- tx ends: no source of credit is voided while a payment draws on it. A payment that is not POSTED is
+-- not matched, so it is never waited for (two payments that each wait for the other's row cannot happen).
 SELECT id
 FROM sls_customer_payments
-WHERE customer_id = @customer_id AND status = 'POSTED' AND cash_received > 0
+WHERE id = ANY(@ids::uuid[]) AND status = 'POSTED'
 ORDER BY id
 FOR UPDATE;
 

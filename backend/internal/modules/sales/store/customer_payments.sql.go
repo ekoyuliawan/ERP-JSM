@@ -827,23 +827,6 @@ func (q *Queries) ListSalesInvoiceSettlements(ctx context.Context, salesInvoiceI
 	return items, nil
 }
 
-const lockCreditSourcesOfCustomer = `-- name: LockCreditSourcesOfCustomer :exec
-SELECT id
-FROM sls_customer_payments
-WHERE customer_id = $1 AND status = 'POSTED' AND cash_received > 0
-ORDER BY id
-FOR UPDATE
-`
-
-// Every POSTED payment of a Customer that took in cash, in id order (a lock order every payment shares),
-// held until the tx ends: no other payment draws the same Customer Credit and no source is voided
-// meanwhile. A payment that is not POSTED is not matched, so it is never waited for (two payments that
-// each wait for the other's row cannot happen).
-func (q *Queries) LockCreditSourcesOfCustomer(ctx context.Context, customerID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, lockCreditSourcesOfCustomer, customerID)
-	return err
-}
-
 const lockCustomerPayment = `-- name: LockCustomerPayment :one
 SELECT status, version, journal_entry_id
 FROM sls_customer_payments
@@ -915,6 +898,22 @@ func (q *Queries) LockOldInvoicesToSettle(ctx context.Context, ids []uuid.UUID) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockPostedPayments = `-- name: LockPostedPayments :exec
+SELECT id
+FROM sls_customer_payments
+WHERE id = ANY($1::uuid[]) AND status = 'POSTED'
+ORDER BY id
+FOR UPDATE
+`
+
+// The given payments that are POSTED, in id order (a lock order every payment shares), held until the
+// tx ends: no source of credit is voided while a payment draws on it. A payment that is not POSTED is
+// not matched, so it is never waited for (two payments that each wait for the other's row cannot happen).
+func (q *Queries) LockPostedPayments(ctx context.Context, ids []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockPostedPayments, ids)
+	return err
 }
 
 const lockSalesInvoicesToSettle = `-- name: LockSalesInvoicesToSettle :many

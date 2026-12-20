@@ -2,12 +2,14 @@ import { Alert, Button, Descriptions, Flex, Modal, Spin, Table, type TableColumn
 import { useState } from 'react';
 
 import { useCustomerCredit } from '../hooks/useCustomerCredit';
-import type { CreditSource, CustomerCredit } from '../lib/api/client';
+import type { CreditSource, Customer, CustomerCredit } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 
 const text = messages.customers;
+
+type CreditCustomer = Pick<Customer, 'id' | 'name'>;
 
 function sourceColumns(minorUnit: number): TableColumnsType<CreditSource> {
   const money = (amount: string) => formatAmount(amount, minorUnit);
@@ -74,7 +76,7 @@ function CreditBody({ credit }: { credit: CustomerCredit }) {
 }
 
 /** Reads the credit once its dialog is open, so a list of Pelanggan asks for none of them. */
-function CreditDialog({ customer, onClose }: { customer: Customer; onClose: () => void }) {
+function CreditDialog({ customer, onClose }: { customer: CreditCustomer; onClose: () => void }) {
   const credit = useCustomerCredit(customer.id);
   let body = (
     <Flex justify="center">
@@ -100,13 +102,8 @@ function CreditDialog({ customer, onClose }: { customer: Customer; onClose: () =
   );
 }
 
-interface Customer {
-  id: string;
-  name: string;
-}
-
 /** The action of a Pelanggan's row that opens its Kredit Pelanggan: where it came from and who used it. */
-export function CustomerCreditButton({ customer }: { customer: Customer }) {
+export function CustomerCreditButton({ customer }: { customer: CreditCustomer }) {
   const [open, setOpen] = useState(false);
   return (
     <>

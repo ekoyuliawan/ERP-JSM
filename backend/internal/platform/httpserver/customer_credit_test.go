@@ -208,3 +208,21 @@ func TestVoidingTheSourceOfCreditThatAPaymentUsedIsRefusedNamingItAndVoidingTheU
 		t.Errorf("credit after the source was voided = %q, want none", got)
 	}
 }
+
+func TestTheSourceOfCreditThatAPaymentOnlySubmittedMeansToUseCanBeVoidedAndThatPaymentIsThenRefusedAtPosting(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	paid := w.postedPlainInvoice(t, "2026-03-10", "1000000")
+	source := w.postedOverpayment(t, bank, "2026-03-31", paid, "1400000", "1000000")
+	open := w.postedPlainInvoice(t, "2026-04-06", "300000")
+	draft := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,
+		paymentBody(w.sinar, bank, "2026-04-10", "0", withCredit(invoiceAllocation(open, "0"), "300000"))))
+	submitted := decodeInto[customerPayment](t, customerPayments.mustTransition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version))
+
+	customerPayments.mustVoid(t, w.srv.URL, w.admin, source.ID, source.Version, "2026-04-11", "Salah input")
+
+	res := customerPayments.transition(t, w.srv.URL, w.admin, "post", submitted.ID, submitted.Version)
+	if problem := res.postingProblem(t); !slices.Equal(problem.fields, []string{"allocations.0.credit_used CUSTOMER_CREDIT_INSUFFICIENT"}) {
+		t.Errorf("post refusal fields = %v, want the credit used named: the source is gone; body %s", problem.fields, res.body)
+	}
+}

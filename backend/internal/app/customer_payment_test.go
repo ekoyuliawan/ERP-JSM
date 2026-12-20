@@ -3,10 +3,12 @@ package app_test
 import (
 	"context"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
@@ -194,6 +196,88 @@ func TestTwoCustomerPaymentsPostedTogetherThatUseMoreCreditThanIsAvailableUseItO
 	}
 	if want := decimal.NewFromInt(200); !credit.Available.Equal(want) {
 		t.Errorf("the credit available is %s, want %s: 300 of 500 was drawn once", credit.Available, want)
+	}
+}
+
+func TestPostingAPaymentThatDrawsCreditAndVoidingItsSourceTogetherNeverDeadlockAndOneOfThemWins(t *testing.T) {
+	in := newInstance(t)
+	ctx := context.Background()
+	cash := in.cashAccount(t).ID
+	invoice := inStatusOn(t, in, salesInvoice, "POSTED", date(time.March, 10))
+	overpaid := in.paymentDraft(cash, date(time.March, 15), invoice.ID, decimal.NewFromInt(1000))
+	overpaid.CashReceived = decimal.NewFromInt(1500)
+	source, err := in.Sales.CreateCustomerPayment(ctx, in.By(), overpaid)
+	if err != nil {
+		t.Fatalf("create the overpaid payment: %v", err)
+	}
+	for _, step := range []func(finance.DocumentRef) error{submit(in), post(in)} {
+		if err := step(ref(customerPayment, source.ID, int(source.Version))); err != nil {
+			t.Fatalf("move the overpaid payment to POSTED: %v", err)
+		}
+		source = mustPayment(t, in, source.ID)
+	}
+	open := inStatusOn(t, in, salesInvoice, "POSTED", date(time.March, 12))
+	drawing := in.paymentDraft(cash, date(time.March, 20), open.ID, decimal.Zero)
+	drawing.Allocations[0].CreditUsed = decimal.NewFromInt(300)
+	user, err := in.Sales.CreateCustomerPayment(ctx, in.By(), drawing)
+	if err != nil {
+		t.Fatalf("create the payment that draws credit: %v", err)
+	}
+	if err := submit(in)(ref(customerPayment, user.ID, int(user.Version))); err != nil {
+		t.Fatalf("submit the payment that draws credit: %v", err)
+	}
+	submitted := customerPayment.read(t, in, user.ID)
+
+	// Both wait on the Cash Account, held by a connection of its own, so each is stopped wherever its
+	// locks put it; when it is let go, the Posting and the Void ask for the account and the source in
+	// whichever order they take them, which is a deadlock if the two orders differ.
+	conn, err := pgx.ConnectConfig(ctx, in.Pool.Config().ConnConfig.Copy())
+	if err != nil {
+		t.Fatalf("connect to hold the Cash Account: %v", err)
+	}
+	defer func() {
+		if err := conn.Close(ctx); err != nil {
+			t.Errorf("close the hold's connection: %v", err)
+		}
+	}()
+	hold, err := conn.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin hold: %v", err)
+	}
+	var racers sync.WaitGroup
+	defer racers.Wait()
+	released := false
+	release := func() {
+		if !released {
+			released = true
+			if err := hold.Rollback(ctx); err != nil {
+				t.Errorf("release the Cash Account: %v", err)
+			}
+		}
+	}
+	defer release()
+	if _, err := hold.Exec(ctx, "SELECT 1 FROM fin_cash_accounts WHERE id = $1 FOR UPDATE", cash); err != nil {
+		t.Fatalf("hold the Cash Account: %v", err)
+	}
+	posted, voided := make(chan error, 1), make(chan error, 1)
+	racers.Go(func() { posted <- post(in)(ref(customerPayment, submitted.ID, submitted.Version)) })
+	if done, err := untilWaiting(t, in, 1, posted); done {
+		t.Fatalf("the Posting finished while the Cash Account was held: %v", err)
+	}
+	racers.Go(func() {
+		voided <- voidOn(in, date(time.April, 2))(ref(customerPayment, source.ID, int(source.Version)))
+	})
+	if done, err := untilWaiting(t, in, 2, voided); done {
+		t.Fatalf("the Void finished while the Cash Account was held: %v", err)
+	}
+	release()
+	postErr, voidErr := <-posted, <-voided
+
+	if postErr != nil {
+		t.Errorf("the Posting answered %v, want it posted: it held the source first, so the Void had to wait", postErr)
+	}
+	if got, want := rejectedFields(t, voidErr), []string{"customer_credit CUSTOMER_CREDIT_USED"}; !slices.Equal(got, want) {
+		t.Errorf("the Void answered %v (%v), want it refused naming %v", voidErr, got, want)
 	}
 }
 

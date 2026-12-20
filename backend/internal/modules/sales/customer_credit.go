@@ -19,9 +19,7 @@ import (
 // CustomerCredit is what a Customer has overpaid and not yet drawn on (GLOSSARY: Customer Credit,
 // label Kredit Pelanggan, ADR 0016), as its sources say: no document of its own.
 type CustomerCredit struct {
-	// Currency is the Base Currency the amounts are in.
-	Currency finance.Currency
-	// Available is Σ Available of the sources.
+	Currency  finance.Currency
 	Available decimal.Decimal
 	// Sources are the POSTED Customer Payments that overpaid, oldest first, the order credit is used in.
 	Sources []CreditSource
@@ -33,10 +31,8 @@ type CreditSource struct {
 	Number            string
 	DocumentDate      time.Time
 	// Amount is the overpayment: the cash received less the cash its allocations took.
-	Amount decimal.Decimal
-	// Used is Σ Amount of Uses.
-	Used decimal.Decimal
-	// Available is Amount less Used.
+	Amount    decimal.Decimal
+	Used      decimal.Decimal
 	Available decimal.Decimal
 	Uses      []CreditUse
 }
@@ -100,11 +96,15 @@ func (s *service) CustomerCredit(ctx context.Context, customerID uuid.UUID) (Cus
 	if err != nil {
 		return CustomerCredit{}, err
 	}
-	credit := CustomerCredit{Currency: currency, Available: decimal.Zero, Sources: sources}
+	return CustomerCredit{Currency: currency, Available: totalAvailable(sources), Sources: sources}, nil
+}
+
+func totalAvailable(sources []CreditSource) decimal.Decimal {
+	total := decimal.Zero
 	for _, source := range sources {
-		credit.Available = credit.Available.Add(source.Available)
+		total = total.Add(source.Available)
 	}
-	return credit, nil
+	return total
 }
 
 // creditDraw is the part of one source's credit a payment draws.
@@ -113,27 +113,28 @@ type creditDraw struct {
 	amount   decimal.Decimal
 }
 
-// drawCredit takes amount from sources oldest first, each as far as it has credit available, and
-// says what was left undrawn when the sources ran out.
-func drawCredit(sources []CreditSource, amount decimal.Decimal) (draws []creditDraw, short decimal.Decimal) {
-	short = amount
+// drawCredit takes amount from sources oldest first, each as far as it has credit available. The
+// sources are checked to hold enough before it is called.
+func drawCredit(sources []CreditSource, amount decimal.Decimal) []creditDraw {
+	var draws []creditDraw
+	left := amount
 	for _, source := range sources {
-		if !short.IsPositive() {
+		if !left.IsPositive() {
 			break
 		}
-		take := decimal.Min(source.Available, short)
+		take := decimal.Min(source.Available, left)
 		if !take.IsPositive() {
 			continue
 		}
 		draws = append(draws, creditDraw{sourceID: source.CustomerPaymentID, amount: take})
-		short = short.Sub(take)
+		left = left.Sub(take)
 	}
-	return draws, short
+	return draws
 }
 
-// creditUsedViolation is why the Kredit dipakai of the allocations is more than the Customer has
+// insufficientCreditViolation is why the Kredit dipakai of the allocations is more than the Customer has
 // available, naming the first allocation the credit runs out on, or false when it suffices.
-func creditUsedViolation(allocations []store.ListCustomerPaymentAllocationsRow, available decimal.Decimal) (finance.PostingViolation, bool) {
+func insufficientCreditViolation(allocations []store.ListCustomerPaymentAllocationsRow, available decimal.Decimal) (finance.PostingViolation, bool) {
 	used := decimal.Zero
 	for i, a := range allocations {
 		used = used.Add(a.CreditUsed)
@@ -149,24 +150,28 @@ func creditUsedViolation(allocations []store.ListCustomerPaymentAllocationsRow, 
 	return finance.PostingViolation{}, false
 }
 
-// creditUsedBy is the sources a payment of the Customer draws on, locked until tx ends, and the
-// credit the Customer has available in them. It locks nothing for a payment that draws no credit.
-func creditUsedBy(ctx context.Context, q *store.Queries, customerID uuid.UUID, used decimal.Decimal) ([]CreditSource, decimal.Decimal, error) {
+// lockedCreditSources is the sources of a Customer's credit as they stand once those with credit left
+// are locked until tx ends, so no other payment draws them and none is voided meanwhile. It locks
+// nothing for a payment that draws no credit. The sources are read before the lock to pick what to
+// lock and again after it, since the first read may be stale.
+func lockedCreditSources(ctx context.Context, q *store.Queries, customerID uuid.UUID, used decimal.Decimal) ([]CreditSource, error) {
 	if !used.IsPositive() {
-		return nil, decimal.Zero, nil
+		return nil, nil
 	}
-	if err := q.LockCreditSourcesOfCustomer(ctx, customerID); err != nil {
-		return nil, decimal.Zero, fmt.Errorf("lock credit sources: %w", err)
-	}
-	sources, err := creditSources(ctx, q, customerID)
+	candidates, err := creditSources(ctx, q, customerID)
 	if err != nil {
-		return nil, decimal.Zero, err
+		return nil, err
 	}
-	available := decimal.Zero
-	for _, source := range sources {
-		available = available.Add(source.Available)
+	var ids []uuid.UUID
+	for _, source := range candidates {
+		if source.Available.IsPositive() {
+			ids = append(ids, source.CustomerPaymentID)
+		}
 	}
-	return sources, available, nil
+	if err := q.LockPostedPayments(ctx, ids); err != nil {
+		return nil, fmt.Errorf("lock credit sources: %w", err)
+	}
+	return creditSources(ctx, q, customerID)
 }
 
 // recordCreditUses writes what a payment drew of each source, once it is POSTED.
@@ -179,9 +184,9 @@ func recordCreditUses(ctx context.Context, q *store.Queries, paymentID uuid.UUID
 	return nil
 }
 
-// creditUsedViolations is the refusal of a Void of a payment whose overpayment other POSTED payments
-// drew, naming them, or none when numbers is empty.
-func creditUsedViolations(numbers []string) []finance.PostingViolation {
+// creditUsedByOthersViolation is the refusal of a Void of a payment whose overpayment other POSTED
+// payments drew, naming them, or none when numbers is empty.
+func creditUsedByOthersViolation(numbers []string) []finance.PostingViolation {
 	if len(numbers) == 0 {
 		return nil
 	}
