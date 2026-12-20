@@ -36,6 +36,8 @@ import { loginSearchSchema } from './lib/redirect';
 import {
   balanceSheetSearchDefaults,
   balanceSheetSearchSchema,
+  receivablesAgingSearchDefaults,
+  receivablesAgingSearchSchema,
   generalLedgerSearchDefaults,
   generalLedgerSearchSchema,
   profitAndLossSearchDefaults,
@@ -46,6 +48,8 @@ import {
 import { AccountMappingsPage } from './pages/AccountMappingsPage';
 import { BalanceSheetPage } from './pages/BalanceSheetPage';
 import { BalanceSheetPrintPage } from './pages/BalanceSheetPrintPage';
+import { ReceivablesAgingPage } from './pages/ReceivablesAgingPage';
+import { ReceivablesAgingPrintPage } from './pages/ReceivablesAgingPrintPage';
 import { BankReconciliationPage } from './pages/BankReconciliationPage';
 import { BankReconciliationPrintPage } from './pages/BankReconciliationPrintPage';
 import { BankReconciliationsPage } from './pages/BankReconciliationsPage';
@@ -422,6 +426,14 @@ const balanceSheetRoute = createRoute({
   component: BalanceSheetPage,
 });
 
+const receivablesAgingRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/receivables-aging',
+  validateSearch: receivablesAgingSearchSchema,
+  search: { middlewares: [stripSearchParams(receivablesAgingSearchDefaults)] },
+  component: ReceivablesAgingPage,
+});
+
 const profitAndLossRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/finance/profit-and-loss',
@@ -470,6 +482,14 @@ const balanceSheetPrintRoute = createRoute({
   component: BalanceSheetPrintPage,
 });
 
+const receivablesAgingPrintRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/sales/receivables-aging',
+  validateSearch: receivablesAgingSearchSchema,
+  search: { middlewares: [stripSearchParams(receivablesAgingSearchDefaults)] },
+  component: ReceivablesAgingPrintPage,
+});
+
 const salesInvoicePrintRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/sales/invoices/$salesInvoiceId',
@@ -506,6 +526,7 @@ const routeTree = rootRoute.addChildren([
     trialBalancePrintRoute,
     profitAndLossPrintRoute,
     balanceSheetPrintRoute,
+    receivablesAgingPrintRoute,
     salesInvoicePrintRoute,
     customerPaymentPrintRoute,
     cashDisbursementPrintRoute,
@@ -559,6 +580,7 @@ const routeTree = rootRoute.addChildren([
     accountMappingsRoute,
     profitAndLossRoute,
     balanceSheetRoute,
+    receivablesAgingRoute,
   ]),
 ]);
 

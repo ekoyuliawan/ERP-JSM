@@ -14,6 +14,7 @@ import {
   FileDoneOutlined,
   FileSearchOutlined,
   FileTextOutlined,
+  HourglassOutlined,
   ImportOutlined,
   LineChartOutlined,
   LinkOutlined,
@@ -41,7 +42,7 @@ import {
 import { useLogout, useMe } from '../hooks/useAuth';
 import type { Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { can } from '../lib/permissions';
+import { can, canAny, receivablesAgingPermissions } from '../lib/permissions';
 
 // Wide enough for the longest entry label without truncation.
 const sidebarWidth = 240;
@@ -239,6 +240,13 @@ function navigationItems(me: Me): MenuItems {
         label: <Link to="/finance/general-ledger">{messages.nav.generalLedger}</Link>,
       },
     );
+  }
+  if (canAny(me, receivablesAgingPermissions)) {
+    reports.push({
+      key: '/sales/receivables-aging',
+      icon: <HourglassOutlined aria-hidden />,
+      label: <Link to="/sales/receivables-aging">{messages.nav.receivablesAging}</Link>,
+    });
   }
   if (reports.length > 0) {
     items.push({ type: 'group', key: 'reports', label: messages.nav.reports, children: reports });

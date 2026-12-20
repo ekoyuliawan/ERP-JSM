@@ -1938,6 +1938,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/reports/receivables-aging': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Umur Piutang per tanggal, per Pelanggan dan per faktur terbuka
+     * @description Sisa setiap Faktur Penjualan dan faktur lama Saldo Awal Piutang per `as_of`, dibaca dalam satu snapshot dan dikelompokkan menurut hari lewat jatuh tempo: belum jatuh tempo (termasuk yang jatuh tempo pada `as_of`), 1-30, 31-60, 61-90, dan lebih dari 90 hari. Sisa per tanggal mengabaikan Penerimaan Pelanggan bertanggal sesudah `as_of`, dan dokumen yang di-Void pada atau sebelum `as_of` tidak ikut (void sesudahnya ikut), seperti Buku Besar per tanggal itu. Kredit Pelanggan (lebih bayar yang belum dipakai) tampil per Pelanggan sebagai pengurang; `totals.balance` sama dengan saldo Akun Piutang Usaha (`AR_TRADE`) di Buku Besar pada `as_of`. Pelanggan berurutan menurut kode; faktur berurutan menurut jatuh tempo tertua.
+     */
+    get: operations['getReceivablesAging'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/reports/receivables-aging/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Umur Piutang sebagai file Excel
+     * @description Parameter dan izin sama seperti Umur Piutang. Faktur berada satu level outline di bawah baris Pelanggannya sehingga dapat dilipat menjadi ringkasan.
+     */
+    get: operations['exportReceivablesAging'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/reports/profit-and-loss': {
     parameters: {
       query?: never;
@@ -3447,6 +3487,64 @@ export interface components {
     UnreceivedWithholdingCertificateRow: {
       customer: components['schemas']['CustomerRef'];
       aging: components['schemas']['UnreceivedWithholdingCertificateAging'];
+    };
+    /**
+     * @description Kelompok umur sebuah faktur terbuka menurut hari lewat jatuh tempo
+     * @enum {string}
+     */
+    AgingBucket: 'CURRENT' | 'DAYS_1_30' | 'DAYS_31_60' | 'DAYS_61_90' | 'OVER_90';
+    AgingAmounts: {
+      /** @description Belum jatuh tempo, atau jatuh tempo tepat pada tanggal laporan */
+      current: components['schemas']['Decimal4'];
+      days_1_30: components['schemas']['Decimal4'];
+      days_31_60: components['schemas']['Decimal4'];
+      days_61_90: components['schemas']['Decimal4'];
+      over_90: components['schemas']['Decimal4'];
+      total: components['schemas']['Decimal4'];
+    };
+    /** @description Satu faktur terbuka dengan sisanya pada tanggal laporan */
+    AgingInvoice: {
+      kind: components['schemas']['InvoiceKind'];
+      /**
+       * Format: uuid
+       * @description Id Faktur Penjualan, atau id baris Saldo Awal Piutang
+       */
+      id: string;
+      /** @description Nomor resmi Faktur Penjualan, atau nomor faktur lama apa adanya */
+      number: string;
+      /** Format: date */
+      invoice_date: string;
+      /** Format: date */
+      due_date: string;
+      /** @description Hari dari jatuh tempo sampai tanggal laporan; 0 selama belum lewat jatuh tempo */
+      days_overdue: number;
+      /** @description Sisa faktur pada tanggal laporan */
+      outstanding: components['schemas']['Decimal4'];
+      bucket: components['schemas']['AgingBucket'];
+    };
+    ReceivablesAgingCustomer: {
+      customer: components['schemas']['CustomerRef'];
+      invoices: components['schemas']['AgingInvoice'][];
+      buckets: components['schemas']['AgingAmounts'];
+      /** @description Kredit Pelanggan pada tanggal laporan, pengurang dari `buckets.total`; 0 bila tidak ada */
+      credit: components['schemas']['Decimal4'];
+      /** @description `buckets.total` dikurangi `credit` */
+      balance: components['schemas']['Decimal4'];
+    };
+    ReceivablesAgingTotals: {
+      buckets: components['schemas']['AgingAmounts'];
+      credit: components['schemas']['Decimal4'];
+      /** @description Sama dengan saldo Akun Piutang Usaha (`AR_TRADE`) di Buku Besar pada tanggal laporan */
+      balance: components['schemas']['Decimal4'];
+    };
+    ReceivablesAging: {
+      /** Format: date */
+      as_of: string;
+      /** @description Mata Uang Dasar, satuan semua jumlah */
+      currency: components['schemas']['Currency'];
+      /** @description Pelanggan yang masih berpiutang atau bersaldo Kredit Pelanggan, menurut kode */
+      customers: components['schemas']['ReceivablesAgingCustomer'][];
+      totals: components['schemas']['ReceivablesAgingTotals'];
     };
     UnreceivedWithholdingCertificates: {
       /** Format: date */
@@ -8215,6 +8313,52 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getReceivablesAging: {
+    parameters: {
+      query: {
+        /** @description Tanggal sisa dan umur dihitung */
+        as_of: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Umur Piutang per tanggal */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReceivablesAging'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  exportReceivablesAging: {
+    parameters: {
+      query: {
+        /** @description Tanggal sisa dan umur dihitung */
+        as_of: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ReportExport'];
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
       422: components['responses']['ValidationFailed'];
     };
   };

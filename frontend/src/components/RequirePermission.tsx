@@ -2,11 +2,12 @@ import type { ReactNode } from 'react';
 
 import { useMe } from '../hooks/useAuth';
 import type { Permission } from '../lib/api/client';
-import { can } from '../lib/permissions';
+import { canAny } from '../lib/permissions';
 import { Forbidden } from './Forbidden';
 
 interface RequirePermissionProps {
-  permission: Permission;
+  /** One Permission, or the several of which any one is enough. */
+  permission: Permission | readonly Permission[];
   children: ReactNode;
 }
 
@@ -16,5 +17,6 @@ export function RequirePermission({ permission, children }: RequirePermissionPro
   if (me.data === undefined) {
     return null;
   }
-  return can(me.data, permission) ? children : <Forbidden />;
+  const required = typeof permission === 'string' ? [permission] : permission;
+  return canAny(me.data, required) ? children : <Forbidden />;
 }

@@ -4058,6 +4058,70 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/reports/receivables-aging:
+    get:
+      operationId: getReceivablesAging
+      summary: Umur Piutang per tanggal, per Pelanggan dan per faktur terbuka
+      description: >
+        Sisa setiap Faktur Penjualan dan faktur lama Saldo Awal Piutang per `as_of`, dibaca dalam
+        satu snapshot dan dikelompokkan menurut hari lewat jatuh tempo: belum jatuh tempo (termasuk
+        yang jatuh tempo pada `as_of`), 1-30, 31-60, 61-90, dan lebih dari 90 hari. Sisa per tanggal
+        mengabaikan Penerimaan Pelanggan bertanggal sesudah `as_of`, dan dokumen yang di-Void pada
+        atau sebelum `as_of` tidak ikut (void sesudahnya ikut), seperti Buku Besar per tanggal itu.
+        Kredit Pelanggan (lebih bayar yang belum dipakai) tampil per Pelanggan sebagai pengurang;
+        `totals.balance` sama dengan saldo Akun Piutang Usaha (`AR_TRADE`) di Buku Besar pada `as_of`.
+        Pelanggan berurutan menurut kode; faktur berurutan menurut jatuh tempo tertua.
+      x-required-permission: [financial_report.read, customer_payment.read]
+      parameters:
+        - name: as_of
+          in: query
+          required: true
+          description: Tanggal sisa dan umur dihitung
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Umur Piutang per tanggal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceivablesAging"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/reports/receivables-aging/export:
+    get:
+      operationId: exportReceivablesAging
+      summary: Umur Piutang sebagai file Excel
+      description: >
+        Parameter dan izin sama seperti Umur Piutang. Faktur berada satu level outline di bawah
+        baris Pelanggannya sehingga dapat dilipat menjadi ringkasan.
+      x-required-permission: [financial_report.read, customer_payment.read]
+      parameters:
+        - name: as_of
+          in: query
+          required: true
+          description: Tanggal sisa dan umur dihitung
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          $ref: "#/components/responses/ReportExport"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/reports/profit-and-loss:
     get:
       operationId: getProfitAndLoss
@@ -6989,6 +7053,107 @@ components:
           $ref: "#/components/schemas/CustomerRef"
         aging:
           $ref: "#/components/schemas/UnreceivedWithholdingCertificateAging"
+    AgingBucket:
+      description: Kelompok umur sebuah faktur terbuka menurut hari lewat jatuh tempo
+      type: string
+      enum: [CURRENT, DAYS_1_30, DAYS_31_60, DAYS_61_90, OVER_90]
+      x-enum-varnames: [AgingBucketCurrent, AgingBucketDays1To30, AgingBucketDays31To60, AgingBucketDays61To90, AgingBucketOver90]
+    AgingAmounts:
+      type: object
+      additionalProperties: false
+      required: [current, days_1_30, days_31_60, days_61_90, over_90, total]
+      properties:
+        current:
+          description: Belum jatuh tempo, atau jatuh tempo tepat pada tanggal laporan
+          $ref: "#/components/schemas/Decimal4"
+        days_1_30:
+          $ref: "#/components/schemas/Decimal4"
+        days_31_60:
+          $ref: "#/components/schemas/Decimal4"
+        days_61_90:
+          $ref: "#/components/schemas/Decimal4"
+        over_90:
+          $ref: "#/components/schemas/Decimal4"
+        total:
+          $ref: "#/components/schemas/Decimal4"
+    AgingInvoice:
+      description: Satu faktur terbuka dengan sisanya pada tanggal laporan
+      type: object
+      additionalProperties: false
+      required: [kind, id, number, invoice_date, due_date, days_overdue, outstanding, bucket]
+      properties:
+        kind:
+          $ref: "#/components/schemas/InvoiceKind"
+        id:
+          description: Id Faktur Penjualan, atau id baris Saldo Awal Piutang
+          type: string
+          format: uuid
+        number:
+          description: Nomor resmi Faktur Penjualan, atau nomor faktur lama apa adanya
+          type: string
+        invoice_date:
+          type: string
+          format: date
+        due_date:
+          type: string
+          format: date
+        days_overdue:
+          description: Hari dari jatuh tempo sampai tanggal laporan; 0 selama belum lewat jatuh tempo
+          type: integer
+        outstanding:
+          description: Sisa faktur pada tanggal laporan
+          $ref: "#/components/schemas/Decimal4"
+        bucket:
+          $ref: "#/components/schemas/AgingBucket"
+    ReceivablesAgingCustomer:
+      type: object
+      additionalProperties: false
+      required: [customer, invoices, buckets, credit, balance]
+      properties:
+        customer:
+          $ref: "#/components/schemas/CustomerRef"
+        invoices:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgingInvoice"
+        buckets:
+          $ref: "#/components/schemas/AgingAmounts"
+        credit:
+          description: Kredit Pelanggan pada tanggal laporan, pengurang dari `buckets.total`; 0 bila tidak ada
+          $ref: "#/components/schemas/Decimal4"
+        balance:
+          description: "`buckets.total` dikurangi `credit`"
+          $ref: "#/components/schemas/Decimal4"
+    ReceivablesAgingTotals:
+      type: object
+      additionalProperties: false
+      required: [buckets, credit, balance]
+      properties:
+        buckets:
+          $ref: "#/components/schemas/AgingAmounts"
+        credit:
+          $ref: "#/components/schemas/Decimal4"
+        balance:
+          description: Sama dengan saldo Akun Piutang Usaha (`AR_TRADE`) di Buku Besar pada tanggal laporan
+          $ref: "#/components/schemas/Decimal4"
+    ReceivablesAging:
+      type: object
+      additionalProperties: false
+      required: [as_of, currency, customers, totals]
+      properties:
+        as_of:
+          type: string
+          format: date
+        currency:
+          description: Mata Uang Dasar, satuan semua jumlah
+          $ref: "#/components/schemas/Currency"
+        customers:
+          description: Pelanggan yang masih berpiutang atau bersaldo Kredit Pelanggan, menurut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/ReceivablesAgingCustomer"
+        totals:
+          $ref: "#/components/schemas/ReceivablesAgingTotals"
     UnreceivedWithholdingCertificates:
       type: object
       additionalProperties: false

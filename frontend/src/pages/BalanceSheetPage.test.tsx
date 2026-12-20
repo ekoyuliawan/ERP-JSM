@@ -226,6 +226,7 @@ describe('Neraca', () => {
       messages.nav.balanceSheet,
       messages.nav.trialBalance,
       messages.nav.generalLedger,
+      messages.nav.receivablesAging,
     ]);
   });
 

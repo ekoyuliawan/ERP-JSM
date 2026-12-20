@@ -58,6 +58,7 @@ export const queryKeys = {
   trialBalance: entityKeys('trial-balance'),
   profitAndLoss: entityKeys('profit-and-loss'),
   balanceSheet: entityKeys('balance-sheet'),
+  receivablesAging: entityKeys('receivables-aging'),
 };
 
 export type Entity = keyof typeof queryKeys;
@@ -79,6 +80,7 @@ const {
   trialBalance,
   profitAndLoss,
   balanceSheet,
+  receivablesAging,
   fiscalYears,
   withholdingCertificates,
 } = queryKeys;
@@ -150,6 +152,8 @@ const ledgerReaders: readonly QueryKey[] = [
   trialBalance.lists,
   profitAndLoss.lists,
   balanceSheet.lists,
+  // Umur Piutang reads the invoices and payments the ledger holds as they stood on its date.
+  receivablesAging.lists,
   accountMappings.all,
   fiscalYears.all,
   // Each Cash Account shows the balance today of its Account.
