@@ -44,6 +44,12 @@ FROM sls_sales_invoice_lines
 WHERE sales_invoice_id = @sales_invoice_id
 ORDER BY line_no;
 
+-- name: ListLinesOfSalesInvoices :many
+-- What the PPh 23 estimate of several invoices needs of their lines: each line's amount and Tax Code.
+SELECT sales_invoice_id, amount, tax_code_id
+FROM sls_sales_invoice_lines
+WHERE sales_invoice_id = ANY(@sales_invoice_ids::uuid[]) AND tax_code_id IS NOT NULL;
+
 -- name: LockSalesInvoice :one
 SELECT status, version, journal_entry_id
 FROM sls_sales_invoices

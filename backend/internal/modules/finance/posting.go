@@ -47,6 +47,9 @@ const (
 	// PostingDocumentSettled: a Void would take away an invoice that a POSTED Customer Payment
 	// settled.
 	PostingDocumentSettled PostingCode = "DOCUMENT_SETTLED"
+	// PostingWithholdingCertificateReceived: a Void would take away a Customer Payment whose
+	// Withholding Certificate the Customer's Bukti Potong was already recorded on.
+	PostingWithholdingCertificateReceived PostingCode = "WITHHOLDING_CERTIFICATE_RECEIVED"
 )
 
 // PostingViolation is one rule a journal breaks. Field names the offending part by the

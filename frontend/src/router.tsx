@@ -26,6 +26,10 @@ import {
   customerPaymentSearchDefaults,
   customerPaymentSearchSchema,
 } from './lib/customerPaymentSearch';
+import {
+  withholdingCertificateSearchDefaults,
+  withholdingCertificateSearchSchema,
+} from './lib/withholdingCertificateSearch';
 import { salesInvoiceSearchDefaults, salesInvoiceSearchSchema } from './lib/salesInvoiceSearch';
 import { bankReconciliationSearchSchema } from './lib/bankReconciliation';
 import { loginSearchSchema } from './lib/redirect';
@@ -90,6 +94,7 @@ import { CustomerPaymentPage } from './pages/CustomerPaymentPage';
 import { EditCustomerPaymentPage, NewCustomerPaymentPage } from './pages/CustomerPaymentFormPage';
 import { CustomerPaymentPrintPage } from './pages/CustomerPaymentPrintPage';
 import { CustomerPaymentsPage } from './pages/CustomerPaymentsPage';
+import { WithholdingCertificatesPage } from './pages/WithholdingCertificatesPage';
 import { TrialBalancePage } from './pages/TrialBalancePage';
 import { TrialBalancePrintPage } from './pages/TrialBalancePrintPage';
 
@@ -271,6 +276,14 @@ const editCustomerPaymentRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/customer-payments/$customerPaymentId/edit',
   component: EditCustomerPaymentPage,
+});
+
+const withholdingCertificatesRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/withholding-certificates',
+  validateSearch: withholdingCertificateSearchSchema,
+  search: { middlewares: [stripSearchParams(withholdingCertificateSearchDefaults)] },
+  component: WithholdingCertificatesPage,
 });
 
 const cashDisbursementsRoute = createRoute({
@@ -523,6 +536,7 @@ const routeTree = rootRoute.addChildren([
     newCustomerPaymentRoute,
     customerPaymentRoute,
     editCustomerPaymentRoute,
+    withholdingCertificatesRoute,
     cashDisbursementsRoute,
     newCashDisbursementRoute,
     cashDisbursementRoute,

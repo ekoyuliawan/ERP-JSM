@@ -444,12 +444,17 @@ func (q *Queries) ListCustomerPayments(ctx context.Context, arg ListCustomerPaym
 }
 
 const listOpenInvoices = `-- name: ListOpenInvoices :many
-SELECT kind, id, number, invoice_date, due_date, total, outstanding FROM (
+SELECT kind, id, number, invoice_date, due_date, total, outstanding, estimated_pph23, withheld FROM (
     SELECT 'SALES_INVOICE'::text AS kind, i.id, i.number::text AS number, i.invoice_date, i.due_date, i.total AS total,
            (i.total - COALESCE((SELECT sum(a.cash + a.discount + a.pph23_withheld + a.credit_used)
                                 FROM sls_customer_payment_allocations a
                                 JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-                                WHERE p.status = 'POSTED' AND a.sales_invoice_id = i.id), 0))::numeric AS outstanding
+                                WHERE p.status = 'POSTED' AND a.sales_invoice_id = i.id), 0))::numeric AS outstanding,
+           0::numeric AS estimated_pph23,
+           COALESCE((SELECT sum(a.pph23_withheld)
+                     FROM sls_customer_payment_allocations a
+                     JOIN sls_customer_payments p ON p.id = a.customer_payment_id
+                     WHERE p.status = 'POSTED' AND a.sales_invoice_id = i.id), 0)::numeric AS withheld
     FROM sls_sales_invoices i
     WHERE i.status = 'POSTED' AND i.customer_id = $1 AND i.invoice_date <= $2
     UNION ALL
@@ -457,7 +462,12 @@ SELECT kind, id, number, invoice_date, due_date, total, outstanding FROM (
            (l.outstanding_amount - COALESCE((SELECT sum(a.cash + a.discount + a.pph23_withheld + a.credit_used)
                                              FROM sls_customer_payment_allocations a
                                              JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-                                             WHERE p.status = 'POSTED' AND a.opening_receivable_line_id = l.id), 0))::numeric
+                                             WHERE p.status = 'POSTED' AND a.opening_receivable_line_id = l.id), 0))::numeric,
+           l.estimated_pph23,
+           COALESCE((SELECT sum(a.pph23_withheld)
+                     FROM sls_customer_payment_allocations a
+                     JOIN sls_customer_payments p ON p.id = a.customer_payment_id
+                     WHERE p.status = 'POSTED' AND a.opening_receivable_line_id = l.id), 0)::numeric
     FROM sls_opening_receivable_lines l
     JOIN sls_opening_receivables r ON r.id = l.opening_receivable_id
     WHERE r.status = 'POSTED' AND l.customer_id = $1 AND l.invoice_date <= $2
@@ -472,18 +482,21 @@ type ListOpenInvoicesParams struct {
 }
 
 type ListOpenInvoicesRow struct {
-	Kind        string
-	ID          uuid.UUID
-	Number      string
-	InvoiceDate time.Time
-	DueDate     time.Time
-	Total       decimal.Decimal
-	Outstanding decimal.Decimal
+	Kind           string
+	ID             uuid.UUID
+	Number         string
+	InvoiceDate    time.Time
+	DueDate        time.Time
+	Total          decimal.Decimal
+	Outstanding    decimal.Decimal
+	EstimatedPph23 decimal.Decimal
+	Withheld       decimal.Decimal
 }
 
 // The POSTED Sales Invoices and old invoices of a Customer dated on or before a date that still
 // owe something, oldest due date first. Outstanding is the invoice's value less what POSTED
-// payments settled.
+// payments settled; withheld is the PPh 23 those payments withheld of it. estimated_pph23 is what the
+// old invoice stored, and 0 for a Sales Invoice, whose estimate is worked out from its lines.
 func (q *Queries) ListOpenInvoices(ctx context.Context, arg ListOpenInvoicesParams) ([]ListOpenInvoicesRow, error) {
 	rows, err := q.db.Query(ctx, listOpenInvoices, arg.CustomerID, arg.AsOf)
 	if err != nil {
@@ -501,6 +514,8 @@ func (q *Queries) ListOpenInvoices(ctx context.Context, arg ListOpenInvoicesPara
 			&i.DueDate,
 			&i.Total,
 			&i.Outstanding,
+			&i.EstimatedPph23,
+			&i.Withheld,
 		); err != nil {
 			return nil, err
 		}

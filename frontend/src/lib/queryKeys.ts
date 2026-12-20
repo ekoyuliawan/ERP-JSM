@@ -43,6 +43,11 @@ export const queryKeys = {
     openInvoicesOf: (customerId: string, date: string) =>
       ['customer-payments', 'open-invoices', customerId, date] as const,
   },
+  withholdingCertificates: {
+    ...entityKeys('withholding-certificates'),
+    /** The Bukti Potong belum diterima report, by the date its ages are counted to. */
+    unreceivedAsOf: (asOf: string) => ['withholding-certificates', 'unreceived', asOf] as const,
+  },
   generalLedger: entityKeys('general-ledger'),
   trialBalance: entityKeys('trial-balance'),
   profitAndLoss: entityKeys('profit-and-loss'),
@@ -69,6 +74,7 @@ const {
   profitAndLoss,
   balanceSheet,
   fiscalYears,
+  withholdingCertificates,
 } = queryKeys;
 
 /**
@@ -119,6 +125,7 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
     openingReceivables.formOptions,
     customerPayments.formOptions,
     customerPayments.filterOptions,
+    withholdingCertificates.all,
   ],
   // A Customer takes a Payment Term from its form options and its list names it; an invoice form
   // shows the Net days.
@@ -145,6 +152,8 @@ const ledgerReaders: readonly QueryKey[] = [
   bankReconciliations.all,
   // A posted or voided invoice or payment changes which invoices are open to settle.
   customerPayments.openInvoices,
+  // Posting a Penerimaan Pelanggan with PPh 23 makes Bukti Potong, and voiding one removes them.
+  withholdingCertificates.all,
 ];
 
 async function invalidateAll(queryClient: QueryClient, keys: readonly QueryKey[]) {

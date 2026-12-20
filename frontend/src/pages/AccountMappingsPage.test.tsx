@@ -173,6 +173,43 @@ describe('Pemetaan Akun', () => {
     ]);
   });
 
+  it('menunjuk PPh 23 Dibayar Dimuka dari kandidat bertipe Aset', async () => {
+    const prepaid = account('1301', 'PPh 23 Dibayar Dimuka');
+    const sent: unknown[] = [];
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/account-mappings', ({ response }) =>
+        response(200).json({
+          items: [{ ...unmapped, code: 'PPH23_PREPAID', candidates: [prepaid] }],
+        }),
+      ),
+      http.put('/api/v1/account-mappings/{code}', async ({ params, request, response }) => {
+        sent.push([params.code, await request.json()]);
+        return response(200).json({
+          ...unmapped,
+          code: 'PPH23_PREPAID',
+          account: prepaid,
+          candidates: [prepaid],
+          version: 1,
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/finance/account-mappings');
+    await screen.findByRole('heading', { name: text.title });
+
+    const form = screen.getByRole('form', { name: 'PPh 23 Dibayar Dimuka' });
+    expect(
+      within(form).getByText(text.codes.PPH23_PREPAID.hint, { exact: false }),
+    ).toBeInTheDocument();
+    await user.click(within(form).getByRole('combobox', { name: text.codes.PPH23_PREPAID.label }));
+    await user.click(await screen.findByTitle('1301 · PPh 23 Dibayar Dimuka'));
+    await user.click(within(form).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent).toEqual([['PPH23_PREPAID', { account_id: prepaid.id, version: 0 }]]);
+  });
+
   it('menampilkan Piutang Usaha yang terkunci tanpa pemilih, juga bagi pengubah', async () => {
     await openMappingsAs(admin, {
       code: 'AR_TRADE',

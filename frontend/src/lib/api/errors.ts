@@ -145,6 +145,7 @@ export const errorOfCode: Readonly<Record<ErrorCode, ErrorOfProblem>> = {
   DOCUMENT_RECONCILED: validation,
   CASH_BALANCE_NEGATIVE: validation,
   DOCUMENT_SETTLED: validation,
+  WITHHOLDING_CERTIFICATE_RECEIVED: validation,
 };
 
 function isErrorCode(code: string): code is ErrorCode {

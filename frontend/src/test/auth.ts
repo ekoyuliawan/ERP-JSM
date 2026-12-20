@@ -80,6 +80,8 @@ export const everyPermission = [
   'customer_payment.submit',
   'customer_payment.post',
   'customer_payment.void',
+  'withholding_certificate.read',
+  'withholding_certificate.update',
   'faktur_pajak.update',
 ] satisfies Permission[];
 
@@ -155,6 +157,15 @@ export const paymentTermReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['payment_term.read'],
+};
+
+/** Reads the Bukti Potong but cannot record or cancel their receipt. */
+export const withholdingCertificateReader: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e5c',
+  email: 'pajak.baca@jsm.co.id',
+  fiscal_year_start_month: 1,
+  company,
+  permissions: ['withholding_certificate.read'],
 };
 
 export const cashAccountReader: Me = {

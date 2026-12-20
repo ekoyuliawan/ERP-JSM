@@ -59,6 +59,31 @@ describe('Detail Penerimaan Pelanggan', () => {
     expect(screen.getByLabelText(text.settledTotalLabel)).toHaveTextContent('1.000.000,00');
   });
 
+  it('menampilkan PPh 23 yang dipotong Pelanggan di samping Tunai tiap faktur', async () => {
+    const draft = customerPayment.draft();
+    const [first, second] = draft.allocations;
+    if (first === undefined || second === undefined) {
+      throw new Error('the fixture has two allocations');
+    }
+    server.use(
+      signedInAs(admin),
+      serve({
+        ...draft,
+        cash_received: '980000',
+        allocations: [{ ...first, cash: '580000', pph23_withheld: '20000' }, second],
+        total_settled: '1000000',
+      }),
+    );
+    renderApp(`/sales/customer-payments/${documentId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+
+    const cells = within(allocationRow('INV/2026/12/0001'))
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent);
+    expect(cells.slice(-3)).toEqual(['580.000,00', '20.000,00', '600.000,00']);
+    expect(screen.getByRole('columnheader', { name: text.pph23Label })).toBeInTheDocument();
+  });
+
   it('memposting lalu menampilkan Debit rekening dan Kredit Piutang Usaha, dan menawarkan cetak', async () => {
     const posted = customerPayment.posted();
     server.use(

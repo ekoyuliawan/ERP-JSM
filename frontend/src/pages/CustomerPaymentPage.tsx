@@ -84,6 +84,12 @@ function allocationColumns(minorUnit: number): TableColumnsType<CustomerPaymentA
     },
     { title: text.cashLabel, key: 'cash', align: 'right', render: (_, line) => money(line.cash) },
     {
+      title: text.pph23Label,
+      key: 'pph23',
+      align: 'right',
+      render: (_, line) => money(line.pph23_withheld),
+    },
+    {
       title: text.settledLabel,
       key: 'settled',
       align: 'right',

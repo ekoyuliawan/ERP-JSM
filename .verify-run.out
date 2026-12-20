@@ -1,0 +1,75 @@
+== backend
+0 issues.
+ok  	github.com/ekoyuliawan/ERP-JSM/backend/cmd/api	30.393s
+?   	github.com/ekoyuliawan/ERP-JSM/backend/db/migrations	[no test files]
+ok  	github.com/ekoyuliawan/ERP-JSM/backend/internal/app	53.809s
+?   	github.com/ekoyuliawan/ERP-JSM/backend/internal/app/apptest	[no test files]
+ok  	github.com/ekoyuliawan/ERP-JSM/backend/internal/guardrails	8.026s
+ok  	github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi	3.384s
+?   	github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen	[no test files]
+?   	github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core	[no test files]
+?   	github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core/store	[no test files]
+ok  	github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance	42.933s
+?   	github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/store	[no test files]
+ok  	github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales	24.705s
+?   	github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales/store	[no test files]
+ok  	github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/config	1.386s
+ok  	github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db	22.874s
+?   	github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db/dbq	[no test files]
+ok  	github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/httpserver	196.060s
+?   	github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/migrate	[no test files]
+?   	github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/testdb	[no test files]
+?   	github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/web	[no test files]
+== frontend
+
+> erp-jsm-frontend@0.0.0 typecheck
+> tsc -b
+
+
+> erp-jsm-frontend@0.0.0 lint
+> eslint . --max-warnings=0 && prettier --check . && jscpd --config .jscpd.json
+
+Checking formatting...
+All matched files use Prettier code style!
+Using config from .jscpd.json
+[1mClone found (tsx)[22m
+ - [1m[32mpages\GeneralLedgerPage.tsx[39m[22m [190:13 - 204:21] (15 lines, 129 tokens)
+   pages\ProfitAndLossPage.tsx [98:13 - 112:21]
+[90m┌────────────┬────────────────┬─────────────┬──────────────┬──────────────┬──────────────────┬───────────────────┐[39m
+[90m│[39m[31m Format     [39m[90m│[39m[31m Files analyzed [39m[90m│[39m[31m Total lines [39m[90m│[39m[31m Total tokens [39m[90m│[39m[31m Clones found [39m[90m│[39m[31m Duplicated lines [39m[90m│[39m[31m Duplicated tokens [39m[90m│[39m
+[90m├────────────┼────────────────┼─────────────┼──────────────┼──────────────┼──────────────────┼───────────────────┤[39m
+[90m│[39m tsx        [90m│[39m 90             [90m│[39m 12204       [90m│[39m 70727        [90m│[39m 1            [90m│[39m 15 (0.12%)       [90m│[39m 129 (0.18%)       [90m│[39m
+[90m├────────────┼────────────────┼─────────────┼──────────────┼──────────────┼──────────────────┼───────────────────┤[39m
+[90m│[39m typescript [90m│[39m 78             [90m│[39m 8554        [90m│[39m 45201        [90m│[39m 0            [90m│[39m 0 (0.00%)        [90m│[39m 0 (0.00%)         [90m│[39m
+[90m├────────────┼────────────────┼─────────────┼──────────────┼──────────────┼──────────────────┼───────────────────┤[39m
+[90m│[39m [1mTotal:[22m     [90m│[39m 168            [90m│[39m 20758       [90m│[39m 115928       [90m│[39m 1            [90m│[39m 15 (0.07%)       [90m│[39m 129 (0.11%)       [90m│[39m
+[90m└────────────┴────────────────┴─────────────┴──────────────┴──────────────┴──────────────────┴───────────────────┘[39m
+[90mFound 1 clones.[39m
+[90mtime: 324.877ms[39m
+
+> erp-jsm-frontend@0.0.0 test
+> vitest --run
+
+
+ RUN  v5.1.2 C:/Users/Awan/Downloads/PROJECT/ERP-JSM-149/frontend
+
+Not implemented: navigation to another Document
+Not implemented: navigation to another Document
+Not implemented: navigation to another Document
+Not implemented: navigation to another Document
+Not implemented: navigation to another Document
+Not implemented: navigation to another Document
+Not implemented: navigation to another Document
+Not implemented: navigation to another Document
+
+ Test Files  64 passed (64)
+      Tests  537 passed (537)
+   Start at  15:25:19
+   Duration  141.68s (import 46%, tests 38%, environment 11%, setup 4%, transform 1%)
+
+    Isolate  64 workers spawned · ~1.61s startup each (spawn + environment, per file)
+             at least ~7.78s faster with isolate: false — reuses workers across files instead of one per file
+
+== generated code, migrations and tests gate: skipped, the tree had uncommitted changes.
+   Commit, then run scripts/verify.sh again before opening the PR.
+VERIFY_EXIT=0

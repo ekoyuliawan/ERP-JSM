@@ -2138,7 +2138,9 @@ paths:
         yang dilunasinya mendapat sisanya kembali. Void ditolak bila saldo Rekening Kas/Bank yang
         tidak boleh cerukan menjadi negatif (`CASH_BALANCE_NEGATIVE`) atau barisnya tercocokkan di
         Rekonsiliasi Bank Selesai (`DOCUMENT_RECONCILED`), selain aturan tanggal void seperti
-        dokumen lain.
+        dokumen lain. Void juga ditolak bila ada Bukti Potong atas penerimaan ini yang RECEIVED
+        (`WITHHOLDING_CERTIFICATE_RECEIVED`); Batalkan penerimaannya lebih dulu. Bukti Potong
+        PENDING-nya dihapus.
       x-required-permission: customer_payment.void
       parameters:
         - $ref: "#/components/parameters/CustomerPaymentId"
@@ -2202,6 +2204,161 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/withholding-certificates:
+    get:
+      operationId: listWithholdingCertificates
+      summary: Daftar Bukti Potong berhalaman, tanggal penerimaan terlama lebih dulu
+      x-required-permission: withholding_certificate.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: status
+          in: query
+          description: Hanya Bukti Potong berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/WithholdingCertificateStatus"
+        - name: customer_id
+          in: query
+          description: Hanya Bukti Potong yang dipotong Pelanggan ini
+          schema:
+            type: string
+            format: uuid
+        - name: date_from
+          in: query
+          description: Tanggal penerimaan uang paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: Tanggal penerimaan uang paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Satu halaman Bukti Potong beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WithholdingCertificatePage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/withholding-certificates/filter-options:
+    get:
+      operationId: getWithholdingCertificateFilterOptions
+      summary: Pilihan filter daftar Bukti Potong (semua Pelanggan)
+      x-required-permission: withholding_certificate.read
+      responses:
+        "200":
+          description: Pilihan filter, termasuk Pelanggan yang sudah nonaktif
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WithholdingCertificateFilterOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/withholding-certificates/receive:
+    post:
+      operationId: receiveWithholdingCertificates
+      summary: Terima Bukti Potong, satu nomor dan tanggal untuk beberapa Bukti Potong sekaligus
+      description: >
+        Mencatat nomor dan tanggal Bukti Potong dari Pelanggan pada semua sertifikat yang dipilih,
+        yang harus berstatus PENDING dan milik satu Pelanggan, atau semuanya ditolak (422). Nomor
+        boleh dipakai bersama karena satu Bukti Potong dapat memuat beberapa transaksi. Tidak
+        menjurnal.
+      x-required-permission: withholding_certificate.update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReceiveWithholdingCertificatesInput"
+      responses:
+        "200":
+          description: Bukti Potong yang kini RECEIVED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WithholdingCertificateList"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/withholding-certificates/cancel-receipt:
+    post:
+      operationId: cancelWithholdingCertificateReceipt
+      summary: Batalkan penerimaan Bukti Potong, mengembalikannya ke PENDING
+      description: >
+        Semua sertifikat yang dipilih harus berstatus RECEIVED, atau semuanya ditolak (422).
+        Nomor, tanggal, dan pencatatnya dihapus. Tidak menjurnal.
+      x-required-permission: withholding_certificate.update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelWithholdingCertificateReceiptInput"
+      responses:
+        "200":
+          description: Bukti Potong yang kini PENDING lagi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WithholdingCertificateList"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/reports/unreceived-withholding-certificates:
+    get:
+      operationId: getUnreceivedWithholdingCertificates
+      summary: Bukti Potong yang belum diterima per Pelanggan dengan umur
+      description: >
+        Bukti Potong PENDING per tanggal `as_of`, per Pelanggan (kode terkecil lebih dulu).
+        Umur dihitung dalam hari dari tanggal penerimaan uang sampai `as_of` dan dikelompokkan
+        0-30, 31-60, 61-90, dan lebih dari 90 hari. Bukti Potong yang uangnya diterima sesudah
+        `as_of` tidak ikut; status dibaca per sekarang, bukan per `as_of`.
+      x-required-permission: withholding_certificate.read
+      parameters:
+        - name: as_of
+          in: query
+          required: true
+          description: Tanggal umur dihitung
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Bukti Potong belum diterima per Pelanggan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnreceivedWithholdingCertificates"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/cash-disbursements:
     get:
       operationId: listCashDisbursements
@@ -4112,6 +4269,8 @@ components:
         - customer_payment.submit
         - customer_payment.post
         - customer_payment.void
+        - withholding_certificate.read
+        - withholding_certificate.update
         - cash_disbursement.create
         - cash_disbursement.read
         - cash_disbursement.submit
@@ -4302,14 +4461,17 @@ components:
         Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran)
         menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya.
         `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY
-        tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang.
+        tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23
+        Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia
+        didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan.
       type: string
-      enum: [RETAINED_EARNINGS, AR_TRADE, PPN_OUT, OPENING_BALANCE_EQUITY]
+      enum: [RETAINED_EARNINGS, AR_TRADE, PPN_OUT, OPENING_BALANCE_EQUITY, PPH23_PREPAID]
       x-enum-varnames:
         - AccountMappingCodeRetainedEarnings
         - AccountMappingCodeArTrade
         - AccountMappingCodePpnOut
         - AccountMappingCodeOpeningBalanceEquity
+        - AccountMappingCodePpH23Prepaid
     AccountMapping:
       type: object
       additionalProperties: false
@@ -5988,7 +6150,7 @@ components:
       description: Faktur terbuka seorang Pelanggan, yaitu Faktur Penjualan atau satu baris Saldo Awal Piutang yang POSTED dan masih bersisa
       type: object
       additionalProperties: false
-      required: [kind, id, number, invoice_date, due_date, total, outstanding]
+      required: [kind, id, number, invoice_date, due_date, total, outstanding, estimated_pph23]
       properties:
         kind:
           $ref: "#/components/schemas/InvoiceKind"
@@ -6011,6 +6173,12 @@ components:
             - $ref: "#/components/schemas/Decimal4"
         outstanding:
           description: Sisa faktur setelah semua penerimaan POSTED
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        estimated_pph23:
+          description: >
+            Sisa perkiraan PPh 23 faktur: perkiraan dikurangi PPh 23 yang dipotong di Penerimaan
+            Pelanggan POSTED sebelumnya, tidak kurang dari 0. 0 bila Pelanggan bukan Pemotong PPh 23.
           allOf:
             - $ref: "#/components/schemas/Decimal4"
     OpenInvoicePage:
@@ -6538,6 +6706,178 @@ components:
           $ref: "#/components/schemas/Currency"
         net_total:
           $ref: "#/components/schemas/Decimal4"
+    WithholdingCertificateStatus:
+      description: Belum diterima (PENDING) sampai nomor dan tanggal Bukti Potong dari Pelanggan dicatat, lalu Diterima (RECEIVED)
+      type: string
+      enum: [PENDING, RECEIVED]
+      x-enum-varnames: [WithholdingCertificateStatusPending, WithholdingCertificateStatusReceived]
+    WithholdingCertificateInvoice:
+      type: object
+      additionalProperties: false
+      required: [kind, id, number]
+      properties:
+        kind:
+          $ref: "#/components/schemas/InvoiceKind"
+        id:
+          type: string
+          format: uuid
+        number:
+          description: Nomor resmi Faktur Penjualan, atau nomor faktur lama apa adanya
+          type: string
+    WithholdingCertificatePayment:
+      type: object
+      additionalProperties: false
+      required: [id, number]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+    WithholdingCertificate:
+      description: PPh 23 yang dipotong Pelanggan atas satu faktur dalam satu Penerimaan Pelanggan
+      type: object
+      additionalProperties: false
+      required: [id, customer, customer_payment, invoice, amount, withheld_date, status, number, received_date, received_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        customer:
+          $ref: "#/components/schemas/CustomerRef"
+        customer_payment:
+          $ref: "#/components/schemas/WithholdingCertificatePayment"
+        invoice:
+          $ref: "#/components/schemas/WithholdingCertificateInvoice"
+        amount:
+          description: PPh 23 yang dipotong Pelanggan, bukan perkiraan sistem
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        withheld_date:
+          description: Tanggal Penerimaan Pelanggan yang memotongnya
+          type: string
+          format: date
+        status:
+          $ref: "#/components/schemas/WithholdingCertificateStatus"
+        number:
+          description: Nomor Bukti Potong dari Pelanggan; null selama PENDING
+          type: string
+          nullable: true
+        received_date:
+          description: Tanggal Bukti Potong dari Pelanggan; null selama PENDING
+          type: string
+          format: date
+          nullable: true
+        received_at:
+          description: Saat penerimaan dicatat; null selama PENDING
+          type: string
+          format: date-time
+          nullable: true
+    WithholdingCertificatePage:
+      type: object
+      additionalProperties: false
+      required: [items, total, currency]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WithholdingCertificate"
+        currency:
+          description: Mata Uang Dasar, satuan semua jumlah
+          $ref: "#/components/schemas/Currency"
+        total:
+          description: Jumlah seluruh Bukti Potong yang cocok dengan filter, bukan hanya halaman ini
+          type: integer
+    WithholdingCertificateList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WithholdingCertificate"
+    WithholdingCertificateFilterOptions:
+      type: object
+      additionalProperties: false
+      required: [customers]
+      properties:
+        customers:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerRef"
+    ReceiveWithholdingCertificatesInput:
+      type: object
+      additionalProperties: false
+      required: [certificate_ids, number, received_date]
+      properties:
+        certificate_ids:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            format: uuid
+        number:
+          description: Nomor Bukti Potong dari Pelanggan
+          type: string
+        received_date:
+          description: Tanggal Bukti Potong dari Pelanggan
+          type: string
+          format: date
+    CancelWithholdingCertificateReceiptInput:
+      type: object
+      additionalProperties: false
+      required: [certificate_ids]
+      properties:
+        certificate_ids:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            format: uuid
+    UnreceivedWithholdingCertificateAging:
+      type: object
+      additionalProperties: false
+      required: [count, total, age_0_30, age_31_60, age_61_90, age_over_90]
+      properties:
+        count:
+          type: integer
+        total:
+          $ref: "#/components/schemas/Decimal4"
+        age_0_30:
+          $ref: "#/components/schemas/Decimal4"
+        age_31_60:
+          $ref: "#/components/schemas/Decimal4"
+        age_61_90:
+          $ref: "#/components/schemas/Decimal4"
+        age_over_90:
+          $ref: "#/components/schemas/Decimal4"
+    UnreceivedWithholdingCertificateRow:
+      type: object
+      additionalProperties: false
+      required: [customer, aging]
+      properties:
+        customer:
+          $ref: "#/components/schemas/CustomerRef"
+        aging:
+          $ref: "#/components/schemas/UnreceivedWithholdingCertificateAging"
+    UnreceivedWithholdingCertificates:
+      type: object
+      additionalProperties: false
+      required: [as_of, currency, rows, totals]
+      properties:
+        as_of:
+          type: string
+          format: date
+        currency:
+          description: Mata Uang Dasar, satuan semua jumlah
+          $ref: "#/components/schemas/Currency"
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/UnreceivedWithholdingCertificateRow"
+        totals:
+          $ref: "#/components/schemas/UnreceivedWithholdingCertificateAging"
     CashReceiptPage:
       type: object
       additionalProperties: false
@@ -7790,6 +8130,7 @@ components:
         - DOCUMENT_RECONCILED
         - CASH_BALANCE_NEGATIVE
         - DOCUMENT_SETTLED
+        - WITHHOLDING_CERTIFICATE_RECEIVED
       x-enum-varnames:
         - ErrorCodeInvalidRequest
         - ErrorCodeValidationFailed
@@ -7816,6 +8157,7 @@ components:
         - ErrorCodeDocumentReconciled
         - ErrorCodeCashBalanceNegative
         - ErrorCodeDocumentSettled
+        - ErrorCodeWithholdingCertificateReceived
     FieldError:
       type: object
       additionalProperties: false
@@ -7952,7 +8294,10 @@ components:
         boleh cerukan menjadi negatif pada tanggal efek jurnalnya atau pada tanggal bermutasi sesudahnya;
         pesannya menyebut rekening, tanggal pertama negatif, dan kekurangannya. Void Faktur Penjualan dan
         Saldo Awal Piutang ditolak dengan `DOCUMENT_SETTLED` (field `customer_payment`) bila sudah ada
-        Penerimaan Pelanggan POSTED yang melunasinya; pesannya menyebut nomor penerimaannya. Setiap pelanggaran tercantum di `errors` beserta field dan
+        Penerimaan Pelanggan POSTED yang melunasinya; pesannya menyebut nomor penerimaannya. Void
+        Penerimaan Pelanggan ditolak dengan `WITHHOLDING_CERTIFICATE_RECEIVED` (field
+        `withholding_certificates`) bila ada Bukti Potong atasnya yang sudah diterima; pesannya menyebut
+        nomor Bukti Potongnya. Setiap pelanggaran tercantum di `errors` beserta field dan
         kodenya. Ajukan Faktur Penjualan menambahkan `ACCOUNT_MAPPING_MISSING` untuk pemetaan yang
         belum ada, serta pelanggaran tanpa kode (misal Pelanggan atau Barang/Jasa nonaktif). Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau
         tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`.

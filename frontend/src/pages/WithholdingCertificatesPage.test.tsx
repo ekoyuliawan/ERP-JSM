@@ -1,0 +1,370 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import type { UnreceivedWithholdingCertificates, WithholdingCertificate } from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { admin, signedInAs, warehouseStaff, withholdingCertificateReader } from '../test/auth';
+import { renderApp } from '../test/renderApp';
+import { chooseOption } from '../test/select';
+import { http, server } from '../test/server';
+
+const text = messages.withholdingCertificates;
+const { refLabel } = messages.documentForm;
+
+const sinar = { id: '0190f1d2-0000-7000-8000-0000000c0001', code: 'SINAR', name: 'PT Sinar Jaya' };
+const budi = { id: '0190f1d2-0000-7000-8000-0000000c0002', code: 'BUDI', name: 'CV Budi' };
+
+function certificate(
+  fields: Partial<WithholdingCertificate> & Pick<WithholdingCertificate, 'id'>,
+): WithholdingCertificate {
+  return {
+    customer: sinar,
+    customer_payment: { id: '0190f1d2-0000-7000-8000-0000000d0001', number: 'PP/BCA/2026/03/0001' },
+    invoice: {
+      kind: 'SALES_INVOICE',
+      id: '0190f1d2-0000-7000-8000-0000000e0001',
+      number: 'INV/2026/03/0001',
+    },
+    amount: '200000',
+    withheld_date: '2026-03-31',
+    status: 'PENDING',
+    number: null,
+    received_date: null,
+    received_at: null,
+    ...fields,
+  };
+}
+
+const first = certificate({ id: '0190f1d2-0000-7000-8000-0000000f0001' });
+const second = certificate({
+  id: '0190f1d2-0000-7000-8000-0000000f0002',
+  invoice: {
+    kind: 'SALES_INVOICE',
+    id: '0190f1d2-0000-7000-8000-0000000e0002',
+    number: 'INV/2026/03/0002',
+  },
+  amount: '35000.5',
+});
+const other = certificate({
+  id: '0190f1d2-0000-7000-8000-0000000f0003',
+  customer: budi,
+  invoice: {
+    kind: 'OPENING_RECEIVABLE',
+    id: '0190f1d2-0000-7000-8000-0000000e0003',
+    number: 'FP/2025/0117',
+  },
+  amount: '60000',
+  withheld_date: '2026-01-15',
+});
+const received = certificate({
+  id: '0190f1d2-0000-7000-8000-0000000f0004',
+  invoice: {
+    kind: 'SALES_INVOICE',
+    id: '0190f1d2-0000-7000-8000-0000000e0004',
+    number: 'INV/2026/02/0009',
+  },
+  withheld_date: '2026-02-10',
+  status: 'RECEIVED',
+  number: '0001234-26',
+  received_date: '2026-03-05',
+  received_at: '2026-03-05T03:00:00Z',
+});
+
+const aging = (count: number, total: string, ages: [string, string, string, string]) => ({
+  count,
+  total,
+  age_0_30: ages[0],
+  age_31_60: ages[1],
+  age_61_90: ages[2],
+  age_over_90: ages[3],
+});
+
+const report: UnreceivedWithholdingCertificates = {
+  as_of: '2026-04-15',
+  currency: { code: 'IDR', minor_unit: 2 },
+  rows: [
+    { customer: budi, aging: aging(1, '60000', ['0', '0', '0', '60000']) },
+    { customer: sinar, aging: aging(2, '235000.5', ['200000', '35000.5', '0', '0']) },
+  ],
+  totals: aging(3, '295000.5', ['200000', '35000.5', '0', '60000']),
+};
+
+interface Served {
+  lists: URLSearchParams[];
+  reports: URLSearchParams[];
+  received: unknown[];
+  cancelled: unknown[];
+}
+
+/** The Bukti Potong the server holds; receiving or cancelling changes them as the server would. */
+function serve(initial: WithholdingCertificate[]): {
+  served: Served;
+  handlers: ReturnType<typeof http.get>[];
+} {
+  let held = [...initial];
+  const served: Served = { lists: [], reports: [], received: [], cancelled: [] };
+  const handlers = [
+    http.get('/api/v1/withholding-certificates', ({ request, response }) => {
+      const query = new URL(request.url).searchParams;
+      served.lists.push(query);
+      const status = query.get('status');
+      const items = held.filter((c) => status === null || c.status === status);
+      return response(200).json({
+        items,
+        total: items.length,
+        currency: { code: 'IDR', minor_unit: 2 },
+      });
+    }),
+    http.get('/api/v1/withholding-certificates/filter-options', ({ response }) =>
+      response(200).json({ customers: [sinar, budi] }),
+    ),
+    http.get('/api/v1/reports/unreceived-withholding-certificates', ({ request, response }) => {
+      served.reports.push(new URL(request.url).searchParams);
+      return response(200).json(report);
+    }),
+    http.post('/api/v1/withholding-certificates/receive', async ({ request, response }) => {
+      const body = await request.json();
+      served.received.push(body);
+      held = held.map((c) =>
+        body.certificate_ids.includes(c.id)
+          ? { ...c, status: 'RECEIVED', number: body.number, received_date: body.received_date }
+          : c,
+      );
+      return response(200).json({ items: held.filter((c) => body.certificate_ids.includes(c.id)) });
+    }),
+    http.post('/api/v1/withholding-certificates/cancel-receipt', async ({ request, response }) => {
+      const body = await request.json();
+      served.cancelled.push(body);
+      held = held.map((c) =>
+        body.certificate_ids.includes(c.id)
+          ? { ...c, status: 'PENDING', number: null, received_date: null, received_at: null }
+          : c,
+      );
+      return response(200).json({ items: held.filter((c) => body.certificate_ids.includes(c.id)) });
+    }),
+  ];
+  return { served, handlers };
+}
+
+async function openAs(me = admin, items = [first, second, other, received]) {
+  const { served, handlers } = serve(items);
+  server.use(signedInAs(me), ...handlers);
+  const user = userEvent.setup();
+  renderApp('/sales/withholding-certificates');
+  await screen.findByRole('heading', { name: text.title });
+  return { user, served };
+}
+
+function row(invoiceNumber: string): HTMLElement {
+  const tr = screen.getByText(invoiceNumber, { selector: 'td' }).closest('tr');
+  if (tr === null) {
+    throw new Error(`no row for ${invoiceNumber}`);
+  }
+  return tr;
+}
+
+const refusal = (field: string, message: string) =>
+  http.post(
+    field === 'cancel'
+      ? '/api/v1/withholding-certificates/cancel-receipt'
+      : '/api/v1/withholding-certificates/receive',
+    ({ response }) =>
+      response(422).json({
+        type: 'about:blank',
+        title: 'Unprocessable Entity',
+        status: 422,
+        code: 'VALIDATION_FAILED',
+        errors: [{ field: 'certificate_ids', message }],
+      }),
+  );
+
+describe('Bukti Potong', () => {
+  it('menampilkan setiap Bukti Potong dengan Pelanggan, penerimaan, faktur, nilai, dan statusnya', async () => {
+    const { served } = await openAs();
+
+    expect(
+      screen.getByRole('link', { name: messages.nav.withholdingCertificates }),
+    ).toBeInTheDocument();
+    await screen.findByText(text.total(4));
+    const pending = within(row('INV/2026/03/0002'));
+    expect(pending.getByText(refLabel('SINAR', 'PT Sinar Jaya'))).toBeInTheDocument();
+    expect(pending.getByText('PP/BCA/2026/03/0001')).toBeInTheDocument();
+    expect(pending.getByText('35.000,50')).toBeInTheDocument();
+    expect(pending.getByText(text.statuses.PENDING)).toBeInTheDocument();
+    const done = within(row('INV/2026/02/0009'));
+    expect(done.getByText(text.statuses.RECEIVED)).toBeInTheDocument();
+    expect(done.getByText('0001234-26')).toBeInTheDocument();
+    expect(Object.fromEntries(served.lists.at(-1) ?? [])).toEqual({ page: '1', page_size: '50' });
+  });
+
+  it('menyaring per status, Pelanggan, dan rentang tanggal, dan menolak rentang terbalik', async () => {
+    const { user, served } = await openAs();
+
+    await chooseOption(user, document.body, text.statusLabel, text.statuses.RECEIVED);
+    await chooseOption(user, document.body, text.customerLabel, refLabel('SINAR', 'PT Sinar Jaya'));
+    await user.type(screen.getByLabelText(text.dateFromLabel), '2026-02-01');
+    await user.type(screen.getByLabelText(text.dateToLabel), '2026-03-01');
+
+    await waitFor(() => {
+      const query = served.lists.at(-1);
+      expect(query?.get('status')).toBe('RECEIVED');
+      expect(query?.get('customer_id')).toBe(sinar.id);
+      expect(query?.get('date_from')).toBe('2026-02-01');
+      expect(query?.get('date_to')).toBe('2026-03-01');
+    });
+
+    const asked = served.lists.length;
+    await user.clear(screen.getByLabelText(text.dateToLabel));
+    await user.type(screen.getByLabelText(text.dateToLabel), '2026-01-01');
+    expect(await screen.findByText(text.invalidRange)).toBeInTheDocument();
+    expect(served.lists.at(-1)?.get('date_to')).not.toBe('2026-01-01');
+    expect(served.lists.length).toBeGreaterThanOrEqual(asked);
+  });
+
+  it('mencatat satu nomor dan tanggal untuk beberapa Bukti Potong terpilih, lalu menampilkannya Diterima', async () => {
+    const { user, served } = await openAs(admin, [first, second, received]);
+    await screen.findByText(text.total(3));
+
+    expect(screen.getByRole('button', { name: text.receive })).toBeDisabled();
+    await user.click(within(row('INV/2026/03/0001')).getByRole('checkbox'));
+    await user.click(within(row('INV/2026/03/0002')).getByRole('checkbox'));
+    expect(screen.getByText(text.selectedCount(2))).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: text.receive }));
+
+    const dialog = await screen.findByRole('dialog', { name: text.receiveTitle });
+    await user.clear(within(dialog).getByLabelText(text.receivedDateFieldLabel));
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    expect(await within(dialog).findByText(text.numberRequired)).toBeInTheDocument();
+    expect(within(dialog).getByText(text.dateRequired)).toBeInTheDocument();
+    expect(served.received).toEqual([]);
+
+    await user.type(within(dialog).getByLabelText(text.numberFieldLabel), '0009876-26');
+    await user.type(within(dialog).getByLabelText(text.receivedDateFieldLabel), '2026-04-10');
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    await waitFor(() => {
+      expect(served.received).toEqual([
+        {
+          certificate_ids: [first.id, second.id],
+          number: '0009876-26',
+          received_date: '2026-04-10',
+        },
+      ]);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    const now = within(
+      await screen
+        .findByText('INV/2026/03/0002', { selector: 'td' })
+        .then(() => row('INV/2026/03/0002')),
+    );
+    expect(await now.findAllByText('0009876-26')).toHaveLength(1);
+    expect(now.getByText(text.statuses.RECEIVED)).toBeInTheDocument();
+    expect(screen.queryByText(text.selectedCount(2))).not.toBeInTheDocument();
+  });
+
+  it('menampilkan alasan server di dialog bila Bukti Potong terpilih milik beberapa Pelanggan', async () => {
+    const { user } = await openAs();
+    server.use(refusal('receive', 'semua Bukti Potong harus dipotong oleh satu Pelanggan'));
+    await screen.findByText(text.total(4));
+
+    await user.click(within(row('INV/2026/03/0001')).getByRole('checkbox'));
+    await user.click(within(row('FP/2025/0117')).getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: text.receive }));
+    const dialog = await screen.findByRole('dialog', { name: text.receiveTitle });
+    await user.type(within(dialog).getByLabelText(text.numberFieldLabel), '0009876-26');
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(
+      await within(dialog).findByText('semua Bukti Potong harus dipotong oleh satu Pelanggan'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: text.receiveTitle })).toBeInTheDocument();
+  });
+
+  it('membatalkan penerimaan setelah dikonfirmasi, dan Bukti Potong kembali Belum diterima', async () => {
+    const { user, served } = await openAs(admin, [first, received]);
+    await screen.findByText(text.total(2));
+
+    await user.click(within(row('INV/2026/02/0009')).getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: text.cancelReceipt }));
+    expect(served.cancelled).toEqual([]);
+    const confirm = await screen.findByRole('tooltip');
+    await user.click(within(confirm).getByRole('button', { name: text.cancelReceipt }));
+
+    await waitFor(() => {
+      expect(served.cancelled).toEqual([{ certificate_ids: [received.id] }]);
+    });
+    await waitFor(() => {
+      expect(within(row('INV/2026/02/0009')).getByText(text.statuses.PENDING)).toBeInTheDocument();
+    });
+    expect(screen.queryByText('0001234-26')).not.toBeInTheDocument();
+  });
+
+  it('menampilkan alasan server bila penerimaan yang dibatalkan ditolak', async () => {
+    const { user } = await openAs(admin, [first, received]);
+    server.use(refusal('cancel', 'semua Bukti Potong harus Diterima'));
+    await screen.findByText(text.total(2));
+
+    await user.click(within(row('INV/2026/03/0001')).getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: text.cancelReceipt }));
+    const confirm = await screen.findByRole('tooltip');
+    await user.click(within(confirm).getByRole('button', { name: text.cancelReceipt }));
+
+    expect(await screen.findByText('semua Bukti Potong harus Diterima')).toBeInTheDocument();
+  });
+
+  it('hanya menampilkan daftar kepada pembaca tanpa izin ubah: tanpa pilihan dan aksi', async () => {
+    await openAs(withholdingCertificateReader);
+    await screen.findByText(text.total(4));
+
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.receive })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.cancelReceipt })).not.toBeInTheDocument();
+  });
+
+  it('tidak tampil bagi User tanpa withholding_certificate.read, dan rutenya menampilkan 403', async () => {
+    server.use(signedInAs(warehouseStaff));
+    renderApp('/sales/withholding-certificates');
+
+    expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: messages.nav.withholdingCertificates }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe('Bukti Potong belum diterima', () => {
+  it('menampilkan umur per Pelanggan dengan total, dan menghitung ulang untuk tanggal lain', async () => {
+    const { served } = await openAs();
+    const heading = await screen.findByRole('heading', { name: text.reportTitle });
+    const card = heading.closest<HTMLElement>('.ant-card');
+    if (card === null) {
+      throw new Error('the report has no card');
+    }
+    const section = within(card);
+    const customerCell = await section.findByText(refLabel('SINAR', 'PT Sinar Jaya'));
+    const customerRow = customerCell.closest<HTMLElement>('tr');
+    if (customerRow === null) {
+      throw new Error('no row for the Pelanggan');
+    }
+    const sinarRow = within(customerRow);
+    expect(sinarRow.getByText('2')).toBeInTheDocument();
+    expect(sinarRow.getByText('200.000,00')).toBeInTheDocument();
+    expect(sinarRow.getByText('35.000,50')).toBeInTheDocument();
+    expect(sinarRow.getByText('235.000,50')).toBeInTheDocument();
+    for (const label of Object.values(text.reportBuckets)) {
+      expect(section.getByText(label)).toBeInTheDocument();
+    }
+    expect(section.getByText(text.reportTotals)).toBeInTheDocument();
+    expect(section.getByText('295.000,50')).toBeInTheDocument();
+    expect(served.reports.at(-1)?.get('as_of')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+    const asOf = screen.getByLabelText(text.reportAsOfLabel);
+    fireEvent.change(asOf, { target: { value: '2026-04-15' } });
+    await waitFor(() => {
+      expect(served.reports.at(-1)?.get('as_of')).toBe('2026-04-15');
+    });
+  });
+});

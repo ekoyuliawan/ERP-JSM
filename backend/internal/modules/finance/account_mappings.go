@@ -28,6 +28,9 @@ const (
 	// AccountMappingOpeningBalanceEquity is Ekuitas Saldo Awal, the Account an Opening
 	// Receivable credits against the receivables it brings in at Go-Live.
 	AccountMappingOpeningBalanceEquity AccountMappingCode = "OPENING_BALANCE_EQUITY"
+	// AccountMappingPPh23Prepaid is PPh 23 Dibayar Dimuka, the Account a Customer Payment
+	// debits with the PPh 23 the Customer withheld.
+	AccountMappingPPh23Prepaid AccountMappingCode = "PPH23_PREPAID"
 )
 
 // mappableAccount is what an event code demands of the Account mapped to it: an active
@@ -70,6 +73,10 @@ var accountMappingCodes = []struct {
 	{AccountMappingOpeningBalanceEquity, "Ekuitas Saldo Awal", mappableAccount{
 		accountType: AccountTypeEquity, costCenterFree: true,
 		requirement: "harus Akun Detail aktif bertipe Ekuitas yang tidak mewajibkan Pusat Biaya",
+	}},
+	{AccountMappingPPh23Prepaid, "PPh 23 Dibayar Dimuka", mappableAccount{
+		accountType: AccountTypeAsset, costCenterFree: true,
+		requirement: "harus Akun Detail aktif bertipe Aset yang tidak mewajibkan Pusat Biaya",
 	}},
 }
 

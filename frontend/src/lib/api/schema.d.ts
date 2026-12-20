@@ -998,7 +998,7 @@ export interface paths {
     put?: never;
     /**
      * Mem-void Penerimaan Pelanggan POSTED dengan Jurnal Pembalik
-     * @description Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar sisi setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya tetap dan faktur yang dilunasinya mendapat sisanya kembali. Void ditolak bila saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif (`CASH_BALANCE_NEGATIVE`) atau barisnya tercocokkan di Rekonsiliasi Bank Selesai (`DOCUMENT_RECONCILED`), selain aturan tanggal void seperti dokumen lain.
+     * @description Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar sisi setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya tetap dan faktur yang dilunasinya mendapat sisanya kembali. Void ditolak bila saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif (`CASH_BALANCE_NEGATIVE`) atau barisnya tercocokkan di Rekonsiliasi Bank Selesai (`DOCUMENT_RECONCILED`), selain aturan tanggal void seperti dokumen lain. Void juga ditolak bila ada Bukti Potong atas penerimaan ini yang RECEIVED (`WITHHOLDING_CERTIFICATE_RECEIVED`); Batalkan penerimaannya lebih dulu. Bukti Potong PENDING-nya dihapus.
      */
     post: operations['voidCustomerPayment'];
     delete?: never;
@@ -1021,6 +1021,100 @@ export interface paths {
      * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `customer_payment.submit` atau `customer_payment.post`.
      */
     post: operations['returnCustomerPaymentToDraft'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/withholding-certificates': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar Bukti Potong berhalaman, tanggal penerimaan terlama lebih dulu */
+    get: operations['listWithholdingCertificates'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/withholding-certificates/filter-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan filter daftar Bukti Potong (semua Pelanggan) */
+    get: operations['getWithholdingCertificateFilterOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/withholding-certificates/receive': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Terima Bukti Potong, satu nomor dan tanggal untuk beberapa Bukti Potong sekaligus
+     * @description Mencatat nomor dan tanggal Bukti Potong dari Pelanggan pada semua sertifikat yang dipilih, yang harus berstatus PENDING dan milik satu Pelanggan, atau semuanya ditolak (422). Nomor boleh dipakai bersama karena satu Bukti Potong dapat memuat beberapa transaksi. Tidak menjurnal.
+     */
+    post: operations['receiveWithholdingCertificates'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/withholding-certificates/cancel-receipt': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Batalkan penerimaan Bukti Potong, mengembalikannya ke PENDING
+     * @description Semua sertifikat yang dipilih harus berstatus RECEIVED, atau semuanya ditolak (422). Nomor, tanggal, dan pencatatnya dihapus. Tidak menjurnal.
+     */
+    post: operations['cancelWithholdingCertificateReceipt'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/reports/unreceived-withholding-certificates': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Bukti Potong yang belum diterima per Pelanggan dengan umur
+     * @description Bukti Potong PENDING per tanggal `as_of`, per Pelanggan (kode terkecil lebih dulu). Umur dihitung dalam hari dari tanggal penerimaan uang sampai `as_of` dan dikelompokkan 0-30, 31-60, 61-90, dan lebih dari 90 hari. Bukti Potong yang uangnya diterima sesudah `as_of` tidak ikut; status dibaca per sekarang, bukan per `as_of`.
+     */
+    get: operations['getUnreceivedWithholdingCertificates'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -1927,6 +2021,8 @@ export interface components {
       | 'customer_payment.submit'
       | 'customer_payment.post'
       | 'customer_payment.void'
+      | 'withholding_certificate.read'
+      | 'withholding_certificate.update'
       | 'cash_disbursement.create'
       | 'cash_disbursement.read'
       | 'cash_disbursement.submit'
@@ -2013,10 +2109,11 @@ export interface components {
       items: components['schemas']['ReportLine'][];
     };
     /**
-     * @description Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang.
+     * @description Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan.
      * @enum {string}
      */
-    AccountMappingCode: 'RETAINED_EARNINGS' | 'AR_TRADE' | 'PPN_OUT' | 'OPENING_BALANCE_EQUITY';
+    AccountMappingCode:
+      'RETAINED_EARNINGS' | 'AR_TRADE' | 'PPN_OUT' | 'OPENING_BALANCE_EQUITY' | 'PPH23_PREPAID';
     AccountMapping: {
       code: components['schemas']['AccountMappingCode'];
       /** @description Akun yang dipetakan; null selama belum dipetakan */
@@ -2927,6 +3024,8 @@ export interface components {
       total: components['schemas']['Decimal4'];
       /** @description Sisa faktur setelah semua penerimaan POSTED */
       outstanding: components['schemas']['Decimal4'];
+      /** @description Sisa perkiraan PPh 23 faktur: perkiraan dikurangi PPh 23 yang dipotong di Penerimaan Pelanggan POSTED sebelumnya, tidak kurang dari 0. 0 bila Pelanggan bukan Pemotong PPh 23. */
+      estimated_pph23: components['schemas']['Decimal4'];
     };
     OpenInvoicePage: {
       /** @description Jatuh tempo terlama lebih dulu */
@@ -3206,6 +3305,97 @@ export interface components {
       reference?: string;
       currency: components['schemas']['Currency'];
       net_total: components['schemas']['Decimal4'];
+    };
+    /**
+     * @description Belum diterima (PENDING) sampai nomor dan tanggal Bukti Potong dari Pelanggan dicatat, lalu Diterima (RECEIVED)
+     * @enum {string}
+     */
+    WithholdingCertificateStatus: 'PENDING' | 'RECEIVED';
+    WithholdingCertificateInvoice: {
+      kind: components['schemas']['InvoiceKind'];
+      /** Format: uuid */
+      id: string;
+      /** @description Nomor resmi Faktur Penjualan, atau nomor faktur lama apa adanya */
+      number: string;
+    };
+    WithholdingCertificatePayment: {
+      /** Format: uuid */
+      id: string;
+      number: string;
+    };
+    /** @description PPh 23 yang dipotong Pelanggan atas satu faktur dalam satu Penerimaan Pelanggan */
+    WithholdingCertificate: {
+      /** Format: uuid */
+      id: string;
+      customer: components['schemas']['CustomerRef'];
+      customer_payment: components['schemas']['WithholdingCertificatePayment'];
+      invoice: components['schemas']['WithholdingCertificateInvoice'];
+      /** @description PPh 23 yang dipotong Pelanggan, bukan perkiraan sistem */
+      amount: components['schemas']['Decimal4'];
+      /**
+       * Format: date
+       * @description Tanggal Penerimaan Pelanggan yang memotongnya
+       */
+      withheld_date: string;
+      status: components['schemas']['WithholdingCertificateStatus'];
+      /** @description Nomor Bukti Potong dari Pelanggan; null selama PENDING */
+      number: string | null;
+      /**
+       * Format: date
+       * @description Tanggal Bukti Potong dari Pelanggan; null selama PENDING
+       */
+      received_date: string | null;
+      /**
+       * Format: date-time
+       * @description Saat penerimaan dicatat; null selama PENDING
+       */
+      received_at: string | null;
+    };
+    WithholdingCertificatePage: {
+      items: components['schemas']['WithholdingCertificate'][];
+      /** @description Mata Uang Dasar, satuan semua jumlah */
+      currency: components['schemas']['Currency'];
+      /** @description Jumlah seluruh Bukti Potong yang cocok dengan filter, bukan hanya halaman ini */
+      total: number;
+    };
+    WithholdingCertificateList: {
+      items: components['schemas']['WithholdingCertificate'][];
+    };
+    WithholdingCertificateFilterOptions: {
+      customers: components['schemas']['CustomerRef'][];
+    };
+    ReceiveWithholdingCertificatesInput: {
+      certificate_ids: string[];
+      /** @description Nomor Bukti Potong dari Pelanggan */
+      number: string;
+      /**
+       * Format: date
+       * @description Tanggal Bukti Potong dari Pelanggan
+       */
+      received_date: string;
+    };
+    CancelWithholdingCertificateReceiptInput: {
+      certificate_ids: string[];
+    };
+    UnreceivedWithholdingCertificateAging: {
+      count: number;
+      total: components['schemas']['Decimal4'];
+      age_0_30: components['schemas']['Decimal4'];
+      age_31_60: components['schemas']['Decimal4'];
+      age_61_90: components['schemas']['Decimal4'];
+      age_over_90: components['schemas']['Decimal4'];
+    };
+    UnreceivedWithholdingCertificateRow: {
+      customer: components['schemas']['CustomerRef'];
+      aging: components['schemas']['UnreceivedWithholdingCertificateAging'];
+    };
+    UnreceivedWithholdingCertificates: {
+      /** Format: date */
+      as_of: string;
+      /** @description Mata Uang Dasar, satuan semua jumlah */
+      currency: components['schemas']['Currency'];
+      rows: components['schemas']['UnreceivedWithholdingCertificateRow'][];
+      totals: components['schemas']['UnreceivedWithholdingCertificateAging'];
     };
     CashReceiptPage: {
       items: components['schemas']['CashReceiptSummary'][];
@@ -3882,7 +4072,8 @@ export interface components {
       | 'CONTROL_ACCOUNT'
       | 'DOCUMENT_RECONCILED'
       | 'CASH_BALANCE_NEGATIVE'
-      | 'DOCUMENT_SETTLED';
+      | 'DOCUMENT_SETTLED'
+      | 'WITHHOLDING_CERTIFICATE_RECEIVED';
     FieldError: {
       /** @description Nama field yang tidak valid, misal `npwp`; baris memakai indeksnya, misal `lines.2.account_id`, dan `lines` untuk seluruh baris. */
       field: string;
@@ -3985,7 +4176,7 @@ export interface components {
         'application/problem+json': components['schemas']['Problem'];
       };
     };
-    /** @description Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2 baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, `CURRENCY_NOT_SUPPORTED`, atau `CONTROL_ACCOUNT` (baris Jurnal Umum pada Akun Piutang Usaha). Void dokumen apa pun juga ditolak dengan `DOCUMENT_RECONCILED` bila salah satu baris Entri Jurnal yang dibalik dicentang di Rekonsiliasi Bank Selesai (`reconciliation_id` menyebutnya); centang di rekonsiliasi Draf tidak menahan. Posting Kas Keluar dan Void Kas Masuk ditolak dengan `CASH_BALANCE_NEGATIVE` (field `cash_account_id`) bila saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif pada tanggal efek jurnalnya atau pada tanggal bermutasi sesudahnya; pesannya menyebut rekening, tanggal pertama negatif, dan kekurangannya. Void Faktur Penjualan dan Saldo Awal Piutang ditolak dengan `DOCUMENT_SETTLED` (field `customer_payment`) bila sudah ada Penerimaan Pelanggan POSTED yang melunasinya; pesannya menyebut nomor penerimaannya. Setiap pelanggaran tercantum di `errors` beserta field dan kodenya. Ajukan Faktur Penjualan menambahkan `ACCOUNT_MAPPING_MISSING` untuk pemetaan yang belum ada, serta pelanggaran tanpa kode (misal Pelanggan atau Barang/Jasa nonaktif). Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`. */
+    /** @description Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2 baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, `CURRENCY_NOT_SUPPORTED`, atau `CONTROL_ACCOUNT` (baris Jurnal Umum pada Akun Piutang Usaha). Void dokumen apa pun juga ditolak dengan `DOCUMENT_RECONCILED` bila salah satu baris Entri Jurnal yang dibalik dicentang di Rekonsiliasi Bank Selesai (`reconciliation_id` menyebutnya); centang di rekonsiliasi Draf tidak menahan. Posting Kas Keluar dan Void Kas Masuk ditolak dengan `CASH_BALANCE_NEGATIVE` (field `cash_account_id`) bila saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif pada tanggal efek jurnalnya atau pada tanggal bermutasi sesudahnya; pesannya menyebut rekening, tanggal pertama negatif, dan kekurangannya. Void Faktur Penjualan dan Saldo Awal Piutang ditolak dengan `DOCUMENT_SETTLED` (field `customer_payment`) bila sudah ada Penerimaan Pelanggan POSTED yang melunasinya; pesannya menyebut nomor penerimaannya. Void Penerimaan Pelanggan ditolak dengan `WITHHOLDING_CERTIFICATE_RECEIVED` (field `withholding_certificates`) bila ada Bukti Potong atasnya yang sudah diterima; pesannya menyebut nomor Bukti Potongnya. Setiap pelanggaran tercantum di `errors` beserta field dan kodenya. Ajukan Faktur Penjualan menambahkan `ACCOUNT_MAPPING_MISSING` untuk pemetaan yang belum ada, serta pelanggaran tanpa kode (misal Pelanggan atau Barang/Jasa nonaktif). Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`. */
     PostingRejected: {
       headers: {
         [name: string]: unknown;
@@ -6213,6 +6404,148 @@ export interface operations {
       404: components['responses']['NotFound'];
       409: components['responses']['VersionConflict'];
       422: components['responses']['PostingRejected'];
+    };
+  };
+  listWithholdingCertificates: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya Bukti Potong berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['WithholdingCertificateStatus'];
+        /** @description Hanya Bukti Potong yang dipotong Pelanggan ini */
+        customer_id?: string;
+        /** @description Tanggal penerimaan uang paling awal yang ikut (inklusif) */
+        date_from?: string;
+        /** @description Tanggal penerimaan uang paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
+        date_to?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman Bukti Potong beserta jumlah seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WithholdingCertificatePage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getWithholdingCertificateFilterOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan filter, termasuk Pelanggan yang sudah nonaktif */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WithholdingCertificateFilterOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  receiveWithholdingCertificates: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReceiveWithholdingCertificatesInput'];
+      };
+    };
+    responses: {
+      /** @description Bukti Potong yang kini RECEIVED */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WithholdingCertificateList'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  cancelWithholdingCertificateReceipt: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CancelWithholdingCertificateReceiptInput'];
+      };
+    };
+    responses: {
+      /** @description Bukti Potong yang kini PENDING lagi */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WithholdingCertificateList'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getUnreceivedWithholdingCertificates: {
+    parameters: {
+      query: {
+        /** @description Tanggal umur dihitung */
+        as_of: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Bukti Potong belum diterima per Pelanggan */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UnreceivedWithholdingCertificates'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
     };
   };
   listCashDisbursements: {

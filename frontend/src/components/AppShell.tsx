@@ -19,6 +19,7 @@ import {
   LinkOutlined,
   LogoutOutlined,
   PercentageOutlined,
+  SafetyCertificateOutlined,
   SettingOutlined,
   SwapOutlined,
   TeamOutlined,
@@ -105,6 +106,15 @@ function navigationItems(me: Me): MenuItems {
       key: '/sales/customer-payments',
       icon: <DollarOutlined aria-hidden />,
       label: <Link to="/sales/customer-payments">{messages.nav.customerPayments}</Link>,
+    });
+  }
+  if (can(me, 'withholding_certificate.read')) {
+    sales.push({
+      key: '/sales/withholding-certificates',
+      icon: <SafetyCertificateOutlined aria-hidden />,
+      label: (
+        <Link to="/sales/withholding-certificates">{messages.nav.withholdingCertificates}</Link>
+      ),
     });
   }
   if (sales.length > 0) {

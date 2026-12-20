@@ -22,6 +22,7 @@ import (
 const (
 	AccountMappingCodeArTrade              AccountMappingCode = "AR_TRADE"
 	AccountMappingCodeOpeningBalanceEquity AccountMappingCode = "OPENING_BALANCE_EQUITY"
+	AccountMappingCodePpH23Prepaid         AccountMappingCode = "PPH23_PREPAID"
 	AccountMappingCodePpnOut               AccountMappingCode = "PPN_OUT"
 	AccountMappingCodeRetainedEarnings     AccountMappingCode = "RETAINED_EARNINGS"
 )
@@ -32,6 +33,8 @@ func (e AccountMappingCode) Valid() bool {
 	case AccountMappingCodeArTrade:
 		return true
 	case AccountMappingCodeOpeningBalanceEquity:
+		return true
+	case AccountMappingCodePpH23Prepaid:
 		return true
 	case AccountMappingCodePpnOut:
 		return true
@@ -204,6 +207,7 @@ const (
 	ErrorCodeUnauthenticated                 ErrorCode = "UNAUTHENTICATED"
 	ErrorCodeValidationFailed                ErrorCode = "VALIDATION_FAILED"
 	ErrorCodeVersionConflict                 ErrorCode = "VERSION_CONFLICT"
+	ErrorCodeWithholdingCertificateReceived  ErrorCode = "WITHHOLDING_CERTIFICATE_RECEIVED"
 )
 
 // Valid indicates whether the value is a known member of the ErrorCode enum.
@@ -258,6 +262,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeValidationFailed:
 		return true
 	case ErrorCodeVersionConflict:
+		return true
+	case ErrorCodeWithholdingCertificateReceived:
 		return true
 	default:
 		return false
@@ -422,6 +428,8 @@ func (e PendingDocumentDocumentType) Valid() bool {
 
 // Defines values for Permission.
 const (
+	CashTransferVoid                   Permission = "cash_transfer.void"
+	FakturPajakUpdate                  Permission = "faktur_pajak.update"
 	PermissionAccountCreate            Permission = "account.create"
 	PermissionAccountMappingRead       Permission = "account_mapping.read"
 	PermissionAccountMappingUpdate     Permission = "account_mapping.update"
@@ -434,21 +442,21 @@ const (
 	PermissionCashAccountCreate        Permission = "cash_account.create"
 	PermissionCashAccountRead          Permission = "cash_account.read"
 	PermissionCashAccountUpdate        Permission = "cash_account.update"
-	PermissionCashDisbursementCreate   Permission = "cash_disbursement.create"
-	PermissionCashDisbursementPost     Permission = "cash_disbursement.post"
-	PermissionCashDisbursementRead     Permission = "cash_disbursement.read"
-	PermissionCashDisbursementSubmit   Permission = "cash_disbursement.submit"
-	PermissionCashDisbursementVoid     Permission = "cash_disbursement.void"
-	PermissionCashReceiptCreate        Permission = "cash_receipt.create"
-	PermissionCashReceiptPost          Permission = "cash_receipt.post"
-	PermissionCashReceiptRead          Permission = "cash_receipt.read"
-	PermissionCashReceiptSubmit        Permission = "cash_receipt.submit"
-	PermissionCashReceiptVoid          Permission = "cash_receipt.void"
-	PermissionCashTransferCreate       Permission = "cash_transfer.create"
-	PermissionCashTransferPost         Permission = "cash_transfer.post"
-	PermissionCashTransferRead         Permission = "cash_transfer.read"
-	PermissionCashTransferSubmit       Permission = "cash_transfer.submit"
-	PermissionCashTransferVoid         Permission = "cash_transfer.void"
+	PermissionCashDisbursementCreate   Permission = "withholding_certificate.read"
+	PermissionCashDisbursementPost     Permission = "cash_disbursement.read"
+	PermissionCashDisbursementRead     Permission = "withholding_certificate.update"
+	PermissionCashDisbursementSubmit   Permission = "cash_disbursement.create"
+	PermissionCashDisbursementVoid     Permission = "cash_disbursement.submit"
+	PermissionCashReceiptCreate        Permission = "cash_disbursement.post"
+	PermissionCashReceiptPost          Permission = "cash_receipt.read"
+	PermissionCashReceiptRead          Permission = "cash_disbursement.void"
+	PermissionCashReceiptSubmit        Permission = "cash_receipt.create"
+	PermissionCashReceiptVoid          Permission = "cash_receipt.submit"
+	PermissionCashTransferCreate       Permission = "cash_receipt.post"
+	PermissionCashTransferPost         Permission = "cash_transfer.read"
+	PermissionCashTransferRead         Permission = "cash_receipt.void"
+	PermissionCashTransferSubmit       Permission = "cash_transfer.create"
+	PermissionCashTransferVoid         Permission = "cash_transfer.submit"
 	PermissionCompanySettingsRead      Permission = "company_settings.read"
 	PermissionCompanySettingsUpdate    Permission = "company_settings.update"
 	PermissionCostCenterCreate         Permission = "cost_center.create"
@@ -462,7 +470,7 @@ const (
 	PermissionCustomerPaymentVoid      Permission = "customer_payment.void"
 	PermissionCustomerRead             Permission = "customer.read"
 	PermissionCustomerUpdate           Permission = "customer.update"
-	PermissionFakturPajakUpdate        Permission = "faktur_pajak.update"
+	PermissionFakturPajakUpdate        Permission = "cash_transfer.post"
 	PermissionFinancialReportRead      Permission = "financial_report.read"
 	PermissionFiscalPeriodCreate       Permission = "fiscal_period.create"
 	PermissionFiscalPeriodRead         Permission = "fiscal_period.read"
@@ -497,6 +505,10 @@ const (
 // Valid indicates whether the value is a known member of the Permission enum.
 func (e Permission) Valid() bool {
 	switch e {
+	case CashTransferVoid:
+		return true
+	case FakturPajakUpdate:
+		return true
 	case PermissionAccountCreate:
 		return true
 	case PermissionAccountMappingRead:
@@ -834,6 +846,24 @@ func (e SettlementStatus) Valid() bool {
 	}
 }
 
+// Defines values for WithholdingCertificateStatus.
+const (
+	WithholdingCertificateStatusPending  WithholdingCertificateStatus = "PENDING"
+	WithholdingCertificateStatusReceived WithholdingCertificateStatus = "RECEIVED"
+)
+
+// Valid indicates whether the value is a known member of the WithholdingCertificateStatus enum.
+func (e WithholdingCertificateStatus) Valid() bool {
+	switch e {
+	case WithholdingCertificateStatusPending:
+		return true
+	case WithholdingCertificateStatusReceived:
+		return true
+	default:
+		return false
+	}
+}
+
 // Account defines model for Account.
 type Account struct {
 	// AccountType Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
@@ -872,7 +902,7 @@ type AccountMapping struct {
 	// Candidates Akun yang sah dipilih untuk kode ini sekarang, diurutkan menurut kode
 	Candidates []AccountRef `json:"candidates"`
 
-	// Code Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang.
+	// Code Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan.
 	Code AccountMappingCode `json:"code"`
 
 	// Locked true bila pemetaan tidak dapat diganti lagi: `AR_TRADE` yang Akunnya sudah memiliki baris Entri Jurnal (ADR 0013)
@@ -882,7 +912,7 @@ type AccountMapping struct {
 	Version int `json:"version"`
 }
 
-// AccountMappingCode Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang.
+// AccountMappingCode Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan.
 type AccountMappingCode string
 
 // AccountMappingList defines model for AccountMappingList.
@@ -1057,6 +1087,11 @@ type BilledCustomer struct {
 	Name           string  `json:"name"`
 	Nitku          *string `json:"nitku,omitempty"`
 	Npwp           *string `json:"npwp,omitempty"`
+}
+
+// CancelWithholdingCertificateReceiptInput defines model for CancelWithholdingCertificateReceiptInput.
+type CancelWithholdingCertificateReceiptInput struct {
+	CertificateIds []openapi_types.UUID `json:"certificate_ids"`
 }
 
 // CashAccount Rekening Kas/Bank (GLOSSARY: Cash Account). Menunjuk tepat satu Akun Detail Aset; kodenya tidak berubah, dan rekening tidak pernah dihapus, hanya dinonaktifkan.
@@ -2443,6 +2478,9 @@ type Me struct {
 type OpenInvoice struct {
 	DueDate openapi_types.Date `json:"due_date"`
 
+	// EstimatedPph23 Sisa perkiraan PPh 23 faktur: perkiraan dikurangi PPh 23 yang dipotong di Penerimaan Pelanggan POSTED sebelumnya, tidak kurang dari 0. 0 bila Pelanggan bukan Pemotong PPh 23.
+	EstimatedPph23 Decimal4 `json:"estimated_pph23"`
+
 	// Id Id Faktur Penjualan, atau id baris Saldo Awal Piutang
 	Id          openapi_types.UUID `json:"id"`
 	InvoiceDate openapi_types.Date `json:"invoice_date"`
@@ -2727,6 +2765,17 @@ type ProfitAndLossRow struct {
 
 // ProfitAndLossRowKind `REPORT_LINE`: satu Pos Laporan. `UNMAPPED`: Akun satu tipe yang belum punya Pos. `SUBTOTAL`: laba berjalan dari semua baris di atasnya.
 type ProfitAndLossRowKind string
+
+// ReceiveWithholdingCertificatesInput defines model for ReceiveWithholdingCertificatesInput.
+type ReceiveWithholdingCertificatesInput struct {
+	CertificateIds []openapi_types.UUID `json:"certificate_ids"`
+
+	// Number Nomor Bukti Potong dari Pelanggan
+	Number string `json:"number"`
+
+	// ReceivedDate Tanggal Bukti Potong dari Pelanggan
+	ReceivedDate openapi_types.Date `json:"received_date"`
+}
 
 // ReportAccount defines model for ReportAccount.
 type ReportAccount struct {
@@ -3141,6 +3190,54 @@ type TrialBalanceRow struct {
 	OpeningDebit Decimal4 `json:"opening_debit"`
 }
 
+// UnreceivedWithholdingCertificateAging defines model for UnreceivedWithholdingCertificateAging.
+type UnreceivedWithholdingCertificateAging struct {
+	// Age030 Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Age030 Decimal4 `json:"age_0_30"`
+
+	// Age3160 Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Age3160 Decimal4 `json:"age_31_60"`
+
+	// Age6190 Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Age6190 Decimal4 `json:"age_61_90"`
+
+	// AgeOver90 Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	AgeOver90 Decimal4 `json:"age_over_90"`
+	Count     int      `json:"count"`
+
+	// Total Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Total Decimal4 `json:"total"`
+}
+
+// UnreceivedWithholdingCertificateRow defines model for UnreceivedWithholdingCertificateRow.
+type UnreceivedWithholdingCertificateRow struct {
+	Aging    UnreceivedWithholdingCertificateAging `json:"aging"`
+	Customer CustomerRef                           `json:"customer"`
+}
+
+// UnreceivedWithholdingCertificates defines model for UnreceivedWithholdingCertificates.
+type UnreceivedWithholdingCertificates struct {
+	AsOf     openapi_types.Date                    `json:"as_of"`
+	Currency Currency                              `json:"currency"`
+	Rows     []UnreceivedWithholdingCertificateRow `json:"rows"`
+	Totals   UnreceivedWithholdingCertificateAging `json:"totals"`
+}
+
 // UpdateAccountMappingRequest defines model for UpdateAccountMappingRequest.
 type UpdateAccountMappingRequest struct {
 	AccountId openapi_types.UUID `json:"account_id"`
@@ -3452,6 +3549,70 @@ type UserRef struct {
 	Email string             `json:"email"`
 	Id    openapi_types.UUID `json:"id"`
 }
+
+// WithholdingCertificate PPh 23 yang dipotong Pelanggan atas satu faktur dalam satu Penerimaan Pelanggan
+type WithholdingCertificate struct {
+	// Amount PPh 23 yang dipotong Pelanggan, bukan perkiraan sistem
+	Amount          Decimal4                      `json:"amount"`
+	Customer        CustomerRef                   `json:"customer"`
+	CustomerPayment WithholdingCertificatePayment `json:"customer_payment"`
+	Id              openapi_types.UUID            `json:"id"`
+	Invoice         WithholdingCertificateInvoice `json:"invoice"`
+
+	// Number Nomor Bukti Potong dari Pelanggan; null selama PENDING
+	Number *string `json:"number"`
+
+	// ReceivedAt Saat penerimaan dicatat; null selama PENDING
+	ReceivedAt *time.Time `json:"received_at"`
+
+	// ReceivedDate Tanggal Bukti Potong dari Pelanggan; null selama PENDING
+	ReceivedDate *openapi_types.Date `json:"received_date"`
+
+	// Status Belum diterima (PENDING) sampai nomor dan tanggal Bukti Potong dari Pelanggan dicatat, lalu Diterima (RECEIVED)
+	Status WithholdingCertificateStatus `json:"status"`
+
+	// WithheldDate Tanggal Penerimaan Pelanggan yang memotongnya
+	WithheldDate openapi_types.Date `json:"withheld_date"`
+}
+
+// WithholdingCertificateFilterOptions defines model for WithholdingCertificateFilterOptions.
+type WithholdingCertificateFilterOptions struct {
+	Customers []CustomerRef `json:"customers"`
+}
+
+// WithholdingCertificateInvoice defines model for WithholdingCertificateInvoice.
+type WithholdingCertificateInvoice struct {
+	Id openapi_types.UUID `json:"id"`
+
+	// Kind Jenis faktur terbuka yang dilunasi sebuah alokasi
+	Kind InvoiceKind `json:"kind"`
+
+	// Number Nomor resmi Faktur Penjualan, atau nomor faktur lama apa adanya
+	Number string `json:"number"`
+}
+
+// WithholdingCertificateList defines model for WithholdingCertificateList.
+type WithholdingCertificateList struct {
+	Items []WithholdingCertificate `json:"items"`
+}
+
+// WithholdingCertificatePage defines model for WithholdingCertificatePage.
+type WithholdingCertificatePage struct {
+	Currency Currency                 `json:"currency"`
+	Items    []WithholdingCertificate `json:"items"`
+
+	// Total Jumlah seluruh Bukti Potong yang cocok dengan filter, bukan hanya halaman ini
+	Total int `json:"total"`
+}
+
+// WithholdingCertificatePayment defines model for WithholdingCertificatePayment.
+type WithholdingCertificatePayment struct {
+	Id     openapi_types.UUID `json:"id"`
+	Number string             `json:"number"`
+}
+
+// WithholdingCertificateStatus Belum diterima (PENDING) sampai nomor dan tanggal Bukti Potong dari Pelanggan dicatat, lalu Diterima (RECEIVED)
+type WithholdingCertificateStatus string
 
 // BankReconciliationId defines model for BankReconciliationId.
 type BankReconciliationId = openapi_types.UUID
@@ -3885,6 +4046,12 @@ type ExportTrialBalanceParams struct {
 	DateTo ReportDateTo `form:"date_to" json:"date_to"`
 }
 
+// GetUnreceivedWithholdingCertificatesParams defines parameters for GetUnreceivedWithholdingCertificates.
+type GetUnreceivedWithholdingCertificatesParams struct {
+	// AsOf Tanggal umur dihitung
+	AsOf openapi_types.Date `form:"as_of" json:"as_of"`
+}
+
 // ListSalesInvoicesParams defines parameters for ListSalesInvoices.
 type ListSalesInvoicesParams struct {
 	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
@@ -3931,6 +4098,27 @@ type ListTaxCodesParams struct {
 
 	// IsActive Hanya Kode Pajak aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
 	IsActive *bool `form:"is_active,omitempty" json:"is_active,omitempty"`
+}
+
+// ListWithholdingCertificatesParams defines parameters for ListWithholdingCertificates.
+type ListWithholdingCertificatesParams struct {
+	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
+	Page *Page `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// Status Hanya Bukti Potong berstatus ini; semua status bila tidak dikirim
+	Status *WithholdingCertificateStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// CustomerId Hanya Bukti Potong yang dipotong Pelanggan ini
+	CustomerId *openapi_types.UUID `form:"customer_id,omitempty" json:"customer_id,omitempty"`
+
+	// DateFrom Tanggal penerimaan uang paling awal yang ikut (inklusif)
+	DateFrom *openapi_types.Date `form:"date_from,omitempty" json:"date_from,omitempty"`
+
+	// DateTo Tanggal penerimaan uang paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+	DateTo *openapi_types.Date `form:"date_to,omitempty" json:"date_to,omitempty"`
 }
 
 // UpdateAccountMappingJSONRequestBody defines body for UpdateAccountMapping for application/json ContentType.
@@ -4133,6 +4321,12 @@ type CreateTaxCodeJSONRequestBody = CreateTaxCodeRequest
 
 // UpdateTaxCodeJSONRequestBody defines body for UpdateTaxCode for application/json ContentType.
 type UpdateTaxCodeJSONRequestBody = UpdateTaxCodeRequest
+
+// CancelWithholdingCertificateReceiptJSONRequestBody defines body for CancelWithholdingCertificateReceipt for application/json ContentType.
+type CancelWithholdingCertificateReceiptJSONRequestBody = CancelWithholdingCertificateReceiptInput
+
+// ReceiveWithholdingCertificatesJSONRequestBody defines body for ReceiveWithholdingCertificates for application/json ContentType.
+type ReceiveWithholdingCertificatesJSONRequestBody = ReceiveWithholdingCertificatesInput
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -4478,6 +4672,9 @@ type ServerInterface interface {
 	// ExportTrialBalance Neraca Saldo sebagai file Excel
 	// (GET /api/v1/reports/trial-balance/export)
 	ExportTrialBalance(w http.ResponseWriter, r *http.Request, params ExportTrialBalanceParams)
+	// GetUnreceivedWithholdingCertificates Bukti Potong yang belum diterima per Pelanggan dengan umur
+	// (GET /api/v1/reports/unreceived-withholding-certificates)
+	GetUnreceivedWithholdingCertificates(w http.ResponseWriter, r *http.Request, params GetUnreceivedWithholdingCertificatesParams)
 	// ListSalesInvoices Daftar Faktur Penjualan berhalaman, tanggal faktur terbaru lebih dulu
 	// (GET /api/v1/sales-invoices)
 	ListSalesInvoices(w http.ResponseWriter, r *http.Request, params ListSalesInvoicesParams)
@@ -4523,6 +4720,18 @@ type ServerInterface interface {
 	// UpdateTaxCode Mengubah nama atau status aktif Kode Pajak, dengan optimistic locking
 	// (PUT /api/v1/tax-codes/{taxCodeId})
 	UpdateTaxCode(w http.ResponseWriter, r *http.Request, taxCodeId openapi_types.UUID)
+	// ListWithholdingCertificates Daftar Bukti Potong berhalaman, tanggal penerimaan terlama lebih dulu
+	// (GET /api/v1/withholding-certificates)
+	ListWithholdingCertificates(w http.ResponseWriter, r *http.Request, params ListWithholdingCertificatesParams)
+	// CancelWithholdingCertificateReceipt Batalkan penerimaan Bukti Potong, mengembalikannya ke PENDING
+	// (POST /api/v1/withholding-certificates/cancel-receipt)
+	CancelWithholdingCertificateReceipt(w http.ResponseWriter, r *http.Request)
+	// GetWithholdingCertificateFilterOptions Pilihan filter daftar Bukti Potong (semua Pelanggan)
+	// (GET /api/v1/withholding-certificates/filter-options)
+	GetWithholdingCertificateFilterOptions(w http.ResponseWriter, r *http.Request)
+	// ReceiveWithholdingCertificates Terima Bukti Potong, satu nomor dan tanggal untuk beberapa Bukti Potong sekaligus
+	// (POST /api/v1/withholding-certificates/receive)
+	ReceiveWithholdingCertificates(w http.ResponseWriter, r *http.Request)
 	// GetHealth Status kesehatan aplikasi dan koneksi database
 	// (GET /healthz)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -5215,6 +5424,12 @@ func (_ Unimplemented) ExportTrialBalance(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetUnreceivedWithholdingCertificates Bukti Potong yang belum diterima per Pelanggan dengan umur
+// (GET /api/v1/reports/unreceived-withholding-certificates)
+func (_ Unimplemented) GetUnreceivedWithholdingCertificates(w http.ResponseWriter, r *http.Request, params GetUnreceivedWithholdingCertificatesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListSalesInvoices Daftar Faktur Penjualan berhalaman, tanggal faktur terbaru lebih dulu
 // (GET /api/v1/sales-invoices)
 func (_ Unimplemented) ListSalesInvoices(w http.ResponseWriter, r *http.Request, params ListSalesInvoicesParams) {
@@ -5302,6 +5517,30 @@ func (_ Unimplemented) CreateTaxCode(w http.ResponseWriter, r *http.Request) {
 // UpdateTaxCode Mengubah nama atau status aktif Kode Pajak, dengan optimistic locking
 // (PUT /api/v1/tax-codes/{taxCodeId})
 func (_ Unimplemented) UpdateTaxCode(w http.ResponseWriter, r *http.Request, taxCodeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListWithholdingCertificates Daftar Bukti Potong berhalaman, tanggal penerimaan terlama lebih dulu
+// (GET /api/v1/withholding-certificates)
+func (_ Unimplemented) ListWithholdingCertificates(w http.ResponseWriter, r *http.Request, params ListWithholdingCertificatesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CancelWithholdingCertificateReceipt Batalkan penerimaan Bukti Potong, mengembalikannya ke PENDING
+// (POST /api/v1/withholding-certificates/cancel-receipt)
+func (_ Unimplemented) CancelWithholdingCertificateReceipt(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetWithholdingCertificateFilterOptions Pilihan filter daftar Bukti Potong (semua Pelanggan)
+// (GET /api/v1/withholding-certificates/filter-options)
+func (_ Unimplemented) GetWithholdingCertificateFilterOptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReceiveWithholdingCertificates Terima Bukti Potong, satu nomor dan tanggal untuk beberapa Bukti Potong sekaligus
+// (POST /api/v1/withholding-certificates/receive)
+func (_ Unimplemented) ReceiveWithholdingCertificates(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -8941,6 +9180,39 @@ func (siw *ServerInterfaceWrapper) ExportTrialBalance(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetUnreceivedWithholdingCertificates operation middleware
+func (siw *ServerInterfaceWrapper) GetUnreceivedWithholdingCertificates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetUnreceivedWithholdingCertificatesParams
+
+	// ------------- Required query parameter "as_of" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "as_of", r.URL.Query(), &params.AsOf, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "as_of"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "as_of", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUnreceivedWithholdingCertificates(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListSalesInvoices operation middleware
 func (siw *ServerInterfaceWrapper) ListSalesInvoices(w http.ResponseWriter, r *http.Request) {
 
@@ -9443,6 +9715,146 @@ func (siw *ServerInterfaceWrapper) UpdateTaxCode(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ListWithholdingCertificates operation middleware
+func (siw *ServerInterfaceWrapper) ListWithholdingCertificates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWithholdingCertificatesParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "customer_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "customer_id", r.URL.Query(), &params.CustomerId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "customer_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customer_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_from", r.URL.Query(), &params.DateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_to", r.URL.Query(), &params.DateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWithholdingCertificates(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelWithholdingCertificateReceipt operation middleware
+func (siw *ServerInterfaceWrapper) CancelWithholdingCertificateReceipt(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelWithholdingCertificateReceipt(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWithholdingCertificateFilterOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetWithholdingCertificateFilterOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWithholdingCertificateFilterOptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReceiveWithholdingCertificates operation middleware
+func (siw *ServerInterfaceWrapper) ReceiveWithholdingCertificates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReceiveWithholdingCertificates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetHealth operation middleware
 func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Request) {
 
@@ -9792,6 +10204,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/customer-payments/{customerPaymentId}/return-to-draft", wrapper.ReturnCustomerPaymentToDraft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/withholding-certificates", wrapper.ListWithholdingCertificates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/withholding-certificates/filter-options", wrapper.GetWithholdingCertificateFilterOptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/withholding-certificates/receive", wrapper.ReceiveWithholdingCertificates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/withholding-certificates/cancel-receipt", wrapper.CancelWithholdingCertificateReceipt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/reports/unreceived-withholding-certificates", wrapper.GetUnreceivedWithholdingCertificates)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/cash-disbursements", wrapper.ListCashDisbursements)
@@ -20651,6 +21078,92 @@ func (response ExportTrialBalance422ApplicationProblemPlusJSONResponse) VisitExp
 	return err
 }
 
+type GetUnreceivedWithholdingCertificatesRequestObject struct {
+	Params GetUnreceivedWithholdingCertificatesParams
+}
+
+type GetUnreceivedWithholdingCertificatesResponseObject interface {
+	VisitGetUnreceivedWithholdingCertificatesResponse(w http.ResponseWriter) error
+}
+
+type GetUnreceivedWithholdingCertificates200JSONResponse UnreceivedWithholdingCertificates
+
+func (response GetUnreceivedWithholdingCertificates200JSONResponse) VisitGetUnreceivedWithholdingCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUnreceivedWithholdingCertificates400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetUnreceivedWithholdingCertificates400ApplicationProblemPlusJSONResponse) VisitGetUnreceivedWithholdingCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUnreceivedWithholdingCertificates401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetUnreceivedWithholdingCertificates401ApplicationProblemPlusJSONResponse) VisitGetUnreceivedWithholdingCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUnreceivedWithholdingCertificates403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetUnreceivedWithholdingCertificates403ApplicationProblemPlusJSONResponse) VisitGetUnreceivedWithholdingCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUnreceivedWithholdingCertificates422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response GetUnreceivedWithholdingCertificates422ApplicationProblemPlusJSONResponse) VisitGetUnreceivedWithholdingCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListSalesInvoicesRequestObject struct {
 	Params ListSalesInvoicesParams
 }
@@ -22117,6 +22630,317 @@ func (response UpdateTaxCode422ApplicationProblemPlusJSONResponse) VisitUpdateTa
 	return err
 }
 
+type ListWithholdingCertificatesRequestObject struct {
+	Params ListWithholdingCertificatesParams
+}
+
+type ListWithholdingCertificatesResponseObject interface {
+	VisitListWithholdingCertificatesResponse(w http.ResponseWriter) error
+}
+
+type ListWithholdingCertificates200JSONResponse WithholdingCertificatePage
+
+func (response ListWithholdingCertificates200JSONResponse) VisitListWithholdingCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWithholdingCertificates400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListWithholdingCertificates400ApplicationProblemPlusJSONResponse) VisitListWithholdingCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWithholdingCertificates401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListWithholdingCertificates401ApplicationProblemPlusJSONResponse) VisitListWithholdingCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWithholdingCertificates403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ListWithholdingCertificates403ApplicationProblemPlusJSONResponse) VisitListWithholdingCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWithholdingCertificates422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ListWithholdingCertificates422ApplicationProblemPlusJSONResponse) VisitListWithholdingCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelWithholdingCertificateReceiptRequestObject struct {
+	Body *CancelWithholdingCertificateReceiptJSONRequestBody
+}
+
+type CancelWithholdingCertificateReceiptResponseObject interface {
+	VisitCancelWithholdingCertificateReceiptResponse(w http.ResponseWriter) error
+}
+
+type CancelWithholdingCertificateReceipt200JSONResponse WithholdingCertificateList
+
+func (response CancelWithholdingCertificateReceipt200JSONResponse) VisitCancelWithholdingCertificateReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelWithholdingCertificateReceipt400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CancelWithholdingCertificateReceipt400ApplicationProblemPlusJSONResponse) VisitCancelWithholdingCertificateReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelWithholdingCertificateReceipt401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response CancelWithholdingCertificateReceipt401ApplicationProblemPlusJSONResponse) VisitCancelWithholdingCertificateReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelWithholdingCertificateReceipt403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response CancelWithholdingCertificateReceipt403ApplicationProblemPlusJSONResponse) VisitCancelWithholdingCertificateReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelWithholdingCertificateReceipt422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CancelWithholdingCertificateReceipt422ApplicationProblemPlusJSONResponse) VisitCancelWithholdingCertificateReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWithholdingCertificateFilterOptionsRequestObject struct {
+}
+
+type GetWithholdingCertificateFilterOptionsResponseObject interface {
+	VisitGetWithholdingCertificateFilterOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetWithholdingCertificateFilterOptions200JSONResponse WithholdingCertificateFilterOptions
+
+func (response GetWithholdingCertificateFilterOptions200JSONResponse) VisitGetWithholdingCertificateFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWithholdingCertificateFilterOptions401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetWithholdingCertificateFilterOptions401ApplicationProblemPlusJSONResponse) VisitGetWithholdingCertificateFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWithholdingCertificateFilterOptions403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetWithholdingCertificateFilterOptions403ApplicationProblemPlusJSONResponse) VisitGetWithholdingCertificateFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReceiveWithholdingCertificatesRequestObject struct {
+	Body *ReceiveWithholdingCertificatesJSONRequestBody
+}
+
+type ReceiveWithholdingCertificatesResponseObject interface {
+	VisitReceiveWithholdingCertificatesResponse(w http.ResponseWriter) error
+}
+
+type ReceiveWithholdingCertificates200JSONResponse WithholdingCertificateList
+
+func (response ReceiveWithholdingCertificates200JSONResponse) VisitReceiveWithholdingCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReceiveWithholdingCertificates400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReceiveWithholdingCertificates400ApplicationProblemPlusJSONResponse) VisitReceiveWithholdingCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReceiveWithholdingCertificates401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ReceiveWithholdingCertificates401ApplicationProblemPlusJSONResponse) VisitReceiveWithholdingCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReceiveWithholdingCertificates403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ReceiveWithholdingCertificates403ApplicationProblemPlusJSONResponse) VisitReceiveWithholdingCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReceiveWithholdingCertificates422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ReceiveWithholdingCertificates422ApplicationProblemPlusJSONResponse) VisitReceiveWithholdingCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetHealthRequestObject struct {
 }
 
@@ -22496,6 +23320,9 @@ type StrictServerInterface interface {
 	// ExportTrialBalance Neraca Saldo sebagai file Excel
 	// (GET /api/v1/reports/trial-balance/export)
 	ExportTrialBalance(ctx context.Context, request ExportTrialBalanceRequestObject) (ExportTrialBalanceResponseObject, error)
+	// GetUnreceivedWithholdingCertificates Bukti Potong yang belum diterima per Pelanggan dengan umur
+	// (GET /api/v1/reports/unreceived-withholding-certificates)
+	GetUnreceivedWithholdingCertificates(ctx context.Context, request GetUnreceivedWithholdingCertificatesRequestObject) (GetUnreceivedWithholdingCertificatesResponseObject, error)
 	// ListSalesInvoices Daftar Faktur Penjualan berhalaman, tanggal faktur terbaru lebih dulu
 	// (GET /api/v1/sales-invoices)
 	ListSalesInvoices(ctx context.Context, request ListSalesInvoicesRequestObject) (ListSalesInvoicesResponseObject, error)
@@ -22541,6 +23368,18 @@ type StrictServerInterface interface {
 	// UpdateTaxCode Mengubah nama atau status aktif Kode Pajak, dengan optimistic locking
 	// (PUT /api/v1/tax-codes/{taxCodeId})
 	UpdateTaxCode(ctx context.Context, request UpdateTaxCodeRequestObject) (UpdateTaxCodeResponseObject, error)
+	// ListWithholdingCertificates Daftar Bukti Potong berhalaman, tanggal penerimaan terlama lebih dulu
+	// (GET /api/v1/withholding-certificates)
+	ListWithholdingCertificates(ctx context.Context, request ListWithholdingCertificatesRequestObject) (ListWithholdingCertificatesResponseObject, error)
+	// CancelWithholdingCertificateReceipt Batalkan penerimaan Bukti Potong, mengembalikannya ke PENDING
+	// (POST /api/v1/withholding-certificates/cancel-receipt)
+	CancelWithholdingCertificateReceipt(ctx context.Context, request CancelWithholdingCertificateReceiptRequestObject) (CancelWithholdingCertificateReceiptResponseObject, error)
+	// GetWithholdingCertificateFilterOptions Pilihan filter daftar Bukti Potong (semua Pelanggan)
+	// (GET /api/v1/withholding-certificates/filter-options)
+	GetWithholdingCertificateFilterOptions(ctx context.Context, request GetWithholdingCertificateFilterOptionsRequestObject) (GetWithholdingCertificateFilterOptionsResponseObject, error)
+	// ReceiveWithholdingCertificates Terima Bukti Potong, satu nomor dan tanggal untuk beberapa Bukti Potong sekaligus
+	// (POST /api/v1/withholding-certificates/receive)
+	ReceiveWithholdingCertificates(ctx context.Context, request ReceiveWithholdingCertificatesRequestObject) (ReceiveWithholdingCertificatesResponseObject, error)
 	// GetHealth Status kesehatan aplikasi dan koneksi database
 	// (GET /healthz)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -25892,6 +26731,32 @@ func (sh *strictHandler) ExportTrialBalance(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// GetUnreceivedWithholdingCertificates operation middleware
+func (sh *strictHandler) GetUnreceivedWithholdingCertificates(w http.ResponseWriter, r *http.Request, params GetUnreceivedWithholdingCertificatesParams) {
+	var request GetUnreceivedWithholdingCertificatesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetUnreceivedWithholdingCertificates(ctx, request.(GetUnreceivedWithholdingCertificatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetUnreceivedWithholdingCertificates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetUnreceivedWithholdingCertificatesResponseObject); ok {
+		if err := validResponse.VisitGetUnreceivedWithholdingCertificatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListSalesInvoices operation middleware
 func (sh *strictHandler) ListSalesInvoices(w http.ResponseWriter, r *http.Request, params ListSalesInvoicesParams) {
 	var request ListSalesInvoicesRequestObject
@@ -26331,6 +27196,118 @@ func (sh *strictHandler) UpdateTaxCode(w http.ResponseWriter, r *http.Request, t
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateTaxCodeResponseObject); ok {
 		if err := validResponse.VisitUpdateTaxCodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListWithholdingCertificates operation middleware
+func (sh *strictHandler) ListWithholdingCertificates(w http.ResponseWriter, r *http.Request, params ListWithholdingCertificatesParams) {
+	var request ListWithholdingCertificatesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListWithholdingCertificates(ctx, request.(ListWithholdingCertificatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListWithholdingCertificates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListWithholdingCertificatesResponseObject); ok {
+		if err := validResponse.VisitListWithholdingCertificatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelWithholdingCertificateReceipt operation middleware
+func (sh *strictHandler) CancelWithholdingCertificateReceipt(w http.ResponseWriter, r *http.Request) {
+	var request CancelWithholdingCertificateReceiptRequestObject
+
+	var body CancelWithholdingCertificateReceiptJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CancelWithholdingCertificateReceipt(ctx, request.(CancelWithholdingCertificateReceiptRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelWithholdingCertificateReceipt")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelWithholdingCertificateReceiptResponseObject); ok {
+		if err := validResponse.VisitCancelWithholdingCertificateReceiptResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWithholdingCertificateFilterOptions operation middleware
+func (sh *strictHandler) GetWithholdingCertificateFilterOptions(w http.ResponseWriter, r *http.Request) {
+	var request GetWithholdingCertificateFilterOptionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetWithholdingCertificateFilterOptions(ctx, request.(GetWithholdingCertificateFilterOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWithholdingCertificateFilterOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWithholdingCertificateFilterOptionsResponseObject); ok {
+		if err := validResponse.VisitGetWithholdingCertificateFilterOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReceiveWithholdingCertificates operation middleware
+func (sh *strictHandler) ReceiveWithholdingCertificates(w http.ResponseWriter, r *http.Request) {
+	var request ReceiveWithholdingCertificatesRequestObject
+
+	var body ReceiveWithholdingCertificatesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReceiveWithholdingCertificates(ctx, request.(ReceiveWithholdingCertificatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReceiveWithholdingCertificates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReceiveWithholdingCertificatesResponseObject); ok {
+		if err := validResponse.VisitReceiveWithholdingCertificatesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
