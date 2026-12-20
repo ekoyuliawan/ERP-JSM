@@ -206,9 +206,9 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	if len(customers) == 0 || !customers[0].IsActive {
 		violations = append(violations, finance.PostingViolation{Field: "customer_id", Message: fmt.Sprintf("Pelanggan %s nonaktif", header.CustomerCode)})
 	}
-	totalSettled, totalCash, totalPPh23 := decimal.Zero, decimal.Zero, decimal.Zero
+	totalSettled, totalCash, totalPPh23, totalDiscount := decimal.Zero, decimal.Zero, decimal.Zero, decimal.Zero
 	for i, a := range allocations {
-		totalSettled, totalCash, totalPPh23 = totalSettled.Add(a.Settled), totalCash.Add(a.Cash), totalPPh23.Add(a.Pph23Withheld)
+		totalSettled, totalCash, totalPPh23, totalDiscount = totalSettled.Add(a.Settled), totalCash.Add(a.Cash), totalPPh23.Add(a.Pph23Withheld), totalDiscount.Add(a.Discount)
 		invoiceID := uuid.Nil
 		if a.SalesInvoiceID != nil {
 			invoiceID = *a.SalesInvoiceID
@@ -244,6 +244,10 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 		}
 		if totalPPh23.IsPositive() {
 			request.Lines = append(request.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingPPh23Prepaid, Side: finance.JournalSideDebit, AmountTx: totalPPh23})
+		}
+		// A cash discount after the invoice leaves its DPP as it was, so PPN Keluaran is not corrected.
+		if totalDiscount.IsPositive() {
+			request.Lines = append(request.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingSalesDiscount, Side: finance.JournalSideDebit, AmountTx: totalDiscount})
 		}
 		request.Lines = append(request.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideCredit, AmountTx: totalSettled})
 	}

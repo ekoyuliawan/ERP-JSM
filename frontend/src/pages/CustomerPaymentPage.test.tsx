@@ -59,7 +59,7 @@ describe('Detail Penerimaan Pelanggan', () => {
     expect(screen.getByLabelText(text.settledTotalLabel)).toHaveTextContent('1.000.000,00');
   });
 
-  it('menampilkan PPh 23 yang dipotong Pelanggan di samping Tunai tiap faktur', async () => {
+  it('menampilkan Diskon pelunasan dan PPh 23 yang dipotong Pelanggan di samping Tunai tiap faktur', async () => {
     const draft = customerPayment.draft();
     const [first, second] = draft.allocations;
     if (first === undefined || second === undefined) {
@@ -70,7 +70,10 @@ describe('Detail Penerimaan Pelanggan', () => {
       serve({
         ...draft,
         cash_received: '980000',
-        allocations: [{ ...first, cash: '580000', pph23_withheld: '20000' }, second],
+        allocations: [
+          { ...first, cash: '560000', discount: '20000', pph23_withheld: '20000' },
+          second,
+        ],
         total_settled: '1000000',
       }),
     );
@@ -80,7 +83,8 @@ describe('Detail Penerimaan Pelanggan', () => {
     const cells = within(allocationRow('INV/2026/12/0001'))
       .getAllByRole('cell')
       .map((cell) => cell.textContent);
-    expect(cells.slice(-3)).toEqual(['580.000,00', '20.000,00', '600.000,00']);
+    expect(cells.slice(-4)).toEqual(['560.000,00', '20.000,00', '20.000,00', '600.000,00']);
+    expect(screen.getByRole('columnheader', { name: text.discountLabel })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: text.pph23Label })).toBeInTheDocument();
   });
 

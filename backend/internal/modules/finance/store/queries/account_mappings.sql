@@ -19,12 +19,12 @@ WHERE code = @code AND version = @version;
 SELECT code FROM fin_account_mappings WHERE account_id = @account_id;
 
 -- name: ListMappableAccounts :many
--- The active Akun Detail of one type, on one Report Line when report_line is given and needing
+-- The active Akun Detail of one of the types, on one Report Line when report_line is given and needing
 -- no Cost Center when cost_center_free is set, and owned by no Cash Account: what a mapping
 -- may point at.
 SELECT id, code, name
 FROM fin_accounts
-WHERE is_postable AND is_active AND account_type = @account_type
+WHERE is_postable AND is_active AND account_type = ANY(@account_types::text[])
   AND (sqlc.narg(report_line)::text IS NULL OR report_line = sqlc.narg(report_line))
   AND NOT (@cost_center_free::boolean AND is_cost_center_required)
   AND NOT EXISTS (SELECT 1 FROM fin_cash_accounts c WHERE c.account_id = fin_accounts.id)

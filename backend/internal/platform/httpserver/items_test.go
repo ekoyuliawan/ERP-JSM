@@ -173,8 +173,8 @@ func TestTheItemFormOffersActiveRevenueAkunDetailAndActiveTaxCodes(t *testing.T)
 		}
 		return strings.Join(out, ",")
 	}
-	if got := codes(options.RevenueAccounts); got != "4101,4102" {
-		t.Errorf("revenue accounts = %s, want 4101,4102 (not the inactive 4103, header 4000 or expense 6101)", got)
+	if got := codes(options.RevenueAccounts); got != "4101,4102,4201" {
+		t.Errorf("revenue accounts = %s, want 4101,4102,4201 (not the inactive 4103, header 4000 or expense 6101)", got)
 	}
 	if got := codes(options.TaxCodes); got != "PPN12" {
 		t.Errorf("tax codes = %s, want PPN12 (not the inactive PPN11)", got)

@@ -2109,11 +2109,16 @@ export interface components {
       items: components['schemas']['ReportLine'][];
     };
     /**
-     * @description Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan.
+     * @description Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan. `SALES_DISCOUNT` (Diskon Penjualan) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya, sesuai Pos Laporan pilihan klien; ia didebit oleh Diskon pelunasan pada Penerimaan Pelanggan, tanpa koreksi PPN.
      * @enum {string}
      */
     AccountMappingCode:
-      'RETAINED_EARNINGS' | 'AR_TRADE' | 'PPN_OUT' | 'OPENING_BALANCE_EQUITY' | 'PPH23_PREPAID';
+      | 'RETAINED_EARNINGS'
+      | 'AR_TRADE'
+      | 'PPN_OUT'
+      | 'OPENING_BALANCE_EQUITY'
+      | 'PPH23_PREPAID'
+      | 'SALES_DISCOUNT';
     AccountMapping: {
       code: components['schemas']['AccountMappingCode'];
       /** @description Akun yang dipetakan; null selama belum dipetakan */
@@ -3026,6 +3031,8 @@ export interface components {
       outstanding: components['schemas']['Decimal4'];
       /** @description Sisa perkiraan PPh 23 faktur: perkiraan dikurangi PPh 23 yang dipotong di Penerimaan Pelanggan POSTED sebelumnya, tidak kurang dari 0. 0 bila Pelanggan bukan Pemotong PPh 23. */
       estimated_pph23: components['schemas']['Decimal4'];
+      /** @description Diskon pelunasan yang berlaku pada tanggal yang diminta: persen diskon termin yang dibekukan faktur dikali sisa faktur, dibulatkan ke satuan terkecil mata uang, selama tanggal itu tidak melewati tanggal faktur ditambah batas hari diskon. 0 di luar batas itu, untuk faktur tanpa diskon, dan untuk faktur lama Saldo Awal Piutang. */
+      discount: components['schemas']['Decimal4'];
     };
     OpenInvoicePage: {
       /** @description Jatuh tempo terlama lebih dulu */
@@ -3040,9 +3047,9 @@ export interface components {
       invoice_id: string;
       /** @description Tunai yang melunasi faktur ini; jumlah seluruh Tunai alokasi sama dengan Tunai diterima */
       cash: components['schemas']['Decimal4'];
-      /** @description Diskon pelunasan; belum dipakai, harus 0 bila dikirim */
+      /** @description Diskon pelunasan, boleh diubah atau diisi tangan; tidak boleh negatif, dan Dilunasi (jumlah keempat komponen) tidak boleh melebihi sisa faktur. Bawaan 0. */
       discount?: components['schemas']['Decimal4'];
-      /** @description PPh 23 dipotong; belum dipakai, harus 0 bila dikirim */
+      /** @description PPh 23 dipotong sesuai Bukti Potong pelanggan; bawaan 0 */
       pph23_withheld?: components['schemas']['Decimal4'];
       /** @description Kredit dipakai; belum dipakai, harus 0 bila dikirim */
       credit_used?: components['schemas']['Decimal4'];

@@ -25,6 +25,7 @@ const (
 	AccountMappingCodePpH23Prepaid         AccountMappingCode = "PPH23_PREPAID"
 	AccountMappingCodePpnOut               AccountMappingCode = "PPN_OUT"
 	AccountMappingCodeRetainedEarnings     AccountMappingCode = "RETAINED_EARNINGS"
+	AccountMappingCodeSalesDiscount        AccountMappingCode = "SALES_DISCOUNT"
 )
 
 // Valid indicates whether the value is a known member of the AccountMappingCode enum.
@@ -39,6 +40,8 @@ func (e AccountMappingCode) Valid() bool {
 	case AccountMappingCodePpnOut:
 		return true
 	case AccountMappingCodeRetainedEarnings:
+		return true
+	case AccountMappingCodeSalesDiscount:
 		return true
 	default:
 		return false
@@ -902,7 +905,7 @@ type AccountMapping struct {
 	// Candidates Akun yang sah dipilih untuk kode ini sekarang, diurutkan menurut kode
 	Candidates []AccountRef `json:"candidates"`
 
-	// Code Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan.
+	// Code Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan. `SALES_DISCOUNT` (Diskon Penjualan) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya, sesuai Pos Laporan pilihan klien; ia didebit oleh Diskon pelunasan pada Penerimaan Pelanggan, tanpa koreksi PPN.
 	Code AccountMappingCode `json:"code"`
 
 	// Locked true bila pemetaan tidak dapat diganti lagi: `AR_TRADE` yang Akunnya sudah memiliki baris Entri Jurnal (ADR 0013)
@@ -912,7 +915,7 @@ type AccountMapping struct {
 	Version int `json:"version"`
 }
 
-// AccountMappingCode Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan.
+// AccountMappingCode Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan. `SALES_DISCOUNT` (Diskon Penjualan) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya, sesuai Pos Laporan pilihan klien; ia didebit oleh Diskon pelunasan pada Penerimaan Pelanggan, tanpa koreksi PPN.
 type AccountMappingCode string
 
 // AccountMappingList defines model for AccountMappingList.
@@ -1848,7 +1851,7 @@ type CustomerPaymentAllocationInput struct {
 	// CreditUsed Kredit dipakai; belum dipakai, harus 0 bila dikirim
 	CreditUsed *Decimal4 `json:"credit_used,omitempty"`
 
-	// Discount Diskon pelunasan; belum dipakai, harus 0 bila dikirim
+	// Discount Diskon pelunasan, boleh diubah atau diisi tangan; tidak boleh negatif, dan Dilunasi (jumlah keempat komponen) tidak boleh melebihi sisa faktur. Bawaan 0.
 	Discount *Decimal4 `json:"discount,omitempty"`
 
 	// InvoiceId Faktur terbuka milik Pelanggan yang sama, bertanggal paling lambat tanggal penerimaan; satu alokasi per faktur
@@ -1857,7 +1860,7 @@ type CustomerPaymentAllocationInput struct {
 	// InvoiceKind Jenis faktur terbuka yang dilunasi sebuah alokasi
 	InvoiceKind InvoiceKind `json:"invoice_kind"`
 
-	// Pph23Withheld PPh 23 dipotong; belum dipakai, harus 0 bila dikirim
+	// Pph23Withheld PPh 23 dipotong sesuai Bukti Potong pelanggan; bawaan 0
 	Pph23Withheld *Decimal4 `json:"pph23_withheld,omitempty"`
 }
 
@@ -2476,7 +2479,9 @@ type Me struct {
 
 // OpenInvoice Faktur terbuka seorang Pelanggan, yaitu Faktur Penjualan atau satu baris Saldo Awal Piutang yang POSTED dan masih bersisa
 type OpenInvoice struct {
-	DueDate openapi_types.Date `json:"due_date"`
+	// Discount Diskon pelunasan yang berlaku pada tanggal yang diminta: persen diskon termin yang dibekukan faktur dikali sisa faktur, dibulatkan ke satuan terkecil mata uang, selama tanggal itu tidak melewati tanggal faktur ditambah batas hari diskon. 0 di luar batas itu, untuk faktur tanpa diskon, dan untuk faktur lama Saldo Awal Piutang.
+	Discount Decimal4           `json:"discount"`
+	DueDate  openapi_types.Date `json:"due_date"`
 
 	// EstimatedPph23 Sisa perkiraan PPh 23 faktur: perkiraan dikurangi PPh 23 yang dipotong di Penerimaan Pelanggan POSTED sebelumnya, tidak kurang dari 0. 0 bila Pelanggan bukan Pemotong PPh 23.
 	EstimatedPph23 Decimal4 `json:"estimated_pph23"`

@@ -43,8 +43,8 @@ type CustomerPaymentDraft struct {
 }
 
 // AllocationInput is the part of a payment that settles one open invoice. Settled (Dilunasi) is
-// the sum of its four components; Discount and CreditUsed are accepted as 0 only until the tickets
-// that give them meaning.
+// the sum of its four components; CreditUsed is accepted as 0 only until the ticket that gives it
+// meaning.
 type AllocationInput struct {
 	InvoiceKind   InvoiceKind
 	InvoiceID     uuid.UUID
@@ -155,6 +155,10 @@ type OpenInvoice struct {
 	// EstimatedPPh23 is what is left of the invoice's Estimated PPh 23 after the PPh 23 withheld in
 	// POSTED payments, never below 0; 0 for a Customer that does not withhold.
 	EstimatedPPh23 decimal.Decimal
+	// Discount is the early payment discount (Diskon pelunasan) the invoice's frozen Payment Term gives on
+	// the date asked: its percent of Outstanding up to the last discount day, and 0 after it, for an
+	// invoice whose term has no discount, and for an old invoice.
+	Discount decimal.Decimal
 }
 
 func (s *service) CreateCustomerPayment(ctx context.Context, by uuid.UUID, draft CustomerPaymentDraft) (CustomerPayment, error) {
@@ -341,17 +345,13 @@ func allocationFieldErrors(ctx context.Context, q *store.Queries, allocations []
 		}
 		seen[invoiceKey{a.InvoiceKind, a.InvoiceID}] = true
 		fields = append(fields, amountFieldErrors(at("cash"), a.Cash, currency)...)
+		fields = append(fields, amountFieldErrors(at("discount"), a.Discount, currency)...)
 		fields = append(fields, amountFieldErrors(at("pph23_withheld"), a.PPh23Withheld, currency)...)
 		if a.Cash.IsZero() && a.Discount.IsZero() && a.PPh23Withheld.IsZero() && a.CreditUsed.IsZero() {
 			fields = append(fields, core.FieldError{Field: at("cash"), Message: "harus lebih dari 0"})
 		}
-		for _, reserved := range []struct {
-			name   string
-			amount decimal.Decimal
-		}{{"discount", a.Discount}, {"credit_used", a.CreditUsed}} {
-			if !reserved.amount.IsZero() {
-				fields = append(fields, core.FieldError{Field: at(reserved.name), Message: "belum dapat dipakai; harus 0"})
-			}
+		if !a.CreditUsed.IsZero() {
+			fields = append(fields, core.FieldError{Field: at("credit_used"), Message: "belum dapat dipakai; harus 0"})
 		}
 	}
 	return fields, nil
@@ -595,7 +595,7 @@ func (s *service) OpenInvoices(ctx context.Context, customerID uuid.UUID, asOf t
 	for _, r := range rows {
 		invoice := OpenInvoice{
 			Kind: InvoiceKind(r.Kind), ID: r.ID, Number: r.Number, InvoiceDate: r.InvoiceDate, DueDate: r.DueDate,
-			Total: r.Total, Outstanding: r.Outstanding,
+			Total: r.Total, Outstanding: r.Outstanding, Discount: earlyPaymentDiscount(r, asOf, currency),
 		}
 		if customer.WithholdsPph23 {
 			estimate := r.EstimatedPph23
@@ -607,6 +607,20 @@ func (s *service) OpenInvoices(ctx context.Context, customerID uuid.UUID, asOf t
 		invoices = append(invoices, invoice)
 	}
 	return invoices, nil
+}
+
+// earlyPaymentDiscount is the discount the frozen term of invoice gives for a payment dated asOf: the
+// term's percent of what is left of the invoice, rounded half up to the minor unit, while asOf is no
+// later than the invoice date plus the discount days.
+func earlyPaymentDiscount(invoice store.ListOpenInvoicesRow, asOf time.Time, currency finance.Currency) decimal.Decimal {
+	if !invoice.TermDiscountPercent.Valid || !invoice.TermDiscountDays.Valid {
+		return decimal.Zero
+	}
+	lastDay := invoice.InvoiceDate.AddDate(0, 0, int(invoice.TermDiscountDays.Int32))
+	if asOf.After(lastDay) {
+		return decimal.Zero
+	}
+	return invoice.Outstanding.Mul(invoice.TermDiscountPercent.Decimal).Div(hundred).Round(int32(currency.MinorUnit)) //nolint:gosec // ISO 4217 minor units are 0 to 4.
 }
 
 func salesInvoiceIDs(rows []store.ListOpenInvoicesRow) []uuid.UUID {

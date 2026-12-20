@@ -74,6 +74,8 @@ type openInvoice struct {
 	Outstanding string `json:"outstanding"`
 	// EstimatedPPh23 is what is left of the invoice's estimated PPh 23 (Perkiraan PPh 23).
 	EstimatedPPh23 string `json:"estimated_pph23"`
+	// Discount is the early payment discount (Diskon pelunasan) the invoice's frozen term gives on the date asked.
+	Discount string `json:"discount"`
 }
 
 // summary renders s as "outstanding status number:settled, ..." so it compares at once.
@@ -251,7 +253,7 @@ func TestACustomerPaymentDraftIsRefusedForWhatNoDraftMayHold(t *testing.T) {
 	invoice := w.postedPlainInvoice(t, "2026-03-10", "10000000")
 	missing := "01926f1e-0000-7000-8000-000000000000"
 	reserved := invoiceAllocation(invoice, "1000")
-	reserved["discount"], reserved["pph23_withheld"], reserved["credit_used"] = "1", "-2", "3"
+	reserved["discount"], reserved["pph23_withheld"], reserved["credit_used"] = "1.005", "-2", "3"
 
 	body := paymentBody(w.sinar, bank, "2026-03-31", "-1",
 		invoiceAllocation(invoice, "1000.005"), invoiceAllocation(invoice, "1000"), paymentAllocation("SALES_INVOICE", missing, "1000"),
