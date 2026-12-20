@@ -94,8 +94,8 @@ func (k cashMovementKind) cashAccountSide() JournalSide {
 	return JournalSideDebit
 }
 
-// takesMoneyOutOnPost says posting the kind lowers the balance of its Cash Account (a Kas Keluar);
-// voiding it then raises it. A kind that is not so lowers the balance when it is voided.
+// takesMoneyOutOnPost is true for a Kas Keluar, whose Posting lowers the balance of its Cash
+// Account; the other kind lowers it when it is voided instead, so that is where it is checked.
 func (k cashMovementKind) takesMoneyOutOnPost() bool {
 	return k.cashAccountSide() == JournalSideCredit
 }

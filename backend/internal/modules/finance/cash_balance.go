@@ -26,7 +26,7 @@ type cashBalanceEffect struct {
 // effect's on are looked at: a Manual Journal, which is not held to this rule, may already have
 // taken the balance below zero before it.
 //
-// The caller holds cash FOR UPDATE (lockCashAccountRefs, exclusive) in tx, so the balance read
+// The caller holds cash FOR UPDATE (lockCashAccountRefs with forUpdate) in tx, so the balance read
 // here stays true until tx ends and a second action on the same Cash Account waits for the first.
 // Only an effect that takes money out is checked: money coming in never makes a balance worse.
 func (s *service) cashBalanceViolations(ctx context.Context, tx pgx.Tx, cash CashAccountRef, effect cashBalanceEffect) ([]PostingViolation, error) {

@@ -65,7 +65,7 @@ func (w world) spendAndPost(t *testing.T, c cashAccount, date, amount string) ca
 	return decodeInto[cashMovement](t, kasKeluar.client.mustTransition(t, w.srv.URL, w.admin, "post", submitted.ID, submitted.Version))
 }
 
-// receive posts a Kas Masuk of amount into c on date.
+// receive posts a Kas Masuk into c; its Revenue line is of amount.
 func (w world) receive(t *testing.T, c cashAccount, date, amount string) cashMovement {
 	t.Helper()
 	draft := decodeInto[cashMovement](t, kasMasuk.client.mustCreate(t, w.srv.URL, w.admin,
@@ -179,5 +179,22 @@ func TestTheNegativeBalanceIsRefusedTogetherWithTheOtherViolationsOfThePost(t *t
 	slices.Sort(got)
 	if want := []string{"cash_account_id ", "cash_account_id CASH_BALANCE_NEGATIVE"}; !slices.Equal(got, want) {
 		t.Errorf("fields = %v, want %v; body %s", got, want, res.body)
+	}
+}
+
+// A balance a Manual Journal already took below zero before the document's date is that journal's
+// doing, not the document's: only the dates from the document's own on are held to the rule.
+func TestAKasKeluarIsNotRefusedForANegativeBalanceBeforeItsDate(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	correction := decodeInto[manualJournal](t, manualJournals.mustCreate(t, w.srv.URL, w.admin, journalBody("2026-03-01", "Koreksi",
+		line(w.openingEquity, "DEBIT", "200"), line(w.cash, "CREDIT", "200"))))
+	manualJournals.mustSubmitAndPost(t, w.srv.URL, w.admin, correction.ID, correction.Version)
+	w.fundCash(t, "2026-03-05", "1000000")
+
+	posted := w.spendAndPost(t, bank, "2026-03-10", "100")
+
+	if posted.Status != "POSTED" {
+		t.Errorf("status = %s, want POSTED", posted.Status)
 	}
 }

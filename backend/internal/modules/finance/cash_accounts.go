@@ -272,17 +272,17 @@ func (s *service) LockCashAccountRefs(ctx context.Context, tx pgx.Tx, ids []uuid
 	return s.lockCashAccountRefs(ctx, tx, ids, false)
 }
 
-// lockCashAccountRefs is LockCashAccountRefs, FOR UPDATE instead of FOR SHARE when exclusive: no
+// lockCashAccountRefs is LockCashAccountRefs, FOR UPDATE instead of FOR SHARE when forUpdate: no
 // other action on the Cash Accounts' balances runs until tx ends. A caller that may need it
 // takes it at once, never after a FOR SHARE of its own, which two such callers would deadlock on.
-func (s *service) lockCashAccountRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID, exclusive bool) (map[uuid.UUID]CashAccountRef, error) {
+func (s *service) lockCashAccountRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID, forUpdate bool) (map[uuid.UUID]CashAccountRef, error) {
 	refs := map[uuid.UUID]CashAccountRef{}
 	if len(ids) == 0 {
 		return refs, nil
 	}
 	q := s.q.WithTx(tx)
 	lock := q.LockCashAccountRefs
-	if exclusive {
+	if forUpdate {
 		lock = func(ctx context.Context, ids []uuid.UUID) ([]store.LockCashAccountRefsRow, error) {
 			rows, err := q.LockCashAccountRefsForUpdate(ctx, ids)
 			converted := make([]store.LockCashAccountRefsRow, len(rows))

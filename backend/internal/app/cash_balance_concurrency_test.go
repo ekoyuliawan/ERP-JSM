@@ -45,7 +45,7 @@ func TestTwoKasKeluarPostedTogetherFromACashAccountThatHoldsOnlyEnoughForOneLeav
 	}
 }
 
-// allowOverdraft sets whether c may be taken below zero by cash documents.
+// allowOverdraft saves c with its flag Boleh cerukan as given, keeping all else.
 func (in instance) allowOverdraft(t *testing.T, c finance.CashAccount, allow bool) finance.CashAccount {
 	t.Helper()
 	changed, err := in.Finance.UpdateCashAccount(context.Background(), in.By(), c.ID, finance.CashAccountChange{
