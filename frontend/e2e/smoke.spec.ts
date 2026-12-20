@@ -435,7 +435,8 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
 
   const customers = messages.customers;
   const customer = { code: 'SINAR', name: 'PT Sinar Jaya Smoke' };
-  await page.getByRole('link', { name: messages.nav.customers }).click();
+  // Exact: "Penerimaan Pelanggan" in the same menu also contains the name.
+  await page.getByRole('link', { name: messages.nav.customers, exact: true }).click();
   await page.getByRole('button', { name: customers.add }).click();
   const customerDialog = page.getByRole('dialog', { name: customers.addTitle });
   for (const [label, value] of [
