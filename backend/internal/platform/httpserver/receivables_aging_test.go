@@ -136,6 +136,9 @@ func TestReceivablesAgingGroupsWhatIsOwedByDaysPastTheDueDateCustomerByCustomer(
 	if got := report.summary(); got != want {
 		t.Errorf("receivables aging on 2026-06-30 =\n%s\nwant\n%s", got, want)
 	}
+	if ledger := w.arTradeBalance(t, "2026-06-30"); !decimal.RequireFromString(report.Totals.Balance).Equal(ledger) {
+		t.Errorf("total = %s, want the balance of AR_TRADE %s", report.Totals.Balance, ledger)
+	}
 	if report.Currency.Code != "IDR" || report.AsOf != "2026-06-30" {
 		t.Errorf("currency %s as of %s, want IDR as of 2026-06-30", report.Currency.Code, report.AsOf)
 	}
@@ -240,6 +243,12 @@ func TestReceivablesAgingExportsToExcelWithOneRowPerOpenInvoiceAndALabelledCredi
 	}
 	if got := book.table(t); !slices.Equal(got, want) {
 		t.Errorf("table =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	// A Customer's invoices and its Kredit Pelanggan row fold under its heading, as the description of the export says.
+	for row, want := range map[int]uint8{9: 0, 10: 1, 11: 1, 12: 1, 13: 0} {
+		if got, err := book.file.GetRowOutlineLevel(book.sheet, row); err != nil || got != want {
+			t.Errorf("outline level of row %d = %d (%v), want %d", row, got, err, want)
+		}
 	}
 	// The late invoice's amount in 1-30 Hari, written as the exact number.
 	if got := book.number(t, "F10"); got != "500000" {

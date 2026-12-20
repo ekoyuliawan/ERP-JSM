@@ -87,7 +87,6 @@ export type ProfitAndLoss = components['schemas']['ProfitAndLoss'];
 export type BalanceSheet = components['schemas']['BalanceSheet'];
 export type BalanceSheetRow = components['schemas']['BalanceSheetRow'];
 export type ReceivablesAging = components['schemas']['ReceivablesAging'];
-export type ReceivablesAgingCustomer = components['schemas']['ReceivablesAgingCustomer'];
 export type AgingAmounts = components['schemas']['AgingAmounts'];
 export type AgingInvoice = components['schemas']['AgingInvoice'];
 export type ProfitAndLossRow = components['schemas']['ProfitAndLossRow'];

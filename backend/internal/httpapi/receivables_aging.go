@@ -78,14 +78,14 @@ func (s *Server) ExportReceivablesAging(ctx context.Context, request gen.ExportR
 				return nil, err
 			}
 		}
-		if err := sheet.agingCredit(c.Credit); err != nil {
+		if err := sheet.agingCredit(c.Credit, 1); err != nil {
 			return nil, err
 		}
 		if err := sheet.agingTotal("Total "+c.Customer.Code, c.Buckets, c.Balance); err != nil {
 			return nil, err
 		}
 	}
-	if err := sheet.agingCredit(report.Totals.Credit); err != nil {
+	if err := sheet.agingCredit(report.Totals.Credit, 0); err != nil {
 		return nil, err
 	}
 	if err := sheet.agingTotal("Total", report.Totals.Buckets, report.Totals.Balance); err != nil {
@@ -108,7 +108,7 @@ func (s *reportSheet) agingInvoice(i sales.AgingInvoice) error {
 	}
 	cells := []any{i.Number, s.dateCell(i.InvoiceDate), s.dateCell(i.DueDate), i.DaysOverdue, nil, nil, nil, nil, nil, amount}
 	cells[agingBucketColumn(i.Bucket)] = amount
-	return s.write(cells)
+	return s.write(cells, excelize.RowOpts{OutlineLevel: 1})
 }
 
 // agingBucketColumn is the index of the cell an age group's amount stands in.
@@ -127,8 +127,9 @@ func agingBucketColumn(b sales.AgingBucket) int {
 	}
 }
 
-// agingCredit writes the Kredit Pelanggan row as a deduction in Jumlah; none when there is no credit.
-func (s *reportSheet) agingCredit(credit decimal.Decimal) error {
+// agingCredit writes the Kredit Pelanggan row as a deduction in Jumlah, at outline level, folding under
+// its Customer's heading when the level is 1; none when there is no credit.
+func (s *reportSheet) agingCredit(credit decimal.Decimal, level int) error {
 	if credit.IsZero() {
 		return nil
 	}
@@ -136,7 +137,7 @@ func (s *reportSheet) agingCredit(credit decimal.Decimal) error {
 	if err != nil {
 		return err
 	}
-	return s.write([]any{"Kredit Pelanggan", nil, nil, nil, nil, nil, nil, nil, nil, amount})
+	return s.write([]any{"Kredit Pelanggan", nil, nil, nil, nil, nil, nil, nil, nil, amount}, excelize.RowOpts{OutlineLevel: level})
 }
 
 // agingTotal writes a bold total row: the five age groups as they stand, then Jumlah less the credit.

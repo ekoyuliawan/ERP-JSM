@@ -140,6 +140,11 @@ export function profitAndLossQuery(
   return query;
 }
 
+/** The date of a report as of a day: the one in the URL, or else today in the User's own calendar. */
+function asOfOrToday(asOf: string, today: Date): string {
+  return asOf === '' ? isoDate(today.getFullYear(), today.getMonth() + 1, today.getDate()) : asOf;
+}
+
 export const balanceSheetSearchSchema = z.object({
   as_of: dateBound,
   compare: z.boolean().default(false).catch(false),
@@ -164,22 +169,12 @@ export function receivablesAgingQuery(
   search: ReceivablesAgingSearch,
   today: Date,
 ): ReceivablesAgingQuery {
-  return {
-    as_of:
-      search.as_of === ''
-        ? isoDate(today.getFullYear(), today.getMonth() + 1, today.getDate())
-        : search.as_of,
-  };
+  return { as_of: asOfOrToday(search.as_of, today) };
 }
 
 /** The Neraca's date is the one in the URL, or else today in the User's own calendar. */
 export function balanceSheetQuery(search: BalanceSheetSearch, today: Date): BalanceSheetQuery {
-  const query: BalanceSheetQuery = {
-    as_of:
-      search.as_of === ''
-        ? isoDate(today.getFullYear(), today.getMonth() + 1, today.getDate())
-        : search.as_of,
-  };
+  const query: BalanceSheetQuery = { as_of: asOfOrToday(search.as_of, today) };
   if (search.compare) {
     query.compare = true;
   }
