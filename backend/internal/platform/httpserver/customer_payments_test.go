@@ -8,8 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-
-	"github.com/shopspring/decimal"
 )
 
 const customerPayments documentClient = "/api/v1/customer-payments"
@@ -388,7 +386,7 @@ func TestVoidingAnInvoiceThatAPaymentSettledIsRefusedNamingThePayment(t *testing
 }
 
 // An old invoice enters the books on the date of its Opening Receivable, not on its own old date, so a
-// receipt dated between the two would credit AR_TRADE before the debit it settles.
+// payment dated between the two would credit AR_TRADE before the debit it settles.
 func TestACustomerPaymentCannotSettleAnOldInvoiceBeforeTheDateOfItsOpeningReceivable(t *testing.T) {
 	w := newWorld(t)
 	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
@@ -414,16 +412,12 @@ func TestACustomerPaymentCannotSettleAnOldInvoiceBeforeTheDateOfItsOpeningReceiv
 
 	onTheDate := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin, paymentBody(w.sinar, bank, "2026-02-01", "500000", line)))
 	customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, onTheDate.ID, onTheDate.Version)
-	for _, day := range []string{"2026-01-25", "2026-02-01"} {
-		if report, ledger := w.agingOn(t, day), w.arTradeBalance(t, day); !decimal.RequireFromString(report.Totals.Balance).Equal(ledger) {
-			t.Errorf("aging total on %s = %s, want the balance of AR_TRADE %s", day, report.Totals.Balance, ledger)
-		}
-	}
+	w.requireAgingEqualsLedger(t, "2026-01-25", "2026-02-01")
 }
 
-// Voiding the invoice before the receipt that settled it is voided leaves the ledger, on the days between,
-// with the receipt's credit and no invoice for it to settle.
-func TestVoidingAnInvoiceDatedBeforeTheVoidOfTheReceiptThatSettledItIsRefused(t *testing.T) {
+// Voiding the invoice before the payment that settled it is voided leaves the ledger, on the days between,
+// with the payment's credit and no invoice for it to settle.
+func TestVoidingAnInvoiceDatedBeforeTheVoidOfThePaymentThatSettledItIsRefused(t *testing.T) {
 	w := newWorld(t)
 	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
 	invoice := w.postedPlainInvoice(t, "2026-03-10", "1000000")
@@ -454,11 +448,7 @@ func TestVoidingAnInvoiceDatedBeforeTheVoidOfTheReceiptThatSettledItIsRefused(t 
 
 	salesInvoices.mustVoid(t, w.srv.URL, w.admin, invoice.ID, invoice.Version, "2026-04-10", "Salah harga")
 	openingReceivables.mustVoid(t, w.srv.URL, w.admin, old.ID, old.Version, "2026-04-10", "Salah input")
-	for _, day := range []string{"2026-04-07", "2026-04-09", "2026-04-10"} {
-		if report, ledger := w.agingOn(t, day), w.arTradeBalance(t, day); !decimal.RequireFromString(report.Totals.Balance).Equal(ledger) {
-			t.Errorf("aging total on %s = %s, want the balance of AR_TRADE %s", day, report.Totals.Balance, ledger)
-		}
-	}
+	w.requireAgingEqualsLedger(t, "2026-04-07", "2026-04-09", "2026-04-10")
 }
 
 func TestVoidingAPaymentThatWouldLeaveTheCashAccountBelowZeroIsRefused(t *testing.T) {
