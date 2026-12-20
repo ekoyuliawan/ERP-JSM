@@ -283,13 +283,15 @@ FOR UPDATE;
 
 -- name: ListCreditSources :many
 -- The POSTED payments of a Customer whose cash no allocation took all of: amount is that overpayment,
--- used what other payments drew of it. Oldest first, the order credit is used in.
+-- used what other payments drew of it. Oldest first, the order credit is used in. With as_of, only
+-- the payments dated no later: credit is not drawn before the receipt that made it.
 SELECT p.id, p.number::text AS number, p.document_date,
        (p.cash_received - COALESCE((SELECT sum(a.cash) FROM sls_customer_payment_allocations a
                                     WHERE a.customer_payment_id = p.id), 0))::numeric AS amount,
        COALESCE((SELECT sum(u.amount) FROM sls_customer_credit_uses u WHERE u.source_payment_id = p.id), 0)::numeric AS used
 FROM sls_customer_payments p
 WHERE p.customer_id = @customer_id AND p.status = 'POSTED'
+  AND (sqlc.narg('as_of')::date IS NULL OR p.document_date <= sqlc.narg('as_of')::date)
   AND p.cash_received > COALESCE((SELECT sum(a.cash) FROM sls_customer_payment_allocations a
                                   WHERE a.customer_payment_id = p.id), 0)
 ORDER BY p.document_date, p.posted_at, p.id;

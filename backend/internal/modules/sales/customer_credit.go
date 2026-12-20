@@ -44,9 +44,10 @@ type CreditUse struct {
 	Amount            decimal.Decimal
 }
 
-// creditSources reads the sources of a Customer's credit with what was drawn of each, as q sees them.
-func creditSources(ctx context.Context, q *store.Queries, customerID uuid.UUID) ([]CreditSource, error) {
-	rows, err := q.ListCreditSources(ctx, customerID)
+// creditSources reads the sources of a Customer's credit with what was drawn of each, as q sees them;
+// with asOf only those dated no later.
+func creditSources(ctx context.Context, q *store.Queries, customerID uuid.UUID, asOf *time.Time) ([]CreditSource, error) {
+	rows, err := q.ListCreditSources(ctx, store.ListCreditSourcesParams{CustomerID: customerID, AsOf: asOf})
 	if err != nil {
 		return nil, fmt.Errorf("list credit sources: %w", err)
 	}
@@ -72,7 +73,7 @@ func creditSources(ctx context.Context, q *store.Queries, customerID uuid.UUID) 
 	return sources, nil
 }
 
-func (s *service) CustomerCredit(ctx context.Context, customerID uuid.UUID) (CustomerCredit, error) {
+func (s *service) CustomerCredit(ctx context.Context, customerID uuid.UUID, asOf *time.Time) (CustomerCredit, error) {
 	var (
 		sources  []CreditSource
 		currency finance.Currency
@@ -90,7 +91,7 @@ func (s *service) CustomerCredit(ctx context.Context, customerID uuid.UUID) (Cus
 			return fmt.Errorf("customer credit currency: %w", err)
 		}
 		currency = documentCurrency.Currency
-		sources, err = creditSources(ctx, q, customerID)
+		sources, err = creditSources(ctx, q, customerID, asOf)
 		return err
 	})
 	if err != nil {
@@ -133,8 +134,9 @@ func drawCredit(sources []CreditSource, amount decimal.Decimal) []creditDraw {
 }
 
 // insufficientCreditViolation is why the Kredit dipakai of the allocations is more than the Customer has
-// available, naming the first allocation the credit runs out on, or false when it suffices.
-func insufficientCreditViolation(allocations []store.ListCustomerPaymentAllocationsRow, available decimal.Decimal) (finance.PostingViolation, bool) {
+// available on the receipt's date, naming the first allocation the credit runs out on, or false when
+// it suffices.
+func insufficientCreditViolation(allocations []store.ListCustomerPaymentAllocationsRow, available decimal.Decimal, date time.Time) (finance.PostingViolation, bool) {
 	used := decimal.Zero
 	for i, a := range allocations {
 		used = used.Add(a.CreditUsed)
@@ -142,8 +144,8 @@ func insufficientCreditViolation(allocations []store.ListCustomerPaymentAllocati
 			return finance.PostingViolation{
 				Code:  finance.PostingCustomerCreditInsufficient,
 				Field: fmt.Sprintf("allocations.%d.credit_used", i),
-				Message: fmt.Sprintf("Kredit dipakai sampai faktur %s berjumlah %s, melebihi Kredit Pelanggan tersedia %s",
-					a.InvoiceNumber, used, available),
+				Message: fmt.Sprintf("Kredit dipakai sampai faktur %s berjumlah %s, melebihi Kredit Pelanggan tersedia %s pada tanggal penerimaan %s",
+					a.InvoiceNumber, used, available, date.Format(time.DateOnly)),
 			}, true
 		}
 	}
@@ -152,13 +154,14 @@ func insufficientCreditViolation(allocations []store.ListCustomerPaymentAllocati
 
 // lockedCreditSources is the sources of a Customer's credit as they stand once those with credit left
 // are locked until tx ends, so no other payment draws them and none is voided meanwhile. It locks
-// nothing for a payment that draws no credit. The sources are read before the lock to pick what to
-// lock and again after it, since the first read may be stale.
-func lockedCreditSources(ctx context.Context, q *store.Queries, customerID uuid.UUID, used decimal.Decimal) ([]CreditSource, error) {
+// nothing for a payment that draws no credit. Only the sources dated no later than date are drawable.
+// The sources are read before the lock to pick what to lock and again after it, since the first read
+// may be stale.
+func lockedCreditSources(ctx context.Context, q *store.Queries, customerID uuid.UUID, date time.Time, used decimal.Decimal) ([]CreditSource, error) {
 	if !used.IsPositive() {
 		return nil, nil
 	}
-	candidates, err := creditSources(ctx, q, customerID)
+	candidates, err := creditSources(ctx, q, customerID, &date)
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +174,7 @@ func lockedCreditSources(ctx context.Context, q *store.Queries, customerID uuid.
 	if err := q.LockPostedPayments(ctx, ids); err != nil {
 		return nil, fmt.Errorf("lock credit sources: %w", err)
 	}
-	return creditSources(ctx, q, customerID)
+	return creditSources(ctx, q, customerID, &date)
 }
 
 // recordCreditUses writes what a payment drew of each source, once it is POSTED.

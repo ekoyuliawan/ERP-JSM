@@ -155,9 +155,10 @@ type Service interface {
 	// before asOf that still owe something, oldest due date first.
 	OpenInvoices(ctx context.Context, customerID uuid.UUID, asOf time.Time) ([]OpenInvoice, error)
 	// CustomerCredit is the Customer Credit (Kredit Pelanggan) of a Customer: the sources that
-	// overpaid, oldest first, what each has left and which payments drew the rest. ErrCustomerNotFound
-	// when there is no such Customer.
-	CustomerCredit(ctx context.Context, customerID uuid.UUID) (CustomerCredit, error)
+	// overpaid, oldest first, what each has left and which payments drew the rest. With asOf, only the
+	// sources dated no later: the credit a payment of that date can draw. ErrCustomerNotFound when
+	// there is no such Customer.
+	CustomerCredit(ctx context.Context, customerID uuid.UUID, asOf *time.Time) (CustomerCredit, error)
 }
 
 var (

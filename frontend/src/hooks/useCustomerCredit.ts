@@ -4,10 +4,10 @@ import { api, type CustomerCredit } from '../lib/api/client';
 import { unwrap } from '../lib/api/errors';
 import { queryKeys } from '../lib/queryKeys';
 
-async function fetchCustomerCredit(customerId: string): Promise<CustomerCredit> {
+async function fetchCustomerCredit(customerId: string, date: string): Promise<CustomerCredit> {
   return unwrap(
     await api.GET('/api/v1/customers/{customerId}/credit', {
-      params: { path: { customerId } },
+      params: { path: { customerId }, query: date === '' ? {} : { date } },
     }),
     'Kredit Pelanggan',
   );
@@ -16,13 +16,14 @@ async function fetchCustomerCredit(customerId: string): Promise<CustomerCredit> 
 /**
  * The Kredit Pelanggan of a Pelanggan, with the payments it came from and those that drew it.
  * Nothing is asked until a Pelanggan is chosen, and a posted or voided payment reloads it
- * (lib/queryKeys).
+ * (lib/queryKeys). With a `date` (a receipt's), only the sources dated no later count: the credit
+ * that receipt can draw, and nothing is asked while that date is still empty. Without one, all of it.
  */
-export function useCustomerCredit(customerId: string) {
+export function useCustomerCredit(customerId: string, date?: string) {
   return useQuery({
-    queryKey: queryKeys.customers.creditOf(customerId),
-    queryFn: () => fetchCustomerCredit(customerId),
-    enabled: customerId !== '',
+    queryKey: queryKeys.customers.creditOf(customerId, date ?? ''),
+    queryFn: () => fetchCustomerCredit(customerId, date ?? ''),
+    enabled: customerId !== '' && date !== '',
     retry: false,
   });
 }

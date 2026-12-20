@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"time"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 	"github.com/shopspring/decimal"
@@ -126,7 +127,11 @@ func (s *Server) ListOpenInvoices(ctx context.Context, request gen.ListOpenInvoi
 }
 
 func (s *Server) GetCustomerCredit(ctx context.Context, request gen.GetCustomerCreditRequestObject) (gen.GetCustomerCreditResponseObject, error) {
-	credit, err := s.sales.CustomerCredit(ctx, request.CustomerId)
+	var asOf *time.Time
+	if request.Params.Date != nil {
+		asOf = &request.Params.Date.Time
+	}
+	credit, err := s.sales.CustomerCredit(ctx, request.CustomerId, asOf)
 	if err != nil {
 		return nil, err
 	}

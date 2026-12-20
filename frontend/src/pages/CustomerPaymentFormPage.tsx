@@ -336,7 +336,8 @@ function PreviewTotals({ control, minorUnit }: TotalProps) {
   const lines = useWatch({ control, name: 'lines' });
   const received = useWatch({ control, name: 'cash_received' });
   const customerId = useWatch({ control, name: 'customer_id' });
-  const credit = useCustomerCredit(customerId);
+  const date = useWatch({ control, name: 'document_date' });
+  const credit = useCustomerCredit(customerId, date);
   const allocated = allocatedCash(lines);
   const difference = cashDifference(received, lines);
   const overpayment = isPositive(difference) ? difference : '0';

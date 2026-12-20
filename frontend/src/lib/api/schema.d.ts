@@ -444,7 +444,7 @@ export interface paths {
     };
     /**
      * Kredit Pelanggan seorang Pelanggan beserta asal dan pemakaiannya
-     * @description Kredit Pelanggan bukan dokumen: itu lebih bayar (Tunai diterima dikurangi Σ Tunai alokasi) Penerimaan Pelanggan POSTED yang belum dipakai. Sumbernya tampil dari yang tertua, urutan pemakaiannya, dengan penerimaan POSTED yang memakai tiap sumber. Hanya penerimaan POSTED yang dihitung.
+     * @description Kredit Pelanggan bukan dokumen: itu lebih bayar (Tunai diterima dikurangi Σ Tunai alokasi) Penerimaan Pelanggan POSTED yang belum dipakai. Sumbernya tampil dari yang tertua, urutan pemakaiannya, dengan penerimaan POSTED yang memakai tiap sumber. Hanya penerimaan POSTED yang dihitung. Dengan `date`, hanya sumber yang bertanggal paling lambat itu: Kredit tidak bisa dipakai sebelum penerimaan yang melahirkannya, jadi itulah Kredit yang bisa dipakai penerimaan bertanggal `date`.
      */
     get: operations['getCustomerCredit'];
     put?: never;
@@ -5224,7 +5224,10 @@ export interface operations {
   };
   getCustomerCredit: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Tanggal penerimaan yang memakai Kredit; sumber yang bertanggal sesudahnya tidak ikut */
+        date?: string;
+      };
       header?: never;
       path: {
         customerId: string;

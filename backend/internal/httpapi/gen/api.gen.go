@@ -3910,6 +3910,12 @@ type ListCustomersParams struct {
 	Search *string `form:"search,omitempty" json:"search,omitempty"`
 }
 
+// GetCustomerCreditParams defines parameters for GetCustomerCredit.
+type GetCustomerCreditParams struct {
+	// Date Tanggal penerimaan yang memakai Kredit; sumber yang bertanggal sesudahnya tidak ikut
+	Date *openapi_types.Date `form:"date,omitempty" json:"date,omitempty"`
+}
+
 // ListFiscalYearsParams defines parameters for ListFiscalYears.
 type ListFiscalYearsParams struct {
 	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
@@ -4599,7 +4605,7 @@ type ServerInterface interface {
 	UpdateCustomer(w http.ResponseWriter, r *http.Request, customerId openapi_types.UUID)
 	// GetCustomerCredit Kredit Pelanggan seorang Pelanggan beserta asal dan pemakaiannya
 	// (GET /api/v1/customers/{customerId}/credit)
-	GetCustomerCredit(w http.ResponseWriter, r *http.Request, customerId openapi_types.UUID)
+	GetCustomerCredit(w http.ResponseWriter, r *http.Request, customerId openapi_types.UUID, params GetCustomerCreditParams)
 	// CloseFiscalPeriod Menutup Periode Fiskal
 	// (POST /api/v1/fiscal-periods/{fiscalPeriodId}/close)
 	CloseFiscalPeriod(w http.ResponseWriter, r *http.Request, fiscalPeriodId FiscalPeriodId)
@@ -5228,7 +5234,7 @@ func (_ Unimplemented) UpdateCustomer(w http.ResponseWriter, r *http.Request, cu
 
 // GetCustomerCredit Kredit Pelanggan seorang Pelanggan beserta asal dan pemakaiannya
 // (GET /api/v1/customers/{customerId}/credit)
-func (_ Unimplemented) GetCustomerCredit(w http.ResponseWriter, r *http.Request, customerId openapi_types.UUID) {
+func (_ Unimplemented) GetCustomerCredit(w http.ResponseWriter, r *http.Request, customerId openapi_types.UUID, params GetCustomerCreditParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -7743,8 +7749,24 @@ func (siw *ServerInterfaceWrapper) GetCustomerCredit(w http.ResponseWriter, r *h
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetCustomerCreditParams
+
+	// ------------- Optional query parameter "date" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date", r.URL.Query(), &params.Date, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetCustomerCredit(w, r, customerId)
+		siw.Handler.GetCustomerCredit(w, r, customerId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -17179,6 +17201,7 @@ func (response UpdateCustomer422ApplicationProblemPlusJSONResponse) VisitUpdateC
 
 type GetCustomerCreditRequestObject struct {
 	CustomerId openapi_types.UUID `json:"customerId"`
+	Params     GetCustomerCreditParams
 }
 
 type GetCustomerCreditResponseObject interface {
@@ -25705,10 +25728,11 @@ func (sh *strictHandler) UpdateCustomer(w http.ResponseWriter, r *http.Request, 
 }
 
 // GetCustomerCredit operation middleware
-func (sh *strictHandler) GetCustomerCredit(w http.ResponseWriter, r *http.Request, customerId openapi_types.UUID) {
+func (sh *strictHandler) GetCustomerCredit(w http.ResponseWriter, r *http.Request, customerId openapi_types.UUID, params GetCustomerCreditParams) {
 	var request GetCustomerCreditRequestObject
 
 	request.CustomerId = customerId
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.GetCustomerCredit(ctx, request.(GetCustomerCreditRequestObject))

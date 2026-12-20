@@ -190,7 +190,7 @@ func TestTwoCustomerPaymentsPostedTogetherThatUseMoreCreditThanIsAvailableUseItO
 	if got, want := rejectedFields(t, refused), []string{"allocations.0.credit_used CUSTOMER_CREDIT_INSUFFICIENT"}; !slices.Equal(got, want) {
 		t.Errorf("the refused Posting named %v, want %v", got, want)
 	}
-	credit, err := in.Sales.CustomerCredit(ctx, in.Customer.ID)
+	credit, err := in.Sales.CustomerCredit(ctx, in.Customer.ID, nil)
 	if err != nil {
 		t.Fatalf("read the credit: %v", err)
 	}

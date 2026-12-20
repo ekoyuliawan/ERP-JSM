@@ -334,10 +334,16 @@ SELECT p.id, p.number::text AS number, p.document_date,
        COALESCE((SELECT sum(u.amount) FROM sls_customer_credit_uses u WHERE u.source_payment_id = p.id), 0)::numeric AS used
 FROM sls_customer_payments p
 WHERE p.customer_id = $1 AND p.status = 'POSTED'
+  AND ($2::date IS NULL OR p.document_date <= $2::date)
   AND p.cash_received > COALESCE((SELECT sum(a.cash) FROM sls_customer_payment_allocations a
                                   WHERE a.customer_payment_id = p.id), 0)
 ORDER BY p.document_date, p.posted_at, p.id
 `
+
+type ListCreditSourcesParams struct {
+	CustomerID uuid.UUID
+	AsOf       *time.Time
+}
 
 type ListCreditSourcesRow struct {
 	ID           uuid.UUID
@@ -348,9 +354,10 @@ type ListCreditSourcesRow struct {
 }
 
 // The POSTED payments of a Customer whose cash no allocation took all of: amount is that overpayment,
-// used what other payments drew of it. Oldest first, the order credit is used in.
-func (q *Queries) ListCreditSources(ctx context.Context, customerID uuid.UUID) ([]ListCreditSourcesRow, error) {
-	rows, err := q.db.Query(ctx, listCreditSources, customerID)
+// used what other payments drew of it. Oldest first, the order credit is used in. With as_of, only
+// the payments dated no later: credit is not drawn before the receipt that made it.
+func (q *Queries) ListCreditSources(ctx context.Context, arg ListCreditSourcesParams) ([]ListCreditSourcesRow, error) {
+	rows, err := q.db.Query(ctx, listCreditSources, arg.CustomerID, arg.AsOf)
 	if err != nil {
 		return nil, err
 	}

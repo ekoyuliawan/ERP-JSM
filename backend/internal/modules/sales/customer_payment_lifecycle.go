@@ -193,7 +193,7 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	}
 	// The credit sources are locked before the Cash Account: a Void takes the source's row first and
 	// the Cash Account after it, so waiting for the account first could wait on a Void that waits on it.
-	sources, err := lockedCreditSources(ctx, q, header.CustomerID, totalCredit)
+	sources, err := lockedCreditSources(ctx, q, header.CustomerID, header.DocumentDate, totalCredit)
 	if err != nil {
 		return finance.DocumentCheck{}, err
 	}
@@ -233,7 +233,7 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	// The cash received beyond what the allocations took is the overpayment (Lebih bayar), the Customer Credit.
 	overpayment := header.CashReceived.Sub(totalCash)
 	incomplete := len(allocations) == 0 || overpayment.IsNegative()
-	if violation, found := insufficientCreditViolation(allocations, totalAvailable(sources)); found {
+	if violation, found := insufficientCreditViolation(allocations, totalAvailable(sources), header.DocumentDate); found {
 		violations = append(violations, violation)
 	}
 	if len(allocations) == 0 {

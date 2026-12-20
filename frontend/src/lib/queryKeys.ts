@@ -30,7 +30,8 @@ export const queryKeys = {
     ...entityKeys('customers'),
     /** The Kredit Pelanggan of every Pelanggan, which a posted or voided payment changes. */
     credits: ['customers', 'credit'] as const,
-    creditOf: (customerId: string) => ['customers', 'credit', customerId] as const,
+    creditOf: (customerId: string, date: string) =>
+      ['customers', 'credit', customerId, date] as const,
   },
   paymentTerms: entityKeys('payment-terms'),
   items: entityKeys('items'),

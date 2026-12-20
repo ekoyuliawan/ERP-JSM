@@ -226,3 +226,45 @@ func TestTheSourceOfCreditThatAPaymentOnlySubmittedMeansToUseCanBeVoidedAndThatP
 		t.Errorf("post refusal fields = %v, want the credit used named: the source is gone; body %s", problem.fields, res.body)
 	}
 }
+
+// customerCreditOn is the credit of c that a payment dated date can draw: its sources dated no later.
+func (w world) customerCreditOn(t *testing.T, c customer, date string) customerCredit {
+	t.Helper()
+	res := call(t, http.MethodGet, w.srv.URL+"/api/v1/customers/"+c.ID+"/credit?date="+date, nil, w.admin)
+	if res.status != http.StatusOK {
+		t.Fatalf("credit of %s on %s: status %d, want 200; body %s", c.Code, date, res.status, res.body)
+	}
+	return decodeInto[customerCredit](t, res)
+}
+
+func TestCreditIsOnlyAvailableFromTheDateOfItsSourceOnward(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	paid := w.postedPlainInvoice(t, "2026-03-10", "1000000")
+	w.postedOverpayment(t, bank, "2026-03-31", paid, "1400000", "1000000")
+	open := w.postedPlainInvoice(t, "2026-03-12", "300000")
+
+	if got, want := w.customerCreditOn(t, w.sinar, "2026-03-30").Available, "0"; got != want {
+		t.Errorf("credit available on 2026-03-30 = %s, want %s: the source is dated 2026-03-31", got, want)
+	}
+	if got, want := w.customerCreditOn(t, w.sinar, "2026-03-31").Available, "400000"; got != want {
+		t.Errorf("credit available on 2026-03-31 = %s, want %s: the day of the source counts", got, want)
+	}
+	if got, want := w.customerCredit(t, w.sinar).Available, "400000"; got != want {
+		t.Errorf("credit available without a date = %s, want %s", got, want)
+	}
+
+	earlier := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,
+		paymentBody(w.sinar, bank, "2026-03-25", "0", withCredit(invoiceAllocation(open, "0"), "300000"))))
+	res := customerPayments.transition(t, w.srv.URL, w.admin, "submit", earlier.ID, earlier.Version)
+	if problem := res.postingProblem(t); !slices.Equal(problem.fields, []string{"allocations.0.credit_used CUSTOMER_CREDIT_INSUFFICIENT"}) {
+		t.Fatalf("submit refusal fields = %v, want the credit used named; body %s", problem.fields, res.body)
+	}
+	if message := res.postingMessage(t, "allocations.0.credit_used"); !strings.Contains(message, "2026-03-25") {
+		t.Errorf("message = %q, want it to name the receipt date 2026-03-25", message)
+	}
+
+	sameDay := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,
+		paymentBody(w.sinar, bank, "2026-03-31", "0", withCredit(invoiceAllocation(open, "0"), "300000"))))
+	customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, sameDay.ID, sameDay.Version)
+}

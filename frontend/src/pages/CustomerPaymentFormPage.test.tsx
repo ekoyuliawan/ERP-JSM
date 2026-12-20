@@ -122,12 +122,18 @@ const sinarCredit: CustomerCredit = {
   ],
 };
 
-function serveCredit(credit: CustomerCredit = sinarCredit) {
-  return http.get('/api/v1/customers/{customerId}/credit', ({ params, response }) =>
-    response(200).json(
-      params.customerId === sinar.id ? credit : { currency: idr, available: '0', sources: [] },
-    ),
-  );
+/** The credit a payment dated `date` can draw: the sources dated no later; every source without a date. */
+function serveCredit(credit: CustomerCredit = sinarCredit, asked: string[] = []) {
+  return http.get('/api/v1/customers/{customerId}/credit', ({ params, request, response }) => {
+    const date = new URL(request.url).searchParams.get('date');
+    asked.push(date ?? '');
+    if (params.customerId !== sinar.id) {
+      return response(200).json({ currency: idr, available: '0', sources: [] });
+    }
+    const sources = credit.sources.filter((source) => date === null || source.document_date <= date);
+    const available = sources.reduce((sum, source) => sum + Number(source.available), 0);
+    return response(200).json({ ...credit, available: String(available), sources });
+  });
 }
 
 function cashLines(): number {
@@ -365,6 +371,25 @@ describe('Form Penerimaan Pelanggan', () => {
     );
 
     expect(discountOf(1)).toHaveValue('20.000,00');
+  });
+
+  it('meminta Kredit Pelanggan pada tanggal penerimaan: sumber bertanggal sesudahnya tidak ikut tersedia', async () => {
+    const asked: string[] = [];
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices(), serveCredit(sinarCredit, asked));
+    const user = await openNew();
+    await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
+    await choose(user, text.cashAccountLabel, shared.refLabel('BCA', 'Bank BCA Operasional'));
+
+    await setDate(user, text.dateLabel, '2026-11-20');
+    await waitFor(() => {
+      expect(figure(text.creditAvailableLabel)).toBe('0,00');
+    });
+    await setDate(user, text.dateLabel, '2026-12-10');
+    await waitFor(() => {
+      expect(figure(text.creditAvailableLabel)).toBe('400.000,00');
+    });
+    expect(asked).not.toContain('');
+    expect(asked.at(-1)).toBe('2026-12-10');
   });
 
   it('menampilkan Kredit Pelanggan tersedia, memakainya di sebuah baris, dan menandai lebih bayar sebelum Ajukan', async () => {

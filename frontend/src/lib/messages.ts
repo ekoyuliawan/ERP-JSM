@@ -1100,7 +1100,7 @@ export const messages = {
       `Kredit dipakai melebihi Kredit Pelanggan tersedia ${available}; Ajukan akan menolaknya.`,
     creditFailed: 'Kredit Pelanggan gagal dimuat. Coba lagi beberapa saat lagi.',
     linesHelp:
-      'Satu baris untuk setiap faktur yang dilunasi. Tunai diterima tidak boleh kurang dari jumlah Tunai semua baris; kelebihannya menjadi Kredit Pelanggan. PPh 23 dipotong terisi dari sisa perkiraan faktur; ubah bila angka yang dipotong Pelanggan berbeda. Diskon pelunasan terisi bila tanggal penerimaan masih dalam batas hari diskon Termin pembayaran faktur; ubah atau kosongkan bila Pelanggan tidak berhak. Kredit dipakai diambil dari Kredit Pelanggan tersedia, dari penerimaan tertua lebih dulu.',
+      'Satu baris untuk setiap faktur yang dilunasi. Tunai diterima tidak boleh kurang dari jumlah Tunai semua baris; kelebihannya menjadi Kredit Pelanggan. PPh 23 dipotong terisi dari sisa perkiraan faktur; ubah bila angka yang dipotong Pelanggan berbeda. Diskon pelunasan terisi bila tanggal penerimaan masih dalam batas hari diskon Termin pembayaran faktur; ubah atau kosongkan bila Pelanggan tidak berhak. Kredit dipakai diambil dari Kredit Pelanggan tersedia, dari penerimaan tertua lebih dulu; hanya penerimaan bertanggal sama atau lebih awal dari tanggal penerimaan ini yang bisa dipakai.',
     loadOpenInvoices: 'Muat faktur terbuka',
     loadOpenInvoicesHelp:
       'Mengisi baris dengan faktur terbuka Pelanggan pada tanggal penerimaan, yang jatuh tempo terlama lebih dulu. Bila Tunai diterima sudah diisi, hanya faktur yang masih terjangkau olehnya yang dimuat.',

@@ -885,7 +885,9 @@ paths:
         Kredit Pelanggan bukan dokumen: itu lebih bayar (Tunai diterima dikurangi Σ Tunai alokasi)
         Penerimaan Pelanggan POSTED yang belum dipakai. Sumbernya tampil dari yang tertua, urutan
         pemakaiannya, dengan penerimaan POSTED yang memakai tiap sumber. Hanya penerimaan POSTED yang
-        dihitung.
+        dihitung. Dengan `date`, hanya sumber yang bertanggal paling lambat itu: Kredit tidak bisa
+        dipakai sebelum penerimaan yang melahirkannya, jadi itulah Kredit yang bisa dipakai
+        penerimaan bertanggal `date`.
       x-required-permission: [customer.read, customer_payment.read, customer_payment.create]
       parameters:
         - name: customerId
@@ -894,6 +896,13 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: date
+          in: query
+          required: false
+          description: Tanggal penerimaan yang memakai Kredit; sumber yang bertanggal sesudahnya tidak ikut
+          schema:
+            type: string
+            format: date
       responses:
         "200":
           description: Kredit Pelanggan tersedia dan sumbernya
