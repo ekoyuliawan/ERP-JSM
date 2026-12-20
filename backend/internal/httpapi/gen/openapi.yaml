@@ -7176,20 +7176,9 @@ components:
         description:
           type: string
         tax_code:
-          $ref: "#/components/schemas/TaxCodeRef"
-        tax_rule:
-          description: Aturan Kode Pajak baris faktur (rasio DPP Nilai Lain dan tarif PPN), agar form menghitung DPP dan PPN sebuah Nilai dibatalkan seperti server; tidak ada tanpa Kode Pajak
-          type: object
-          additionalProperties: false
-          required: [dpp_numerator, dpp_denominator, ppn_rate]
-          properties:
-            dpp_numerator:
-              type: integer
-            dpp_denominator:
-              type: integer
-            ppn_rate:
-              allOf:
-                - $ref: "#/components/schemas/Decimal6"
+          description: Kode Pajak baris faktur beserta aturannya, agar form menghitung DPP dan PPN sebuah Nilai dibatalkan seperti server
+          allOf:
+            - $ref: "#/components/schemas/InvoiceTaxCode"
         amount:
           description: Nilai baris faktur
           allOf:

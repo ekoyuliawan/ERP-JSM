@@ -1077,7 +1077,6 @@ export const messages = {
     newTitle: 'Nota Kredit baru',
     editTitle: (code: string) => `Ubah Nota Kredit ${code}`,
     invoiceLabel: 'Faktur Penjualan',
-    invoiceDateLabel: 'Tanggal faktur',
     invoiceLineAmountLabel: 'Nilai baris faktur',
     chooseInvoice: 'Pilih Faktur Penjualan',
     invoiceOption: (number: string, customer: string, outstanding: string) =>

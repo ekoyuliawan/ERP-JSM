@@ -23,6 +23,7 @@ import {
   creditNoteTotals,
   creditNoteValues,
   emptyLine,
+  invoiceLineNo,
   invoiceLineOf,
   leftOf,
   linesForInvoiceLines,
@@ -31,7 +32,7 @@ import {
 } from '../lib/creditNoteForm';
 import { lineAt, linePath } from '../lib/documentForm';
 import { messages } from '../lib/messages';
-import { compareAmounts, formatAmount, parseAmount } from '../lib/money';
+import { compareAmounts, formatAmount, isPositive, parseAmount } from '../lib/money';
 import { creditNotes } from '../lib/sourceDocuments';
 
 const text = messages.creditNotes;
@@ -199,8 +200,7 @@ function DocumentLine({
               options={invoiceLines
                 .filter(
                   (candidate) =>
-                    !taken.has(String(candidate.invoice_line_no)) &&
-                    compareAmounts(leftOf(candidate), '0') > 0,
+                    !taken.has(String(candidate.invoice_line_no)) && isPositive(leftOf(candidate)),
                 )
                 .map((candidate) => ({
                   value: String(candidate.invoice_line_no),
@@ -212,7 +212,7 @@ function DocumentLine({
                 }))}
               onChange={(value: string) => {
                 field.onChange(value);
-                const picked = invoiceLines.find((c) => String(c.invoice_line_no) === value);
+                const picked = invoiceLineNo(invoiceLines, value);
                 if (picked !== undefined) {
                   setValue(linePath(index, 'amount'), format(leftOf(picked)));
                 }

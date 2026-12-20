@@ -5,9 +5,9 @@ import { documentFields, documentLines, documentText, positiveAmount } from './d
 import {
   type DocumentTotals,
   type PricedLine,
-  type TaxRule,
   documentTotals,
   previewLine,
+  taxRuleOf,
 } from './lineTax';
 import { messages } from './messages';
 import { formatAmount, isPositive, parseAmount, subtractAmounts } from './money';
@@ -136,9 +136,15 @@ export function invoiceLineOf(
   invoiceLines: readonly CancellableLine[],
   line: CreditNoteLineValues,
 ): CancellableLine | undefined {
-  return invoiceLines.find(
-    (candidate) => String(candidate.invoice_line_no) === line.invoice_line_no,
-  );
+  return invoiceLineNo(invoiceLines, line.invoice_line_no);
+}
+
+/** The invoice line with this number, as a form line holds it (text). */
+export function invoiceLineNo(
+  invoiceLines: readonly CancellableLine[],
+  no: string,
+): CancellableLine | undefined {
+  return invoiceLines.find((candidate) => String(candidate.invoice_line_no) === no);
 }
 
 /** A line cancelling all that is left of each invoice line that has something left. */
@@ -154,18 +160,6 @@ export function linesForInvoiceLines(
     }));
 }
 
-function ruleOf(line: CancellableLine): TaxRule | null {
-  const rule = line.tax_rule;
-  return rule === undefined
-    ? null
-    : {
-        dppNumerator: rule.dpp_numerator,
-        dppDenominator: rule.dpp_denominator,
-        ppnRate: rule.ppn_rate,
-        pph23Rate: '0',
-      };
-}
-
 /**
  * What the server will price a Nilai dibatalkan at: the amount, with the DPP Nilai Lain and PPN of
  * the invoice line's Tax Code; null while the invoice line or the amount is not known.
@@ -177,7 +171,12 @@ export function pricedLine(
 ): PricedLine | null {
   return invoiceLine === undefined
     ? null
-    : previewLine('1', line.amount, ruleOf(invoiceLine), minorUnit);
+    : previewLine(
+        '1',
+        line.amount,
+        invoiceLine.tax_code === undefined ? null : taxRuleOf(invoiceLine.tax_code),
+        minorUnit,
+      );
 }
 
 /** The totals of the lines typed so far; a line not yet priced counts as nothing. */

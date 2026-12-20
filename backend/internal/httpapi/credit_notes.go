@@ -115,13 +115,11 @@ func (s *Server) ListCancellableLines(ctx context.Context, request gen.ListCance
 			Description: l.Description, Amount: l.Amount, Cancelled: l.Cancelled, RevenueAccount: toAccountRef(l.RevenueAccount),
 		}
 		if l.TaxCode != nil {
-			ref := toTaxCodeRef(*l.TaxCode)
-			line.TaxCode = &ref
-			line.TaxRule = &struct {
-				DppDenominator int          `json:"dpp_denominator"`
-				DppNumerator   int          `json:"dpp_numerator"`
-				PpnRate        gen.Decimal6 `json:"ppn_rate"`
-			}{DppDenominator: int(l.TaxCode.DPPDenominator), DppNumerator: int(l.TaxCode.DPPNumerator), PpnRate: l.TaxCode.PPNRate}
+			line.TaxCode = &gen.InvoiceTaxCode{
+				Id: l.TaxCode.ID, Code: l.TaxCode.Code, Name: l.TaxCode.Name,
+				DppNumerator: int(l.TaxCode.DPPNumerator), DppDenominator: int(l.TaxCode.DPPDenominator),
+				PpnRate: l.TaxCode.PPNRate, Pph23Rate: l.TaxCode.PPh23Rate,
+			}
 		}
 		if l.CostCenter != nil {
 			ref := toCostCenterRef(*l.CostCenter)

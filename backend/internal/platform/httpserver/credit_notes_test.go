@@ -311,12 +311,12 @@ type cancellableLine struct {
 	Description   string `json:"description"`
 	Amount        string `json:"amount"`
 	Cancelled     string `json:"cancelled"`
-	TaxCode       *ref   `json:"tax_code"`
-	TaxRule       *struct {
+	TaxCode       *struct {
+		Code           string `json:"code"`
 		DPPNumerator   int    `json:"dpp_numerator"`
 		DPPDenominator int    `json:"dpp_denominator"`
 		PPNRate        string `json:"ppn_rate"`
-	} `json:"tax_rule"`
+	} `json:"tax_code"`
 }
 
 func (w world) cancellableLines(t *testing.T, invoice submittedInvoice) []cancellableLine {
@@ -356,10 +356,10 @@ func TestTheFormOfACreditNoteOffersTheInvoicesThatStillOweAndTheirLinesWithWhatI
 	if len(lines) != 2 || lines[0].Amount != "10000000" || lines[0].Cancelled != "4000000" || lines[1].Amount != "2000000" || lines[1].Cancelled != "0" {
 		t.Fatalf("lines = %+v, want line 1 of 10000000 with 4000000 cancelled and line 2 of 2000000 with none", lines)
 	}
-	if rule := lines[0].TaxRule; lines[0].TaxCode == nil || rule == nil || rule.DPPNumerator != 11 || rule.DPPDenominator != 12 || decimal.RequireFromString(rule.PPNRate).Cmp(decimal.RequireFromString("0.12")) != 0 {
-		t.Errorf("line 1 tax = %+v %+v, want PPN12 with DPP 11/12 and PPN 0.12, so the form prices a cancelled value as the server does", lines[0].TaxCode, lines[0].TaxRule)
+	if tax := lines[0].TaxCode; tax == nil || tax.Code != "PPN12" || tax.DPPNumerator != 11 || tax.DPPDenominator != 12 || decimal.RequireFromString(tax.PPNRate).Cmp(decimal.RequireFromString("0.12")) != 0 {
+		t.Errorf("line 1 tax = %+v, want PPN12 with DPP 11/12 and PPN 0.12, so the form prices a cancelled value as the server does", lines[0].TaxCode)
 	}
-	if lines[1].TaxCode != nil || lines[1].TaxRule != nil {
-		t.Errorf("line 2 tax = %+v %+v, want none", lines[1].TaxCode, lines[1].TaxRule)
+	if lines[1].TaxCode != nil {
+		t.Errorf("line 2 tax = %+v, want none", lines[1].TaxCode)
 	}
 }

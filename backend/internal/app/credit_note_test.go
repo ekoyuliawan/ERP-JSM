@@ -93,16 +93,22 @@ func TestTwoCreditNotesPostedTogetherThatExceedAnInvoiceLineCancelItOnlyOnce(t *
 			t.Fatalf("create credit note: %v", err)
 		}
 		state := creditNoteState(draft)
-		if err := submit(in)(ref(creditNote, state.ID, state.Version)); err != nil {
+		if _, err := in.Sales.SubmitCreditNote(context.Background(), in.By(), state.ID, state.Version); err != nil {
 			t.Fatalf("submit credit note: %v", err)
 		}
 		return creditNote.read(t, in, state.ID)
 	}
+	// Posted through sales.Service, the seam the ticket names, not through finance's lifecycle.
+	post := func(s documentState) func() error {
+		return func() error {
+			_, err := in.Sales.PostCreditNote(context.Background(), in.By(), s.ID, s.Version)
+			return err
+		}
+	}
 	first, second := submitted(), submitted()
 
 	r := race(t, in, creditNote.table,
-		func() error { return post(in)(ref(creditNote, first.ID, first.Version)) },
-		func() error { return post(in)(ref(creditNote, second.ID, second.Version)) })
+		post(first), post(second))
 
 	posted := 0
 	for _, state := range []documentState{creditNote.read(t, in, first.ID), creditNote.read(t, in, second.ID)} {

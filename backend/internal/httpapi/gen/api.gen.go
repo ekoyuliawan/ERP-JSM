@@ -1251,14 +1251,9 @@ type CancellableLine struct {
 	InvoiceLineNo  int            `json:"invoice_line_no"`
 	Item           ItemRef        `json:"item"`
 	RevenueAccount AccountRef     `json:"revenue_account"`
-	TaxCode        *TaxCodeRef    `json:"tax_code,omitempty"`
 
-	// TaxRule Aturan Kode Pajak baris faktur (rasio DPP Nilai Lain dan tarif PPN), agar form menghitung DPP dan PPN sebuah Nilai dibatalkan seperti server; tidak ada tanpa Kode Pajak
-	TaxRule *struct {
-		DppDenominator int      `json:"dpp_denominator"`
-		DppNumerator   int      `json:"dpp_numerator"`
-		PpnRate        Decimal6 `json:"ppn_rate"`
-	} `json:"tax_rule,omitempty"`
+	// TaxCode Kode Pajak baris faktur beserta aturannya, agar form menghitung DPP dan PPN sebuah Nilai dibatalkan seperti server
+	TaxCode *InvoiceTaxCode `json:"tax_code,omitempty"`
 }
 
 // CashAccount Rekening Kas/Bank (GLOSSARY: Cash Account). Menunjuk tepat satu Akun Detail Aset; kodenya tidak berubah, dan rekening tidak pernah dihapus, hanya dinonaktifkan.

@@ -1,6 +1,7 @@
 import { Link, getRouteApi } from '@tanstack/react-router';
-import { Descriptions, Flex, Table, theme, type TableColumnsType } from 'antd';
+import { Descriptions, Table, theme, type TableColumnsType } from 'antd';
 
+import { FormTotals } from '../components/FormTotals';
 import { SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { CreditNote, CreditNoteLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
@@ -117,14 +118,7 @@ function Lines({ note }: { note: CreditNote }) {
         scroll={{ x: 'max-content' }}
         style={{ marginBottom: token.marginMD }}
       />
-      <Flex vertical align="end">
-        {totals.map(({ id, label, amount }) => (
-          <span key={id} style={{ whiteSpace: 'nowrap' }}>
-            <span id={id}>{label}</span>:{' '}
-            <output aria-labelledby={id}>{formatAmount(amount, minorUnit)}</output>
-          </span>
-        ))}
-      </Flex>
+      <FormTotals rows={totals} minorUnit={minorUnit} />
     </>
   );
 }

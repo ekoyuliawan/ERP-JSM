@@ -114,7 +114,7 @@ type CreditNoteSummary struct {
 	Total        decimal.Decimal
 }
 
-// Total counts every match of the filter, not just this page.
+// CreditNotePage is one page of the list; Total counts every match of the filter, not just this page.
 type CreditNotePage struct {
 	Items []CreditNoteSummary
 	Total int64
@@ -411,18 +411,11 @@ func (s *service) CreditNote(ctx context.Context, id uuid.UUID) (CreditNote, err
 
 // toCreditNoteLines resolves what each line names through core and finance, in one call each.
 func (s *service) toCreditNoteLines(ctx context.Context, rows []store.ListCreditNoteLinesRow) ([]CreditNoteLine, error) {
-	var itemIDs, taxCodeIDs, accountIDs, costCenterIDs []uuid.UUID
+	var ids lineRefIDs
 	for _, row := range rows {
-		itemIDs = append(itemIDs, row.ItemID)
-		accountIDs = append(accountIDs, row.RevenueAccountID)
-		if row.TaxCodeID != nil {
-			taxCodeIDs = append(taxCodeIDs, *row.TaxCodeID)
-		}
-		if row.CostCenterID != nil {
-			costCenterIDs = append(costCenterIDs, *row.CostCenterID)
-		}
+		ids.add(row.ItemID, row.RevenueAccountID, row.TaxCodeID, row.CostCenterID)
 	}
-	refs, err := s.invoiceLineRefsOf(ctx, itemIDs, taxCodeIDs, accountIDs, costCenterIDs)
+	refs, err := s.resolveLineRefs(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -433,43 +426,10 @@ func (s *service) toCreditNoteLines(ctx context.Context, rows []store.ListCredit
 			InvoiceLineAmount: row.InvoiceLineAmount, Amount: row.Amount, DPPAmount: row.DppAmount, PPNAmount: row.PpnAmount,
 			RevenueAccount: refs.accounts[row.RevenueAccountID].AccountRef,
 		}
-		if row.TaxCodeID != nil {
-			taxCode := refs.taxCodes[*row.TaxCodeID]
-			l.TaxCode = &taxCode
-		}
-		if row.CostCenterID != nil {
-			costCenter := refs.costCenters[*row.CostCenterID]
-			l.CostCenter = &costCenter
-		}
+		l.TaxCode, l.CostCenter = refs.taxCode(row.TaxCodeID), refs.costCenter(row.CostCenterID)
 		lines = append(lines, l)
 	}
 	return lines, nil
-}
-
-// resolvedLineRefs is what the lines of a document read name, as they exist now.
-type resolvedLineRefs struct {
-	items       map[uuid.UUID]core.ItemRef
-	taxCodes    map[uuid.UUID]finance.TaxCodeRef
-	accounts    map[uuid.UUID]finance.PostingAccountRef
-	costCenters map[uuid.UUID]core.CostCenterRef
-}
-
-func (s *service) invoiceLineRefsOf(ctx context.Context, itemIDs, taxCodeIDs, accountIDs, costCenterIDs []uuid.UUID) (resolvedLineRefs, error) {
-	var refs resolvedLineRefs
-	var err error
-	if refs.items, err = s.core.ItemRefs(ctx, itemIDs); err != nil {
-		return refs, fmt.Errorf("resolve items: %w", err)
-	}
-	if refs.taxCodes, err = s.finance.TaxCodeRefs(ctx, taxCodeIDs); err != nil {
-		return refs, fmt.Errorf("resolve tax codes: %w", err)
-	}
-	if refs.accounts, err = s.finance.PostingAccountRefs(ctx, accountIDs); err != nil {
-		return refs, fmt.Errorf("resolve revenue accounts: %w", err)
-	}
-	if refs.costCenters, err = s.core.CostCenterRefs(ctx, costCenterIDs); err != nil {
-		return refs, fmt.Errorf("resolve cost centers: %w", err)
-	}
-	return refs, nil
 }
 
 func (s *service) CreditNotes(ctx context.Context, filter CreditNoteFilter, page core.Page) (CreditNotePage, error) {
@@ -577,18 +537,11 @@ func (s *service) CancellableLines(ctx context.Context, salesInvoiceID uuid.UUID
 	if err != nil {
 		return nil, err
 	}
-	var itemIDs, taxCodeIDs, accountIDs, costCenterIDs []uuid.UUID
+	var ids lineRefIDs
 	for _, r := range rows {
-		itemIDs = append(itemIDs, r.ItemID)
-		accountIDs = append(accountIDs, r.RevenueAccountID)
-		if r.TaxCodeID != nil {
-			taxCodeIDs = append(taxCodeIDs, *r.TaxCodeID)
-		}
-		if r.CostCenterID != nil {
-			costCenterIDs = append(costCenterIDs, *r.CostCenterID)
-		}
+		ids.add(r.ItemID, r.RevenueAccountID, r.TaxCodeID, r.CostCenterID)
 	}
-	refs, err := s.invoiceLineRefsOf(ctx, itemIDs, taxCodeIDs, accountIDs, costCenterIDs)
+	refs, err := s.resolveLineRefs(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -598,14 +551,7 @@ func (s *service) CancellableLines(ctx context.Context, salesInvoiceID uuid.UUID
 			InvoiceLineNo: r.LineNo, Item: refs.items[r.ItemID], Description: r.Description, Amount: r.Amount, Cancelled: r.Cancelled,
 			RevenueAccount: refs.accounts[r.RevenueAccountID].AccountRef,
 		}
-		if r.TaxCodeID != nil {
-			taxCode := refs.taxCodes[*r.TaxCodeID]
-			l.TaxCode = &taxCode
-		}
-		if r.CostCenterID != nil {
-			costCenter := refs.costCenters[*r.CostCenterID]
-			l.CostCenter = &costCenter
-		}
+		l.TaxCode, l.CostCenter = refs.taxCode(r.TaxCodeID), refs.costCenter(r.CostCenterID)
 		lines = append(lines, l)
 	}
 	return lines, nil

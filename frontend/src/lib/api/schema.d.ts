@@ -3511,13 +3511,8 @@ export interface components {
       invoice_line_no: number;
       item: components['schemas']['ItemRef'];
       description: string;
-      tax_code?: components['schemas']['TaxCodeRef'];
-      /** @description Aturan Kode Pajak baris faktur (rasio DPP Nilai Lain dan tarif PPN), agar form menghitung DPP dan PPN sebuah Nilai dibatalkan seperti server; tidak ada tanpa Kode Pajak */
-      tax_rule?: {
-        dpp_numerator: number;
-        dpp_denominator: number;
-        ppn_rate: components['schemas']['Decimal6'];
-      };
+      /** @description Kode Pajak baris faktur beserta aturannya, agar form menghitung DPP dan PPN sebuah Nilai dibatalkan seperti server */
+      tax_code?: components['schemas']['InvoiceTaxCode'];
       /** @description Nilai baris faktur */
       amount: components['schemas']['Decimal4'];
       /** @description Σ Nilai dibatalkan Nota Kredit POSTED atas baris ini; sisa yang dapat dibatalkan adalah `amount` dikurangi ini */
