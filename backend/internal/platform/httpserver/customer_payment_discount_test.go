@@ -150,9 +150,11 @@ func TestSalesDiscountMapsToAnActiveRevenueOrExpenseAccountThatNeedsNoCostCenter
 			t.Errorf("map to %s: status %d body %s, want 422", refused.Code, res.status, res.body)
 		}
 	}
-	for i, accepted := range []account{w.salaries} {
-		if res := mapAccount(t, w.srv.URL, w.admin, "SALES_DISCOUNT", accepted.ID, i); res.status != http.StatusOK {
-			t.Errorf("map to %s: status %d body %s, want 200", accepted.Code, res.status, res.body)
-		}
+	// A revenue Account maps first; moving the mapping to an expense Account (version 1) is as welcome.
+	if res := mapAccount(t, w.srv.URL, w.admin, "SALES_DISCOUNT", w.revenue.ID, 0); res.status != http.StatusOK {
+		t.Fatalf("map to %s: status %d body %s, want 200", w.revenue.Code, res.status, res.body)
+	}
+	if res := mapAccount(t, w.srv.URL, w.admin, "SALES_DISCOUNT", w.salaries.ID, 1); res.status != http.StatusOK {
+		t.Errorf("map to %s: status %d body %s, want 200", w.salaries.Code, res.status, res.body)
 	}
 }

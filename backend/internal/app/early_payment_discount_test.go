@@ -16,10 +16,10 @@ import (
 func TestTheEarlyPaymentDiscountOfAnOpenInvoiceRoundsHalfUpAndEndsOnTheLastDiscountDay(t *testing.T) {
 	in := newInstance(t)
 	ctx := context.Background()
-	oneFive := decimal.NewFromInt(1)
+	onePercent := decimal.NewFromInt(1)
 	days := 5
 	term, err := in.Sales.CreatePaymentTerm(ctx, in.By(), sales.NewPaymentTerm{
-		PaymentTermFields: sales.PaymentTermFields{Name: "1/5 Net 30", NetDays: 30, DiscountPercent: &oneFive, DiscountDays: &days},
+		PaymentTermFields: sales.PaymentTermFields{Name: "1/5 Net 30", NetDays: 30, DiscountPercent: &onePercent, DiscountDays: &days},
 	})
 	if err != nil {
 		t.Fatalf("create payment term: %v", err)
@@ -57,8 +57,11 @@ func TestTheEarlyPaymentDiscountOfAnOpenInvoiceRoundsHalfUpAndEndsOnTheLastDisco
 		if err != nil || len(open) != 1 {
 			t.Fatalf("open invoices on %s = %v, %v, want one", tc.asOf.Format(time.DateOnly), open, err)
 		}
-		if got := open[0].Discount.String(); got != tc.want || open[0].Outstanding.String() != "100.5" {
-			t.Errorf("on %s the invoice owing %s offers %s of discount, want %s", tc.asOf.Format(time.DateOnly), open[0].Outstanding, got, tc.want)
+		if got := open[0].Outstanding.String(); got != "100.5" {
+			t.Fatalf("on %s the invoice owes %s, want 100.5", tc.asOf.Format(time.DateOnly), got)
+		}
+		if got := open[0].Discount.String(); got != tc.want {
+			t.Errorf("on %s the invoice offers %s of discount, want %s", tc.asOf.Format(time.DateOnly), got, tc.want)
 		}
 	}
 }

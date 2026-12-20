@@ -89,6 +89,11 @@ export function isPositive(amount: string): boolean {
 
 const groups = new Intl.NumberFormat('id-ID');
 
+/** formatAmount of a positive amount; "" for none, as an optional field is left empty. */
+export function optionalAmount(amount: string, minorUnit: number): string {
+  return isPositive(amount) ? formatAmount(amount, minorUnit) : '';
+}
+
 /** "1.500.000,50": id-ID grouping with at least the currency's minorUnit decimals. */
 export function formatAmount(amount: string, minorUnit: number): string {
   const units = toUnits(amount);

@@ -41,7 +41,7 @@ import { messages } from '../lib/messages';
 import {
   compareAmounts,
   formatAmount,
-  isPositive,
+  optionalAmount,
   parseAmount,
   subtractAmounts,
 } from '../lib/money';
@@ -225,11 +225,11 @@ function DocumentLine({
                   const { discount, withheld } = expectedDeductions(chosen);
                   setValue(
                     linePath(index, 'discount'),
-                    isPositive(discount) ? formatAmount(discount, currency.minor_unit) : '',
+                    optionalAmount(discount, currency.minor_unit),
                   );
                   setValue(
                     linePath(index, 'pph23_withheld'),
-                    isPositive(withheld) ? formatAmount(withheld, currency.minor_unit) : '',
+                    optionalAmount(withheld, currency.minor_unit),
                   );
                 }
               }}

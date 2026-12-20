@@ -128,7 +128,7 @@ func demandOf(code AccountMappingCode) (mappableAccount, bool) {
 }
 
 func (d mappableAccount) accepts(a PostingAccountRef) bool {
-	if !a.IsPostable || !a.IsActive || !slices.Contains(d.accountTypes, a.Type) {
+	if !a.IsActiveLeafOfAny(d.accountTypes...) {
 		return false
 	}
 	if d.reportLine != nil && (a.ReportLine == nil || *a.ReportLine != *d.reportLine) {

@@ -3,6 +3,7 @@ package finance
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -25,7 +26,12 @@ type PostingAccountRef struct {
 // IsActiveLeafOf reports whether the Account is an active Akun Detail of accountType, the
 // least any record that posts to it demands.
 func (r PostingAccountRef) IsActiveLeafOf(accountType AccountType) bool {
-	return r.IsPostable && r.IsActive && r.Type == accountType
+	return r.IsActiveLeafOfAny(accountType)
+}
+
+// IsActiveLeafOfAny is IsActiveLeafOf for a code that accepts Accounts of any of accountTypes.
+func (r PostingAccountRef) IsActiveLeafOfAny(accountTypes ...AccountType) bool {
+	return r.IsPostable && r.IsActive && slices.Contains(accountTypes, r.Type)
 }
 
 func (s *service) PostingAccountRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]PostingAccountRef, error) {

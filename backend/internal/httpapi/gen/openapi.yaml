@@ -6218,11 +6218,13 @@ components:
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         discount:
-          description: Diskon pelunasan; belum dipakai, harus 0 bila dikirim
+          description: >
+            Diskon pelunasan, boleh diubah atau diisi tangan; tidak boleh negatif, dan Dilunasi
+            (jumlah keempat komponen) tidak boleh melebihi sisa faktur. Bawaan 0.
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         pph23_withheld:
-          description: PPh 23 dipotong; belum dipakai, harus 0 bila dikirim
+          description: PPh 23 dipotong sesuai Bukti Potong pelanggan; bawaan 0
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         credit_used:

@@ -14,6 +14,7 @@ import {
   decimalPlaces,
   formatAmount,
   isPositive,
+  optionalAmount,
   parseAmount,
   subtractAmounts,
   sumAmounts,
@@ -173,8 +174,8 @@ export function customerPaymentValues(document: CustomerPayment): CustomerPaymen
       outstanding: '',
       estimated_pph23: '',
       cash: formatAmount(cash, minorUnit),
-      discount: isPositive(discount) ? formatAmount(discount, minorUnit) : '',
-      pph23_withheld: isPositive(pph23_withheld) ? formatAmount(pph23_withheld, minorUnit) : '',
+      discount: optionalAmount(discount, minorUnit),
+      pph23_withheld: optionalAmount(pph23_withheld, minorUnit),
     })),
   };
 }
@@ -232,10 +233,8 @@ function lineOf(
     outstanding: invoice.outstanding,
     estimated_pph23: invoice.estimated_pph23,
     cash: formatAmount(cash, minorUnit),
-    discount: isPositive(deductions.discount) ? formatAmount(deductions.discount, minorUnit) : '',
-    pph23_withheld: isPositive(deductions.withheld)
-      ? formatAmount(deductions.withheld, minorUnit)
-      : '',
+    discount: optionalAmount(deductions.discount, minorUnit),
+    pph23_withheld: optionalAmount(deductions.withheld, minorUnit),
   };
 }
 

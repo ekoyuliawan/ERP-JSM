@@ -3047,9 +3047,9 @@ export interface components {
       invoice_id: string;
       /** @description Tunai yang melunasi faktur ini; jumlah seluruh Tunai alokasi sama dengan Tunai diterima */
       cash: components['schemas']['Decimal4'];
-      /** @description Diskon pelunasan; belum dipakai, harus 0 bila dikirim */
+      /** @description Diskon pelunasan, boleh diubah atau diisi tangan; tidak boleh negatif, dan Dilunasi (jumlah keempat komponen) tidak boleh melebihi sisa faktur. Bawaan 0. */
       discount?: components['schemas']['Decimal4'];
-      /** @description PPh 23 dipotong; belum dipakai, harus 0 bila dikirim */
+      /** @description PPh 23 dipotong sesuai Bukti Potong pelanggan; bawaan 0 */
       pph23_withheld?: components['schemas']['Decimal4'];
       /** @description Kredit dipakai; belum dipakai, harus 0 bila dikirim */
       credit_used?: components['schemas']['Decimal4'];

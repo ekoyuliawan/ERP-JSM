@@ -1851,7 +1851,7 @@ type CustomerPaymentAllocationInput struct {
 	// CreditUsed Kredit dipakai; belum dipakai, harus 0 bila dikirim
 	CreditUsed *Decimal4 `json:"credit_used,omitempty"`
 
-	// Discount Diskon pelunasan; belum dipakai, harus 0 bila dikirim
+	// Discount Diskon pelunasan, boleh diubah atau diisi tangan; tidak boleh negatif, dan Dilunasi (jumlah keempat komponen) tidak boleh melebihi sisa faktur. Bawaan 0.
 	Discount *Decimal4 `json:"discount,omitempty"`
 
 	// InvoiceId Faktur terbuka milik Pelanggan yang sama, bertanggal paling lambat tanggal penerimaan; satu alokasi per faktur
@@ -1860,7 +1860,7 @@ type CustomerPaymentAllocationInput struct {
 	// InvoiceKind Jenis faktur terbuka yang dilunasi sebuah alokasi
 	InvoiceKind InvoiceKind `json:"invoice_kind"`
 
-	// Pph23Withheld PPh 23 dipotong; belum dipakai, harus 0 bila dikirim
+	// Pph23Withheld PPh 23 dipotong sesuai Bukti Potong pelanggan; bawaan 0
 	Pph23Withheld *Decimal4 `json:"pph23_withheld,omitempty"`
 }
 
