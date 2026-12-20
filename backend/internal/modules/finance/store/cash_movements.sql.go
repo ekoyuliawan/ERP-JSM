@@ -19,10 +19,16 @@ SELECT EXISTS (
     UNION ALL
     SELECT 1 FROM fin_cash_transfers
     WHERE source_cash_account_id = $1 OR destination_cash_account_id = $1
+    UNION ALL
+    SELECT 1 FROM fin_journal_entry_lines l
+    JOIN fin_cash_accounts c ON c.account_id = l.account_id
+    WHERE c.id = $1
 )
 `
 
-// Whether any Kas Keluar, Kas Masuk or Transfer Kas/Bank names the Cash Account.
+// Whether any Kas Keluar, Kas Masuk or Transfer Kas/Bank names the Cash Account, or the Account
+// it owns already has a journal line: a document of another module, such as a Penerimaan
+// Pelanggan, names the Cash Account where finance cannot see it, but its journal shows.
 func (q *Queries) CashAccountHasCashMovements(ctx context.Context, cashAccountID uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, cashAccountHasCashMovements, cashAccountID)
 	var exists bool

@@ -1819,6 +1819,389 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/customer-payments:
+    get:
+      operationId: listCustomerPayments
+      summary: Daftar Penerimaan Pelanggan berhalaman, tanggal dokumen terbaru lebih dulu
+      x-required-permission: customer_payment.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: status
+          in: query
+          description: Hanya Penerimaan Pelanggan berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: customer_id
+          in: query
+          description: Hanya penerimaan dari Pelanggan ini
+          schema:
+            type: string
+            format: uuid
+        - name: cash_account_id
+          in: query
+          description: Hanya penerimaan ke Rekening Kas/Bank ini
+          schema:
+            type: string
+            format: uuid
+        - name: date_from
+          in: query
+          description: Tanggal dokumen paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Satu halaman Penerimaan Pelanggan beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPaymentPage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createCustomerPayment
+      summary: Membuat Penerimaan Pelanggan DRAFT dengan kode sementara DRAFT-xxxx
+      description: >
+        Draf boleh belum lengkap; kelengkapan baru diperiksa saat diajukan. Mata uangnya Base
+        Currency dengan kurs 1.
+      x-required-permission: customer_payment.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerPaymentInput"
+      responses:
+        "201":
+          description: Penerimaan Pelanggan DRAFT yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPayment"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/customer-payments/form-options:
+    get:
+      operationId: getCustomerPaymentFormOptions
+      summary: Pilihan untuk form Penerimaan Pelanggan (mata uang, Pelanggan aktif, Rekening Kas/Bank aktif)
+      x-required-permission: customer_payment.create
+      responses:
+        "200":
+          description: Pilihan yang dapat dipakai di Penerimaan Pelanggan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPaymentFormOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/customer-payments/filter-options:
+    get:
+      operationId: getCustomerPaymentFilterOptions
+      summary: Pilihan filter daftar Penerimaan Pelanggan (semua Pelanggan dan Rekening Kas/Bank)
+      x-required-permission: customer_payment.read
+      responses:
+        "200":
+          description: Pilihan filter, termasuk yang sudah nonaktif
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPaymentFilterOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/customer-payments/open-invoices:
+    get:
+      operationId: listOpenInvoices
+      summary: Faktur terbuka seorang Pelanggan pada suatu tanggal
+      description: >
+        Faktur Penjualan POSTED dan baris Saldo Awal Piutang POSTED milik Pelanggan itu yang
+        bertanggal paling lambat `date` dan masih bersisa, jatuh tempo terlama lebih dulu. Sisa
+        adalah nilai faktur dikurangi Dilunasi semua Penerimaan Pelanggan POSTED.
+      x-required-permission: customer_payment.create
+      parameters:
+        - name: customer_id
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: date
+          in: query
+          required: true
+          description: Tanggal penerimaan; faktur yang bertanggal sesudahnya tidak ikut
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Faktur terbuka Pelanggan itu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenInvoicePage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/customer-payments/{customerPaymentId}:
+    get:
+      operationId: getCustomerPayment
+      summary: Detail satu Penerimaan Pelanggan beserta alokasinya
+      x-required-permission: customer_payment.read
+      parameters:
+        - $ref: "#/components/parameters/CustomerPaymentId"
+      responses:
+        "200":
+          description: Penerimaan Pelanggan yang diminta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPayment"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: updateCustomerPayment
+      summary: Mengganti header dan seluruh alokasi Penerimaan Pelanggan DRAFT, dengan optimistic locking
+      x-required-permission: customer_payment.create
+      parameters:
+        - $ref: "#/components/parameters/CustomerPaymentId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCustomerPaymentRequest"
+      responses:
+        "200":
+          description: Penerimaan Pelanggan setelah diganti
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPayment"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      operationId: deleteCustomerPayment
+      summary: Menghapus Penerimaan Pelanggan DRAFT beserta alokasinya, dengan optimistic locking
+      x-required-permission: customer_payment.create
+      parameters:
+        - $ref: "#/components/parameters/CustomerPaymentId"
+        - name: version
+          in: query
+          required: true
+          description: "`version` dari Penerimaan Pelanggan yang sedang dihapus"
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Penerimaan Pelanggan dan alokasinya sudah dihapus
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/customer-payments/{customerPaymentId}/submit:
+    post:
+      operationId: submitCustomerPayment
+      summary: Mengajukan Penerimaan Pelanggan DRAFT untuk diperiksa
+      description: >
+        Dalam satu transaksi memeriksa Pelanggan dan Rekening Kas/Bank aktif, minimal satu alokasi
+        (tanpa alokasi, uang itu Uang Muka Penjualan), setiap faktur: POSTED, milik Pelanggan itu,
+        bertanggal paling lambat tanggal penerimaan, dan Dilunasi tidak melebihi sisanya; jumlah
+        Tunai alokasi sama dengan Tunai diterima; pemetaan `AR_TRADE`; lalu seluruh aturan Posting
+        Engine atas jurnalnya tanpa menulis ke buku besar. Semua pelanggaran dijawab sekaligus
+        dalam satu 422; dokumen tetap DRAFT.
+      x-required-permission: customer_payment.submit
+      parameters:
+        - $ref: "#/components/parameters/CustomerPaymentId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Penerimaan Pelanggan yang sudah SUBMITTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPayment"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/customer-payments/{customerPaymentId}/post:
+    post:
+      operationId: postCustomerPayment
+      summary: Memposting Penerimaan Pelanggan SUBMITTED ke buku besar
+      description: >
+        Dalam satu transaksi: semua pemeriksaan Ajukan diulang dengan faktur terkunci, sehingga dua
+        penerimaan atas faktur yang sama yang bersama melebihi sisanya tidak keduanya lolos;
+        dokumen mendapat nomor resmi tanpa celah dari urutan Rekening Kas/Bank-nya
+        (`PP/{kode}/{YYYY}/{MM}/{SEQ:4}`, dihitung ulang tiap bulan); lalu Posting Engine menulis
+        Entri Jurnalnya: Debit Akun Rekening Kas/Bank sebesar Tunai diterima dan Kredit Piutang
+        Usaha sebesar jumlah Dilunasi. Bila ada yang dilanggar, 422 dengan semua pelanggarannya;
+        dokumen tetap SUBMITTED dan tidak ada nomor yang terpakai.
+      x-required-permission: customer_payment.post
+      parameters:
+        - $ref: "#/components/parameters/CustomerPaymentId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Penerimaan Pelanggan yang sudah POSTED, dengan nomor resmi dan Entri Jurnalnya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPayment"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/customer-payments/{customerPaymentId}/void:
+    post:
+      operationId: voidCustomerPayment
+      summary: Mem-void Penerimaan Pelanggan POSTED dengan Jurnal Pembalik
+      description: >
+        Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar
+        sisi setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya tetap dan faktur
+        yang dilunasinya mendapat sisanya kembali. Void ditolak bila saldo Rekening Kas/Bank yang
+        tidak boleh cerukan menjadi negatif (`CASH_BALANCE_NEGATIVE`) atau barisnya tercocokkan di
+        Rekonsiliasi Bank Selesai (`DOCUMENT_RECONCILED`), selain aturan tanggal void seperti
+        dokumen lain.
+      x-required-permission: customer_payment.void
+      parameters:
+        - $ref: "#/components/parameters/CustomerPaymentId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentVoidRequest"
+      responses:
+        "200":
+          description: Penerimaan Pelanggan yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPayment"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/customer-payments/{customerPaymentId}/return-to-draft:
+    post:
+      operationId: returnCustomerPaymentToDraft
+      summary: Mengembalikan Penerimaan Pelanggan SUBMITTED ke DRAFT
+      description: >
+        Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
+        `customer_payment.submit` atau `customer_payment.post`.
+      x-required-permission: [customer_payment.submit, customer_payment.post]
+      parameters:
+        - $ref: "#/components/parameters/CustomerPaymentId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Penerimaan Pelanggan yang kembali DRAFT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPayment"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/cash-disbursements:
     get:
       operationId: listCashDisbursements
@@ -3600,6 +3983,13 @@ components:
       schema:
         type: string
         format: uuid
+    CustomerPaymentId:
+      name: customerPaymentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     CashDisbursementId:
       name: cashDisbursementId
       in: path
@@ -3717,6 +4107,11 @@ components:
         - opening_receivable.submit
         - opening_receivable.post
         - opening_receivable.void
+        - customer_payment.create
+        - customer_payment.read
+        - customer_payment.submit
+        - customer_payment.post
+        - customer_payment.void
         - cash_disbursement.create
         - cash_disbursement.read
         - cash_disbursement.submit
@@ -3783,6 +4178,11 @@ components:
         - PermissionOpeningReceivableSubmit
         - PermissionOpeningReceivablePost
         - PermissionOpeningReceivableVoid
+        - PermissionCustomerPaymentCreate
+        - PermissionCustomerPaymentRead
+        - PermissionCustomerPaymentSubmit
+        - PermissionCustomerPaymentPost
+        - PermissionCustomerPaymentVoid
         - PermissionCashDisbursementCreate
         - PermissionCashDisbursementRead
         - PermissionCashDisbursementSubmit
@@ -5264,6 +5664,10 @@ components:
           $ref: "#/components/schemas/InvoicePaymentTerm"
         tax_invoice:
           $ref: "#/components/schemas/TaxInvoice"
+        settlement:
+          description: Sisa, status pelunasan, dan daftar Penerimaan Pelanggan yang melunasinya; baru ada setelah POSTED
+          allOf:
+            - $ref: "#/components/schemas/Settlement"
         version:
           type: integer
         trail:
@@ -5421,8 +5825,12 @@ components:
     OpeningReceivableLine:
       type: object
       additionalProperties: false
-      required: [line_no, customer, invoice_number, invoice_date, due_date, outstanding_amount, estimated_pph23]
+      required: [id, line_no, customer, invoice_number, invoice_date, due_date, outstanding_amount, estimated_pph23]
       properties:
+        id:
+          description: Menamai faktur lama ini bagi alokasi Penerimaan Pelanggan
+          type: string
+          format: uuid
         line_no:
           type: integer
         customer:
@@ -5439,6 +5847,10 @@ components:
           $ref: "#/components/schemas/Decimal4"
         estimated_pph23:
           $ref: "#/components/schemas/Decimal4"
+        settlement:
+          description: Sisa, status pelunasan, dan daftar Penerimaan Pelanggan yang melunasinya; baru ada setelah dokumen POSTED
+          allOf:
+            - $ref: "#/components/schemas/Settlement"
     OpeningReceivableFormOptions:
       type: object
       additionalProperties: false
@@ -5521,6 +5933,316 @@ components:
             $ref: "#/components/schemas/OpeningReceivableLine"
         total:
           description: Σ sisa piutang baris
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        version:
+          type: integer
+        trail:
+          $ref: "#/components/schemas/DocumentTrail"
+    SettlementStatus:
+      description: Status pelunasan faktur, diturunkan dari sisanya dan tidak disimpan sebagai Document Status
+      type: string
+      enum: [UNPAID, PARTIAL, PAID]
+      x-enum-varnames: [SettlementStatusUnpaid, SettlementStatusPartial, SettlementStatusPaid]
+    SettlementPayment:
+      description: Satu Penerimaan Pelanggan POSTED yang melunasi sebagian faktur
+      type: object
+      additionalProperties: false
+      required: [customer_payment_id, number, document_date, settled]
+      properties:
+        customer_payment_id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        document_date:
+          type: string
+          format: date
+        settled:
+          description: Dilunasi alokasi penerimaan itu pada faktur ini
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+    Settlement:
+      description: Sisa faktur POSTED dan daftar Penerimaan Pelanggan POSTED yang melunasinya
+      type: object
+      additionalProperties: false
+      required: [outstanding, status, payments]
+      properties:
+        outstanding:
+          description: Sisa faktur = nilai faktur dikurangi Σ Dilunasi
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        status:
+          $ref: "#/components/schemas/SettlementStatus"
+        payments:
+          description: Penerimaan yang melunasinya, menurut urutan posting
+          type: array
+          items:
+            $ref: "#/components/schemas/SettlementPayment"
+    InvoiceKind:
+      description: Jenis faktur terbuka yang dilunasi sebuah alokasi
+      type: string
+      enum: [SALES_INVOICE, OPENING_RECEIVABLE]
+      x-enum-varnames: [InvoiceKindSalesInvoice, InvoiceKindOpeningReceivable]
+    OpenInvoice:
+      description: Faktur terbuka seorang Pelanggan, yaitu Faktur Penjualan atau satu baris Saldo Awal Piutang yang POSTED dan masih bersisa
+      type: object
+      additionalProperties: false
+      required: [kind, id, number, invoice_date, due_date, total, outstanding]
+      properties:
+        kind:
+          $ref: "#/components/schemas/InvoiceKind"
+        id:
+          description: Id Faktur Penjualan, atau id baris Saldo Awal Piutang
+          type: string
+          format: uuid
+        number:
+          description: Nomor resmi Faktur Penjualan, atau nomor faktur lama apa adanya
+          type: string
+        invoice_date:
+          type: string
+          format: date
+        due_date:
+          type: string
+          format: date
+        total:
+          description: Nilai faktur
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        outstanding:
+          description: Sisa faktur setelah semua penerimaan POSTED
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+    OpenInvoicePage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          description: Jatuh tempo terlama lebih dulu
+          type: array
+          items:
+            $ref: "#/components/schemas/OpenInvoice"
+    CustomerPaymentAllocationInput:
+      type: object
+      required: [invoice_kind, invoice_id, cash]
+      properties:
+        invoice_kind:
+          $ref: "#/components/schemas/InvoiceKind"
+        invoice_id:
+          description: Faktur terbuka milik Pelanggan yang sama, bertanggal paling lambat tanggal penerimaan; satu alokasi per faktur
+          type: string
+          format: uuid
+        cash:
+          description: Tunai yang melunasi faktur ini; jumlah seluruh Tunai alokasi sama dengan Tunai diterima
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        discount:
+          description: Diskon pelunasan; belum dipakai, harus 0 bila dikirim
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        pph23_withheld:
+          description: PPh 23 dipotong; belum dipakai, harus 0 bila dikirim
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        credit_used:
+          description: Kredit dipakai; belum dipakai, harus 0 bila dikirim
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+    CustomerPaymentInput:
+      description: >
+        Header dan seluruh alokasi Penerimaan Pelanggan. Error per alokasi memakai field
+        `allocations.<indeks>.<field>` dengan indeks mulai 0, misal `allocations.1.cash`.
+      type: object
+      required: [customer_id, cash_account_id, document_date, cash_received, allocations]
+      properties:
+        customer_id:
+          type: string
+          format: uuid
+        cash_account_id:
+          type: string
+          format: uuid
+        document_date:
+          description: Tanggal penerimaan; tanggal Entri Jurnalnya
+          type: string
+          format: date
+        cash_received:
+          description: Tunai diterima; 0 atau lebih
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        reference:
+          description: Referensi pembayaran, misal nomor transfer
+          type: string
+        notes:
+          type: string
+        allocations:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerPaymentAllocationInput"
+    UpdateCustomerPaymentRequest:
+      allOf:
+        - $ref: "#/components/schemas/CustomerPaymentInput"
+        - type: object
+          required: [version]
+          properties:
+            version:
+              description: "`version` dari Penerimaan Pelanggan yang sedang diubah"
+              type: integer
+    PaymentInvoiceRef:
+      description: Faktur yang dilunasi sebuah alokasi, sebagaimana faktur itu menyebut dirinya
+      type: object
+      additionalProperties: false
+      required: [kind, id, number, invoice_date, due_date]
+      properties:
+        kind:
+          $ref: "#/components/schemas/InvoiceKind"
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        invoice_date:
+          type: string
+          format: date
+        due_date:
+          type: string
+          format: date
+    CustomerPaymentAllocation:
+      type: object
+      additionalProperties: false
+      required: [line_no, invoice, cash, discount, pph23_withheld, credit_used, settled]
+      properties:
+        line_no:
+          type: integer
+        invoice:
+          $ref: "#/components/schemas/PaymentInvoiceRef"
+        cash:
+          $ref: "#/components/schemas/Decimal4"
+        discount:
+          $ref: "#/components/schemas/Decimal4"
+        pph23_withheld:
+          $ref: "#/components/schemas/Decimal4"
+        credit_used:
+          $ref: "#/components/schemas/Decimal4"
+        settled:
+          description: Dilunasi = Tunai + Diskon pelunasan + PPh 23 dipotong + Kredit dipakai
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+    CustomerPaymentFormOptions:
+      type: object
+      additionalProperties: false
+      required: [currency, customers, cash_accounts]
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        customers:
+          description: Pelanggan aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerRef"
+        cash_accounts:
+          description: Rekening Kas/Bank aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/CashMovementCashAccount"
+    CustomerPaymentFilterOptions:
+      type: object
+      additionalProperties: false
+      required: [customers, cash_accounts]
+      properties:
+        customers:
+          description: Semua Pelanggan, urut kode; yang nonaktif tetap ada karena dokumen lamanya masih di daftar
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerRef"
+        cash_accounts:
+          description: Semua Rekening Kas/Bank, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/CashMovementCashAccount"
+    CustomerPaymentSummary:
+      type: object
+      additionalProperties: false
+      required: [id, draft_code, status, customer, cash_account, document_date, currency, cash_received, total_settled]
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          type: string
+        number:
+          description: Nomor resmi; baru ada setelah POSTED
+          type: string
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
+        customer:
+          $ref: "#/components/schemas/CustomerRef"
+        cash_account:
+          $ref: "#/components/schemas/CashMovementCashAccount"
+        document_date:
+          type: string
+          format: date
+        currency:
+          $ref: "#/components/schemas/Currency"
+        cash_received:
+          $ref: "#/components/schemas/Decimal4"
+        total_settled:
+          description: Σ Dilunasi alokasi
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+    CustomerPaymentPage:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerPaymentSummary"
+        total:
+          description: Jumlah seluruh Penerimaan Pelanggan yang cocok dengan filter, bukan hanya halaman ini
+          type: integer
+    CustomerPayment:
+      type: object
+      additionalProperties: false
+      required: [id, draft_code, status, customer, cash_account, document_date, cash_received, currency, exchange_rate, allocations, total_settled, version, trail]
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          description: Kode sementara DRAFT-xxxx, diberikan saat dibuat
+          type: string
+        number:
+          description: Nomor resmi; baru ada setelah POSTED
+          type: string
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
+        customer:
+          $ref: "#/components/schemas/CustomerRef"
+        cash_account:
+          $ref: "#/components/schemas/CashMovementCashAccount"
+        document_date:
+          type: string
+          format: date
+        cash_received:
+          $ref: "#/components/schemas/Decimal4"
+        reference:
+          type: string
+        notes:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        exchange_rate:
+          description: Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima
+          allOf:
+            - $ref: "#/components/schemas/Decimal6"
+        allocations:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerPaymentAllocation"
+        total_settled:
+          description: Σ Dilunasi alokasi
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         version:
@@ -6062,7 +6784,7 @@ components:
       properties:
         document_type:
           type: string
-          enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE, CASH_DISBURSEMENT, CASH_RECEIPT, CASH_TRANSFER]
+          enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE, CASH_DISBURSEMENT, CASH_RECEIPT, CASH_TRANSFER, CUSTOMER_PAYMENT]
           x-enum-varnames:
             - PendingDocumentTypeManualJournal
             - PendingDocumentTypeSalesInvoice
@@ -6070,6 +6792,7 @@ components:
             - PendingDocumentTypeCashDisbursement
             - PendingDocumentTypeCashReceipt
             - PendingDocumentTypeCashTransfer
+            - PendingDocumentTypeCustomerPayment
         count:
           type: integer
           format: int64
@@ -7066,6 +7789,7 @@ components:
         - CONTROL_ACCOUNT
         - DOCUMENT_RECONCILED
         - CASH_BALANCE_NEGATIVE
+        - DOCUMENT_SETTLED
       x-enum-varnames:
         - ErrorCodeInvalidRequest
         - ErrorCodeValidationFailed
@@ -7091,6 +7815,7 @@ components:
         - ErrorCodeControlAccount
         - ErrorCodeDocumentReconciled
         - ErrorCodeCashBalanceNegative
+        - ErrorCodeDocumentSettled
     FieldError:
       type: object
       additionalProperties: false
@@ -7225,7 +7950,9 @@ components:
         centang di rekonsiliasi Draf tidak menahan. Posting Kas Keluar dan Void Kas Masuk ditolak
         dengan `CASH_BALANCE_NEGATIVE` (field `cash_account_id`) bila saldo Rekening Kas/Bank yang tidak
         boleh cerukan menjadi negatif pada tanggal efek jurnalnya atau pada tanggal bermutasi sesudahnya;
-        pesannya menyebut rekening, tanggal pertama negatif, dan kekurangannya. Setiap pelanggaran tercantum di `errors` beserta field dan
+        pesannya menyebut rekening, tanggal pertama negatif, dan kekurangannya. Void Faktur Penjualan dan
+        Saldo Awal Piutang ditolak dengan `DOCUMENT_SETTLED` (field `customer_payment`) bila sudah ada
+        Penerimaan Pelanggan POSTED yang melunasinya; pesannya menyebut nomor penerimaannya. Setiap pelanggaran tercantum di `errors` beserta field dan
         kodenya. Ajukan Faktur Penjualan menambahkan `ACCOUNT_MAPPING_MISSING` untuk pemetaan yang
         belum ada, serta pelanggaran tanpa kode (misal Pelanggan atau Barang/Jasa nonaktif). Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau
         tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`.

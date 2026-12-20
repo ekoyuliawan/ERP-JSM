@@ -14,6 +14,7 @@ import (
 const openingReceivables documentClient = "/api/v1/opening-receivables"
 
 type openingReceivableLine struct {
+	ID                string `json:"id"`
 	LineNo            int    `json:"line_no"`
 	Customer          ref    `json:"customer"`
 	InvoiceNumber     string `json:"invoice_number"`

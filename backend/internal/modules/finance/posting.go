@@ -44,6 +44,9 @@ const (
 	// PostingCashBalanceNegative: a cash document would take the balance of a Cash Account that
 	// may not overdraw below zero, on its date or on a later one.
 	PostingCashBalanceNegative PostingCode = "CASH_BALANCE_NEGATIVE"
+	// PostingDocumentSettled: a Void would take away an invoice that a POSTED Customer Payment
+	// settled.
+	PostingDocumentSettled PostingCode = "DOCUMENT_SETTLED"
 )
 
 // PostingViolation is one rule a journal breaks. Field names the offending part by the

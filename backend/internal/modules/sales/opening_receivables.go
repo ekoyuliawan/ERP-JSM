@@ -61,6 +61,8 @@ type OpeningReceivable struct {
 }
 
 type OpeningReceivableLine struct {
+	// ID names the old invoice when a Customer Payment settles it.
+	ID                uuid.UUID
 	LineNo            int32
 	Customer          CustomerRef
 	InvoiceNumber     string
@@ -68,6 +70,9 @@ type OpeningReceivableLine struct {
 	DueDate           time.Time
 	OutstandingAmount decimal.Decimal
 	EstimatedPPh23    decimal.Decimal
+	// Settlement is what is left of the old invoice and who settled the rest; nil until the
+	// document is POSTED.
+	Settlement *Settlement
 }
 
 // OpeningReceivableFilter keeps the Opening Receivables matching every field set; nil fields keep
@@ -308,6 +313,7 @@ func (s *service) OpeningReceivable(ctx context.Context, id uuid.UUID) (OpeningR
 	var (
 		row  store.GetOpeningReceivableRow
 		rows []store.ListOpeningReceivableLinesRow
+		paid map[int32][]SettlementPayment
 	)
 	trail, err := s.readWithTrail(ctx, "opening receivable", func(q *store.Queries) (finance.DocumentTrailRecord, error) {
 		var err error
@@ -321,6 +327,13 @@ func (s *service) OpeningReceivable(ctx context.Context, id uuid.UUID) (OpeningR
 		if rows, err = q.ListOpeningReceivableLines(ctx, id); err != nil {
 			return finance.DocumentTrailRecord{}, fmt.Errorf("read opening receivable lines: %w", err)
 		}
+		if row.Status == string(finance.DocumentPosted) {
+			settled, err := q.ListOpeningReceivableSettlements(ctx, id)
+			if err != nil {
+				return finance.DocumentTrailRecord{}, fmt.Errorf("read opening receivable settlements: %w", err)
+			}
+			paid = oldInvoicePayments(settled)
+		}
 		return openingTrailRecord(row), nil
 	})
 	if err != nil {
@@ -332,7 +345,14 @@ func (s *service) OpeningReceivable(ctx context.Context, id uuid.UUID) (OpeningR
 	}
 	lines := make([]OpeningReceivableLine, 0, len(rows))
 	for _, l := range rows {
+		var settlement *Settlement
+		if row.Status == string(finance.DocumentPosted) {
+			value := settlementOf(l.OutstandingAmount, paid[l.LineNo])
+			settlement = &value
+		}
 		lines = append(lines, OpeningReceivableLine{
+			ID:                l.ID,
+			Settlement:        settlement,
 			LineNo:            l.LineNo,
 			Customer:          CustomerRef{ID: l.CustomerID, Code: l.CustomerCode, Name: l.CustomerName},
 			InvoiceNumber:     l.InvoiceNumber,

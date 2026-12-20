@@ -189,6 +189,7 @@ const (
 	ErrorCodeCurrencyNotSupported            ErrorCode = "CURRENCY_NOT_SUPPORTED"
 	ErrorCodeDimensionRequired               ErrorCode = "DIMENSION_REQUIRED"
 	ErrorCodeDocumentReconciled              ErrorCode = "DOCUMENT_RECONCILED"
+	ErrorCodeDocumentSettled                 ErrorCode = "DOCUMENT_SETTLED"
 	ErrorCodeFiscalPeriodClosed              ErrorCode = "FISCAL_PERIOD_CLOSED"
 	ErrorCodeFiscalPeriodHasPendingDocuments ErrorCode = "FISCAL_PERIOD_HAS_PENDING_DOCUMENTS"
 	ErrorCodeFiscalPeriodOutOfOrder          ErrorCode = "FISCAL_PERIOD_OUT_OF_ORDER"
@@ -227,6 +228,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeDimensionRequired:
 		return true
 	case ErrorCodeDocumentReconciled:
+		return true
+	case ErrorCodeDocumentSettled:
 		return true
 	case ErrorCodeFiscalPeriodClosed:
 		return true
@@ -315,6 +318,24 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for InvoiceKind.
+const (
+	InvoiceKindOpeningReceivable InvoiceKind = "OPENING_RECEIVABLE"
+	InvoiceKindSalesInvoice      InvoiceKind = "SALES_INVOICE"
+)
+
+// Valid indicates whether the value is a known member of the InvoiceKind enum.
+func (e InvoiceKind) Valid() bool {
+	switch e {
+	case InvoiceKindOpeningReceivable:
+		return true
+	case InvoiceKindSalesInvoice:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ItemType.
 const (
 	ItemTypeService ItemType = "SERVICE"
@@ -371,6 +392,7 @@ const (
 	PendingDocumentTypeCashDisbursement  PendingDocumentDocumentType = "CASH_DISBURSEMENT"
 	PendingDocumentTypeCashReceipt       PendingDocumentDocumentType = "CASH_RECEIPT"
 	PendingDocumentTypeCashTransfer      PendingDocumentDocumentType = "CASH_TRANSFER"
+	PendingDocumentTypeCustomerPayment   PendingDocumentDocumentType = "CUSTOMER_PAYMENT"
 	PendingDocumentTypeManualJournal     PendingDocumentDocumentType = "MANUAL_JOURNAL"
 	PendingDocumentTypeOpeningReceivable PendingDocumentDocumentType = "OPENING_RECEIVABLE"
 	PendingDocumentTypeSalesInvoice      PendingDocumentDocumentType = "SALES_INVOICE"
@@ -384,6 +406,8 @@ func (e PendingDocumentDocumentType) Valid() bool {
 	case PendingDocumentTypeCashReceipt:
 		return true
 	case PendingDocumentTypeCashTransfer:
+		return true
+	case PendingDocumentTypeCustomerPayment:
 		return true
 	case PendingDocumentTypeManualJournal:
 		return true
@@ -431,6 +455,11 @@ const (
 	PermissionCostCenterRead           Permission = "cost_center.read"
 	PermissionCostCenterUpdate         Permission = "cost_center.update"
 	PermissionCustomerCreate           Permission = "customer.create"
+	PermissionCustomerPaymentCreate    Permission = "customer_payment.create"
+	PermissionCustomerPaymentPost      Permission = "customer_payment.post"
+	PermissionCustomerPaymentRead      Permission = "customer_payment.read"
+	PermissionCustomerPaymentSubmit    Permission = "customer_payment.submit"
+	PermissionCustomerPaymentVoid      Permission = "customer_payment.void"
 	PermissionCustomerRead             Permission = "customer.read"
 	PermissionCustomerUpdate           Permission = "customer.update"
 	PermissionFakturPajakUpdate        Permission = "faktur_pajak.update"
@@ -533,6 +562,16 @@ func (e Permission) Valid() bool {
 	case PermissionCostCenterUpdate:
 		return true
 	case PermissionCustomerCreate:
+		return true
+	case PermissionCustomerPaymentCreate:
+		return true
+	case PermissionCustomerPaymentPost:
+		return true
+	case PermissionCustomerPaymentRead:
+		return true
+	case PermissionCustomerPaymentSubmit:
+		return true
+	case PermissionCustomerPaymentVoid:
 		return true
 	case PermissionCustomerRead:
 		return true
@@ -768,6 +807,27 @@ func (e ReportLineGroup) Valid() bool {
 	case ReportLineGroupNonCurrentLiability:
 		return true
 	case ReportLineGroupProfitAndLoss:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SettlementStatus.
+const (
+	SettlementStatusPaid    SettlementStatus = "PAID"
+	SettlementStatusPartial SettlementStatus = "PARTIAL"
+	SettlementStatusUnpaid  SettlementStatus = "UNPAID"
+)
+
+// Valid indicates whether the value is a known member of the SettlementStatus enum.
+func (e SettlementStatus) Valid() bool {
+	switch e {
+	case SettlementStatusPaid:
+		return true
+	case SettlementStatusPartial:
+		return true
+	case SettlementStatusUnpaid:
 		return true
 	default:
 		return false
@@ -1672,6 +1732,170 @@ type CustomerPage struct {
 	Total int `json:"total"`
 }
 
+// CustomerPayment defines model for CustomerPayment.
+type CustomerPayment struct {
+	Allocations []CustomerPaymentAllocation `json:"allocations"`
+
+	// CashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
+	CashAccount CashMovementCashAccount `json:"cash_account"`
+
+	// CashReceived Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	CashReceived Decimal4           `json:"cash_received"`
+	Currency     Currency           `json:"currency"`
+	Customer     CustomerRef        `json:"customer"`
+	DocumentDate openapi_types.Date `json:"document_date"`
+
+	// DraftCode Kode sementara DRAFT-xxxx, diberikan saat dibuat
+	DraftCode string `json:"draft_code"`
+
+	// ExchangeRate Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima
+	ExchangeRate Decimal6           `json:"exchange_rate"`
+	Id           openapi_types.UUID `json:"id"`
+	Notes        *string            `json:"notes,omitempty"`
+
+	// Number Nomor resmi; baru ada setelah POSTED
+	Number    *string `json:"number,omitempty"`
+	Reference *string `json:"reference,omitempty"`
+
+	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
+	Status DocumentStatus `json:"status"`
+
+	// TotalSettled Σ Dilunasi alokasi
+	TotalSettled Decimal4 `json:"total_settled"`
+
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	Trail   DocumentTrail `json:"trail"`
+	Version int           `json:"version"`
+}
+
+// CustomerPaymentAllocation defines model for CustomerPaymentAllocation.
+type CustomerPaymentAllocation struct {
+	// Cash Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Cash Decimal4 `json:"cash"`
+
+	// CreditUsed Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	CreditUsed Decimal4 `json:"credit_used"`
+
+	// Discount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Discount Decimal4 `json:"discount"`
+
+	// Invoice Faktur yang dilunasi sebuah alokasi, sebagaimana faktur itu menyebut dirinya
+	Invoice PaymentInvoiceRef `json:"invoice"`
+	LineNo  int               `json:"line_no"`
+
+	// Pph23Withheld Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Pph23Withheld Decimal4 `json:"pph23_withheld"`
+
+	// Settled Dilunasi = Tunai + Diskon pelunasan + PPh 23 dipotong + Kredit dipakai
+	Settled Decimal4 `json:"settled"`
+}
+
+// CustomerPaymentAllocationInput defines model for CustomerPaymentAllocationInput.
+type CustomerPaymentAllocationInput struct {
+	// Cash Tunai yang melunasi faktur ini; jumlah seluruh Tunai alokasi sama dengan Tunai diterima
+	Cash Decimal4 `json:"cash"`
+
+	// CreditUsed Kredit dipakai; belum dipakai, harus 0 bila dikirim
+	CreditUsed *Decimal4 `json:"credit_used,omitempty"`
+
+	// Discount Diskon pelunasan; belum dipakai, harus 0 bila dikirim
+	Discount *Decimal4 `json:"discount,omitempty"`
+
+	// InvoiceId Faktur terbuka milik Pelanggan yang sama, bertanggal paling lambat tanggal penerimaan; satu alokasi per faktur
+	InvoiceId openapi_types.UUID `json:"invoice_id"`
+
+	// InvoiceKind Jenis faktur terbuka yang dilunasi sebuah alokasi
+	InvoiceKind InvoiceKind `json:"invoice_kind"`
+
+	// Pph23Withheld PPh 23 dipotong; belum dipakai, harus 0 bila dikirim
+	Pph23Withheld *Decimal4 `json:"pph23_withheld,omitempty"`
+}
+
+// CustomerPaymentFilterOptions defines model for CustomerPaymentFilterOptions.
+type CustomerPaymentFilterOptions struct {
+	// CashAccounts Semua Rekening Kas/Bank, urut kode
+	CashAccounts []CashMovementCashAccount `json:"cash_accounts"`
+
+	// Customers Semua Pelanggan, urut kode; yang nonaktif tetap ada karena dokumen lamanya masih di daftar
+	Customers []CustomerRef `json:"customers"`
+}
+
+// CustomerPaymentFormOptions defines model for CustomerPaymentFormOptions.
+type CustomerPaymentFormOptions struct {
+	// CashAccounts Rekening Kas/Bank aktif, urut kode
+	CashAccounts []CashMovementCashAccount `json:"cash_accounts"`
+	Currency     Currency                  `json:"currency"`
+
+	// Customers Pelanggan aktif, urut kode
+	Customers []CustomerRef `json:"customers"`
+}
+
+// CustomerPaymentInput Header dan seluruh alokasi Penerimaan Pelanggan. Error per alokasi memakai field `allocations.<indeks>.<field>` dengan indeks mulai 0, misal `allocations.1.cash`.
+type CustomerPaymentInput struct {
+	Allocations   []CustomerPaymentAllocationInput `json:"allocations"`
+	CashAccountId openapi_types.UUID               `json:"cash_account_id"`
+
+	// CashReceived Tunai diterima; 0 atau lebih
+	CashReceived Decimal4           `json:"cash_received"`
+	CustomerId   openapi_types.UUID `json:"customer_id"`
+
+	// DocumentDate Tanggal penerimaan; tanggal Entri Jurnalnya
+	DocumentDate openapi_types.Date `json:"document_date"`
+	Notes        *string            `json:"notes,omitempty"`
+
+	// Reference Referensi pembayaran, misal nomor transfer
+	Reference *string `json:"reference,omitempty"`
+}
+
+// CustomerPaymentPage defines model for CustomerPaymentPage.
+type CustomerPaymentPage struct {
+	Items []CustomerPaymentSummary `json:"items"`
+
+	// Total Jumlah seluruh Penerimaan Pelanggan yang cocok dengan filter, bukan hanya halaman ini
+	Total int `json:"total"`
+}
+
+// CustomerPaymentSummary defines model for CustomerPaymentSummary.
+type CustomerPaymentSummary struct {
+	// CashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
+	CashAccount CashMovementCashAccount `json:"cash_account"`
+
+	// CashReceived Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	CashReceived Decimal4           `json:"cash_received"`
+	Currency     Currency           `json:"currency"`
+	Customer     CustomerRef        `json:"customer"`
+	DocumentDate openapi_types.Date `json:"document_date"`
+	DraftCode    string             `json:"draft_code"`
+	Id           openapi_types.UUID `json:"id"`
+
+	// Number Nomor resmi; baru ada setelah POSTED
+	Number *string `json:"number,omitempty"`
+
+	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
+	Status DocumentStatus `json:"status"`
+
+	// TotalSettled Σ Dilunasi alokasi
+	TotalSettled Decimal4 `json:"total_settled"`
+}
+
 // CustomerRef defines model for CustomerRef.
 type CustomerRef struct {
 	Code string             `json:"code"`
@@ -1915,6 +2139,9 @@ type InvoiceItem struct {
 	Name             string              `json:"name"`
 	Unit             string              `json:"unit"`
 }
+
+// InvoiceKind Jenis faktur terbuka yang dilunasi sebuah alokasi
+type InvoiceKind string
 
 // InvoicePaymentTerm Termin pembayaran yang dibekukan pada Faktur Penjualan saat diajukan (dilepas saat Kembalikan ke Draf); tidak ada selama DRAFT. Jatuh tempo faktur = tanggal faktur + Net hari. Faktur yang diajukan sebelum Termin menjadi master membawa Net = jatuh tempo − tanggal faktur tanpa diskon.
 type InvoicePaymentTerm struct {
@@ -2212,6 +2439,33 @@ type Me struct {
 	Permissions []Permission `json:"permissions"`
 }
 
+// OpenInvoice Faktur terbuka seorang Pelanggan, yaitu Faktur Penjualan atau satu baris Saldo Awal Piutang yang POSTED dan masih bersisa
+type OpenInvoice struct {
+	DueDate openapi_types.Date `json:"due_date"`
+
+	// Id Id Faktur Penjualan, atau id baris Saldo Awal Piutang
+	Id          openapi_types.UUID `json:"id"`
+	InvoiceDate openapi_types.Date `json:"invoice_date"`
+
+	// Kind Jenis faktur terbuka yang dilunasi sebuah alokasi
+	Kind InvoiceKind `json:"kind"`
+
+	// Number Nomor resmi Faktur Penjualan, atau nomor faktur lama apa adanya
+	Number string `json:"number"`
+
+	// Outstanding Sisa faktur setelah semua penerimaan POSTED
+	Outstanding Decimal4 `json:"outstanding"`
+
+	// Total Nilai faktur
+	Total Decimal4 `json:"total"`
+}
+
+// OpenInvoicePage defines model for OpenInvoicePage.
+type OpenInvoicePage struct {
+	// Items Jatuh tempo terlama lebih dulu
+	Items []OpenInvoice `json:"items"`
+}
+
 // OpeningReceivable defines model for OpeningReceivable.
 type OpeningReceivable struct {
 	Currency     Currency           `json:"currency"`
@@ -2265,16 +2519,22 @@ type OpeningReceivableLine struct {
 	//
 	//
 	// Example: 1250000.5000
-	EstimatedPph23 Decimal4           `json:"estimated_pph23"`
-	InvoiceDate    openapi_types.Date `json:"invoice_date"`
-	InvoiceNumber  string             `json:"invoice_number"`
-	LineNo         int                `json:"line_no"`
+	EstimatedPph23 Decimal4 `json:"estimated_pph23"`
+
+	// Id Menamai faktur lama ini bagi alokasi Penerimaan Pelanggan
+	Id            openapi_types.UUID `json:"id"`
+	InvoiceDate   openapi_types.Date `json:"invoice_date"`
+	InvoiceNumber string             `json:"invoice_number"`
+	LineNo        int                `json:"line_no"`
 
 	// OutstandingAmount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
 	//
 	//
 	// Example: 1250000.5000
 	OutstandingAmount Decimal4 `json:"outstanding_amount"`
+
+	// Settlement Sisa, status pelunasan, dan daftar Penerimaan Pelanggan yang melunasinya; baru ada setelah dokumen POSTED
+	Settlement *Settlement `json:"settlement,omitempty"`
 }
 
 // OpeningReceivableLineInput defines model for OpeningReceivableLineInput.
@@ -2326,6 +2586,17 @@ type OpeningReceivableSummary struct {
 	//
 	// Example: 1250000.5000
 	Total Decimal4 `json:"total"`
+}
+
+// PaymentInvoiceRef Faktur yang dilunasi sebuah alokasi, sebagaimana faktur itu menyebut dirinya
+type PaymentInvoiceRef struct {
+	DueDate     openapi_types.Date `json:"due_date"`
+	Id          openapi_types.UUID `json:"id"`
+	InvoiceDate openapi_types.Date `json:"invoice_date"`
+
+	// Kind Jenis faktur terbuka yang dilunasi sebuah alokasi
+	Kind   InvoiceKind `json:"kind"`
+	Number string      `json:"number"`
 }
 
 // PaymentTerm Master Termin pembayaran. Tidak pernah dihapus, hanya dinonaktifkan; angkanya tidak berubah selama dirujuk Pelanggan atau Faktur Penjualan yang diajukan.
@@ -2532,6 +2803,9 @@ type SalesInvoice struct {
 	// PaymentTerm Termin pembayaran yang dibekukan pada Faktur Penjualan saat diajukan (dilepas saat Kembalikan ke Draf); tidak ada selama DRAFT. Jatuh tempo faktur = tanggal faktur + Net hari. Faktur yang diajukan sebelum Termin menjadi master membawa Net = jatuh tempo − tanggal faktur tanpa diskon.
 	PaymentTerm *InvoicePaymentTerm `json:"payment_term,omitempty"`
 
+	// Settlement Sisa, status pelunasan, dan daftar Penerimaan Pelanggan yang melunasinya; baru ada setelah POSTED
+	Settlement *Settlement `json:"settlement,omitempty"`
+
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
 
@@ -2692,6 +2966,31 @@ type SalesInvoiceVoidRequest struct {
 	// VoidDate Tanggal Jurnal Pembalik; default di klien adalah hari ini
 	VoidDate openapi_types.Date `json:"void_date"`
 }
+
+// Settlement Sisa faktur POSTED dan daftar Penerimaan Pelanggan POSTED yang melunasinya
+type Settlement struct {
+	// Outstanding Sisa faktur = nilai faktur dikurangi Σ Dilunasi
+	Outstanding Decimal4 `json:"outstanding"`
+
+	// Payments Penerimaan yang melunasinya, menurut urutan posting
+	Payments []SettlementPayment `json:"payments"`
+
+	// Status Status pelunasan faktur, diturunkan dari sisanya dan tidak disimpan sebagai Document Status
+	Status SettlementStatus `json:"status"`
+}
+
+// SettlementPayment Satu Penerimaan Pelanggan POSTED yang melunasi sebagian faktur
+type SettlementPayment struct {
+	CustomerPaymentId openapi_types.UUID `json:"customer_payment_id"`
+	DocumentDate      openapi_types.Date `json:"document_date"`
+	Number            string             `json:"number"`
+
+	// Settled Dilunasi alokasi penerimaan itu pada faktur ini
+	Settled Decimal4 `json:"settled"`
+}
+
+// SettlementStatus Status pelunasan faktur, diturunkan dari sisanya dan tidak disimpan sebagai Document Status
+type SettlementStatus string
 
 // TaxCode Kode Pajak (GLOSSARY: Tax Code). DPP Nilai Lain = nilai baris × `dpp_numerator` ÷ `dpp_denominator`; PPN = DPP × `ppn_rate`; keduanya dibulatkan half-up ke minor unit (ADR 0011). Rasio dan tarif tidak berubah setelah dibuat.
 type TaxCode struct {
@@ -3011,6 +3310,26 @@ type UpdateCostCenterRequest struct {
 	Version int `json:"version"`
 }
 
+// UpdateCustomerPaymentRequest defines model for UpdateCustomerPaymentRequest.
+type UpdateCustomerPaymentRequest struct {
+	Allocations   []CustomerPaymentAllocationInput `json:"allocations"`
+	CashAccountId openapi_types.UUID               `json:"cash_account_id"`
+
+	// CashReceived Tunai diterima; 0 atau lebih
+	CashReceived Decimal4           `json:"cash_received"`
+	CustomerId   openapi_types.UUID `json:"customer_id"`
+
+	// DocumentDate Tanggal penerimaan; tanggal Entri Jurnalnya
+	DocumentDate openapi_types.Date `json:"document_date"`
+	Notes        *string            `json:"notes,omitempty"`
+
+	// Reference Referensi pembayaran, misal nomor transfer
+	Reference *string `json:"reference,omitempty"`
+
+	// Version `version` dari Penerimaan Pelanggan yang sedang diubah
+	Version int `json:"version"`
+}
+
 // UpdateCustomerRequest Kode tidak dapat diubah. Pelanggan tidak pernah dihapus, hanya dinonaktifkan.
 type UpdateCustomerRequest struct {
 	BillingAddress string `json:"billing_address"`
@@ -3145,6 +3464,9 @@ type CashReceiptId = openapi_types.UUID
 
 // CashTransferId defines model for CashTransferId.
 type CashTransferId = openapi_types.UUID
+
+// CustomerPaymentId defines model for CustomerPaymentId.
+type CustomerPaymentId = openapi_types.UUID
 
 // FiscalPeriodId defines model for FiscalPeriodId.
 type FiscalPeriodId = openapi_types.UUID
@@ -3321,6 +3643,44 @@ type ListCostCentersParams struct {
 
 	// IsActive Hanya Pusat Biaya aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
 	IsActive *bool `form:"is_active,omitempty" json:"is_active,omitempty"`
+}
+
+// ListCustomerPaymentsParams defines parameters for ListCustomerPayments.
+type ListCustomerPaymentsParams struct {
+	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
+	Page *Page `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// Status Hanya Penerimaan Pelanggan berstatus ini; semua status bila tidak dikirim
+	Status *DocumentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// CustomerId Hanya penerimaan dari Pelanggan ini
+	CustomerId *openapi_types.UUID `form:"customer_id,omitempty" json:"customer_id,omitempty"`
+
+	// CashAccountId Hanya penerimaan ke Rekening Kas/Bank ini
+	CashAccountId *openapi_types.UUID `form:"cash_account_id,omitempty" json:"cash_account_id,omitempty"`
+
+	// DateFrom Tanggal dokumen paling awal yang ikut (inklusif)
+	DateFrom *openapi_types.Date `form:"date_from,omitempty" json:"date_from,omitempty"`
+
+	// DateTo Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+	DateTo *openapi_types.Date `form:"date_to,omitempty" json:"date_to,omitempty"`
+}
+
+// ListOpenInvoicesParams defines parameters for ListOpenInvoices.
+type ListOpenInvoicesParams struct {
+	CustomerId openapi_types.UUID `form:"customer_id" json:"customer_id"`
+
+	// Date Tanggal penerimaan; faktur yang bertanggal sesudahnya tidak ikut
+	Date openapi_types.Date `form:"date" json:"date"`
+}
+
+// DeleteCustomerPaymentParams defines parameters for DeleteCustomerPayment.
+type DeleteCustomerPaymentParams struct {
+	// Version `version` dari Penerimaan Pelanggan yang sedang dihapus
+	Version int `form:"version" json:"version"`
 }
 
 // ListCustomersParams defines parameters for ListCustomers.
@@ -3666,6 +4026,24 @@ type CreateCostCenterJSONRequestBody = CreateCostCenterRequest
 // UpdateCostCenterJSONRequestBody defines body for UpdateCostCenter for application/json ContentType.
 type UpdateCostCenterJSONRequestBody = UpdateCostCenterRequest
 
+// CreateCustomerPaymentJSONRequestBody defines body for CreateCustomerPayment for application/json ContentType.
+type CreateCustomerPaymentJSONRequestBody = CustomerPaymentInput
+
+// UpdateCustomerPaymentJSONRequestBody defines body for UpdateCustomerPayment for application/json ContentType.
+type UpdateCustomerPaymentJSONRequestBody = UpdateCustomerPaymentRequest
+
+// PostCustomerPaymentJSONRequestBody defines body for PostCustomerPayment for application/json ContentType.
+type PostCustomerPaymentJSONRequestBody = DocumentTransitionRequest
+
+// ReturnCustomerPaymentToDraftJSONRequestBody defines body for ReturnCustomerPaymentToDraft for application/json ContentType.
+type ReturnCustomerPaymentToDraftJSONRequestBody = DocumentTransitionRequest
+
+// SubmitCustomerPaymentJSONRequestBody defines body for SubmitCustomerPayment for application/json ContentType.
+type SubmitCustomerPaymentJSONRequestBody = DocumentTransitionRequest
+
+// VoidCustomerPaymentJSONRequestBody defines body for VoidCustomerPayment for application/json ContentType.
+type VoidCustomerPaymentJSONRequestBody = DocumentVoidRequest
+
 // CreateCustomerJSONRequestBody defines body for CreateCustomer for application/json ContentType.
 type CreateCustomerJSONRequestBody = CreateCustomerRequest
 
@@ -3926,6 +4304,42 @@ type ServerInterface interface {
 	// UpdateCostCenter Mengubah nama atau status aktif Pusat Biaya, dengan optimistic locking
 	// (PUT /api/v1/cost-centers/{costCenterId})
 	UpdateCostCenter(w http.ResponseWriter, r *http.Request, costCenterId openapi_types.UUID)
+	// ListCustomerPayments Daftar Penerimaan Pelanggan berhalaman, tanggal dokumen terbaru lebih dulu
+	// (GET /api/v1/customer-payments)
+	ListCustomerPayments(w http.ResponseWriter, r *http.Request, params ListCustomerPaymentsParams)
+	// CreateCustomerPayment Membuat Penerimaan Pelanggan DRAFT dengan kode sementara DRAFT-xxxx
+	// (POST /api/v1/customer-payments)
+	CreateCustomerPayment(w http.ResponseWriter, r *http.Request)
+	// GetCustomerPaymentFilterOptions Pilihan filter daftar Penerimaan Pelanggan (semua Pelanggan dan Rekening Kas/Bank)
+	// (GET /api/v1/customer-payments/filter-options)
+	GetCustomerPaymentFilterOptions(w http.ResponseWriter, r *http.Request)
+	// GetCustomerPaymentFormOptions Pilihan untuk form Penerimaan Pelanggan (mata uang, Pelanggan aktif, Rekening Kas/Bank aktif)
+	// (GET /api/v1/customer-payments/form-options)
+	GetCustomerPaymentFormOptions(w http.ResponseWriter, r *http.Request)
+	// ListOpenInvoices Faktur terbuka seorang Pelanggan pada suatu tanggal
+	// (GET /api/v1/customer-payments/open-invoices)
+	ListOpenInvoices(w http.ResponseWriter, r *http.Request, params ListOpenInvoicesParams)
+	// DeleteCustomerPayment Menghapus Penerimaan Pelanggan DRAFT beserta alokasinya, dengan optimistic locking
+	// (DELETE /api/v1/customer-payments/{customerPaymentId})
+	DeleteCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId, params DeleteCustomerPaymentParams)
+	// GetCustomerPayment Detail satu Penerimaan Pelanggan beserta alokasinya
+	// (GET /api/v1/customer-payments/{customerPaymentId})
+	GetCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId)
+	// UpdateCustomerPayment Mengganti header dan seluruh alokasi Penerimaan Pelanggan DRAFT, dengan optimistic locking
+	// (PUT /api/v1/customer-payments/{customerPaymentId})
+	UpdateCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId)
+	// PostCustomerPayment Memposting Penerimaan Pelanggan SUBMITTED ke buku besar
+	// (POST /api/v1/customer-payments/{customerPaymentId}/post)
+	PostCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId)
+	// ReturnCustomerPaymentToDraft Mengembalikan Penerimaan Pelanggan SUBMITTED ke DRAFT
+	// (POST /api/v1/customer-payments/{customerPaymentId}/return-to-draft)
+	ReturnCustomerPaymentToDraft(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId)
+	// SubmitCustomerPayment Mengajukan Penerimaan Pelanggan DRAFT untuk diperiksa
+	// (POST /api/v1/customer-payments/{customerPaymentId}/submit)
+	SubmitCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId)
+	// VoidCustomerPayment Mem-void Penerimaan Pelanggan POSTED dengan Jurnal Pembalik
+	// (POST /api/v1/customer-payments/{customerPaymentId}/void)
+	VoidCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId)
 	// ListCustomers Daftar Pelanggan berhalaman, diurutkan menurut kode
 	// (GET /api/v1/customers)
 	ListCustomers(w http.ResponseWriter, r *http.Request, params ListCustomersParams)
@@ -4450,6 +4864,78 @@ func (_ Unimplemented) CreateCostCenter(w http.ResponseWriter, r *http.Request) 
 // UpdateCostCenter Mengubah nama atau status aktif Pusat Biaya, dengan optimistic locking
 // (PUT /api/v1/cost-centers/{costCenterId})
 func (_ Unimplemented) UpdateCostCenter(w http.ResponseWriter, r *http.Request, costCenterId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListCustomerPayments Daftar Penerimaan Pelanggan berhalaman, tanggal dokumen terbaru lebih dulu
+// (GET /api/v1/customer-payments)
+func (_ Unimplemented) ListCustomerPayments(w http.ResponseWriter, r *http.Request, params ListCustomerPaymentsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateCustomerPayment Membuat Penerimaan Pelanggan DRAFT dengan kode sementara DRAFT-xxxx
+// (POST /api/v1/customer-payments)
+func (_ Unimplemented) CreateCustomerPayment(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCustomerPaymentFilterOptions Pilihan filter daftar Penerimaan Pelanggan (semua Pelanggan dan Rekening Kas/Bank)
+// (GET /api/v1/customer-payments/filter-options)
+func (_ Unimplemented) GetCustomerPaymentFilterOptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCustomerPaymentFormOptions Pilihan untuk form Penerimaan Pelanggan (mata uang, Pelanggan aktif, Rekening Kas/Bank aktif)
+// (GET /api/v1/customer-payments/form-options)
+func (_ Unimplemented) GetCustomerPaymentFormOptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListOpenInvoices Faktur terbuka seorang Pelanggan pada suatu tanggal
+// (GET /api/v1/customer-payments/open-invoices)
+func (_ Unimplemented) ListOpenInvoices(w http.ResponseWriter, r *http.Request, params ListOpenInvoicesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteCustomerPayment Menghapus Penerimaan Pelanggan DRAFT beserta alokasinya, dengan optimistic locking
+// (DELETE /api/v1/customer-payments/{customerPaymentId})
+func (_ Unimplemented) DeleteCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId, params DeleteCustomerPaymentParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCustomerPayment Detail satu Penerimaan Pelanggan beserta alokasinya
+// (GET /api/v1/customer-payments/{customerPaymentId})
+func (_ Unimplemented) GetCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateCustomerPayment Mengganti header dan seluruh alokasi Penerimaan Pelanggan DRAFT, dengan optimistic locking
+// (PUT /api/v1/customer-payments/{customerPaymentId})
+func (_ Unimplemented) UpdateCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PostCustomerPayment Memposting Penerimaan Pelanggan SUBMITTED ke buku besar
+// (POST /api/v1/customer-payments/{customerPaymentId}/post)
+func (_ Unimplemented) PostCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReturnCustomerPaymentToDraft Mengembalikan Penerimaan Pelanggan SUBMITTED ke DRAFT
+// (POST /api/v1/customer-payments/{customerPaymentId}/return-to-draft)
+func (_ Unimplemented) ReturnCustomerPaymentToDraft(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SubmitCustomerPayment Mengajukan Penerimaan Pelanggan DRAFT untuk diperiksa
+// (POST /api/v1/customer-payments/{customerPaymentId}/submit)
+func (_ Unimplemented) SubmitCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// VoidCustomerPayment Mem-void Penerimaan Pelanggan POSTED dengan Jurnal Pembalik
+// (POST /api/v1/customer-payments/{customerPaymentId}/void)
+func (_ Unimplemented) VoidCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -6411,6 +6897,403 @@ func (siw *ServerInterfaceWrapper) UpdateCostCenter(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateCostCenter(w, r, costCenterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCustomerPayments operation middleware
+func (siw *ServerInterfaceWrapper) ListCustomerPayments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCustomerPaymentsParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "customer_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "customer_id", r.URL.Query(), &params.CustomerId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "customer_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customer_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cash_account_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cash_account_id", r.URL.Query(), &params.CashAccountId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cash_account_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cash_account_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_from", r.URL.Query(), &params.DateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_to", r.URL.Query(), &params.DateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCustomerPayments(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCustomerPayment operation middleware
+func (siw *ServerInterfaceWrapper) CreateCustomerPayment(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCustomerPayment(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCustomerPaymentFilterOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetCustomerPaymentFilterOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCustomerPaymentFilterOptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCustomerPaymentFormOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetCustomerPaymentFormOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCustomerPaymentFormOptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListOpenInvoices operation middleware
+func (siw *ServerInterfaceWrapper) ListOpenInvoices(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListOpenInvoicesParams
+
+	// ------------- Required query parameter "customer_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "customer_id", r.URL.Query(), &params.CustomerId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "customer_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customer_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "date" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "date", r.URL.Query(), &params.Date, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOpenInvoices(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCustomerPayment operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCustomerPayment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "customerPaymentId" -------------
+	var customerPaymentId CustomerPaymentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "customerPaymentId", chi.URLParam(r, "customerPaymentId"), &customerPaymentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customerPaymentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteCustomerPaymentParams
+
+	// ------------- Required query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "version", r.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCustomerPayment(w, r, customerPaymentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCustomerPayment operation middleware
+func (siw *ServerInterfaceWrapper) GetCustomerPayment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "customerPaymentId" -------------
+	var customerPaymentId CustomerPaymentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "customerPaymentId", chi.URLParam(r, "customerPaymentId"), &customerPaymentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customerPaymentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCustomerPayment(w, r, customerPaymentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateCustomerPayment operation middleware
+func (siw *ServerInterfaceWrapper) UpdateCustomerPayment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "customerPaymentId" -------------
+	var customerPaymentId CustomerPaymentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "customerPaymentId", chi.URLParam(r, "customerPaymentId"), &customerPaymentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customerPaymentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateCustomerPayment(w, r, customerPaymentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostCustomerPayment operation middleware
+func (siw *ServerInterfaceWrapper) PostCustomerPayment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "customerPaymentId" -------------
+	var customerPaymentId CustomerPaymentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "customerPaymentId", chi.URLParam(r, "customerPaymentId"), &customerPaymentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customerPaymentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostCustomerPayment(w, r, customerPaymentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReturnCustomerPaymentToDraft operation middleware
+func (siw *ServerInterfaceWrapper) ReturnCustomerPaymentToDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "customerPaymentId" -------------
+	var customerPaymentId CustomerPaymentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "customerPaymentId", chi.URLParam(r, "customerPaymentId"), &customerPaymentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customerPaymentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReturnCustomerPaymentToDraft(w, r, customerPaymentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SubmitCustomerPayment operation middleware
+func (siw *ServerInterfaceWrapper) SubmitCustomerPayment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "customerPaymentId" -------------
+	var customerPaymentId CustomerPaymentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "customerPaymentId", chi.URLParam(r, "customerPaymentId"), &customerPaymentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customerPaymentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SubmitCustomerPayment(w, r, customerPaymentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VoidCustomerPayment operation middleware
+func (siw *ServerInterfaceWrapper) VoidCustomerPayment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "customerPaymentId" -------------
+	var customerPaymentId CustomerPaymentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "customerPaymentId", chi.URLParam(r, "customerPaymentId"), &customerPaymentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customerPaymentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VoidCustomerPayment(w, r, customerPaymentId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8873,6 +9756,42 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/opening-receivables/{openingReceivableId}/return-to-draft", wrapper.ReturnOpeningReceivableToDraft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/customer-payments", wrapper.ListCustomerPayments)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/customer-payments", wrapper.CreateCustomerPayment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/customer-payments/form-options", wrapper.GetCustomerPaymentFormOptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/customer-payments/filter-options", wrapper.GetCustomerPaymentFilterOptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/customer-payments/open-invoices", wrapper.ListOpenInvoices)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/customer-payments/{customerPaymentId}", wrapper.DeleteCustomerPayment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/customer-payments/{customerPaymentId}", wrapper.GetCustomerPayment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/customer-payments/{customerPaymentId}", wrapper.UpdateCustomerPayment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/customer-payments/{customerPaymentId}/submit", wrapper.SubmitCustomerPayment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/customer-payments/{customerPaymentId}/post", wrapper.PostCustomerPayment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/customer-payments/{customerPaymentId}/void", wrapper.VoidCustomerPayment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/customer-payments/{customerPaymentId}/return-to-draft", wrapper.ReturnCustomerPaymentToDraft)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/cash-disbursements", wrapper.ListCashDisbursements)
@@ -14232,6 +15151,1164 @@ func (response UpdateCostCenter422ApplicationProblemPlusJSONResponse) VisitUpdat
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCustomerPaymentsRequestObject struct {
+	Params ListCustomerPaymentsParams
+}
+
+type ListCustomerPaymentsResponseObject interface {
+	VisitListCustomerPaymentsResponse(w http.ResponseWriter) error
+}
+
+type ListCustomerPayments200JSONResponse CustomerPaymentPage
+
+func (response ListCustomerPayments200JSONResponse) VisitListCustomerPaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCustomerPayments400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListCustomerPayments400ApplicationProblemPlusJSONResponse) VisitListCustomerPaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCustomerPayments401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCustomerPayments401ApplicationProblemPlusJSONResponse) VisitListCustomerPaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCustomerPayments403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCustomerPayments403ApplicationProblemPlusJSONResponse) VisitListCustomerPaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCustomerPayments422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCustomerPayments422ApplicationProblemPlusJSONResponse) VisitListCustomerPaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCustomerPaymentRequestObject struct {
+	Body *CreateCustomerPaymentJSONRequestBody
+}
+
+type CreateCustomerPaymentResponseObject interface {
+	VisitCreateCustomerPaymentResponse(w http.ResponseWriter) error
+}
+
+type CreateCustomerPayment201JSONResponse CustomerPayment
+
+func (response CreateCustomerPayment201JSONResponse) VisitCreateCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCustomerPayment400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCustomerPayment400ApplicationProblemPlusJSONResponse) VisitCreateCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCustomerPayment401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCustomerPayment401ApplicationProblemPlusJSONResponse) VisitCreateCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCustomerPayment403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCustomerPayment403ApplicationProblemPlusJSONResponse) VisitCreateCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCustomerPayment422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCustomerPayment422ApplicationProblemPlusJSONResponse) VisitCreateCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerPaymentFilterOptionsRequestObject struct {
+}
+
+type GetCustomerPaymentFilterOptionsResponseObject interface {
+	VisitGetCustomerPaymentFilterOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetCustomerPaymentFilterOptions200JSONResponse CustomerPaymentFilterOptions
+
+func (response GetCustomerPaymentFilterOptions200JSONResponse) VisitGetCustomerPaymentFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerPaymentFilterOptions401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCustomerPaymentFilterOptions401ApplicationProblemPlusJSONResponse) VisitGetCustomerPaymentFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerPaymentFilterOptions403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCustomerPaymentFilterOptions403ApplicationProblemPlusJSONResponse) VisitGetCustomerPaymentFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerPaymentFormOptionsRequestObject struct {
+}
+
+type GetCustomerPaymentFormOptionsResponseObject interface {
+	VisitGetCustomerPaymentFormOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetCustomerPaymentFormOptions200JSONResponse CustomerPaymentFormOptions
+
+func (response GetCustomerPaymentFormOptions200JSONResponse) VisitGetCustomerPaymentFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerPaymentFormOptions401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCustomerPaymentFormOptions401ApplicationProblemPlusJSONResponse) VisitGetCustomerPaymentFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerPaymentFormOptions403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCustomerPaymentFormOptions403ApplicationProblemPlusJSONResponse) VisitGetCustomerPaymentFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpenInvoicesRequestObject struct {
+	Params ListOpenInvoicesParams
+}
+
+type ListOpenInvoicesResponseObject interface {
+	VisitListOpenInvoicesResponse(w http.ResponseWriter) error
+}
+
+type ListOpenInvoices200JSONResponse OpenInvoicePage
+
+func (response ListOpenInvoices200JSONResponse) VisitListOpenInvoicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpenInvoices400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListOpenInvoices400ApplicationProblemPlusJSONResponse) VisitListOpenInvoicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpenInvoices401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListOpenInvoices401ApplicationProblemPlusJSONResponse) VisitListOpenInvoicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpenInvoices403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ListOpenInvoices403ApplicationProblemPlusJSONResponse) VisitListOpenInvoicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpenInvoices422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ListOpenInvoices422ApplicationProblemPlusJSONResponse) VisitListOpenInvoicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCustomerPaymentRequestObject struct {
+	CustomerPaymentId CustomerPaymentId `json:"customerPaymentId"`
+	Params            DeleteCustomerPaymentParams
+}
+
+type DeleteCustomerPaymentResponseObject interface {
+	VisitDeleteCustomerPaymentResponse(w http.ResponseWriter) error
+}
+
+type DeleteCustomerPayment204Response struct {
+}
+
+func (response DeleteCustomerPayment204Response) VisitDeleteCustomerPaymentResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteCustomerPayment400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCustomerPayment400ApplicationProblemPlusJSONResponse) VisitDeleteCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCustomerPayment401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCustomerPayment401ApplicationProblemPlusJSONResponse) VisitDeleteCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCustomerPayment403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCustomerPayment403ApplicationProblemPlusJSONResponse) VisitDeleteCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCustomerPayment404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCustomerPayment404ApplicationProblemPlusJSONResponse) VisitDeleteCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCustomerPayment409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCustomerPayment409ApplicationProblemPlusJSONResponse) VisitDeleteCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCustomerPayment422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCustomerPayment422ApplicationProblemPlusJSONResponse) VisitDeleteCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerPaymentRequestObject struct {
+	CustomerPaymentId CustomerPaymentId `json:"customerPaymentId"`
+}
+
+type GetCustomerPaymentResponseObject interface {
+	VisitGetCustomerPaymentResponse(w http.ResponseWriter) error
+}
+
+type GetCustomerPayment200JSONResponse CustomerPayment
+
+func (response GetCustomerPayment200JSONResponse) VisitGetCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerPayment400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetCustomerPayment400ApplicationProblemPlusJSONResponse) VisitGetCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerPayment401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCustomerPayment401ApplicationProblemPlusJSONResponse) VisitGetCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerPayment403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCustomerPayment403ApplicationProblemPlusJSONResponse) VisitGetCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerPayment404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetCustomerPayment404ApplicationProblemPlusJSONResponse) VisitGetCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCustomerPaymentRequestObject struct {
+	CustomerPaymentId CustomerPaymentId `json:"customerPaymentId"`
+	Body              *UpdateCustomerPaymentJSONRequestBody
+}
+
+type UpdateCustomerPaymentResponseObject interface {
+	VisitUpdateCustomerPaymentResponse(w http.ResponseWriter) error
+}
+
+type UpdateCustomerPayment200JSONResponse CustomerPayment
+
+func (response UpdateCustomerPayment200JSONResponse) VisitUpdateCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCustomerPayment400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCustomerPayment400ApplicationProblemPlusJSONResponse) VisitUpdateCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCustomerPayment401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCustomerPayment401ApplicationProblemPlusJSONResponse) VisitUpdateCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCustomerPayment403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCustomerPayment403ApplicationProblemPlusJSONResponse) VisitUpdateCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCustomerPayment404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCustomerPayment404ApplicationProblemPlusJSONResponse) VisitUpdateCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCustomerPayment409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCustomerPayment409ApplicationProblemPlusJSONResponse) VisitUpdateCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCustomerPayment422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCustomerPayment422ApplicationProblemPlusJSONResponse) VisitUpdateCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCustomerPaymentRequestObject struct {
+	CustomerPaymentId CustomerPaymentId `json:"customerPaymentId"`
+	Body              *PostCustomerPaymentJSONRequestBody
+}
+
+type PostCustomerPaymentResponseObject interface {
+	VisitPostCustomerPaymentResponse(w http.ResponseWriter) error
+}
+
+type PostCustomerPayment200JSONResponse CustomerPayment
+
+func (response PostCustomerPayment200JSONResponse) VisitPostCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCustomerPayment400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PostCustomerPayment400ApplicationProblemPlusJSONResponse) VisitPostCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCustomerPayment401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PostCustomerPayment401ApplicationProblemPlusJSONResponse) VisitPostCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCustomerPayment403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response PostCustomerPayment403ApplicationProblemPlusJSONResponse) VisitPostCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCustomerPayment404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PostCustomerPayment404ApplicationProblemPlusJSONResponse) VisitPostCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCustomerPayment409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PostCustomerPayment409ApplicationProblemPlusJSONResponse) VisitPostCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCustomerPayment422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response PostCustomerPayment422ApplicationProblemPlusJSONResponse) VisitPostCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCustomerPaymentToDraftRequestObject struct {
+	CustomerPaymentId CustomerPaymentId `json:"customerPaymentId"`
+	Body              *ReturnCustomerPaymentToDraftJSONRequestBody
+}
+
+type ReturnCustomerPaymentToDraftResponseObject interface {
+	VisitReturnCustomerPaymentToDraftResponse(w http.ResponseWriter) error
+}
+
+type ReturnCustomerPaymentToDraft200JSONResponse CustomerPayment
+
+func (response ReturnCustomerPaymentToDraft200JSONResponse) VisitReturnCustomerPaymentToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCustomerPaymentToDraft400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnCustomerPaymentToDraft400ApplicationProblemPlusJSONResponse) VisitReturnCustomerPaymentToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCustomerPaymentToDraft401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnCustomerPaymentToDraft401ApplicationProblemPlusJSONResponse) VisitReturnCustomerPaymentToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCustomerPaymentToDraft403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnCustomerPaymentToDraft403ApplicationProblemPlusJSONResponse) VisitReturnCustomerPaymentToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCustomerPaymentToDraft404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnCustomerPaymentToDraft404ApplicationProblemPlusJSONResponse) VisitReturnCustomerPaymentToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCustomerPaymentToDraft409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnCustomerPaymentToDraft409ApplicationProblemPlusJSONResponse) VisitReturnCustomerPaymentToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCustomerPaymentToDraft422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnCustomerPaymentToDraft422ApplicationProblemPlusJSONResponse) VisitReturnCustomerPaymentToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCustomerPaymentRequestObject struct {
+	CustomerPaymentId CustomerPaymentId `json:"customerPaymentId"`
+	Body              *SubmitCustomerPaymentJSONRequestBody
+}
+
+type SubmitCustomerPaymentResponseObject interface {
+	VisitSubmitCustomerPaymentResponse(w http.ResponseWriter) error
+}
+
+type SubmitCustomerPayment200JSONResponse CustomerPayment
+
+func (response SubmitCustomerPayment200JSONResponse) VisitSubmitCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCustomerPayment400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitCustomerPayment400ApplicationProblemPlusJSONResponse) VisitSubmitCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCustomerPayment401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitCustomerPayment401ApplicationProblemPlusJSONResponse) VisitSubmitCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCustomerPayment403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitCustomerPayment403ApplicationProblemPlusJSONResponse) VisitSubmitCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCustomerPayment404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitCustomerPayment404ApplicationProblemPlusJSONResponse) VisitSubmitCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCustomerPayment409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitCustomerPayment409ApplicationProblemPlusJSONResponse) VisitSubmitCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCustomerPayment422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitCustomerPayment422ApplicationProblemPlusJSONResponse) VisitSubmitCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCustomerPaymentRequestObject struct {
+	CustomerPaymentId CustomerPaymentId `json:"customerPaymentId"`
+	Body              *VoidCustomerPaymentJSONRequestBody
+}
+
+type VoidCustomerPaymentResponseObject interface {
+	VisitVoidCustomerPaymentResponse(w http.ResponseWriter) error
+}
+
+type VoidCustomerPayment200JSONResponse CustomerPayment
+
+func (response VoidCustomerPayment200JSONResponse) VisitVoidCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCustomerPayment400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response VoidCustomerPayment400ApplicationProblemPlusJSONResponse) VisitVoidCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCustomerPayment401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidCustomerPayment401ApplicationProblemPlusJSONResponse) VisitVoidCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCustomerPayment403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidCustomerPayment403ApplicationProblemPlusJSONResponse) VisitVoidCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCustomerPayment404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response VoidCustomerPayment404ApplicationProblemPlusJSONResponse) VisitVoidCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCustomerPayment409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response VoidCustomerPayment409ApplicationProblemPlusJSONResponse) VisitVoidCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCustomerPayment422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidCustomerPayment422ApplicationProblemPlusJSONResponse) VisitVoidCustomerPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -20245,6 +22322,42 @@ type StrictServerInterface interface {
 	// UpdateCostCenter Mengubah nama atau status aktif Pusat Biaya, dengan optimistic locking
 	// (PUT /api/v1/cost-centers/{costCenterId})
 	UpdateCostCenter(ctx context.Context, request UpdateCostCenterRequestObject) (UpdateCostCenterResponseObject, error)
+	// ListCustomerPayments Daftar Penerimaan Pelanggan berhalaman, tanggal dokumen terbaru lebih dulu
+	// (GET /api/v1/customer-payments)
+	ListCustomerPayments(ctx context.Context, request ListCustomerPaymentsRequestObject) (ListCustomerPaymentsResponseObject, error)
+	// CreateCustomerPayment Membuat Penerimaan Pelanggan DRAFT dengan kode sementara DRAFT-xxxx
+	// (POST /api/v1/customer-payments)
+	CreateCustomerPayment(ctx context.Context, request CreateCustomerPaymentRequestObject) (CreateCustomerPaymentResponseObject, error)
+	// GetCustomerPaymentFilterOptions Pilihan filter daftar Penerimaan Pelanggan (semua Pelanggan dan Rekening Kas/Bank)
+	// (GET /api/v1/customer-payments/filter-options)
+	GetCustomerPaymentFilterOptions(ctx context.Context, request GetCustomerPaymentFilterOptionsRequestObject) (GetCustomerPaymentFilterOptionsResponseObject, error)
+	// GetCustomerPaymentFormOptions Pilihan untuk form Penerimaan Pelanggan (mata uang, Pelanggan aktif, Rekening Kas/Bank aktif)
+	// (GET /api/v1/customer-payments/form-options)
+	GetCustomerPaymentFormOptions(ctx context.Context, request GetCustomerPaymentFormOptionsRequestObject) (GetCustomerPaymentFormOptionsResponseObject, error)
+	// ListOpenInvoices Faktur terbuka seorang Pelanggan pada suatu tanggal
+	// (GET /api/v1/customer-payments/open-invoices)
+	ListOpenInvoices(ctx context.Context, request ListOpenInvoicesRequestObject) (ListOpenInvoicesResponseObject, error)
+	// DeleteCustomerPayment Menghapus Penerimaan Pelanggan DRAFT beserta alokasinya, dengan optimistic locking
+	// (DELETE /api/v1/customer-payments/{customerPaymentId})
+	DeleteCustomerPayment(ctx context.Context, request DeleteCustomerPaymentRequestObject) (DeleteCustomerPaymentResponseObject, error)
+	// GetCustomerPayment Detail satu Penerimaan Pelanggan beserta alokasinya
+	// (GET /api/v1/customer-payments/{customerPaymentId})
+	GetCustomerPayment(ctx context.Context, request GetCustomerPaymentRequestObject) (GetCustomerPaymentResponseObject, error)
+	// UpdateCustomerPayment Mengganti header dan seluruh alokasi Penerimaan Pelanggan DRAFT, dengan optimistic locking
+	// (PUT /api/v1/customer-payments/{customerPaymentId})
+	UpdateCustomerPayment(ctx context.Context, request UpdateCustomerPaymentRequestObject) (UpdateCustomerPaymentResponseObject, error)
+	// PostCustomerPayment Memposting Penerimaan Pelanggan SUBMITTED ke buku besar
+	// (POST /api/v1/customer-payments/{customerPaymentId}/post)
+	PostCustomerPayment(ctx context.Context, request PostCustomerPaymentRequestObject) (PostCustomerPaymentResponseObject, error)
+	// ReturnCustomerPaymentToDraft Mengembalikan Penerimaan Pelanggan SUBMITTED ke DRAFT
+	// (POST /api/v1/customer-payments/{customerPaymentId}/return-to-draft)
+	ReturnCustomerPaymentToDraft(ctx context.Context, request ReturnCustomerPaymentToDraftRequestObject) (ReturnCustomerPaymentToDraftResponseObject, error)
+	// SubmitCustomerPayment Mengajukan Penerimaan Pelanggan DRAFT untuk diperiksa
+	// (POST /api/v1/customer-payments/{customerPaymentId}/submit)
+	SubmitCustomerPayment(ctx context.Context, request SubmitCustomerPaymentRequestObject) (SubmitCustomerPaymentResponseObject, error)
+	// VoidCustomerPayment Mem-void Penerimaan Pelanggan POSTED dengan Jurnal Pembalik
+	// (POST /api/v1/customer-payments/{customerPaymentId}/void)
+	VoidCustomerPayment(ctx context.Context, request VoidCustomerPaymentRequestObject) (VoidCustomerPaymentResponseObject, error)
 	// ListCustomers Daftar Pelanggan berhalaman, diurutkan menurut kode
 	// (GET /api/v1/customers)
 	ListCustomers(ctx context.Context, request ListCustomersRequestObject) (ListCustomersResponseObject, error)
@@ -22104,6 +24217,355 @@ func (sh *strictHandler) UpdateCostCenter(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateCostCenterResponseObject); ok {
 		if err := validResponse.VisitUpdateCostCenterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCustomerPayments operation middleware
+func (sh *strictHandler) ListCustomerPayments(w http.ResponseWriter, r *http.Request, params ListCustomerPaymentsParams) {
+	var request ListCustomerPaymentsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCustomerPayments(ctx, request.(ListCustomerPaymentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCustomerPayments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCustomerPaymentsResponseObject); ok {
+		if err := validResponse.VisitListCustomerPaymentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateCustomerPayment operation middleware
+func (sh *strictHandler) CreateCustomerPayment(w http.ResponseWriter, r *http.Request) {
+	var request CreateCustomerPaymentRequestObject
+
+	var body CreateCustomerPaymentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateCustomerPayment(ctx, request.(CreateCustomerPaymentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateCustomerPayment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateCustomerPaymentResponseObject); ok {
+		if err := validResponse.VisitCreateCustomerPaymentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCustomerPaymentFilterOptions operation middleware
+func (sh *strictHandler) GetCustomerPaymentFilterOptions(w http.ResponseWriter, r *http.Request) {
+	var request GetCustomerPaymentFilterOptionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCustomerPaymentFilterOptions(ctx, request.(GetCustomerPaymentFilterOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCustomerPaymentFilterOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCustomerPaymentFilterOptionsResponseObject); ok {
+		if err := validResponse.VisitGetCustomerPaymentFilterOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCustomerPaymentFormOptions operation middleware
+func (sh *strictHandler) GetCustomerPaymentFormOptions(w http.ResponseWriter, r *http.Request) {
+	var request GetCustomerPaymentFormOptionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCustomerPaymentFormOptions(ctx, request.(GetCustomerPaymentFormOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCustomerPaymentFormOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCustomerPaymentFormOptionsResponseObject); ok {
+		if err := validResponse.VisitGetCustomerPaymentFormOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListOpenInvoices operation middleware
+func (sh *strictHandler) ListOpenInvoices(w http.ResponseWriter, r *http.Request, params ListOpenInvoicesParams) {
+	var request ListOpenInvoicesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListOpenInvoices(ctx, request.(ListOpenInvoicesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListOpenInvoices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListOpenInvoicesResponseObject); ok {
+		if err := validResponse.VisitListOpenInvoicesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteCustomerPayment operation middleware
+func (sh *strictHandler) DeleteCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId, params DeleteCustomerPaymentParams) {
+	var request DeleteCustomerPaymentRequestObject
+
+	request.CustomerPaymentId = customerPaymentId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteCustomerPayment(ctx, request.(DeleteCustomerPaymentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteCustomerPayment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteCustomerPaymentResponseObject); ok {
+		if err := validResponse.VisitDeleteCustomerPaymentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCustomerPayment operation middleware
+func (sh *strictHandler) GetCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId) {
+	var request GetCustomerPaymentRequestObject
+
+	request.CustomerPaymentId = customerPaymentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCustomerPayment(ctx, request.(GetCustomerPaymentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCustomerPayment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCustomerPaymentResponseObject); ok {
+		if err := validResponse.VisitGetCustomerPaymentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateCustomerPayment operation middleware
+func (sh *strictHandler) UpdateCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId) {
+	var request UpdateCustomerPaymentRequestObject
+
+	request.CustomerPaymentId = customerPaymentId
+
+	var body UpdateCustomerPaymentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateCustomerPayment(ctx, request.(UpdateCustomerPaymentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateCustomerPayment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateCustomerPaymentResponseObject); ok {
+		if err := validResponse.VisitUpdateCustomerPaymentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostCustomerPayment operation middleware
+func (sh *strictHandler) PostCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId) {
+	var request PostCustomerPaymentRequestObject
+
+	request.CustomerPaymentId = customerPaymentId
+
+	var body PostCustomerPaymentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostCustomerPayment(ctx, request.(PostCustomerPaymentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostCustomerPayment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostCustomerPaymentResponseObject); ok {
+		if err := validResponse.VisitPostCustomerPaymentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReturnCustomerPaymentToDraft operation middleware
+func (sh *strictHandler) ReturnCustomerPaymentToDraft(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId) {
+	var request ReturnCustomerPaymentToDraftRequestObject
+
+	request.CustomerPaymentId = customerPaymentId
+
+	var body ReturnCustomerPaymentToDraftJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReturnCustomerPaymentToDraft(ctx, request.(ReturnCustomerPaymentToDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReturnCustomerPaymentToDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReturnCustomerPaymentToDraftResponseObject); ok {
+		if err := validResponse.VisitReturnCustomerPaymentToDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubmitCustomerPayment operation middleware
+func (sh *strictHandler) SubmitCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId) {
+	var request SubmitCustomerPaymentRequestObject
+
+	request.CustomerPaymentId = customerPaymentId
+
+	var body SubmitCustomerPaymentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SubmitCustomerPayment(ctx, request.(SubmitCustomerPaymentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubmitCustomerPayment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SubmitCustomerPaymentResponseObject); ok {
+		if err := validResponse.VisitSubmitCustomerPaymentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VoidCustomerPayment operation middleware
+func (sh *strictHandler) VoidCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId) {
+	var request VoidCustomerPaymentRequestObject
+
+	request.CustomerPaymentId = customerPaymentId
+
+	var body VoidCustomerPaymentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.VoidCustomerPayment(ctx, request.(VoidCustomerPaymentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VoidCustomerPayment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VoidCustomerPaymentResponseObject); ok {
+		if err := validResponse.VisitVoidCustomerPaymentResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -26,7 +26,7 @@ type Modules struct {
 func New(pool *pgxpool.Pool, now func() time.Time) (Modules, error) {
 	coreService := core.New(pool, now)
 	financeService, err := finance.New(pool, coreService, now,
-		sales.SalesInvoiceDocument(pool, coreService), sales.OpeningReceivableDocument(pool))
+		sales.SalesInvoiceDocument(pool, coreService), sales.OpeningReceivableDocument(pool), sales.CustomerPaymentDocument(pool))
 	if err != nil {
 		return Modules{}, err
 	}
