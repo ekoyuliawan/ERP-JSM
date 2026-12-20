@@ -1995,7 +1995,7 @@ type CustomerPaymentAllocationInput struct {
 	// Discount Diskon pelunasan, boleh diubah atau diisi tangan; tidak boleh negatif, dan Dilunasi (jumlah keempat komponen) tidak boleh melebihi sisa faktur. Bawaan 0.
 	Discount *Decimal4 `json:"discount,omitempty"`
 
-	// InvoiceId Faktur terbuka milik Pelanggan yang sama, bertanggal paling lambat tanggal penerimaan; satu alokasi per faktur
+	// InvoiceId Faktur terbuka milik Pelanggan yang sama, sudah masuk buku besar paling lambat tanggal penerimaan (faktur lama sejak tanggal dokumen Saldo Awal Piutangnya); satu alokasi per faktur
 	InvoiceId openapi_types.UUID `json:"invoice_id"`
 
 	// InvoiceKind Jenis faktur terbuka yang dilunasi sebuah alokasi
@@ -4024,7 +4024,7 @@ type ListCustomerPaymentsParams struct {
 type ListOpenInvoicesParams struct {
 	CustomerId openapi_types.UUID `form:"customer_id" json:"customer_id"`
 
-	// Date Tanggal penerimaan; faktur yang bertanggal sesudahnya tidak ikut
+	// Date Tanggal penerimaan; faktur yang belum masuk buku besar pada tanggal itu tidak ikut
 	Date openapi_types.Date `form:"date" json:"date"`
 }
 

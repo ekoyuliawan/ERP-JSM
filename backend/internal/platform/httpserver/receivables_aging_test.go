@@ -159,6 +159,16 @@ func (w world) arTradeBalance(t *testing.T, date string) decimal.Decimal {
 	return balance
 }
 
+// requireAgingEqualsLedger fails for each of days on which the total of the aging is not the balance of AR_TRADE.
+func (w world) requireAgingEqualsLedger(t *testing.T, days ...string) {
+	t.Helper()
+	for _, day := range days {
+		if report, ledger := w.agingOn(t, day), w.arTradeBalance(t, day); !decimal.RequireFromString(report.Totals.Balance).Equal(ledger) {
+			t.Errorf("aging total on %s = %s, want the balance of AR_TRADE %s", day, report.Totals.Balance, ledger)
+		}
+	}
+}
+
 func TestReceivablesAgingIsTheLedgerOfEachDayWithItsTotalEqualToArTradeThroughPaymentsOverpaymentsAndVoids(t *testing.T) {
 	w := newWorld(t)
 	bank := createCashAccount(t, w.served, bca("BCA", w.cash))

@@ -1978,7 +1978,9 @@ paths:
       summary: Faktur terbuka seorang Pelanggan pada suatu tanggal
       description: >
         Faktur Penjualan POSTED dan baris Saldo Awal Piutang POSTED milik Pelanggan itu yang
-        bertanggal paling lambat `date` dan masih bersisa, jatuh tempo terlama lebih dulu. Sisa
+        sudah masuk buku besar paling lambat `date` dan masih bersisa, jatuh tempo terlama lebih dulu:
+        Faktur Penjualan sejak tanggal fakturnya, faktur lama sejak tanggal dokumen Saldo Awal
+        Piutangnya (tanggal Jurnalnya), bukan tanggal faktur lamanya. Sisa
         adalah nilai faktur dikurangi Dilunasi semua Penerimaan Pelanggan POSTED.
       x-required-permission: customer_payment.create
       parameters:
@@ -1991,7 +1993,7 @@ paths:
         - name: date
           in: query
           required: true
-          description: Tanggal penerimaan; faktur yang bertanggal sesudahnya tidak ikut
+          description: Tanggal penerimaan; faktur yang belum masuk buku besar pada tanggal itu tidak ikut
           schema:
             type: string
             format: date
@@ -2097,7 +2099,8 @@ paths:
       description: >
         Dalam satu transaksi memeriksa Pelanggan dan Rekening Kas/Bank aktif, minimal satu alokasi
         (tanpa alokasi, uang itu Uang Muka Penjualan), setiap faktur: POSTED, milik Pelanggan itu,
-        bertanggal paling lambat tanggal penerimaan, dan Dilunasi tidak melebihi sisanya; jumlah
+        sudah masuk buku besar paling lambat tanggal penerimaan (faktur lama sejak tanggal dokumen Saldo
+        Awal Piutangnya, bukan tanggal faktur lamanya), dan Dilunasi tidak melebihi sisanya; jumlah
         Tunai alokasi sama dengan Tunai diterima; pemetaan `AR_TRADE`; lalu seluruh aturan Posting
         Engine atas jurnalnya tanpa menulis ke buku besar. Semua pelanggaran dijawab sekaligus
         dalam satu 422; dokumen tetap DRAFT.
@@ -6317,7 +6320,7 @@ components:
         invoice_kind:
           $ref: "#/components/schemas/InvoiceKind"
         invoice_id:
-          description: Faktur terbuka milik Pelanggan yang sama, bertanggal paling lambat tanggal penerimaan; satu alokasi per faktur
+          description: Faktur terbuka milik Pelanggan yang sama, sudah masuk buku besar paling lambat tanggal penerimaan (faktur lama sejak tanggal dokumen Saldo Awal Piutangnya); satu alokasi per faktur
           type: string
           format: uuid
         cash:
@@ -8592,6 +8595,9 @@ components:
         pesannya menyebut rekening, tanggal pertama negatif, dan kekurangannya. Void Faktur Penjualan dan
         Saldo Awal Piutang ditolak dengan `DOCUMENT_SETTLED` (field `customer_payment`) bila sudah ada
         Penerimaan Pelanggan POSTED yang melunasinya; pesannya menyebut nomor penerimaannya. Void
+        yang bertanggal lebih awal daripada tanggal void Penerimaan Pelanggan yang melunasinya ditolak
+        dengan `DOCUMENT_SETTLED` juga (field `void_date`), karena pada hari di antara kedua tanggal itu
+        kredit penerimaan masih ada tanpa fakturnya; pesannya menyebut nomor dan tanggal void penerimaannya. Void
         Penerimaan Pelanggan ditolak dengan `WITHHOLDING_CERTIFICATE_RECEIVED` (field
         `withholding_certificates`) bila ada Bukti Potong atasnya yang sudah diterima; pesannya menyebut
         nomor Bukti Potongnya, atau dengan `CUSTOMER_CREDIT_USED` (field `customer_credit`) bila lebih
