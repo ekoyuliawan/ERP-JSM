@@ -130,6 +130,50 @@ describe('Neraca', () => {
     expect(cells('Total Aset')).toEqual(['Total Aset', '78.000.000,00', '80.000.000,00']);
   });
 
+  it('menyajikan Kredit pelanggan sebagai pos sistem di Liabilitas Jangka Pendek tanpa Akun untuk dibuka', async () => {
+    const loansAt = march.rows.findIndex((r) => r.code === 'NON_CURRENT_LIABILITY');
+    const withCredit: BalanceSheet = {
+      ...march,
+      rows: [
+        ...march.rows.slice(0, loansAt),
+        row('HEADING', 'CURRENT_LIABILITY', 'Liabilitas Jangka Pendek', null, null),
+        row('CUSTOMER_CREDIT', 'CUSTOMER_CREDIT', 'Kredit pelanggan', '200000', '150000'),
+        row(
+          'SUBTOTAL',
+          'TOTAL_CURRENT_LIABILITIES',
+          'Jumlah Liabilitas Jangka Pendek',
+          '200000',
+          '150000',
+        ),
+        ...march.rows.slice(loansAt),
+      ],
+    };
+    const { user } = await openBalanceSheetAs(
+      financialReportReader,
+      '/finance/balance-sheet?as_of=2027-03-31&compare=true',
+      withCredit,
+    );
+
+    expect(cells('Kredit pelanggan')).toEqual(['Kredit pelanggan', '200.000,00', '150.000,00']);
+    const labels = screen
+      .getAllByRole('row')
+      .map((tr) => within(tr).queryAllByRole('cell')[0]?.textContent);
+    const heading = labels.indexOf('Liabilitas Jangka Pendek');
+    expect(labels.slice(heading, heading + 3)).toEqual([
+      'Liabilitas Jangka Pendek',
+      'Kredit pelanggan',
+      'Jumlah Liabilitas Jangka Pendek',
+    ]);
+    // A system row has no Akun Detail to open.
+    expect(screen.queryByRole('button', { name: 'Kredit pelanggan' })).not.toBeInTheDocument();
+    await user.click(screen.getByText('Kredit pelanggan'));
+    expect(cells('Jumlah Liabilitas Jangka Pendek')).toEqual([
+      'Jumlah Liabilitas Jangka Pendek',
+      '200.000,00',
+      '150.000,00',
+    ]);
+  });
+
   it('menautkan Akun ke Buku Besar dari awal Tahun Fiskal sampai tanggal Neraca', async () => {
     const { user } = await openBalanceSheetAs(
       ledgerAndReportReader,

@@ -105,6 +105,7 @@ func (e AgingBucket) Valid() bool {
 // Defines values for BalanceSheetRowKind.
 const (
 	BalanceSheetRowKindCurrentYearProfit BalanceSheetRowKind = "CURRENT_YEAR_PROFIT"
+	BalanceSheetRowKindCustomerCredit    BalanceSheetRowKind = "CUSTOMER_CREDIT"
 	BalanceSheetRowKindHeading           BalanceSheetRowKind = "HEADING"
 	BalanceSheetRowKindReportLine        BalanceSheetRowKind = "REPORT_LINE"
 	BalanceSheetRowKindSubtotal          BalanceSheetRowKind = "SUBTOTAL"
@@ -116,6 +117,8 @@ const (
 func (e BalanceSheetRowKind) Valid() bool {
 	switch e {
 	case BalanceSheetRowKindCurrentYearProfit:
+		return true
+	case BalanceSheetRowKindCustomerCredit:
 		return true
 	case BalanceSheetRowKindHeading:
 		return true
@@ -1084,18 +1087,18 @@ type BalanceSheetRow struct {
 	// Amount Nilai per `as_of`; null untuk `HEADING`
 	Amount *Decimal4 `json:"amount"`
 
-	// Code Kode kelompok untuk `HEADING`; kode Pos Laporan untuk `REPORT_LINE`; `UNMAPPED_ASSET`/`UNMAPPED_LIABILITY`/`UNMAPPED_EQUITY`; `CURRENT_YEAR_PROFIT`; `TOTAL_CURRENT_ASSETS` dan seterusnya untuk subtotal dan total
+	// Code Kode kelompok untuk `HEADING`; kode Pos Laporan untuk `REPORT_LINE`; `UNMAPPED_ASSET`/`UNMAPPED_LIABILITY`/`UNMAPPED_EQUITY`; `CURRENT_YEAR_PROFIT`; `CUSTOMER_CREDIT`; `TOTAL_CURRENT_ASSETS` dan seterusnya untuk subtotal dan total
 	Code string `json:"code"`
 
 	// ComparativeAmount Nilai pembanding; null untuk `HEADING` dan bila tanpa pembanding
 	ComparativeAmount *Decimal4 `json:"comparative_amount"`
 
-	// Kind `HEADING`: judul kelompok, tanpa nilai. `REPORT_LINE`: satu Pos Laporan. `UNMAPPED`: Akun satu tipe yang belum punya Pos. `CURRENT_YEAR_PROFIT`: Laba Tahun Berjalan. `SUBTOTAL`: jumlah kelompok. `TOTAL`: Total Aset atau Total Liabilitas dan Ekuitas.
+	// Kind `HEADING`: judul kelompok, tanpa nilai. `REPORT_LINE`: satu Pos Laporan. `UNMAPPED`: Akun satu tipe yang belum punya Pos. `CURRENT_YEAR_PROFIT`: Laba Tahun Berjalan. `CUSTOMER_CREDIT`: Kredit pelanggan, pos sistem di Liabilitas Jangka Pendek sebesar Kredit Pelanggan yang dipegang Pelanggan (ADR 0016), tanpa Akun dan tanpa jurnal; baris itu tidak ada bila tidak ada Pelanggan bersaldo kredit. `SUBTOTAL`: jumlah kelompok. `TOTAL`: Total Aset atau Total Liabilitas dan Ekuitas.
 	Kind  BalanceSheetRowKind `json:"kind"`
 	Label string              `json:"label"`
 }
 
-// BalanceSheetRowKind `HEADING`: judul kelompok, tanpa nilai. `REPORT_LINE`: satu Pos Laporan. `UNMAPPED`: Akun satu tipe yang belum punya Pos. `CURRENT_YEAR_PROFIT`: Laba Tahun Berjalan. `SUBTOTAL`: jumlah kelompok. `TOTAL`: Total Aset atau Total Liabilitas dan Ekuitas.
+// BalanceSheetRowKind `HEADING`: judul kelompok, tanpa nilai. `REPORT_LINE`: satu Pos Laporan. `UNMAPPED`: Akun satu tipe yang belum punya Pos. `CURRENT_YEAR_PROFIT`: Laba Tahun Berjalan. `CUSTOMER_CREDIT`: Kredit pelanggan, pos sistem di Liabilitas Jangka Pendek sebesar Kredit Pelanggan yang dipegang Pelanggan (ADR 0016), tanpa Akun dan tanpa jurnal; baris itu tidak ada bila tidak ada Pelanggan bersaldo kredit. `SUBTOTAL`: jumlah kelompok. `TOTAL`: Total Aset atau Total Liabilitas dan Ekuitas.
 type BalanceSheetRowKind string
 
 // BankReconciliation Rekonsiliasi Bank (GLOSSARY: Bank Reconciliation) sebuah Rekening Kas/Bank per tanggal rekening koran. Selisih = saldo rekening koran − (saldo buku − penerimaan dalam perjalanan + pengeluaran dalam perjalanan).

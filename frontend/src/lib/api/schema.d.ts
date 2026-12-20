@@ -4153,14 +4153,20 @@ export interface components {
       rows: components['schemas']['ProfitAndLossRow'][];
     };
     /**
-     * @description `HEADING`: judul kelompok, tanpa nilai. `REPORT_LINE`: satu Pos Laporan. `UNMAPPED`: Akun satu tipe yang belum punya Pos. `CURRENT_YEAR_PROFIT`: Laba Tahun Berjalan. `SUBTOTAL`: jumlah kelompok. `TOTAL`: Total Aset atau Total Liabilitas dan Ekuitas.
+     * @description `HEADING`: judul kelompok, tanpa nilai. `REPORT_LINE`: satu Pos Laporan. `UNMAPPED`: Akun satu tipe yang belum punya Pos. `CURRENT_YEAR_PROFIT`: Laba Tahun Berjalan. `CUSTOMER_CREDIT`: Kredit pelanggan, pos sistem di Liabilitas Jangka Pendek sebesar Kredit Pelanggan yang dipegang Pelanggan (ADR 0016), tanpa Akun dan tanpa jurnal; baris itu tidak ada bila tidak ada Pelanggan bersaldo kredit. `SUBTOTAL`: jumlah kelompok. `TOTAL`: Total Aset atau Total Liabilitas dan Ekuitas.
      * @enum {string}
      */
     BalanceSheetRowKind:
-      'HEADING' | 'REPORT_LINE' | 'UNMAPPED' | 'CURRENT_YEAR_PROFIT' | 'SUBTOTAL' | 'TOTAL';
+      | 'HEADING'
+      | 'REPORT_LINE'
+      | 'UNMAPPED'
+      | 'CURRENT_YEAR_PROFIT'
+      | 'CUSTOMER_CREDIT'
+      | 'SUBTOTAL'
+      | 'TOTAL';
     BalanceSheetRow: {
       kind: components['schemas']['BalanceSheetRowKind'];
-      /** @description Kode kelompok untuk `HEADING`; kode Pos Laporan untuk `REPORT_LINE`; `UNMAPPED_ASSET`/`UNMAPPED_LIABILITY`/`UNMAPPED_EQUITY`; `CURRENT_YEAR_PROFIT`; `TOTAL_CURRENT_ASSETS` dan seterusnya untuk subtotal dan total */
+      /** @description Kode kelompok untuk `HEADING`; kode Pos Laporan untuk `REPORT_LINE`; `UNMAPPED_ASSET`/`UNMAPPED_LIABILITY`/`UNMAPPED_EQUITY`; `CURRENT_YEAR_PROFIT`; `CUSTOMER_CREDIT`; `TOTAL_CURRENT_ASSETS` dan seterusnya untuk subtotal dan total */
       code: string;
       label: string;
       /** @description Nilai per `as_of`; null untuk `HEADING` */
