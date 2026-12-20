@@ -54,6 +54,48 @@ func (q *Queries) AccountBalancesAsOf(ctx context.Context, arg AccountBalancesAs
 	return items, nil
 }
 
+const accountMovementsFrom = `-- name: AccountMovementsFrom :many
+SELECT e.entry_date,
+       sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)::numeric AS movement
+FROM fin_journal_entry_lines l
+JOIN fin_journal_entries e ON e.id = l.journal_entry_id
+WHERE l.account_id = $1 AND e.entry_date >= $2
+GROUP BY e.entry_date
+ORDER BY e.entry_date
+`
+
+type AccountMovementsFromParams struct {
+	AccountID uuid.UUID
+	FromDate  time.Time
+}
+
+type AccountMovementsFromRow struct {
+	EntryDate time.Time
+	Movement  decimal.Decimal
+}
+
+// The signed sum (Debit positive) of the Account's Journal Entry lines on each date from
+// from_date on, earliest first; a date without lines is absent.
+func (q *Queries) AccountMovementsFrom(ctx context.Context, arg AccountMovementsFromParams) ([]AccountMovementsFromRow, error) {
+	rows, err := q.db.Query(ctx, accountMovementsFrom, arg.AccountID, arg.FromDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AccountMovementsFromRow
+	for rows.Next() {
+		var i AccountMovementsFromRow
+		if err := rows.Scan(&i.EntryDate, &i.Movement); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const cashAccountOfAccount = `-- name: CashAccountOfAccount :one
 SELECT id, code
 FROM fin_cash_accounts
@@ -466,6 +508,62 @@ func (q *Queries) LockCashAccountRefs(ctx context.Context, ids []uuid.UUID) ([]L
 	var items []LockCashAccountRefsRow
 	for rows.Next() {
 		var i LockCashAccountRefsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.Kind,
+			&i.AccountID,
+			&i.AccountCode,
+			&i.AccountName,
+			&i.AllowOverdraft,
+			&i.IsActive,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockCashAccountRefsForUpdate = `-- name: LockCashAccountRefsForUpdate :many
+SELECT c.id, c.code, c.name, c.kind, c.account_id, a.code AS account_code, a.name AS account_name,
+       c.allow_overdraft, c.is_active
+FROM fin_cash_accounts c
+JOIN fin_accounts a ON a.id = c.account_id
+WHERE c.id = ANY($1::uuid[])
+ORDER BY c.id
+FOR UPDATE OF c
+`
+
+type LockCashAccountRefsForUpdateRow struct {
+	ID             uuid.UUID
+	Code           string
+	Name           string
+	Kind           string
+	AccountID      uuid.UUID
+	AccountCode    string
+	AccountName    string
+	AllowOverdraft bool
+	IsActive       bool
+}
+
+// FOR UPDATE, in id order: the Cash Accounts stay as checked, and no other action on their
+// balance runs until the caller's transaction ends, so two actions that each leave enough
+// in an Account cannot together leave too little. In id order, so two callers never wait on
+// each other.
+func (q *Queries) LockCashAccountRefsForUpdate(ctx context.Context, ids []uuid.UUID) ([]LockCashAccountRefsForUpdateRow, error) {
+	rows, err := q.db.Query(ctx, lockCashAccountRefsForUpdate, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockCashAccountRefsForUpdateRow
+	for rows.Next() {
+		var i LockCashAccountRefsForUpdateRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Code,

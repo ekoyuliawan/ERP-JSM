@@ -165,6 +165,7 @@ const (
 	ErrorCodeAccountMappingLocked            ErrorCode = "ACCOUNT_MAPPING_LOCKED"
 	ErrorCodeAccountMappingMissing           ErrorCode = "ACCOUNT_MAPPING_MISSING"
 	ErrorCodeAccountNotPostable              ErrorCode = "ACCOUNT_NOT_POSTABLE"
+	ErrorCodeCashBalanceNegative             ErrorCode = "CASH_BALANCE_NEGATIVE"
 	ErrorCodeCompanySettingsVersionConflict  ErrorCode = "COMPANY_SETTINGS_VERSION_CONFLICT"
 	ErrorCodeControlAccount                  ErrorCode = "CONTROL_ACCOUNT"
 	ErrorCodeCurrencyNotSupported            ErrorCode = "CURRENCY_NOT_SUPPORTED"
@@ -196,6 +197,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeAccountMappingMissing:
 		return true
 	case ErrorCodeAccountNotPostable:
+		return true
+	case ErrorCodeCashBalanceNegative:
 		return true
 	case ErrorCodeCompanySettingsVersionConflict:
 		return true

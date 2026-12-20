@@ -98,3 +98,27 @@ GROUP BY l.account_id;
 SELECT id, code, account_id
 FROM fin_cash_accounts
 WHERE account_id = ANY(@account_ids::uuid[]);
+
+-- name: LockCashAccountRefsForUpdate :many
+-- FOR UPDATE, in id order: the Cash Accounts stay as checked, and no other action on their
+-- balance runs until the caller's transaction ends, so two actions that each leave enough
+-- in an Account cannot together leave too little. In id order, so two callers never wait on
+-- each other.
+SELECT c.id, c.code, c.name, c.kind, c.account_id, a.code AS account_code, a.name AS account_name,
+       c.allow_overdraft, c.is_active
+FROM fin_cash_accounts c
+JOIN fin_accounts a ON a.id = c.account_id
+WHERE c.id = ANY(@ids::uuid[])
+ORDER BY c.id
+FOR UPDATE OF c;
+
+-- name: AccountMovementsFrom :many
+-- The signed sum (Debit positive) of the Account's Journal Entry lines on each date from
+-- from_date on, earliest first; a date without lines is absent.
+SELECT e.entry_date,
+       sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)::numeric AS movement
+FROM fin_journal_entry_lines l
+JOIN fin_journal_entries e ON e.id = l.journal_entry_id
+WHERE l.account_id = @account_id AND e.entry_date >= @from_date
+GROUP BY e.entry_date
+ORDER BY e.entry_date;

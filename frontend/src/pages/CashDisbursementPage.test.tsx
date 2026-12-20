@@ -80,6 +80,33 @@ describe('Detail Kas Keluar', () => {
     );
   });
 
+  it('menampilkan penolakan saldo minus saat Posting sebagai penolakan, bukan konflik versi', async () => {
+    const message =
+      'saldo Rekening Kas/Bank BCA menjadi negatif mulai tanggal 2026-12-10, kurang 500000';
+    server.use(
+      signedInAs(admin),
+      serving(cashDisbursement.submitted()),
+      http.post('/api/v1/cash-disbursements/{cashDisbursementId}/post', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'CASH_BALANCE_NEGATIVE',
+          errors: [{ field: 'cash_account_id', code: 'CASH_BALANCE_NEGATIVE', message }],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/cash-bank/disbursements/${documentId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+
+    await user.click(screen.getByRole('button', { name: cycle.post }));
+
+    expect(await screen.findByText(cycle.postRejected)).toBeInTheDocument();
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.queryByText(cycle.conflict)).not.toBeInTheDocument();
+  });
+
   it('menawarkan cetak hanya setelah diposting', async () => {
     server.use(signedInAs(admin), serving(cashDisbursement.submitted()));
     renderApp(`/cash-bank/disbursements/${documentId}`);

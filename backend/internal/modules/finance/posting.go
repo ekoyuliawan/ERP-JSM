@@ -41,6 +41,9 @@ const (
 	// PostingDocumentReconciled: a line the Void would reverse is ticked in a completed Bank
 	// Reconciliation.
 	PostingDocumentReconciled PostingCode = "DOCUMENT_RECONCILED"
+	// PostingCashBalanceNegative: a cash document would take the balance of a Cash Account that
+	// may not overdraw below zero, on its date or on a later one.
+	PostingCashBalanceNegative PostingCode = "CASH_BALANCE_NEGATIVE"
 )
 
 // PostingViolation is one rule a journal breaks. Field names the offending part by the
