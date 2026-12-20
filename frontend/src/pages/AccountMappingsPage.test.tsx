@@ -210,6 +210,43 @@ describe('Pemetaan Akun', () => {
     expect(sent).toEqual([['PPH23_PREPAID', { account_id: prepaid.id, version: 0 }]]);
   });
 
+  it('menunjuk Diskon Penjualan dari kandidat Pendapatan atau Beban', async () => {
+    const discount = account('4201', 'Diskon Penjualan');
+    const sent: unknown[] = [];
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/account-mappings', ({ response }) =>
+        response(200).json({
+          items: [{ ...unmapped, code: 'SALES_DISCOUNT', candidates: [discount] }],
+        }),
+      ),
+      http.put('/api/v1/account-mappings/{code}', async ({ params, request, response }) => {
+        sent.push([params.code, await request.json()]);
+        return response(200).json({
+          ...unmapped,
+          code: 'SALES_DISCOUNT',
+          account: discount,
+          candidates: [discount],
+          version: 1,
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/finance/account-mappings');
+    await screen.findByRole('heading', { name: text.title });
+
+    const form = screen.getByRole('form', { name: 'Diskon Penjualan' });
+    expect(
+      within(form).getByText(text.codes.SALES_DISCOUNT.hint, { exact: false }),
+    ).toBeInTheDocument();
+    await user.click(within(form).getByRole('combobox', { name: text.codes.SALES_DISCOUNT.label }));
+    await user.click(await screen.findByTitle('4201 · Diskon Penjualan'));
+    await user.click(within(form).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent).toEqual([['SALES_DISCOUNT', { account_id: discount.id, version: 0 }]]);
+  });
+
   it('menampilkan Piutang Usaha yang terkunci tanpa pemilih, juga bagi pengubah', async () => {
     await openMappingsAs(admin, {
       code: 'AR_TRADE',

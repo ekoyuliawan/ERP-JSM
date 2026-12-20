@@ -38,6 +38,7 @@ const oldInvoice: OpenInvoice = {
   total: '700000',
   outstanding: '400000',
   estimated_pph23: '0',
+  discount: '0',
 };
 const salesInvoice: OpenInvoice = {
   kind: 'SALES_INVOICE',
@@ -48,6 +49,7 @@ const salesInvoice: OpenInvoice = {
   total: '1000000',
   outstanding: '1000000',
   estimated_pph23: '0',
+  discount: '0',
 };
 
 /** What the server was asked for the open invoices, newest last. */
@@ -86,6 +88,10 @@ function cashOf(line: number): HTMLElement {
 
 function pph23Of(line: number): HTMLElement {
   return screen.getByRole('textbox', { name: shared.inLine(text.pph23Label, line) });
+}
+
+function discountOf(line: number): HTMLElement {
+  return screen.getByRole('textbox', { name: shared.inLine(text.discountLabel, line) });
 }
 
 function cashLines(): number {
@@ -248,6 +254,81 @@ describe('Form Penerimaan Pelanggan', () => {
         pph23_withheld: '15000',
       },
     ]);
+  });
+
+  it('mengisi Diskon pelunasan dari faktur terbuka, menyisakan Tunai sesudah PPh 23 dan diskon, dan mengirimkan yang diubah', async () => {
+    const bodies: CustomerPaymentInput[] = [];
+    // The old invoice has no discount; the Sales Invoice offers 2% of the 1.000.000 it owes, and 20.000 of PPh 23.
+    const discounted: OpenInvoice = {
+      ...salesInvoice,
+      estimated_pph23: '20000',
+      discount: '20000',
+    };
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenInvoices([], [oldInvoice, discounted]),
+      http.post('/api/v1/customer-payments', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(customerPayment.draft());
+      }),
+      serveDocument(customerPayment.draft()),
+    );
+    const user = await openNew();
+    await startPayment(user);
+
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+
+    await waitFor(() => {
+      expect(cashLines()).toBe(2);
+    });
+    expect(discountOf(1)).toHaveValue('');
+    expect(cashOf(1)).toHaveValue('400.000,00');
+    expect(discountOf(2)).toHaveValue('20.000,00');
+    expect(pph23Of(2)).toHaveValue('20.000,00');
+    // The discount and the PPh 23 settle part of the invoice, so the Tunai is what is left of it.
+    expect(cashOf(2)).toHaveValue('960.000,00');
+    expect(screen.getByLabelText(text.cashReceivedLabel)).toHaveValue('1.360.000,00');
+    expect(figure(text.discountTotalLabel)).toBe('20.000,00');
+    expect(figure(text.differenceLabel)).toBe('0,00');
+
+    await user.clear(discountOf(2));
+    await user.type(discountOf(2), '10000');
+
+    expect(screen.getByLabelText(shared.inLine(text.remainingAfterLabel, 2))).toHaveTextContent(
+      '10.000,00',
+    );
+    expect(figure(text.discountTotalLabel)).toBe('10.000,00');
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expect(bodies.at(0)?.allocations).toEqual([
+      { invoice_kind: 'OPENING_RECEIVABLE', invoice_id: oldInvoice.id, cash: '400000' },
+      {
+        invoice_kind: 'SALES_INVOICE',
+        invoice_id: salesInvoice.id,
+        cash: '960000',
+        discount: '10000',
+        pph23_withheld: '20000',
+      },
+    ]);
+  });
+
+  it('mengisi Diskon pelunasan juga saat faktur dipilih sendiri di sebuah baris', async () => {
+    const discounted: OpenInvoice = { ...salesInvoice, discount: '20000' };
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices([], [oldInvoice, discounted]));
+    const user = await openNew();
+    await startPayment(user);
+
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await choose(
+      user,
+      shared.inLine(text.invoiceLabel, 1),
+      text.openInvoiceOption('INV/2026/12/0001', text.invoiceKind.SALES_INVOICE, '1.000.000,00'),
+    );
+
+    expect(discountOf(1)).toHaveValue('20.000,00');
   });
 
   it('mengalokasikan Tunai diterima dari jatuh tempo terlama hingga habis, dan hanya memuat faktur yang terjangkau', async () => {

@@ -31,12 +31,16 @@ const (
 	// AccountMappingPPh23Prepaid is PPh 23 Dibayar Dimuka, the Account a Customer Payment
 	// debits with the PPh 23 the Customer withheld.
 	AccountMappingPPh23Prepaid AccountMappingCode = "PPH23_PREPAID"
+	// AccountMappingSalesDiscount is Diskon Penjualan, the Account a Customer Payment debits with the
+	// early payment discount it grants.
+	AccountMappingSalesDiscount AccountMappingCode = "SALES_DISCOUNT"
 )
 
 // mappableAccount is what an event code demands of the Account mapped to it: an active
 // Akun Detail of one type, possibly on one Report Line or free of a Cost Center.
 type mappableAccount struct {
-	accountType AccountType
+	// accountTypes are the types an Account may have, mostly one.
+	accountTypes []AccountType
 	// reportLine, when set, is the only Report Line the Account may sit on.
 	reportLine *ReportLineCode
 	// costCenterFree refuses an Account that requires a Cost Center: the application posts to
@@ -59,24 +63,29 @@ var accountMappingCodes = []struct {
 	demand mappableAccount
 }{
 	{AccountMappingRetainedEarnings, "Laba Ditahan", mappableAccount{
-		accountType: AccountTypeEquity, reportLine: &retainedEarningsReportLine,
+		accountTypes: []AccountType{AccountTypeEquity}, reportLine: &retainedEarningsReportLine,
 		requirement: `harus Akun Detail aktif bertipe Ekuitas dengan Pos Laporan "Saldo laba"`,
 	}},
 	{AccountMappingARTrade, "Piutang Usaha", mappableAccount{
-		accountType: AccountTypeAsset, costCenterFree: true, isControlAccount: true,
+		accountTypes: []AccountType{AccountTypeAsset}, costCenterFree: true, isControlAccount: true,
 		requirement: "harus Akun Detail aktif bertipe Aset yang tidak mewajibkan Pusat Biaya",
 	}},
 	{AccountMappingPPNOut, "PPN Keluaran", mappableAccount{
-		accountType: AccountTypeLiability, costCenterFree: true,
+		accountTypes: []AccountType{AccountTypeLiability}, costCenterFree: true,
 		requirement: "harus Akun Detail aktif bertipe Liabilitas yang tidak mewajibkan Pusat Biaya",
 	}},
 	{AccountMappingOpeningBalanceEquity, "Ekuitas Saldo Awal", mappableAccount{
-		accountType: AccountTypeEquity, costCenterFree: true,
+		accountTypes: []AccountType{AccountTypeEquity}, costCenterFree: true,
 		requirement: "harus Akun Detail aktif bertipe Ekuitas yang tidak mewajibkan Pusat Biaya",
 	}},
 	{AccountMappingPPh23Prepaid, "PPh 23 Dibayar Dimuka", mappableAccount{
-		accountType: AccountTypeAsset, costCenterFree: true,
+		accountTypes: []AccountType{AccountTypeAsset}, costCenterFree: true,
 		requirement: "harus Akun Detail aktif bertipe Aset yang tidak mewajibkan Pusat Biaya",
+	}},
+	// A cash discount reads as less revenue or as an expense, by the Report Line of the Account the client picks.
+	{AccountMappingSalesDiscount, "Diskon Penjualan", mappableAccount{
+		accountTypes: []AccountType{AccountTypeRevenue, AccountTypeExpense}, costCenterFree: true,
+		requirement: "harus Akun Detail aktif bertipe Pendapatan atau Beban yang tidak mewajibkan Pusat Biaya",
 	}},
 }
 
@@ -101,6 +110,14 @@ var controlAccountCodes = func() []string {
 	return codes
 }()
 
+func accountTypeNames(types []AccountType) []string {
+	names := make([]string, len(types))
+	for i, t := range types {
+		names[i] = string(t)
+	}
+	return names
+}
+
 func demandOf(code AccountMappingCode) (mappableAccount, bool) {
 	for _, c := range accountMappingCodes {
 		if c.code == code {
@@ -111,7 +128,7 @@ func demandOf(code AccountMappingCode) (mappableAccount, bool) {
 }
 
 func (d mappableAccount) accepts(a PostingAccountRef) bool {
-	if !a.IsActiveLeafOf(d.accountType) {
+	if !a.IsPostable || !a.IsActive || !slices.Contains(d.accountTypes, a.Type) {
 		return false
 	}
 	if d.reportLine != nil && (a.ReportLine == nil || *a.ReportLine != *d.reportLine) {
@@ -166,7 +183,7 @@ func readAccountMappings(ctx context.Context, q *store.Queries) ([]AccountMappin
 	out := make([]AccountMapping, 0, len(accountMappingCodes))
 	for _, c := range accountMappingCodes {
 		candidates, err := q.ListMappableAccounts(ctx, store.ListMappableAccountsParams{
-			AccountType:    string(c.demand.accountType),
+			AccountTypes:   accountTypeNames(c.demand.accountTypes),
 			ReportLine:     (*string)(c.demand.reportLine),
 			CostCenterFree: c.demand.costCenterFree,
 		})

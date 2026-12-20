@@ -238,6 +238,10 @@ export const messages = {
         label: 'PPh 23 Dibayar Dimuka',
         hint: 'Akun Detail aktif bertipe Aset tanpa kewajiban Pusat Biaya. Penerimaan Pelanggan mendebit Akun ini sebesar PPh 23 yang dipotong Pelanggan.',
       },
+      SALES_DISCOUNT: {
+        label: 'Diskon Penjualan',
+        hint: 'Akun Detail aktif bertipe Pendapatan atau Beban tanpa kewajiban Pusat Biaya; Pos Laporannya menentukan apakah diskon tampil sebagai pengurang pendapatan atau beban. Penerimaan Pelanggan mendebit Akun ini sebesar Diskon pelunasan, tanpa koreksi PPN Keluaran.',
+      },
     },
   },
   accounts: {
@@ -1058,17 +1062,20 @@ export const messages = {
     dueDateLabel: 'Jatuh tempo',
     outstandingLabel: 'Sisa faktur',
     cashLabel: 'Tunai',
+    discountLabel: 'Diskon pelunasan',
+    discountRequired: 'Tulis Diskon pelunasan seperti 20.000,00',
     pph23Label: 'PPh 23 dipotong',
     pph23Required: 'Tulis PPh 23 dipotong seperti 20.000,00',
     pph23Differs: (estimate: string) => `PPh 23 dipotong berbeda dari perkiraan ${estimate}`,
     remainingAfterLabel: 'Sisa setelah penerimaan',
     settledLabel: 'Dilunasi',
     allocatedLabel: 'Total Tunai alokasi',
+    discountTotalLabel: 'Total Diskon pelunasan',
     pph23TotalLabel: 'Total PPh 23 dipotong',
     differenceLabel: 'Selisih',
     settledTotalLabel: 'Total dilunasi',
     linesHelp:
-      'Satu baris untuk setiap faktur yang dilunasi. Tunai diterima harus sama dengan jumlah Tunai semua baris. PPh 23 dipotong terisi dari sisa perkiraan faktur; ubah bila angka yang dipotong Pelanggan berbeda. Diskon pelunasan dan Kredit belum dapat dipakai.',
+      'Satu baris untuk setiap faktur yang dilunasi. Tunai diterima harus sama dengan jumlah Tunai semua baris. PPh 23 dipotong terisi dari sisa perkiraan faktur; ubah bila angka yang dipotong Pelanggan berbeda. Diskon pelunasan terisi bila tanggal penerimaan masih dalam batas hari diskon Termin pembayaran faktur; ubah atau kosongkan bila Pelanggan tidak berhak. Kredit belum dapat dipakai.',
     loadOpenInvoices: 'Muat faktur terbuka',
     loadOpenInvoicesHelp:
       'Mengisi baris dengan faktur terbuka Pelanggan pada tanggal penerimaan, yang jatuh tempo terlama lebih dulu. Bila Tunai diterima sudah diisi, hanya faktur yang masih terjangkau olehnya yang dimuat.',

@@ -36,6 +36,8 @@ export interface CustomerPaymentLineValues {
   /** What was left of its Estimated PPh 23 when the line was made; "" for a saved allocation. */
   estimated_pph23: string;
   cash: string;
+  /** Diskon pelunasan typed, in id-ID form; "" is none. */
+  discount: string;
   /** PPh 23 dipotong typed, in id-ID form; "" is none. */
   pph23_withheld: string;
 }
@@ -79,6 +81,10 @@ export function customerPaymentSchema(currency: Currency) {
       outstanding: z.string(),
       estimated_pph23: z.string(),
       cash: typedAmount(currency, { required: text.cashRequired, invalid: text.cashInvalid }),
+      discount: z.union([
+        z.literal(''),
+        typedAmount(currency, { required: text.discountRequired, invalid: text.discountRequired }),
+      ]),
       pph23_withheld: z.union([
         z.literal(''),
         typedAmount(currency, { required: text.pph23Required, invalid: text.pph23Required }),
@@ -86,7 +92,12 @@ export function customerPaymentSchema(currency: Currency) {
     })
     .superRefine((value, ctx) => {
       const cash = parseAmount(value.cash);
-      if (cash !== null && !isPositive(cash) && withheldOf(value) === '0') {
+      if (
+        cash !== null &&
+        !isPositive(cash) &&
+        withheldOf(value) === '0' &&
+        discountOf(value) === '0'
+      ) {
         ctx.addIssue({ code: 'custom', path: ['cash'], message: text.cashPositive });
       }
     });
@@ -112,7 +123,7 @@ const headerFields = [
   'reference',
   'notes',
 ] as const;
-const lineFields = ['invoice_id', 'cash', 'pph23_withheld'] as const;
+const lineFields = ['invoice_id', 'cash', 'discount', 'pph23_withheld'] as const;
 
 /** Every field the form shows a server error on, for a form with `lineCount` lines. */
 export function customerPaymentFields(lineCount: number) {
@@ -128,6 +139,7 @@ export function emptyLine(): CustomerPaymentLineValues {
     outstanding: '',
     estimated_pph23: '',
     cash: '',
+    discount: '',
     pph23_withheld: '',
   };
 }
@@ -153,7 +165,7 @@ export function customerPaymentValues(document: CustomerPayment): CustomerPaymen
     cash_received: formatAmount(document.cash_received, minorUnit),
     reference: document.reference ?? '',
     notes: document.notes ?? '',
-    lines: document.allocations.map(({ invoice, cash, pph23_withheld }) => ({
+    lines: document.allocations.map(({ invoice, cash, discount, pph23_withheld }) => ({
       invoice_kind: invoice.kind,
       invoice_id: invoice.id,
       number: invoice.number,
@@ -161,6 +173,7 @@ export function customerPaymentValues(document: CustomerPayment): CustomerPaymen
       outstanding: '',
       estimated_pph23: '',
       cash: formatAmount(cash, minorUnit),
+      discount: isPositive(discount) ? formatAmount(discount, minorUnit) : '',
       pph23_withheld: isPositive(pph23_withheld) ? formatAmount(pph23_withheld, minorUnit) : '',
     })),
   };
@@ -177,26 +190,38 @@ export function customerPaymentInput(values: CustomerPaymentValues): CustomerPay
     ...(values.notes === '' ? {} : { notes: values.notes }),
     allocations: values.lines.map((line) => {
       const withheld = withheldOf(line);
+      const discount = discountOf(line);
       return {
         invoice_kind: line.invoice_kind,
         invoice_id: line.invoice_id,
         cash: parseAmount(line.cash) ?? line.cash,
+        ...(isPositive(discount) ? { discount } : {}),
         ...(isPositive(withheld) ? { pph23_withheld: withheld } : {}),
       };
     }),
   };
 }
 
-/** The PPh 23 dipotong of a line as an exact decimal; "0" while none is typed. */
-export function withheldOf(line: Pick<CustomerPaymentLineValues, 'pph23_withheld'>): string {
-  return parseAmount(line.pph23_withheld) ?? '0';
+/** An amount typed in id-ID form as an exact decimal; "0" while none is typed. */
+function amountOf(typed: string): string {
+  return parseAmount(typed) ?? '0';
 }
 
-/** The line's own PPh 23 dipotong and Tunai: the part of the invoice they settle together. */
+/** The PPh 23 dipotong of a line as an exact decimal; "0" while none is typed. */
+export function withheldOf(line: Pick<CustomerPaymentLineValues, 'pph23_withheld'>): string {
+  return amountOf(line.pph23_withheld);
+}
+
+/** The Diskon pelunasan of a line as an exact decimal; "0" while none is typed. */
+export function discountOf(line: Pick<CustomerPaymentLineValues, 'discount'>): string {
+  return amountOf(line.discount);
+}
+
+/** The line's own Diskon pelunasan, PPh 23 dipotong and Tunai: the part of the invoice they settle together. */
 function lineOf(
   invoice: OpenInvoice,
   cash: string,
-  pph23: string,
+  deductions: Deductions,
   minorUnit: number,
 ): CustomerPaymentLineValues {
   return {
@@ -207,8 +232,17 @@ function lineOf(
     outstanding: invoice.outstanding,
     estimated_pph23: invoice.estimated_pph23,
     cash: formatAmount(cash, minorUnit),
-    pph23_withheld: isPositive(pph23) ? formatAmount(pph23, minorUnit) : '',
+    discount: isPositive(deductions.discount) ? formatAmount(deductions.discount, minorUnit) : '',
+    pph23_withheld: isPositive(deductions.withheld)
+      ? formatAmount(deductions.withheld, minorUnit)
+      : '',
   };
+}
+
+/** What an invoice is settled with besides Tunai when its line is made. */
+export interface Deductions {
+  discount: string;
+  withheld: string;
 }
 
 /**
@@ -219,6 +253,28 @@ export function expectedWithheld(invoice: OpenInvoice): string {
   return compareAmounts(invoice.estimated_pph23, invoice.outstanding) < 0
     ? invoice.estimated_pph23
     : '0';
+}
+
+/**
+ * What the Diskon pelunasan and the PPh 23 dipotong of an invoice start as: what the server offers
+ * of the first, and what is left of the estimate for the second. Together they leave some Tunai to
+ * receive: a Diskon pelunasan that would take the rest of the invoice starts at 0.
+ */
+export function expectedDeductions(invoice: OpenInvoice): Deductions {
+  const withheld = expectedWithheld(invoice);
+  const leftAfterWithheld = subtractAmounts(invoice.outstanding, withheld);
+  return {
+    withheld,
+    discount: compareAmounts(invoice.discount, leftAfterWithheld) < 0 ? invoice.discount : '0',
+  };
+}
+
+/** What an invoice leaves to be received as Tunai once its deductions settle their part. */
+function cashLeft(invoice: OpenInvoice, deductions: Deductions): string {
+  return subtractAmounts(
+    subtractAmounts(invoice.outstanding, deductions.withheld),
+    deductions.discount,
+  );
 }
 
 /**
@@ -235,8 +291,8 @@ export function linesForOpenInvoices(
   const typed = parseAmount(cashReceived);
   if (typed === null) {
     return open.map((invoice) => {
-      const withheld = expectedWithheld(invoice);
-      return lineOf(invoice, subtractAmounts(invoice.outstanding, withheld), withheld, minorUnit);
+      const deductions = expectedDeductions(invoice);
+      return lineOf(invoice, cashLeft(invoice, deductions), deductions, minorUnit);
     });
   }
   let left = typed;
@@ -245,10 +301,10 @@ export function linesForOpenInvoices(
     if (!isPositive(left)) {
       break;
     }
-    const withheld = expectedWithheld(invoice);
-    const fullCash = subtractAmounts(invoice.outstanding, withheld);
+    const deductions = expectedDeductions(invoice);
+    const fullCash = cashLeft(invoice, deductions);
     const cash = compareAmounts(fullCash, left) < 0 ? fullCash : left;
-    lines.push(lineOf(invoice, cash, withheld, minorUnit));
+    lines.push(lineOf(invoice, cash, deductions, minorUnit));
     left = subtractAmounts(left, cash);
   }
   return lines;
@@ -262,6 +318,11 @@ export function allocatedCash(lines: readonly CustomerPaymentLineValues[]): stri
       return amount === null ? [] : [amount];
     }),
   );
+}
+
+/** Σ Diskon pelunasan of the lines typed so far; a line not yet a valid amount counts as nothing. */
+export function discountTotal(lines: readonly CustomerPaymentLineValues[]): string {
+  return sumAmounts(lines.map(discountOf));
 }
 
 /** Σ PPh 23 dipotong of the lines typed so far; a line not yet a valid amount counts as nothing. */

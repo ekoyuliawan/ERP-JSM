@@ -310,6 +310,7 @@ describe('Invalidasi lintas entitas', () => {
       invoice_date: '2026-03-10',
       due_date: '2026-04-09',
       estimated_pph23: '0',
+      discount: '0',
       total: '377502.79',
       outstanding,
     });

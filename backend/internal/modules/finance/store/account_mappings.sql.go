@@ -110,7 +110,7 @@ func (q *Queries) ListAccountMappings(ctx context.Context) ([]ListAccountMapping
 const listMappableAccounts = `-- name: ListMappableAccounts :many
 SELECT id, code, name
 FROM fin_accounts
-WHERE is_postable AND is_active AND account_type = $1
+WHERE is_postable AND is_active AND account_type = ANY($1::text[])
   AND ($2::text IS NULL OR report_line = $2)
   AND NOT ($3::boolean AND is_cost_center_required)
   AND NOT EXISTS (SELECT 1 FROM fin_cash_accounts c WHERE c.account_id = fin_accounts.id)
@@ -118,7 +118,7 @@ ORDER BY lower(code)
 `
 
 type ListMappableAccountsParams struct {
-	AccountType    string
+	AccountTypes   []string
 	ReportLine     *string
 	CostCenterFree bool
 }
@@ -129,11 +129,11 @@ type ListMappableAccountsRow struct {
 	Name string
 }
 
-// The active Akun Detail of one type, on one Report Line when report_line is given and needing
+// The active Akun Detail of one of the types, on one Report Line when report_line is given and needing
 // no Cost Center when cost_center_free is set, and owned by no Cash Account: what a mapping
 // may point at.
 func (q *Queries) ListMappableAccounts(ctx context.Context, arg ListMappableAccountsParams) ([]ListMappableAccountsRow, error) {
-	rows, err := q.db.Query(ctx, listMappableAccounts, arg.AccountType, arg.ReportLine, arg.CostCenterFree)
+	rows, err := q.db.Query(ctx, listMappableAccounts, arg.AccountTypes, arg.ReportLine, arg.CostCenterFree)
 	if err != nil {
 		return nil, err
 	}
