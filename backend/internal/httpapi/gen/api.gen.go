@@ -1043,9 +1043,9 @@ type CashDisbursement struct {
 	Notes    *string  `json:"notes,omitempty"`
 
 	// Number Nomor resmi `BKK/{kode rekening}/{YYYY}/{MM}/{SEQ:4}`; baru ada setelah POSTED
-	Number    *string `json:"number,omitempty"`
-	Payee     *string `json:"payee,omitempty"`
-	Reference *string `json:"reference,omitempty"`
+	Number       *string `json:"number,omitempty"`
+	Counterparty *string `json:"payee,omitempty"`
+	Reference    *string `json:"reference,omitempty"`
 
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
@@ -1065,8 +1065,8 @@ type CashDisbursementInput struct {
 	Lines        []CashMovementLineInput `json:"lines"`
 	Notes        *string                 `json:"notes,omitempty"`
 
-	// Payee Penerima, teks bebas
-	Payee *string `json:"payee,omitempty"`
+	// Counterparty Penerima, teks bebas
+	Counterparty *string `json:"payee,omitempty"`
 
 	// Reference Referensi, misal nomor cek
 	Reference *string `json:"reference,omitempty"`
@@ -1096,9 +1096,9 @@ type CashDisbursementSummary struct {
 	NetTotal Decimal4 `json:"net_total"`
 
 	// Number Nomor resmi; baru ada setelah POSTED
-	Number    *string `json:"number,omitempty"`
-	Payee     *string `json:"payee,omitempty"`
-	Reference *string `json:"reference,omitempty"`
+	Number       *string `json:"number,omitempty"`
+	Counterparty *string `json:"payee,omitempty"`
+	Reference    *string `json:"reference,omitempty"`
 
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
@@ -1189,9 +1189,9 @@ type CashReceipt struct {
 	Notes    *string  `json:"notes,omitempty"`
 
 	// Number Nomor resmi `BKM/{kode rekening}/{YYYY}/{MM}/{SEQ:4}`; baru ada setelah POSTED
-	Number    *string `json:"number,omitempty"`
-	Payer     *string `json:"payer,omitempty"`
-	Reference *string `json:"reference,omitempty"`
+	Number       *string `json:"number,omitempty"`
+	Counterparty *string `json:"payer,omitempty"`
+	Reference    *string `json:"reference,omitempty"`
 
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
@@ -1211,8 +1211,8 @@ type CashReceiptInput struct {
 	Lines        []CashMovementLineInput `json:"lines"`
 	Notes        *string                 `json:"notes,omitempty"`
 
-	// Payer Pemberi, teks bebas
-	Payer *string `json:"payer,omitempty"`
+	// Counterparty Pemberi, teks bebas
+	Counterparty *string `json:"payer,omitempty"`
 
 	// Reference Referensi, misal nomor cek
 	Reference *string `json:"reference,omitempty"`
@@ -1242,9 +1242,9 @@ type CashReceiptSummary struct {
 	NetTotal Decimal4 `json:"net_total"`
 
 	// Number Nomor resmi; baru ada setelah POSTED
-	Number    *string `json:"number,omitempty"`
-	Payer     *string `json:"payer,omitempty"`
-	Reference *string `json:"reference,omitempty"`
+	Number       *string `json:"number,omitempty"`
+	Counterparty *string `json:"payer,omitempty"`
+	Reference    *string `json:"reference,omitempty"`
 
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
@@ -2744,8 +2744,8 @@ type UpdateCashDisbursementRequest struct {
 	Lines        []CashMovementLineInput `json:"lines"`
 	Notes        *string                 `json:"notes,omitempty"`
 
-	// Payee Penerima, teks bebas
-	Payee *string `json:"payee,omitempty"`
+	// Counterparty Penerima, teks bebas
+	Counterparty *string `json:"payee,omitempty"`
 
 	// Reference Referensi, misal nomor cek
 	Reference *string `json:"reference,omitempty"`
@@ -2764,8 +2764,8 @@ type UpdateCashReceiptRequest struct {
 	Lines        []CashMovementLineInput `json:"lines"`
 	Notes        *string                 `json:"notes,omitempty"`
 
-	// Payer Pemberi, teks bebas
-	Payer *string `json:"payer,omitempty"`
+	// Counterparty Pemberi, teks bebas
+	Counterparty *string `json:"payer,omitempty"`
 
 	// Reference Referensi, misal nomor cek
 	Reference *string `json:"reference,omitempty"`

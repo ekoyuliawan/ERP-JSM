@@ -75,30 +75,10 @@ type Service interface {
 	// CashAccountCandidates lists the Accounts a Cash Account may take: active Akun Detail Aset
 	// that no Cash Account owns and no Account Mapping uses, ordered by code.
 	CashAccountCandidates(ctx context.Context) ([]AccountRef, error)
-	// CashDisbursements lists the Cash Disbursements (Kas Keluar) matching filter, latest date first.
-	CashDisbursements(ctx context.Context, filter CashDisbursementFilter, page core.Page) (CashDisbursementPage, error)
-	CashDisbursement(ctx context.Context, id uuid.UUID) (CashDisbursement, error)
-	// CashDisbursementFormOptions is what a Cash Disbursement may choose from.
-	CashDisbursementFormOptions(ctx context.Context) (CashDisbursementFormOptions, error)
-	// CreateCashDisbursement saves draft as a new DRAFT in the Base Currency at rate 1. A draft
-	// need not pass the rules of a Cash Disbursement yet; submit checks them.
-	CreateCashDisbursement(ctx context.Context, by uuid.UUID, draft CashDisbursementDraft) (CashDisbursement, error)
-	// UpdateCashDisbursement replaces the header and every line of a DRAFT, provided version is
-	// still its current version; otherwise it fails with ErrVersionConflict. The other actions of
-	// its Document Status run through SourceDocumentLifecycle on JournalSourceCashDisbursement.
-	UpdateCashDisbursement(ctx context.Context, by uuid.UUID, id uuid.UUID, draft CashDisbursementDraft, version int) (CashDisbursement, error)
-	// CashReceipts lists the Cash Receipts (Kas Masuk) matching filter, latest date first.
-	CashReceipts(ctx context.Context, filter CashReceiptFilter, page core.Page) (CashReceiptPage, error)
-	CashReceipt(ctx context.Context, id uuid.UUID) (CashReceipt, error)
-	// CashReceiptFormOptions is what a Cash Receipt may choose from.
-	CashReceiptFormOptions(ctx context.Context) (CashReceiptFormOptions, error)
-	// CreateCashReceipt saves draft as a new DRAFT in the Base Currency at rate 1. A draft
-	// need not pass the rules of a Cash Receipt yet; submit checks them.
-	CreateCashReceipt(ctx context.Context, by uuid.UUID, draft CashReceiptDraft) (CashReceipt, error)
-	// UpdateCashReceipt replaces the header and every line of a DRAFT, provided version is
-	// still its current version; otherwise it fails with ErrVersionConflict. The other actions of
-	// its Document Status run through SourceDocumentLifecycle on JournalSourceCashReceipt.
-	UpdateCashReceipt(ctx context.Context, by uuid.UUID, id uuid.UUID, draft CashReceiptDraft, version int) (CashReceipt, error)
+	// CashDisbursements is the Cash Disbursements (Kas Keluar), CashReceipts the Cash Receipts
+	// (Kas Masuk): one shape, told apart by kind (ADR 0017).
+	CashDisbursements() CashMovements
+	CashReceipts() CashMovements
 	// BankReconciliations lists the Bank Reconciliations matching filter, latest statement first.
 	BankReconciliations(ctx context.Context, filter BankReconciliationFilter, page core.Page) (BankReconciliationPage, error)
 	// BankReconciliation reads one with its lines: a Draft as the ledger stands, a completed one

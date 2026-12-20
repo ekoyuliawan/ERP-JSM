@@ -1,62 +1,66 @@
--- Who created or changed a Cash Receipt, and Cost Center codes, are resolved through
--- core.Service.
+-- Cash Disbursements (Kas Keluar) and Cash Receipts (Kas Masuk) share fin_cash_movements, told
+-- apart by kind (ADR 0017). Every query names the kind it reads or writes, so one kind's id is
+-- never taken for the other's. Who created or changed a document, and Cost Center codes, are
+-- resolved through core.Service.
 
--- name: NextCashReceiptDraftNumber :one
-SELECT nextval('fin_cash_receipt_draft_seq')::bigint;
+-- name: NextCashMovementDraftNumber :one
+-- draft_sequence is the kind's own draft sequence, named by the code, never by a request.
+SELECT nextval(sqlc.arg(draft_sequence)::text::regclass)::bigint;
 
--- name: InsertCashReceipt :one
-INSERT INTO fin_cash_receipts (
-    draft_code, cash_account_id, document_date, payer, reference, notes, currency_code, exchange_rate, net_total,
-    created_at, created_by_user_id, updated_at, updated_by_user_id
+-- name: InsertCashMovement :one
+INSERT INTO fin_cash_movements (
+    kind, draft_code, cash_account_id, document_date, counterparty, reference, notes, currency_code, exchange_rate,
+    net_total, created_at, created_by_user_id, updated_at, updated_by_user_id
 ) VALUES (
-    @draft_code, @cash_account_id, @document_date, sqlc.narg(payer), sqlc.narg(reference), sqlc.narg(notes),
-    @currency_code, sqlc.arg(exchange_rate)::numeric, sqlc.arg(net_total)::numeric, @now, @by, @now, @by
+    @kind, @draft_code, @cash_account_id, @document_date, sqlc.narg(counterparty), sqlc.narg(reference),
+    sqlc.narg(notes), @currency_code, sqlc.arg(exchange_rate)::numeric, sqlc.arg(net_total)::numeric,
+    @now, @by, @now, @by
 )
 RETURNING id;
 
--- name: InsertCashReceiptLine :execrows
-INSERT INTO fin_cash_receipt_lines (cash_receipt_id, line_no, account_id, description, side, amount, cost_center_id)
+-- name: InsertCashMovementLine :execrows
+INSERT INTO fin_cash_movement_lines (cash_movement_id, line_no, account_id, description, side, amount, cost_center_id)
 SELECT d.id, @line_no, @account_id, sqlc.narg(description), @side, sqlc.arg(amount)::numeric, sqlc.narg(cost_center_id)
-FROM fin_cash_receipts d
-WHERE d.id = @cash_receipt_id;
+FROM fin_cash_movements d
+WHERE d.id = @cash_movement_id;
 
--- name: GetCashReceipt :one
-SELECT id, draft_code, number, status, cash_account_id, document_date, payer, reference, notes,
+-- name: GetCashMovement :one
+SELECT id, draft_code, number, status, cash_account_id, document_date, counterparty, reference, notes,
        currency_code, exchange_rate, net_total, version,
        created_at, created_by_user_id, updated_at, updated_by_user_id,
        submitted_at, submitted_by_user_id, posted_at, posted_by_user_id, journal_entry_id,
        voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id
-FROM fin_cash_receipts
-WHERE id = @id;
+FROM fin_cash_movements
+WHERE kind = @kind AND id = @id;
 
--- name: ListCashReceiptLines :many
+-- name: ListCashMovementLines :many
 SELECT l.account_id, a.code AS account_code, a.name AS account_name, l.description, l.side,
        l.amount, l.cost_center_id
-FROM fin_cash_receipt_lines l
+FROM fin_cash_movement_lines l
 JOIN fin_accounts a ON a.id = l.account_id
-WHERE l.cash_receipt_id = @cash_receipt_id
+WHERE l.cash_movement_id = @cash_movement_id
 ORDER BY l.line_no;
 
--- name: LockCashReceipt :one
+-- name: LockCashMovement :one
 SELECT status, version, journal_entry_id
-FROM fin_cash_receipts
-WHERE id = @id
+FROM fin_cash_movements
+WHERE kind = @kind AND id = @id
 FOR UPDATE;
 
--- name: ChangeCashReceiptStatus :execrows
+-- name: ChangeCashMovementStatus :execrows
 -- Moves a document from one status to another; submitted_at/by are set when it is submitted
 -- and cleared when it goes back to DRAFT.
-UPDATE fin_cash_receipts SET
+UPDATE fin_cash_movements SET
     status               = @to_status,
     submitted_at         = sqlc.narg(submitted_at),
     submitted_by_user_id = sqlc.narg(submitted_by_user_id),
     updated_at           = @now,
     updated_by_user_id   = @by,
     version              = version + 1
-WHERE id = @id AND version = @version AND status = @from_status;
+WHERE kind = @kind AND id = @id AND version = @version AND status = @from_status;
 
--- name: PostCashReceipt :execrows
-UPDATE fin_cash_receipts SET
+-- name: PostCashMovement :execrows
+UPDATE fin_cash_movements SET
     status             = 'POSTED',
     number             = sqlc.arg(number)::text,
     posted_at          = sqlc.arg(now)::timestamptz,
@@ -65,10 +69,10 @@ UPDATE fin_cash_receipts SET
     updated_at         = @now,
     updated_by_user_id = @by,
     version            = version + 1
-WHERE id = @id AND version = @version AND status = 'SUBMITTED';
+WHERE kind = @kind AND id = @id AND version = @version AND status = 'SUBMITTED';
 
--- name: VoidCashReceipt :execrows
-UPDATE fin_cash_receipts SET
+-- name: VoidCashMovement :execrows
+UPDATE fin_cash_movements SET
     status                    = 'VOIDED',
     voided_at                 = sqlc.arg(now)::timestamptz,
     voided_by_user_id         = sqlc.arg(by)::uuid,
@@ -78,59 +82,62 @@ UPDATE fin_cash_receipts SET
     updated_at                = @now,
     updated_by_user_id        = @by,
     version                   = version + 1
-WHERE id = @id AND version = @version AND status = 'POSTED';
+WHERE kind = @kind AND id = @id AND version = @version AND status = 'POSTED';
 
--- name: UpdateCashReceipt :execrows
-UPDATE fin_cash_receipts SET
+-- name: UpdateCashMovement :execrows
+UPDATE fin_cash_movements SET
     cash_account_id    = @cash_account_id,
     document_date      = @document_date,
-    payer              = sqlc.narg(payer),
+    counterparty       = sqlc.narg(counterparty),
     reference          = sqlc.narg(reference),
     notes              = sqlc.narg(notes),
     net_total          = sqlc.arg(net_total)::numeric,
     updated_at         = @now,
     updated_by_user_id = @by,
     version            = version + 1
-WHERE id = @id AND version = @version AND status = 'DRAFT';
+WHERE kind = @kind AND id = @id AND version = @version AND status = 'DRAFT';
 
--- name: DeleteCashReceiptLines :exec
+-- name: DeleteCashMovementLines :exec
 -- Lines may only be deleted while their document is a DRAFT (ADR 0003).
-DELETE FROM fin_cash_receipt_lines l
-USING fin_cash_receipts d
-WHERE l.cash_receipt_id = d.id AND d.id = @cash_receipt_id AND d.status = 'DRAFT';
+DELETE FROM fin_cash_movement_lines l
+USING fin_cash_movements d
+WHERE l.cash_movement_id = d.id AND d.kind = @kind AND d.id = @cash_movement_id AND d.status = 'DRAFT';
 
--- name: DeleteCashReceipt :execrows
+-- name: DeleteCashMovement :execrows
 -- Only a DRAFT is deleted; its lines go with it (ON DELETE CASCADE).
-DELETE FROM fin_cash_receipts
-WHERE id = @id AND version = @version AND status = 'DRAFT';
+DELETE FROM fin_cash_movements
+WHERE kind = @kind AND id = @id AND version = @version AND status = 'DRAFT';
 
--- name: ListCashReceipts :many
+-- name: ListCashMovements :many
 SELECT d.id, d.draft_code, d.number, d.status, d.cash_account_id, c.code AS cash_account_code,
        c.name AS cash_account_name, c.kind AS cash_account_kind, c.account_id, a.code AS account_code,
-       a.name AS account_name, c.allow_overdraft, c.is_active, d.document_date, d.payer, d.reference,
+       a.name AS account_name, c.allow_overdraft, c.is_active, d.document_date, d.counterparty, d.reference,
        d.currency_code, d.net_total
-FROM fin_cash_receipts d
+FROM fin_cash_movements d
 JOIN fin_cash_accounts c ON c.id = d.cash_account_id
 JOIN fin_accounts a ON a.id = c.account_id
-WHERE (sqlc.narg(status)::text IS NULL OR d.status = sqlc.narg(status)::text)
+WHERE d.kind = @kind
+  AND (sqlc.narg(status)::text IS NULL OR d.status = sqlc.narg(status)::text)
   AND (sqlc.narg(cash_account_id)::uuid IS NULL OR d.cash_account_id = sqlc.narg(cash_account_id)::uuid)
   AND (sqlc.narg(date_from)::date IS NULL OR d.document_date >= sqlc.narg(date_from)::date)
   AND (sqlc.narg(date_to)::date IS NULL OR d.document_date <= sqlc.narg(date_to)::date)
 ORDER BY d.document_date DESC, d.created_at DESC, d.id DESC
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
--- name: CountCashReceipts :one
+-- name: CountCashMovements :one
 SELECT count(*)
-FROM fin_cash_receipts d
-WHERE (sqlc.narg(status)::text IS NULL OR d.status = sqlc.narg(status)::text)
+FROM fin_cash_movements d
+WHERE d.kind = @kind
+  AND (sqlc.narg(status)::text IS NULL OR d.status = sqlc.narg(status)::text)
   AND (sqlc.narg(cash_account_id)::uuid IS NULL OR d.cash_account_id = sqlc.narg(cash_account_id)::uuid)
   AND (sqlc.narg(date_from)::date IS NULL OR d.document_date >= sqlc.narg(date_from)::date)
   AND (sqlc.narg(date_to)::date IS NULL OR d.document_date <= sqlc.narg(date_to)::date);
 
--- name: CountPendingCashReceipts :one
+-- name: CountPendingCashMovements :one
 SELECT count(*)
-FROM fin_cash_receipts
-WHERE status = 'SUBMITTED' AND document_date BETWEEN @from_date AND @to_date;
+FROM fin_cash_movements
+WHERE kind = @kind AND status = 'SUBMITTED' AND document_date BETWEEN @from_date AND @to_date;
 
--- name: CashAccountHasCashReceipts :one
-SELECT EXISTS (SELECT 1 FROM fin_cash_receipts WHERE cash_account_id = @cash_account_id);
+-- name: CashAccountHasCashMovements :one
+-- Whether any Kas Keluar or Kas Masuk names the Cash Account.
+SELECT EXISTS (SELECT 1 FROM fin_cash_movements WHERE cash_account_id = @cash_account_id);

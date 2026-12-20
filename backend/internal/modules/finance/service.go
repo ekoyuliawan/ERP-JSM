@@ -29,7 +29,9 @@ type service struct {
 func New(pool *pgxpool.Pool, coreService core.Service, now func() time.Time, adapters ...DocumentAdapter) (Service, error) {
 	q := store.New(pool)
 	s := &service{pool: pool, q: q, core: coreService, now: now}
-	documents := []SourceDocument{manualJournalDocument(q), cashDisbursementDocument(s), cashReceiptDocument(s)}
+	documents := []SourceDocument{
+		manualJournalDocument(q), cashMovementDocument(s, cashDisbursementKind), cashMovementDocument(s, cashReceiptKind),
+	}
 	for _, adapter := range adapters {
 		documents = append(documents, adapter(s))
 	}

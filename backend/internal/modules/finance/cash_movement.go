@@ -3,6 +3,7 @@ package finance
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -11,28 +12,141 @@ import (
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
-// CashMovementLine is a Cash Disbursement or Cash Receipt line once read: Kas Keluar and Kas
-// Masuk hold the same shape, so CashDisbursementLine and CashReceiptLine are this line itself.
-type CashMovementLine struct {
-	Account     AccountRef
-	Side        JournalSide
-	Amount      decimal.Decimal
-	Description string
-	CostCenter  *core.CostCenterRef
+// A Cash Disbursement (Kas Keluar) and a Cash Receipt (Kas Masuk) are one shape that moves money
+// out of or into one Cash Account; they are kept in one table and run by one implementation,
+// told apart by a cashMovementKind (ADR 0017).
+const (
+	// JournalSourceCashDisbursement is a Cash Disbursement (Kas Keluar).
+	JournalSourceCashDisbursement JournalSourceType = "CASH_DISBURSEMENT"
+	// JournalSourceCashReceipt is a Cash Receipt (Kas Masuk).
+	JournalSourceCashReceipt JournalSourceType = "CASH_RECEIPT"
+)
+
+var (
+	// ErrCashDisbursementNotFound is returned when no Cash Disbursement has the given id.
+	ErrCashDisbursementNotFound = core.NotFound("kas keluar tidak ditemukan")
+	// ErrCashReceiptNotFound is returned when no Cash Receipt has the given id.
+	ErrCashReceiptNotFound = core.NotFound("kas masuk tidak ditemukan")
+)
+
+// cashMovementKind is everything that tells a Kas Keluar from a Kas Masuk; the rest of what they
+// do is this file's and cash_movement_lifecycle.go's, written once.
+type cashMovementKind struct {
+	// source is the Source Document the kind is, and the kind column of its rows.
+	source JournalSourceType
+	// label is the kind as the User reads it, in a journal description.
+	label string
+	// name is the kind in errors, as in "cash receipt".
+	name     string
+	notFound error
+	// sequence and numbering give the official number, per Cash Account, every month from 1.
+	sequence  core.DocumentType
+	numbering core.SequenceTemplate
+	// draftSequence is the database sequence of the kind's draft codes.
+	draftSequence string
+	// defaultSide is the side of a line unless it says otherwise, the side its net total counts
+	// up from; the Cash Account takes the other.
+	defaultSide JournalSide
+	// counterpartyField is the request field of who the money moved with; counterpartyJoin joins
+	// that name to the number in a journal description.
+	counterpartyField string
+	counterpartyJoin  string
 }
 
-// cashMovementDoc is what a Cash Disbursement and Cash Receipt share once read: everything but
-// who the money moved with, which keeps its own name (Payee or Payer) on the document that
-// embeds this.
-type cashMovementDoc struct {
+// cashDisbursementKind: money going out is spent on Accounts debited, and credited to the Cash
+// Account.
+var cashDisbursementKind = cashMovementKind{
+	source:            JournalSourceCashDisbursement,
+	label:             "Kas Keluar",
+	name:              "cash disbursement",
+	notFound:          ErrCashDisbursementNotFound,
+	sequence:          core.DocumentTypeCashDisbursement,
+	numbering:         core.SequenceTemplate{Format: "BKK/{kode}/{YYYY}/{MM}/{SEQ:4}", ResetRule: core.ResetMonthly},
+	draftSequence:     "fin_cash_disbursement_draft_seq",
+	defaultSide:       JournalSideDebit,
+	counterpartyField: "payee",
+	counterpartyJoin:  "kepada",
+}
+
+// cashReceiptKind: money coming in is earned on Accounts credited, and debited to the Cash
+// Account.
+var cashReceiptKind = cashMovementKind{
+	source:            JournalSourceCashReceipt,
+	label:             "Kas Masuk",
+	name:              "cash receipt",
+	notFound:          ErrCashReceiptNotFound,
+	sequence:          core.DocumentTypeCashReceipt,
+	numbering:         core.SequenceTemplate{Format: "BKM/{kode}/{YYYY}/{MM}/{SEQ:4}", ResetRule: core.ResetMonthly},
+	draftSequence:     "fin_cash_receipt_draft_seq",
+	defaultSide:       JournalSideCredit,
+	counterpartyField: "payer",
+	counterpartyJoin:  "dari",
+}
+
+// cashAccountSide is the side the net total posts to the Cash Account's own Account.
+func (k cashMovementKind) cashAccountSide() JournalSide {
+	if k.defaultSide == JournalSideDebit {
+		return JournalSideCredit
+	}
+	return JournalSideDebit
+}
+
+func (k cashMovementKind) description(number, counterparty string) string {
+	if counterparty == "" {
+		return k.label + " " + number
+	}
+	return fmt.Sprintf("%s %s %s %s", k.label, number, k.counterpartyJoin, counterparty)
+}
+
+// CashMovements is one kind of cash document, Kas Keluar or Kas Masuk, as finance.Service gives
+// it out (CashDisbursements, CashReceipts). The other actions of its Document Status run
+// through SourceDocumentLifecycle on its JournalSourceType.
+type CashMovements interface {
+	// List is the documents matching filter, latest date first.
+	List(ctx context.Context, filter CashMovementFilter, page core.Page) (CashMovementPage, error)
+	Get(ctx context.Context, id uuid.UUID) (CashMovement, error)
+	// FormOptions is what a document may choose from.
+	FormOptions(ctx context.Context) (CashMovementFormOptions, error)
+	// Create saves draft as a new DRAFT in the Base Currency at rate 1. A draft need not pass
+	// the rules of the document yet; submit checks them.
+	Create(ctx context.Context, by uuid.UUID, draft CashMovementDraft) (CashMovement, error)
+	// Update replaces the header and every line of a DRAFT, provided version is still its
+	// current version; otherwise it fails with ErrVersionConflict.
+	Update(ctx context.Context, by uuid.UUID, id uuid.UUID, draft CashMovementDraft, version int) (CashMovement, error)
+}
+
+// CashMovementDraft is everything a User writes on a Kas Keluar or Kas Masuk; saving it replaces
+// the header and all lines. Counterparty is the payee (Penerima) of a Kas Keluar and the payer
+// (Pemberi) of a Kas Masuk. An empty Counterparty, Reference, Notes or Description means none.
+type CashMovementDraft struct {
+	CashAccountID uuid.UUID
+	DocumentDate  time.Time
+	Counterparty  string
+	Reference     string
+	Notes         string
+	Lines         []CashMovementDraftLine
+}
+
+type CashMovementDraftLine struct {
+	AccountID    uuid.UUID
+	Side         JournalSide
+	Amount       decimal.Decimal
+	Description  string
+	CostCenterID *uuid.UUID
+}
+
+// CashMovement is a Kas Keluar or Kas Masuk once read.
+type CashMovement struct {
 	ID           uuid.UUID
 	DraftCode    string
 	Number       *string
 	Status       DocumentStatus
 	CashAccount  CashAccountRef
 	DocumentDate time.Time
+	Counterparty string
 	Reference    string
 	Notes        string
 	Currency     Currency
@@ -43,69 +157,306 @@ type cashMovementDoc struct {
 	Trail        DocumentTrail
 }
 
-// cashMovementRow is a Cash Disbursement or Cash Receipt header's shared fields, read by the
-// caller from its own sqlc row type.
-type cashMovementRow struct {
-	id, cashAccountID      uuid.UUID
-	draftCode              string
-	number                 *string
-	status                 string
-	documentDate           time.Time
-	reference, notes       *string
-	currencyCode           string
-	exchangeRate, netTotal decimal.Decimal
-	version                int32
-	trail                  DocumentTrailRecord
+type CashMovementLine struct {
+	Account     AccountRef
+	Side        JournalSide
+	Amount      decimal.Decimal
+	Description string
+	CostCenter  *core.CostCenterRef
 }
 
-type cashMovementLineRow struct {
-	accountID                uuid.UUID
-	accountCode, accountName string
-	side                     string
-	amount                   decimal.Decimal
-	description              *string
-	costCenterID             *uuid.UUID
+// CashMovementSummary is a Kas Keluar or Kas Masuk as a list shows it, without its lines.
+type CashMovementSummary struct {
+	ID           uuid.UUID
+	DraftCode    string
+	Number       *string
+	Status       DocumentStatus
+	CashAccount  CashAccountRef
+	DocumentDate time.Time
+	Counterparty string
+	Reference    string
+	Currency     Currency
+	NetTotal     decimal.Decimal
 }
 
-// toCashMovement is what reading a Cash Disbursement or Cash Receipt shares once its caller has
-// turned its own sqlc rows into row and lines: the Currency, the Document Trail, the Cash
-// Account snapshot and every line's Cost Center.
-func (s *service) toCashMovement(ctx context.Context, tx pgx.Tx, kind string, row cashMovementRow, lines []cashMovementLineRow) (cashMovementDoc, error) {
-	currency, err := CurrencyOf(row.currencyCode)
+// CashMovementFilter keeps only documents with Status, of CashAccountID, dated from DateFrom to
+// DateTo inclusive; a nil field does not filter.
+type CashMovementFilter struct {
+	Status        *DocumentStatus
+	CashAccountID *uuid.UUID
+	DateFrom      *time.Time
+	DateTo        *time.Time
+}
+
+type CashMovementPage struct {
+	Items []CashMovementSummary
+	Total int64
+}
+
+// CashMovementFormOptions are the Base Currency, the active Cash Accounts to pay from or receive
+// into, the Accounts a line may name (active leaves) and the Cost Centers it may name (active),
+// all by code.
+type CashMovementFormOptions struct {
+	Currency     Currency
+	CashAccounts []CashAccountRef
+	Accounts     []AccountRef
+	CostCenters  []core.CostCenterRef
+}
+
+// cashMovements is CashMovements of one kind.
+type cashMovements struct {
+	s    *service
+	kind cashMovementKind
+}
+
+func (s *service) CashDisbursements() CashMovements {
+	return cashMovements{s: s, kind: cashDisbursementKind}
+}
+
+func (s *service) CashReceipts() CashMovements { return cashMovements{s: s, kind: cashReceiptKind} }
+
+func (m cashMovements) FormOptions(ctx context.Context) (CashMovementFormOptions, error) {
+	journal, err := m.s.ManualJournalFormOptions(ctx)
 	if err != nil {
-		return cashMovementDoc{}, fmt.Errorf("%s %s: %w", kind, row.id, err)
+		return CashMovementFormOptions{}, err
 	}
-	trail, err := s.DocumentTrail(ctx, tx, row.trail)
+	cashAccounts, err := m.s.ActiveCashAccounts(ctx)
 	if err != nil {
-		return cashMovementDoc{}, fmt.Errorf("%s %s: %w", kind, row.id, err)
+		return CashMovementFormOptions{}, err
 	}
-	cashAccount, err := s.cashAccountIn(ctx, tx, row.cashAccountID)
+	return CashMovementFormOptions{
+		Currency: journal.Currency, CashAccounts: cashAccounts, Accounts: journal.Accounts, CostCenters: journal.CostCenters,
+	}, nil
+}
+
+func (m cashMovements) Create(ctx context.Context, by uuid.UUID, draft CashMovementDraft) (CashMovement, error) {
+	s, kind := m.s, m.kind
+	var id uuid.UUID
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		currency, err := s.DocumentCurrency(ctx, tx)
+		if err != nil {
+			return err
+		}
+		draft, err := m.checkDraft(ctx, tx, draft, currency.Currency)
+		if err != nil {
+			return err
+		}
+		q := s.q.WithTx(tx)
+		n, err := q.NextCashMovementDraftNumber(ctx, kind.draftSequence)
+		if err != nil {
+			return fmt.Errorf("next draft code: %w", err)
+		}
+		id, err = q.InsertCashMovement(ctx, store.InsertCashMovementParams{
+			Kind:          string(kind.source),
+			DraftCode:     DraftCode(n),
+			CashAccountID: draft.CashAccountID,
+			DocumentDate:  draft.DocumentDate,
+			Counterparty:  optionalText(draft.Counterparty),
+			Reference:     optionalText(draft.Reference),
+			Notes:         optionalText(draft.Notes),
+			CurrencyCode:  currency.Code,
+			ExchangeRate:  currency.ExchangeRate,
+			NetTotal:      netCashTotal(kind.defaultSide, draftSideAmounts(draft.Lines)),
+			Now:           s.now(),
+			By:            by,
+		})
+		if err != nil {
+			return fmt.Errorf("insert %s: %w", kind.name, err)
+		}
+		return m.insertLines(ctx, q, id, draft.Lines)
+	})
 	if err != nil {
-		return cashMovementDoc{}, fmt.Errorf("%s %s: %w", kind, row.id, err)
+		return CashMovement{}, fmt.Errorf("create %s: %w", kind.name, err)
+	}
+	return m.Get(ctx, id)
+}
+
+func (m cashMovements) Update(ctx context.Context, by uuid.UUID, id uuid.UUID, draft CashMovementDraft, version int) (CashMovement, error) {
+	s, kind := m.s, m.kind
+	ref := DocumentRef{Type: kind.source, ID: id, Version: version}
+	// The draft is checked once the document is locked at its current version, so a stale edit is
+	// a version conflict before anything it holds is.
+	err := s.UpdateDraft(ctx, by, ref, func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
+		currency, err := s.DocumentCurrency(ctx, tx)
+		if err != nil {
+			return 0, err
+		}
+		draft, err := m.checkDraft(ctx, tx, draft, currency.Currency)
+		if err != nil {
+			return 0, err
+		}
+		q := s.q.WithTx(tx)
+		rows, err := q.UpdateCashMovement(ctx, store.UpdateCashMovementParams{
+			Kind:          string(kind.source),
+			ID:            id,
+			Version:       w.Version,
+			CashAccountID: draft.CashAccountID,
+			DocumentDate:  draft.DocumentDate,
+			Counterparty:  optionalText(draft.Counterparty),
+			Reference:     optionalText(draft.Reference),
+			Notes:         optionalText(draft.Notes),
+			NetTotal:      netCashTotal(kind.defaultSide, draftSideAmounts(draft.Lines)),
+			Now:           w.At,
+			By:            w.By,
+		})
+		if err != nil {
+			return 0, fmt.Errorf("update %s: %w", kind.name, err)
+		}
+		if rows != 1 {
+			return rows, nil
+		}
+		err = q.DeleteCashMovementLines(ctx, store.DeleteCashMovementLinesParams{Kind: string(kind.source), CashMovementID: id})
+		if err != nil {
+			return 0, fmt.Errorf("delete %s lines: %w", kind.name, err)
+		}
+		return rows, m.insertLines(ctx, q, id, draft.Lines)
+	})
+	if err != nil {
+		return CashMovement{}, err
+	}
+	return m.Get(ctx, id)
+}
+
+func (m cashMovements) insertLines(ctx context.Context, q *store.Queries, documentID uuid.UUID, lines []CashMovementDraftLine) error {
+	for i, l := range lines {
+		rows, err := q.InsertCashMovementLine(ctx, store.InsertCashMovementLineParams{
+			CashMovementID: documentID,
+			LineNo:         int32(i + 1), //nolint:gosec // the draft check caps lines far below int32.
+			AccountID:      l.AccountID,
+			Description:    optionalText(l.Description),
+			Side:           string(l.Side),
+			Amount:         l.Amount,
+			CostCenterID:   l.CostCenterID,
+		})
+		if err != nil {
+			return fmt.Errorf("insert %s line %d: %w", m.kind.name, i+1, err)
+		}
+		if rows != 1 {
+			return fmt.Errorf("insert %s line %d: document %s not found", m.kind.name, i+1, documentID)
+		}
+	}
+	return nil
+}
+
+// checkDraft trims draft and rejects what no draft may hold, with every problem at once, reading
+// in tx. Whether the Cash Account is active, the total above zero and the lines fit the rules of
+// the document wait for submit.
+func (m cashMovements) checkDraft(ctx context.Context, tx pgx.Tx, draft CashMovementDraft, currency Currency) (CashMovementDraft, error) {
+	var fields []core.FieldError
+	draft.Counterparty, draft.Reference, draft.Notes = strings.TrimSpace(draft.Counterparty), strings.TrimSpace(draft.Reference), strings.TrimSpace(draft.Notes)
+	if draft.DocumentDate.IsZero() {
+		fields = append(fields, core.FieldError{Field: "document_date", Message: "wajib diisi"})
+	}
+	fields = core.AppendTooLong(fields, m.kind.counterpartyField, draft.Counterparty, core.MaxShortText)
+	fields = core.AppendTooLong(fields, "reference", draft.Reference, core.MaxShortText)
+	fields = core.AppendTooLong(fields, "notes", draft.Notes, core.MaxLongText)
+	if draft.CashAccountID == uuid.Nil {
+		fields = append(fields, core.FieldError{Field: "cash_account_id", Message: "wajib diisi"})
+	} else {
+		found, err := m.s.LockCashAccountRefs(ctx, tx, []uuid.UUID{draft.CashAccountID})
+		if err != nil {
+			return draft, err
+		}
+		if _, ok := found[draft.CashAccountID]; !ok {
+			fields = append(fields, core.FieldError{Field: "cash_account_id", Message: ErrCashAccountNotFound.Error()})
+		}
+	}
+	if len(draft.Lines) > core.MaxDocumentLines {
+		fields = append(fields, core.FieldError{Field: "lines", Message: fmt.Sprintf("paling banyak %d baris", core.MaxDocumentLines)})
+		return draft, &core.ValidationError{Fields: fields}
+	}
+	lines := make([]CashMovementDraftLine, len(draft.Lines))
+	refs := make([]lineRefs, len(draft.Lines))
+	for i, l := range draft.Lines {
+		l.Description = strings.TrimSpace(l.Description)
+		lines[i], refs[i] = l, lineRefs{AccountID: l.AccountID, CostCenterID: l.CostCenterID}
+		at := func(field string) string { return lineField(i, field) }
+		if l.AccountID == uuid.Nil {
+			fields = append(fields, core.FieldError{Field: at("account_id"), Message: "wajib diisi"})
+		}
+		if l.Side != JournalSideDebit && l.Side != JournalSideCredit {
+			fields = append(fields, core.FieldError{Field: at("side"), Message: "harus DEBIT atau CREDIT"})
+		}
+		if message := amountError(l.Amount, currency); message != "" {
+			fields = append(fields, core.FieldError{Field: at("amount"), Message: message})
+		}
+		fields = core.AppendTooLong(fields, at("description"), l.Description, core.MaxLongText)
+	}
+	draft.Lines = lines
+	missing, err := m.s.missingReferences(ctx, tx, refs)
+	if err != nil {
+		return draft, err
+	}
+	fields = append(fields, missing...)
+	if len(fields) > 0 {
+		return draft, &core.ValidationError{Fields: fields}
+	}
+	return draft, nil
+}
+
+func (m cashMovements) Get(ctx context.Context, id uuid.UUID) (CashMovement, error) {
+	kind := string(m.kind.source)
+	return readDocumentOf(ctx, m.s, documentReader[store.GetCashMovementRow, store.ListCashMovementLinesRow, CashMovement]{
+		kind:     m.kind.name,
+		notFound: m.kind.notFound,
+		header: func(q *store.Queries) (store.GetCashMovementRow, error) {
+			return q.GetCashMovement(ctx, store.GetCashMovementParams{Kind: kind, ID: id})
+		},
+		lines: func(q *store.Queries) ([]store.ListCashMovementLinesRow, error) {
+			return q.ListCashMovementLines(ctx, id)
+		},
+		build: func(tx pgx.Tx, row store.GetCashMovementRow, lines []store.ListCashMovementLinesRow) (CashMovement, error) {
+			return m.build(ctx, tx, row, lines)
+		},
+	})
+}
+
+// build is the document of its rows: the Currency, the Document Trail, the Cash Account snapshot
+// and every line's Cost Center, read in tx.
+func (m cashMovements) build(ctx context.Context, tx pgx.Tx, row store.GetCashMovementRow, rows []store.ListCashMovementLinesRow) (CashMovement, error) {
+	s := m.s
+	currency, err := CurrencyOf(row.CurrencyCode)
+	if err != nil {
+		return CashMovement{}, fmt.Errorf("%s %s: %w", m.kind.name, row.ID, err)
+	}
+	trail, err := s.DocumentTrail(ctx, tx, DocumentTrailRecord{
+		CreatedAt: row.CreatedAt, CreatedByUserID: row.CreatedByUserID,
+		UpdatedAt: row.UpdatedAt, UpdatedByUserID: row.UpdatedByUserID,
+		SubmittedAt: row.SubmittedAt, SubmittedByUserID: row.SubmittedByUserID,
+		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
+		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
+		ReversalJournalEntryID: row.ReversalJournalEntryID,
+	})
+	if err != nil {
+		return CashMovement{}, fmt.Errorf("%s %s: %w", m.kind.name, row.ID, err)
+	}
+	cashAccount, err := s.cashAccountIn(ctx, tx, row.CashAccountID)
+	if err != nil {
+		return CashMovement{}, fmt.Errorf("%s %s: %w", m.kind.name, row.ID, err)
 	}
 	var costCenterIDs []uuid.UUID
-	for _, l := range lines {
-		if l.costCenterID != nil {
-			costCenterIDs = append(costCenterIDs, *l.costCenterID)
+	for _, l := range rows {
+		if l.CostCenterID != nil {
+			costCenterIDs = append(costCenterIDs, *l.CostCenterID)
 		}
 	}
 	costCenters, err := s.core.CostCenterRefsIn(ctx, tx, costCenterIDs)
 	if err != nil {
-		return cashMovementDoc{}, fmt.Errorf("look up cost centers of %s %s: %w", kind, row.id, err)
+		return CashMovement{}, fmt.Errorf("look up cost centers of %s %s: %w", m.kind.name, row.ID, err)
 	}
-	document := cashMovementDoc{
-		ID: row.id, DraftCode: row.draftCode, Number: row.number, Status: DocumentStatus(row.status),
-		CashAccount: cashAccount, DocumentDate: row.documentDate, Reference: textOf(row.reference), Notes: textOf(row.notes),
-		Currency: currency, ExchangeRate: row.exchangeRate, Lines: make([]CashMovementLine, 0, len(lines)),
-		NetTotal: row.netTotal, Version: row.version, Trail: trail,
+	document := CashMovement{
+		ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: DocumentStatus(row.Status),
+		CashAccount: cashAccount, DocumentDate: row.DocumentDate, Counterparty: textOf(row.Counterparty),
+		Reference: textOf(row.Reference), Notes: textOf(row.Notes), Currency: currency, ExchangeRate: row.ExchangeRate,
+		Lines: make([]CashMovementLine, 0, len(rows)), NetTotal: row.NetTotal, Version: row.Version, Trail: trail,
 	}
-	for _, l := range lines {
+	for _, l := range rows {
 		line := CashMovementLine{
-			Account: AccountRef{ID: l.accountID, Code: l.accountCode, Name: l.accountName},
-			Side:    JournalSide(l.side), Amount: l.amount, Description: textOf(l.description),
+			Account: AccountRef{ID: l.AccountID, Code: l.AccountCode, Name: l.AccountName},
+			Side:    JournalSide(l.Side), Amount: l.Amount, Description: textOf(l.Description),
 		}
-		if l.costCenterID != nil {
-			ref := costCenters[*l.costCenterID]
+		if l.CostCenterID != nil {
+			ref := costCenters[*l.CostCenterID]
 			line.CostCenter = &ref
 		}
 		document.Lines = append(document.Lines, line)
@@ -126,42 +477,60 @@ func (s *service) cashAccountIn(ctx context.Context, tx pgx.Tx, id uuid.UUID) (C
 	return toCashAccountRef(rows[0]), nil
 }
 
-// cashMovementSummary is what a Cash Disbursement and Cash Receipt list row shares, without
-// lines; the document embedding it adds Payee or Payer.
-type cashMovementSummary struct {
-	ID           uuid.UUID
-	DraftCode    string
-	Number       *string
-	Status       DocumentStatus
-	CashAccount  CashAccountRef
-	DocumentDate time.Time
-	Reference    string
-	Currency     Currency
-	NetTotal     decimal.Decimal
-}
-
-type cashMovementSummaryRow struct {
-	id             uuid.UUID
-	draftCode      string
-	number         *string
-	status         string
-	cashAccountRow store.ListCashAccountRefsRow
-	documentDate   time.Time
-	reference      *string
-	currencyCode   string
-	netTotal       decimal.Decimal
-}
-
-func toCashMovementSummary(kind string, row cashMovementSummaryRow) (cashMovementSummary, error) {
-	currency, err := CurrencyOf(row.currencyCode)
-	if err != nil {
-		return cashMovementSummary{}, fmt.Errorf("%s %s: %w", kind, row.id, err)
+func (m cashMovements) List(ctx context.Context, filter CashMovementFilter, page core.Page) (CashMovementPage, error) {
+	if err := CheckDocumentFilter(filter.Status, DateRangeFilter{FromField: "date_from", ToField: "date_to", From: filter.DateFrom, To: filter.DateTo}); err != nil {
+		return CashMovementPage{}, err
 	}
-	return cashMovementSummary{
-		ID: row.id, DraftCode: row.draftCode, Number: row.number, Status: DocumentStatus(row.status),
-		CashAccount: toCashAccountRef(row.cashAccountRow), DocumentDate: row.documentDate, Reference: textOf(row.reference),
-		Currency: currency, NetTotal: row.netTotal,
-	}, nil
+	kind, status := string(m.kind.source), statusFilterOf(filter.Status)
+	var (
+		rows  []store.ListCashMovementsRow
+		total int64
+	)
+	// One snapshot for both queries, so the total always describes the listed items.
+	err := db.ReadSnapshot(ctx, m.s.pool, func(tx pgx.Tx) error {
+		q := m.s.q.WithTx(tx)
+		var err error
+		rows, err = q.ListCashMovements(ctx, store.ListCashMovementsParams{
+			Kind:          kind,
+			Status:        status,
+			CashAccountID: filter.CashAccountID,
+			DateFrom:      filter.DateFrom,
+			DateTo:        filter.DateTo,
+			PageOffset:    page.Offset(),
+			PageSize:      int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+		})
+		if err != nil {
+			return fmt.Errorf("list %ss: %w", m.kind.name, err)
+		}
+		total, err = q.CountCashMovements(ctx, store.CountCashMovementsParams{
+			Kind: kind, Status: status, CashAccountID: filter.CashAccountID, DateFrom: filter.DateFrom, DateTo: filter.DateTo,
+		})
+		if err != nil {
+			return fmt.Errorf("count %ss: %w", m.kind.name, err)
+		}
+		return nil
+	})
+	if err != nil {
+		return CashMovementPage{}, fmt.Errorf("read %s page: %w", m.kind.name, err)
+	}
+	items := make([]CashMovementSummary, 0, len(rows))
+	for _, row := range rows {
+		currency, err := CurrencyOf(row.CurrencyCode)
+		if err != nil {
+			return CashMovementPage{}, fmt.Errorf("%s %s: %w", m.kind.name, row.ID, err)
+		}
+		items = append(items, CashMovementSummary{
+			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: DocumentStatus(row.Status),
+			CashAccount: toCashAccountRef(store.ListCashAccountRefsRow{
+				ID: row.CashAccountID, Code: row.CashAccountCode, Name: row.CashAccountName, Kind: row.CashAccountKind,
+				AccountID: row.AccountID, AccountCode: row.AccountCode, AccountName: row.AccountName,
+				AllowOverdraft: row.AllowOverdraft, IsActive: row.IsActive,
+			}),
+			DocumentDate: row.DocumentDate, Counterparty: textOf(row.Counterparty), Reference: textOf(row.Reference),
+			Currency: currency, NetTotal: row.NetTotal,
+		})
+	}
+	return CashMovementPage{Items: items, Total: total}, nil
 }
 
 // statusFilterOf is a document status filter as the store layer expects it: nil unless set.
@@ -173,11 +542,19 @@ func statusFilterOf(status *DocumentStatus) *string {
 	return &st
 }
 
-// sideAmount is a line's side and amount, independent of which document's own line type it
-// came from, so netCashTotal is shared by every cash document.
+// sideAmount is a line's side and amount, whether of a draft or of saved rows, so netCashTotal
+// sums both.
 type sideAmount struct {
 	Side   JournalSide
 	Amount decimal.Decimal
+}
+
+func draftSideAmounts(lines []CashMovementDraftLine) []sideAmount {
+	out := make([]sideAmount, len(lines))
+	for i, l := range lines {
+		out[i] = sideAmount{Side: l.Side, Amount: l.Amount}
+	}
+	return out
 }
 
 // netCashTotal is what a cash document moves through its Cash Account: the lines on defaultSide
@@ -194,99 +571,8 @@ func netCashTotal(defaultSide JournalSide, lines []sideAmount) decimal.Decimal {
 	return total
 }
 
-// cashMovementCheckLine is a line's shared fields for checkCashMovement, read by the caller from
-// its own sqlc row type.
-type cashMovementCheckLine struct {
-	accountID    uuid.UUID
-	accountCode  string
-	side         JournalSide
-	amount       decimal.Decimal
-	costCenterID *uuid.UUID
-	description  *string
-}
-
-// cashMovementCheck is what checkCashMovement needs of a Cash Disbursement or Cash Receipt to
-// build its check, read by the caller from its own sqlc row types.
-type cashMovementCheck struct {
-	id            uuid.UUID
-	cashAccountID uuid.UUID
-	documentDate  time.Time
-	currencyCode  string
-	exchangeRate  decimal.Decimal
-	netTotal      decimal.Decimal
-	lines         []cashMovementCheckLine
-	describe      func(number string) string
-}
-
-// checkCashMovement is the check shared by every cash document with a single Cash Account and a
-// net total posted to its Account: defaultSide is the line side the net total is computed from,
-// and cashAccountSide (always the opposite) is what posts to the Cash Account's own Account.
-// Submit and post check the same rules, since the Cash Account and the Accounts may change while
-// the document waits.
-func (s *service) checkCashMovement(
-	ctx context.Context, tx pgx.Tx, stage CheckStage, kind string, defaultSide, cashAccountSide JournalSide, m cashMovementCheck,
-) (DocumentCheck, error) {
-	cashAccounts, err := s.LockCashAccountRefs(ctx, tx, []uuid.UUID{m.cashAccountID})
-	if err != nil {
-		return DocumentCheck{}, err
-	}
-	cashAccount, ok := cashAccounts[m.cashAccountID]
-	if !ok {
-		return DocumentCheck{}, fmt.Errorf("%s %s: %w", kind, m.id, ErrCashAccountNotFound)
-	}
-
-	var violations []PostingViolation
-	if !cashAccount.IsActive {
-		violations = append(violations, PostingViolation{Field: "cash_account_id", Message: fmt.Sprintf("Rekening Kas/Bank %s nonaktif", cashAccount.Code)})
-	}
-	ids := make([]uuid.UUID, len(m.lines))
-	for i, l := range m.lines {
-		ids[i] = l.accountID
-	}
-	owners, err := s.cashAccountOwners(ctx, tx, ids)
-	if err != nil {
-		return DocumentCheck{}, err
-	}
-	sides := make([]sideAmount, len(m.lines))
-	request := JournalRequest{
-		Date: m.documentDate, DateField: "document_date", CurrencyCode: m.currencyCode, ExchangeRate: m.exchangeRate,
-		Lines: make([]JournalRequestLine, 0, len(m.lines)+1),
-	}
-	for i, l := range m.lines {
-		sides[i] = sideAmount{Side: l.side, Amount: l.amount}
-		if owner, owned := owners[l.accountID]; owned {
-			violations = append(violations, PostingViolation{
-				Field:   lineField(i, "account_id"),
-				Message: fmt.Sprintf("Akun %s milik Rekening Kas/Bank %s; pindahkan dana antarrekening lewat Transfer Kas/Bank", l.accountCode, owner),
-			})
-		}
-		request.Lines = append(request.Lines, JournalRequestLine{
-			AccountID: l.accountID, Side: l.side, AmountTx: l.amount, CostCenterID: l.costCenterID, Memo: textOf(l.description),
-		})
-	}
-	net := netCashTotal(defaultSide, sides)
-	if !net.Equal(m.netTotal) {
-		return DocumentCheck{}, fmt.Errorf("%s %s: its lines sum to %s, but it holds a net total of %s", kind, m.id, net, m.netTotal)
-	}
-	incomplete := !net.IsPositive()
-	if incomplete {
-		violations = append(violations, PostingViolation{Field: "net_total", Message: "Total bersih harus lebih dari 0"})
-	} else {
-		request.Lines = append(request.Lines, JournalRequestLine{
-			AccountID: cashAccount.Account.ID, Side: cashAccountSide, AmountTx: net,
-			Fields: JournalLineFields{Account: "cash_account_id"},
-		})
-	}
-
-	check := DocumentCheck{Journal: request, Violations: violations, JournalIncomplete: incomplete, Describe: m.describe}
-	if stage == CheckPost {
-		check.Scope = core.DocumentScope{ID: cashAccount.ID, Code: cashAccount.Code}
-	}
-	return check, nil
-}
-
 // cashAccountOwners is the code of the Cash Account that owns each of ids, for the Accounts
-// that have one; shared by every cash document that may not name another Cash Account's Account.
+// that have one; a cash document may not name another Cash Account's Account.
 func (s *service) cashAccountOwners(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]string, error) {
 	owned, err := s.q.WithTx(tx).CashAccountsOfAccounts(ctx, ids)
 	if err != nil {

@@ -886,135 +886,90 @@ func (in instance) cashAccount(t *testing.T) finance.CashAccount {
 	return created
 }
 
-// cashMovementSourceDocument builds the sourceDocument of a Kas Keluar or Kas Masuk: a cash
-// document with a single Cash Account and a net total, which differ only in their own draft,
-// create/read/update calls and the Account their check breaks on.
-func cashMovementSourceDocument[Draft, Doc any](
-	name string, kind finance.JournalSourceType, numberPrefix string, notFound error, table string,
-	draftOf func(in instance, cashAccountID uuid.UUID, date time.Time, amount int64) Draft,
-	invalidDraft func(date time.Time) Draft,
-	create func(ctx context.Context, in instance, by uuid.UUID, draft Draft) (Doc, error),
-	read func(ctx context.Context, in instance, id uuid.UUID) (Doc, error),
-	update func(ctx context.Context, in instance, by uuid.UUID, id uuid.UUID, draft Draft, version int) (Doc, error),
-	cashAccountIDOf func(Doc) uuid.UUID,
-	state func(Doc) documentState,
-	trailOf func(Doc) finance.DocumentTrail,
-	breakAccount func(in instance) finance.Account,
-) sourceDocument {
+// cashMovementKind is what tells a Kas Keluar from a Kas Masuk in these tests: the rest of their
+// sourceDocument is cashMovementSourceDocument's, written once, as their finance.CashMovements
+// is (ADR 0017).
+type cashMovementKind struct {
+	name         string
+	kind         finance.JournalSourceType
+	numberPrefix string
+	notFound     error
+	book         func(in instance) finance.CashMovements
+	// account and side make the one line of a draft; breakChecks deactivates account.
+	account func(in instance) finance.Account
+	side    finance.JournalSide
+}
+
+// cashMovementSourceDocument is the sourceDocument of a Kas Keluar or Kas Masuk: a cash document
+// with a single Cash Account and a net total, kept in fin_cash_movements.
+func cashMovementSourceDocument(k cashMovementKind) sourceDocument {
 	ctx := context.Background()
+	draftOf := func(in instance, cashAccountID uuid.UUID, date time.Time, amount int64) finance.CashMovementDraft {
+		return finance.CashMovementDraft{
+			CashAccountID: cashAccountID, DocumentDate: date, Counterparty: "PT Mitra",
+			Lines: []finance.CashMovementDraftLine{
+				{AccountID: k.account(in).ID, Side: k.side, Amount: decimal.NewFromInt(amount), CostCenterID: &in.CostCenter.ID, Description: "Maret"},
+			},
+		}
+	}
+	state := func(d finance.CashMovement) documentState {
+		return stateOf(d.ID, d.Status, d.Version, d.Number, d.Trail)
+	}
 	return sourceDocument{
-		name: name, kind: kind, numberPrefix: numberPrefix, notFound: notFound, table: table,
+		name: k.name, kind: k.kind, numberPrefix: k.numberPrefix, notFound: k.notFound, table: "fin_cash_movements",
 		newDraft: func(t *testing.T, in instance, date time.Time) documentState {
 			t.Helper()
-			d, err := create(ctx, in, in.By(), draftOf(in, in.cashAccount(t).ID, date, 1000))
+			d, err := k.book(in).Create(ctx, in.By(), draftOf(in, in.cashAccount(t).ID, date, 1000))
 			if err != nil {
-				t.Fatalf("create %s: %v", name, err)
+				t.Fatalf("create %s: %v", k.name, err)
 			}
 			return state(d)
 		},
 		dateField: "document_date",
 		find: func(in instance, id uuid.UUID) (documentState, error) {
-			d, err := read(ctx, in, id)
+			d, err := k.book(in).Get(ctx, id)
 			return state(d), err
 		},
 		trail: func(in instance, id uuid.UUID) (finance.DocumentTrail, error) {
-			d, err := read(ctx, in, id)
-			return trailOf(d), err
+			d, err := k.book(in).Get(ctx, id)
+			return d.Trail, err
 		},
 		edit: func(in instance, id uuid.UUID, version int) error {
-			current, err := read(ctx, in, id)
+			current, err := k.book(in).Get(ctx, id)
 			if err != nil {
 				return err
 			}
-			_, err = update(ctx, in, in.By(), id, draftOf(in, cashAccountIDOf(current), date(time.March, 15), 2000), version)
+			_, err = k.book(in).Update(ctx, in.By(), id, draftOf(in, current.CashAccount.ID, date(time.March, 15), 2000), version)
 			return err
 		},
 		editInvalid: func(in instance, id uuid.UUID, version int) error {
-			_, err := update(ctx, in, in.By(), id, invalidDraft(date(time.March, 15)), version)
+			_, err := k.book(in).Update(ctx, in.By(), id, finance.CashMovementDraft{DocumentDate: date(time.March, 15)}, version)
 			return err
 		},
 		breakChecks: func(t *testing.T, in instance) ([]string, func(t *testing.T)) {
 			t.Helper()
-			inactive := in.setActive(t, breakAccount(in), false)
+			inactive := in.setActive(t, k.account(in), false)
 			return []string{"lines.0.account_id ACCOUNT_NOT_POSTABLE"}, func(t *testing.T) { in.setActive(t, inactive, true) }
 		},
 		retire: func(t *testing.T, in instance) {
 			t.Helper()
-			in.setActive(t, breakAccount(in), false)
+			in.setActive(t, k.account(in), false)
 			in.setActive(t, in.Cash, false)
 			in.retireCostCenter(t)
 		},
 	}
 }
 
-func cashDisbursementState(d finance.CashDisbursement) documentState {
-	return stateOf(d.ID, d.Status, d.Version, d.Number, d.Trail)
-}
+// A Kas Keluar spends on Salaries, debited.
+var cashDisbursement = cashMovementSourceDocument(cashMovementKind{
+	name: "Kas Keluar", kind: finance.JournalSourceCashDisbursement, numberPrefix: "BKK/BCA", notFound: finance.ErrCashDisbursementNotFound,
+	book:    func(in instance) finance.CashMovements { return in.Finance.CashDisbursements() },
+	account: func(in instance) finance.Account { return in.Salaries }, side: finance.JournalSideDebit,
+})
 
-// The lifecycle logic itself is shared with cashReceipt through cashMovementSourceDocument
-// above; what is left here is the data that makes a Kas Keluar what it is (its own draft, Payee,
-// Account, and finance.Service calls), which mirrors cashReceipt's own data field for field.
-//
-//nolint:dupl // see above.
-var cashDisbursement = cashMovementSourceDocument(
-	"Kas Keluar", finance.JournalSourceCashDisbursement, "BKK/BCA", finance.ErrCashDisbursementNotFound, "fin_cash_disbursements",
-	func(in instance, cashAccountID uuid.UUID, date time.Time, amount int64) finance.CashDisbursementDraft {
-		return finance.CashDisbursementDraft{
-			CashAccountID: cashAccountID, DocumentDate: date, Payee: "Karyawan",
-			Lines: []finance.CashDisbursementDraftLine{
-				{AccountID: in.Salaries.ID, Side: finance.JournalSideDebit, Amount: decimal.NewFromInt(amount), CostCenterID: &in.CostCenter.ID, Description: "Gaji Maret"},
-			},
-		}
-	},
-	func(date time.Time) finance.CashDisbursementDraft {
-		return finance.CashDisbursementDraft{DocumentDate: date}
-	},
-	func(ctx context.Context, in instance, by uuid.UUID, draft finance.CashDisbursementDraft) (finance.CashDisbursement, error) {
-		return in.Finance.CreateCashDisbursement(ctx, by, draft)
-	},
-	func(ctx context.Context, in instance, id uuid.UUID) (finance.CashDisbursement, error) {
-		return in.Finance.CashDisbursement(ctx, id)
-	},
-	func(ctx context.Context, in instance, by uuid.UUID, id uuid.UUID, draft finance.CashDisbursementDraft, version int) (finance.CashDisbursement, error) {
-		return in.Finance.UpdateCashDisbursement(ctx, by, id, draft, version)
-	},
-	func(d finance.CashDisbursement) uuid.UUID { return d.CashAccount.ID },
-	cashDisbursementState,
-	func(d finance.CashDisbursement) finance.DocumentTrail { return d.Trail },
-	func(in instance) finance.Account { return in.Salaries },
-)
-
-func cashReceiptState(d finance.CashReceipt) documentState {
-	return stateOf(d.ID, d.Status, d.Version, d.Number, d.Trail)
-}
-
-// The lifecycle logic itself is shared with cashDisbursement through cashMovementSourceDocument
-// above; what is left here is the data that makes a Kas Masuk what it is (its own draft, Payer,
-// Account, and finance.Service calls), which mirrors cashDisbursement's own data field for field.
-//
-//nolint:dupl // see above.
-var cashReceipt = cashMovementSourceDocument(
-	"Kas Masuk", finance.JournalSourceCashReceipt, "BKM/BCA", finance.ErrCashReceiptNotFound, "fin_cash_receipts",
-	func(in instance, cashAccountID uuid.UUID, date time.Time, amount int64) finance.CashReceiptDraft {
-		return finance.CashReceiptDraft{
-			CashAccountID: cashAccountID, DocumentDate: date, Payer: "PT Mitra",
-			Lines: []finance.CashReceiptDraftLine{
-				{AccountID: in.Revenue.ID, Side: finance.JournalSideCredit, Amount: decimal.NewFromInt(amount), CostCenterID: &in.CostCenter.ID, Description: "Jasa Maret"},
-			},
-		}
-	},
-	func(date time.Time) finance.CashReceiptDraft { return finance.CashReceiptDraft{DocumentDate: date} },
-	func(ctx context.Context, in instance, by uuid.UUID, draft finance.CashReceiptDraft) (finance.CashReceipt, error) {
-		return in.Finance.CreateCashReceipt(ctx, by, draft)
-	},
-	func(ctx context.Context, in instance, id uuid.UUID) (finance.CashReceipt, error) {
-		return in.Finance.CashReceipt(ctx, id)
-	},
-	func(ctx context.Context, in instance, by uuid.UUID, id uuid.UUID, draft finance.CashReceiptDraft, version int) (finance.CashReceipt, error) {
-		return in.Finance.UpdateCashReceipt(ctx, by, id, draft, version)
-	},
-	func(d finance.CashReceipt) uuid.UUID { return d.CashAccount.ID },
-	cashReceiptState,
-	func(d finance.CashReceipt) finance.DocumentTrail { return d.Trail },
-	func(in instance) finance.Account { return in.Revenue },
-)
+// A Kas Masuk earns on Revenue, credited.
+var cashReceipt = cashMovementSourceDocument(cashMovementKind{
+	name: "Kas Masuk", kind: finance.JournalSourceCashReceipt, numberPrefix: "BKM/BCA", notFound: finance.ErrCashReceiptNotFound,
+	book:    func(in instance) finance.CashMovements { return in.Finance.CashReceipts() },
+	account: func(in instance) finance.Account { return in.Revenue }, side: finance.JournalSideCredit,
+})
