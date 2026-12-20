@@ -130,7 +130,7 @@ func (doc sourceDocument) read(t *testing.T, in instance, id uuid.UUID) document
 	return state
 }
 
-var sourceDocuments = []sourceDocument{manualJournal, salesInvoice, openingReceivable, cashDisbursement, cashReceipt, cashTransfer}
+var sourceDocuments = []sourceDocument{manualJournal, salesInvoice, openingReceivable, cashDisbursement, cashReceipt, cashTransfer, customerPayment}
 
 var salesInvoice = sourceDocument{
 	name:         "Faktur Penjualan",
@@ -665,8 +665,10 @@ func rejectedFields(t *testing.T, err error) []string {
 
 func TestSubmitRejectsWithEveryViolationOfTheDocumentAndThePostingEngineOnce(t *testing.T) {
 	forEachDocument(t, func(t *testing.T, in instance, doc sourceDocument) {
-		in.CloseThrough(t, time.January)
+		// A draft may be saved in January while it is still open; a Penerimaan Pelanggan needs its
+		// invoice posted before, which a closed January no longer allows.
 		draft := doc.newDraft(t, in, date(time.January, 20))
+		in.CloseThrough(t, time.January)
 		broken, _ := doc.breakChecks(t, in)
 
 		fields := rejectedFields(t, in.Finance.SubmitDocument(context.Background(), in.By(), ref(doc, draft.ID, draft.Version)))

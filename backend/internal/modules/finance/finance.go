@@ -67,6 +67,12 @@ type Service interface {
 	// LockCashAccountRefs is CashAccountRefs inside the caller's tx, keeping each Cash Account as
 	// it is (FOR SHARE) until tx ends, so a check made on it cannot be undone meanwhile.
 	LockCashAccountRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]CashAccountRef, error)
+	// CashBalanceViolations is why a document of another module that adds change to the balance of
+	// cash's Account on and after date, negative for money going out, may not be made: it would take
+	// the balance below zero on that date or a later one, and the Cash Account may not overdraw. The
+	// caller has cash locked FOR UPDATE in tx, which a Void already holds for the Cash Accounts of the
+	// entry it reverses.
+	CashBalanceViolations(ctx context.Context, tx pgx.Tx, cash CashAccountRef, date time.Time, change decimal.Decimal) ([]PostingViolation, error)
 	// ActiveCashAccounts lists the Cash Accounts a new cash document may still choose, by code.
 	ActiveCashAccounts(ctx context.Context) ([]CashAccountRef, error)
 	// AllCashAccounts lists every Cash Account, inactive ones too, by code: what a list of cash

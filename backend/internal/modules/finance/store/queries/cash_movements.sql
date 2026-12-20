@@ -139,10 +139,16 @@ FROM fin_cash_movements
 WHERE kind = @kind AND status = 'SUBMITTED' AND document_date BETWEEN @from_date AND @to_date;
 
 -- name: CashAccountHasCashMovements :one
--- Whether any Kas Keluar, Kas Masuk or Transfer Kas/Bank names the Cash Account.
+-- Whether any Kas Keluar, Kas Masuk or Transfer Kas/Bank names the Cash Account, or the Account
+-- it owns already has a journal line: a document of another module, such as a Penerimaan
+-- Pelanggan, names the Cash Account where finance cannot see it, but its journal shows.
 SELECT EXISTS (
     SELECT 1 FROM fin_cash_movements WHERE cash_account_id = @cash_account_id
     UNION ALL
     SELECT 1 FROM fin_cash_transfers
     WHERE source_cash_account_id = @cash_account_id OR destination_cash_account_id = @cash_account_id
+    UNION ALL
+    SELECT 1 FROM fin_journal_entry_lines l
+    JOIN fin_cash_accounts c ON c.account_id = l.account_id
+    WHERE c.id = @cash_account_id
 );

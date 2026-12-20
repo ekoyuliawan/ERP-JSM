@@ -220,7 +220,7 @@ func (q *Queries) InsertOpeningReceivableLine(ctx context.Context, arg InsertOpe
 }
 
 const listOpeningReceivableLines = `-- name: ListOpeningReceivableLines :many
-SELECT l.line_no, l.customer_id, c.code AS customer_code, c.name AS customer_name, l.invoice_number,
+SELECT l.id, l.line_no, l.customer_id, c.code AS customer_code, c.name AS customer_name, l.invoice_number,
        l.invoice_date, l.due_date, l.outstanding_amount, l.estimated_pph23
 FROM sls_opening_receivable_lines l
 JOIN sls_customers c ON c.id = l.customer_id
@@ -229,6 +229,7 @@ ORDER BY l.line_no
 `
 
 type ListOpeningReceivableLinesRow struct {
+	ID                uuid.UUID
 	LineNo            int32
 	CustomerID        uuid.UUID
 	CustomerCode      string
@@ -250,6 +251,7 @@ func (q *Queries) ListOpeningReceivableLines(ctx context.Context, openingReceiva
 	for rows.Next() {
 		var i ListOpeningReceivableLinesRow
 		if err := rows.Scan(
+			&i.ID,
 			&i.LineNo,
 			&i.CustomerID,
 			&i.CustomerCode,

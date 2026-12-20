@@ -35,6 +35,8 @@ export interface SourceDocumentAdapter<Document = DocumentAt<SourceDocumentPath>
   entity: Entity;
   /** The resource of its Permissions: `<prefix>.read`, `.create`, `.submit`, `.post`, `.void`. */
   permissions: PermissionPrefix<Permission>;
+  /** The documents whose screens show what it settled, so posting or voiding it reloads them. */
+  settles?: readonly Entity[];
   routes: {
     list: Destination;
     create: Destination;
@@ -196,6 +198,33 @@ export const cashTransfers = adapter('/api/v1/cash-transfers', {
   },
 });
 
+export const customerPayments = adapter('/api/v1/customer-payments', {
+  type: 'CUSTOMER_PAYMENT',
+  label: 'Penerimaan Pelanggan',
+  entity: 'customerPayments',
+  permissions: 'customer_payment',
+  settles: ['salesInvoices', 'openingReceivables'],
+  routes: {
+    list: linkOptions({ to: '/sales/customer-payments' }),
+    create: linkOptions({ to: '/sales/customer-payments/new' }),
+    detail: (id) =>
+      linkOptions({
+        to: '/sales/customer-payments/$customerPaymentId',
+        params: { customerPaymentId: id },
+      }),
+    edit: (id) =>
+      linkOptions({
+        to: '/sales/customer-payments/$customerPaymentId/edit',
+        params: { customerPaymentId: id },
+      }),
+    submittedBetween: (from, to) =>
+      linkOptions({
+        to: '/sales/customer-payments',
+        search: { page: 1, status: 'SUBMITTED', date_from: from, date_to: to },
+      }),
+  },
+});
+
 /** Every Source Document, by the type the API names it with. */
 export const sourceDocuments: Readonly<Record<SourceDocumentType, SourceDocumentAdapter>> = {
   MANUAL_JOURNAL: manualJournals,
@@ -204,6 +233,7 @@ export const sourceDocuments: Readonly<Record<SourceDocumentType, SourceDocument
   CASH_DISBURSEMENT: cashDisbursements,
   CASH_RECEIPT: cashReceipts,
   CASH_TRANSFER: cashTransfers,
+  CUSTOMER_PAYMENT: customerPayments,
 };
 
 /** The Source Document of a Journal Entry's source type; none for e.g. a Closing Entry. */

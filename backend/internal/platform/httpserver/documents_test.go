@@ -196,6 +196,15 @@ var documentKinds = []documentKind{
 		},
 	},
 	{
+		name: "Penerimaan Pelanggan", client: customerPayments, fromField: "date_from", toField: "date_to",
+		draft: func(t *testing.T, w world) map[string]any {
+			// A Cash Account of its own over a new Account, as the cases around it claim theirs.
+			bank := createCashAccount(t, w.served, bca("BTN", w.createBankAsset(t, "1107", "Bank BTN")))
+			invoice := w.postedPlainInvoice(t, "2026-03-10", "1000")
+			return paymentBody(w.sinar, bank, "2026-03-15", "1000", invoiceAllocation(invoice, "1000"))
+		},
+	},
+	{
 		name: "Transfer Kas/Bank", client: cashTransfers, fromField: "date_from", toField: "date_to",
 		draft: func(t *testing.T, w world) map[string]any {
 			// Two Cash Accounts of their own, the source funded to give what the Transfer takes.

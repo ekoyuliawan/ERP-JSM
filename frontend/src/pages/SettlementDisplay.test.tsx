@@ -1,0 +1,157 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import type { Settlement } from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { cycleText, openingReceivables, salesInvoices } from '../lib/sourceDocuments';
+import { admin, signedInAs } from '../test/auth';
+import { openingReceivable, salesInvoice } from '../test/documents';
+import { renderApp } from '../test/renderApp';
+import { http, server } from '../test/server';
+
+const text = messages.settlement;
+const invoiceCycle = cycleText(salesInvoices);
+const openingCycle = cycleText(openingReceivables);
+
+const paymentId = '0190f1d2-0000-7000-8000-00000000f101';
+const partial: Settlement = {
+  outstanding: '277502.79',
+  status: 'PARTIAL',
+  payments: [
+    {
+      customer_payment_id: paymentId,
+      number: 'PP/BCA/2026/03/0001',
+      document_date: '2026-03-31',
+      settled: '100000',
+    },
+  ],
+};
+const unpaid: Settlement = { outstanding: '377502.79', status: 'UNPAID', payments: [] };
+
+function serveInvoice(invoice: ReturnType<typeof salesInvoice.posted>) {
+  return http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+    response(200).json(invoice),
+  );
+}
+
+describe('Pelunasan Faktur Penjualan', () => {
+  it('menampilkan sisa, status, dan Penerimaan Pelanggan yang melunasinya sebagai tautan', async () => {
+    server.use(signedInAs(admin), serveInvoice(salesInvoice.posted({ settlement: partial })));
+    renderApp(`/sales/invoices/${salesInvoice.draft().id}`);
+    await screen.findByRole('heading', { name: invoiceCycle.detailTitle('INV/2026/03/0001') });
+
+    const section = within(screen.getByRole('region', { name: text.title }));
+    expect(section.getByText('277.502,79')).toBeInTheDocument();
+    expect(section.getByText(text.status.PARTIAL)).toBeInTheDocument();
+    expect(section.getByRole('link', { name: 'PP/BCA/2026/03/0001' })).toHaveAttribute(
+      'href',
+      `/sales/customer-payments/${paymentId}`,
+    );
+    expect(section.getByText(/31 Mar 2026: 100\.000,00/)).toBeInTheDocument();
+  });
+
+  it('menandai faktur yang belum diterima uangnya sebagai Belum lunas', async () => {
+    server.use(signedInAs(admin), serveInvoice(salesInvoice.posted({ settlement: unpaid })));
+    renderApp(`/sales/invoices/${salesInvoice.draft().id}`);
+    await screen.findByRole('heading', { name: invoiceCycle.detailTitle('INV/2026/03/0001') });
+
+    const section = within(screen.getByRole('region', { name: text.title }));
+    expect(section.getByText(text.status.UNPAID)).toBeInTheDocument();
+    expect(section.getByText(text.noPayments)).toBeInTheDocument();
+  });
+
+  it('tidak menampilkan pelunasan sebelum faktur diposting', async () => {
+    server.use(signedInAs(admin), serveInvoice(salesInvoice.draft()));
+    renderApp(`/sales/invoices/${salesInvoice.draft().id}`);
+    await screen.findByRole('heading', { name: invoiceCycle.detailTitle('DRAFT-0001') });
+
+    expect(screen.queryByRole('region', { name: text.title })).not.toBeInTheDocument();
+  });
+
+  it('menampilkan alasan void ditolak karena Penerimaan Pelanggan yang melunasinya', async () => {
+    server.use(
+      signedInAs(admin),
+      serveInvoice(salesInvoice.posted({ settlement: partial })),
+      http.post('/api/v1/sales-invoices/{salesInvoiceId}/void', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'DOCUMENT_SETTLED',
+          errors: [
+            {
+              field: 'customer_payment',
+              code: 'DOCUMENT_SETTLED',
+              message:
+                'Faktur INV/2026/03/0001 sudah dilunasi Penerimaan Pelanggan PP/BCA/2026/03/0001; void penerimaannya lebih dulu',
+            },
+          ],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/invoices/${salesInvoice.draft().id}`);
+    await screen.findByRole('heading', { name: invoiceCycle.detailTitle('INV/2026/03/0001') });
+
+    await user.click(screen.getByRole('button', { name: invoiceCycle.void }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah harga');
+    await user.click(within(dialog).getByRole('button', { name: invoiceCycle.confirmVoid }));
+
+    expect(
+      await within(dialog).findByText(
+        /sudah dilunasi Penerimaan Pelanggan PP\/BCA\/2026\/03\/0001/,
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('Pelunasan Saldo Awal Piutang', () => {
+  it('menampilkan sisa, status, dan penerimaan di setiap faktur lama setelah diposting', async () => {
+    const base = openingReceivable.draft();
+    const [first, second] = base.lines;
+    if (first === undefined || second === undefined) {
+      throw new Error('the fixture has two old invoices');
+    }
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/opening-receivables/{openingReceivableId}', ({ response }) =>
+        response(200).json(
+          openingReceivable.posted({
+            lines: [
+              { ...first, settlement: { ...partial, outstanding: '13220000' } },
+              { ...second, settlement: { ...unpaid, outstanding: '5000000.5' } },
+            ],
+          }),
+        ),
+      ),
+    );
+    renderApp(`/sales/opening-receivables/${base.id}`);
+    await screen.findByRole('heading', { name: openingCycle.detailTitle('SAP/2026/0001') });
+
+    const paid = screen.getByText('INV-2025/0412').closest('tr');
+    const open = screen.getByText('FP-0099').closest('tr');
+    if (paid === null || open === null) {
+      throw new Error('no old invoice row');
+    }
+    expect(within(paid).getByText('13.220.000,00')).toBeInTheDocument();
+    expect(within(paid).getByText(text.status.PARTIAL)).toBeInTheDocument();
+    expect(within(paid).getByRole('link', { name: 'PP/BCA/2026/03/0001' })).toBeInTheDocument();
+    expect(within(open).getByText(text.status.UNPAID)).toBeInTheDocument();
+    expect(within(open).getByText(text.noPayments)).toBeInTheDocument();
+  });
+
+  it('tidak menampilkan kolom pelunasan sebelum diposting', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/opening-receivables/{openingReceivableId}', ({ response }) =>
+        response(200).json(openingReceivable.draft()),
+      ),
+    );
+    renderApp(`/sales/opening-receivables/${openingReceivable.draft().id}`);
+    await screen.findByRole('heading', { name: openingCycle.detailTitle('DRAFT-0001') });
+
+    expect(screen.queryByText(text.statusLabel)).not.toBeInTheDocument();
+  });
+});

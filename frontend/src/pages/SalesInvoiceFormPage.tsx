@@ -12,6 +12,7 @@ import {
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
+import { FormTotals } from '../components/FormTotals';
 import { TextField } from '../components/TextField';
 import { salesInvoiceFormApi } from '../hooks/useSalesInvoices';
 import type { SalesInvoice, SalesInvoiceFormOptions, SalesInvoiceInput } from '../lib/api/client';
@@ -345,7 +346,6 @@ interface PreviewTotalsProps {
  * the saved invoice shows the server's own numbers.
  */
 function PreviewTotals({ control, catalog, minorUnit }: PreviewTotalsProps) {
-  const { token } = theme.useToken();
   const lines = useWatch({ control, name: 'lines' });
   const customerId = useWatch({ control, name: 'customer_id' });
   const totals = documentTotals(lines.map((line) => previewOf(line, catalog, minorUnit)));
@@ -356,17 +356,11 @@ function PreviewTotals({ control, catalog, minorUnit }: PreviewTotalsProps) {
     { id: 'sales-invoice-total', label: text.totalLabel, amount: totals.total },
   ];
   return (
-    <Flex vertical align="end" gap={token.marginXXS} style={{ marginBottom: token.marginMD }}>
-      {rows.map(({ id, label, amount }) => (
-        <span key={id} style={{ whiteSpace: 'nowrap' }}>
-          <span id={id}>{label}</span>:{' '}
-          <output aria-labelledby={id}>{formatAmount(amount, minorUnit)}</output>
-        </span>
-      ))}
+    <FormTotals rows={rows} minorUnit={minorUnit}>
       {catalog.withholders.has(customerId) && (
         <EstimatedPph23 amount={totals.estimatedPph23} minorUnit={minorUnit} />
       )}
       <Typography.Text type="secondary">{text.previewHelp}</Typography.Text>
-    </Flex>
+    </FormTotals>
   );
 }

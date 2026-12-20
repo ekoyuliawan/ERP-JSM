@@ -3,6 +3,7 @@ import { Descriptions, Flex, Table, theme, type TableColumnsType } from 'antd';
 
 import { EstimatedPph23 } from '../components/EstimatedPph23';
 import { PrintLink } from '../components/PrintLink';
+import { SettlementSection } from '../components/Settlement';
 import { SourceDocumentPage } from '../components/SourceDocumentPage';
 import { TaxInvoiceAction } from '../components/TaxInvoiceAction';
 import type { SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
@@ -193,6 +194,9 @@ function InvoiceLines({ invoice }: { invoice: SalesInvoice }) {
           <EstimatedPph23 amount={invoice.estimated_pph23} minorUnit={minorUnit} />
         )}
       </Flex>
+      {invoice.settlement !== undefined && (
+        <SettlementSection settlement={invoice.settlement} minorUnit={minorUnit} />
+      )}
     </>
   );
 }

@@ -74,6 +74,15 @@ export function decimalPlaces(amount: string): number {
   return (amount.split('.')[1] ?? '').replace(/0+$/, '').length;
 }
 
+/** -1, 0 or 1 as a is less than, equal to or more than b. */
+export function compareAmounts(a: string, b: string): -1 | 0 | 1 {
+  const difference = toUnits(a) - toUnits(b);
+  if (difference === 0n) {
+    return 0;
+  }
+  return difference < 0n ? -1 : 1;
+}
+
 export function isPositive(amount: string): boolean {
   return toUnits(amount) > 0n;
 }

@@ -853,6 +853,180 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/customer-payments': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar Penerimaan Pelanggan berhalaman, tanggal dokumen terbaru lebih dulu */
+    get: operations['listCustomerPayments'];
+    put?: never;
+    /**
+     * Membuat Penerimaan Pelanggan DRAFT dengan kode sementara DRAFT-xxxx
+     * @description Draf boleh belum lengkap; kelengkapan baru diperiksa saat diajukan. Mata uangnya Base Currency dengan kurs 1.
+     */
+    post: operations['createCustomerPayment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-payments/form-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan untuk form Penerimaan Pelanggan (mata uang, Pelanggan aktif, Rekening Kas/Bank aktif) */
+    get: operations['getCustomerPaymentFormOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-payments/filter-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan filter daftar Penerimaan Pelanggan (semua Pelanggan dan Rekening Kas/Bank) */
+    get: operations['getCustomerPaymentFilterOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-payments/open-invoices': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Faktur terbuka seorang Pelanggan pada suatu tanggal
+     * @description Faktur Penjualan POSTED dan baris Saldo Awal Piutang POSTED milik Pelanggan itu yang bertanggal paling lambat `date` dan masih bersisa, jatuh tempo terlama lebih dulu. Sisa adalah nilai faktur dikurangi Dilunasi semua Penerimaan Pelanggan POSTED.
+     */
+    get: operations['listOpenInvoices'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-payments/{customerPaymentId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Detail satu Penerimaan Pelanggan beserta alokasinya */
+    get: operations['getCustomerPayment'];
+    /** Mengganti header dan seluruh alokasi Penerimaan Pelanggan DRAFT, dengan optimistic locking */
+    put: operations['updateCustomerPayment'];
+    post?: never;
+    /** Menghapus Penerimaan Pelanggan DRAFT beserta alokasinya, dengan optimistic locking */
+    delete: operations['deleteCustomerPayment'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-payments/{customerPaymentId}/submit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengajukan Penerimaan Pelanggan DRAFT untuk diperiksa
+     * @description Dalam satu transaksi memeriksa Pelanggan dan Rekening Kas/Bank aktif, minimal satu alokasi (tanpa alokasi, uang itu Uang Muka Penjualan), setiap faktur: POSTED, milik Pelanggan itu, bertanggal paling lambat tanggal penerimaan, dan Dilunasi tidak melebihi sisanya; jumlah Tunai alokasi sama dengan Tunai diterima; pemetaan `AR_TRADE`; lalu seluruh aturan Posting Engine atas jurnalnya tanpa menulis ke buku besar. Semua pelanggaran dijawab sekaligus dalam satu 422; dokumen tetap DRAFT.
+     */
+    post: operations['submitCustomerPayment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-payments/{customerPaymentId}/post': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Memposting Penerimaan Pelanggan SUBMITTED ke buku besar
+     * @description Dalam satu transaksi: semua pemeriksaan Ajukan diulang dengan faktur terkunci, sehingga dua penerimaan atas faktur yang sama yang bersama melebihi sisanya tidak keduanya lolos; dokumen mendapat nomor resmi tanpa celah dari urutan Rekening Kas/Bank-nya (`PP/{kode}/{YYYY}/{MM}/{SEQ:4}`, dihitung ulang tiap bulan); lalu Posting Engine menulis Entri Jurnalnya: Debit Akun Rekening Kas/Bank sebesar Tunai diterima dan Kredit Piutang Usaha sebesar jumlah Dilunasi. Bila ada yang dilanggar, 422 dengan semua pelanggarannya; dokumen tetap SUBMITTED dan tidak ada nomor yang terpakai.
+     */
+    post: operations['postCustomerPayment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-payments/{customerPaymentId}/void': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mem-void Penerimaan Pelanggan POSTED dengan Jurnal Pembalik
+     * @description Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar sisi setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya tetap dan faktur yang dilunasinya mendapat sisanya kembali. Void ditolak bila saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif (`CASH_BALANCE_NEGATIVE`) atau barisnya tercocokkan di Rekonsiliasi Bank Selesai (`DOCUMENT_RECONCILED`), selain aturan tanggal void seperti dokumen lain.
+     */
+    post: operations['voidCustomerPayment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-payments/{customerPaymentId}/return-to-draft': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengembalikan Penerimaan Pelanggan SUBMITTED ke DRAFT
+     * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `customer_payment.submit` atau `customer_payment.post`.
+     */
+    post: operations['returnCustomerPaymentToDraft'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/cash-disbursements': {
     parameters: {
       query?: never;
@@ -1748,6 +1922,11 @@ export interface components {
       | 'opening_receivable.submit'
       | 'opening_receivable.post'
       | 'opening_receivable.void'
+      | 'customer_payment.create'
+      | 'customer_payment.read'
+      | 'customer_payment.submit'
+      | 'customer_payment.post'
+      | 'customer_payment.void'
       | 'cash_disbursement.create'
       | 'cash_disbursement.read'
       | 'cash_disbursement.submit'
@@ -2541,6 +2720,8 @@ export interface components {
       billed_customer?: components['schemas']['BilledCustomer'];
       payment_term?: components['schemas']['InvoicePaymentTerm'];
       tax_invoice?: components['schemas']['TaxInvoice'];
+      /** @description Sisa, status pelunasan, dan daftar Penerimaan Pelanggan yang melunasinya; baru ada setelah POSTED */
+      settlement?: components['schemas']['Settlement'];
       version: number;
       trail: components['schemas']['DocumentTrail'];
     };
@@ -2639,6 +2820,11 @@ export interface components {
       version: number;
     };
     OpeningReceivableLine: {
+      /**
+       * Format: uuid
+       * @description Menamai faktur lama ini bagi alokasi Penerimaan Pelanggan
+       */
+      id: string;
       line_no: number;
       customer: components['schemas']['CustomerRef'];
       invoice_number: string;
@@ -2648,6 +2834,8 @@ export interface components {
       due_date: string;
       outstanding_amount: components['schemas']['Decimal4'];
       estimated_pph23: components['schemas']['Decimal4'];
+      /** @description Sisa, status pelunasan, dan daftar Penerimaan Pelanggan yang melunasinya; baru ada setelah dokumen POSTED */
+      settlement?: components['schemas']['Settlement'];
     };
     OpeningReceivableFormOptions: {
       currency: components['schemas']['Currency'];
@@ -2690,6 +2878,174 @@ export interface components {
       lines: components['schemas']['OpeningReceivableLine'][];
       /** @description Σ sisa piutang baris */
       total: components['schemas']['Decimal4'];
+      version: number;
+      trail: components['schemas']['DocumentTrail'];
+    };
+    /**
+     * @description Status pelunasan faktur, diturunkan dari sisanya dan tidak disimpan sebagai Document Status
+     * @enum {string}
+     */
+    SettlementStatus: 'UNPAID' | 'PARTIAL' | 'PAID';
+    /** @description Satu Penerimaan Pelanggan POSTED yang melunasi sebagian faktur */
+    SettlementPayment: {
+      /** Format: uuid */
+      customer_payment_id: string;
+      number: string;
+      /** Format: date */
+      document_date: string;
+      /** @description Dilunasi alokasi penerimaan itu pada faktur ini */
+      settled: components['schemas']['Decimal4'];
+    };
+    /** @description Sisa faktur POSTED dan daftar Penerimaan Pelanggan POSTED yang melunasinya */
+    Settlement: {
+      /** @description Sisa faktur = nilai faktur dikurangi Σ Dilunasi */
+      outstanding: components['schemas']['Decimal4'];
+      status: components['schemas']['SettlementStatus'];
+      /** @description Penerimaan yang melunasinya, menurut urutan posting */
+      payments: components['schemas']['SettlementPayment'][];
+    };
+    /**
+     * @description Jenis faktur terbuka yang dilunasi sebuah alokasi
+     * @enum {string}
+     */
+    InvoiceKind: 'SALES_INVOICE' | 'OPENING_RECEIVABLE';
+    /** @description Faktur terbuka seorang Pelanggan, yaitu Faktur Penjualan atau satu baris Saldo Awal Piutang yang POSTED dan masih bersisa */
+    OpenInvoice: {
+      kind: components['schemas']['InvoiceKind'];
+      /**
+       * Format: uuid
+       * @description Id Faktur Penjualan, atau id baris Saldo Awal Piutang
+       */
+      id: string;
+      /** @description Nomor resmi Faktur Penjualan, atau nomor faktur lama apa adanya */
+      number: string;
+      /** Format: date */
+      invoice_date: string;
+      /** Format: date */
+      due_date: string;
+      /** @description Nilai faktur */
+      total: components['schemas']['Decimal4'];
+      /** @description Sisa faktur setelah semua penerimaan POSTED */
+      outstanding: components['schemas']['Decimal4'];
+    };
+    OpenInvoicePage: {
+      /** @description Jatuh tempo terlama lebih dulu */
+      items: components['schemas']['OpenInvoice'][];
+    };
+    CustomerPaymentAllocationInput: {
+      invoice_kind: components['schemas']['InvoiceKind'];
+      /**
+       * Format: uuid
+       * @description Faktur terbuka milik Pelanggan yang sama, bertanggal paling lambat tanggal penerimaan; satu alokasi per faktur
+       */
+      invoice_id: string;
+      /** @description Tunai yang melunasi faktur ini; jumlah seluruh Tunai alokasi sama dengan Tunai diterima */
+      cash: components['schemas']['Decimal4'];
+      /** @description Diskon pelunasan; belum dipakai, harus 0 bila dikirim */
+      discount?: components['schemas']['Decimal4'];
+      /** @description PPh 23 dipotong; belum dipakai, harus 0 bila dikirim */
+      pph23_withheld?: components['schemas']['Decimal4'];
+      /** @description Kredit dipakai; belum dipakai, harus 0 bila dikirim */
+      credit_used?: components['schemas']['Decimal4'];
+    };
+    /** @description Header dan seluruh alokasi Penerimaan Pelanggan. Error per alokasi memakai field `allocations.<indeks>.<field>` dengan indeks mulai 0, misal `allocations.1.cash`. */
+    CustomerPaymentInput: {
+      /** Format: uuid */
+      customer_id: string;
+      /** Format: uuid */
+      cash_account_id: string;
+      /**
+       * Format: date
+       * @description Tanggal penerimaan; tanggal Entri Jurnalnya
+       */
+      document_date: string;
+      /** @description Tunai diterima; 0 atau lebih */
+      cash_received: components['schemas']['Decimal4'];
+      /** @description Referensi pembayaran, misal nomor transfer */
+      reference?: string;
+      notes?: string;
+      allocations: components['schemas']['CustomerPaymentAllocationInput'][];
+    };
+    UpdateCustomerPaymentRequest: components['schemas']['CustomerPaymentInput'] & {
+      /** @description `version` dari Penerimaan Pelanggan yang sedang diubah */
+      version: number;
+    };
+    /** @description Faktur yang dilunasi sebuah alokasi, sebagaimana faktur itu menyebut dirinya */
+    PaymentInvoiceRef: {
+      kind: components['schemas']['InvoiceKind'];
+      /** Format: uuid */
+      id: string;
+      number: string;
+      /** Format: date */
+      invoice_date: string;
+      /** Format: date */
+      due_date: string;
+    };
+    CustomerPaymentAllocation: {
+      line_no: number;
+      invoice: components['schemas']['PaymentInvoiceRef'];
+      cash: components['schemas']['Decimal4'];
+      discount: components['schemas']['Decimal4'];
+      pph23_withheld: components['schemas']['Decimal4'];
+      credit_used: components['schemas']['Decimal4'];
+      /** @description Dilunasi = Tunai + Diskon pelunasan + PPh 23 dipotong + Kredit dipakai */
+      settled: components['schemas']['Decimal4'];
+    };
+    CustomerPaymentFormOptions: {
+      currency: components['schemas']['Currency'];
+      /** @description Pelanggan aktif, urut kode */
+      customers: components['schemas']['CustomerRef'][];
+      /** @description Rekening Kas/Bank aktif, urut kode */
+      cash_accounts: components['schemas']['CashMovementCashAccount'][];
+    };
+    CustomerPaymentFilterOptions: {
+      /** @description Semua Pelanggan, urut kode; yang nonaktif tetap ada karena dokumen lamanya masih di daftar */
+      customers: components['schemas']['CustomerRef'][];
+      /** @description Semua Rekening Kas/Bank, urut kode */
+      cash_accounts: components['schemas']['CashMovementCashAccount'][];
+    };
+    CustomerPaymentSummary: {
+      /** Format: uuid */
+      id: string;
+      draft_code: string;
+      /** @description Nomor resmi; baru ada setelah POSTED */
+      number?: string;
+      status: components['schemas']['DocumentStatus'];
+      customer: components['schemas']['CustomerRef'];
+      cash_account: components['schemas']['CashMovementCashAccount'];
+      /** Format: date */
+      document_date: string;
+      currency: components['schemas']['Currency'];
+      cash_received: components['schemas']['Decimal4'];
+      /** @description Σ Dilunasi alokasi */
+      total_settled: components['schemas']['Decimal4'];
+    };
+    CustomerPaymentPage: {
+      items: components['schemas']['CustomerPaymentSummary'][];
+      /** @description Jumlah seluruh Penerimaan Pelanggan yang cocok dengan filter, bukan hanya halaman ini */
+      total: number;
+    };
+    CustomerPayment: {
+      /** Format: uuid */
+      id: string;
+      /** @description Kode sementara DRAFT-xxxx, diberikan saat dibuat */
+      draft_code: string;
+      /** @description Nomor resmi; baru ada setelah POSTED */
+      number?: string;
+      status: components['schemas']['DocumentStatus'];
+      customer: components['schemas']['CustomerRef'];
+      cash_account: components['schemas']['CashMovementCashAccount'];
+      /** Format: date */
+      document_date: string;
+      cash_received: components['schemas']['Decimal4'];
+      reference?: string;
+      notes?: string;
+      currency: components['schemas']['Currency'];
+      /** @description Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima */
+      exchange_rate: components['schemas']['Decimal6'];
+      allocations: components['schemas']['CustomerPaymentAllocation'][];
+      /** @description Σ Dilunasi alokasi */
+      total_settled: components['schemas']['Decimal4'];
       version: number;
       trail: components['schemas']['DocumentTrail'];
     };
@@ -2993,7 +3349,8 @@ export interface components {
         | 'OPENING_RECEIVABLE'
         | 'CASH_DISBURSEMENT'
         | 'CASH_RECEIPT'
-        | 'CASH_TRANSFER';
+        | 'CASH_TRANSFER'
+        | 'CUSTOMER_PAYMENT';
       /** Format: int64 */
       count: number;
     };
@@ -3524,7 +3881,8 @@ export interface components {
       | 'ACCOUNT_MAPPING_LOCKED'
       | 'CONTROL_ACCOUNT'
       | 'DOCUMENT_RECONCILED'
-      | 'CASH_BALANCE_NEGATIVE';
+      | 'CASH_BALANCE_NEGATIVE'
+      | 'DOCUMENT_SETTLED';
     FieldError: {
       /** @description Nama field yang tidak valid, misal `npwp`; baris memakai indeksnya, misal `lines.2.account_id`, dan `lines` untuk seluruh baris. */
       field: string;
@@ -3627,7 +3985,7 @@ export interface components {
         'application/problem+json': components['schemas']['Problem'];
       };
     };
-    /** @description Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2 baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, `CURRENCY_NOT_SUPPORTED`, atau `CONTROL_ACCOUNT` (baris Jurnal Umum pada Akun Piutang Usaha). Void dokumen apa pun juga ditolak dengan `DOCUMENT_RECONCILED` bila salah satu baris Entri Jurnal yang dibalik dicentang di Rekonsiliasi Bank Selesai (`reconciliation_id` menyebutnya); centang di rekonsiliasi Draf tidak menahan. Posting Kas Keluar dan Void Kas Masuk ditolak dengan `CASH_BALANCE_NEGATIVE` (field `cash_account_id`) bila saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif pada tanggal efek jurnalnya atau pada tanggal bermutasi sesudahnya; pesannya menyebut rekening, tanggal pertama negatif, dan kekurangannya. Setiap pelanggaran tercantum di `errors` beserta field dan kodenya. Ajukan Faktur Penjualan menambahkan `ACCOUNT_MAPPING_MISSING` untuk pemetaan yang belum ada, serta pelanggaran tanpa kode (misal Pelanggan atau Barang/Jasa nonaktif). Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`. */
+    /** @description Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2 baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, `CURRENCY_NOT_SUPPORTED`, atau `CONTROL_ACCOUNT` (baris Jurnal Umum pada Akun Piutang Usaha). Void dokumen apa pun juga ditolak dengan `DOCUMENT_RECONCILED` bila salah satu baris Entri Jurnal yang dibalik dicentang di Rekonsiliasi Bank Selesai (`reconciliation_id` menyebutnya); centang di rekonsiliasi Draf tidak menahan. Posting Kas Keluar dan Void Kas Masuk ditolak dengan `CASH_BALANCE_NEGATIVE` (field `cash_account_id`) bila saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif pada tanggal efek jurnalnya atau pada tanggal bermutasi sesudahnya; pesannya menyebut rekening, tanggal pertama negatif, dan kekurangannya. Void Faktur Penjualan dan Saldo Awal Piutang ditolak dengan `DOCUMENT_SETTLED` (field `customer_payment`) bila sudah ada Penerimaan Pelanggan POSTED yang melunasinya; pesannya menyebut nomor penerimaannya. Setiap pelanggaran tercantum di `errors` beserta field dan kodenya. Ajukan Faktur Penjualan menambahkan `ACCOUNT_MAPPING_MISSING` untuk pemetaan yang belum ada, serta pelanggaran tanpa kode (misal Pelanggan atau Barang/Jasa nonaktif). Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`. */
     PostingRejected: {
       headers: {
         [name: string]: unknown;
@@ -3671,6 +4029,7 @@ export interface components {
     ReportDateTo: string;
     SalesInvoiceId: string;
     OpeningReceivableId: string;
+    CustomerPaymentId: string;
     CashDisbursementId: string;
     CashReceiptId: string;
     CashTransferId: string;
@@ -5500,6 +5859,360 @@ export interface operations {
       404: components['responses']['NotFound'];
       409: components['responses']['VersionConflict'];
       422: components['responses']['ValidationFailed'];
+    };
+  };
+  listCustomerPayments: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya Penerimaan Pelanggan berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Hanya penerimaan dari Pelanggan ini */
+        customer_id?: string;
+        /** @description Hanya penerimaan ke Rekening Kas/Bank ini */
+        cash_account_id?: string;
+        /** @description Tanggal dokumen paling awal yang ikut (inklusif) */
+        date_from?: string;
+        /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
+        date_to?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman Penerimaan Pelanggan beserta jumlah seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerPaymentPage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  createCustomerPayment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CustomerPaymentInput'];
+      };
+    };
+    responses: {
+      /** @description Penerimaan Pelanggan DRAFT yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerPayment'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getCustomerPaymentFormOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan yang dapat dipakai di Penerimaan Pelanggan */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerPaymentFormOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  getCustomerPaymentFilterOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan filter, termasuk yang sudah nonaktif */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerPaymentFilterOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  listOpenInvoices: {
+    parameters: {
+      query: {
+        customer_id: string;
+        /** @description Tanggal penerimaan; faktur yang bertanggal sesudahnya tidak ikut */
+        date: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Faktur terbuka Pelanggan itu */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpenInvoicePage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getCustomerPayment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerPaymentId: components['parameters']['CustomerPaymentId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Penerimaan Pelanggan yang diminta */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerPayment'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  updateCustomerPayment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerPaymentId: components['parameters']['CustomerPaymentId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateCustomerPaymentRequest'];
+      };
+    };
+    responses: {
+      /** @description Penerimaan Pelanggan setelah diganti */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerPayment'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  deleteCustomerPayment: {
+    parameters: {
+      query: {
+        /** @description `version` dari Penerimaan Pelanggan yang sedang dihapus */
+        version: number;
+      };
+      header?: never;
+      path: {
+        customerPaymentId: components['parameters']['CustomerPaymentId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Penerimaan Pelanggan dan alokasinya sudah dihapus */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  submitCustomerPayment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerPaymentId: components['parameters']['CustomerPaymentId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Penerimaan Pelanggan yang sudah SUBMITTED */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerPayment'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  postCustomerPayment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerPaymentId: components['parameters']['CustomerPaymentId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Penerimaan Pelanggan yang sudah POSTED, dengan nomor resmi dan Entri Jurnalnya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerPayment'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  voidCustomerPayment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerPaymentId: components['parameters']['CustomerPaymentId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentVoidRequest'];
+      };
+    };
+    responses: {
+      /** @description Penerimaan Pelanggan yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerPayment'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  returnCustomerPaymentToDraft: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerPaymentId: components['parameters']['CustomerPaymentId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Penerimaan Pelanggan yang kembali DRAFT */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerPayment'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
     };
   };
   listCashDisbursements: {

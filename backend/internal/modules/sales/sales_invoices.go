@@ -78,8 +78,10 @@ type SalesInvoice struct {
 	BilledCustomer *BilledCustomer
 	PaymentTerm    *InvoiceTerm
 	TaxInvoice     *TaxInvoice
-	Version        int32
-	Trail          finance.DocumentTrail
+	// Settlement is what is left of the invoice and who settled the rest; nil until it is POSTED.
+	Settlement *Settlement
+	Version    int32
+	Trail      finance.DocumentTrail
 }
 
 // InvoiceTerm is the Payment Term as the invoice froze it when it was submitted: the due date is
@@ -363,6 +365,7 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 	var (
 		row  store.GetSalesInvoiceRow
 		rows []store.ListSalesInvoiceLinesRow
+		paid []store.ListSalesInvoiceSettlementsRow
 	)
 	trail, err := s.readWithTrail(ctx, "sales invoice", func(q *store.Queries) (finance.DocumentTrailRecord, error) {
 		var err error
@@ -375,6 +378,11 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		}
 		if rows, err = q.ListSalesInvoiceLines(ctx, id); err != nil {
 			return finance.DocumentTrailRecord{}, fmt.Errorf("read sales invoice lines: %w", err)
+		}
+		if row.Status == string(finance.DocumentPosted) {
+			if paid, err = q.ListSalesInvoiceSettlements(ctx, &id); err != nil {
+				return finance.DocumentTrailRecord{}, fmt.Errorf("read sales invoice settlements: %w", err)
+			}
 		}
 		return invoiceTrailRecord(row), nil
 	})
@@ -415,8 +423,18 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		BilledCustomer:    billedCustomerOf(row),
 		PaymentTerm:       invoiceTermOf(row),
 		TaxInvoice:        taxInvoice,
+		Settlement:        invoiceSettlement(row, paid),
 		Trail:             trail,
 	}, nil
+}
+
+// invoiceSettlement is what is left of a POSTED invoice after paid, or nil for any other.
+func invoiceSettlement(row store.GetSalesInvoiceRow, paid []store.ListSalesInvoiceSettlementsRow) *Settlement {
+	if row.Status != string(finance.DocumentPosted) {
+		return nil
+	}
+	settlement := settlementOf(row.Total, paymentsOf(paid))
+	return &settlement
 }
 
 // estimatedPPh23 is what lines, as stored, estimate a Customer may withhold, or nil when the

@@ -22,6 +22,10 @@ import {
   openingReceivableSearchDefaults,
   openingReceivableSearchSchema,
 } from './lib/openingReceivableSearch';
+import {
+  customerPaymentSearchDefaults,
+  customerPaymentSearchSchema,
+} from './lib/customerPaymentSearch';
 import { salesInvoiceSearchDefaults, salesInvoiceSearchSchema } from './lib/salesInvoiceSearch';
 import { bankReconciliationSearchSchema } from './lib/bankReconciliation';
 import { loginSearchSchema } from './lib/redirect';
@@ -82,6 +86,10 @@ import {
 } from './pages/OpeningReceivableFormPage';
 import { OpeningReceivablePage } from './pages/OpeningReceivablePage';
 import { OpeningReceivablesPage } from './pages/OpeningReceivablesPage';
+import { CustomerPaymentPage } from './pages/CustomerPaymentPage';
+import { EditCustomerPaymentPage, NewCustomerPaymentPage } from './pages/CustomerPaymentFormPage';
+import { CustomerPaymentPrintPage } from './pages/CustomerPaymentPrintPage';
+import { CustomerPaymentsPage } from './pages/CustomerPaymentsPage';
 import { TrialBalancePage } from './pages/TrialBalancePage';
 import { TrialBalancePrintPage } from './pages/TrialBalancePrintPage';
 
@@ -237,6 +245,32 @@ const editOpeningReceivableRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/opening-receivables/$openingReceivableId/edit',
   component: EditOpeningReceivablePage,
+});
+
+const customerPaymentsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/customer-payments',
+  validateSearch: customerPaymentSearchSchema,
+  search: { middlewares: [stripSearchParams(customerPaymentSearchDefaults)] },
+  component: CustomerPaymentsPage,
+});
+
+const newCustomerPaymentRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/customer-payments/new',
+  component: NewCustomerPaymentPage,
+});
+
+const customerPaymentRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/customer-payments/$customerPaymentId',
+  component: CustomerPaymentPage,
+});
+
+const editCustomerPaymentRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/customer-payments/$customerPaymentId/edit',
+  component: EditCustomerPaymentPage,
 });
 
 const cashDisbursementsRoute = createRoute({
@@ -429,6 +463,12 @@ const salesInvoicePrintRoute = createRoute({
   component: SalesInvoicePrintPage,
 });
 
+const customerPaymentPrintRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/sales/customer-payments/$customerPaymentId',
+  component: CustomerPaymentPrintPage,
+});
+
 const cashDisbursementPrintRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/cash-bank/disbursements/$cashDisbursementId',
@@ -454,6 +494,7 @@ const routeTree = rootRoute.addChildren([
     profitAndLossPrintRoute,
     balanceSheetPrintRoute,
     salesInvoicePrintRoute,
+    customerPaymentPrintRoute,
     cashDisbursementPrintRoute,
     cashReceiptPrintRoute,
     bankReconciliationPrintRoute,
@@ -478,6 +519,10 @@ const routeTree = rootRoute.addChildren([
     newOpeningReceivableRoute,
     openingReceivableRoute,
     editOpeningReceivableRoute,
+    customerPaymentsRoute,
+    newCustomerPaymentRoute,
+    customerPaymentRoute,
+    editCustomerPaymentRoute,
     cashDisbursementsRoute,
     newCashDisbursementRoute,
     cashDisbursementRoute,

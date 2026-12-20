@@ -1,0 +1,442 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import type {
+  CustomerPayment,
+  CustomerPaymentFormOptions,
+  CustomerPaymentInput,
+  ErrorCode,
+  OpenInvoice,
+} from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { cycleText, customerPayments } from '../lib/sourceDocuments';
+import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
+import { customerPayment } from '../test/documents';
+import { bcaRef, budi, idr, kasKecilRef, sinar } from '../test/fixtures';
+import { renderApp } from '../test/renderApp';
+import { http, server } from '../test/server';
+
+const text = messages.customerPayments;
+const shared = messages.documentForm;
+const cycle = cycleText(customerPayments);
+
+const formOptions: CustomerPaymentFormOptions = {
+  currency: idr,
+  customers: [budi, sinar],
+  cash_accounts: [bcaRef, kasKecilRef],
+};
+const documentId = customerPayment.draft().id;
+
+/** Sinar's open invoices on 10 Desember 2026, the oldest due date first, as the server lists them. */
+const oldInvoice: OpenInvoice = {
+  kind: 'OPENING_RECEIVABLE',
+  id: '0190f1d2-0000-7000-8000-00000000d101',
+  number: 'INV-2025/0412',
+  invoice_date: '2025-11-20',
+  due_date: '2025-12-20',
+  total: '700000',
+  outstanding: '400000',
+};
+const salesInvoice: OpenInvoice = {
+  kind: 'SALES_INVOICE',
+  id: '0190f1d2-0000-7000-8000-00000000a001',
+  number: 'INV/2026/12/0001',
+  invoice_date: '2026-12-01',
+  due_date: '2026-12-31',
+  total: '1000000',
+  outstanding: '1000000',
+};
+
+/** What the server was asked for the open invoices, newest last. */
+interface OpenInvoiceQuery {
+  customer_id: string;
+  date: string;
+}
+
+function serveOpenInvoices(asked: OpenInvoiceQuery[] = []) {
+  return http.get('/api/v1/customer-payments/open-invoices', ({ request, response }) => {
+    const query = new URL(request.url).searchParams;
+    const customerId = query.get('customer_id') ?? '';
+    asked.push({ customer_id: customerId, date: query.get('date') ?? '' });
+    return response(200).json({ items: customerId === sinar.id ? [oldInvoice, salesInvoice] : [] });
+  });
+}
+
+const serveOptions = http.get('/api/v1/customer-payments/form-options', ({ response }) =>
+  response(200).json(formOptions),
+);
+
+function serveDocument(current: CustomerPayment) {
+  return http.get('/api/v1/customer-payments/{customerPaymentId}', ({ response }) =>
+    response(200).json(current),
+  );
+}
+
+type User = ReturnType<typeof userEvent.setup>;
+
+function cashOf(line: number): HTMLElement {
+  return screen.getByRole('textbox', { name: shared.inLine(text.cashLabel, line) });
+}
+
+function cashLines(): number {
+  return screen.queryAllByRole('textbox', { name: new RegExp(`^${text.cashLabel} baris`) }).length;
+}
+
+async function setDate(user: User, label: string, date: string) {
+  const input = screen.getByLabelText(label);
+  await user.clear(input);
+  await user.type(input, date);
+}
+
+async function choose(user: User, label: string, option: string) {
+  await user.click(screen.getByRole('combobox', { name: label }));
+  // Earlier dropdowns stay in the DOM, so the option clicked is the one just opened.
+  const options = (await screen.findAllByTitle(option)).filter((element) =>
+    element.classList.contains('ant-select-item-option'),
+  );
+  const target = options.at(-1);
+  if (target === undefined) {
+    throw new Error(`no option ${option}`);
+  }
+  await user.click(target);
+}
+
+function figure(label: string): string | null {
+  return screen.getByLabelText(label).textContent;
+}
+
+function rejected(errors: { field: string; code: ErrorCode; message: string }[]) {
+  return {
+    type: 'about:blank',
+    title: 'Unprocessable Entity',
+    status: 422,
+    code: 'VALIDATION_FAILED' as const,
+    errors,
+  };
+}
+
+async function openNew() {
+  const user = userEvent.setup();
+  renderApp('/sales/customer-payments/new');
+  await screen.findByRole('heading', { name: text.newTitle });
+  return user;
+}
+
+/** Chooses Sinar, the rekening BCA and 10 Desember 2026, as every payment here starts. */
+async function startPayment(user: User) {
+  await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
+  await choose(user, text.cashAccountLabel, shared.refLabel('BCA', 'Bank BCA Operasional'));
+  await setDate(user, text.dateLabel, '2026-12-10');
+}
+
+describe('Form Penerimaan Pelanggan', () => {
+  it('memuat faktur terbuka Pelanggan pada tanggal penerimaan, melunasi tiap faktur penuh bila Tunai diterima kosong', async () => {
+    const asked: OpenInvoiceQuery[] = [];
+    const bodies: CustomerPaymentInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenInvoices(asked),
+      http.post('/api/v1/customer-payments', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(customerPayment.draft());
+      }),
+      serveDocument(customerPayment.draft()),
+    );
+    const user = await openNew();
+    await startPayment(user);
+
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+
+    await waitFor(() => {
+      expect(cashLines()).toBe(2);
+    });
+    expect(asked.at(-1)).toEqual({ customer_id: sinar.id, date: '2026-12-10' });
+    expect(cashOf(1)).toHaveValue('400.000,00');
+    expect(cashOf(2)).toHaveValue('1.000.000,00');
+    expect(screen.getByText(/INV-2025\/0412 \(Saldo Awal Piutang\)/)).toBeInTheDocument();
+    expect(screen.getByLabelText(text.cashReceivedLabel)).toHaveValue('1.400.000,00');
+    expect(figure(text.allocatedLabel)).toBe('1.400.000,00');
+    expect(figure(text.differenceLabel)).toBe('0,00');
+
+    await user.type(screen.getByLabelText(text.referenceLabel), 'TRF-001');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expect(bodies).toEqual([
+      {
+        customer_id: sinar.id,
+        cash_account_id: bcaRef.id,
+        document_date: '2026-12-10',
+        cash_received: '1400000',
+        reference: 'TRF-001',
+        allocations: [
+          { invoice_kind: 'OPENING_RECEIVABLE', invoice_id: oldInvoice.id, cash: '400000' },
+          { invoice_kind: 'SALES_INVOICE', invoice_id: salesInvoice.id, cash: '1000000' },
+        ],
+      },
+    ]);
+    expect(window.location.pathname).toBe(`/sales/customer-payments/${documentId}`);
+  });
+
+  it('mengalokasikan Tunai diterima dari jatuh tempo terlama hingga habis, dan hanya memuat faktur yang terjangkau', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices());
+    const user = await openNew();
+    await startPayment(user);
+    await user.type(screen.getByLabelText(text.cashReceivedLabel), '650000');
+
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+
+    await waitFor(() => {
+      expect(cashLines()).toBe(2);
+    });
+    expect(cashOf(1)).toHaveValue('400.000,00');
+    expect(cashOf(2)).toHaveValue('250.000,00');
+    expect(figure(text.differenceLabel)).toBe('0,00');
+  });
+
+  it('memuat hanya faktur yang terjangkau Tunai diterima yang lebih kecil dari faktur tertua', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices());
+    const user = await openNew();
+    await startPayment(user);
+    await user.type(screen.getByLabelText(text.cashReceivedLabel), '100000');
+
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+
+    await waitFor(() => {
+      expect(cashLines()).toBe(1);
+    });
+    expect(cashOf(1)).toHaveValue('100.000,00');
+  });
+
+  it('menambah baris dan memilih faktur terbuka yang belum dipakai baris lain', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices());
+    const user = await openNew();
+    await startPayment(user);
+
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await choose(
+      user,
+      shared.inLine(text.invoiceLabel, 1),
+      text.openInvoiceOption('INV/2026/12/0001', text.invoiceKind.SALES_INVOICE, '1.000.000,00'),
+    );
+    await user.type(cashOf(1), '300000');
+    await user.type(screen.getByLabelText(text.cashReceivedLabel), '500000');
+
+    expect(screen.getByText(/INV\/2026\/12\/0001 \(Faktur Penjualan\)/)).toBeInTheDocument();
+    expect(figure(text.allocatedLabel)).toBe('300.000,00');
+    // The Tunai diterima that no row settles yet shows as what is left.
+    expect(figure(text.differenceLabel)).toBe('200.000,00');
+
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await user.click(screen.getByRole('combobox', { name: shared.inLine(text.invoiceLabel, 2) }));
+    const listbox = (await screen.findAllByRole('listbox')).at(-1);
+    if (listbox === undefined) {
+      throw new Error('no dropdown opened');
+    }
+    // AntD keeps every open dropdown in the DOM; the options shown are those of the last one.
+    const offered = Array.from(
+      (listbox.parentElement ?? listbox).querySelectorAll('.ant-select-item-option'),
+    ).map((option) => option.getAttribute('title'));
+    expect(offered).toEqual([
+      text.openInvoiceOption('INV-2025/0412', text.invoiceKind.OPENING_RECEIVABLE, '400.000,00'),
+    ]);
+  });
+
+  it('menghitung ulang sisa faktur setelah penerimaan setiap Tunai berubah, merahkan yang melampaui sisa', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices());
+    const user = await openNew();
+    await startPayment(user);
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+    await waitFor(() => {
+      expect(cashLines()).toBe(2);
+    });
+    const remaining = (line: number) =>
+      screen.getByLabelText(shared.inLine(text.remainingAfterLabel, line));
+    expect(remaining(1)).toHaveTextContent('0,00');
+    expect(remaining(2)).toHaveTextContent('0,00');
+
+    await user.clear(cashOf(2));
+    await user.type(cashOf(2), '250000');
+    expect(remaining(2)).toHaveTextContent('750.000,00');
+    await user.clear(cashOf(1));
+    await user.type(cashOf(1), '500000');
+
+    expect(remaining(1)).toHaveTextContent('-100.000,00');
+    expect(within(remaining(1)).getByText('-100.000,00')).toHaveClass('ant-typography-danger');
+    expect(remaining(2)).not.toHaveTextContent('-');
+  });
+
+  it('mengosongkan baris bila Pelanggan diganti, dan tidak memuat bila Pelanggan belum dipilih', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices());
+    const user = await openNew();
+    expect(screen.getByRole('button', { name: text.loadOpenInvoices })).toBeDisabled();
+    expect(screen.getByText(text.chooseCustomerAndDate)).toBeInTheDocument();
+    await startPayment(user);
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+    await waitFor(() => {
+      expect(cashLines()).toBe(2);
+    });
+
+    await choose(user, text.customerLabel, shared.refLabel('BUDI', 'CV Budi'));
+
+    expect(cashLines()).toBe(0);
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+    expect(await screen.findByText(text.noOpenInvoices)).toBeInTheDocument();
+  });
+
+  it('menolak form yang belum lengkap tanpa memanggil server', async () => {
+    let posts = 0;
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenInvoices(),
+      http.post('/api/v1/customer-payments', ({ response }) => {
+        posts += 1;
+        return response(201).json(customerPayment.draft());
+      }),
+    );
+    const user = await openNew();
+    await setDate(user, text.dateLabel, '2026-12-10');
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    expect(await screen.findByText(text.customerRequired)).toBeInTheDocument();
+    expect(screen.getByText(text.cashAccountRequired)).toBeInTheDocument();
+    expect(screen.getByText(text.cashReceivedRequired)).toBeInTheDocument();
+
+    await startPayment(user);
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await user.type(screen.getByLabelText(text.cashReceivedLabel), '0');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    expect(await screen.findByText(text.invoiceRequired)).toBeInTheDocument();
+    expect(screen.getByText(text.cashRequired)).toBeInTheDocument();
+    expect(posts).toBe(0);
+  });
+
+  it('menampilkan galat server pada Tunai baris yang disebutnya dan pada Tunai diterima', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenInvoices(),
+      http.post('/api/v1/customer-payments', ({ response }) =>
+        response(422).json(
+          rejected([
+            {
+              field: 'allocations.1.cash',
+              code: 'VALIDATION_FAILED',
+              message: 'Dilunasi 1.000.000 melebihi sisa faktur INV/2026/12/0001, yaitu 600.000',
+            },
+            {
+              field: 'cash_received',
+              code: 'VALIDATION_FAILED',
+              message: 'Tunai diterima harus sama dengan jumlah Tunai alokasi',
+            },
+          ]),
+        ),
+      ),
+    );
+    const user = await openNew();
+    await startPayment(user);
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+    await waitFor(() => {
+      expect(cashLines()).toBe(2);
+    });
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    const lineError = await screen.findByText(/melebihi sisa faktur INV\/2026\/12\/0001/);
+    expect(cashOf(2)).toHaveAttribute('aria-describedby', lineError.id);
+    expect(cashOf(1)).not.toHaveAttribute('aria-describedby');
+    expect(screen.getByText(/harus sama dengan jumlah Tunai alokasi/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: text.newTitle })).toBeInTheDocument();
+  });
+
+  it('mengubah Draf dari versi yang dibuka, dengan faktur yang sudah dipilih', async () => {
+    const updates: { body: CustomerPaymentInput; id: string }[] = [];
+    let current = customerPayment.draft();
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenInvoices(),
+      http.get('/api/v1/customer-payments/{customerPaymentId}', ({ response }) =>
+        response(200).json(current),
+      ),
+      http.put(
+        '/api/v1/customer-payments/{customerPaymentId}',
+        async ({ request, params, response }) => {
+          updates.push({ body: await request.json(), id: params.customerPaymentId });
+          current = customerPayment.draft({ version: 4 });
+          return response(200).json(current);
+        },
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/customer-payments/${documentId}/edit`);
+    await screen.findByRole('heading', { name: text.editTitle('DRAFT-0001') });
+
+    expect(screen.getByLabelText(text.dateLabel)).toHaveValue('2026-12-10');
+    expect(screen.getByLabelText(text.cashReceivedLabel)).toHaveValue('1.000.000,00');
+    expect(screen.getByLabelText(text.referenceLabel)).toHaveValue('TRF-001');
+    expect(cashOf(1)).toHaveValue('600.000,00');
+    expect(cashOf(2)).toHaveValue('400.000,00');
+    expect(screen.getByText(/INV\/2026\/12\/0001 \(Faktur Penjualan\)/)).toBeInTheDocument();
+    await user.clear(cashOf(1));
+    await user.type(cashOf(1), '500000');
+    expect(figure(text.differenceLabel)).toBe('100.000,00');
+    await user.clear(screen.getByLabelText(text.cashReceivedLabel));
+    await user.type(screen.getByLabelText(text.cashReceivedLabel), '900000');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expect(updates).toEqual([
+      {
+        id: documentId,
+        body: {
+          customer_id: sinar.id,
+          cash_account_id: bcaRef.id,
+          document_date: '2026-12-10',
+          cash_received: '900000',
+          reference: 'TRF-001',
+          version: 3,
+          allocations: [
+            {
+              invoice_kind: 'SALES_INVOICE',
+              invoice_id: '0190f1d2-0000-7000-8000-00000000a001',
+              cash: '500000',
+            },
+            {
+              invoice_kind: 'OPENING_RECEIVABLE',
+              invoice_id: '0190f1d2-0000-7000-8000-00000000d101',
+              cash: '400000',
+            },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it('tidak membuka form ubah untuk Penerimaan Pelanggan yang bukan Draf, dan menaut ke daftar', async () => {
+    server.use(signedInAs(admin), serveOptions, serveDocument(customerPayment.submitted()));
+    renderApp(`/sales/customer-payments/${documentId}/edit`);
+
+    expect(await screen.findByText(text.notDraft)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: cycle.backToList })).toHaveAttribute(
+      'href',
+      '/sales/customer-payments',
+    );
+  });
+
+  it('menampilkan 403 bagi User tanpa customer_payment.create', async () => {
+    server.use(signedInAs(salesInvoiceReader));
+    renderApp('/sales/customer-payments/new');
+
+    expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: text.newTitle })).not.toBeInTheDocument();
+    });
+    expect(within(document.body).queryByRole('form')).not.toBeInTheDocument();
+  });
+});

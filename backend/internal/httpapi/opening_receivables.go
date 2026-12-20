@@ -155,6 +155,8 @@ func toOpeningReceivable(d sales.OpeningReceivable) gen.OpeningReceivable {
 	lines := make([]gen.OpeningReceivableLine, 0, len(d.Lines))
 	for _, l := range d.Lines {
 		lines = append(lines, gen.OpeningReceivableLine{
+			Id:                l.ID,
+			Settlement:        toSettlement(l.Settlement),
 			LineNo:            int(l.LineNo),
 			Customer:          gen.CustomerRef{Id: l.Customer.ID, Code: l.Customer.Code, Name: l.Customer.Name},
 			InvoiceNumber:     l.InvoiceNumber,

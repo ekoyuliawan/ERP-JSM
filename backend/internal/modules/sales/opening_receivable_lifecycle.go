@@ -70,6 +70,9 @@ func OpeningReceivableDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
 			Check: func(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage finance.CheckStage) (finance.DocumentCheck, error) {
 				return checkOpeningReceivable(ctx, q.WithTx(tx), id, stage)
 			},
+			CheckVoid: func(ctx context.Context, tx pgx.Tx, id uuid.UUID, _ finance.DocumentVoid) (finance.VoidCheck, error) {
+				return checkOpeningReceivableVoid(ctx, tx, q, id)
+			},
 			MarkSubmitted: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
 				return q.WithTx(tx).SubmitOpeningReceivable(ctx, store.SubmitOpeningReceivableParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
 			},

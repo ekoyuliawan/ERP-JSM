@@ -117,6 +117,43 @@ type Service interface {
 	ReturnOpeningReceivableToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (OpeningReceivable, error)
 	// OpeningReceivableFormOptions lists what an Opening Receivable form may choose.
 	OpeningReceivableFormOptions(ctx context.Context) (OpeningReceivableFormOptions, error)
+	// CreateCustomerPayment saves draft as a new DRAFT Customer Payment (Penerimaan Pelanggan) with
+	// a temporary DRAFT-xxxx code, in the Base Currency at rate 1.
+	CreateCustomerPayment(ctx context.Context, by uuid.UUID, draft CustomerPaymentDraft) (CustomerPayment, error)
+	// CustomerPayments lists the Customer Payments matching filter, latest document date first,
+	// one page at a time.
+	CustomerPayments(ctx context.Context, filter CustomerPaymentFilter, page core.Page) (CustomerPaymentPage, error)
+	// CustomerPayment reads one Customer Payment with its allocations; ErrCustomerPaymentNotFound
+	// if none.
+	CustomerPayment(ctx context.Context, id uuid.UUID) (CustomerPayment, error)
+	// UpdateCustomerPayment replaces the header and every allocation of a DRAFT, provided version
+	// is still current; otherwise it fails with ErrVersionConflict, before draft is validated.
+	UpdateCustomerPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, draft CustomerPaymentDraft, version int) (CustomerPayment, error)
+	// DeleteCustomerPayment removes a DRAFT with its allocations, provided version is still current.
+	DeleteCustomerPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error
+	// SubmitCustomerPayment moves a DRAFT to SUBMITTED in one transaction once it settles at
+	// least one invoice, each invoice is a POSTED one of the Customer dated by the receipt with at
+	// least the settled amount left, the cash allocated is the cash received, the Customer and
+	// Cash Account are active, AR_TRADE is mapped, and its journal passes every Posting Engine rule.
+	// Any failure is one *finance.PostingRejectedError naming them all.
+	SubmitCustomerPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CustomerPayment, error)
+	// PostCustomerPayment moves a SUBMITTED document to POSTED in one transaction: every submit
+	// check runs again with the invoices locked, it takes its PP/{kode}/{YYYY}/{MM}/{SEQ:4}
+	// number from its Cash Account's sequence, and the Posting Engine writes its Journal Entry. Of
+	// two payments posting the same invoice at once, the one that would settle more than is left fails.
+	PostCustomerPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CustomerPayment, error)
+	// VoidCustomerPayment voids a POSTED document with a Jurnal Pembalik on void.Date, which may
+	// not leave the Cash Account below zero; the invoices it settled get their balance back.
+	VoidCustomerPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (CustomerPayment, error)
+	// ReturnCustomerPaymentToDraft sends a SUBMITTED document back to DRAFT.
+	ReturnCustomerPaymentToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CustomerPayment, error)
+	// CustomerPaymentFormOptions lists what a Customer Payment form may choose.
+	CustomerPaymentFormOptions(ctx context.Context) (CustomerPaymentFormOptions, error)
+	// CustomerPaymentFilterOptions lists what the Customer Payment list may filter by.
+	CustomerPaymentFilterOptions(ctx context.Context) (CustomerPaymentFilterOptions, error)
+	// OpenInvoices lists the POSTED Sales Invoices and old invoices of a Customer dated on or
+	// before asOf that still owe something, oldest due date first.
+	OpenInvoices(ctx context.Context, customerID uuid.UUID, asOf time.Time) ([]OpenInvoice, error)
 }
 
 var (

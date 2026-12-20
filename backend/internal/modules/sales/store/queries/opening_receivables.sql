@@ -23,7 +23,7 @@ FROM sls_opening_receivables
 WHERE id = @id;
 
 -- name: ListOpeningReceivableLines :many
-SELECT l.line_no, l.customer_id, c.code AS customer_code, c.name AS customer_name, l.invoice_number,
+SELECT l.id, l.line_no, l.customer_id, c.code AS customer_code, c.name AS customer_name, l.invoice_number,
        l.invoice_date, l.due_date, l.outstanding_amount, l.estimated_pph23
 FROM sls_opening_receivable_lines l
 JOIN sls_customers c ON c.id = l.customer_id

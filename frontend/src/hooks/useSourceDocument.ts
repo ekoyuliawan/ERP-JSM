@@ -62,6 +62,9 @@ export function useDocumentChange<Document extends { id: string }, Variables>(
       void queryClient.invalidateQueries({ queryKey: keys.lists });
       if (movesLedger) {
         void invalidateLedger(queryClient);
+        for (const entity of document.settles ?? []) {
+          void queryClient.invalidateQueries({ queryKey: queryKeys[entity].all });
+        }
       }
     },
     onError: () => {

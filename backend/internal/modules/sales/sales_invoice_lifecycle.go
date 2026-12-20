@@ -78,6 +78,9 @@ func SalesInvoiceDocument(pool *pgxpool.Pool, coreService core.Service) finance.
 				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID}, err
 			},
 			Check: checker.check,
+			CheckVoid: func(ctx context.Context, tx pgx.Tx, id uuid.UUID, _ finance.DocumentVoid) (finance.VoidCheck, error) {
+				return checkSalesInvoiceVoid(ctx, tx, q, id)
+			},
 			MarkSubmitted: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
 				return q.WithTx(tx).SubmitSalesInvoice(ctx, store.SubmitSalesInvoiceParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
 			},

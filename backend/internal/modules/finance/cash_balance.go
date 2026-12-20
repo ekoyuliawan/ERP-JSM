@@ -20,6 +20,10 @@ type cashBalanceEffect struct {
 	Change decimal.Decimal
 }
 
+func (s *service) CashBalanceViolations(ctx context.Context, tx pgx.Tx, cash CashAccountRef, date time.Time, change decimal.Decimal) ([]PostingViolation, error) {
+	return s.cashBalanceViolations(ctx, tx, cash, cashBalanceEffect{Date: date, Change: change})
+}
+
 // cashBalanceViolations is why the effect may not be made on cash: it would leave the balance of
 // the Cash Account's Account below zero at the end of the effect's date or of any later date on
 // which the Account moves, and the Cash Account may not overdraw. Only the dates from the

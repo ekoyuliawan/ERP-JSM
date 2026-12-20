@@ -1,0 +1,257 @@
+-- name: NextCustomerPaymentDraftNumber :one
+SELECT nextval('sls_customer_payment_draft_seq')::bigint;
+
+-- name: InsertCustomerPayment :one
+INSERT INTO sls_customer_payments (draft_code, customer_id, cash_account_id, document_date, cash_received, reference,
+                                   notes, currency_code, exchange_rate, created_at, created_by_user_id,
+                                   updated_at, updated_by_user_id)
+VALUES (@draft_code, @customer_id, @cash_account_id, @document_date, sqlc.arg(cash_received)::numeric,
+        sqlc.narg(reference), sqlc.narg(notes), @currency_code, sqlc.arg(exchange_rate)::numeric,
+        @now, @by, @now, @by)
+RETURNING id;
+
+-- name: InsertCustomerPaymentAllocation :exec
+INSERT INTO sls_customer_payment_allocations (customer_payment_id, line_no, sales_invoice_id, opening_receivable_line_id,
+                                              cash, discount, pph23_withheld, credit_used)
+VALUES (@customer_payment_id, @line_no, sqlc.narg(sales_invoice_id), sqlc.narg(opening_receivable_line_id),
+        sqlc.arg(cash)::numeric, sqlc.arg(discount)::numeric, sqlc.arg(pph23_withheld)::numeric,
+        sqlc.arg(credit_used)::numeric);
+
+-- name: GetCustomerPayment :one
+SELECT p.id, p.draft_code, p.number, p.status, p.customer_id, c.code AS customer_code, c.name AS customer_name,
+       p.cash_account_id, p.document_date, p.cash_received, p.reference, p.notes, p.currency_code, p.exchange_rate,
+       p.version, p.created_at, p.created_by_user_id, p.updated_at, p.updated_by_user_id,
+       p.submitted_at, p.submitted_by_user_id, p.posted_at, p.posted_by_user_id, p.journal_entry_id,
+       p.voided_at, p.voided_by_user_id, p.void_date, p.void_reason, p.reversal_journal_entry_id
+FROM sls_customer_payments p
+JOIN sls_customers c ON c.id = p.customer_id
+WHERE p.id = @id;
+
+-- name: ListCustomerPaymentAllocations :many
+-- Each allocation with the invoice it settles, whichever kind, as the invoice names itself: a Sales
+-- Invoice by its official number, an old invoice by the number the old system gave it.
+SELECT a.line_no, a.sales_invoice_id, a.opening_receivable_line_id, a.cash, a.discount, a.pph23_withheld, a.credit_used,
+       (a.cash + a.discount + a.pph23_withheld + a.credit_used)::numeric AS settled,
+       COALESCE(i.number, l.invoice_number, '')::text AS invoice_number,
+       COALESCE(i.invoice_date, l.invoice_date)::date AS invoice_date,
+       COALESCE(i.due_date, l.due_date)::date AS due_date
+FROM sls_customer_payment_allocations a
+LEFT JOIN sls_sales_invoices i ON i.id = a.sales_invoice_id
+LEFT JOIN sls_opening_receivable_lines l ON l.id = a.opening_receivable_line_id
+WHERE a.customer_payment_id = @customer_payment_id
+ORDER BY a.line_no;
+
+-- name: LockCustomerPayment :one
+SELECT status, version, journal_entry_id
+FROM sls_customer_payments
+WHERE id = @id
+FOR UPDATE;
+
+-- name: UpdateCustomerPayment :execrows
+UPDATE sls_customer_payments SET
+    customer_id        = @customer_id,
+    cash_account_id    = @cash_account_id,
+    document_date      = @document_date,
+    cash_received      = sqlc.arg(cash_received)::numeric,
+    reference          = sqlc.narg(reference),
+    notes              = sqlc.narg(notes),
+    updated_at         = @now,
+    updated_by_user_id = @by,
+    version            = version + 1
+WHERE id = @id AND version = @version AND status = 'DRAFT';
+
+-- name: DeleteCustomerPaymentAllocations :exec
+-- Allocations may only be deleted while their document is a DRAFT (ADR 0003).
+DELETE FROM sls_customer_payment_allocations a
+USING sls_customer_payments p
+WHERE a.customer_payment_id = p.id AND p.id = @customer_payment_id AND p.status = 'DRAFT';
+
+-- name: DeleteCustomerPayment :execrows
+-- Only a DRAFT is deleted; its allocations go with it (ON DELETE CASCADE).
+DELETE FROM sls_customer_payments
+WHERE id = @id AND version = @version AND status = 'DRAFT';
+
+-- name: ListCustomerPayments :many
+SELECT p.id, p.draft_code, p.number, p.status, p.customer_id, c.code AS customer_code, c.name AS customer_name,
+       p.cash_account_id, p.document_date, p.currency_code, p.cash_received,
+       (SELECT COALESCE(sum(a.cash + a.discount + a.pph23_withheld + a.credit_used), 0)
+        FROM sls_customer_payment_allocations a WHERE a.customer_payment_id = p.id)::numeric AS total_settled
+FROM sls_customer_payments p
+JOIN sls_customers c ON c.id = p.customer_id
+WHERE (sqlc.narg(status)::text IS NULL OR p.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(customer_id)::uuid IS NULL OR p.customer_id = sqlc.narg(customer_id)::uuid)
+  AND (sqlc.narg(cash_account_id)::uuid IS NULL OR p.cash_account_id = sqlc.narg(cash_account_id)::uuid)
+  AND (sqlc.narg(date_from)::date IS NULL OR p.document_date >= sqlc.narg(date_from)::date)
+  AND (sqlc.narg(date_to)::date IS NULL OR p.document_date <= sqlc.narg(date_to)::date)
+ORDER BY p.document_date DESC, p.created_at DESC, p.id DESC
+LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
+
+-- name: CountCustomerPayments :one
+SELECT count(*)
+FROM sls_customer_payments p
+WHERE (sqlc.narg(status)::text IS NULL OR p.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(customer_id)::uuid IS NULL OR p.customer_id = sqlc.narg(customer_id)::uuid)
+  AND (sqlc.narg(cash_account_id)::uuid IS NULL OR p.cash_account_id = sqlc.narg(cash_account_id)::uuid)
+  AND (sqlc.narg(date_from)::date IS NULL OR p.document_date >= sqlc.narg(date_from)::date)
+  AND (sqlc.narg(date_to)::date IS NULL OR p.document_date <= sqlc.narg(date_to)::date);
+
+-- name: SubmitCustomerPayment :execrows
+UPDATE sls_customer_payments SET
+    status               = 'SUBMITTED',
+    submitted_at         = sqlc.arg(now)::timestamptz,
+    submitted_by_user_id = sqlc.arg(by)::uuid,
+    updated_at           = sqlc.arg(now)::timestamptz,
+    updated_by_user_id   = sqlc.arg(by)::uuid,
+    version              = version + 1
+WHERE id = @id AND version = @version AND status = 'DRAFT';
+
+-- name: ReturnCustomerPaymentToDraft :execrows
+UPDATE sls_customer_payments SET
+    status               = 'DRAFT',
+    submitted_at         = NULL,
+    submitted_by_user_id = NULL,
+    updated_at           = @now,
+    updated_by_user_id   = @by,
+    version              = version + 1
+WHERE id = @id AND version = @version AND status = 'SUBMITTED';
+
+-- name: PostCustomerPayment :execrows
+-- The official number and Journal Entry are fixed for good once posted.
+UPDATE sls_customer_payments SET
+    status             = 'POSTED',
+    number             = sqlc.arg(number)::text,
+    journal_entry_id   = sqlc.arg(journal_entry_id)::uuid,
+    posted_at          = sqlc.arg(now)::timestamptz,
+    posted_by_user_id  = sqlc.arg(by)::uuid,
+    updated_at         = sqlc.arg(now)::timestamptz,
+    updated_by_user_id = sqlc.arg(by)::uuid,
+    version            = version + 1
+WHERE id = @id AND version = @version AND status = 'SUBMITTED';
+
+-- name: VoidCustomerPayment :execrows
+-- The document keeps its number and Journal Entry; the reversal undoes it in the ledger.
+UPDATE sls_customer_payments SET
+    status                    = 'VOIDED',
+    void_date                 = sqlc.arg(void_date)::date,
+    void_reason               = sqlc.arg(void_reason)::text,
+    reversal_journal_entry_id = sqlc.arg(reversal_journal_entry_id)::uuid,
+    voided_at                 = sqlc.arg(now)::timestamptz,
+    voided_by_user_id         = sqlc.arg(by)::uuid,
+    updated_at                = sqlc.arg(now)::timestamptz,
+    updated_by_user_id        = sqlc.arg(by)::uuid,
+    version                   = version + 1
+WHERE id = @id AND version = @version AND status = 'POSTED';
+
+-- name: CountSubmittedCustomerPayments :one
+-- A SUBMITTED document waits to be posted on its date, which a CLOSED period would refuse.
+SELECT count(*)
+FROM sls_customer_payments
+WHERE status = 'SUBMITTED' AND document_date BETWEEN @from_date AND @to_date;
+
+-- name: LockSalesInvoicesToSettle :many
+-- The Sales Invoices a payment names, in id order, held until its tx ends so that none is voided or
+-- settled by another payment meanwhile. FOR NO KEY UPDATE conflicts with the FOR UPDATE a void takes
+-- and with itself, but not with the FOR KEY SHARE that saving another draft naming the invoice takes.
+SELECT id, number, status, customer_id, invoice_date, due_date, total
+FROM sls_sales_invoices
+WHERE id = ANY(@ids::uuid[])
+ORDER BY id
+FOR NO KEY UPDATE;
+
+-- name: LockOldInvoicesToSettle :many
+-- The old invoices a payment names, in id order: each row of a POSTED Opening Receivable is held
+-- FOR NO KEY UPDATE and its document FOR SHARE, which a void of the document waits for.
+SELECT l.id, r.number AS document_number, r.status, l.customer_id, l.invoice_number, l.invoice_date, l.due_date,
+       l.outstanding_amount
+FROM sls_opening_receivable_lines l
+JOIN sls_opening_receivables r ON r.id = l.opening_receivable_id
+WHERE l.id = ANY(@ids::uuid[])
+ORDER BY l.id
+FOR NO KEY UPDATE OF l
+FOR SHARE OF r;
+
+-- name: SettledOfSalesInvoices :many
+-- What POSTED payments other than excluded_payment_id settled of each Sales Invoice.
+SELECT a.sales_invoice_id AS invoice_id, sum(a.cash + a.discount + a.pph23_withheld + a.credit_used)::numeric AS settled
+FROM sls_customer_payment_allocations a
+JOIN sls_customer_payments p ON p.id = a.customer_payment_id
+WHERE p.status = 'POSTED' AND p.id <> @excluded_payment_id AND a.sales_invoice_id = ANY(@ids::uuid[])
+GROUP BY a.sales_invoice_id;
+
+-- name: SettledOfOldInvoices :many
+-- What POSTED payments other than excluded_payment_id settled of each old invoice.
+SELECT a.opening_receivable_line_id AS invoice_id, sum(a.cash + a.discount + a.pph23_withheld + a.credit_used)::numeric AS settled
+FROM sls_customer_payment_allocations a
+JOIN sls_customer_payments p ON p.id = a.customer_payment_id
+WHERE p.status = 'POSTED' AND p.id <> @excluded_payment_id AND a.opening_receivable_line_id = ANY(@ids::uuid[])
+GROUP BY a.opening_receivable_line_id;
+
+-- name: ListOpenInvoices :many
+-- The POSTED Sales Invoices and old invoices of a Customer dated on or before a date that still
+-- owe something, oldest due date first. Outstanding is the invoice's value less what POSTED
+-- payments settled.
+SELECT * FROM (
+    SELECT 'SALES_INVOICE'::text AS kind, i.id, i.number::text AS number, i.invoice_date, i.due_date, i.total AS total,
+           (i.total - COALESCE((SELECT sum(a.cash + a.discount + a.pph23_withheld + a.credit_used)
+                                FROM sls_customer_payment_allocations a
+                                JOIN sls_customer_payments p ON p.id = a.customer_payment_id
+                                WHERE p.status = 'POSTED' AND a.sales_invoice_id = i.id), 0))::numeric AS outstanding
+    FROM sls_sales_invoices i
+    WHERE i.status = 'POSTED' AND i.customer_id = @customer_id AND i.invoice_date <= @as_of
+    UNION ALL
+    SELECT 'OPENING_RECEIVABLE'::text, l.id, l.invoice_number, l.invoice_date, l.due_date, l.outstanding_amount,
+           (l.outstanding_amount - COALESCE((SELECT sum(a.cash + a.discount + a.pph23_withheld + a.credit_used)
+                                             FROM sls_customer_payment_allocations a
+                                             JOIN sls_customer_payments p ON p.id = a.customer_payment_id
+                                             WHERE p.status = 'POSTED' AND a.opening_receivable_line_id = l.id), 0))::numeric
+    FROM sls_opening_receivable_lines l
+    JOIN sls_opening_receivables r ON r.id = l.opening_receivable_id
+    WHERE r.status = 'POSTED' AND l.customer_id = @customer_id AND l.invoice_date <= @as_of
+) open_invoices
+WHERE outstanding > 0
+ORDER BY due_date, number, id;
+
+-- name: ListSalesInvoiceSettlements :many
+-- The POSTED payments that settled a Sales Invoice, in the order they were posted.
+SELECT p.id AS customer_payment_id, p.number::text AS number, p.document_date,
+       (a.cash + a.discount + a.pph23_withheld + a.credit_used)::numeric AS settled
+FROM sls_customer_payment_allocations a
+JOIN sls_customer_payments p ON p.id = a.customer_payment_id
+WHERE p.status = 'POSTED' AND a.sales_invoice_id = @sales_invoice_id
+ORDER BY p.posted_at, p.id;
+
+-- name: ListOpeningReceivableSettlements :many
+-- The POSTED payments that settled each old invoice of an Opening Receivable, in the order they
+-- were posted.
+SELECT l.line_no, p.id AS customer_payment_id, p.number::text AS number, p.document_date,
+       (a.cash + a.discount + a.pph23_withheld + a.credit_used)::numeric AS settled
+FROM sls_customer_payment_allocations a
+JOIN sls_customer_payments p ON p.id = a.customer_payment_id
+JOIN sls_opening_receivable_lines l ON l.id = a.opening_receivable_line_id
+WHERE p.status = 'POSTED' AND l.opening_receivable_id = @opening_receivable_id
+ORDER BY l.line_no, p.posted_at, p.id;
+
+-- name: ListPostedPaymentNumbersOfOpeningReceivable :many
+-- The numbers of the POSTED payments that settled any old invoice of an Opening Receivable.
+SELECT DISTINCT p.number::text AS number
+FROM sls_customer_payment_allocations a
+JOIN sls_customer_payments p ON p.id = a.customer_payment_id
+JOIN sls_opening_receivable_lines l ON l.id = a.opening_receivable_line_id
+WHERE p.status = 'POSTED' AND l.opening_receivable_id = @opening_receivable_id
+ORDER BY 1;
+
+-- name: ListPostedPaymentNumbersOfSalesInvoice :many
+-- The numbers of the POSTED payments that settled a Sales Invoice.
+SELECT DISTINCT p.number::text AS number
+FROM sls_customer_payment_allocations a
+JOIN sls_customer_payments p ON p.id = a.customer_payment_id
+WHERE p.status = 'POSTED' AND a.sales_invoice_id = @sales_invoice_id
+ORDER BY 1;
+
+-- name: ExistingSalesInvoiceIDs :many
+-- Which of the ids are Sales Invoices, whatever their status.
+SELECT id FROM sls_sales_invoices WHERE id = ANY(@ids::uuid[]);
+
+-- name: ExistingOldInvoiceIDs :many
+-- Which of the ids are old invoices of an Opening Receivable, whatever its status.
+SELECT id FROM sls_opening_receivable_lines WHERE id = ANY(@ids::uuid[]);

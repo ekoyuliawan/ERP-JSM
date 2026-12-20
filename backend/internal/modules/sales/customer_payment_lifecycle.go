@@ -1,0 +1,310 @@
+package sales
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/shopspring/decimal"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales/store"
+)
+
+// JournalSourceCustomerPayment is the kind a Customer Payment registers with the finance
+// lifecycle, and the source of every Journal Entry it posts.
+const JournalSourceCustomerPayment finance.JournalSourceType = "CUSTOMER_PAYMENT"
+
+// customerPaymentNumbering counts a Cash Account's payments from 1 again every month: the
+// voucher of a bank, as Kas Masuk is numbered.
+var customerPaymentNumbering = core.SequenceTemplate{Format: "PP/{kode}/{YYYY}/{MM}/{SEQ:4}", ResetRule: core.ResetMonthly}
+
+func paymentRef(id uuid.UUID, version int) finance.DocumentRef {
+	return finance.DocumentRef{Type: JournalSourceCustomerPayment, ID: id, Version: version}
+}
+
+// paymentAfter is the document id read again once the action that answered err committed, or err.
+func (s *service) paymentAfter(ctx context.Context, id uuid.UUID, err error) (CustomerPayment, error) {
+	if err != nil {
+		return CustomerPayment{}, err
+	}
+	return s.CustomerPayment(ctx, id)
+}
+
+func (s *service) SubmitCustomerPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CustomerPayment, error) {
+	return s.paymentAfter(ctx, id, s.finance.SubmitDocument(ctx, by, paymentRef(id, version)))
+}
+
+func (s *service) PostCustomerPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CustomerPayment, error) {
+	return s.paymentAfter(ctx, id, s.finance.PostDocument(ctx, by, paymentRef(id, version)))
+}
+
+func (s *service) VoidCustomerPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (CustomerPayment, error) {
+	return s.paymentAfter(ctx, id, s.finance.VoidDocument(ctx, by, paymentRef(id, version), void))
+}
+
+func (s *service) ReturnCustomerPaymentToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CustomerPayment, error) {
+	return s.paymentAfter(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, paymentRef(id, version)))
+}
+
+func (s *service) DeleteCustomerPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
+	return s.finance.DeleteDraft(ctx, by, paymentRef(id, version))
+}
+
+// CustomerPaymentDocument is the Customer Payment as a Source Document of the finance lifecycle
+// (ADR 0015). Like the Sales Invoice it posts to AR_TRADE, which no other source may.
+func CustomerPaymentDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
+	return func(ledger finance.Service) finance.SourceDocument {
+		q := store.New(pool)
+		checker := paymentChecker{q: q, finance: ledger}
+		return finance.SourceDocument{
+			Type:            JournalSourceCustomerPayment,
+			Label:           "Penerimaan Pelanggan",
+			ControlAccounts: []finance.AccountMappingCode{finance.AccountMappingARTrade},
+			Sequence:        core.DocumentTypeCustomerPayment,
+			ScopedSequence:  &customerPaymentNumbering,
+			ErrNotFound:     ErrCustomerPaymentNotFound,
+			Lock: func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (finance.LockedDocument, error) {
+				row, err := q.WithTx(tx).LockCustomerPayment(ctx, id)
+				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID}, err
+			},
+			Check: checker.check,
+			MarkSubmitted: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
+				return q.WithTx(tx).SubmitCustomerPayment(ctx, store.SubmitCustomerPaymentParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
+			},
+			MarkDraft: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
+				return q.WithTx(tx).ReturnCustomerPaymentToDraft(ctx, store.ReturnCustomerPaymentToDraftParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
+			},
+			MarkPosted: func(ctx context.Context, tx pgx.Tx, w finance.PostedWrite) (int64, error) {
+				return q.WithTx(tx).PostCustomerPayment(ctx, store.PostCustomerPaymentParams{
+					Number: w.Number, JournalEntryID: w.JournalEntryID, Now: w.At, By: w.By, ID: w.ID, Version: w.Version,
+				})
+			},
+			MarkVoided: func(ctx context.Context, tx pgx.Tx, w finance.VoidedWrite) (int64, error) {
+				return q.WithTx(tx).VoidCustomerPayment(ctx, store.VoidCustomerPaymentParams{
+					VoidDate: w.VoidDate, VoidReason: w.Reason, ReversalJournalEntryID: w.ReversalID,
+					Now: w.At, By: w.By, ID: w.ID, Version: w.Version,
+				})
+			},
+			Delete: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
+				return q.WithTx(tx).DeleteCustomerPayment(ctx, store.DeleteCustomerPaymentParams{ID: w.ID, Version: w.Version})
+			},
+			CountSubmitted: func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error) {
+				return q.WithTx(tx).CountSubmittedCustomerPayments(ctx, store.CountSubmittedCustomerPaymentsParams{FromDate: from, ToDate: to})
+			},
+			CheckVoid: checker.checkVoid,
+		}
+	}
+}
+
+// paymentChecker runs the Customer Payment's own checks for the lifecycle, with only what they need.
+type paymentChecker struct {
+	q       *store.Queries
+	finance finance.Service
+}
+
+// openInvoice is an invoice a payment names as the checks find it, locked until the transaction
+// ends, with what is left of it once the other POSTED payments settled their parts.
+type openInvoice struct {
+	posted      bool
+	customerID  uuid.UUID
+	invoiceDate time.Time
+	outstanding decimal.Decimal
+}
+
+// invoiceStates locks the invoices of allocations in an order every payment shares, and says what
+// each is. A Sales Invoice is held FOR NO KEY UPDATE and a POSTED Opening Receivable FOR SHARE
+// with its row FOR NO KEY UPDATE, so no void of either, and no other payment settling the same
+// invoice, runs until tx ends; the second of two payments posting the same invoice then reads what
+// the first settled.
+func invoiceStates(ctx context.Context, q *store.Queries, paymentID uuid.UUID, allocations []store.ListCustomerPaymentAllocationsRow) (map[uuid.UUID]openInvoice, error) {
+	var salesIDs, oldIDs []uuid.UUID
+	for _, a := range allocations {
+		if a.SalesInvoiceID != nil {
+			salesIDs = append(salesIDs, *a.SalesInvoiceID)
+		} else if a.OpeningReceivableLineID != nil {
+			oldIDs = append(oldIDs, *a.OpeningReceivableLineID)
+		}
+	}
+	states := map[uuid.UUID]openInvoice{}
+	sales, err := q.LockSalesInvoicesToSettle(ctx, salesIDs)
+	if err != nil {
+		return nil, fmt.Errorf("lock sales invoices: %w", err)
+	}
+	salesSettled, err := q.SettledOfSalesInvoices(ctx, store.SettledOfSalesInvoicesParams{Ids: salesIDs, ExcludedPaymentID: paymentID})
+	if err != nil {
+		return nil, fmt.Errorf("read what sales invoices have settled: %w", err)
+	}
+	settled := map[uuid.UUID]decimal.Decimal{}
+	for _, r := range salesSettled {
+		settled[*r.InvoiceID] = r.Settled
+	}
+	for _, r := range sales {
+		states[r.ID] = openInvoice{
+			posted: r.Status == string(finance.DocumentPosted), customerID: r.CustomerID, invoiceDate: r.InvoiceDate,
+			outstanding: r.Total.Sub(settled[r.ID]),
+		}
+	}
+	old, err := q.LockOldInvoicesToSettle(ctx, oldIDs)
+	if err != nil {
+		return nil, fmt.Errorf("lock old invoices: %w", err)
+	}
+	oldSettled, err := q.SettledOfOldInvoices(ctx, store.SettledOfOldInvoicesParams{Ids: oldIDs, ExcludedPaymentID: paymentID})
+	if err != nil {
+		return nil, fmt.Errorf("read what old invoices have settled: %w", err)
+	}
+	settled = map[uuid.UUID]decimal.Decimal{}
+	for _, r := range oldSettled {
+		settled[*r.InvoiceID] = r.Settled
+	}
+	for _, r := range old {
+		states[r.ID] = openInvoice{
+			posted: r.Status == string(finance.DocumentPosted), customerID: r.CustomerID, invoiceDate: r.InvoiceDate,
+			outstanding: r.OutstandingAmount.Sub(settled[r.ID]),
+		}
+	}
+	return states, nil
+}
+
+// check builds the journal of the payment id and names every violation the Posting Engine cannot
+// see: a Cash Account or Customer no longer active, an invoice that is not an open one of the
+// Customer's dated by the receipt, more settled than what is left, no invoice at all, and cash
+// received that is not the cash allocated. Submit and post check the same rules, since all of it
+// may change while the document waits; the invoices and the Customer stay locked until tx ends.
+func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage finance.CheckStage) (finance.DocumentCheck, error) {
+	q := c.q.WithTx(tx)
+	header, err := q.GetCustomerPayment(ctx, id)
+	if err != nil {
+		return finance.DocumentCheck{}, fmt.Errorf("read customer payment: %w", err)
+	}
+	allocations, err := q.ListCustomerPaymentAllocations(ctx, id)
+	if err != nil {
+		return finance.DocumentCheck{}, fmt.Errorf("read customer payment allocations: %w", err)
+	}
+	cash, err := c.cashAccountOf(ctx, tx, header)
+	if err != nil {
+		return finance.DocumentCheck{}, err
+	}
+	customers, err := q.LockOpeningCustomersShared(ctx, []uuid.UUID{header.CustomerID})
+	if err != nil {
+		return finance.DocumentCheck{}, fmt.Errorf("lock customer: %w", err)
+	}
+	states, err := invoiceStates(ctx, q, id, allocations)
+	if err != nil {
+		return finance.DocumentCheck{}, err
+	}
+
+	var violations []finance.PostingViolation
+	if !cash.IsActive {
+		violations = append(violations, finance.PostingViolation{Field: "cash_account_id", Message: fmt.Sprintf("Rekening Kas/Bank %s nonaktif", cash.Code)})
+	}
+	if len(customers) == 0 || !customers[0].IsActive {
+		violations = append(violations, finance.PostingViolation{Field: "customer_id", Message: fmt.Sprintf("Pelanggan %s nonaktif", header.CustomerCode)})
+	}
+	totalSettled, totalCash := decimal.Zero, decimal.Zero
+	for i, a := range allocations {
+		totalSettled, totalCash = totalSettled.Add(a.Settled), totalCash.Add(a.Cash)
+		invoiceID := uuid.Nil
+		if a.SalesInvoiceID != nil {
+			invoiceID = *a.SalesInvoiceID
+		} else if a.OpeningReceivableLineID != nil {
+			invoiceID = *a.OpeningReceivableLineID
+		}
+		if violation, found := allocationViolation(i, a, states[invoiceID], header); found {
+			violations = append(violations, violation)
+		}
+	}
+	incomplete := len(allocations) == 0 || !totalCash.Equal(header.CashReceived)
+	if len(allocations) == 0 {
+		violations = append(violations, finance.PostingViolation{
+			Field:   "allocations",
+			Message: "Penerimaan Pelanggan harus melunasi minimal satu faktur; uang yang diterima sebelum ada tagihan adalah Uang Muka Penjualan, yang belum didukung",
+		})
+	} else if incomplete {
+		violations = append(violations, finance.PostingViolation{
+			Field:   "cash_received",
+			Message: fmt.Sprintf("Tunai diterima %s harus sama dengan jumlah Tunai alokasi %s", header.CashReceived, totalCash),
+		})
+	}
+
+	request := finance.JournalRequest{
+		Date: header.DocumentDate, DateField: "document_date", CurrencyCode: header.CurrencyCode, ExchangeRate: header.ExchangeRate,
+	}
+	if !incomplete {
+		if header.CashReceived.IsPositive() {
+			request.Lines = append(request.Lines, finance.JournalRequestLine{
+				AccountID: cash.Account.ID, Side: finance.JournalSideDebit, AmountTx: header.CashReceived,
+				Fields: finance.JournalLineFields{Account: "cash_account_id"},
+			})
+		}
+		request.Lines = append(request.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideCredit, AmountTx: totalSettled})
+	}
+	customerCode := header.CustomerCode
+	check := finance.DocumentCheck{
+		Journal: request, Violations: violations, JournalIncomplete: incomplete,
+		Describe: func(number string) string { return "Penerimaan Pelanggan " + number + " dari " + customerCode },
+	}
+	if stage == finance.CheckPost {
+		check.Scope = core.DocumentScope{ID: cash.ID, Code: cash.Code}
+	}
+	return check, nil
+}
+
+// allocationViolation is why allocation i, number i of the payment header, may not settle its
+// invoice as it is now, or false when it may.
+func allocationViolation(i int, a store.ListCustomerPaymentAllocationsRow, invoice openInvoice, header store.GetCustomerPaymentRow) (finance.PostingViolation, bool) {
+	at := func(field string) string { return fmt.Sprintf("allocations.%d.%s", i, field) }
+	switch {
+	case !invoice.posted:
+		return finance.PostingViolation{Field: at("invoice_id"), Message: fmt.Sprintf("faktur %s belum diposting atau sudah di-void", a.InvoiceNumber)}, true
+	case invoice.customerID != header.CustomerID:
+		return finance.PostingViolation{Field: at("invoice_id"), Message: fmt.Sprintf("faktur %s milik Pelanggan lain", a.InvoiceNumber)}, true
+	case invoice.invoiceDate.After(header.DocumentDate):
+		return finance.PostingViolation{
+			Field:   at("invoice_id"),
+			Message: fmt.Sprintf("faktur %s bertanggal %s, sesudah tanggal penerimaan %s", a.InvoiceNumber, invoice.invoiceDate.Format(time.DateOnly), header.DocumentDate.Format(time.DateOnly)),
+		}, true
+	case a.Settled.GreaterThan(invoice.outstanding):
+		return finance.PostingViolation{
+			Field:   at("cash"),
+			Message: fmt.Sprintf("Dilunasi %s melebihi sisa faktur %s, yaitu %s", a.Settled, a.InvoiceNumber, invoice.outstanding),
+		}, true
+	}
+	return finance.PostingViolation{}, false
+}
+
+// cashAccountOf is the Cash Account of the payment, kept as it is (FOR SHARE) until tx ends.
+func (c paymentChecker) cashAccountOf(ctx context.Context, tx pgx.Tx, header store.GetCustomerPaymentRow) (finance.CashAccountRef, error) {
+	cashAccounts, err := c.finance.LockCashAccountRefs(ctx, tx, []uuid.UUID{header.CashAccountID})
+	if err != nil {
+		return finance.CashAccountRef{}, err
+	}
+	cash, ok := cashAccounts[header.CashAccountID]
+	if !ok {
+		return finance.CashAccountRef{}, fmt.Errorf("customer payment %s: %w", header.ID, finance.ErrCashAccountNotFound)
+	}
+	return cash, nil
+}
+
+// checkVoid is what voiding a Customer Payment needs besides its reversal: the cash it took in
+// is taken out again on the void date, which may not leave the Cash Account below zero. The void
+// already holds the Cash Account FOR UPDATE (it locks those of the entry it reverses).
+func (c paymentChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, void finance.DocumentVoid) (finance.VoidCheck, error) {
+	header, err := c.q.WithTx(tx).GetCustomerPayment(ctx, id)
+	if err != nil {
+		return finance.VoidCheck{}, fmt.Errorf("read customer payment: %w", err)
+	}
+	cash, err := c.cashAccountOf(ctx, tx, header)
+	if err != nil {
+		return finance.VoidCheck{}, err
+	}
+	violations, err := c.finance.CashBalanceViolations(ctx, tx, cash, void.Date, header.CashReceived.Neg())
+	if err != nil {
+		return finance.VoidCheck{}, err
+	}
+	return finance.VoidCheck{Violations: violations}, nil
+}
