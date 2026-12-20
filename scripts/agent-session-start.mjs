@@ -23,7 +23,7 @@ try {
   const [behind, ahead] = git('rev-list', '--left-right', '--count', 'origin/main...HEAD').split(/\s+/).map(Number);
   const lines = [`Git: ${branch} @ ${head}; origin/main @ ${main}${fetched ? '' : ' (fetch gagal, mungkin basi)'}.`];
   if (behind > 0 && ahead === 0) {
-    lines.push(`HEAD tertinggal ${behind} commit dari origin/main. Cabang tiket baru: git switch -c <cabang> origin/main`);
+    lines.push(`HEAD tertinggal ${behind} commit dari origin/main. Cabang tiket baru, di worktree sendiri: git worktree add ../ERP-JSM-<N> -b <cabang> origin/main`);
   } else if (behind > 0) {
     lines.push(`Cabang ini ${ahead} commit di depan dan ${behind} commit di belakang origin/main.`);
   }

@@ -20,7 +20,7 @@ The skills are installed once, globally, in `~/.agents/skills` (linked into `~/.
 
 ## Repo additions to `/implement`
 
-- **Branch**: `git fetch origin && git switch -c <branch> origin/main`, then claim the ticket (`docs/agents/issue-tracker.md`, **Claim a ticket**) and save its spec to `.scratch/spec.md` (same file, **Read a ticket's spec**). The SessionStart hook prints how HEAD stands against `origin/main`.
+- **Branch**: a worktree of its own, because parallel sessions share the main checkout and a `git switch` there moves their HEAD (#135, #136): `git fetch origin && git worktree add ../ERP-JSM-<N> -b <branch> origin/main`, then work from that folder and start `npm ci` in its `frontend/` in the background (`node_modules` and `.scratch` are git-ignored, so they do not travel). Claim the ticket (`docs/agents/issue-tracker.md`, **Claim a ticket**) and run `scripts/ticket-spec.sh <N>` there: it saves the spec to `.scratch/spec.md` and prints the ticket and the spec's section headings. The SessionStart hook prints how HEAD stands against `origin/main`.
 - **A new Source Document** (a ticket that adds one, e.g. Customer Payment): `docs/agents/new-source-document.md` lists every file to touch; read it before exploring.
 - **A new Account Mapping** (a ticket that adds a code, e.g. `SALES_DISCOUNT`): `docs/agents/new-account-mapping.md` lists every file to touch; read it before exploring.
 - **Seams** for `/tdd`: backend, the HTTP API in `internal/platform/httpserver` and a module's public `Service`; frontend, a page through `renderApp` with MSW. Confirm them with the user before the first test.
