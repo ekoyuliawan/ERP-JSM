@@ -130,7 +130,9 @@ function serveCredit(credit: CustomerCredit = sinarCredit, asked: string[] = [])
     if (params.customerId !== sinar.id) {
       return response(200).json({ currency: idr, available: '0', sources: [] });
     }
-    const sources = credit.sources.filter((source) => date === null || source.document_date <= date);
+    const sources = credit.sources.filter(
+      (source) => date === null || source.document_date <= date,
+    );
     const available = sources.reduce((sum, source) => sum + Number(source.available), 0);
     return response(200).json({ ...credit, available: String(available), sources });
   });
@@ -375,7 +377,12 @@ describe('Form Penerimaan Pelanggan', () => {
 
   it('meminta Kredit Pelanggan pada tanggal penerimaan: sumber bertanggal sesudahnya tidak ikut tersedia', async () => {
     const asked: string[] = [];
-    server.use(signedInAs(admin), serveOptions, serveOpenInvoices(), serveCredit(sinarCredit, asked));
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenInvoices(),
+      serveCredit(sinarCredit, asked),
+    );
     const user = await openNew();
     await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
     await choose(user, text.cashAccountLabel, shared.refLabel('BCA', 'Bank BCA Operasional'));
