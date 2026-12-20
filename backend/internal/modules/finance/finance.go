@@ -104,6 +104,25 @@ type Service interface {
 	// ReopenBankReconciliation makes the latest completed reconciliation of a Cash Account its
 	// Draft again, provided the Cash Account has no Draft.
 	ReopenBankReconciliation(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (BankReconciliation, error)
+	// CreateWithholdingCertificates writes, inside the caller's tx, the PENDING Withholding
+	// Certificates (Bukti Potong) a posted Customer Payment makes: the Posting effect of ADR 0015.
+	CreateWithholdingCertificates(ctx context.Context, tx pgx.Tx, certificates []NewWithholdingCertificate) error
+	// ReceivedWithholdingCertificateNumbers locks, inside the caller's tx, every certificate of a
+	// Customer Payment and answers the numbers of the RECEIVED ones, ordered: what refuses its void.
+	ReceivedWithholdingCertificateNumbers(ctx context.Context, tx pgx.Tx, customerPaymentID uuid.UUID) ([]string, error)
+	// DeletePendingWithholdingCertificates deletes, inside the caller's tx, the PENDING certificates
+	// of a Customer Payment: its Void effect.
+	DeletePendingWithholdingCertificates(ctx context.Context, tx pgx.Tx, customerPaymentID uuid.UUID) error
+	// WithholdingCertificates lists the certificates matching filter, oldest receipt of money first.
+	WithholdingCertificates(ctx context.Context, filter WithholdingCertificateFilter, page core.Page) (WithholdingCertificatePage, error)
+	// ReceiveWithholdingCertificates records one Bukti Potong number and date on PENDING
+	// certificates of one Customer, all or none (Terima Bukti Potong). It does not journal.
+	ReceiveWithholdingCertificates(ctx context.Context, by uuid.UUID, ids []uuid.UUID, receipt WithholdingReceipt) ([]WithholdingCertificate, error)
+	// CancelWithholdingReceipt returns RECEIVED certificates to PENDING, all or none (Batalkan
+	// penerimaan).
+	CancelWithholdingReceipt(ctx context.Context, ids []uuid.UUID) ([]WithholdingCertificate, error)
+	// UnreceivedWithholdingCertificates is the PENDING certificates per Customer with their age on asOf.
+	UnreceivedWithholdingCertificates(ctx context.Context, asOf time.Time) (UnreceivedWithholdingCertificates, error)
 	// DocumentCurrency reads, inside the caller's tx, the currency every Source Document (and
 	// the Closing Entry) is written in and the rate it is written at.
 	DocumentCurrency(ctx context.Context, tx pgx.Tx) (DocumentCurrency, error)

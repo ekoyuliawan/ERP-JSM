@@ -27,13 +27,22 @@ import {
   customerPaymentSchema,
   customerPaymentValues,
   emptyLine,
+  expectedWithheld,
   linesForOpenInvoices,
   newCustomerPaymentValues,
+  withheldOf,
+  withheldTotal,
 } from '../lib/customerPaymentForm';
 import { formatDate } from '../lib/dates';
 import { lineAt, linePath } from '../lib/documentForm';
 import { messages } from '../lib/messages';
-import { compareAmounts, formatAmount, parseAmount, subtractAmounts } from '../lib/money';
+import {
+  compareAmounts,
+  formatAmount,
+  isPositive,
+  parseAmount,
+  subtractAmounts,
+} from '../lib/money';
 import { customerPayments } from '../lib/sourceDocuments';
 
 const text = messages.customerPayments;
@@ -176,7 +185,9 @@ function DocumentLine({
   const format = (amount: string) => formatAmount(amount, currency.minor_unit);
   // An invoice already on another line is not offered here.
   const taken = new Set(getValues('lines').map(({ invoice_id }) => invoice_id));
-  const remaining = remainingAfter(line.outstanding, line.cash);
+  const remaining = remainingAfter(line.outstanding, line.cash, withheldOf(line));
+  const estimated = line.estimated_pph23;
+  const differs = estimated !== '' && compareAmounts(withheldOf(line), estimated) !== 0;
   return (
     <>
       <FormField control={control} name={linePath(index, 'invoice_id')} idPrefix={idPrefix}>
@@ -205,6 +216,12 @@ function DocumentLine({
                   setValue(linePath(index, 'number'), chosen.number);
                   setValue(linePath(index, 'due_date'), chosen.due_date);
                   setValue(linePath(index, 'outstanding'), chosen.outstanding);
+                  setValue(linePath(index, 'estimated_pph23'), chosen.estimated_pph23);
+                  const withheld = expectedWithheld(chosen);
+                  setValue(
+                    linePath(index, 'pph23_withheld'),
+                    isPositive(withheld) ? formatAmount(withheld, currency.minor_unit) : '',
+                  );
                 }
               }}
               {...describedBy}
@@ -229,6 +246,20 @@ function DocumentLine({
         width={170}
         format={format}
       />
+      <NumberInput
+        control={control}
+        idPrefix={idPrefix}
+        name={linePath(index, 'pph23_withheld')}
+        label={text.pph23Label}
+        line={no}
+        width={170}
+        format={format}
+      />
+      {differs && (
+        <Typography.Text type="warning" role="status" style={{ lineHeight: '32px' }}>
+          {text.pph23Differs(format(estimated))}
+        </Typography.Text>
+      )}
       {remaining !== null && (
         <span
           style={{ lineHeight: '32px', minWidth: 190, whiteSpace: 'nowrap' }}
@@ -247,8 +278,10 @@ function DocumentLine({
 }
 
 /** What is left of the invoice once this row's Tunai is taken; null before an invoice is chosen. */
-function remainingAfter(outstanding: string, cash: string): string | null {
-  return outstanding === '' ? null : subtractAmounts(outstanding, parseAmount(cash) ?? '0');
+function remainingAfter(outstanding: string, cash: string, withheld: string): string | null {
+  return outstanding === ''
+    ? null
+    : subtractAmounts(subtractAmounts(outstanding, parseAmount(cash) ?? '0'), withheld);
 }
 
 interface TotalProps {
@@ -264,6 +297,7 @@ function PreviewTotals({ control, minorUnit }: TotalProps) {
   const difference = subtractAmounts(parseAmount(received) ?? '0', allocated);
   const rows = [
     { id: 'customer-payment-allocated', label: text.allocatedLabel, amount: allocated },
+    { id: 'customer-payment-pph23', label: text.pph23TotalLabel, amount: withheldTotal(lines) },
     { id: 'customer-payment-difference', label: text.differenceLabel, amount: difference },
   ];
   return <FormTotals rows={rows} minorUnit={minorUnit} />;

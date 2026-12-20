@@ -374,6 +374,39 @@ func (q *Queries) InsertSalesInvoiceLine(ctx context.Context, arg InsertSalesInv
 	return err
 }
 
+const listLinesOfSalesInvoices = `-- name: ListLinesOfSalesInvoices :many
+SELECT sales_invoice_id, amount, tax_code_id
+FROM sls_sales_invoice_lines
+WHERE sales_invoice_id = ANY($1::uuid[]) AND tax_code_id IS NOT NULL
+`
+
+type ListLinesOfSalesInvoicesRow struct {
+	SalesInvoiceID uuid.UUID
+	Amount         decimal.Decimal
+	TaxCodeID      *uuid.UUID
+}
+
+// What the PPh 23 estimate of several invoices needs of their lines: each line's amount and Tax Code.
+func (q *Queries) ListLinesOfSalesInvoices(ctx context.Context, salesInvoiceIds []uuid.UUID) ([]ListLinesOfSalesInvoicesRow, error) {
+	rows, err := q.db.Query(ctx, listLinesOfSalesInvoices, salesInvoiceIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListLinesOfSalesInvoicesRow
+	for rows.Next() {
+		var i ListLinesOfSalesInvoicesRow
+		if err := rows.Scan(&i.SalesInvoiceID, &i.Amount, &i.TaxCodeID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSalesInvoiceLines = `-- name: ListSalesInvoiceLines :many
 SELECT sales_invoice_id, line_no, item_id, description, quantity, unit, unit_price, amount, tax_code_id,
        dpp_amount, ppn_amount, revenue_account_id, cost_center_id

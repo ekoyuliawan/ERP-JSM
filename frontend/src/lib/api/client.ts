@@ -113,6 +113,17 @@ export type CustomerPaymentPage = components['schemas']['CustomerPaymentPage'];
 export type CustomerPaymentFormOptions = components['schemas']['CustomerPaymentFormOptions'];
 export type CustomerPaymentFilterOptions = components['schemas']['CustomerPaymentFilterOptions'];
 export type OpenInvoice = components['schemas']['OpenInvoice'];
+export type WithholdingCertificate = components['schemas']['WithholdingCertificate'];
+export type WithholdingCertificatePage = components['schemas']['WithholdingCertificatePage'];
+export type WithholdingCertificateStatus = components['schemas']['WithholdingCertificateStatus'];
+export type WithholdingCertificateFilterOptions =
+  components['schemas']['WithholdingCertificateFilterOptions'];
+export type ReceiveWithholdingCertificatesInput =
+  components['schemas']['ReceiveWithholdingCertificatesInput'];
+export type UnreceivedWithholdingCertificates =
+  components['schemas']['UnreceivedWithholdingCertificates'];
+export type UnreceivedWithholdingCertificateAging =
+  components['schemas']['UnreceivedWithholdingCertificateAging'];
 export type InvoiceKind = components['schemas']['InvoiceKind'];
 export type Settlement = components['schemas']['Settlement'];
 export type SettlementStatus = components['schemas']['SettlementStatus'];

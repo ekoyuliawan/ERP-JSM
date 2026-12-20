@@ -105,8 +105,8 @@ func TestAdministratorMapsRetainedEarningsToAnEligibleAccount(t *testing.T) {
 	c := newEquityChart(t, srv.URL, admin)
 
 	mappings := listAccountMappings(t, srv.URL, admin)
-	if got := mappingCodes(mappings); got != "RETAINED_EARNINGS AR_TRADE PPN_OUT OPENING_BALANCE_EQUITY" {
-		t.Fatalf("mapping codes = %q, want RETAINED_EARNINGS AR_TRADE PPN_OUT OPENING_BALANCE_EQUITY in that order", got)
+	if got := mappingCodes(mappings); got != "RETAINED_EARNINGS AR_TRADE PPN_OUT OPENING_BALANCE_EQUITY PPH23_PREPAID" {
+		t.Fatalf("mapping codes = %q, want RETAINED_EARNINGS AR_TRADE PPN_OUT OPENING_BALANCE_EQUITY PPH23_PREPAID in that order", got)
 	}
 	unmapped := mappingOf(t, mappings, "RETAINED_EARNINGS")
 	if unmapped.Code != "RETAINED_EARNINGS" ||

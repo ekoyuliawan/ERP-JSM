@@ -33,7 +33,11 @@ export interface CustomerPaymentLineValues {
   due_date: string;
   /** What was left of the invoice when the line was made; "" for a saved allocation. */
   outstanding: string;
+  /** What was left of its Estimated PPh 23 when the line was made; "" for a saved allocation. */
+  estimated_pph23: string;
   cash: string;
+  /** PPh 23 dipotong typed, in id-ID form; "" is none. */
+  pph23_withheld: string;
 }
 
 export interface CustomerPaymentValues {
@@ -73,11 +77,16 @@ export function customerPaymentSchema(currency: Currency) {
       number: z.string(),
       due_date: z.string(),
       outstanding: z.string(),
+      estimated_pph23: z.string(),
       cash: typedAmount(currency, { required: text.cashRequired, invalid: text.cashInvalid }),
+      pph23_withheld: z.union([
+        z.literal(''),
+        typedAmount(currency, { required: text.pph23Required, invalid: text.pph23Required }),
+      ]),
     })
     .superRefine((value, ctx) => {
       const cash = parseAmount(value.cash);
-      if (cash !== null && !isPositive(cash)) {
+      if (cash !== null && !isPositive(cash) && withheldOf(value) === '0') {
         ctx.addIssue({ code: 'custom', path: ['cash'], message: text.cashPositive });
       }
     });
@@ -103,7 +112,7 @@ const headerFields = [
   'reference',
   'notes',
 ] as const;
-const lineFields = ['invoice_id', 'cash'] as const;
+const lineFields = ['invoice_id', 'cash', 'pph23_withheld'] as const;
 
 /** Every field the form shows a server error on, for a form with `lineCount` lines. */
 export function customerPaymentFields(lineCount: number) {
@@ -117,7 +126,9 @@ export function emptyLine(): CustomerPaymentLineValues {
     number: '',
     due_date: '',
     outstanding: '',
+    estimated_pph23: '',
     cash: '',
+    pph23_withheld: '',
   };
 }
 
@@ -142,13 +153,15 @@ export function customerPaymentValues(document: CustomerPayment): CustomerPaymen
     cash_received: formatAmount(document.cash_received, minorUnit),
     reference: document.reference ?? '',
     notes: document.notes ?? '',
-    lines: document.allocations.map(({ invoice, cash }) => ({
+    lines: document.allocations.map(({ invoice, cash, pph23_withheld }) => ({
       invoice_kind: invoice.kind,
       invoice_id: invoice.id,
       number: invoice.number,
       due_date: invoice.due_date,
       outstanding: '',
+      estimated_pph23: '',
       cash: formatAmount(cash, minorUnit),
+      pph23_withheld: isPositive(pph23_withheld) ? formatAmount(pph23_withheld, minorUnit) : '',
     })),
   };
 }
@@ -162,29 +175,57 @@ export function customerPaymentInput(values: CustomerPaymentValues): CustomerPay
     cash_received: parseAmount(values.cash_received) ?? values.cash_received,
     ...(values.reference === '' ? {} : { reference: values.reference }),
     ...(values.notes === '' ? {} : { notes: values.notes }),
-    allocations: values.lines.map((line) => ({
-      invoice_kind: line.invoice_kind,
-      invoice_id: line.invoice_id,
-      cash: parseAmount(line.cash) ?? line.cash,
-    })),
+    allocations: values.lines.map((line) => {
+      const withheld = withheldOf(line);
+      return {
+        invoice_kind: line.invoice_kind,
+        invoice_id: line.invoice_id,
+        cash: parseAmount(line.cash) ?? line.cash,
+        ...(isPositive(withheld) ? { pph23_withheld: withheld } : {}),
+      };
+    }),
   };
 }
 
-function lineOf(invoice: OpenInvoice, cash: string, minorUnit: number): CustomerPaymentLineValues {
+/** The PPh 23 dipotong of a line as an exact decimal; "0" while none is typed. */
+export function withheldOf(line: Pick<CustomerPaymentLineValues, 'pph23_withheld'>): string {
+  return parseAmount(line.pph23_withheld) ?? '0';
+}
+
+/** The line's own PPh 23 dipotong and Tunai: the part of the invoice they settle together. */
+function lineOf(
+  invoice: OpenInvoice,
+  cash: string,
+  pph23: string,
+  minorUnit: number,
+): CustomerPaymentLineValues {
   return {
     invoice_kind: invoice.kind,
     invoice_id: invoice.id,
     number: invoice.number,
     due_date: invoice.due_date,
     outstanding: invoice.outstanding,
+    estimated_pph23: invoice.estimated_pph23,
     cash: formatAmount(cash, minorUnit),
+    pph23_withheld: isPositive(pph23) ? formatAmount(pph23, minorUnit) : '',
   };
+}
+
+/**
+ * What the PPh 23 dipotong of an invoice starts as: what is left of its estimate. An invoice the
+ * estimate would cover whole starts at 0, so that some Tunai is left to receive for it.
+ */
+export function expectedWithheld(invoice: OpenInvoice): string {
+  return compareAmounts(invoice.estimated_pph23, invoice.outstanding) < 0
+    ? invoice.estimated_pph23
+    : '0';
 }
 
 /**
  * The lines that settle `open` (oldest due date first, as the server lists them) with the Tunai
  * received: each from what is left of it until the Tunai run out, and the invoices the Tunai no
- * longer reach left out. With no Tunai typed yet, every invoice is settled in full.
+ * longer reach left out. With no Tunai typed yet, every invoice is settled in full. The PPh 23
+ * dipotong starts as what is left of the invoice's estimate, and the Tunai settle the rest.
  */
 export function linesForOpenInvoices(
   open: readonly OpenInvoice[],
@@ -193,7 +234,10 @@ export function linesForOpenInvoices(
 ): CustomerPaymentLineValues[] {
   const typed = parseAmount(cashReceived);
   if (typed === null) {
-    return open.map((invoice) => lineOf(invoice, invoice.outstanding, minorUnit));
+    return open.map((invoice) => {
+      const withheld = expectedWithheld(invoice);
+      return lineOf(invoice, subtractAmounts(invoice.outstanding, withheld), withheld, minorUnit);
+    });
   }
   let left = typed;
   const lines: CustomerPaymentLineValues[] = [];
@@ -201,8 +245,10 @@ export function linesForOpenInvoices(
     if (!isPositive(left)) {
       break;
     }
-    const cash = compareAmounts(invoice.outstanding, left) < 0 ? invoice.outstanding : left;
-    lines.push(lineOf(invoice, cash, minorUnit));
+    const withheld = expectedWithheld(invoice);
+    const fullCash = subtractAmounts(invoice.outstanding, withheld);
+    const cash = compareAmounts(fullCash, left) < 0 ? fullCash : left;
+    lines.push(lineOf(invoice, cash, withheld, minorUnit));
     left = subtractAmounts(left, cash);
   }
   return lines;
@@ -216,4 +262,9 @@ export function allocatedCash(lines: readonly CustomerPaymentLineValues[]): stri
       return amount === null ? [] : [amount];
     }),
   );
+}
+
+/** Σ PPh 23 dipotong of the lines typed so far; a line not yet a valid amount counts as nothing. */
+export function withheldTotal(lines: readonly CustomerPaymentLineValues[]): string {
+  return sumAmounts(lines.map(withheldOf));
 }

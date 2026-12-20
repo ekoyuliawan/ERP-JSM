@@ -31,3 +31,21 @@ describe('Rekening Kas/Bank dan Pemetaan Akun saling membatalkan pilihan', () =>
     expect(await reaches(saved('accountMappings'), queryKeys.cashAccounts.formOptions)).toBe(true);
   });
 });
+
+describe('Bukti Potong mengikuti Penerimaan Pelanggan dan Pelanggan', () => {
+  it('Posting atau Void Penerimaan Pelanggan memuat ulang daftar dan laporan Bukti Potong', async () => {
+    const { withholdingCertificates } = queryKeys;
+    expect(
+      await reaches(invalidateLedger, withholdingCertificates.list({ page: 1, status: 'all' })),
+    ).toBe(true);
+    expect(
+      await reaches(invalidateLedger, withholdingCertificates.unreceivedAsOf('2026-04-15')),
+    ).toBe(true);
+  });
+
+  it('menyimpan Pelanggan memuat ulang pilihan Pelanggan di filter Bukti Potong', async () => {
+    expect(await reaches(saved('customers'), queryKeys.withholdingCertificates.filterOptions)).toBe(
+      true,
+    );
+  });
+});

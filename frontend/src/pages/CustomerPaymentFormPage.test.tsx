@@ -37,6 +37,7 @@ const oldInvoice: OpenInvoice = {
   due_date: '2025-12-20',
   total: '700000',
   outstanding: '400000',
+  estimated_pph23: '0',
 };
 const salesInvoice: OpenInvoice = {
   kind: 'SALES_INVOICE',
@@ -46,6 +47,7 @@ const salesInvoice: OpenInvoice = {
   due_date: '2026-12-31',
   total: '1000000',
   outstanding: '1000000',
+  estimated_pph23: '0',
 };
 
 /** What the server was asked for the open invoices, newest last. */
@@ -54,12 +56,15 @@ interface OpenInvoiceQuery {
   date: string;
 }
 
-function serveOpenInvoices(asked: OpenInvoiceQuery[] = []) {
+function serveOpenInvoices(
+  asked: OpenInvoiceQuery[] = [],
+  invoices: readonly OpenInvoice[] = [oldInvoice, salesInvoice],
+) {
   return http.get('/api/v1/customer-payments/open-invoices', ({ request, response }) => {
     const query = new URL(request.url).searchParams;
     const customerId = query.get('customer_id') ?? '';
     asked.push({ customer_id: customerId, date: query.get('date') ?? '' });
-    return response(200).json({ items: customerId === sinar.id ? [oldInvoice, salesInvoice] : [] });
+    return response(200).json({ items: customerId === sinar.id ? [...invoices] : [] });
   });
 }
 
@@ -77,6 +82,10 @@ type User = ReturnType<typeof userEvent.setup>;
 
 function cashOf(line: number): HTMLElement {
   return screen.getByRole('textbox', { name: shared.inLine(text.cashLabel, line) });
+}
+
+function pph23Of(line: number): HTMLElement {
+  return screen.getByRole('textbox', { name: shared.inLine(text.pph23Label, line) });
 }
 
 function cashLines(): number {
@@ -178,6 +187,67 @@ describe('Form Penerimaan Pelanggan', () => {
       },
     ]);
     expect(window.location.pathname).toBe(`/sales/customer-payments/${documentId}`);
+  });
+
+  it('mengisi PPh 23 dipotong dari sisa perkiraan, memperingatkan bila diubah, dan mengirimkannya', async () => {
+    const bodies: CustomerPaymentInput[] = [];
+    // Sinar withholds: 8.000 is left of the old invoice's estimate and 20.000 of the invoice's.
+    const withheldOld: OpenInvoice = { ...oldInvoice, estimated_pph23: '8000' };
+    const withheldSales: OpenInvoice = { ...salesInvoice, estimated_pph23: '20000' };
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenInvoices([], [withheldOld, withheldSales]),
+      http.post('/api/v1/customer-payments', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(customerPayment.draft());
+      }),
+      serveDocument(customerPayment.draft()),
+    );
+    const user = await openNew();
+    await startPayment(user);
+
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+
+    await waitFor(() => {
+      expect(cashLines()).toBe(2);
+    });
+    // The PPh 23 settles part of each invoice, so the Tunai is what is left of it.
+    expect(pph23Of(1)).toHaveValue('8.000,00');
+    expect(cashOf(1)).toHaveValue('392.000,00');
+    expect(pph23Of(2)).toHaveValue('20.000,00');
+    expect(cashOf(2)).toHaveValue('980.000,00');
+    expect(screen.getByLabelText(text.cashReceivedLabel)).toHaveValue('1.372.000,00');
+    expect(figure(text.pph23TotalLabel)).toBe('28.000,00');
+    expect(figure(text.differenceLabel)).toBe('0,00');
+    expect(screen.queryByText(text.pph23Differs('20.000,00'))).not.toBeInTheDocument();
+
+    await user.clear(pph23Of(2));
+    await user.type(pph23Of(2), '15000');
+
+    expect(screen.getByText(text.pph23Differs('20.000,00'))).toBeInTheDocument();
+    expect(screen.getByLabelText(shared.inLine(text.remainingAfterLabel, 2))).toHaveTextContent(
+      '5.000,00',
+    );
+    expect(figure(text.pph23TotalLabel)).toBe('23.000,00');
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expect(bodies.at(0)?.allocations).toEqual([
+      {
+        invoice_kind: 'OPENING_RECEIVABLE',
+        invoice_id: oldInvoice.id,
+        cash: '392000',
+        pph23_withheld: '8000',
+      },
+      {
+        invoice_kind: 'SALES_INVOICE',
+        invoice_id: salesInvoice.id,
+        cash: '980000',
+        pph23_withheld: '15000',
+      },
+    ]);
   });
 
   it('mengalokasikan Tunai diterima dari jatuh tempo terlama hingga habis, dan hanya memuat faktur yang terjangkau', async () => {

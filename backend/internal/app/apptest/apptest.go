@@ -155,6 +155,8 @@ type World struct {
 	OutputVAT finance.Account
 	// OpeningEquity is 3901 Ekuitas Saldo Awal Go-Live, mapped to OPENING_BALANCE_EQUITY unless Unmapped.
 	OpeningEquity finance.Account
+	// PPh23Prepaid is 1301 PPh 23 Dibayar Dimuka, mapped to PPH23_PREPAID unless Unmapped.
+	PPh23Prepaid finance.Account
 	// RetainedEarnings is 3201 Laba Ditahan, mapped to RETAINED_EARNINGS unless Unmapped.
 	RetainedEarnings finance.Account
 	// Revenue is 4101 Pendapatan Jasa.
@@ -188,6 +190,7 @@ func New(t *testing.T, opts ...Option) World {
 		Receivables:      in.Leaf(t, "1201", "Piutang Usaha", finance.AccountTypeAsset, "TRADE_RECEIVABLES"),
 		OutputVAT:        in.Leaf(t, "2101", "PPN Keluaran", finance.AccountTypeLiability, "TAXES_PAYABLE"),
 		OpeningEquity:    in.Leaf(t, "3901", "Ekuitas Saldo Awal Go-Live", finance.AccountTypeEquity, "OTHER_EQUITY"),
+		PPh23Prepaid:     in.Leaf(t, "1301", "PPh 23 Dibayar Dimuka", finance.AccountTypeAsset, "OTHER_CURRENT_ASSETS"),
 		RetainedEarnings: in.Leaf(t, "3201", "Laba Ditahan", finance.AccountTypeEquity, "RETAINED_EARNINGS"),
 		Revenue:          in.Leaf(t, "4101", "Pendapatan Jasa", finance.AccountTypeRevenue, "REVENUE"),
 		Salaries:         in.Leaf(t, "6101", "Beban Gaji", finance.AccountTypeExpense, "GENERAL_AND_ADMINISTRATIVE_EXPENSES"),
@@ -203,6 +206,7 @@ func New(t *testing.T, opts ...Option) World {
 	for code, a := range map[finance.AccountMappingCode]finance.Account{
 		finance.AccountMappingARTrade: w.Receivables, finance.AccountMappingPPNOut: w.OutputVAT,
 		finance.AccountMappingRetainedEarnings: w.RetainedEarnings, finance.AccountMappingOpeningBalanceEquity: w.OpeningEquity,
+		finance.AccountMappingPPh23Prepaid: w.PPh23Prepaid,
 	} {
 		if !slices.Contains(o.unmapped, code) {
 			in.Map(t, code, a)

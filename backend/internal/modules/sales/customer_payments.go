@@ -43,8 +43,8 @@ type CustomerPaymentDraft struct {
 }
 
 // AllocationInput is the part of a payment that settles one open invoice. Settled (Dilunasi) is
-// the sum of its four components; Discount, PPh23Withheld and CreditUsed are accepted as 0 only
-// until the tickets that give them meaning.
+// the sum of its four components; Discount and CreditUsed are accepted as 0 only until the tickets
+// that give them meaning.
 type AllocationInput struct {
 	InvoiceKind   InvoiceKind
 	InvoiceID     uuid.UUID
@@ -152,6 +152,9 @@ type OpenInvoice struct {
 	DueDate     time.Time
 	Total       decimal.Decimal
 	Outstanding decimal.Decimal
+	// EstimatedPPh23 is what is left of the invoice's Estimated PPh 23 after the PPh 23 withheld in
+	// POSTED payments, never below 0; 0 for a Customer that does not withhold.
+	EstimatedPPh23 decimal.Decimal
 }
 
 func (s *service) CreateCustomerPayment(ctx context.Context, by uuid.UUID, draft CustomerPaymentDraft) (CustomerPayment, error) {
@@ -338,13 +341,14 @@ func allocationFieldErrors(ctx context.Context, q *store.Queries, allocations []
 		}
 		seen[invoiceKey{a.InvoiceKind, a.InvoiceID}] = true
 		fields = append(fields, amountFieldErrors(at("cash"), a.Cash, currency)...)
+		fields = append(fields, amountFieldErrors(at("pph23_withheld"), a.PPh23Withheld, currency)...)
 		if a.Cash.IsZero() && a.Discount.IsZero() && a.PPh23Withheld.IsZero() && a.CreditUsed.IsZero() {
 			fields = append(fields, core.FieldError{Field: at("cash"), Message: "harus lebih dari 0"})
 		}
 		for _, reserved := range []struct {
 			name   string
 			amount decimal.Decimal
-		}{{"discount", a.Discount}, {"pph23_withheld", a.PPh23Withheld}, {"credit_used", a.CreditUsed}} {
+		}{{"discount", a.Discount}, {"credit_used", a.CreditUsed}} {
 			if !reserved.amount.IsZero() {
 				fields = append(fields, core.FieldError{Field: at(reserved.name), Message: "belum dapat dipakai; harus 0"})
 			}
@@ -551,18 +555,88 @@ func (s *service) OpenInvoices(ctx context.Context, customerID uuid.UUID, asOf t
 	if asOf.IsZero() {
 		return nil, &core.ValidationError{Fields: []core.FieldError{{Field: "date", Message: "wajib diisi"}}}
 	}
-	rows, err := s.q.ListOpenInvoices(ctx, store.ListOpenInvoicesParams{CustomerID: customerID, AsOf: asOf})
+	var (
+		rows     []store.ListOpenInvoicesRow
+		customer store.GetCustomerRow
+		currency finance.Currency
+		lines    []store.ListLinesOfSalesInvoicesRow
+	)
+	// One snapshot, so the invoices, what payments settled of them and their lines are of one moment.
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		var err error
+		if customer, err = q.GetCustomer(ctx, customerID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("read customer: %w", err)
+		}
+		if rows, err = q.ListOpenInvoices(ctx, store.ListOpenInvoicesParams{CustomerID: customerID, AsOf: asOf}); err != nil {
+			return fmt.Errorf("list open invoices: %w", err)
+		}
+		documentCurrency, err := s.finance.DocumentCurrency(ctx, tx)
+		if err != nil {
+			return fmt.Errorf("open invoice currency: %w", err)
+		}
+		currency = documentCurrency.Currency
+		lines, err = q.ListLinesOfSalesInvoices(ctx, salesInvoiceIDs(rows))
+		if err != nil {
+			return fmt.Errorf("read the lines of the open sales invoices: %w", err)
+		}
+		return nil
+	})
 	if err != nil {
-		return nil, fmt.Errorf("list open invoices: %w", err)
+		return nil, err
+	}
+	// A Tax Code's rule never changes once made, so resolving it after the snapshot reads what the
+	// snapshot's lines were priced with.
+	estimates, err := s.salesInvoiceEstimates(ctx, lines, currency)
+	if err != nil {
+		return nil, err
 	}
 	invoices := make([]OpenInvoice, 0, len(rows))
 	for _, r := range rows {
-		invoices = append(invoices, OpenInvoice{
+		invoice := OpenInvoice{
 			Kind: InvoiceKind(r.Kind), ID: r.ID, Number: r.Number, InvoiceDate: r.InvoiceDate, DueDate: r.DueDate,
 			Total: r.Total, Outstanding: r.Outstanding,
-		})
+		}
+		if customer.WithholdsPph23 {
+			estimate := r.EstimatedPph23
+			if r.Kind == string(InvoiceKindSales) {
+				estimate = estimates[r.ID]
+			}
+			invoice.EstimatedPPh23 = decimal.Min(decimal.Max(estimate.Sub(r.Withheld), decimal.Zero), r.Outstanding)
+		}
+		invoices = append(invoices, invoice)
 	}
 	return invoices, nil
+}
+
+func salesInvoiceIDs(rows []store.ListOpenInvoicesRow) []uuid.UUID {
+	var ids []uuid.UUID
+	for _, r := range rows {
+		if r.Kind == string(InvoiceKindSales) {
+			ids = append(ids, r.ID)
+		}
+	}
+	return ids
+}
+
+// salesInvoiceEstimates is the Estimated PPh 23 of each Sales Invoice among lines, worked out as a
+// draft is priced: no invoice is read one line at a time.
+func (s *service) salesInvoiceEstimates(ctx context.Context, lines []store.ListLinesOfSalesInvoicesRow, currency finance.Currency) (map[uuid.UUID]decimal.Decimal, error) {
+	var taxCodeIDs []uuid.UUID
+	for _, l := range lines {
+		if l.TaxCodeID != nil {
+			taxCodeIDs = append(taxCodeIDs, *l.TaxCodeID)
+		}
+	}
+	taxCodes, err := s.finance.TaxCodeRefs(ctx, taxCodeIDs)
+	if err != nil {
+		return nil, fmt.Errorf("resolve tax codes: %w", err)
+	}
+	estimates := map[uuid.UUID]decimal.Decimal{}
+	for _, l := range lines {
+		estimates[l.SalesInvoiceID] = estimates[l.SalesInvoiceID].Add(taxCodes[*l.TaxCodeID].EstimatePPh23(l.Amount, currency))
+	}
+	return estimates, nil
 }
 
 func paymentTrailRecord(row store.GetCustomerPaymentRow) finance.DocumentTrailRecord {

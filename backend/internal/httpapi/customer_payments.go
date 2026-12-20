@@ -119,7 +119,7 @@ func (s *Server) ListOpenInvoices(ctx context.Context, request gen.ListOpenInvoi
 	for _, i := range invoices {
 		items = append(items, gen.OpenInvoice{
 			Kind: gen.InvoiceKind(i.Kind), Id: i.ID, Number: i.Number, InvoiceDate: openapi_types.Date{Time: i.InvoiceDate},
-			DueDate: openapi_types.Date{Time: i.DueDate}, Total: i.Total, Outstanding: i.Outstanding,
+			DueDate: openapi_types.Date{Time: i.DueDate}, Total: i.Total, Outstanding: i.Outstanding, EstimatedPph23: i.EstimatedPPh23,
 		})
 	}
 	return gen.ListOpenInvoices200JSONResponse{Items: items}, nil

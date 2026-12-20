@@ -30,7 +30,7 @@ func TestReceivablesAndOutputVATMapOnlyToCostCenterFreeAkunDetailOfTheirType(t *
 	createAccount(t, srv.URL, admin, map[string]any{"code": "2102", "name": "PPN Keluaran Lain", "account_type": "LIABILITY", "is_postable": true, "report_line": "TAXES_PAYABLE"})
 
 	mappings := listAccountMappings(t, srv.URL, admin)
-	if got := refCodes(mappingOf(t, mappings, "AR_TRADE").Candidates); got != "1101 1201 1203 " {
+	if got := refCodes(mappingOf(t, mappings, "AR_TRADE").Candidates); got != "1101 1201 1203 1301 " {
 		t.Errorf("AR_TRADE candidates = %q, want active Aset leaves without a required Cost Center", got)
 	}
 	if got := refCodes(mappingOf(t, mappings, "PPN_OUT").Candidates); got != "2101 2102 " {

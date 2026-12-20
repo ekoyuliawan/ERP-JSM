@@ -3,6 +3,7 @@ package sales
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -205,9 +206,9 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	if len(customers) == 0 || !customers[0].IsActive {
 		violations = append(violations, finance.PostingViolation{Field: "customer_id", Message: fmt.Sprintf("Pelanggan %s nonaktif", header.CustomerCode)})
 	}
-	totalSettled, totalCash := decimal.Zero, decimal.Zero
+	totalSettled, totalCash, totalPPh23 := decimal.Zero, decimal.Zero, decimal.Zero
 	for i, a := range allocations {
-		totalSettled, totalCash = totalSettled.Add(a.Settled), totalCash.Add(a.Cash)
+		totalSettled, totalCash, totalPPh23 = totalSettled.Add(a.Settled), totalCash.Add(a.Cash), totalPPh23.Add(a.Pph23Withheld)
 		invoiceID := uuid.Nil
 		if a.SalesInvoiceID != nil {
 			invoiceID = *a.SalesInvoiceID
@@ -241,6 +242,9 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 				Fields: finance.JournalLineFields{Account: "cash_account_id"},
 			})
 		}
+		if totalPPh23.IsPositive() {
+			request.Lines = append(request.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingPPh23Prepaid, Side: finance.JournalSideDebit, AmountTx: totalPPh23})
+		}
 		request.Lines = append(request.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideCredit, AmountTx: totalSettled})
 	}
 	customerCode := header.CustomerCode
@@ -250,8 +254,33 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	}
 	if stage == finance.CheckPost {
 		check.Scope = core.DocumentScope{ID: cash.ID, Code: cash.Code}
+		check.AfterPost = func(ctx context.Context, tx pgx.Tx, posted finance.PostedDocument) error {
+			return c.finance.CreateWithholdingCertificates(ctx, tx, withholdingCertificatesOf(header, allocations, posted.Number))
+		}
 	}
 	return check, nil
+}
+
+// withholdingCertificatesOf is the PENDING Withholding Certificate (Bukti Potong) each allocation
+// that has PPh 23 withheld makes once the payment numbered number is POSTED.
+func withholdingCertificatesOf(header store.GetCustomerPaymentRow, allocations []store.ListCustomerPaymentAllocationsRow, number string) []finance.NewWithholdingCertificate {
+	var certificates []finance.NewWithholdingCertificate
+	for _, a := range allocations {
+		if !a.Pph23Withheld.IsPositive() {
+			continue
+		}
+		certificate := finance.NewWithholdingCertificate{
+			CustomerID: header.CustomerID, CustomerPaymentID: header.ID, CustomerPaymentNumber: number, LineNo: int(a.LineNo),
+			InvoiceNumber: a.InvoiceNumber, Amount: a.Pph23Withheld, WithheldDate: header.DocumentDate,
+		}
+		if a.SalesInvoiceID != nil {
+			certificate.InvoiceKind, certificate.InvoiceID = string(InvoiceKindSales), *a.SalesInvoiceID
+		} else if a.OpeningReceivableLineID != nil {
+			certificate.InvoiceKind, certificate.InvoiceID = string(InvoiceKindOld), *a.OpeningReceivableLineID
+		}
+		certificates = append(certificates, certificate)
+	}
+	return certificates
 }
 
 // allocationViolation is why allocation i, number i of the payment header, may not settle its
@@ -291,8 +320,10 @@ func (c paymentChecker) cashAccountOf(ctx context.Context, tx pgx.Tx, header sto
 }
 
 // checkVoid is what voiding a Customer Payment needs besides its reversal: the cash it took in
-// is taken out again on the void date, which may not leave the Cash Account below zero. The void
-// already holds the Cash Account FOR UPDATE (it locks those of the entry it reverses).
+// is taken out again on the void date, which may not leave the Cash Account below zero, and no
+// Withholding Certificate of it may have its Bukti Potong received. The void already holds the Cash
+// Account FOR UPDATE (it locks those of the entry it reverses); the certificates are locked here, so
+// none is received while the void runs, and its Void effect deletes the PENDING ones.
 func (c paymentChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, void finance.DocumentVoid) (finance.VoidCheck, error) {
 	header, err := c.q.WithTx(tx).GetCustomerPayment(ctx, id)
 	if err != nil {
@@ -306,5 +337,17 @@ func (c paymentChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	if err != nil {
 		return finance.VoidCheck{}, err
 	}
-	return finance.VoidCheck{Violations: violations}, nil
+	received, err := c.finance.ReceivedWithholdingCertificateNumbers(ctx, tx, id)
+	if err != nil {
+		return finance.VoidCheck{}, err
+	}
+	if len(received) > 0 {
+		violations = append(violations, finance.PostingViolation{
+			Code: finance.PostingWithholdingCertificateReceived, Field: "withholding_certificates",
+			Message: "Bukti Potong " + strings.Join(received, ", ") + " atas penerimaan ini sudah diterima; batalkan penerimaannya lebih dulu",
+		})
+	}
+	return finance.VoidCheck{Violations: violations, AfterVoid: func(ctx context.Context, tx pgx.Tx, _ finance.VoidedDocument) error {
+		return c.finance.DeletePendingWithholdingCertificates(ctx, tx, id)
+	}}, nil
 }
