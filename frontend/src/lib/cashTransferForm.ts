@@ -28,7 +28,11 @@ export interface CashTransferValues {
   fee_bearer: FeeBearerValue;
 }
 
-const feeBearers = ['SOURCE', 'DESTINATION'] as const satisfies readonly CashTransferFeeBearer[];
+/** The Rekening that may bear a transfer fee, in the order the form offers them. */
+export const feeBearers = [
+  'SOURCE',
+  'DESTINATION',
+] as const satisfies readonly CashTransferFeeBearer[];
 
 function hasFee(values: CashTransferValues): boolean {
   return (

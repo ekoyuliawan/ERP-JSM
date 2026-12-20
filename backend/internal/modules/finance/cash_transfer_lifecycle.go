@@ -7,7 +7,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/store"
@@ -93,28 +92,23 @@ func (s *service) checkCashTransfer(ctx context.Context, tx pgx.Tx, id uuid.UUID
 		}
 	}
 
-	var feeAmount *decimal.Decimal
 	request := JournalRequest{
 		Date: header.DocumentDate, DateField: "document_date", CurrencyCode: header.CurrencyCode, ExchangeRate: header.ExchangeRate,
 		Lines: make([]JournalRequestLine, 0, 3),
 	}
-	bearer := CashTransferFeeBearer(textOf(header.FeeBearer))
-	if header.FeeAmount.Valid {
-		feeAmount = &header.FeeAmount.Decimal
-	}
-	outflow, inflow := cashTransferFlows(header.Amount, feeAmount, bearer)
+	outflow, inflow := savedTransferFlows(header.Amount, header.FeeAmount, header.FeeBearer)
 	request.Lines = append(request.Lines, JournalRequestLine{
 		AccountID: destination.Account.ID, Side: JournalSideDebit, AmountTx: inflow,
 		Fields: JournalLineFields{Account: "destination_cash_account_id"},
 	})
-	if header.FeeAccountID != nil && feeAmount != nil {
+	if header.FeeAccountID != nil && header.FeeAmount.Valid {
 		feeViolations, err := s.cashTransferFeeViolations(ctx, tx, *header.FeeAccountID)
 		if err != nil {
 			return DocumentCheck{}, err
 		}
 		violations = append(violations, feeViolations...)
 		request.Lines = append(request.Lines, JournalRequestLine{
-			AccountID: *header.FeeAccountID, Side: JournalSideDebit, AmountTx: *feeAmount, CostCenterID: header.FeeCostCenterID,
+			AccountID: *header.FeeAccountID, Side: JournalSideDebit, AmountTx: header.FeeAmount.Decimal, CostCenterID: header.FeeCostCenterID,
 			Memo: "Biaya transfer", Fields: JournalLineFields{Account: "fee_account_id", CostCenter: "fee_cost_center_id"},
 		})
 	}
@@ -186,11 +180,7 @@ func (s *service) checkCashTransferVoid(ctx context.Context, tx pgx.Tx, id uuid.
 	if !ok {
 		return VoidCheck{}, fmt.Errorf("cash transfer %s: %w", id, ErrCashAccountNotFound)
 	}
-	var feeAmount *decimal.Decimal
-	if header.FeeAmount.Valid {
-		feeAmount = &header.FeeAmount.Decimal
-	}
-	_, inflow := cashTransferFlows(header.Amount, feeAmount, CashTransferFeeBearer(textOf(header.FeeBearer)))
+	_, inflow := savedTransferFlows(header.Amount, header.FeeAmount, header.FeeBearer)
 	violations, err := s.cashBalanceViolations(ctx, tx, destination, cashBalanceEffect{Date: void.Date, Change: inflow.Neg()})
 	if err != nil {
 		return VoidCheck{}, err

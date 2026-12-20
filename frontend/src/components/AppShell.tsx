@@ -14,12 +14,12 @@ import {
   FileSearchOutlined,
   FileTextOutlined,
   ImportOutlined,
-  SwapOutlined,
   LineChartOutlined,
   LinkOutlined,
   LogoutOutlined,
   PercentageOutlined,
   SettingOutlined,
+  SwapOutlined,
   TeamOutlined,
   UserOutlined,
 } from '@ant-design/icons';

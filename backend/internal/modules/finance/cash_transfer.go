@@ -156,6 +156,16 @@ func cashTransferFlows(amount decimal.Decimal, fee *decimal.Decimal, bearer Cash
 	return outflow.Add(*fee), inflow
 }
 
+// savedTransferFlows is cashTransferFlows for the columns of a saved Transfer, so each place that
+// reads one derives what moves the same way.
+func savedTransferFlows(amount decimal.Decimal, fee decimal.NullDecimal, bearer *string) (outflow, inflow decimal.Decimal) {
+	var feeAmount *decimal.Decimal
+	if fee.Valid {
+		feeAmount = &fee.Decimal
+	}
+	return cashTransferFlows(amount, feeAmount, CashTransferFeeBearer(textOf(bearer)))
+}
+
 type cashTransfers struct{ s *service }
 
 func (s *service) CashTransfers() CashTransfers { return cashTransfers{s: s} }
@@ -400,7 +410,6 @@ func (m cashTransfers) build(ctx context.Context, tx pgx.Tx, row store.GetCashTr
 	if err != nil {
 		return CashTransfer{}, fmt.Errorf("cash transfer %s: %w", row.ID, err)
 	}
-	var feeAmount *decimal.Decimal
 	document := CashTransfer{
 		ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: DocumentStatus(row.Status),
 		SourceCashAccount: source, DestinationCashAccount: destination, DocumentDate: row.DocumentDate, Amount: row.Amount,
@@ -413,7 +422,7 @@ func (m cashTransfers) build(ctx context.Context, tx pgx.Tx, row store.GetCashTr
 			Bearer:  CashTransferFeeBearer(textOf(row.FeeBearer)),
 		}
 		if row.FeeAmount.Valid {
-			fee.Amount, feeAmount = row.FeeAmount.Decimal, &row.FeeAmount.Decimal
+			fee.Amount = row.FeeAmount.Decimal
 		}
 		if row.FeeCostCenterID != nil {
 			centers, err := s.core.CostCenterRefsIn(ctx, tx, []uuid.UUID{*row.FeeCostCenterID})
@@ -425,7 +434,7 @@ func (m cashTransfers) build(ctx context.Context, tx pgx.Tx, row store.GetCashTr
 		}
 		document.Fee = &fee
 	}
-	document.Outflow, document.Inflow = cashTransferFlows(row.Amount, feeAmount, CashTransferFeeBearer(textOf(row.FeeBearer)))
+	document.Outflow, document.Inflow = savedTransferFlows(row.Amount, row.FeeAmount, row.FeeBearer)
 	return document, nil
 }
 

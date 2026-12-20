@@ -13,18 +13,14 @@ import { DateField, NumberInput, RefSelect } from '../components/DocumentFormFie
 import { FormField } from '../components/FormField';
 import { TextField } from '../components/TextField';
 import { cashTransferFormApi } from '../hooks/useCashTransfers';
-import type {
-  CashTransfer,
-  CashTransferFeeBearer,
-  CashTransferFormOptions,
-  CashTransferInput,
-} from '../lib/api/client';
+import type { CashTransfer, CashTransferFormOptions, CashTransferInput } from '../lib/api/client';
 import {
   type CashTransferValues,
   cashTransferFields,
   cashTransferInput,
   cashTransferSchema,
   cashTransferValues,
+  feeBearers,
   newCashTransferValues,
   transferFlows,
 } from '../lib/cashTransferForm';
@@ -35,7 +31,6 @@ import { cashTransfers } from '../lib/sourceDocuments';
 const text = messages.cashTransfers;
 const editRoute = getRouteApi('/shell/cash-bank/transfers/$cashTransferId/edit');
 const idPrefix = 'cash-transfer';
-const feeBearers = ['SOURCE', 'DESTINATION'] as const satisfies readonly CashTransferFeeBearer[];
 
 type PartProps = DocumentPartProps<CashTransfer, CashTransferFormOptions, CashTransferValues>;
 
