@@ -30,6 +30,7 @@ export function RefFilterSelect<Search extends DocumentSearch>({
         aria-label={filter.label}
         style={{ minWidth: 240 }}
         showSearch={{ optionFilterProp: 'label' }}
+        // TextFilter says the key holds text, which TypeScript cannot see through the generic.
         value={String(search[filter.field])}
         options={[
           { value: '', label: filter.all },

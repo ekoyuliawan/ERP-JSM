@@ -65,7 +65,6 @@ var customerRefund = sourceDocument{
 		t.Helper()
 		in.setCustomerActive(t, in.Customer, false)
 		in.setActive(t, in.Cash, false)
-		in.setActive(t, in.Revenue, false)
 	},
 }
 

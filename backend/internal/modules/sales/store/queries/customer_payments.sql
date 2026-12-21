@@ -348,8 +348,9 @@ WHERE u.source_payment_id = ANY(@source_ids::uuid[])
 ORDER BY COALESCE(p.posted_at, r.posted_at), COALESCE(u.user_payment_id, u.user_refund_id);
 
 -- name: InsertCreditUse :exec
-INSERT INTO sls_customer_credit_uses (user_payment_id, source_payment_id, amount)
-VALUES (@user_payment_id, @source_payment_id, sqlc.arg(amount)::numeric);
+-- The user is a payment or a refund: exactly one of the two ids is given.
+INSERT INTO sls_customer_credit_uses (user_payment_id, user_refund_id, source_payment_id, amount)
+VALUES (sqlc.narg(user_payment_id), sqlc.narg(user_refund_id), @source_payment_id, sqlc.arg(amount)::numeric);
 
 -- name: DeleteCreditUsesOfPayment :exec
 -- A Void of the payment that drew the credit gives it back.

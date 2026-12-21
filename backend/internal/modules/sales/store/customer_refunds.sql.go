@@ -255,22 +255,6 @@ func (q *Queries) InsertCustomerRefund(ctx context.Context, arg InsertCustomerRe
 	return id, err
 }
 
-const insertRefundCreditUse = `-- name: InsertRefundCreditUse :exec
-INSERT INTO sls_customer_credit_uses (user_refund_id, source_payment_id, amount)
-VALUES ($1, $2, $3::numeric)
-`
-
-type InsertRefundCreditUseParams struct {
-	UserRefundID    *uuid.UUID
-	SourcePaymentID uuid.UUID
-	Amount          decimal.Decimal
-}
-
-func (q *Queries) InsertRefundCreditUse(ctx context.Context, arg InsertRefundCreditUseParams) error {
-	_, err := q.db.Exec(ctx, insertRefundCreditUse, arg.UserRefundID, arg.SourcePaymentID, arg.Amount)
-	return err
-}
-
 const listCreditDrawnByRefund = `-- name: ListCreditDrawnByRefund :many
 SELECT u.source_payment_id, p.number::text AS source_number, u.amount
 FROM sls_customer_credit_uses u

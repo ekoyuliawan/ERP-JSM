@@ -10,6 +10,7 @@ import type {
   ErrorCode,
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
+import { sumAmounts } from '../lib/money';
 import { customerRefunds, cycleText } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
 import { customerRefund } from '../test/documents';
@@ -67,8 +68,8 @@ function serveCredit(asked: string[] = []) {
     const sources = sinarCredit.sources.filter(
       (source) => date === null || source.document_date <= date,
     );
-    const available = sources.reduce((sum, source) => sum + Number(source.available), 0);
-    return response(200).json({ ...sinarCredit, available: String(available), sources });
+    const available = sumAmounts(sources.map((source) => source.available));
+    return response(200).json({ ...sinarCredit, available, sources });
   });
 }
 

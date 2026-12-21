@@ -180,10 +180,16 @@ func lockedCreditSources(ctx context.Context, q *store.Queries, customerID uuid.
 	return creditSources(ctx, q, customerID, &date)
 }
 
-// recordCreditUses writes what a payment drew of each source, once it is POSTED.
-func recordCreditUses(ctx context.Context, q *store.Queries, paymentID uuid.UUID, draws []creditDraw) error {
+// creditUser is the document that draws Customer Credit: a payment or a refund, never both.
+type creditUser struct {
+	payment *uuid.UUID
+	refund  *uuid.UUID
+}
+
+// recordCreditUses writes what a payment or refund drew of each source, once it is POSTED.
+func recordCreditUses(ctx context.Context, q *store.Queries, user creditUser, draws []creditDraw) error {
 	for _, d := range draws {
-		if err := q.InsertCreditUse(ctx, store.InsertCreditUseParams{UserPaymentID: &paymentID, SourcePaymentID: d.sourceID, Amount: d.amount}); err != nil {
+		if err := q.InsertCreditUse(ctx, store.InsertCreditUseParams{UserPaymentID: user.payment, UserRefundID: user.refund, SourcePaymentID: d.sourceID, Amount: d.amount}); err != nil {
 			return fmt.Errorf("record credit use: %w", err)
 		}
 	}

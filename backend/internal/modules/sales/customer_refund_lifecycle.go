@@ -56,7 +56,7 @@ func (s *service) DeleteCustomerRefund(ctx context.Context, by uuid.UUID, id uui
 }
 
 // CustomerRefundDocument is the Customer Refund as a Source Document of the finance lifecycle (ADR
-// 0015). Like the Sales Invoice it posts to AR_TRADE, which no other source may (ADR 0013).
+// 0015). It posts to AR_TRADE, a control account only the documents of receivables may touch (ADR 0013).
 func CustomerRefundDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
 	return func(ledger finance.Service) finance.SourceDocument {
 		q := store.New(pool)
@@ -198,20 +198,10 @@ func (c refundChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage
 		check.Scope = core.DocumentScope{ID: cash.ID, Code: cash.Code}
 		draws := drawCredit(sources, header.Amount)
 		check.AfterPost = func(ctx context.Context, tx pgx.Tx, _ finance.PostedDocument) error {
-			return recordRefundCreditUses(ctx, c.q.WithTx(tx), id, draws)
+			return recordCreditUses(ctx, c.q.WithTx(tx), creditUser{refund: &id}, draws)
 		}
 	}
 	return check, nil
-}
-
-// recordRefundCreditUses writes what a refund drew of each source, once it is POSTED.
-func recordRefundCreditUses(ctx context.Context, q *store.Queries, refundID uuid.UUID, draws []creditDraw) error {
-	for _, d := range draws {
-		if err := q.InsertRefundCreditUse(ctx, store.InsertRefundCreditUseParams{UserRefundID: &refundID, SourcePaymentID: d.sourceID, Amount: d.amount}); err != nil {
-			return fmt.Errorf("record credit drawn by refund: %w", err)
-		}
-	}
-	return nil
 }
 
 // checkVoid is what voiding a Customer Refund needs besides its reversal, which puts the cash back and

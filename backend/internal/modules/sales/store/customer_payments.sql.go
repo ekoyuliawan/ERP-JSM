@@ -236,18 +236,25 @@ func (q *Queries) GetCustomerPayment(ctx context.Context, id uuid.UUID) (GetCust
 }
 
 const insertCreditUse = `-- name: InsertCreditUse :exec
-INSERT INTO sls_customer_credit_uses (user_payment_id, source_payment_id, amount)
-VALUES ($1, $2, $3::numeric)
+INSERT INTO sls_customer_credit_uses (user_payment_id, user_refund_id, source_payment_id, amount)
+VALUES ($1, $2, $3, $4::numeric)
 `
 
 type InsertCreditUseParams struct {
 	UserPaymentID   *uuid.UUID
+	UserRefundID    *uuid.UUID
 	SourcePaymentID uuid.UUID
 	Amount          decimal.Decimal
 }
 
+// The user is a payment or a refund: exactly one of the two ids is given.
 func (q *Queries) InsertCreditUse(ctx context.Context, arg InsertCreditUseParams) error {
-	_, err := q.db.Exec(ctx, insertCreditUse, arg.UserPaymentID, arg.SourcePaymentID, arg.Amount)
+	_, err := q.db.Exec(ctx, insertCreditUse,
+		arg.UserPaymentID,
+		arg.UserRefundID,
+		arg.SourcePaymentID,
+		arg.Amount,
+	)
 	return err
 }
 

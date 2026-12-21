@@ -162,7 +162,7 @@ func (s *service) validateCustomerRefundDraft(ctx context.Context, tx pgx.Tx, dr
 	} else if !draft.Amount.IsPositive() {
 		fields = append(fields, core.FieldError{Field: "amount", Message: "harus lebih dari 0"})
 	}
-	customerFields, err := s.customerFieldErrors(ctx, tx, draft.CustomerID)
+	customerFields, err := customerFieldErrors(ctx, s.q.WithTx(tx), draft.CustomerID)
 	if err != nil {
 		return err
 	}
@@ -186,11 +186,11 @@ func (s *service) validateCustomerRefundDraft(ctx context.Context, tx pgx.Tx, dr
 
 // customerFieldErrors is what refuses the Customer id of a draft: none given, not a registered Customer,
 // or not an active one. The Customer stays as it is until tx ends.
-func (s *service) customerFieldErrors(ctx context.Context, tx pgx.Tx, customerID uuid.UUID) ([]core.FieldError, error) {
+func customerFieldErrors(ctx context.Context, q *store.Queries, customerID uuid.UUID) ([]core.FieldError, error) {
 	if customerID == uuid.Nil {
 		return []core.FieldError{{Field: "customer_id", Message: "wajib diisi"}}, nil
 	}
-	customers, err := s.q.WithTx(tx).LockOpeningCustomersShared(ctx, []uuid.UUID{customerID})
+	customers, err := q.LockOpeningCustomersShared(ctx, []uuid.UUID{customerID})
 	if err != nil {
 		return nil, fmt.Errorf("lock customer: %w", err)
 	}

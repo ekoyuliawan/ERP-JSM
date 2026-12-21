@@ -110,10 +110,6 @@ SELECT count(*)
 FROM sls_customer_refunds
 WHERE status = 'SUBMITTED' AND document_date BETWEEN @from_date AND @to_date;
 
--- name: InsertRefundCreditUse :exec
-INSERT INTO sls_customer_credit_uses (user_refund_id, source_payment_id, amount)
-VALUES (@user_refund_id, @source_payment_id, sqlc.arg(amount)::numeric);
-
 -- name: DeleteCreditUsesOfRefund :exec
 -- A Void of the refund that drew the credit gives it back.
 DELETE FROM sls_customer_credit_uses WHERE user_refund_id = @user_refund_id;

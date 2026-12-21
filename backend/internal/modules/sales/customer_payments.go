@@ -266,20 +266,11 @@ func (s *service) validateCustomerPaymentDraft(ctx context.Context, tx pgx.Tx, d
 		fields = append(fields, core.FieldError{Field: "document_date", Message: "wajib diisi"})
 	}
 	fields = append(fields, amountFieldErrors("cash_received", draft.CashReceived, currency)...)
-	if draft.CustomerID == uuid.Nil {
-		fields = append(fields, core.FieldError{Field: "customer_id", Message: "wajib diisi"})
-	} else {
-		customers, err := q.LockOpeningCustomersShared(ctx, []uuid.UUID{draft.CustomerID})
-		if err != nil {
-			return fmt.Errorf("lock customer: %w", err)
-		}
-		switch {
-		case len(customers) == 0:
-			fields = append(fields, core.FieldError{Field: "customer_id", Message: "harus Pelanggan yang terdaftar"})
-		case !customers[0].IsActive:
-			fields = append(fields, core.FieldError{Field: "customer_id", Message: "harus Pelanggan yang aktif"})
-		}
+	customerFields, err := customerFieldErrors(ctx, q, draft.CustomerID)
+	if err != nil {
+		return err
 	}
+	fields = append(fields, customerFields...)
 	if draft.CashAccountID == uuid.Nil {
 		fields = append(fields, core.FieldError{Field: "cash_account_id", Message: "wajib diisi"})
 	} else {
@@ -455,31 +446,20 @@ func (s *service) CustomerPayments(ctx context.Context, filter CustomerPaymentFi
 		value := string(*filter.Status)
 		status = &value
 	}
-	var (
-		rows  []store.ListCustomerPaymentsRow
-		total int64
+	match := store.CountCustomerPaymentsParams{
+		Status: status, CustomerID: filter.CustomerID, CashAccountID: filter.CashAccountID,
+		DateFrom: filter.DateFrom, DateTo: filter.DateTo,
+	}
+	rows, total, err := db.ReadPage(ctx, s.pool,
+		func(tx pgx.Tx) ([]store.ListCustomerPaymentsRow, error) {
+			return s.q.WithTx(tx).ListCustomerPayments(ctx, store.ListCustomerPaymentsParams{
+				Status: match.Status, CustomerID: match.CustomerID, CashAccountID: match.CashAccountID,
+				DateFrom: match.DateFrom, DateTo: match.DateTo, PageOffset: page.Offset(),
+				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+			})
+		},
+		func(tx pgx.Tx) (int64, error) { return s.q.WithTx(tx).CountCustomerPayments(ctx, match) },
 	)
-	// One snapshot for both queries, so the total always describes the listed items.
-	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
-		q := s.q.WithTx(tx)
-		var err error
-		rows, err = q.ListCustomerPayments(ctx, store.ListCustomerPaymentsParams{
-			Status: status, CustomerID: filter.CustomerID, CashAccountID: filter.CashAccountID,
-			DateFrom: filter.DateFrom, DateTo: filter.DateTo,
-			PageOffset: page.Offset(),
-			PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
-		})
-		if err != nil {
-			return fmt.Errorf("list customer payments: %w", err)
-		}
-		if total, err = q.CountCustomerPayments(ctx, store.CountCustomerPaymentsParams{
-			Status: status, CustomerID: filter.CustomerID, CashAccountID: filter.CashAccountID,
-			DateFrom: filter.DateFrom, DateTo: filter.DateTo,
-		}); err != nil {
-			return fmt.Errorf("count customer payments: %w", err)
-		}
-		return nil
-	})
 	if err != nil {
 		return CustomerPaymentPage{}, fmt.Errorf("read customer payment page: %w", err)
 	}

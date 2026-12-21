@@ -97,9 +97,9 @@ func TestACustomerRefundPaysBackCreditOldestSourceFirstJournalsArTradeAgainstThe
 		t.Errorf("credit sources = %+v, want 400000 of %s then 100000 of %s", posted.CreditSources, valueOf(older.Number), valueOf(newer.Number))
 	}
 
-	second2 := w.postedRefund(t, bank, "2026-04-06", "100000")
-	if valueOf(second2.Number) != "PDP/BCA/2026/04/0002" {
-		t.Errorf("second number = %q, want PDP/BCA/2026/04/0002", valueOf(second2.Number))
+	another := w.postedRefund(t, bank, "2026-04-06", "100000")
+	if valueOf(another.Number) != "PDP/BCA/2026/04/0002" {
+		t.Errorf("second number = %q, want PDP/BCA/2026/04/0002", valueOf(another.Number))
 	}
 }
 
@@ -239,4 +239,47 @@ func TestReceivablesAgingAndTheBalanceSheetCountARefundFromItsDateUntilItsVoidAn
 		t.Errorf("Kredit pelanggan on the balance sheet = %s, want %s: 400000 less the 250000 of %s", got, want, valueOf(again.Number))
 	}
 	report.requireBalanced(t)
+}
+
+func TestCustomerRefundsNeedTheirPermissionsAndTheAdministratorHasThemAll(t *testing.T) {
+	w := newWorld(t)
+	p := func(action string) string { return "customer_refund." + action }
+	grantUser(t, w.Pool, "pembaca@jsm.co.id", map[string][]string{"Pembaca": {p("read")}})
+	grantUser(t, w.Pool, "kasir@jsm.co.id", map[string][]string{"Kasir": {p("read"), p("create"), p("submit")}})
+	grantUser(t, w.Pool, "pemeriksa@jsm.co.id", map[string][]string{"Pemeriksa": {p("read"), p("post")}})
+	grantUser(t, w.Pool, "gudang@jsm.co.id", map[string][]string{"Staf Gudang": nil})
+	bank := w.fundedBank(t)
+	paid := w.postedPlainInvoice(t, "2026-03-10", "1000000")
+	w.postedOverpayment(t, bank, "2026-03-31", paid, "1400000", "1000000")
+	reader, cashier := loginAs(t, w.srv.URL, "pembaca@jsm.co.id"), loginAs(t, w.srv.URL, "kasir@jsm.co.id")
+	reviewer, warehouse := loginAs(t, w.srv.URL, "pemeriksa@jsm.co.id"), loginAs(t, w.srv.URL, "gudang@jsm.co.id")
+	body := refundBody(w.sinar, bank, "2026-04-05", "300000")
+
+	if res := customerRefunds.create(t, w.srv.URL, reader, body); res.status != http.StatusForbidden {
+		t.Errorf("create with only %s: status %d, want 403", p("read"), res.status)
+	}
+	if res := call(t, http.MethodGet, w.srv.URL+string(customerRefunds), nil, warehouse); res.status != http.StatusForbidden {
+		t.Errorf("list without %s: status %d, want 403", p("read"), res.status)
+	}
+	if res := call(t, http.MethodGet, w.srv.URL+string(customerRefunds)+"/form-options", nil, reader); res.status != http.StatusForbidden {
+		t.Errorf("form options with only %s: status %d, want 403", p("read"), res.status)
+	}
+	if res := call(t, http.MethodGet, w.srv.URL+string(customerRefunds), nil); res.status != http.StatusUnauthorized {
+		t.Errorf("list without a Session: status %d, want 401", res.status)
+	}
+	draft := decodeInto[customerRefund](t, customerRefunds.must(t, http.StatusCreated, "create", customerRefunds.create(t, w.srv.URL, cashier, body)))
+	if res := customerRefunds.transition(t, w.srv.URL, reviewer, "submit", draft.ID, draft.Version); res.status != http.StatusForbidden {
+		t.Errorf("submit with only %s: status %d, want 403", p("post"), res.status)
+	}
+	submitted := decodeInto[customerRefund](t, customerRefunds.mustTransition(t, w.srv.URL, cashier, "submit", draft.ID, draft.Version))
+	if res := customerRefunds.transition(t, w.srv.URL, cashier, "post", submitted.ID, submitted.Version); res.status != http.StatusForbidden {
+		t.Errorf("post with only %s: status %d, want 403", p("submit"), res.status)
+	}
+	posted := decodeInto[customerRefund](t, customerRefunds.mustTransition(t, w.srv.URL, reviewer, "post", submitted.ID, submitted.Version))
+	if res := customerRefunds.void(t, w.srv.URL, reviewer, posted.ID, posted.Version, "2026-04-06", "Salah"); res.status != http.StatusForbidden {
+		t.Errorf("void with only %s: status %d, want 403", p("post"), res.status)
+	}
+	if res := customerRefunds.void(t, w.srv.URL, w.admin, posted.ID, posted.Version, "2026-04-06", "Salah"); res.status != http.StatusOK {
+		t.Errorf("void by the administrator: status %d body %s, want 200", res.status, res.body)
+	}
 }
