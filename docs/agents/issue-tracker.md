@@ -39,7 +39,7 @@ Create a GitHub issue.
 
 ## When a skill says "fetch the relevant ticket"
 
-Read it as in **Read an issue** above, and its spec as in **Read a ticket's spec**.
+Run `scripts/ticket-spec.sh <n>`: it is the whole fetch (the ticket with its comments, open blockers and assignees, and the spec saved with its headings), so read neither the ticket nor the spec again through `gh`.
 
 ## Wayfinding operations
 

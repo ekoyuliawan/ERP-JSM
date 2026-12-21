@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Formats the staged files before each commit, with the formatters `scripts/verify.sh` checks
+# (gofumpt and goimports through `golangci-lint fmt`, Prettier in frontend/): in the Slice
+# #134–#154 retro a format miss cost #141, #151 and #188 a full verify run and a fix commit each.
+# scripts/agent-session-start.mjs points core.hooksPath here. A file that also has unstaged
+# changes is left as it is, so the commit never takes in work that was not staged.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+staged() { git diff --cached --name-only --diff-filter=ACMR -- "$@"; }
+unstaged=$(git diff --name-only)
+formattable() { grep -vxF -e "$unstaged" || true; }
+
+mapfile -t go_files < <(staged 'backend/*.go' | grep -vE '\.(gen|sql)\.go$' | formattable)
+if ((${#go_files[@]})) && command -v golangci-lint >/dev/null; then
+  (cd backend && golangci-lint fmt "${go_files[@]#backend/}")
+  git add -- "${go_files[@]}"
+fi
+
+mapfile -t fe_files < <(staged 'frontend/*' | grep -v '^frontend/src/lib/api/schema\.d\.ts$' | formattable)
+if ((${#fe_files[@]})) && [[ -x frontend/node_modules/.bin/prettier ]]; then
+  (cd frontend && node_modules/.bin/prettier --write --ignore-unknown --log-level warn "${fe_files[@]#frontend/}")
+  git add -- "${fe_files[@]}"
+fi

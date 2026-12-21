@@ -11,12 +11,44 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# The whole output also goes to .verify.log, so a failure can be read in full after the fact.
+# The whole output goes to .verify.log. Outside CI the screen gets only the stage lines, the
+# tail of a failure and a verdict, so the script runs as a bare command with the exit code its
+# own: in the Slice #134–#154 retro, 74 of 105 runs were wrapped in redirects and `echo exit`,
+# which reported 0 for failed runs and, detached with `&`, started a second run beside the first.
 if [[ -z "${VERIFY_LOGGED:-}" ]]; then
+  # One run at a time on this machine, across worktrees: two runs side by side ran Go out of
+  # memory (#161) and pushed page tests past their timeout (#153). A lock whose owner is gone
+  # is taken over.
+  lock="$(git rev-parse --path-format=absolute --git-common-dir)/verify.lock"
+  waited=false
+  until mkdir "$lock" 2>/dev/null; do
+    owner=$(cat "$lock/owner" 2>/dev/null || true)
+    if [[ -n "$owner" ]] && ! kill -0 "${owner%% *}" 2>/dev/null; then
+      rm -rf "$lock"
+      continue
+    fi
+    [[ "$waited" == true ]] || echo "== waiting for the verify run of ${owner#* } (pid ${owner%% *})"
+    waited=true
+    sleep 10
+  done
+  echo "$$ $PWD" >"$lock/owner"
+  trap 'rm -rf "$lock"' EXIT
+
   set +e
-  VERIFY_LOGGED=1 "$0" "$@" 2>&1 | tee .verify.log
+  if [[ -n "${CI:-}" ]]; then
+    VERIFY_LOGGED=1 "$0" "$@" 2>&1 | tee .verify.log
+  else
+    VERIFY_LOGGED=1 "$0" "$@" 2>&1 | tee .verify.log | grep --line-buffered -E '^(== |   [a-z][a-z ]*: [0-9]+ s$|   Commit, then)'
+  fi
   status=${PIPESTATUS[0]}
-  [[ $status -eq 0 ]] || echo "== verify failed (exit $status); the whole output is in .verify.log"
+  tree=clean
+  [[ -z "$(git status --porcelain --untracked-files=all)" ]] || tree=dirty
+  if [[ $status -eq 0 ]]; then
+    echo "== verify ${1:-all} passed (exit 0) at $(git rev-parse --short HEAD), $tree tree"
+  else
+    [[ -n "${CI:-}" ]] || { echo "== last 40 lines of .verify.log:"; tail -40 .verify.log; }
+    echo "== verify ${1:-all} FAILED (exit $status) at $(git rev-parse --short HEAD), $tree tree; the whole output is in .verify.log"
+  fi
   exit "$status"
 fi
 
