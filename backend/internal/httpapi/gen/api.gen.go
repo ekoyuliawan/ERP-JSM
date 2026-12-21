@@ -189,6 +189,24 @@ func (e CashTransferFeeBearer) Valid() bool {
 	}
 }
 
+// Defines values for CreditUseKind.
+const (
+	CreditUseKindCUSTOMERPAYMENT CreditUseKind = "CUSTOMER_PAYMENT"
+	CreditUseKindCUSTOMERREFUND  CreditUseKind = "CUSTOMER_REFUND"
+)
+
+// Valid indicates whether the value is a known member of the CreditUseKind enum.
+func (e CreditUseKind) Valid() bool {
+	switch e {
+	case CreditUseKindCUSTOMERPAYMENT:
+		return true
+	case CreditUseKindCUSTOMERREFUND:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DocumentStatus.
 const (
 	DocumentStatusDraft     DocumentStatus = "DRAFT"
@@ -440,34 +458,37 @@ func (e JournalSide) Valid() bool {
 
 // Defines values for PendingDocumentDocumentType.
 const (
-	PendingDocumentTypeCashDisbursement  PendingDocumentDocumentType = "CASH_DISBURSEMENT"
-	PendingDocumentTypeCashReceipt       PendingDocumentDocumentType = "CASH_RECEIPT"
-	PendingDocumentTypeCashTransfer      PendingDocumentDocumentType = "CASH_TRANSFER"
-	PendingDocumentTypeCreditNote        PendingDocumentDocumentType = "CREDIT_NOTE"
-	PendingDocumentTypeCustomerPayment   PendingDocumentDocumentType = "CUSTOMER_PAYMENT"
-	PendingDocumentTypeManualJournal     PendingDocumentDocumentType = "MANUAL_JOURNAL"
-	PendingDocumentTypeOpeningReceivable PendingDocumentDocumentType = "OPENING_RECEIVABLE"
-	PendingDocumentTypeSalesInvoice      PendingDocumentDocumentType = "SALES_INVOICE"
+	PendingDocumentDocumentTypeCUSTOMERREFUND                       PendingDocumentDocumentType = "CUSTOMER_REFUND"
+	PendingDocumentDocumentTypePendingDocumentTypeCashDisbursement  PendingDocumentDocumentType = "CASH_DISBURSEMENT"
+	PendingDocumentDocumentTypePendingDocumentTypeCashReceipt       PendingDocumentDocumentType = "CASH_RECEIPT"
+	PendingDocumentDocumentTypePendingDocumentTypeCashTransfer      PendingDocumentDocumentType = "CASH_TRANSFER"
+	PendingDocumentDocumentTypePendingDocumentTypeCreditNote        PendingDocumentDocumentType = "CREDIT_NOTE"
+	PendingDocumentDocumentTypePendingDocumentTypeCustomerPayment   PendingDocumentDocumentType = "CUSTOMER_PAYMENT"
+	PendingDocumentDocumentTypePendingDocumentTypeManualJournal     PendingDocumentDocumentType = "MANUAL_JOURNAL"
+	PendingDocumentDocumentTypePendingDocumentTypeOpeningReceivable PendingDocumentDocumentType = "OPENING_RECEIVABLE"
+	PendingDocumentDocumentTypePendingDocumentTypeSalesInvoice      PendingDocumentDocumentType = "SALES_INVOICE"
 )
 
 // Valid indicates whether the value is a known member of the PendingDocumentDocumentType enum.
 func (e PendingDocumentDocumentType) Valid() bool {
 	switch e {
-	case PendingDocumentTypeCashDisbursement:
+	case PendingDocumentDocumentTypeCUSTOMERREFUND:
 		return true
-	case PendingDocumentTypeCashReceipt:
+	case PendingDocumentDocumentTypePendingDocumentTypeCashDisbursement:
 		return true
-	case PendingDocumentTypeCashTransfer:
+	case PendingDocumentDocumentTypePendingDocumentTypeCashReceipt:
 		return true
-	case PendingDocumentTypeCreditNote:
+	case PendingDocumentDocumentTypePendingDocumentTypeCashTransfer:
 		return true
-	case PendingDocumentTypeCustomerPayment:
+	case PendingDocumentDocumentTypePendingDocumentTypeCreditNote:
 		return true
-	case PendingDocumentTypeManualJournal:
+	case PendingDocumentDocumentTypePendingDocumentTypeCustomerPayment:
 		return true
-	case PendingDocumentTypeOpeningReceivable:
+	case PendingDocumentDocumentTypePendingDocumentTypeManualJournal:
 		return true
-	case PendingDocumentTypeSalesInvoice:
+	case PendingDocumentDocumentTypePendingDocumentTypeOpeningReceivable:
+		return true
+	case PendingDocumentDocumentTypePendingDocumentTypeSalesInvoice:
 		return true
 	default:
 		return false
@@ -522,6 +543,11 @@ const (
 	PermissionCustomerPaymentSubmit    Permission = "customer_payment.submit"
 	PermissionCustomerPaymentVoid      Permission = "customer_payment.void"
 	PermissionCustomerRead             Permission = "customer.read"
+	PermissionCustomerRefundCreate     Permission = "customer_refund.create"
+	PermissionCustomerRefundPost       Permission = "customer_refund.post"
+	PermissionCustomerRefundRead       Permission = "customer_refund.read"
+	PermissionCustomerRefundSubmit     Permission = "customer_refund.submit"
+	PermissionCustomerRefundVoid       Permission = "customer_refund.void"
 	PermissionCustomerUpdate           Permission = "customer.update"
 	PermissionFakturPajakUpdate        Permission = "cash_transfer.post"
 	PermissionFinancialReportRead      Permission = "financial_report.read"
@@ -649,6 +675,16 @@ func (e Permission) Valid() bool {
 	case PermissionCustomerPaymentVoid:
 		return true
 	case PermissionCustomerRead:
+		return true
+	case PermissionCustomerRefundCreate:
+		return true
+	case PermissionCustomerRefundPost:
+		return true
+	case PermissionCustomerRefundRead:
+		return true
+	case PermissionCustomerRefundSubmit:
+		return true
+	case PermissionCustomerRefundVoid:
 		return true
 	case PermissionCustomerUpdate:
 		return true
@@ -2034,20 +2070,26 @@ type CreditSource struct {
 	// Used Σ Kredit dipakai yang diambil dari sumber ini
 	Used Decimal4 `json:"used"`
 
-	// Uses Penerimaan yang memakainya, menurut urutan posting
+	// Uses Penerimaan atau pengembalian dana yang memakainya, menurut urutan posting
 	Uses []CreditUse `json:"uses"`
 }
 
-// CreditUse Bagian kredit sebuah sumber yang dipakai satu Penerimaan Pelanggan POSTED
+// CreditUse Bagian kredit sebuah sumber yang dipakai satu Penerimaan Pelanggan atau Pengembalian Dana Pelanggan POSTED
 type CreditUse struct {
 	// Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
 	//
 	//
 	// Example: 1250000.5000
-	Amount            Decimal4           `json:"amount"`
-	CustomerPaymentId openapi_types.UUID `json:"customer_payment_id"`
-	Number            string             `json:"number"`
+	Amount     Decimal4           `json:"amount"`
+	DocumentId openapi_types.UUID `json:"document_id"`
+
+	// Kind Jenis dokumen pemakai
+	Kind   CreditUseKind `json:"kind"`
+	Number string        `json:"number"`
 }
+
+// CreditUseKind Jenis dokumen pemakai
+type CreditUseKind string
 
 // Currency defines model for Currency.
 type Currency struct {
@@ -2298,6 +2340,110 @@ type CustomerRef struct {
 	Code string             `json:"code"`
 	Id   openapi_types.UUID `json:"id"`
 	Name string             `json:"name"`
+}
+
+// CustomerRefund defines model for CustomerRefund.
+type CustomerRefund struct {
+	// Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Amount Decimal4 `json:"amount"`
+
+	// CashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
+	CashAccount CashMovementCashAccount `json:"cash_account"`
+
+	// CreditSources Sumber Kredit Pelanggan yang dipakai pengembalian POSTED ini, dari yang tertua; kosong selama belum POSTED atau sesudah VOIDED
+	CreditSources []RefundCreditSource `json:"credit_sources"`
+	Currency      Currency             `json:"currency"`
+	Customer      CustomerRef          `json:"customer"`
+	DocumentDate  openapi_types.Date   `json:"document_date"`
+
+	// DraftCode Kode sementara DRAFT-xxxx, diberikan saat dibuat
+	DraftCode string `json:"draft_code"`
+
+	// ExchangeRate Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima
+	ExchangeRate Decimal6           `json:"exchange_rate"`
+	Id           openapi_types.UUID `json:"id"`
+	Notes        *string            `json:"notes,omitempty"`
+
+	// Number Nomor resmi; baru ada setelah POSTED
+	Number    *string `json:"number,omitempty"`
+	Reference *string `json:"reference,omitempty"`
+
+	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
+	Status DocumentStatus `json:"status"`
+
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	Trail   DocumentTrail `json:"trail"`
+	Version int           `json:"version"`
+}
+
+// CustomerRefundFilterOptions defines model for CustomerRefundFilterOptions.
+type CustomerRefundFilterOptions struct {
+	// CashAccounts Semua Rekening Kas/Bank, urut kode
+	CashAccounts []CashMovementCashAccount `json:"cash_accounts"`
+
+	// Customers Semua Pelanggan, urut kode; yang nonaktif tetap ada karena dokumen lamanya masih di daftar
+	Customers []CustomerRef `json:"customers"`
+}
+
+// CustomerRefundFormOptions defines model for CustomerRefundFormOptions.
+type CustomerRefundFormOptions struct {
+	// CashAccounts Rekening Kas/Bank aktif, urut kode
+	CashAccounts []CashMovementCashAccount `json:"cash_accounts"`
+	Currency     Currency                  `json:"currency"`
+
+	// Customers Pelanggan aktif, urut kode
+	Customers []CustomerRef `json:"customers"`
+}
+
+// CustomerRefundInput Header Pengembalian Dana Pelanggan.
+type CustomerRefundInput struct {
+	// Amount Nominal yang dikembalikan; lebih dari 0 dan tidak melebihi Kredit Pelanggan tersedia pada tanggal dokumen (`CUSTOMER_CREDIT_INSUFFICIENT`, diperiksa saat Ajukan dan Posting).
+	Amount Decimal4 `json:"amount"`
+
+	// CashAccountId Rekening Kas/Bank asal uang; Akunnya dikredit
+	CashAccountId openapi_types.UUID `json:"cash_account_id"`
+	CustomerId    openapi_types.UUID `json:"customer_id"`
+
+	// DocumentDate Tanggal pengembalian; tanggal Entri Jurnalnya. Kredit Pelanggan yang dapat dipakai hanya yang bertanggal paling lambat ini.
+	DocumentDate openapi_types.Date `json:"document_date"`
+	Notes        *string            `json:"notes,omitempty"`
+
+	// Reference Referensi pembayaran, misal nomor transfer
+	Reference *string `json:"reference,omitempty"`
+}
+
+// CustomerRefundPage defines model for CustomerRefundPage.
+type CustomerRefundPage struct {
+	Items []CustomerRefundSummary `json:"items"`
+
+	// Total Jumlah seluruh Pengembalian Dana Pelanggan yang cocok dengan filter, bukan hanya halaman ini
+	Total int `json:"total"`
+}
+
+// CustomerRefundSummary defines model for CustomerRefundSummary.
+type CustomerRefundSummary struct {
+	// Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Amount Decimal4 `json:"amount"`
+
+	// CashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
+	CashAccount  CashMovementCashAccount `json:"cash_account"`
+	Currency     Currency                `json:"currency"`
+	Customer     CustomerRef             `json:"customer"`
+	DocumentDate openapi_types.Date      `json:"document_date"`
+	DraftCode    string                  `json:"draft_code"`
+	Id           openapi_types.UUID      `json:"id"`
+
+	// Number Nomor resmi; baru ada setelah POSTED
+	Number *string `json:"number,omitempty"`
+
+	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
+	Status DocumentStatus `json:"status"`
 }
 
 // Decimal4 Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
@@ -3185,6 +3331,17 @@ type ReceiveWithholdingCertificatesInput struct {
 	ReceivedDate openapi_types.Date `json:"received_date"`
 }
 
+// RefundCreditSource Bagian kredit sebuah Penerimaan Pelanggan sumber yang dipakai sebuah pengembalian dana
+type RefundCreditSource struct {
+	// Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Amount            Decimal4           `json:"amount"`
+	CustomerPaymentId openapi_types.UUID `json:"customer_payment_id"`
+	Number            string             `json:"number"`
+}
+
 // ReportAccount defines model for ReportAccount.
 type ReportAccount struct {
 	Account AccountRef `json:"account"`
@@ -3858,6 +4015,26 @@ type UpdateCustomerPaymentRequest struct {
 	Version int `json:"version"`
 }
 
+// UpdateCustomerRefundRequest defines model for UpdateCustomerRefundRequest.
+type UpdateCustomerRefundRequest struct {
+	// Amount Nominal yang dikembalikan; lebih dari 0 dan tidak melebihi Kredit Pelanggan tersedia pada tanggal dokumen (`CUSTOMER_CREDIT_INSUFFICIENT`, diperiksa saat Ajukan dan Posting).
+	Amount Decimal4 `json:"amount"`
+
+	// CashAccountId Rekening Kas/Bank asal uang; Akunnya dikredit
+	CashAccountId openapi_types.UUID `json:"cash_account_id"`
+	CustomerId    openapi_types.UUID `json:"customer_id"`
+
+	// DocumentDate Tanggal pengembalian; tanggal Entri Jurnalnya. Kredit Pelanggan yang dapat dipakai hanya yang bertanggal paling lambat ini.
+	DocumentDate openapi_types.Date `json:"document_date"`
+	Notes        *string            `json:"notes,omitempty"`
+
+	// Reference Referensi pembayaran, misal nomor transfer
+	Reference *string `json:"reference,omitempty"`
+
+	// Version `version` dokumen yang sedang diubah
+	Version int `json:"version"`
+}
+
 // UpdateCustomerRequest Kode tidak dapat diubah. Pelanggan tidak pernah dihapus, hanya dinonaktifkan.
 type UpdateCustomerRequest struct {
 	BillingAddress string `json:"billing_address"`
@@ -4062,6 +4239,9 @@ type CreditNoteId = openapi_types.UUID
 
 // CustomerPaymentId defines model for CustomerPaymentId.
 type CustomerPaymentId = openapi_types.UUID
+
+// CustomerRefundId defines model for CustomerRefundId.
+type CustomerRefundId = openapi_types.UUID
 
 // FiscalPeriodId defines model for FiscalPeriodId.
 type FiscalPeriodId = openapi_types.UUID
@@ -4307,6 +4487,36 @@ type ListOpenInvoicesParams struct {
 // DeleteCustomerPaymentParams defines parameters for DeleteCustomerPayment.
 type DeleteCustomerPaymentParams struct {
 	// Version `version` dari Penerimaan Pelanggan yang sedang dihapus
+	Version int `form:"version" json:"version"`
+}
+
+// ListCustomerRefundsParams defines parameters for ListCustomerRefunds.
+type ListCustomerRefundsParams struct {
+	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
+	Page *Page `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// Status Hanya pengembalian dana berstatus ini; semua status bila tidak dikirim
+	Status *DocumentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// CustomerId Hanya pengembalian dana kepada Pelanggan ini
+	CustomerId *openapi_types.UUID `form:"customer_id,omitempty" json:"customer_id,omitempty"`
+
+	// CashAccountId Hanya pengembalian dana dari Rekening Kas/Bank ini
+	CashAccountId *openapi_types.UUID `form:"cash_account_id,omitempty" json:"cash_account_id,omitempty"`
+
+	// DateFrom Tanggal dokumen paling awal yang ikut (inklusif)
+	DateFrom *openapi_types.Date `form:"date_from,omitempty" json:"date_from,omitempty"`
+
+	// DateTo Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+	DateTo *openapi_types.Date `form:"date_to,omitempty" json:"date_to,omitempty"`
+}
+
+// DeleteCustomerRefundParams defines parameters for DeleteCustomerRefund.
+type DeleteCustomerRefundParams struct {
+	// Version `version` dari Pengembalian Dana Pelanggan yang sedang dihapus
 	Version int `form:"version" json:"version"`
 }
 
@@ -4734,6 +4944,24 @@ type SubmitCustomerPaymentJSONRequestBody = DocumentTransitionRequest
 // VoidCustomerPaymentJSONRequestBody defines body for VoidCustomerPayment for application/json ContentType.
 type VoidCustomerPaymentJSONRequestBody = DocumentVoidRequest
 
+// CreateCustomerRefundJSONRequestBody defines body for CreateCustomerRefund for application/json ContentType.
+type CreateCustomerRefundJSONRequestBody = CustomerRefundInput
+
+// UpdateCustomerRefundJSONRequestBody defines body for UpdateCustomerRefund for application/json ContentType.
+type UpdateCustomerRefundJSONRequestBody = UpdateCustomerRefundRequest
+
+// PostCustomerRefundJSONRequestBody defines body for PostCustomerRefund for application/json ContentType.
+type PostCustomerRefundJSONRequestBody = DocumentTransitionRequest
+
+// ReturnCustomerRefundToDraftJSONRequestBody defines body for ReturnCustomerRefundToDraft for application/json ContentType.
+type ReturnCustomerRefundToDraftJSONRequestBody = DocumentTransitionRequest
+
+// SubmitCustomerRefundJSONRequestBody defines body for SubmitCustomerRefund for application/json ContentType.
+type SubmitCustomerRefundJSONRequestBody = DocumentTransitionRequest
+
+// VoidCustomerRefundJSONRequestBody defines body for VoidCustomerRefund for application/json ContentType.
+type VoidCustomerRefundJSONRequestBody = DocumentVoidRequest
+
 // CreateCustomerJSONRequestBody defines body for CreateCustomer for application/json ContentType.
 type CreateCustomerJSONRequestBody = CreateCustomerRequest
 
@@ -5069,6 +5297,39 @@ type ServerInterface interface {
 	// VoidCustomerPayment Mem-void Penerimaan Pelanggan POSTED dengan Jurnal Pembalik
 	// (POST /api/v1/customer-payments/{customerPaymentId}/void)
 	VoidCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId)
+	// ListCustomerRefunds Daftar Pengembalian Dana Pelanggan berhalaman, tanggal dokumen terbaru lebih dulu
+	// (GET /api/v1/customer-refunds)
+	ListCustomerRefunds(w http.ResponseWriter, r *http.Request, params ListCustomerRefundsParams)
+	// CreateCustomerRefund Membuat Pengembalian Dana Pelanggan DRAFT dengan kode sementara DRAFT-xxxx
+	// (POST /api/v1/customer-refunds)
+	CreateCustomerRefund(w http.ResponseWriter, r *http.Request)
+	// GetCustomerRefundFilterOptions Pilihan filter daftar Pengembalian Dana Pelanggan (semua Pelanggan dan Rekening Kas/Bank)
+	// (GET /api/v1/customer-refunds/filter-options)
+	GetCustomerRefundFilterOptions(w http.ResponseWriter, r *http.Request)
+	// GetCustomerRefundFormOptions Pilihan untuk form Pengembalian Dana Pelanggan (mata uang, Pelanggan aktif, Rekening Kas/Bank aktif)
+	// (GET /api/v1/customer-refunds/form-options)
+	GetCustomerRefundFormOptions(w http.ResponseWriter, r *http.Request)
+	// DeleteCustomerRefund Menghapus Pengembalian Dana Pelanggan DRAFT, dengan optimistic locking
+	// (DELETE /api/v1/customer-refunds/{customerRefundId})
+	DeleteCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId, params DeleteCustomerRefundParams)
+	// GetCustomerRefund Detail satu Pengembalian Dana Pelanggan beserta sumber kredit yang dipakainya
+	// (GET /api/v1/customer-refunds/{customerRefundId})
+	GetCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId)
+	// UpdateCustomerRefund Mengganti Pengembalian Dana Pelanggan DRAFT, dengan optimistic locking
+	// (PUT /api/v1/customer-refunds/{customerRefundId})
+	UpdateCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId)
+	// PostCustomerRefund Memposting Pengembalian Dana Pelanggan SUBMITTED ke buku besar
+	// (POST /api/v1/customer-refunds/{customerRefundId}/post)
+	PostCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId)
+	// ReturnCustomerRefundToDraft Mengembalikan Pengembalian Dana Pelanggan SUBMITTED ke DRAFT
+	// (POST /api/v1/customer-refunds/{customerRefundId}/return-to-draft)
+	ReturnCustomerRefundToDraft(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId)
+	// SubmitCustomerRefund Mengajukan Pengembalian Dana Pelanggan DRAFT untuk diperiksa
+	// (POST /api/v1/customer-refunds/{customerRefundId}/submit)
+	SubmitCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId)
+	// VoidCustomerRefund Mem-void Pengembalian Dana Pelanggan POSTED dengan Jurnal Pembalik
+	// (POST /api/v1/customer-refunds/{customerRefundId}/void)
+	VoidCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId)
 	// ListCustomers Daftar Pelanggan berhalaman, diurutkan menurut kode
 	// (GET /api/v1/customers)
 	ListCustomers(w http.ResponseWriter, r *http.Request, params ListCustomersParams)
@@ -5755,6 +6016,72 @@ func (_ Unimplemented) SubmitCustomerPayment(w http.ResponseWriter, r *http.Requ
 // VoidCustomerPayment Mem-void Penerimaan Pelanggan POSTED dengan Jurnal Pembalik
 // (POST /api/v1/customer-payments/{customerPaymentId}/void)
 func (_ Unimplemented) VoidCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListCustomerRefunds Daftar Pengembalian Dana Pelanggan berhalaman, tanggal dokumen terbaru lebih dulu
+// (GET /api/v1/customer-refunds)
+func (_ Unimplemented) ListCustomerRefunds(w http.ResponseWriter, r *http.Request, params ListCustomerRefundsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateCustomerRefund Membuat Pengembalian Dana Pelanggan DRAFT dengan kode sementara DRAFT-xxxx
+// (POST /api/v1/customer-refunds)
+func (_ Unimplemented) CreateCustomerRefund(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCustomerRefundFilterOptions Pilihan filter daftar Pengembalian Dana Pelanggan (semua Pelanggan dan Rekening Kas/Bank)
+// (GET /api/v1/customer-refunds/filter-options)
+func (_ Unimplemented) GetCustomerRefundFilterOptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCustomerRefundFormOptions Pilihan untuk form Pengembalian Dana Pelanggan (mata uang, Pelanggan aktif, Rekening Kas/Bank aktif)
+// (GET /api/v1/customer-refunds/form-options)
+func (_ Unimplemented) GetCustomerRefundFormOptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteCustomerRefund Menghapus Pengembalian Dana Pelanggan DRAFT, dengan optimistic locking
+// (DELETE /api/v1/customer-refunds/{customerRefundId})
+func (_ Unimplemented) DeleteCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId, params DeleteCustomerRefundParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCustomerRefund Detail satu Pengembalian Dana Pelanggan beserta sumber kredit yang dipakainya
+// (GET /api/v1/customer-refunds/{customerRefundId})
+func (_ Unimplemented) GetCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateCustomerRefund Mengganti Pengembalian Dana Pelanggan DRAFT, dengan optimistic locking
+// (PUT /api/v1/customer-refunds/{customerRefundId})
+func (_ Unimplemented) UpdateCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PostCustomerRefund Memposting Pengembalian Dana Pelanggan SUBMITTED ke buku besar
+// (POST /api/v1/customer-refunds/{customerRefundId}/post)
+func (_ Unimplemented) PostCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReturnCustomerRefundToDraft Mengembalikan Pengembalian Dana Pelanggan SUBMITTED ke DRAFT
+// (POST /api/v1/customer-refunds/{customerRefundId}/return-to-draft)
+func (_ Unimplemented) ReturnCustomerRefundToDraft(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SubmitCustomerRefund Mengajukan Pengembalian Dana Pelanggan DRAFT untuk diperiksa
+// (POST /api/v1/customer-refunds/{customerRefundId}/submit)
+func (_ Unimplemented) SubmitCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// VoidCustomerRefund Mem-void Pengembalian Dana Pelanggan POSTED dengan Jurnal Pembalik
+// (POST /api/v1/customer-refunds/{customerRefundId}/void)
+func (_ Unimplemented) VoidCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -8518,6 +8845,357 @@ func (siw *ServerInterfaceWrapper) VoidCustomerPayment(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.VoidCustomerPayment(w, r, customerPaymentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCustomerRefunds operation middleware
+func (siw *ServerInterfaceWrapper) ListCustomerRefunds(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCustomerRefundsParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "customer_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "customer_id", r.URL.Query(), &params.CustomerId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "customer_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customer_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cash_account_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cash_account_id", r.URL.Query(), &params.CashAccountId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cash_account_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cash_account_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_from", r.URL.Query(), &params.DateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_to", r.URL.Query(), &params.DateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCustomerRefunds(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCustomerRefund operation middleware
+func (siw *ServerInterfaceWrapper) CreateCustomerRefund(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCustomerRefund(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCustomerRefundFilterOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetCustomerRefundFilterOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCustomerRefundFilterOptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCustomerRefundFormOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetCustomerRefundFormOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCustomerRefundFormOptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCustomerRefund operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCustomerRefund(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "customerRefundId" -------------
+	var customerRefundId CustomerRefundId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "customerRefundId", chi.URLParam(r, "customerRefundId"), &customerRefundId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customerRefundId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteCustomerRefundParams
+
+	// ------------- Required query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "version", r.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCustomerRefund(w, r, customerRefundId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCustomerRefund operation middleware
+func (siw *ServerInterfaceWrapper) GetCustomerRefund(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "customerRefundId" -------------
+	var customerRefundId CustomerRefundId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "customerRefundId", chi.URLParam(r, "customerRefundId"), &customerRefundId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customerRefundId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCustomerRefund(w, r, customerRefundId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateCustomerRefund operation middleware
+func (siw *ServerInterfaceWrapper) UpdateCustomerRefund(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "customerRefundId" -------------
+	var customerRefundId CustomerRefundId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "customerRefundId", chi.URLParam(r, "customerRefundId"), &customerRefundId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customerRefundId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateCustomerRefund(w, r, customerRefundId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostCustomerRefund operation middleware
+func (siw *ServerInterfaceWrapper) PostCustomerRefund(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "customerRefundId" -------------
+	var customerRefundId CustomerRefundId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "customerRefundId", chi.URLParam(r, "customerRefundId"), &customerRefundId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customerRefundId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostCustomerRefund(w, r, customerRefundId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReturnCustomerRefundToDraft operation middleware
+func (siw *ServerInterfaceWrapper) ReturnCustomerRefundToDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "customerRefundId" -------------
+	var customerRefundId CustomerRefundId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "customerRefundId", chi.URLParam(r, "customerRefundId"), &customerRefundId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customerRefundId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReturnCustomerRefundToDraft(w, r, customerRefundId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SubmitCustomerRefund operation middleware
+func (siw *ServerInterfaceWrapper) SubmitCustomerRefund(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "customerRefundId" -------------
+	var customerRefundId CustomerRefundId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "customerRefundId", chi.URLParam(r, "customerRefundId"), &customerRefundId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customerRefundId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SubmitCustomerRefund(w, r, customerRefundId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VoidCustomerRefund operation middleware
+func (siw *ServerInterfaceWrapper) VoidCustomerRefund(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "customerRefundId" -------------
+	var customerRefundId CustomerRefundId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "customerRefundId", chi.URLParam(r, "customerRefundId"), &customerRefundId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customerRefundId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VoidCustomerRefund(w, r, customerRefundId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11300,6 +11978,39 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/customer-payments/{customerPaymentId}/return-to-draft", wrapper.ReturnCustomerPaymentToDraft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/customer-refunds", wrapper.ListCustomerRefunds)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/customer-refunds", wrapper.CreateCustomerRefund)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/customer-refunds/form-options", wrapper.GetCustomerRefundFormOptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/customer-refunds/filter-options", wrapper.GetCustomerRefundFilterOptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/customer-refunds/{customerRefundId}", wrapper.DeleteCustomerRefund)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/customer-refunds/{customerRefundId}", wrapper.GetCustomerRefund)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/customer-refunds/{customerRefundId}", wrapper.UpdateCustomerRefund)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/customer-refunds/{customerRefundId}/submit", wrapper.SubmitCustomerRefund)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/customer-refunds/{customerRefundId}/post", wrapper.PostCustomerRefund)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/customer-refunds/{customerRefundId}/void", wrapper.VoidCustomerRefund)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/customer-refunds/{customerRefundId}/return-to-draft", wrapper.ReturnCustomerRefundToDraft)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/credit-notes", wrapper.ListCreditNotes)
@@ -18970,6 +19681,1078 @@ func (response VoidCustomerPayment422ApplicationProblemPlusJSONResponse) VisitVo
 	return err
 }
 
+type ListCustomerRefundsRequestObject struct {
+	Params ListCustomerRefundsParams
+}
+
+type ListCustomerRefundsResponseObject interface {
+	VisitListCustomerRefundsResponse(w http.ResponseWriter) error
+}
+
+type ListCustomerRefunds200JSONResponse CustomerRefundPage
+
+func (response ListCustomerRefunds200JSONResponse) VisitListCustomerRefundsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCustomerRefunds400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListCustomerRefunds400ApplicationProblemPlusJSONResponse) VisitListCustomerRefundsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCustomerRefunds401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCustomerRefunds401ApplicationProblemPlusJSONResponse) VisitListCustomerRefundsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCustomerRefunds403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCustomerRefunds403ApplicationProblemPlusJSONResponse) VisitListCustomerRefundsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCustomerRefunds422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCustomerRefunds422ApplicationProblemPlusJSONResponse) VisitListCustomerRefundsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCustomerRefundRequestObject struct {
+	Body *CreateCustomerRefundJSONRequestBody
+}
+
+type CreateCustomerRefundResponseObject interface {
+	VisitCreateCustomerRefundResponse(w http.ResponseWriter) error
+}
+
+type CreateCustomerRefund201JSONResponse CustomerRefund
+
+func (response CreateCustomerRefund201JSONResponse) VisitCreateCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCustomerRefund400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCustomerRefund400ApplicationProblemPlusJSONResponse) VisitCreateCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCustomerRefund401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCustomerRefund401ApplicationProblemPlusJSONResponse) VisitCreateCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCustomerRefund403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCustomerRefund403ApplicationProblemPlusJSONResponse) VisitCreateCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCustomerRefund422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCustomerRefund422ApplicationProblemPlusJSONResponse) VisitCreateCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerRefundFilterOptionsRequestObject struct {
+}
+
+type GetCustomerRefundFilterOptionsResponseObject interface {
+	VisitGetCustomerRefundFilterOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetCustomerRefundFilterOptions200JSONResponse CustomerRefundFilterOptions
+
+func (response GetCustomerRefundFilterOptions200JSONResponse) VisitGetCustomerRefundFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerRefundFilterOptions401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCustomerRefundFilterOptions401ApplicationProblemPlusJSONResponse) VisitGetCustomerRefundFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerRefundFilterOptions403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCustomerRefundFilterOptions403ApplicationProblemPlusJSONResponse) VisitGetCustomerRefundFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerRefundFormOptionsRequestObject struct {
+}
+
+type GetCustomerRefundFormOptionsResponseObject interface {
+	VisitGetCustomerRefundFormOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetCustomerRefundFormOptions200JSONResponse CustomerRefundFormOptions
+
+func (response GetCustomerRefundFormOptions200JSONResponse) VisitGetCustomerRefundFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerRefundFormOptions401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCustomerRefundFormOptions401ApplicationProblemPlusJSONResponse) VisitGetCustomerRefundFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerRefundFormOptions403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCustomerRefundFormOptions403ApplicationProblemPlusJSONResponse) VisitGetCustomerRefundFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCustomerRefundRequestObject struct {
+	CustomerRefundId CustomerRefundId `json:"customerRefundId"`
+	Params           DeleteCustomerRefundParams
+}
+
+type DeleteCustomerRefundResponseObject interface {
+	VisitDeleteCustomerRefundResponse(w http.ResponseWriter) error
+}
+
+type DeleteCustomerRefund204Response struct {
+}
+
+func (response DeleteCustomerRefund204Response) VisitDeleteCustomerRefundResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteCustomerRefund400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCustomerRefund400ApplicationProblemPlusJSONResponse) VisitDeleteCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCustomerRefund401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCustomerRefund401ApplicationProblemPlusJSONResponse) VisitDeleteCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCustomerRefund403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCustomerRefund403ApplicationProblemPlusJSONResponse) VisitDeleteCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCustomerRefund404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCustomerRefund404ApplicationProblemPlusJSONResponse) VisitDeleteCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCustomerRefund409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCustomerRefund409ApplicationProblemPlusJSONResponse) VisitDeleteCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCustomerRefund422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCustomerRefund422ApplicationProblemPlusJSONResponse) VisitDeleteCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerRefundRequestObject struct {
+	CustomerRefundId CustomerRefundId `json:"customerRefundId"`
+}
+
+type GetCustomerRefundResponseObject interface {
+	VisitGetCustomerRefundResponse(w http.ResponseWriter) error
+}
+
+type GetCustomerRefund200JSONResponse CustomerRefund
+
+func (response GetCustomerRefund200JSONResponse) VisitGetCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerRefund400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetCustomerRefund400ApplicationProblemPlusJSONResponse) VisitGetCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerRefund401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCustomerRefund401ApplicationProblemPlusJSONResponse) VisitGetCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerRefund403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCustomerRefund403ApplicationProblemPlusJSONResponse) VisitGetCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerRefund404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetCustomerRefund404ApplicationProblemPlusJSONResponse) VisitGetCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCustomerRefundRequestObject struct {
+	CustomerRefundId CustomerRefundId `json:"customerRefundId"`
+	Body             *UpdateCustomerRefundJSONRequestBody
+}
+
+type UpdateCustomerRefundResponseObject interface {
+	VisitUpdateCustomerRefundResponse(w http.ResponseWriter) error
+}
+
+type UpdateCustomerRefund200JSONResponse CustomerRefund
+
+func (response UpdateCustomerRefund200JSONResponse) VisitUpdateCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCustomerRefund400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCustomerRefund400ApplicationProblemPlusJSONResponse) VisitUpdateCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCustomerRefund401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCustomerRefund401ApplicationProblemPlusJSONResponse) VisitUpdateCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCustomerRefund403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCustomerRefund403ApplicationProblemPlusJSONResponse) VisitUpdateCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCustomerRefund404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCustomerRefund404ApplicationProblemPlusJSONResponse) VisitUpdateCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCustomerRefund409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCustomerRefund409ApplicationProblemPlusJSONResponse) VisitUpdateCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCustomerRefund422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCustomerRefund422ApplicationProblemPlusJSONResponse) VisitUpdateCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCustomerRefundRequestObject struct {
+	CustomerRefundId CustomerRefundId `json:"customerRefundId"`
+	Body             *PostCustomerRefundJSONRequestBody
+}
+
+type PostCustomerRefundResponseObject interface {
+	VisitPostCustomerRefundResponse(w http.ResponseWriter) error
+}
+
+type PostCustomerRefund200JSONResponse CustomerRefund
+
+func (response PostCustomerRefund200JSONResponse) VisitPostCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCustomerRefund400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PostCustomerRefund400ApplicationProblemPlusJSONResponse) VisitPostCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCustomerRefund401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PostCustomerRefund401ApplicationProblemPlusJSONResponse) VisitPostCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCustomerRefund403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response PostCustomerRefund403ApplicationProblemPlusJSONResponse) VisitPostCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCustomerRefund404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PostCustomerRefund404ApplicationProblemPlusJSONResponse) VisitPostCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCustomerRefund409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PostCustomerRefund409ApplicationProblemPlusJSONResponse) VisitPostCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostCustomerRefund422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response PostCustomerRefund422ApplicationProblemPlusJSONResponse) VisitPostCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCustomerRefundToDraftRequestObject struct {
+	CustomerRefundId CustomerRefundId `json:"customerRefundId"`
+	Body             *ReturnCustomerRefundToDraftJSONRequestBody
+}
+
+type ReturnCustomerRefundToDraftResponseObject interface {
+	VisitReturnCustomerRefundToDraftResponse(w http.ResponseWriter) error
+}
+
+type ReturnCustomerRefundToDraft200JSONResponse CustomerRefund
+
+func (response ReturnCustomerRefundToDraft200JSONResponse) VisitReturnCustomerRefundToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCustomerRefundToDraft400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnCustomerRefundToDraft400ApplicationProblemPlusJSONResponse) VisitReturnCustomerRefundToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCustomerRefundToDraft401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnCustomerRefundToDraft401ApplicationProblemPlusJSONResponse) VisitReturnCustomerRefundToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCustomerRefundToDraft403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnCustomerRefundToDraft403ApplicationProblemPlusJSONResponse) VisitReturnCustomerRefundToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCustomerRefundToDraft404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnCustomerRefundToDraft404ApplicationProblemPlusJSONResponse) VisitReturnCustomerRefundToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCustomerRefundToDraft409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnCustomerRefundToDraft409ApplicationProblemPlusJSONResponse) VisitReturnCustomerRefundToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCustomerRefundToDraft422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnCustomerRefundToDraft422ApplicationProblemPlusJSONResponse) VisitReturnCustomerRefundToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCustomerRefundRequestObject struct {
+	CustomerRefundId CustomerRefundId `json:"customerRefundId"`
+	Body             *SubmitCustomerRefundJSONRequestBody
+}
+
+type SubmitCustomerRefundResponseObject interface {
+	VisitSubmitCustomerRefundResponse(w http.ResponseWriter) error
+}
+
+type SubmitCustomerRefund200JSONResponse CustomerRefund
+
+func (response SubmitCustomerRefund200JSONResponse) VisitSubmitCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCustomerRefund400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitCustomerRefund400ApplicationProblemPlusJSONResponse) VisitSubmitCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCustomerRefund401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitCustomerRefund401ApplicationProblemPlusJSONResponse) VisitSubmitCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCustomerRefund403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitCustomerRefund403ApplicationProblemPlusJSONResponse) VisitSubmitCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCustomerRefund404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitCustomerRefund404ApplicationProblemPlusJSONResponse) VisitSubmitCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCustomerRefund409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitCustomerRefund409ApplicationProblemPlusJSONResponse) VisitSubmitCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitCustomerRefund422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitCustomerRefund422ApplicationProblemPlusJSONResponse) VisitSubmitCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCustomerRefundRequestObject struct {
+	CustomerRefundId CustomerRefundId `json:"customerRefundId"`
+	Body             *VoidCustomerRefundJSONRequestBody
+}
+
+type VoidCustomerRefundResponseObject interface {
+	VisitVoidCustomerRefundResponse(w http.ResponseWriter) error
+}
+
+type VoidCustomerRefund200JSONResponse CustomerRefund
+
+func (response VoidCustomerRefund200JSONResponse) VisitVoidCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCustomerRefund400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response VoidCustomerRefund400ApplicationProblemPlusJSONResponse) VisitVoidCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCustomerRefund401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidCustomerRefund401ApplicationProblemPlusJSONResponse) VisitVoidCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCustomerRefund403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidCustomerRefund403ApplicationProblemPlusJSONResponse) VisitVoidCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCustomerRefund404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response VoidCustomerRefund404ApplicationProblemPlusJSONResponse) VisitVoidCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCustomerRefund409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response VoidCustomerRefund409ApplicationProblemPlusJSONResponse) VisitVoidCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidCustomerRefund422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidCustomerRefund422ApplicationProblemPlusJSONResponse) VisitVoidCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListCustomersRequestObject struct {
 	Params ListCustomersParams
 }
@@ -25712,6 +27495,39 @@ type StrictServerInterface interface {
 	// VoidCustomerPayment Mem-void Penerimaan Pelanggan POSTED dengan Jurnal Pembalik
 	// (POST /api/v1/customer-payments/{customerPaymentId}/void)
 	VoidCustomerPayment(ctx context.Context, request VoidCustomerPaymentRequestObject) (VoidCustomerPaymentResponseObject, error)
+	// ListCustomerRefunds Daftar Pengembalian Dana Pelanggan berhalaman, tanggal dokumen terbaru lebih dulu
+	// (GET /api/v1/customer-refunds)
+	ListCustomerRefunds(ctx context.Context, request ListCustomerRefundsRequestObject) (ListCustomerRefundsResponseObject, error)
+	// CreateCustomerRefund Membuat Pengembalian Dana Pelanggan DRAFT dengan kode sementara DRAFT-xxxx
+	// (POST /api/v1/customer-refunds)
+	CreateCustomerRefund(ctx context.Context, request CreateCustomerRefundRequestObject) (CreateCustomerRefundResponseObject, error)
+	// GetCustomerRefundFilterOptions Pilihan filter daftar Pengembalian Dana Pelanggan (semua Pelanggan dan Rekening Kas/Bank)
+	// (GET /api/v1/customer-refunds/filter-options)
+	GetCustomerRefundFilterOptions(ctx context.Context, request GetCustomerRefundFilterOptionsRequestObject) (GetCustomerRefundFilterOptionsResponseObject, error)
+	// GetCustomerRefundFormOptions Pilihan untuk form Pengembalian Dana Pelanggan (mata uang, Pelanggan aktif, Rekening Kas/Bank aktif)
+	// (GET /api/v1/customer-refunds/form-options)
+	GetCustomerRefundFormOptions(ctx context.Context, request GetCustomerRefundFormOptionsRequestObject) (GetCustomerRefundFormOptionsResponseObject, error)
+	// DeleteCustomerRefund Menghapus Pengembalian Dana Pelanggan DRAFT, dengan optimistic locking
+	// (DELETE /api/v1/customer-refunds/{customerRefundId})
+	DeleteCustomerRefund(ctx context.Context, request DeleteCustomerRefundRequestObject) (DeleteCustomerRefundResponseObject, error)
+	// GetCustomerRefund Detail satu Pengembalian Dana Pelanggan beserta sumber kredit yang dipakainya
+	// (GET /api/v1/customer-refunds/{customerRefundId})
+	GetCustomerRefund(ctx context.Context, request GetCustomerRefundRequestObject) (GetCustomerRefundResponseObject, error)
+	// UpdateCustomerRefund Mengganti Pengembalian Dana Pelanggan DRAFT, dengan optimistic locking
+	// (PUT /api/v1/customer-refunds/{customerRefundId})
+	UpdateCustomerRefund(ctx context.Context, request UpdateCustomerRefundRequestObject) (UpdateCustomerRefundResponseObject, error)
+	// PostCustomerRefund Memposting Pengembalian Dana Pelanggan SUBMITTED ke buku besar
+	// (POST /api/v1/customer-refunds/{customerRefundId}/post)
+	PostCustomerRefund(ctx context.Context, request PostCustomerRefundRequestObject) (PostCustomerRefundResponseObject, error)
+	// ReturnCustomerRefundToDraft Mengembalikan Pengembalian Dana Pelanggan SUBMITTED ke DRAFT
+	// (POST /api/v1/customer-refunds/{customerRefundId}/return-to-draft)
+	ReturnCustomerRefundToDraft(ctx context.Context, request ReturnCustomerRefundToDraftRequestObject) (ReturnCustomerRefundToDraftResponseObject, error)
+	// SubmitCustomerRefund Mengajukan Pengembalian Dana Pelanggan DRAFT untuk diperiksa
+	// (POST /api/v1/customer-refunds/{customerRefundId}/submit)
+	SubmitCustomerRefund(ctx context.Context, request SubmitCustomerRefundRequestObject) (SubmitCustomerRefundResponseObject, error)
+	// VoidCustomerRefund Mem-void Pengembalian Dana Pelanggan POSTED dengan Jurnal Pembalik
+	// (POST /api/v1/customer-refunds/{customerRefundId}/void)
+	VoidCustomerRefund(ctx context.Context, request VoidCustomerRefundRequestObject) (VoidCustomerRefundResponseObject, error)
 	// ListCustomers Daftar Pelanggan berhalaman, diurutkan menurut kode
 	// (GET /api/v1/customers)
 	ListCustomers(ctx context.Context, request ListCustomersRequestObject) (ListCustomersResponseObject, error)
@@ -28269,6 +30085,329 @@ func (sh *strictHandler) VoidCustomerPayment(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(VoidCustomerPaymentResponseObject); ok {
 		if err := validResponse.VisitVoidCustomerPaymentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCustomerRefunds operation middleware
+func (sh *strictHandler) ListCustomerRefunds(w http.ResponseWriter, r *http.Request, params ListCustomerRefundsParams) {
+	var request ListCustomerRefundsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCustomerRefunds(ctx, request.(ListCustomerRefundsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCustomerRefunds")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCustomerRefundsResponseObject); ok {
+		if err := validResponse.VisitListCustomerRefundsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateCustomerRefund operation middleware
+func (sh *strictHandler) CreateCustomerRefund(w http.ResponseWriter, r *http.Request) {
+	var request CreateCustomerRefundRequestObject
+
+	var body CreateCustomerRefundJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateCustomerRefund(ctx, request.(CreateCustomerRefundRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateCustomerRefund")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateCustomerRefundResponseObject); ok {
+		if err := validResponse.VisitCreateCustomerRefundResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCustomerRefundFilterOptions operation middleware
+func (sh *strictHandler) GetCustomerRefundFilterOptions(w http.ResponseWriter, r *http.Request) {
+	var request GetCustomerRefundFilterOptionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCustomerRefundFilterOptions(ctx, request.(GetCustomerRefundFilterOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCustomerRefundFilterOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCustomerRefundFilterOptionsResponseObject); ok {
+		if err := validResponse.VisitGetCustomerRefundFilterOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCustomerRefundFormOptions operation middleware
+func (sh *strictHandler) GetCustomerRefundFormOptions(w http.ResponseWriter, r *http.Request) {
+	var request GetCustomerRefundFormOptionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCustomerRefundFormOptions(ctx, request.(GetCustomerRefundFormOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCustomerRefundFormOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCustomerRefundFormOptionsResponseObject); ok {
+		if err := validResponse.VisitGetCustomerRefundFormOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteCustomerRefund operation middleware
+func (sh *strictHandler) DeleteCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId, params DeleteCustomerRefundParams) {
+	var request DeleteCustomerRefundRequestObject
+
+	request.CustomerRefundId = customerRefundId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteCustomerRefund(ctx, request.(DeleteCustomerRefundRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteCustomerRefund")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteCustomerRefundResponseObject); ok {
+		if err := validResponse.VisitDeleteCustomerRefundResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCustomerRefund operation middleware
+func (sh *strictHandler) GetCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId) {
+	var request GetCustomerRefundRequestObject
+
+	request.CustomerRefundId = customerRefundId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCustomerRefund(ctx, request.(GetCustomerRefundRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCustomerRefund")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCustomerRefundResponseObject); ok {
+		if err := validResponse.VisitGetCustomerRefundResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateCustomerRefund operation middleware
+func (sh *strictHandler) UpdateCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId) {
+	var request UpdateCustomerRefundRequestObject
+
+	request.CustomerRefundId = customerRefundId
+
+	var body UpdateCustomerRefundJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateCustomerRefund(ctx, request.(UpdateCustomerRefundRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateCustomerRefund")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateCustomerRefundResponseObject); ok {
+		if err := validResponse.VisitUpdateCustomerRefundResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostCustomerRefund operation middleware
+func (sh *strictHandler) PostCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId) {
+	var request PostCustomerRefundRequestObject
+
+	request.CustomerRefundId = customerRefundId
+
+	var body PostCustomerRefundJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostCustomerRefund(ctx, request.(PostCustomerRefundRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostCustomerRefund")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostCustomerRefundResponseObject); ok {
+		if err := validResponse.VisitPostCustomerRefundResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReturnCustomerRefundToDraft operation middleware
+func (sh *strictHandler) ReturnCustomerRefundToDraft(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId) {
+	var request ReturnCustomerRefundToDraftRequestObject
+
+	request.CustomerRefundId = customerRefundId
+
+	var body ReturnCustomerRefundToDraftJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReturnCustomerRefundToDraft(ctx, request.(ReturnCustomerRefundToDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReturnCustomerRefundToDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReturnCustomerRefundToDraftResponseObject); ok {
+		if err := validResponse.VisitReturnCustomerRefundToDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubmitCustomerRefund operation middleware
+func (sh *strictHandler) SubmitCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId) {
+	var request SubmitCustomerRefundRequestObject
+
+	request.CustomerRefundId = customerRefundId
+
+	var body SubmitCustomerRefundJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SubmitCustomerRefund(ctx, request.(SubmitCustomerRefundRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubmitCustomerRefund")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SubmitCustomerRefundResponseObject); ok {
+		if err := validResponse.VisitSubmitCustomerRefundResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VoidCustomerRefund operation middleware
+func (sh *strictHandler) VoidCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId) {
+	var request VoidCustomerRefundRequestObject
+
+	request.CustomerRefundId = customerRefundId
+
+	var body VoidCustomerRefundJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.VoidCustomerRefund(ctx, request.(VoidCustomerRefundRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VoidCustomerRefund")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VoidCustomerRefundResponseObject); ok {
+		if err := validResponse.VisitVoidCustomerRefundResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

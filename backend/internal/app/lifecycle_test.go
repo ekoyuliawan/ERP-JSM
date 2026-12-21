@@ -130,7 +130,7 @@ func (doc sourceDocument) read(t *testing.T, in instance, id uuid.UUID) document
 	return state
 }
 
-var sourceDocuments = []sourceDocument{manualJournal, salesInvoice, openingReceivable, cashDisbursement, cashReceipt, cashTransfer, customerPayment, creditNote}
+var sourceDocuments = []sourceDocument{manualJournal, salesInvoice, openingReceivable, cashDisbursement, cashReceipt, cashTransfer, customerPayment, creditNote, customerRefund}
 
 var salesInvoice = sourceDocument{
 	name:         "Faktur Penjualan",

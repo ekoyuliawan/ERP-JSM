@@ -336,25 +336,31 @@ WHERE p.customer_id = @customer_id AND p.status = 'POSTED'
 ORDER BY p.document_date, p.posted_at, p.id;
 
 -- name: ListCreditUses :many
--- What was drawn of the credit of the given source payments, by which POSTED payment.
-SELECT u.source_payment_id, u.user_payment_id, p.number::text AS user_number, u.amount
+-- What was drawn of the credit of the given source payments, by which POSTED payment or POSTED refund.
+SELECT u.source_payment_id,
+       COALESCE(u.user_payment_id, u.user_refund_id)::uuid AS user_id,
+       (CASE WHEN u.user_payment_id IS NULL THEN 'CUSTOMER_REFUND' ELSE 'CUSTOMER_PAYMENT' END)::text AS user_kind,
+       COALESCE(p.number, r.number, '')::text AS user_number, u.amount
 FROM sls_customer_credit_uses u
-JOIN sls_customer_payments p ON p.id = u.user_payment_id
+LEFT JOIN sls_customer_payments p ON p.id = u.user_payment_id
+LEFT JOIN sls_customer_refunds r ON r.id = u.user_refund_id
 WHERE u.source_payment_id = ANY(@source_ids::uuid[])
-ORDER BY p.posted_at, p.id;
+ORDER BY COALESCE(p.posted_at, r.posted_at), COALESCE(u.user_payment_id, u.user_refund_id);
 
 -- name: InsertCreditUse :exec
-INSERT INTO sls_customer_credit_uses (user_payment_id, source_payment_id, amount)
-VALUES (@user_payment_id, @source_payment_id, sqlc.arg(amount)::numeric);
+-- The user is a payment or a refund: exactly one of the two ids is given.
+INSERT INTO sls_customer_credit_uses (user_payment_id, user_refund_id, source_payment_id, amount)
+VALUES (sqlc.narg(user_payment_id), sqlc.narg(user_refund_id), @source_payment_id, sqlc.arg(amount)::numeric);
 
 -- name: DeleteCreditUsesOfPayment :exec
 -- A Void of the payment that drew the credit gives it back.
 DELETE FROM sls_customer_credit_uses WHERE user_payment_id = @user_payment_id;
 
 -- name: ListCreditUserNumbersOfPayment :many
--- The numbers of the POSTED payments that drew the credit of a source payment.
-SELECT DISTINCT p.number::text AS number
+-- The numbers of the POSTED payments and refunds that drew the credit of a source payment.
+SELECT DISTINCT COALESCE(p.number, r.number, '')::text AS number
 FROM sls_customer_credit_uses u
-JOIN sls_customer_payments p ON p.id = u.user_payment_id
+LEFT JOIN sls_customer_payments p ON p.id = u.user_payment_id
+LEFT JOIN sls_customer_refunds r ON r.id = u.user_refund_id
 WHERE u.source_payment_id = @source_payment_id
 ORDER BY 1;

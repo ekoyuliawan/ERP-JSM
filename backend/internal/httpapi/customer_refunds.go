@@ -1,0 +1,167 @@
+package httpapi
+
+import (
+	"context"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
+)
+
+func (s *Server) CreateCustomerRefund(ctx context.Context, request gen.CreateCustomerRefundRequestObject) (gen.CreateCustomerRefundResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	created, err := s.sales.CreateCustomerRefund(ctx, user.ID, customerRefundDraftOf(*request.Body))
+	if err != nil {
+		return nil, err
+	}
+	return gen.CreateCustomerRefund201JSONResponse(toCustomerRefund(created)), nil
+}
+
+func (s *Server) GetCustomerRefund(ctx context.Context, request gen.GetCustomerRefundRequestObject) (gen.GetCustomerRefundResponseObject, error) {
+	document, err := s.sales.CustomerRefund(ctx, request.CustomerRefundId)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetCustomerRefund200JSONResponse(toCustomerRefund(document)), nil
+}
+
+func (s *Server) UpdateCustomerRefund(ctx context.Context, request gen.UpdateCustomerRefundRequestObject) (gen.UpdateCustomerRefundResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	body := request.Body
+	draft := customerRefundDraftOf(gen.CustomerRefundInput{
+		CustomerId: body.CustomerId, CashAccountId: body.CashAccountId, DocumentDate: body.DocumentDate,
+		Amount: body.Amount, Reference: body.Reference, Notes: body.Notes,
+	})
+	updated, err := s.sales.UpdateCustomerRefund(ctx, user.ID, request.CustomerRefundId, draft, body.Version)
+	if err != nil {
+		return nil, err
+	}
+	return gen.UpdateCustomerRefund200JSONResponse(toCustomerRefund(updated)), nil
+}
+
+func (s *Server) DeleteCustomerRefund(ctx context.Context, request gen.DeleteCustomerRefundRequestObject) (gen.DeleteCustomerRefundResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.sales.DeleteCustomerRefund(ctx, user.ID, request.CustomerRefundId, request.Params.Version); err != nil {
+		return nil, err
+	}
+	return gen.DeleteCustomerRefund204Response{}, nil
+}
+
+func (s *Server) ListCustomerRefunds(ctx context.Context, request gen.ListCustomerRefundsRequestObject) (gen.ListCustomerRefundsResponseObject, error) {
+	window, err := pageOf(request.Params.Page, request.Params.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	params := request.Params
+	page, err := s.sales.CustomerRefunds(ctx, sales.CustomerRefundFilter{
+		Status: documentStatusOf(params.Status), CustomerID: params.CustomerId, CashAccountID: params.CashAccountId,
+		DateFrom: dateOf(params.DateFrom), DateTo: dateOf(params.DateTo),
+	}, window)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]gen.CustomerRefundSummary, 0, len(page.Items))
+	for _, d := range page.Items {
+		items = append(items, gen.CustomerRefundSummary{
+			Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+			Customer:    gen.CustomerRef{Id: d.Customer.ID, Code: d.Customer.Code, Name: d.Customer.Name},
+			CashAccount: toCashMovementCashAccount(d.CashAccount), DocumentDate: openapi_types.Date{Time: d.DocumentDate},
+			Currency: toCurrency(d.Currency), Amount: d.Amount,
+		})
+	}
+	return gen.ListCustomerRefunds200JSONResponse{Items: items, Total: int(page.Total)}, nil
+}
+
+func (s *Server) GetCustomerRefundFormOptions(ctx context.Context, _ gen.GetCustomerRefundFormOptionsRequestObject) (gen.GetCustomerRefundFormOptionsResponseObject, error) {
+	options, err := s.sales.CustomerRefundFormOptions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetCustomerRefundFormOptions200JSONResponse{
+		Currency: toCurrency(options.Currency), Customers: toCustomerRefs(options.Customers), CashAccounts: toCashMovementCashAccounts(options.CashAccounts),
+	}, nil
+}
+
+func (s *Server) GetCustomerRefundFilterOptions(ctx context.Context, _ gen.GetCustomerRefundFilterOptionsRequestObject) (gen.GetCustomerRefundFilterOptionsResponseObject, error) {
+	options, err := s.sales.CustomerRefundFilterOptions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetCustomerRefundFilterOptions200JSONResponse{
+		Customers: toCustomerRefs(options.Customers), CashAccounts: toCashMovementCashAccounts(options.CashAccounts),
+	}, nil
+}
+
+func (s *Server) SubmitCustomerRefund(ctx context.Context, request gen.SubmitCustomerRefundRequestObject) (gen.SubmitCustomerRefundResponseObject, error) {
+	return transition(ctx, request.CustomerRefundId, request.Body, s.sales.SubmitCustomerRefund, func(d sales.CustomerRefund) gen.SubmitCustomerRefundResponseObject {
+		return gen.SubmitCustomerRefund200JSONResponse(toCustomerRefund(d))
+	})
+}
+
+func (s *Server) ReturnCustomerRefundToDraft(ctx context.Context, request gen.ReturnCustomerRefundToDraftRequestObject) (gen.ReturnCustomerRefundToDraftResponseObject, error) {
+	return transition(ctx, request.CustomerRefundId, request.Body, s.sales.ReturnCustomerRefundToDraft, func(d sales.CustomerRefund) gen.ReturnCustomerRefundToDraftResponseObject {
+		return gen.ReturnCustomerRefundToDraft200JSONResponse(toCustomerRefund(d))
+	})
+}
+
+func (s *Server) PostCustomerRefund(ctx context.Context, request gen.PostCustomerRefundRequestObject) (gen.PostCustomerRefundResponseObject, error) {
+	return transition(ctx, request.CustomerRefundId, request.Body, s.sales.PostCustomerRefund, func(d sales.CustomerRefund) gen.PostCustomerRefundResponseObject {
+		return gen.PostCustomerRefund200JSONResponse(toCustomerRefund(d))
+	})
+}
+
+func (s *Server) VoidCustomerRefund(ctx context.Context, request gen.VoidCustomerRefundRequestObject) (gen.VoidCustomerRefundResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	voided, err := s.sales.VoidCustomerRefund(ctx, user.ID, request.CustomerRefundId, request.Body.Version, finance.DocumentVoid{
+		Date: request.Body.VoidDate.Time, Reason: request.Body.Reason,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return gen.VoidCustomerRefund200JSONResponse(toCustomerRefund(voided)), nil
+}
+
+func customerRefundDraftOf(body gen.CustomerRefundInput) sales.CustomerRefundDraft {
+	return sales.CustomerRefundDraft{
+		CustomerID: body.CustomerId, CashAccountID: body.CashAccountId, DocumentDate: body.DocumentDate.Time,
+		Amount: body.Amount, Reference: valueOr(body.Reference), Notes: valueOr(body.Notes),
+	}
+}
+
+func toCustomerRefund(d sales.CustomerRefund) gen.CustomerRefund {
+	sources := make([]gen.RefundCreditSource, 0, len(d.CreditSources))
+	for _, c := range d.CreditSources {
+		sources = append(sources, gen.RefundCreditSource{CustomerPaymentId: c.CustomerPaymentID, Number: c.Number, Amount: c.Amount})
+	}
+	return gen.CustomerRefund{
+		Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+		Customer:    gen.CustomerRef{Id: d.Customer.ID, Code: d.Customer.Code, Name: d.Customer.Name},
+		CashAccount: toCashMovementCashAccount(d.CashAccount), DocumentDate: openapi_types.Date{Time: d.DocumentDate},
+		Amount: d.Amount, Reference: optionalString(d.Reference), Notes: optionalString(d.Notes),
+		Currency: toCurrency(d.Currency), ExchangeRate: d.ExchangeRate, CreditSources: sources,
+		Version: int(d.Version), Trail: toDocumentTrail(d.Trail),
+	}
+}

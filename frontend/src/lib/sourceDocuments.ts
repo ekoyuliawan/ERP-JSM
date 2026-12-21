@@ -247,6 +247,32 @@ export const creditNotes = adapter('/api/v1/credit-notes', {
   },
 });
 
+export const customerRefunds = adapter('/api/v1/customer-refunds', {
+  type: 'CUSTOMER_REFUND',
+  label: 'Pengembalian Dana Pelanggan',
+  entity: 'customerRefunds',
+  permissions: 'customer_refund',
+  routes: {
+    list: linkOptions({ to: '/sales/customer-refunds' }),
+    create: linkOptions({ to: '/sales/customer-refunds/new' }),
+    detail: (id) =>
+      linkOptions({
+        to: '/sales/customer-refunds/$customerRefundId',
+        params: { customerRefundId: id },
+      }),
+    edit: (id) =>
+      linkOptions({
+        to: '/sales/customer-refunds/$customerRefundId/edit',
+        params: { customerRefundId: id },
+      }),
+    submittedBetween: (from, to) =>
+      linkOptions({
+        to: '/sales/customer-refunds',
+        search: { page: 1, status: 'SUBMITTED', date_from: from, date_to: to },
+      }),
+  },
+});
+
 /** Every Source Document, by the type the API names it with. */
 export const sourceDocuments: Readonly<Record<SourceDocumentType, SourceDocumentAdapter>> = {
   MANUAL_JOURNAL: manualJournals,
@@ -257,6 +283,7 @@ export const sourceDocuments: Readonly<Record<SourceDocumentType, SourceDocument
   CASH_TRANSFER: cashTransfers,
   CUSTOMER_PAYMENT: customerPayments,
   CREDIT_NOTE: creditNotes,
+  CUSTOMER_REFUND: customerRefunds,
 };
 
 /** The Source Document of a Journal Entry's source type; none for e.g. a Closing Entry. */

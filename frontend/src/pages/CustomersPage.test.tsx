@@ -336,7 +336,7 @@ describe('Pelanggan', () => {
     });
   });
 
-  it('menampilkan Kredit Pelanggan beserta penerimaan asal dan pemakainya, dan pesan kosong bila tidak ada', async () => {
+  it('menampilkan Kredit Pelanggan beserta penerimaan asal dan pemakainya (penerimaan atau pengembalian dana), dan pesan kosong bila tidak ada', async () => {
     const credit: CustomerCredit = {
       currency: idr,
       available: '450000',
@@ -350,13 +350,15 @@ describe('Pelanggan', () => {
           available: '0',
           uses: [
             {
-              customer_payment_id: '0190f1d2-0000-7000-8000-00000000f302',
+              kind: 'CUSTOMER_PAYMENT',
+              document_id: '0190f1d2-0000-7000-8000-00000000f302',
               number: 'PP/BCA/2026/12/0001',
               amount: '300000',
             },
             {
-              customer_payment_id: '0190f1d2-0000-7000-8000-00000000f303',
-              number: 'PP/BCA/2026/12/0002',
+              kind: 'CUSTOMER_REFUND',
+              document_id: '0190f1d2-0000-7000-8000-00000000f303',
+              number: 'PDP/BCA/2026/12/0001',
               amount: '200000',
             },
           ],
@@ -401,7 +403,7 @@ describe('Pelanggan', () => {
       '500.000,00',
       '500.000,00',
       '0,00',
-      'PP/BCA/2026/12/0001 (300.000,00), PP/BCA/2026/12/0002 (200.000,00)',
+      'PP/BCA/2026/12/0001 (300.000,00), PDP/BCA/2026/12/0001 (200.000,00)',
     ]);
     const open = within(dialog).getByText('PP/BCA/2026/12/0003').closest('tr');
     if (open === null) {

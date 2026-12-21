@@ -290,7 +290,7 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 		check.Scope = core.DocumentScope{ID: cash.ID, Code: cash.Code}
 		draws := drawCredit(sources, totalCredit)
 		check.AfterPost = func(ctx context.Context, tx pgx.Tx, posted finance.PostedDocument) error {
-			if err := recordCreditUses(ctx, c.q.WithTx(tx), id, draws); err != nil {
+			if err := recordCreditUses(ctx, c.q.WithTx(tx), creditUser{payment: &id}, draws); err != nil {
 				return err
 			}
 			return c.finance.CreateWithholdingCertificates(ctx, tx, withholdingCertificatesOf(header, allocations, posted.Number))
@@ -395,7 +395,7 @@ func (c paymentChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	}
 	violations = append(violations, creditUsedByOthersViolation(users)...)
 	return finance.VoidCheck{Violations: violations, AfterVoid: func(ctx context.Context, tx pgx.Tx, _ finance.VoidedDocument) error {
-		if err := c.q.WithTx(tx).DeleteCreditUsesOfPayment(ctx, id); err != nil {
+		if err := c.q.WithTx(tx).DeleteCreditUsesOfPayment(ctx, &id); err != nil {
 			return fmt.Errorf("give back the credit drawn by %s: %w", id, err)
 		}
 		return c.finance.DeletePendingWithholdingCertificates(ctx, tx, id)

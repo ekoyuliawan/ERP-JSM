@@ -32,6 +32,8 @@ const offeringQueries: Record<string, readonly QueryKey[]> = {
   OpeningReceivableFormOptions: [queryKeys.openingReceivables.formOptions],
   CustomerPaymentFormOptions: [queryKeys.customerPayments.formOptions],
   CustomerPaymentFilterOptions: [queryKeys.customerPayments.filterOptions],
+  CustomerRefundFormOptions: [queryKeys.customerRefunds.formOptions],
+  CustomerRefundFilterOptions: [queryKeys.customerRefunds.filterOptions],
   CreditNoteFormOptions: [queryKeys.creditNotes.formOptions],
   WithholdingCertificateFilterOptions: [queryKeys.withholdingCertificates.filterOptions],
   CashMovementFormOptions: [

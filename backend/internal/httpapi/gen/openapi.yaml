@@ -884,11 +884,11 @@ paths:
       description: >
         Kredit Pelanggan bukan dokumen: itu lebih bayar (Tunai diterima dikurangi Σ Tunai alokasi)
         Penerimaan Pelanggan POSTED yang belum dipakai. Sumbernya tampil dari yang tertua, urutan
-        pemakaiannya, dengan penerimaan POSTED yang memakai tiap sumber. Hanya penerimaan POSTED yang
-        dihitung. Dengan `date`, hanya sumber yang bertanggal paling lambat itu: Kredit tidak bisa
+        pemakaiannya, dengan Penerimaan Pelanggan atau Pengembalian Dana Pelanggan POSTED yang memakai
+        tiap sumber. Hanya dokumen POSTED yang dihitung. Dengan `date`, hanya sumber yang bertanggal paling lambat itu: Kredit tidak bisa
         dipakai sebelum penerimaan yang melahirkannya, jadi itulah Kredit yang bisa dipakai
         penerimaan bertanggal `date`.
-      x-required-permission: [customer.read, customer_payment.read, customer_payment.create]
+      x-required-permission: [customer.read, customer_payment.read, customer_payment.create, customer_refund.create]
       parameters:
         - name: customerId
           in: path
@@ -2238,6 +2238,348 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CustomerPayment"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/customer-refunds:
+    get:
+      operationId: listCustomerRefunds
+      summary: Daftar Pengembalian Dana Pelanggan berhalaman, tanggal dokumen terbaru lebih dulu
+      x-required-permission: customer_refund.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: status
+          in: query
+          description: Hanya pengembalian dana berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: customer_id
+          in: query
+          description: Hanya pengembalian dana kepada Pelanggan ini
+          schema:
+            type: string
+            format: uuid
+        - name: cash_account_id
+          in: query
+          description: Hanya pengembalian dana dari Rekening Kas/Bank ini
+          schema:
+            type: string
+            format: uuid
+        - name: date_from
+          in: query
+          description: Tanggal dokumen paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Satu halaman Pengembalian Dana Pelanggan beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerRefundPage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createCustomerRefund
+      summary: Membuat Pengembalian Dana Pelanggan DRAFT dengan kode sementara DRAFT-xxxx
+      description: >
+        Draf boleh melebihi Kredit Pelanggan yang tersedia; batas itu baru diperiksa saat diajukan.
+        Mata uangnya Base Currency dengan kurs 1.
+      x-required-permission: customer_refund.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerRefundInput"
+      responses:
+        "201":
+          description: Pengembalian Dana Pelanggan DRAFT yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerRefund"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/customer-refunds/form-options:
+    get:
+      operationId: getCustomerRefundFormOptions
+      summary: Pilihan untuk form Pengembalian Dana Pelanggan (mata uang, Pelanggan aktif, Rekening Kas/Bank aktif)
+      x-required-permission: customer_refund.create
+      responses:
+        "200":
+          description: Pilihan yang dapat dipakai di Pengembalian Dana Pelanggan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerRefundFormOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/customer-refunds/filter-options:
+    get:
+      operationId: getCustomerRefundFilterOptions
+      summary: Pilihan filter daftar Pengembalian Dana Pelanggan (semua Pelanggan dan Rekening Kas/Bank)
+      x-required-permission: customer_refund.read
+      responses:
+        "200":
+          description: Pilihan filter, termasuk yang sudah nonaktif
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerRefundFilterOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/customer-refunds/{customerRefundId}:
+    get:
+      operationId: getCustomerRefund
+      summary: Detail satu Pengembalian Dana Pelanggan beserta sumber kredit yang dipakainya
+      x-required-permission: customer_refund.read
+      parameters:
+        - $ref: "#/components/parameters/CustomerRefundId"
+      responses:
+        "200":
+          description: Pengembalian Dana Pelanggan yang diminta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerRefund"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: updateCustomerRefund
+      summary: Mengganti Pengembalian Dana Pelanggan DRAFT, dengan optimistic locking
+      x-required-permission: customer_refund.create
+      parameters:
+        - $ref: "#/components/parameters/CustomerRefundId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCustomerRefundRequest"
+      responses:
+        "200":
+          description: Pengembalian Dana Pelanggan setelah diganti
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerRefund"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      operationId: deleteCustomerRefund
+      summary: Menghapus Pengembalian Dana Pelanggan DRAFT, dengan optimistic locking
+      x-required-permission: customer_refund.create
+      parameters:
+        - $ref: "#/components/parameters/CustomerRefundId"
+        - name: version
+          in: query
+          required: true
+          description: "`version` dari Pengembalian Dana Pelanggan yang sedang dihapus"
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Pengembalian Dana Pelanggan sudah dihapus
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/customer-refunds/{customerRefundId}/submit:
+    post:
+      operationId: submitCustomerRefund
+      summary: Mengajukan Pengembalian Dana Pelanggan DRAFT untuk diperiksa
+      description: >
+        Dalam satu transaksi memeriksa Pelanggan dan Rekening Kas/Bank aktif, nominal tidak melebihi
+        Kredit Pelanggan yang tersedia pada tanggal dokumen (`CUSTOMER_CREDIT_INSUFFICIENT`, field
+        `amount`), pemetaan `AR_TRADE`, lalu seluruh aturan Posting Engine atas jurnalnya tanpa menulis
+        ke buku besar. Semua pelanggaran dijawab sekaligus dalam satu 422; dokumen tetap DRAFT.
+      x-required-permission: customer_refund.submit
+      parameters:
+        - $ref: "#/components/parameters/CustomerRefundId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Pengembalian Dana Pelanggan yang sudah SUBMITTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerRefund"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/customer-refunds/{customerRefundId}/post:
+    post:
+      operationId: postCustomerRefund
+      summary: Memposting Pengembalian Dana Pelanggan SUBMITTED ke buku besar
+      description: >
+        Dalam satu transaksi: semua pemeriksaan Ajukan diulang dengan sumber kredit Pelanggan terkunci
+        dan Rekening Kas/Bank terkunci FOR UPDATE, sehingga dua pengembalian yang bersama melebihi
+        Kredit Pelanggan tidak keduanya lolos; saldo Rekening Kas/Bank tidak boleh menjadi negatif
+        kecuali Boleh cerukan (`CASH_BALANCE_NEGATIVE`); dokumen mendapat nomor resmi tanpa celah dari
+        urutan Rekening Kas/Bank-nya (`PDP/{kode}/{YYYY}/{MM}/{SEQ:4}`, dihitung ulang tiap bulan);
+        Posting Engine menulis Entri Jurnalnya: Debit Piutang Usaha dan Kredit Akun Rekening Kas/Bank;
+        dan kredit yang dipakai dicatat per sumber, dari yang tertua. Bila ada yang dilanggar, 422
+        dengan semua pelanggarannya; dokumen tetap SUBMITTED dan tidak ada nomor yang terpakai.
+      x-required-permission: customer_refund.post
+      parameters:
+        - $ref: "#/components/parameters/CustomerRefundId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Pengembalian Dana Pelanggan yang sudah POSTED, dengan nomor resmi dan Entri Jurnalnya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerRefund"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/customer-refunds/{customerRefundId}/void:
+    post:
+      operationId: voidCustomerRefund
+      summary: Mem-void Pengembalian Dana Pelanggan POSTED dengan Jurnal Pembalik
+      description: >
+        Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar
+        sisi setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya tetap dan Kredit
+        Pelanggan yang dipakainya kembali ke sumbernya. Void ditolak bila barisnya tercocokkan di
+        Rekonsiliasi Bank Selesai (`DOCUMENT_RECONCILED`), selain aturan tanggal void seperti dokumen lain.
+      x-required-permission: customer_refund.void
+      parameters:
+        - $ref: "#/components/parameters/CustomerRefundId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentVoidRequest"
+      responses:
+        "200":
+          description: Pengembalian Dana Pelanggan yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerRefund"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/customer-refunds/{customerRefundId}/return-to-draft:
+    post:
+      operationId: returnCustomerRefundToDraft
+      summary: Mengembalikan Pengembalian Dana Pelanggan SUBMITTED ke DRAFT
+      description: >
+        Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
+        `customer_refund.submit` atau `customer_refund.post`.
+      x-required-permission: [customer_refund.submit, customer_refund.post]
+      parameters:
+        - $ref: "#/components/parameters/CustomerRefundId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Pengembalian Dana Pelanggan yang kembali DRAFT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerRefund"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "401":
@@ -4619,6 +4961,13 @@ components:
       schema:
         type: string
         format: uuid
+    CustomerRefundId:
+      name: customerRefundId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     CreditNoteId:
       name: creditNoteId
       in: path
@@ -4753,6 +5102,11 @@ components:
         - credit_note.submit
         - credit_note.post
         - credit_note.void
+        - customer_refund.create
+        - customer_refund.read
+        - customer_refund.submit
+        - customer_refund.post
+        - customer_refund.void
         - withholding_certificate.read
         - withholding_certificate.update
         - cash_disbursement.create
@@ -4831,6 +5185,11 @@ components:
         - PermissionCreditNoteSubmit
         - PermissionCreditNotePost
         - PermissionCreditNoteVoid
+        - PermissionCustomerRefundCreate
+        - PermissionCustomerRefundRead
+        - PermissionCustomerRefundSubmit
+        - PermissionCustomerRefundPost
+        - PermissionCustomerRefundVoid
         - PermissionCashDisbursementCreate
         - PermissionCashDisbursementRead
         - PermissionCashDisbursementSubmit
@@ -6931,6 +7290,169 @@ components:
           type: integer
         trail:
           $ref: "#/components/schemas/DocumentTrail"
+    CustomerRefundInput:
+      description: Header Pengembalian Dana Pelanggan.
+      type: object
+      required: [customer_id, cash_account_id, document_date, amount]
+      properties:
+        customer_id:
+          type: string
+          format: uuid
+        cash_account_id:
+          description: Rekening Kas/Bank asal uang; Akunnya dikredit
+          type: string
+          format: uuid
+        document_date:
+          description: Tanggal pengembalian; tanggal Entri Jurnalnya. Kredit Pelanggan yang dapat dipakai hanya yang bertanggal paling lambat ini.
+          type: string
+          format: date
+        amount:
+          description: >
+            Nominal yang dikembalikan; lebih dari 0 dan tidak melebihi Kredit Pelanggan tersedia pada
+            tanggal dokumen (`CUSTOMER_CREDIT_INSUFFICIENT`, diperiksa saat Ajukan dan Posting).
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        reference:
+          description: Referensi pembayaran, misal nomor transfer
+          type: string
+        notes:
+          type: string
+    UpdateCustomerRefundRequest:
+      allOf:
+        - $ref: "#/components/schemas/CustomerRefundInput"
+        - type: object
+          required: [version]
+          properties:
+            version:
+              description: "`version` dokumen yang sedang diubah"
+              type: integer
+    CustomerRefundFormOptions:
+      type: object
+      additionalProperties: false
+      required: [currency, customers, cash_accounts]
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        customers:
+          description: Pelanggan aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerRef"
+        cash_accounts:
+          description: Rekening Kas/Bank aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/CashMovementCashAccount"
+    CustomerRefundFilterOptions:
+      type: object
+      additionalProperties: false
+      required: [customers, cash_accounts]
+      properties:
+        customers:
+          description: Semua Pelanggan, urut kode; yang nonaktif tetap ada karena dokumen lamanya masih di daftar
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerRef"
+        cash_accounts:
+          description: Semua Rekening Kas/Bank, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/CashMovementCashAccount"
+    CustomerRefundSummary:
+      type: object
+      additionalProperties: false
+      required: [id, draft_code, status, customer, cash_account, document_date, currency, amount]
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          type: string
+        number:
+          description: Nomor resmi; baru ada setelah POSTED
+          type: string
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
+        customer:
+          $ref: "#/components/schemas/CustomerRef"
+        cash_account:
+          $ref: "#/components/schemas/CashMovementCashAccount"
+        document_date:
+          type: string
+          format: date
+        currency:
+          $ref: "#/components/schemas/Currency"
+        amount:
+          $ref: "#/components/schemas/Decimal4"
+    CustomerRefundPage:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerRefundSummary"
+        total:
+          description: Jumlah seluruh Pengembalian Dana Pelanggan yang cocok dengan filter, bukan hanya halaman ini
+          type: integer
+    RefundCreditSource:
+      description: Bagian kredit sebuah Penerimaan Pelanggan sumber yang dipakai sebuah pengembalian dana
+      type: object
+      additionalProperties: false
+      required: [customer_payment_id, number, amount]
+      properties:
+        customer_payment_id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        amount:
+          $ref: "#/components/schemas/Decimal4"
+    CustomerRefund:
+      type: object
+      additionalProperties: false
+      required: [id, draft_code, status, customer, cash_account, document_date, amount, currency, exchange_rate, credit_sources, version, trail]
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          description: Kode sementara DRAFT-xxxx, diberikan saat dibuat
+          type: string
+        number:
+          description: Nomor resmi; baru ada setelah POSTED
+          type: string
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
+        customer:
+          $ref: "#/components/schemas/CustomerRef"
+        cash_account:
+          $ref: "#/components/schemas/CashMovementCashAccount"
+        document_date:
+          type: string
+          format: date
+        amount:
+          $ref: "#/components/schemas/Decimal4"
+        reference:
+          type: string
+        notes:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        exchange_rate:
+          description: Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima
+          allOf:
+            - $ref: "#/components/schemas/Decimal6"
+        credit_sources:
+          description: Sumber Kredit Pelanggan yang dipakai pengembalian POSTED ini, dari yang tertua; kosong selama belum POSTED atau sesudah VOIDED
+          type: array
+          items:
+            $ref: "#/components/schemas/RefundCreditSource"
+        version:
+          type: integer
+        trail:
+          $ref: "#/components/schemas/DocumentTrail"
     CreditNoteLineInput:
       type: object
       additionalProperties: false
@@ -7217,12 +7739,16 @@ components:
         cost_center:
           $ref: "#/components/schemas/CostCenterRef"
     CreditUse:
-      description: Bagian kredit sebuah sumber yang dipakai satu Penerimaan Pelanggan POSTED
+      description: Bagian kredit sebuah sumber yang dipakai satu Penerimaan Pelanggan atau Pengembalian Dana Pelanggan POSTED
       type: object
       additionalProperties: false
-      required: [customer_payment_id, number, amount]
+      required: [kind, document_id, number, amount]
       properties:
-        customer_payment_id:
+        kind:
+          description: Jenis dokumen pemakai
+          type: string
+          enum: [CUSTOMER_PAYMENT, CUSTOMER_REFUND]
+        document_id:
           type: string
           format: uuid
         number:
@@ -7256,7 +7782,7 @@ components:
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         uses:
-          description: Penerimaan yang memakainya, menurut urutan posting
+          description: Penerimaan atau pengembalian dana yang memakainya, menurut urutan posting
           type: array
           items:
             $ref: "#/components/schemas/CreditUse"
@@ -8084,7 +8610,7 @@ components:
       properties:
         document_type:
           type: string
-          enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE, CASH_DISBURSEMENT, CASH_RECEIPT, CASH_TRANSFER, CUSTOMER_PAYMENT, CREDIT_NOTE]
+          enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE, CASH_DISBURSEMENT, CASH_RECEIPT, CASH_TRANSFER, CUSTOMER_PAYMENT, CREDIT_NOTE, CUSTOMER_REFUND]
           x-enum-varnames:
             - PendingDocumentTypeManualJournal
             - PendingDocumentTypeSalesInvoice

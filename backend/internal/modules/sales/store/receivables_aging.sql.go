@@ -14,18 +14,24 @@ import (
 )
 
 const listAgingCredits = `-- name: ListAgingCredits :many
-SELECT c.id AS customer_id, c.code AS customer_code, c.name AS customer_name,
-       sum(p.cash_received - COALESCE((SELECT sum(a.cash + a.credit_used)
-                                       FROM sls_customer_payment_allocations a
-                                       WHERE a.customer_payment_id = p.id), 0))::numeric AS credit
-FROM sls_customer_payments p
-JOIN sls_customers c ON c.id = p.customer_id
-WHERE p.document_date <= $1::date AND (p.status = 'POSTED' OR (p.status = 'VOIDED' AND p.void_date > $1::date))
-GROUP BY c.id, c.code, c.name
-HAVING sum(p.cash_received - COALESCE((SELECT sum(a.cash + a.credit_used)
-                                       FROM sls_customer_payment_allocations a
-                                       WHERE a.customer_payment_id = p.id), 0)) <> 0
-ORDER BY c.code
+SELECT customer_id, customer_code, customer_name, sum(amount)::numeric AS credit
+FROM (
+    SELECT c.id AS customer_id, c.code AS customer_code, c.name AS customer_name,
+           (p.cash_received - COALESCE((SELECT sum(a.cash + a.credit_used)
+                                        FROM sls_customer_payment_allocations a
+                                        WHERE a.customer_payment_id = p.id), 0))::numeric AS amount
+    FROM sls_customer_payments p
+    JOIN sls_customers c ON c.id = p.customer_id
+    WHERE p.document_date <= $1::date AND (p.status = 'POSTED' OR (p.status = 'VOIDED' AND p.void_date > $1::date))
+    UNION ALL
+    SELECT c.id, c.code, c.name, -r.amount
+    FROM sls_customer_refunds r
+    JOIN sls_customers c ON c.id = r.customer_id
+    WHERE r.document_date <= $1::date AND (r.status = 'POSTED' OR (r.status = 'VOIDED' AND r.void_date > $1::date))
+) credits
+GROUP BY customer_id, customer_code, customer_name
+HAVING sum(amount) <> 0
+ORDER BY customer_code
 `
 
 type ListAgingCreditsRow struct {
@@ -36,9 +42,9 @@ type ListAgingCreditsRow struct {
 }
 
 // The Kredit Pelanggan each Customer held on as_of: the cash its payments received that no allocation
-// took, less the credit those payments' allocations drew, counting the payments the ledger held on
-// that day as ListAgingInvoices does. It is the Customer's credit as a whole, not source by source, because
-// the aging shows one deduction per Customer.
+// took, less the credit those payments' allocations drew and less what its refunds paid back, counting
+// the documents the ledger held on that day as ListAgingInvoices does. It is the Customer's credit as a
+// whole, not source by source, because the aging shows one deduction per Customer.
 func (q *Queries) ListAgingCredits(ctx context.Context, asOf time.Time) ([]ListAgingCreditsRow, error) {
 	rows, err := q.db.Query(ctx, listAgingCredits, asOf)
 	if err != nil {

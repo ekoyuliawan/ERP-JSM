@@ -1,0 +1,121 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import type { CustomerRefundSummary } from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { admin, customerRefundReader, signedInAs, warehouseStaff } from '../test/auth';
+import { bcaRef, budi, idr, kasKecilRef, sinar } from '../test/fixtures';
+import { renderApp } from '../test/renderApp';
+import { chooseOption } from '../test/select';
+import { http, server } from '../test/server';
+
+const text = messages.customerRefunds;
+const { refLabel } = messages.documentForm;
+
+function summary(
+  fields: Partial<CustomerRefundSummary> & Pick<CustomerRefundSummary, 'id' | 'draft_code'>,
+): CustomerRefundSummary {
+  return {
+    status: 'DRAFT',
+    customer: sinar,
+    cash_account: bcaRef,
+    document_date: '2026-12-10',
+    currency: idr,
+    amount: '500000',
+    ...fields,
+  };
+}
+
+const draft = summary({ id: '0190f1d2-0000-7000-8000-00000000f301', draft_code: 'DRAFT-0002' });
+const posted = summary({
+  id: '0190f1d2-0000-7000-8000-00000000f302',
+  draft_code: 'DRAFT-0001',
+  number: 'PDP/KAS/2026/12/0001',
+  status: 'POSTED',
+  customer: budi,
+  cash_account: kasKecilRef,
+  document_date: '2026-12-05',
+  amount: '250000.5',
+});
+
+/** The queries the list asked the server, newest last. */
+function serveList(queries: URLSearchParams[]) {
+  return [
+    http.get('/api/v1/customer-refunds', ({ request, response }) => {
+      queries.push(new URL(request.url).searchParams);
+      return response(200).json({ items: [draft, posted], total: 2 });
+    }),
+    http.get('/api/v1/customer-refunds/filter-options', ({ response }) =>
+      response(200).json({ customers: [budi, sinar], cash_accounts: [bcaRef, kasKecilRef] }),
+    ),
+  ];
+}
+
+async function openListAs(me = admin, queries: URLSearchParams[] = []) {
+  server.use(signedInAs(me), ...serveList(queries));
+  renderApp('/sales/customer-refunds');
+  await screen.findByRole('heading', { name: text.title });
+  await screen.findByText('DRAFT-0002');
+}
+
+function row(code: string): HTMLElement {
+  const tr = screen.getByText(code).closest('tr');
+  if (tr === null) {
+    throw new Error(`no row for ${code}`);
+  }
+  return tr;
+}
+
+describe('Daftar Pengembalian Dana Pelanggan', () => {
+  it('menampilkan tanggal, Pelanggan, rekening, status, dan nominal, dengan menu di Penjualan', async () => {
+    await openListAs();
+
+    expect(screen.getByRole('link', { name: messages.nav.customerRefunds })).toBeInTheDocument();
+    const first = within(row('DRAFT-0002'));
+    expect(first.getByText('10 Des 2026')).toBeInTheDocument();
+    expect(first.getByText(refLabel('SINAR', 'PT Sinar Jaya'))).toBeInTheDocument();
+    expect(first.getByText(refLabel('BCA', 'Bank BCA Operasional'))).toBeInTheDocument();
+    expect(first.getByText(messages.documentStatus.DRAFT)).toBeInTheDocument();
+    expect(first.getByText('500.000,00')).toBeInTheDocument();
+    // Once numbered, a document is known by its number rather than its draft code.
+    const done = within(row('PDP/KAS/2026/12/0001'));
+    expect(done.getByText(refLabel('BUDI', 'CV Budi'))).toBeInTheDocument();
+    expect(done.getByText('250.000,50')).toBeInTheDocument();
+    expect(screen.getByText(text.total(2))).toBeInTheDocument();
+  });
+
+  it('menyaring daftar menurut Pelanggan, rekening, dan rentang tanggal lewat server', async () => {
+    const queries: URLSearchParams[] = [];
+    await openListAs(admin, queries);
+    const user = userEvent.setup();
+
+    await chooseOption(user, document.body, text.customerLabel, refLabel('BUDI', 'CV Budi'));
+    await chooseOption(user, document.body, text.cashAccountLabel, refLabel('KAS', 'Kas Kecil'));
+    await user.type(screen.getByLabelText(text.dateFromLabel), '2026-12-01');
+
+    await waitFor(() => {
+      expect(queries.at(-1)?.get('date_from')).toBe('2026-12-01');
+    });
+    const last = queries.at(-1);
+    expect(last?.get('customer_id')).toBe(budi.id);
+    expect(last?.get('cash_account_id')).toBe(kasKecilRef.id);
+    expect(new URLSearchParams(window.location.search).get('customer_id')).toBe(budi.id);
+  });
+
+  it('tidak tampil bagi User tanpa customer_refund.read, dan rutenya menampilkan 403', async () => {
+    server.use(signedInAs(warehouseStaff));
+    renderApp('/sales/customer-refunds');
+
+    expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: messages.nav.customerRefunds }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('hanya menampilkan tombol buat kepada pemegang customer_refund.create', async () => {
+    await openListAs(customerRefundReader);
+
+    expect(screen.queryByRole('link', { name: text.create })).not.toBeInTheDocument();
+  });
+});
