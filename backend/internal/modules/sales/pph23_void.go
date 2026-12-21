@@ -3,6 +3,7 @@ package sales
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -17,20 +18,20 @@ type voidedDocument struct {
 	payment, creditNote uuid.UUID
 }
 
-// overCorrectingCreditNotes is the numbers of the POSTED Credit Notes to void before without may be voided, none when its
-// Void leaves enough PPh 23 withheld on the invoice. A Koreksi PPh 23 is fixed at Posting from what was withheld and
+// creditNotesBlockingVoid is the numbers of the POSTED Credit Notes that must be voided before voided may be, none when
+// its Void leaves enough PPh 23 withheld on the invoice. A Koreksi PPh 23 is fixed at Posting from what was withheld and
 // what stayed of the invoice then, and voiding a payment or an older Credit Note moves both under it: what is withheld
 // and not corrected may then not fall below the smaller of all that is withheld and the Estimated PPh 23 of what stays,
-// both without the voided document. A shortfall of up to one minor unit a line of the invoice is only the rounding of
+// both without voided. A shortfall of up to one minor unit a line of the invoice is only the rounding of
 // parts cancelled apart. The caller holds the invoice locked.
-func overCorrectingCreditNotes(ctx context.Context, tx pgx.Tx, q *store.Queries, fin finance.Service, invoiceID uuid.UUID, currencyCode string, without voidedDocument) ([]string, error) {
+func creditNotesBlockingVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, fin finance.Service, invoiceID uuid.UUID, currencyCode string, voided voidedDocument) ([]string, error) {
 	figures, err := q.PPh23WithheldLeftOfSalesInvoice(ctx, store.PPh23WithheldLeftOfSalesInvoiceParams{
-		SalesInvoiceID: invoiceID, ExcludedPaymentID: without.payment, ExcludedCreditNoteID: without.creditNote,
+		SalesInvoiceID: invoiceID, ExcludedPaymentID: voided.payment, ExcludedCreditNoteID: voided.creditNote,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read the PPh 23 withheld on sales invoice %s: %w", invoiceID, err)
 	}
-	invoiceLines, err := q.ListInvoiceLinesToCancel(ctx, store.ListInvoiceLinesToCancelParams{SalesInvoiceID: invoiceID, ExcludedCreditNoteID: without.creditNote})
+	invoiceLines, err := q.ListInvoiceLinesToCancel(ctx, store.ListInvoiceLinesToCancelParams{SalesInvoiceID: invoiceID, ExcludedCreditNoteID: voided.creditNote})
 	if err != nil {
 		return nil, fmt.Errorf("read sales invoice lines: %w", err)
 	}
@@ -47,12 +48,21 @@ func overCorrectingCreditNotes(ctx context.Context, tx pgx.Tx, q *store.Queries,
 		return nil, nil
 	}
 	numbers, err := q.ListCorrectingCreditNoteNumbersOfSalesInvoice(ctx, store.ListCorrectingCreditNoteNumbersOfSalesInvoiceParams{
-		SalesInvoiceID: invoiceID, ExcludedCreditNoteID: without.creditNote,
+		SalesInvoiceID: invoiceID, ExcludedCreditNoteID: voided.creditNote,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list the credit notes that corrected PPh 23 on sales invoice %s: %w", invoiceID, err)
 	}
 	return numbers, nil
+}
+
+// blockingCorrectionViolation refuses a Void on account of the Credit Notes numbers, saying why their Koreksi PPh 23
+// stands in its way.
+func blockingCorrectionViolation(numbers []string, why string) finance.PostingViolation {
+	return finance.PostingViolation{
+		Code: finance.PostingWithholdingCertificateCorrected, Field: "withholding_certificates",
+		Message: "Koreksi PPh 23 Nota Kredit " + strings.Join(numbers, ", ") + " " + why + "; void Nota Kredit itu lebih dulu",
+	}
 }
 
 // estimatedPPh23Left is the Estimated PPh 23 of what stays of invoiceLines once cancelledNow, by invoice line, is

@@ -18,22 +18,6 @@ func (w world) twoServices(t *testing.T) (submittedInvoice, cashAccount) {
 	return w.withTaxInvoice(t, w.postedInvoice(t, "2026-03-10", service, service)), bank
 }
 
-// postedPayment pays cash and pph23 withheld of invoice on date.
-func (w world) postedPayment(t *testing.T, bank cashAccount, invoice submittedInvoice, date, cash, pph23 string) customerPayment {
-	t.Helper()
-	draft := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,
-		paymentBody(w.sinar, bank, date, cash, withPPh23(invoiceAllocation(invoice, cash), pph23))))
-	return decodeInto[customerPayment](t, customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
-}
-
-// postedLineCreditNote cancels amount of line lineNo of invoice on date, with the buyer's note it needs, and posts it.
-func (w world) postedLineCreditNote(t *testing.T, invoice submittedInvoice, date string, lineNo int, amount string) creditNote {
-	t.Helper()
-	draft := decodeInto[creditNote](t, creditNotes.mustCreate(t, w.srv.URL, w.admin,
-		withBuyerNote(creditNoteBody(invoice, date, "Batal", cancelLine(lineNo, amount)), "NP-"+date)))
-	return decodeInto[creditNote](t, creditNotes.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
-}
-
 // booksOf is what a refused Void must leave as it was: what is left of the invoice, the Bukti Potong, and the ledger.
 func (w world) booksOf(t *testing.T, invoice submittedInvoice) string {
 	t.Helper()
@@ -54,8 +38,8 @@ func TestAnOlderCreditNoteIsRefusedItsVoidWhileItWouldLeaveANewerOneCorrectingTo
 			w := newWorld(t)
 			invoice, bank := w.twoServices(t)
 			w.postedPayment(t, bank, invoice, "2026-03-15", c.cash, c.pph23)
-			first := w.postedLineCreditNote(t, invoice, "2026-03-20", 1, "5000000")
-			second := w.postedLineCreditNote(t, invoice, "2026-03-21", 2, "5000000")
+			first := w.postedNotedCreditNote(t, invoice, "2026-03-20", cancelLine(1, "5000000"))
+			second := w.postedNotedCreditNote(t, invoice, "2026-03-21", cancelLine(2, "5000000"))
 			if valueOf(first.PPh23Correction) != c.firstCorrection || valueOf(second.PPh23Correction) != c.secondCorrection {
 				t.Fatalf("corrections %s and %s, want %s and %s", valueOf(first.PPh23Correction), valueOf(second.PPh23Correction), c.firstCorrection, c.secondCorrection)
 			}
@@ -83,7 +67,7 @@ func TestAPaymentIsRefusedItsVoidWhileItWouldLeaveACreditNoteCorrectingTooMuch(t
 	invoice, bank := w.twoServices(t)
 	older := w.postedPayment(t, bank, invoice, "2026-03-15", "5450000", "100000")
 	newer := w.postedPayment(t, bank, invoice, "2026-03-16", "5450000", "100000")
-	note := w.postedLineCreditNote(t, invoice, "2026-03-20", 1, "5000000")
+	note := w.postedNotedCreditNote(t, invoice, "2026-03-20", cancelLine(1, "5000000"))
 	if valueOf(note.PPh23Correction) != "100000" {
 		t.Fatalf("correction = %s, want 100000", valueOf(note.PPh23Correction))
 	}
@@ -107,8 +91,8 @@ func TestAnOlderCreditNoteOverAFullyWithheldInvoiceIsVoided(t *testing.T) {
 	w := newWorld(t)
 	invoice, bank := w.twoServices(t)
 	w.postedPayment(t, bank, invoice, "2026-03-15", "10900000", "200000")
-	first := w.postedLineCreditNote(t, invoice, "2026-03-20", 1, "5000000")
-	w.postedLineCreditNote(t, invoice, "2026-03-21", 2, "5000000")
+	first := w.postedNotedCreditNote(t, invoice, "2026-03-20", cancelLine(1, "5000000"))
+	w.postedNotedCreditNote(t, invoice, "2026-03-21", cancelLine(2, "5000000"))
 
 	creditNotes.mustVoid(t, w.srv.URL, w.admin, first.ID, first.Version, "2026-03-30", "Salah")
 
@@ -118,24 +102,43 @@ func TestAnOlderCreditNoteOverAFullyWithheldInvoiceIsVoided(t *testing.T) {
 }
 
 // 2% of 4.50 is 0.09, but of each half, 2.25, rounds up to 0.05: without the older Nota Kredit, the newer leaves 0.04
-// for a half estimated at 0.05. That is rounding, not a correction that became too large.
+// on each line for a half estimated at 0.05. That is rounding, one minor unit a line, not a correction that became too
+// large.
 func TestAnOlderCreditNoteIsVoidedWhenOnlyRoundingLeavesLessThanEstimated(t *testing.T) {
 	w := newWorld(t)
 	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
 	markWithholder(t, w, true)
-	invoice := w.withTaxInvoice(t, w.postedInvoice(t, "2026-03-10", invoiceLine(w.jasa, "1", "4.50", &w.ppn)))
-	w.postedPayment(t, bank, invoice, "2026-03-15", "4.91", "0.09")
-	first := w.postedLineCreditNote(t, invoice, "2026-03-20", 1, "2.25")
-	second := w.postedLineCreditNote(t, invoice, "2026-03-21", 1, "2.25")
-	if valueOf(first.PPh23Correction) != "0.04" || valueOf(second.PPh23Correction) != "0.05" {
-		t.Fatalf("corrections %s and %s, want 0.04 and 0.05", valueOf(first.PPh23Correction), valueOf(second.PPh23Correction))
+	line := invoiceLine(w.jasa, "1", "4.50", &w.ppn)
+	invoice := w.withTaxInvoice(t, w.postedInvoice(t, "2026-03-10", line, line))
+	w.postedPayment(t, bank, invoice, "2026-03-15", "9.82", "0.18")
+	halves := []map[string]any{cancelLine(1, "2.25"), cancelLine(2, "2.25")}
+	first := w.postedNotedCreditNote(t, invoice, "2026-03-20", halves...)
+	second := w.postedNotedCreditNote(t, invoice, "2026-03-21", halves...)
+	if valueOf(first.PPh23Correction) != "0.08" || valueOf(second.PPh23Correction) != "0.1" {
+		t.Fatalf("corrections %s and %s, want 0.08 and 0.1", valueOf(first.PPh23Correction), valueOf(second.PPh23Correction))
 	}
 
 	creditNotes.mustVoid(t, w.srv.URL, w.admin, first.ID, first.Version, "2026-03-30", "Salah")
 
-	if got := w.certificates(t, url.Values{}); len(got) != 1 || got[0].Amount != "0.04" {
-		t.Errorf("certificates = %s, want one of 0.04", summaries(got))
+	if got := w.certificates(t, url.Values{}); len(got) != 1 || got[0].Amount != "0.08" {
+		t.Errorf("certificates = %s, want one of 0.08", summaries(got))
 	}
+}
+
+// One Penerimaan Pelanggan settles two invoices, and each is checked: here the Nota Kredit is over the second.
+func TestAPaymentOfTwoInvoicesIsRefusedItsVoidByACreditNoteOverEitherOfThem(t *testing.T) {
+	w := newWorld(t)
+	invoice, bank := w.twoServices(t)
+	other := w.postedPlainInvoice(t, "2026-03-10", "1000000")
+	draft := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin, paymentBody(w.sinar, bank, "2026-03-15", "6450000",
+		invoiceAllocation(other, "1000000"), withPPh23(invoiceAllocation(invoice, "5450000"), "100000"))))
+	both := decodeInto[customerPayment](t, customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
+	w.postedPayment(t, bank, invoice, "2026-03-16", "5450000", "100000")
+	w.postedNotedCreditNote(t, invoice, "2026-03-20", cancelLine(1, "5000000"))
+
+	customerPayments.mustRefuseVoid(t, w.srv.URL, w.admin, both.ID, both.Version, voidRefusal{
+		date: "2026-03-30", reason: "Salah", code: correctedCode, fields: []string{"withholding_certificates " + correctedCode},
+	})
 }
 
 // The way out of a refused Void: void the newer Nota Kredit, then the older, then make the newer again, whose
@@ -144,12 +147,12 @@ func TestVoidingTheNewerCreditNoteFirstGivesTheCorrectionAnew(t *testing.T) {
 	w := newWorld(t)
 	invoice, bank := w.twoServices(t)
 	w.postedPayment(t, bank, invoice, "2026-03-15", "10950000", "150000")
-	first := w.postedLineCreditNote(t, invoice, "2026-03-20", 1, "5000000")
-	second := w.postedLineCreditNote(t, invoice, "2026-03-21", 2, "5000000")
+	first := w.postedNotedCreditNote(t, invoice, "2026-03-20", cancelLine(1, "5000000"))
+	second := w.postedNotedCreditNote(t, invoice, "2026-03-21", cancelLine(2, "5000000"))
 
 	creditNotes.mustVoid(t, w.srv.URL, w.admin, second.ID, second.Version, "2026-03-30", "Salah")
 	creditNotes.mustVoid(t, w.srv.URL, w.admin, first.ID, first.Version, "2026-03-30", "Salah")
-	again := w.postedLineCreditNote(t, invoice, "2026-03-31", 2, "5000000")
+	again := w.postedNotedCreditNote(t, invoice, "2026-03-31", cancelLine(2, "5000000"))
 
 	if got := w.certificates(t, url.Values{}); valueOf(again.PPh23Correction) != "50000" || len(got) != 1 || got[0].Amount != "100000" {
 		t.Errorf("correction %s, certificates %s; want 50000 and one of 100000", valueOf(again.PPh23Correction), summaries(got))
@@ -162,7 +165,7 @@ func TestAPaymentIsVoidedWhenNoCreditNoteCorrectedAnything(t *testing.T) {
 	w := newWorld(t)
 	invoice, bank := w.twoServices(t)
 	payment := w.postedPayment(t, bank, invoice, "2026-03-15", "5450000", "100000")
-	w.postedLineCreditNote(t, invoice, "2026-03-20", 1, "5000000")
+	w.postedNotedCreditNote(t, invoice, "2026-03-20", cancelLine(1, "5000000"))
 
 	customerPayments.mustVoid(t, w.srv.URL, w.admin, payment.ID, payment.Version, "2026-03-30", "Salah")
 
@@ -176,8 +179,8 @@ func TestARefusedCreditNoteVoidNamesEveryReason(t *testing.T) {
 	w := newWorld(t)
 	invoice, bank := w.twoServices(t)
 	w.postedPayment(t, bank, invoice, "2026-03-15", "10950000", "150000")
-	first := w.postedLineCreditNote(t, invoice, "2026-03-20", 1, "5000000")
-	w.postedLineCreditNote(t, invoice, "2026-03-21", 2, "5000000")
+	first := w.postedNotedCreditNote(t, invoice, "2026-03-20", cancelLine(1, "5000000"))
+	w.postedNotedCreditNote(t, invoice, "2026-03-21", cancelLine(2, "5000000"))
 	other := w.postedPlainInvoice(t, "2026-03-22", "1000000")
 	draft := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,
 		paymentBody(w.sinar, bank, "2026-03-25", "0", withCredit(invoiceAllocation(other, "0"), "1000000"))))

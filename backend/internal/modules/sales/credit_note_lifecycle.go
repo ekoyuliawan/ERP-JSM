@@ -235,7 +235,7 @@ func (c creditNoteChecker) pph23Correction(ctx context.Context, tx pgx.Tx, heade
 // them: the credit would be taken back from a document that spent it. The credit sources the drawing
 // documents lock include this Credit Note's row, which the lifecycle holds FOR UPDATE, so a draw and this
 // Void never pass each other. It refuses too while another Credit Note's Koreksi PPh 23 would be too large without
-// this one (overCorrectingCreditNotes). The invoice is locked first, as posting a Credit Note or payment over it and
+// this one (creditNotesBlockingVoid). The invoice is locked first, as posting a Credit Note or payment over it and
 // voiding its payments lock it, before the Bukti Potong: none of them moves what is read here until tx ends.
 func (c creditNoteChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, _ finance.DocumentVoid) (finance.VoidCheck, error) {
 	q := c.q.WithTx(tx)
@@ -250,17 +250,14 @@ func (c creditNoteChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUI
 	if err != nil {
 		return finance.VoidCheck{}, err
 	}
-	numbers, err := overCorrectingCreditNotes(ctx, tx, q, c.finance, header.SalesInvoiceID, header.CurrencyCode, voidedDocument{creditNote: id})
+	numbers, err := creditNotesBlockingVoid(ctx, tx, q, c.finance, header.SalesInvoiceID, header.CurrencyCode, voidedDocument{creditNote: id})
 	if err != nil {
 		return finance.VoidCheck{}, err
 	}
 	if len(numbers) > 0 {
-		violations = append(violations, finance.PostingViolation{
-			Code: finance.PostingWithholdingCertificateCorrected, Field: "withholding_certificates",
-			Message: "Koreksi PPh 23 Nota Kredit " + strings.Join(numbers, ", ") + " menjadi terlalu besar tanpa Nota Kredit ini; void Nota Kredit itu lebih dulu",
-		})
+		violations = append(violations, blockingCorrectionViolation(numbers, "menjadi terlalu besar tanpa Nota Kredit ini"))
 	}
-	users, err := c.q.WithTx(tx).ListCreditUserNumbersOfCreditNote(ctx, &id)
+	users, err := q.ListCreditUserNumbersOfCreditNote(ctx, &id)
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read the documents that drew the credit of credit note %s: %w", id, err)
 	}

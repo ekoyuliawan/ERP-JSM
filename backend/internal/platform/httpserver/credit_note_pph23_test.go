@@ -13,9 +13,7 @@ func (w world) withheldInvoice(t *testing.T, bank cashAccount, invoiceDate, taxI
 	t.Helper()
 	invoice := w.postedInvoice(t, invoiceDate, invoiceLine(w.jasa, "1", "10000000", &w.ppn))
 	mustRecordTaxInvoice(t, w.srv.URL, w.admin, invoice.ID, taxInvoice, "2026-03-12")
-	payment := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,
-		paymentBody(w.sinar, bank, "2026-03-15", "10900000", withPPh23(invoiceAllocation(invoice, "10900000"), "200000"))))
-	customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, payment.ID, payment.Version)
+	w.postedPayment(t, bank, invoice, "2026-03-15", "10900000", "200000")
 	return invoice
 }
 
@@ -35,9 +33,23 @@ func (w world) paidWithPPh23(t *testing.T, number string) (submittedInvoice, cas
 // postedPPh23CreditNote cancels amount of line 1 of invoice on date, with the buyer's note it needs, and posts it.
 func (w world) postedPPh23CreditNote(t *testing.T, invoice submittedInvoice, date, amount string) creditNote {
 	t.Helper()
+	return w.postedNotedCreditNote(t, invoice, date, cancelLine(1, amount))
+}
+
+// postedNotedCreditNote cancels lines of invoice on date, with the buyer's note it needs, and posts it.
+func (w world) postedNotedCreditNote(t *testing.T, invoice submittedInvoice, date string, lines ...map[string]any) creditNote {
+	t.Helper()
 	draft := decodeInto[creditNote](t, creditNotes.mustCreate(t, w.srv.URL, w.admin,
-		withBuyerNote(creditNoteBody(invoice, date, "Batal", cancelLine(1, amount)), "NP-"+date)))
+		withBuyerNote(creditNoteBody(invoice, date, "Batal", lines...), "NP-"+date)))
 	return decodeInto[creditNote](t, creditNotes.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
+}
+
+// postedPayment pays cash of invoice on date into bank, with pph23 withheld.
+func (w world) postedPayment(t *testing.T, bank cashAccount, invoice submittedInvoice, date, cash, pph23 string) customerPayment {
+	t.Helper()
+	draft := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,
+		paymentBody(w.sinar, bank, date, cash, withPPh23(invoiceAllocation(invoice, cash), pph23))))
+	return decodeInto[customerPayment](t, customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
 }
 
 func TestACreditNoteCorrectsThePPh23TheCustomerWithheldOnTheCancelledServicesAndAwaitsItsCorrectedBuktiPotong(t *testing.T) {
@@ -75,9 +87,7 @@ func (w world) halfPaidWithPPh23(t *testing.T) submittedInvoice {
 	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
 	markWithholder(t, w, true)
 	invoice := w.withTaxInvoice(t, w.postedInvoice(t, "2026-03-10", invoiceLine(w.jasa, "1", "10000000", &w.ppn)))
-	payment := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,
-		paymentBody(w.sinar, bank, "2026-03-15", "5450000", withPPh23(invoiceAllocation(invoice, "5450000"), "100000"))))
-	customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, payment.ID, payment.Version)
+	w.postedPayment(t, bank, invoice, "2026-03-15", "5450000", "100000")
 	w.mustOK(t, w.receiveCertificates(t, w.admin, "BP-001", "2026-03-20", w.certificates(t, url.Values{})[0]))
 	return invoice
 }

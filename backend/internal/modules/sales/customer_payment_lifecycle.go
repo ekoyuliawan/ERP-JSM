@@ -381,7 +381,7 @@ func (c paymentChecker) cashAccountOf(ctx context.Context, tx pgx.Tx, header sto
 // is taken out again on the void date, which may not leave the Cash Account below zero, no
 // Withholding Certificate of it may have its Bukti Potong received, and no other POSTED payment may have
 // drawn its overpayment, and no Credit Note's Koreksi PPh 23 may be left too large without it
-// (overCorrectingCreditNotes). The void already holds the Cash Account FOR UPDATE (it locks those of the entry
+// (creditNotesBlockingVoid). The void already holds the Cash Account FOR UPDATE (it locks those of the entry
 // it reverses) and the payment itself, which a payment drawing its credit waits for. The invoices it
 // settled are locked here, as posting locks them, so a Credit Note posting on one of them runs before
 // this void or after it, never between reading the PPh 23 withheld and reducing its Bukti Potong. The
@@ -426,7 +426,7 @@ func (c paymentChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	// A Credit Note that took PPh 23 off this payment's Bukti Potong, and one whose Koreksi PPh 23 only counted on what
 	// this payment withheld, are refused as one.
 	for _, invoiceID := range locked.salesIDs {
-		numbers, err := overCorrectingCreditNotes(ctx, tx, q, c.finance, invoiceID, header.CurrencyCode, voidedDocument{payment: id})
+		numbers, err := creditNotesBlockingVoid(ctx, tx, q, c.finance, invoiceID, header.CurrencyCode, voidedDocument{payment: id})
 		if err != nil {
 			return finance.VoidCheck{}, err
 		}
@@ -434,10 +434,7 @@ func (c paymentChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	}
 	slices.Sort(corrected)
 	if corrected = slices.Compact(corrected); len(corrected) > 0 {
-		violations = append(violations, finance.PostingViolation{
-			Code: finance.PostingWithholdingCertificateCorrected, Field: "withholding_certificates",
-			Message: "Koreksi PPh 23 Nota Kredit " + strings.Join(corrected, ", ") + " memperhitungkan PPh 23 penerimaan ini; void Nota Kredit itu lebih dulu",
-		})
+		violations = append(violations, blockingCorrectionViolation(corrected, "memperhitungkan PPh 23 penerimaan ini"))
 	}
 	users, err := q.ListCreditUserNumbersOfPayment(ctx, &id)
 	if err != nil {
