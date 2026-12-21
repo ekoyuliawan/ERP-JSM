@@ -2684,6 +2684,22 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/PermissionDenied"
+  /api/v1/credit-notes/filter-options:
+    get:
+      operationId: getCreditNoteFilterOptions
+      summary: Pilihan filter daftar Nota Kredit (semua Pelanggan, aktif atau tidak)
+      x-required-permission: credit_note.read
+      responses:
+        "200":
+          description: Pilihan filter daftar Nota Kredit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditNoteFilterOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
   /api/v1/credit-notes/invoice-lines:
     get:
       operationId: listCancellableLines
@@ -7726,6 +7742,16 @@ components:
             - $ref: "#/components/schemas/Decimal4"
         tax:
           $ref: "#/components/schemas/CreditNoteInvoiceTax"
+    CreditNoteFilterOptions:
+      type: object
+      additionalProperties: false
+      required: [customers]
+      properties:
+        customers:
+          description: Semua Pelanggan, aktif atau tidak, urut kode; Nota Kredit lama tetap ada di daftar
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerRef"
     CreditNoteFormOptions:
       type: object
       additionalProperties: false

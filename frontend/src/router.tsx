@@ -106,6 +106,7 @@ import { OpeningReceivablesPage } from './pages/OpeningReceivablesPage';
 import { CustomerPaymentPage } from './pages/CustomerPaymentPage';
 import { EditCustomerPaymentPage, NewCustomerPaymentPage } from './pages/CustomerPaymentFormPage';
 import { CustomerPaymentPrintPage } from './pages/CustomerPaymentPrintPage';
+import { CreditNotePrintPage } from './pages/CreditNotePrintPage';
 import { CustomerPaymentsPage } from './pages/CustomerPaymentsPage';
 import { CustomerRefundPage } from './pages/CustomerRefundPage';
 import { EditCustomerRefundPage, NewCustomerRefundPage } from './pages/CustomerRefundFormPage';
@@ -570,6 +571,12 @@ const customerPaymentPrintRoute = createRoute({
   component: CustomerPaymentPrintPage,
 });
 
+const creditNotePrintRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/sales/credit-notes/$creditNoteId',
+  component: CreditNotePrintPage,
+});
+
 const cashDisbursementPrintRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/cash-bank/disbursements/$cashDisbursementId',
@@ -597,6 +604,7 @@ const routeTree = rootRoute.addChildren([
     receivablesAgingPrintRoute,
     salesInvoicePrintRoute,
     customerPaymentPrintRoute,
+    creditNotePrintRoute,
     cashDisbursementPrintRoute,
     cashReceiptPrintRoute,
     bankReconciliationPrintRoute,

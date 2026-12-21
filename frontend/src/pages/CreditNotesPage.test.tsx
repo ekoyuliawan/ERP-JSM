@@ -1,14 +1,19 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type { CreditNoteSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
+import { creditNotes, cycleText } from '../lib/sourceDocuments';
 import { admin, creditNoteReader, signedInAs, warehouseStaff } from '../test/auth';
-import { idr, sinar } from '../test/fixtures';
+import { budi, idr, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
+import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
 
 const text = messages.creditNotes;
+const { refLabel } = messages.documentForm;
+const cycle = cycleText(creditNotes);
 
 function summary(
   fields: Partial<CreditNoteSummary> & Pick<CreditNoteSummary, 'id' | 'draft_code'>,
@@ -37,11 +42,15 @@ const posted = summary({
   total: '1110000.5',
 });
 
-async function openListAs(me = admin) {
+async function openListAs(me = admin, queries: URLSearchParams[] = []) {
   server.use(
     signedInAs(me),
-    http.get('/api/v1/credit-notes', ({ response }) =>
-      response(200).json({ items: [draft, posted], total: 2 }),
+    http.get('/api/v1/credit-notes', ({ request, response }) => {
+      queries.push(new URL(request.url).searchParams);
+      return response(200).json({ items: [draft, posted], total: 2 });
+    }),
+    http.get('/api/v1/credit-notes/filter-options', ({ response }) =>
+      response(200).json({ customers: [budi, sinar] }),
     ),
   );
   renderApp('/sales/credit-notes');
@@ -71,6 +80,25 @@ describe('Daftar Nota Kredit', () => {
     // Once numbered, a document is known by its number rather than its draft code.
     expect(within(row('NK/2026/03/0001')).getByText('1.110.000,50')).toBeInTheDocument();
     expect(screen.getByText(text.total(2))).toBeInTheDocument();
+  });
+
+  it('menyaring daftar menurut Pelanggan, status, dan rentang tanggal lewat server', async () => {
+    const queries: URLSearchParams[] = [];
+    await openListAs(admin, queries);
+    const user = userEvent.setup();
+
+    await chooseOption(user, document.body, text.customerLabel, refLabel('BUDI', 'CV Budi'));
+    await chooseOption(user, document.body, cycle.statusLabel, messages.documentStatus.POSTED);
+    await user.type(screen.getByLabelText(text.dateFromLabel), '2026-03-01');
+    await user.type(screen.getByLabelText(text.dateToLabel), '2026-03-31');
+
+    await screen.findByText(text.total(2));
+    const last = queries.at(-1);
+    expect(last?.get('customer_id')).toBe(budi.id);
+    expect(last?.get('status')).toBe('POSTED');
+    expect(last?.get('date_from')).toBe('2026-03-01');
+    expect(last?.get('date_to')).toBe('2026-03-31');
+    expect(window.location.search).toContain(`customer_id=${budi.id}`);
   });
 
   it('tidak tampil bagi User tanpa credit_note.read, dan rutenya menampilkan 403', async () => {

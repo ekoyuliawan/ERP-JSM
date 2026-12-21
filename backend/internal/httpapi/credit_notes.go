@@ -104,6 +104,14 @@ func (s *Server) GetCreditNoteFormOptions(ctx context.Context, _ gen.GetCreditNo
 	}, nil
 }
 
+func (s *Server) GetCreditNoteFilterOptions(ctx context.Context, _ gen.GetCreditNoteFilterOptionsRequestObject) (gen.GetCreditNoteFilterOptionsResponseObject, error) {
+	customers, err := s.sales.AllCustomers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetCreditNoteFilterOptions200JSONResponse{Customers: toCustomerRefs(customers)}, nil
+}
+
 func (s *Server) ListCancellableLines(ctx context.Context, request gen.ListCancellableLinesRequestObject) (gen.ListCancellableLinesResponseObject, error) {
 	lines, err := s.sales.CancellableLines(ctx, request.Params.SalesInvoiceId)
 	if err != nil {

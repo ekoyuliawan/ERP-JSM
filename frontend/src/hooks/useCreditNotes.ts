@@ -4,6 +4,7 @@ import {
   api,
   type CancellableLine,
   type CreditNote,
+  type CreditNoteFilterOptions,
   type CreditNoteFormOptions,
   type CreditNoteInput,
   type CreditNotePage,
@@ -40,6 +41,19 @@ export const creditNoteFormApi = {
     );
   },
 };
+
+async function fetchFilterOptions(): Promise<CreditNoteFilterOptions> {
+  return unwrap(await api.GET('/api/v1/credit-notes/filter-options'), 'pilihan filter Nota Kredit');
+}
+
+/** The Pelanggan the list can be narrowed to: every one, inactive too. */
+export function useCreditNoteFilterOptions() {
+  return useQuery({
+    queryKey: queryKeys.creditNotes.filterOptions,
+    queryFn: fetchFilterOptions,
+    retry: false,
+  });
+}
 
 async function fetchInvoiceLines(salesInvoiceId: string): Promise<CancellableLine[]> {
   const page = unwrap(
