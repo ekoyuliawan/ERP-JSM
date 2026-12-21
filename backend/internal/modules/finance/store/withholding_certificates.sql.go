@@ -13,6 +13,20 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const addBackToWithholdingCertificate = `-- name: AddBackToWithholdingCertificate :exec
+UPDATE fin_withholding_certificates SET amount = amount + $1::numeric WHERE id = $2
+`
+
+type AddBackToWithholdingCertificateParams struct {
+	Amount decimal.Decimal
+	ID     uuid.UUID
+}
+
+func (q *Queries) AddBackToWithholdingCertificate(ctx context.Context, arg AddBackToWithholdingCertificateParams) error {
+	_, err := q.db.Exec(ctx, addBackToWithholdingCertificate, arg.Amount, arg.ID)
+	return err
+}
+
 const cancelWithholdingCertificateReceipts = `-- name: CancelWithholdingCertificateReceipts :execrows
 UPDATE fin_withholding_certificates SET
     status              = 'PENDING',
@@ -105,6 +119,111 @@ func (q *Queries) InsertWithholdingCertificate(ctx context.Context, arg InsertWi
 		arg.Now,
 	)
 	return err
+}
+
+const insertWithholdingCertificateReduction = `-- name: InsertWithholdingCertificateReduction :exec
+INSERT INTO fin_withholding_certificate_reductions (certificate_id, credit_note_id, credit_note_number, amount, created_at)
+VALUES ($1, $2, $3, $4::numeric, $5)
+`
+
+type InsertWithholdingCertificateReductionParams struct {
+	CertificateID    uuid.UUID
+	CreditNoteID     uuid.UUID
+	CreditNoteNumber string
+	Amount           decimal.Decimal
+	Now              time.Time
+}
+
+func (q *Queries) InsertWithholdingCertificateReduction(ctx context.Context, arg InsertWithholdingCertificateReductionParams) error {
+	_, err := q.db.Exec(ctx, insertWithholdingCertificateReduction,
+		arg.CertificateID,
+		arg.CreditNoteID,
+		arg.CreditNoteNumber,
+		arg.Amount,
+		arg.Now,
+	)
+	return err
+}
+
+const keepWithholdingCertificateNumbers = `-- name: KeepWithholdingCertificateNumbers :exec
+INSERT INTO fin_withholding_certificate_numbers (certificate_id, number, received_date, received_at, received_by_user_id, replaced_at)
+SELECT id, number, received_date, received_at, received_by_user_id, $1
+FROM fin_withholding_certificates
+WHERE id = ANY($2::uuid[]) AND status = 'CORRECTION_PENDING'
+`
+
+type KeepWithholdingCertificateNumbersParams struct {
+	Now time.Time
+	Ids []uuid.UUID
+}
+
+// The Bukti Potong the certificates hold now becomes history, before a corrected one replaces it.
+func (q *Queries) KeepWithholdingCertificateNumbers(ctx context.Context, arg KeepWithholdingCertificateNumbersParams) error {
+	_, err := q.db.Exec(ctx, keepWithholdingCertificateNumbers, arg.Now, arg.Ids)
+	return err
+}
+
+const listActiveWithholdingReductionsOfPayment = `-- name: ListActiveWithholdingReductionsOfPayment :many
+SELECT DISTINCT r.credit_note_number
+FROM fin_withholding_certificate_reductions r
+JOIN fin_withholding_certificates c ON c.id = r.certificate_id
+WHERE c.customer_payment_id = $1 AND r.restored_at IS NULL
+ORDER BY r.credit_note_number
+`
+
+// The Credit Notes that still hold something off the certificates of a Customer Payment, by number.
+func (q *Queries) ListActiveWithholdingReductionsOfPayment(ctx context.Context, customerPaymentID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listActiveWithholdingReductionsOfPayment, customerPaymentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var credit_note_number string
+		if err := rows.Scan(&credit_note_number); err != nil {
+			return nil, err
+		}
+		items = append(items, credit_note_number)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWithholdingCertificateNumbers = `-- name: ListWithholdingCertificateNumbers :many
+SELECT certificate_id, number, received_date
+FROM fin_withholding_certificate_numbers
+WHERE certificate_id = ANY($1::uuid[])
+ORDER BY certificate_id, replaced_at, id
+`
+
+type ListWithholdingCertificateNumbersRow struct {
+	CertificateID uuid.UUID
+	Number        string
+	ReceivedDate  time.Time
+}
+
+// The Bukti Potong numbers a correction replaced, oldest first.
+func (q *Queries) ListWithholdingCertificateNumbers(ctx context.Context, ids []uuid.UUID) ([]ListWithholdingCertificateNumbersRow, error) {
+	rows, err := q.db.Query(ctx, listWithholdingCertificateNumbers, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListWithholdingCertificateNumbersRow
+	for rows.Next() {
+		var i ListWithholdingCertificateNumbersRow
+		if err := rows.Scan(&i.CertificateID, &i.Number, &i.ReceivedDate); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listWithholdingCertificates = `-- name: ListWithholdingCertificates :many
@@ -243,6 +362,52 @@ func (q *Queries) ListWithholdingCertificatesByID(ctx context.Context, ids []uui
 	return items, nil
 }
 
+const lockActiveWithholdingReductionsOfCreditNote = `-- name: LockActiveWithholdingReductionsOfCreditNote :many
+SELECT r.id, r.certificate_id, r.amount, r.corrected_at, c.number AS certificate_number
+FROM fin_withholding_certificate_reductions r
+JOIN fin_withholding_certificates c ON c.id = r.certificate_id
+WHERE r.credit_note_id = $1 AND r.restored_at IS NULL
+ORDER BY r.certificate_id
+FOR UPDATE OF c, r
+`
+
+type LockActiveWithholdingReductionsOfCreditNoteRow struct {
+	ID                uuid.UUID
+	CertificateID     uuid.UUID
+	Amount            decimal.Decimal
+	CorrectedAt       *time.Time
+	CertificateNumber *string
+}
+
+// What a Credit Note holds off certificates, with the certificate locked until the tx ends so that no corrected Bukti Potong
+// is recorded between the check that refuses a void over it and the restoring of the amounts. The reductions are
+// locked with it, so what a receipt committed meanwhile is read as it is.
+func (q *Queries) LockActiveWithholdingReductionsOfCreditNote(ctx context.Context, creditNoteID uuid.UUID) ([]LockActiveWithholdingReductionsOfCreditNoteRow, error) {
+	rows, err := q.db.Query(ctx, lockActiveWithholdingReductionsOfCreditNote, creditNoteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockActiveWithholdingReductionsOfCreditNoteRow
+	for rows.Next() {
+		var i LockActiveWithholdingReductionsOfCreditNoteRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CertificateID,
+			&i.Amount,
+			&i.CorrectedAt,
+			&i.CertificateNumber,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockWithholdingCertificates = `-- name: LockWithholdingCertificates :many
 SELECT id, customer_id, status
 FROM fin_withholding_certificates
@@ -269,6 +434,52 @@ func (q *Queries) LockWithholdingCertificates(ctx context.Context, ids []uuid.UU
 	for rows.Next() {
 		var i LockWithholdingCertificatesRow
 		if err := rows.Scan(&i.ID, &i.CustomerID, &i.Status); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockWithholdingCertificatesOfInvoice = `-- name: LockWithholdingCertificatesOfInvoice :many
+SELECT id, status, amount, withheld_date, created_at, line_no
+FROM fin_withholding_certificates
+WHERE invoice_kind = 'SALES_INVOICE' AND invoice_id = $1
+ORDER BY id
+FOR UPDATE
+`
+
+type LockWithholdingCertificatesOfInvoiceRow struct {
+	ID           uuid.UUID
+	Status       string
+	Amount       decimal.Decimal
+	WithheldDate time.Time
+	CreatedAt    time.Time
+	LineNo       int32
+}
+
+// The certificates a Customer withheld from one Sales Invoice, held until the tx ends so that no receipt or other
+// Credit Note changes them meanwhile. Locked in id order, as every other lock of several certificates is.
+func (q *Queries) LockWithholdingCertificatesOfInvoice(ctx context.Context, invoiceID uuid.UUID) ([]LockWithholdingCertificatesOfInvoiceRow, error) {
+	rows, err := q.db.Query(ctx, lockWithholdingCertificatesOfInvoice, invoiceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockWithholdingCertificatesOfInvoiceRow
+	for rows.Next() {
+		var i LockWithholdingCertificatesOfInvoiceRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Status,
+			&i.Amount,
+			&i.WithheldDate,
+			&i.CreatedAt,
+			&i.LineNo,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -315,6 +526,35 @@ func (q *Queries) LockWithholdingCertificatesOfPayment(ctx context.Context, cust
 	return items, nil
 }
 
+const markWithholdingReductionsCorrected = `-- name: MarkWithholdingReductionsCorrected :exec
+UPDATE fin_withholding_certificate_reductions SET corrected_at = $1
+WHERE certificate_id = ANY($2::uuid[]) AND restored_at IS NULL AND corrected_at IS NULL
+`
+
+type MarkWithholdingReductionsCorrectedParams struct {
+	Now *time.Time
+	Ids []uuid.UUID
+}
+
+// What the certificates lost to Credit Notes so far is in the corrected Bukti Potong from now on.
+func (q *Queries) MarkWithholdingReductionsCorrected(ctx context.Context, arg MarkWithholdingReductionsCorrectedParams) error {
+	_, err := q.db.Exec(ctx, markWithholdingReductionsCorrected, arg.Now, arg.Ids)
+	return err
+}
+
+const receiveBackWithholdingCertificates = `-- name: ReceiveBackWithholdingCertificates :exec
+UPDATE fin_withholding_certificates c SET status = 'RECEIVED'
+WHERE c.id = ANY($1::uuid[]) AND c.status = 'CORRECTION_PENDING'
+  AND NOT EXISTS (SELECT 1 FROM fin_withholding_certificate_reductions r
+                  WHERE r.certificate_id = c.id AND r.restored_at IS NULL AND r.corrected_at IS NULL)
+`
+
+// A certificate waiting for a correction that nothing it lost still asks for is RECEIVED again, with the number it kept.
+func (q *Queries) ReceiveBackWithholdingCertificates(ctx context.Context, ids []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, receiveBackWithholdingCertificates, ids)
+	return err
+}
+
 const receiveWithholdingCertificates = `-- name: ReceiveWithholdingCertificates :execrows
 UPDATE fin_withholding_certificates SET
     status              = 'RECEIVED',
@@ -347,6 +587,72 @@ func (q *Queries) ReceiveWithholdingCertificates(ctx context.Context, arg Receiv
 	return result.RowsAffected(), nil
 }
 
+const receiveWithholdingCorrections = `-- name: ReceiveWithholdingCorrections :execrows
+UPDATE fin_withholding_certificates SET
+    status              = 'RECEIVED',
+    number              = $1,
+    received_date       = $2,
+    received_at         = $3,
+    received_by_user_id = $4
+WHERE id = ANY($5::uuid[]) AND status = 'CORRECTION_PENDING'
+`
+
+type ReceiveWithholdingCorrectionsParams struct {
+	Number       *string
+	ReceivedDate *time.Time
+	Now          *time.Time
+	By           *uuid.UUID
+	Ids          []uuid.UUID
+}
+
+func (q *Queries) ReceiveWithholdingCorrections(ctx context.Context, arg ReceiveWithholdingCorrectionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, receiveWithholdingCorrections,
+		arg.Number,
+		arg.ReceivedDate,
+		arg.Now,
+		arg.By,
+		arg.Ids,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const reduceWithholdingCertificate = `-- name: ReduceWithholdingCertificate :exec
+UPDATE fin_withholding_certificates SET
+    amount = amount - $1::numeric,
+    status = CASE WHEN status = 'RECEIVED' THEN 'CORRECTION_PENDING' ELSE status END
+WHERE id = $2
+`
+
+type ReduceWithholdingCertificateParams struct {
+	Reduction decimal.Decimal
+	ID        uuid.UUID
+}
+
+// A RECEIVED certificate now worth less than the Bukti Potong in the Customer's hands waits for its correction;
+// one not yet received stays so.
+func (q *Queries) ReduceWithholdingCertificate(ctx context.Context, arg ReduceWithholdingCertificateParams) error {
+	_, err := q.db.Exec(ctx, reduceWithholdingCertificate, arg.Reduction, arg.ID)
+	return err
+}
+
+const restoreWithholdingReduction = `-- name: RestoreWithholdingReduction :exec
+UPDATE fin_withholding_certificate_reductions SET restored_at = $1, corrected_at = NULL WHERE id = $2
+`
+
+type RestoreWithholdingReductionParams struct {
+	Now *time.Time
+	ID  uuid.UUID
+}
+
+// corrected_at goes with it: a reduction can be restored while its corrected Bukti Potong was cancelled meanwhile.
+func (q *Queries) RestoreWithholdingReduction(ctx context.Context, arg RestoreWithholdingReductionParams) error {
+	_, err := q.db.Exec(ctx, restoreWithholdingReduction, arg.Now, arg.ID)
+	return err
+}
+
 const unreceivedWithholdingCertificateAging = `-- name: UnreceivedWithholdingCertificateAging :many
 SELECT customer_id,
        count(*)::bigint AS certificates,
@@ -356,7 +662,7 @@ SELECT customer_id,
        COALESCE(sum(amount) FILTER (WHERE $1::date - withheld_date BETWEEN 61 AND 90), 0)::numeric AS age_61_90,
        COALESCE(sum(amount) FILTER (WHERE $1::date - withheld_date > 90), 0)::numeric AS age_over_90
 FROM fin_withholding_certificates
-WHERE status = 'PENDING' AND withheld_date <= $1::date
+WHERE status IN ('PENDING', 'CORRECTION_PENDING') AND amount > 0 AND withheld_date <= $1::date
 GROUP BY customer_id
 `
 
@@ -370,8 +676,8 @@ type UnreceivedWithholdingCertificateAgingRow struct {
 	AgeOver90    decimal.Decimal
 }
 
-// The PENDING certificates of money received on or before as_of, per Customer, by the days from
-// that receipt to as_of.
+// The PENDING and CORRECTION_PENDING certificates of money received on or before as_of, per Customer, by the days
+// from that receipt to as_of. One a Credit Note took down to nothing needs no Bukti Potong and is left out.
 func (q *Queries) UnreceivedWithholdingCertificateAging(ctx context.Context, asOf time.Time) ([]UnreceivedWithholdingCertificateAgingRow, error) {
 	rows, err := q.db.Query(ctx, unreceivedWithholdingCertificateAging, asOf)
 	if err != nil {

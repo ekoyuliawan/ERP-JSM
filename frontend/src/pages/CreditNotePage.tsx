@@ -10,7 +10,7 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { creditNoteAmountColumns } from '../lib/creditNoteColumns';
 import { buyerNoteGaps } from '../lib/creditNoteForm';
-import { formatAmount } from '../lib/money';
+import { formatAmount, isPositive } from '../lib/money';
 import { creditNotes, isPrintable } from '../lib/sourceDocuments';
 
 const text = messages.creditNotes;
@@ -74,6 +74,11 @@ function creditNoteFields(note: CreditNote) {
       </Descriptions.Item>
       {note.notes !== undefined && (
         <Descriptions.Item label={text.notesLabel}>{note.notes}</Descriptions.Item>
+      )}
+      {note.pph23_correction !== undefined && isPositive(note.pph23_correction) && (
+        <Descriptions.Item label={text.pph23CorrectionLabel}>
+          {formatAmount(note.pph23_correction, note.currency.minor_unit)}
+        </Descriptions.Item>
       )}
       {note.invoice_reduction !== undefined && (
         <Descriptions.Item label={text.reductionLabel}>

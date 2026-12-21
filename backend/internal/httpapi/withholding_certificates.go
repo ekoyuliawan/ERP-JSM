@@ -44,6 +44,10 @@ func toWithholdingCertificates(items []finance.WithholdingCertificate, customers
 		if c.ReceivedDate != nil {
 			certificate.ReceivedDate = &openapi_types.Date{Time: *c.ReceivedDate}
 		}
+		certificate.PreviousNumbers = make([]gen.WithholdingPreviousNumber, 0, len(c.PreviousNumbers))
+		for _, p := range c.PreviousNumbers {
+			certificate.PreviousNumbers = append(certificate.PreviousNumbers, gen.WithholdingPreviousNumber{Number: p.Number, ReceivedDate: openapi_types.Date{Time: p.ReceivedDate}})
+		}
 		out = append(out, certificate)
 	}
 	return out
@@ -100,6 +104,27 @@ func (s *Server) ReceiveWithholdingCertificates(ctx context.Context, request gen
 		return nil, err
 	}
 	return gen.ReceiveWithholdingCertificates200JSONResponse{Items: toWithholdingCertificates(received, customers)}, nil
+}
+
+func (s *Server) ReceiveWithholdingCorrections(ctx context.Context, request gen.ReceiveWithholdingCorrectionsRequestObject) (gen.ReceiveWithholdingCorrectionsResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	received, err := s.finance.ReceiveWithholdingCorrections(ctx, user.ID, request.Body.CertificateIds, finance.WithholdingReceipt{
+		Number: request.Body.Number, Date: request.Body.ReceivedDate.Time,
+	})
+	if err != nil {
+		return nil, err
+	}
+	customers, err := s.customersByID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return gen.ReceiveWithholdingCorrections200JSONResponse{Items: toWithholdingCertificates(received, customers)}, nil
 }
 
 func (s *Server) CancelWithholdingCertificateReceipt(ctx context.Context, request gen.CancelWithholdingCertificateReceiptRequestObject) (gen.CancelWithholdingCertificateReceiptResponseObject, error) {

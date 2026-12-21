@@ -34,11 +34,18 @@ import {
   linesForInvoiceLines,
   newCreditNoteValues,
   newCreditNoteValuesFor,
+  pph23Correction,
   pricedLine,
 } from '../lib/creditNoteForm';
 import { lineAt, linePath } from '../lib/documentForm';
 import { messages } from '../lib/messages';
-import { compareAmounts, formatAmount, isPositive, parseAmount } from '../lib/money';
+import {
+  compareAmounts,
+  formatAmount,
+  isPositive,
+  parseAmount,
+  subtractAmounts,
+} from '../lib/money';
 import { creditNotes } from '../lib/sourceDocuments';
 
 const text = messages.creditNotes;
@@ -290,16 +297,27 @@ function PreviewTotals({ form, options, currency }: PartProps) {
   const lines = useWatch({ control, name: 'lines' });
   const invoiceLines = useInvoiceLines(invoiceId).data ?? [];
   const totals = creditNoteTotals(invoiceLines, lines, currency.minor_unit);
-  const outstanding = options.invoices.find((invoice) => invoice.id === invoiceId)?.outstanding;
+  const invoice = options.invoices.find(({ id }) => id === invoiceId);
+  // What reaches the receivable is the Total less the PPh 23 the Customer withheld on what is cancelled.
+  const correction =
+    invoice === undefined
+      ? '0'
+      : pph23Correction(totals.estimatedPph23, invoice.pph23_withheld_left);
   const allocation =
-    outstanding === undefined
+    invoice === undefined
       ? undefined
-      : { outstanding, ...invoiceAllocation(totals.total, outstanding) };
+      : {
+          outstanding: invoice.outstanding,
+          ...invoiceAllocation(subtractAmounts(totals.total, correction), invoice.outstanding),
+        };
   const rows = [
     { id: 'credit-note-subtotal', label: text.subtotalLabel, amount: totals.subtotal },
     { id: 'credit-note-dpp', label: text.dppLabel, amount: totals.totalDpp },
     { id: 'credit-note-ppn', label: text.ppnLabel, amount: totals.totalPpn },
     { id: 'credit-note-total', label: text.totalLabel, amount: totals.total },
+    ...(isPositive(correction)
+      ? [{ id: 'credit-note-pph23', label: text.pph23CorrectionLabel, amount: correction }]
+      : []),
     ...(allocation === undefined
       ? []
       : [

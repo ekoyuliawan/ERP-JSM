@@ -1,6 +1,7 @@
 package finance
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -18,12 +19,16 @@ import (
 )
 
 // WithholdingCertificateStatus is where a Withholding Certificate (Bukti Potong) is: PENDING until
-// the Customer hands over its Bukti Potong, then RECEIVED.
+// the Customer hands over its Bukti Potong, then RECEIVED; CORRECTION_PENDING once a Credit Note
+// corrected a RECEIVED one, until the Customer hands over the corrected Bukti Potong.
 type WithholdingCertificateStatus string
 
 const (
 	WithholdingPending  WithholdingCertificateStatus = "PENDING"
 	WithholdingReceived WithholdingCertificateStatus = "RECEIVED"
+	// WithholdingCorrectionPending (Menunggu pembetulan) keeps the number and date of the Bukti Potong
+	// the Customer handed over, which no longer matches the amount.
+	WithholdingCorrectionPending WithholdingCertificateStatus = "CORRECTION_PENDING"
 )
 
 // WithholdingCertificate is the PPh 23 a Customer withheld from one invoice in one Customer
@@ -46,6 +51,14 @@ type WithholdingCertificate struct {
 	Number       *string
 	ReceivedDate *time.Time
 	ReceivedAt   *time.Time
+	// PreviousNumbers are the Bukti Potong the certificate had before each corrected one, oldest first.
+	PreviousNumbers []WithholdingPreviousNumber
+}
+
+// WithholdingPreviousNumber is the number and date of a Bukti Potong a corrected one replaced.
+type WithholdingPreviousNumber struct {
+	Number       string
+	ReceivedDate time.Time
 }
 
 // NewWithholdingCertificate is the certificate a posted Customer Payment makes for one allocation.
@@ -107,6 +120,15 @@ type UnreceivedWithholdingCertificateRow struct {
 	Aging      WithholdingAging
 }
 
+// WithholdingReduction is what a posted Credit Note takes off the certificates of the Sales Invoice it
+// cancels part of, newest first.
+type WithholdingReduction struct {
+	InvoiceID        uuid.UUID
+	CreditNoteID     uuid.UUID
+	CreditNoteNumber string
+	Amount           decimal.Decimal
+}
+
 func withholdingCertificateOf(row store.ListWithholdingCertificatesRow) WithholdingCertificate {
 	return WithholdingCertificate{
 		ID: row.ID, CustomerID: row.CustomerID, CustomerPaymentID: row.CustomerPaymentID,
@@ -128,6 +150,99 @@ func (s *service) CreateWithholdingCertificates(ctx context.Context, tx pgx.Tx, 
 		if err != nil {
 			return fmt.Errorf("insert withholding certificate of %s: %w", c.InvoiceNumber, err)
 		}
+	}
+	return nil
+}
+
+func (s *service) ReduceWithholdingCertificates(ctx context.Context, tx pgx.Tx, reduction WithholdingReduction) error {
+	q := s.q.WithTx(tx)
+	certificates, err := q.LockWithholdingCertificatesOfInvoice(ctx, reduction.InvoiceID)
+	if err != nil {
+		return fmt.Errorf("lock withholding certificates of sales invoice %s: %w", reduction.InvoiceID, err)
+	}
+	// Newest receipt of money first: what the customer withheld last is what the cancelled services were most likely
+	// withheld in.
+	slices.SortFunc(certificates, func(a, b store.LockWithholdingCertificatesOfInvoiceRow) int {
+		return cmp.Or(
+			b.WithheldDate.Compare(a.WithheldDate),
+			b.CreatedAt.Compare(a.CreatedAt),
+			cmp.Compare(b.LineNo, a.LineNo),
+			strings.Compare(b.ID.String(), a.ID.String()),
+		)
+	})
+	left := reduction.Amount
+	for _, c := range certificates {
+		if !left.IsPositive() {
+			break
+		}
+		taken := decimal.Min(left, c.Amount)
+		if !taken.IsPositive() {
+			continue
+		}
+		if err := q.ReduceWithholdingCertificate(ctx, store.ReduceWithholdingCertificateParams{ID: c.ID, Reduction: taken}); err != nil {
+			return fmt.Errorf("reduce withholding certificate %s: %w", c.ID, err)
+		}
+		err := q.InsertWithholdingCertificateReduction(ctx, store.InsertWithholdingCertificateReductionParams{
+			CertificateID: c.ID, CreditNoteID: reduction.CreditNoteID, CreditNoteNumber: reduction.CreditNoteNumber, Amount: taken, Now: s.now(),
+		})
+		if err != nil {
+			return fmt.Errorf("record the reduction of withholding certificate %s: %w", c.ID, err)
+		}
+		left = left.Sub(taken)
+	}
+	if left.IsPositive() {
+		return fmt.Errorf("withholding certificates of sales invoice %s hold %s less than the %s credit note %s corrects", reduction.InvoiceID, left, reduction.Amount, reduction.CreditNoteNumber)
+	}
+	return nil
+}
+
+func (s *service) ReducedWithholdingCreditNoteNumbers(ctx context.Context, tx pgx.Tx, customerPaymentID uuid.UUID) ([]string, error) {
+	numbers, err := s.q.WithTx(tx).ListActiveWithholdingReductionsOfPayment(ctx, customerPaymentID)
+	if err != nil {
+		return nil, fmt.Errorf("list the credit notes that corrected the withholding certificates of customer payment %s: %w", customerPaymentID, err)
+	}
+	return numbers, nil
+}
+
+func (s *service) CorrectedWithholdingNumbers(ctx context.Context, tx pgx.Tx, creditNoteID uuid.UUID) ([]string, error) {
+	reductions, err := s.q.WithTx(tx).LockActiveWithholdingReductionsOfCreditNote(ctx, creditNoteID)
+	if err != nil {
+		return nil, fmt.Errorf("lock the withholding certificates credit note %s corrected: %w", creditNoteID, err)
+	}
+	var numbers []string
+	for _, r := range reductions {
+		if r.CorrectedAt != nil && r.CertificateNumber != nil && !slices.Contains(numbers, *r.CertificateNumber) {
+			numbers = append(numbers, *r.CertificateNumber)
+		}
+	}
+	slices.Sort(numbers)
+	return numbers, nil
+}
+
+func (s *service) RestoreWithholdingCertificates(ctx context.Context, tx pgx.Tx, creditNoteID uuid.UUID) error {
+	q := s.q.WithTx(tx)
+	reductions, err := q.LockActiveWithholdingReductionsOfCreditNote(ctx, creditNoteID)
+	if err != nil {
+		return fmt.Errorf("lock the withholding certificates credit note %s corrected: %w", creditNoteID, err)
+	}
+	now := s.now()
+	ids := make([]uuid.UUID, 0, len(reductions))
+	for _, r := range reductions {
+		// A reduction in a corrected Bukti Potong the Customer still holds is refused before; one whose receipt was
+		// cancelled since is given back with the certificate, which is not received then.
+		if r.CorrectedAt != nil && r.CertificateNumber != nil {
+			return fmt.Errorf("credit note %s corrected withholding certificate %s, whose corrected Bukti Potong is recorded", creditNoteID, r.CertificateID)
+		}
+		if err := q.AddBackToWithholdingCertificate(ctx, store.AddBackToWithholdingCertificateParams{ID: r.CertificateID, Amount: r.Amount}); err != nil {
+			return fmt.Errorf("give back the amount of withholding certificate %s: %w", r.CertificateID, err)
+		}
+		if err := q.RestoreWithholdingReduction(ctx, store.RestoreWithholdingReductionParams{ID: r.ID, Now: &now}); err != nil {
+			return fmt.Errorf("mark the reduction of withholding certificate %s restored: %w", r.CertificateID, err)
+		}
+		ids = append(ids, r.CertificateID)
+	}
+	if err := q.ReceiveBackWithholdingCertificates(ctx, ids); err != nil {
+		return fmt.Errorf("receive back the withholding certificates of credit note %s: %w", creditNoteID, err)
 	}
 	return nil
 }
@@ -193,6 +308,9 @@ func (s *service) WithholdingCertificates(ctx context.Context, filter Withholdin
 	for _, r := range rows {
 		items = append(items, withholdingCertificateOf(r))
 	}
+	if err := s.keepHistory(ctx, s.q, items); err != nil {
+		return WithholdingCertificatePage{}, err
+	}
 	currency, err := s.baseCurrency(ctx)
 	if err != nil {
 		return WithholdingCertificatePage{}, err
@@ -202,8 +320,8 @@ func (s *service) WithholdingCertificates(ctx context.Context, filter Withholdin
 
 func checkWithholdingFilter(filter WithholdingCertificateFilter) error {
 	var fields []core.FieldError
-	if filter.Status != nil && *filter.Status != WithholdingPending && *filter.Status != WithholdingReceived {
-		fields = append(fields, core.FieldError{Field: "status", Message: "harus PENDING atau RECEIVED"})
+	if filter.Status != nil && *filter.Status != WithholdingPending && *filter.Status != WithholdingReceived && *filter.Status != WithholdingCorrectionPending {
+		fields = append(fields, core.FieldError{Field: "status", Message: "harus PENDING, RECEIVED, atau CORRECTION_PENDING"})
 	}
 	if rangeErr := CheckDocumentFilter(nil, DateRangeFilter{FromField: "date_from", ToField: "date_to", From: filter.DateFrom, To: filter.DateTo}); rangeErr != nil {
 		var validation *core.ValidationError
@@ -217,7 +335,7 @@ func checkWithholdingFilter(filter WithholdingCertificateFilter) error {
 	return nil
 }
 
-func (s *service) ReceiveWithholdingCertificates(ctx context.Context, by uuid.UUID, ids []uuid.UUID, receipt WithholdingReceipt) ([]WithholdingCertificate, error) {
+func checkReceipt(receipt *WithholdingReceipt) error {
 	receipt.Number = strings.TrimSpace(receipt.Number)
 	var fields []core.FieldError
 	if receipt.Number == "" {
@@ -228,7 +346,32 @@ func (s *service) ReceiveWithholdingCertificates(ctx context.Context, by uuid.UU
 		fields = append(fields, core.FieldError{Field: "received_date", Message: "wajib diisi"})
 	}
 	if len(fields) > 0 {
-		return nil, &core.ValidationError{Fields: fields}
+		return &core.ValidationError{Fields: fields}
+	}
+	return nil
+}
+
+func (s *service) ReceiveWithholdingCorrections(ctx context.Context, by uuid.UUID, ids []uuid.UUID, receipt WithholdingReceipt) ([]WithholdingCertificate, error) {
+	if err := checkReceipt(&receipt); err != nil {
+		return nil, err
+	}
+	now := s.now()
+	return s.changeReceipt(ctx, ids, WithholdingCorrectionPending, "Menunggu pembetulan (CORRECTION_PENDING)", func(ctx context.Context, q *store.Queries, ids []uuid.UUID) (int64, error) {
+		if err := q.KeepWithholdingCertificateNumbers(ctx, store.KeepWithholdingCertificateNumbersParams{Now: now, Ids: ids}); err != nil {
+			return 0, fmt.Errorf("keep the replaced Bukti Potong: %w", err)
+		}
+		if err := q.MarkWithholdingReductionsCorrected(ctx, store.MarkWithholdingReductionsCorrectedParams{Now: &now, Ids: ids}); err != nil {
+			return 0, fmt.Errorf("mark the reductions corrected: %w", err)
+		}
+		return q.ReceiveWithholdingCorrections(ctx, store.ReceiveWithholdingCorrectionsParams{
+			Number: &receipt.Number, ReceivedDate: &receipt.Date, Now: &now, By: &by, Ids: ids,
+		})
+	}, true)
+}
+
+func (s *service) ReceiveWithholdingCertificates(ctx context.Context, by uuid.UUID, ids []uuid.UUID, receipt WithholdingReceipt) ([]WithholdingCertificate, error) {
+	if err := checkReceipt(&receipt); err != nil {
+		return nil, err
 	}
 	now := s.now()
 	return s.changeReceipt(ctx, ids, WithholdingPending, "belum diterima (PENDING)", func(ctx context.Context, q *store.Queries, ids []uuid.UUID) (int64, error) {
@@ -290,9 +433,25 @@ func (s *service) changeReceipt(ctx context.Context, ids []uuid.UUID, from Withh
 		for _, r := range read {
 			changed = append(changed, withholdingCertificateOf(store.ListWithholdingCertificatesRow(r)))
 		}
-		return nil
+		return s.keepHistory(ctx, q, changed)
 	})
 	return changed, err
+}
+
+func (s *service) keepHistory(ctx context.Context, q *store.Queries, items []WithholdingCertificate) error {
+	ids := make([]uuid.UUID, 0, len(items))
+	for _, c := range items {
+		ids = append(ids, c.ID)
+	}
+	rows, err := q.ListWithholdingCertificateNumbers(ctx, ids)
+	if err != nil {
+		return fmt.Errorf("list the replaced Bukti Potong: %w", err)
+	}
+	for _, r := range rows {
+		i := slices.IndexFunc(items, func(c WithholdingCertificate) bool { return c.ID == r.CertificateID })
+		items[i].PreviousNumbers = append(items[i].PreviousNumbers, WithholdingPreviousNumber{Number: r.Number, ReceivedDate: r.ReceivedDate})
+	}
+	return nil
 }
 
 func (s *service) UnreceivedWithholdingCertificates(ctx context.Context, asOf time.Time) (UnreceivedWithholdingCertificates, error) {

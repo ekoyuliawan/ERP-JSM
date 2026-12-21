@@ -63,6 +63,12 @@ const (
 	// to reduce the PPN: the invoice's Faktur Pajak, the buyer's cancellation note, or a date equal to the
 	// note's.
 	PostingCreditNoteTaxIncomplete PostingCode = "CREDIT_NOTE_TAX_INCOMPLETE"
+	// PostingWithholdingCertificateCorrected: a Void would take away a Customer Payment whose Withholding
+	// Certificate a POSTED Credit Note corrected.
+	PostingWithholdingCertificateCorrected PostingCode = "WITHHOLDING_CERTIFICATE_CORRECTED"
+	// PostingWithholdingCorrectionReceived: a Void would take away a Credit Note whose correction of a
+	// Withholding Certificate the Customer's corrected Bukti Potong was already recorded on.
+	PostingWithholdingCorrectionReceived PostingCode = "WITHHOLDING_CORRECTION_RECEIVED"
 )
 
 // PostingViolation is one rule a journal breaks. Field names the offending part by the

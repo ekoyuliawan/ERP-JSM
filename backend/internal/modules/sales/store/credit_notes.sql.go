@@ -14,19 +14,27 @@ import (
 )
 
 const allocateCreditNote = `-- name: AllocateCreditNote :exec
-UPDATE sls_credit_notes SET invoice_reduction = $1::numeric, credit_amount = $2::numeric
-WHERE id = $3
+UPDATE sls_credit_notes SET invoice_reduction = $1::numeric, credit_amount = $2::numeric,
+    pph23_correction = $3::numeric
+WHERE id = $4
 `
 
 type AllocateCreditNoteParams struct {
 	InvoiceReduction decimal.Decimal
 	CreditAmount     decimal.Decimal
+	Pph23Correction  decimal.Decimal
 	ID               uuid.UUID
 }
 
-// The posting effect: what the Credit Note took off its invoice and what exceeded it, the Kredit Pelanggan.
+// The posting effect: what the Credit Note took off its invoice, what exceeded it (the Kredit Pelanggan) and the
+// PPh 23 it corrected, which together are its Total.
 func (q *Queries) AllocateCreditNote(ctx context.Context, arg AllocateCreditNoteParams) error {
-	_, err := q.db.Exec(ctx, allocateCreditNote, arg.InvoiceReduction, arg.CreditAmount, arg.ID)
+	_, err := q.db.Exec(ctx, allocateCreditNote,
+		arg.InvoiceReduction,
+		arg.CreditAmount,
+		arg.Pph23Correction,
+		arg.ID,
+	)
 	return err
 }
 
@@ -112,7 +120,7 @@ const getCreditNote = `-- name: GetCreditNote :one
 SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, i.number AS invoice_number, i.invoice_date,
        i.customer_name AS billed_name, n.customer_id, c.code AS customer_code, c.name AS customer_name,
        n.document_date, n.reason, n.buyer_note_number, n.buyer_note_date, n.notes, n.currency_code, n.exchange_rate,
-       n.subtotal, n.total_dpp, n.total_ppn, n.total, n.invoice_reduction, n.credit_amount, n.version, i.total_ppn AS invoice_total_ppn, i.tax_invoice_number,
+       n.subtotal, n.total_dpp, n.total_ppn, n.total, n.invoice_reduction, n.credit_amount, n.pph23_correction, n.version, i.total_ppn AS invoice_total_ppn, i.tax_invoice_number,
        n.created_at, n.created_by_user_id, n.updated_at, n.updated_by_user_id,
        n.submitted_at, n.submitted_by_user_id, n.posted_at, n.posted_by_user_id, n.journal_entry_id,
        n.voided_at, n.voided_by_user_id, n.void_date, n.void_reason, n.reversal_journal_entry_id
@@ -147,6 +155,7 @@ type GetCreditNoteRow struct {
 	Total                  decimal.Decimal
 	InvoiceReduction       decimal.NullDecimal
 	CreditAmount           decimal.NullDecimal
+	Pph23Correction        decimal.NullDecimal
 	Version                int32
 	InvoiceTotalPpn        decimal.Decimal
 	TaxInvoiceNumber       *string
@@ -194,6 +203,7 @@ func (q *Queries) GetCreditNote(ctx context.Context, id uuid.UUID) (GetCreditNot
 		&i.Total,
 		&i.InvoiceReduction,
 		&i.CreditAmount,
+		&i.Pph23Correction,
 		&i.Version,
 		&i.InvoiceTotalPpn,
 		&i.TaxInvoiceNumber,
@@ -297,14 +307,20 @@ func (q *Queries) InsertCreditNoteLine(ctx context.Context, arg InsertCreditNote
 }
 
 const listCancellableInvoices = `-- name: ListCancellableInvoices :many
-SELECT id, number, invoice_date, customer_id, customer_code, customer_name, total, total_ppn, tax_invoice_number, outstanding FROM (
+SELECT id, number, invoice_date, customer_id, customer_code, customer_name, total, total_ppn, tax_invoice_number, outstanding, pph23_withheld_left FROM (
     SELECT i.id, i.number::text AS number, i.invoice_date, i.customer_id, c.code AS customer_code, c.name AS customer_name, i.total, i.total_ppn, i.tax_invoice_number,
            (i.total - COALESCE((SELECT sum(a.cash + a.discount + a.pph23_withheld + a.credit_used)
                                 FROM sls_customer_payment_allocations a
                                 JOIN sls_customer_payments p ON p.id = a.customer_payment_id
                                 WHERE p.status = 'POSTED' AND a.sales_invoice_id = i.id), 0)
                     - COALESCE((SELECT sum(n.invoice_reduction) FROM sls_credit_notes n
-                                WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS outstanding
+                                WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS outstanding,
+           (COALESCE((SELECT sum(a.pph23_withheld)
+                      FROM sls_customer_payment_allocations a
+                      JOIN sls_customer_payments p ON p.id = a.customer_payment_id
+                      WHERE p.status = 'POSTED' AND a.sales_invoice_id = i.id), 0)
+            - COALESCE((SELECT sum(n.pph23_correction) FROM sls_credit_notes n
+                        WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS pph23_withheld_left
     FROM sls_sales_invoices i
     JOIN sls_customers c ON c.id = i.customer_id
     WHERE i.status = 'POSTED'
@@ -319,16 +335,17 @@ ORDER BY invoice_date DESC, number DESC, id
 `
 
 type ListCancellableInvoicesRow struct {
-	ID               uuid.UUID
-	Number           string
-	InvoiceDate      time.Time
-	CustomerID       uuid.UUID
-	CustomerCode     string
-	CustomerName     string
-	Total            decimal.Decimal
-	TotalPpn         decimal.Decimal
-	TaxInvoiceNumber *string
-	Outstanding      decimal.Decimal
+	ID                uuid.UUID
+	Number            string
+	InvoiceDate       time.Time
+	CustomerID        uuid.UUID
+	CustomerCode      string
+	CustomerName      string
+	Total             decimal.Decimal
+	TotalPpn          decimal.Decimal
+	TaxInvoiceNumber  *string
+	Outstanding       decimal.Decimal
+	Pph23WithheldLeft decimal.Decimal
 }
 
 // The POSTED Sales Invoices with value left to cancel, paid or not, newest first: the ones a Credit Note may
@@ -353,6 +370,7 @@ func (q *Queries) ListCancellableInvoices(ctx context.Context) ([]ListCancellabl
 			&i.TotalPpn,
 			&i.TaxInvoiceNumber,
 			&i.Outstanding,
+			&i.Pph23WithheldLeft,
 		); err != nil {
 			return nil, err
 		}
@@ -639,6 +657,25 @@ func (q *Queries) NextCreditNoteDraftNumber(ctx context.Context) (int64, error) 
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const pPh23WithheldLeftOfSalesInvoice = `-- name: PPh23WithheldLeftOfSalesInvoice :one
+SELECT (COALESCE((SELECT sum(a.pph23_withheld)
+                  FROM sls_customer_payment_allocations a
+                  JOIN sls_customer_payments p ON p.id = a.customer_payment_id
+                  WHERE p.status = 'POSTED' AND a.sales_invoice_id = $1::uuid), 0)
+        - COALESCE((SELECT sum(n.pph23_correction) FROM sls_credit_notes n
+                    WHERE n.status = 'POSTED' AND n.sales_invoice_id = $1::uuid), 0))::numeric AS withheld_left
+`
+
+// What Customers withheld of PPh 23 on a Sales Invoice in POSTED payments, less what POSTED Credit Notes
+// already corrected: the most a Credit Note may still correct. Read under the invoice's lock, as every payment
+// and Credit Note over it takes it.
+func (q *Queries) PPh23WithheldLeftOfSalesInvoice(ctx context.Context, salesInvoiceID uuid.UUID) (decimal.Decimal, error) {
+	row := q.db.QueryRow(ctx, pPh23WithheldLeftOfSalesInvoice, salesInvoiceID)
+	var withheld_left decimal.Decimal
+	err := row.Scan(&withheld_left)
+	return withheld_left, err
 }
 
 const postCreditNote = `-- name: PostCreditNote :execrows

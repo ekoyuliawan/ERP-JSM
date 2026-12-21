@@ -389,6 +389,16 @@ func (c paymentChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 			Message: "Bukti Potong " + strings.Join(received, ", ") + " atas penerimaan ini sudah diterima; batalkan penerimaannya lebih dulu",
 		})
 	}
+	corrected, err := c.finance.ReducedWithholdingCreditNoteNumbers(ctx, tx, id)
+	if err != nil {
+		return finance.VoidCheck{}, err
+	}
+	if len(corrected) > 0 {
+		violations = append(violations, finance.PostingViolation{
+			Code: finance.PostingWithholdingCertificateCorrected, Field: "withholding_certificates",
+			Message: "Bukti Potong atas penerimaan ini dikoreksi Nota Kredit " + strings.Join(corrected, ", ") + "; void Nota Kredit itu lebih dulu",
+		})
+	}
 	users, err := c.q.WithTx(tx).ListCreditUserNumbersOfPayment(ctx, &id)
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read the payments that drew the credit of %s: %w", id, err)

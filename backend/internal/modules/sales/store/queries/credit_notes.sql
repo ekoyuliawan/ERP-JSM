@@ -20,7 +20,7 @@ VALUES (@credit_note_id, @line_no, @sales_invoice_line_id, sqlc.arg(amount)::num
 SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, i.number AS invoice_number, i.invoice_date,
        i.customer_name AS billed_name, n.customer_id, c.code AS customer_code, c.name AS customer_name,
        n.document_date, n.reason, n.buyer_note_number, n.buyer_note_date, n.notes, n.currency_code, n.exchange_rate,
-       n.subtotal, n.total_dpp, n.total_ppn, n.total, n.invoice_reduction, n.credit_amount, n.version, i.total_ppn AS invoice_total_ppn, i.tax_invoice_number,
+       n.subtotal, n.total_dpp, n.total_ppn, n.total, n.invoice_reduction, n.credit_amount, n.pph23_correction, n.version, i.total_ppn AS invoice_total_ppn, i.tax_invoice_number,
        n.created_at, n.created_by_user_id, n.updated_at, n.updated_by_user_id,
        n.submitted_at, n.submitted_by_user_id, n.posted_at, n.posted_by_user_id, n.journal_entry_id,
        n.voided_at, n.voided_by_user_id, n.void_date, n.void_reason, n.reversal_journal_entry_id
@@ -65,8 +65,10 @@ UPDATE sls_credit_notes SET
 WHERE id = @id AND version = @version AND status = 'DRAFT';
 
 -- name: AllocateCreditNote :exec
--- The posting effect: what the Credit Note took off its invoice and what exceeded it, the Kredit Pelanggan.
-UPDATE sls_credit_notes SET invoice_reduction = sqlc.arg(invoice_reduction)::numeric, credit_amount = sqlc.arg(credit_amount)::numeric
+-- The posting effect: what the Credit Note took off its invoice, what exceeded it (the Kredit Pelanggan) and the
+-- PPh 23 it corrected, which together are its Total.
+UPDATE sls_credit_notes SET invoice_reduction = sqlc.arg(invoice_reduction)::numeric, credit_amount = sqlc.arg(credit_amount)::numeric,
+    pph23_correction = sqlc.arg(pph23_correction)::numeric
 WHERE id = @id;
 
 -- name: DeleteCreditNoteLines :exec
@@ -195,7 +197,13 @@ SELECT * FROM (
                                 JOIN sls_customer_payments p ON p.id = a.customer_payment_id
                                 WHERE p.status = 'POSTED' AND a.sales_invoice_id = i.id), 0)
                     - COALESCE((SELECT sum(n.invoice_reduction) FROM sls_credit_notes n
-                                WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS outstanding
+                                WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS outstanding,
+           (COALESCE((SELECT sum(a.pph23_withheld)
+                      FROM sls_customer_payment_allocations a
+                      JOIN sls_customer_payments p ON p.id = a.customer_payment_id
+                      WHERE p.status = 'POSTED' AND a.sales_invoice_id = i.id), 0)
+            - COALESCE((SELECT sum(n.pph23_correction) FROM sls_credit_notes n
+                        WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS pph23_withheld_left
     FROM sls_sales_invoices i
     JOIN sls_customers c ON c.id = i.customer_id
     WHERE i.status = 'POSTED'
@@ -207,3 +215,14 @@ SELECT * FROM (
                                                 WHERE n.status = 'POSTED' AND l.sales_invoice_line_id = il.id), 0))
 ) cancellable
 ORDER BY invoice_date DESC, number DESC, id;
+
+-- name: PPh23WithheldLeftOfSalesInvoice :one
+-- What Customers withheld of PPh 23 on a Sales Invoice in POSTED payments, less what POSTED Credit Notes
+-- already corrected: the most a Credit Note may still correct. Read under the invoice's lock, as every payment
+-- and Credit Note over it takes it.
+SELECT (COALESCE((SELECT sum(a.pph23_withheld)
+                  FROM sls_customer_payment_allocations a
+                  JOIN sls_customer_payments p ON p.id = a.customer_payment_id
+                  WHERE p.status = 'POSTED' AND a.sales_invoice_id = sqlc.arg(sales_invoice_id)::uuid), 0)
+        - COALESCE((SELECT sum(n.pph23_correction) FROM sls_credit_notes n
+                    WHERE n.status = 'POSTED' AND n.sales_invoice_id = sqlc.arg(sales_invoice_id)::uuid), 0))::numeric AS withheld_left;

@@ -10,6 +10,7 @@ import {
   Select,
   Table,
   Tag,
+  Typography,
   theme,
   type TableColumnsType,
 } from 'antd';
@@ -50,6 +51,12 @@ const statusOptions = withholdingCertificateStatusFilters.map((status) => ({
   label: status === 'all' ? text.allStatuses : text.statuses[status],
 }));
 
+const statusColors: Record<WithholdingCertificate['status'], string> = {
+  PENDING: 'warning',
+  RECEIVED: 'success',
+  CORRECTION_PENDING: 'processing',
+};
+
 function columns(minorUnit: number): TableColumnsType<WithholdingCertificate> {
   return [
     {
@@ -77,11 +84,24 @@ function columns(minorUnit: number): TableColumnsType<WithholdingCertificate> {
     {
       title: text.statusLabel,
       key: 'status',
-      render: (_, { status }) => (
-        <Tag color={status === 'RECEIVED' ? 'success' : 'warning'}>{text.statuses[status]}</Tag>
+      render: (_, { status }) => <Tag color={statusColors[status]}>{text.statuses[status]}</Tag>,
+    },
+    {
+      title: text.numberLabel,
+      key: 'number',
+      render: (_, { number, previous_numbers }) => (
+        <>
+          {number ?? ''}
+          {previous_numbers.map((previous) => (
+            <div key={`${previous.number}-${previous.received_date}`}>
+              <Typography.Text type="secondary">
+                {text.previousNumber(previous.number, formatDate(previous.received_date))}
+              </Typography.Text>
+            </div>
+          ))}
+        </>
       ),
     },
-    { title: text.numberLabel, key: 'number', render: (_, { number }) => number ?? '' },
     {
       title: text.receivedDateLabel,
       key: 'received-date',
@@ -104,7 +124,7 @@ function WithholdingCertificates() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const [selected, setSelected] = useState<string[]>([]);
-  const [receiving, setReceiving] = useState(false);
+  const [receiving, setReceiving] = useState<'receipt' | 'correction' | null>(null);
   const rangeValid = isWithholdingRangeValid(search);
   const query = useWithholdingCertificates(search, rangeValid);
   const options = useWithholdingCertificateFilterOptions();
@@ -124,6 +144,11 @@ function WithholdingCertificates() {
   };
   const canUpdate = me.data !== undefined && can(me.data, 'withholding_certificate.update');
   const none = selected.length === 0;
+  // What the server takes: a first Bukti Potong for those not yet received, a corrected one for those waiting for it.
+  // Only the rows of this page are known; the server refuses the rest.
+  const chosen = (query.data?.items ?? []).filter(({ id }) => selected.includes(id));
+  const anyWaiting = chosen.some(({ status }) => status === 'CORRECTION_PENDING');
+  const allWaiting = chosen.every(({ status }) => status === 'CORRECTION_PENDING');
   const idPrefix = 'withholding-certificate';
 
   return (
@@ -153,10 +178,18 @@ function WithholdingCertificates() {
                 </Button>
               </Popconfirm>
               <Button
-                type="primary"
-                disabled={none}
+                disabled={none || !allWaiting}
                 onClick={() => {
-                  setReceiving(true);
+                  setReceiving('correction');
+                }}
+              >
+                {text.receiveCorrection}
+              </Button>
+              <Button
+                type="primary"
+                disabled={none || anyWaiting}
+                onClick={() => {
+                  setReceiving('receipt');
                 }}
               >
                 {text.receive}
@@ -266,14 +299,15 @@ function WithholdingCertificates() {
           }}
         />
       </Card>
-      {receiving && (
+      {receiving !== null && (
         <ReceiveWithholdingCertificatesDialog
           certificateIds={selected}
+          correction={receiving === 'correction'}
           onClose={() => {
-            setReceiving(false);
+            setReceiving(null);
           }}
           onReceived={() => {
-            setReceiving(false);
+            setReceiving(null);
             setSelected([]);
           }}
         />

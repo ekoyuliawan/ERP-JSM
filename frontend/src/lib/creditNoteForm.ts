@@ -161,6 +161,18 @@ export function buyerNoteGaps(
 }
 
 /**
+ * The PPh 23 a Nota Kredit corrects, as the server computes it at Posting: the PPh 23 the cancelled values would
+ * have carried (estimated), but no more than the Customer withheld on the invoice and no Nota Kredit has corrected
+ * yet. The correction takes the receivable down with the Total, and the Bukti Potong of the invoice wait for a
+ * corrected one.
+ */
+export function pph23Correction(estimated: string, withheldLeft: string): string {
+  const left = isPositive(withheldLeft) ? withheldLeft : NOTHING;
+  const wanted = isPositive(estimated) ? estimated : NOTHING;
+  return compareAmounts(wanted, left) > 0 ? left : wanted;
+}
+
+/**
  * How a Nota Kredit of total divides over an invoice that still owes outstanding, as the server splits it at
  * Posting: the Pengurang sisa faktur is as much as the invoice still owes, and the excess is Kredit Pelanggan.
  */

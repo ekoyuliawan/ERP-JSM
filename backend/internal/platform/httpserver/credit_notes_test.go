@@ -52,6 +52,7 @@ type creditNote struct {
 	// InvoiceReduction and CreditAmount are what a POSTED Nota Kredit took off its invoice and made Kredit Pelanggan.
 	InvoiceReduction *string       `json:"invoice_reduction"`
 	CreditAmount     *string       `json:"credit_amount"`
+	PPh23Correction  *string       `json:"pph23_correction"`
 	Version          int           `json:"version"`
 	Trail            documentTrail `json:"trail"`
 }

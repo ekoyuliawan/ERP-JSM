@@ -3,6 +3,7 @@ package sales
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -54,8 +55,9 @@ func (s *service) DeleteCreditNote(ctx context.Context, by uuid.UUID, id uuid.UU
 // CreditNoteDocument is the Credit Note as a Source Document of the finance lifecycle (ADR 0015). Like
 // the Sales Invoice it posts to AR_TRADE, which no other source may (ADR 0013).
 func CreditNoteDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
-	return func(finance.Service) finance.SourceDocument {
+	return func(fin finance.Service) finance.SourceDocument {
 		q := store.New(pool)
+		checker := creditNoteChecker{q: q, finance: fin}
 		return finance.SourceDocument{
 			Type:            JournalSourceCreditNote,
 			Label:           "Nota Kredit",
@@ -66,8 +68,8 @@ func CreditNoteDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
 				row, err := q.WithTx(tx).LockCreditNote(ctx, id)
 				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID}, err
 			},
-			Check:     creditNoteChecker{q: q}.check,
-			CheckVoid: creditNoteChecker{q: q}.checkVoid,
+			Check:     checker.check,
+			CheckVoid: checker.checkVoid,
 			MarkSubmitted: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
 				return q.WithTx(tx).SubmitCreditNote(ctx, store.SubmitCreditNoteParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
 			},
@@ -97,7 +99,8 @@ func CreditNoteDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
 
 // creditNoteChecker runs the Credit Note's own check for the lifecycle, with only what it needs.
 type creditNoteChecker struct {
-	q *store.Queries
+	q       *store.Queries
+	finance finance.Service
 }
 
 // check builds the journal of the Credit Note id and names, inside tx, every violation the Posting Engine
@@ -106,7 +109,9 @@ type creditNoteChecker struct {
 // another Credit Note posting against them waits; submit and post check the same rules, since all of it may
 // change while the document waits. Only post goes further: it needs the tax notes of an invoice with PPN
 // (taxNoteGaps), since the buyer's note may come after submit, and it splits the Total into what reduces the
-// invoice and what becomes Kredit Pelanggan, from what the invoice owes under the lock (AfterPost stores it).
+// invoice and what becomes Kredit Pelanggan, from what the invoice owes under the lock (AfterPost stores it). Both
+// are of what reaches the receivable, the Total less the PPh 23 the Credit Note corrects (pph23Correction), which
+// AfterPost also takes off the invoice's Withholding Certificates.
 func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage finance.CheckStage) (finance.DocumentCheck, error) {
 	q := c.q.WithTx(tx)
 	header, err := q.GetCreditNote(ctx, id)
@@ -133,6 +138,11 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 	settled, err := q.SettledOfSalesInvoices(ctx, store.SettledOfSalesInvoicesParams{Ids: []uuid.UUID{header.SalesInvoiceID}, ExcludedPaymentID: uuid.Nil})
 	if err != nil {
 		return finance.DocumentCheck{}, fmt.Errorf("read what the sales invoice has settled: %w", err)
+	}
+
+	correction, err := c.pph23Correction(ctx, tx, header, lines)
+	if err != nil {
+		return finance.DocumentCheck{}, err
 	}
 
 	var violations []finance.PostingViolation
@@ -169,7 +179,7 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 		incomplete = true
 	}
 	check := finance.DocumentCheck{
-		Journal:           creditNoteJournal(header, lines),
+		Journal:           creditNoteJournal(header, lines, correction),
 		Violations:        violations,
 		JournalIncomplete: incomplete,
 		Describe: func(number string) string {
@@ -177,16 +187,58 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 		},
 	}
 	if stage == finance.CheckPost {
-		reduction := decimal.Min(header.Total, owed)
-		credit := header.Total.Sub(reduction)
-		check.AfterPost = func(ctx context.Context, tx pgx.Tx, _ finance.PostedDocument) error {
-			if err := c.q.WithTx(tx).AllocateCreditNote(ctx, store.AllocateCreditNoteParams{ID: id, InvoiceReduction: reduction, CreditAmount: credit}); err != nil {
+		net := header.Total.Sub(correction)
+		reduction := decimal.Min(net, owed)
+		credit := net.Sub(reduction)
+		check.AfterPost = func(ctx context.Context, tx pgx.Tx, posted finance.PostedDocument) error {
+			if err := c.q.WithTx(tx).AllocateCreditNote(ctx, store.AllocateCreditNoteParams{ID: id, InvoiceReduction: reduction, CreditAmount: credit, Pph23Correction: correction}); err != nil {
 				return fmt.Errorf("allocate credit note: %w", err)
 			}
-			return nil
+			if !correction.IsPositive() {
+				return nil
+			}
+			return c.finance.ReduceWithholdingCertificates(ctx, tx, finance.WithholdingReduction{
+				InvoiceID: header.SalesInvoiceID, CreditNoteID: id, CreditNoteNumber: posted.Number, Amount: correction,
+			})
 		}
 	}
 	return check, nil
+}
+
+// pph23Correction is the PPh 23 the Credit Note corrects (Koreksi PPh 23): what the Customer would have withheld on the
+// value cancelled, each line at the PPh 23 rate of its Tax Code and rounded as the invoice's Estimated PPh 23 is, but
+// never more than the Customer withheld on the invoice and no POSTED Credit Note corrected yet. The invoice is locked
+// by the caller, so no payment or other Credit Note moves what is left meanwhile.
+func (c creditNoteChecker) pph23Correction(ctx context.Context, tx pgx.Tx, header store.GetCreditNoteRow, lines []store.ListCreditNoteLinesRow) (decimal.Decimal, error) {
+	var taxCodeIDs []uuid.UUID
+	for _, l := range lines {
+		if l.TaxCodeID != nil {
+			taxCodeIDs = append(taxCodeIDs, *l.TaxCodeID)
+		}
+	}
+	taxCodes, err := c.finance.LockTaxCodeRefs(ctx, tx, taxCodeIDs)
+	if err != nil {
+		return decimal.Zero, fmt.Errorf("resolve tax codes: %w", err)
+	}
+	currency, err := finance.CurrencyOf(header.CurrencyCode)
+	if err != nil {
+		return decimal.Zero, err
+	}
+	pricing := make([]finance.PricingLine, 0, len(lines))
+	for _, l := range lines {
+		priced := finance.PricingLine{Quantity: decimal.NewFromInt(1), UnitPrice: l.Amount}
+		if l.TaxCodeID != nil {
+			if taxCode, ok := taxCodes[*l.TaxCodeID]; ok {
+				priced.Tax = &taxCode.TaxRule
+			}
+		}
+		pricing = append(pricing, priced)
+	}
+	withheldLeft, err := c.q.WithTx(tx).PPh23WithheldLeftOfSalesInvoice(ctx, header.SalesInvoiceID)
+	if err != nil {
+		return decimal.Zero, fmt.Errorf("read the PPh 23 withheld on the sales invoice: %w", err)
+	}
+	return decimal.Max(decimal.Min(finance.PriceLines(pricing, currency).Totals.EstimatedPPh23, withheldLeft), decimal.Zero), nil
 }
 
 // checkVoid refuses the Void of a Credit Note whose Kredit Pelanggan a POSTED payment or refund drew, naming
@@ -194,17 +246,42 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 // documents lock include this Credit Note's row, which the lifecycle holds FOR UPDATE, so a draw and this
 // Void never pass each other.
 func (c creditNoteChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, _ finance.DocumentVoid) (finance.VoidCheck, error) {
+	violations, err := c.correctedBuktiPotongViolations(ctx, tx, id)
+	if err != nil {
+		return finance.VoidCheck{}, err
+	}
 	users, err := c.q.WithTx(tx).ListCreditUserNumbersOfCreditNote(ctx, &id)
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read the documents that drew the credit of credit note %s: %w", id, err)
 	}
-	return finance.VoidCheck{Violations: creditUsedByOthersViolation("Kredit Pelanggan Nota Kredit ini", users)}, nil
+	violations = append(violations, creditUsedByOthersViolation("Kredit Pelanggan Nota Kredit ini", users)...)
+	return finance.VoidCheck{Violations: violations, AfterVoid: func(ctx context.Context, tx pgx.Tx, _ finance.VoidedDocument) error {
+		return c.finance.RestoreWithholdingCertificates(ctx, tx, id)
+	}}, nil
+}
+
+// correctedBuktiPotongViolations refuses a Void whose PPh 23 correction the Customer already answered with a corrected
+// Bukti Potong: that Bukti Potong would no longer match what the invoice withheld.
+func (c creditNoteChecker) correctedBuktiPotongViolations(ctx context.Context, tx pgx.Tx, id uuid.UUID) ([]finance.PostingViolation, error) {
+	numbers, err := c.finance.CorrectedWithholdingNumbers(ctx, tx, id)
+	if err != nil {
+		return nil, err
+	}
+	if len(numbers) == 0 {
+		return nil, nil
+	}
+	return []finance.PostingViolation{{
+		Code: finance.PostingWithholdingCorrectionReceived, Field: "withholding_certificates",
+		Message: "Bukti Potong pembetulan " + strings.Join(numbers, ", ") + " atas koreksi PPh 23 Nota Kredit ini sudah dicatat",
+	}}, nil
 }
 
 // creditNoteJournal is the Journal Entry a Credit Note posts: Debit each line's Revenue Account by the
 // value it cancels, Debit PPN Keluaran by the total PPN when above zero, and Kredit Piutang Usaha by the
-// Total. It reverses the invoice for the part cancelled.
-func creditNoteJournal(header store.GetCreditNoteRow, lines []store.ListCreditNoteLinesRow) finance.JournalRequest {
+// Total. It reverses the invoice for the part cancelled. When the Customer withheld PPh 23 on it, the correction
+// is journalled gross as a payment's withholding is: Debit Piutang Usaha and Kredit PPh 23 Dibayar Dimuka, so the
+// tax credit the Bukti Potong no longer supports does not stay.
+func creditNoteJournal(header store.GetCreditNoteRow, lines []store.ListCreditNoteLinesRow, correction decimal.Decimal) finance.JournalRequest {
 	j := finance.JournalRequest{Date: header.DocumentDate, DateField: "document_date", CurrencyCode: header.CurrencyCode, ExchangeRate: header.ExchangeRate}
 	for i, l := range lines {
 		j.Lines = append(j.Lines, finance.JournalRequestLine{
@@ -216,5 +293,11 @@ func creditNoteJournal(header store.GetCreditNoteRow, lines []store.ListCreditNo
 		j.Lines = append(j.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingPPNOut, Side: finance.JournalSideDebit, AmountTx: header.TotalPpn})
 	}
 	j.Lines = append(j.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideCredit, AmountTx: header.Total})
+	if correction.IsPositive() {
+		j.Lines = append(j.Lines,
+			finance.JournalRequestLine{Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideDebit, AmountTx: correction},
+			finance.JournalRequestLine{Mapping: finance.AccountMappingPPh23Prepaid, Side: finance.JournalSideCredit, AmountTx: correction},
+		)
+	}
 	return j
 }
