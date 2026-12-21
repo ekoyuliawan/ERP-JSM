@@ -189,6 +189,24 @@ func (e CashTransferFeeBearer) Valid() bool {
 	}
 }
 
+// Defines values for CreditSourceKind.
+const (
+	CreditSourceKindCREDITNOTE      CreditSourceKind = "CREDIT_NOTE"
+	CreditSourceKindCUSTOMERPAYMENT CreditSourceKind = "CUSTOMER_PAYMENT"
+)
+
+// Valid indicates whether the value is a known member of the CreditSourceKind enum.
+func (e CreditSourceKind) Valid() bool {
+	switch e {
+	case CreditSourceKindCREDITNOTE:
+		return true
+	case CreditSourceKindCUSTOMERPAYMENT:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CreditUseKind.
 const (
 	CreditUseKindCUSTOMERPAYMENT CreditUseKind = "CUSTOMER_PAYMENT"
@@ -1261,14 +1279,14 @@ type CancelWithholdingCertificateReceiptInput struct {
 	CertificateIds []openapi_types.UUID `json:"certificate_ids"`
 }
 
-// CancellableInvoice Faktur Penjualan POSTED yang masih punya sisa, yang boleh dipilih sebuah Nota Kredit
+// CancellableInvoice Faktur Penjualan POSTED yang masih punya baris untuk dibatalkan, lunas atau belum, yang boleh dipilih sebuah Nota Kredit
 type CancellableInvoice struct {
 	Customer    CustomerRef        `json:"customer"`
 	Id          openapi_types.UUID `json:"id"`
 	InvoiceDate openapi_types.Date `json:"invoice_date"`
 	Number      string             `json:"number"`
 
-	// Outstanding Sisa faktur; paling banyak sebesar ini Total sebuah Nota Kredit atasnya
+	// Outstanding Sisa faktur; Total sebuah Nota Kredit lebih dulu mengurangi ini, kelebihannya menjadi Kredit Pelanggan
 	Outstanding Decimal4 `json:"outstanding"`
 
 	// Tax Pajak faktur yang dibatalkan, untuk kelengkapan nota pembatalan: bila `total_ppn` > 0, Posting mensyaratkan Faktur Pajak faktur tercatat serta nomor dan tanggal nota pembatalan pembeli
@@ -1906,9 +1924,12 @@ type CreateTaxCodeRequest struct {
 type CreditNote struct {
 	BuyerNoteDate   *openapi_types.Date `json:"buyer_note_date,omitempty"`
 	BuyerNoteNumber *string             `json:"buyer_note_number,omitempty"`
-	Currency        Currency            `json:"currency"`
-	Customer        CustomerRef         `json:"customer"`
-	DocumentDate    openapi_types.Date  `json:"document_date"`
+
+	// CreditAmount Bagian Total yang melebihi sisa faktur dan menjadi Kredit Pelanggan; baru ada setelah POSTED
+	CreditAmount *Decimal4          `json:"credit_amount,omitempty"`
+	Currency     Currency           `json:"currency"`
+	Customer     CustomerRef        `json:"customer"`
+	DocumentDate openapi_types.Date `json:"document_date"`
 
 	// DraftCode Kode sementara DRAFT-xxxx, diberikan saat dibuat
 	DraftCode string `json:"draft_code"`
@@ -1916,6 +1937,9 @@ type CreditNote struct {
 	// ExchangeRate Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima
 	ExchangeRate Decimal6           `json:"exchange_rate"`
 	Id           openapi_types.UUID `json:"id"`
+
+	// InvoiceReduction Bagian Total yang mengurangi sisa faktur (Pengurang sisa faktur); baru ada setelah POSTED
+	InvoiceReduction *Decimal4 `json:"invoice_reduction,omitempty"`
 
 	// InvoiceTax Pajak faktur yang dibatalkan, untuk kelengkapan nota pembatalan: bila `total_ppn` > 0, Posting mensyaratkan Faktur Pajak faktur tercatat serta nomor dan tanggal nota pembatalan pembeli
 	InvoiceTax CreditNoteInvoiceTax `json:"invoice_tax"`
@@ -2062,16 +2086,19 @@ type CreditNoteSummary struct {
 	Total Decimal4 `json:"total"`
 }
 
-// CreditSource Lebih bayar satu Penerimaan Pelanggan POSTED dan pemakaiannya
+// CreditSource Lebih bayar satu Penerimaan Pelanggan POSTED, atau bagian satu Nota Kredit POSTED yang melebihi sisa fakturnya, dan pemakaiannya
 type CreditSource struct {
-	// Amount Lebih bayar penerimaan itu
+	// Amount Lebih bayar penerimaan itu, atau kelebihan Nota Kredit itu
 	Amount Decimal4 `json:"amount"`
 
 	// Available Lebih bayar dikurangi yang sudah dipakai
-	Available         Decimal4           `json:"available"`
-	CustomerPaymentId openapi_types.UUID `json:"customer_payment_id"`
-	DocumentDate      openapi_types.Date `json:"document_date"`
-	Number            string             `json:"number"`
+	Available    Decimal4           `json:"available"`
+	DocumentDate openapi_types.Date `json:"document_date"`
+	DocumentId   openapi_types.UUID `json:"document_id"`
+
+	// Kind Jenis dokumen yang melahirkan Kredit Pelanggan, yaitu Penerimaan Pelanggan (lebih bayar) atau Nota Kredit (kelebihan atas sisa faktur)
+	Kind   CreditSourceKind `json:"kind"`
+	Number string           `json:"number"`
 
 	// Used Σ Kredit dipakai yang diambil dari sumber ini
 	Used Decimal4 `json:"used"`
@@ -2079,6 +2106,9 @@ type CreditSource struct {
 	// Uses Penerimaan atau pengembalian dana yang memakainya, menurut urutan posting
 	Uses []CreditUse `json:"uses"`
 }
+
+// CreditSourceKind Jenis dokumen yang melahirkan Kredit Pelanggan, yaitu Penerimaan Pelanggan (lebih bayar) atau Nota Kredit (kelebihan atas sisa faktur)
+type CreditSourceKind string
 
 // CreditUse Bagian kredit sebuah sumber yang dipakai satu Penerimaan Pelanggan atau Pengembalian Dana Pelanggan POSTED
 type CreditUse struct {
@@ -3337,15 +3367,18 @@ type ReceiveWithholdingCertificatesInput struct {
 	ReceivedDate openapi_types.Date `json:"received_date"`
 }
 
-// RefundCreditSource Bagian kredit sebuah Penerimaan Pelanggan sumber yang dipakai sebuah pengembalian dana
+// RefundCreditSource Bagian kredit sebuah sumber (lebih bayar Penerimaan Pelanggan atau kelebihan Nota Kredit) yang dipakai sebuah pengembalian dana
 type RefundCreditSource struct {
 	// Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
 	//
 	//
 	// Example: 1250000.5000
-	Amount            Decimal4           `json:"amount"`
-	CustomerPaymentId openapi_types.UUID `json:"customer_payment_id"`
-	Number            string             `json:"number"`
+	Amount     Decimal4           `json:"amount"`
+	DocumentId openapi_types.UUID `json:"document_id"`
+
+	// Kind Jenis dokumen yang melahirkan Kredit Pelanggan, yaitu Penerimaan Pelanggan (lebih bayar) atau Nota Kredit (kelebihan atas sisa faktur)
+	Kind   CreditSourceKind `json:"kind"`
+	Number string           `json:"number"`
 }
 
 // ReportAccount defines model for ReportAccount.
@@ -3595,7 +3628,7 @@ type Settlement struct {
 	// CreditNotes Nota Kredit yang membatalkannya, menurut urutan posting; kosong untuk faktur lama Saldo Awal Piutang
 	CreditNotes []SettlementCreditNote `json:"credit_notes"`
 
-	// Outstanding Sisa faktur = nilai faktur dikurangi Σ Dilunasi dan Σ Nota Kredit
+	// Outstanding Sisa faktur = nilai faktur dikurangi Σ Dilunasi dan Σ pengurang Nota Kredit
 	Outstanding Decimal4 `json:"outstanding"`
 
 	// Payments Penerimaan yang melunasinya, menurut urutan posting
@@ -3610,6 +3643,9 @@ type SettlementCreditNote struct {
 	CreditNoteId openapi_types.UUID `json:"credit_note_id"`
 	DocumentDate openapi_types.Date `json:"document_date"`
 	Number       string             `json:"number"`
+
+	// Reduction Bagian Total yang mengurangi sisa faktur saat Nota Kredit diposting; selebihnya Kredit Pelanggan
+	Reduction Decimal4 `json:"reduction"`
 
 	// Total Nilai Nota Kredit itu, PPN termasuk
 	Total Decimal4 `json:"total"`

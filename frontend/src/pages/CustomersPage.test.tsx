@@ -336,13 +336,14 @@ describe('Pelanggan', () => {
     });
   });
 
-  it('menampilkan Kredit Pelanggan beserta penerimaan asal dan pemakainya (penerimaan atau pengembalian dana), dan pesan kosong bila tidak ada', async () => {
+  it('menampilkan Kredit Pelanggan beserta asalnya (penerimaan atau Nota Kredit) dan pemakainya (penerimaan atau pengembalian dana), dan pesan kosong bila tidak ada', async () => {
     const credit: CustomerCredit = {
       currency: idr,
       available: '450000',
       sources: [
         {
-          customer_payment_id: '0190f1d2-0000-7000-8000-00000000f301',
+          kind: 'CUSTOMER_PAYMENT',
+          document_id: '0190f1d2-0000-7000-8000-00000000f301',
           number: 'PP/BCA/2026/11/0003',
           document_date: '2026-11-28',
           amount: '500000',
@@ -364,8 +365,9 @@ describe('Pelanggan', () => {
           ],
         },
         {
-          customer_payment_id: '0190f1d2-0000-7000-8000-00000000f304',
-          number: 'PP/BCA/2026/12/0003',
+          kind: 'CREDIT_NOTE',
+          document_id: '0190f1d2-0000-7000-8000-00000000f304',
+          number: 'NK/2026/12/0003',
           document_date: '2026-12-05',
           amount: '450000',
           used: '0',
@@ -399,17 +401,24 @@ describe('Pelanggan', () => {
         .map((cell) => cell.textContent),
     ).toEqual([
       'PP/BCA/2026/11/0003',
+      text.creditSourceKind.CUSTOMER_PAYMENT,
       '28 Nov 2026',
       '500.000,00',
       '500.000,00',
       '0,00',
       'PP/BCA/2026/12/0001 (300.000,00), PDP/BCA/2026/12/0001 (200.000,00)',
     ]);
-    const open = within(dialog).getByText('PP/BCA/2026/12/0003').closest('tr');
+    const open = within(dialog).getByText('NK/2026/12/0003').closest('tr');
     if (open === null) {
-      throw new Error('no row for the newer source');
+      throw new Error('no row for the Nota Kredit source');
     }
     expect(within(open).getAllByRole('cell').at(-1)).toHaveTextContent(text.creditNotUsed);
+    expect(within(open).getAllByRole('cell')[1]).toHaveTextContent(
+      text.creditSourceKind.CREDIT_NOTE,
+    );
+    expect(
+      within(dialog).getByRole('columnheader', { name: text.creditAmountColumn }),
+    ).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: text.creditClose }));
     await user.click(within(row('TUNAI')).getByRole('button', { name: text.creditAction }));

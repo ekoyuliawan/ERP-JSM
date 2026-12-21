@@ -17,9 +17,11 @@ import {
   taxRuleOf,
 } from './lineTax';
 import { messages } from './messages';
-import { formatAmount, isPositive, parseAmount, subtractAmounts } from './money';
+import { compareAmounts, formatAmount, isPositive, parseAmount, subtractAmounts } from './money';
 
 const text = messages.creditNotes;
+
+const NOTHING = '0';
 
 /**
  * A line as the form holds it: the Faktur Penjualan line it cancels ("" until chosen, else its
@@ -158,8 +160,28 @@ export function buyerNoteGaps(
   return gaps;
 }
 
+/**
+ * How a Nota Kredit of total divides over an invoice that still owes outstanding, as the server splits it at
+ * Posting: the Pengurang sisa faktur is as much as the invoice still owes, and the excess is Kredit Pelanggan.
+ */
+export function invoiceAllocation(
+  total: string,
+  outstanding: string,
+): { reduction: string; credit: string } {
+  const owed = isPositive(outstanding) ? outstanding : NOTHING;
+  const reduction = compareAmounts(total, owed) > 0 ? owed : total;
+  return { reduction, credit: subtractAmounts(total, reduction) };
+}
+
+/** Whether any of the invoice lines still has value left to cancel, which is all a Nota Kredit needs of its invoice. */
+export function hasLeftToCancel(
+  lines: readonly Pick<CancellableLine, 'amount' | 'cancelled'>[],
+): boolean {
+  return lines.some((line) => isPositive(leftOf(line)));
+}
+
 /** What is left of an invoice line to cancel: its value less what POSTED Nota Kredit cancelled. */
-export function leftOf(line: CancellableLine): string {
+export function leftOf(line: Pick<CancellableLine, 'amount' | 'cancelled'>): string {
   return subtractAmounts(line.amount, line.cancelled);
 }
 
@@ -224,7 +246,7 @@ export function creditNoteTotals(
 
 /**
  * The values of a new Nota Kredit opened from the Faktur Penjualan invoiceId: that invoice with all
- * that is left of each of its lines. An invoice the form no longer offers (one that owes nothing) leaves
+ * that is left of each of its lines. An invoice the form no longer offers (one with nothing left to cancel) leaves
  * the form empty, as it would have no way to show it.
  */
 export function newCreditNoteValuesFor(

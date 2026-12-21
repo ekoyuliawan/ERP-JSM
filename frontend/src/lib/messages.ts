@@ -1,6 +1,15 @@
 // Seluruh teks UI dipusatkan di sini agar kelak mudah dipindah ke library i18n.
 const appName = 'ERP-JSM';
 
+/** What a source of Kredit Pelanggan is: the receipt that was overpaid or the Nota Kredit that left more than its invoice owed. */
+/** The heading of the column that tells those two apart. */
+const creditKindColumn = 'Jenis';
+
+const creditSourceKind = {
+  CUSTOMER_PAYMENT: 'Penerimaan Pelanggan',
+  CREDIT_NOTE: 'Nota Kredit',
+};
+
 export const messages = {
   appName,
   auth: {
@@ -524,9 +533,11 @@ export const messages = {
     creditAvailableLabel: 'Kredit Pelanggan tersedia',
     creditEmpty: 'Pelanggan ini belum punya Kredit Pelanggan.',
     creditFailed: 'Kredit Pelanggan gagal dimuat. Coba lagi beberapa saat lagi.',
-    creditSourceColumn: 'Asal (Penerimaan Pelanggan)',
-    creditDateColumn: 'Tanggal penerimaan',
-    creditAmountColumn: 'Lebih bayar',
+    creditSourceColumn: 'Asal (Penerimaan Pelanggan atau Nota Kredit)',
+    creditSourceKind,
+    creditKindColumn,
+    creditDateColumn: 'Tanggal dokumen',
+    creditAmountColumn: 'Kredit',
     creditUsedColumn: 'Dipakai',
     creditLeftColumn: 'Tersedia',
     creditUsedByColumn: 'Dipakai oleh',
@@ -1095,7 +1106,7 @@ export const messages = {
     currencyLabel: 'Mata uang',
     currencyValue: (code: string, rate: string) => `${code}, kurs ${rate}`,
     linesHelp:
-      'Satu baris untuk setiap baris Faktur Penjualan yang dibatalkan. Nilai dibatalkan tidak boleh melebihi sisa baris faktur, dan Total tidak boleh melebihi sisa faktur.',
+      'Satu baris untuk setiap baris Faktur Penjualan yang dibatalkan. Nilai dibatalkan tidak boleh melebihi sisa baris faktur. Total lebih dulu mengurangi sisa faktur; kelebihannya menjadi Kredit Pelanggan.',
     loadInvoiceLines: 'Muat baris faktur',
     loadInvoiceLinesHelp:
       'Mengisi baris dengan seluruh sisa setiap baris faktur; ubah Nilai dibatalkan sesuai pembatalan.',
@@ -1115,7 +1126,8 @@ export const messages = {
     subtotalLabel: 'Σ Nilai dibatalkan',
     outstandingLabel: 'Sisa faktur',
     exceedsLine: (left: string) => `Melebihi sisa baris faktur ${left}`,
-    exceedsInvoice: (outstanding: string) => `Total melebihi sisa faktur ${outstanding}`,
+    reductionLabel: 'Pengurang sisa faktur',
+    creditMadeLabel: 'Kredit Pelanggan terbentuk',
     invoiceRequired: 'Pilih Faktur Penjualan',
     dateRequired: 'Tanggal Nota Kredit wajib diisi',
     reasonRequired: 'Alasan pembatalan wajib diisi',
@@ -1243,8 +1255,11 @@ export const messages = {
     chooseCustomerAndDate:
       'Pilih Pelanggan dan tanggal pengembalian untuk melihat Kredit Pelanggan.',
     creditSourcesTitle: 'Kredit yang dikembalikan',
-    creditSourcesHelp: 'Penerimaan Pelanggan yang kreditnya diambil, dari yang tertua.',
-    creditSourceNumber: 'Penerimaan Pelanggan',
+    creditSourcesHelp:
+      'Penerimaan Pelanggan atau Nota Kredit yang kreditnya diambil, dari yang tertua.',
+    creditSourceNumber: 'Asal',
+    creditSourceKind,
+    creditKindColumn,
     creditSourceAmount: 'Diambil',
     customerRequired: 'Pilih Pelanggan',
     cashAccountRequired: 'Pilih Rekening Kas/Bank',
@@ -1376,6 +1391,7 @@ export const messages = {
     noPayments: 'Belum ada Penerimaan Pelanggan yang diposting untuk faktur ini.',
     creditNotesTitle: 'Nota Kredit yang membatalkannya',
     noCreditNotes: 'Belum ada Nota Kredit yang diposting untuk faktur ini.',
+    reducedInvoice: (amount: string) => `mengurangi sisa ${amount}`,
   },
   health: {
     title: 'Status Sistem',

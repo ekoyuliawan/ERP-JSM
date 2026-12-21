@@ -51,11 +51,14 @@ type CustomerRefund struct {
 	Trail         finance.DocumentTrail
 }
 
-// RefundCreditSource is the part of one source Customer Payment's credit a refund drew.
+// RefundCreditSource is the part of one source's credit (a Customer Payment's overpayment or a Credit
+// Note's excess) a refund drew.
 type RefundCreditSource struct {
-	CustomerPaymentID uuid.UUID
-	Number            string
-	Amount            decimal.Decimal
+	// Kind is JournalSourceCustomerPayment or JournalSourceCreditNote.
+	Kind       finance.JournalSourceType
+	DocumentID uuid.UUID
+	Number     string
+	Amount     decimal.Decimal
 }
 
 // CustomerRefundFilter keeps the Customer Refunds matching every field set; nil fields keep all.
@@ -239,7 +242,7 @@ func (s *service) CustomerRefund(ctx context.Context, id uuid.UUID) (CustomerRef
 	}
 	sources := make([]RefundCreditSource, 0, len(draws))
 	for _, d := range draws {
-		sources = append(sources, RefundCreditSource{CustomerPaymentID: d.SourcePaymentID, Number: d.SourceNumber, Amount: d.Amount})
+		sources = append(sources, RefundCreditSource{Kind: finance.JournalSourceType(d.Kind), DocumentID: d.SourceID, Number: d.SourceNumber, Amount: d.Amount})
 	}
 	return CustomerRefund{
 		ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),

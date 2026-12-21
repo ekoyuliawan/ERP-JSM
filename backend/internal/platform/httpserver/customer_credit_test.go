@@ -7,19 +7,21 @@ import (
 	"testing"
 )
 
-// creditSource is one POSTED Penerimaan Pelanggan whose overpayment (lebih bayar) is Kredit Pelanggan,
+// creditSource is one POSTED Penerimaan Pelanggan whose overpayment (lebih bayar), or one POSTED Nota Kredit whose excess over its invoice, is Kredit Pelanggan,
 // and what later payments drew of it.
 type creditSource struct {
-	CustomerPaymentID string `json:"customer_payment_id"`
-	Number            string `json:"number"`
-	DocumentDate      string `json:"document_date"`
-	Amount            string `json:"amount"`
-	Used              string `json:"used"`
-	Available         string `json:"available"`
-	Uses              []struct {
-		CustomerPaymentID string `json:"customer_payment_id"`
-		Number            string `json:"number"`
-		Amount            string `json:"amount"`
+	Kind         string `json:"kind"`
+	DocumentID   string `json:"document_id"`
+	Number       string `json:"number"`
+	DocumentDate string `json:"document_date"`
+	Amount       string `json:"amount"`
+	Used         string `json:"used"`
+	Available    string `json:"available"`
+	Uses         []struct {
+		Kind       string `json:"kind"`
+		DocumentID string `json:"document_id"`
+		Number     string `json:"number"`
+		Amount     string `json:"amount"`
 	} `json:"uses"`
 }
 

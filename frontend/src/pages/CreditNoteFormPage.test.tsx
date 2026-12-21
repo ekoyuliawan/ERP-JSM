@@ -156,6 +156,9 @@ describe('Form Nota Kredit', () => {
     expect(figure(text.ppnLabel)).toBe('1.100.000,00');
     expect(figure(text.totalLabel)).toBe('12.100.000,00');
     expect(figure(text.outstandingLabel)).toBe('13.000.000,00');
+    // The invoice owes more than the Nota Kredit: all of it reduces the invoice and none is Kredit Pelanggan.
+    expect(figure(text.reductionLabel)).toBe('12.100.000,00');
+    expect(figure(text.creditMadeLabel)).toBe('0,00');
 
     await user.click(screen.getByRole('button', { name: shared.save }));
 
@@ -199,7 +202,7 @@ describe('Form Nota Kredit', () => {
     );
   });
 
-  it('memperingatkan Nilai dibatalkan yang melebihi sisa baris dan Total yang melebihi sisa faktur', async () => {
+  it('memperingatkan Nilai dibatalkan yang melebihi sisa baris, dan menunjukkan Total yang melebihi sisa faktur sebagai Kredit Pelanggan', async () => {
     server.use(signedInAs(admin), serveOptions('9000000'), serveInvoiceLines);
     const user = await openNew();
     await startNote(user);
@@ -208,8 +211,9 @@ describe('Form Nota Kredit', () => {
       expect(amountOf(2)).toHaveValue('1.000.000,00');
     });
 
-    // The full 12.100.000 owes more than the 9.000.000 the invoice still has.
-    expect(screen.getByText(text.exceedsInvoice('9.000.000,00'))).toBeInTheDocument();
+    // The full 12.100.000 is more than the 9.000.000 the invoice still has: 9.000.000 reduces it, the rest is credit.
+    expect(figure(text.reductionLabel)).toBe('9.000.000,00');
+    expect(figure(text.creditMadeLabel)).toBe('3.100.000,00');
     await user.clear(amountOf(2));
     await user.type(amountOf(2), '1500000');
     expect(screen.getByText(text.exceedsLine('1.000.000,00'))).toBeInTheDocument();

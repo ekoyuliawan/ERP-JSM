@@ -27,8 +27,8 @@ const (
 // Settlement is what is left of a POSTED Sales Invoice or old invoice (Faktur terbuka) and the
 // POSTED Customer Payments that settled the rest, in the order they were posted.
 type Settlement struct {
-	// Outstanding is the invoice's value less Σ Settled of Payments and the total of its POSTED Credit
-	// Notes; Sisa in the UI.
+	// Outstanding is the invoice's value less Σ Settled of Payments and what its POSTED Credit Notes took
+	// off it (Reduction); Sisa in the UI.
 	Outstanding decimal.Decimal
 	Status      SettlementStatus
 	Payments    []SettlementPayment
@@ -42,8 +42,11 @@ type SettlementCreditNote struct {
 	CreditNoteID uuid.UUID
 	Number       string
 	DocumentDate time.Time
-	// Total is what the Credit Note took off the invoice, PPN included.
+	// Total is the value of the Credit Note, PPN included.
 	Total decimal.Decimal
+	// Reduction is the part of Total that took off what the invoice still owed when the Credit Note was
+	// posted; the rest of Total is Kredit Pelanggan.
+	Reduction decimal.Decimal
 }
 
 // SettlementPayment is one POSTED Customer Payment's part in settling an invoice.
@@ -56,7 +59,7 @@ type SettlementPayment struct {
 }
 
 // settlementOf is what is left of an invoice worth value after payments settled their parts and its
-// POSTED Credit Notes took off creditNotes in all.
+// POSTED Credit Notes took off creditNotes in all (the Reduction of each, not its Total).
 func settlementOf(value decimal.Decimal, payments []SettlementPayment, creditNotes decimal.Decimal) Settlement {
 	outstanding := value.Sub(creditNotes)
 	for _, p := range payments {
@@ -166,7 +169,7 @@ func paymentsOf(rows []store.ListSalesInvoiceSettlementsRow) []SettlementPayment
 func creditNotesOf(rows []store.ListSalesInvoiceCreditNotesRow) []SettlementCreditNote {
 	notes := make([]SettlementCreditNote, 0, len(rows))
 	for _, r := range rows {
-		notes = append(notes, SettlementCreditNote{CreditNoteID: r.CreditNoteID, Number: r.Number, DocumentDate: r.DocumentDate, Total: r.Total})
+		notes = append(notes, SettlementCreditNote{CreditNoteID: r.CreditNoteID, Number: r.Number, DocumentDate: r.DocumentDate, Total: r.Total, Reduction: r.Reduction})
 	}
 	return notes
 }

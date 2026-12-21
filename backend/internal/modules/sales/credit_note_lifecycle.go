@@ -66,7 +66,8 @@ func CreditNoteDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
 				row, err := q.WithTx(tx).LockCreditNote(ctx, id)
 				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID}, err
 			},
-			Check: creditNoteChecker{q: q}.check,
+			Check:     creditNoteChecker{q: q}.check,
+			CheckVoid: creditNoteChecker{q: q}.checkVoid,
 			MarkSubmitted: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
 				return q.WithTx(tx).SubmitCreditNote(ctx, store.SubmitCreditNoteParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
 			},
@@ -100,11 +101,12 @@ type creditNoteChecker struct {
 }
 
 // check builds the journal of the Credit Note id and names, inside tx, every violation the Posting Engine
-// cannot see: an invoice no longer POSTED, a date before the invoice's, a line cancelling more than POSTED
-// Credit Notes left of its invoice line, and a Total beyond what the invoice still owes. The invoice and
-// its lines stay locked until tx ends, so a payment or another Credit Note posting against them waits;
-// submit and post check the same rules, since all of it may change while the document waits. Only post
-// also needs the tax notes of an invoice with PPN (taxNoteGaps): the buyer's note may come after submit.
+// cannot see: an invoice no longer POSTED, a date before the invoice's, and a line cancelling more than POSTED
+// Credit Notes left of its invoice line. The invoice and its lines stay locked until tx ends, so a payment or
+// another Credit Note posting against them waits; submit and post check the same rules, since all of it may
+// change while the document waits. Only post goes further: it needs the tax notes of an invoice with PPN
+// (taxNoteGaps), since the buyer's note may come after submit, and it splits the Total into what reduces the
+// invoice and what becomes Kredit Pelanggan, from what the invoice owes under the lock (AfterPost stores it).
 func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage finance.CheckStage) (finance.DocumentCheck, error) {
 	q := c.q.WithTx(tx)
 	header, err := q.GetCreditNote(ctx, id)
@@ -135,6 +137,7 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 
 	var violations []finance.PostingViolation
 	incomplete := false
+	owed := decimal.Zero
 	switch {
 	case len(invoices) == 0 || invoices[0].Status != string(finance.DocumentPosted):
 		violations = append(violations, finance.PostingViolation{Field: "sales_invoice_id", Message: fmt.Sprintf("faktur %s belum diposting atau sudah di-void", textOf(header.InvoiceNumber))})
@@ -146,12 +149,7 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 			violations = append(violations, finance.PostingViolation{Field: "document_date", Message: "tanggal tidak boleh lebih awal dari tanggal faktur " + invoices[0].InvoiceDate.Format(time.DateOnly)})
 		}
 		if len(settled) > 0 {
-			if outstanding := invoices[0].Total.Sub(settled[0].Settled); header.Total.GreaterThan(outstanding) {
-				violations = append(violations, finance.PostingViolation{
-					Field:   "total",
-					Message: fmt.Sprintf("Total %s melebihi sisa faktur %s, yaitu %s", header.Total, textOf(header.InvoiceNumber), outstanding),
-				})
-			}
+			owed = decimal.Max(invoices[0].Total.Sub(settled[0].Settled), decimal.Zero)
 		}
 	}
 	left := make(map[uuid.UUID]decimal.Decimal, len(invoiceLines))
@@ -170,14 +168,37 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 		violations = append(violations, finance.PostingViolation{Field: "lines", Message: "Nota Kredit membutuhkan minimal satu baris"})
 		incomplete = true
 	}
-	return finance.DocumentCheck{
+	check := finance.DocumentCheck{
 		Journal:           creditNoteJournal(header, lines),
 		Violations:        violations,
 		JournalIncomplete: incomplete,
 		Describe: func(number string) string {
 			return fmt.Sprintf("Nota Kredit %s atas %s - %s", number, textOf(header.InvoiceNumber), textOf(header.BilledName))
 		},
-	}, nil
+	}
+	if stage == finance.CheckPost {
+		reduction := decimal.Min(header.Total, owed)
+		credit := header.Total.Sub(reduction)
+		check.AfterPost = func(ctx context.Context, tx pgx.Tx, _ finance.PostedDocument) error {
+			if err := c.q.WithTx(tx).AllocateCreditNote(ctx, store.AllocateCreditNoteParams{ID: id, InvoiceReduction: reduction, CreditAmount: credit}); err != nil {
+				return fmt.Errorf("allocate credit note: %w", err)
+			}
+			return nil
+		}
+	}
+	return check, nil
+}
+
+// checkVoid refuses the Void of a Credit Note whose Kredit Pelanggan a POSTED payment or refund drew, naming
+// them: the credit would be taken back from a document that spent it. The credit sources the drawing
+// documents lock include this Credit Note's row, which the lifecycle holds FOR UPDATE, so a draw and this
+// Void never pass each other.
+func (c creditNoteChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, _ finance.DocumentVoid) (finance.VoidCheck, error) {
+	users, err := c.q.WithTx(tx).ListCreditUserNumbersOfCreditNote(ctx, &id)
+	if err != nil {
+		return finance.VoidCheck{}, fmt.Errorf("read the documents that drew the credit of credit note %s: %w", id, err)
+	}
+	return finance.VoidCheck{Violations: creditUsedByOthersViolation("Kredit Pelanggan Nota Kredit ini", users)}, nil
 }
 
 // creditNoteJournal is the Journal Entry a Credit Note posts: Debit each line's Revenue Account by the

@@ -97,6 +97,40 @@ describe('Detail Nota Kredit', () => {
     );
   });
 
+  it('menampilkan, setelah diposting, berapa Total yang mengurangi sisa faktur dan berapa yang menjadi Kredit Pelanggan', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) =>
+        response(200).json(
+          creditNote.posted({ invoice_reduction: '1000000', credit_amount: '4550000' }),
+        ),
+      ),
+    );
+    renderApp(`/sales/credit-notes/${documentId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('NK/2026/03/0001') });
+
+    expect(screen.getByText(text.reductionLabel).nextElementSibling).toHaveTextContent(
+      '1.000.000,00',
+    );
+    expect(screen.getByText(text.creditMadeLabel).nextElementSibling).toHaveTextContent(
+      '4.550.000,00',
+    );
+  });
+
+  it('tidak menampilkannya selama Nota Kredit belum diposting, karena sisa fakturnya masih bisa berubah', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) =>
+        response(200).json(creditNote.draft()),
+      ),
+    );
+    renderApp(`/sales/credit-notes/${documentId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+
+    expect(screen.queryByText(text.reductionLabel)).not.toBeInTheDocument();
+    expect(screen.queryByText(text.creditMadeLabel)).not.toBeInTheDocument();
+  });
+
   it('menawarkan cetak Nota Kredit yang di-void, yang tetap punya nomor resmi', async () => {
     server.use(
       signedInAs(admin),

@@ -213,6 +213,6 @@ func toCreditNote(d sales.CreditNote) gen.CreditNote {
 		SalesInvoice: toCreditNoteInvoiceRef(d.SalesInvoice), InvoiceTax: toCreditNoteInvoiceTax(d.InvoiceTax), DocumentDate: openapi_types.Date{Time: d.DocumentDate},
 		Reason: d.Reason, BuyerNoteNumber: optionalString(d.BuyerNoteNumber), BuyerNoteDate: optionalDate(d.BuyerNoteDate),
 		Notes: optionalString(d.Notes), Currency: toCurrency(d.Currency), ExchangeRate: d.ExchangeRate, Lines: lines,
-		Subtotal: d.Subtotal, TotalDpp: d.TotalDPP, TotalPpn: d.TotalPPN, Total: d.Total, Version: int(d.Version), Trail: toDocumentTrail(d.Trail),
+		Subtotal: d.Subtotal, TotalDpp: d.TotalDPP, TotalPpn: d.TotalPPN, Total: d.Total, InvoiceReduction: d.InvoiceReduction, CreditAmount: d.CreditAmount, Version: int(d.Version), Trail: toDocumentTrail(d.Trail),
 	}
 }

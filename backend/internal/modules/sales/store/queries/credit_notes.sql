@@ -20,7 +20,7 @@ VALUES (@credit_note_id, @line_no, @sales_invoice_line_id, sqlc.arg(amount)::num
 SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, i.number AS invoice_number, i.invoice_date,
        i.customer_name AS billed_name, n.customer_id, c.code AS customer_code, c.name AS customer_name,
        n.document_date, n.reason, n.buyer_note_number, n.buyer_note_date, n.notes, n.currency_code, n.exchange_rate,
-       n.subtotal, n.total_dpp, n.total_ppn, n.total, n.version, i.total_ppn AS invoice_total_ppn, i.tax_invoice_number,
+       n.subtotal, n.total_dpp, n.total_ppn, n.total, n.invoice_reduction, n.credit_amount, n.version, i.total_ppn AS invoice_total_ppn, i.tax_invoice_number,
        n.created_at, n.created_by_user_id, n.updated_at, n.updated_by_user_id,
        n.submitted_at, n.submitted_by_user_id, n.posted_at, n.posted_by_user_id, n.journal_entry_id,
        n.voided_at, n.voided_by_user_id, n.void_date, n.void_reason, n.reversal_journal_entry_id
@@ -63,6 +63,11 @@ UPDATE sls_credit_notes SET
     updated_by_user_id = @by,
     version            = version + 1
 WHERE id = @id AND version = @version AND status = 'DRAFT';
+
+-- name: AllocateCreditNote :exec
+-- The posting effect: what the Credit Note took off its invoice and what exceeded it, the Kredit Pelanggan.
+UPDATE sls_credit_notes SET invoice_reduction = sqlc.arg(invoice_reduction)::numeric, credit_amount = sqlc.arg(credit_amount)::numeric
+WHERE id = @id;
 
 -- name: DeleteCreditNoteLines :exec
 -- Lines may only be deleted while their Credit Note is a DRAFT (ADR 0003).
@@ -181,18 +186,24 @@ WHERE n.status = 'POSTED' AND n.sales_invoice_id = @sales_invoice_id
 ORDER BY n.number;
 
 -- name: ListCancellableInvoices :many
--- The POSTED Sales Invoices that still owe something, newest first: the ones a Credit Note may name.
+-- The POSTED Sales Invoices with value left to cancel, paid or not, newest first: the ones a Credit Note may
+-- name.
 SELECT * FROM (
     SELECT i.id, i.number::text AS number, i.invoice_date, i.customer_id, c.code AS customer_code, c.name AS customer_name, i.total, i.total_ppn, i.tax_invoice_number,
            (i.total - COALESCE((SELECT sum(a.cash + a.discount + a.pph23_withheld + a.credit_used)
                                 FROM sls_customer_payment_allocations a
                                 JOIN sls_customer_payments p ON p.id = a.customer_payment_id
                                 WHERE p.status = 'POSTED' AND a.sales_invoice_id = i.id), 0)
-                    - COALESCE((SELECT sum(n.total) FROM sls_credit_notes n
+                    - COALESCE((SELECT sum(n.invoice_reduction) FROM sls_credit_notes n
                                 WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS outstanding
     FROM sls_sales_invoices i
     JOIN sls_customers c ON c.id = i.customer_id
     WHERE i.status = 'POSTED'
-) owed
-WHERE outstanding > 0
+      AND EXISTS (SELECT 1 FROM sls_sales_invoice_lines il
+                    WHERE il.sales_invoice_id = i.id
+                      AND il.amount > COALESCE((SELECT sum(l.amount)
+                                                FROM sls_credit_note_lines l
+                                                JOIN sls_credit_notes n ON n.id = l.credit_note_id
+                                                WHERE n.status = 'POSTED' AND l.sales_invoice_line_id = il.id), 0))
+) cancellable
 ORDER BY invoice_date DESC, number DESC, id;

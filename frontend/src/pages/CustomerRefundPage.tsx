@@ -44,6 +44,11 @@ function sourceColumns(minorUnit: number): TableColumnsType<RefundCreditSource> 
   return [
     { title: text.creditSourceNumber, dataIndex: 'number', key: 'number' },
     {
+      title: text.creditKindColumn,
+      key: 'kind',
+      render: (_, { kind }) => text.creditSourceKind[kind],
+    },
+    {
       title: text.creditSourceAmount,
       key: 'amount',
       align: 'right',
@@ -52,7 +57,7 @@ function sourceColumns(minorUnit: number): TableColumnsType<RefundCreditSource> 
   ];
 }
 
-/** The Penerimaan Pelanggan whose Kredit a posted refund paid back, oldest first. */
+/** The Penerimaan Pelanggan or Nota Kredit whose Kredit a posted refund paid back, oldest first. */
 function CreditSources({ refund }: { refund: CustomerRefund }) {
   if (refund.credit_sources.length === 0) {
     return null;
@@ -64,7 +69,7 @@ function CreditSources({ refund }: { refund: CustomerRefund }) {
       </Typography.Title>
       <Typography.Paragraph type="secondary">{text.creditSourcesHelp}</Typography.Paragraph>
       <Table<RefundCreditSource>
-        rowKey="customer_payment_id"
+        rowKey="document_id"
         columns={sourceColumns(refund.currency.minor_unit)}
         dataSource={refund.credit_sources}
         pagination={false}

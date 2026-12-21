@@ -7000,7 +7000,7 @@ components:
       description: Satu Nota Kredit POSTED yang membatalkan sebagian faktur
       type: object
       additionalProperties: false
-      required: [credit_note_id, number, document_date, total]
+      required: [credit_note_id, number, document_date, total, reduction]
       properties:
         credit_note_id:
           type: string
@@ -7014,6 +7014,10 @@ components:
           description: Nilai Nota Kredit itu, PPN termasuk
           allOf:
             - $ref: "#/components/schemas/Decimal4"
+        reduction:
+          description: Bagian Total yang mengurangi sisa faktur saat Nota Kredit diposting; selebihnya Kredit Pelanggan
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
     Settlement:
       description: Sisa faktur POSTED, daftar Penerimaan Pelanggan POSTED yang melunasinya, dan Nota Kredit POSTED yang membatalkannya
       type: object
@@ -7021,7 +7025,7 @@ components:
       required: [outstanding, status, payments, credit_notes]
       properties:
         outstanding:
-          description: Sisa faktur = nilai faktur dikurangi Σ Dilunasi dan Σ Nota Kredit
+          description: Sisa faktur = nilai faktur dikurangi Σ Dilunasi dan Σ pengurang Nota Kredit
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         status:
@@ -7439,13 +7443,19 @@ components:
         total:
           description: Jumlah seluruh Pengembalian Dana Pelanggan yang cocok dengan filter, bukan hanya halaman ini
           type: integer
+    CreditSourceKind:
+      description: Jenis dokumen yang melahirkan Kredit Pelanggan, yaitu Penerimaan Pelanggan (lebih bayar) atau Nota Kredit (kelebihan atas sisa faktur)
+      type: string
+      enum: [CUSTOMER_PAYMENT, CREDIT_NOTE]
     RefundCreditSource:
-      description: Bagian kredit sebuah Penerimaan Pelanggan sumber yang dipakai sebuah pengembalian dana
+      description: Bagian kredit sebuah sumber (lebih bayar Penerimaan Pelanggan atau kelebihan Nota Kredit) yang dipakai sebuah pengembalian dana
       type: object
       additionalProperties: false
-      required: [customer_payment_id, number, amount]
+      required: [kind, document_id, number, amount]
       properties:
-        customer_payment_id:
+        kind:
+          $ref: "#/components/schemas/CreditSourceKind"
+        document_id:
           type: string
           format: uuid
         number:
@@ -7676,6 +7686,14 @@ components:
           description: Σ Nilai dibatalkan + Σ PPN
           allOf:
             - $ref: "#/components/schemas/Decimal4"
+        invoice_reduction:
+          description: Bagian Total yang mengurangi sisa faktur (Pengurang sisa faktur); baru ada setelah POSTED
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        credit_amount:
+          description: Bagian Total yang melebihi sisa faktur dan menjadi Kredit Pelanggan; baru ada setelah POSTED
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
         version:
           type: integer
         trail:
@@ -7719,7 +7737,7 @@ components:
           description: Jumlah seluruh Nota Kredit yang cocok dengan filter, bukan hanya halaman ini
           type: integer
     CancellableInvoice:
-      description: Faktur Penjualan POSTED yang masih punya sisa, yang boleh dipilih sebuah Nota Kredit
+      description: Faktur Penjualan POSTED yang masih punya baris untuk dibatalkan, lunas atau belum, yang boleh dipilih sebuah Nota Kredit
       type: object
       additionalProperties: false
       required: [id, number, invoice_date, customer, total, outstanding, tax]
@@ -7737,7 +7755,7 @@ components:
         total:
           $ref: "#/components/schemas/Decimal4"
         outstanding:
-          description: Sisa faktur; paling banyak sebesar ini Total sebuah Nota Kredit atasnya
+          description: Sisa faktur; Total sebuah Nota Kredit lebih dulu mengurangi ini, kelebihannya menjadi Kredit Pelanggan
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         tax:
@@ -7809,12 +7827,14 @@ components:
         amount:
           $ref: "#/components/schemas/Decimal4"
     CreditSource:
-      description: Lebih bayar satu Penerimaan Pelanggan POSTED dan pemakaiannya
+      description: Lebih bayar satu Penerimaan Pelanggan POSTED, atau bagian satu Nota Kredit POSTED yang melebihi sisa fakturnya, dan pemakaiannya
       type: object
       additionalProperties: false
-      required: [customer_payment_id, number, document_date, amount, used, available, uses]
+      required: [kind, document_id, number, document_date, amount, used, available, uses]
       properties:
-        customer_payment_id:
+        kind:
+          $ref: "#/components/schemas/CreditSourceKind"
+        document_id:
           type: string
           format: uuid
         number:
@@ -7823,7 +7843,7 @@ components:
           type: string
           format: date
         amount:
-          description: Lebih bayar penerimaan itu
+          description: Lebih bayar penerimaan itu, atau kelebihan Nota Kredit itu
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         used:

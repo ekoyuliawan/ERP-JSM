@@ -46,7 +46,8 @@ const sinarCredit: CustomerCredit = {
   available: '400000',
   sources: [
     {
-      customer_payment_id: '0190f1d2-0000-7000-8000-00000000f311',
+      kind: 'CUSTOMER_PAYMENT',
+      document_id: '0190f1d2-0000-7000-8000-00000000f311',
       number: 'PP/BCA/2026/11/0003',
       document_date: '2026-11-28',
       amount: '500000',

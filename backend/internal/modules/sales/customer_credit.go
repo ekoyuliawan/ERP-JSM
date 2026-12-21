@@ -25,17 +25,24 @@ type CustomerCredit struct {
 	Sources []CreditSource
 }
 
-// CreditSource is one POSTED Customer Payment's overpayment (Lebih bayar) and what was drawn of it.
+// CreditSource is one POSTED Customer Payment's overpayment (Lebih bayar) or the part of one POSTED Credit
+// Note's value that exceeded what its invoice owed, and what was drawn of it.
 type CreditSource struct {
-	CustomerPaymentID uuid.UUID
-	Number            string
-	DocumentDate      time.Time
-	// Amount is the overpayment: the cash received less the cash its allocations took.
+	// Kind is JournalSourceCustomerPayment or JournalSourceCreditNote.
+	Kind         finance.JournalSourceType
+	DocumentID   uuid.UUID
+	Number       string
+	DocumentDate time.Time
+	// Amount is the overpayment (the cash received less the cash its allocations took) or the excess of the
+	// Credit Note.
 	Amount    decimal.Decimal
 	Used      decimal.Decimal
 	Available decimal.Decimal
 	Uses      []CreditUse
 }
+
+// isCreditNote reports whether the credit comes from a Credit Note rather than a Customer Payment.
+func (s CreditSource) isCreditNote() bool { return s.Kind == JournalSourceCreditNote }
 
 // CreditUse is a part of a source's credit that a POSTED document drew: a Customer Payment (Kredit
 // dipakai) or a Customer Refund (Pengembalian Dana Pelanggan).
@@ -64,12 +71,12 @@ func creditSources(ctx context.Context, q *store.Queries, customerID uuid.UUID, 
 	}
 	bySource := map[uuid.UUID][]CreditUse{}
 	for _, u := range uses {
-		bySource[u.SourcePaymentID] = append(bySource[u.SourcePaymentID], CreditUse{Kind: finance.JournalSourceType(u.UserKind), DocumentID: u.UserID, Number: u.UserNumber, Amount: u.Amount})
+		bySource[u.SourceID] = append(bySource[u.SourceID], CreditUse{Kind: finance.JournalSourceType(u.UserKind), DocumentID: u.UserID, Number: u.UserNumber, Amount: u.Amount})
 	}
 	sources := make([]CreditSource, 0, len(rows))
 	for _, r := range rows {
 		sources = append(sources, CreditSource{
-			CustomerPaymentID: r.ID, Number: r.Number, DocumentDate: r.DocumentDate, Amount: r.Amount, Used: r.Used,
+			Kind: finance.JournalSourceType(r.Kind), DocumentID: r.ID, Number: r.Number, DocumentDate: r.DocumentDate, Amount: r.Amount, Used: r.Used,
 			Available: r.Amount.Sub(r.Used), Uses: bySource[r.ID],
 		})
 	}
@@ -113,8 +120,8 @@ func totalAvailable(sources []CreditSource) decimal.Decimal {
 
 // creditDraw is the part of one source's credit a payment draws.
 type creditDraw struct {
-	sourceID uuid.UUID
-	amount   decimal.Decimal
+	source CreditSource
+	amount decimal.Decimal
 }
 
 // drawCredit takes amount from sources oldest first, each as far as it has credit available. The
@@ -130,7 +137,7 @@ func drawCredit(sources []CreditSource, amount decimal.Decimal) []creditDraw {
 		if !take.IsPositive() {
 			continue
 		}
-		draws = append(draws, creditDraw{sourceID: source.CustomerPaymentID, amount: take})
+		draws = append(draws, creditDraw{source: source, amount: take})
 		left = left.Sub(take)
 	}
 	return draws
@@ -168,13 +175,21 @@ func lockedCreditSources(ctx context.Context, q *store.Queries, customerID uuid.
 	if err != nil {
 		return nil, err
 	}
-	var ids []uuid.UUID
+	var paymentIDs, creditNoteIDs []uuid.UUID
 	for _, source := range candidates {
-		if source.Available.IsPositive() {
-			ids = append(ids, source.CustomerPaymentID)
+		switch {
+		case !source.Available.IsPositive():
+		case source.isCreditNote():
+			creditNoteIDs = append(creditNoteIDs, source.DocumentID)
+		default:
+			paymentIDs = append(paymentIDs, source.DocumentID)
 		}
 	}
-	if err := q.LockPostedPayments(ctx, ids); err != nil {
+	// Payments before Credit Notes, each in id order, the one order every drawing document locks in.
+	if err := q.LockPostedPayments(ctx, paymentIDs); err != nil {
+		return nil, fmt.Errorf("lock credit sources: %w", err)
+	}
+	if err := q.LockPostedCreditNotes(ctx, creditNoteIDs); err != nil {
 		return nil, fmt.Errorf("lock credit sources: %w", err)
 	}
 	return creditSources(ctx, q, customerID, &date)
@@ -189,21 +204,27 @@ type creditUser struct {
 // recordCreditUses writes what a payment or refund drew of each source, once it is POSTED.
 func recordCreditUses(ctx context.Context, q *store.Queries, user creditUser, draws []creditDraw) error {
 	for _, d := range draws {
-		if err := q.InsertCreditUse(ctx, store.InsertCreditUseParams{UserPaymentID: user.payment, UserRefundID: user.refund, SourcePaymentID: d.sourceID, Amount: d.amount}); err != nil {
+		params := store.InsertCreditUseParams{UserPaymentID: user.payment, UserRefundID: user.refund, Amount: d.amount}
+		if d.source.isCreditNote() {
+			params.SourceCreditNoteID = &d.source.DocumentID
+		} else {
+			params.SourcePaymentID = &d.source.DocumentID
+		}
+		if err := q.InsertCreditUse(ctx, params); err != nil {
 			return fmt.Errorf("record credit use: %w", err)
 		}
 	}
 	return nil
 }
 
-// creditUsedByOthersViolation is the refusal of a Void of a payment whose overpayment other POSTED
-// payments or refunds drew, naming them, or none when numbers is empty.
-func creditUsedByOthersViolation(numbers []string) []finance.PostingViolation {
+// creditUsedByOthersViolation is the refusal of a Void of a document whose credit (what source names, e.g.
+// "Lebih bayar penerimaan ini") other POSTED payments or refunds drew, naming them, or none when numbers is empty.
+func creditUsedByOthersViolation(source string, numbers []string) []finance.PostingViolation {
 	if len(numbers) == 0 {
 		return nil
 	}
 	return []finance.PostingViolation{{
 		Code: finance.PostingCustomerCreditUsed, Field: "customer_credit",
-		Message: "Lebih bayar penerimaan ini sudah dipakai " + strings.Join(numbers, ", ") + "; void dokumen itu lebih dulu",
+		Message: source + " sudah dipakai " + strings.Join(numbers, ", ") + "; void dokumen itu lebih dulu",
 	}}
 }
