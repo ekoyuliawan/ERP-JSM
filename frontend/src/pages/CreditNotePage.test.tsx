@@ -97,6 +97,22 @@ describe('Detail Nota Kredit', () => {
     );
   });
 
+  it('menawarkan cetak Nota Kredit yang di-void, yang tetap punya nomor resmi', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) =>
+        response(200).json(creditNote.voided()),
+      ),
+    );
+    renderApp(`/sales/credit-notes/${documentId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('NK/2026/03/0001') });
+
+    expect(screen.getByRole('link', { name: messages.reports.print })).toHaveAttribute(
+      'href',
+      `/print/sales/credit-notes/${documentId}`,
+    );
+  });
+
   it('tidak menawarkan ubah kepada User tanpa credit_note.create', async () => {
     server.use(
       signedInAs(creditNoteReader),

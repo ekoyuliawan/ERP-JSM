@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { CreditNoteSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
+import { creditNotes, cycleText } from '../lib/sourceDocuments';
 import { admin, creditNoteReader, signedInAs, warehouseStaff } from '../test/auth';
 import { budi, idr, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
@@ -12,6 +13,7 @@ import { http, server } from '../test/server';
 
 const text = messages.creditNotes;
 const { refLabel } = messages.documentForm;
+const cycle = cycleText(creditNotes);
 
 function summary(
   fields: Partial<CreditNoteSummary> & Pick<CreditNoteSummary, 'id' | 'draft_code'>,
@@ -80,18 +82,22 @@ describe('Daftar Nota Kredit', () => {
     expect(screen.getByText(text.total(2))).toBeInTheDocument();
   });
 
-  it('menyaring daftar menurut Pelanggan dan rentang tanggal lewat server', async () => {
+  it('menyaring daftar menurut Pelanggan, status, dan rentang tanggal lewat server', async () => {
     const queries: URLSearchParams[] = [];
     await openListAs(admin, queries);
     const user = userEvent.setup();
 
     await chooseOption(user, document.body, text.customerLabel, refLabel('BUDI', 'CV Budi'));
+    await chooseOption(user, document.body, cycle.statusLabel, messages.documentStatus.POSTED);
     await user.type(screen.getByLabelText(text.dateFromLabel), '2026-03-01');
+    await user.type(screen.getByLabelText(text.dateToLabel), '2026-03-31');
 
     await screen.findByText(text.total(2));
     const last = queries.at(-1);
     expect(last?.get('customer_id')).toBe(budi.id);
+    expect(last?.get('status')).toBe('POSTED');
     expect(last?.get('date_from')).toBe('2026-03-01');
+    expect(last?.get('date_to')).toBe('2026-03-31');
     expect(window.location.search).toContain(`customer_id=${budi.id}`);
   });
 
