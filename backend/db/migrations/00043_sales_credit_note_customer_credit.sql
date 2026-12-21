@@ -7,10 +7,14 @@ ALTER TABLE sls_credit_notes
     ADD COLUMN invoice_reduction NUMERIC(20, 4) CHECK (invoice_reduction >= 0),
     ADD COLUMN credit_amount     NUMERIC(20, 4) CHECK (credit_amount >= 0),
     ADD CHECK ((invoice_reduction IS NULL) = (credit_amount IS NULL)),
-    ADD CHECK (invoice_reduction + credit_amount <= total);
+    ADD CHECK (invoice_reduction + credit_amount = total);
 
 -- Before this, a Credit Note could not exceed what its invoice owed: all of it reduced the invoice.
 UPDATE sls_credit_notes SET invoice_reduction = total, credit_amount = 0 WHERE status IN ('POSTED', 'VOIDED');
+
+-- The split is written while the document is still SUBMITTED (AfterPost), so only the other direction holds:
+-- a Credit Note that is POSTED or VOIDED always carries it.
+ALTER TABLE sls_credit_notes ADD CONSTRAINT sls_credit_notes_split_check CHECK (status NOT IN ('POSTED', 'VOIDED') OR invoice_reduction IS NOT NULL);
 
 -- A source of credit is a POSTED Customer Payment or a POSTED Credit Note: exactly one of the two ids.
 ALTER TABLE sls_customer_credit_uses ALTER COLUMN source_payment_id DROP NOT NULL;
@@ -26,6 +30,9 @@ CREATE INDEX sls_customer_credit_uses_credit_note_idx ON sls_customer_credit_use
 CREATE INDEX sls_credit_notes_credit_idx ON sls_credit_notes (customer_id, document_date, id) WHERE status = 'POSTED' AND credit_amount > 0;
 
 -- +goose Down
+-- Lossy: the credit of a Credit Note and the uses that drew on it are dropped, and every Credit Note goes back
+-- to reducing its invoice by its whole Total.
+ALTER TABLE sls_credit_notes DROP CONSTRAINT sls_credit_notes_split_check;
 DROP INDEX sls_credit_notes_credit_idx;
 DROP INDEX sls_customer_credit_uses_credit_note_idx;
 DELETE FROM sls_customer_credit_uses WHERE source_credit_note_id IS NOT NULL;

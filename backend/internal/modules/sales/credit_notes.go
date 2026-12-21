@@ -134,14 +134,14 @@ type CreditNotePage struct {
 	Total int64
 }
 
-// CancellableInvoice is a POSTED Sales Invoice that still owes something, which a Credit Note may name.
+// CancellableInvoice is a POSTED Sales Invoice with a line left to cancel, paid or not, which a Credit Note may name.
 type CancellableInvoice struct {
 	ID          uuid.UUID
 	Number      string
 	InvoiceDate time.Time
 	Customer    CustomerRef
 	Total       decimal.Decimal
-	// Outstanding is what the invoice still owes: the most a Credit Note over it may be worth.
+	// Outstanding is what the invoice still owes: what a Credit Note over it takes off the open invoices; the rest of its Total becomes Kredit Pelanggan.
 	Outstanding decimal.Decimal
 	Tax         CreditNoteInvoiceTax
 }

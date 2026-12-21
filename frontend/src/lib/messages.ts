@@ -2,6 +2,9 @@
 const appName = 'ERP-JSM';
 
 /** What a source of Kredit Pelanggan is: the receipt that was overpaid or the Nota Kredit that left more than its invoice owed. */
+/** The heading of the column that tells those two apart. */
+const creditKindColumn = 'Jenis';
+
 const creditSourceKind = {
   CUSTOMER_PAYMENT: 'Penerimaan Pelanggan',
   CREDIT_NOTE: 'Nota Kredit',
@@ -532,7 +535,7 @@ export const messages = {
     creditFailed: 'Kredit Pelanggan gagal dimuat. Coba lagi beberapa saat lagi.',
     creditSourceColumn: 'Asal (Penerimaan Pelanggan atau Nota Kredit)',
     creditSourceKind,
-    creditKindColumn: 'Jenis',
+    creditKindColumn,
     creditDateColumn: 'Tanggal dokumen',
     creditAmountColumn: 'Kredit',
     creditUsedColumn: 'Dipakai',
@@ -1256,7 +1259,7 @@ export const messages = {
       'Penerimaan Pelanggan atau Nota Kredit yang kreditnya diambil, dari yang tertua.',
     creditSourceNumber: 'Asal',
     creditSourceKind,
-    creditKindColumn: 'Jenis',
+    creditKindColumn,
     creditSourceAmount: 'Diambil',
     customerRequired: 'Pilih Pelanggan',
     cashAccountRequired: 'Pilih Rekening Kas/Bank',

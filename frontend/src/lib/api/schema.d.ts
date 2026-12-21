@@ -3627,13 +3627,14 @@ export interface components {
       /** @description Jumlah seluruh Pengembalian Dana Pelanggan yang cocok dengan filter, bukan hanya halaman ini */
       total: number;
     };
+    /**
+     * @description Jenis dokumen yang melahirkan Kredit Pelanggan, yaitu Penerimaan Pelanggan (lebih bayar) atau Nota Kredit (kelebihan atas sisa faktur)
+     * @enum {string}
+     */
+    CreditSourceKind: 'CUSTOMER_PAYMENT' | 'CREDIT_NOTE';
     /** @description Bagian kredit sebuah sumber (lebih bayar Penerimaan Pelanggan atau kelebihan Nota Kredit) yang dipakai sebuah pengembalian dana */
     RefundCreditSource: {
-      /**
-       * @description Jenis dokumen sumber
-       * @enum {string}
-       */
-      kind: 'CUSTOMER_PAYMENT' | 'CREDIT_NOTE';
+      kind: components['schemas']['CreditSourceKind'];
       /** Format: uuid */
       document_id: string;
       number: string;
@@ -3834,11 +3835,7 @@ export interface components {
     };
     /** @description Lebih bayar satu Penerimaan Pelanggan POSTED, atau bagian satu Nota Kredit POSTED yang melebihi sisa fakturnya, dan pemakaiannya */
     CreditSource: {
-      /**
-       * @description Jenis dokumen sumber
-       * @enum {string}
-       */
-      kind: 'CUSTOMER_PAYMENT' | 'CREDIT_NOTE';
+      kind: components['schemas']['CreditSourceKind'];
       /** Format: uuid */
       document_id: string;
       number: string;

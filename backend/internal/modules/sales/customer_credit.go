@@ -41,6 +41,9 @@ type CreditSource struct {
 	Uses      []CreditUse
 }
 
+// isCreditNote reports whether the credit comes from a Credit Note rather than a Customer Payment.
+func (s CreditSource) isCreditNote() bool { return s.Kind == JournalSourceCreditNote }
+
 // CreditUse is a part of a source's credit that a POSTED document drew: a Customer Payment (Kredit
 // dipakai) or a Customer Refund (Pengembalian Dana Pelanggan).
 type CreditUse struct {
@@ -176,7 +179,7 @@ func lockedCreditSources(ctx context.Context, q *store.Queries, customerID uuid.
 	for _, source := range candidates {
 		switch {
 		case !source.Available.IsPositive():
-		case source.Kind == JournalSourceCreditNote:
+		case source.isCreditNote():
 			creditNoteIDs = append(creditNoteIDs, source.DocumentID)
 		default:
 			paymentIDs = append(paymentIDs, source.DocumentID)
@@ -202,7 +205,7 @@ type creditUser struct {
 func recordCreditUses(ctx context.Context, q *store.Queries, user creditUser, draws []creditDraw) error {
 	for _, d := range draws {
 		params := store.InsertCreditUseParams{UserPaymentID: user.payment, UserRefundID: user.refund, Amount: d.amount}
-		if d.source.Kind == JournalSourceCreditNote {
+		if d.source.isCreditNote() {
 			params.SourceCreditNoteID = &d.source.DocumentID
 		} else {
 			params.SourcePaymentID = &d.source.DocumentID

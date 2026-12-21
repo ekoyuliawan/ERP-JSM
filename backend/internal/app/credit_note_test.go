@@ -276,3 +276,37 @@ func TestTwoCustomerRefundsPostedTogetherThatPayBackMoreOfACreditNotesCreditPayI
 		t.Errorf("the credit available is %s, want %s: 300 of 500 was paid back once", credit.Available, want)
 	}
 }
+
+// A Penerimaan Pelanggan that draws the credit of a Nota Kredit and a Void of that Nota Kredit running
+// together must end as one ran after the other: the payment locks its credit sources, this Nota Kredit's
+// row among them, before it writes, so the Void waits for it and then finds the credit used.
+func TestAPaymentUsingTheCreditOfACreditNoteAndTheVoidOfThatNoteTogetherLeaveThePaymentPostedAndTheVoidRefused(t *testing.T) {
+	in := newInstance(t)
+	ctx := context.Background()
+	note := in.postedCreditNoteCredit(t, date(time.March, 15), decimal.NewFromInt(500))
+	open := inStatusOn(t, in, salesInvoice, "POSTED", date(time.March, 16))
+	draft := in.paymentDraft(in.cashAccount(t).ID, date(time.March, 20), open.ID, decimal.NewFromInt(500))
+	draft.Allocations[0].CreditUsed = decimal.NewFromInt(500)
+	created, err := in.Sales.CreateCustomerPayment(ctx, in.By(), draft)
+	if err != nil {
+		t.Fatalf("create the payment: %v", err)
+	}
+	if err := submit(in)(ref(customerPayment, created.ID, int(created.Version))); err != nil {
+		t.Fatalf("submit the payment: %v", err)
+	}
+	submitted := customerPayment.read(t, in, created.ID)
+
+	r := race(t, in, customerPayment.table,
+		func() error { return post(in)(ref(customerPayment, submitted.ID, submitted.Version)) },
+		func() error { return voidOn(in, date(time.March, 25))(ref(creditNote, note.ID, int(note.Version))) })
+
+	if r.action != nil {
+		t.Errorf("the payment answered %v, want it posted: it locked the credit source first, so the Void had to wait", r.action)
+	}
+	if got, want := rejectedFields(t, r.contender), []string{"customer_credit CUSTOMER_CREDIT_USED"}; !slices.Equal(got, want) {
+		t.Errorf("the Void answered %v (%v), want it refused naming %v", r.contender, got, want)
+	}
+	if got := creditNote.read(t, in, note.ID).Status; got != "POSTED" {
+		t.Errorf("the Nota Kredit is %s, want it still POSTED", got)
+	}
+}

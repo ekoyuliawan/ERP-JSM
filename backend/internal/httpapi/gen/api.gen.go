@@ -792,24 +792,6 @@ func (e ProfitAndLossRowKind) Valid() bool {
 	}
 }
 
-// Defines values for RefundCreditSourceKind.
-const (
-	RefundCreditSourceKindCREDITNOTE      RefundCreditSourceKind = "CREDIT_NOTE"
-	RefundCreditSourceKindCUSTOMERPAYMENT RefundCreditSourceKind = "CUSTOMER_PAYMENT"
-)
-
-// Valid indicates whether the value is a known member of the RefundCreditSourceKind enum.
-func (e RefundCreditSourceKind) Valid() bool {
-	switch e {
-	case RefundCreditSourceKindCREDITNOTE:
-		return true
-	case RefundCreditSourceKindCUSTOMERPAYMENT:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for ReportLineCode.
 const (
 	ACCRUEDEXPENSES                  ReportLineCode = "ACCRUED_EXPENSES"
@@ -2114,7 +2096,7 @@ type CreditSource struct {
 	DocumentDate openapi_types.Date `json:"document_date"`
 	DocumentId   openapi_types.UUID `json:"document_id"`
 
-	// Kind Jenis dokumen sumber
+	// Kind Jenis dokumen yang melahirkan Kredit Pelanggan, yaitu Penerimaan Pelanggan (lebih bayar) atau Nota Kredit (kelebihan atas sisa faktur)
 	Kind   CreditSourceKind `json:"kind"`
 	Number string           `json:"number"`
 
@@ -2125,7 +2107,7 @@ type CreditSource struct {
 	Uses []CreditUse `json:"uses"`
 }
 
-// CreditSourceKind Jenis dokumen sumber
+// CreditSourceKind Jenis dokumen yang melahirkan Kredit Pelanggan, yaitu Penerimaan Pelanggan (lebih bayar) atau Nota Kredit (kelebihan atas sisa faktur)
 type CreditSourceKind string
 
 // CreditUse Bagian kredit sebuah sumber yang dipakai satu Penerimaan Pelanggan atau Pengembalian Dana Pelanggan POSTED
@@ -3394,13 +3376,10 @@ type RefundCreditSource struct {
 	Amount     Decimal4           `json:"amount"`
 	DocumentId openapi_types.UUID `json:"document_id"`
 
-	// Kind Jenis dokumen sumber
-	Kind   RefundCreditSourceKind `json:"kind"`
-	Number string                 `json:"number"`
+	// Kind Jenis dokumen yang melahirkan Kredit Pelanggan, yaitu Penerimaan Pelanggan (lebih bayar) atau Nota Kredit (kelebihan atas sisa faktur)
+	Kind   CreditSourceKind `json:"kind"`
+	Number string           `json:"number"`
 }
-
-// RefundCreditSourceKind Jenis dokumen sumber
-type RefundCreditSourceKind string
 
 // ReportAccount defines model for ReportAccount.
 type ReportAccount struct {

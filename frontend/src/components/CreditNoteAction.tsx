@@ -1,7 +1,7 @@
 import { useMe } from '../hooks/useAuth';
 import type { SalesInvoice } from '../lib/api/client';
+import { hasLeftToCancel } from '../lib/creditNoteForm';
 import { messages } from '../lib/messages';
-import { compareAmounts } from '../lib/money';
 import { can } from '../lib/permissions';
 import { ButtonLink } from './ButtonLink';
 
@@ -16,7 +16,7 @@ export function CreditNoteAction({ invoice }: { invoice: SalesInvoice }) {
     me.data === undefined ||
     !can(me.data, 'credit_note.create') ||
     invoice.status !== 'POSTED' ||
-    !invoice.lines.some((line) => compareAmounts(line.amount, line.cancelled) > 0)
+    !hasLeftToCancel(invoice.lines)
   ) {
     return null;
   }

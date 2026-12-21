@@ -7443,6 +7443,10 @@ components:
         total:
           description: Jumlah seluruh Pengembalian Dana Pelanggan yang cocok dengan filter, bukan hanya halaman ini
           type: integer
+    CreditSourceKind:
+      description: Jenis dokumen yang melahirkan Kredit Pelanggan, yaitu Penerimaan Pelanggan (lebih bayar) atau Nota Kredit (kelebihan atas sisa faktur)
+      type: string
+      enum: [CUSTOMER_PAYMENT, CREDIT_NOTE]
     RefundCreditSource:
       description: Bagian kredit sebuah sumber (lebih bayar Penerimaan Pelanggan atau kelebihan Nota Kredit) yang dipakai sebuah pengembalian dana
       type: object
@@ -7450,9 +7454,7 @@ components:
       required: [kind, document_id, number, amount]
       properties:
         kind:
-          description: Jenis dokumen sumber
-          type: string
-          enum: [CUSTOMER_PAYMENT, CREDIT_NOTE]
+          $ref: "#/components/schemas/CreditSourceKind"
         document_id:
           type: string
           format: uuid
@@ -7831,9 +7833,7 @@ components:
       required: [kind, document_id, number, document_date, amount, used, available, uses]
       properties:
         kind:
-          description: Jenis dokumen sumber
-          type: string
-          enum: [CUSTOMER_PAYMENT, CREDIT_NOTE]
+          $ref: "#/components/schemas/CreditSourceKind"
         document_id:
           type: string
           format: uuid

@@ -49,8 +49,8 @@ type ListAgingCreditsRow struct {
 // The Kredit Pelanggan each Customer held on as_of: the cash its payments received that no allocation
 // took, less the credit those payments' allocations drew and less what its refunds paid back, counting
 // the documents the ledger held on that day as ListAgingInvoices does, and the credit Credit Notes made
-// beyond what their invoices owed. It is the Customer's credit as a
-// whole, not source by source, because the aging shows one deduction per Customer.
+// beyond what their invoices owed. It is the Customer's credit as a whole, not
+// source by source, because the aging shows one deduction per Customer.
 func (q *Queries) ListAgingCredits(ctx context.Context, asOf time.Time) ([]ListAgingCreditsRow, error) {
 	rows, err := q.db.Query(ctx, listAgingCredits, asOf)
 	if err != nil {

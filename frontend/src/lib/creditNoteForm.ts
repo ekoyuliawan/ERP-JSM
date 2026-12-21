@@ -21,6 +21,8 @@ import { compareAmounts, formatAmount, isPositive, parseAmount, subtractAmounts 
 
 const text = messages.creditNotes;
 
+const NOTHING = '0';
+
 /**
  * A line as the form holds it: the Faktur Penjualan line it cancels ("" until chosen, else its
  * number) and the Nilai dibatalkan typed in id-ID form. What the invoice line is, and what is left
@@ -166,13 +168,20 @@ export function invoiceAllocation(
   total: string,
   outstanding: string,
 ): { reduction: string; credit: string } {
-  const reduction =
-    compareAmounts(total, outstanding) > 0 ? (isPositive(outstanding) ? outstanding : '0') : total;
+  const owed = isPositive(outstanding) ? outstanding : NOTHING;
+  const reduction = compareAmounts(total, owed) > 0 ? owed : total;
   return { reduction, credit: subtractAmounts(total, reduction) };
 }
 
+/** Whether any of the invoice lines still has value left to cancel, which is all a Nota Kredit needs of its invoice. */
+export function hasLeftToCancel(
+  lines: readonly Pick<CancellableLine, 'amount' | 'cancelled'>[],
+): boolean {
+  return lines.some((line) => isPositive(leftOf(line)));
+}
+
 /** What is left of an invoice line to cancel: its value less what POSTED Nota Kredit cancelled. */
-export function leftOf(line: CancellableLine): string {
+export function leftOf(line: Pick<CancellableLine, 'amount' | 'cancelled'>): string {
   return subtractAmounts(line.amount, line.cancelled);
 }
 

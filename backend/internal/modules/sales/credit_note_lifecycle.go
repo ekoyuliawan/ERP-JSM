@@ -104,9 +104,9 @@ type creditNoteChecker struct {
 // cannot see: an invoice no longer POSTED, a date before the invoice's, and a line cancelling more than POSTED
 // Credit Notes left of its invoice line. The invoice and its lines stay locked until tx ends, so a payment or
 // another Credit Note posting against them waits; submit and post check the same rules, since all of it may
-// change while the document waits. Only post also needs the tax notes of an invoice with PPN (taxNoteGaps):
-// the buyer's note may come after submit, and it splits the Total (allocation) into what reduces the invoice
-// and what is Kredit Pelanggan, from what the invoice owes under the lock.
+// change while the document waits. Only post goes further: it needs the tax notes of an invoice with PPN
+// (taxNoteGaps), since the buyer's note may come after submit, and it splits the Total into what reduces the
+// invoice and what becomes Kredit Pelanggan, from what the invoice owes under the lock (AfterPost stores it).
 func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage finance.CheckStage) (finance.DocumentCheck, error) {
 	q := c.q.WithTx(tx)
 	header, err := q.GetCreditNote(ctx, id)

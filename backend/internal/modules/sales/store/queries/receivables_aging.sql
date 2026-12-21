@@ -43,8 +43,8 @@ ORDER BY customer_code, due_date, number, id;
 -- The Kredit Pelanggan each Customer held on as_of: the cash its payments received that no allocation
 -- took, less the credit those payments' allocations drew and less what its refunds paid back, counting
 -- the documents the ledger held on that day as ListAgingInvoices does, and the credit Credit Notes made
--- beyond what their invoices owed. It is the Customer's credit as a
--- whole, not source by source, because the aging shows one deduction per Customer.
+-- beyond what their invoices owed. It is the Customer's credit as a whole, not
+-- source by source, because the aging shows one deduction per Customer.
 SELECT customer_id, customer_code, customer_name, sum(amount)::numeric AS credit
 FROM (
     SELECT c.id AS customer_id, c.code AS customer_code, c.name AS customer_name,

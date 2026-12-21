@@ -256,14 +256,14 @@ func (q *Queries) InsertCustomerRefund(ctx context.Context, arg InsertCustomerRe
 }
 
 const listCreditDrawnByRefund = `-- name: ListCreditDrawnByRefund :many
-SELECT s.kind, s.id AS source_id, s.number AS source_number, u.amount
+SELECT (CASE WHEN u.source_payment_id IS NOT NULL THEN 'CUSTOMER_PAYMENT' ELSE 'CREDIT_NOTE' END)::text AS kind,
+       COALESCE(u.source_payment_id, u.source_credit_note_id)::uuid AS source_id,
+       COALESCE(p.number, n.number)::text AS source_number, u.amount
 FROM sls_customer_credit_uses u
-JOIN (SELECT 'CUSTOMER_PAYMENT'::text AS kind, id, number::text AS number, document_date, posted_at FROM sls_customer_payments
-      UNION ALL
-      SELECT 'CREDIT_NOTE'::text, id, number::text, document_date, posted_at FROM sls_credit_notes) s
-  ON s.id = COALESCE(u.source_payment_id, u.source_credit_note_id)
+LEFT JOIN sls_customer_payments p ON p.id = u.source_payment_id
+LEFT JOIN sls_credit_notes n ON n.id = u.source_credit_note_id
 WHERE u.user_refund_id = $1
-ORDER BY s.document_date, s.posted_at, s.id
+ORDER BY COALESCE(p.document_date, n.document_date), COALESCE(p.posted_at, n.posted_at), COALESCE(u.source_payment_id, u.source_credit_note_id)
 `
 
 type ListCreditDrawnByRefundRow struct {
