@@ -109,11 +109,7 @@ func (s *Server) GetCreditNoteFilterOptions(ctx context.Context, _ gen.GetCredit
 	if err != nil {
 		return nil, err
 	}
-	body := gen.CreditNoteFilterOptions{Customers: make([]gen.CustomerRef, 0, len(customers))}
-	for _, c := range customers {
-		body.Customers = append(body.Customers, gen.CustomerRef{Id: c.ID, Code: c.Code, Name: c.Name})
-	}
-	return gen.GetCreditNoteFilterOptions200JSONResponse(body), nil
+	return gen.GetCreditNoteFilterOptions200JSONResponse{Customers: toCustomerRefs(customers)}, nil
 }
 
 func (s *Server) ListCancellableLines(ctx context.Context, request gen.ListCancellableLinesRequestObject) (gen.ListCancellableLinesResponseObject, error) {

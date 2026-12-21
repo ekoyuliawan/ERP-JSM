@@ -14,6 +14,7 @@ import type { CreditNote, CreditNoteLine, Me } from '../lib/api/client';
 import { creditNoteAmountColumns } from '../lib/creditNoteColumns';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
+import { spellsRupiah } from '../lib/salesInvoicePrint';
 import { creditNotes } from '../lib/sourceDocuments';
 import { terbilangRupiah } from '../lib/terbilang';
 
@@ -88,8 +89,7 @@ function PrintedCreditNote({ note, company }: { note: CreditNote; company: Me['c
         rows={totals}
         minorUnit={minorUnit}
       />
-      {/* Terbilang is spelled in Rupiah, so only an IDR document gets it (ADR 0009). */}
-      {note.currency.code === 'IDR' && (
+      {spellsRupiah(note) && (
         <p style={{ marginTop: token.marginMD, fontStyle: 'italic' }}>
           {text.inWords(terbilangRupiah(note.total))}
         </p>

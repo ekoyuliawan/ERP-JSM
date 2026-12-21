@@ -1,11 +1,6 @@
 import { z } from 'zod';
 
-import { type DateRange, dateBound, documentSearchSchema } from './documentSearch';
-
-const optionalId = z
-  .union([z.uuid(), z.literal('')])
-  .default('')
-  .catch('');
+import { type DateRange, dateBound, documentSearchSchema, optionalId } from './documentSearch';
 
 export const creditNoteSearchSchema = documentSearchSchema({
   customer_id: optionalId,

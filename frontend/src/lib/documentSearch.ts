@@ -12,6 +12,12 @@ export const documentPageSize = 50;
 export const documentStatusFilters = ['all', ...documentStatuses] as const;
 
 /** One end of a date range; empty when the range is open on that side. */
+/** A filter by one record's id: empty for every record, and an id that is no uuid counts as empty. */
+export const optionalId = z
+  .union([z.uuid(), z.literal('')])
+  .default('')
+  .catch('');
+
 export const dateBound = z
   .union([z.iso.date(), z.literal('')])
   .default('')
