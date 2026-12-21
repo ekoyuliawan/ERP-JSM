@@ -236,23 +236,26 @@ func (q *Queries) GetCustomerPayment(ctx context.Context, id uuid.UUID) (GetCust
 }
 
 const insertCreditUse = `-- name: InsertCreditUse :exec
-INSERT INTO sls_customer_credit_uses (user_payment_id, user_refund_id, source_payment_id, amount)
-VALUES ($1, $2, $3, $4::numeric)
+INSERT INTO sls_customer_credit_uses (user_payment_id, user_refund_id, source_payment_id, source_credit_note_id, amount)
+VALUES ($1, $2, $3, $4, $5::numeric)
 `
 
 type InsertCreditUseParams struct {
-	UserPaymentID   *uuid.UUID
-	UserRefundID    *uuid.UUID
-	SourcePaymentID uuid.UUID
-	Amount          decimal.Decimal
+	UserPaymentID      *uuid.UUID
+	UserRefundID       *uuid.UUID
+	SourcePaymentID    *uuid.UUID
+	SourceCreditNoteID *uuid.UUID
+	Amount             decimal.Decimal
 }
 
-// The user is a payment or a refund: exactly one of the two ids is given.
+// The user is a payment or a refund: exactly one of the two ids is given. The source is a payment or a
+// Credit Note: exactly one of those ids is given.
 func (q *Queries) InsertCreditUse(ctx context.Context, arg InsertCreditUseParams) error {
 	_, err := q.db.Exec(ctx, insertCreditUse,
 		arg.UserPaymentID,
 		arg.UserRefundID,
 		arg.SourcePaymentID,
+		arg.SourceCreditNoteID,
 		arg.Amount,
 	)
 	return err
@@ -335,16 +338,26 @@ func (q *Queries) InsertCustomerPaymentAllocation(ctx context.Context, arg Inser
 }
 
 const listCreditSources = `-- name: ListCreditSources :many
-SELECT p.id, p.number::text AS number, p.document_date,
-       (p.cash_received - COALESCE((SELECT sum(a.cash) FROM sls_customer_payment_allocations a
-                                    WHERE a.customer_payment_id = p.id), 0))::numeric AS amount,
-       COALESCE((SELECT sum(u.amount) FROM sls_customer_credit_uses u WHERE u.source_payment_id = p.id), 0)::numeric AS used
-FROM sls_customer_payments p
-WHERE p.customer_id = $1 AND p.status = 'POSTED'
-  AND ($2::date IS NULL OR p.document_date <= $2::date)
-  AND p.cash_received > COALESCE((SELECT sum(a.cash) FROM sls_customer_payment_allocations a
-                                  WHERE a.customer_payment_id = p.id), 0)
-ORDER BY p.document_date, p.posted_at, p.id
+SELECT kind, id, number, document_date, amount, used
+FROM (
+    SELECT 'CUSTOMER_PAYMENT'::text AS kind, p.id, p.number::text AS number, p.document_date, p.posted_at,
+           (p.cash_received - COALESCE((SELECT sum(a.cash) FROM sls_customer_payment_allocations a
+                                        WHERE a.customer_payment_id = p.id), 0))::numeric AS amount,
+           COALESCE((SELECT sum(u.amount) FROM sls_customer_credit_uses u WHERE u.source_payment_id = p.id), 0)::numeric AS used
+    FROM sls_customer_payments p
+    WHERE p.customer_id = $1 AND p.status = 'POSTED'
+      AND ($2::date IS NULL OR p.document_date <= $2::date)
+      AND p.cash_received > COALESCE((SELECT sum(a.cash) FROM sls_customer_payment_allocations a
+                                      WHERE a.customer_payment_id = p.id), 0)
+    UNION ALL
+    SELECT 'CREDIT_NOTE'::text, n.id, n.number::text, n.document_date, n.posted_at,
+           n.credit_amount::numeric,
+           COALESCE((SELECT sum(u.amount) FROM sls_customer_credit_uses u WHERE u.source_credit_note_id = n.id), 0)::numeric
+    FROM sls_credit_notes n
+    WHERE n.customer_id = $1 AND n.status = 'POSTED' AND n.credit_amount > 0
+      AND ($2::date IS NULL OR n.document_date <= $2::date)
+) sources
+ORDER BY document_date, posted_at, id
 `
 
 type ListCreditSourcesParams struct {
@@ -353,6 +366,7 @@ type ListCreditSourcesParams struct {
 }
 
 type ListCreditSourcesRow struct {
+	Kind         string
 	ID           uuid.UUID
 	Number       string
 	DocumentDate time.Time
@@ -360,9 +374,10 @@ type ListCreditSourcesRow struct {
 	Used         decimal.Decimal
 }
 
-// The POSTED payments of a Customer whose cash no allocation took all of: amount is that overpayment,
-// used what other payments drew of it. Oldest first, the order credit is used in. With as_of, only
-// the payments dated no later: credit is not drawn before the receipt that made it.
+// The POSTED payments of a Customer whose cash no allocation took all of (amount is that overpayment) and
+// the POSTED Credit Notes whose value exceeded what their invoice owed (amount is that excess), used what
+// other payments and refunds drew of each. Oldest first, the order credit is used in. With as_of, only
+// the documents dated no later: credit is not drawn before the document that made it.
 func (q *Queries) ListCreditSources(ctx context.Context, arg ListCreditSourcesParams) ([]ListCreditSourcesRow, error) {
 	rows, err := q.db.Query(ctx, listCreditSources, arg.CustomerID, arg.AsOf)
 	if err != nil {
@@ -373,6 +388,7 @@ func (q *Queries) ListCreditSources(ctx context.Context, arg ListCreditSourcesPa
 	for rows.Next() {
 		var i ListCreditSourcesRow
 		if err := rows.Scan(
+			&i.Kind,
 			&i.ID,
 			&i.Number,
 			&i.DocumentDate,
@@ -382,6 +398,36 @@ func (q *Queries) ListCreditSources(ctx context.Context, arg ListCreditSourcesPa
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCreditUserNumbersOfCreditNote = `-- name: ListCreditUserNumbersOfCreditNote :many
+SELECT DISTINCT COALESCE(p.number, r.number, '')::text AS number
+FROM sls_customer_credit_uses u
+LEFT JOIN sls_customer_payments p ON p.id = u.user_payment_id
+LEFT JOIN sls_customer_refunds r ON r.id = u.user_refund_id
+WHERE u.source_credit_note_id = $1
+ORDER BY 1
+`
+
+// The numbers of the POSTED payments and refunds that drew the credit of a Credit Note.
+func (q *Queries) ListCreditUserNumbersOfCreditNote(ctx context.Context, sourceCreditNoteID *uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listCreditUserNumbersOfCreditNote, sourceCreditNoteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var number string
+		if err := rows.Scan(&number); err != nil {
+			return nil, err
+		}
+		items = append(items, number)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -399,7 +445,7 @@ ORDER BY 1
 `
 
 // The numbers of the POSTED payments and refunds that drew the credit of a source payment.
-func (q *Queries) ListCreditUserNumbersOfPayment(ctx context.Context, sourcePaymentID uuid.UUID) ([]string, error) {
+func (q *Queries) ListCreditUserNumbersOfPayment(ctx context.Context, sourcePaymentID *uuid.UUID) ([]string, error) {
 	rows, err := q.db.Query(ctx, listCreditUserNumbersOfPayment, sourcePaymentID)
 	if err != nil {
 		return nil, err
@@ -420,26 +466,27 @@ func (q *Queries) ListCreditUserNumbersOfPayment(ctx context.Context, sourcePaym
 }
 
 const listCreditUses = `-- name: ListCreditUses :many
-SELECT u.source_payment_id,
+SELECT COALESCE(u.source_payment_id, u.source_credit_note_id)::uuid AS source_id,
        COALESCE(u.user_payment_id, u.user_refund_id)::uuid AS user_id,
        (CASE WHEN u.user_payment_id IS NULL THEN 'CUSTOMER_REFUND' ELSE 'CUSTOMER_PAYMENT' END)::text AS user_kind,
        COALESCE(p.number, r.number, '')::text AS user_number, u.amount
 FROM sls_customer_credit_uses u
 LEFT JOIN sls_customer_payments p ON p.id = u.user_payment_id
 LEFT JOIN sls_customer_refunds r ON r.id = u.user_refund_id
-WHERE u.source_payment_id = ANY($1::uuid[])
+WHERE u.source_payment_id = ANY($1::uuid[]) OR u.source_credit_note_id = ANY($1::uuid[])
 ORDER BY COALESCE(p.posted_at, r.posted_at), COALESCE(u.user_payment_id, u.user_refund_id)
 `
 
 type ListCreditUsesRow struct {
-	SourcePaymentID uuid.UUID
-	UserID          uuid.UUID
-	UserKind        string
-	UserNumber      string
-	Amount          decimal.Decimal
+	SourceID   uuid.UUID
+	UserID     uuid.UUID
+	UserKind   string
+	UserNumber string
+	Amount     decimal.Decimal
 }
 
-// What was drawn of the credit of the given source payments, by which POSTED payment or POSTED refund.
+// What was drawn of the credit of the given source payments and Credit Notes, by which POSTED payment or
+// POSTED refund.
 func (q *Queries) ListCreditUses(ctx context.Context, sourceIds []uuid.UUID) ([]ListCreditUsesRow, error) {
 	rows, err := q.db.Query(ctx, listCreditUses, sourceIds)
 	if err != nil {
@@ -450,7 +497,7 @@ func (q *Queries) ListCreditUses(ctx context.Context, sourceIds []uuid.UUID) ([]
 	for rows.Next() {
 		var i ListCreditUsesRow
 		if err := rows.Scan(
-			&i.SourcePaymentID,
+			&i.SourceID,
 			&i.UserID,
 			&i.UserKind,
 			&i.UserNumber,
@@ -616,7 +663,7 @@ SELECT kind, id, number, invoice_date, due_date, total, outstanding, estimated_p
                                 FROM sls_customer_payment_allocations a
                                 JOIN sls_customer_payments p ON p.id = a.customer_payment_id
                                 WHERE p.status = 'POSTED' AND a.sales_invoice_id = i.id), 0)
-                    - COALESCE((SELECT sum(n.total) FROM sls_credit_notes n
+                    - COALESCE((SELECT sum(n.invoice_reduction) FROM sls_credit_notes n
                                 WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS outstanding,
            0::numeric AS estimated_pph23,
            COALESCE((SELECT sum(a.pph23_withheld)
@@ -895,7 +942,7 @@ func (q *Queries) ListPostedPaymentNumbersOfSalesInvoice(ctx context.Context, sa
 }
 
 const listSalesInvoiceCreditNotes = `-- name: ListSalesInvoiceCreditNotes :many
-SELECT n.id AS credit_note_id, n.number::text AS number, n.document_date, n.total
+SELECT n.id AS credit_note_id, n.number::text AS number, n.document_date, n.total, COALESCE(n.invoice_reduction, 0)::numeric AS reduction
 FROM sls_credit_notes n
 WHERE n.status = 'POSTED' AND n.sales_invoice_id = $1
 ORDER BY n.posted_at, n.id
@@ -906,6 +953,7 @@ type ListSalesInvoiceCreditNotesRow struct {
 	Number       string
 	DocumentDate time.Time
 	Total        decimal.Decimal
+	Reduction    decimal.Decimal
 }
 
 // The POSTED Credit Notes that took something off a Sales Invoice, in the order they were posted.
@@ -923,6 +971,7 @@ func (q *Queries) ListSalesInvoiceCreditNotes(ctx context.Context, salesInvoiceI
 			&i.Number,
 			&i.DocumentDate,
 			&i.Total,
+			&i.Reduction,
 		); err != nil {
 			return nil, err
 		}
@@ -1050,6 +1099,21 @@ func (q *Queries) LockOldInvoicesToSettle(ctx context.Context, ids []uuid.UUID) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockPostedCreditNotes = `-- name: LockPostedCreditNotes :exec
+SELECT id
+FROM sls_credit_notes
+WHERE id = ANY($1::uuid[]) AND status = 'POSTED'
+ORDER BY id
+FOR UPDATE
+`
+
+// The given Credit Notes that are POSTED, in id order, held until the tx ends, as LockPostedPayments does
+// for payments: no Credit Note is voided while a payment or refund draws on its credit.
+func (q *Queries) LockPostedCreditNotes(ctx context.Context, ids []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockPostedCreditNotes, ids)
+	return err
 }
 
 const lockPostedPayments = `-- name: LockPostedPayments :exec
@@ -1246,7 +1310,7 @@ SELECT i.id AS invoice_id,
                   FROM sls_customer_payment_allocations a
                   JOIN sls_customer_payments p ON p.id = a.customer_payment_id
                   WHERE p.status = 'POSTED' AND p.id <> $1 AND a.sales_invoice_id = i.id), 0)
-        + COALESCE((SELECT sum(n.total) FROM sls_credit_notes n
+        + COALESCE((SELECT sum(n.invoice_reduction) FROM sls_credit_notes n
                     WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS settled
 FROM sls_sales_invoices i
 WHERE i.id = ANY($2::uuid[])

@@ -75,6 +75,16 @@ function creditNoteFields(note: CreditNote) {
       {note.notes !== undefined && (
         <Descriptions.Item label={text.notesLabel}>{note.notes}</Descriptions.Item>
       )}
+      {note.invoice_reduction !== undefined && (
+        <Descriptions.Item label={text.reductionLabel}>
+          {formatAmount(note.invoice_reduction, note.currency.minor_unit)}
+        </Descriptions.Item>
+      )}
+      {note.credit_amount !== undefined && (
+        <Descriptions.Item label={text.creditMadeLabel}>
+          {formatAmount(note.credit_amount, note.currency.minor_unit)}
+        </Descriptions.Item>
+      )}
     </>
   );
 }

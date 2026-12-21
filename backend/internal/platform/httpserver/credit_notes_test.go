@@ -49,8 +49,11 @@ type creditNote struct {
 	TotalDPP        string           `json:"total_dpp"`
 	TotalPPN        string           `json:"total_ppn"`
 	Total           string           `json:"total"`
-	Version         int              `json:"version"`
-	Trail           documentTrail    `json:"trail"`
+	// InvoiceReduction and CreditAmount are what a POSTED Nota Kredit took off its invoice and made Kredit Pelanggan.
+	InvoiceReduction *string       `json:"invoice_reduction"`
+	CreditAmount     *string       `json:"credit_amount"`
+	Version          int           `json:"version"`
+	Trail            documentTrail `json:"trail"`
 }
 
 // cancelLine cancels amount of line lineNo of the invoice.
@@ -202,9 +205,8 @@ func TestACreditNoteMayNotCancelMoreOfALineThanOtherPostedCreditNotesLeft(t *tes
 	creditNotes.mustTransition(t, w.srv.URL, w.admin, "post", first.ID, firstSubmitted.Version)
 
 	problem := creditNotes.transition(t, w.srv.URL, w.admin, "post", second.ID, secondSubmitted.Version).postingProblem(t)
-	// The 6000000 is also more than the 4000000 the invoice owes after the first.
-	if problem.code != "CREDIT_NOTE_LINE_EXCEEDED" || !slices.Equal(problem.fields, []string{"total ", "lines.0.amount CREDIT_NOTE_LINE_EXCEEDED"}) {
-		t.Errorf("post refusal = %s %v, want CREDIT_NOTE_LINE_EXCEEDED on lines.0.amount (and total)", problem.code, problem.fields)
+	if problem.code != "CREDIT_NOTE_LINE_EXCEEDED" || !slices.Equal(problem.fields, []string{"lines.0.amount CREDIT_NOTE_LINE_EXCEEDED"}) {
+		t.Errorf("post refusal = %s %v, want CREDIT_NOTE_LINE_EXCEEDED on lines.0.amount alone", problem.code, problem.fields)
 	}
 	if after := decodeInto[creditNote](t, creditNotes.mustGet(t, w.srv.URL, w.admin, second.ID)); after.Status != "SUBMITTED" || after.Number != nil {
 		t.Errorf("after the refused post: %s %v, want it SUBMITTED without a number", after.Status, after.Number)
@@ -218,20 +220,13 @@ func TestACreditNoteMayNotCancelMoreOfALineThanOtherPostedCreditNotesLeft(t *tes
 	creditNotes.mustCreate(t, w.srv.URL, w.admin, creditNoteBody(invoice, "2026-03-22", "Lagi", cancelLine(1, "4000000")))
 }
 
-func TestACreditNoteMayNotCancelMoreThanTheInvoiceStillOwes(t *testing.T) {
+func TestACreditNoteOfWhatTheInvoiceStillOwesTakesTheLastOfItOffTheOpenInvoices(t *testing.T) {
 	w := newWorld(t)
 	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
 	invoice := w.postedPlainInvoice(t, "2026-03-10", "10000000")
 	payment := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,
 		paymentBody(w.sinar, bank, "2026-03-15", "9000000", invoiceAllocation(invoice, "9000000"))))
 	customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, payment.ID, payment.Version)
-
-	// The line still has 10000000 to cancel, but the invoice owes only 1000000: the excess is a Kredit Pelanggan, a later ticket.
-	draft := decodeInto[creditNote](t, creditNotes.mustCreate(t, w.srv.URL, w.admin, creditNoteBody(invoice, "2026-03-20", "Batal", cancelLine(1, "2000000"))))
-	problem := creditNotes.transition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version).postingProblem(t)
-	if problem.code != "VALIDATION_FAILED" || !slices.Equal(problem.fields, []string{"total "}) {
-		t.Errorf("submit refusal = %s %v, want VALIDATION_FAILED on total", problem.code, problem.fields)
-	}
 
 	fits := decodeInto[creditNote](t, creditNotes.mustCreate(t, w.srv.URL, w.admin, creditNoteBody(invoice, "2026-03-20", "Batal", cancelLine(1, "1000000"))))
 	creditNotes.mustSubmitAndPost(t, w.srv.URL, w.admin, fits.ID, fits.Version)

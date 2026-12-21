@@ -3407,10 +3407,12 @@ export interface components {
       document_date: string;
       /** @description Nilai Nota Kredit itu, PPN termasuk */
       total: components['schemas']['Decimal4'];
+      /** @description Bagian Total yang mengurangi sisa faktur saat Nota Kredit diposting; selebihnya Kredit Pelanggan */
+      reduction: components['schemas']['Decimal4'];
     };
     /** @description Sisa faktur POSTED, daftar Penerimaan Pelanggan POSTED yang melunasinya, dan Nota Kredit POSTED yang membatalkannya */
     Settlement: {
-      /** @description Sisa faktur = nilai faktur dikurangi Σ Dilunasi dan Σ Nota Kredit */
+      /** @description Sisa faktur = nilai faktur dikurangi Σ Dilunasi dan Σ pengurang Nota Kredit */
       outstanding: components['schemas']['Decimal4'];
       status: components['schemas']['SettlementStatus'];
       /** @description Penerimaan yang melunasinya, menurut urutan posting */
@@ -3625,10 +3627,15 @@ export interface components {
       /** @description Jumlah seluruh Pengembalian Dana Pelanggan yang cocok dengan filter, bukan hanya halaman ini */
       total: number;
     };
-    /** @description Bagian kredit sebuah Penerimaan Pelanggan sumber yang dipakai sebuah pengembalian dana */
+    /** @description Bagian kredit sebuah sumber (lebih bayar Penerimaan Pelanggan atau kelebihan Nota Kredit) yang dipakai sebuah pengembalian dana */
     RefundCreditSource: {
+      /**
+       * @description Jenis dokumen sumber
+       * @enum {string}
+       */
+      kind: 'CUSTOMER_PAYMENT' | 'CREDIT_NOTE';
       /** Format: uuid */
-      customer_payment_id: string;
+      document_id: string;
       number: string;
       amount: components['schemas']['Decimal4'];
     };
@@ -3752,6 +3759,10 @@ export interface components {
       total_ppn: components['schemas']['Decimal4'];
       /** @description Σ Nilai dibatalkan + Σ PPN */
       total: components['schemas']['Decimal4'];
+      /** @description Bagian Total yang mengurangi sisa faktur (Pengurang sisa faktur); baru ada setelah POSTED */
+      invoice_reduction?: components['schemas']['Decimal4'];
+      /** @description Bagian Total yang melebihi sisa faktur dan menjadi Kredit Pelanggan; baru ada setelah POSTED */
+      credit_amount?: components['schemas']['Decimal4'];
       version: number;
       trail: components['schemas']['DocumentTrail'];
     };
@@ -3774,7 +3785,7 @@ export interface components {
       /** @description Jumlah seluruh Nota Kredit yang cocok dengan filter, bukan hanya halaman ini */
       total: number;
     };
-    /** @description Faktur Penjualan POSTED yang masih punya sisa, yang boleh dipilih sebuah Nota Kredit */
+    /** @description Faktur Penjualan POSTED yang masih punya baris untuk dibatalkan, lunas atau belum, yang boleh dipilih sebuah Nota Kredit */
     CancellableInvoice: {
       /** Format: uuid */
       id: string;
@@ -3783,7 +3794,7 @@ export interface components {
       invoice_date: string;
       customer: components['schemas']['CustomerRef'];
       total: components['schemas']['Decimal4'];
-      /** @description Sisa faktur; paling banyak sebesar ini Total sebuah Nota Kredit atasnya */
+      /** @description Sisa faktur; Total sebuah Nota Kredit lebih dulu mengurangi ini, kelebihannya menjadi Kredit Pelanggan */
       outstanding: components['schemas']['Decimal4'];
       tax: components['schemas']['CreditNoteInvoiceTax'];
     };
@@ -3821,14 +3832,19 @@ export interface components {
       number: string;
       amount: components['schemas']['Decimal4'];
     };
-    /** @description Lebih bayar satu Penerimaan Pelanggan POSTED dan pemakaiannya */
+    /** @description Lebih bayar satu Penerimaan Pelanggan POSTED, atau bagian satu Nota Kredit POSTED yang melebihi sisa fakturnya, dan pemakaiannya */
     CreditSource: {
+      /**
+       * @description Jenis dokumen sumber
+       * @enum {string}
+       */
+      kind: 'CUSTOMER_PAYMENT' | 'CREDIT_NOTE';
       /** Format: uuid */
-      customer_payment_id: string;
+      document_id: string;
       number: string;
       /** Format: date */
       document_date: string;
-      /** @description Lebih bayar penerimaan itu */
+      /** @description Lebih bayar penerimaan itu, atau kelebihan Nota Kredit itu */
       amount: components['schemas']['Decimal4'];
       /** @description Σ Kredit dipakai yang diambil dari sumber ini */
       used: components['schemas']['Decimal4'];

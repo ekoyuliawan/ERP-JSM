@@ -142,7 +142,7 @@ func (s *Server) GetCustomerCredit(ctx context.Context, request gen.GetCustomerC
 			uses = append(uses, gen.CreditUse{Kind: gen.CreditUseKind(u.Kind), DocumentId: u.DocumentID, Number: u.Number, Amount: u.Amount})
 		}
 		sources = append(sources, gen.CreditSource{
-			CustomerPaymentId: source.CustomerPaymentID, Number: source.Number, DocumentDate: openapi_types.Date{Time: source.DocumentDate},
+			Kind: gen.CreditSourceKind(source.Kind), DocumentId: source.DocumentID, Number: source.Number, DocumentDate: openapi_types.Date{Time: source.DocumentDate},
 			Amount: source.Amount, Used: source.Used, Available: source.Available, Uses: uses,
 		})
 	}
@@ -235,7 +235,7 @@ func toSettlement(s *sales.Settlement) *gen.Settlement {
 	creditNotes := make([]gen.SettlementCreditNote, 0, len(s.CreditNotes))
 	for _, n := range s.CreditNotes {
 		creditNotes = append(creditNotes, gen.SettlementCreditNote{
-			CreditNoteId: n.CreditNoteID, Number: n.Number, DocumentDate: openapi_types.Date{Time: n.DocumentDate}, Total: n.Total,
+			CreditNoteId: n.CreditNoteID, Number: n.Number, DocumentDate: openapi_types.Date{Time: n.DocumentDate}, Total: n.Total, Reduction: n.Reduction,
 		})
 	}
 	return &gen.Settlement{Outstanding: s.Outstanding, Status: gen.SettlementStatus(s.Status), Payments: payments, CreditNotes: creditNotes}

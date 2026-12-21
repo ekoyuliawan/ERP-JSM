@@ -14,9 +14,9 @@ WITH effective_payments AS (
     FROM sls_customer_payment_allocations a
     WHERE a.customer_payment_id IN (SELECT id FROM effective_payments)
     UNION ALL
-    -- A Credit Note takes its total off its invoice from its date, as a payment settles from its own, and
-    -- until its void date.
-    SELECT n.sales_invoice_id, NULL::uuid, n.total
+    -- A Credit Note takes the part of its value that its invoice still owed when it was posted off the invoice
+    -- from its date, as a payment settles from its own, and until its void date.
+    SELECT n.sales_invoice_id, NULL::uuid, n.invoice_reduction
     FROM sls_credit_notes n
     WHERE n.document_date <= @as_of::date AND (n.status = 'POSTED' OR (n.status = 'VOIDED' AND n.void_date > @as_of::date))
 )
@@ -42,7 +42,8 @@ ORDER BY customer_code, due_date, number, id;
 -- name: ListAgingCredits :many
 -- The Kredit Pelanggan each Customer held on as_of: the cash its payments received that no allocation
 -- took, less the credit those payments' allocations drew and less what its refunds paid back, counting
--- the documents the ledger held on that day as ListAgingInvoices does. It is the Customer's credit as a
+-- the documents the ledger held on that day as ListAgingInvoices does, and the credit Credit Notes made
+-- beyond what their invoices owed. It is the Customer's credit as a
 -- whole, not source by source, because the aging shows one deduction per Customer.
 SELECT customer_id, customer_code, customer_name, sum(amount)::numeric AS credit
 FROM (
@@ -53,6 +54,11 @@ FROM (
     FROM sls_customer_payments p
     JOIN sls_customers c ON c.id = p.customer_id
     WHERE p.document_date <= @as_of::date AND (p.status = 'POSTED' OR (p.status = 'VOIDED' AND p.void_date > @as_of::date))
+    UNION ALL
+    SELECT c.id, c.code, c.name, n.credit_amount
+    FROM sls_credit_notes n
+    JOIN sls_customers c ON c.id = n.customer_id
+    WHERE n.document_date <= @as_of::date AND (n.status = 'POSTED' OR (n.status = 'VOIDED' AND n.void_date > @as_of::date))
     UNION ALL
     SELECT c.id, c.code, c.name, -r.amount
     FROM sls_customer_refunds r

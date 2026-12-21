@@ -179,7 +179,7 @@ SELECT i.id AS invoice_id,
                   FROM sls_customer_payment_allocations a
                   JOIN sls_customer_payments p ON p.id = a.customer_payment_id
                   WHERE p.status = 'POSTED' AND p.id <> @excluded_payment_id AND a.sales_invoice_id = i.id), 0)
-        + COALESCE((SELECT sum(n.total) FROM sls_credit_notes n
+        + COALESCE((SELECT sum(n.invoice_reduction) FROM sls_credit_notes n
                     WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS settled
 FROM sls_sales_invoices i
 WHERE i.id = ANY(@ids::uuid[]);
@@ -206,7 +206,7 @@ SELECT * FROM (
                                 FROM sls_customer_payment_allocations a
                                 JOIN sls_customer_payments p ON p.id = a.customer_payment_id
                                 WHERE p.status = 'POSTED' AND a.sales_invoice_id = i.id), 0)
-                    - COALESCE((SELECT sum(n.total) FROM sls_credit_notes n
+                    - COALESCE((SELECT sum(n.invoice_reduction) FROM sls_credit_notes n
                                 WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS outstanding,
            0::numeric AS estimated_pph23,
            COALESCE((SELECT sum(a.pph23_withheld)
@@ -246,7 +246,7 @@ ORDER BY p.posted_at, p.id;
 
 -- name: ListSalesInvoiceCreditNotes :many
 -- The POSTED Credit Notes that took something off a Sales Invoice, in the order they were posted.
-SELECT n.id AS credit_note_id, n.number::text AS number, n.document_date, n.total
+SELECT n.id AS credit_note_id, n.number::text AS number, n.document_date, n.total, COALESCE(n.invoice_reduction, 0)::numeric AS reduction
 FROM sls_credit_notes n
 WHERE n.status = 'POSTED' AND n.sales_invoice_id = @sales_invoice_id
 ORDER BY n.posted_at, n.id;
@@ -320,37 +320,59 @@ WHERE id = ANY(@ids::uuid[]) AND status = 'POSTED'
 ORDER BY id
 FOR UPDATE;
 
+-- name: LockPostedCreditNotes :exec
+-- The given Credit Notes that are POSTED, in id order, held until the tx ends, as LockPostedPayments does
+-- for payments: no Credit Note is voided while a payment or refund draws on its credit.
+SELECT id
+FROM sls_credit_notes
+WHERE id = ANY(@ids::uuid[]) AND status = 'POSTED'
+ORDER BY id
+FOR UPDATE;
+
 -- name: ListCreditSources :many
--- The POSTED payments of a Customer whose cash no allocation took all of: amount is that overpayment,
--- used what other payments drew of it. Oldest first, the order credit is used in. With as_of, only
--- the payments dated no later: credit is not drawn before the receipt that made it.
-SELECT p.id, p.number::text AS number, p.document_date,
-       (p.cash_received - COALESCE((SELECT sum(a.cash) FROM sls_customer_payment_allocations a
-                                    WHERE a.customer_payment_id = p.id), 0))::numeric AS amount,
-       COALESCE((SELECT sum(u.amount) FROM sls_customer_credit_uses u WHERE u.source_payment_id = p.id), 0)::numeric AS used
-FROM sls_customer_payments p
-WHERE p.customer_id = @customer_id AND p.status = 'POSTED'
-  AND (sqlc.narg('as_of')::date IS NULL OR p.document_date <= sqlc.narg('as_of')::date)
-  AND p.cash_received > COALESCE((SELECT sum(a.cash) FROM sls_customer_payment_allocations a
-                                  WHERE a.customer_payment_id = p.id), 0)
-ORDER BY p.document_date, p.posted_at, p.id;
+-- The POSTED payments of a Customer whose cash no allocation took all of (amount is that overpayment) and
+-- the POSTED Credit Notes whose value exceeded what their invoice owed (amount is that excess), used what
+-- other payments and refunds drew of each. Oldest first, the order credit is used in. With as_of, only
+-- the documents dated no later: credit is not drawn before the document that made it.
+SELECT kind, id, number, document_date, amount, used
+FROM (
+    SELECT 'CUSTOMER_PAYMENT'::text AS kind, p.id, p.number::text AS number, p.document_date, p.posted_at,
+           (p.cash_received - COALESCE((SELECT sum(a.cash) FROM sls_customer_payment_allocations a
+                                        WHERE a.customer_payment_id = p.id), 0))::numeric AS amount,
+           COALESCE((SELECT sum(u.amount) FROM sls_customer_credit_uses u WHERE u.source_payment_id = p.id), 0)::numeric AS used
+    FROM sls_customer_payments p
+    WHERE p.customer_id = @customer_id AND p.status = 'POSTED'
+      AND (sqlc.narg('as_of')::date IS NULL OR p.document_date <= sqlc.narg('as_of')::date)
+      AND p.cash_received > COALESCE((SELECT sum(a.cash) FROM sls_customer_payment_allocations a
+                                      WHERE a.customer_payment_id = p.id), 0)
+    UNION ALL
+    SELECT 'CREDIT_NOTE'::text, n.id, n.number::text, n.document_date, n.posted_at,
+           n.credit_amount::numeric,
+           COALESCE((SELECT sum(u.amount) FROM sls_customer_credit_uses u WHERE u.source_credit_note_id = n.id), 0)::numeric
+    FROM sls_credit_notes n
+    WHERE n.customer_id = @customer_id AND n.status = 'POSTED' AND n.credit_amount > 0
+      AND (sqlc.narg('as_of')::date IS NULL OR n.document_date <= sqlc.narg('as_of')::date)
+) sources
+ORDER BY document_date, posted_at, id;
 
 -- name: ListCreditUses :many
--- What was drawn of the credit of the given source payments, by which POSTED payment or POSTED refund.
-SELECT u.source_payment_id,
+-- What was drawn of the credit of the given source payments and Credit Notes, by which POSTED payment or
+-- POSTED refund.
+SELECT COALESCE(u.source_payment_id, u.source_credit_note_id)::uuid AS source_id,
        COALESCE(u.user_payment_id, u.user_refund_id)::uuid AS user_id,
        (CASE WHEN u.user_payment_id IS NULL THEN 'CUSTOMER_REFUND' ELSE 'CUSTOMER_PAYMENT' END)::text AS user_kind,
        COALESCE(p.number, r.number, '')::text AS user_number, u.amount
 FROM sls_customer_credit_uses u
 LEFT JOIN sls_customer_payments p ON p.id = u.user_payment_id
 LEFT JOIN sls_customer_refunds r ON r.id = u.user_refund_id
-WHERE u.source_payment_id = ANY(@source_ids::uuid[])
+WHERE u.source_payment_id = ANY(@source_ids::uuid[]) OR u.source_credit_note_id = ANY(@source_ids::uuid[])
 ORDER BY COALESCE(p.posted_at, r.posted_at), COALESCE(u.user_payment_id, u.user_refund_id);
 
 -- name: InsertCreditUse :exec
--- The user is a payment or a refund: exactly one of the two ids is given.
-INSERT INTO sls_customer_credit_uses (user_payment_id, user_refund_id, source_payment_id, amount)
-VALUES (sqlc.narg(user_payment_id), sqlc.narg(user_refund_id), @source_payment_id, sqlc.arg(amount)::numeric);
+-- The user is a payment or a refund: exactly one of the two ids is given. The source is a payment or a
+-- Credit Note: exactly one of those ids is given.
+INSERT INTO sls_customer_credit_uses (user_payment_id, user_refund_id, source_payment_id, source_credit_note_id, amount)
+VALUES (sqlc.narg(user_payment_id), sqlc.narg(user_refund_id), sqlc.narg(source_payment_id), sqlc.narg(source_credit_note_id), sqlc.arg(amount)::numeric);
 
 -- name: DeleteCreditUsesOfPayment :exec
 -- A Void of the payment that drew the credit gives it back.
@@ -363,4 +385,13 @@ FROM sls_customer_credit_uses u
 LEFT JOIN sls_customer_payments p ON p.id = u.user_payment_id
 LEFT JOIN sls_customer_refunds r ON r.id = u.user_refund_id
 WHERE u.source_payment_id = @source_payment_id
+ORDER BY 1;
+
+-- name: ListCreditUserNumbersOfCreditNote :many
+-- The numbers of the POSTED payments and refunds that drew the credit of a Credit Note.
+SELECT DISTINCT COALESCE(p.number, r.number, '')::text AS number
+FROM sls_customer_credit_uses u
+LEFT JOIN sls_customer_payments p ON p.id = u.user_payment_id
+LEFT JOIN sls_customer_refunds r ON r.id = u.user_refund_id
+WHERE u.source_credit_note_id = @source_credit_note_id
 ORDER BY 1;

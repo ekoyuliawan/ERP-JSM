@@ -68,6 +68,7 @@ type settlement struct {
 		Number       string `json:"number"`
 		DocumentDate string `json:"document_date"`
 		Total        string `json:"total"`
+		Reduction    string `json:"reduction"`
 	} `json:"credit_notes"`
 }
 

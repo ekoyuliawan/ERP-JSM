@@ -25,6 +25,7 @@ import {
   creditNoteInput,
   creditNoteSchema,
   creditNoteTotals,
+  invoiceAllocation,
   creditNoteValues,
   emptyLine,
   invoiceLineNo,
@@ -290,24 +291,21 @@ function PreviewTotals({ form, options, currency }: PartProps) {
   const invoiceLines = useInvoiceLines(invoiceId).data ?? [];
   const totals = creditNoteTotals(invoiceLines, lines, currency.minor_unit);
   const outstanding = options.invoices.find((invoice) => invoice.id === invoiceId)?.outstanding;
+  const split = outstanding === undefined ? undefined : invoiceAllocation(totals.total, outstanding);
   const rows = [
     { id: 'credit-note-subtotal', label: text.subtotalLabel, amount: totals.subtotal },
     { id: 'credit-note-dpp', label: text.dppLabel, amount: totals.totalDpp },
     { id: 'credit-note-ppn', label: text.ppnLabel, amount: totals.totalPpn },
     { id: 'credit-note-total', label: text.totalLabel, amount: totals.total },
-    ...(outstanding === undefined
+    ...(outstanding === undefined || split === undefined
       ? []
-      : [{ id: 'credit-note-outstanding', label: text.outstandingLabel, amount: outstanding }]),
+      : [
+          { id: 'credit-note-outstanding', label: text.outstandingLabel, amount: outstanding },
+          { id: 'credit-note-reduction', label: text.reductionLabel, amount: split.reduction },
+          { id: 'credit-note-credit', label: text.creditMadeLabel, amount: split.credit },
+        ]),
   ];
-  return (
-    <FormTotals rows={rows} minorUnit={currency.minor_unit}>
-      {outstanding !== undefined && compareAmounts(totals.total, outstanding) > 0 && (
-        <Typography.Text type="danger" role="status">
-          {text.exceedsInvoice(formatAmount(outstanding, currency.minor_unit))}
-        </Typography.Text>
-      )}
-    </FormTotals>
-  );
+  return <FormTotals rows={rows} minorUnit={currency.minor_unit} />;
 }
 
 const creditNoteForm: DocumentFormDeclaration<

@@ -125,7 +125,7 @@ func TestTwoCreditNotesPostedTogetherThatExceedAnInvoiceLineCancelItOnlyOnce(t *
 	if refused == nil {
 		refused = r.contender
 	}
-	if got, want := rejectedFields(t, refused), []string{"total ", "lines.0.amount CREDIT_NOTE_LINE_EXCEEDED"}; !slices.Equal(got, want) {
+	if got, want := rejectedFields(t, refused), []string{"lines.0.amount CREDIT_NOTE_LINE_EXCEEDED"}; !slices.Equal(got, want) {
 		t.Errorf("the refused Posting named %v, want %v", got, want)
 	}
 	reduced, err := in.Sales.SalesInvoice(context.Background(), invoice.ID)
@@ -187,5 +187,92 @@ func TestAFakturPajakNumberReplacedWhileACreditNotePostsIsRefusedOrComesFirst(t 
 		}
 	default:
 		t.Errorf("the replacement answered %v (first: %t), yet the invoice holds %s: not an order one after the other", r.contender, r.contenderFirst, held.TaxInvoice.Number)
+	}
+}
+
+// postedCreditNoteCredit posts a Nota Kredit dated date that cancels credit of a Sales Invoice a payment
+// settled in full, so all of it is Kredit Pelanggan of the Customer.
+func (in instance) postedCreditNoteCredit(t *testing.T, date time.Time, credit decimal.Decimal) sales.CreditNote {
+	t.Helper()
+	ctx := context.Background()
+	invoice := inStatusOn(t, in, salesInvoice, "POSTED", date)
+	payment, err := in.Sales.CreateCustomerPayment(ctx, in.By(), in.paymentDraft(in.cashAccount(t).ID, date, invoice.ID, decimal.NewFromInt(1000)))
+	if err != nil {
+		t.Fatalf("create the payment of the invoice: %v", err)
+	}
+	for _, step := range []func(finance.DocumentRef) error{submit(in), post(in)} {
+		if err := step(ref(customerPayment, payment.ID, int(payment.Version))); err != nil {
+			t.Fatalf("move the payment to POSTED: %v", err)
+		}
+		payment = mustPayment(t, in, payment.ID)
+	}
+	note, err := in.Sales.CreateCreditNote(ctx, in.By(), in.creditNoteDraft(invoice.ID, date, credit))
+	if err != nil {
+		t.Fatalf("create credit note: %v", err)
+	}
+	if _, err := in.Sales.SubmitCreditNote(ctx, in.By(), note.ID, int(note.Version)); err != nil {
+		t.Fatalf("submit credit note: %v", err)
+	}
+	submitted := creditNote.read(t, in, note.ID)
+	if _, err := in.Sales.PostCreditNote(ctx, in.By(), submitted.ID, submitted.Version); err != nil {
+		t.Fatalf("post credit note: %v", err)
+	}
+	note, err = in.Sales.CreditNote(ctx, note.ID)
+	if err != nil {
+		t.Fatalf("read the credit note: %v", err)
+	}
+	return note
+}
+
+// Kredit Pelanggan that two Pengembalian Dana Pelanggan together would pay back beyond what a Nota Kredit
+// left of its invoice may be paid back by only one of them: the Nota Kredit is a credit source locked
+// like a payment, and the second refund must find what the first drew of it.
+func TestTwoCustomerRefundsPostedTogetherThatPayBackMoreOfACreditNotesCreditPayItBackOnlyOnce(t *testing.T) {
+	in := newInstance(t)
+	ctx := context.Background()
+	cash := in.cashAccount(t).ID
+	in.postedCreditNoteCredit(t, date(time.March, 15), decimal.NewFromInt(500))
+	submitted := func() documentState {
+		draft, err := in.Sales.CreateCustomerRefund(ctx, in.By(), in.refundDraft(cash, date(time.March, 20), decimal.NewFromInt(300)))
+		if err != nil {
+			t.Fatalf("create customer refund: %v", err)
+		}
+		if _, err := in.Sales.SubmitCustomerRefund(ctx, in.By(), draft.ID, int(draft.Version)); err != nil {
+			t.Fatalf("submit customer refund: %v", err)
+		}
+		return customerRefund.read(t, in, draft.ID)
+	}
+	post := func(s documentState) func() error {
+		return func() error {
+			_, err := in.Sales.PostCustomerRefund(ctx, in.By(), s.ID, s.Version)
+			return err
+		}
+	}
+	first, second := submitted(), submitted()
+
+	r := race(t, in, customerRefund.table, post(first), post(second))
+
+	posted := 0
+	for _, state := range []documentState{customerRefund.read(t, in, first.ID), customerRefund.read(t, in, second.ID)} {
+		if state.Status == "POSTED" {
+			posted++
+		}
+	}
+	if posted != 1 || (r.action == nil) == (r.contender == nil) {
+		t.Fatalf("%d Pengembalian Dana Pelanggan posted (the first answered %v, the second %v), want exactly one, the other refused", posted, r.action, r.contender)
+	}
+	refused := r.action
+	if refused == nil {
+		refused = r.contender
+	}
+	if got, want := rejectedFields(t, refused), []string{"amount CUSTOMER_CREDIT_INSUFFICIENT"}; !slices.Equal(got, want) {
+		t.Errorf("the refused Posting named %v, want %v", got, want)
+	}
+	credit, err := in.Sales.CustomerCredit(ctx, in.Customer.ID, nil)
+	if err != nil {
+		t.Fatalf("read the credit: %v", err)
+	}
+	if want := decimal.NewFromInt(200); !credit.Available.Equal(want) {
+		t.Errorf("the credit available is %s, want %s: 300 of 500 was paid back once", credit.Available, want)
 	}
 }

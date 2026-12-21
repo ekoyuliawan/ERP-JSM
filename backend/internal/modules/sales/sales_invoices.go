@@ -453,7 +453,7 @@ func invoiceSettlement(row store.GetSalesInvoiceRow, paid []store.ListSalesInvoi
 	}
 	reduced := decimal.Zero
 	for _, c := range cuts {
-		reduced = reduced.Add(c.Total)
+		reduced = reduced.Add(c.Reduction)
 	}
 	settlement := settlementOf(row.Total, paymentsOf(paid), reduced)
 	settlement.CreditNotes = creditNotesOf(cuts)

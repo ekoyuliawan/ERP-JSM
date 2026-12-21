@@ -16,6 +16,11 @@ function sourceColumns(minorUnit: number): TableColumnsType<CreditSource> {
   return [
     { title: text.creditSourceColumn, dataIndex: 'number', key: 'number' },
     {
+      title: text.creditKindColumn,
+      key: 'kind',
+      render: (_, { kind }) => text.creditSourceKind[kind],
+    },
+    {
       title: text.creditDateColumn,
       key: 'date',
       render: (_, { document_date }) => formatDate(document_date),
@@ -64,7 +69,7 @@ function CreditBody({ credit }: { credit: CustomerCredit }) {
         </Descriptions.Item>
       </Descriptions>
       <Table<CreditSource>
-        rowKey="customer_payment_id"
+        rowKey="document_id"
         columns={sourceColumns(minorUnit)}
         dataSource={credit.sources}
         pagination={false}

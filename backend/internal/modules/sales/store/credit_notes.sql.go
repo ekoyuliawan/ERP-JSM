@@ -13,6 +13,23 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const allocateCreditNote = `-- name: AllocateCreditNote :exec
+UPDATE sls_credit_notes SET invoice_reduction = $1::numeric, credit_amount = $2::numeric
+WHERE id = $3
+`
+
+type AllocateCreditNoteParams struct {
+	InvoiceReduction decimal.Decimal
+	CreditAmount     decimal.Decimal
+	ID               uuid.UUID
+}
+
+// The posting effect: what the Credit Note took off its invoice and what exceeded it, the Kredit Pelanggan.
+func (q *Queries) AllocateCreditNote(ctx context.Context, arg AllocateCreditNoteParams) error {
+	_, err := q.db.Exec(ctx, allocateCreditNote, arg.InvoiceReduction, arg.CreditAmount, arg.ID)
+	return err
+}
+
 const countCreditNotes = `-- name: CountCreditNotes :one
 SELECT count(*)
 FROM sls_credit_notes n
@@ -95,7 +112,7 @@ const getCreditNote = `-- name: GetCreditNote :one
 SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, i.number AS invoice_number, i.invoice_date,
        i.customer_name AS billed_name, n.customer_id, c.code AS customer_code, c.name AS customer_name,
        n.document_date, n.reason, n.buyer_note_number, n.buyer_note_date, n.notes, n.currency_code, n.exchange_rate,
-       n.subtotal, n.total_dpp, n.total_ppn, n.total, n.version, i.total_ppn AS invoice_total_ppn, i.tax_invoice_number,
+       n.subtotal, n.total_dpp, n.total_ppn, n.total, n.invoice_reduction, n.credit_amount, n.version, i.total_ppn AS invoice_total_ppn, i.tax_invoice_number,
        n.created_at, n.created_by_user_id, n.updated_at, n.updated_by_user_id,
        n.submitted_at, n.submitted_by_user_id, n.posted_at, n.posted_by_user_id, n.journal_entry_id,
        n.voided_at, n.voided_by_user_id, n.void_date, n.void_reason, n.reversal_journal_entry_id
@@ -128,6 +145,8 @@ type GetCreditNoteRow struct {
 	TotalDpp               decimal.Decimal
 	TotalPpn               decimal.Decimal
 	Total                  decimal.Decimal
+	InvoiceReduction       decimal.NullDecimal
+	CreditAmount           decimal.NullDecimal
 	Version                int32
 	InvoiceTotalPpn        decimal.Decimal
 	TaxInvoiceNumber       *string
@@ -173,6 +192,8 @@ func (q *Queries) GetCreditNote(ctx context.Context, id uuid.UUID) (GetCreditNot
 		&i.TotalDpp,
 		&i.TotalPpn,
 		&i.Total,
+		&i.InvoiceReduction,
+		&i.CreditAmount,
 		&i.Version,
 		&i.InvoiceTotalPpn,
 		&i.TaxInvoiceNumber,
@@ -282,13 +303,18 @@ SELECT id, number, invoice_date, customer_id, customer_code, customer_name, tota
                                 FROM sls_customer_payment_allocations a
                                 JOIN sls_customer_payments p ON p.id = a.customer_payment_id
                                 WHERE p.status = 'POSTED' AND a.sales_invoice_id = i.id), 0)
-                    - COALESCE((SELECT sum(n.total) FROM sls_credit_notes n
+                    - COALESCE((SELECT sum(n.invoice_reduction) FROM sls_credit_notes n
                                 WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS outstanding
     FROM sls_sales_invoices i
     JOIN sls_customers c ON c.id = i.customer_id
     WHERE i.status = 'POSTED'
-) owed
-WHERE outstanding > 0
+      AND EXISTS (SELECT 1 FROM sls_sales_invoice_lines il
+                    WHERE il.sales_invoice_id = i.id
+                      AND il.amount > COALESCE((SELECT sum(l.amount)
+                                                FROM sls_credit_note_lines l
+                                                JOIN sls_credit_notes n ON n.id = l.credit_note_id
+                                                WHERE n.status = 'POSTED' AND l.sales_invoice_line_id = il.id), 0))
+) cancellable
 ORDER BY invoice_date DESC, number DESC, id
 `
 
@@ -305,7 +331,8 @@ type ListCancellableInvoicesRow struct {
 	Outstanding      decimal.Decimal
 }
 
-// The POSTED Sales Invoices that still owe something, newest first: the ones a Credit Note may name.
+// The POSTED Sales Invoices with value left to cancel, paid or not, newest first: the ones a Credit Note may
+// name.
 func (q *Queries) ListCancellableInvoices(ctx context.Context) ([]ListCancellableInvoicesRow, error) {
 	rows, err := q.db.Query(ctx, listCancellableInvoices)
 	if err != nil {

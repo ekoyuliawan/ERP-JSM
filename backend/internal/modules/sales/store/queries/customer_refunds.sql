@@ -116,8 +116,11 @@ DELETE FROM sls_customer_credit_uses WHERE user_refund_id = @user_refund_id;
 
 -- name: ListCreditDrawnByRefund :many
 -- The sources a refund drew credit from and how much of each, oldest source first.
-SELECT u.source_payment_id, p.number::text AS source_number, u.amount
+SELECT s.kind, s.id AS source_id, s.number AS source_number, u.amount
 FROM sls_customer_credit_uses u
-JOIN sls_customer_payments p ON p.id = u.source_payment_id
+JOIN (SELECT 'CUSTOMER_PAYMENT'::text AS kind, id, number::text AS number, document_date, posted_at FROM sls_customer_payments
+      UNION ALL
+      SELECT 'CREDIT_NOTE'::text, id, number::text, document_date, posted_at FROM sls_credit_notes) s
+  ON s.id = COALESCE(u.source_payment_id, u.source_credit_note_id)
 WHERE u.user_refund_id = @user_refund_id
-ORDER BY p.document_date, p.posted_at, p.id;
+ORDER BY s.document_date, s.posted_at, s.id;

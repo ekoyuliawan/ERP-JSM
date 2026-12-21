@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
+import type { RefundCreditSource } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { customerRefunds, cycleText } from '../lib/sourceDocuments';
 import { admin, customerRefundReader, signedInAs } from '../test/auth';
@@ -15,16 +16,18 @@ const shared = messages.documentForm;
 const cycle = cycleText(customerRefunds);
 const documentId = customerRefund.draft().id;
 
-/** Posted, so it names what it drew: 400.000 of the older receipt, 100.000 of the newer. */
-const drawn = [
+/** Posted, so it names what it drew: 400.000 of the older receipt, 100.000 of the newer source, a Nota Kredit. */
+const drawn: RefundCreditSource[] = [
   {
-    customer_payment_id: '0190f1d2-0000-7000-8000-00000000f311',
+    kind: 'CUSTOMER_PAYMENT',
+    document_id: '0190f1d2-0000-7000-8000-00000000f311',
     number: 'PP/BCA/2026/11/0003',
     amount: '400000',
   },
   {
-    customer_payment_id: '0190f1d2-0000-7000-8000-00000000f312',
-    number: 'PP/BCA/2026/12/0001',
+    kind: 'CREDIT_NOTE',
+    document_id: '0190f1d2-0000-7000-8000-00000000f312',
+    number: 'NK/2026/12/0001',
     amount: '100000',
   },
 ];
@@ -79,7 +82,9 @@ describe('Detail Pengembalian Dana Pelanggan', () => {
     const sourceRows = sources.getAllByRole('row');
     expect(sourceRows[1]).toHaveTextContent('PP/BCA/2026/11/0003');
     expect(sourceRows[1]).toHaveTextContent('400.000,00');
-    expect(sourceRows[2]).toHaveTextContent('PP/BCA/2026/12/0001');
+    expect(sourceRows[1]).toHaveTextContent(text.creditSourceKind.CUSTOMER_PAYMENT);
+    expect(sourceRows[2]).toHaveTextContent('NK/2026/12/0001');
+    expect(sourceRows[2]).toHaveTextContent(text.creditSourceKind.CREDIT_NOTE);
     expect(sourceRows[2]).toHaveTextContent('100.000,00');
   });
 

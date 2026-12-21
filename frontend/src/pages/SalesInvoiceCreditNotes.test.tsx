@@ -22,7 +22,7 @@ const invoiceCycle = cycleText(salesInvoices);
 const invoiceId = salesInvoice.draft().id;
 const creditNoteId = '0190f1d2-0000-7000-8000-00000000f301';
 
-/** The invoice after one Nota Kredit of 2.240.000 (2.000.000 of line 1 and its PPN) was posted. */
+/** The invoice after one Nota Kredit of 2.240.000 (2.000.000 of line 1 and its PPN) was posted, 1.240.000 of it still owed. */
 const cut: Settlement = {
   outstanding: '11080000',
   status: 'PARTIAL',
@@ -33,6 +33,7 @@ const cut: Settlement = {
       number: 'NK/2026/03/0001',
       document_date: '2026-03-20',
       total: '2240000',
+      reduction: '1240000',
     },
   ],
 };
@@ -74,6 +75,10 @@ describe('Faktur Penjualan dan Nota Kredit yang merujuknya', () => {
       `/sales/credit-notes/${creditNoteId}`,
     );
     expect(section.getByText(/20 Mar 2026: 2\.240\.000,00/)).toBeInTheDocument();
+    // Of its 2.240.000 only 1.240.000 was still owed; the rest became Kredit Pelanggan.
+    expect(section.getByRole('link', { name: 'NK/2026/03/0001' }).parentElement).toHaveTextContent(
+      messages.settlement.reducedInvoice('1.240.000,00'),
+    );
 
     expect(
       screen.getByRole('columnheader', { name: messages.salesInvoices.cancelledLabel }),
@@ -114,9 +119,22 @@ describe('Tombol Buat Nota Kredit di Faktur Penjualan', () => {
     expect(screen.queryByRole('link', { name: buttonName })).not.toBeInTheDocument();
   });
 
-  it('tidak ditawarkan untuk faktur yang sudah tidak bersisa', async () => {
+  it('ditawarkan untuk faktur lunas yang barisnya masih bersisa, karena kelebihannya menjadi Kredit Pelanggan', async () => {
     await openInvoice(
       salesInvoice.posted({
+        ...withCancelled('0'),
+        settlement: { ...untouched, outstanding: '0', status: 'PAID' },
+      }),
+    );
+
+    expect(screen.getByRole('link', { name: buttonName })).toBeInTheDocument();
+  });
+
+  it('tidak ditawarkan untuk faktur yang setiap barisnya sudah dibatalkan seluruhnya', async () => {
+    const [line] = salesInvoice.posted().lines;
+    await openInvoice(
+      salesInvoice.posted({
+        lines: line === undefined ? [] : [{ ...line, cancelled: line.amount }],
         settlement: { ...untouched, outstanding: '0', status: 'PAID' },
       }),
     );

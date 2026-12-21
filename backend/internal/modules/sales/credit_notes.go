@@ -63,6 +63,10 @@ type CreditNote struct {
 	TotalDPP decimal.Decimal
 	TotalPPN decimal.Decimal
 	Total    decimal.Decimal
+	// InvoiceReduction is what the POSTED Credit Note took off what its invoice still owed, and CreditAmount
+	// what exceeded that and became Kredit Pelanggan (ADR 0016); nil until the Credit Note is posted.
+	InvoiceReduction *decimal.Decimal
+	CreditAmount     *decimal.Decimal
 	// InvoiceTax is what the invoice's tax asks of the buyer's cancellation note.
 	InvoiceTax CreditNoteInvoiceTax
 	Version    int32
@@ -401,24 +405,33 @@ func (s *service) CreditNote(ctx context.Context, id uuid.UUID) (CreditNote, err
 	}
 	return CreditNote{
 		ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
-		Customer:        CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
-		SalesInvoice:    CreditNoteInvoice{ID: row.SalesInvoiceID, Number: textOf(row.InvoiceNumber), InvoiceDate: row.InvoiceDate},
-		DocumentDate:    row.DocumentDate,
-		Reason:          row.Reason,
-		BuyerNoteNumber: textOf(row.BuyerNoteNumber),
-		BuyerNoteDate:   row.BuyerNoteDate,
-		Notes:           textOf(row.Notes),
-		Currency:        currency,
-		ExchangeRate:    row.ExchangeRate,
-		Lines:           lines,
-		Subtotal:        row.Subtotal,
-		TotalDPP:        row.TotalDpp,
-		TotalPPN:        row.TotalPpn,
-		Total:           row.Total,
-		InvoiceTax:      CreditNoteInvoiceTax{TotalPPN: row.InvoiceTotalPpn, TaxInvoiceNumber: row.TaxInvoiceNumber},
-		Version:         row.Version,
-		Trail:           trail,
+		Customer:         CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
+		SalesInvoice:     CreditNoteInvoice{ID: row.SalesInvoiceID, Number: textOf(row.InvoiceNumber), InvoiceDate: row.InvoiceDate},
+		DocumentDate:     row.DocumentDate,
+		Reason:           row.Reason,
+		BuyerNoteNumber:  textOf(row.BuyerNoteNumber),
+		BuyerNoteDate:    row.BuyerNoteDate,
+		Notes:            textOf(row.Notes),
+		Currency:         currency,
+		ExchangeRate:     row.ExchangeRate,
+		Lines:            lines,
+		Subtotal:         row.Subtotal,
+		TotalDPP:         row.TotalDpp,
+		TotalPPN:         row.TotalPpn,
+		Total:            row.Total,
+		InvoiceReduction: nullableDecimal(row.InvoiceReduction),
+		CreditAmount:     nullableDecimal(row.CreditAmount),
+		InvoiceTax:       CreditNoteInvoiceTax{TotalPPN: row.InvoiceTotalPpn, TaxInvoiceNumber: row.TaxInvoiceNumber},
+		Version:          row.Version,
+		Trail:            trail,
 	}, nil
+}
+
+func nullableDecimal(d decimal.NullDecimal) *decimal.Decimal {
+	if !d.Valid {
+		return nil
+	}
+	return &d.Decimal
 }
 
 // toCreditNoteLines resolves what each line names through core and finance, in one call each.

@@ -29,9 +29,10 @@ type customerRefund struct {
 	ExchangeRate string   `json:"exchange_rate"`
 	// CreditSources are the sources of credit a POSTED refund drew, oldest first.
 	CreditSources []struct {
-		CustomerPaymentID string `json:"customer_payment_id"`
-		Number            string `json:"number"`
-		Amount            string `json:"amount"`
+		Kind       string `json:"kind"`
+		DocumentID string `json:"document_id"`
+		Number     string `json:"number"`
+		Amount     string `json:"amount"`
 	} `json:"credit_sources"`
 	Version int           `json:"version"`
 	Trail   documentTrail `json:"trail"`

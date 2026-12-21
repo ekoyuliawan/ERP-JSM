@@ -4,7 +4,7 @@ import { Descriptions, Flex, Tag, theme } from 'antd';
 import type { Settlement, SettlementStatus } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
+import { compareAmounts, formatAmount } from '../lib/money';
 import { creditNotes, customerPayments } from '../lib/sourceDocuments';
 
 const text = messages.settlement;
@@ -70,6 +70,8 @@ function SettlementCreditNotes({
           {formatDate(note.document_date)}
           {': '}
           {formatAmount(note.total, minorUnit)}
+          {compareAmounts(note.reduction, note.total) !== 0 &&
+            `, ${text.reducedInvoice(formatAmount(note.reduction, minorUnit))}`}
         </span>
       ))}
     </Flex>

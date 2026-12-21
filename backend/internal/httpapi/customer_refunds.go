@@ -154,7 +154,7 @@ func customerRefundDraftOf(body gen.CustomerRefundInput) sales.CustomerRefundDra
 func toCustomerRefund(d sales.CustomerRefund) gen.CustomerRefund {
 	sources := make([]gen.RefundCreditSource, 0, len(d.CreditSources))
 	for _, c := range d.CreditSources {
-		sources = append(sources, gen.RefundCreditSource{CustomerPaymentId: c.CustomerPaymentID, Number: c.Number, Amount: c.Amount})
+		sources = append(sources, gen.RefundCreditSource{Kind: gen.RefundCreditSourceKind(c.Kind), DocumentId: c.DocumentID, Number: c.Number, Amount: c.Amount})
 	}
 	return gen.CustomerRefund{
 		Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),

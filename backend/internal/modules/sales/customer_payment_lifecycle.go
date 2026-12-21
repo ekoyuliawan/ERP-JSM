@@ -389,11 +389,11 @@ func (c paymentChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 			Message: "Bukti Potong " + strings.Join(received, ", ") + " atas penerimaan ini sudah diterima; batalkan penerimaannya lebih dulu",
 		})
 	}
-	users, err := c.q.WithTx(tx).ListCreditUserNumbersOfPayment(ctx, id)
+	users, err := c.q.WithTx(tx).ListCreditUserNumbersOfPayment(ctx, &id)
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read the payments that drew the credit of %s: %w", id, err)
 	}
-	violations = append(violations, creditUsedByOthersViolation(users)...)
+	violations = append(violations, creditUsedByOthersViolation("Lebih bayar penerimaan ini", users)...)
 	return finance.VoidCheck{Violations: violations, AfterVoid: func(ctx context.Context, tx pgx.Tx, _ finance.VoidedDocument) error {
 		if err := c.q.WithTx(tx).DeleteCreditUsesOfPayment(ctx, &id); err != nil {
 			return fmt.Errorf("give back the credit drawn by %s: %w", id, err)

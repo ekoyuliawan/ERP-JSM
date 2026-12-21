@@ -17,7 +17,7 @@ import {
   taxRuleOf,
 } from './lineTax';
 import { messages } from './messages';
-import { formatAmount, isPositive, parseAmount, subtractAmounts } from './money';
+import { compareAmounts, formatAmount, isPositive, parseAmount, subtractAmounts } from './money';
 
 const text = messages.creditNotes;
 
@@ -158,6 +158,19 @@ export function buyerNoteGaps(
   return gaps;
 }
 
+/**
+ * How a Nota Kredit of total divides over an invoice that still owes outstanding, as the server splits it at
+ * Posting: the Pengurang sisa faktur is as much as the invoice still owes, and the excess is Kredit Pelanggan.
+ */
+export function invoiceAllocation(
+  total: string,
+  outstanding: string,
+): { reduction: string; credit: string } {
+  const reduction =
+    compareAmounts(total, outstanding) > 0 ? (isPositive(outstanding) ? outstanding : '0') : total;
+  return { reduction, credit: subtractAmounts(total, reduction) };
+}
+
 /** What is left of an invoice line to cancel: its value less what POSTED Nota Kredit cancelled. */
 export function leftOf(line: CancellableLine): string {
   return subtractAmounts(line.amount, line.cancelled);
@@ -224,7 +237,7 @@ export function creditNoteTotals(
 
 /**
  * The values of a new Nota Kredit opened from the Faktur Penjualan invoiceId: that invoice with all
- * that is left of each of its lines. An invoice the form no longer offers (one that owes nothing) leaves
+ * that is left of each of its lines. An invoice the form no longer offers (one with nothing left to cancel) leaves
  * the form empty, as it would have no way to show it.
  */
 export function newCreditNoteValuesFor(
