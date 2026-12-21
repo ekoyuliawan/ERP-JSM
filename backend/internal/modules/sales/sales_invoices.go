@@ -435,7 +435,7 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		TotalDPP:          row.TotalDpp,
 		TotalPPN:          row.TotalPpn,
 		Total:             row.Total,
-		EstimatedPPh23:    estimatedPPh23(row.CustomerWithholdsPph23, lines, currency),
+		EstimatedPPh23:    invoiceEstimatedPPh23(row.CustomerWithholdsPph23, lines, currency),
 		Version:           row.Version,
 		BilledCustomer:    billedCustomerOf(row),
 		PaymentTerm:       invoiceTermOf(row),
@@ -460,10 +460,10 @@ func invoiceSettlement(row store.GetSalesInvoiceRow, paid []store.ListSalesInvoi
 	return &settlement
 }
 
-// estimatedPPh23 is what lines, as stored, estimate a Customer may withhold, or nil when the
+// invoiceEstimatedPPh23 is what lines, as stored, estimate a Customer may withhold, or nil when the
 // Customer does not withhold PPh 23. A Tax Code's rates never change, so the estimate is worked
 // out as the draft was priced, from the stored amounts, less what POSTED Credit Notes cancelled.
-func estimatedPPh23(withholds bool, lines []SalesInvoiceLine, currency finance.Currency) *decimal.Decimal {
+func invoiceEstimatedPPh23(withholds bool, lines []SalesInvoiceLine, currency finance.Currency) *decimal.Decimal {
 	if !withholds {
 		return nil
 	}

@@ -72,29 +72,7 @@ func TestACreditNoteOverAnInvoiceWithoutPPNIsPostedWithoutFakturPajakOrBuyersNot
 	}
 }
 
-func TestAnOpenInvoicesEstimatedPPh23LeavesOutWhatPostedCreditNotesCancelledAndTheirVoidRestoresIt(t *testing.T) {
-	w := newWorld(t)
-	markWithholder(t, w, true)
-	// 2% of 12.000.000 is 240.000.
-	invoice := w.withTaxInvoice(t, w.postedInvoice(t, "2026-03-10", invoiceLine(w.jasa, "1", "12000000", &w.ppn)))
-	want := func(label, estimate string) {
-		t.Helper()
-		if got, wanted := estimates(w.openInvoices(t, w.sinar, "2026-03-31")), valueOf(invoice.Number)+" "+estimate+"; "; got != wanted {
-			t.Errorf("estimates %s = %q, want %q", label, got, wanted)
-		}
-	}
-	want("before any credit note", "240000")
-
-	draft := decodeInto[creditNote](t, creditNotes.mustCreate(t, w.srv.URL, w.admin, withBuyerNote(creditNoteBody(invoice, "2026-03-20", "Batal separuh", cancelLine(1, "6000000")), "NP-1")))
-	want("with the credit note still a draft", "240000")
-	posted := decodeInto[creditNote](t, creditNotes.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
-	want("after posting a credit note of half the line", "120000")
-
-	creditNotes.mustVoid(t, w.srv.URL, w.admin, posted.ID, posted.Version, "2026-03-25", "Salah")
-	want("after the void", "240000")
-}
-
-func TestAnInvoicesEstimatedPPh23LeavesOutWhatPostedCreditNotesCancelledAsTheCustomerPaymentOffersIt(t *testing.T) {
+func TestAnInvoicesEstimatedPPh23AndTheOneACustomerPaymentOffersLeaveOutWhatPostedCreditNotesCancelledAndTheirVoidRestoresIt(t *testing.T) {
 	w := newWorld(t)
 	markWithholder(t, w, true)
 	// 2% of 12.000.000 is 240.000.
@@ -102,9 +80,8 @@ func TestAnInvoicesEstimatedPPh23LeavesOutWhatPostedCreditNotesCancelledAsTheCus
 	want := func(label, estimate string) {
 		t.Helper()
 		shown := estimateOf(t, decodeInto[salesInvoice](t, salesInvoices.mustGet(t, w.srv.URL, w.admin, invoice.ID)))
-		offered := estimates(w.openInvoices(t, w.sinar, "2026-03-31"))
-		if wanted := valueOf(invoice.Number) + " " + estimate + "; "; shown != estimate || offered != wanted {
-			t.Errorf("%s: the invoice shows %s and the Customer Payment offers %q, want both %s", label, shown, offered, estimate)
+		if got, wanted := estimates(w.openInvoices(t, w.sinar, "2026-03-31")), valueOf(invoice.Number)+" "+estimate+"; "; got != wanted || shown != estimate {
+			t.Errorf("%s: the Customer Payment offers %q and the invoice shows %s, want both %s", label, got, shown, estimate)
 		}
 	}
 	want("before any credit note", "240000")
