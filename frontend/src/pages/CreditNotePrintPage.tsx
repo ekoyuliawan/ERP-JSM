@@ -1,18 +1,19 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Flex, Table, type TableColumnsType, theme } from 'antd';
+import { Table, type TableColumnsType, theme } from 'antd';
 
 import { PrintedPage } from '../components/PrintedPage';
 import {
   CompanyLetterhead,
   PrintedSourceDocument,
+  PrintedTotals,
   SignatureRow,
   VoidedStamp,
   VoucherHeading,
 } from '../components/PrintedSourceDocument';
 import type { CreditNote, CreditNoteLine, Me } from '../lib/api/client';
+import { creditNoteAmountColumns } from '../lib/creditNoteColumns';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
 import { creditNotes } from '../lib/sourceDocuments';
 import { terbilangRupiah } from '../lib/terbilang';
 
@@ -21,7 +22,6 @@ const route = getRouteApi('/print/sales/credit-notes/$creditNoteId');
 const signers = [text.preparedBy, text.approvedBy];
 
 function lineColumns(minorUnit: number): TableColumnsType<CreditNoteLine> {
-  const money = (amount: string) => formatAmount(amount, minorUnit);
   return [
     { title: text.lineNumberLabel, dataIndex: 'line_no', key: 'no' },
     {
@@ -29,24 +29,7 @@ function lineColumns(minorUnit: number): TableColumnsType<CreditNoteLine> {
       key: 'invoice-line',
       render: (_, line) => `${String(line.invoice_line_no)}. ${line.description}`,
     },
-    {
-      title: text.amountLabel,
-      key: 'amount',
-      align: 'right',
-      render: (_, line) => money(line.amount),
-    },
-    {
-      title: text.dppLabel,
-      key: 'dpp',
-      align: 'right',
-      render: (_, line) => money(line.dpp_amount),
-    },
-    {
-      title: text.ppnLabel,
-      key: 'ppn',
-      align: 'right',
-      render: (_, line) => money(line.ppn_amount),
-    },
+    ...creditNoteAmountColumns(minorUnit, text),
   ];
 }
 
@@ -99,25 +82,12 @@ function PrintedCreditNote({ note, company }: { note: CreditNote; company: Me['c
         dataSource={note.lines}
         pagination={false}
       />
-      <Flex justify="end">
-        <section aria-labelledby="printed-credit-note-totals" style={{ marginTop: token.marginMD }}>
-          <h2 id="printed-credit-note-totals" style={{ position: 'absolute', left: -10000 }}>
-            {text.totalsTitle}
-          </h2>
-          <table>
-            <tbody>
-              {totals.map(({ label, amount }) => (
-                <tr key={label}>
-                  <th scope="row" style={{ textAlign: 'left', paddingRight: token.paddingLG }}>
-                    {label}
-                  </th>
-                  <td style={{ textAlign: 'right' }}>{formatAmount(amount, minorUnit)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      </Flex>
+      <PrintedTotals
+        id="printed-credit-note-totals"
+        title={text.totalsTitle}
+        rows={totals}
+        minorUnit={minorUnit}
+      />
       {/* Terbilang is spelled in Rupiah, so only an IDR document gets it (ADR 0009). */}
       {note.currency.code === 'IDR' && (
         <p style={{ marginTop: token.marginMD, fontStyle: 'italic' }}>

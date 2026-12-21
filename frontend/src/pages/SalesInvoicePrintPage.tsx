@@ -6,6 +6,7 @@ import { PrintedPage } from '../components/PrintedPage';
 import {
   CompanyLetterhead,
   PrintedSourceDocument,
+  PrintedTotals,
   VoidedStamp,
 } from '../components/PrintedSourceDocument';
 import type { Me, SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
@@ -167,25 +168,12 @@ function PrintedInvoice({ invoice, company }: PrintedInvoiceProps) {
         pagination={false}
         style={{ marginTop: token.marginLG }}
       />
-      <Flex justify="end">
-        <section aria-labelledby="printed-invoice-totals" style={{ marginTop: token.marginMD }}>
-          <h2 id="printed-invoice-totals" style={{ position: 'absolute', left: -10000 }}>
-            {text.totalsTitle}
-          </h2>
-          <table>
-            <tbody>
-              {totals.map(({ label, amount }) => (
-                <tr key={label}>
-                  <th scope="row" style={{ textAlign: 'left', paddingRight: token.paddingLG }}>
-                    {label}
-                  </th>
-                  <td style={{ textAlign: 'right' }}>{formatAmount(amount, minorUnit)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      </Flex>
+      <PrintedTotals
+        id="printed-invoice-totals"
+        title={text.totalsTitle}
+        rows={totals}
+        minorUnit={minorUnit}
+      />
       {spellsRupiah(invoice) && (
         <p style={{ marginTop: token.marginMD, fontStyle: 'italic' }}>
           {text.inWords(terbilangRupiah(invoice.total))}

@@ -8,6 +8,7 @@ import { SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { CreditNote, CreditNoteLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
+import { creditNoteAmountColumns } from '../lib/creditNoteColumns';
 import { buyerNoteGaps } from '../lib/creditNoteForm';
 import { formatAmount } from '../lib/money';
 import { creditNotes, isPrintable } from '../lib/sourceDocuments';
@@ -110,24 +111,7 @@ function lineColumns(minorUnit: number): TableColumnsType<CreditNoteLine> {
       align: 'right',
       render: (_, line) => money(line.invoice_line_amount),
     },
-    {
-      title: text.amountLabel,
-      key: 'amount',
-      align: 'right',
-      render: (_, line) => money(line.amount),
-    },
-    {
-      title: text.dppLabel,
-      key: 'dpp',
-      align: 'right',
-      render: (_, line) => money(line.dpp_amount),
-    },
-    {
-      title: text.ppnLabel,
-      key: 'ppn',
-      align: 'right',
-      render: (_, line) => money(line.ppn_amount),
-    },
+    ...creditNoteAmountColumns(minorUnit, text),
   ];
 }
 

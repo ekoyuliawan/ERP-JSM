@@ -6,6 +6,7 @@ import { useSourceDocument } from '../hooks/useSourceDocument';
 import type { Me } from '../lib/api/client';
 import { NotFoundError, PermissionDeniedError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
+import { formatAmount } from '../lib/money';
 import {
   type SourceDocumentAdapter,
   documentPermission,
@@ -127,6 +128,40 @@ export function SignatureRow({ signers }: { signers: readonly string[] }) {
           <div style={{ borderTop: `1px solid ${token.colorText}` }} />
         </div>
       ))}
+    </Flex>
+  );
+}
+
+interface PrintedTotalsProps {
+  /** Names the block for assistive technology; it is not drawn. */
+  id: string;
+  title: string;
+  rows: readonly { label: string; amount: string }[];
+  minorUnit: number;
+}
+
+/** The totals closing the lines of a printed document: a label and an amount each, to the right. */
+export function PrintedTotals({ id, title, rows, minorUnit }: PrintedTotalsProps) {
+  const { token } = theme.useToken();
+  return (
+    <Flex justify="end">
+      <section aria-labelledby={id} style={{ marginTop: token.marginMD }}>
+        <h2 id={id} style={{ position: 'absolute', left: -10000 }}>
+          {title}
+        </h2>
+        <table>
+          <tbody>
+            {rows.map(({ label, amount }) => (
+              <tr key={label}>
+                <th scope="row" style={{ textAlign: 'left', paddingRight: token.paddingLG }}>
+                  {label}
+                </th>
+                <td style={{ textAlign: 'right' }}>{formatAmount(amount, minorUnit)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
     </Flex>
   );
 }
