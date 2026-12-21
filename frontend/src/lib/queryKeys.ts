@@ -149,6 +149,7 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
     customerRefunds.filterOptions,
     // A Nota Kredit form offers each posted invoice that still owes, with its Pelanggan.
     creditNotes.formOptions,
+    creditNotes.filterOptions,
     withholdingCertificates.all,
   ],
   // A Customer takes a Payment Term from its form options and its list names it; an invoice form

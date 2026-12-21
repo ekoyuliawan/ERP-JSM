@@ -1239,6 +1239,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/credit-notes/filter-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan filter daftar Nota Kredit (semua Pelanggan, aktif atau tidak) */
+    get: operations['getCreditNoteFilterOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/credit-notes/invoice-lines': {
     parameters: {
       query?: never;
@@ -3769,6 +3786,10 @@ export interface components {
       /** @description Sisa faktur; paling banyak sebesar ini Total sebuah Nota Kredit atasnya */
       outstanding: components['schemas']['Decimal4'];
       tax: components['schemas']['CreditNoteInvoiceTax'];
+    };
+    CreditNoteFilterOptions: {
+      /** @description Semua Pelanggan, aktif atau tidak, urut kode; Nota Kredit lama tetap ada di daftar */
+      customers: components['schemas']['CustomerRef'][];
     };
     CreditNoteFormOptions: {
       currency: components['schemas']['Currency'];
@@ -7589,6 +7610,28 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CreditNoteFormOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  getCreditNoteFilterOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan filter daftar Nota Kredit */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CreditNoteFilterOptions'];
         };
       };
       401: components['responses']['Unauthenticated'];

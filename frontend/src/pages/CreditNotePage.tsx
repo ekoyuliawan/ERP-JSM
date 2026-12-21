@@ -1,6 +1,7 @@
 import { Link, getRouteApi } from '@tanstack/react-router';
 import { Descriptions, Table, theme, type TableColumnsType } from 'antd';
 
+import { PrintLink } from '../components/PrintLink';
 import { BuyerNoteWarning } from '../components/BuyerNoteWarning';
 import { FormTotals } from '../components/FormTotals';
 import { SourceDocumentPage } from '../components/SourceDocumentPage';
@@ -9,7 +10,7 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { buyerNoteGaps } from '../lib/creditNoteForm';
 import { formatAmount } from '../lib/money';
-import { creditNotes } from '../lib/sourceDocuments';
+import { creditNotes, isPrintable } from '../lib/sourceDocuments';
 
 const text = messages.creditNotes;
 const shared = messages.documentForm;
@@ -28,6 +29,14 @@ export function CreditNotePage() {
           <Lines note={note} />
         </>
       )}
+      links={(note) =>
+        isPrintable(note) && (
+          <PrintLink
+            to="/print/sales/credit-notes/$creditNoteId"
+            params={{ creditNoteId: note.id }}
+          />
+        )
+      }
     />
   );
 }

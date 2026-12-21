@@ -1945,6 +1945,12 @@ type CreditNote struct {
 	Version int           `json:"version"`
 }
 
+// CreditNoteFilterOptions defines model for CreditNoteFilterOptions.
+type CreditNoteFilterOptions struct {
+	// Customers Semua Pelanggan, aktif atau tidak, urut kode; Nota Kredit lama tetap ada di daftar
+	Customers []CustomerRef `json:"customers"`
+}
+
 // CreditNoteFormOptions defines model for CreditNoteFormOptions.
 type CreditNoteFormOptions struct {
 	Currency Currency             `json:"currency"`
@@ -5250,6 +5256,9 @@ type ServerInterface interface {
 	// CreateCreditNote Membuat Nota Kredit DRAFT dengan kode sementara DRAFT-xxxx atas satu Faktur Penjualan POSTED
 	// (POST /api/v1/credit-notes)
 	CreateCreditNote(w http.ResponseWriter, r *http.Request)
+	// GetCreditNoteFilterOptions Pilihan filter daftar Nota Kredit (semua Pelanggan, aktif atau tidak)
+	// (GET /api/v1/credit-notes/filter-options)
+	GetCreditNoteFilterOptions(w http.ResponseWriter, r *http.Request)
 	// GetCreditNoteFormOptions Pilihan form Nota Kredit
 	// (GET /api/v1/credit-notes/form-options)
 	GetCreditNoteFormOptions(w http.ResponseWriter, r *http.Request)
@@ -5906,6 +5915,12 @@ func (_ Unimplemented) ListCreditNotes(w http.ResponseWriter, r *http.Request, p
 // CreateCreditNote Membuat Nota Kredit DRAFT dengan kode sementara DRAFT-xxxx atas satu Faktur Penjualan POSTED
 // (POST /api/v1/credit-notes)
 func (_ Unimplemented) CreateCreditNote(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCreditNoteFilterOptions Pilihan filter daftar Nota Kredit (semua Pelanggan, aktif atau tidak)
+// (GET /api/v1/credit-notes/filter-options)
+func (_ Unimplemented) GetCreditNoteFilterOptions(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -8219,6 +8234,20 @@ func (siw *ServerInterfaceWrapper) CreateCreditNote(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateCreditNote(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCreditNoteFilterOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetCreditNoteFilterOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCreditNoteFilterOptions(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12036,6 +12065,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/credit-notes/form-options", wrapper.GetCreditNoteFormOptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/credit-notes/filter-options", wrapper.GetCreditNoteFilterOptions)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/credit-notes/invoice-lines", wrapper.ListCancellableLines)
@@ -17616,6 +17648,59 @@ func (response CreateCreditNote422ApplicationProblemPlusJSONResponse) VisitCreat
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCreditNoteFilterOptionsRequestObject struct {
+}
+
+type GetCreditNoteFilterOptionsResponseObject interface {
+	VisitGetCreditNoteFilterOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetCreditNoteFilterOptions200JSONResponse CreditNoteFilterOptions
+
+func (response GetCreditNoteFilterOptions200JSONResponse) VisitGetCreditNoteFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCreditNoteFilterOptions401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCreditNoteFilterOptions401ApplicationProblemPlusJSONResponse) VisitGetCreditNoteFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCreditNoteFilterOptions403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCreditNoteFilterOptions403ApplicationProblemPlusJSONResponse) VisitGetCreditNoteFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -27448,6 +27533,9 @@ type StrictServerInterface interface {
 	// CreateCreditNote Membuat Nota Kredit DRAFT dengan kode sementara DRAFT-xxxx atas satu Faktur Penjualan POSTED
 	// (POST /api/v1/credit-notes)
 	CreateCreditNote(ctx context.Context, request CreateCreditNoteRequestObject) (CreateCreditNoteResponseObject, error)
+	// GetCreditNoteFilterOptions Pilihan filter daftar Nota Kredit (semua Pelanggan, aktif atau tidak)
+	// (GET /api/v1/credit-notes/filter-options)
+	GetCreditNoteFilterOptions(ctx context.Context, request GetCreditNoteFilterOptionsRequestObject) (GetCreditNoteFilterOptionsResponseObject, error)
 	// GetCreditNoteFormOptions Pilihan form Nota Kredit
 	// (GET /api/v1/credit-notes/form-options)
 	GetCreditNoteFormOptions(ctx context.Context, request GetCreditNoteFormOptionsRequestObject) (GetCreditNoteFormOptionsResponseObject, error)
@@ -29484,6 +29572,30 @@ func (sh *strictHandler) CreateCreditNote(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateCreditNoteResponseObject); ok {
 		if err := validResponse.VisitCreateCreditNoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCreditNoteFilterOptions operation middleware
+func (sh *strictHandler) GetCreditNoteFilterOptions(w http.ResponseWriter, r *http.Request) {
+	var request GetCreditNoteFilterOptionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCreditNoteFilterOptions(ctx, request.(GetCreditNoteFilterOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCreditNoteFilterOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCreditNoteFilterOptionsResponseObject); ok {
+		if err := validResponse.VisitGetCreditNoteFilterOptionsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

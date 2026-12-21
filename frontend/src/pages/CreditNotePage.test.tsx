@@ -71,6 +71,8 @@ describe('Detail Nota Kredit', () => {
     const user = userEvent.setup();
     renderApp(`/sales/credit-notes/${documentId}`);
     await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    // Only a posted or voided Nota Kredit has an official number to print.
+    expect(screen.queryByRole('link', { name: messages.reports.print })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: cycle.post }));
 
@@ -89,6 +91,10 @@ describe('Detail Nota Kredit', () => {
     ).toBeInTheDocument();
     expect(entry.getByText(shared.refLabel(bpo.code, bpo.name))).toBeInTheDocument();
     expect(entry.getAllByText('5.550.000,00').length).toBeGreaterThan(0);
+    expect(screen.getByRole('link', { name: messages.reports.print })).toHaveAttribute(
+      'href',
+      `/print/sales/credit-notes/${documentId}`,
+    );
   });
 
   it('tidak menawarkan ubah kepada User tanpa credit_note.create', async () => {
