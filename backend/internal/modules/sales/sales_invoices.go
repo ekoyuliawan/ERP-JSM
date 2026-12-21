@@ -365,10 +365,10 @@ func (s *service) lineRefs(ctx context.Context, q *store.Queries, lines []SalesI
 
 func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice, error) {
 	var (
-		row  store.GetSalesInvoiceRow
-		rows []store.ListSalesInvoiceLinesRow
-		paid []store.ListSalesInvoiceSettlementsRow
-		cuts []store.ListSalesInvoiceCreditNotesRow
+		row      store.GetSalesInvoiceRow
+		rows     []store.ListSalesInvoiceLinesRow
+		paid     []store.ListSalesInvoiceSettlementsRow
+		cuts     []store.ListSalesInvoiceCreditNotesRow
 		toCancel []store.ListInvoiceLinesToCancelRow
 	)
 	trail, err := s.readWithTrail(ctx, "sales invoice", func(q *store.Queries) (finance.DocumentTrailRecord, error) {
