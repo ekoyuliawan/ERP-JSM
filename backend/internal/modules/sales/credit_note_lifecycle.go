@@ -232,7 +232,8 @@ func (c creditNoteChecker) pph23Correction(ctx context.Context, tx pgx.Tx, heade
 	}
 	remaining := make([]pph23Line, 0, len(invoiceLines))
 	for _, il := range invoiceLines {
-		line := pph23Line{Amount: il.Amount, Cancelled: il.Cancelled.Add(cancelledNow[il.ID])}
+		// A line cancelled beyond its value is refused apart (CREDIT_NOTE_LINE_EXCEEDED); here it just leaves nothing.
+		line := pph23Line{Amount: il.Amount, Cancelled: decimal.Min(il.Cancelled.Add(cancelledNow[il.ID]), il.Amount)}
 		if il.TaxCodeID != nil {
 			if taxCode, ok := taxCodes[*il.TaxCodeID]; ok {
 				line.Rule = &taxCode.TaxRule

@@ -68,7 +68,7 @@ type CreditNote struct {
 	InvoiceReduction *decimal.Decimal
 	CreditAmount     *decimal.Decimal
 	// PPh23Correction (Koreksi PPh 23) is the PPh 23 the POSTED Credit Note corrected: what the Customer withheld on the
-	// services cancelled. InvoiceReduction + CreditAmount + PPh23Correction is the Total; nil until posted.
+	// invoice above the Estimated PPh 23 of the services that stay. InvoiceReduction + CreditAmount + PPh23Correction is the Total; nil until posted.
 	PPh23Correction *decimal.Decimal
 	// InvoiceTax is what the invoice's tax asks of the buyer's cancellation note.
 	InvoiceTax CreditNoteInvoiceTax
@@ -146,7 +146,7 @@ type CancellableInvoice struct {
 	Total       decimal.Decimal
 	// Outstanding is what the invoice still owes: what a Credit Note over it takes off the open invoices; the rest of its Total becomes Kredit Pelanggan.
 	Outstanding decimal.Decimal
-	// PPh23WithheldLeft is the PPh 23 Customers withheld on the invoice that no POSTED Credit Note has corrected yet: the most a new one may correct, which the form needs to show the correction the server will make.
+	// PPh23WithheldLeft is the PPh 23 Customers withheld on the invoice that no POSTED Credit Note has corrected yet: what a new one corrects above the Estimated PPh 23 of the services that stay, which the form needs to show the correction the server will make.
 	PPh23WithheldLeft decimal.Decimal
 	Tax               CreditNoteInvoiceTax
 }

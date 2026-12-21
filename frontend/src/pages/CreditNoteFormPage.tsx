@@ -299,7 +299,8 @@ function PreviewTotals({ form, options, currency }: PartProps) {
   const invoiceLines = useInvoiceLines(invoiceId).data ?? [];
   const totals = creditNoteTotals(invoiceLines, lines, currency.minor_unit);
   const invoice = options.invoices.find(({ id }) => id === invoiceId);
-  // What reaches the receivable is the Total less the PPh 23 the Customer withheld on what is cancelled.
+  // What reaches the receivable is the Total less the PPh 23 the Customer withheld above what the services that stay
+  // are estimated at.
   const correction =
     invoice === undefined
       ? '0'

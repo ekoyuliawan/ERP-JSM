@@ -464,6 +464,32 @@ func TestAnOpenInvoiceEstimatesPPh23OnWhatTheCustomerStillHasToWithholdAfterACre
 	}
 }
 
+// A Customer that withheld less than what stays is estimated at has more to withhold: a Credit Note over a quarter
+// corrects nothing, and the estimate left is the 150000 the services that stay are estimated at, less the 50000 withheld.
+func TestAnOpenInvoiceKeepsWhatTheCustomerStillHasToWithholdWhenACreditNoteCorrectedNothing(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	markWithholder(t, w, true)
+	invoice := w.withTaxInvoice(t, w.postedInvoice(t, "2026-03-10", invoiceLine(w.jasa, "1", "10000000", &w.ppn)))
+	payment := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,
+		paymentBody(w.sinar, bank, "2026-03-15", "5500000", withPPh23(invoiceAllocation(invoice, "5500000"), "50000"))))
+	customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, payment.ID, payment.Version)
+	if got, want := estimates(w.openInvoices(t, w.sinar, "2026-03-31")), valueOf(invoice.Number)+" 150000; "; got != want {
+		t.Fatalf("estimates before = %q, want %q", got, want)
+	}
+
+	posted := w.postedPPh23CreditNote(t, invoice, "2026-03-21", "2500000")
+
+	// 7500000 stays, estimated at 150000, and the Customer withheld 50000 of it: nothing is corrected.
+	if valueOf(posted.PPh23Correction) != "0" {
+		t.Errorf("correction = %s, want 0", valueOf(posted.PPh23Correction))
+	}
+	open := w.openInvoices(t, w.sinar, "2026-03-31")
+	if len(open) != 1 || open[0].Outstanding != "2775000" || open[0].EstimatedPPh23 != "100000" {
+		t.Errorf("open invoices = %+v, want one owing 2775000 with an estimate of 100000 (150000 less the 50000 withheld)", open)
+	}
+}
+
 func TestAgingAndTheBalanceSheetStillEqualTheLedgerWhenACreditNoteCorrectsPPh23(t *testing.T) {
 	w := newWorld(t)
 	invoice, _ := w.paidWithPPh23(t, "BP-001")

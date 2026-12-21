@@ -3784,7 +3784,7 @@ export interface components {
       invoice_reduction?: components['schemas']['Decimal4'];
       /** @description Bagian Total yang melebihi sisa faktur dan menjadi Kredit Pelanggan; baru ada setelah POSTED */
       credit_amount?: components['schemas']['Decimal4'];
-      /** @description Koreksi PPh 23, yaitu PPh 23 yang dipotong Pelanggan atas jasa yang dibatalkan (tidak melebihi yang dipotong dan belum dikoreksi); dijurnal Debit Piutang Usaha / Kredit PPh 23 Dibayar Dimuka, sehingga Pengurang sisa faktur + Kredit Pelanggan + Koreksi PPh 23 = Total; baru ada setelah POSTED */
+      /** @description Koreksi PPh 23, yaitu kelebihan PPh 23 yang dipotong Pelanggan atas faktur dan belum dikoreksi di atas Perkiraan PPh 23 jasa yang tersisa sesudah Nota Kredit ini (tidak kurang dari 0); dijurnal Debit Piutang Usaha / Kredit PPh 23 Dibayar Dimuka, sehingga Pengurang sisa faktur + Kredit Pelanggan + Koreksi PPh 23 = Total; baru ada setelah POSTED */
       pph23_correction?: components['schemas']['Decimal4'];
       version: number;
       trail: components['schemas']['DocumentTrail'];
@@ -3819,7 +3819,7 @@ export interface components {
       total: components['schemas']['Decimal4'];
       /** @description Sisa faktur; Total sebuah Nota Kredit lebih dulu mengurangi ini, kelebihannya menjadi Kredit Pelanggan */
       outstanding: components['schemas']['Decimal4'];
-      /** @description PPh 23 yang dipotong Pelanggan atas faktur ini dan belum dikoreksi Nota Kredit POSTED; batas koreksi PPh 23 sebuah Nota Kredit baru, agar form menghitungnya seperti server */
+      /** @description PPh 23 yang dipotong Pelanggan atas faktur ini dan belum dikoreksi Nota Kredit POSTED; yang dikurangi Perkiraan PPh 23 jasa yang tersisa menjadi Koreksi PPh 23 sebuah Nota Kredit baru, agar form menghitungnya seperti server */
       pph23_withheld_left: components['schemas']['Decimal4'];
       tax: components['schemas']['CreditNoteInvoiceTax'];
     };

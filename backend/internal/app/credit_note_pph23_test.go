@@ -17,7 +17,8 @@ import (
 // Two Nota Kredit posted together over an invoice whose Customer withheld less PPh 23 than both would correct
 // correct no more than it withheld in all: each reads what is left to correct with the invoice locked, and the
 // second must find what the first corrected. The invoice has two services of 5000 at 2% PPh 23, the Customer
-// withheld 150 of the 200 it estimates, and each Nota Kredit cancels one service, which asks 100 of it. The race
+// withheld 150 of the 200 it estimates, and each Nota Kredit cancels one service: the one posted first corrects 50 (the
+// 100 the other service is still estimated at stays) and the one posted second the 100 left. The race
 // holds the first Posting just before it writes its document and starts the second alongside it.
 func TestTwoCreditNotesPostedTogetherCorrectNoMorePPh23ThanTheCustomerWithheld(t *testing.T) {
 	in := newInstance(t)
@@ -82,7 +83,7 @@ func TestTwoCreditNotesPostedTogetherCorrectNoMorePPh23ThanTheCustomerWithheld(t
 	}
 	slices.Sort(corrections)
 	if want := []string{"100", "50"}; !slices.Equal(corrections, want) {
-		t.Errorf("corrections = %v, want %v: 150 withheld, the first corrects 100 and the second what is left", corrections, want)
+		t.Errorf("corrections = %v, want %v: 150 withheld, the one posted first corrects 50 and the second the 100 left (whichever posts first, 50 + 100 = 150)", corrections, want)
 	}
 	page, err := in.Finance.WithholdingCertificates(ctx, finance.WithholdingCertificateFilter{}, core.Page{Number: 1, Size: 10})
 	if err != nil || len(page.Items) != 1 || !page.Items[0].Amount.IsZero() {
