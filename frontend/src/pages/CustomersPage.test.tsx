@@ -413,7 +413,9 @@ describe('Pelanggan', () => {
       throw new Error('no row for the Nota Kredit source');
     }
     expect(within(open).getAllByRole('cell').at(-1)).toHaveTextContent(text.creditNotUsed);
-    expect(within(open).getAllByRole('cell')[1]).toHaveTextContent(text.creditSourceKind.CREDIT_NOTE);
+    expect(within(open).getAllByRole('cell')[1]).toHaveTextContent(
+      text.creditSourceKind.CREDIT_NOTE,
+    );
     expect(
       within(dialog).getByRole('columnheader', { name: text.creditAmountColumn }),
     ).toBeInTheDocument();

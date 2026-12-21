@@ -291,7 +291,8 @@ function PreviewTotals({ form, options, currency }: PartProps) {
   const invoiceLines = useInvoiceLines(invoiceId).data ?? [];
   const totals = creditNoteTotals(invoiceLines, lines, currency.minor_unit);
   const outstanding = options.invoices.find((invoice) => invoice.id === invoiceId)?.outstanding;
-  const split = outstanding === undefined ? undefined : invoiceAllocation(totals.total, outstanding);
+  const split =
+    outstanding === undefined ? undefined : invoiceAllocation(totals.total, outstanding);
   const rows = [
     { id: 'credit-note-subtotal', label: text.subtotalLabel, amount: totals.subtotal },
     { id: 'credit-note-dpp', label: text.dppLabel, amount: totals.totalDpp },

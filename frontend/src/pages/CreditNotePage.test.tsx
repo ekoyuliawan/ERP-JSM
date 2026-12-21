@@ -109,8 +109,12 @@ describe('Detail Nota Kredit', () => {
     renderApp(`/sales/credit-notes/${documentId}`);
     await screen.findByRole('heading', { name: cycle.detailTitle('NK/2026/03/0001') });
 
-    expect(screen.getByText(text.reductionLabel).nextElementSibling).toHaveTextContent('1.000.000,00');
-    expect(screen.getByText(text.creditMadeLabel).nextElementSibling).toHaveTextContent('4.550.000,00');
+    expect(screen.getByText(text.reductionLabel).nextElementSibling).toHaveTextContent(
+      '1.000.000,00',
+    );
+    expect(screen.getByText(text.creditMadeLabel).nextElementSibling).toHaveTextContent(
+      '4.550.000,00',
+    );
   });
 
   it('tidak menampilkannya selama Nota Kredit belum diposting, karena sisa fakturnya masih bisa berubah', async () => {
