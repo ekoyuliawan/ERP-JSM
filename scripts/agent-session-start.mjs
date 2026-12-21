@@ -55,6 +55,17 @@ try {
   console.log(`Git: posisi terhadap origin/main tidak terbaca (${error instanceof Error ? error.message.split('\n')[0] : error}).`);
 }
 
+// The formatting hook in .githooks (its header says why). The setting lives in the shared
+// repository config, so every worktree made from this checkout gets it.
+try {
+  if (git('config', '--default', '', 'core.hooksPath') !== '.githooks') {
+    git('config', 'core.hooksPath', '.githooks');
+    console.log('Git: core.hooksPath = .githooks (format berkas staged sebelum commit).');
+  }
+} catch {
+  // Unset hooks only cost a verify run on a format miss; never block the session for it.
+}
+
 // Within the hook's timeout after the fetch: `docker info` answers in well under a second when
 // the daemon runs, and fails at once when it does not.
 try {
