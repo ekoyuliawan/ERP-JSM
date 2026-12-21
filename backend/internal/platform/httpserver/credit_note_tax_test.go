@@ -72,15 +72,16 @@ func TestACreditNoteOverAnInvoiceWithoutPPNIsPostedWithoutFakturPajakOrBuyersNot
 	}
 }
 
-func TestAnOpenInvoicesEstimatedPPh23LeavesOutWhatPostedCreditNotesCancelledAndTheirVoidRestoresIt(t *testing.T) {
+func TestAnInvoicesEstimatedPPh23AndTheOneACustomerPaymentOffersLeaveOutWhatPostedCreditNotesCancelledAndTheirVoidRestoresIt(t *testing.T) {
 	w := newWorld(t)
 	markWithholder(t, w, true)
 	// 2% of 12.000.000 is 240.000.
 	invoice := w.withTaxInvoice(t, w.postedInvoice(t, "2026-03-10", invoiceLine(w.jasa, "1", "12000000", &w.ppn)))
 	want := func(label, estimate string) {
 		t.Helper()
-		if got, wanted := estimates(w.openInvoices(t, w.sinar, "2026-03-31")), valueOf(invoice.Number)+" "+estimate+"; "; got != wanted {
-			t.Errorf("estimates %s = %q, want %q", label, got, wanted)
+		shown := estimateOf(t, decodeInto[salesInvoice](t, salesInvoices.mustGet(t, w.srv.URL, w.admin, invoice.ID)))
+		if got, wanted := estimates(w.openInvoices(t, w.sinar, "2026-03-31")), valueOf(invoice.Number)+" "+estimate+"; "; got != wanted || shown != estimate {
+			t.Errorf("%s: the Customer Payment offers %q and the invoice shows %s, want both %s", label, got, shown, estimate)
 		}
 	}
 	want("before any credit note", "240000")

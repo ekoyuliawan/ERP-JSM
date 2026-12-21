@@ -629,9 +629,14 @@ func (s *service) salesInvoiceEstimates(ctx context.Context, lines []store.ListL
 	if err != nil {
 		return nil, fmt.Errorf("resolve tax codes: %w", err)
 	}
-	estimates := map[uuid.UUID]decimal.Decimal{}
+	byInvoice := map[uuid.UUID][]pph23Line{}
 	for _, l := range lines {
-		estimates[l.SalesInvoiceID] = estimates[l.SalesInvoiceID].Add(taxCodes[*l.TaxCodeID].EstimatePPh23(l.Amount.Sub(l.Cancelled), currency))
+		taxCode := taxCodes[*l.TaxCodeID]
+		byInvoice[l.SalesInvoiceID] = append(byInvoice[l.SalesInvoiceID], pph23Line{Rule: &taxCode.TaxRule, Amount: l.Amount, Cancelled: l.Cancelled})
+	}
+	estimates := make(map[uuid.UUID]decimal.Decimal, len(byInvoice))
+	for id, invoiceLines := range byInvoice {
+		estimates[id] = estimatedPPh23Of(invoiceLines, currency)
 	}
 	return estimates, nil
 }

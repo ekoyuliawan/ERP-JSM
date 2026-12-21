@@ -435,7 +435,7 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		TotalDPP:          row.TotalDpp,
 		TotalPPN:          row.TotalPpn,
 		Total:             row.Total,
-		EstimatedPPh23:    estimatedPPh23(row.CustomerWithholdsPph23, lines, currency),
+		EstimatedPPh23:    invoiceEstimatedPPh23(row.CustomerWithholdsPph23, lines, currency),
 		Version:           row.Version,
 		BilledCustomer:    billedCustomerOf(row),
 		PaymentTerm:       invoiceTermOf(row),
@@ -460,22 +460,22 @@ func invoiceSettlement(row store.GetSalesInvoiceRow, paid []store.ListSalesInvoi
 	return &settlement
 }
 
-// estimatedPPh23 is what lines, as stored, estimate a Customer may withhold, or nil when the
+// invoiceEstimatedPPh23 is what lines, as stored, estimate a Customer may withhold, or nil when the
 // Customer does not withhold PPh 23. A Tax Code's rates never change, so the estimate is worked
-// out as the draft was priced, from the stored amounts.
-func estimatedPPh23(withholds bool, lines []SalesInvoiceLine, currency finance.Currency) *decimal.Decimal {
+// out as the draft was priced, from the stored amounts, less what POSTED Credit Notes cancelled.
+func invoiceEstimatedPPh23(withholds bool, lines []SalesInvoiceLine, currency finance.Currency) *decimal.Decimal {
 	if !withholds {
 		return nil
 	}
-	priced := make([]finance.PricedLine, 0, len(lines))
+	estimated := make([]pph23Line, 0, len(lines))
 	for _, l := range lines {
-		line := finance.PricedLine{Amount: l.Amount}
+		line := pph23Line{Amount: l.Amount, Cancelled: l.Cancelled}
 		if l.TaxCode != nil {
-			line.PPh23 = l.TaxCode.EstimatePPh23(l.Amount, currency)
+			line.Rule = &l.TaxCode.TaxRule
 		}
-		priced = append(priced, line)
+		estimated = append(estimated, line)
 	}
-	estimate := finance.TotalsOf(priced).EstimatedPPh23
+	estimate := estimatedPPh23Of(estimated, currency)
 	return &estimate
 }
 
