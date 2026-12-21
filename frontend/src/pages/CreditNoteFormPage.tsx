@@ -35,6 +35,7 @@ import {
   newCreditNoteValues,
   newCreditNoteValuesFor,
   pph23Correction,
+  remainingEstimatedPph23,
   pricedLine,
 } from '../lib/creditNoteForm';
 import { lineAt, linePath } from '../lib/documentForm';
@@ -302,7 +303,10 @@ function PreviewTotals({ form, options, currency }: PartProps) {
   const correction =
     invoice === undefined
       ? '0'
-      : pph23Correction(totals.estimatedPph23, invoice.pph23_withheld_left);
+      : pph23Correction(
+          remainingEstimatedPph23(invoiceLines, lines, currency.minor_unit),
+          invoice.pph23_withheld_left,
+        );
   const allocation =
     invoice === undefined
       ? undefined
