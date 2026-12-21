@@ -368,7 +368,7 @@ FROM fin_withholding_certificate_reductions r
 JOIN fin_withholding_certificates c ON c.id = r.certificate_id
 WHERE r.credit_note_id = $1 AND r.restored_at IS NULL
 ORDER BY r.certificate_id
-FOR UPDATE OF c
+FOR UPDATE OF c, r
 `
 
 type LockActiveWithholdingReductionsOfCreditNoteRow struct {
@@ -380,7 +380,8 @@ type LockActiveWithholdingReductionsOfCreditNoteRow struct {
 }
 
 // What a Credit Note holds off certificates, with the certificate locked until the tx ends so that no corrected Bukti Potong
-// is recorded between the check that refuses a void over it and the restoring of the amounts.
+// is recorded between the check that refuses a void over it and the restoring of the amounts. The reductions are
+// locked with it, so what a receipt committed meanwhile is read as it is.
 func (q *Queries) LockActiveWithholdingReductionsOfCreditNote(ctx context.Context, creditNoteID uuid.UUID) ([]LockActiveWithholdingReductionsOfCreditNoteRow, error) {
 	rows, err := q.db.Query(ctx, lockActiveWithholdingReductionsOfCreditNote, creditNoteID)
 	if err != nil {
@@ -444,7 +445,7 @@ func (q *Queries) LockWithholdingCertificates(ctx context.Context, ids []uuid.UU
 }
 
 const lockWithholdingCertificatesOfInvoice = `-- name: LockWithholdingCertificatesOfInvoice :many
-SELECT id, status, amount, withheld_date, customer_payment_number, line_no
+SELECT id, status, amount, withheld_date, created_at, line_no
 FROM fin_withholding_certificates
 WHERE invoice_kind = 'SALES_INVOICE' AND invoice_id = $1
 ORDER BY id
@@ -452,12 +453,12 @@ FOR UPDATE
 `
 
 type LockWithholdingCertificatesOfInvoiceRow struct {
-	ID                    uuid.UUID
-	Status                string
-	Amount                decimal.Decimal
-	WithheldDate          time.Time
-	CustomerPaymentNumber string
-	LineNo                int32
+	ID           uuid.UUID
+	Status       string
+	Amount       decimal.Decimal
+	WithheldDate time.Time
+	CreatedAt    time.Time
+	LineNo       int32
 }
 
 // The certificates a Customer withheld from one Sales Invoice, held until the tx ends so that no receipt or other
@@ -476,7 +477,7 @@ func (q *Queries) LockWithholdingCertificatesOfInvoice(ctx context.Context, invo
 			&i.Status,
 			&i.Amount,
 			&i.WithheldDate,
-			&i.CustomerPaymentNumber,
+			&i.CreatedAt,
 			&i.LineNo,
 		); err != nil {
 			return nil, err
@@ -638,7 +639,7 @@ func (q *Queries) ReduceWithholdingCertificate(ctx context.Context, arg ReduceWi
 }
 
 const restoreWithholdingReduction = `-- name: RestoreWithholdingReduction :exec
-UPDATE fin_withholding_certificate_reductions SET restored_at = $1 WHERE id = $2
+UPDATE fin_withholding_certificate_reductions SET restored_at = $1, corrected_at = NULL WHERE id = $2
 `
 
 type RestoreWithholdingReductionParams struct {
@@ -646,6 +647,7 @@ type RestoreWithholdingReductionParams struct {
 	ID  uuid.UUID
 }
 
+// corrected_at goes with it: a reduction can be restored while its corrected Bukti Potong was cancelled meanwhile.
 func (q *Queries) RestoreWithholdingReduction(ctx context.Context, arg RestoreWithholdingReductionParams) error {
 	_, err := q.db.Exec(ctx, restoreWithholdingReduction, arg.Now, arg.ID)
 	return err
@@ -660,7 +662,7 @@ SELECT customer_id,
        COALESCE(sum(amount) FILTER (WHERE $1::date - withheld_date BETWEEN 61 AND 90), 0)::numeric AS age_61_90,
        COALESCE(sum(amount) FILTER (WHERE $1::date - withheld_date > 90), 0)::numeric AS age_over_90
 FROM fin_withholding_certificates
-WHERE status IN ('PENDING', 'CORRECTION_PENDING') AND withheld_date <= $1::date
+WHERE status IN ('PENDING', 'CORRECTION_PENDING') AND amount > 0 AND withheld_date <= $1::date
 GROUP BY customer_id
 `
 
@@ -675,7 +677,7 @@ type UnreceivedWithholdingCertificateAgingRow struct {
 }
 
 // The PENDING and CORRECTION_PENDING certificates of money received on or before as_of, per Customer, by the days
-// from that receipt to as_of.
+// from that receipt to as_of. One a Credit Note took down to nothing needs no Bukti Potong and is left out.
 func (q *Queries) UnreceivedWithholdingCertificateAging(ctx context.Context, asOf time.Time) ([]UnreceivedWithholdingCertificateAgingRow, error) {
 	rows, err := q.db.Query(ctx, unreceivedWithholdingCertificateAging, asOf)
 	if err != nil {

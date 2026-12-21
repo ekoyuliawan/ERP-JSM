@@ -74,7 +74,7 @@ ORDER BY withheld_date, customer_payment_number, line_no;
 
 -- name: UnreceivedWithholdingCertificateAging :many
 -- The PENDING and CORRECTION_PENDING certificates of money received on or before as_of, per Customer, by the days
--- from that receipt to as_of.
+-- from that receipt to as_of. One a Credit Note took down to nothing needs no Bukti Potong and is left out.
 SELECT customer_id,
        count(*)::bigint AS certificates,
        sum(amount)::numeric AS total,
@@ -83,13 +83,13 @@ SELECT customer_id,
        COALESCE(sum(amount) FILTER (WHERE sqlc.arg(as_of)::date - withheld_date BETWEEN 61 AND 90), 0)::numeric AS age_61_90,
        COALESCE(sum(amount) FILTER (WHERE sqlc.arg(as_of)::date - withheld_date > 90), 0)::numeric AS age_over_90
 FROM fin_withholding_certificates
-WHERE status IN ('PENDING', 'CORRECTION_PENDING') AND withheld_date <= sqlc.arg(as_of)::date
+WHERE status IN ('PENDING', 'CORRECTION_PENDING') AND amount > 0 AND withheld_date <= sqlc.arg(as_of)::date
 GROUP BY customer_id;
 
 -- name: LockWithholdingCertificatesOfInvoice :many
 -- The certificates a Customer withheld from one Sales Invoice, held until the tx ends so that no receipt or other
 -- Credit Note changes them meanwhile. Locked in id order, as every other lock of several certificates is.
-SELECT id, status, amount, withheld_date, customer_payment_number, line_no
+SELECT id, status, amount, withheld_date, created_at, line_no
 FROM fin_withholding_certificates
 WHERE invoice_kind = 'SALES_INVOICE' AND invoice_id = @invoice_id
 ORDER BY id
@@ -145,16 +145,18 @@ ORDER BY r.credit_note_number;
 
 -- name: LockActiveWithholdingReductionsOfCreditNote :many
 -- What a Credit Note holds off certificates, with the certificate locked until the tx ends so that no corrected Bukti Potong
--- is recorded between the check that refuses a void over it and the restoring of the amounts.
+-- is recorded between the check that refuses a void over it and the restoring of the amounts. The reductions are
+-- locked with it, so what a receipt committed meanwhile is read as it is.
 SELECT r.id, r.certificate_id, r.amount, r.corrected_at, c.number AS certificate_number
 FROM fin_withholding_certificate_reductions r
 JOIN fin_withholding_certificates c ON c.id = r.certificate_id
 WHERE r.credit_note_id = @credit_note_id AND r.restored_at IS NULL
 ORDER BY r.certificate_id
-FOR UPDATE OF c;
+FOR UPDATE OF c, r;
 
 -- name: RestoreWithholdingReduction :exec
-UPDATE fin_withholding_certificate_reductions SET restored_at = @now WHERE id = @id;
+-- corrected_at goes with it: a reduction can be restored while its corrected Bukti Potong was cancelled meanwhile.
+UPDATE fin_withholding_certificate_reductions SET restored_at = @now, corrected_at = NULL WHERE id = @id;
 
 -- name: AddBackToWithholdingCertificate :exec
 UPDATE fin_withholding_certificates SET amount = amount + sqlc.arg(amount)::numeric WHERE id = @id;

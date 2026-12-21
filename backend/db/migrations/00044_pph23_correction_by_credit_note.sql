@@ -12,6 +12,7 @@ UPDATE sls_credit_notes SET pph23_correction = 0 WHERE invoice_reduction IS NOT 
 DO $$
 DECLARE
     old_check RECORD;
+    dropped   INTEGER := 0;
 BEGIN
     FOR old_check IN
         SELECT conname FROM pg_constraint
@@ -19,7 +20,11 @@ BEGIN
           AND pg_get_constraintdef(oid) LIKE '%invoice_reduction + credit_amount%'
     LOOP
         EXECUTE format('ALTER TABLE sls_credit_notes DROP CONSTRAINT %I', old_check.conname);
+        dropped := dropped + 1;
     END LOOP;
+    IF dropped = 0 THEN
+        RAISE EXCEPTION 'the old split check of sls_credit_notes was not found';
+    END IF;
 END
 $$;
 -- +goose StatementEnd

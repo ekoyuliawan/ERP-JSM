@@ -212,6 +212,23 @@ func TestACreditNoteCannotBeVoidedOnceTheCorrectedBuktiPotongIsRecorded(t *testi
 	}
 }
 
+// Cancelling the receipt of the corrected Bukti Potong leaves nothing recorded for the Customer to have answered, so the
+// Nota Kredit may be voided again: what it took off the certificate is given back, which stays Belum diterima.
+func TestACreditNoteCanBeVoidedAgainOnceTheReceiptOfItsCorrectedBuktiPotongIsCancelled(t *testing.T) {
+	w := newWorld(t)
+	invoice, _ := w.paidWithPPh23(t, "BP-OLD")
+	note := w.postedPPh23CreditNote(t, invoice, "2026-03-21", "5000000")
+	w.mustOK(t, w.receiveCorrection(t, "BP-NEW", "2026-04-05", w.certificates(t, url.Values{})[0]))
+	w.mustOK(t, w.cancelReceipt(t, w.admin, w.certificates(t, url.Values{})[0]))
+
+	creditNotes.mustVoid(t, w.srv.URL, w.admin, note.ID, note.Version, "2026-04-10", "Salah")
+
+	got := w.certificates(t, url.Values{})
+	if len(got) != 1 || got[0].Amount != "200000" || got[0].Status != "PENDING" || got[0].Number != nil {
+		t.Errorf("certificates after the void = %s, want 200000 PENDING without a number", summaries(got))
+	}
+}
+
 func TestACustomerPaymentWhoseBuktiPotongACreditNoteCorrectedCannotBeVoidedBeforeThatCreditNote(t *testing.T) {
 	w := newWorld(t)
 	invoice, _ := w.paidWithPPh23(t, "")
@@ -256,6 +273,25 @@ func TestTheUnreceivedBuktiPotongReportAlsoHoldsTheCertificatesWaitingForACorrec
 	w.postedPPh23CreditNote(t, invoice, "2026-03-21", "5000000")
 	if got, want := report(), "1/100000/0/100000/0/0"; got != want {
 		t.Errorf("report with the certificate waiting for its correction = %s, want %s (count/total/0-30/31-60/61-90/over 90)", got, want)
+	}
+}
+
+// A certificate a Credit Note took down to nothing is worth no Bukti Potong, so the report does not ask the Customer for it.
+func TestTheUnreceivedBuktiPotongReportLeavesOutACertificateACreditNoteTookDownToNothing(t *testing.T) {
+	w := newWorld(t)
+	invoice, _ := w.paidWithPPh23(t, "")
+	w.postedPPh23CreditNote(t, invoice, "2026-03-21", "10000000")
+
+	got := w.certificates(t, url.Values{})
+	if len(got) != 1 || got[0].Amount != "0" || got[0].Status != "PENDING" {
+		t.Fatalf("certificates = %s, want the one of 200000 corrected to 0, still PENDING", summaries(got))
+	}
+	res := call(t, http.MethodGet, w.srv.URL+"/api/v1/reports/unreceived-withholding-certificates?as_of=2026-04-15", nil, w.admin)
+	report := decodeInto[struct {
+		Totals agingRow `json:"totals"`
+	}](t, w.mustOK(t, res)).Totals.String()
+	if want := "0/0/0/0/0/0"; report != want {
+		t.Errorf("report = %s, want %s: nothing is left to ask", report, want)
 	}
 }
 

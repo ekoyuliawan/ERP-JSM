@@ -29,7 +29,7 @@ const (
 	// Receivable credits against the receivables it brings in at Go-Live.
 	AccountMappingOpeningBalanceEquity AccountMappingCode = "OPENING_BALANCE_EQUITY"
 	// AccountMappingPPh23Prepaid is PPh 23 Dibayar Dimuka, the Account a Customer Payment
-	// debits with the PPh 23 the Customer withheld.
+	// debits with the PPh 23 the Customer withheld, and a Credit Note credits with what it corrects of it.
 	AccountMappingPPh23Prepaid AccountMappingCode = "PPH23_PREPAID"
 	// AccountMappingSalesDiscount is Diskon Penjualan, the Account a Customer Payment debits with the
 	// early payment discount it grants.

@@ -165,7 +165,7 @@ func (s *service) ReduceWithholdingCertificates(ctx context.Context, tx pgx.Tx, 
 	slices.SortFunc(certificates, func(a, b store.LockWithholdingCertificatesOfInvoiceRow) int {
 		return cmp.Or(
 			b.WithheldDate.Compare(a.WithheldDate),
-			strings.Compare(b.CustomerPaymentNumber, a.CustomerPaymentNumber),
+			b.CreatedAt.Compare(a.CreatedAt),
 			cmp.Compare(b.LineNo, a.LineNo),
 			strings.Compare(b.ID.String(), a.ID.String()),
 		)
@@ -228,7 +228,9 @@ func (s *service) RestoreWithholdingCertificates(ctx context.Context, tx pgx.Tx,
 	now := s.now()
 	ids := make([]uuid.UUID, 0, len(reductions))
 	for _, r := range reductions {
-		if r.CorrectedAt != nil {
+		// A reduction in a corrected Bukti Potong the Customer still holds is refused before; one whose receipt was
+		// cancelled since is given back with the certificate, which is not received then.
+		if r.CorrectedAt != nil && r.CertificateNumber != nil {
 			return fmt.Errorf("credit note %s corrected withholding certificate %s, whose corrected Bukti Potong is recorded", creditNoteID, r.CertificateID)
 		}
 		if err := q.AddBackToWithholdingCertificate(ctx, store.AddBackToWithholdingCertificateParams{ID: r.CertificateID, Amount: r.Amount}); err != nil {
@@ -333,7 +335,6 @@ func checkWithholdingFilter(filter WithholdingCertificateFilter) error {
 	return nil
 }
 
-// checkReceipt trims the receipt's number and refuses one without a number or a date.
 func checkReceipt(receipt *WithholdingReceipt) error {
 	receipt.Number = strings.TrimSpace(receipt.Number)
 	var fields []core.FieldError
@@ -437,7 +438,6 @@ func (s *service) changeReceipt(ctx context.Context, ids []uuid.UUID, from Withh
 	return changed, err
 }
 
-// keepHistory fills in the previous Bukti Potong numbers of items.
 func (s *service) keepHistory(ctx context.Context, q *store.Queries, items []WithholdingCertificate) error {
 	ids := make([]uuid.UUID, 0, len(items))
 	for _, c := range items {
