@@ -5,7 +5,7 @@ import type { Settlement, SettlementStatus } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
-import { customerPayments } from '../lib/sourceDocuments';
+import { creditNotes, customerPayments } from '../lib/sourceDocuments';
 
 const text = messages.settlement;
 
@@ -49,6 +49,33 @@ export function SettlementPayments({
   );
 }
 
+/** The Nota Kredit that cancelled part of an invoice, each a link to the note. */
+function SettlementCreditNotes({
+  settlement,
+  minorUnit,
+}: {
+  settlement: Settlement;
+  minorUnit: number;
+}) {
+  const { token } = theme.useToken();
+  if (settlement.credit_notes.length === 0) {
+    return <span>{text.noCreditNotes}</span>;
+  }
+  return (
+    <Flex vertical gap={token.marginXXS}>
+      {settlement.credit_notes.map((note) => (
+        <span key={note.credit_note_id}>
+          <Link {...creditNotes.routes.detail(note.credit_note_id)}>{note.number}</Link>
+          {', '}
+          {formatDate(note.document_date)}
+          {': '}
+          {formatAmount(note.total, minorUnit)}
+        </span>
+      ))}
+    </Flex>
+  );
+}
+
 /** What a posted Sales Invoice shows of its settlement, under its lines. */
 export function SettlementSection({
   settlement,
@@ -72,6 +99,9 @@ export function SettlementSection({
         </Descriptions.Item>
         <Descriptions.Item label={text.paymentsTitle}>
           <SettlementPayments settlement={settlement} minorUnit={minorUnit} />
+        </Descriptions.Item>
+        <Descriptions.Item label={text.creditNotesTitle}>
+          <SettlementCreditNotes settlement={settlement} minorUnit={minorUnit} />
         </Descriptions.Item>
       </Descriptions>
     </section>

@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
 )
@@ -132,5 +134,58 @@ func TestTwoCreditNotesPostedTogetherThatExceedAnInvoiceLineCancelItOnlyOnce(t *
 	}
 	if got := reduced.Settlement; got == nil || !got.Outstanding.Equal(decimal.NewFromInt(400)) || got.Status != sales.SettlementPartial {
 		t.Errorf("the invoice's settlement is %+v, want 400 left, partly settled", got)
+	}
+}
+
+// The Faktur Pajak number of an invoice may not be replaced once a Nota Kredit refers to it, and a
+// Nota Kredit posting and a replacement running together must end as one ran after the other: the
+// replacement either finished first, or waits for the posting and is refused. The race holds the
+// Posting just before it writes its document and starts the replacement alongside it.
+func TestAFakturPajakNumberReplacedWhileACreditNotePostsIsRefusedOrComesFirst(t *testing.T) {
+	in := newInstance(t)
+	ctx := context.Background()
+	invoice := inStatusOn(t, in, salesInvoice, "POSTED", date(time.March, 10))
+	const recorded, replacement = "04002600000012345", "04002600000067890"
+	record := func(number string) func() error {
+		return func() error {
+			_, err := in.Sales.RecordTaxInvoice(ctx, in.By(), invoice.ID, sales.TaxInvoiceInput{Number: number, Date: date(time.March, 12)})
+			return err
+		}
+	}
+	if err := record(recorded)(); err != nil {
+		t.Fatalf("record the Faktur Pajak: %v", err)
+	}
+	draft, err := in.Sales.CreateCreditNote(ctx, in.By(), in.creditNoteDraft(invoice.ID, date(time.March, 15), decimal.NewFromInt(400)))
+	if err != nil {
+		t.Fatalf("create credit note: %v", err)
+	}
+	if _, err := in.Sales.SubmitCreditNote(ctx, in.By(), draft.ID, int(draft.Version)); err != nil {
+		t.Fatalf("submit credit note: %v", err)
+	}
+	submitted := creditNote.read(t, in, draft.ID)
+
+	r := race(t, in, creditNote.table,
+		func() error {
+			_, err := in.Sales.PostCreditNote(ctx, in.By(), submitted.ID, submitted.Version)
+			return err
+		},
+		record(replacement))
+
+	if r.action != nil {
+		t.Fatalf("the Posting answered %v, want it to go through: replacing a number never refuses it", r.action)
+	}
+	held, err := in.Sales.SalesInvoice(ctx, invoice.ID)
+	if err != nil || held.TaxInvoice == nil {
+		t.Fatalf("read the invoice: %v %+v", err, held.TaxInvoice)
+	}
+	switch {
+	case r.contenderFirst && r.contender == nil && held.TaxInvoice.Number == replacement:
+		// The replacement ran first, before the Nota Kredit referred to the number.
+	case !r.contenderFirst && held.TaxInvoice.Number == recorded:
+		if _, refused := errors.AsType[*core.ValidationError](r.contender); !refused {
+			t.Errorf("the replacement answered %v, want a validation error on number: the Nota Kredit was posted first", r.contender)
+		}
+	default:
+		t.Errorf("the replacement answered %v (first: %t), yet the invoice holds %s: not an order one after the other", r.contender, r.contenderFirst, held.TaxInvoice.Number)
 	}
 }

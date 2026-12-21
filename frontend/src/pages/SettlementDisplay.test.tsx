@@ -26,8 +26,14 @@ const partial: Settlement = {
       settled: '100000',
     },
   ],
+  credit_notes: [],
 };
-const unpaid: Settlement = { outstanding: '377502.79', status: 'UNPAID', payments: [] };
+const unpaid: Settlement = {
+  outstanding: '377502.79',
+  status: 'UNPAID',
+  payments: [],
+  credit_notes: [],
+};
 
 function serveInvoice(invoice: ReturnType<typeof salesInvoice.posted>) {
   return http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>

@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/shopspring/decimal"
@@ -261,6 +262,9 @@ func TestAnInvoiceWithAPostedCreditNoteIsNotVoided(t *testing.T) {
 	draft := decodeInto[creditNote](t, creditNotes.mustCreate(t, w.srv.URL, w.admin, creditNoteBody(invoice, "2026-03-20", "Batal", cancelLine(1, "1000"))))
 	posted := decodeInto[creditNote](t, creditNotes.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
 
+	if res := salesInvoices.void(t, w.srv.URL, w.admin, invoice.ID, invoice.Version, "2026-03-25", "Salah"); !strings.Contains(string(res.body), valueOf(posted.Number)) {
+		t.Errorf("void refusal %s, want it to name the Nota Kredit %s", res.body, valueOf(posted.Number))
+	}
 	salesInvoices.mustRefuseVoid(t, w.srv.URL, w.admin, invoice.ID, invoice.Version, voidRefusal{
 		date: "2026-03-25", reason: "Salah", code: "DOCUMENT_SETTLED", fields: []string{"credit_note DOCUMENT_SETTLED"},
 	})
@@ -361,5 +365,61 @@ func TestTheFormOfACreditNoteOffersTheInvoicesThatStillOweAndTheirLinesWithWhatI
 	}
 	if lines[1].TaxCode != nil {
 		t.Errorf("line 2 tax = %+v, want none", lines[1].TaxCode)
+	}
+}
+
+// invoiceCreditNoteSummary renders the Nota Kredit an invoice shows as "number date total; ".
+func invoiceCreditNoteSummary(s *settlement) string {
+	out := ""
+	for _, n := range s.CreditNotes {
+		out += n.Number + " " + n.DocumentDate + " " + n.Total + "; "
+	}
+	return out
+}
+
+// cancelledOf renders what each line of the invoice shows as cancelled, as "6000000:3000000 4000000:500000 ".
+func (w world) cancelledOf(t *testing.T, invoice submittedInvoice) string {
+	t.Helper()
+	read := decodeInto[salesInvoice](t, salesInvoices.mustGet(t, w.srv.URL, w.admin, invoice.ID))
+	out := ""
+	for _, l := range read.Lines {
+		out += l.Amount + ":" + l.Cancelled + " "
+	}
+	return out
+}
+
+func TestAnInvoiceShowsThePostedCreditNotesThatCancelledItAndWhatEachLineLost(t *testing.T) {
+	w := newWorld(t)
+	invoice := w.postedInvoice(t, "2026-03-10", invoiceLine(w.jasa, "1", "6000000", nil), invoiceLine(w.jasa, "1", "4000000", nil))
+	if got, want := w.cancelledOf(t, invoice), "6000000:0 4000000:0 "; got != want {
+		t.Fatalf("lines before any Nota Kredit = %q, want %q", got, want)
+	}
+	if s := w.invoiceSettlement(t, invoice); len(s.CreditNotes) != 0 {
+		t.Fatalf("credit notes before any = %+v, want none", s.CreditNotes)
+	}
+
+	first := decodeInto[creditNote](t, creditNotes.mustCreate(t, w.srv.URL, w.admin, creditNoteBody(invoice, "2026-03-20", "Batal", cancelLine(1, "1000000"), cancelLine(2, "500000"))))
+	second := decodeInto[creditNote](t, creditNotes.mustCreate(t, w.srv.URL, w.admin, creditNoteBody(invoice, "2026-03-22", "Batal lagi", cancelLine(1, "2000000"))))
+	creditNotes.mustCreate(t, w.srv.URL, w.admin, creditNoteBody(invoice, "2026-03-23", "Belum diposting", cancelLine(2, "100000")))
+	creditNotes.mustSubmitAndPost(t, w.srv.URL, w.admin, first.ID, first.Version)
+	postedSecond := decodeInto[creditNote](t, creditNotes.mustSubmitAndPost(t, w.srv.URL, w.admin, second.ID, second.Version))
+
+	if got, want := w.cancelledOf(t, invoice), "6000000:3000000 4000000:500000 "; got != want {
+		t.Errorf("lines = %q, want %q: only POSTED Nota Kredit count", got, want)
+	}
+	want := "NK/2026/03/0001 2026-03-20 1500000; NK/2026/03/0002 2026-03-22 2000000; "
+	if got := invoiceCreditNoteSummary(w.invoiceSettlement(t, invoice)); got != want {
+		t.Errorf("credit notes = %q, want %q in the order they were posted", got, want)
+	}
+	if got := w.invoiceSettlement(t, invoice).CreditNotes[0].CreditNoteID; got != first.ID {
+		t.Errorf("first credit note id = %s, want %s: the invoice links to it", got, first.ID)
+	}
+
+	creditNotes.mustVoid(t, w.srv.URL, w.admin, postedSecond.ID, postedSecond.Version, "2026-03-25", "Salah")
+	if got, want := w.cancelledOf(t, invoice), "6000000:1000000 4000000:500000 "; got != want {
+		t.Errorf("lines after the void = %q, want %q", got, want)
+	}
+	if got, want := invoiceCreditNoteSummary(w.invoiceSettlement(t, invoice)), "NK/2026/03/0001 2026-03-20 1500000; "; got != want {
+		t.Errorf("credit notes after the void = %q, want %q", got, want)
 	}
 }

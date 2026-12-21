@@ -290,7 +290,12 @@ describe('Invalidasi lintas entitas', () => {
     expect(within(form()).queryByRole('combobox')).not.toBeInTheDocument();
   });
   it('Posting Penerimaan Pelanggan memuat ulang sisa faktur yang dilunasinya dan faktur terbuka Pelanggan', async () => {
-    const unpaid: Settlement = { outstanding: '377502.79', status: 'UNPAID', payments: [] };
+    const unpaid: Settlement = {
+      outstanding: '377502.79',
+      status: 'UNPAID',
+      payments: [],
+      credit_notes: [],
+    };
     const partlyPaid: Settlement = {
       outstanding: '277502.79',
       status: 'PARTIAL',
@@ -302,6 +307,7 @@ describe('Invalidasi lintas entitas', () => {
           settled: '100000',
         },
       ],
+      credit_notes: [],
     };
     const open = (outstanding: string): OpenInvoice => ({
       kind: 'SALES_INVOICE',

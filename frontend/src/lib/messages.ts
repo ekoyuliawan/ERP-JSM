@@ -1009,6 +1009,7 @@ export const messages = {
     billedNitkuLabel: 'NITKU',
     billedAddressLabel: 'Alamat penagihan',
     recordTaxInvoice: 'Catat Faktur Pajak',
+    cancelledLabel: 'Nilai dibatalkan',
     taxInvoiceHelp:
       'Salin nomor dan tanggal Faktur Pajak dari Coretax. Mencatat ini tidak menjurnal dan tidak mengubah status faktur; mencatat lagi mengganti yang sebelumnya.',
     taxInvoiceNumberLabel: 'Nomor Faktur Pajak',
@@ -1344,6 +1345,8 @@ export const messages = {
     status: { UNPAID: 'Belum lunas', PARTIAL: 'Lunas sebagian', PAID: 'Lunas' },
     paymentsTitle: 'Penerimaan Pelanggan yang melunasinya',
     noPayments: 'Belum ada Penerimaan Pelanggan yang diposting untuk faktur ini.',
+    creditNotesTitle: 'Nota Kredit yang membatalkannya',
+    noCreditNotes: 'Belum ada Nota Kredit yang diposting untuk faktur ini.',
   },
   health: {
     title: 'Status Sistem',

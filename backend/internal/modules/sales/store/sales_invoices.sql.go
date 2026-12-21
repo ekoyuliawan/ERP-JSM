@@ -569,22 +569,28 @@ func (q *Queries) ListSalesInvoices(ctx context.Context, arg ListSalesInvoicesPa
 }
 
 const lockSalesInvoice = `-- name: LockSalesInvoice :one
-SELECT status, version, journal_entry_id
+SELECT status, version, journal_entry_id, tax_invoice_number
 FROM sls_sales_invoices
 WHERE id = $1
 FOR UPDATE
 `
 
 type LockSalesInvoiceRow struct {
-	Status         string
-	Version        int32
-	JournalEntryID *uuid.UUID
+	Status           string
+	Version          int32
+	JournalEntryID   *uuid.UUID
+	TaxInvoiceNumber *string
 }
 
 func (q *Queries) LockSalesInvoice(ctx context.Context, id uuid.UUID) (LockSalesInvoiceRow, error) {
 	row := q.db.QueryRow(ctx, lockSalesInvoice, id)
 	var i LockSalesInvoiceRow
-	err := row.Scan(&i.Status, &i.Version, &i.JournalEntryID)
+	err := row.Scan(
+		&i.Status,
+		&i.Version,
+		&i.JournalEntryID,
+		&i.TaxInvoiceNumber,
+	)
 	return i, err
 }
 

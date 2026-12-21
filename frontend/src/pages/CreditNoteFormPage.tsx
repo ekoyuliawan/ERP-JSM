@@ -9,12 +9,14 @@ import {
   type DocumentLineProps,
   type DocumentPartProps,
   DocumentFormPage,
+  Loading,
 } from '../components/DocumentFormPage';
 import { BuyerNoteWarning } from '../components/BuyerNoteWarning';
 import { FormField } from '../components/FormField';
 import { FormTotals } from '../components/FormTotals';
 import { TextField } from '../components/TextField';
 import { creditNoteFormApi, useInvoiceLines } from '../hooks/useCreditNotes';
+import { useDocumentFormOptions } from '../hooks/useSourceDocument';
 import type { CreditNote, CreditNoteFormOptions, CreditNoteInput } from '../lib/api/client';
 import {
   type CreditNoteValues,
@@ -30,6 +32,7 @@ import {
   leftOf,
   linesForInvoiceLines,
   newCreditNoteValues,
+  newCreditNoteValuesFor,
   pricedLine,
 } from '../lib/creditNoteForm';
 import { lineAt, linePath } from '../lib/documentForm';
@@ -39,6 +42,7 @@ import { creditNotes } from '../lib/sourceDocuments';
 
 const text = messages.creditNotes;
 const editRoute = getRouteApi('/shell/sales/credit-notes/$creditNoteId/edit');
+const newRoute = getRouteApi('/shell/sales/credit-notes/new');
 
 type PartProps = DocumentPartProps<CreditNote, CreditNoteFormOptions, CreditNoteValues>;
 
@@ -330,8 +334,44 @@ const creditNoteForm: DocumentFormDeclaration<
   Totals: PreviewTotals,
 };
 
+/**
+ * The form of a Nota Kredit opened from a Faktur Penjualan: it waits for the invoice's lines and the
+ * invoices still offered, as read after this page opened, so the form starts with what is left now
+ * and not with what a visit before it cached (the form reads its values only once). If the lines
+ * cannot be read, the invoice is chosen and its lines are left to the Muat baris faktur button.
+ */
+function NewCreditNoteFrom({ invoiceId }: { invoiceId: string }) {
+  const invoiceLines = useInvoiceLines(invoiceId);
+  const options = useDocumentFormOptions(creditNotes, creditNoteFormApi.fetchOptions);
+  if (!invoiceLines.isFetchedAfterMount || !options.isFetchedAfterMount) {
+    return <Loading />;
+  }
+  return (
+    <DocumentFormPage
+      form={{
+        ...creditNoteForm,
+        defaults: (document, day, options) =>
+          document === undefined
+            ? newCreditNoteValuesFor(
+                day,
+                invoiceId,
+                options.invoices,
+                invoiceLines.data ?? [],
+                options.currency.minor_unit,
+              )
+            : creditNoteValues(document),
+      }}
+    />
+  );
+}
+
 export function NewCreditNotePage() {
-  return <DocumentFormPage form={creditNoteForm} />;
+  const { sales_invoice_id } = newRoute.useSearch();
+  return sales_invoice_id === undefined ? (
+    <DocumentFormPage form={creditNoteForm} />
+  ) : (
+    <NewCreditNoteFrom invoiceId={sales_invoice_id} />
+  );
 }
 
 export function EditCreditNotePage() {

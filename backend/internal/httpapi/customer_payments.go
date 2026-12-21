@@ -232,7 +232,13 @@ func toSettlement(s *sales.Settlement) *gen.Settlement {
 			CustomerPaymentId: p.CustomerPaymentID, Number: p.Number, DocumentDate: openapi_types.Date{Time: p.DocumentDate}, Settled: p.Settled,
 		})
 	}
-	return &gen.Settlement{Outstanding: s.Outstanding, Status: gen.SettlementStatus(s.Status), Payments: payments}
+	creditNotes := make([]gen.SettlementCreditNote, 0, len(s.CreditNotes))
+	for _, n := range s.CreditNotes {
+		creditNotes = append(creditNotes, gen.SettlementCreditNote{
+			CreditNoteId: n.CreditNoteID, Number: n.Number, DocumentDate: openapi_types.Date{Time: n.DocumentDate}, Total: n.Total,
+		})
+	}
+	return &gen.Settlement{Outstanding: s.Outstanding, Status: gen.SettlementStatus(s.Status), Payments: payments, CreditNotes: creditNotes}
 }
 
 func toCustomerPayment(d sales.CustomerPayment) gen.CustomerPayment {

@@ -1,6 +1,7 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { Descriptions, Flex, Table, theme, type TableColumnsType } from 'antd';
 
+import { CreditNoteAction } from '../components/CreditNoteAction';
 import { EstimatedPph23 } from '../components/EstimatedPph23';
 import { PrintLink } from '../components/PrintLink';
 import { SettlementSection } from '../components/Settlement';
@@ -9,7 +10,7 @@ import { TaxInvoiceAction } from '../components/TaxInvoiceAction';
 import type { SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
 import { formatDate, formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { formatAmount, formatQuantity } from '../lib/money';
+import { formatAmount, formatQuantity, isPositive } from '../lib/money';
 import { isPrintable, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.salesInvoices;
@@ -27,6 +28,7 @@ export function SalesInvoicePage() {
       links={(invoice) => (
         <>
           <TaxInvoiceAction invoice={invoice} />
+          <CreditNoteAction invoice={invoice} />
           {isPrintable(invoice) && (
             <PrintLink
               to="/print/sales/invoices/$salesInvoiceId"
@@ -102,8 +104,19 @@ function invoiceFields(invoice: SalesInvoice) {
   );
 }
 
-function lineColumns(minorUnit: number): TableColumnsType<SalesInvoiceLine> {
+/** `cancelled` adds the Nilai dibatalkan column, which only an invoice a Nota Kredit cancelled part of has. */
+function lineColumns(minorUnit: number, cancelled: boolean): TableColumnsType<SalesInvoiceLine> {
   const money = (amount: string) => formatAmount(amount, minorUnit);
+  const cancelledColumn: TableColumnsType<SalesInvoiceLine> = cancelled
+    ? [
+        {
+          title: text.cancelledLabel,
+          key: 'cancelled',
+          align: 'right',
+          render: (_, line) => money(line.cancelled),
+        },
+      ]
+    : [];
   return [
     { title: shared.lineNumberLabel, dataIndex: 'line_no', key: 'no' },
     {
@@ -131,6 +144,7 @@ function lineColumns(minorUnit: number): TableColumnsType<SalesInvoiceLine> {
       align: 'right',
       render: (_, line) => money(line.amount),
     },
+    ...cancelledColumn,
     {
       title: text.taxCodeLabel,
       key: 'tax-code',
@@ -177,7 +191,10 @@ function InvoiceLines({ invoice }: { invoice: SalesInvoice }) {
     <>
       <Table<SalesInvoiceLine>
         rowKey="line_no"
-        columns={lineColumns(minorUnit)}
+        columns={lineColumns(
+          minorUnit,
+          invoice.lines.some((line) => isPositive(line.cancelled)),
+        )}
         dataSource={invoice.lines}
         pagination={false}
         scroll={{ x: 'max-content' }}

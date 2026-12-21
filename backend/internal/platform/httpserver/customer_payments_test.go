@@ -63,6 +63,12 @@ type settlement struct {
 		DocumentDate      string `json:"document_date"`
 		Settled           string `json:"settled"`
 	} `json:"payments"`
+	CreditNotes []struct {
+		CreditNoteID string `json:"credit_note_id"`
+		Number       string `json:"number"`
+		DocumentDate string `json:"document_date"`
+		Total        string `json:"total"`
+	} `json:"credit_notes"`
 }
 
 type openInvoice struct {

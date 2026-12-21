@@ -302,6 +302,7 @@ export const salesInvoice = documentFixtures<SalesInvoice>({
         ppn_amount: '1320000',
         revenue_account: revenue,
         cost_center: bpo,
+        cancelled: '0',
       },
     ],
     subtotal: '12000000',

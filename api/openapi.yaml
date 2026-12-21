@@ -6422,7 +6422,7 @@ components:
     SalesInvoiceLine:
       type: object
       additionalProperties: false
-      required: [line_no, item, description, quantity, unit, unit_price, amount, dpp_amount, ppn_amount, revenue_account]
+      required: [line_no, item, description, quantity, unit, unit_price, amount, dpp_amount, ppn_amount, revenue_account, cancelled]
       properties:
         line_no:
           type: integer
@@ -6457,6 +6457,10 @@ components:
             - $ref: "#/components/schemas/AccountRef"
         cost_center:
           $ref: "#/components/schemas/CostCenterRef"
+        cancelled:
+          description: Nilai dibatalkan baris ini oleh Nota Kredit POSTED; 0 bila tidak ada atau faktur belum POSTED
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
     InvoiceCustomer:
       type: object
       additionalProperties: false
@@ -6976,14 +6980,32 @@ components:
           description: Dilunasi alokasi penerimaan itu pada faktur ini
           allOf:
             - $ref: "#/components/schemas/Decimal4"
-    Settlement:
-      description: Sisa faktur POSTED dan daftar Penerimaan Pelanggan POSTED yang melunasinya
+    SettlementCreditNote:
+      description: Satu Nota Kredit POSTED yang membatalkan sebagian faktur
       type: object
       additionalProperties: false
-      required: [outstanding, status, payments]
+      required: [credit_note_id, number, document_date, total]
+      properties:
+        credit_note_id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        document_date:
+          type: string
+          format: date
+        total:
+          description: Nilai Nota Kredit itu, PPN termasuk
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+    Settlement:
+      description: Sisa faktur POSTED, daftar Penerimaan Pelanggan POSTED yang melunasinya, dan Nota Kredit POSTED yang membatalkannya
+      type: object
+      additionalProperties: false
+      required: [outstanding, status, payments, credit_notes]
       properties:
         outstanding:
-          description: Sisa faktur = nilai faktur dikurangi Σ Dilunasi
+          description: Sisa faktur = nilai faktur dikurangi Σ Dilunasi dan Σ Nota Kredit
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         status:
@@ -6993,6 +7015,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SettlementPayment"
+        credit_notes:
+          description: Nota Kredit yang membatalkannya, menurut urutan posting; kosong untuk faktur lama Saldo Awal Piutang
+          type: array
+          items:
+            $ref: "#/components/schemas/SettlementCreditNote"
     InvoiceKind:
       description: Jenis faktur terbuka yang dilunasi sebuah alokasi
       type: string

@@ -83,8 +83,8 @@ export interface DocumentFormDeclaration<
   create: (body: Input) => Promise<Document>;
   update: (change: DocumentUpdate<Input>) => Promise<Document>;
   resolver: (currency: Currency) => Resolver<Values>;
-  /** The values a new document starts from on `day`, or a Draf's own. */
-  defaults: (current: Document | undefined, day: string) => DefaultValues<Values>;
+  /** The values a new document starts from on `day` (with `options`, for one opened from another document), or a Draf's own. */
+  defaults: (current: Document | undefined, day: string, options: Options) => DefaultValues<Values>;
   /** Fields the form has an input for; server errors on any other field are shown above it. */
   fields: (lineCount: number) => readonly Path<Values>[];
   toInput: (values: Values) => Input;
@@ -133,7 +133,7 @@ export function DocumentFormPage<
   );
 }
 
-function Loading() {
+export function Loading() {
   return (
     <Flex justify="center">
       <Spin />
@@ -249,7 +249,7 @@ function DocumentForm<
   const form = useForm<Values>({
     resolver: declaration.resolver(currency),
     mode: 'onTouched',
-    defaultValues: declaration.defaults(current, today()),
+    defaultValues: declaration.defaults(current, today(), options),
   });
   // A document without lines holds no `lines` value, so this stays empty and draws nothing.
   const lines = useFieldArray({ control: linesControl(form.control), name: 'lines' });

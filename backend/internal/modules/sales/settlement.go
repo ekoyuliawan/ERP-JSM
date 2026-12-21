@@ -32,6 +32,18 @@ type Settlement struct {
 	Outstanding decimal.Decimal
 	Status      SettlementStatus
 	Payments    []SettlementPayment
+	// CreditNotes are the POSTED Credit Notes that cancelled part of the invoice, in the order they were
+	// posted; none for an old invoice.
+	CreditNotes []SettlementCreditNote
+}
+
+// SettlementCreditNote is one POSTED Credit Note's part in reducing an invoice.
+type SettlementCreditNote struct {
+	CreditNoteID uuid.UUID
+	Number       string
+	DocumentDate time.Time
+	// Total is what the Credit Note took off the invoice, PPN included.
+	Total decimal.Decimal
 }
 
 // SettlementPayment is one POSTED Customer Payment's part in settling an invoice.
@@ -149,6 +161,14 @@ func paymentsOf(rows []store.ListSalesInvoiceSettlementsRow) []SettlementPayment
 		payments = append(payments, SettlementPayment{CustomerPaymentID: r.CustomerPaymentID, Number: r.Number, DocumentDate: r.DocumentDate, Settled: r.Settled})
 	}
 	return payments
+}
+
+func creditNotesOf(rows []store.ListSalesInvoiceCreditNotesRow) []SettlementCreditNote {
+	notes := make([]SettlementCreditNote, 0, len(rows))
+	for _, r := range rows {
+		notes = append(notes, SettlementCreditNote{CreditNoteID: r.CreditNoteID, Number: r.Number, DocumentDate: r.DocumentDate, Total: r.Total})
+	}
+	return notes
 }
 
 // oldInvoicePayments groups the payments of an Opening Receivable by the line they settled.

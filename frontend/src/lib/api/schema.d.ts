@@ -3098,6 +3098,8 @@ export interface components {
       /** @description Akun Pendapatan Barang/Jasa, disalin setiap kali Draf disimpan */
       revenue_account: components['schemas']['AccountRef'];
       cost_center?: components['schemas']['CostCenterRef'];
+      /** @description Nilai dibatalkan baris ini oleh Nota Kredit POSTED; 0 bila tidak ada atau faktur belum POSTED */
+      cancelled: components['schemas']['Decimal4'];
     };
     InvoiceCustomer: {
       /** Format: uuid */
@@ -3379,13 +3381,25 @@ export interface components {
       /** @description Dilunasi alokasi penerimaan itu pada faktur ini */
       settled: components['schemas']['Decimal4'];
     };
-    /** @description Sisa faktur POSTED dan daftar Penerimaan Pelanggan POSTED yang melunasinya */
+    /** @description Satu Nota Kredit POSTED yang membatalkan sebagian faktur */
+    SettlementCreditNote: {
+      /** Format: uuid */
+      credit_note_id: string;
+      number: string;
+      /** Format: date */
+      document_date: string;
+      /** @description Nilai Nota Kredit itu, PPN termasuk */
+      total: components['schemas']['Decimal4'];
+    };
+    /** @description Sisa faktur POSTED, daftar Penerimaan Pelanggan POSTED yang melunasinya, dan Nota Kredit POSTED yang membatalkannya */
     Settlement: {
-      /** @description Sisa faktur = nilai faktur dikurangi Σ Dilunasi */
+      /** @description Sisa faktur = nilai faktur dikurangi Σ Dilunasi dan Σ Nota Kredit */
       outstanding: components['schemas']['Decimal4'];
       status: components['schemas']['SettlementStatus'];
       /** @description Penerimaan yang melunasinya, menurut urutan posting */
       payments: components['schemas']['SettlementPayment'][];
+      /** @description Nota Kredit yang membatalkannya, menurut urutan posting; kosong untuk faktur lama Saldo Awal Piutang */
+      credit_notes: components['schemas']['SettlementCreditNote'][];
     };
     /**
      * @description Jenis faktur terbuka yang dilunasi sebuah alokasi

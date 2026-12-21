@@ -177,3 +177,29 @@ func TestTheInvoiceListFiltersPostedInvoicesWhoseTaxInvoiceIsNotRecordedYet(t *t
 		t.Errorf("unfiltered list holds %d invoices, want 2", len(all.Items))
 	}
 }
+
+func TestATaxInvoiceNumberIsNotReplacedWhileAPostedCreditNoteRefersToItAndIsFreeAgainOnceItIsVoided(t *testing.T) {
+	w := newWorld(t)
+	invoice := w.withTaxInvoice(t, w.postedInvoice(t, "2026-03-10", invoiceLine(w.jasa, "1", "10000000", &w.ppn)))
+	draft := decodeInto[creditNote](t, creditNotes.mustCreate(t, w.srv.URL, w.admin,
+		withBuyerNote(creditNoteBody(invoice, "2026-03-20", "Batal", cancelLine(1, "4000000")), "NP-1")))
+	posted := decodeInto[creditNote](t, creditNotes.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
+
+	// The refusal names the Nota Kredit that holds the number.
+	const held = "tidak dapat diganti karena Nota Kredit NK/2026/03/0001 merujuk Faktur Pajak faktur ini"
+	if got := recordTaxInvoice(t, w.srv.URL, w.admin, invoice.ID, otherTaxInvoiceNumber, "2026-03-12").fieldMessage(t, "number"); got != held {
+		t.Errorf("replacing the number: %q, want %q", got, held)
+	}
+	if got := decodeInto[salesInvoice](t, salesInvoices.mustGet(t, w.srv.URL, w.admin, invoice.ID)); got.TaxInvoice == nil || got.TaxInvoice.Number != taxInvoiceNumber {
+		t.Errorf("after the refusal: %+v, want %s still on the invoice", got.TaxInvoice, taxInvoiceNumber)
+	}
+	// The number is what the Nota Kredit refers to, so correcting only the date of the same number stays possible.
+	if got := mustRecordTaxInvoice(t, w.srv.URL, w.admin, invoice.ID, taxInvoiceNumber, "2026-03-13"); got.TaxInvoice == nil || got.TaxInvoice.Date != "2026-03-13" {
+		t.Errorf("same number on a new date: %+v, want 2026-03-13", got.TaxInvoice)
+	}
+
+	creditNotes.mustVoid(t, w.srv.URL, w.admin, posted.ID, posted.Version, "2026-03-25", "Salah")
+	if got := mustRecordTaxInvoice(t, w.srv.URL, w.admin, invoice.ID, otherTaxInvoiceNumber, "2026-03-14"); got.TaxInvoice == nil || got.TaxInvoice.Number != otherTaxInvoiceNumber {
+		t.Errorf("after the void: %+v, want %s: the number is free again", got.TaxInvoice, otherTaxInvoiceNumber)
+	}
+}

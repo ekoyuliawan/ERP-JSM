@@ -91,6 +91,7 @@ func toSalesInvoice(i sales.SalesInvoice) gen.SalesInvoice {
 			DppAmount:      l.DPPAmount,
 			PpnAmount:      l.PPNAmount,
 			RevenueAccount: toAccountRef(l.RevenueAccount),
+			Cancelled:      l.Cancelled,
 		}
 		if l.TaxCode != nil {
 			ref := toTaxCodeRef(*l.TaxCode)
