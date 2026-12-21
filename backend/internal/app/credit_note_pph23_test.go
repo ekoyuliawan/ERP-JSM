@@ -23,52 +23,11 @@ import (
 func TestTwoCreditNotesPostedTogetherCorrectNoMorePPh23ThanTheCustomerWithheld(t *testing.T) {
 	in := newInstance(t)
 	ctx := context.Background()
-	services, err := in.Finance.CreateTaxCode(ctx, in.By(), finance.NewTaxCode{
-		Code: "JASA23", Name: "Jasa tanpa PPN, PPh 23 2%", DPPNumerator: 1, DPPDenominator: 1, PPNRate: decimal.Zero, PPh23Rate: decimal.New(2, -2),
-	})
-	if err != nil {
-		t.Fatalf("create the tax code: %v", err)
-	}
-	draft := in.invoiceDraft(date(time.March, 10), decimal.NewFromInt(5))
-	draft.Lines[0].TaxCodeID = &services.ID
-	draft.Lines = append(draft.Lines, draft.Lines[0])
-	created, err := in.Sales.CreateSalesInvoice(ctx, in.By(), draft)
-	if err != nil {
-		t.Fatalf("create the invoice: %v", err)
-	}
-	invoice := mustPosted(t, in, salesInvoice, created.ID, int(created.Version))
+	invoice := in.twoServicesInvoice(t)
+	mustPosted(t, in, customerPayment, in.withholdingPayment(t, invoice.ID, 9850, 150).ID, 1)
+	first, second := in.submittedServiceNote(t, invoice.ID, 1), in.submittedServiceNote(t, invoice.ID, 2)
 
-	payment, err := in.Sales.CreateCustomerPayment(ctx, in.By(), sales.CustomerPaymentDraft{
-		CustomerID: in.Customer.ID, CashAccountID: in.cashAccount(t).ID, DocumentDate: date(time.March, 12), CashReceived: decimal.NewFromInt(9850),
-		Allocations: []sales.AllocationInput{{InvoiceKind: sales.InvoiceKindSales, InvoiceID: invoice.ID, Cash: decimal.NewFromInt(9850), PPh23Withheld: decimal.NewFromInt(150)}},
-	})
-	if err != nil {
-		t.Fatalf("create the payment: %v", err)
-	}
-	mustPosted(t, in, customerPayment, payment.ID, int(payment.Version))
-
-	submitted := func(invoiceLineNo int32) documentState {
-		note := in.creditNoteDraft(invoice.ID, date(time.March, 15), decimal.NewFromInt(5000))
-		note.Lines[0].InvoiceLineNo = invoiceLineNo
-		created, err := in.Sales.CreateCreditNote(ctx, in.By(), note)
-		if err != nil {
-			t.Fatalf("create credit note: %v", err)
-		}
-		state := creditNoteState(created)
-		if _, err := in.Sales.SubmitCreditNote(ctx, in.By(), state.ID, state.Version); err != nil {
-			t.Fatalf("submit credit note: %v", err)
-		}
-		return creditNote.read(t, in, state.ID)
-	}
-	postNote := func(s documentState) func() error {
-		return func() error {
-			_, err := in.Sales.PostCreditNote(ctx, in.By(), s.ID, s.Version)
-			return err
-		}
-	}
-	first, second := submitted(1), submitted(2)
-
-	r := race(t, in, creditNote.table, postNote(first), postNote(second))
+	r := race(t, in, creditNote.table, in.postNote(first), in.postNote(second))
 
 	if r.action != nil || r.contender != nil {
 		t.Fatalf("the first Posting answered %v and the second %v, want both to go through: each cancels a service of its own", r.action, r.contender)
@@ -88,6 +47,218 @@ func TestTwoCreditNotesPostedTogetherCorrectNoMorePPh23ThanTheCustomerWithheld(t
 	page, err := in.Finance.WithholdingCertificates(ctx, finance.WithholdingCertificateFilter{}, core.Page{Number: 1, Size: 10})
 	if err != nil || len(page.Items) != 1 || !page.Items[0].Amount.IsZero() {
 		t.Errorf("certificates = %+v (%v), want the one of 150 corrected down to 0", page.Items, err)
+	}
+}
+
+// A Nota Kredit that corrects PPh 23 and the Void of the Penerimaan Pelanggan that withheld it run one after the
+// other, never with the Void removing the Bukti Potong the Posting is about to reduce. Posted first, the Nota
+// Kredit corrects 50 and the Void is then refused; voided first, the Nota Kredit finds nothing withheld and
+// corrects nothing. Each race holds the first of the two just before it writes its document.
+func TestACreditNotePostedAlongsideTheVoidOfTheWithholdingPaymentRunsBeforeOrAfterIt(t *testing.T) {
+	t.Run("the Nota Kredit first", func(t *testing.T) {
+		in := newInstance(t)
+		invoice := in.twoServicesInvoice(t)
+		payment := mustPosted(t, in, customerPayment, in.withholdingPayment(t, invoice.ID, 9850, 150).ID, 1)
+		note := in.submittedServiceNote(t, invoice.ID, 1)
+
+		r := race(t, in, creditNote.table, in.postNote(note), in.voidPayment(payment))
+
+		if r.action != nil {
+			t.Fatalf("the Posting answered %v, want the Nota Kredit posted", r.action)
+		}
+		if got, want := rejectedFields(t, r.contender), []string{"withholding_certificates WITHHOLDING_CERTIFICATE_CORRECTED"}; !slices.Equal(got, want) {
+			t.Errorf("the Void answered %v (%v), want it refused naming %v", r.contender, got, want)
+		}
+		in.wantCorrection(t, note.ID, 50)
+		in.wantCertificates(t, 100)
+	})
+	t.Run("the Void first", func(t *testing.T) {
+		in := newInstance(t)
+		invoice := in.twoServicesInvoice(t)
+		payment := mustPosted(t, in, customerPayment, in.withholdingPayment(t, invoice.ID, 9850, 150).ID, 1)
+		note := in.submittedServiceNote(t, invoice.ID, 1)
+
+		r := race(t, in, customerPayment.table, in.voidPayment(payment), in.postNote(note))
+
+		if r.action != nil || r.contender != nil {
+			t.Fatalf("the Void answered %v and the Posting %v, want both to go through", r.action, r.contender)
+		}
+		in.wantCorrection(t, note.ID, 0)
+		in.wantCertificates(t)
+	})
+}
+
+// A Nota Kredit and a Penerimaan Pelanggan posted together over one invoice leave the PPh 23 withheld, the Koreksi
+// PPh 23 and the Bukti Potong agreeing, whichever goes first, and Umur Piutang equal to the Buku Besar. The payment
+// settles 5000 of 10000 with 150 withheld and the Nota Kredit cancels one service of 5000. Each race holds the first
+// Posting just before it writes its document.
+func TestACreditNoteAndAPaymentPostedTogetherKeepThePPh23AndTheReceivableConsistent(t *testing.T) {
+	setup := func(t *testing.T) (in instance, invoiceID uuid.UUID, payment, note documentState) {
+		in = newInstance(t)
+		invoice := in.twoServicesInvoice(t)
+		payment = in.withholdingPayment(t, invoice.ID, 4850, 150)
+		if err := submit(in)(ref(customerPayment, payment.ID, payment.Version)); err != nil {
+			t.Fatalf("submit the payment: %v", err)
+		}
+		return in, invoice.ID, customerPayment.read(t, in, payment.ID), in.submittedServiceNote(t, invoice.ID, 1)
+	}
+	t.Run("the payment first", func(t *testing.T) {
+		in, invoiceID, payment, note := setup(t)
+
+		r := race(t, in, customerPayment.table, in.postPayment(payment), in.postNote(note))
+
+		if r.action != nil || r.contender != nil {
+			t.Fatalf("the payment answered %v and the Nota Kredit %v, want both posted", r.action, r.contender)
+		}
+		// The Nota Kredit finds 150 withheld and 100 still estimated on the service that stays.
+		in.wantCorrection(t, note.ID, 50)
+		in.wantCertificates(t, 100)
+		in.wantReceivable(t, invoiceID, 50)
+	})
+	t.Run("the Nota Kredit first", func(t *testing.T) {
+		in, invoiceID, payment, note := setup(t)
+
+		r := race(t, in, creditNote.table, in.postNote(note), in.postPayment(payment))
+
+		if r.action != nil || r.contender != nil {
+			t.Fatalf("the Nota Kredit answered %v and the payment %v, want both posted", r.action, r.contender)
+		}
+		// Nothing was withheld yet, so nothing is corrected; the payment settles what the Nota Kredit left.
+		in.wantCorrection(t, note.ID, 0)
+		in.wantCertificates(t, 150)
+		in.wantReceivable(t, invoiceID, 0)
+	})
+}
+
+func (in instance) postPayment(s documentState) func() error {
+	return func() error { return post(in)(ref(customerPayment, s.ID, s.Version)) }
+}
+
+// wantReceivable says what is left of the invoice is want, and that Umur Piutang and the Buku Besar both say so.
+func (in instance) wantReceivable(t *testing.T, invoiceID uuid.UUID, want int64) {
+	t.Helper()
+	ctx := context.Background()
+	invoice, err := in.Sales.SalesInvoice(ctx, invoiceID)
+	if err != nil || invoice.Settlement == nil || !invoice.Settlement.Outstanding.Equal(decimal.NewFromInt(want)) {
+		t.Errorf("the invoice's settlement is %+v (%v), want %d left", invoice.Settlement, err, want)
+	}
+	aging, err := in.Sales.ReceivablesAging(ctx, date(time.March, 31))
+	if err != nil {
+		t.Fatalf("read receivables aging: %v", err)
+	}
+	mappings, err := in.Finance.AccountMappings(ctx)
+	if err != nil {
+		t.Fatalf("read the account mappings: %v", err)
+	}
+	trial, err := in.Finance.TrialBalance(ctx, finance.ReportRange{From: date(time.March, 1), To: date(time.March, 31)})
+	if err != nil {
+		t.Fatalf("read the trial balance: %v", err)
+	}
+	ledger := decimal.Zero
+	for _, m := range mappings {
+		if m.Code != finance.AccountMappingARTrade || m.Account == nil {
+			continue
+		}
+		for _, row := range trial.Rows {
+			if row.Account.ID == m.Account.ID {
+				ledger = row.ClosingDebit.Sub(row.ClosingCredit)
+			}
+		}
+	}
+	if !aging.Totals.Balance.Equal(decimal.NewFromInt(want)) || !ledger.Equal(decimal.NewFromInt(want)) {
+		t.Errorf("Umur Piutang says %s and the Buku Besar %s, want %d", aging.Totals.Balance, ledger, want)
+	}
+}
+
+// twoServicesInvoice is a POSTED Sales Invoice dated March 10 of two services of 5000 each at 2% PPh 23 and no
+// PPN: 10000, of which the Customer is estimated to withhold 200.
+func (in instance) twoServicesInvoice(t *testing.T) documentState {
+	t.Helper()
+	ctx := context.Background()
+	services, err := in.Finance.CreateTaxCode(ctx, in.By(), finance.NewTaxCode{
+		Code: "JASA23", Name: "Jasa tanpa PPN, PPh 23 2%", DPPNumerator: 1, DPPDenominator: 1, PPNRate: decimal.Zero, PPh23Rate: decimal.New(2, -2),
+	})
+	if err != nil {
+		t.Fatalf("create the tax code: %v", err)
+	}
+	draft := in.invoiceDraft(date(time.March, 10), decimal.NewFromInt(5))
+	draft.Lines[0].TaxCodeID = &services.ID
+	draft.Lines = append(draft.Lines, draft.Lines[0])
+	created, err := in.Sales.CreateSalesInvoice(ctx, in.By(), draft)
+	if err != nil {
+		t.Fatalf("create the invoice: %v", err)
+	}
+	return mustPosted(t, in, salesInvoice, created.ID, int(created.Version))
+}
+
+// withholdingPayment is a DRAFT Penerimaan Pelanggan dated March 12 that settles invoiceID with cash received and
+// pph23 withheld.
+func (in instance) withholdingPayment(t *testing.T, invoiceID uuid.UUID, cash, pph23 int64) documentState {
+	t.Helper()
+	payment, err := in.Sales.CreateCustomerPayment(context.Background(), in.By(), sales.CustomerPaymentDraft{
+		CustomerID: in.Customer.ID, CashAccountID: in.cashAccount(t).ID, DocumentDate: date(time.March, 12), CashReceived: decimal.NewFromInt(cash),
+		Allocations: []sales.AllocationInput{{InvoiceKind: sales.InvoiceKindSales, InvoiceID: invoiceID, Cash: decimal.NewFromInt(cash), PPh23Withheld: decimal.NewFromInt(pph23)}},
+	})
+	if err != nil {
+		t.Fatalf("create the payment: %v", err)
+	}
+	return customerPaymentState(payment)
+}
+
+// submittedServiceNote is a SUBMITTED Nota Kredit dated March 15 that cancels the service of line lineNo of invoiceID.
+func (in instance) submittedServiceNote(t *testing.T, invoiceID uuid.UUID, lineNo int32) documentState {
+	t.Helper()
+	ctx := context.Background()
+	note := in.creditNoteDraft(invoiceID, date(time.March, 15), decimal.NewFromInt(5000))
+	note.Lines[0].InvoiceLineNo = lineNo
+	created, err := in.Sales.CreateCreditNote(ctx, in.By(), note)
+	if err != nil {
+		t.Fatalf("create credit note: %v", err)
+	}
+	state := creditNoteState(created)
+	if _, err := in.Sales.SubmitCreditNote(ctx, in.By(), state.ID, state.Version); err != nil {
+		t.Fatalf("submit credit note: %v", err)
+	}
+	return creditNote.read(t, in, state.ID)
+}
+
+func (in instance) postNote(s documentState) func() error {
+	return func() error {
+		_, err := in.Sales.PostCreditNote(context.Background(), in.By(), s.ID, s.Version)
+		return err
+	}
+}
+
+func (in instance) voidPayment(s documentState) func() error {
+	return func() error { return voidOn(in, date(time.March, 20))(ref(customerPayment, s.ID, s.Version)) }
+}
+
+func (in instance) wantCorrection(t *testing.T, noteID uuid.UUID, want int64) {
+	t.Helper()
+	note, err := in.Sales.CreditNote(context.Background(), noteID)
+	if err != nil || note.PPh23Correction == nil || !note.PPh23Correction.Equal(decimal.NewFromInt(want)) {
+		t.Errorf("the Nota Kredit corrected %v (%v), want %d", note.PPh23Correction, err, want)
+	}
+}
+
+// wantCertificates says the Instance holds exactly the Bukti Potong of these amounts.
+func (in instance) wantCertificates(t *testing.T, amounts ...int64) {
+	t.Helper()
+	page, err := in.Finance.WithholdingCertificates(context.Background(), finance.WithholdingCertificateFilter{}, core.Page{Number: 1, Size: 10})
+	if err != nil {
+		t.Fatalf("list the certificates: %v", err)
+	}
+	got, want := []string{}, []string{}
+	for _, c := range page.Items {
+		got = append(got, c.Amount.String())
+	}
+	for _, a := range amounts {
+		want = append(want, decimal.NewFromInt(a).String())
+	}
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("certificates of %v, want %v", got, want)
 	}
 }
 
