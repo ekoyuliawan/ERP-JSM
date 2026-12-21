@@ -212,16 +212,6 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 // nothing. The estimate of what stays is the invoice's own (estimatedPPh23Of), so the two cannot differ. The invoice
 // is locked by the caller, so no payment or other Credit Note moves what is left meanwhile.
 func (c creditNoteChecker) pph23Correction(ctx context.Context, tx pgx.Tx, header store.GetCreditNoteRow, lines []store.ListCreditNoteLinesRow, invoiceLines []store.ListInvoiceLinesToCancelRow) (decimal.Decimal, error) {
-	var taxCodeIDs []uuid.UUID
-	for _, l := range invoiceLines {
-		if l.TaxCodeID != nil {
-			taxCodeIDs = append(taxCodeIDs, *l.TaxCodeID)
-		}
-	}
-	taxCodes, err := c.finance.LockTaxCodeRefs(ctx, tx, taxCodeIDs)
-	if err != nil {
-		return decimal.Zero, fmt.Errorf("resolve tax codes: %w", err)
-	}
 	currency, err := finance.CurrencyOf(header.CurrencyCode)
 	if err != nil {
 		return decimal.Zero, err
@@ -230,32 +220,45 @@ func (c creditNoteChecker) pph23Correction(ctx context.Context, tx pgx.Tx, heade
 	for _, l := range lines {
 		cancelledNow[l.SalesInvoiceLineID] = cancelledNow[l.SalesInvoiceLineID].Add(l.Amount)
 	}
-	remaining := make([]pph23Line, 0, len(invoiceLines))
-	for _, il := range invoiceLines {
-		// A line cancelled beyond its value is refused apart (CREDIT_NOTE_LINE_EXCEEDED); here it just leaves nothing.
-		line := pph23Line{Amount: il.Amount, Cancelled: decimal.Min(il.Cancelled.Add(cancelledNow[il.ID]), il.Amount)}
-		if il.TaxCodeID != nil {
-			if taxCode, ok := taxCodes[*il.TaxCodeID]; ok {
-				line.Rule = &taxCode.TaxRule
-			}
-		}
-		remaining = append(remaining, line)
+	estimate, err := estimatedPPh23Left(ctx, tx, c.finance, invoiceLines, currency, cancelledNow)
+	if err != nil {
+		return decimal.Zero, err
 	}
-	withheldLeft, err := c.q.WithTx(tx).PPh23WithheldLeftOfSalesInvoice(ctx, header.SalesInvoiceID)
+	figures, err := c.q.WithTx(tx).PPh23WithheldLeftOfSalesInvoice(ctx, store.PPh23WithheldLeftOfSalesInvoiceParams{SalesInvoiceID: header.SalesInvoiceID})
 	if err != nil {
 		return decimal.Zero, fmt.Errorf("read the PPh 23 withheld on the sales invoice: %w", err)
 	}
-	return decimal.Max(withheldLeft.Sub(estimatedPPh23Of(remaining, currency)), decimal.Zero), nil
+	return decimal.Max(figures.WithheldLeft.Sub(estimate), decimal.Zero), nil
 }
 
 // checkVoid refuses the Void of a Credit Note whose Kredit Pelanggan a POSTED payment or refund drew, naming
 // them: the credit would be taken back from a document that spent it. The credit sources the drawing
 // documents lock include this Credit Note's row, which the lifecycle holds FOR UPDATE, so a draw and this
-// Void never pass each other.
+// Void never pass each other. It refuses too while another Credit Note's Koreksi PPh 23 would be too large without
+// this one (overCorrectingCreditNotes). The invoice is locked first, as posting a Credit Note or payment over it and
+// voiding its payments lock it, before the Bukti Potong: none of them moves what is read here until tx ends.
 func (c creditNoteChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, _ finance.DocumentVoid) (finance.VoidCheck, error) {
+	q := c.q.WithTx(tx)
+	header, err := q.GetCreditNote(ctx, id)
+	if err != nil {
+		return finance.VoidCheck{}, fmt.Errorf("read credit note: %w", err)
+	}
+	if _, err := q.LockSalesInvoicesToSettle(ctx, []uuid.UUID{header.SalesInvoiceID}); err != nil {
+		return finance.VoidCheck{}, fmt.Errorf("lock sales invoice: %w", err)
+	}
 	violations, err := c.correctedBuktiPotongViolations(ctx, tx, id)
 	if err != nil {
 		return finance.VoidCheck{}, err
+	}
+	numbers, err := overCorrectingCreditNotes(ctx, tx, q, c.finance, header.SalesInvoiceID, header.CurrencyCode, voidedDocument{creditNote: id})
+	if err != nil {
+		return finance.VoidCheck{}, err
+	}
+	if len(numbers) > 0 {
+		violations = append(violations, finance.PostingViolation{
+			Code: finance.PostingWithholdingCertificateCorrected, Field: "withholding_certificates",
+			Message: "Koreksi PPh 23 Nota Kredit " + strings.Join(numbers, ", ") + " menjadi terlalu besar tanpa Nota Kredit ini; void Nota Kredit itu lebih dulu",
+		})
 	}
 	users, err := c.q.WithTx(tx).ListCreditUserNumbersOfCreditNote(ctx, &id)
 	if err != nil {

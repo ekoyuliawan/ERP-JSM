@@ -3,6 +3,7 @@ package sales
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -379,7 +380,8 @@ func (c paymentChecker) cashAccountOf(ctx context.Context, tx pgx.Tx, header sto
 // checkVoid is what voiding a Customer Payment needs besides its reversal: the cash it took in
 // is taken out again on the void date, which may not leave the Cash Account below zero, no
 // Withholding Certificate of it may have its Bukti Potong received, and no other POSTED payment may have
-// drawn its overpayment. The void already holds the Cash Account FOR UPDATE (it locks those of the entry
+// drawn its overpayment, and no Credit Note's Koreksi PPh 23 may be left too large without it
+// (overCorrectingCreditNotes). The void already holds the Cash Account FOR UPDATE (it locks those of the entry
 // it reverses) and the payment itself, which a payment drawing its credit waits for. The invoices it
 // settled are locked here, as posting locks them, so a Credit Note posting on one of them runs before
 // this void or after it, never between reading the PPh 23 withheld and reducing its Bukti Potong. The
@@ -399,7 +401,8 @@ func (c paymentChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read customer payment allocations: %w", err)
 	}
-	if _, err := lockInvoices(ctx, q, allocations); err != nil {
+	locked, err := lockInvoices(ctx, q, allocations)
+	if err != nil {
 		return finance.VoidCheck{}, err
 	}
 	violations, err := c.finance.CashBalanceViolations(ctx, tx, cash, void.Date, header.CashReceived.Neg())
@@ -420,10 +423,20 @@ func (c paymentChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	if err != nil {
 		return finance.VoidCheck{}, err
 	}
-	if len(corrected) > 0 {
+	// A Credit Note that took PPh 23 off this payment's Bukti Potong, and one whose Koreksi PPh 23 only counted on what
+	// this payment withheld, are refused as one.
+	for _, invoiceID := range locked.salesIDs {
+		numbers, err := overCorrectingCreditNotes(ctx, tx, q, c.finance, invoiceID, header.CurrencyCode, voidedDocument{payment: id})
+		if err != nil {
+			return finance.VoidCheck{}, err
+		}
+		corrected = append(corrected, numbers...)
+	}
+	slices.Sort(corrected)
+	if corrected = slices.Compact(corrected); len(corrected) > 0 {
 		violations = append(violations, finance.PostingViolation{
 			Code: finance.PostingWithholdingCertificateCorrected, Field: "withholding_certificates",
-			Message: "Bukti Potong atas penerimaan ini dikoreksi Nota Kredit " + strings.Join(corrected, ", ") + "; void Nota Kredit itu lebih dulu",
+			Message: "Koreksi PPh 23 Nota Kredit " + strings.Join(corrected, ", ") + " memperhitungkan PPh 23 penerimaan ini; void Nota Kredit itu lebih dulu",
 		})
 	}
 	users, err := q.ListCreditUserNumbersOfPayment(ctx, &id)

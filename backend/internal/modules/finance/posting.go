@@ -64,7 +64,8 @@ const (
 	// note's.
 	PostingCreditNoteTaxIncomplete PostingCode = "CREDIT_NOTE_TAX_INCOMPLETE"
 	// PostingWithholdingCertificateCorrected: a Void would take away a Customer Payment whose Withholding
-	// Certificate a POSTED Credit Note corrected.
+	// Certificate a POSTED Credit Note corrected, or would leave a POSTED Credit Note's PPh 23 correction too
+	// large, whether the Void is of a Customer Payment or of another Credit Note.
 	PostingWithholdingCertificateCorrected PostingCode = "WITHHOLDING_CERTIFICATE_CORRECTED"
 	// PostingWithholdingCorrectionReceived: a Void would take away a Credit Note whose correction of a
 	// Withholding Certificate the Customer's corrected Bukti Potong was already recorded on.
