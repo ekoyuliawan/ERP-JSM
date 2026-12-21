@@ -1,6 +1,13 @@
 import { z } from 'zod';
 
-import type { CancellableLine, CreditNote, CreditNoteInput, Currency } from './api/client';
+import type {
+  CancellableLine,
+  CreditNote,
+  CreditNoteInput,
+  CreditNoteInvoiceTax,
+  Currency,
+} from './api/client';
+import { formatDate } from './dates';
 import { documentFields, documentLines, documentText, positiveAmount } from './documentForm';
 import {
   type DocumentTotals,
@@ -124,6 +131,31 @@ export function creditNoteInput(values: CreditNoteValues): CreditNoteInput {
       amount: parseAmount(line.amount) ?? line.amount,
     })),
   };
+}
+
+/**
+ * What a Nota Kredit over an invoice with PPN still lacks of the buyer's cancellation note before it
+ * may be posted, as the server will say at Posting: the invoice's Faktur Pajak, the note's number and
+ * date, and a Nota Kredit dated as the note. Nothing for an invoice without PPN, and nothing yet while
+ * the invoice is not chosen. Submitting is not held back by any of it, so these are warnings.
+ */
+export function buyerNoteGaps(
+  tax: CreditNoteInvoiceTax | undefined,
+  note: Pick<CreditNoteValues, 'document_date' | 'buyer_note_number' | 'buyer_note_date'>,
+): string[] {
+  if (tax === undefined || !isPositive(tax.total_ppn)) {
+    return [];
+  }
+  const gaps: string[] = [];
+  if (tax.tax_invoice_number === undefined) {
+    gaps.push(text.taxInvoiceMissing);
+  }
+  if (note.buyer_note_number === '' || note.buyer_note_date === '') {
+    gaps.push(text.buyerNoteMissing);
+  } else if (note.buyer_note_date !== note.document_date) {
+    gaps.push(text.buyerNoteDateDiffers(formatDate(note.buyer_note_date)));
+  }
+  return gaps;
 }
 
 /** What is left of an invoice line to cancel: its value less what POSTED Nota Kredit cancelled. */

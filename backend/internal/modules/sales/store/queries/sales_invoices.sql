@@ -45,10 +45,15 @@ WHERE sales_invoice_id = @sales_invoice_id
 ORDER BY line_no;
 
 -- name: ListLinesOfSalesInvoices :many
--- What the PPh 23 estimate of several invoices needs of their lines: each line's amount and Tax Code.
-SELECT sales_invoice_id, amount, tax_code_id
-FROM sls_sales_invoice_lines
-WHERE sales_invoice_id = ANY(@sales_invoice_ids::uuid[]) AND tax_code_id IS NOT NULL;
+-- What the PPh 23 estimate of several invoices needs of their lines: each line's amount, Tax Code and what
+-- POSTED Credit Notes cancelled of it, which the Customer is not expected to withhold on.
+SELECT il.sales_invoice_id, il.amount, il.tax_code_id,
+       COALESCE((SELECT sum(l.amount)
+                 FROM sls_credit_note_lines l
+                 JOIN sls_credit_notes n ON n.id = l.credit_note_id
+                 WHERE n.status = 'POSTED' AND l.sales_invoice_line_id = il.id), 0)::numeric AS cancelled
+FROM sls_sales_invoice_lines il
+WHERE il.sales_invoice_id = ANY(@sales_invoice_ids::uuid[]) AND il.tax_code_id IS NOT NULL;
 
 -- name: LockSalesInvoice :one
 SELECT status, version, journal_entry_id

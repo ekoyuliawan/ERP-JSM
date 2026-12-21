@@ -622,6 +622,8 @@ export const creditNote = documentFixtures<CreditNote>({
       number: 'INV/2026/03/0001',
       invoice_date: '2026-03-10',
     },
+    // The invoice has PPN, and its Faktur Pajak is recorded.
+    invoice_tax: { total_ppn: '1440000', tax_invoice_number: '04002600000012345' },
     document_date: '2026-03-20',
     reason: 'Jasa dibatalkan sebagian',
     currency: idr,

@@ -103,8 +103,9 @@ type creditNoteChecker struct {
 // cannot see: an invoice no longer POSTED, a date before the invoice's, a line cancelling more than POSTED
 // Credit Notes left of its invoice line, and a Total beyond what the invoice still owes. The invoice and
 // its lines stay locked until tx ends, so a payment or another Credit Note posting against them waits;
-// submit and post check the same rules, since all of it may change while the document waits.
-func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, _ finance.CheckStage) (finance.DocumentCheck, error) {
+// submit and post check the same rules, since all of it may change while the document waits. Only post
+// also needs the tax notes of an invoice with PPN (taxNoteGaps): the buyer's note may come after submit.
+func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage finance.CheckStage) (finance.DocumentCheck, error) {
 	q := c.q.WithTx(tx)
 	header, err := q.GetCreditNote(ctx, id)
 	if err != nil {
@@ -138,6 +139,9 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, _
 	case len(invoices) == 0 || invoices[0].Status != string(finance.DocumentPosted):
 		violations = append(violations, finance.PostingViolation{Field: "sales_invoice_id", Message: fmt.Sprintf("faktur %s belum diposting atau sudah di-void", textOf(header.InvoiceNumber))})
 	default:
+		if stage == finance.CheckPost {
+			violations = append(violations, taxNoteGaps(CreditNoteInvoiceTax{TotalPPN: invoices[0].TotalPpn, TaxInvoiceNumber: invoices[0].TaxInvoiceNumber}, header.BuyerNoteNumber, header.BuyerNoteDate, header.DocumentDate)...)
+		}
 		if header.DocumentDate.Before(invoices[0].InvoiceDate) {
 			violations = append(violations, finance.PostingViolation{Field: "document_date", Message: "tanggal tidak boleh lebih awal dari tanggal faktur " + invoices[0].InvoiceDate.Format(time.DateOnly)})
 		}

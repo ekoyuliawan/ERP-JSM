@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -7,8 +7,10 @@ import type {
   CreditNote,
   CreditNoteFormOptions,
   CreditNoteInput,
+  CreditNoteInvoiceTax,
   ErrorCode,
 } from '../lib/api/client';
+import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { creditNotes, cycleText } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
@@ -24,7 +26,14 @@ const cycle = cycleText(creditNotes);
 const documentId = creditNote.draft().id;
 const invoiceId = creditNote.draft().sales_invoice.id;
 
-function optionsOf(outstanding: string): CreditNoteFormOptions {
+/** The invoice's tax as the form options give it: PPN 1.440.000 with its Faktur Pajak recorded, or not yet. */
+const recorded: CreditNoteInvoiceTax = {
+  total_ppn: '1440000',
+  tax_invoice_number: '04002600000012345',
+};
+const notRecorded: CreditNoteInvoiceTax = { total_ppn: '1440000' };
+
+function optionsOf(outstanding: string, tax: CreditNoteInvoiceTax): CreditNoteFormOptions {
   return {
     currency: idr,
     invoices: [
@@ -35,6 +44,7 @@ function optionsOf(outstanding: string): CreditNoteFormOptions {
         customer: sinar,
         total: '13000000',
         outstanding,
+        tax,
       },
     ],
   };
@@ -66,9 +76,9 @@ const plainLine: CancellableLine = {
   revenue_account: revenue,
 };
 
-const serveOptions = (outstanding = '13000000') =>
+const serveOptions = (outstanding = '13000000', tax: CreditNoteInvoiceTax = recorded) =>
   http.get('/api/v1/credit-notes/form-options', ({ response }) =>
-    response(200).json(optionsOf(outstanding)),
+    response(200).json(optionsOf(outstanding, tax)),
   );
 
 const serveInvoiceLines = http.get('/api/v1/credit-notes/invoice-lines', ({ response }) =>
@@ -291,5 +301,46 @@ describe('Form Nota Kredit', () => {
         version: 3,
       },
     ]);
+  });
+  it('memperingatkan nota pembatalan yang belum lengkap atas faktur ber-PPN, dan diam bila lengkap', async () => {
+    server.use(signedInAs(admin), serveOptions('13000000', notRecorded), serveInvoiceLines);
+    const user = await openNew();
+    await startNote(user);
+
+    const warning = await screen.findByRole('alert', { name: text.buyerNoteIncomplete });
+    expect(within(warning).getByText(text.taxInvoiceMissing)).toBeInTheDocument();
+    expect(within(warning).getByText(text.buyerNoteMissing)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(text.buyerNoteNumberLabel), 'NP-0042');
+    await setDate(user, text.buyerNoteDateLabel, '2026-03-21');
+    expect(within(warning).queryByText(text.buyerNoteMissing)).not.toBeInTheDocument();
+    expect(
+      within(warning).getByText(text.buyerNoteDateDiffers(formatDate('2026-03-21'))),
+    ).toBeInTheDocument();
+
+    await setDate(user, text.buyerNoteDateLabel, '2026-03-20');
+    expect(
+      within(warning).queryByText(text.buyerNoteDateDiffers(formatDate('2026-03-21'))),
+    ).not.toBeInTheDocument();
+    expect(within(warning).getByText(text.taxInvoiceMissing)).toBeInTheDocument();
+  });
+
+  it('hanya memperingatkan nota pembeli bila Faktur Pajak faktur sudah tercatat', async () => {
+    server.use(signedInAs(admin), serveOptions('13000000', recorded), serveInvoiceLines);
+    const user = await openNew();
+    await startNote(user);
+
+    const warning = await screen.findByRole('alert', { name: text.buyerNoteIncomplete });
+    expect(within(warning).getByText(text.buyerNoteMissing)).toBeInTheDocument();
+    expect(within(warning).queryByText(text.taxInvoiceMissing)).not.toBeInTheDocument();
+  });
+
+  it('tidak memperingatkan nota pembatalan atas faktur tanpa PPN', async () => {
+    server.use(signedInAs(admin), serveOptions('13000000', { total_ppn: '0' }), serveInvoiceLines);
+    const user = await openNew();
+    await startNote(user);
+
+    await screen.findByRole('combobox', { name: text.invoiceLabel });
+    expect(screen.queryByRole('alert', { name: text.buyerNoteIncomplete })).not.toBeInTheDocument();
   });
 });

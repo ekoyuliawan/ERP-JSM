@@ -2469,7 +2469,9 @@ paths:
         lain (`CREDIT_NOTE_LINE_EXCEEDED`), Total tidak melebihi sisa faktur (kelebihannya kelak menjadi
         Kredit Pelanggan), minimal satu baris, pemetaan `AR_TRADE` dan `PPN_OUT`, lalu seluruh aturan
         Posting Engine atas jurnalnya tanpa menulis ke buku besar. Semua pelanggaran dijawab sekaligus
-        dalam satu 422; dokumen tetap DRAFT.
+        dalam satu 422; dokumen tetap DRAFT. Kelengkapan pajak atas faktur ber-PPN (Faktur Pajak faktur
+        tercatat, nota pembatalan pembeli terisi, tanggal sama) tidak diperiksa di sini, karena nota pembeli
+        bisa datang belakangan: form hanya memperingatkannya, dan Posting yang menolak.
       x-required-permission: credit_note.submit
       parameters:
         - $ref: "#/components/parameters/CreditNoteId"
@@ -2509,6 +2511,10 @@ paths:
         bulan); lalu Posting Engine menulis Entri Jurnalnya: Debit Akun Pendapatan per baris, Debit PPN
         Keluaran, dan Kredit Piutang Usaha sebesar Total. Nilainya mengurangi sisa faktur. Bila ada yang
         dilanggar, 422 dengan semua pelanggarannya; dokumen tetap SUBMITTED dan tidak ada nomor yang terpakai.
+        Untuk faktur dengan PPN > 0, Posting juga mensyaratkan Faktur Pajak faktur tercatat (field
+        `sales_invoice_id`), nomor dan tanggal nota pembatalan pembeli terisi (`buyer_note_number`), dan
+        tanggal Nota Kredit sama dengan tanggal nota itu (`document_date`); kekurangannya dijawab dengan
+        kode `CREDIT_NOTE_TAX_INCOMPLETE`. Faktur tanpa PPN tidak mensyaratkannya.
       x-required-permission: credit_note.post
       parameters:
         - $ref: "#/components/parameters/CreditNoteId"
@@ -6993,6 +6999,21 @@ components:
         invoice_date:
           type: string
           format: date
+    CreditNoteInvoiceTax:
+      description: >
+        Pajak faktur yang dibatalkan, untuk kelengkapan nota pembatalan: bila `total_ppn` > 0, Posting
+        mensyaratkan Faktur Pajak faktur tercatat serta nomor dan tanggal nota pembatalan pembeli
+      type: object
+      additionalProperties: false
+      required: [total_ppn]
+      properties:
+        total_ppn:
+          description: PPN pada faktur
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        tax_invoice_number:
+          description: Nomor Faktur Pajak yang tercatat pada faktur; tidak ada bila belum dicatat
+          type: string
     CreditNoteLine:
       type: object
       additionalProperties: false
@@ -7035,7 +7056,7 @@ components:
     CreditNote:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, customer, sales_invoice, document_date, reason, currency, exchange_rate, lines, subtotal, total_dpp, total_ppn, total, version, trail]
+      required: [id, draft_code, status, customer, sales_invoice, invoice_tax, document_date, reason, currency, exchange_rate, lines, subtotal, total_dpp, total_ppn, total, version, trail]
       properties:
         id:
           type: string
@@ -7052,6 +7073,8 @@ components:
           $ref: "#/components/schemas/CustomerRef"
         sales_invoice:
           $ref: "#/components/schemas/CreditNoteInvoiceRef"
+        invoice_tax:
+          $ref: "#/components/schemas/CreditNoteInvoiceTax"
         document_date:
           type: string
           format: date
@@ -7134,7 +7157,7 @@ components:
       description: Faktur Penjualan POSTED yang masih punya sisa, yang boleh dipilih sebuah Nota Kredit
       type: object
       additionalProperties: false
-      required: [id, number, invoice_date, customer, total, outstanding]
+      required: [id, number, invoice_date, customer, total, outstanding, tax]
       properties:
         id:
           type: string
@@ -7152,6 +7175,8 @@ components:
           description: Sisa faktur; paling banyak sebesar ini Total sebuah Nota Kredit atasnya
           allOf:
             - $ref: "#/components/schemas/Decimal4"
+        tax:
+          $ref: "#/components/schemas/CreditNoteInvoiceTax"
     CreditNoteFormOptions:
       type: object
       additionalProperties: false
@@ -9074,6 +9099,7 @@ components:
         - CUSTOMER_CREDIT_INSUFFICIENT
         - CUSTOMER_CREDIT_USED
         - CREDIT_NOTE_LINE_EXCEEDED
+        - CREDIT_NOTE_TAX_INCOMPLETE
       x-enum-varnames:
         - ErrorCodeInvalidRequest
         - ErrorCodeValidationFailed
@@ -9104,6 +9130,7 @@ components:
         - ErrorCodeCustomerCreditInsufficient
         - ErrorCodeCustomerCreditUsed
         - ErrorCodeCreditNoteLineExceeded
+        - ErrorCodeCreditNoteTaxIncomplete
     FieldError:
       type: object
       additionalProperties: false

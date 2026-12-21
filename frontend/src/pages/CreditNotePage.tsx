@@ -1,11 +1,13 @@
 import { Link, getRouteApi } from '@tanstack/react-router';
 import { Descriptions, Table, theme, type TableColumnsType } from 'antd';
 
+import { BuyerNoteWarning } from '../components/BuyerNoteWarning';
 import { FormTotals } from '../components/FormTotals';
 import { SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { CreditNote, CreditNoteLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
+import { buyerNoteGaps } from '../lib/creditNoteForm';
 import { formatAmount } from '../lib/money';
 import { creditNotes } from '../lib/sourceDocuments';
 
@@ -20,7 +22,12 @@ export function CreditNotePage() {
       document={creditNotes}
       id={creditNoteId}
       fields={creditNoteFields}
-      body={(note) => <Lines note={note} />}
+      body={(note) => (
+        <>
+          <BuyerNoteWhileWaiting note={note} />
+          <Lines note={note} />
+        </>
+      )}
     />
   );
 }
@@ -59,6 +66,22 @@ function creditNoteFields(note: CreditNote) {
         <Descriptions.Item label={text.notesLabel}>{note.notes}</Descriptions.Item>
       )}
     </>
+  );
+}
+
+/** The warning while the Nota Kredit still waits for the buyer's note: once it is POSTED it is complete. */
+function BuyerNoteWhileWaiting({ note }: { note: CreditNote }) {
+  if (note.status !== 'DRAFT' && note.status !== 'SUBMITTED') {
+    return null;
+  }
+  return (
+    <BuyerNoteWarning
+      gaps={buyerNoteGaps(note.invoice_tax, {
+        document_date: note.document_date,
+        buyer_note_number: note.buyer_note_number ?? '',
+        buyer_note_date: note.buyer_note_date ?? '',
+      })}
+    />
   );
 }
 

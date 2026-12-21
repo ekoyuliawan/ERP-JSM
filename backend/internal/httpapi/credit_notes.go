@@ -98,7 +98,7 @@ func (s *Server) GetCreditNoteFormOptions(ctx context.Context, _ gen.GetCreditNo
 			return gen.CancellableInvoice{
 				Id: i.ID, Number: i.Number, InvoiceDate: openapi_types.Date{Time: i.InvoiceDate},
 				Customer: gen.CustomerRef{Id: i.Customer.ID, Code: i.Customer.Code, Name: i.Customer.Name},
-				Total:    i.Total, Outstanding: i.Outstanding,
+				Total:    i.Total, Outstanding: i.Outstanding, Tax: toCreditNoteInvoiceTax(i.Tax),
 			}
 		}),
 	}, nil
@@ -178,6 +178,10 @@ func toCreditNoteInvoiceRef(i sales.CreditNoteInvoice) gen.CreditNoteInvoiceRef 
 	return gen.CreditNoteInvoiceRef{Id: i.ID, Number: i.Number, InvoiceDate: openapi_types.Date{Time: i.InvoiceDate}}
 }
 
+func toCreditNoteInvoiceTax(t sales.CreditNoteInvoiceTax) gen.CreditNoteInvoiceTax {
+	return gen.CreditNoteInvoiceTax{TotalPpn: t.TotalPPN, TaxInvoiceNumber: t.TaxInvoiceNumber}
+}
+
 func toCreditNote(d sales.CreditNote) gen.CreditNote {
 	lines := mapSlice(d.Lines, func(l sales.CreditNoteLine) gen.CreditNoteLine {
 		line := gen.CreditNoteLine{
@@ -198,7 +202,7 @@ func toCreditNote(d sales.CreditNote) gen.CreditNote {
 	return gen.CreditNote{
 		Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
 		Customer:     gen.CustomerRef{Id: d.Customer.ID, Code: d.Customer.Code, Name: d.Customer.Name},
-		SalesInvoice: toCreditNoteInvoiceRef(d.SalesInvoice), DocumentDate: openapi_types.Date{Time: d.DocumentDate},
+		SalesInvoice: toCreditNoteInvoiceRef(d.SalesInvoice), InvoiceTax: toCreditNoteInvoiceTax(d.InvoiceTax), DocumentDate: openapi_types.Date{Time: d.DocumentDate},
 		Reason: d.Reason, BuyerNoteNumber: optionalString(d.BuyerNoteNumber), BuyerNoteDate: optionalDate(d.BuyerNoteDate),
 		Notes: optionalString(d.Notes), Currency: toCurrency(d.Currency), ExchangeRate: d.ExchangeRate, Lines: lines,
 		Subtotal: d.Subtotal, TotalDpp: d.TotalDPP, TotalPpn: d.TotalPPN, Total: d.Total, Version: int(d.Version), Trail: toDocumentTrail(d.Trail),

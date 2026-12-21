@@ -637,7 +637,7 @@ func salesInvoiceIDs(rows []store.ListOpenInvoicesRow) []uuid.UUID {
 }
 
 // salesInvoiceEstimates is the Estimated PPh 23 of each Sales Invoice among lines, worked out as a
-// draft is priced: no invoice is read one line at a time.
+// draft is priced but on what POSTED Credit Notes left of each line: no invoice is read one line at a time.
 func (s *service) salesInvoiceEstimates(ctx context.Context, lines []store.ListLinesOfSalesInvoicesRow, currency finance.Currency) (map[uuid.UUID]decimal.Decimal, error) {
 	var taxCodeIDs []uuid.UUID
 	for _, l := range lines {
@@ -651,7 +651,7 @@ func (s *service) salesInvoiceEstimates(ctx context.Context, lines []store.ListL
 	}
 	estimates := map[uuid.UUID]decimal.Decimal{}
 	for _, l := range lines {
-		estimates[l.SalesInvoiceID] = estimates[l.SalesInvoiceID].Add(taxCodes[*l.TaxCodeID].EstimatePPh23(l.Amount, currency))
+		estimates[l.SalesInvoiceID] = estimates[l.SalesInvoiceID].Add(taxCodes[*l.TaxCodeID].EstimatePPh23(l.Amount.Sub(l.Cancelled), currency))
 	}
 	return estimates, nil
 }

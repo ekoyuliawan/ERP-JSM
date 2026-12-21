@@ -10,6 +10,7 @@ import {
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
+import { BuyerNoteWarning } from '../components/BuyerNoteWarning';
 import { FormField } from '../components/FormField';
 import { FormTotals } from '../components/FormTotals';
 import { TextField } from '../components/TextField';
@@ -17,6 +18,7 @@ import { creditNoteFormApi, useInvoiceLines } from '../hooks/useCreditNotes';
 import type { CreditNote, CreditNoteFormOptions, CreditNoteInput } from '../lib/api/client';
 import {
   type CreditNoteValues,
+  buyerNoteGaps,
   creditNoteFields,
   creditNoteInput,
   creditNoteSchema,
@@ -91,6 +93,24 @@ function LoadInvoiceLines({ form, currency }: PartProps) {
   );
 }
 
+/** What the chosen invoice's tax still asks of the buyer's note, as typed so far. */
+function BuyerNoteGaps({ form, options, current }: PartProps) {
+  const { control } = form;
+  const [invoiceId, document_date, buyer_note_number, buyer_note_date] = useWatch({
+    control,
+    name: ['sales_invoice_id', 'document_date', 'buyer_note_number', 'buyer_note_date'],
+  });
+  // A Draf whose invoice no longer owes anything still names it: its tax comes with the Draf.
+  const tax =
+    options.invoices.find((invoice) => invoice.id === invoiceId)?.tax ??
+    (current?.sales_invoice.id === invoiceId ? current.invoice_tax : undefined);
+  return (
+    <BuyerNoteWarning
+      gaps={buyerNoteGaps(tax, { document_date, buyer_note_number, buyer_note_date })}
+    />
+  );
+}
+
 function DocumentHeader(props: PartProps) {
   const { form, idPrefix } = props;
   const { control, setValue } = form;
@@ -156,6 +176,7 @@ function DocumentHeader(props: PartProps) {
           id="credit-note-buyer-note-date"
         />
       </Flex>
+      <BuyerNoteGaps {...props} />
       <TextField
         control={control}
         idPrefix={idPrefix}

@@ -63,8 +63,10 @@ type CreditNote struct {
 	TotalDPP decimal.Decimal
 	TotalPPN decimal.Decimal
 	Total    decimal.Decimal
-	Version  int32
-	Trail    finance.DocumentTrail
+	// InvoiceTax is what the invoice's tax asks of the buyer's cancellation note.
+	InvoiceTax CreditNoteInvoiceTax
+	Version    int32
+	Trail      finance.DocumentTrail
 }
 
 // CreditNoteInvoice is the Sales Invoice a Credit Note cancels part of.
@@ -72,6 +74,14 @@ type CreditNoteInvoice struct {
 	ID          uuid.UUID
 	Number      string
 	InvoiceDate time.Time
+}
+
+// CreditNoteInvoiceTax is what a Credit Note needs of the tax of the invoice it cancels: its PPN, which
+// decides whether Posting needs the buyer's cancellation note, and the Faktur Pajak recorded on it.
+type CreditNoteInvoiceTax struct {
+	TotalPPN decimal.Decimal
+	// TaxInvoiceNumber is nil until the invoice's Faktur Pajak is recorded.
+	TaxInvoiceNumber *string
 }
 
 // CreditNoteLine is one invoice line a Credit Note cancels part of: what the invoice line says of its
@@ -129,6 +139,7 @@ type CancellableInvoice struct {
 	Total       decimal.Decimal
 	// Outstanding is what the invoice still owes: the most a Credit Note over it may be worth.
 	Outstanding decimal.Decimal
+	Tax         CreditNoteInvoiceTax
 }
 
 // CreditNoteFormOptions is what a Credit Note form may choose: the Base Currency and the invoices to cancel.
@@ -404,6 +415,7 @@ func (s *service) CreditNote(ctx context.Context, id uuid.UUID) (CreditNote, err
 		TotalDPP:        row.TotalDpp,
 		TotalPPN:        row.TotalPpn,
 		Total:           row.Total,
+		InvoiceTax:      CreditNoteInvoiceTax{TotalPPN: row.InvoiceTotalPpn, TaxInvoiceNumber: row.TaxInvoiceNumber},
 		Version:         row.Version,
 		Trail:           trail,
 	}, nil
@@ -509,7 +521,7 @@ func (s *service) CreditNoteFormOptions(ctx context.Context) (CreditNoteFormOpti
 	for _, r := range rows {
 		options.Invoices = append(options.Invoices, CancellableInvoice{
 			ID: r.ID, Number: r.Number, InvoiceDate: r.InvoiceDate, Customer: CustomerRef{ID: r.CustomerID, Code: r.CustomerCode, Name: r.CustomerName},
-			Total: r.Total, Outstanding: r.Outstanding,
+			Total: r.Total, Outstanding: r.Outstanding, Tax: CreditNoteInvoiceTax{TotalPPN: r.TotalPpn, TaxInvoiceNumber: r.TaxInvoiceNumber},
 		})
 	}
 	return options, nil

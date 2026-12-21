@@ -59,6 +59,10 @@ const (
 	// PostingCreditNoteLineExceeded: a Credit Note would cancel more of an invoice line than POSTED
 	// Credit Notes left of it.
 	PostingCreditNoteLineExceeded PostingCode = "CREDIT_NOTE_LINE_EXCEEDED"
+	// PostingCreditNoteTaxIncomplete: a Credit Note over an invoice with PPN lacks what Coretax needs of it
+	// to reduce the PPN: the invoice's Faktur Pajak, the buyer's cancellation note, or a date equal to the
+	// note's.
+	PostingCreditNoteTaxIncomplete PostingCode = "CREDIT_NOTE_TAX_INCOMPLETE"
 )
 
 // PostingViolation is one rule a journal breaks. Field names the offending part by the

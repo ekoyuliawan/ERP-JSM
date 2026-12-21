@@ -104,4 +104,65 @@ describe('Detail Nota Kredit', () => {
     expect(screen.queryByRole('link', { name: cycle.edit })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: cycle.submit })).not.toBeInTheDocument();
   });
+  it('memperingatkan nota pembatalan yang belum lengkap selama Nota Kredit belum diposting, dan tidak sesudahnya', async () => {
+    const incomplete = { ...creditNote.submitted(), invoice_tax: { total_ppn: '1440000' } };
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) =>
+        response(200).json(incomplete),
+      ),
+    );
+    renderApp(`/sales/credit-notes/${documentId}`);
+
+    const warning = await screen.findByRole('alert', { name: text.buyerNoteIncomplete });
+    expect(within(warning).getByText(text.taxInvoiceMissing)).toBeInTheDocument();
+    expect(within(warning).getByText(text.buyerNoteMissing)).toBeInTheDocument();
+  });
+
+  it('tidak memperingatkan Nota Kredit yang sudah diposting', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) =>
+        response(200).json({ ...creditNote.posted(), invoice_tax: { total_ppn: '1440000' } }),
+      ),
+    );
+    renderApp(`/sales/credit-notes/${documentId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('NK/2026/03/0001') });
+
+    expect(screen.queryByRole('alert', { name: text.buyerNoteIncomplete })).not.toBeInTheDocument();
+  });
+
+  it('menampilkan penolakan Posting karena nota pembatalan belum lengkap, dan Nota Kredit tetap Diajukan', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) =>
+        response(200).json(creditNote.submitted()),
+      ),
+      http.post('/api/v1/credit-notes/{creditNoteId}/post', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'CREDIT_NOTE_TAX_INCOMPLETE',
+          errors: [
+            {
+              field: 'buyer_note_number',
+              code: 'CREDIT_NOTE_TAX_INCOMPLETE',
+              message: 'nomor dan tanggal nota pembatalan dari pembeli belum diisi',
+            },
+          ],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/credit-notes/${documentId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+
+    await user.click(screen.getByRole('button', { name: cycle.post }));
+
+    expect(
+      await screen.findByText('nomor dan tanggal nota pembatalan dari pembeli belum diisi'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: cycle.post })).toBeInTheDocument();
+  });
 });
