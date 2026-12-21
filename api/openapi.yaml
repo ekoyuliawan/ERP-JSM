@@ -2183,7 +2183,9 @@ paths:
         tidak boleh cerukan menjadi negatif (`CASH_BALANCE_NEGATIVE`) atau barisnya tercocokkan di
         Rekonsiliasi Bank Selesai (`DOCUMENT_RECONCILED`), selain aturan tanggal void seperti
         dokumen lain. Void juga ditolak bila ada Bukti Potong atas penerimaan ini yang RECEIVED
-        (`WITHHOLDING_CERTIFICATE_RECEIVED`); Batalkan penerimaannya lebih dulu, atau bila lebih
+        (`WITHHOLDING_CERTIFICATE_RECEIVED`); Batalkan penerimaannya lebih dulu, atau bila Bukti
+        Potongnya sudah dikoreksi Nota Kredit POSTED (`WITHHOLDING_CERTIFICATE_CORRECTED`); void
+        Nota Kredit itu lebih dulu, atau bila lebih
         bayarnya sudah dipakai Penerimaan Pelanggan POSTED lain (`CUSTOMER_CREDIT_USED`); void
         penerimaan pemakai lebih dulu. Bukti Potong PENDING-nya dihapus dan Kredit dipakai yang
         diambilnya kembali ke sumbernya.
@@ -2908,7 +2910,10 @@ paths:
       description: >
         Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar sisi
         setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya tetap dan fakturnya
-        mendapat sisanya kembali serta nilai barisnya dapat dibatalkan lagi.
+        mendapat sisanya kembali serta nilai barisnya dapat dibatalkan lagi. Koreksi PPh 23-nya
+        dikembalikan ke Bukti Potong faktur itu: yang Menunggu pembetulan kembali Diterima dengan nomor
+        lamanya. Void ditolak dengan `WITHHOLDING_CORRECTION_RECEIVED` (field `withholding_certificates`)
+        bila Bukti Potong pembetulan atas koreksinya sudah dicatat; pesannya menyebut nomornya.
       x-required-permission: credit_note.void
       parameters:
         - $ref: "#/components/parameters/CreditNoteId"
@@ -3051,6 +3056,38 @@ paths:
       responses:
         "200":
           description: Bukti Potong yang kini RECEIVED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WithholdingCertificateList"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/withholding-certificates/receive-correction:
+    post:
+      operationId: receiveWithholdingCorrections
+      summary: Terima Bukti Potong pembetulan, satu nomor dan tanggal baru untuk beberapa Bukti Potong sekaligus
+      description: >
+        Mencatat nomor dan tanggal Bukti Potong pembetulan dari Pelanggan pada semua sertifikat yang
+        dipilih, yang harus berstatus CORRECTION_PENDING dan milik satu Pelanggan, atau semuanya
+        ditolak (422). Sertifikatnya menjadi RECEIVED dengan nomor dan tanggal baru, nomor dan
+        tanggal lamanya disimpan di `previous_numbers`. Tidak menjurnal. Setelah ini Nota Kredit yang
+        mengoreksinya tidak dapat di-Void.
+      x-required-permission: withholding_certificate.update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReceiveWithholdingCertificatesInput"
+      responses:
+        "200":
+          description: Bukti Potong yang kini RECEIVED dengan nomor pembetulan
           content:
             application/json:
               schema:
@@ -7694,6 +7731,10 @@ components:
           description: Bagian Total yang melebihi sisa faktur dan menjadi Kredit Pelanggan; baru ada setelah POSTED
           allOf:
             - $ref: "#/components/schemas/Decimal4"
+        pph23_correction:
+          description: Koreksi PPh 23, yaitu PPh 23 yang dipotong Pelanggan atas jasa yang dibatalkan (tidak melebihi yang dipotong dan belum dikoreksi); dijurnal Debit Piutang Usaha / Kredit PPh 23 Dibayar Dimuka, sehingga Pengurang sisa faktur + Kredit Pelanggan + Koreksi PPh 23 = Total; baru ada setelah POSTED
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
         version:
           type: integer
         trail:
@@ -7740,7 +7781,7 @@ components:
       description: Faktur Penjualan POSTED yang masih punya baris untuk dibatalkan, lunas atau belum, yang boleh dipilih sebuah Nota Kredit
       type: object
       additionalProperties: false
-      required: [id, number, invoice_date, customer, total, outstanding, tax]
+      required: [id, number, invoice_date, customer, total, outstanding, pph23_withheld_left, tax]
       properties:
         id:
           type: string
@@ -7756,6 +7797,10 @@ components:
           $ref: "#/components/schemas/Decimal4"
         outstanding:
           description: Sisa faktur; Total sebuah Nota Kredit lebih dulu mengurangi ini, kelebihannya menjadi Kredit Pelanggan
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        pph23_withheld_left:
+          description: PPh 23 yang dipotong Pelanggan atas faktur ini dan belum dikoreksi Nota Kredit POSTED; batas koreksi PPh 23 sebuah Nota Kredit baru, agar form menghitungnya seperti server
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         tax:
@@ -8165,10 +8210,13 @@ components:
         net_total:
           $ref: "#/components/schemas/Decimal4"
     WithholdingCertificateStatus:
-      description: Belum diterima (PENDING) sampai nomor dan tanggal Bukti Potong dari Pelanggan dicatat, lalu Diterima (RECEIVED)
+      description: >-
+        Belum diterima (PENDING) sampai nomor dan tanggal Bukti Potong dari Pelanggan dicatat, lalu Diterima (RECEIVED);
+        Menunggu pembetulan (CORRECTION_PENDING) setelah Nota Kredit POSTED mengurangi nilai Bukti Potong yang sudah
+        Diterima, sampai nomor dan tanggal Bukti Potong pembetulan dari Pelanggan dicatat
       type: string
-      enum: [PENDING, RECEIVED]
-      x-enum-varnames: [WithholdingCertificateStatusPending, WithholdingCertificateStatusReceived]
+      enum: [PENDING, RECEIVED, CORRECTION_PENDING]
+      x-enum-varnames: [WithholdingCertificateStatusPending, WithholdingCertificateStatusReceived, WithholdingCertificateStatusCorrectionPending]
     WithholdingCertificateInvoice:
       type: object
       additionalProperties: false
@@ -8196,7 +8244,7 @@ components:
       description: PPh 23 yang dipotong Pelanggan atas satu faktur dalam satu Penerimaan Pelanggan
       type: object
       additionalProperties: false
-      required: [id, customer, customer_payment, invoice, amount, withheld_date, status, number, received_date, received_at]
+      required: [id, customer, customer_payment, invoice, amount, withheld_date, status, number, received_date, received_at, previous_numbers]
       properties:
         id:
           type: string
@@ -8231,6 +8279,21 @@ components:
           type: string
           format: date-time
           nullable: true
+        previous_numbers:
+          description: Nomor dan tanggal Bukti Potong yang diganti Bukti Potong pembetulan, yang terlama lebih dulu
+          type: array
+          items:
+            $ref: "#/components/schemas/WithholdingPreviousNumber"
+    WithholdingPreviousNumber:
+      type: object
+      additionalProperties: false
+      required: [number, received_date]
+      properties:
+        number:
+          type: string
+        received_date:
+          type: string
+          format: date
     WithholdingCertificatePage:
       type: object
       additionalProperties: false
@@ -9699,6 +9762,8 @@ components:
         - CUSTOMER_CREDIT_USED
         - CREDIT_NOTE_LINE_EXCEEDED
         - CREDIT_NOTE_TAX_INCOMPLETE
+        - WITHHOLDING_CERTIFICATE_CORRECTED
+        - WITHHOLDING_CORRECTION_RECEIVED
       x-enum-varnames:
         - ErrorCodeInvalidRequest
         - ErrorCodeValidationFailed
@@ -9730,6 +9795,8 @@ components:
         - ErrorCodeCustomerCreditUsed
         - ErrorCodeCreditNoteLineExceeded
         - ErrorCodeCreditNoteTaxIncomplete
+        - ErrorCodeWithholdingCertificateCorrected
+        - ErrorCodeWithholdingCorrectionReceived
     FieldError:
       type: object
       additionalProperties: false
@@ -9872,7 +9939,8 @@ components:
         kredit penerimaan masih ada tanpa fakturnya; pesannya menyebut nomor dan tanggal void penerimaannya. Void
         Penerimaan Pelanggan ditolak dengan `WITHHOLDING_CERTIFICATE_RECEIVED` (field
         `withholding_certificates`) bila ada Bukti Potong atasnya yang sudah diterima; pesannya menyebut
-        nomor Bukti Potongnya, atau dengan `CUSTOMER_CREDIT_USED` (field `customer_credit`) bila lebih
+        nomor Bukti Potongnya, dengan `WITHHOLDING_CERTIFICATE_CORRECTED` (field yang sama) bila Nota
+        Kredit POSTED masih mengoreksi Bukti Potongnya; pesannya menyebut nomor Nota Kredit itu, atau dengan `CUSTOMER_CREDIT_USED` (field `customer_credit`) bila lebih
         bayarnya sudah dipakai Penerimaan Pelanggan POSTED lain; pesannya menyebut nomor pemakainya.
         Ajukan dan Posting Penerimaan Pelanggan menolak Kredit dipakai yang melebihi Kredit Pelanggan
         tersedia dengan `CUSTOMER_CREDIT_INSUFFICIENT` (field `allocations.<i>.credit_used`). Setiap pelanggaran tercantum di `errors` beserta field dan

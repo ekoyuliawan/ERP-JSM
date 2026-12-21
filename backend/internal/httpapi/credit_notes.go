@@ -98,7 +98,7 @@ func (s *Server) GetCreditNoteFormOptions(ctx context.Context, _ gen.GetCreditNo
 			return gen.CancellableInvoice{
 				Id: i.ID, Number: i.Number, InvoiceDate: openapi_types.Date{Time: i.InvoiceDate},
 				Customer: gen.CustomerRef{Id: i.Customer.ID, Code: i.Customer.Code, Name: i.Customer.Name},
-				Total:    i.Total, Outstanding: i.Outstanding, Tax: toCreditNoteInvoiceTax(i.Tax),
+				Total:    i.Total, Outstanding: i.Outstanding, Pph23WithheldLeft: i.PPh23WithheldLeft, Tax: toCreditNoteInvoiceTax(i.Tax),
 			}
 		}),
 	}, nil
@@ -213,6 +213,6 @@ func toCreditNote(d sales.CreditNote) gen.CreditNote {
 		SalesInvoice: toCreditNoteInvoiceRef(d.SalesInvoice), InvoiceTax: toCreditNoteInvoiceTax(d.InvoiceTax), DocumentDate: openapi_types.Date{Time: d.DocumentDate},
 		Reason: d.Reason, BuyerNoteNumber: optionalString(d.BuyerNoteNumber), BuyerNoteDate: optionalDate(d.BuyerNoteDate),
 		Notes: optionalString(d.Notes), Currency: toCurrency(d.Currency), ExchangeRate: d.ExchangeRate, Lines: lines,
-		Subtotal: d.Subtotal, TotalDpp: d.TotalDPP, TotalPpn: d.TotalPPN, Total: d.Total, InvoiceReduction: d.InvoiceReduction, CreditAmount: d.CreditAmount, Version: int(d.Version), Trail: toDocumentTrail(d.Trail),
+		Subtotal: d.Subtotal, TotalDpp: d.TotalDPP, TotalPpn: d.TotalPPN, Total: d.Total, InvoiceReduction: d.InvoiceReduction, CreditAmount: d.CreditAmount, Pph23Correction: d.PPh23Correction, Version: int(d.Version), Trail: toDocumentTrail(d.Trail),
 	}
 }

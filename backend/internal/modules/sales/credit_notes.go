@@ -67,6 +67,9 @@ type CreditNote struct {
 	// what exceeded that and became Kredit Pelanggan (ADR 0016); nil until the Credit Note is posted.
 	InvoiceReduction *decimal.Decimal
 	CreditAmount     *decimal.Decimal
+	// PPh23Correction (Koreksi PPh 23) is the PPh 23 the POSTED Credit Note corrected: what the Customer withheld on the
+	// services cancelled. InvoiceReduction + CreditAmount + PPh23Correction is the Total; nil until posted.
+	PPh23Correction *decimal.Decimal
 	// InvoiceTax is what the invoice's tax asks of the buyer's cancellation note.
 	InvoiceTax CreditNoteInvoiceTax
 	Version    int32
@@ -143,7 +146,9 @@ type CancellableInvoice struct {
 	Total       decimal.Decimal
 	// Outstanding is what the invoice still owes: what a Credit Note over it takes off the open invoices; the rest of its Total becomes Kredit Pelanggan.
 	Outstanding decimal.Decimal
-	Tax         CreditNoteInvoiceTax
+	// PPh23WithheldLeft is the PPh 23 Customers withheld on the invoice that no POSTED Credit Note has corrected yet: the most a new one may correct, which the form needs to show the correction the server will make.
+	PPh23WithheldLeft decimal.Decimal
+	Tax               CreditNoteInvoiceTax
 }
 
 // CreditNoteFormOptions is what a Credit Note form may choose: the Base Currency and the invoices to cancel.
@@ -421,6 +426,7 @@ func (s *service) CreditNote(ctx context.Context, id uuid.UUID) (CreditNote, err
 		Total:            row.Total,
 		InvoiceReduction: nullableDecimal(row.InvoiceReduction),
 		CreditAmount:     nullableDecimal(row.CreditAmount),
+		PPh23Correction:  nullableDecimal(row.Pph23Correction),
 		InvoiceTax:       CreditNoteInvoiceTax{TotalPPN: row.InvoiceTotalPpn, TaxInvoiceNumber: row.TaxInvoiceNumber},
 		Version:          row.Version,
 		Trail:            trail,
@@ -534,7 +540,7 @@ func (s *service) CreditNoteFormOptions(ctx context.Context) (CreditNoteFormOpti
 	for _, r := range rows {
 		options.Invoices = append(options.Invoices, CancellableInvoice{
 			ID: r.ID, Number: r.Number, InvoiceDate: r.InvoiceDate, Customer: CustomerRef{ID: r.CustomerID, Code: r.CustomerCode, Name: r.CustomerName},
-			Total: r.Total, Outstanding: r.Outstanding, Tax: CreditNoteInvoiceTax{TotalPPN: r.TotalPpn, TaxInvoiceNumber: r.TaxInvoiceNumber},
+			Total: r.Total, Outstanding: r.Outstanding, PPh23WithheldLeft: r.Pph23WithheldLeft, Tax: CreditNoteInvoiceTax{TotalPPN: r.TotalPpn, TaxInvoiceNumber: r.TaxInvoiceNumber},
 		})
 	}
 	return options, nil

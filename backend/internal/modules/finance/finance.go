@@ -118,15 +118,36 @@ type Service interface {
 	// DeletePendingWithholdingCertificates deletes, inside the caller's tx, the PENDING certificates
 	// of a Customer Payment: its Void effect.
 	DeletePendingWithholdingCertificates(ctx context.Context, tx pgx.Tx, customerPaymentID uuid.UUID) error
+	// ReducedWithholdingCreditNoteNumbers locks, inside the caller's tx, every certificate of a Customer
+	// Payment and answers the numbers of the POSTED Credit Notes that still hold something off them, ordered:
+	// what refuses the void of the payment, whose certificates are not worth what they were.
+	ReducedWithholdingCreditNoteNumbers(ctx context.Context, tx pgx.Tx, customerPaymentID uuid.UUID) ([]string, error)
+	// CorrectedWithholdingNumbers locks, inside the caller's tx, the certificates a Credit Note corrected
+	// and answers the numbers of those whose corrected Bukti Potong was recorded since, ordered: what
+	// refuses its void.
+	CorrectedWithholdingNumbers(ctx context.Context, tx pgx.Tx, creditNoteID uuid.UUID) ([]string, error)
+	// RestoreWithholdingCertificates gives back, inside the caller's tx, what a Credit Note took off
+	// certificates: their value, and RECEIVED for a CORRECTION_PENDING one nothing else asks to correct. It is
+	// the Void effect of ReduceWithholdingCertificates.
+	RestoreWithholdingCertificates(ctx context.Context, tx pgx.Tx, creditNoteID uuid.UUID) error
+	// ReduceWithholdingCertificates takes reduction.Amount off the certificates of a Sales Invoice, newest
+	// first, inside the caller's tx and with them locked, and records what each lost for the Credit Note:
+	// the Posting effect of a Credit Note over a withheld PPh 23. A RECEIVED certificate that lost value
+	// becomes CORRECTION_PENDING; one not yet received stays PENDING; one that lost all keeps its row at 0.
+	ReduceWithholdingCertificates(ctx context.Context, tx pgx.Tx, reduction WithholdingReduction) error
 	// WithholdingCertificates lists the certificates matching filter, oldest receipt of money first.
 	WithholdingCertificates(ctx context.Context, filter WithholdingCertificateFilter, page core.Page) (WithholdingCertificatePage, error)
 	// ReceiveWithholdingCertificates records one Bukti Potong number and date on PENDING
 	// certificates of one Customer, all or none (Terima Bukti Potong). It does not journal.
 	ReceiveWithholdingCertificates(ctx context.Context, by uuid.UUID, ids []uuid.UUID, receipt WithholdingReceipt) ([]WithholdingCertificate, error)
+	// ReceiveWithholdingCorrections records the number and date of the corrected Bukti Potong on
+	// CORRECTION_PENDING certificates of one Customer, all or none (Terima Bukti Potong pembetulan): they
+	// become RECEIVED and their old numbers are kept as history. It does not journal.
+	ReceiveWithholdingCorrections(ctx context.Context, by uuid.UUID, ids []uuid.UUID, receipt WithholdingReceipt) ([]WithholdingCertificate, error)
 	// CancelWithholdingReceipt returns RECEIVED certificates to PENDING, all or none (Batalkan
 	// penerimaan).
 	CancelWithholdingReceipt(ctx context.Context, ids []uuid.UUID) ([]WithholdingCertificate, error)
-	// UnreceivedWithholdingCertificates is the PENDING certificates per Customer with their age on asOf.
+	// UnreceivedWithholdingCertificates is the PENDING and CORRECTION_PENDING certificates per Customer with their age on asOf.
 	UnreceivedWithholdingCertificates(ctx context.Context, asOf time.Time) (UnreceivedWithholdingCertificates, error)
 	// DocumentCurrency reads, inside the caller's tx, the currency every Source Document (and
 	// the Closing Entry) is written in and the rate it is written at.

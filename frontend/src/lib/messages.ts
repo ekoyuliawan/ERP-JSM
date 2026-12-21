@@ -1126,6 +1126,7 @@ export const messages = {
     subtotalLabel: 'Σ Nilai dibatalkan',
     outstandingLabel: 'Sisa faktur',
     exceedsLine: (left: string) => `Melebihi sisa baris faktur ${left}`,
+    pph23CorrectionLabel: 'Koreksi PPh 23',
     reductionLabel: 'Pengurang sisa faktur',
     creditMadeLabel: 'Kredit Pelanggan terbentuk',
     invoiceRequired: 'Pilih Faktur Penjualan',
@@ -1283,7 +1284,12 @@ export const messages = {
     invalidRange: 'Tanggal akhir tidak boleh sebelum tanggal awal.',
     statusLabel: 'Status',
     allStatuses: 'Semua',
-    statuses: { PENDING: 'Belum diterima', RECEIVED: 'Diterima' },
+    statuses: {
+      PENDING: 'Belum diterima',
+      RECEIVED: 'Diterima',
+      CORRECTION_PENDING: 'Menunggu pembetulan',
+    },
+    previousNumber: (number: string, date: string) => `Sebelumnya ${number}, ${date}`,
     customerLabel: 'Pelanggan',
     allCustomers: 'Semua Pelanggan',
     dateFromLabel: 'Uang diterima dari',
@@ -1295,6 +1301,7 @@ export const messages = {
     numberLabel: 'Nomor Bukti Potong',
     receivedDateLabel: 'Tanggal Bukti Potong',
     receive: 'Terima Bukti Potong',
+    receiveCorrection: 'Terima Bukti Potong pembetulan',
     cancelReceipt: 'Batalkan penerimaan',
     selectedCount: (count: number) => `${String(count)} dipilih`,
     cancelConfirm: (count: number) =>
@@ -1302,6 +1309,10 @@ export const messages = {
     receiveTitle: 'Terima Bukti Potong',
     receiveIntro: (count: number) =>
       `Mencatat satu nomor dan tanggal Bukti Potong dari Pelanggan untuk ${String(count)} Bukti Potong terpilih.`,
+    receiveCorrectionTitle: 'Terima Bukti Potong pembetulan',
+    receiveCorrectionIntro: (count: number) =>
+      `Mencatat nomor dan tanggal Bukti Potong pembetulan dari Pelanggan untuk ${String(count)} Bukti Potong yang menunggu pembetulan; nomor lamanya tersimpan sebagai riwayat.`,
+    receiveCorrectionFailed: 'Bukti Potong pembetulan gagal dicatat. Coba lagi beberapa saat lagi.',
     numberFieldLabel: 'Nomor Bukti Potong',
     receivedDateFieldLabel: 'Tanggal Bukti Potong',
     numberRequired: 'Nomor Bukti Potong wajib diisi',
@@ -1314,7 +1325,7 @@ export const messages = {
     reportTitle: 'Bukti Potong belum diterima',
     reportAsOfLabel: 'Umur per tanggal',
     reportHelp:
-      'Umur dihitung dari tanggal penerimaan uang sampai tanggal di atas. Bukti Potong yang uangnya diterima sesudah tanggal itu tidak ikut.',
+      'Umur dihitung dari tanggal penerimaan uang sampai tanggal di atas, termasuk Bukti Potong yang menunggu pembetulan. Bukti Potong yang uangnya diterima sesudah tanggal itu tidak ikut.',
     reportCustomer: 'Pelanggan',
     reportCount: 'Jumlah',
     reportTotal: 'Total PPh 23',

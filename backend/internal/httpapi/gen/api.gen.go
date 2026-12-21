@@ -280,7 +280,9 @@ const (
 	ErrorCodeUnauthenticated                 ErrorCode = "UNAUTHENTICATED"
 	ErrorCodeValidationFailed                ErrorCode = "VALIDATION_FAILED"
 	ErrorCodeVersionConflict                 ErrorCode = "VERSION_CONFLICT"
+	ErrorCodeWithholdingCertificateCorrected ErrorCode = "WITHHOLDING_CERTIFICATE_CORRECTED"
 	ErrorCodeWithholdingCertificateReceived  ErrorCode = "WITHHOLDING_CERTIFICATE_RECEIVED"
+	ErrorCodeWithholdingCorrectionReceived   ErrorCode = "WITHHOLDING_CORRECTION_RECEIVED"
 )
 
 // Valid indicates whether the value is a known member of the ErrorCode enum.
@@ -344,7 +346,11 @@ func (e ErrorCode) Valid() bool {
 		return true
 	case ErrorCodeVersionConflict:
 		return true
+	case ErrorCodeWithholdingCertificateCorrected:
+		return true
 	case ErrorCodeWithholdingCertificateReceived:
+		return true
+	case ErrorCodeWithholdingCorrectionReceived:
 		return true
 	default:
 		return false
@@ -965,13 +971,16 @@ func (e SettlementStatus) Valid() bool {
 
 // Defines values for WithholdingCertificateStatus.
 const (
-	WithholdingCertificateStatusPending  WithholdingCertificateStatus = "PENDING"
-	WithholdingCertificateStatusReceived WithholdingCertificateStatus = "RECEIVED"
+	WithholdingCertificateStatusCorrectionPending WithholdingCertificateStatus = "CORRECTION_PENDING"
+	WithholdingCertificateStatusPending           WithholdingCertificateStatus = "PENDING"
+	WithholdingCertificateStatusReceived          WithholdingCertificateStatus = "RECEIVED"
 )
 
 // Valid indicates whether the value is a known member of the WithholdingCertificateStatus enum.
 func (e WithholdingCertificateStatus) Valid() bool {
 	switch e {
+	case WithholdingCertificateStatusCorrectionPending:
+		return true
 	case WithholdingCertificateStatusPending:
 		return true
 	case WithholdingCertificateStatusReceived:
@@ -1288,6 +1297,9 @@ type CancellableInvoice struct {
 
 	// Outstanding Sisa faktur; Total sebuah Nota Kredit lebih dulu mengurangi ini, kelebihannya menjadi Kredit Pelanggan
 	Outstanding Decimal4 `json:"outstanding"`
+
+	// Pph23WithheldLeft PPh 23 yang dipotong Pelanggan atas faktur ini dan belum dikoreksi Nota Kredit POSTED; batas koreksi PPh 23 sebuah Nota Kredit baru, agar form menghitungnya seperti server
+	Pph23WithheldLeft Decimal4 `json:"pph23_withheld_left"`
 
 	// Tax Pajak faktur yang dibatalkan, untuk kelengkapan nota pembatalan: bila `total_ppn` > 0, Posting mensyaratkan Faktur Pajak faktur tercatat serta nomor dan tanggal nota pembatalan pembeli
 	Tax CreditNoteInvoiceTax `json:"tax"`
@@ -1948,7 +1960,10 @@ type CreditNote struct {
 
 	// Number Nomor resmi `NK/{YYYY}/{MM}/{SEQ:4}`; baru ada setelah POSTED
 	Number *string `json:"number,omitempty"`
-	Reason string  `json:"reason"`
+
+	// Pph23Correction Koreksi PPh 23, yaitu PPh 23 yang dipotong Pelanggan atas jasa yang dibatalkan (tidak melebihi yang dipotong dan belum dikoreksi); dijurnal Debit Piutang Usaha / Kredit PPh 23 Dibayar Dimuka, sehingga Pengurang sisa faktur + Kredit Pelanggan + Koreksi PPh 23 = Total; baru ada setelah POSTED
+	Pph23Correction *Decimal4 `json:"pph23_correction,omitempty"`
+	Reason          string    `json:"reason"`
 
 	// SalesInvoice Faktur Penjualan yang dibatalkan sebuah Nota Kredit
 	SalesInvoice CreditNoteInvoiceRef `json:"sales_invoice"`
@@ -4228,13 +4243,16 @@ type WithholdingCertificate struct {
 	// Number Nomor Bukti Potong dari Pelanggan; null selama PENDING
 	Number *string `json:"number"`
 
+	// PreviousNumbers Nomor dan tanggal Bukti Potong yang diganti Bukti Potong pembetulan, yang terlama lebih dulu
+	PreviousNumbers []WithholdingPreviousNumber `json:"previous_numbers"`
+
 	// ReceivedAt Saat penerimaan dicatat; null selama PENDING
 	ReceivedAt *time.Time `json:"received_at"`
 
 	// ReceivedDate Tanggal Bukti Potong dari Pelanggan; null selama PENDING
 	ReceivedDate *openapi_types.Date `json:"received_date"`
 
-	// Status Belum diterima (PENDING) sampai nomor dan tanggal Bukti Potong dari Pelanggan dicatat, lalu Diterima (RECEIVED)
+	// Status Belum diterima (PENDING) sampai nomor dan tanggal Bukti Potong dari Pelanggan dicatat, lalu Diterima (RECEIVED); Menunggu pembetulan (CORRECTION_PENDING) setelah Nota Kredit POSTED mengurangi nilai Bukti Potong yang sudah Diterima, sampai nomor dan tanggal Bukti Potong pembetulan dari Pelanggan dicatat
 	Status WithholdingCertificateStatus `json:"status"`
 
 	// WithheldDate Tanggal Penerimaan Pelanggan yang memotongnya
@@ -4277,8 +4295,14 @@ type WithholdingCertificatePayment struct {
 	Number string             `json:"number"`
 }
 
-// WithholdingCertificateStatus Belum diterima (PENDING) sampai nomor dan tanggal Bukti Potong dari Pelanggan dicatat, lalu Diterima (RECEIVED)
+// WithholdingCertificateStatus Belum diterima (PENDING) sampai nomor dan tanggal Bukti Potong dari Pelanggan dicatat, lalu Diterima (RECEIVED); Menunggu pembetulan (CORRECTION_PENDING) setelah Nota Kredit POSTED mengurangi nilai Bukti Potong yang sudah Diterima, sampai nomor dan tanggal Bukti Potong pembetulan dari Pelanggan dicatat
 type WithholdingCertificateStatus string
+
+// WithholdingPreviousNumber defines model for WithholdingPreviousNumber.
+type WithholdingPreviousNumber struct {
+	Number       string             `json:"number"`
+	ReceivedDate openapi_types.Date `json:"received_date"`
+}
 
 // BankReconciliationId defines model for BankReconciliationId.
 type BankReconciliationId = openapi_types.UUID
@@ -5116,6 +5140,9 @@ type CancelWithholdingCertificateReceiptJSONRequestBody = CancelWithholdingCerti
 // ReceiveWithholdingCertificatesJSONRequestBody defines body for ReceiveWithholdingCertificates for application/json ContentType.
 type ReceiveWithholdingCertificatesJSONRequestBody = ReceiveWithholdingCertificatesInput
 
+// ReceiveWithholdingCorrectionsJSONRequestBody defines body for ReceiveWithholdingCorrections for application/json ContentType.
+type ReceiveWithholdingCorrectionsJSONRequestBody = ReceiveWithholdingCertificatesInput
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// ListAccountMappings Setiap kode kejadian Pemetaan Akun, beserta Akun yang dipetakan dan yang boleh dipilih
@@ -5598,6 +5625,9 @@ type ServerInterface interface {
 	// ReceiveWithholdingCertificates Terima Bukti Potong, satu nomor dan tanggal untuk beberapa Bukti Potong sekaligus
 	// (POST /api/v1/withholding-certificates/receive)
 	ReceiveWithholdingCertificates(w http.ResponseWriter, r *http.Request)
+	// ReceiveWithholdingCorrections Terima Bukti Potong pembetulan, satu nomor dan tanggal baru untuk beberapa Bukti Potong sekaligus
+	// (POST /api/v1/withholding-certificates/receive-correction)
+	ReceiveWithholdingCorrections(w http.ResponseWriter, r *http.Request)
 	// GetHealth Status kesehatan aplikasi dan koneksi database
 	// (GET /healthz)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -6563,6 +6593,12 @@ func (_ Unimplemented) GetWithholdingCertificateFilterOptions(w http.ResponseWri
 // ReceiveWithholdingCertificates Terima Bukti Potong, satu nomor dan tanggal untuk beberapa Bukti Potong sekaligus
 // (POST /api/v1/withholding-certificates/receive)
 func (_ Unimplemented) ReceiveWithholdingCertificates(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReceiveWithholdingCorrections Terima Bukti Potong pembetulan, satu nomor dan tanggal baru untuk beberapa Bukti Potong sekaligus
+// (POST /api/v1/withholding-certificates/receive-correction)
+func (_ Unimplemented) ReceiveWithholdingCorrections(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11707,6 +11743,20 @@ func (siw *ServerInterfaceWrapper) ReceiveWithholdingCertificates(w http.Respons
 	handler.ServeHTTP(w, r)
 }
 
+// ReceiveWithholdingCorrections operation middleware
+func (siw *ServerInterfaceWrapper) ReceiveWithholdingCorrections(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReceiveWithholdingCorrections(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetHealth operation middleware
 func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Request) {
 
@@ -12137,6 +12187,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/withholding-certificates/receive", wrapper.ReceiveWithholdingCertificates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/withholding-certificates/receive-correction", wrapper.ReceiveWithholdingCorrections)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/withholding-certificates/cancel-receipt", wrapper.CancelWithholdingCertificateReceipt)
@@ -27358,6 +27411,92 @@ func (response ReceiveWithholdingCertificates422ApplicationProblemPlusJSONRespon
 	return err
 }
 
+type ReceiveWithholdingCorrectionsRequestObject struct {
+	Body *ReceiveWithholdingCorrectionsJSONRequestBody
+}
+
+type ReceiveWithholdingCorrectionsResponseObject interface {
+	VisitReceiveWithholdingCorrectionsResponse(w http.ResponseWriter) error
+}
+
+type ReceiveWithholdingCorrections200JSONResponse WithholdingCertificateList
+
+func (response ReceiveWithholdingCorrections200JSONResponse) VisitReceiveWithholdingCorrectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReceiveWithholdingCorrections400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReceiveWithholdingCorrections400ApplicationProblemPlusJSONResponse) VisitReceiveWithholdingCorrectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReceiveWithholdingCorrections401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ReceiveWithholdingCorrections401ApplicationProblemPlusJSONResponse) VisitReceiveWithholdingCorrectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReceiveWithholdingCorrections403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ReceiveWithholdingCorrections403ApplicationProblemPlusJSONResponse) VisitReceiveWithholdingCorrectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReceiveWithholdingCorrections422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ReceiveWithholdingCorrections422ApplicationProblemPlusJSONResponse) VisitReceiveWithholdingCorrectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetHealthRequestObject struct {
 }
 
@@ -27875,6 +28014,9 @@ type StrictServerInterface interface {
 	// ReceiveWithholdingCertificates Terima Bukti Potong, satu nomor dan tanggal untuk beberapa Bukti Potong sekaligus
 	// (POST /api/v1/withholding-certificates/receive)
 	ReceiveWithholdingCertificates(ctx context.Context, request ReceiveWithholdingCertificatesRequestObject) (ReceiveWithholdingCertificatesResponseObject, error)
+	// ReceiveWithholdingCorrections Terima Bukti Potong pembetulan, satu nomor dan tanggal baru untuk beberapa Bukti Potong sekaligus
+	// (POST /api/v1/withholding-certificates/receive-correction)
+	ReceiveWithholdingCorrections(ctx context.Context, request ReceiveWithholdingCorrectionsRequestObject) (ReceiveWithholdingCorrectionsResponseObject, error)
 	// GetHealth Status kesehatan aplikasi dan koneksi database
 	// (GET /healthz)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -32554,6 +32696,37 @@ func (sh *strictHandler) ReceiveWithholdingCertificates(w http.ResponseWriter, r
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReceiveWithholdingCertificatesResponseObject); ok {
 		if err := validResponse.VisitReceiveWithholdingCertificatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReceiveWithholdingCorrections operation middleware
+func (sh *strictHandler) ReceiveWithholdingCorrections(w http.ResponseWriter, r *http.Request) {
+	var request ReceiveWithholdingCorrectionsRequestObject
+
+	var body ReceiveWithholdingCorrectionsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReceiveWithholdingCorrections(ctx, request.(ReceiveWithholdingCorrectionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReceiveWithholdingCorrections")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReceiveWithholdingCorrectionsResponseObject); ok {
+		if err := validResponse.VisitReceiveWithholdingCorrectionsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

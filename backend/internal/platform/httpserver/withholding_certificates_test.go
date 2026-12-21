@@ -31,6 +31,11 @@ type withholdingCertificate struct {
 	Status       string  `json:"status"`
 	Number       *string `json:"number"`
 	ReceivedDate *string `json:"received_date"`
+	// PreviousNumbers are the Bukti Potong numbers a correction replaced, oldest first.
+	PreviousNumbers []struct {
+		Number       string `json:"number"`
+		ReceivedDate string `json:"received_date"`
+	} `json:"previous_numbers"`
 }
 
 // summary renders c as "payment invoice amount status number" so a list compares at once.

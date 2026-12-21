@@ -2,7 +2,10 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Button, Flex, Form, Modal, theme } from 'antd';
 import { useForm } from 'react-hook-form';
 
-import { useReceiveWithholdingCertificates } from '../hooks/useWithholdingCertificates';
+import {
+  useReceiveWithholdingCertificates,
+  useReceiveWithholdingCorrections,
+} from '../hooks/useWithholdingCertificates';
 import { today } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { placeServerErrors } from '../lib/serverErrors';
@@ -22,19 +25,27 @@ const idPrefix = 'withholding-receive';
 interface ReceiveWithholdingCertificatesDialogProps {
   /** The Bukti Potong to record: one number and date covers all of them. */
   certificateIds: readonly string[];
+  /** Whether it records the corrected Bukti Potong of those waiting for one, not a first one. */
+  correction?: boolean;
   onClose: () => void;
   /** Called once the server has recorded the Bukti Potong. */
   onReceived: () => void;
 }
 
-/** Records the number and date of the Bukti Potong a Pelanggan handed over for the selected ones. */
+/**
+ * Records the number and date of the Bukti Potong a Pelanggan handed over for the selected ones: a first one, or
+ * with `correction` the corrected one of those waiting for a correction.
+ */
 export function ReceiveWithholdingCertificatesDialog({
   certificateIds,
+  correction = false,
   onClose,
   onReceived,
 }: ReceiveWithholdingCertificatesDialogProps) {
   const { token } = theme.useToken();
-  const receive = useReceiveWithholdingCertificates();
+  const receiveFirst = useReceiveWithholdingCertificates();
+  const receiveCorrection = useReceiveWithholdingCorrections();
+  const receive = correction ? receiveCorrection : receiveFirst;
   const { control, handleSubmit, setError } = useForm<ReceiveValues>({
     resolver: zodResolver(receiveSchema),
     mode: 'onTouched',
@@ -50,21 +61,19 @@ export function ReceiveWithholdingCertificatesDialog({
     }
   });
 
+  const title = correction ? text.receiveCorrectionTitle : text.receiveTitle;
+  const intro = correction ? text.receiveCorrectionIntro : text.receiveIntro;
+
   return (
-    <Modal open title={text.receiveTitle} onCancel={onClose} footer={null} destroyOnHidden>
-      <p style={{ color: token.colorTextSecondary }}>{text.receiveIntro(certificateIds.length)}</p>
+    <Modal open title={title} onCancel={onClose} footer={null} destroyOnHidden>
+      <p style={{ color: token.colorTextSecondary }}>{intro(certificateIds.length)}</p>
       <SaveErrors
         error={receive.error}
         fields={receiveFields}
         conflictMessage={text.conflict}
-        failedMessage={text.receiveFailed}
+        failedMessage={correction ? text.receiveCorrectionFailed : text.receiveFailed}
       />
-      <Form
-        layout="vertical"
-        aria-label={text.receiveTitle}
-        onFinish={() => void onSubmit()}
-        noValidate
-      >
+      <Form layout="vertical" aria-label={title} onFinish={() => void onSubmit()} noValidate>
         <TextField
           control={control}
           name="number"

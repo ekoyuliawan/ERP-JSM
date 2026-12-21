@@ -1018,7 +1018,7 @@ export interface paths {
     put?: never;
     /**
      * Mem-void Penerimaan Pelanggan POSTED dengan Jurnal Pembalik
-     * @description Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar sisi setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya tetap dan faktur yang dilunasinya mendapat sisanya kembali. Void ditolak bila saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif (`CASH_BALANCE_NEGATIVE`) atau barisnya tercocokkan di Rekonsiliasi Bank Selesai (`DOCUMENT_RECONCILED`), selain aturan tanggal void seperti dokumen lain. Void juga ditolak bila ada Bukti Potong atas penerimaan ini yang RECEIVED (`WITHHOLDING_CERTIFICATE_RECEIVED`); Batalkan penerimaannya lebih dulu, atau bila lebih bayarnya sudah dipakai Penerimaan Pelanggan POSTED lain (`CUSTOMER_CREDIT_USED`); void penerimaan pemakai lebih dulu. Bukti Potong PENDING-nya dihapus dan Kredit dipakai yang diambilnya kembali ke sumbernya.
+     * @description Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar sisi setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya tetap dan faktur yang dilunasinya mendapat sisanya kembali. Void ditolak bila saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif (`CASH_BALANCE_NEGATIVE`) atau barisnya tercocokkan di Rekonsiliasi Bank Selesai (`DOCUMENT_RECONCILED`), selain aturan tanggal void seperti dokumen lain. Void juga ditolak bila ada Bukti Potong atas penerimaan ini yang RECEIVED (`WITHHOLDING_CERTIFICATE_RECEIVED`); Batalkan penerimaannya lebih dulu, atau bila Bukti Potongnya sudah dikoreksi Nota Kredit POSTED (`WITHHOLDING_CERTIFICATE_CORRECTED`); void Nota Kredit itu lebih dulu, atau bila lebih bayarnya sudah dipakai Penerimaan Pelanggan POSTED lain (`CUSTOMER_CREDIT_USED`); void penerimaan pemakai lebih dulu. Bukti Potong PENDING-nya dihapus dan Kredit dipakai yang diambilnya kembali ke sumbernya.
      */
     post: operations['voidCustomerPayment'];
     delete?: never;
@@ -1346,7 +1346,7 @@ export interface paths {
     put?: never;
     /**
      * Mem-void Nota Kredit POSTED dengan Jurnal Pembalik
-     * @description Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar sisi setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya tetap dan fakturnya mendapat sisanya kembali serta nilai barisnya dapat dibatalkan lagi.
+     * @description Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar sisi setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya tetap dan fakturnya mendapat sisanya kembali serta nilai barisnya dapat dibatalkan lagi. Koreksi PPh 23-nya dikembalikan ke Bukti Potong faktur itu: yang Menunggu pembetulan kembali Diterima dengan nomor lamanya. Void ditolak dengan `WITHHOLDING_CORRECTION_RECEIVED` (field `withholding_certificates`) bila Bukti Potong pembetulan atas koreksinya sudah dicatat; pesannya menyebut nomornya.
      */
     post: operations['voidCreditNote'];
     delete?: never;
@@ -1423,6 +1423,26 @@ export interface paths {
      * @description Mencatat nomor dan tanggal Bukti Potong dari Pelanggan pada semua sertifikat yang dipilih, yang harus berstatus PENDING dan milik satu Pelanggan, atau semuanya ditolak (422). Nomor boleh dipakai bersama karena satu Bukti Potong dapat memuat beberapa transaksi. Tidak menjurnal.
      */
     post: operations['receiveWithholdingCertificates'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/withholding-certificates/receive-correction': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Terima Bukti Potong pembetulan, satu nomor dan tanggal baru untuk beberapa Bukti Potong sekaligus
+     * @description Mencatat nomor dan tanggal Bukti Potong pembetulan dari Pelanggan pada semua sertifikat yang dipilih, yang harus berstatus CORRECTION_PENDING dan milik satu Pelanggan, atau semuanya ditolak (422). Sertifikatnya menjadi RECEIVED dengan nomor dan tanggal baru, nomor dan tanggal lamanya disimpan di `previous_numbers`. Tidak menjurnal. Setelah ini Nota Kredit yang mengoreksinya tidak dapat di-Void.
+     */
+    post: operations['receiveWithholdingCorrections'];
     delete?: never;
     options?: never;
     head?: never;
@@ -3764,6 +3784,8 @@ export interface components {
       invoice_reduction?: components['schemas']['Decimal4'];
       /** @description Bagian Total yang melebihi sisa faktur dan menjadi Kredit Pelanggan; baru ada setelah POSTED */
       credit_amount?: components['schemas']['Decimal4'];
+      /** @description Koreksi PPh 23, yaitu PPh 23 yang dipotong Pelanggan atas jasa yang dibatalkan (tidak melebihi yang dipotong dan belum dikoreksi); dijurnal Debit Piutang Usaha / Kredit PPh 23 Dibayar Dimuka, sehingga Pengurang sisa faktur + Kredit Pelanggan + Koreksi PPh 23 = Total; baru ada setelah POSTED */
+      pph23_correction?: components['schemas']['Decimal4'];
       version: number;
       trail: components['schemas']['DocumentTrail'];
     };
@@ -3797,6 +3819,8 @@ export interface components {
       total: components['schemas']['Decimal4'];
       /** @description Sisa faktur; Total sebuah Nota Kredit lebih dulu mengurangi ini, kelebihannya menjadi Kredit Pelanggan */
       outstanding: components['schemas']['Decimal4'];
+      /** @description PPh 23 yang dipotong Pelanggan atas faktur ini dan belum dikoreksi Nota Kredit POSTED; batas koreksi PPh 23 sebuah Nota Kredit baru, agar form menghitungnya seperti server */
+      pph23_withheld_left: components['schemas']['Decimal4'];
       tax: components['schemas']['CreditNoteInvoiceTax'];
     };
     CreditNoteFilterOptions: {
@@ -4016,10 +4040,10 @@ export interface components {
       net_total: components['schemas']['Decimal4'];
     };
     /**
-     * @description Belum diterima (PENDING) sampai nomor dan tanggal Bukti Potong dari Pelanggan dicatat, lalu Diterima (RECEIVED)
+     * @description Belum diterima (PENDING) sampai nomor dan tanggal Bukti Potong dari Pelanggan dicatat, lalu Diterima (RECEIVED); Menunggu pembetulan (CORRECTION_PENDING) setelah Nota Kredit POSTED mengurangi nilai Bukti Potong yang sudah Diterima, sampai nomor dan tanggal Bukti Potong pembetulan dari Pelanggan dicatat
      * @enum {string}
      */
-    WithholdingCertificateStatus: 'PENDING' | 'RECEIVED';
+    WithholdingCertificateStatus: 'PENDING' | 'RECEIVED' | 'CORRECTION_PENDING';
     WithholdingCertificateInvoice: {
       kind: components['schemas']['InvoiceKind'];
       /** Format: uuid */
@@ -4059,6 +4083,13 @@ export interface components {
        * @description Saat penerimaan dicatat; null selama PENDING
        */
       received_at: string | null;
+      /** @description Nomor dan tanggal Bukti Potong yang diganti Bukti Potong pembetulan, yang terlama lebih dulu */
+      previous_numbers: components['schemas']['WithholdingPreviousNumber'][];
+    };
+    WithholdingPreviousNumber: {
+      number: string;
+      /** Format: date */
+      received_date: string;
     };
     WithholdingCertificatePage: {
       items: components['schemas']['WithholdingCertificate'][];
@@ -4852,7 +4883,9 @@ export interface components {
       | 'CUSTOMER_CREDIT_INSUFFICIENT'
       | 'CUSTOMER_CREDIT_USED'
       | 'CREDIT_NOTE_LINE_EXCEEDED'
-      | 'CREDIT_NOTE_TAX_INCOMPLETE';
+      | 'CREDIT_NOTE_TAX_INCOMPLETE'
+      | 'WITHHOLDING_CERTIFICATE_CORRECTED'
+      | 'WITHHOLDING_CORRECTION_RECEIVED';
     FieldError: {
       /** @description Nama field yang tidak valid, misal `npwp`; baris memakai indeksnya, misal `lines.2.account_id`, dan `lines` untuk seluruh baris. */
       field: string;
@@ -4955,7 +4988,7 @@ export interface components {
         'application/problem+json': components['schemas']['Problem'];
       };
     };
-    /** @description Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2 baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, `CURRENCY_NOT_SUPPORTED`, atau `CONTROL_ACCOUNT` (baris Jurnal Umum pada Akun Piutang Usaha). Void dokumen apa pun juga ditolak dengan `DOCUMENT_RECONCILED` bila salah satu baris Entri Jurnal yang dibalik dicentang di Rekonsiliasi Bank Selesai (`reconciliation_id` menyebutnya); centang di rekonsiliasi Draf tidak menahan. Posting Kas Keluar dan Void Kas Masuk ditolak dengan `CASH_BALANCE_NEGATIVE` (field `cash_account_id`) bila saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif pada tanggal efek jurnalnya atau pada tanggal bermutasi sesudahnya; pesannya menyebut rekening, tanggal pertama negatif, dan kekurangannya. Void Faktur Penjualan dan Saldo Awal Piutang ditolak dengan `DOCUMENT_SETTLED` (field `customer_payment`) bila sudah ada Penerimaan Pelanggan POSTED yang melunasinya; pesannya menyebut nomor penerimaannya. Void yang bertanggal lebih awal daripada tanggal void Penerimaan Pelanggan yang melunasinya ditolak dengan `DOCUMENT_SETTLED` juga (field `void_date`), karena pada hari di antara kedua tanggal itu kredit penerimaan masih ada tanpa fakturnya; pesannya menyebut nomor dan tanggal void penerimaannya. Void Penerimaan Pelanggan ditolak dengan `WITHHOLDING_CERTIFICATE_RECEIVED` (field `withholding_certificates`) bila ada Bukti Potong atasnya yang sudah diterima; pesannya menyebut nomor Bukti Potongnya, atau dengan `CUSTOMER_CREDIT_USED` (field `customer_credit`) bila lebih bayarnya sudah dipakai Penerimaan Pelanggan POSTED lain; pesannya menyebut nomor pemakainya. Ajukan dan Posting Penerimaan Pelanggan menolak Kredit dipakai yang melebihi Kredit Pelanggan tersedia dengan `CUSTOMER_CREDIT_INSUFFICIENT` (field `allocations.<i>.credit_used`). Setiap pelanggaran tercantum di `errors` beserta field dan kodenya. Ajukan Faktur Penjualan menambahkan `ACCOUNT_MAPPING_MISSING` untuk pemetaan yang belum ada, serta pelanggaran tanpa kode (misal Pelanggan atau Barang/Jasa nonaktif). Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`. */
+    /** @description Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2 baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, `CURRENCY_NOT_SUPPORTED`, atau `CONTROL_ACCOUNT` (baris Jurnal Umum pada Akun Piutang Usaha). Void dokumen apa pun juga ditolak dengan `DOCUMENT_RECONCILED` bila salah satu baris Entri Jurnal yang dibalik dicentang di Rekonsiliasi Bank Selesai (`reconciliation_id` menyebutnya); centang di rekonsiliasi Draf tidak menahan. Posting Kas Keluar dan Void Kas Masuk ditolak dengan `CASH_BALANCE_NEGATIVE` (field `cash_account_id`) bila saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif pada tanggal efek jurnalnya atau pada tanggal bermutasi sesudahnya; pesannya menyebut rekening, tanggal pertama negatif, dan kekurangannya. Void Faktur Penjualan dan Saldo Awal Piutang ditolak dengan `DOCUMENT_SETTLED` (field `customer_payment`) bila sudah ada Penerimaan Pelanggan POSTED yang melunasinya; pesannya menyebut nomor penerimaannya. Void yang bertanggal lebih awal daripada tanggal void Penerimaan Pelanggan yang melunasinya ditolak dengan `DOCUMENT_SETTLED` juga (field `void_date`), karena pada hari di antara kedua tanggal itu kredit penerimaan masih ada tanpa fakturnya; pesannya menyebut nomor dan tanggal void penerimaannya. Void Penerimaan Pelanggan ditolak dengan `WITHHOLDING_CERTIFICATE_RECEIVED` (field `withholding_certificates`) bila ada Bukti Potong atasnya yang sudah diterima; pesannya menyebut nomor Bukti Potongnya, dengan `WITHHOLDING_CERTIFICATE_CORRECTED` (field yang sama) bila Nota Kredit POSTED masih mengoreksi Bukti Potongnya; pesannya menyebut nomor Nota Kredit itu, atau dengan `CUSTOMER_CREDIT_USED` (field `customer_credit`) bila lebih bayarnya sudah dipakai Penerimaan Pelanggan POSTED lain; pesannya menyebut nomor pemakainya. Ajukan dan Posting Penerimaan Pelanggan menolak Kredit dipakai yang melebihi Kredit Pelanggan tersedia dengan `CUSTOMER_CREDIT_INSUFFICIENT` (field `allocations.<i>.credit_used`). Setiap pelanggaran tercantum di `errors` beserta field dan kodenya. Ajukan Faktur Penjualan menambahkan `ACCOUNT_MAPPING_MISSING` untuk pemetaan yang belum ada, serta pelanggaran tanpa kode (misal Pelanggan atau Barang/Jasa nonaktif). Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`. */
     PostingRejected: {
       headers: {
         [name: string]: unknown;
@@ -7966,6 +7999,34 @@ export interface operations {
     };
     responses: {
       /** @description Bukti Potong yang kini RECEIVED */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WithholdingCertificateList'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  receiveWithholdingCorrections: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReceiveWithholdingCertificatesInput'];
+      };
+    };
+    responses: {
+      /** @description Bukti Potong yang kini RECEIVED dengan nomor pembetulan */
       200: {
         headers: {
           [name: string]: unknown;

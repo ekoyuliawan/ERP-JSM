@@ -88,6 +88,19 @@ export function useReceiveWithholdingCertificates() {
   });
 }
 
+/** The corrected Bukti Potong the Pelanggan handed over for Bukti Potong that wait for a correction. */
+export function useReceiveWithholdingCorrections() {
+  const reload = useReloadWithholdingCertificates();
+  return useMutation({
+    mutationFn: async (body: ReceiveWithholdingCertificatesInput) =>
+      unwrap(
+        await api.POST('/api/v1/withholding-certificates/receive-correction', { body }),
+        'catat Bukti Potong pembetulan',
+      ),
+    onSuccess: reload,
+  });
+}
+
 export function useCancelWithholdingReceipt() {
   const reload = useReloadWithholdingCertificates();
   return useMutation({

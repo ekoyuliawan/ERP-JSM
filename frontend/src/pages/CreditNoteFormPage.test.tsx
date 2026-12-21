@@ -17,6 +17,7 @@ import { admin, signedInAs } from '../test/auth';
 import { creditNote } from '../test/documents';
 import { bpo, idr, jasa, ppn12, revenue, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
+import { vectors } from '../test/taxVectors';
 import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
 
@@ -33,7 +34,11 @@ const recorded: CreditNoteInvoiceTax = {
 };
 const notRecorded: CreditNoteInvoiceTax = { total_ppn: '1440000' };
 
-function optionsOf(outstanding: string, tax: CreditNoteInvoiceTax): CreditNoteFormOptions {
+function optionsOf(
+  outstanding: string,
+  tax: CreditNoteInvoiceTax,
+  pph23WithheldLeft = '0',
+): CreditNoteFormOptions {
   return {
     currency: idr,
     invoices: [
@@ -44,6 +49,7 @@ function optionsOf(outstanding: string, tax: CreditNoteInvoiceTax): CreditNoteFo
         customer: sinar,
         total: '13000000',
         outstanding,
+        pph23_withheld_left: pph23WithheldLeft,
         tax,
       },
     ],
@@ -76,14 +82,40 @@ const plainLine: CancellableLine = {
   revenue_account: revenue,
 };
 
-const serveOptions = (outstanding = '13000000', tax: CreditNoteInvoiceTax = recorded) =>
+const serveOptions = (
+  outstanding = '13000000',
+  tax: CreditNoteInvoiceTax = recorded,
+  pph23WithheldLeft = '0',
+) =>
   http.get('/api/v1/credit-notes/form-options', ({ response }) =>
-    response(200).json(optionsOf(outstanding, tax)),
+    response(200).json(optionsOf(outstanding, tax, pph23WithheldLeft)),
   );
 
 const serveInvoiceLines = http.get('/api/v1/credit-notes/invoice-lines', ({ response }) =>
   response(200).json({ items: [taxedLine, plainLine] }),
 );
+
+/**
+ * The worked example of the shared tax vectors, a service of 12.000.000 under PPN 12% with 2% PPh 23: the amounts the
+ * form must price as the server does (PPN 1.320.000, PPh 23 240.000).
+ */
+const vector = (() => {
+  const line = vectors.lines.find(({ rule }) => rule === 'PPN12');
+  const rule = vectors.rules.PPN12;
+  if (line === undefined || rule === undefined) {
+    throw new Error('the tax vectors hold no PPN12 line');
+  }
+  return { line, rule };
+})();
+const serviceWithPph23: CancellableLine = {
+  invoice_line_no: 1,
+  item: jasa,
+  description: 'Jasa Outsourcing Maret',
+  tax_code: { ...ppn12, ...vector.rule },
+  amount: vector.line.amount,
+  cancelled: '0',
+  revenue_account: revenue,
+};
 
 type User = ReturnType<typeof userEvent.setup>;
 
@@ -217,6 +249,63 @@ describe('Form Nota Kredit', () => {
     await user.clear(amountOf(2));
     await user.type(amountOf(2), '1500000');
     expect(screen.getByText(text.exceedsLine('1.000.000,00'))).toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      case: 'memotong koreksi pada PPh 23 yang dipotong Pelanggan bila taksirannya lebih besar',
+      withheld: '200000',
+      correction: '200.000,00',
+      credit: '13.120.000,00',
+    },
+    {
+      case: 'mengoreksi seluruh taksiran PPh 23 bila Pelanggan memotong lebih banyak',
+      withheld: '1000000',
+      correction: '240.000,00',
+      credit: '13.080.000,00',
+    },
+  ])('$case', async ({ withheld, correction, credit }) => {
+    server.use(
+      signedInAs(admin),
+      serveOptions('0', recorded, withheld),
+      http.get('/api/v1/credit-notes/invoice-lines', ({ response }) =>
+        response(200).json({ items: [serviceWithPph23] }),
+      ),
+    );
+    const user = await openNew();
+    await startNote(user);
+
+    await user.click(screen.getByRole('button', { name: text.loadInvoiceLines }));
+
+    await waitFor(() => {
+      expect(amountOf(1)).toHaveValue('12.000.000,00');
+    });
+    expect(figure(text.ppnLabel)).toBe('1.320.000,00');
+    expect(figure(text.totalLabel)).toBe('13.320.000,00');
+    expect(vector.line.pph23).toBe('240000');
+    // The Customer withheld on this service: the correction takes off the receivable, so only the rest is credit.
+    expect(figure(text.pph23CorrectionLabel)).toBe(correction);
+    expect(figure(text.reductionLabel)).toBe('0,00');
+    expect(figure(text.creditMadeLabel)).toBe(credit);
+  });
+
+  it('tidak menampilkan koreksi PPh 23 atas faktur yang PPh 23-nya tidak dipotong', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions('0'),
+      http.get('/api/v1/credit-notes/invoice-lines', ({ response }) =>
+        response(200).json({ items: [serviceWithPph23] }),
+      ),
+    );
+    const user = await openNew();
+    await startNote(user);
+    await user.click(screen.getByRole('button', { name: text.loadInvoiceLines }));
+    await waitFor(() => {
+      expect(amountOf(1)).toHaveValue('12.000.000,00');
+    });
+
+    expect(screen.queryByLabelText(text.pph23CorrectionLabel)).not.toBeInTheDocument();
+    expect(figure(text.creditMadeLabel)).toBe('13.320.000,00');
   });
 
   it('menolak alasan kosong dan nomor nota pembatalan tanpa tanggal sebelum mengirim', async () => {

@@ -10,7 +10,12 @@ import { today } from './dates';
 
 export const withholdingCertificatePageSize = 50;
 
-export const withholdingCertificateStatusFilters = ['all', 'PENDING', 'RECEIVED'] as const;
+export const withholdingCertificateStatusFilters = [
+  'all',
+  'PENDING',
+  'RECEIVED',
+  'CORRECTION_PENDING',
+] as const;
 
 const optionalId = z
   .union([z.uuid(), z.literal('')])

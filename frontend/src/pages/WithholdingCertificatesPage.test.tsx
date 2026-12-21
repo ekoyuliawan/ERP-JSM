@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type { UnreceivedWithholdingCertificates, WithholdingCertificate } from '../lib/api/client';
+import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { admin, signedInAs, warehouseStaff, withholdingCertificateReader } from '../test/auth';
 import { renderApp } from '../test/renderApp';
@@ -32,6 +33,7 @@ function certificate(
     number: null,
     received_date: null,
     received_at: null,
+    previous_numbers: [],
     ...fields,
   };
 }
@@ -71,6 +73,21 @@ const received = certificate({
   received_at: '2026-03-05T03:00:00Z',
 });
 
+/** Half of what was withheld was cancelled by a Nota Kredit: the Bukti Potong the Pelanggan handed over awaits a corrected one. */
+const waiting = certificate({
+  id: '0190f1d2-0000-7000-8000-0000000f0005',
+  invoice: {
+    kind: 'SALES_INVOICE',
+    id: '0190f1d2-0000-7000-8000-0000000e0005',
+    number: 'INV/2026/03/0005',
+  },
+  amount: '100000',
+  status: 'CORRECTION_PENDING',
+  number: 'BP-001',
+  received_date: '2026-03-20',
+  received_at: '2026-03-20T03:00:00Z',
+});
+
 const aging = (count: number, total: string, ages: [string, string, string, string]) => ({
   count,
   total,
@@ -94,6 +111,7 @@ interface Served {
   lists: URLSearchParams[];
   reports: URLSearchParams[];
   received: unknown[];
+  corrected: unknown[];
   cancelled: unknown[];
 }
 
@@ -103,7 +121,7 @@ function serve(initial: WithholdingCertificate[]): {
   handlers: ReturnType<typeof http.get>[];
 } {
   let held = [...initial];
-  const served: Served = { lists: [], reports: [], received: [], cancelled: [] };
+  const served: Served = { lists: [], reports: [], received: [], corrected: [], cancelled: [] };
   const handlers = [
     http.get('/api/v1/withholding-certificates', ({ request, response }) => {
       const query = new URL(request.url).searchParams;
@@ -133,6 +151,32 @@ function serve(initial: WithholdingCertificate[]): {
       );
       return response(200).json({ items: held.filter((c) => body.certificate_ids.includes(c.id)) });
     }),
+    http.post(
+      '/api/v1/withholding-certificates/receive-correction',
+      async ({ request, response }) => {
+        const body = await request.json();
+        served.corrected.push(body);
+        held = held.map((c) =>
+          body.certificate_ids.includes(c.id)
+            ? {
+                ...c,
+                status: 'RECEIVED',
+                number: body.number,
+                received_date: body.received_date,
+                previous_numbers: [
+                  ...c.previous_numbers,
+                  ...(c.number === null || c.received_date === null
+                    ? []
+                    : [{ number: c.number, received_date: c.received_date }]),
+                ],
+              }
+            : c,
+        );
+        return response(200).json({
+          items: held.filter((c) => body.certificate_ids.includes(c.id)),
+        });
+      },
+    ),
     http.post('/api/v1/withholding-certificates/cancel-receipt', async ({ request, response }) => {
       const body = await request.json();
       served.cancelled.push(body);
@@ -196,6 +240,56 @@ describe('Bukti Potong', () => {
     expect(done.getByText(text.statuses.RECEIVED)).toBeInTheDocument();
     expect(done.getByText('0001234-26')).toBeInTheDocument();
     expect(Object.fromEntries(served.lists.at(-1) ?? [])).toEqual({ page: '1', page_size: '50' });
+  });
+
+  it('menampilkan Bukti Potong yang Menunggu pembetulan dengan nomor lamanya, dan menyaringnya', async () => {
+    const { user, served } = await openAs(admin, [first, waiting]);
+    await screen.findByText(text.total(2));
+
+    const waits = within(row('INV/2026/03/0005'));
+    expect(waits.getByText(text.statuses.CORRECTION_PENDING)).toBeInTheDocument();
+    expect(waits.getByText('BP-001')).toBeInTheDocument();
+    expect(waits.getByText('100.000,00')).toBeInTheDocument();
+
+    await chooseOption(user, document.body, text.statusLabel, text.statuses.CORRECTION_PENDING);
+    await waitFor(() => {
+      expect(served.lists.at(-1)?.get('status')).toBe('CORRECTION_PENDING');
+    });
+  });
+
+  it('mencatat Bukti Potong pembetulan untuk yang Menunggu pembetulan, dan menyimpan nomor lamanya sebagai riwayat', async () => {
+    const { user, served } = await openAs(admin, [first, waiting]);
+    await screen.findByText(text.total(2));
+
+    // Only what waits for a correction takes a corrected Bukti Potong, and only what is Belum diterima takes a first one.
+    await user.click(within(row('INV/2026/03/0001')).getByRole('checkbox'));
+    expect(screen.getByRole('button', { name: text.receiveCorrection })).toBeDisabled();
+    expect(screen.getByRole('button', { name: text.receive })).toBeEnabled();
+    await user.click(within(row('INV/2026/03/0001')).getByRole('checkbox'));
+    await user.click(within(row('INV/2026/03/0005')).getByRole('checkbox'));
+    expect(screen.getByRole('button', { name: text.receive })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: text.receiveCorrection }));
+
+    const dialog = await screen.findByRole('dialog', { name: text.receiveCorrectionTitle });
+    await user.type(within(dialog).getByLabelText(text.numberFieldLabel), 'BP-002');
+    await user.clear(within(dialog).getByLabelText(text.receivedDateFieldLabel));
+    await user.type(within(dialog).getByLabelText(text.receivedDateFieldLabel), '2026-04-12');
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    await waitFor(() => {
+      expect(served.corrected).toEqual([
+        { certificate_ids: [waiting.id], number: 'BP-002', received_date: '2026-04-12' },
+      ]);
+    });
+    expect(served.received).toEqual([]);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    const now = within(await screen.findByText('BP-002').then(() => row('INV/2026/03/0005')));
+    expect(now.getByText(text.statuses.RECEIVED)).toBeInTheDocument();
+    expect(
+      now.getByText(text.previousNumber('BP-001', formatDate('2026-03-20'))),
+    ).toBeInTheDocument();
   });
 
   it('menyaring per status, Pelanggan, dan rentang tanggal, dan menolak rentang terbalik', async () => {

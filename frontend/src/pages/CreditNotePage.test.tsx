@@ -117,6 +117,30 @@ describe('Detail Nota Kredit', () => {
     );
   });
 
+  it('menampilkan, setelah diposting, Koreksi PPh 23 yang mengurangi piutang bersama Total', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) =>
+        response(200).json(
+          creditNote.posted({
+            invoice_reduction: '0',
+            credit_amount: '5450000',
+            pph23_correction: '100000',
+          }),
+        ),
+      ),
+    );
+    renderApp(`/sales/credit-notes/${documentId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('NK/2026/03/0001') });
+
+    expect(screen.getByText(text.pph23CorrectionLabel).nextElementSibling).toHaveTextContent(
+      '100.000,00',
+    );
+    expect(screen.getByText(text.creditMadeLabel).nextElementSibling).toHaveTextContent(
+      '5.450.000,00',
+    );
+  });
+
   it('tidak menampilkannya selama Nota Kredit belum diposting, karena sisa fakturnya masih bisa berubah', async () => {
     server.use(
       signedInAs(admin),
@@ -129,6 +153,7 @@ describe('Detail Nota Kredit', () => {
 
     expect(screen.queryByText(text.reductionLabel)).not.toBeInTheDocument();
     expect(screen.queryByText(text.creditMadeLabel)).not.toBeInTheDocument();
+    expect(screen.queryByText(text.pph23CorrectionLabel)).not.toBeInTheDocument();
   });
 
   it('menawarkan cetak Nota Kredit yang di-void, yang tetap punya nomor resmi', async () => {
