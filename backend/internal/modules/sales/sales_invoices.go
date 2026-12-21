@@ -369,7 +369,7 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		rows []store.ListSalesInvoiceLinesRow
 		paid []store.ListSalesInvoiceSettlementsRow
 		cuts []store.ListSalesInvoiceCreditNotesRow
-		lost []store.ListSalesInvoiceLinesCancelledRow
+		toCancel []store.ListInvoiceLinesToCancelRow
 	)
 	trail, err := s.readWithTrail(ctx, "sales invoice", func(q *store.Queries) (finance.DocumentTrailRecord, error) {
 		var err error
@@ -390,7 +390,7 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 			if cuts, err = q.ListSalesInvoiceCreditNotes(ctx, id); err != nil {
 				return finance.DocumentTrailRecord{}, fmt.Errorf("read sales invoice credit notes: %w", err)
 			}
-			if lost, err = q.ListSalesInvoiceLinesCancelled(ctx, id); err != nil {
+			if toCancel, err = q.ListInvoiceLinesToCancel(ctx, store.ListInvoiceLinesToCancelParams{SalesInvoiceID: id, ExcludedCreditNoteID: uuid.Nil}); err != nil {
 				return finance.DocumentTrailRecord{}, fmt.Errorf("read what credit notes cancelled of the sales invoice lines: %w", err)
 			}
 		}
@@ -403,8 +403,8 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 	if err != nil {
 		return SalesInvoice{}, err
 	}
-	cancelled := make(map[int32]decimal.Decimal, len(lost))
-	for _, l := range lost {
+	cancelled := make(map[int32]decimal.Decimal, len(toCancel))
+	for _, l := range toCancel {
 		cancelled[l.LineNo] = l.Cancelled
 	}
 	for i := range lines {

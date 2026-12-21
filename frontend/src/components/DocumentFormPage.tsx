@@ -133,7 +133,7 @@ export function DocumentFormPage<
   );
 }
 
-function Loading() {
+export function Loading() {
   return (
     <Flex justify="center">
       <Spin />

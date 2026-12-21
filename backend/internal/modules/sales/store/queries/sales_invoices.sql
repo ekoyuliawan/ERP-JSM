@@ -56,7 +56,7 @@ FROM sls_sales_invoice_lines il
 WHERE il.sales_invoice_id = ANY(@sales_invoice_ids::uuid[]) AND il.tax_code_id IS NOT NULL;
 
 -- name: LockSalesInvoice :one
-SELECT status, version, journal_entry_id
+SELECT status, version, journal_entry_id, tax_invoice_number
 FROM sls_sales_invoices
 WHERE id = @id
 FOR UPDATE;

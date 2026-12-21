@@ -368,8 +368,8 @@ func TestTheFormOfACreditNoteOffersTheInvoicesThatStillOweAndTheirLinesWithWhatI
 	}
 }
 
-// creditNoteNumbers renders the Nota Kredit an invoice shows as "number date total; ".
-func creditNoteNumbers(s *settlement) string {
+// invoiceCreditNoteSummary renders the Nota Kredit an invoice shows as "number date total; ".
+func invoiceCreditNoteSummary(s *settlement) string {
 	out := ""
 	for _, n := range s.CreditNotes {
 		out += n.Number + " " + n.DocumentDate + " " + n.Total + "; "
@@ -408,7 +408,7 @@ func TestAnInvoiceShowsThePostedCreditNotesThatCancelledItAndWhatEachLineLost(t 
 		t.Errorf("lines = %q, want %q: only POSTED Nota Kredit count", got, want)
 	}
 	want := "NK/2026/03/0001 2026-03-20 1500000; NK/2026/03/0002 2026-03-22 2000000; "
-	if got := creditNoteNumbers(w.invoiceSettlement(t, invoice)); got != want {
+	if got := invoiceCreditNoteSummary(w.invoiceSettlement(t, invoice)); got != want {
 		t.Errorf("credit notes = %q, want %q in the order they were posted", got, want)
 	}
 	if got := w.invoiceSettlement(t, invoice).CreditNotes[0].CreditNoteID; got != first.ID {
@@ -419,7 +419,7 @@ func TestAnInvoiceShowsThePostedCreditNotesThatCancelledItAndWhatEachLineLost(t 
 	if got, want := w.cancelledOf(t, invoice), "6000000:1000000 4000000:500000 "; got != want {
 		t.Errorf("lines after the void = %q, want %q", got, want)
 	}
-	if got, want := creditNoteNumbers(w.invoiceSettlement(t, invoice)), "NK/2026/03/0001 2026-03-20 1500000; "; got != want {
+	if got, want := invoiceCreditNoteSummary(w.invoiceSettlement(t, invoice)), "NK/2026/03/0001 2026-03-20 1500000; "; got != want {
 		t.Errorf("credit notes after the void = %q, want %q", got, want)
 	}
 }

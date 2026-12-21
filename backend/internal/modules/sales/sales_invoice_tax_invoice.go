@@ -57,7 +57,7 @@ func (s *service) RecordTaxInvoice(ctx context.Context, by uuid.UUID, id uuid.UU
 		if finance.DocumentStatus(locked.Status) != finance.DocumentPosted {
 			return invalidField("status", "hanya Faktur Penjualan yang Diposting yang dapat dicatat Faktur Pajaknya")
 		}
-		if err := checkTaxInvoiceReplaceable(ctx, q, id, in.Number); err != nil {
+		if err := checkTaxInvoiceReplaceable(ctx, q, id, locked.TaxInvoiceNumber, in.Number); err != nil {
 			return err
 		}
 		_, err = q.RecordTaxInvoice(ctx, store.RecordTaxInvoiceParams{
@@ -80,11 +80,7 @@ func (s *service) RecordTaxInvoice(ctx context.Context, by uuid.UUID, id uuid.UU
 // checkTaxInvoiceReplaceable refuses a number other than the one recorded while a POSTED Credit Note
 // refers to the invoice's Faktur Pajak (spec #154), naming the Credit Notes; the same number may be
 // recorded again to correct its date. The invoice is locked, which a Credit Note posting waits for.
-func checkTaxInvoiceReplaceable(ctx context.Context, q *store.Queries, id uuid.UUID, number string) error {
-	recorded, err := q.GetSalesInvoiceTaxInvoiceNumber(ctx, id)
-	if err != nil {
-		return fmt.Errorf("read the tax invoice number: %w", err)
-	}
+func checkTaxInvoiceReplaceable(ctx context.Context, q *store.Queries, id uuid.UUID, recorded *string, number string) error {
 	if recorded == nil || *recorded == number {
 		return nil
 	}

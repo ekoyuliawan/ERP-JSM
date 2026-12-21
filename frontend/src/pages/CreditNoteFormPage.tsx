@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Button, Flex, Select, Spin, Typography, theme } from 'antd';
+import { Button, Flex, Select, Typography, theme } from 'antd';
 import { useWatch } from 'react-hook-form';
 
 import { DateField, NumberInput } from '../components/DocumentFormFields';
@@ -9,12 +9,14 @@ import {
   type DocumentLineProps,
   type DocumentPartProps,
   DocumentFormPage,
+  Loading,
 } from '../components/DocumentFormPage';
 import { BuyerNoteWarning } from '../components/BuyerNoteWarning';
 import { FormField } from '../components/FormField';
 import { FormTotals } from '../components/FormTotals';
 import { TextField } from '../components/TextField';
 import { creditNoteFormApi, useInvoiceLines } from '../hooks/useCreditNotes';
+import { useDocumentFormOptions } from '../hooks/useSourceDocument';
 import type { CreditNote, CreditNoteFormOptions, CreditNoteInput } from '../lib/api/client';
 import {
   type CreditNoteValues,
@@ -333,17 +335,16 @@ const creditNoteForm: DocumentFormDeclaration<
 };
 
 /**
- * The form of a Nota Kredit opened from a Faktur Penjualan: it waits for the invoice's lines, so
- * the form starts with them filled in, and falls back to an empty form if they cannot be read.
+ * The form of a Nota Kredit opened from a Faktur Penjualan: it waits for the invoice's lines and the
+ * invoices still offered, as read after this page opened, so the form starts with what is left now
+ * and not with what a visit before it cached (the form reads its values only once). If the lines
+ * cannot be read, the invoice is chosen and its lines are left to the Muat baris faktur button.
  */
 function NewCreditNoteFrom({ invoiceId }: { invoiceId: string }) {
   const invoiceLines = useInvoiceLines(invoiceId);
-  if (invoiceLines.isPending) {
-    return (
-      <Flex justify="center">
-        <Spin />
-      </Flex>
-    );
+  const options = useDocumentFormOptions(creditNotes, creditNoteFormApi.fetchOptions);
+  if (!invoiceLines.isFetchedAfterMount || !options.isFetchedAfterMount) {
+    return <Loading />;
   }
   return (
     <DocumentFormPage

@@ -199,4 +199,67 @@ describe('Form Nota Kredit yang dibuka dari Faktur Penjualan', () => {
       screen.queryByRole('textbox', { name: shared.inLine(text.amountLabel, 1) }),
     ).not.toBeInTheDocument();
   });
+
+  it('terisi dengan sisa terkini, bukan sisa yang tersimpan sejak form dibuka sebelumnya', async () => {
+    server.use(
+      signedInAs(admin),
+      serveInvoice(salesInvoice.posted({ settlement: untouched })),
+      ...serveForm(options),
+    );
+    const { router } = renderApp(`/sales/credit-notes/new?sales_invoice_id=${invoiceId}`);
+    await waitFor(() => {
+      expect(amountOf(1)).toHaveValue('10.000.000,00');
+    });
+
+    // A Nota Kredit posted meanwhile cancelled 5.000.000 more of line 1.
+    await router.navigate({
+      to: '/sales/invoices/$salesInvoiceId',
+      params: { salesInvoiceId: invoiceId },
+    });
+    await screen.findByRole('heading', { name: invoiceCycle.detailTitle('INV/2026/03/0001') });
+    server.use(
+      http.get('/api/v1/credit-notes/invoice-lines', ({ response }) =>
+        response(200).json({ items: [{ ...taxedLine, cancelled: '7000000' }, plainLine] }),
+      ),
+    );
+    await router.navigate({
+      to: '/sales/credit-notes/new',
+      search: { sales_invoice_id: invoiceId },
+    });
+
+    await waitFor(() => {
+      expect(amountOf(1)).toHaveValue('5.000.000,00');
+    });
+  });
+
+  it('dibuka kosong bila yang diberikan bukan id faktur', async () => {
+    server.use(signedInAs(admin), ...serveForm(options));
+    renderApp('/sales/credit-notes/new?sales_invoice_id=bukan-id');
+
+    await screen.findByRole('heading', { name: text.newTitle });
+    expect(await screen.findByText(text.chooseInvoice)).toBeInTheDocument();
+  });
+
+  it('memilih fakturnya dan menyilakan memuat barisnya sendiri bila baris faktur tidak terbaca', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/credit-notes/invoice-lines', ({ response }) =>
+        response(404).json({
+          type: 'about:blank',
+          title: 'Not Found',
+          status: 404,
+          code: 'NOT_FOUND',
+        }),
+      ),
+      ...serveForm(options),
+    );
+    renderApp(`/sales/credit-notes/new?sales_invoice_id=${invoiceId}`);
+
+    await screen.findByRole('heading', { name: text.newTitle });
+    expect(await screen.findByTitle(/INV\/2026\/03\/0001/)).toBeInTheDocument();
+    expect(await screen.findByText(text.invoiceLinesFailed)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('textbox', { name: shared.inLine(text.amountLabel, 1) }),
+    ).not.toBeInTheDocument();
+  });
 });

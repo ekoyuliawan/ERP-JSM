@@ -196,18 +196,3 @@ SELECT * FROM (
 ) owed
 WHERE outstanding > 0
 ORDER BY invoice_date DESC, number DESC, id;
-
--- name: GetSalesInvoiceTaxInvoiceNumber :one
--- The Faktur Pajak number recorded on a Sales Invoice, NULL while none is.
-SELECT tax_invoice_number
-FROM sls_sales_invoices
-WHERE id = @id;
-
--- name: ListSalesInvoiceLinesCancelled :many
--- What POSTED Credit Notes cancelled of each line of a Sales Invoice; a line none touched has no row.
-SELECT il.line_no, sum(l.amount)::numeric AS cancelled
-FROM sls_credit_note_lines l
-JOIN sls_credit_notes n ON n.id = l.credit_note_id
-JOIN sls_sales_invoice_lines il ON il.id = l.sales_invoice_line_id
-WHERE n.status = 'POSTED' AND n.sales_invoice_id = @sales_invoice_id
-GROUP BY il.line_no;
