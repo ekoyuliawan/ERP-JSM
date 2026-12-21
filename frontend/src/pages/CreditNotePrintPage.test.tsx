@@ -77,13 +77,7 @@ describe('Cetak Nota Kredit', () => {
   });
 
   it('tidak mencetak Faktur Pajak dan nota pembatalan yang tidak ada pada faktur tanpa PPN', async () => {
-    await openPrint(
-      creditNote.posted({
-        invoice_tax: { total_ppn: '0' },
-        lines: [{ ...creditNote.draft().lines[0], tax_code: undefined, ppn_amount: '0' }],
-        total_ppn: '0',
-      }),
-    );
+    await openPrint(creditNote.posted({ invoice_tax: { total_ppn: '0' } }));
 
     expect(screen.queryByText(text.taxInvoiceLabel)).not.toBeInTheDocument();
     expect(screen.queryByText(text.buyerNoteNumberLabel)).not.toBeInTheDocument();

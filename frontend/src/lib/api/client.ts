@@ -128,6 +128,7 @@ export type CreditNoteInvoiceTax = components['schemas']['CreditNoteInvoiceTax']
 export type CreditNoteInput = components['schemas']['CreditNoteInput'];
 export type CreditNoteSummary = components['schemas']['CreditNoteSummary'];
 export type CreditNotePage = components['schemas']['CreditNotePage'];
+export type CreditNoteFilterOptions = components['schemas']['CreditNoteFilterOptions'];
 export type CreditNoteFormOptions = components['schemas']['CreditNoteFormOptions'];
 export type CancellableInvoice = components['schemas']['CancellableInvoice'];
 export type CancellableLine = components['schemas']['CancellableLine'];
