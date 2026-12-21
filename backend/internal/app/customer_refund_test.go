@@ -3,12 +3,10 @@ package app_test
 import (
 	"context"
 	"slices"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
@@ -171,34 +169,7 @@ func TestPostingARefundAndVoidingTheSourceOfItsCreditTogetherNeverDeadlockAndOne
 	}
 	submitted := customerRefund.read(t, in, draft.ID)
 
-	conn, err := pgx.ConnectConfig(ctx, in.Pool.Config().ConnConfig.Copy())
-	if err != nil {
-		t.Fatalf("connect to hold the Cash Account: %v", err)
-	}
-	defer func() {
-		if err := conn.Close(ctx); err != nil {
-			t.Errorf("close the hold's connection: %v", err)
-		}
-	}()
-	hold, err := conn.Begin(ctx)
-	if err != nil {
-		t.Fatalf("begin hold: %v", err)
-	}
-	var racers sync.WaitGroup
-	defer racers.Wait()
-	released := false
-	release := func() {
-		if !released {
-			released = true
-			if err := hold.Rollback(ctx); err != nil {
-				t.Errorf("release the Cash Account: %v", err)
-			}
-		}
-	}
-	defer release()
-	if _, err := hold.Exec(ctx, "SELECT 1 FROM fin_cash_accounts WHERE id = $1 FOR UPDATE", cash); err != nil {
-		t.Fatalf("hold the Cash Account: %v", err)
-	}
+	racers, release := holdRow(t, in, "SELECT 1 FROM fin_cash_accounts WHERE id = $1 FOR UPDATE", cash)
 	posted, voided := make(chan error, 1), make(chan error, 1)
 	racers.Go(func() { posted <- post(in)(ref(customerRefund, submitted.ID, submitted.Version)) })
 	if done, err := untilWaiting(t, in, 1, posted); done {

@@ -2,13 +2,12 @@ package app_test
 
 import (
 	"context"
+	"fmt"
 	"slices"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
@@ -231,34 +230,7 @@ func TestPostingAPaymentThatDrawsCreditAndVoidingItsSourceTogetherNeverDeadlockA
 	// Both wait on the Cash Account, held by a connection of its own, so each is stopped wherever its
 	// locks put it; when it is let go, the Posting and the Void ask for the account and the source in
 	// whichever order they take them, which is a deadlock if the two orders differ.
-	conn, err := pgx.ConnectConfig(ctx, in.Pool.Config().ConnConfig.Copy())
-	if err != nil {
-		t.Fatalf("connect to hold the Cash Account: %v", err)
-	}
-	defer func() {
-		if err := conn.Close(ctx); err != nil {
-			t.Errorf("close the hold's connection: %v", err)
-		}
-	}()
-	hold, err := conn.Begin(ctx)
-	if err != nil {
-		t.Fatalf("begin hold: %v", err)
-	}
-	var racers sync.WaitGroup
-	defer racers.Wait()
-	released := false
-	release := func() {
-		if !released {
-			released = true
-			if err := hold.Rollback(ctx); err != nil {
-				t.Errorf("release the Cash Account: %v", err)
-			}
-		}
-	}
-	defer release()
-	if _, err := hold.Exec(ctx, "SELECT 1 FROM fin_cash_accounts WHERE id = $1 FOR UPDATE", cash); err != nil {
-		t.Fatalf("hold the Cash Account: %v", err)
-	}
+	racers, release := holdRow(t, in, "SELECT 1 FROM fin_cash_accounts WHERE id = $1 FOR UPDATE", cash)
 	posted, voided := make(chan error, 1), make(chan error, 1)
 	racers.Go(func() { posted <- post(in)(ref(customerPayment, submitted.ID, submitted.Version)) })
 	if done, err := untilWaiting(t, in, 1, posted); done {
@@ -279,6 +251,63 @@ func TestPostingAPaymentThatDrawsCreditAndVoidingItsSourceTogetherNeverDeadlockA
 	if got, want := rejectedFields(t, voidErr), []string{"customer_credit CUSTOMER_CREDIT_USED"}; !slices.Equal(got, want) {
 		t.Errorf("the Void answered %v (%v), want it refused naming %v", voidErr, got, want)
 	}
+}
+
+// A Void of a Penerimaan Pelanggan and a Posting of another over the same invoice and Cash Account lock in the same
+// order, the account before the invoice, so neither waits on the other in a circle. The invoice is held by a
+// connection of its own, so each is stopped wherever its locks put it, and both go through once it is let go.
+func TestPostingAndVoidingPaymentsOfOneInvoiceTogetherNeverDeadlock(t *testing.T) {
+	for _, voidFirst := range []bool{true, false} {
+		t.Run(fmt.Sprintf("void first %t", voidFirst), func(t *testing.T) {
+			in := newInstance(t)
+			ctx := context.Background()
+			cash := in.cashAccount(t).ID
+			invoice := inStatusOn(t, in, salesInvoice, "POSTED", date(time.March, 10))
+			payment := func(amount int64) documentState {
+				created, err := in.Sales.CreateCustomerPayment(ctx, in.By(), in.paymentDraft(cash, date(time.March, 15), invoice.ID, decimal.NewFromInt(amount)))
+				if err != nil {
+					t.Fatalf("create customer payment: %v", err)
+				}
+				return customerPaymentState(created)
+			}
+			first := payment(400)
+			voided := mustPosted(t, in, customerPayment, first.ID, first.Version)
+			second := payment(300)
+			if err := submit(in)(ref(customerPayment, second.ID, second.Version)); err != nil {
+				t.Fatalf("submit the second payment: %v", err)
+			}
+			submitted := customerPayment.read(t, in, second.ID)
+
+			racers, release := holdRow(t, in, "SELECT 1 FROM sls_sales_invoices WHERE id = $1 FOR UPDATE", invoice.ID)
+			actions := []func() error{in.voidPayment(voided), in.postPayment(submitted)}
+			if !voidFirst {
+				slices.Reverse(actions)
+			}
+			done := []chan error{make(chan error, 1), make(chan error, 1)}
+			for i, action := range actions {
+				racers.Go(func() { done[i] <- action() })
+				if finished, err := untilWaiting(t, in, i+1, done[i]); finished {
+					t.Fatalf("action %d finished while the invoice was held: %v", i, err)
+				}
+			}
+			release()
+
+			for i := range done {
+				if err := <-done[i]; err != nil {
+					t.Errorf("action %d answered %v, want both to go through", i, err)
+				}
+			}
+			in.wantReceivable(t, invoice.ID, 700)
+		})
+	}
+}
+
+func (in instance) postPayment(s documentState) func() error {
+	return func() error { return post(in)(ref(customerPayment, s.ID, s.Version)) }
+}
+
+func (in instance) voidPayment(s documentState) func() error {
+	return func() error { return voidOn(in, date(time.March, 20))(ref(customerPayment, s.ID, s.Version)) }
 }
 
 func mustPayment(t *testing.T, in instance, id uuid.UUID) sales.CustomerPayment {

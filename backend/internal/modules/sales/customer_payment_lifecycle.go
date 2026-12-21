@@ -122,26 +122,47 @@ type openInvoice struct {
 	outstanding   decimal.Decimal
 }
 
-// invoiceStates locks the invoices of allocations in an order every payment shares, and says what
-// each is. A Sales Invoice is held FOR NO KEY UPDATE and a POSTED Opening Receivable FOR SHARE
-// with its row FOR NO KEY UPDATE, so no void of either, and no other payment settling the same
-// invoice, runs until tx ends; the second of two payments posting the same invoice then reads what
-// the first settled.
-func invoiceStates(ctx context.Context, q *store.Queries, paymentID uuid.UUID, allocations []store.ListCustomerPaymentAllocationsRow) (map[uuid.UUID]openInvoice, error) {
-	var salesIDs, oldIDs []uuid.UUID
+// lockedInvoices are the invoices a payment's allocations name, as lockInvoices holds them.
+type lockedInvoices struct {
+	salesIDs, oldIDs []uuid.UUID
+	sales            []store.LockSalesInvoicesToSettleRow
+	old              []store.LockOldInvoicesToSettleRow
+}
+
+// lockInvoices locks the invoices of allocations in an order every payment shares: the Sales Invoices
+// first, then the old invoices, each in id order. A Sales Invoice is held FOR NO KEY UPDATE and a POSTED
+// Opening Receivable FOR SHARE with its row FOR NO KEY UPDATE, so until tx ends no void of either runs,
+// and no other posting or Void of a payment, nor a Credit Note posting, moves what the invoice has left.
+// Both posting and voiding a payment take these locks after the Cash Account, so neither waits on the
+// other in a circle.
+func lockInvoices(ctx context.Context, q *store.Queries, allocations []store.ListCustomerPaymentAllocationsRow) (lockedInvoices, error) {
+	var locked lockedInvoices
 	for _, a := range allocations {
 		if a.SalesInvoiceID != nil {
-			salesIDs = append(salesIDs, *a.SalesInvoiceID)
+			locked.salesIDs = append(locked.salesIDs, *a.SalesInvoiceID)
 		} else if a.OpeningReceivableLineID != nil {
-			oldIDs = append(oldIDs, *a.OpeningReceivableLineID)
+			locked.oldIDs = append(locked.oldIDs, *a.OpeningReceivableLineID)
 		}
 	}
-	states := map[uuid.UUID]openInvoice{}
-	sales, err := q.LockSalesInvoicesToSettle(ctx, salesIDs)
-	if err != nil {
-		return nil, fmt.Errorf("lock sales invoices: %w", err)
+	var err error
+	if locked.sales, err = q.LockSalesInvoicesToSettle(ctx, locked.salesIDs); err != nil {
+		return lockedInvoices{}, fmt.Errorf("lock sales invoices: %w", err)
 	}
-	salesSettled, err := q.SettledOfSalesInvoices(ctx, store.SettledOfSalesInvoicesParams{Ids: salesIDs, ExcludedPaymentID: paymentID})
+	if locked.old, err = q.LockOldInvoicesToSettle(ctx, locked.oldIDs); err != nil {
+		return lockedInvoices{}, fmt.Errorf("lock old invoices: %w", err)
+	}
+	return locked, nil
+}
+
+// invoiceStates locks the invoices of allocations (lockInvoices) and says what each is. The second of two
+// payments posting the same invoice reads what the first settled.
+func invoiceStates(ctx context.Context, q *store.Queries, paymentID uuid.UUID, allocations []store.ListCustomerPaymentAllocationsRow) (map[uuid.UUID]openInvoice, error) {
+	locked, err := lockInvoices(ctx, q, allocations)
+	if err != nil {
+		return nil, err
+	}
+	states := map[uuid.UUID]openInvoice{}
+	salesSettled, err := q.SettledOfSalesInvoices(ctx, store.SettledOfSalesInvoicesParams{Ids: locked.salesIDs, ExcludedPaymentID: paymentID})
 	if err != nil {
 		return nil, fmt.Errorf("read what sales invoices have settled: %w", err)
 	}
@@ -149,17 +170,13 @@ func invoiceStates(ctx context.Context, q *store.Queries, paymentID uuid.UUID, a
 	for _, r := range salesSettled {
 		settled[r.InvoiceID] = r.Settled
 	}
-	for _, r := range sales {
+	for _, r := range locked.sales {
 		states[r.ID] = openInvoice{
 			posted: r.Status == string(finance.DocumentPosted), customerID: r.CustomerID, bookedOn: r.InvoiceDate,
 			outstanding: r.Total.Sub(settled[r.ID]),
 		}
 	}
-	old, err := q.LockOldInvoicesToSettle(ctx, oldIDs)
-	if err != nil {
-		return nil, fmt.Errorf("lock old invoices: %w", err)
-	}
-	oldSettled, err := q.SettledOfOldInvoices(ctx, store.SettledOfOldInvoicesParams{Ids: oldIDs, ExcludedPaymentID: paymentID})
+	oldSettled, err := q.SettledOfOldInvoices(ctx, store.SettledOfOldInvoicesParams{Ids: locked.oldIDs, ExcludedPaymentID: paymentID})
 	if err != nil {
 		return nil, fmt.Errorf("read what old invoices have settled: %w", err)
 	}
@@ -167,7 +184,7 @@ func invoiceStates(ctx context.Context, q *store.Queries, paymentID uuid.UUID, a
 	for _, r := range oldSettled {
 		settled[*r.InvoiceID] = r.Settled
 	}
-	for _, r := range old {
+	for _, r := range locked.old {
 		openingNumber := ""
 		if r.DocumentNumber != nil {
 			openingNumber = *r.DocumentNumber
@@ -363,16 +380,26 @@ func (c paymentChecker) cashAccountOf(ctx context.Context, tx pgx.Tx, header sto
 // is taken out again on the void date, which may not leave the Cash Account below zero, no
 // Withholding Certificate of it may have its Bukti Potong received, and no other POSTED payment may have
 // drawn its overpayment. The void already holds the Cash Account FOR UPDATE (it locks those of the entry
-// it reverses) and the payment itself, which a payment drawing its credit waits for; the certificates are
-// locked here, so none is received while the void runs. Its Void effect deletes the PENDING certificates
-// and gives back the credit it drew.
+// it reverses) and the payment itself, which a payment drawing its credit waits for. The invoices it
+// settled are locked here, as posting locks them, so a Credit Note posting on one of them runs before
+// this void or after it, never between reading the PPh 23 withheld and reducing its Bukti Potong. The
+// certificates are locked here too, after the invoices, so none is received while the void runs. Its
+// Void effect deletes the PENDING certificates and gives back the credit it drew.
 func (c paymentChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, void finance.DocumentVoid) (finance.VoidCheck, error) {
-	header, err := c.q.WithTx(tx).GetCustomerPayment(ctx, id)
+	q := c.q.WithTx(tx)
+	header, err := q.GetCustomerPayment(ctx, id)
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read customer payment: %w", err)
 	}
 	cash, err := c.cashAccountOf(ctx, tx, header)
 	if err != nil {
+		return finance.VoidCheck{}, err
+	}
+	allocations, err := q.ListCustomerPaymentAllocations(ctx, id)
+	if err != nil {
+		return finance.VoidCheck{}, fmt.Errorf("read customer payment allocations: %w", err)
+	}
+	if _, err := lockInvoices(ctx, q, allocations); err != nil {
 		return finance.VoidCheck{}, err
 	}
 	violations, err := c.finance.CashBalanceViolations(ctx, tx, cash, void.Date, header.CashReceived.Neg())
@@ -399,13 +426,13 @@ func (c paymentChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 			Message: "Bukti Potong atas penerimaan ini dikoreksi Nota Kredit " + strings.Join(corrected, ", ") + "; void Nota Kredit itu lebih dulu",
 		})
 	}
-	users, err := c.q.WithTx(tx).ListCreditUserNumbersOfPayment(ctx, &id)
+	users, err := q.ListCreditUserNumbersOfPayment(ctx, &id)
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read the payments that drew the credit of %s: %w", id, err)
 	}
 	violations = append(violations, creditUsedByOthersViolation("Lebih bayar penerimaan ini", users)...)
 	return finance.VoidCheck{Violations: violations, AfterVoid: func(ctx context.Context, tx pgx.Tx, _ finance.VoidedDocument) error {
-		if err := c.q.WithTx(tx).DeleteCreditUsesOfPayment(ctx, &id); err != nil {
+		if err := q.DeleteCreditUsesOfPayment(ctx, &id); err != nil {
 			return fmt.Errorf("give back the credit drawn by %s: %w", id, err)
 		}
 		return c.finance.DeletePendingWithholdingCertificates(ctx, tx, id)
