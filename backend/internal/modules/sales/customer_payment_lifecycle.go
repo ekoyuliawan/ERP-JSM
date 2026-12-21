@@ -395,7 +395,7 @@ func (c paymentChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	}
 	violations = append(violations, creditUsedByOthersViolation(users)...)
 	return finance.VoidCheck{Violations: violations, AfterVoid: func(ctx context.Context, tx pgx.Tx, _ finance.VoidedDocument) error {
-		if err := c.q.WithTx(tx).DeleteCreditUsesOfPayment(ctx, id); err != nil {
+		if err := c.q.WithTx(tx).DeleteCreditUsesOfPayment(ctx, &id); err != nil {
 			return fmt.Errorf("give back the credit drawn by %s: %w", id, err)
 		}
 		return c.finance.DeletePendingWithholdingCertificates(ctx, tx, id)

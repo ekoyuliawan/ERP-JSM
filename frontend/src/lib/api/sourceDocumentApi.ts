@@ -11,7 +11,8 @@ export type SourceDocumentPath =
   | '/api/v1/cash-receipts'
   | '/api/v1/cash-transfers'
   | '/api/v1/customer-payments'
-  | '/api/v1/credit-notes';
+  | '/api/v1/credit-notes'
+  | '/api/v1/customer-refunds';
 
 type ItemPath<Base extends SourceDocumentPath> = Extract<keyof paths, `${Base}/{${string}}`>;
 

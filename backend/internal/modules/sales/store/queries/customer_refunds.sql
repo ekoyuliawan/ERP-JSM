@@ -1,0 +1,127 @@
+-- name: NextCustomerRefundDraftNumber :one
+SELECT nextval('sls_customer_refund_draft_seq')::bigint;
+
+-- name: InsertCustomerRefund :one
+INSERT INTO sls_customer_refunds (draft_code, customer_id, cash_account_id, document_date, amount, reference,
+                                  notes, currency_code, exchange_rate, created_at, created_by_user_id,
+                                  updated_at, updated_by_user_id)
+VALUES (@draft_code, @customer_id, @cash_account_id, @document_date, sqlc.arg(amount)::numeric,
+        sqlc.narg(reference), sqlc.narg(notes), @currency_code, sqlc.arg(exchange_rate)::numeric,
+        @now, @by, @now, @by)
+RETURNING id;
+
+-- name: GetCustomerRefund :one
+SELECT r.id, r.draft_code, r.number, r.status, r.customer_id, c.code AS customer_code, c.name AS customer_name,
+       r.cash_account_id, r.document_date, r.amount, r.reference, r.notes, r.currency_code, r.exchange_rate,
+       r.version, r.created_at, r.created_by_user_id, r.updated_at, r.updated_by_user_id,
+       r.submitted_at, r.submitted_by_user_id, r.posted_at, r.posted_by_user_id, r.journal_entry_id,
+       r.voided_at, r.voided_by_user_id, r.void_date, r.void_reason, r.reversal_journal_entry_id
+FROM sls_customer_refunds r
+JOIN sls_customers c ON c.id = r.customer_id
+WHERE r.id = @id;
+
+-- name: LockCustomerRefund :one
+SELECT status, version, journal_entry_id
+FROM sls_customer_refunds
+WHERE id = @id
+FOR UPDATE;
+
+-- name: UpdateCustomerRefund :execrows
+UPDATE sls_customer_refunds SET
+    customer_id        = @customer_id,
+    cash_account_id    = @cash_account_id,
+    document_date      = @document_date,
+    amount             = sqlc.arg(amount)::numeric,
+    reference          = sqlc.narg(reference),
+    notes              = sqlc.narg(notes),
+    updated_at         = @now,
+    updated_by_user_id = @by,
+    version            = version + 1
+WHERE id = @id AND version = @version AND status = 'DRAFT';
+
+-- name: DeleteCustomerRefund :execrows
+DELETE FROM sls_customer_refunds
+WHERE id = @id AND version = @version AND status = 'DRAFT';
+
+-- name: ListCustomerRefunds :many
+SELECT r.id, r.draft_code, r.number, r.status, r.customer_id, c.code AS customer_code, c.name AS customer_name,
+       r.cash_account_id, r.document_date, r.currency_code, r.amount
+FROM sls_customer_refunds r
+JOIN sls_customers c ON c.id = r.customer_id
+WHERE (sqlc.narg(status)::text IS NULL OR r.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(customer_id)::uuid IS NULL OR r.customer_id = sqlc.narg(customer_id)::uuid)
+  AND (sqlc.narg(cash_account_id)::uuid IS NULL OR r.cash_account_id = sqlc.narg(cash_account_id)::uuid)
+  AND (sqlc.narg(date_from)::date IS NULL OR r.document_date >= sqlc.narg(date_from)::date)
+  AND (sqlc.narg(date_to)::date IS NULL OR r.document_date <= sqlc.narg(date_to)::date)
+ORDER BY r.document_date DESC, r.created_at DESC, r.id DESC
+LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
+
+-- name: CountCustomerRefunds :one
+SELECT count(*)
+FROM sls_customer_refunds r
+WHERE (sqlc.narg(status)::text IS NULL OR r.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(customer_id)::uuid IS NULL OR r.customer_id = sqlc.narg(customer_id)::uuid)
+  AND (sqlc.narg(cash_account_id)::uuid IS NULL OR r.cash_account_id = sqlc.narg(cash_account_id)::uuid)
+  AND (sqlc.narg(date_from)::date IS NULL OR r.document_date >= sqlc.narg(date_from)::date)
+  AND (sqlc.narg(date_to)::date IS NULL OR r.document_date <= sqlc.narg(date_to)::date);
+
+-- name: ChangeCustomerRefundStatus :execrows
+-- Moves a document from one status to another; submitted_at/by are set when it is submitted
+-- and cleared when it goes back to DRAFT.
+UPDATE sls_customer_refunds SET
+    status               = @to_status,
+    submitted_at         = sqlc.narg(submitted_at),
+    submitted_by_user_id = sqlc.narg(submitted_by_user_id),
+    updated_at           = @now,
+    updated_by_user_id   = @by,
+    version              = version + 1
+WHERE id = @id AND version = @version AND status = @from_status;
+
+-- name: PostCustomerRefund :execrows
+-- The official number and Journal Entry are fixed for good once posted.
+UPDATE sls_customer_refunds SET
+    status             = 'POSTED',
+    number             = sqlc.arg(number)::text,
+    journal_entry_id   = sqlc.arg(journal_entry_id)::uuid,
+    posted_at          = sqlc.arg(now)::timestamptz,
+    posted_by_user_id  = sqlc.arg(by)::uuid,
+    updated_at         = sqlc.arg(now)::timestamptz,
+    updated_by_user_id = sqlc.arg(by)::uuid,
+    version            = version + 1
+WHERE id = @id AND version = @version AND status = 'SUBMITTED';
+
+-- name: VoidCustomerRefund :execrows
+-- The document keeps its number and Journal Entry; the reversal undoes it in the ledger.
+UPDATE sls_customer_refunds SET
+    status                    = 'VOIDED',
+    void_date                 = sqlc.arg(void_date)::date,
+    void_reason               = sqlc.arg(void_reason)::text,
+    reversal_journal_entry_id = sqlc.arg(reversal_journal_entry_id)::uuid,
+    voided_at                 = sqlc.arg(now)::timestamptz,
+    voided_by_user_id         = sqlc.arg(by)::uuid,
+    updated_at                = sqlc.arg(now)::timestamptz,
+    updated_by_user_id        = sqlc.arg(by)::uuid,
+    version                   = version + 1
+WHERE id = @id AND version = @version AND status = 'POSTED';
+
+-- name: CountSubmittedCustomerRefunds :one
+-- A SUBMITTED document waits to be posted on its date, which a CLOSED period would refuse.
+SELECT count(*)
+FROM sls_customer_refunds
+WHERE status = 'SUBMITTED' AND document_date BETWEEN @from_date AND @to_date;
+
+-- name: InsertRefundCreditUse :exec
+INSERT INTO sls_customer_credit_uses (user_refund_id, source_payment_id, amount)
+VALUES (@user_refund_id, @source_payment_id, sqlc.arg(amount)::numeric);
+
+-- name: DeleteCreditUsesOfRefund :exec
+-- A Void of the refund that drew the credit gives it back.
+DELETE FROM sls_customer_credit_uses WHERE user_refund_id = @user_refund_id;
+
+-- name: ListCreditDrawnByRefund :many
+-- The sources a refund drew credit from and how much of each, oldest source first.
+SELECT u.source_payment_id, p.number::text AS source_number, u.amount
+FROM sls_customer_credit_uses u
+JOIN sls_customer_payments p ON p.id = u.source_payment_id
+WHERE u.user_refund_id = @user_refund_id
+ORDER BY p.document_date, p.posted_at, p.id;

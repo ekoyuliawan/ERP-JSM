@@ -26,6 +26,7 @@ import {
   SwapOutlined,
   TeamOutlined,
   UserOutlined,
+  WalletOutlined,
 } from '@ant-design/icons';
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import {
@@ -108,6 +109,13 @@ function navigationItems(me: Me): MenuItems {
       key: '/sales/customer-payments',
       icon: <DollarOutlined aria-hidden />,
       label: <Link to="/sales/customer-payments">{messages.nav.customerPayments}</Link>,
+    });
+  }
+  if (can(me, 'customer_refund.read')) {
+    sales.push({
+      key: '/sales/customer-refunds',
+      icon: <WalletOutlined aria-hidden />,
+      label: <Link to="/sales/customer-refunds">{messages.nav.customerRefunds}</Link>,
     });
   }
   if (can(me, 'credit_note.read')) {

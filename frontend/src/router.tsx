@@ -26,6 +26,10 @@ import {
   customerPaymentSearchDefaults,
   customerPaymentSearchSchema,
 } from './lib/customerPaymentSearch';
+import {
+  customerRefundSearchDefaults,
+  customerRefundSearchSchema,
+} from './lib/customerRefundSearch';
 import { creditNoteSearchDefaults, creditNoteSearchSchema } from './lib/creditNoteSearch';
 import {
   withholdingCertificateSearchDefaults,
@@ -99,6 +103,9 @@ import { CustomerPaymentPage } from './pages/CustomerPaymentPage';
 import { EditCustomerPaymentPage, NewCustomerPaymentPage } from './pages/CustomerPaymentFormPage';
 import { CustomerPaymentPrintPage } from './pages/CustomerPaymentPrintPage';
 import { CustomerPaymentsPage } from './pages/CustomerPaymentsPage';
+import { CustomerRefundPage } from './pages/CustomerRefundPage';
+import { EditCustomerRefundPage, NewCustomerRefundPage } from './pages/CustomerRefundFormPage';
+import { CustomerRefundsPage } from './pages/CustomerRefundsPage';
 import { CreditNotePage } from './pages/CreditNotePage';
 import { EditCreditNotePage, NewCreditNotePage } from './pages/CreditNoteFormPage';
 import { CreditNotesPage } from './pages/CreditNotesPage';
@@ -284,6 +291,32 @@ const editCustomerPaymentRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/customer-payments/$customerPaymentId/edit',
   component: EditCustomerPaymentPage,
+});
+
+const customerRefundsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/customer-refunds',
+  validateSearch: customerRefundSearchSchema,
+  search: { middlewares: [stripSearchParams(customerRefundSearchDefaults)] },
+  component: CustomerRefundsPage,
+});
+
+const newCustomerRefundRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/customer-refunds/new',
+  component: NewCustomerRefundPage,
+});
+
+const customerRefundRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/customer-refunds/$customerRefundId',
+  component: CustomerRefundPage,
+});
+
+const editCustomerRefundRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/customer-refunds/$customerRefundId/edit',
+  component: EditCustomerRefundPage,
 });
 
 const creditNotesRoute = createRoute({
@@ -587,6 +620,10 @@ const routeTree = rootRoute.addChildren([
     newCustomerPaymentRoute,
     customerPaymentRoute,
     editCustomerPaymentRoute,
+    customerRefundsRoute,
+    newCustomerRefundRoute,
+    customerRefundRoute,
+    editCustomerRefundRoute,
     creditNotesRoute,
     newCreditNoteRoute,
     creditNoteRoute,

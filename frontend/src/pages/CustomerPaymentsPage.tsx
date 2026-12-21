@@ -1,11 +1,10 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Form, Select } from 'antd';
-
 import {
   type DocumentFiltersProps,
   type DocumentListDeclaration,
   DocumentListPage,
 } from '../components/DocumentListPage';
+import { RefFilterSelect } from '../components/RefFilterSelect';
 import {
   fetchCustomerPayments,
   useCustomerPaymentFilterOptions,
@@ -13,7 +12,6 @@ import {
 import type { CustomerPaymentSummary } from '../lib/api/client';
 import { type CustomerPaymentSearch, customerPaymentDateRange } from '../lib/customerPaymentSearch';
 import { formatDate } from '../lib/dates';
-import { filterChange } from '../lib/documentSearch';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { customerPayments } from '../lib/sourceDocuments';
@@ -22,48 +20,12 @@ const text = messages.customerPayments;
 const { refLabel } = messages.documentForm;
 const route = getRouteApi('/shell/sales/customer-payments');
 
-interface RefFilter {
-  id: string;
-  label: string;
-  all: string;
-  field: 'customer_id' | 'cash_account_id';
-  choices: readonly { id: string; code: string; name: string }[];
-}
-
-function RefFilterSelect({
-  filter,
-  search,
-  onSearch,
-}: DocumentFiltersProps<CustomerPaymentSearch> & { filter: RefFilter }) {
-  return (
-    <Form.Item label={filter.label} htmlFor={filter.id}>
-      <Select
-        id={filter.id}
-        aria-label={filter.label}
-        style={{ minWidth: 240 }}
-        showSearch={{ optionFilterProp: 'label' }}
-        value={search[filter.field]}
-        options={[
-          { value: '', label: filter.all },
-          ...filter.choices.map(({ id, code, name }) => ({
-            value: id,
-            label: refLabel(code, name),
-          })),
-        ]}
-        onChange={(chosen: string) => {
-          onSearch(filterChange<CustomerPaymentSearch>(filter.field, chosen));
-        }}
-      />
-    </Form.Item>
-  );
-}
-
 /** What a Penerimaan Pelanggan list narrows by besides status and dates: Pelanggan and rekening. */
 function CustomerPaymentFilters(props: DocumentFiltersProps<CustomerPaymentSearch>) {
   const options = useCustomerPaymentFilterOptions();
   return (
     <>
-      <RefFilterSelect
+      <RefFilterSelect<CustomerPaymentSearch>
         {...props}
         filter={{
           id: 'customer-payment-customer-filter',
@@ -73,7 +35,7 @@ function CustomerPaymentFilters(props: DocumentFiltersProps<CustomerPaymentSearc
           choices: options.data?.customers ?? [],
         }}
       />
-      <RefFilterSelect
+      <RefFilterSelect<CustomerPaymentSearch>
         {...props}
         filter={{
           id: 'customer-payment-cash-account-filter',

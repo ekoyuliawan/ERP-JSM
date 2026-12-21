@@ -193,6 +193,35 @@ type Service interface {
 	// CancellableLines lists the lines of a POSTED Sales Invoice with what POSTED Credit Notes cancelled of
 	// each; ErrSalesInvoiceNotFound when there is no such POSTED invoice.
 	CancellableLines(ctx context.Context, salesInvoiceID uuid.UUID) ([]CancellableLine, error)
+	// CreateCustomerRefund saves draft as a new DRAFT Customer Refund (Pengembalian Dana Pelanggan) with a
+	// temporary draft code.
+	CreateCustomerRefund(ctx context.Context, by uuid.UUID, draft CustomerRefundDraft) (CustomerRefund, error)
+	// CustomerRefunds lists the Customer Refunds matching filter, latest document date first, with the
+	// total number of matches.
+	CustomerRefunds(ctx context.Context, filter CustomerRefundFilter, page core.Page) (CustomerRefundPage, error)
+	// CustomerRefund reads one Customer Refund; ErrCustomerRefundNotFound when there is none.
+	CustomerRefund(ctx context.Context, id uuid.UUID) (CustomerRefund, error)
+	// UpdateCustomerRefund replaces a DRAFT, provided version is still current.
+	UpdateCustomerRefund(ctx context.Context, by uuid.UUID, id uuid.UUID, draft CustomerRefundDraft, version int) (CustomerRefund, error)
+	// DeleteCustomerRefund removes a DRAFT, provided version is still current.
+	DeleteCustomerRefund(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error
+	// SubmitCustomerRefund moves a DRAFT to SUBMITTED in one transaction once the amount is within the
+	// Customer Credit available on the document's date.
+	SubmitCustomerRefund(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CustomerRefund, error)
+	// PostCustomerRefund moves a SUBMITTED document to POSTED in one transaction: every submit check runs
+	// again with the credit sources locked and the Cash Account FOR UPDATE, the document gets its number
+	// from its Cash Account's sequence, its Journal Entry is written, and the credit it draws is recorded
+	// per source, oldest first. Two refunds posting together never draw the same credit twice.
+	PostCustomerRefund(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CustomerRefund, error)
+	// VoidCustomerRefund voids a POSTED document with a Jurnal Pembalik on void.Date, which gives the credit
+	// it drew back to its sources.
+	VoidCustomerRefund(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (CustomerRefund, error)
+	// ReturnCustomerRefundToDraft sends a SUBMITTED document back to DRAFT.
+	ReturnCustomerRefundToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CustomerRefund, error)
+	// CustomerRefundFormOptions lists what a Customer Refund form may choose.
+	CustomerRefundFormOptions(ctx context.Context) (CustomerRefundFormOptions, error)
+	// CustomerRefundFilterOptions lists what the Customer Refund list may filter by.
+	CustomerRefundFilterOptions(ctx context.Context) (CustomerRefundFilterOptions, error)
 }
 
 var (

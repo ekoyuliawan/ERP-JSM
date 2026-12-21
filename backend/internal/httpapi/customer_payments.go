@@ -139,7 +139,7 @@ func (s *Server) GetCustomerCredit(ctx context.Context, request gen.GetCustomerC
 	for _, source := range credit.Sources {
 		uses := make([]gen.CreditUse, 0, len(source.Uses))
 		for _, u := range source.Uses {
-			uses = append(uses, gen.CreditUse{CustomerPaymentId: u.CustomerPaymentID, Number: u.Number, Amount: u.Amount})
+			uses = append(uses, gen.CreditUse{Kind: gen.CreditUseKind(u.Kind), DocumentId: u.DocumentID, Number: u.Number, Amount: u.Amount})
 		}
 		sources = append(sources, gen.CreditSource{
 			CustomerPaymentId: source.CustomerPaymentID, Number: source.Number, DocumentDate: openapi_types.Date{Time: source.DocumentDate},

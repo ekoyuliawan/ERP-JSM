@@ -350,12 +350,14 @@ describe('Pelanggan', () => {
           available: '0',
           uses: [
             {
-              customer_payment_id: '0190f1d2-0000-7000-8000-00000000f302',
+              kind: 'CUSTOMER_PAYMENT',
+              document_id: '0190f1d2-0000-7000-8000-00000000f302',
               number: 'PP/BCA/2026/12/0001',
               amount: '300000',
             },
             {
-              customer_payment_id: '0190f1d2-0000-7000-8000-00000000f303',
+              kind: 'CUSTOMER_PAYMENT',
+              document_id: '0190f1d2-0000-7000-8000-00000000f303',
               number: 'PP/BCA/2026/12/0002',
               amount: '200000',
             },

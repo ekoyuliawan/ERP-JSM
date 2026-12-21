@@ -1,0 +1,312 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import type {
+  CustomerCredit,
+  CustomerRefund,
+  CustomerRefundFormOptions,
+  CustomerRefundInput,
+  ErrorCode,
+} from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { customerRefunds, cycleText } from '../lib/sourceDocuments';
+import { admin, signedInAs } from '../test/auth';
+import { customerRefund } from '../test/documents';
+import { bcaRef, budi, idr, kasKecilRef, sinar } from '../test/fixtures';
+import { renderApp } from '../test/renderApp';
+import { chooseOption } from '../test/select';
+import { http, server } from '../test/server';
+
+const text = messages.customerRefunds;
+const shared = messages.documentForm;
+const cycle = cycleText(customerRefunds);
+const formOptions: CustomerRefundFormOptions = {
+  currency: idr,
+  customers: [budi, sinar],
+  cash_accounts: [bcaRef, kasKecilRef],
+};
+
+const draftId = customerRefund.draft().id;
+
+const serveOptions = http.get('/api/v1/customer-refunds/form-options', ({ response }) =>
+  response(200).json(formOptions),
+);
+
+function serveRefund(current: CustomerRefund) {
+  return http.get('/api/v1/customer-refunds/{customerRefundId}', ({ response }) =>
+    response(200).json(current),
+  );
+}
+
+/** Sinar's Kredit Pelanggan: 400.000 left of the 500.000 that PP/BCA/2026/11/0003 overpaid. */
+const sinarCredit: CustomerCredit = {
+  currency: idr,
+  available: '400000',
+  sources: [
+    {
+      customer_payment_id: '0190f1d2-0000-7000-8000-00000000f311',
+      number: 'PP/BCA/2026/11/0003',
+      document_date: '2026-11-28',
+      amount: '500000',
+      used: '100000',
+      available: '400000',
+      uses: [],
+    },
+  ],
+};
+
+/** The credit a refund dated `date` can draw: the sources dated no later than it. */
+function serveCredit(asked: string[] = []) {
+  return http.get('/api/v1/customers/{customerId}/credit', ({ params, request, response }) => {
+    const date = new URL(request.url).searchParams.get('date');
+    asked.push(`${params.customerId}@${date ?? ''}`);
+    if (params.customerId !== sinar.id) {
+      return response(200).json({ currency: idr, available: '0', sources: [] });
+    }
+    const sources = sinarCredit.sources.filter(
+      (source) => date === null || source.document_date <= date,
+    );
+    const available = sources.reduce((sum, source) => sum + Number(source.available), 0);
+    return response(200).json({ ...sinarCredit, available: String(available), sources });
+  });
+}
+
+type User = ReturnType<typeof userEvent.setup>;
+
+async function choose(user: User, label: string, option: string) {
+  await chooseOption(user, document.body, label, option);
+}
+
+async function typeInto(user: User, label: string, value: string) {
+  const input = screen.getByLabelText(label);
+  await user.clear(input);
+  await user.type(input, value);
+}
+
+function rejected(errors: { field: string; code: ErrorCode; message: string }[]) {
+  return {
+    type: 'about:blank',
+    title: 'Unprocessable Entity',
+    status: 422,
+    code: errors[0]?.code ?? 'VALIDATION_FAILED',
+    errors,
+  };
+}
+
+function figure(label: string): string | null {
+  return screen.getByLabelText(label).textContent;
+}
+
+describe('Form Pengembalian Dana Pelanggan', () => {
+  it('menyimpan Draf dengan nominal persis, lalu membuka detailnya', async () => {
+    const bodies: CustomerRefundInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveCredit(),
+      http.post('/api/v1/customer-refunds', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(customerRefund.draft());
+      }),
+      serveRefund(customerRefund.draft()),
+    );
+    const user = userEvent.setup();
+    renderApp('/sales/customer-refunds/new');
+    await screen.findByRole('heading', { name: text.newTitle });
+
+    await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
+    await choose(user, text.cashAccountLabel, shared.refLabel('BCA', 'Bank BCA Operasional'));
+    await typeInto(user, text.dateLabel, '2026-12-10');
+    await typeInto(user, text.amountLabel, '250.000,5');
+    await typeInto(user, text.referenceLabel, 'TRF-RFD-001');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expect(bodies).toEqual([
+      {
+        customer_id: sinar.id,
+        cash_account_id: bcaRef.id,
+        document_date: '2026-12-10',
+        amount: '250000.5',
+        reference: 'TRF-RFD-001',
+      },
+    ]);
+  });
+
+  it('meminta Kredit Pelanggan pada tanggal pengembalian, dan menandai nominal yang melebihinya sebelum Ajukan', async () => {
+    const asked: string[] = [];
+    server.use(signedInAs(admin), serveOptions, serveCredit(asked));
+    const user = userEvent.setup();
+    renderApp('/sales/customer-refunds/new');
+    await screen.findByRole('heading', { name: text.newTitle });
+    await typeInto(user, text.dateLabel, '2026-12-10');
+
+    // Nothing is asked until a Pelanggan is chosen.
+    expect(asked).toEqual([]);
+    await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
+    await waitFor(() => {
+      expect(figure(text.creditAvailableLabel)).toBe('400.000,00');
+    });
+    expect(asked.at(-1)).toBe(`${sinar.id}@2026-12-10`);
+
+    await typeInto(user, text.amountLabel, '300000');
+    expect(figure(text.creditLeftLabel)).toBe('100.000,00');
+    expect(screen.queryByText(text.creditExceeds('400.000,00'))).not.toBeInTheDocument();
+
+    await typeInto(user, text.amountLabel, '400001');
+    expect(screen.getByText(text.creditExceeds('400.000,00'))).toBeInTheDocument();
+
+    // A source dated after the refund is not credit it can draw.
+    await typeInto(user, text.dateLabel, '2026-11-01');
+    await waitFor(() => {
+      expect(figure(text.creditAvailableLabel)).toBe('0,00');
+    });
+
+    // Another Pelanggan has none.
+    await choose(user, text.customerLabel, shared.refLabel('BUDI', 'CV Budi'));
+    await waitFor(() => {
+      expect(asked.at(-1)).toBe(`${budi.id}@2026-11-01`);
+    });
+  });
+
+  it('tetap menyimpan Draf yang nominalnya melebihi Kredit tersedia: penolakannya baru saat Ajukan', async () => {
+    const bodies: CustomerRefundInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveCredit(),
+      http.post('/api/v1/customer-refunds', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(customerRefund.draft());
+      }),
+      serveRefund(customerRefund.draft()),
+    );
+    const user = userEvent.setup();
+    renderApp('/sales/customer-refunds/new');
+    await screen.findByRole('heading', { name: text.newTitle });
+    await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
+    await choose(user, text.cashAccountLabel, shared.refLabel('BCA', 'Bank BCA Operasional'));
+    await typeInto(user, text.dateLabel, '2026-12-10');
+    await typeInto(user, text.amountLabel, '900000');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expect(bodies.map(({ amount }) => amount)).toEqual(['900000']);
+  });
+
+  it('tetap menampilkan Pelanggan dan rekening Draf yang sudah nonaktif', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/customer-refunds/form-options', ({ response }) =>
+        response(200).json({ ...formOptions, customers: [budi], cash_accounts: [kasKecilRef] }),
+      ),
+      serveCredit(),
+      serveRefund(customerRefund.draft()),
+    );
+    renderApp(`/sales/customer-refunds/${draftId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    expect(screen.getByTitle(shared.refLabel('SINAR', 'PT Sinar Jaya'))).toBeInTheDocument();
+    expect(screen.getByTitle(shared.refLabel('BCA', 'Bank BCA Operasional'))).toBeInTheDocument();
+  });
+
+  it('memuat Draf apa adanya', async () => {
+    server.use(signedInAs(admin), serveOptions, serveCredit(), serveRefund(customerRefund.draft()));
+    renderApp(`/sales/customer-refunds/${draftId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    expect(screen.getByLabelText(text.amountLabel)).toHaveValue('500.000,00');
+    expect(screen.getByLabelText(text.referenceLabel)).toHaveValue('TRF-RFD-001');
+    expect(screen.getByLabelText(text.dateLabel)).toHaveValue('2026-12-10');
+  });
+
+  it('menolak Pelanggan, rekening, dan nominal yang kosong atau tak lebih dari 0, tanpa memanggil server', async () => {
+    let posts = 0;
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/customer-refunds', ({ response }) => {
+        posts += 1;
+        return response(201).json(customerRefund.draft());
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/sales/customer-refunds/new');
+    await screen.findByRole('heading', { name: text.newTitle });
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+    expect(await screen.findByText(text.customerRequired)).toBeInTheDocument();
+    expect(screen.getByText(text.cashAccountRequired)).toBeInTheDocument();
+    expect(screen.getByText(text.amountRequired)).toBeInTheDocument();
+
+    await typeInto(user, text.amountLabel, '0');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+    expect(await screen.findByText(text.amountPositive)).toBeInTheDocument();
+
+    await typeInto(user, text.amountLabel, '10,555');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+    expect(await screen.findByText(text.amountDecimals(2, 'IDR'))).toBeInTheDocument();
+    expect(posts).toBe(0);
+  });
+
+  it('menampilkan alasan penolakan Posting Engine pada isian yang dituju saat mengajukan', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveCredit(),
+      serveRefund(customerRefund.draft()),
+      http.put('/api/v1/customer-refunds/{customerRefundId}', ({ response }) =>
+        response(200).json(customerRefund.draft({ version: 4 })),
+      ),
+      http.post('/api/v1/customer-refunds/{customerRefundId}/submit', ({ response }) =>
+        response(422).json(
+          rejected([
+            {
+              field: 'cash_account_id',
+              code: 'VALIDATION_FAILED',
+              message: 'Rekening Kas/Bank BCA tidak aktif',
+            },
+          ]),
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/customer-refunds/${draftId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('combobox', { name: text.cashAccountLabel }),
+      ).toHaveAccessibleDescription('Rekening Kas/Bank BCA tidak aktif');
+    });
+  });
+
+  it('memberi tahu bahwa Draf sudah diubah orang lain, tanpa menimpanya', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveCredit(),
+      serveRefund(customerRefund.draft()),
+      http.put('/api/v1/customer-refunds/{customerRefundId}', ({ response }) =>
+        response(409).json({
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          code: 'VERSION_CONFLICT',
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/customer-refunds/${draftId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+    await user.type(screen.getByLabelText(text.referenceLabel), '-B');
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    expect(await screen.findByText(cycle.conflict)).toBeInTheDocument();
+    expect(screen.getByLabelText(text.referenceLabel)).toHaveValue('TRF-RFD-001-B');
+  });
+});

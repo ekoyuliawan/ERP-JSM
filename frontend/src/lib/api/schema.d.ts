@@ -444,7 +444,7 @@ export interface paths {
     };
     /**
      * Kredit Pelanggan seorang Pelanggan beserta asal dan pemakaiannya
-     * @description Kredit Pelanggan bukan dokumen: itu lebih bayar (Tunai diterima dikurangi Σ Tunai alokasi) Penerimaan Pelanggan POSTED yang belum dipakai. Sumbernya tampil dari yang tertua, urutan pemakaiannya, dengan penerimaan POSTED yang memakai tiap sumber. Hanya penerimaan POSTED yang dihitung. Dengan `date`, hanya sumber yang bertanggal paling lambat itu: Kredit tidak bisa dipakai sebelum penerimaan yang melahirkannya, jadi itulah Kredit yang bisa dipakai penerimaan bertanggal `date`.
+     * @description Kredit Pelanggan bukan dokumen: itu lebih bayar (Tunai diterima dikurangi Σ Tunai alokasi) Penerimaan Pelanggan POSTED yang belum dipakai. Sumbernya tampil dari yang tertua, urutan pemakaiannya, dengan Penerimaan Pelanggan atau Pengembalian Dana Pelanggan POSTED yang memakai tiap sumber. Hanya dokumen POSTED yang dihitung. Dengan `date`, hanya sumber yang bertanggal paling lambat itu: Kredit tidak bisa dipakai sebelum penerimaan yang melahirkannya, jadi itulah Kredit yang bisa dipakai penerimaan bertanggal `date`.
      */
     get: operations['getCustomerCredit'];
     put?: never;
@@ -1041,6 +1041,160 @@ export interface paths {
      * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `customer_payment.submit` atau `customer_payment.post`.
      */
     post: operations['returnCustomerPaymentToDraft'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-refunds': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar Pengembalian Dana Pelanggan berhalaman, tanggal dokumen terbaru lebih dulu */
+    get: operations['listCustomerRefunds'];
+    put?: never;
+    /**
+     * Membuat Pengembalian Dana Pelanggan DRAFT dengan kode sementara DRAFT-xxxx
+     * @description Draf boleh melebihi Kredit Pelanggan yang tersedia; batas itu baru diperiksa saat diajukan. Mata uangnya Base Currency dengan kurs 1.
+     */
+    post: operations['createCustomerRefund'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-refunds/form-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan untuk form Pengembalian Dana Pelanggan (mata uang, Pelanggan aktif, Rekening Kas/Bank aktif) */
+    get: operations['getCustomerRefundFormOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-refunds/filter-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan filter daftar Pengembalian Dana Pelanggan (semua Pelanggan dan Rekening Kas/Bank) */
+    get: operations['getCustomerRefundFilterOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-refunds/{customerRefundId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Detail satu Pengembalian Dana Pelanggan beserta sumber kredit yang dipakainya */
+    get: operations['getCustomerRefund'];
+    /** Mengganti Pengembalian Dana Pelanggan DRAFT, dengan optimistic locking */
+    put: operations['updateCustomerRefund'];
+    post?: never;
+    /** Menghapus Pengembalian Dana Pelanggan DRAFT, dengan optimistic locking */
+    delete: operations['deleteCustomerRefund'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-refunds/{customerRefundId}/submit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengajukan Pengembalian Dana Pelanggan DRAFT untuk diperiksa
+     * @description Dalam satu transaksi memeriksa Pelanggan dan Rekening Kas/Bank aktif, nominal tidak melebihi Kredit Pelanggan yang tersedia pada tanggal dokumen (`CUSTOMER_CREDIT_INSUFFICIENT`, field `amount`), pemetaan `AR_TRADE`, lalu seluruh aturan Posting Engine atas jurnalnya tanpa menulis ke buku besar. Semua pelanggaran dijawab sekaligus dalam satu 422; dokumen tetap DRAFT.
+     */
+    post: operations['submitCustomerRefund'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-refunds/{customerRefundId}/post': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Memposting Pengembalian Dana Pelanggan SUBMITTED ke buku besar
+     * @description Dalam satu transaksi: semua pemeriksaan Ajukan diulang dengan sumber kredit Pelanggan terkunci dan Rekening Kas/Bank terkunci FOR UPDATE, sehingga dua pengembalian yang bersama melebihi Kredit Pelanggan tidak keduanya lolos; saldo Rekening Kas/Bank tidak boleh menjadi negatif kecuali Boleh cerukan (`CASH_BALANCE_NEGATIVE`); dokumen mendapat nomor resmi tanpa celah dari urutan Rekening Kas/Bank-nya (`PDP/{kode}/{YYYY}/{MM}/{SEQ:4}`, dihitung ulang tiap bulan); Posting Engine menulis Entri Jurnalnya: Debit Piutang Usaha dan Kredit Akun Rekening Kas/Bank; dan kredit yang dipakai dicatat per sumber, dari yang tertua. Bila ada yang dilanggar, 422 dengan semua pelanggarannya; dokumen tetap SUBMITTED dan tidak ada nomor yang terpakai.
+     */
+    post: operations['postCustomerRefund'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-refunds/{customerRefundId}/void': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mem-void Pengembalian Dana Pelanggan POSTED dengan Jurnal Pembalik
+     * @description Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar sisi setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya tetap dan Kredit Pelanggan yang dipakainya kembali ke sumbernya. Void ditolak bila barisnya tercocokkan di Rekonsiliasi Bank Selesai (`DOCUMENT_RECONCILED`), selain aturan tanggal void seperti dokumen lain.
+     */
+    post: operations['voidCustomerRefund'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-refunds/{customerRefundId}/return-to-draft': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengembalikan Pengembalian Dana Pelanggan SUBMITTED ke DRAFT
+     * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `customer_refund.submit` atau `customer_refund.post`.
+     */
+    post: operations['returnCustomerRefundToDraft'];
     delete?: never;
     options?: never;
     head?: never;
@@ -2243,6 +2397,11 @@ export interface components {
       | 'credit_note.submit'
       | 'credit_note.post'
       | 'credit_note.void'
+      | 'customer_refund.create'
+      | 'customer_refund.read'
+      | 'customer_refund.submit'
+      | 'customer_refund.post'
+      | 'customer_refund.void'
       | 'withholding_certificate.read'
       | 'withholding_certificate.update'
       | 'cash_disbursement.create'
@@ -3379,6 +3538,92 @@ export interface components {
       version: number;
       trail: components['schemas']['DocumentTrail'];
     };
+    /** @description Header Pengembalian Dana Pelanggan. */
+    CustomerRefundInput: {
+      /** Format: uuid */
+      customer_id: string;
+      /**
+       * Format: uuid
+       * @description Rekening Kas/Bank asal uang; Akunnya dikredit
+       */
+      cash_account_id: string;
+      /**
+       * Format: date
+       * @description Tanggal pengembalian; tanggal Entri Jurnalnya. Kredit Pelanggan yang dapat dipakai hanya yang bertanggal paling lambat ini.
+       */
+      document_date: string;
+      /** @description Nominal yang dikembalikan; lebih dari 0 dan tidak melebihi Kredit Pelanggan tersedia pada tanggal dokumen (`CUSTOMER_CREDIT_INSUFFICIENT`, diperiksa saat Ajukan dan Posting). */
+      amount: components['schemas']['Decimal4'];
+      /** @description Referensi pembayaran, misal nomor transfer */
+      reference?: string;
+      notes?: string;
+    };
+    UpdateCustomerRefundRequest: components['schemas']['CustomerRefundInput'] & {
+      /** @description `version` dokumen yang sedang diubah */
+      version: number;
+    };
+    CustomerRefundFormOptions: {
+      currency: components['schemas']['Currency'];
+      /** @description Pelanggan aktif, urut kode */
+      customers: components['schemas']['CustomerRef'][];
+      /** @description Rekening Kas/Bank aktif, urut kode */
+      cash_accounts: components['schemas']['CashMovementCashAccount'][];
+    };
+    CustomerRefundFilterOptions: {
+      /** @description Semua Pelanggan, urut kode; yang nonaktif tetap ada karena dokumen lamanya masih di daftar */
+      customers: components['schemas']['CustomerRef'][];
+      /** @description Semua Rekening Kas/Bank, urut kode */
+      cash_accounts: components['schemas']['CashMovementCashAccount'][];
+    };
+    CustomerRefundSummary: {
+      /** Format: uuid */
+      id: string;
+      draft_code: string;
+      /** @description Nomor resmi; baru ada setelah POSTED */
+      number?: string;
+      status: components['schemas']['DocumentStatus'];
+      customer: components['schemas']['CustomerRef'];
+      cash_account: components['schemas']['CashMovementCashAccount'];
+      /** Format: date */
+      document_date: string;
+      currency: components['schemas']['Currency'];
+      amount: components['schemas']['Decimal4'];
+    };
+    CustomerRefundPage: {
+      items: components['schemas']['CustomerRefundSummary'][];
+      /** @description Jumlah seluruh Pengembalian Dana Pelanggan yang cocok dengan filter, bukan hanya halaman ini */
+      total: number;
+    };
+    /** @description Bagian kredit sebuah Penerimaan Pelanggan sumber yang dipakai sebuah pengembalian dana */
+    RefundCreditSource: {
+      /** Format: uuid */
+      customer_payment_id: string;
+      number: string;
+      amount: components['schemas']['Decimal4'];
+    };
+    CustomerRefund: {
+      /** Format: uuid */
+      id: string;
+      /** @description Kode sementara DRAFT-xxxx, diberikan saat dibuat */
+      draft_code: string;
+      /** @description Nomor resmi; baru ada setelah POSTED */
+      number?: string;
+      status: components['schemas']['DocumentStatus'];
+      customer: components['schemas']['CustomerRef'];
+      cash_account: components['schemas']['CashMovementCashAccount'];
+      /** Format: date */
+      document_date: string;
+      amount: components['schemas']['Decimal4'];
+      reference?: string;
+      notes?: string;
+      currency: components['schemas']['Currency'];
+      /** @description Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima */
+      exchange_rate: components['schemas']['Decimal6'];
+      /** @description Sumber Kredit Pelanggan yang dipakai pengembalian POSTED ini, dari yang tertua; kosong selama belum POSTED atau sesudah VOIDED */
+      credit_sources: components['schemas']['RefundCreditSource'][];
+      version: number;
+      trail: components['schemas']['DocumentTrail'];
+    };
     CreditNoteLineInput: {
       /** @description Nomor baris Faktur Penjualan yang dibatalkan; sebuah baris faktur hanya boleh sekali per Nota Kredit */
       invoice_line_no: number;
@@ -3529,10 +3774,15 @@ export interface components {
       revenue_account: components['schemas']['AccountRef'];
       cost_center?: components['schemas']['CostCenterRef'];
     };
-    /** @description Bagian kredit sebuah sumber yang dipakai satu Penerimaan Pelanggan POSTED */
+    /** @description Bagian kredit sebuah sumber yang dipakai satu Penerimaan Pelanggan atau Pengembalian Dana Pelanggan POSTED */
     CreditUse: {
+      /**
+       * @description Jenis dokumen pemakai
+       * @enum {string}
+       */
+      kind: 'CUSTOMER_PAYMENT' | 'CUSTOMER_REFUND';
       /** Format: uuid */
-      customer_payment_id: string;
+      document_id: string;
       number: string;
       amount: components['schemas']['Decimal4'];
     };
@@ -3549,7 +3799,7 @@ export interface components {
       used: components['schemas']['Decimal4'];
       /** @description Lebih bayar dikurangi yang sudah dipakai */
       available: components['schemas']['Decimal4'];
-      /** @description Penerimaan yang memakainya, menurut urutan posting */
+      /** @description Penerimaan atau pengembalian dana yang memakainya, menurut urutan posting */
       uses: components['schemas']['CreditUse'][];
     };
     /** @description Kredit Pelanggan seorang Pelanggan, dari sumber tertua */
@@ -4010,7 +4260,8 @@ export interface components {
         | 'CASH_RECEIPT'
         | 'CASH_TRANSFER'
         | 'CUSTOMER_PAYMENT'
-        | 'CREDIT_NOTE';
+        | 'CREDIT_NOTE'
+        | 'CUSTOMER_REFUND';
       /** Format: int64 */
       count: number;
     };
@@ -4701,6 +4952,7 @@ export interface components {
     SalesInvoiceId: string;
     OpeningReceivableId: string;
     CustomerPaymentId: string;
+    CustomerRefundId: string;
     CreditNoteId: string;
     CashDisbursementId: string;
     CashReceiptId: string;
@@ -6906,6 +7158,332 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CustomerPayment'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  listCustomerRefunds: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya pengembalian dana berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Hanya pengembalian dana kepada Pelanggan ini */
+        customer_id?: string;
+        /** @description Hanya pengembalian dana dari Rekening Kas/Bank ini */
+        cash_account_id?: string;
+        /** @description Tanggal dokumen paling awal yang ikut (inklusif) */
+        date_from?: string;
+        /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
+        date_to?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman Pengembalian Dana Pelanggan beserta jumlah seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerRefundPage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  createCustomerRefund: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CustomerRefundInput'];
+      };
+    };
+    responses: {
+      /** @description Pengembalian Dana Pelanggan DRAFT yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerRefund'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getCustomerRefundFormOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan yang dapat dipakai di Pengembalian Dana Pelanggan */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerRefundFormOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  getCustomerRefundFilterOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan filter, termasuk yang sudah nonaktif */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerRefundFilterOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  getCustomerRefund: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerRefundId: components['parameters']['CustomerRefundId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pengembalian Dana Pelanggan yang diminta */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerRefund'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  updateCustomerRefund: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerRefundId: components['parameters']['CustomerRefundId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateCustomerRefundRequest'];
+      };
+    };
+    responses: {
+      /** @description Pengembalian Dana Pelanggan setelah diganti */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerRefund'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  deleteCustomerRefund: {
+    parameters: {
+      query: {
+        /** @description `version` dari Pengembalian Dana Pelanggan yang sedang dihapus */
+        version: number;
+      };
+      header?: never;
+      path: {
+        customerRefundId: components['parameters']['CustomerRefundId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pengembalian Dana Pelanggan sudah dihapus */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  submitCustomerRefund: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerRefundId: components['parameters']['CustomerRefundId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Pengembalian Dana Pelanggan yang sudah SUBMITTED */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerRefund'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  postCustomerRefund: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerRefundId: components['parameters']['CustomerRefundId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Pengembalian Dana Pelanggan yang sudah POSTED, dengan nomor resmi dan Entri Jurnalnya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerRefund'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  voidCustomerRefund: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerRefundId: components['parameters']['CustomerRefundId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentVoidRequest'];
+      };
+    };
+    responses: {
+      /** @description Pengembalian Dana Pelanggan yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerRefund'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  returnCustomerRefundToDraft: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerRefundId: components['parameters']['CustomerRefundId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Pengembalian Dana Pelanggan yang kembali DRAFT */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerRefund'];
         };
       };
       400: components['responses']['InvalidRequest'];

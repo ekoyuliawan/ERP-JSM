@@ -1,0 +1,242 @@
+// Pengembalian Dana Pelanggan (Customer Refund) pays a Customer's Kredit Pelanggan back in cash from
+// one Cash Account: Debit AR_TRADE, Credit the account's Account. It draws the credit oldest source
+// first and records what it drew of each, so a Void gives it back and a Void of a source can name it.
+package httpserver_test
+
+import (
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/shopspring/decimal"
+)
+
+const customerRefunds documentClient = "/api/v1/customer-refunds"
+
+type customerRefund struct {
+	ID           string   `json:"id"`
+	DraftCode    string   `json:"draft_code"`
+	Number       *string  `json:"number"`
+	Status       string   `json:"status"`
+	Customer     ref      `json:"customer"`
+	CashAccount  ref      `json:"cash_account"`
+	DocumentDate string   `json:"document_date"`
+	Amount       string   `json:"amount"`
+	Reference    string   `json:"reference"`
+	Notes        string   `json:"notes"`
+	Currency     currency `json:"currency"`
+	ExchangeRate string   `json:"exchange_rate"`
+	// CreditSources are the sources of credit a POSTED refund drew, oldest first.
+	CreditSources []struct {
+		CustomerPaymentID string `json:"customer_payment_id"`
+		Number            string `json:"number"`
+		Amount            string `json:"amount"`
+	} `json:"credit_sources"`
+	Version int           `json:"version"`
+	Trail   documentTrail `json:"trail"`
+}
+
+// refundBody is a Pengembalian Dana Pelanggan of amount to c from bank on date.
+func refundBody(c customer, bank cashAccount, date, amount string) map[string]any {
+	return map[string]any{
+		"customer_id": c.ID, "cash_account_id": bank.ID, "document_date": date, "amount": amount,
+		"reference": "TRF-001", "notes": "Pengembalian lebih bayar",
+	}
+}
+
+// postedRefund posts a refund of amount of w.sinar's credit from bank on date.
+func (w world) postedRefund(t *testing.T, bank cashAccount, date, amount string) customerRefund {
+	t.Helper()
+	draft := decodeInto[customerRefund](t, customerRefunds.mustCreate(t, w.srv.URL, w.admin, refundBody(w.sinar, bank, date, amount)))
+	return decodeInto[customerRefund](t, customerRefunds.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
+}
+
+// fundedBank is a Cash Account BCA over w.cash holding enough to refund from.
+func (w world) fundedBank(t *testing.T) cashAccount {
+	t.Helper()
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	w.fundCash(t, "2026-01-01", enough)
+	return bank
+}
+
+func TestACustomerRefundPaysBackCreditOldestSourceFirstJournalsArTradeAgainstTheCashAccountAndIsNumberedPerAccount(t *testing.T) {
+	w := newWorld(t)
+	bank := w.fundedBank(t)
+	first := w.postedPlainInvoice(t, "2026-03-10", "1000000")
+	second := w.postedPlainInvoice(t, "2026-03-11", "1000000")
+	older := w.postedOverpayment(t, bank, "2026-03-31", first, "1400000", "1000000")
+	newer := w.postedOverpayment(t, bank, "2026-04-02", second, "1300000", "1000000")
+
+	draft := decodeInto[customerRefund](t, customerRefunds.mustCreate(t, w.srv.URL, w.admin, refundBody(w.sinar, bank, "2026-04-05", "500000")))
+	if draft.Status != "DRAFT" || draft.Number != nil || draft.Amount != "500000" || draft.Customer.Code != w.sinar.Code || draft.CashAccount.Code != "BCA" {
+		t.Fatalf("draft = %+v, want a DRAFT of 500000 for %s from BCA without a number", draft, w.sinar.Code)
+	}
+	if got, want := w.customerCredit(t, w.sinar).Available, "700000"; got != want {
+		t.Errorf("credit with the refund still a draft = %s, want %s: only POSTED refunds draw credit", got, want)
+	}
+
+	posted := decodeInto[customerRefund](t, customerRefunds.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
+
+	if posted.Status != "POSTED" || valueOf(posted.Number) != "PDP/BCA/2026/04/0001" {
+		t.Errorf("posted = %s %q, want POSTED PDP/BCA/2026/04/0001", posted.Status, valueOf(posted.Number))
+	}
+	if got, want := entryLineSummary(posted.Trail.JournalEntry.Lines),
+		"1201 DEBIT IDR@1 500000=500000 - -; 1101 CREDIT IDR@1 500000=500000 - -; "; got != want {
+		t.Errorf("entry lines =\n%s\nwant\n%s", got, want)
+	}
+	// 400000 of the older source, then 100000 of the newer one.
+	want := "available 200000: " +
+		valueOf(older.Number) + " 400000/400000/0 <-" + valueOf(posted.Number) + ":400000; " +
+		valueOf(newer.Number) + " 300000/100000/200000 <-" + valueOf(posted.Number) + ":100000; "
+	if got := w.customerCredit(t, w.sinar).summary(); got != want {
+		t.Errorf("credit = %q, want %q", got, want)
+	}
+	if len(posted.CreditSources) != 2 || posted.CreditSources[0].Number != valueOf(older.Number) || posted.CreditSources[0].Amount != "400000" ||
+		posted.CreditSources[1].Number != valueOf(newer.Number) || posted.CreditSources[1].Amount != "100000" {
+		t.Errorf("credit sources = %+v, want 400000 of %s then 100000 of %s", posted.CreditSources, valueOf(older.Number), valueOf(newer.Number))
+	}
+
+	second2 := w.postedRefund(t, bank, "2026-04-06", "100000")
+	if valueOf(second2.Number) != "PDP/BCA/2026/04/0002" {
+		t.Errorf("second number = %q, want PDP/BCA/2026/04/0002", valueOf(second2.Number))
+	}
+}
+
+func TestVoidingACustomerRefundGivesItsCreditBackAndVoidingTheSourceOfSpentCreditIsRefusedNamingTheRefund(t *testing.T) {
+	w := newWorld(t)
+	bank := w.fundedBank(t)
+	paid := w.postedPlainInvoice(t, "2026-03-10", "1000000")
+	source := w.postedOverpayment(t, bank, "2026-03-31", paid, "1400000", "1000000")
+	refund := w.postedRefund(t, bank, "2026-04-05", "300000")
+
+	res := customerPayments.void(t, w.srv.URL, w.admin, source.ID, source.Version, "2026-04-06", "Salah input")
+
+	if problem := res.postingProblem(t); problem.code != "CUSTOMER_CREDIT_USED" || !slices.Equal(problem.fields, []string{"customer_credit CUSTOMER_CREDIT_USED"}) {
+		t.Fatalf("void refusal = %s %v, want CUSTOMER_CREDIT_USED on customer_credit; body %s", problem.code, problem.fields, res.body)
+	}
+	if message := res.postingMessage(t, "customer_credit"); !strings.Contains(message, valueOf(refund.Number)) {
+		t.Errorf("message = %q, want it to name the refund %s", message, valueOf(refund.Number))
+	}
+
+	voided := decodeInto[customerRefund](t, customerRefunds.mustVoid(t, w.srv.URL, w.admin, refund.ID, refund.Version, "2026-04-06", "Salah input"))
+	if voided.Status != "VOIDED" {
+		t.Errorf("status = %s, want VOIDED", voided.Status)
+	}
+	if got, want := w.customerCredit(t, w.sinar).summary(), "available 400000: "+valueOf(source.Number)+" 400000/0/400000; "; got != want {
+		t.Errorf("credit after the void = %q, want %q: the credit is given back", got, want)
+	}
+	customerPayments.mustVoid(t, w.srv.URL, w.admin, source.ID, source.Version, "2026-04-07", "Salah input")
+}
+
+func TestACustomerRefundBeyondTheCreditAvailableOnItsDateIsRefusedAtSubmitAndAtPostingNamingTheAmount(t *testing.T) {
+	w := newWorld(t)
+	bank := w.fundedBank(t)
+	paid := w.postedPlainInvoice(t, "2026-03-10", "1000000")
+	w.postedOverpayment(t, bank, "2026-03-31", paid, "1400000", "1000000")
+
+	// 400000 is available from 31 March, so 400001 is too much and so is any amount dated before it.
+	tooMuch := decodeInto[customerRefund](t, customerRefunds.mustCreate(t, w.srv.URL, w.admin, refundBody(w.sinar, bank, "2026-04-05", "400001")))
+	res := customerRefunds.transition(t, w.srv.URL, w.admin, "submit", tooMuch.ID, tooMuch.Version)
+	if res.status != http.StatusUnprocessableEntity {
+		t.Errorf("status = %d, want 422", res.status)
+	}
+	if problem := res.postingProblem(t); problem.code != "CUSTOMER_CREDIT_INSUFFICIENT" || !slices.Equal(problem.fields, []string{"amount CUSTOMER_CREDIT_INSUFFICIENT"}) {
+		t.Fatalf("submit refusal = %s %v, want CUSTOMER_CREDIT_INSUFFICIENT on amount; body %s", problem.code, problem.fields, res.body)
+	}
+	if message := res.postingMessage(t, "amount"); !strings.Contains(message, "400000") {
+		t.Errorf("message = %q, want it to name the 400000 available", message)
+	}
+
+	early := decodeInto[customerRefund](t, customerRefunds.mustCreate(t, w.srv.URL, w.admin, refundBody(w.sinar, bank, "2026-03-30", "1000")))
+	res = customerRefunds.transition(t, w.srv.URL, w.admin, "submit", early.ID, early.Version)
+	if message := res.postingMessage(t, "amount"); !strings.Contains(message, "2026-03-30") {
+		t.Errorf("message = %q, want it to name the refund date 2026-03-30: the source is dated later", message)
+	}
+}
+
+func TestACustomerRefundIsRefusedForAnInactiveCashAccountAtSubmitAndForABalanceBelowZeroAtPostingUnlessTheAccountMayOverdraw(t *testing.T) {
+	w := newWorld(t)
+	bank := w.fundedBank(t)
+	paid := w.postedPlainInvoice(t, "2026-03-10", "1000000")
+	w.postedOverpayment(t, bank, "2026-03-31", paid, "1400000", "1000000")
+	// MDR holds nothing, so the 300000 it would pay back takes it 300000 below zero.
+	mandiri := createCashAccount(t, w.served, bca("MDR", w.createBankAsset(t, "1102", "Bank Mandiri")))
+	draft := decodeInto[customerRefund](t, customerRefunds.mustCreate(t, w.srv.URL, w.admin, refundBody(w.sinar, mandiri, "2026-04-05", "300000")))
+	submitted := decodeInto[customerRefund](t, customerRefunds.mustTransition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version))
+
+	res := customerRefunds.transition(t, w.srv.URL, w.admin, "post", submitted.ID, submitted.Version)
+
+	w.assertNegativeBalance(t, res, "cash_account_id", "MDR", "2026-04-05", "300000")
+	if got, want := w.customerCredit(t, w.sinar).Available, "400000"; got != want {
+		t.Errorf("credit after the refused post = %s, want %s: nothing was drawn", got, want)
+	}
+	overdrawing := updateCashAccount(t, w.served, w.admin, mandiri.ID, map[string]any{
+		"name": mandiri.Name, "kind": mandiri.Kind, "account_id": mandiri.Account.ID, "allow_overdraft": true, "is_active": true,
+		"bank_name": mandiri.BankName, "account_number": mandiri.AccountNumber, "account_holder": mandiri.AccountHolder, "version": mandiri.Version,
+	})
+	if overdrawing.status != http.StatusOK {
+		t.Fatalf("allow overdraft: status %d body %s", overdrawing.status, overdrawing.body)
+	}
+	if posted := decodeInto[customerRefund](t, customerRefunds.mustTransition(t, w.srv.URL, w.admin, "post", submitted.ID, submitted.Version)); posted.Status != "POSTED" {
+		t.Errorf("status = %s, want POSTED on a Cash Account that may overdraw", posted.Status)
+	}
+
+	closed := createCashAccount(t, w.served, bca("BNI", w.createBankAsset(t, "1103", "Bank BNI")))
+	other := decodeInto[customerRefund](t, customerRefunds.mustCreate(t, w.srv.URL, w.admin, refundBody(w.sinar, closed, "2026-04-06", "1000")))
+	setCashAccountActive(t, w.served, closed, false)
+	res = customerRefunds.transition(t, w.srv.URL, w.admin, "submit", other.ID, other.Version)
+	if got, want := res.postingProblem(t).fields, []string{"cash_account_id "}; !slices.Equal(got, want) {
+		t.Errorf("inactive cash account refusal fields = %v, want %v; body %s", got, want, res.body)
+	}
+}
+
+func TestACustomerRefundDraftMustNameAnActiveCustomerAndCashAccountAndAPositiveAmount(t *testing.T) {
+	w := newWorld(t)
+	bank := w.fundedBank(t)
+	for name, tc := range map[string]struct {
+		body  map[string]any
+		field string
+	}{
+		"no amount":     {refundBody(w.sinar, bank, "2026-04-05", "0"), "amount"},
+		"negative":      {refundBody(w.sinar, bank, "2026-04-05", "-5"), "amount"},
+		"too many dec.": {refundBody(w.sinar, bank, "2026-04-05", "10.555"), "amount"},
+		"no customer":   {map[string]any{"cash_account_id": bank.ID, "document_date": "2026-04-05", "amount": "10"}, "customer_id"},
+		"no account":    {map[string]any{"customer_id": w.sinar.ID, "document_date": "2026-04-05", "amount": "10"}, "cash_account_id"},
+		"no date":       {map[string]any{"customer_id": w.sinar.ID, "cash_account_id": bank.ID, "amount": "10"}, "document_date"},
+	} {
+		res := customerRefunds.create(t, w.srv.URL, w.admin, tc.body)
+		if res.status != http.StatusUnprocessableEntity || !strings.Contains(string(res.body), `"field":"`+tc.field+`"`) {
+			t.Errorf("%s: status %d body %s, want 422 naming %s", name, res.status, res.body, tc.field)
+		}
+	}
+}
+
+func TestReceivablesAgingAndTheBalanceSheetCountARefundFromItsDateUntilItsVoidAndStayEqualToArTrade(t *testing.T) {
+	w := newWorld(t)
+	bank := w.fundedBank(t)
+	paid := w.postedPlainInvoice(t, "2026-03-10", "1000000")
+	w.postedOverpayment(t, bank, "2026-03-31", paid, "1400000", "1000000")
+	refund := w.postedRefund(t, bank, "2026-04-05", "300000")
+	customerRefunds.mustVoid(t, w.srv.URL, w.admin, refund.ID, refund.Version, "2026-04-10", "Salah input")
+
+	for _, tc := range []struct{ asOf, credit string }{
+		{"2026-04-04", "400000"}, {"2026-04-05", "100000"}, {"2026-04-09", "100000"}, {"2026-04-10", "400000"},
+	} {
+		report := w.agingOn(t, tc.asOf)
+		want := "SINAR: | 0/0/0/0/0/0 | credit " + tc.credit + " | balance -" + tc.credit + "\nTOTAL 0/0/0/0/0/0 | credit " + tc.credit + " | balance -" + tc.credit
+		if got := report.summary(); got != want {
+			t.Errorf("receivables aging on %s =\n%s\nwant\n%s", tc.asOf, got, want)
+		}
+		if ledger := w.arTradeBalance(t, tc.asOf); !decimal.RequireFromString(report.Totals.Balance).Equal(ledger) {
+			t.Errorf("total on %s = %s, want the balance of AR_TRADE %s", tc.asOf, report.Totals.Balance, ledger)
+		}
+	}
+
+	again := w.postedRefund(t, bank, "2026-04-12", "250000")
+	report := mustBalanceSheet(t, w.srv.URL, w.admin, "as_of=2026-04-30")
+	if got, want := report.total(t, "CUSTOMER_CREDIT"), "150000"; !strings.HasPrefix(got, want) {
+		t.Errorf("Kredit pelanggan on the balance sheet = %s, want %s: 400000 less the 250000 of %s", got, want, valueOf(again.Number))
+	}
+	report.requireBalanced(t)
+}

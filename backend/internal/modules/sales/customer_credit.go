@@ -37,11 +37,14 @@ type CreditSource struct {
 	Uses      []CreditUse
 }
 
-// CreditUse is a part of a source's credit that a POSTED Customer Payment (Kredit dipakai) drew.
+// CreditUse is a part of a source's credit that a POSTED document drew: a Customer Payment (Kredit
+// dipakai) or a Customer Refund (Pengembalian Dana Pelanggan).
 type CreditUse struct {
-	CustomerPaymentID uuid.UUID
-	Number            string
-	Amount            decimal.Decimal
+	// Kind is JournalSourceCustomerPayment or JournalSourceCustomerRefund.
+	Kind       finance.JournalSourceType
+	DocumentID uuid.UUID
+	Number     string
+	Amount     decimal.Decimal
 }
 
 // creditSources reads the sources of a Customer's credit with what was drawn of each, as q sees them;
@@ -61,7 +64,7 @@ func creditSources(ctx context.Context, q *store.Queries, customerID uuid.UUID, 
 	}
 	bySource := map[uuid.UUID][]CreditUse{}
 	for _, u := range uses {
-		bySource[u.SourcePaymentID] = append(bySource[u.SourcePaymentID], CreditUse{CustomerPaymentID: u.UserPaymentID, Number: u.UserNumber, Amount: u.Amount})
+		bySource[u.SourcePaymentID] = append(bySource[u.SourcePaymentID], CreditUse{Kind: finance.JournalSourceType(u.UserKind), DocumentID: u.UserID, Number: u.UserNumber, Amount: u.Amount})
 	}
 	sources := make([]CreditSource, 0, len(rows))
 	for _, r := range rows {
@@ -180,7 +183,7 @@ func lockedCreditSources(ctx context.Context, q *store.Queries, customerID uuid.
 // recordCreditUses writes what a payment drew of each source, once it is POSTED.
 func recordCreditUses(ctx context.Context, q *store.Queries, paymentID uuid.UUID, draws []creditDraw) error {
 	for _, d := range draws {
-		if err := q.InsertCreditUse(ctx, store.InsertCreditUseParams{UserPaymentID: paymentID, SourcePaymentID: d.sourceID, Amount: d.amount}); err != nil {
+		if err := q.InsertCreditUse(ctx, store.InsertCreditUseParams{UserPaymentID: &paymentID, SourcePaymentID: d.sourceID, Amount: d.amount}); err != nil {
 			return fmt.Errorf("record credit use: %w", err)
 		}
 	}
@@ -188,13 +191,13 @@ func recordCreditUses(ctx context.Context, q *store.Queries, paymentID uuid.UUID
 }
 
 // creditUsedByOthersViolation is the refusal of a Void of a payment whose overpayment other POSTED
-// payments drew, naming them, or none when numbers is empty.
+// payments or refunds drew, naming them, or none when numbers is empty.
 func creditUsedByOthersViolation(numbers []string) []finance.PostingViolation {
 	if len(numbers) == 0 {
 		return nil
 	}
 	return []finance.PostingViolation{{
 		Code: finance.PostingCustomerCreditUsed, Field: "customer_credit",
-		Message: "Lebih bayar penerimaan ini sudah dipakai Penerimaan Pelanggan " + strings.Join(numbers, ", ") + "; void penerimaan itu lebih dulu",
+		Message: "Lebih bayar penerimaan ini sudah dipakai " + strings.Join(numbers, ", ") + "; void dokumen itu lebih dulu",
 	}}
 }

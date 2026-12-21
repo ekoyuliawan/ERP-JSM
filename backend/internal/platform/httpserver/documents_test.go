@@ -212,6 +212,16 @@ var documentKinds = []documentKind{
 		},
 	},
 	{
+		name: "Pengembalian Dana Pelanggan", client: customerRefunds, fromField: "date_from", toField: "date_to",
+		draft: func(t *testing.T, w world) map[string]any {
+			// A Cash Account of its own over a new Account, as the cases around it claim theirs.
+			bank := createCashAccount(t, w.served, bca("BSI", w.createBankAsset(t, "1108", "Bank BSI")))
+			invoice := w.postedPlainInvoice(t, "2026-03-10", "1000")
+			w.postedOverpayment(t, bank, "2026-03-12", invoice, "1500", "1000")
+			return refundBody(w.sinar, bank, "2026-03-15", "500")
+		},
+	},
+	{
 		name: "Transfer Kas/Bank", client: cashTransfers, fromField: "date_from", toField: "date_to",
 		draft: func(t *testing.T, w world) map[string]any {
 			// Two Cash Accounts of their own, the source funded to give what the Transfer takes.

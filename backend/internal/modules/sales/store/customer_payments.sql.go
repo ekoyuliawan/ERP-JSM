@@ -69,7 +69,7 @@ DELETE FROM sls_customer_credit_uses WHERE user_payment_id = $1
 `
 
 // A Void of the payment that drew the credit gives it back.
-func (q *Queries) DeleteCreditUsesOfPayment(ctx context.Context, userPaymentID uuid.UUID) error {
+func (q *Queries) DeleteCreditUsesOfPayment(ctx context.Context, userPaymentID *uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteCreditUsesOfPayment, userPaymentID)
 	return err
 }
@@ -241,7 +241,7 @@ VALUES ($1, $2, $3::numeric)
 `
 
 type InsertCreditUseParams struct {
-	UserPaymentID   uuid.UUID
+	UserPaymentID   *uuid.UUID
 	SourcePaymentID uuid.UUID
 	Amount          decimal.Decimal
 }
@@ -383,14 +383,15 @@ func (q *Queries) ListCreditSources(ctx context.Context, arg ListCreditSourcesPa
 }
 
 const listCreditUserNumbersOfPayment = `-- name: ListCreditUserNumbersOfPayment :many
-SELECT DISTINCT p.number::text AS number
+SELECT DISTINCT COALESCE(p.number, r.number, '')::text AS number
 FROM sls_customer_credit_uses u
-JOIN sls_customer_payments p ON p.id = u.user_payment_id
+LEFT JOIN sls_customer_payments p ON p.id = u.user_payment_id
+LEFT JOIN sls_customer_refunds r ON r.id = u.user_refund_id
 WHERE u.source_payment_id = $1
 ORDER BY 1
 `
 
-// The numbers of the POSTED payments that drew the credit of a source payment.
+// The numbers of the POSTED payments and refunds that drew the credit of a source payment.
 func (q *Queries) ListCreditUserNumbersOfPayment(ctx context.Context, sourcePaymentID uuid.UUID) ([]string, error) {
 	rows, err := q.db.Query(ctx, listCreditUserNumbersOfPayment, sourcePaymentID)
 	if err != nil {
@@ -412,21 +413,26 @@ func (q *Queries) ListCreditUserNumbersOfPayment(ctx context.Context, sourcePaym
 }
 
 const listCreditUses = `-- name: ListCreditUses :many
-SELECT u.source_payment_id, u.user_payment_id, p.number::text AS user_number, u.amount
+SELECT u.source_payment_id,
+       COALESCE(u.user_payment_id, u.user_refund_id)::uuid AS user_id,
+       (CASE WHEN u.user_payment_id IS NULL THEN 'CUSTOMER_REFUND' ELSE 'CUSTOMER_PAYMENT' END)::text AS user_kind,
+       COALESCE(p.number, r.number, '')::text AS user_number, u.amount
 FROM sls_customer_credit_uses u
-JOIN sls_customer_payments p ON p.id = u.user_payment_id
+LEFT JOIN sls_customer_payments p ON p.id = u.user_payment_id
+LEFT JOIN sls_customer_refunds r ON r.id = u.user_refund_id
 WHERE u.source_payment_id = ANY($1::uuid[])
-ORDER BY p.posted_at, p.id
+ORDER BY COALESCE(p.posted_at, r.posted_at), COALESCE(u.user_payment_id, u.user_refund_id)
 `
 
 type ListCreditUsesRow struct {
 	SourcePaymentID uuid.UUID
-	UserPaymentID   uuid.UUID
+	UserID          uuid.UUID
+	UserKind        string
 	UserNumber      string
 	Amount          decimal.Decimal
 }
 
-// What was drawn of the credit of the given source payments, by which POSTED payment.
+// What was drawn of the credit of the given source payments, by which POSTED payment or POSTED refund.
 func (q *Queries) ListCreditUses(ctx context.Context, sourceIds []uuid.UUID) ([]ListCreditUsesRow, error) {
 	rows, err := q.db.Query(ctx, listCreditUses, sourceIds)
 	if err != nil {
@@ -438,7 +444,8 @@ func (q *Queries) ListCreditUses(ctx context.Context, sourceIds []uuid.UUID) ([]
 		var i ListCreditUsesRow
 		if err := rows.Scan(
 			&i.SourcePaymentID,
-			&i.UserPaymentID,
+			&i.UserID,
+			&i.UserKind,
 			&i.UserNumber,
 			&i.Amount,
 		); err != nil {

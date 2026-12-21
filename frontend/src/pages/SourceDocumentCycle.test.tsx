@@ -8,6 +8,7 @@ import {
   type SourceDocumentAdapter,
   cashDisbursements,
   creditNotes,
+  customerRefunds,
   manualJournals,
   openingReceivables,
   salesInvoices,
@@ -16,6 +17,7 @@ import { admin, signedInAs } from '../test/auth';
 import {
   cashDisbursement,
   creditNote,
+  customerRefund,
   manualJournal,
   openingReceivable,
   salesInvoice,
@@ -88,6 +90,12 @@ const cases: Case[] = [
     page: '/sales/credit-notes',
     api: '/api/v1/credit-notes',
     fixtures: creditNote,
+  },
+  {
+    document: customerRefunds,
+    page: '/sales/customer-refunds',
+    api: '/api/v1/customer-refunds',
+    fixtures: customerRefund,
   },
 ];
 

@@ -272,6 +272,11 @@ func (s *service) LockCashAccountRefs(ctx context.Context, tx pgx.Tx, ids []uuid
 	return s.lockCashAccountRefs(ctx, tx, ids, false)
 }
 
+// LockCashAccountRefsForUpdate is LockCashAccountRefs holding the Cash Accounts FOR UPDATE.
+func (s *service) LockCashAccountRefsForUpdate(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]CashAccountRef, error) {
+	return s.lockCashAccountRefs(ctx, tx, ids, true)
+}
+
 // lockCashAccountRefs is LockCashAccountRefs, FOR UPDATE instead of FOR SHARE when forUpdate: no
 // other action on the Cash Accounts' balances runs until tx ends. A caller that may need it
 // takes it at once, never after a FOR SHARE of its own, which two such callers would deadlock on.

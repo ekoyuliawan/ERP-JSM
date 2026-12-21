@@ -6,6 +6,7 @@ import type {
   CostCenterRef,
   CreditNote,
   CustomerPayment,
+  CustomerRefund,
   DocumentStatus,
   DocumentTrail,
   JournalEntry,
@@ -602,6 +603,44 @@ export const customerPayment = documentFixtures<CustomerPayment>({
     lines: [
       { account: bankBca, side: 'DEBIT' as const, amount: document.cash_received },
       { account: receivables, side: 'CREDIT' as const, amount: document.total_settled },
+    ],
+  }),
+});
+
+/**
+ * 500.000 of PT Sinar Jaya's Kredit Pelanggan paid back from the bank BCA, drawn from two
+ * overpayments oldest first: Piutang Usaha is debited and the bank credited. Only a posted refund
+ * names the overpayments it drew from, so a Draf shows none.
+ */
+export const customerRefund = documentFixtures<CustomerRefund>({
+  draft: {
+    id: '0190f1d2-0000-7000-8000-00000000f301',
+    draft_code: 'DRAFT-0001',
+    status: 'DRAFT',
+    customer: sinar,
+    cash_account: bcaRef,
+    document_date: '2026-12-10',
+    amount: '500000',
+    reference: 'TRF-RFD-001',
+    currency: idr,
+    exchange_rate: '1',
+    credit_sources: [],
+    version: 3,
+    trail: draftTrail('2026-12-10'),
+  },
+  sourceType: 'CUSTOMER_REFUND',
+  number: 'PDP/BCA/2026/12/0001',
+  submittedAt: '2026-12-11T02:00:00Z',
+  postedAt: '2026-12-12T02:00:00Z',
+  voidedAt: '2026-12-15T02:00:00Z',
+  voidDate: '2026-12-15',
+  voidReason: 'Salah Pelanggan',
+  entryOf: (document) => ({
+    entry_date: document.document_date,
+    description: `Pengembalian Dana Pelanggan ${document.number ?? ''} kepada ${document.customer.code}`,
+    lines: [
+      { account: receivables, side: 'DEBIT' as const, amount: document.amount },
+      { account: bankBca, side: 'CREDIT' as const, amount: document.amount },
     ],
   }),
 });

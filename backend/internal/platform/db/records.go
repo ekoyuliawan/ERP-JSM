@@ -19,6 +19,29 @@ func ReadSnapshot(ctx context.Context, pool *pgxpool.Pool, fn func(pgx.Tx) error
 	return pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, fn)
 }
 
+// ReadPage reads one page of a list and the total of everything that matches in one snapshot, so
+// the total always describes the listed items.
+func ReadPage[Row any](
+	ctx context.Context,
+	pool *pgxpool.Pool,
+	list func(tx pgx.Tx) ([]Row, error),
+	count func(tx pgx.Tx) (int64, error),
+) ([]Row, int64, error) {
+	var (
+		rows  []Row
+		total int64
+	)
+	err := ReadSnapshot(ctx, pool, func(tx pgx.Tx) error {
+		var err error
+		if rows, err = list(tx); err != nil {
+			return err
+		}
+		total, err = count(tx)
+		return err
+	})
+	return rows, total, err
+}
+
 // likeEscaper keeps what a User searches for literal: % and _ are not wildcards to them.
 var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 

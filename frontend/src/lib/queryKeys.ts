@@ -49,6 +49,7 @@ export const queryKeys = {
     openInvoicesOf: (customerId: string, date: string) =>
       ['customer-payments', 'open-invoices', customerId, date] as const,
   },
+  customerRefunds: entityKeys('customer-refunds'),
   creditNotes: {
     ...entityKeys('credit-notes'),
     /** The lines of a Faktur Penjualan a Nota Kredit form offers to cancel, by invoice. */
@@ -79,6 +80,7 @@ const {
   cashTransfers,
   creditNotes,
   customerPayments,
+  customerRefunds,
   customers,
   items,
   manualJournals,
@@ -132,6 +134,8 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
     cashTransfers.filterOptions,
     customerPayments.formOptions,
     customerPayments.filterOptions,
+    customerRefunds.formOptions,
+    customerRefunds.filterOptions,
   ],
   // A mapped Account is no longer offered to a Cash Account.
   accountMappings: [cashAccounts.formOptions],
@@ -141,6 +145,8 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
     openingReceivables.formOptions,
     customerPayments.formOptions,
     customerPayments.filterOptions,
+    customerRefunds.formOptions,
+    customerRefunds.filterOptions,
     // A Nota Kredit form offers each posted invoice that still owes, with its Pelanggan.
     creditNotes.formOptions,
     withholdingCertificates.all,
