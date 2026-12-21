@@ -1298,7 +1298,7 @@ type CancellableInvoice struct {
 	// Outstanding Sisa faktur; Total sebuah Nota Kredit lebih dulu mengurangi ini, kelebihannya menjadi Kredit Pelanggan
 	Outstanding Decimal4 `json:"outstanding"`
 
-	// Pph23WithheldLeft PPh 23 yang dipotong Pelanggan atas faktur ini dan belum dikoreksi Nota Kredit POSTED; batas koreksi PPh 23 sebuah Nota Kredit baru, agar form menghitungnya seperti server
+	// Pph23WithheldLeft PPh 23 yang dipotong Pelanggan atas faktur ini dan belum dikoreksi Nota Kredit POSTED; yang dikurangi Perkiraan PPh 23 jasa yang tersisa menjadi Koreksi PPh 23 sebuah Nota Kredit baru, agar form menghitungnya seperti server
 	Pph23WithheldLeft Decimal4 `json:"pph23_withheld_left"`
 
 	// Tax Pajak faktur yang dibatalkan, untuk kelengkapan nota pembatalan: bila `total_ppn` > 0, Posting mensyaratkan Faktur Pajak faktur tercatat serta nomor dan tanggal nota pembatalan pembeli
@@ -1961,7 +1961,7 @@ type CreditNote struct {
 	// Number Nomor resmi `NK/{YYYY}/{MM}/{SEQ:4}`; baru ada setelah POSTED
 	Number *string `json:"number,omitempty"`
 
-	// Pph23Correction Koreksi PPh 23, yaitu PPh 23 yang dipotong Pelanggan atas jasa yang dibatalkan (tidak melebihi yang dipotong dan belum dikoreksi); dijurnal Debit Piutang Usaha / Kredit PPh 23 Dibayar Dimuka, sehingga Pengurang sisa faktur + Kredit Pelanggan + Koreksi PPh 23 = Total; baru ada setelah POSTED
+	// Pph23Correction Koreksi PPh 23, yaitu kelebihan PPh 23 yang dipotong Pelanggan atas faktur dan belum dikoreksi di atas Perkiraan PPh 23 jasa yang tersisa sesudah Nota Kredit ini (tidak kurang dari 0); dijurnal Debit Piutang Usaha / Kredit PPh 23 Dibayar Dimuka, sehingga Pengurang sisa faktur + Kredit Pelanggan + Koreksi PPh 23 = Total; baru ada setelah POSTED
 	Pph23Correction *Decimal4 `json:"pph23_correction,omitempty"`
 	Reason          string    `json:"reason"`
 

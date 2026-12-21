@@ -14,10 +14,18 @@ import {
   type PricedLine,
   documentTotals,
   previewLine,
+  priceLine,
   taxRuleOf,
 } from './lineTax';
 import { messages } from './messages';
-import { compareAmounts, formatAmount, isPositive, parseAmount, subtractAmounts } from './money';
+import {
+  compareAmounts,
+  formatAmount,
+  isPositive,
+  parseAmount,
+  subtractAmounts,
+  sumAmounts,
+} from './money';
 
 const text = messages.creditNotes;
 
@@ -161,15 +169,43 @@ export function buyerNoteGaps(
 }
 
 /**
- * The PPh 23 a Nota Kredit corrects, as the server computes it at Posting: the PPh 23 the cancelled values would
- * have carried (estimated), but no more than the Customer withheld on the invoice and no Nota Kredit has corrected
- * yet. The correction takes the receivable down with the Total, and the Bukti Potong of the invoice wait for a
- * corrected one.
+ * The PPh 23 a Nota Kredit corrects, as the server computes it at Posting: what the Customer withheld on the
+ * invoice that no Nota Kredit has corrected yet, less the Perkiraan PPh 23 of the services that stay once this Nota
+ * Kredit cancels its share (remainingEstimate), and never below nothing. The Bukti Potong need only cover the PPh 23
+ * of the services still given, so only the excess is corrected. The correction takes the receivable down with the
+ * Total, and the Bukti Potong of the invoice wait for a corrected one.
  */
-export function pph23Correction(estimated: string, withheldLeft: string): string {
+export function pph23Correction(remainingEstimate: string, withheldLeft: string): string {
   const left = isPositive(withheldLeft) ? withheldLeft : NOTHING;
-  const wanted = isPositive(estimated) ? estimated : NOTHING;
-  return compareAmounts(wanted, left) > 0 ? left : wanted;
+  const stays = isPositive(remainingEstimate) ? remainingEstimate : NOTHING;
+  const excess = subtractAmounts(left, stays);
+  return isPositive(excess) ? excess : NOTHING;
+}
+
+/**
+ * The Perkiraan PPh 23 of what stays of the invoice's lines once the form's lines cancel their share: each line's
+ * value less what POSTED Nota Kredit cancelled and less what the form cancels of it, priced at its Tax Code as the
+ * invoice's estimate is. A form amount not typed yet cancels nothing.
+ */
+export function remainingEstimatedPph23(
+  invoiceLines: readonly CancellableLine[],
+  lines: readonly CreditNoteLineValues[],
+  minorUnit: number,
+): string {
+  const estimates = invoiceLines.map((invoiceLine) => {
+    const typed = lines
+      .filter((line) => line.invoice_line_no === String(invoiceLine.invoice_line_no))
+      .map((line) => parseAmount(line.amount) ?? NOTHING);
+    const stays = subtractAmounts(leftOf(invoiceLine), sumAmounts(typed));
+    const priced = priceLine(
+      '1',
+      isPositive(stays) ? stays : NOTHING,
+      invoiceLine.tax_code === undefined ? null : taxRuleOf(invoiceLine.tax_code),
+      minorUnit,
+    );
+    return priced.pph23;
+  });
+  return sumAmounts(estimates);
 }
 
 /**

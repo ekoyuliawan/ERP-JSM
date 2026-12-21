@@ -67,6 +67,43 @@ func TestACreditNoteCorrectsThePPh23TheCustomerWithheldOnTheCancelledServicesAnd
 	}
 }
 
+// halfPaidWithPPh23 posts an invoice of one 10000000 service with PPN (total 11100000, Faktur Pajak recorded) whose
+// Customer, a withholder, pays half on 2026-03-15: 5450000 cash and 100000 of PPh 23 withheld. Its Bukti Potong is
+// received as BP-001 on 2026-03-20.
+func (w world) halfPaidWithPPh23(t *testing.T) submittedInvoice {
+	t.Helper()
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	markWithholder(t, w, true)
+	invoice := w.withTaxInvoice(t, w.postedInvoice(t, "2026-03-10", invoiceLine(w.jasa, "1", "10000000", &w.ppn)))
+	payment := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,
+		paymentBody(w.sinar, bank, "2026-03-15", "5450000", withPPh23(invoiceAllocation(invoice, "5450000"), "100000"))))
+	customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, payment.ID, payment.Version)
+	w.mustOK(t, w.receiveCertificates(t, w.admin, "BP-001", "2026-03-20", w.certificates(t, url.Values{})[0]))
+	return invoice
+}
+
+// The Bukti Potong holds the PPh 23 of the services still given, so cancelling what the Customer never paid, and
+// never withheld on, corrects nothing: of the 200000 the invoice estimates the Customer withheld 100000, and
+// 100000 is still estimated on the half that stays.
+func TestACreditNoteCancellingServicesTheCustomerNeverPaidCorrectsNoPPh23(t *testing.T) {
+	w := newWorld(t)
+	invoice := w.halfPaidWithPPh23(t)
+
+	posted := w.postedPPh23CreditNote(t, invoice, "2026-03-21", "5000000")
+
+	if valueOf(posted.PPh23Correction) != "0" || valueOf(posted.InvoiceReduction) != "5550000" || valueOf(posted.CreditAmount) != "0" {
+		t.Errorf("correction %s, reduction %s, credit %s; want 0, 5550000 and 0: all of the Total takes the unpaid half off the invoice",
+			valueOf(posted.PPh23Correction), valueOf(posted.InvoiceReduction), valueOf(posted.CreditAmount))
+	}
+	want := "4101 DEBIT IDR@1 5000000=5000000 - " + w.jasa.Name + "; 2101 DEBIT IDR@1 550000=550000 - -; 1201 CREDIT IDR@1 5550000=5550000 - -; "
+	if got := entryLineSummary(posted.Trail.JournalEntry.Lines); got != want {
+		t.Errorf("entry lines =\n%s\nwant\n%s: no PPh 23 Dibayar Dimuka", got, want)
+	}
+	if got := w.certificates(t, url.Values{}); len(got) != 1 || got[0].Amount != "100000" || got[0].Status != "RECEIVED" || valueOf(got[0].Number) != "BP-001" {
+		t.Errorf("certificates = %s, want one of 100000 RECEIVED as BP-001 untouched", summaries(got))
+	}
+}
+
 func TestACreditNoteCorrectsNoMorePPh23ThanWasWithheldAndNotYetCorrectedStartingFromTheNewestCertificate(t *testing.T) {
 	w := newWorld(t)
 	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
@@ -83,25 +120,108 @@ func TestACreditNoteCorrectsNoMorePPh23ThanWasWithheldAndNotYetCorrectedStarting
 	certificates := func() string { return summaries(w.certificates(t, url.Values{})) }
 	number, firstNo, secondNo := valueOf(invoice.Number), valueOf(first.Number), valueOf(second.Number)
 
-	// The 100000 the cancelled half would have withheld comes off the newest certificate first, then the older one.
+	// The Customer withheld 150000 and the half that stays is still estimated at 100000, so only the 50000 above it is
+	// corrected, and it comes off the newest certificate first.
 	one := w.postedPPh23CreditNote(t, invoice, "2026-03-20", "5000000")
-	if valueOf(one.PPh23Correction) != "100000" {
-		t.Errorf("first correction = %s, want 100000", valueOf(one.PPh23Correction))
+	if valueOf(one.PPh23Correction) != "50000" || valueOf(one.InvoiceReduction) != "0" || valueOf(one.CreditAmount) != "5500000" {
+		t.Errorf("first correction %s, reduction %s, credit %s; want 50000, 0 and 5500000: the Bukti Potong keeps the PPh 23 of the half that stays",
+			valueOf(one.PPh23Correction), valueOf(one.InvoiceReduction), valueOf(one.CreditAmount))
 	}
-	want := firstNo + " " + number + " 50000 CORRECTION_PENDING BP-1; " + secondNo + " " + number + " 0 PENDING -; "
+	want := firstNo + " " + number + " 100000 RECEIVED BP-1; " + secondNo + " " + number + " 0 PENDING -; "
 	if got := certificates(); got != want {
-		t.Errorf("certificates after the first = %q, want %q: the newest lost its 50000, the older 50000 of its 100000; the one not received stays PENDING", got, want)
+		t.Errorf("certificates after the first = %q, want %q: the newest lost its 50000, the older stays as received", got, want)
 	}
 
-	// Another 100000 would be withheld on the other half, but only 50000 is left of what the Customer withheld.
+	// Nothing stays of the invoice now, so the other 100000 withheld is corrected, the older certificate's all of it.
 	two := w.postedPPh23CreditNote(t, invoice, "2026-03-21", "5000000")
-	if valueOf(two.PPh23Correction) != "50000" || valueOf(two.InvoiceReduction) != "0" || valueOf(two.CreditAmount) != "5500000" {
-		t.Errorf("second correction %s, reduction %s, credit %s; want 50000, 0 and 5500000: no more than was withheld and not yet corrected",
+	if valueOf(two.PPh23Correction) != "100000" || valueOf(two.InvoiceReduction) != "0" || valueOf(two.CreditAmount) != "5450000" {
+		t.Errorf("second correction %s, reduction %s, credit %s; want 100000, 0 and 5450000: all that is left of what was withheld",
 			valueOf(two.PPh23Correction), valueOf(two.InvoiceReduction), valueOf(two.CreditAmount))
 	}
 	want = firstNo + " " + number + " 0 CORRECTION_PENDING BP-1; " + secondNo + " " + number + " 0 PENDING -; "
 	if got := certificates(); got != want {
 		t.Errorf("certificates after the second = %q, want %q: emptied certificates are kept at 0", got, want)
+	}
+}
+
+// Two Nota Kredit each cancelling half of the one line cancel all of it, and between them correct all the PPh 23 the
+// Customer withheld, though each half alone rounds down: 2% of 2.20 is 0.044, so 0.04, but 2% of 4.40 is 0.088, so 0.09.
+func TestTwoCreditNotesCancellingAWholeLineInHalvesCorrectExactlyWhatTheCustomerWithheld(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	markWithholder(t, w, true)
+	invoice := w.withTaxInvoice(t, w.postedInvoice(t, "2026-03-10", invoiceLine(w.jasa, "1", "4.40", &w.ppn)))
+	payment := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,
+		paymentBody(w.sinar, bank, "2026-03-15", "1", withPPh23(invoiceAllocation(invoice, "1"), "0.09"))))
+	customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, payment.ID, payment.Version)
+
+	one := w.postedPPh23CreditNote(t, invoice, "2026-03-20", "2.20")
+	two := w.postedPPh23CreditNote(t, invoice, "2026-03-21", "2.20")
+
+	// What stays of the line after the first, 2.20, is estimated at 0.04, so 0.05 of the 0.09 withheld is above it.
+	if valueOf(one.PPh23Correction) != "0.05" || valueOf(two.PPh23Correction) != "0.04" {
+		t.Errorf("corrections %s and %s, want 0.05 and 0.04: 0.09 in all, as the invoice's whole line estimates", valueOf(one.PPh23Correction), valueOf(two.PPh23Correction))
+	}
+	if got := w.certificates(t, url.Values{}); len(got) != 1 || got[0].Amount != "0" {
+		t.Errorf("certificates = %s, want the one of 0.09 corrected down to exactly 0", summaries(got))
+	}
+}
+
+// Receipts of one date from two Cash Accounts are told apart by when each was posted: the one posted last is the
+// newest, and the correction takes the PPh 23 off it first, whichever Cash Account it went to.
+func TestACreditNoteTakesThePPh23OffTheReceiptPostedLastWhenTwoReceiptsShareADate(t *testing.T) {
+	for _, order := range [][2]string{{"BCA", "MDR"}, {"MDR", "BCA"}} {
+		t.Run(order[0]+" then "+order[1], func(t *testing.T) {
+			w := newWorld(t)
+			markWithholder(t, w, true)
+			banks := map[string]cashAccount{
+				"BCA": createCashAccount(t, w.served, bca("BCA", w.cash)),
+				"MDR": createCashAccount(t, w.served, bca("MDR", w.createBankAsset(t, "1103", "Bank Mandiri"))),
+			}
+			invoice := w.withTaxInvoice(t, w.postedInvoice(t, "2026-03-10", invoiceLine(w.jasa, "1", "10000000", &w.ppn)))
+			numbers := map[string]string{}
+			for _, code := range order {
+				draft := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,
+					paymentBody(w.sinar, banks[code], "2026-03-15", "5450000", withPPh23(invoiceAllocation(invoice, "5450000"), "100000"))))
+				posted := decodeInto[customerPayment](t, customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
+				numbers[code] = valueOf(posted.Number)
+			}
+
+			// Both withheld 100000 on 2026-03-15; the half that stays is estimated at 100000, so 100000 is corrected.
+			posted := w.postedPPh23CreditNote(t, invoice, "2026-03-20", "5000000")
+			if valueOf(posted.PPh23Correction) != "100000" {
+				t.Fatalf("correction = %s, want 100000", valueOf(posted.PPh23Correction))
+			}
+			amounts := map[string]string{}
+			for _, c := range w.certificates(t, url.Values{}) {
+				amounts[c.CustomerPayment.Number] = c.Amount
+			}
+			last, first := order[1], order[0]
+			if amounts[numbers[last]] != "0" || amounts[numbers[first]] != "100000" {
+				t.Errorf("certificates by receipt = %v, want %s (posted last) at 0 and %s at 100000", amounts, numbers[last], numbers[first])
+			}
+		})
+	}
+}
+
+// The Customer does not withhold PPh 23, so there is nothing to correct however the cancelled services would have been taxed.
+func TestACreditNoteOverAnInvoiceOfACustomerWhoDoesNotWithholdCorrectsNothingAndJournalsNoPPh23(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	invoice := w.withTaxInvoice(t, w.postedInvoice(t, "2026-03-10", invoiceLine(w.jasa, "1", "10000000", &w.ppn)))
+	payment := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin, paymentBody(w.sinar, bank, "2026-03-15", "5550000", invoiceAllocation(invoice, "5550000"))))
+	customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, payment.ID, payment.Version)
+
+	posted := w.postedPPh23CreditNote(t, invoice, "2026-03-20", "5000000")
+
+	if valueOf(posted.PPh23Correction) != "0" || valueOf(posted.InvoiceReduction) != "5550000" || valueOf(posted.CreditAmount) != "0" {
+		t.Errorf("correction %s, reduction %s, credit %s, want 0, 5550000 and 0", valueOf(posted.PPh23Correction), valueOf(posted.InvoiceReduction), valueOf(posted.CreditAmount))
+	}
+	if want := "4101 DEBIT IDR@1 5000000=5000000 - " + w.jasa.Name + "; 2101 DEBIT IDR@1 550000=550000 - -; 1201 CREDIT IDR@1 5550000=5550000 - -; "; entryLineSummary(posted.Trail.JournalEntry.Lines) != want {
+		t.Errorf("entry lines =\n%s\nwant\n%s", entryLineSummary(posted.Trail.JournalEntry.Lines), want)
+	}
+	if got := w.certificates(t, url.Values{}); len(got) != 0 {
+		t.Errorf("certificates = %s, want none: nothing was withheld", summaries(got))
 	}
 }
 
@@ -212,6 +332,33 @@ func TestACreditNoteCannotBeVoidedOnceTheCorrectedBuktiPotongIsRecorded(t *testi
 	}
 }
 
+// The corrected Bukti Potong answers only the Nota Kredit that had corrected the certificate when it was recorded:
+// the older of two is refused its Void, naming it, while the newer, which the Customer has not answered yet, is voided.
+func TestOnlyTheCreditNotesTheCorrectedBuktiPotongAnsweredAreRefusedTheirVoid(t *testing.T) {
+	w := newWorld(t)
+	invoice, _ := w.paidWithPPh23(t, "BP-OLD")
+	older := w.postedPPh23CreditNote(t, invoice, "2026-03-21", "5000000")
+	w.mustOK(t, w.receiveCorrection(t, "BP-NEW", "2026-04-05", w.certificates(t, url.Values{})[0]))
+	newer := w.postedPPh23CreditNote(t, invoice, "2026-04-06", "5000000")
+	if valueOf(newer.PPh23Correction) != "100000" {
+		t.Fatalf("second correction = %s, want 100000", valueOf(newer.PPh23Correction))
+	}
+
+	code := "WITHHOLDING_CORRECTION_RECEIVED"
+	creditNotes.mustRefuseVoid(t, w.srv.URL, w.admin, older.ID, older.Version, voidRefusal{
+		date: "2026-04-10", reason: "Salah", code: code, fields: []string{"withholding_certificates " + code},
+	})
+	res := creditNotes.void(t, w.srv.URL, w.admin, older.ID, older.Version, "2026-04-10", "Salah")
+	if message := res.postingMessage(t, "withholding_certificates"); !strings.Contains(message, "BP-NEW") {
+		t.Errorf("message = %q, want it to name the corrected Bukti Potong BP-NEW", message)
+	}
+
+	creditNotes.mustVoid(t, w.srv.URL, w.admin, newer.ID, newer.Version, "2026-04-10", "Salah")
+	if got := w.certificates(t, url.Values{}); len(got) != 1 || got[0].Amount != "100000" || valueOf(got[0].Number) != "BP-NEW" {
+		t.Errorf("certificates after voiding the newer = %s, want 100000 as BP-NEW: what the older took off stays off", summaries(got))
+	}
+}
+
 // Cancelling the receipt of the corrected Bukti Potong leaves nothing recorded for the Customer to have answered, so the
 // Nota Kredit may be voided again: what it took off the certificate is given back, which stays Belum diterima.
 func TestACreditNoteCanBeVoidedAgainOnceTheReceiptOfItsCorrectedBuktiPotongIsCancelled(t *testing.T) {
@@ -300,20 +447,46 @@ func TestAnOpenInvoiceEstimatesPPh23OnWhatTheCustomerStillHasToWithholdAfterACre
 	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
 	markWithholder(t, w, true)
 	invoice := w.withTaxInvoice(t, w.postedInvoice(t, "2026-03-10", invoiceLine(w.jasa, "1", "10000000", &w.ppn)))
-	// The Customer withheld 100000 of the 200000 its invoice estimates, and paid 5450000.
+	// The Customer withheld all 200000 its invoice estimates on the half it paid, 5350000.
 	payment := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,
-		paymentBody(w.sinar, bank, "2026-03-15", "5450000", withPPh23(invoiceAllocation(invoice, "5450000"), "100000"))))
+		paymentBody(w.sinar, bank, "2026-03-15", "5350000", withPPh23(invoiceAllocation(invoice, "5350000"), "200000"))))
 	customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, payment.ID, payment.Version)
-	if got, want := estimates(w.openInvoices(t, w.sinar, "2026-03-31")), valueOf(invoice.Number)+" 100000; "; got != want {
+	if got, want := estimates(w.openInvoices(t, w.sinar, "2026-03-31")), valueOf(invoice.Number)+" 0; "; got != want {
 		t.Fatalf("estimates before = %q, want %q", got, want)
 	}
 
-	// Half is cancelled: the Customer is to withhold 100000 on the half left, and the 100000 it withheld on the cancelled
-	// half is corrected, so it has withheld nothing on what stays.
+	// Half is cancelled: of the 200000 withheld, the 100000 above the PPh 23 of the half that stays is corrected, so the
+	// Customer has withheld the 100000 that half is estimated at and has nothing more to withhold.
 	w.postedPPh23CreditNote(t, invoice, "2026-03-21", "5000000")
 	open := w.openInvoices(t, w.sinar, "2026-03-31")
-	if len(open) != 1 || open[0].Outstanding != "100000" || open[0].EstimatedPPh23 != "100000" {
-		t.Errorf("open invoices = %+v, want one owing 100000 with an estimate of 100000: what was withheld is corrected", open)
+	if len(open) != 1 || open[0].Outstanding != "100000" || open[0].EstimatedPPh23 != "0" {
+		t.Errorf("open invoices = %+v, want one owing 100000 with an estimate of 0: what stays was withheld on", open)
+	}
+}
+
+// A Customer that withheld less than what stays is estimated at has more to withhold: a Credit Note over a quarter
+// corrects nothing, and the estimate left is the 150000 the services that stay are estimated at, less the 50000 withheld.
+func TestAnOpenInvoiceKeepsWhatTheCustomerStillHasToWithholdWhenACreditNoteCorrectedNothing(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	markWithholder(t, w, true)
+	invoice := w.withTaxInvoice(t, w.postedInvoice(t, "2026-03-10", invoiceLine(w.jasa, "1", "10000000", &w.ppn)))
+	payment := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,
+		paymentBody(w.sinar, bank, "2026-03-15", "5500000", withPPh23(invoiceAllocation(invoice, "5500000"), "50000"))))
+	customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, payment.ID, payment.Version)
+	if got, want := estimates(w.openInvoices(t, w.sinar, "2026-03-31")), valueOf(invoice.Number)+" 150000; "; got != want {
+		t.Fatalf("estimates before = %q, want %q", got, want)
+	}
+
+	posted := w.postedPPh23CreditNote(t, invoice, "2026-03-21", "2500000")
+
+	// 7500000 stays, estimated at 150000, and the Customer withheld 50000 of it: nothing is corrected.
+	if valueOf(posted.PPh23Correction) != "0" {
+		t.Errorf("correction = %s, want 0", valueOf(posted.PPh23Correction))
+	}
+	open := w.openInvoices(t, w.sinar, "2026-03-31")
+	if len(open) != 1 || open[0].Outstanding != "2775000" || open[0].EstimatedPPh23 != "100000" {
+		t.Errorf("open invoices = %+v, want one owing 2775000 with an estimate of 100000 (150000 less the 50000 withheld)", open)
 	}
 }
 

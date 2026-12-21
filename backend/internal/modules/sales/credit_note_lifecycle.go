@@ -140,7 +140,7 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 		return finance.DocumentCheck{}, fmt.Errorf("read what the sales invoice has settled: %w", err)
 	}
 
-	correction, err := c.pph23Correction(ctx, tx, header, lines)
+	correction, err := c.pph23Correction(ctx, tx, header, lines, invoiceLines)
 	if err != nil {
 		return finance.DocumentCheck{}, err
 	}
@@ -205,13 +205,15 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 	return check, nil
 }
 
-// pph23Correction is the PPh 23 the Credit Note corrects (Koreksi PPh 23): what the Customer would have withheld on the
-// value cancelled, each line at the PPh 23 rate of its Tax Code and rounded as the invoice's Estimated PPh 23 is, but
-// never more than the Customer withheld on the invoice and no POSTED Credit Note corrected yet. The invoice is locked
-// by the caller, so no payment or other Credit Note moves what is left meanwhile.
-func (c creditNoteChecker) pph23Correction(ctx context.Context, tx pgx.Tx, header store.GetCreditNoteRow, lines []store.ListCreditNoteLinesRow) (decimal.Decimal, error) {
+// pph23Correction is the PPh 23 the Credit Note corrects (Koreksi PPh 23): what the Customer withheld on the invoice
+// and no POSTED Credit Note corrected yet, less the Estimated PPh 23 of what stays of each invoice line once this
+// Credit Note cancels its share, and never below nothing. The Bukti Potong need only cover the PPh 23 of the services
+// still given, so only the excess is corrected: services the Customer never paid, and withheld nothing on, correct
+// nothing. The estimate of what stays is the invoice's own (estimatedPPh23Of), so the two cannot differ. The invoice
+// is locked by the caller, so no payment or other Credit Note moves what is left meanwhile.
+func (c creditNoteChecker) pph23Correction(ctx context.Context, tx pgx.Tx, header store.GetCreditNoteRow, lines []store.ListCreditNoteLinesRow, invoiceLines []store.ListInvoiceLinesToCancelRow) (decimal.Decimal, error) {
 	var taxCodeIDs []uuid.UUID
-	for _, l := range lines {
+	for _, l := range invoiceLines {
 		if l.TaxCodeID != nil {
 			taxCodeIDs = append(taxCodeIDs, *l.TaxCodeID)
 		}
@@ -224,21 +226,26 @@ func (c creditNoteChecker) pph23Correction(ctx context.Context, tx pgx.Tx, heade
 	if err != nil {
 		return decimal.Zero, err
 	}
-	pricing := make([]finance.PricingLine, 0, len(lines))
+	cancelledNow := make(map[uuid.UUID]decimal.Decimal, len(lines))
 	for _, l := range lines {
-		priced := finance.PricingLine{Quantity: decimal.NewFromInt(1), UnitPrice: l.Amount}
-		if l.TaxCodeID != nil {
-			if taxCode, ok := taxCodes[*l.TaxCodeID]; ok {
-				priced.Tax = &taxCode.TaxRule
+		cancelledNow[l.SalesInvoiceLineID] = cancelledNow[l.SalesInvoiceLineID].Add(l.Amount)
+	}
+	remaining := make([]pph23Line, 0, len(invoiceLines))
+	for _, il := range invoiceLines {
+		// A line cancelled beyond its value is refused apart (CREDIT_NOTE_LINE_EXCEEDED); here it just leaves nothing.
+		line := pph23Line{Amount: il.Amount, Cancelled: decimal.Min(il.Cancelled.Add(cancelledNow[il.ID]), il.Amount)}
+		if il.TaxCodeID != nil {
+			if taxCode, ok := taxCodes[*il.TaxCodeID]; ok {
+				line.Rule = &taxCode.TaxRule
 			}
 		}
-		pricing = append(pricing, priced)
+		remaining = append(remaining, line)
 	}
 	withheldLeft, err := c.q.WithTx(tx).PPh23WithheldLeftOfSalesInvoice(ctx, header.SalesInvoiceID)
 	if err != nil {
 		return decimal.Zero, fmt.Errorf("read the PPh 23 withheld on the sales invoice: %w", err)
 	}
-	return decimal.Max(decimal.Min(finance.PriceLines(pricing, currency).Totals.EstimatedPPh23, withheldLeft), decimal.Zero), nil
+	return decimal.Max(withheldLeft.Sub(estimatedPPh23Of(remaining, currency)), decimal.Zero), nil
 }
 
 // checkVoid refuses the Void of a Credit Note whose Kredit Pelanggan a POSTED payment or refund drew, naming

@@ -35,6 +35,7 @@ import {
   newCreditNoteValues,
   newCreditNoteValuesFor,
   pph23Correction,
+  remainingEstimatedPph23,
   pricedLine,
 } from '../lib/creditNoteForm';
 import { lineAt, linePath } from '../lib/documentForm';
@@ -298,11 +299,15 @@ function PreviewTotals({ form, options, currency }: PartProps) {
   const invoiceLines = useInvoiceLines(invoiceId).data ?? [];
   const totals = creditNoteTotals(invoiceLines, lines, currency.minor_unit);
   const invoice = options.invoices.find(({ id }) => id === invoiceId);
-  // What reaches the receivable is the Total less the PPh 23 the Customer withheld on what is cancelled.
+  // What reaches the receivable is the Total less the PPh 23 the Customer withheld above what the services that stay
+  // are estimated at.
   const correction =
     invoice === undefined
       ? '0'
-      : pph23Correction(totals.estimatedPph23, invoice.pph23_withheld_left);
+      : pph23Correction(
+          remainingEstimatedPph23(invoiceLines, lines, currency.minor_unit),
+          invoice.pph23_withheld_left,
+        );
   const allocation =
     invoice === undefined
       ? undefined

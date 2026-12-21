@@ -253,16 +253,16 @@ describe('Form Nota Kredit', () => {
 
   it.each([
     {
-      case: 'memotong koreksi pada PPh 23 yang dipotong Pelanggan bila taksirannya lebih besar',
+      case: 'mengoreksi PPh 23 yang dipotong Pelanggan seluruhnya bila seluruh jasa dibatalkan (contoh story 22 untuk satu jasa)',
       withheld: '200000',
       correction: '200.000,00',
       credit: '13.120.000,00',
     },
     {
-      case: 'mengoreksi seluruh taksiran PPh 23 bila Pelanggan memotong lebih banyak',
+      case: 'mengoreksi seluruh PPh 23 yang dipotong bila tidak ada jasa yang tersisa, juga di atas taksiran',
       withheld: '1000000',
-      correction: '240.000,00',
-      credit: '13.080.000,00',
+      correction: '1.000.000,00',
+      credit: '12.320.000,00',
     },
   ])('$case', async ({ withheld, correction, credit }) => {
     server.use(
@@ -287,6 +287,71 @@ describe('Form Nota Kredit', () => {
     expect(figure(text.pph23CorrectionLabel)).toBe(correction);
     expect(figure(text.reductionLabel)).toBe('0,00');
     expect(figure(text.creditMadeLabel)).toBe(credit);
+  });
+
+  it.each([
+    {
+      case: 'mengoreksi hanya PPh 23 dipotong di atas taksiran jasa yang tersisa',
+      withheld: '200000',
+      correction: '80.000,00',
+      credit: '6.580.000,00',
+    },
+    {
+      case: 'tidak mengoreksi bila PPh 23 dipotong tidak melebihi taksiran jasa yang tersisa',
+      withheld: '100000',
+      correction: null,
+      credit: '6.660.000,00',
+    },
+  ])('membatalkan separuh jasa: $case', async ({ withheld, correction, credit }) => {
+    server.use(
+      signedInAs(admin),
+      serveOptions('0', recorded, withheld),
+      http.get('/api/v1/credit-notes/invoice-lines', ({ response }) =>
+        response(200).json({ items: [serviceWithPph23] }),
+      ),
+    );
+    const user = await openNew();
+    await startNote(user);
+    await user.click(screen.getByRole('button', { name: text.loadInvoiceLines }));
+    await waitFor(() => {
+      expect(amountOf(1)).toHaveValue('12.000.000,00');
+    });
+
+    await user.clear(amountOf(1));
+    await user.type(amountOf(1), '6000000');
+
+    // The other half stays and is estimated at 120.000: the Bukti Potong keeps that much of what was withheld.
+    await waitFor(() => {
+      expect(figure(text.totalLabel)).toBe('6.660.000,00');
+    });
+    if (correction === null) {
+      expect(screen.queryByLabelText(text.pph23CorrectionLabel)).not.toBeInTheDocument();
+    } else {
+      expect(figure(text.pph23CorrectionLabel)).toBe(correction);
+    }
+    expect(figure(text.creditMadeLabel)).toBe(credit);
+  });
+
+  it('mengoreksi sisa PPh 23 dipotong atas separuh jasa yang tersisa sesudah Nota Kredit lain diposting', async () => {
+    // A first Nota Kredit posted for 6.000.000 corrected 120.000 of the 240.000 withheld; this one cancels the rest.
+    server.use(
+      signedInAs(admin),
+      serveOptions('0', recorded, '120000'),
+      http.get('/api/v1/credit-notes/invoice-lines', ({ response }) =>
+        response(200).json({ items: [{ ...serviceWithPph23, cancelled: '6000000' }] }),
+      ),
+    );
+    const user = await openNew();
+    await startNote(user);
+
+    await user.click(screen.getByRole('button', { name: text.loadInvoiceLines }));
+
+    await waitFor(() => {
+      expect(amountOf(1)).toHaveValue('6.000.000,00');
+    });
+    expect(figure(text.totalLabel)).toBe('6.660.000,00');
+    expect(figure(text.pph23CorrectionLabel)).toBe('120.000,00');
+    expect(figure(text.creditMadeLabel)).toBe('6.540.000,00');
   });
 
   it('tidak menampilkan koreksi PPh 23 atas faktur yang PPh 23-nya tidak dipotong', async () => {
