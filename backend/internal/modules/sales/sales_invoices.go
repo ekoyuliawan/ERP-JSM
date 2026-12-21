@@ -462,20 +462,20 @@ func invoiceSettlement(row store.GetSalesInvoiceRow, paid []store.ListSalesInvoi
 
 // estimatedPPh23 is what lines, as stored, estimate a Customer may withhold, or nil when the
 // Customer does not withhold PPh 23. A Tax Code's rates never change, so the estimate is worked
-// out as the draft was priced, from the stored amounts.
+// out as the draft was priced, from the stored amounts, less what POSTED Credit Notes cancelled.
 func estimatedPPh23(withholds bool, lines []SalesInvoiceLine, currency finance.Currency) *decimal.Decimal {
 	if !withholds {
 		return nil
 	}
-	priced := make([]finance.PricedLine, 0, len(lines))
+	estimated := make([]pph23Line, 0, len(lines))
 	for _, l := range lines {
-		line := finance.PricedLine{Amount: l.Amount}
+		line := pph23Line{Amount: l.Amount, Cancelled: l.Cancelled}
 		if l.TaxCode != nil {
-			line.PPh23 = l.TaxCode.EstimatePPh23(l.Amount, currency)
+			line.Rule = &l.TaxCode.TaxRule
 		}
-		priced = append(priced, line)
+		estimated = append(estimated, line)
 	}
-	estimate := finance.TotalsOf(priced).EstimatedPPh23
+	estimate := estimatedPPh23Of(estimated, currency)
 	return &estimate
 }
 
