@@ -132,9 +132,9 @@ type lockedInvoices struct {
 // lockInvoices locks the invoices of allocations in an order every payment shares: the Sales Invoices
 // first, then the old invoices, each in id order. A Sales Invoice is held FOR NO KEY UPDATE and a POSTED
 // Opening Receivable FOR SHARE with its row FOR NO KEY UPDATE, so until tx ends no void of either runs,
-// and no other posting or Void of a payment, nor a Credit Note, moves what the invoice has left. Both
-// posting and voiding a payment take these locks after the Cash Account, so neither waits on the other
-// in a circle.
+// and no other posting or Void of a payment, nor a Credit Note posting, moves what the invoice has left.
+// Both posting and voiding a payment take these locks after the Cash Account, so neither waits on the
+// other in a circle.
 func lockInvoices(ctx context.Context, q *store.Queries, allocations []store.ListCustomerPaymentAllocationsRow) (lockedInvoices, error) {
 	var locked lockedInvoices
 	for _, a := range allocations {
@@ -386,7 +386,8 @@ func (c paymentChecker) cashAccountOf(ctx context.Context, tx pgx.Tx, header sto
 // certificates are locked here too, after the invoices, so none is received while the void runs. Its
 // Void effect deletes the PENDING certificates and gives back the credit it drew.
 func (c paymentChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, void finance.DocumentVoid) (finance.VoidCheck, error) {
-	header, err := c.q.WithTx(tx).GetCustomerPayment(ctx, id)
+	q := c.q.WithTx(tx)
+	header, err := q.GetCustomerPayment(ctx, id)
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read customer payment: %w", err)
 	}
@@ -394,11 +395,11 @@ func (c paymentChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	if err != nil {
 		return finance.VoidCheck{}, err
 	}
-	allocations, err := c.q.WithTx(tx).ListCustomerPaymentAllocations(ctx, id)
+	allocations, err := q.ListCustomerPaymentAllocations(ctx, id)
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read customer payment allocations: %w", err)
 	}
-	if _, err := lockInvoices(ctx, c.q.WithTx(tx), allocations); err != nil {
+	if _, err := lockInvoices(ctx, q, allocations); err != nil {
 		return finance.VoidCheck{}, err
 	}
 	violations, err := c.finance.CashBalanceViolations(ctx, tx, cash, void.Date, header.CashReceived.Neg())
@@ -425,13 +426,13 @@ func (c paymentChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 			Message: "Bukti Potong atas penerimaan ini dikoreksi Nota Kredit " + strings.Join(corrected, ", ") + "; void Nota Kredit itu lebih dulu",
 		})
 	}
-	users, err := c.q.WithTx(tx).ListCreditUserNumbersOfPayment(ctx, &id)
+	users, err := q.ListCreditUserNumbersOfPayment(ctx, &id)
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read the payments that drew the credit of %s: %w", id, err)
 	}
 	violations = append(violations, creditUsedByOthersViolation("Lebih bayar penerimaan ini", users)...)
 	return finance.VoidCheck{Violations: violations, AfterVoid: func(ctx context.Context, tx pgx.Tx, _ finance.VoidedDocument) error {
-		if err := c.q.WithTx(tx).DeleteCreditUsesOfPayment(ctx, &id); err != nil {
+		if err := q.DeleteCreditUsesOfPayment(ctx, &id); err != nil {
 			return fmt.Errorf("give back the credit drawn by %s: %w", id, err)
 		}
 		return c.finance.DeletePendingWithholdingCertificates(ctx, tx, id)

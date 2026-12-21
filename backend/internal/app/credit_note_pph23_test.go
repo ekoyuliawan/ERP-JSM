@@ -130,10 +130,6 @@ func TestACreditNoteAndAPaymentPostedTogetherKeepThePPh23AndTheReceivableConsist
 	})
 }
 
-func (in instance) postPayment(s documentState) func() error {
-	return func() error { return post(in)(ref(customerPayment, s.ID, s.Version)) }
-}
-
 // wantReceivable says what is left of the invoice is want, and that Umur Piutang and the Buku Besar both say so.
 func (in instance) wantReceivable(t *testing.T, invoiceID uuid.UUID, want int64) {
 	t.Helper()
@@ -227,10 +223,6 @@ func (in instance) postNote(s documentState) func() error {
 		_, err := in.Sales.PostCreditNote(context.Background(), in.By(), s.ID, s.Version)
 		return err
 	}
-}
-
-func (in instance) voidPayment(s documentState) func() error {
-	return func() error { return voidOn(in, date(time.March, 20))(ref(customerPayment, s.ID, s.Version)) }
 }
 
 func (in instance) wantCorrection(t *testing.T, noteID uuid.UUID, want int64) {

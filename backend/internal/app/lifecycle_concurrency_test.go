@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/shopspring/decimal"
 
@@ -77,7 +78,8 @@ func race(t *testing.T, in instance, table string, action, contender func() erro
 	}
 	contenderDone := make(chan error, 1)
 	racers.Go(func() { contenderDone <- contender() })
-	// The contender cannot be waiting on the hold itself: none writes a document's table.
+	// A contender does not wait on the hold itself: it writes another table, or a lock of the action
+	// stops it before it reaches this one.
 	var r raced
 	r.contenderFirst, r.contender = untilWaiting(t, in, 2, contenderDone)
 	release()
@@ -113,6 +115,44 @@ func untilWaiting(t *testing.T, in instance, n int, done <-chan error) (bool, er
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
+}
+
+// holdRow locks the row query names by id from a connection of its own, until release. Start the actions
+// that are to stop behind it with racers.Go: the test's cleanup lets the row go, waits for them and closes
+// the connection, so none outlives the test.
+func holdRow(t *testing.T, in instance, query string, id uuid.UUID) (racers *sync.WaitGroup, release func()) {
+	t.Helper()
+	ctx := context.Background()
+	conn, err := pgx.ConnectConfig(ctx, in.Pool.Config().ConnConfig.Copy())
+	if err != nil {
+		t.Fatalf("connect to hold the row: %v", err)
+	}
+	racers = new(sync.WaitGroup)
+	var hold pgx.Tx
+	release = func() {
+		if hold == nil {
+			return
+		}
+		if err := hold.Rollback(ctx); err != nil {
+			t.Errorf("release the row: %v", err)
+		}
+		hold = nil
+	}
+	// Registered before anything else can fail, and runs before the Instance's own cleanup.
+	t.Cleanup(func() {
+		release()
+		racers.Wait()
+		if err := conn.Close(ctx); err != nil {
+			t.Errorf("close the hold's connection: %v", err)
+		}
+	})
+	if hold, err = conn.Begin(ctx); err != nil {
+		t.Fatalf("begin hold: %v", err)
+	}
+	if _, err := hold.Exec(ctx, query, id); err != nil {
+		t.Fatalf("hold the row: %v", err)
+	}
+	return racers, release
 }
 
 // heldBack says what is wrong when the contender won the race and the action still went through.

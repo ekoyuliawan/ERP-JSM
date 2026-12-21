@@ -4,12 +4,10 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
@@ -232,9 +230,7 @@ func TestPostingAPaymentThatDrawsCreditAndVoidingItsSourceTogetherNeverDeadlockA
 	// Both wait on the Cash Account, held by a connection of its own, so each is stopped wherever its
 	// locks put it; when it is let go, the Posting and the Void ask for the account and the source in
 	// whichever order they take them, which is a deadlock if the two orders differ.
-	release, joinRacers := holdRow(t, in, "SELECT 1 FROM fin_cash_accounts WHERE id = $1 FOR UPDATE", cash)
-	var racers sync.WaitGroup
-	defer joinRacers(&racers)
+	racers, release := holdRow(t, in, "SELECT 1 FROM fin_cash_accounts WHERE id = $1 FOR UPDATE", cash)
 	posted, voided := make(chan error, 1), make(chan error, 1)
 	racers.Go(func() { posted <- post(in)(ref(customerPayment, submitted.ID, submitted.Version)) })
 	if done, err := untilWaiting(t, in, 1, posted); done {
@@ -282,9 +278,7 @@ func TestPostingAndVoidingPaymentsOfOneInvoiceTogetherNeverDeadlock(t *testing.T
 			}
 			submitted := customerPayment.read(t, in, second.ID)
 
-			release, joinRacers := holdRow(t, in, "SELECT 1 FROM sls_sales_invoices WHERE id = $1 FOR UPDATE", invoice.ID)
-			var racers sync.WaitGroup
-			defer joinRacers(&racers)
+			racers, release := holdRow(t, in, "SELECT 1 FROM sls_sales_invoices WHERE id = $1 FOR UPDATE", invoice.ID)
 			actions := []func() error{in.voidPayment(voided), in.postPayment(submitted)}
 			if !voidFirst {
 				slices.Reverse(actions)
@@ -308,39 +302,12 @@ func TestPostingAndVoidingPaymentsOfOneInvoiceTogetherNeverDeadlock(t *testing.T
 	}
 }
 
-// holdRow locks a row with query from a connection of its own and answers how to let it go. join, deferred
-// over the racers that wait on it, lets it go and then waits for them, so no racer outlives the test.
-func holdRow(t *testing.T, in instance, query string, id uuid.UUID) (release func(), join func(*sync.WaitGroup)) {
-	t.Helper()
-	ctx := context.Background()
-	conn, err := pgx.ConnectConfig(ctx, in.Pool.Config().ConnConfig.Copy())
-	if err != nil {
-		t.Fatalf("connect to hold the row: %v", err)
-	}
-	hold, err := conn.Begin(ctx)
-	if err != nil {
-		t.Fatalf("begin hold: %v", err)
-	}
-	if _, err := hold.Exec(ctx, query, id); err != nil {
-		t.Fatalf("hold the row: %v", err)
-	}
-	released := false
-	release = func() {
-		if !released {
-			released = true
-			if err := hold.Rollback(ctx); err != nil {
-				t.Errorf("release the row: %v", err)
-			}
-		}
-	}
-	join = func(racers *sync.WaitGroup) {
-		release()
-		racers.Wait()
-		if err := conn.Close(ctx); err != nil {
-			t.Errorf("close the hold's connection: %v", err)
-		}
-	}
-	return release, join
+func (in instance) postPayment(s documentState) func() error {
+	return func() error { return post(in)(ref(customerPayment, s.ID, s.Version)) }
+}
+
+func (in instance) voidPayment(s documentState) func() error {
+	return func() error { return voidOn(in, date(time.March, 20))(ref(customerPayment, s.ID, s.Version)) }
 }
 
 func mustPayment(t *testing.T, in instance, id uuid.UUID) sales.CustomerPayment {
