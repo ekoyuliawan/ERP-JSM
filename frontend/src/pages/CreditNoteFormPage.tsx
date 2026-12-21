@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Button, Flex, Select, Typography, theme } from 'antd';
+import { Button, Flex, Select, Spin, Typography, theme } from 'antd';
 import { useWatch } from 'react-hook-form';
 
 import { DateField, NumberInput } from '../components/DocumentFormFields';
@@ -30,6 +30,7 @@ import {
   leftOf,
   linesForInvoiceLines,
   newCreditNoteValues,
+  newCreditNoteValuesFor,
   pricedLine,
 } from '../lib/creditNoteForm';
 import { lineAt, linePath } from '../lib/documentForm';
@@ -39,6 +40,7 @@ import { creditNotes } from '../lib/sourceDocuments';
 
 const text = messages.creditNotes;
 const editRoute = getRouteApi('/shell/sales/credit-notes/$creditNoteId/edit');
+const newRoute = getRouteApi('/shell/sales/credit-notes/new');
 
 type PartProps = DocumentPartProps<CreditNote, CreditNoteFormOptions, CreditNoteValues>;
 
@@ -330,8 +332,45 @@ const creditNoteForm: DocumentFormDeclaration<
   Totals: PreviewTotals,
 };
 
+/**
+ * The form of a Nota Kredit opened from a Faktur Penjualan: it waits for the invoice's lines, so
+ * the form starts with them filled in, and falls back to an empty form if they cannot be read.
+ */
+function NewCreditNoteFrom({ invoiceId }: { invoiceId: string }) {
+  const invoiceLines = useInvoiceLines(invoiceId);
+  if (invoiceLines.isPending) {
+    return (
+      <Flex justify="center">
+        <Spin />
+      </Flex>
+    );
+  }
+  return (
+    <DocumentFormPage
+      form={{
+        ...creditNoteForm,
+        defaults: (document, day, options) =>
+          document === undefined
+            ? newCreditNoteValuesFor(
+                day,
+                invoiceId,
+                options.invoices,
+                invoiceLines.data ?? [],
+                options.currency.minor_unit,
+              )
+            : creditNoteValues(document),
+      }}
+    />
+  );
+}
+
 export function NewCreditNotePage() {
-  return <DocumentFormPage form={creditNoteForm} />;
+  const { sales_invoice_id } = newRoute.useSearch();
+  return sales_invoice_id === undefined ? (
+    <DocumentFormPage form={creditNoteForm} />
+  ) : (
+    <NewCreditNoteFrom invoiceId={sales_invoice_id} />
+  );
 }
 
 export function EditCreditNotePage() {

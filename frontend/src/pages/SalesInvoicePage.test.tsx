@@ -36,6 +36,7 @@ const content: Partial<SalesInvoice> = {
       ppn_amount: '27500.28',
       revenue_account: revenue,
       cost_center: bpo,
+      cancelled: '0',
     },
     {
       line_no: 2,
@@ -48,6 +49,7 @@ const content: Partial<SalesInvoice> = {
       dpp_amount: '0',
       ppn_amount: '0',
       revenue_account: otherRevenue,
+      cancelled: '0',
     },
   ],
   subtotal: '350002.51',

@@ -221,3 +221,25 @@ export function creditNoteTotals(
     lines.map((line) => pricedLine(invoiceLineOf(invoiceLines, line), line, minorUnit)),
   );
 }
+
+/**
+ * The values of a new Nota Kredit opened from the Faktur Penjualan invoiceId: that invoice with all
+ * that is left of each of its lines. An invoice the form no longer offers (one that owes nothing) leaves
+ * the form empty, as it would have no way to show it.
+ */
+export function newCreditNoteValuesFor(
+  today: string,
+  invoiceId: string,
+  offered: readonly { id: string }[],
+  invoiceLines: readonly CancellableLine[],
+  minorUnit: number,
+): CreditNoteValues {
+  const empty = newCreditNoteValues(today);
+  return offered.some(({ id }) => id === invoiceId)
+    ? {
+        ...empty,
+        sales_invoice_id: invoiceId,
+        lines: linesForInvoiceLines(invoiceLines, minorUnit),
+      }
+    : empty;
+}

@@ -194,6 +194,20 @@ func (q *Queries) GetCreditNote(ctx context.Context, id uuid.UUID) (GetCreditNot
 	return i, err
 }
 
+const getSalesInvoiceTaxInvoiceNumber = `-- name: GetSalesInvoiceTaxInvoiceNumber :one
+SELECT tax_invoice_number
+FROM sls_sales_invoices
+WHERE id = $1
+`
+
+// The Faktur Pajak number recorded on a Sales Invoice, NULL while none is.
+func (q *Queries) GetSalesInvoiceTaxInvoiceNumber(ctx context.Context, id uuid.UUID) (*string, error) {
+	row := q.db.QueryRow(ctx, getSalesInvoiceTaxInvoiceNumber, id)
+	var tax_invoice_number *string
+	err := row.Scan(&tax_invoice_number)
+	return tax_invoice_number, err
+}
+
 const insertCreditNote = `-- name: InsertCreditNote :one
 INSERT INTO sls_credit_notes (draft_code, sales_invoice_id, customer_id, document_date, reason, buyer_note_number,
                               buyer_note_date, notes, currency_code, exchange_rate, subtotal, total_dpp, total_ppn,
@@ -560,6 +574,41 @@ func (q *Queries) ListPostedCreditNoteNumbersOfSalesInvoice(ctx context.Context,
 			return nil, err
 		}
 		items = append(items, number)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSalesInvoiceLinesCancelled = `-- name: ListSalesInvoiceLinesCancelled :many
+SELECT il.line_no, sum(l.amount)::numeric AS cancelled
+FROM sls_credit_note_lines l
+JOIN sls_credit_notes n ON n.id = l.credit_note_id
+JOIN sls_sales_invoice_lines il ON il.id = l.sales_invoice_line_id
+WHERE n.status = 'POSTED' AND n.sales_invoice_id = $1
+GROUP BY il.line_no
+`
+
+type ListSalesInvoiceLinesCancelledRow struct {
+	LineNo    int32
+	Cancelled decimal.Decimal
+}
+
+// What POSTED Credit Notes cancelled of each line of a Sales Invoice; a line none touched has no row.
+func (q *Queries) ListSalesInvoiceLinesCancelled(ctx context.Context, salesInvoiceID uuid.UUID) ([]ListSalesInvoiceLinesCancelledRow, error) {
+	rows, err := q.db.Query(ctx, listSalesInvoiceLinesCancelled, salesInvoiceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSalesInvoiceLinesCancelledRow
+	for rows.Next() {
+		var i ListSalesInvoiceLinesCancelledRow
+		if err := rows.Scan(&i.LineNo, &i.Cancelled); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

@@ -22,6 +22,8 @@ type salesInvoiceLine struct {
 	PPNAmount      string `json:"ppn_amount"`
 	RevenueAccount ref    `json:"revenue_account"`
 	CostCenter     *ref   `json:"cost_center"`
+	// Cancelled is the Nilai dibatalkan of the line by POSTED Credit Notes.
+	Cancelled string `json:"cancelled"`
 }
 
 type salesInvoice struct {

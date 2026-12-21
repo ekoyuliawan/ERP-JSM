@@ -3488,7 +3488,10 @@ type SalesInvoiceInput struct {
 // SalesInvoiceLine defines model for SalesInvoiceLine.
 type SalesInvoiceLine struct {
 	// Amount Kuantitas × harga satuan, dibulatkan half-up ke minor unit mata uang
-	Amount      Decimal4       `json:"amount"`
+	Amount Decimal4 `json:"amount"`
+
+	// Cancelled Nilai dibatalkan baris ini oleh Nota Kredit POSTED; 0 bila tidak ada atau faktur belum POSTED
+	Cancelled   Decimal4       `json:"cancelled"`
 	CostCenter  *CostCenterRef `json:"cost_center,omitempty"`
 	Description string         `json:"description"`
 
@@ -3581,9 +3584,12 @@ type SalesInvoiceVoidRequest struct {
 	VoidDate openapi_types.Date `json:"void_date"`
 }
 
-// Settlement Sisa faktur POSTED dan daftar Penerimaan Pelanggan POSTED yang melunasinya
+// Settlement Sisa faktur POSTED, daftar Penerimaan Pelanggan POSTED yang melunasinya, dan Nota Kredit POSTED yang membatalkannya
 type Settlement struct {
-	// Outstanding Sisa faktur = nilai faktur dikurangi Σ Dilunasi
+	// CreditNotes Nota Kredit yang membatalkannya, menurut urutan posting; kosong untuk faktur lama Saldo Awal Piutang
+	CreditNotes []SettlementCreditNote `json:"credit_notes"`
+
+	// Outstanding Sisa faktur = nilai faktur dikurangi Σ Dilunasi dan Σ Nota Kredit
 	Outstanding Decimal4 `json:"outstanding"`
 
 	// Payments Penerimaan yang melunasinya, menurut urutan posting
@@ -3591,6 +3597,16 @@ type Settlement struct {
 
 	// Status Status pelunasan faktur, diturunkan dari sisanya dan tidak disimpan sebagai Document Status
 	Status SettlementStatus `json:"status"`
+}
+
+// SettlementCreditNote Satu Nota Kredit POSTED yang membatalkan sebagian faktur
+type SettlementCreditNote struct {
+	CreditNoteId openapi_types.UUID `json:"credit_note_id"`
+	DocumentDate openapi_types.Date `json:"document_date"`
+	Number       string             `json:"number"`
+
+	// Total Nilai Nota Kredit itu, PPN termasuk
+	Total Decimal4 `json:"total"`
 }
 
 // SettlementPayment Satu Penerimaan Pelanggan POSTED yang melunasi sebagian faktur

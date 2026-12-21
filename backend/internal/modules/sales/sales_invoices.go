@@ -116,6 +116,8 @@ type SalesInvoiceLine struct {
 	PPNAmount      decimal.Decimal
 	RevenueAccount finance.AccountRef
 	CostCenter     *core.CostCenterRef
+	// Cancelled is the Nilai dibatalkan of the line by POSTED Credit Notes; zero on an invoice that is not POSTED.
+	Cancelled decimal.Decimal
 }
 
 func (s *service) CreateSalesInvoice(ctx context.Context, by uuid.UUID, draft SalesInvoiceDraft) (SalesInvoice, error) {
@@ -367,6 +369,7 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		rows []store.ListSalesInvoiceLinesRow
 		paid []store.ListSalesInvoiceSettlementsRow
 		cuts []store.ListSalesInvoiceCreditNotesRow
+		lost []store.ListSalesInvoiceLinesCancelledRow
 	)
 	trail, err := s.readWithTrail(ctx, "sales invoice", func(q *store.Queries) (finance.DocumentTrailRecord, error) {
 		var err error
@@ -387,6 +390,9 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 			if cuts, err = q.ListSalesInvoiceCreditNotes(ctx, id); err != nil {
 				return finance.DocumentTrailRecord{}, fmt.Errorf("read sales invoice credit notes: %w", err)
 			}
+			if lost, err = q.ListSalesInvoiceLinesCancelled(ctx, id); err != nil {
+				return finance.DocumentTrailRecord{}, fmt.Errorf("read what credit notes cancelled of the sales invoice lines: %w", err)
+			}
 		}
 		return invoiceTrailRecord(row), nil
 	})
@@ -396,6 +402,13 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 	lines, err := s.toInvoiceLines(ctx, rows)
 	if err != nil {
 		return SalesInvoice{}, err
+	}
+	cancelled := make(map[int32]decimal.Decimal, len(lost))
+	for _, l := range lost {
+		cancelled[l.LineNo] = l.Cancelled
+	}
+	for i := range lines {
+		lines[i].Cancelled = cancelled[lines[i].LineNo]
 	}
 	taxInvoice, err := s.taxInvoiceOf(ctx, row)
 	if err != nil {
@@ -443,6 +456,7 @@ func invoiceSettlement(row store.GetSalesInvoiceRow, paid []store.ListSalesInvoi
 		reduced = reduced.Add(c.Total)
 	}
 	settlement := settlementOf(row.Total, paymentsOf(paid), reduced)
+	settlement.CreditNotes = creditNotesOf(cuts)
 	return &settlement
 }
 

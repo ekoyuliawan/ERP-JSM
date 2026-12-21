@@ -30,7 +30,11 @@ import {
   customerRefundSearchDefaults,
   customerRefundSearchSchema,
 } from './lib/customerRefundSearch';
-import { creditNoteSearchDefaults, creditNoteSearchSchema } from './lib/creditNoteSearch';
+import {
+  creditNoteSearchDefaults,
+  creditNoteSearchSchema,
+  newCreditNoteSearchSchema,
+} from './lib/creditNoteSearch';
 import {
   withholdingCertificateSearchDefaults,
   withholdingCertificateSearchSchema,
@@ -330,6 +334,7 @@ const creditNotesRoute = createRoute({
 const newCreditNoteRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/credit-notes/new',
+  validateSearch: newCreditNoteSearchSchema,
   component: NewCreditNotePage,
 });
 
