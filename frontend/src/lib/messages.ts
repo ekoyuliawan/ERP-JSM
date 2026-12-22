@@ -1178,6 +1178,8 @@ export const messages = {
     cashLabel: 'Tunai',
     discountLabel: 'Diskon pelunasan',
     discountRequired: 'Tulis Diskon pelunasan seperti 20.000,00',
+    discountDiffers: (termDiscount: string) =>
+      `Diskon pelunasan berbeda dari diskon termin ${termDiscount} pada tanggal penerimaan`,
     pph23Label: 'PPh 23 dipotong',
     pph23Required: 'Tulis PPh 23 dipotong seperti 20.000,00',
     pph23Differs: (estimate: string) => `PPh 23 dipotong berbeda dari perkiraan ${estimate}`,

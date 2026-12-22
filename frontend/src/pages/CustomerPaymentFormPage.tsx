@@ -177,6 +177,15 @@ function DocumentHeader(props: PartProps) {
   );
 }
 
+/** A figure of a row that differs from what was expected of it: told, never refused. */
+function LineWarning({ children }: { children: string }) {
+  return (
+    <Typography.Text type="warning" role="status" style={{ lineHeight: '32px' }}>
+      {children}
+    </Typography.Text>
+  );
+}
+
 function DocumentLine({
   form,
   currency,
@@ -199,6 +208,9 @@ function DocumentLine({
   ]);
   const estimated = line.estimated_pph23;
   const differs = estimated !== '' && compareAmounts(withheldOf(line), estimated) !== 0;
+  // What loading the invoice on this date would fill in; unknown while it is not among the open ones.
+  const openInvoice = open.data?.find(({ id }) => id === line.invoice_id);
+  const termDiscount = openInvoice === undefined ? null : expectedDeductions(openInvoice).discount;
   return (
     <>
       <FormField control={control} name={linePath(index, 'invoice_id')} idPrefix={idPrefix}>
@@ -288,11 +300,10 @@ function DocumentLine({
         width={170}
         format={format}
       />
-      {differs && (
-        <Typography.Text type="warning" role="status" style={{ lineHeight: '32px' }}>
-          {text.pph23Differs(format(estimated))}
-        </Typography.Text>
+      {termDiscount !== null && compareAmounts(discountOf(line), termDiscount) !== 0 && (
+        <LineWarning>{text.discountDiffers(format(termDiscount))}</LineWarning>
       )}
+      {differs && <LineWarning>{text.pph23Differs(format(estimated))}</LineWarning>}
       {remaining !== null && (
         <span
           style={{ lineHeight: '32px', minWidth: 190, whiteSpace: 'nowrap' }}

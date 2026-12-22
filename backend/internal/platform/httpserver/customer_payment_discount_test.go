@@ -84,6 +84,24 @@ func TestACustomerPaymentJournalsItsEarlyPaymentDiscountToSalesDiscountAndLeaves
 	}
 }
 
+// The discount days only fill the form in: a cashier may still give a late Customer the discount.
+func TestACustomerPaymentPostsAnEarlyPaymentDiscountGivenAfterTheDiscountDays(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	invoice := w.postedInvoiceOnTwoTen(t, "2026-03-10")
+	if offered := w.openInvoices(t, w.sinar, "2026-03-25")[0]; offered.Discount != "0" {
+		t.Fatalf("open invoice = %+v, want no discount offered past the discount days", offered)
+	}
+
+	draft := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin, paymentBody(w.sinar, bank, "2026-03-25", "13053600",
+		withDiscount(invoiceAllocation(invoice, "13053600"), "266400"))))
+	posted := decodeInto[customerPayment](t, customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
+
+	if a := posted.Allocations[0]; a.Discount != "266400" || a.Settled != "13320000" {
+		t.Errorf("allocation = %+v, want 266400 of discount settling 13320000", a)
+	}
+}
+
 func TestACustomerPaymentMayChangeTheOfferedDiscountAndLeaveTheRestOfTheInvoiceOpen(t *testing.T) {
 	w := newWorld(t)
 	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
