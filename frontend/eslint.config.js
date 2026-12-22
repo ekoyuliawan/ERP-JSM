@@ -6,7 +6,11 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+import { uiRules } from './guardrails/ui-rules.js';
+
 const uiFiles = ['**/src/pages/**/*.{ts,tsx}', '**/src/components/**/*.{ts,tsx}'];
+// A printed page has no viewport to scroll in.
+const printedFiles = ['**/src/pages/*PrintPage.tsx', '**/src/components/Printed*.tsx'];
 const apiClientFiles = ['**/src/lib/api/**/*.{ts,tsx}'];
 const hookFiles = ['**/src/hooks/**/*.{ts,tsx}'];
 
@@ -134,6 +138,21 @@ export default defineConfig(
     },
   },
   {
+    files: uiFiles,
+    ignores: ['**/*.test.{ts,tsx}'],
+    plugins: { ui: uiRules },
+    rules: {
+      'ui/table-scroll': 'error',
+      'ui/token-values': 'error',
+      'ui/named-button': 'error',
+      'ui/screen-text': 'error',
+    },
+  },
+  {
+    files: printedFiles,
+    rules: { 'ui/table-scroll': 'off' },
+  },
+  {
     files: hookFiles,
     rules: {
       'no-restricted-syntax': ['error', noFetchViaGlobalObject, ...hookOnlySyntax],
@@ -148,7 +167,7 @@ export default defineConfig(
     },
   },
   {
-    files: ['eslint.config.js'],
+    files: ['eslint.config.js', 'guardrails/*.js'],
     extends: [js.configs.recommended],
     languageOptions: { globals: globals.node },
   },

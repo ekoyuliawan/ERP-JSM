@@ -16,6 +16,10 @@ const guardrailRules = new Set([
   'no-restricted-syntax',
   'no-restricted-imports',
   'no-restricted-globals',
+  'ui/table-scroll',
+  'ui/token-values',
+  'ui/named-button',
+  'ui/screen-text',
 ]);
 
 function relative(file: string): string {
@@ -26,7 +30,7 @@ function markers(file: string): string[] {
   return readFileSync(file, 'utf8')
     .split('\n')
     .flatMap((text, index) => {
-      const match = /^\s*\/\/ want: (\S+)\s*$/.exec(text);
+      const match = /^\s*(?:\/\/|\{\/\*) want: (\S+)(?: \*\/\})?\s*$/.exec(text);
       return match?.[1] === undefined ? [] : [`${relative(file)}:${String(index + 2)} ${match[1]}`];
     });
 }

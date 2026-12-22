@@ -5,3 +5,4 @@ package-lock.json
 guardrails/fixtures
 playwright-report
 test-results
+eslint-suppressions.json
