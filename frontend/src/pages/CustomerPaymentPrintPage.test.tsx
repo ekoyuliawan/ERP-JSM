@@ -121,8 +121,8 @@ describe('Cetak Bukti Penerimaan Pelanggan', () => {
       [text.totalLabel, '10.900.000,00', '200.000,00', '11.100.000,00'],
     ]);
     expect(receivedRows()).toEqual([[text.cashReceivedLabel, '10.900.000,00']]);
-    // The deduction columns do not fit A4 upright: Dilunasi was cut off the paper.
-    expect(pageRule()).toContain('size: A4 landscape');
+    // One deduction column still fits A4 upright.
+    expect(pageRule()).toContain('size: A4 portrait');
   });
 
   it('merinci Diskon pelunasan dan Kredit dipakai, dan menjumlah setiap kolom', async () => {
@@ -161,6 +161,8 @@ describe('Cetak Bukti Penerimaan Pelanggan', () => {
       ],
       [text.totalLabel, '1.200.000,00', '20.000,00', '300.000,00', '1.520.000,00'],
     ]);
+    // Two deduction columns or more crowd A4 upright; all three ran Dilunasi off the paper.
+    expect(pageRule()).toContain('size: A4 landscape');
   });
 
   it('mencetak Lebih bayar di bawah Tunai diterima, dan terbilang atas Tunai diterima', async () => {

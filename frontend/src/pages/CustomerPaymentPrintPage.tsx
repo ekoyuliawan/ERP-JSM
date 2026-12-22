@@ -11,6 +11,10 @@ import {
   VoucherHeading,
 } from '../components/PrintedSourceDocument';
 import type { CustomerPayment, CustomerPaymentAllocation, Me } from '../lib/api/client';
+import {
+  customerPaymentAmountColumns,
+  customerPaymentAmounts,
+} from '../lib/customerPaymentColumns';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive, sumAmounts } from '../lib/money';
@@ -21,78 +25,37 @@ const text = messages.customerPaymentPrint;
 const route = getRouteApi('/print/sales/customer-payments/$customerPaymentId');
 const signers = [text.preparedBy, text.approvedBy, text.receivedBy];
 
-/** An amount each invoice line carries: a column of the printed table, with its total. */
-interface AmountColumn {
-  key: string;
-  label: string;
-  amountOf: (line: CustomerPaymentAllocation) => string;
-  /** A deduction is printed only when some line of the receipt carries it. */
-  hiddenWhenZero?: true;
-}
-
-const amountColumns: readonly AmountColumn[] = [
-  { key: 'cash', label: text.cashLabel, amountOf: (line) => line.cash },
+/** The columns naming the invoice, ahead of the amounts; the total row's label spans them. */
+const invoiceColumns: TableColumnsType<CustomerPaymentAllocation> = [
+  { title: text.lineNumberLabel, dataIndex: 'line_no', key: 'no' },
   {
-    key: 'discount',
-    label: text.discountLabel,
-    amountOf: (line) => line.discount,
-    hiddenWhenZero: true,
+    title: text.invoiceLabel,
+    key: 'invoice',
+    render: (_, { invoice }) => invoice.number,
   },
   {
-    key: 'pph23',
-    label: text.pph23Label,
-    amountOf: (line) => line.pph23_withheld,
-    hiddenWhenZero: true,
+    title: text.invoiceDateLabel,
+    key: 'invoice-date',
+    render: (_, { invoice }) => formatDate(invoice.invoice_date),
   },
   {
-    key: 'credit-used',
-    label: text.creditUsedLabel,
-    amountOf: (line) => line.credit_used,
-    hiddenWhenZero: true,
+    title: text.dueDateLabel,
+    key: 'due-date',
+    render: (_, { invoice }) => formatDate(invoice.due_date),
   },
-  { key: 'settled', label: text.settledLabel, amountOf: (line) => line.settled },
 ];
-
-function columns(
-  amounts: readonly AmountColumn[],
-  minorUnit: number,
-): TableColumnsType<CustomerPaymentAllocation> {
-  return [
-    { title: text.lineNumberLabel, dataIndex: 'line_no', key: 'no' },
-    {
-      title: text.invoiceLabel,
-      key: 'invoice',
-      render: (_, { invoice }) => invoice.number,
-    },
-    {
-      title: text.invoiceDateLabel,
-      key: 'invoice-date',
-      render: (_, { invoice }) => formatDate(invoice.invoice_date),
-    },
-    {
-      title: text.dueDateLabel,
-      key: 'due-date',
-      render: (_, { invoice }) => formatDate(invoice.due_date),
-    },
-    ...amounts.map(({ key, label, amountOf }) => ({
-      title: label,
-      key,
-      align: 'right' as const,
-      render: (_: unknown, line: CustomerPaymentAllocation) =>
-        formatAmount(amountOf(line), minorUnit),
-    })),
-  ];
-}
 
 function Proof({ payment, company }: { payment: CustomerPayment; company: Me['company'] }) {
   const { token } = theme.useToken();
   const minorUnit = payment.currency.minor_unit;
-  const amounts = amountColumns
-    .map((column) => ({
-      ...column,
-      total: sumAmounts(payment.allocations.map(column.amountOf)),
+  // A deduction is printed only when some line of the receipt carries it.
+  const amounts = customerPaymentAmounts(text)
+    .map((amount) => ({
+      ...amount,
+      total: sumAmounts(payment.allocations.map(amount.amountOf)),
     }))
-    .filter((column) => column.hiddenWhenZero === undefined || isPositive(column.total));
+    .filter((amount) => !amount.deduction || isPositive(amount.total));
+  const deductions = amounts.filter((amount) => amount.deduction).length;
   const heading = [
     { label: text.numberLabel, value: payment.number ?? payment.draft_code },
     { label: text.dateLabel, value: formatDate(payment.document_date) },
@@ -110,26 +73,24 @@ function Proof({ payment, company }: { payment: CustomerPayment; company: Me['co
     ...(payment.notes === undefined ? [] : [{ label: text.notesLabel, value: payment.notes }]),
   ];
   return (
-    // A deduction column does not fit A4 upright beside Tunai and Dilunasi.
-    <PrintedPage
-      orientation={amounts.some((column) => column.hiddenWhenZero) ? 'landscape' : 'portrait'}
-    >
+    // Two deduction columns or more crowd A4 upright; all three run Dilunasi off the paper.
+    <PrintedPage orientation={deductions > 1 ? 'landscape' : 'portrait'}>
       <CompanyLetterhead company={company} />
       <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.title}</h1>
       {payment.status === 'VOIDED' && <VoidedStamp>{text.voided}</VoidedStamp>}
       <VoucherHeading items={heading} />
       <Table<CustomerPaymentAllocation>
         rowKey="line_no"
-        columns={columns(amounts, minorUnit)}
+        columns={[...invoiceColumns, ...customerPaymentAmountColumns(amounts, minorUnit)]}
         dataSource={payment.allocations}
         pagination={false}
         summary={() => (
           <Table.Summary.Row>
-            <Table.Summary.Cell index={0} colSpan={4}>
+            <Table.Summary.Cell index={0} colSpan={invoiceColumns.length}>
               {text.totalLabel}
             </Table.Summary.Cell>
             {amounts.map(({ key, total }, i) => (
-              <Table.Summary.Cell key={key} index={i + 4} align="right">
+              <Table.Summary.Cell key={key} index={invoiceColumns.length + i} align="right">
                 {formatAmount(total, minorUnit)}
               </Table.Summary.Cell>
             ))}
