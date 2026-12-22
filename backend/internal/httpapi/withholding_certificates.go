@@ -151,15 +151,9 @@ func toUnreceivedAging(a finance.WithholdingAging) gen.UnreceivedWithholdingCert
 	}
 }
 
-// unreceivedCustomerAging is one Customer's row of the report of Bukti Potong not yet received.
-type unreceivedCustomerAging struct {
-	customer sales.CustomerRef
-	aging    finance.WithholdingAging
-}
-
-// unreceivedByCustomer is that report on asOf with its rows named and ordered by Customer code, as
-// both the screen and the Excel export show them.
-func (s *Server) unreceivedByCustomer(ctx context.Context, asOf time.Time) (finance.UnreceivedWithholdingCertificates, []unreceivedCustomerAging, error) {
+// unreceivedByCustomer is the report of Bukti Potong not yet received on asOf, its rows in Customer
+// code order as both the screen and the Excel export show them, with the Customers they name.
+func (s *Server) unreceivedByCustomer(ctx context.Context, asOf time.Time) (finance.UnreceivedWithholdingCertificates, map[string]sales.CustomerRef, error) {
 	report, err := s.finance.UnreceivedWithholdingCertificates(ctx, asOf)
 	if err != nil {
 		return report, nil, err
@@ -168,25 +162,22 @@ func (s *Server) unreceivedByCustomer(ctx context.Context, asOf time.Time) (fina
 	if err != nil {
 		return report, nil, err
 	}
-	rows := make([]unreceivedCustomerAging, 0, len(report.Rows))
-	for _, r := range report.Rows {
-		rows = append(rows, unreceivedCustomerAging{customer: customers[r.CustomerID.String()], aging: r.Aging})
-	}
-	slices.SortFunc(rows, func(a, b unreceivedCustomerAging) int {
-		return cmp.Compare(a.customer.Code, b.customer.Code)
+	slices.SortFunc(report.Rows, func(a, b finance.UnreceivedWithholdingCertificateRow) int {
+		return cmp.Compare(customers[a.CustomerID.String()].Code, customers[b.CustomerID.String()].Code)
 	})
-	return report, rows, nil
+	return report, customers, nil
 }
 
 func (s *Server) GetUnreceivedWithholdingCertificates(ctx context.Context, request gen.GetUnreceivedWithholdingCertificatesRequestObject) (gen.GetUnreceivedWithholdingCertificatesResponseObject, error) {
-	report, byCustomer, err := s.unreceivedByCustomer(ctx, request.Params.AsOf.Time)
+	report, customers, err := s.unreceivedByCustomer(ctx, request.Params.AsOf.Time)
 	if err != nil {
 		return nil, err
 	}
-	rows := make([]gen.UnreceivedWithholdingCertificateRow, 0, len(byCustomer))
-	for _, r := range byCustomer {
+	rows := make([]gen.UnreceivedWithholdingCertificateRow, 0, len(report.Rows))
+	for _, r := range report.Rows {
+		customer := customers[r.CustomerID.String()]
 		rows = append(rows, gen.UnreceivedWithholdingCertificateRow{
-			Customer: gen.CustomerRef{Id: r.customer.ID, Code: r.customer.Code, Name: r.customer.Name}, Aging: toUnreceivedAging(r.aging),
+			Customer: gen.CustomerRef{Id: customer.ID, Code: customer.Code, Name: customer.Name}, Aging: toUnreceivedAging(r.Aging),
 		})
 	}
 	return gen.GetUnreceivedWithholdingCertificates200JSONResponse{
@@ -205,7 +196,7 @@ var unreceivedColumns = []column{
 }
 
 func (s *Server) ExportUnreceivedWithholdingCertificates(ctx context.Context, request gen.ExportUnreceivedWithholdingCertificatesRequestObject) (gen.ExportUnreceivedWithholdingCertificatesResponseObject, error) {
-	report, rows, err := s.unreceivedByCustomer(ctx, request.Params.AsOf.Time)
+	report, customers, err := s.unreceivedByCustomer(ctx, request.Params.AsOf.Time)
 	if err != nil {
 		return nil, err
 	}
@@ -217,8 +208,9 @@ func (s *Server) ExportUnreceivedWithholdingCertificates(ctx context.Context, re
 	if err != nil {
 		return nil, err
 	}
-	for _, r := range rows {
-		if err := sheet.unreceivedRow(r.customer.Code+" "+r.customer.Name, r.aging); err != nil {
+	for _, r := range report.Rows {
+		customer := customers[r.CustomerID.String()]
+		if err := sheet.unreceivedRow(customer.Code+" "+customer.Name, r.Aging); err != nil {
 			return nil, err
 		}
 	}
@@ -234,7 +226,6 @@ func (s *Server) ExportUnreceivedWithholdingCertificates(ctx context.Context, re
 	}, nil
 }
 
-// unreceivedRow writes how many certificates a holds, the PPh 23 of each age group, and their total.
 func (s *reportSheet) unreceivedRow(label string, a finance.WithholdingAging, opts ...excelize.RowOpts) error {
 	cells := []any{label, a.Certificates}
 	for _, d := range []decimal.Decimal{a.Age0To30, a.Age31To60, a.Age61To90, a.AgeOver90, a.Total} {

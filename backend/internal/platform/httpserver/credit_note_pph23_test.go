@@ -426,6 +426,10 @@ func TestTheUnreceivedBuktiPotongReportAlsoHoldsTheCertificatesWaitingForACorrec
 	if got, want := report(), "1/100000/0/100000/0/0"; got != want {
 		t.Errorf("report with the certificate waiting for its correction = %s, want %s (count/total/0-30/31-60/61-90/over 90)", got, want)
 	}
+	rows := mustExport(t, w.srv.URL, w.admin, "unreceived-withholding-certificates/export?as_of=2026-04-15").table(t)
+	if got, want := rows[len(rows)-1], "Total | 1 | 0.00 | 100,000.00 | 0.00 | 0.00 | 100,000.00"; got != want {
+		t.Errorf("exported total with the certificate waiting for its correction = %q, want %q", got, want)
+	}
 }
 
 // A certificate a Credit Note took down to nothing is worth no Bukti Potong, so the report does not ask the Customer for it.
