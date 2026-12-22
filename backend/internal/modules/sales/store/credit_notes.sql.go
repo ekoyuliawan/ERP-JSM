@@ -382,33 +382,43 @@ func (q *Queries) ListCancellableInvoices(ctx context.Context) ([]ListCancellabl
 	return items, nil
 }
 
-const listCorrectingCreditNoteNumbersOfSalesInvoice = `-- name: ListCorrectingCreditNoteNumbersOfSalesInvoice :many
-SELECT n.number::text AS number
+const listCorrectingCreditNotesOfSalesInvoice = `-- name: ListCorrectingCreditNotesOfSalesInvoice :many
+SELECT n.id, n.number::text AS number,
+       EXISTS (SELECT 1 FROM sls_customer_credit_uses u
+               WHERE u.source_credit_note_id = n.id AND u.user_payment_id = $1::uuid) AS credit_drawn
 FROM sls_credit_notes n
-WHERE n.status = 'POSTED' AND n.sales_invoice_id = $1 AND n.pph23_correction > 0
-  AND n.id <> $2
+WHERE n.status = 'POSTED' AND n.sales_invoice_id = $2 AND n.pph23_correction > 0
+  AND n.id <> $3
 ORDER BY n.number
 `
 
-type ListCorrectingCreditNoteNumbersOfSalesInvoiceParams struct {
+type ListCorrectingCreditNotesOfSalesInvoiceParams struct {
+	DrawingPaymentID     uuid.UUID
 	SalesInvoiceID       uuid.UUID
 	ExcludedCreditNoteID uuid.UUID
 }
 
-// The numbers of the POSTED Credit Notes, other than excluded_credit_note_id, that corrected PPh 23 on a Sales Invoice.
-func (q *Queries) ListCorrectingCreditNoteNumbersOfSalesInvoice(ctx context.Context, arg ListCorrectingCreditNoteNumbersOfSalesInvoiceParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, listCorrectingCreditNoteNumbersOfSalesInvoice, arg.SalesInvoiceID, arg.ExcludedCreditNoteID)
+type ListCorrectingCreditNotesOfSalesInvoiceRow struct {
+	ID          uuid.UUID
+	Number      string
+	CreditDrawn bool
+}
+
+// The POSTED Credit Notes, other than excluded_credit_note_id, that corrected PPh 23 on a Sales Invoice, each with
+// whether the payment drawing_payment_id drew its Customer Credit.
+func (q *Queries) ListCorrectingCreditNotesOfSalesInvoice(ctx context.Context, arg ListCorrectingCreditNotesOfSalesInvoiceParams) ([]ListCorrectingCreditNotesOfSalesInvoiceRow, error) {
+	rows, err := q.db.Query(ctx, listCorrectingCreditNotesOfSalesInvoice, arg.DrawingPaymentID, arg.SalesInvoiceID, arg.ExcludedCreditNoteID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []string
+	var items []ListCorrectingCreditNotesOfSalesInvoiceRow
 	for rows.Next() {
-		var number string
-		if err := rows.Scan(&number); err != nil {
+		var i ListCorrectingCreditNotesOfSalesInvoiceRow
+		if err := rows.Scan(&i.ID, &i.Number, &i.CreditDrawn); err != nil {
 			return nil, err
 		}
-		items = append(items, number)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

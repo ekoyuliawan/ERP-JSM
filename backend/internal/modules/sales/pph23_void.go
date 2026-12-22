@@ -23,7 +23,9 @@ type voidedDocument struct {
 // what stayed of the invoice then, and voiding a payment or an older Credit Note moves both under it: what is withheld
 // and not corrected may then not fall below the smaller of all that is withheld and the Estimated PPh 23 of what stays,
 // both without voided. A shortfall of up to one minor unit a line of the invoice is only the rounding of
-// parts cancelled apart. The caller holds the invoice locked.
+// parts cancelled apart. One Void is let through though it leaves too little: that of a payment that drew the Kredit
+// Pelanggan of the only Credit Note that corrected PPh 23 on the invoice (voidedBeforeItsCreditNote). The caller holds the invoice
+// locked.
 func creditNotesBlockingVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, fin finance.Service, invoiceID uuid.UUID, currencyCode string, voided voidedDocument) ([]string, error) {
 	figures, err := q.PPh23WithheldLeftOfSalesInvoice(ctx, store.PPh23WithheldLeftOfSalesInvoiceParams{
 		SalesInvoiceID: invoiceID, ExcludedPaymentID: voided.payment, ExcludedCreditNoteID: voided.creditNote,
@@ -47,13 +49,36 @@ func creditNotesBlockingVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, f
 	if decimal.Min(figures.Withheld, estimate).Sub(figures.WithheldLeft).LessThanOrEqual(rounding) {
 		return nil, nil
 	}
-	numbers, err := q.ListCorrectingCreditNoteNumbersOfSalesInvoice(ctx, store.ListCorrectingCreditNoteNumbersOfSalesInvoiceParams{
-		SalesInvoiceID: invoiceID, ExcludedCreditNoteID: voided.creditNote,
+	notes, err := q.ListCorrectingCreditNotesOfSalesInvoice(ctx, store.ListCorrectingCreditNotesOfSalesInvoiceParams{
+		SalesInvoiceID: invoiceID, ExcludedCreditNoteID: voided.creditNote, DrawingPaymentID: voided.payment,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list the credit notes that corrected PPh 23 on sales invoice %s: %w", invoiceID, err)
 	}
+	voidedFirst, err := voidedBeforeItsCreditNote(ctx, tx, fin, notes)
+	if err != nil || voidedFirst {
+		return nil, err
+	}
+	numbers := make([]string, len(notes))
+	for i, n := range notes {
+		numbers[i] = n.Number
+	}
 	return numbers, nil
+}
+
+// voidedBeforeItsCreditNote says whether the payment being voided goes first, as any consumer of a Customer Credit
+// does, so the Credit Note it drew from can be voided next: notes are the ones that corrected PPh 23 on the invoice. It
+// must be the only one, or with the payment gone two could each refuse its Void on account of the other; and its
+// corrected Bukti Potong must not be recorded yet, or it could not be voided at all.
+func voidedBeforeItsCreditNote(ctx context.Context, tx pgx.Tx, fin finance.Service, notes []store.ListCorrectingCreditNotesOfSalesInvoiceRow) (bool, error) {
+	if len(notes) != 1 || !notes[0].CreditDrawn {
+		return false, nil
+	}
+	recorded, err := fin.CorrectedWithholdingNumbers(ctx, tx, notes[0].ID)
+	if err != nil {
+		return false, err
+	}
+	return len(recorded) == 0, nil
 }
 
 // blockingCorrectionViolation refuses a Void on account of the Credit Notes numbers, saying why their Koreksi PPh 23

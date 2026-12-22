@@ -231,9 +231,12 @@ FROM (SELECT COALESCE((SELECT sum(a.pph23_withheld)
                        WHERE p.status = 'POSTED' AND a.sales_invoice_id = sqlc.arg(sales_invoice_id)::uuid
                          AND p.id <> sqlc.arg(excluded_payment_id)::uuid), 0)::numeric AS withheld) w;
 
--- name: ListCorrectingCreditNoteNumbersOfSalesInvoice :many
--- The numbers of the POSTED Credit Notes, other than excluded_credit_note_id, that corrected PPh 23 on a Sales Invoice.
-SELECT n.number::text AS number
+-- name: ListCorrectingCreditNotesOfSalesInvoice :many
+-- The POSTED Credit Notes, other than excluded_credit_note_id, that corrected PPh 23 on a Sales Invoice, each with
+-- whether the payment drawing_payment_id drew its Customer Credit.
+SELECT n.id, n.number::text AS number,
+       EXISTS (SELECT 1 FROM sls_customer_credit_uses u
+               WHERE u.source_credit_note_id = n.id AND u.user_payment_id = @drawing_payment_id::uuid) AS credit_drawn
 FROM sls_credit_notes n
 WHERE n.status = 'POSTED' AND n.sales_invoice_id = @sales_invoice_id AND n.pph23_correction > 0
   AND n.id <> @excluded_credit_note_id
