@@ -818,6 +818,25 @@ describe('Form Penerimaan Pelanggan', () => {
     expect(screen.getByRole('heading', { name: text.newTitle })).toBeInTheDocument();
   });
 
+  it('memperingatkan Diskon pelunasan Draf tersimpan, kecuali pada baris yang fakturnya tidak ada di daftar faktur terbuka', async () => {
+    // Faktur lama Draf tidak ada di daftar tanggal itu, sehingga diskon terminnya tidak diketahui.
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenInvoices([], [{ ...salesInvoice, discount: '20000' }]),
+      serveDocument(customerPayment.draft()),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/customer-payments/${documentId}/edit`);
+    await screen.findByRole('heading', { name: text.editTitle('DRAFT-0001') });
+
+    expect(await screen.findByText(text.discountDiffers('20.000,00'))).toBeInTheDocument();
+
+    await user.type(discountOf(2), '5000');
+
+    expect(screen.queryByText(text.discountDiffers('0,00'))).not.toBeInTheDocument();
+  });
+
   it('mengubah Draf dari versi yang dibuka, dengan faktur yang sudah dipilih', async () => {
     const updates: { body: CustomerPaymentInput; id: string }[] = [];
     let current = customerPayment.draft();
