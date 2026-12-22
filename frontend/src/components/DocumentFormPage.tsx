@@ -319,6 +319,10 @@ function DocumentForm<
         if (andSubmit) {
           latest = await submit.mutateAsync({ id: latest.id, version: latest.version });
         }
+        // A User who is leaving, or has left while this saved, goes where they chose.
+        if (unsaved.saved()) {
+          return;
+        }
         // Saved: there is nothing to ask about.
         await navigate({ ...document.routes.detail(latest.id), ignoreBlocker: true });
       } catch (error) {

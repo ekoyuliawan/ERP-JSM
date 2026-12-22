@@ -13,11 +13,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { useUnsavedChanges } from './useUnsavedChanges';
 
 const onClose = vi.fn();
+const onSaved = vi.fn<(leavingOrGone: boolean) => void>();
 
 /** A page holding input that a checkbox marks as changed, with something to close. */
-function Holder() {
+function Holder({ onRemove }: { onRemove: () => void }) {
   const [changed, setChanged] = useState(false);
-  const { asking, stay, discard, guard } = useUnsavedChanges(changed);
+  const { asking, stay, discard, guard, saved } = useUnsavedChanges(changed);
   return (
     <>
       <input
@@ -36,6 +37,17 @@ function Holder() {
       >
         tutup
       </button>
+      <button type="button" onClick={onRemove}>
+        hilang
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          onSaved(saved());
+        }}
+      >
+        tersimpan
+      </button>
       {asking && (
         <>
           <button type="button" onClick={stay}>
@@ -50,13 +62,28 @@ function Holder() {
   );
 }
 
+/** The Holder until it removes itself, as a dialog does once it is saved. */
+function Page() {
+  const [shown, setShown] = useState(true);
+  return shown ? (
+    <Holder
+      onRemove={() => {
+        setShown(false);
+      }}
+    />
+  ) : (
+    <p>tanpa isian</p>
+  );
+}
+
 async function openHolder() {
   onClose.mockClear();
+  onSaved.mockClear();
   window.history.replaceState({}, '', '/');
   const rootRoute = createRootRoute({ component: Outlet });
   const router = createRouter({
     routeTree: rootRoute.addChildren([
-      createRoute({ getParentRoute: () => rootRoute, path: '/', component: Holder }),
+      createRoute({ getParentRoute: () => rootRoute, path: '/', component: Page }),
       createRoute({
         getParentRoute: () => rootRoute,
         path: '/lain',
@@ -75,7 +102,10 @@ async function openHolder() {
   return { user, leave };
 }
 
-/** Whether closing the tab now would ask first. */
+/**
+ * Whether closing the tab now would ask first. Its own, as src/test/unsavedChanges has one: the
+ * lint rules of src/hooks bar every file there, tests included, from importing src/test.
+ */
 function unloadPrevented() {
   const event = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(event);
@@ -151,5 +181,36 @@ describe('useUnsavedChanges', () => {
     await waitFor(() => {
       expect(unloadPrevented()).toBe(false);
     });
+  });
+
+  it('meneruskan perpindahan yang ditahan bila pemegang isiannya hilang', async () => {
+    const { user, leave } = await openHolder();
+    await user.click(screen.getByRole('checkbox'));
+    leave();
+    await screen.findByRole('button', { name: 'buang' });
+
+    await user.click(screen.getByRole('button', { name: 'hilang' }));
+
+    expect(await screen.findByText('halaman lain')).toBeInTheDocument();
+  });
+
+  it('meneruskan perpindahan yang ditahan bila isiannya tersimpan, dan memberi tahu pemanggil', async () => {
+    const { user, leave } = await openHolder();
+    await user.click(screen.getByRole('checkbox'));
+    leave();
+    await screen.findByRole('button', { name: 'buang' });
+
+    await user.click(screen.getByRole('button', { name: 'tersimpan' }));
+
+    expect(await screen.findByText('halaman lain')).toBeInTheDocument();
+    expect(onSaved).toHaveBeenCalledWith(true);
+  });
+
+  it('memberi tahu pemanggil bahwa Pengguna tetap di tempat bila tidak ada yang ditahan', async () => {
+    const { user } = await openHolder();
+
+    await user.click(screen.getByRole('button', { name: 'tersimpan' }));
+
+    expect(onSaved).toHaveBeenCalledWith(false);
   });
 });

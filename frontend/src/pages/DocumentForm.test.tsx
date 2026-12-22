@@ -918,7 +918,7 @@ describe('Meninggalkan form dokumen yang sudah diubah', () => {
     http.get('/api/v1/manual-journals/form-options', () => HttpResponse.json(journalOptions)),
   ];
 
-  /** A new Jurnal Manual, reached from its list, with a reference typed. */
+  /** A new Jurnal Umum, reached from its list, with a reference typed. */
   async function openChanged() {
     server.use(...serve);
     const user = userEvent.setup();
@@ -946,6 +946,15 @@ describe('Meninggalkan form dokumen yang sudah diubah', () => {
     expect(window.location.pathname).toBe(`${list}/new`);
     expect(reference()).toHaveValue('REF-1');
     expect(document.body).not.toHaveFocus();
+
+    server.use(http.get('/api/v1/customers', () => HttpResponse.json({ items: [], total: 0 })));
+    await user.click(menu);
+    await answer(user, 'discard');
+
+    expect(
+      await screen.findByRole('heading', { name: messages.customers.title }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/sales/customers');
   });
 
   it('bertanya pada tombol kembali peramban', async () => {
@@ -965,6 +974,57 @@ describe('Meninggalkan form dokumen yang sudah diubah', () => {
       expect(screen.queryByLabelText(messages.manualJournals.referenceLabel)).toBeNull();
     });
     expect(window.location.pathname).toBe(list);
+  });
+
+  /** A changed Draf sent to a server that has yet to answer, then left for the list by the menu. */
+  async function leaveWhileSaving() {
+    const held = deferred();
+    const draft = manualJournal.draft();
+    server.use(
+      ...serve,
+      http.get('/api/v1/manual-journals/:id', () => HttpResponse.json(draft)),
+      http.put('/api/v1/manual-journals/:id', async () => {
+        await held.promise;
+        return HttpResponse.json(manualJournal.draft({ version: 4 }));
+      }),
+    );
+    const user = userEvent.setup();
+    const { queryClient } = renderApp(`${list}/${draft.id}/edit`);
+    await screen.findByRole('button', { name: text.save });
+    await user.type(reference(), '8');
+    await user.click(screen.getByRole('button', { name: text.save }));
+    await user.click(screen.getByRole('link', { name: messages.nav.manualJournals }));
+    await unsavedQuestion();
+    const finish = async () => {
+      held.resolve();
+      await waitFor(() => {
+        expect(queryClient.isMutating()).toBe(0);
+      });
+      // What follows a save, such as a redirect, runs after the mutation is done.
+      await new Promise((done) => setTimeout(done, 100));
+    };
+    return { user, finish };
+  }
+
+  it('tetap di tujuan bila isian dibuang selagi disimpan', async () => {
+    const { user, finish } = await leaveWhileSaving();
+    await answer(user, 'discard');
+    await waitFor(() => {
+      expect(window.location.pathname).toBe(list);
+    });
+
+    await finish();
+
+    expect(window.location.pathname).toBe(list);
+  });
+
+  it('meneruskan perpindahan yang ditanyakan bila simpanannya lalu berhasil', async () => {
+    const { finish } = await leaveWhileSaving();
+
+    await finish();
+
+    expect(window.location.pathname).toBe(list);
+    expectNoQuestion();
   });
 
   it('tidak bertanya saat Keluar', async () => {

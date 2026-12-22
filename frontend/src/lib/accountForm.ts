@@ -69,7 +69,7 @@ export const accountFormFields = [
 ] as const satisfies readonly (keyof AccountFormValues)[];
 
 export function newAccountValues(): Partial<AccountFormValues> {
-  return {
+  const values: Partial<AccountFormValues> = {
     code: '',
     name: '',
     is_postable: true,
@@ -78,6 +78,10 @@ export function newAccountValues(): Partial<AccountFormValues> {
     is_cost_center_required: false,
     report_line: '',
   };
+  // No type is chosen yet, but its key has to be there: the radio group adds it, and a key the
+  // starting values lack counts as a change. Object.assign, as an optional key takes no undefined.
+  Object.assign(values, { account_type: undefined });
+  return values;
 }
 
 export function accountValues(account: Account): AccountFormValues {

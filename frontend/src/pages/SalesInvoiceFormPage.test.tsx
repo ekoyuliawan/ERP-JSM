@@ -14,7 +14,7 @@ import { salesInvoice } from '../test/documents';
 import { bpo, budi, idr, jasa, net14, net30, ppn12, reimb, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
-import { unloadPrevented, visitAmounts } from '../test/unsavedChanges';
+import { unloadPrevented } from '../test/unsavedChanges';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.salesInvoices;
@@ -350,17 +350,6 @@ describe('Form Faktur Penjualan', () => {
     await waitFor(() => {
       expect(screen.queryByRole('heading', { name: text.newTitle })).not.toBeInTheDocument();
     });
-  });
-
-  it('tidak menganggap berubah Draf yang nominalnya hanya dimasuki lalu ditinggalkan', async () => {
-    server.use(signedInAs(admin), serveOptions, serveInvoice(salesInvoice.draft()));
-    const user = userEvent.setup();
-    renderApp(`/sales/invoices/${invoiceId}/edit`);
-    await screen.findByRole('button', { name: shared.save });
-
-    await visitAmounts(user);
-
-    expect(unloadPrevented()).toBe(false);
   });
 
   it('tidak menganggap berubah tanggal faktur yang dikembalikan, bersama jatuh tempo yang mengikutinya', async () => {

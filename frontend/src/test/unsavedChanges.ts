@@ -14,7 +14,6 @@ function shownQuestion(): HTMLElement | null {
   return dialog?.classList.contains('ant-zoom-leave') === true ? null : dialog;
 }
 
-/** The question about unsaved input, once it is asked. */
 export async function unsavedQuestion(): Promise<HTMLElement> {
   return waitFor(() => {
     const dialog = shownQuestion();
@@ -29,7 +28,6 @@ export function expectNoQuestion() {
   expect(shownQuestion()).toBeNull();
 }
 
-/** Answers the question asked. */
 export async function answer(user: UserEvent, choice: 'stay' | 'discard') {
   await user.click(within(await unsavedQuestion()).getByRole('button', { name: text[choice] }));
 }

@@ -8,6 +8,7 @@ import { accountReader, admin, signedInAs, warehouseStaff } from '../test/auth';
 import { expectFocusedMessage } from '../test/focus';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { expectNoQuestion, unloadPrevented } from '../test/unsavedChanges';
 
 const text = messages.accounts;
 
@@ -560,5 +561,21 @@ describe('Pos Laporan di Bagan Akun', () => {
     expect(within(row('1102')).getByText(text.unmapped)).toBeInTheDocument();
     expect(router.state.location.search).toEqual({ unmapped: true });
     expect(asked).toEqual(['false', 'true']);
+  });
+});
+
+describe('Dialog Tambah Akun yang belum diubah', () => {
+  it('langsung menutup sesudah Nama diketik lalu dihapus', async () => {
+    const { user } = await openChartAs();
+    await user.click(screen.getByRole('button', { name: text.add }));
+    await user.type(await screen.findByLabelText(text.nameLabel), 'x{Backspace}');
+    expect(unloadPrevented()).toBe(false);
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(screen.queryByLabelText(text.nameLabel)).not.toBeInTheDocument();
+    });
+    expectNoQuestion();
   });
 });

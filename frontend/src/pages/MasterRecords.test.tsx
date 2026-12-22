@@ -292,6 +292,65 @@ describe('Dialog master yang sudah diubah', () => {
     expectNoQuestion();
   });
 
+  /** Ubah PPN12 with its name changed, sent to a server that has yet to answer. */
+  async function saveHeld(from = '/finance/tax-codes') {
+    const held = deferred();
+    server.use(
+      signedInAs(admin),
+      serveList([ppn12]),
+      http.get('/api/v1/cost-centers', ({ response }) =>
+        response(200).json({ items: [], total: 0 }),
+      ),
+      http.put('/api/v1/tax-codes/{taxCodeId}', async ({ response }) => {
+        await held.promise;
+        return response(200).json({ ...ppn12, version: 4 });
+      }),
+    );
+    const user = userEvent.setup();
+    const { queryClient } = renderApp(from);
+    if (from !== '/finance/tax-codes') {
+      await user.click(await screen.findByRole('link', { name: messages.nav.taxCodes }));
+    }
+    await screen.findByText('PPN12', { selector: 'td' });
+    await user.click(within(row('PPN12')).getByRole('button', { name: text.edit }));
+    await user.type(await screen.findByLabelText(text.nameLabel), ' baru');
+    await user.click(screen.getByRole('button', { name: text.submit }));
+    const finish = async () => {
+      held.resolve();
+      await waitFor(() => {
+        expect(queryClient.isMutating()).toBe(0);
+      });
+    };
+    return { user, finish };
+  }
+
+  it('meneruskan tombol kembali yang ditanyakan bila simpanannya lalu berhasil', async () => {
+    const { finish } = await saveHeld('/finance/cost-centers');
+    window.history.back();
+    await unsavedQuestion();
+
+    await finish();
+
+    expect(
+      await screen.findByRole('heading', { name: messages.costCenters.title }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/finance/cost-centers');
+    expectNoQuestion();
+  });
+
+  it('tidak ditutup oleh simpanan dialog sebelumnya yang isiannya sudah dibuang', async () => {
+    const { user, finish } = await saveHeld();
+    await user.click(screen.getByRole('button', { name: text.cancel }));
+    await answer(user, 'discard');
+    await user.click(screen.getByRole('button', { name: text.add }));
+    await user.type(await screen.findByLabelText(text.nameLabel), 'PPN lain');
+
+    await finish();
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(name()).toHaveValue('PPN lain');
+  });
+
   it('bertanya pada tombol kembali peramban', async () => {
     server.use(
       signedInAs(admin),

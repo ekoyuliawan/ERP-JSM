@@ -1,5 +1,5 @@
 import { useBlocker } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export interface UnsavedChanges {
   /** Whether the question is open. */
@@ -10,6 +10,12 @@ export interface UnsavedChanges {
   discard: () => void;
   /** Closes what holds the input, asking first when the input has changed. */
   guard: (close: () => void) => void;
+  /**
+   * Tells that what was typed is saved: a leaving held by the question goes on, as nothing would
+   * be lost. True when there was one, and when what held the input is already gone, so the caller
+   * sends the User nowhere else.
+   */
+  saved: () => boolean;
 }
 
 /**
@@ -27,6 +33,21 @@ export function useUnsavedChanges(changed: boolean): UnsavedChanges {
     enableBeforeUnload: changed,
     withResolver: true,
   });
+  // The leaving now held, and whether the input is off the screen, for who asks later.
+  const held = useRef<(() => void) | undefined>(undefined);
+  const gone = useRef(false);
+  useEffect(() => {
+    held.current = leaving.proceed;
+  }, [leaving.proceed]);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      // With the input off the screen there is nothing left to keep, so the leaving it held goes
+      // on. Left unanswered, the address and the page would disagree.
+      held.current?.();
+    };
+  }, []);
   return {
     asking: closing !== undefined || leaving.status === 'blocked',
     stay: () => {
@@ -44,6 +65,11 @@ export function useUnsavedChanges(changed: boolean): UnsavedChanges {
       } else {
         close();
       }
+    },
+    saved: () => {
+      const proceed = held.current;
+      proceed?.();
+      return proceed !== undefined || gone.current;
     },
   };
 }
