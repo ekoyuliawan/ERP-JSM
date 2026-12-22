@@ -156,7 +156,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
       title={<h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{list.text.title}</h1>}
       extra={
         can(me.data, documentPermission(document, 'create')) && (
-          <ButtonLink type="primary" {...document.routes.create}>
+          <ButtonLink primary {...document.routes.create}>
             {list.text.create}
           </ButtonLink>
         )
