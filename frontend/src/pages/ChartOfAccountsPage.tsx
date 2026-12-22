@@ -16,7 +16,13 @@ import {
 } from 'antd';
 import { getRouteApi } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
-import { type Control, Controller, type FieldPath, useWatch } from 'react-hook-form';
+import {
+  type Control,
+  Controller,
+  type FieldPath,
+  type RefCallBack,
+  useWatch,
+} from 'react-hook-form';
 
 import { Forbidden } from '../components/Forbidden';
 import { TextField } from '../components/TextField';
@@ -299,6 +305,7 @@ function AccountFields({
       <Field control={control} name="account_type" label={text.typeLabel}>
         {(field) => (
           <Radio.Group
+            ref={choiceOf(field.ref)}
             value={field.value}
             onChange={(event) => {
               // Radio values are untyped; map back to the option the User picked.
@@ -316,6 +323,7 @@ function AccountFields({
       <Field control={control} name="is_postable" label={text.kindLabel}>
         {(field) => (
           <Radio.Group
+            ref={choiceOf(field.ref)}
             value={field.value}
             onChange={(event) => {
               field.onChange(event.target.value === true);
@@ -336,6 +344,7 @@ function AccountFields({
         >
           {(field) => (
             <Select
+              ref={field.ref}
               id="account-report-line"
               value={field.value === '' ? null : field.value}
               onChange={field.onChange}
@@ -348,6 +357,7 @@ function AccountFields({
       <Field control={control} name="parent_id" label={text.parentLabel} htmlFor="account-parent">
         {(field) => (
           <Select
+            ref={field.ref}
             id="account-parent"
             value={field.value}
             onChange={field.onChange}
@@ -359,6 +369,7 @@ function AccountFields({
       <Field control={control} name="is_cost_center_required">
         {(field) => (
           <Checkbox
+            ref={field.ref}
             checked={field.value}
             onChange={(event) => {
               field.onChange(event.target.checked);
@@ -372,6 +383,13 @@ function AccountFields({
   );
 }
 
+/** A radio group takes no focus itself: its chosen radio does, or the first one. */
+function choiceOf(ref: RefCallBack) {
+  return (group: HTMLDivElement | null) => {
+    ref(group?.querySelector('input:checked') ?? group?.querySelector('input'));
+  };
+}
+
 interface FieldProps<Name extends FieldPath<AccountFormValues>> {
   control: Control<AccountFormValues>;
   name: Name;
@@ -380,6 +398,7 @@ interface FieldProps<Name extends FieldPath<AccountFormValues>> {
   children: (field: {
     value: AccountFormValues[Name];
     onChange: (value: AccountFormValues[Name]) => void;
+    ref: RefCallBack;
   }) => ReactNode;
 }
 
@@ -404,7 +423,7 @@ function Field<Name extends FieldPath<AccountFormValues>>({
             validateStatus={help === undefined ? '' : 'error'}
             help={help}
           >
-            {children({ value: field.value, onChange: field.onChange })}
+            {children({ value: field.value, onChange: field.onChange, ref: field.ref })}
           </Form.Item>
         );
       }}

@@ -1,7 +1,9 @@
 import { Alert, theme } from 'antd';
+import { type ReactNode, useState } from 'react';
 
 import { ServerValidationError } from '../lib/api/errors';
 import { BankReconciliationLink } from './BankReconciliationLink';
+import { FailureMessage } from './FailureMessage';
 import { refusalAlert } from './RefusalAlert';
 
 interface SaveErrorsProps {
@@ -12,19 +14,28 @@ interface SaveErrorsProps {
   failedMessage: string;
 }
 
-/** Why a save failed, shown above the form it belongs to. */
+/**
+ * Why a save failed, shown above the form it belongs to. It takes the focus, unless the error
+ * names a field of the form, which takes it instead (placeServerErrors).
+ */
 export function SaveErrors({ error, fields, conflictMessage, failedMessage }: SaveErrorsProps) {
   const { token } = theme.useToken();
   const style = { marginBottom: token.marginMD };
+  const namesField = () =>
+    error instanceof ServerValidationError &&
+    error.fields.some(({ field }) => fields.includes(field));
+  // Judged once, as the error arrives: a line removed later takes its fields with it, and the
+  // message that then lists its error must not pull the focus from where the User is.
+  const [judged, setJudged] = useState(() => ({ error, onForm: namesField() }));
+  if (judged.error !== error) {
+    setJudged({ error, onForm: namesField() });
+  }
   if (error === null) {
     return null;
   }
-  const refusal = refusalAlert(error, conflictMessage, style);
-  if (refusal !== null) {
-    return refusal;
-  }
-  if (error instanceof ServerValidationError) {
-    return error.fields
+  let alerts: ReactNode = refusalAlert(error, conflictMessage, style);
+  if (alerts === null && error instanceof ServerValidationError) {
+    alerts = error.fields
       .filter(({ field }) => !fields.includes(field))
       .map(({ field, message, reconciliation_id: reconciliationId }) => (
         <Alert
@@ -41,5 +52,6 @@ export function SaveErrors({ error, fields, conflictMessage, failedMessage }: Sa
         />
       ));
   }
-  return <Alert type="error" showIcon style={style} title={failedMessage} />;
+  alerts ??= <Alert type="error" showIcon style={style} title={failedMessage} />;
+  return <FailureMessage failure={judged.onForm ? undefined : error}>{alerts}</FailureMessage>;
 }

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { Account, AccountTreeNode, ReportLine } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { accountReader, admin, signedInAs, warehouseStaff } from '../test/auth';
+import { expectFocusedMessage } from '../test/focus';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -358,7 +359,73 @@ describe('Bagan Akun', () => {
     await user.click(within(dialog).getByRole('checkbox', { name: text.activeLabel }));
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
-    expect(await within(dialog).findByText(text.mapped)).toBeInTheDocument();
+    await expectFocusedMessage(text.mapped);
+  });
+
+  it('menampilkan dan memfokuskan penolakan server atas status aktif', async () => {
+    server.use(
+      http.put('/api/v1/accounts/{accountId}', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          errors: [{ field: 'is_active', message: 'nonaktifkan dulu Akun anak' }],
+        }),
+      ),
+    );
+    const { user } = await openChartAs();
+
+    await user.click(within(row('1000')).getByRole('button', { name: text.edit }));
+    const dialog = await screen.findByRole('dialog', { name: text.editTitle('1000') });
+    const active = within(dialog).getByRole('checkbox', { name: text.activeLabel });
+    await user.click(active);
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    await waitFor(() => {
+      expect(active).toHaveFocus();
+    });
+    expect(active).toHaveAccessibleDescription('nonaktifkan dulu Akun anak');
+  });
+
+  it('memfokuskan pilihan yang belum dipilih saat disimpan', async () => {
+    const { user } = await openChartAs();
+
+    await user.click(screen.getByRole('button', { name: text.add }));
+    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+    await user.type(within(dialog).getByLabelText(text.codeLabel), '1103');
+    await user.type(within(dialog).getByLabelText(text.nameLabel), 'Kas Kecil');
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    await waitFor(() => {
+      expect(within(dialog).getByRole('radio', { name: text.type.ASSET })).toHaveFocus();
+    });
+  });
+
+  it('memfokuskan isian yang paling atas di layar dari dua yang ditolak server', async () => {
+    server.use(
+      http.put('/api/v1/accounts/{accountId}', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          errors: [
+            { field: 'parent_id', message: 'Akun induk ditolak' },
+            { field: 'report_line', message: 'Pos Laporan ditolak' },
+          ],
+        }),
+      ),
+    );
+    const { user } = await openChartAs();
+
+    await user.click(within(row('1101')).getByRole('button', { name: text.edit }));
+    const dialog = await screen.findByRole('dialog', { name: text.editTitle('1101') });
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    await waitFor(() => {
+      expect(within(dialog).getByRole('combobox', { name: text.reportLineLabel })).toHaveFocus();
+    });
   });
 });
 

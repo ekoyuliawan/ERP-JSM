@@ -8,6 +8,7 @@ import { messages } from '../lib/messages';
 import { admin, manualJournalReviewer, signedInAs } from '../test/auth';
 import { manualJournal } from '../test/documents';
 import { cash, salaries } from '../test/fixtures';
+import { expectFocusedMessage } from '../test/focus';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 import { cycleText, manualJournals } from '../lib/sourceDocuments';
@@ -114,6 +115,29 @@ describe('Void Jurnal Umum', () => {
 
     expect(await within(dialog).findByText(messages.voidForm.reasonRequired)).toBeInTheDocument();
     expect(voids).toHaveLength(0);
+  });
+
+  it('memfokuskan pesan bila Void ditolak karena jurnalnya sudah berubah', async () => {
+    server.use(
+      signedInAs(admin),
+      serveJournal(posted()),
+      http.post('/api/v1/manual-journals/{manualJournalId}/void', ({ response }) =>
+        response(409).json({
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          code: 'VERSION_CONFLICT',
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/finance/manual-journals/${journalId}`);
+    const dialog = await openVoid(user);
+    await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah Akun');
+
+    await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
+
+    await expectFocusedMessage(cycle.conflict);
   });
 
   it('menempatkan penolakan tanggal void dari server pada field-nya', async () => {

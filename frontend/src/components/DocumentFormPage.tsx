@@ -1,5 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Button, Card, Flex, Form, theme } from 'antd';
+import { Alert, Button, Card, Flex, Form, theme } from 'antd';
 import { type ComponentType, useState } from 'react';
 import {
   type DefaultValues,
@@ -24,12 +24,14 @@ import { PermissionDeniedError } from '../lib/api/errors';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import { today } from '../lib/dates';
 import { type Ref, heldRefs, linesControl } from '../lib/documentForm';
+import { focusFirstError, wholeLinesError } from '../lib/errorFocus';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
 import { documentFailure } from '../lib/queryState';
 import { placeServerErrors } from '../lib/serverErrors';
 import { type SourceDocumentAdapter, cycleText, documentPermission } from '../lib/sourceDocuments';
 import { HeldRefs } from './DocumentFormFields';
+import { FailureMessage } from './FailureMessage';
 import { Forbidden } from './Forbidden';
 import { RequirePermission } from './RequirePermission';
 import { SaveErrors } from './SaveErrors';
@@ -87,7 +89,10 @@ export interface DocumentFormDeclaration<
   resolver: (currency: Currency) => Resolver<Values>;
   /** The values a new document starts from on `day` (with `options`, for one opened from another document), or a Draf's own. */
   defaults: (current: Document | undefined, day: string, options: Options) => DefaultValues<Values>;
-  /** Fields the form has an input for; server errors on any other field are shown above it. */
+  /**
+   * Fields the form has an input for, in the order on screen: a failed save focuses the first
+   * of them with an error. Server errors on any other field are shown above the form.
+   */
   fields: (lineCount: number) => readonly Path<Values>[];
   toInput: (values: Values) => Input;
   /** A line as the Tambah baris button adds it. */
@@ -273,8 +278,12 @@ function DocumentForm<
   const form = useForm<Values>({
     resolver: declaration.resolver(currency),
     mode: 'onTouched',
+    shouldFocusError: false,
     defaultValues: declaration.defaults(current, today(), options),
   });
+  // Saves refused only for the lines as a whole, whose message then takes the focus.
+  const [refusedLines, setRefusedLines] = useState(0);
+  const linesError = wholeLinesError(form.formState.errors);
   // A document without lines holds no `lines` value, so this stays empty and draws nothing.
   const lines = useFieldArray({ control: linesControl(form.control), name: 'lines' });
   const title =
@@ -286,8 +295,8 @@ function DocumentForm<
 
   // Saves the Draf and, when asked, submits it too. A Draf the Posting Engine rejects stays
   // saved here, each rule it breaks shown on the field or line it names.
-  const persist = (andSubmit: boolean) =>
-    form.handleSubmit(async (values) => {
+  const persist = (andSubmit: boolean) => {
+    const saveDraft = async (values: Values) => {
       const body = declaration.toInput(values);
       submit.reset();
       try {
@@ -303,7 +312,14 @@ function DocumentForm<
       } catch (error) {
         placeServerErrors(error, fields, form.setError);
       }
+    };
+    return form.handleSubmit(saveDraft, (errors) => {
+      const focused = focusFirstError(errors, fields, form.setFocus);
+      if (!focused && wholeLinesError(errors) !== undefined) {
+        setRefusedLines((count) => count + 1);
+      }
     });
+  };
 
   return (
     <Card title={<h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{title}</h1>}>
@@ -313,6 +329,16 @@ function DocumentForm<
         conflictMessage={cycle.conflict}
         failedMessage={submit.error === null ? declaration.text.saveFailed : cycle.submitFailed}
       />
+      <FailureMessage failure={refusedLines === 0 ? undefined : refusedLines}>
+        {linesError !== undefined && (
+          <Alert
+            type="error"
+            showIcon
+            style={{ marginBottom: token.marginMD }}
+            title={linesError}
+          />
+        )}
+      </FailureMessage>
       <HeldRefs.Provider value={heldRefs(current === undefined ? [] : declaration.held(current))}>
         <Form
           layout="vertical"

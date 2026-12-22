@@ -14,9 +14,11 @@ import {
   type Versioned,
   useSaveMasterRecord,
 } from '../hooks/useMasterRecords';
+import { focusFirstError } from '../lib/errorFocus';
 import { type MasterValues, codeAndStatusControl } from '../lib/masterRecords';
 import type { Entity } from '../lib/queryKeys';
 import { placeServerErrors } from '../lib/serverErrors';
+import { FailureMessage } from './FailureMessage';
 import { SaveErrors } from './SaveErrors';
 import { TextField } from './TextField';
 
@@ -59,7 +61,10 @@ export interface MasterForm<
   idPrefix: string;
   resolver: (record: Record | undefined) => Resolver<Values>;
   defaults: (record: Record | undefined) => DefaultValues<Values>;
-  /** Fields the form has an input for; server errors on any other field are shown above it. */
+  /**
+   * Fields the form has an input for, in the order on screen: a failed save focuses the first
+   * of them with an error. Server errors on any other field are shown above the form.
+   */
   fields: readonly Path<Values>[];
   toCreate: (values: Values) => Create;
   /** The change without its version, which the module adds. */
@@ -107,13 +112,14 @@ export function MasterRecordDialog<
   const form = useForm<Values>({
     resolver: master.resolver(record),
     mode: 'onTouched',
+    shouldFocusError: false,
     defaultValues: master.defaults(record),
   });
-  const { control, handleSubmit, setError } = form;
+  const { control, handleSubmit, setError, setFocus } = form;
   const shared = codeAndStatusControl(control);
   const title = record === undefined ? text.addTitle : text.editTitle(record.code);
 
-  const onSubmit = handleSubmit(async (values) => {
+  const save = async (values: Values) => {
     try {
       if (record === undefined) {
         await create.mutateAsync(master.toCreate(values));
@@ -124,19 +130,24 @@ export function MasterRecordDialog<
     } catch (error) {
       placeServerErrors(error, master.fields, setError);
     }
+  };
+  const onSubmit = handleSubmit(save, (errors) => {
+    focusFirstError(errors, master.fields, setFocus);
   });
 
   const explained = saving.error === null ? null : (master.explain?.(saving.error) ?? null);
   const codeId = `${idPrefix}-code`;
   return (
     <Modal open title={title} onCancel={onClose} footer={null} destroyOnHidden>
-      {explained ?? (
+      {explained === null ? (
         <SaveErrors
           error={saving.error}
           fields={master.fields}
           conflictMessage={text.conflict}
           failedMessage={text.saveFailed}
         />
+      ) : (
+        <FailureMessage failure={saving.error}>{explained}</FailureMessage>
       )}
       <Form layout="vertical" aria-label={title} onFinish={() => void onSubmit()} noValidate>
         {record !== undefined && master.codeLocked ? (
@@ -151,18 +162,29 @@ export function MasterRecordDialog<
           <Controller
             name="is_active"
             control={shared}
-            render={({ field }) => (
-              <Form.Item>
-                <Checkbox
-                  checked={field.value}
-                  onChange={(event) => {
-                    field.onChange(event.target.checked);
-                  }}
+            render={({ field, fieldState }) => {
+              // Only the server refuses a status, e.g. an Akun Header with active children.
+              const help = fieldState.error?.message;
+              const helpId = `${idPrefix}-is_active-help`;
+              return (
+                <Form.Item
+                  validateStatus={help === undefined ? '' : 'error'}
+                  help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
                 >
-                  {text.activeLabel}
-                </Checkbox>
-              </Form.Item>
-            )}
+                  <Checkbox
+                    ref={field.ref}
+                    checked={field.value}
+                    onChange={(event) => {
+                      field.onChange(event.target.checked);
+                    }}
+                    aria-invalid={help !== undefined}
+                    aria-describedby={help === undefined ? undefined : helpId}
+                  >
+                    {text.activeLabel}
+                  </Checkbox>
+                </Form.Item>
+              );
+            }}
           />
         )}
         <Flex justify="end" gap={token.marginSM}>

@@ -387,6 +387,22 @@ describe('Bukti Potong', () => {
     expect(screen.getByRole('dialog', { name: text.receiveTitle })).toBeInTheDocument();
   });
 
+  it('memfokuskan tanggal terima bila hanya itu yang kosong', async () => {
+    const { user } = await openAs(admin, [first]);
+    await screen.findByText(text.total(1));
+    await user.click(within(row('INV/2026/03/0001')).getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: text.receive }));
+    const dialog = await screen.findByRole('dialog', { name: text.receiveTitle });
+    await user.type(within(dialog).getByLabelText(text.numberFieldLabel), '0009876-26');
+    await user.clear(within(dialog).getByLabelText(text.receivedDateFieldLabel));
+
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    await waitFor(() => {
+      expect(within(dialog).getByLabelText(text.receivedDateFieldLabel)).toHaveFocus();
+    });
+  });
+
   it('membatalkan penerimaan setelah dikonfirmasi, dan Bukti Potong kembali Belum diterima', async () => {
     const { user, served } = await openAs(admin, [first, received]);
     await screen.findByText(text.total(2));

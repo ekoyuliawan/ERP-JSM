@@ -3,8 +3,9 @@ import type { FieldValues, Path, UseFormSetError } from 'react-hook-form';
 import { ServerValidationError } from './api/errors';
 
 /**
- * Puts each server field error on the form field it names. Errors on fields the form does
- * not have are left for SaveErrors to show above the form.
+ * Puts each server field error on the form field it names, and focuses the first of them in
+ * the order of `fields`, which is the order on screen. Errors on fields the form does not have
+ * are left for SaveErrors to show above the form.
  */
 export function placeServerErrors<Values extends FieldValues>(
   error: unknown,
@@ -14,10 +15,13 @@ export function placeServerErrors<Values extends FieldValues>(
   if (!(error instanceof ServerValidationError)) {
     return;
   }
-  for (const { field, message } of error.fields) {
-    const name = fields.find((candidate) => candidate === field);
-    if (name !== undefined) {
-      setError(name, { message });
+  const messageByField = new Map(error.fields.map(({ field, message }) => [field, message]));
+  let shouldFocus = true;
+  for (const name of fields) {
+    const message = messageByField.get(name);
+    if (message !== undefined) {
+      setError(name, { message }, { shouldFocus });
+      shouldFocus = false;
     }
   }
 }

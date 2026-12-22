@@ -57,6 +57,7 @@ export function SelectField<
             help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
           >
             <Select
+              ref={field.ref}
               id={id}
               placeholder={placeholder}
               allowClear={allowClear}

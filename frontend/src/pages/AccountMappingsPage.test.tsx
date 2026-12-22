@@ -6,6 +6,7 @@ import type { AccountMapping } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { accountMappingReader, admin, signedInAs, warehouseStaff } from '../test/auth';
 import { account, openingEquity, ppnOut, receivables, retained } from '../test/fixtures';
+import { expectFocusedMessage } from '../test/focus';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -283,7 +284,7 @@ describe('Pemetaan Akun', () => {
     await user.click(await screen.findByTitle('3202 · Laba Ditahan Dicadangkan'));
     await user.click(within(form).getByRole('button', { name: text.submit }));
 
-    expect(await screen.findByText(text.lockedError)).toBeInTheDocument();
+    await expectFocusedMessage(text.lockedError);
   });
 
   it('muncul di menu Keuangan hanya bagi yang punya izin', async () => {

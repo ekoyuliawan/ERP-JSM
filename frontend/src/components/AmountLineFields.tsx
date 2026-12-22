@@ -57,13 +57,15 @@ export function AmountLineFields({
         offered={accounts}
       />
       <FormField idPrefix={idPrefix} control={control} name={linePath(index, 'side')}>
-        {(field) => (
+        {(field, describedBy) => (
           <Select
+            ref={field.ref}
             aria-label={inLine(text.sideLabel, no)}
             style={{ width: 110 }}
             options={journalSides.map((side) => ({ value: side, label: text.side[side] }))}
             value={field.value}
             onChange={field.onChange}
+            {...describedBy}
           />
         )}
       </FormField>

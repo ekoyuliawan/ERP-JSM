@@ -430,6 +430,7 @@ function FiscalYearCreator({ startYear, onClose, onCreated }: FiscalYearCreatorP
                 help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
               >
                 <InputNumber
+                  ref={field.ref}
                   id={id}
                   // An emptied input is held as NaN, so the schema rejects it, but shows empty.
                   value={Number.isNaN(field.value) ? null : field.value}

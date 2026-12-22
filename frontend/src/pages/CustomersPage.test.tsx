@@ -271,6 +271,21 @@ describe('Pelanggan', () => {
     expect(requests).toBe(0);
   });
 
+  it('memfokuskan Termin pembayaran yang belum dipilih saat disimpan', async () => {
+    const { user } = await openCustomersAs();
+
+    await user.click(screen.getByRole('button', { name: text.add }));
+    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+    await user.type(within(dialog).getByLabelText(text.codeLabel), 'SJ-JKT');
+    await user.type(within(dialog).getByLabelText(text.nameLabel), 'PT Sinar Jaya');
+    await user.type(within(dialog).getByLabelText(text.billingAddressLabel), 'Jakarta');
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    await waitFor(() => {
+      expect(within(dialog).getByRole('combobox', { name: text.paymentTermLabel })).toHaveFocus();
+    });
+  });
+
   it('menampilkan kode yang sudah dipakai di field kode', async () => {
     server.use(
       http.post('/api/v1/customers', ({ response }) =>
