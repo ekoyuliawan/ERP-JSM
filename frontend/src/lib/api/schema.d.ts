@@ -1489,6 +1489,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/reports/unreceived-withholding-certificates/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Bukti Potong belum diterima sebagai file Excel
+     * @description Parameter, izin, isi, dan urutan sama seperti Bukti Potong belum diterima: satu baris per Pelanggan menurut kode, lalu baris Total.
+     */
+    get: operations['exportUnreceivedWithholdingCertificates'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/cash-disbursements': {
     parameters: {
       query?: never;
@@ -8107,6 +8127,25 @@ export interface operations {
           'application/json': components['schemas']['UnreceivedWithholdingCertificates'];
         };
       };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  exportUnreceivedWithholdingCertificates: {
+    parameters: {
+      query: {
+        /** @description Tanggal umur dihitung */
+        as_of: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ReportExport'];
       400: components['responses']['InvalidRequest'];
       401: components['responses']['Unauthenticated'];
       403: components['responses']['PermissionDenied'];

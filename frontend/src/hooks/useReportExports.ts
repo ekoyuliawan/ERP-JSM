@@ -10,6 +10,7 @@ import type {
   ReceivablesAgingQuery,
   TrialBalanceQuery,
 } from '../lib/reportSearch';
+import type { UnreceivedWithholdingCertificatesQuery } from '../lib/withholdingCertificateSearch';
 
 /** An exported report, named as the server names it. */
 export interface ReportFile {
@@ -60,6 +61,18 @@ export async function exportReceivablesAging(query: ReceivablesAgingQuery): Prom
       parseAs: 'blob',
     }),
     'Umur-Piutang.xlsx',
+  );
+}
+
+export async function exportUnreceivedWithholdingCertificates(
+  query: UnreceivedWithholdingCertificatesQuery,
+): Promise<ReportFile> {
+  return reportFile(
+    await api.GET('/api/v1/reports/unreceived-withholding-certificates/export', {
+      params: { query },
+      parseAs: 'blob',
+    }),
+    'Bukti-Potong-Belum-Diterima.xlsx',
   );
 }
 

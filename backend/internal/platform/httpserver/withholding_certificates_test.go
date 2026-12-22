@@ -324,6 +324,48 @@ func TestUnreceivedBuktiPotongAreAgedPerCustomerFromTheDayTheMoneyCameAndListedP
 	}
 }
 
+func TestUnreceivedBuktiPotongExportToExcelWithOneRowPerCustomerAndTheTotalPPh23(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	other := createCustomer(t, w.srv.URL, w.admin, customerBody("DUA"))
+	// Against 2026-04-15: 100 days, 31 days, 30 days and (DUA) 73 days; the last is dated after it.
+	w.withheldOn(t, w.sinar, bank, "2026-01-05", "100000")
+	w.withheldOn(t, w.sinar, bank, "2026-03-15", "200000")
+	w.withheldOn(t, w.sinar, bank, "2026-03-16", "400000")
+	w.withheldOn(t, other, bank, "2026-02-01", "1600000")
+	w.withheldOn(t, w.sinar, bank, "2026-05-01", "3200000")
+
+	book := mustExport(t, w.srv.URL, w.admin, "unreceived-withholding-certificates/export?as_of=2026-04-15")
+
+	book.checkPrintLayout(t, "landscape")
+	if book.filename != "Bukti-Potong-Belum-Diterima_2026-04-15.xlsx" {
+		t.Errorf("filename = %q, want Bukti-Potong-Belum-Diterima_2026-04-15.xlsx", book.filename)
+	}
+	checkKop(t, book.kop(t), []string{
+		"PT Jaya Sentosa Makmur",
+		"NPWP 0123456789012345",
+		"Bukti Potong belum diterima",
+		"Per 15 April 2026",
+		"(Dinyatakan dalam Rupiah)",
+	}, adminEmail)
+	want := []string{
+		"Pelanggan | Jumlah | 0–30 hari | 31–60 hari | 61–90 hari | Lebih dari 90 hari | Total PPh 23",
+		"DUA " + other.Name + " | 1 | 0.00 | 0.00 | 1,600,000.00 | 0.00 | 1,600,000.00",
+		"SINAR PT Sinar Jaya | 3 | 400,000.00 | 200,000.00 | 0.00 | 100,000.00 | 700,000.00",
+		"Total | 4 | 400,000.00 | 200,000.00 | 1,600,000.00 | 100,000.00 | 2,300,000.00",
+	}
+	if got := book.table(t); !slices.Equal(got, want) {
+		t.Errorf("table =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	// DUA's 61-90 days in E9, written as the exact number.
+	if got := book.number(t, "E9"); got != "1600000" {
+		t.Errorf("E9 = %q, want 1600000", got)
+	}
+	if res := getReport(t, w.srv.URL, w.admin, "unreceived-withholding-certificates/export"); res.status != http.StatusBadRequest {
+		t.Errorf("export without as_of: status %d body %s, want 400", res.status, res.body)
+	}
+}
+
 func TestWithholdingCertificatesNeedTheirPermissionsAndTheAdministratorHasThemAll(t *testing.T) {
 	w := newWorld(t)
 	grantUser(t, w.Pool, "pembaca@jsm.co.id", map[string][]string{"Pembaca": {"withholding_certificate.read"}})
@@ -334,7 +376,7 @@ func TestWithholdingCertificatesNeedTheirPermissionsAndTheAdministratorHasThemAl
 	certificate := w.certificates(t, url.Values{})[0]
 	reader, recorder, warehouse := loginAs(t, w.srv.URL, "pembaca@jsm.co.id"), loginAs(t, w.srv.URL, "pencatat@jsm.co.id"), loginAs(t, w.srv.URL, "gudang@jsm.co.id")
 
-	for _, path := range []string{withholdingCertificates, withholdingCertificates + "/filter-options", "/api/v1/reports/unreceived-withholding-certificates?as_of=2026-04-15"} {
+	for _, path := range []string{withholdingCertificates, withholdingCertificates + "/filter-options", "/api/v1/reports/unreceived-withholding-certificates?as_of=2026-04-15", "/api/v1/reports/unreceived-withholding-certificates/export?as_of=2026-04-15"} {
 		if res := call(t, http.MethodGet, w.srv.URL+path, nil, warehouse); res.status != http.StatusForbidden {
 			t.Errorf("GET %s without withholding_certificate.read: status %d, want 403", path, res.status)
 		}

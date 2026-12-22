@@ -4849,6 +4849,12 @@ type GetUnreceivedWithholdingCertificatesParams struct {
 	AsOf openapi_types.Date `form:"as_of" json:"as_of"`
 }
 
+// ExportUnreceivedWithholdingCertificatesParams defines parameters for ExportUnreceivedWithholdingCertificates.
+type ExportUnreceivedWithholdingCertificatesParams struct {
+	// AsOf Tanggal umur dihitung
+	AsOf openapi_types.Date `form:"as_of" json:"as_of"`
+}
+
 // ListSalesInvoicesParams defines parameters for ListSalesInvoices.
 type ListSalesInvoicesParams struct {
 	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
@@ -5589,6 +5595,9 @@ type ServerInterface interface {
 	// GetUnreceivedWithholdingCertificates Bukti Potong yang belum diterima per Pelanggan dengan umur
 	// (GET /api/v1/reports/unreceived-withholding-certificates)
 	GetUnreceivedWithholdingCertificates(w http.ResponseWriter, r *http.Request, params GetUnreceivedWithholdingCertificatesParams)
+	// ExportUnreceivedWithholdingCertificates Bukti Potong belum diterima sebagai file Excel
+	// (GET /api/v1/reports/unreceived-withholding-certificates/export)
+	ExportUnreceivedWithholdingCertificates(w http.ResponseWriter, r *http.Request, params ExportUnreceivedWithholdingCertificatesParams)
 	// ListSalesInvoices Daftar Faktur Penjualan berhalaman, tanggal faktur terbaru lebih dulu
 	// (GET /api/v1/sales-invoices)
 	ListSalesInvoices(w http.ResponseWriter, r *http.Request, params ListSalesInvoicesParams)
@@ -6500,6 +6509,12 @@ func (_ Unimplemented) ExportTrialBalance(w http.ResponseWriter, r *http.Request
 // GetUnreceivedWithholdingCertificates Bukti Potong yang belum diterima per Pelanggan dengan umur
 // (GET /api/v1/reports/unreceived-withholding-certificates)
 func (_ Unimplemented) GetUnreceivedWithholdingCertificates(w http.ResponseWriter, r *http.Request, params GetUnreceivedWithholdingCertificatesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportUnreceivedWithholdingCertificates Bukti Potong belum diterima sebagai file Excel
+// (GET /api/v1/reports/unreceived-withholding-certificates/export)
+func (_ Unimplemented) ExportUnreceivedWithholdingCertificates(w http.ResponseWriter, r *http.Request, params ExportUnreceivedWithholdingCertificatesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11122,6 +11137,39 @@ func (siw *ServerInterfaceWrapper) GetUnreceivedWithholdingCertificates(w http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ExportUnreceivedWithholdingCertificates operation middleware
+func (siw *ServerInterfaceWrapper) ExportUnreceivedWithholdingCertificates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportUnreceivedWithholdingCertificatesParams
+
+	// ------------- Required query parameter "as_of" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "as_of", r.URL.Query(), &params.AsOf, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "as_of"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "as_of", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportUnreceivedWithholdingCertificates(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListSalesInvoices operation middleware
 func (siw *ServerInterfaceWrapper) ListSalesInvoices(w http.ResponseWriter, r *http.Request) {
 
@@ -12217,6 +12265,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/reports/unreceived-withholding-certificates", wrapper.GetUnreceivedWithholdingCertificates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/reports/unreceived-withholding-certificates/export", wrapper.ExportUnreceivedWithholdingCertificates)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/cash-disbursements", wrapper.ListCashDisbursements)
@@ -25655,6 +25706,104 @@ func (response GetUnreceivedWithholdingCertificates422ApplicationProblemPlusJSON
 	return err
 }
 
+type ExportUnreceivedWithholdingCertificatesRequestObject struct {
+	Params ExportUnreceivedWithholdingCertificatesParams
+}
+
+type ExportUnreceivedWithholdingCertificatesResponseObject interface {
+	VisitExportUnreceivedWithholdingCertificatesResponse(w http.ResponseWriter) error
+}
+
+type ExportUnreceivedWithholdingCertificates200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse struct {
+	ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse
+}
+
+func (response ExportUnreceivedWithholdingCertificates200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse) VisitExportUnreceivedWithholdingCertificatesResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+		}
+		w.Header().Set("Content-Disposition", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportUnreceivedWithholdingCertificates400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportUnreceivedWithholdingCertificates400ApplicationProblemPlusJSONResponse) VisitExportUnreceivedWithholdingCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportUnreceivedWithholdingCertificates401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportUnreceivedWithholdingCertificates401ApplicationProblemPlusJSONResponse) VisitExportUnreceivedWithholdingCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportUnreceivedWithholdingCertificates403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportUnreceivedWithholdingCertificates403ApplicationProblemPlusJSONResponse) VisitExportUnreceivedWithholdingCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportUnreceivedWithholdingCertificates422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportUnreceivedWithholdingCertificates422ApplicationProblemPlusJSONResponse) VisitExportUnreceivedWithholdingCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListSalesInvoicesRequestObject struct {
 	Params ListSalesInvoicesParams
 }
@@ -27978,6 +28127,9 @@ type StrictServerInterface interface {
 	// GetUnreceivedWithholdingCertificates Bukti Potong yang belum diterima per Pelanggan dengan umur
 	// (GET /api/v1/reports/unreceived-withholding-certificates)
 	GetUnreceivedWithholdingCertificates(ctx context.Context, request GetUnreceivedWithholdingCertificatesRequestObject) (GetUnreceivedWithholdingCertificatesResponseObject, error)
+	// ExportUnreceivedWithholdingCertificates Bukti Potong belum diterima sebagai file Excel
+	// (GET /api/v1/reports/unreceived-withholding-certificates/export)
+	ExportUnreceivedWithholdingCertificates(ctx context.Context, request ExportUnreceivedWithholdingCertificatesRequestObject) (ExportUnreceivedWithholdingCertificatesResponseObject, error)
 	// ListSalesInvoices Daftar Faktur Penjualan berhalaman, tanggal faktur terbaru lebih dulu
 	// (GET /api/v1/sales-invoices)
 	ListSalesInvoices(ctx context.Context, request ListSalesInvoicesRequestObject) (ListSalesInvoicesResponseObject, error)
@@ -32159,6 +32311,32 @@ func (sh *strictHandler) GetUnreceivedWithholdingCertificates(w http.ResponseWri
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetUnreceivedWithholdingCertificatesResponseObject); ok {
 		if err := validResponse.VisitGetUnreceivedWithholdingCertificatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportUnreceivedWithholdingCertificates operation middleware
+func (sh *strictHandler) ExportUnreceivedWithholdingCertificates(w http.ResponseWriter, r *http.Request, params ExportUnreceivedWithholdingCertificatesParams) {
+	var request ExportUnreceivedWithholdingCertificatesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportUnreceivedWithholdingCertificates(ctx, request.(ExportUnreceivedWithholdingCertificatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportUnreceivedWithholdingCertificates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportUnreceivedWithholdingCertificatesResponseObject); ok {
+		if err := validResponse.VisitExportUnreceivedWithholdingCertificatesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

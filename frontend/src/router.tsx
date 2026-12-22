@@ -38,6 +38,8 @@ import {
 import {
   withholdingCertificateSearchDefaults,
   withholdingCertificateSearchSchema,
+  unreceivedReportSearchDefaults,
+  unreceivedReportSearchSchema,
 } from './lib/withholdingCertificateSearch';
 import { salesInvoiceSearchDefaults, salesInvoiceSearchSchema } from './lib/salesInvoiceSearch';
 import { bankReconciliationSearchSchema } from './lib/bankReconciliation';
@@ -114,6 +116,7 @@ import { CustomerRefundsPage } from './pages/CustomerRefundsPage';
 import { CreditNotePage } from './pages/CreditNotePage';
 import { EditCreditNotePage, NewCreditNotePage } from './pages/CreditNoteFormPage';
 import { CreditNotesPage } from './pages/CreditNotesPage';
+import { UnreceivedWithholdingCertificatesPrintPage } from './pages/UnreceivedWithholdingCertificatesPrintPage';
 import { WithholdingCertificatesPage } from './pages/WithholdingCertificatesPage';
 import { TrialBalancePage } from './pages/TrialBalancePage';
 import { TrialBalancePrintPage } from './pages/TrialBalancePrintPage';
@@ -559,6 +562,14 @@ const receivablesAgingPrintRoute = createRoute({
   component: ReceivablesAgingPrintPage,
 });
 
+const unreceivedWithholdingCertificatesPrintRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/sales/unreceived-withholding-certificates',
+  validateSearch: unreceivedReportSearchSchema,
+  search: { middlewares: [stripSearchParams(unreceivedReportSearchDefaults)] },
+  component: UnreceivedWithholdingCertificatesPrintPage,
+});
+
 const salesInvoicePrintRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/sales/invoices/$salesInvoiceId',
@@ -602,6 +613,7 @@ const routeTree = rootRoute.addChildren([
     profitAndLossPrintRoute,
     balanceSheetPrintRoute,
     receivablesAgingPrintRoute,
+    unreceivedWithholdingCertificatesPrintRoute,
     salesInvoicePrintRoute,
     customerPaymentPrintRoute,
     creditNotePrintRoute,

@@ -1,11 +1,19 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { UnreceivedWithholdingCertificates, WithholdingCertificate } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { admin, signedInAs, warehouseStaff, withholdingCertificateReader } from '../test/auth';
+import {
+  admin,
+  company,
+  signedInAs,
+  warehouseStaff,
+  withholdingCertificateReader,
+} from '../test/auth';
+import { captureDownloads, xlsxResponse } from '../test/downloads';
+import { kopLines, linkSearch, pageRule } from '../test/print';
 import { renderApp } from '../test/renderApp';
 import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
@@ -460,5 +468,91 @@ describe('Bukti Potong belum diterima', () => {
     await waitFor(() => {
       expect(served.reports.at(-1)?.get('as_of')).toBe('2026-04-15');
     });
+  });
+});
+
+describe('Bukti Potong belum diterima diekspor dan dicetak', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('mengunduh laporan per tanggal yang tampil sebagai Excel', async () => {
+    const exports: Record<string, string>[] = [];
+    const { handlers } = serve([first]);
+    server.use(
+      signedInAs(withholdingCertificateReader),
+      ...handlers,
+      http.get(
+        '/api/v1/reports/unreceived-withholding-certificates/export',
+        ({ request, response }) => {
+          exports.push(Object.fromEntries(new URL(request.url).searchParams.entries()));
+          return response.untyped(xlsxResponse('Bukti-Potong-Belum-Diterima_2026-04-15.xlsx'));
+        },
+      ),
+    );
+    const saved = captureDownloads();
+    const user = userEvent.setup();
+    renderApp('/sales/withholding-certificates?as_of=2026-04-15');
+    await screen.findByText(text.reportTotals);
+
+    await user.click(screen.getByRole('button', { name: messages.reports.exportExcel }));
+
+    await waitFor(() => {
+      expect(saved).toEqual(['Bukti-Potong-Belum-Diterima_2026-04-15.xlsx']);
+    });
+    expect(exports).toEqual([{ as_of: '2026-04-15' }]);
+  });
+
+  it('dibuka dari tombol Cetak dengan tanggal yang tampil, tanpa filter daftar', async () => {
+    const { handlers } = serve([first]);
+    server.use(signedInAs(admin), ...handlers);
+    renderApp('/sales/withholding-certificates?as_of=2026-04-15&status=PENDING');
+    await screen.findByText(text.reportTotals);
+
+    expect(linkSearch(screen.getByRole('link', { name: messages.reports.print }))).toEqual({
+      path: '/print/sales/unreceived-withholding-certificates',
+      as_of: '2026-04-15',
+    });
+  });
+
+  it('mencetak kop per tanggal dengan baris dan total yang sama dengan layar di A4 mendatar', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 3, 16, 14, 30));
+    const { served, handlers } = serve([first]);
+    server.use(signedInAs(withholdingCertificateReader), ...handlers);
+    renderApp('/print/sales/unreceived-withholding-certificates?as_of=2026-04-15');
+    await screen.findByText(text.reportTotals);
+
+    expect(kopLines()).toEqual([
+      company.legal_name,
+      `NPWP ${company.npwp}`,
+      text.reportTitle,
+      'Per 15 April 2026',
+      '(Dinyatakan dalam Rupiah)',
+      `Dicetak 16 April 2026 14:30 oleh ${withholdingCertificateReader.email}`,
+    ]);
+    const lines = screen
+      .getAllByRole('row')
+      .filter((row) => within(row).queryAllByRole('columnheader').length === 0)
+      .map((row) =>
+        within(row)
+          .getAllByRole('cell')
+          .map((cell) => cell.textContent)
+          .join(' | '),
+      );
+    expect(lines).toEqual([
+      `${refLabel('BUDI', 'CV Budi')} | 1 | 0,00 | 0,00 | 0,00 | 60.000,00 | 60.000,00`,
+      `${refLabel('SINAR', 'PT Sinar Jaya')} | 2 | 200.000,00 | 35.000,50 | 0,00 | 0,00 | 235.000,50`,
+      `${text.reportTotals} | 3 | 200.000,00 | 35.000,50 | 0,00 | 60.000,00 | 295.000,50`,
+    ]);
+    expect(served.reports.map((query) => query.get('as_of'))).toEqual(['2026-04-15']);
+    expect(pageRule()).toContain('size: A4 landscape');
+  });
+
+  it('tidak dapat dicetak tanpa withholding_certificate.read', async () => {
+    server.use(signedInAs(warehouseStaff));
+    renderApp('/print/sales/unreceived-withholding-certificates?as_of=2026-04-15');
+
+    expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
   });
 });

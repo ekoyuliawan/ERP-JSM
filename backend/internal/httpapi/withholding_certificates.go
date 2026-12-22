@@ -4,8 +4,11 @@ import (
 	"cmp"
 	"context"
 	"slices"
+	"time"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
+	"github.com/shopspring/decimal"
+	"github.com/xuri/excelize/v2"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
@@ -148,12 +151,25 @@ func toUnreceivedAging(a finance.WithholdingAging) gen.UnreceivedWithholdingCert
 	}
 }
 
-func (s *Server) GetUnreceivedWithholdingCertificates(ctx context.Context, request gen.GetUnreceivedWithholdingCertificatesRequestObject) (gen.GetUnreceivedWithholdingCertificatesResponseObject, error) {
-	report, err := s.finance.UnreceivedWithholdingCertificates(ctx, request.Params.AsOf.Time)
+// unreceivedByCustomer is the report of Bukti Potong not yet received on asOf, its rows in Customer
+// code order as both the screen and the Excel export show them, with the Customers they name.
+func (s *Server) unreceivedByCustomer(ctx context.Context, asOf time.Time) (finance.UnreceivedWithholdingCertificates, map[string]sales.CustomerRef, error) {
+	report, err := s.finance.UnreceivedWithholdingCertificates(ctx, asOf)
 	if err != nil {
-		return nil, err
+		return report, nil, err
 	}
 	customers, err := s.customersByID(ctx)
+	if err != nil {
+		return report, nil, err
+	}
+	slices.SortFunc(report.Rows, func(a, b finance.UnreceivedWithholdingCertificateRow) int {
+		return cmp.Compare(customers[a.CustomerID.String()].Code, customers[b.CustomerID.String()].Code)
+	})
+	return report, customers, nil
+}
+
+func (s *Server) GetUnreceivedWithholdingCertificates(ctx context.Context, request gen.GetUnreceivedWithholdingCertificatesRequestObject) (gen.GetUnreceivedWithholdingCertificatesResponseObject, error) {
+	report, customers, err := s.unreceivedByCustomer(ctx, request.Params.AsOf.Time)
 	if err != nil {
 		return nil, err
 	}
@@ -164,10 +180,60 @@ func (s *Server) GetUnreceivedWithholdingCertificates(ctx context.Context, reque
 			Customer: gen.CustomerRef{Id: customer.ID, Code: customer.Code, Name: customer.Name}, Aging: toUnreceivedAging(r.Aging),
 		})
 	}
-	slices.SortFunc(rows, func(a, b gen.UnreceivedWithholdingCertificateRow) int {
-		return cmp.Compare(a.Customer.Code, b.Customer.Code)
-	})
 	return gen.GetUnreceivedWithholdingCertificates200JSONResponse{
 		AsOf: openapi_types.Date{Time: report.AsOf}, Rows: rows, Totals: toUnreceivedAging(report.Totals), Currency: toCurrency(report.Currency),
 	}, nil
+}
+
+var unreceivedColumns = []column{
+	{"Pelanggan", 36},
+	{"Jumlah", 10},
+	{"0–30 hari", 18},
+	{"31–60 hari", 18},
+	{"61–90 hari", 18},
+	{"Lebih dari 90 hari", 20},
+	{"Total PPh 23", 18},
+}
+
+func (s *Server) ExportUnreceivedWithholdingCertificates(ctx context.Context, request gen.ExportUnreceivedWithholdingCertificatesRequestObject) (gen.ExportUnreceivedWithholdingCertificatesResponseObject, error) {
+	report, customers, err := s.unreceivedByCustomer(ctx, request.Params.AsOf.Time)
+	if err != nil {
+		return nil, err
+	}
+	header, err := s.newReportHeader(ctx, "Bukti Potong belum diterima", "Per "+dateLabel(report.AsOf), nil)
+	if err != nil {
+		return nil, err
+	}
+	sheet, err := newReportSheet("Bukti Potong belum diterima", header, unreceivedColumns, landscape)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range report.Rows {
+		customer := customers[r.CustomerID.String()]
+		if err := sheet.unreceivedRow(customer.Code+" "+customer.Name, r.Aging); err != nil {
+			return nil, err
+		}
+	}
+	if err := sheet.unreceivedRow("Total", report.Totals, excelize.RowOpts{StyleID: sheet.bold}); err != nil {
+		return nil, err
+	}
+	file, err := sheet.finish(asOfFilename("Bukti-Potong-Belum-Diterima", report.AsOf))
+	if err != nil {
+		return nil, err
+	}
+	return gen.ExportUnreceivedWithholdingCertificates200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse{
+		ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse: file,
+	}, nil
+}
+
+func (s *reportSheet) unreceivedRow(label string, a finance.WithholdingAging, opts ...excelize.RowOpts) error {
+	cells := []any{label, a.Certificates}
+	for _, d := range []decimal.Decimal{a.Age0To30, a.Age31To60, a.Age61To90, a.AgeOver90, a.Total} {
+		cell, err := s.moneyCell(d)
+		if err != nil {
+			return err
+		}
+		cells = append(cells, cell)
+	}
+	return s.write(cells, opts...)
 }

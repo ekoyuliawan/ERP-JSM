@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { WithholdingCertificateStatus } from './api/client';
+import type { operations } from './api/schema';
 import { dateBound, rangesValid } from './documentSearch';
 import { today } from './dates';
 
@@ -81,7 +82,17 @@ export function isWithholdingRangeValid(search: WithholdingCertificateSearch): b
   return rangesValid(search, [{ from: 'date_from', to: 'date_to' }]);
 }
 
+/** The printed report takes only its date, none of the list's filters. */
+export const unreceivedReportSearchSchema = withholdingCertificateSearchSchema.pick({
+  as_of: true,
+});
+
+export const unreceivedReportSearchDefaults = { as_of: '' };
+
+export type UnreceivedWithholdingCertificatesQuery =
+  operations['getUnreceivedWithholdingCertificates']['parameters']['query'];
+
 /** The date the report's ages are counted to: the one chosen, else today. */
-export function reportAsOf(search: WithholdingCertificateSearch, now: Date): string {
+export function reportAsOf(search: Pick<WithholdingCertificateSearch, 'as_of'>, now: Date): string {
   return search.as_of === '' ? today(now) : search.as_of;
 }
