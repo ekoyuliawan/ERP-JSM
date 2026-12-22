@@ -46,7 +46,8 @@ describe.each([
   }
 
   function render(useQueried: () => UseQueryResult<unknown[]>) {
-    const client = createAppQueryClient({ retry: false, onUnauthenticated: () => undefined });
+    // The app's own retry stays on, so it is the query that must not ask again.
+    const client = createAppQueryClient({ onUnauthenticated: () => undefined });
     function Provider({ children }: PropsWithChildren) {
       return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
     }

@@ -18,6 +18,7 @@ import { deferred } from '../test/deferred';
 import { customerPayment } from '../test/documents';
 import { bcaRef, budi, idr, kasKecilRef, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
+import { retryButton } from '../test/retryButton';
 import { http, server } from '../test/server';
 import { unloadPrevented, visitAmounts } from '../test/unsavedChanges';
 
@@ -948,9 +949,6 @@ describe('Form Penerimaan Pelanggan', () => {
 });
 
 describe('Form Penerimaan Pelanggan bila faktur terbuka gagal dimuat', () => {
-  // A busy button's name starts with the label of AntD's spinner.
-  const retryButton = () =>
-    screen.getByRole('button', { name: (name) => name.endsWith(messages.retry) });
   const loadButton = () => screen.getByRole('button', { name: text.loadOpenInvoices });
   const cashReceived = () => screen.getByLabelText(text.cashReceivedLabel);
 

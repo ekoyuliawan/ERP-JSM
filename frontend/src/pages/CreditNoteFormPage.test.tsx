@@ -19,6 +19,7 @@ import { deferred } from '../test/deferred';
 import { creditNote } from '../test/documents';
 import { bpo, idr, jasa, ppn12, revenue, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
+import { retryButton } from '../test/retryButton';
 import { vectors } from '../test/taxVectors';
 import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
@@ -589,14 +590,11 @@ describe('Form Nota Kredit', () => {
 });
 
 describe('Form Nota Kredit bila baris faktur gagal dimuat', () => {
-  // A busy button's name starts with the label of AntD's spinner.
-  const retryButton = () =>
-    screen.getByRole('button', { name: (name) => name.endsWith(messages.retry) });
   const loadButton = () => screen.getByRole('button', { name: text.loadInvoiceLines });
 
   /** A Draf whose invoice lines answer 500 while `failing`, once `held` lets the answer go. */
   async function openDraft({ failing }: { failing: boolean }) {
-    const lines = { failing, held: Promise.resolve() };
+    const lines = { failing, held: Promise.resolve(), items: [taxedLine, plainLine] };
     server.use(
       signedInAs(admin),
       serveOptions(),
@@ -604,7 +602,7 @@ describe('Form Nota Kredit bila baris faktur gagal dimuat', () => {
         await lines.held;
         return lines.failing
           ? response.untyped(new HttpResponse(null, { status: 500 }))
-          : response(200).json({ items: [taxedLine, plainLine] });
+          : response(200).json({ items: lines.items });
       }),
       http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) =>
         response(200).json(creditNote.draft()),
@@ -665,5 +663,20 @@ describe('Form Nota Kredit bila baris faktur gagal dimuat', () => {
     expect(retryButton()).toBeInTheDocument();
     await user.click(loadButton());
     expect(amountOf(1)).toHaveValue('10.000.000,00');
+  });
+
+  it('tidak mengaku faktur tak punya baris selama muat ulangnya gagal', async () => {
+    const { user, lines } = await openDraft({ failing: true });
+    await screen.findByText(text.invoiceLinesFailed);
+    lines.failing = false;
+    lines.items = [];
+    await user.click(retryButton());
+    expect(await screen.findByText(text.noInvoiceLines)).toBeInTheDocument();
+
+    lines.failing = true;
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+
+    expect(await screen.findByText(text.invoiceLinesFailed)).toBeInTheDocument();
+    expect(screen.queryByText(text.noInvoiceLines)).not.toBeInTheDocument();
   });
 });

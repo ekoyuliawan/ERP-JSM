@@ -52,7 +52,7 @@ export function LoadLines<Item>({
         </Typography.Text>
       </Flex>
       {failed && <LoadFailed message={failedText} retry={[query]} />}
-      {data?.length === 0 && (
+      {!failed && data?.length === 0 && (
         <Typography.Text type="warning" role="status">
           {emptyText}
         </Typography.Text>
