@@ -292,9 +292,24 @@ function PreviewTotals({ form, options, currency }: PartProps) {
   const { control } = form;
   const invoiceId = useWatch({ control, name: 'sales_invoice_id' });
   const lines = useWatch({ control, name: 'lines' });
-  const invoiceLines = useInvoiceLines(invoiceId).data ?? [];
-  const totals = creditNoteTotals(invoiceLines, lines, currency.minor_unit);
+  const { data } = useInvoiceLines(invoiceId);
   const invoice = options.invoices.find(({ id }) => id === invoiceId);
+  const outstandingRows =
+    invoice === undefined
+      ? []
+      : [
+          {
+            id: 'credit-note-outstanding',
+            label: text.outstandingLabel,
+            amount: invoice.outstanding,
+          },
+        ];
+  // Every other figure is worked from the invoice's lines: without them it would be a wrong one.
+  if (invoiceId !== '' && data === undefined) {
+    return <FormTotals rows={outstandingRows} minorUnit={currency.minor_unit} />;
+  }
+  const invoiceLines = data ?? [];
+  const totals = creditNoteTotals(invoiceLines, lines, currency.minor_unit);
   // What reaches the receivable is the Total less the PPh 23 the Customer withheld above what the services that stay
   // are estimated at.
   const correction =
@@ -307,10 +322,7 @@ function PreviewTotals({ form, options, currency }: PartProps) {
   const allocation =
     invoice === undefined
       ? undefined
-      : {
-          outstanding: invoice.outstanding,
-          ...invoiceAllocation(subtractAmounts(totals.total, correction), invoice.outstanding),
-        };
+      : invoiceAllocation(subtractAmounts(totals.total, correction), invoice.outstanding);
   const rows = [
     { id: 'credit-note-subtotal', label: text.subtotalLabel, amount: totals.subtotal },
     { id: 'credit-note-dpp', label: text.dppLabel, amount: totals.totalDpp },
@@ -319,14 +331,10 @@ function PreviewTotals({ form, options, currency }: PartProps) {
     ...(isPositive(correction)
       ? [{ id: 'credit-note-pph23', label: text.pph23CorrectionLabel, amount: correction }]
       : []),
+    ...outstandingRows,
     ...(allocation === undefined
       ? []
       : [
-          {
-            id: 'credit-note-outstanding',
-            label: text.outstandingLabel,
-            amount: allocation.outstanding,
-          },
           { id: 'credit-note-reduction', label: text.reductionLabel, amount: allocation.reduction },
           { id: 'credit-note-credit', label: text.creditMadeLabel, amount: allocation.credit },
         ]),
