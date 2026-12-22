@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
@@ -37,6 +37,13 @@ import {
 import { expectFocusedMessage } from '../test/focus';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
+import {
+  answer,
+  expectNoQuestion,
+  unloadPrevented,
+  unsavedQuestion,
+  visitAmounts,
+} from '../test/unsavedChanges';
 
 // The form module of every Source Document with lines, driven through each document's edit
 // form: the Draf fixture of both holds Pusat Biaya BPO on its first line, since deactivated, so
@@ -704,6 +711,177 @@ describe.each(cases)(
       expect(amount).toHaveAttribute('placeholder', amountLabel);
     });
 
+    const cancel = () => screen.getByRole('link', { name: cycle.cancel });
+    const atDetail = () => screen.findByRole('heading', { name: cycle.detailTitle(draft_code) });
+
+    async function openChanged() {
+      const user = await openEdit();
+      const reference = screen.getByLabelText(shortTextLabel);
+      await user.clear(reference);
+      await user.type(reference, 'PO-777');
+      return { user, reference };
+    }
+
+    it('bertanya sebelum Batal membuang isian yang sudah diubah', async () => {
+      server.use(signedInAs(admin), serveOptions, serveDraft);
+      const { user, reference } = await openChanged();
+
+      await user.click(cancel());
+      const dialog = await unsavedQuestion();
+      expect(dialog).toHaveTextContent(messages.unsavedChanges.body);
+      await user.click(within(dialog).getByRole('button', { name: messages.unsavedChanges.stay }));
+
+      await waitFor(expectNoQuestion);
+      expect(window.location.pathname).toBe(`${page}/${id}/edit`);
+      expect(reference).toHaveValue('PO-777');
+
+      await user.click(cancel());
+      await answer(user, 'discard');
+
+      expect(await atDetail()).toBeInTheDocument();
+      expect(window.location.pathname).toBe(`${page}/${id}`);
+    });
+
+    it('tidak bertanya untuk isian yang tidak diubah atau dikembalikan', async () => {
+      server.use(signedInAs(admin), serveOptions, serveDraft);
+      const user = await openEdit();
+      await visitAmounts(user);
+      const reference = screen.getByLabelText<HTMLInputElement>(shortTextLabel);
+      const original = reference.value;
+      await user.type(reference, 'x');
+      await user.clear(reference);
+      if (original !== '') {
+        await user.type(reference, original);
+      }
+      expect(unloadPrevented()).toBe(false);
+
+      await user.click(cancel());
+
+      expect(await atDetail()).toBeInTheDocument();
+      expectNoQuestion();
+    });
+
+    it('meminta peramban bertanya saat tab ditutup sesudah isian diubah', async () => {
+      server.use(signedInAs(admin), serveOptions, serveDraft);
+      await openEdit();
+      expect(unloadPrevented()).toBe(false);
+
+      await userEvent.setup().type(screen.getByLabelText(shortTextLabel), 'x');
+
+      await waitFor(() => {
+        expect(unloadPrevented()).toBe(true);
+      });
+    });
+
+    it('tidak bertanya pada form baru yang belum diisi', async () => {
+      server.use(signedInAs(admin), serveOptions);
+      const user = userEvent.setup();
+      renderApp(`${page}/new`);
+      await screen.findByRole('button', { name: text.save });
+
+      await user.click(cancel());
+
+      await waitFor(() => {
+        expect(window.location.pathname).toBe(page);
+      });
+      expectNoQuestion();
+    });
+
+    it.each([text.save, text.saveAndSubmit])(
+      '%s yang berhasil pindah halaman tanpa bertanya',
+      async (action) => {
+        let current: object = fixtures.draft();
+        server.use(
+          signedInAs(admin),
+          serveOptions,
+          http.get(url('/:id'), () => HttpResponse.json(current)),
+          http.put(url('/:id'), () => {
+            current = fixtures.draft({ version: 4 });
+            return HttpResponse.json(current);
+          }),
+          http.post(url('/:id/submit'), () => {
+            current = fixtures.submitted({ version: 5 });
+            return HttpResponse.json(current);
+          }),
+        );
+        const { user } = await openChanged();
+
+        await user.click(screen.getByRole('button', { name: action }));
+
+        expect(await atDetail()).toBeInTheDocument();
+        expectNoQuestion();
+      },
+    );
+
+    it('tidak bertanya untuk isian yang sudah tersimpan meski pengajuannya ditolak', async () => {
+      server.use(
+        signedInAs(admin),
+        serveOptions,
+        serveDraft,
+        http.put(url('/:id'), () => HttpResponse.json(fixtures.draft({ version: 4 }))),
+        http.post(url('/:id/submit'), () =>
+          HttpResponse.json(
+            validationFailed([{ field: headerFields[0].field, message: 'ditolak saat diajukan' }]),
+            { status: 422 },
+          ),
+        ),
+      );
+      const { user, reference } = await openChanged();
+
+      await user.click(screen.getByRole('button', { name: text.saveAndSubmit }));
+      expect(await screen.findByText('ditolak saat diajukan')).toBeInTheDocument();
+      expect(unloadPrevented()).toBe(false);
+      // What is typed after that save is not saved yet.
+      await user.type(reference, '8');
+      await waitFor(() => {
+        expect(unloadPrevented()).toBe(true);
+      });
+      await user.type(reference, '{Backspace}');
+      expect(screen.getByText('ditolak saat diajukan')).toBeInTheDocument();
+
+      await user.click(cancel());
+
+      expect(await atDetail()).toBeInTheDocument();
+      expectNoQuestion();
+    });
+
+    it('tetap bertanya sesudah simpan yang gagal', async () => {
+      server.use(
+        signedInAs(admin),
+        serveOptions,
+        serveDraft,
+        http.put(url('/:id'), () => new HttpResponse(null, { status: 500 })),
+      );
+      const { user } = await openChanged();
+      await user.click(screen.getByRole('button', { name: text.save }));
+      await expectFocusedMessage(saveFailed);
+
+      await user.click(cancel());
+
+      expect(await unsavedQuestion()).toBeInTheDocument();
+    });
+
+    it('langsung ke /login bila sesi habis saat menyimpan', async () => {
+      server.use(
+        signedInAs(admin),
+        serveOptions,
+        serveDraft,
+        http.put(url('/:id'), () =>
+          HttpResponse.json(
+            { type: 'about:blank', title: 'Unauthorized', status: 401, code: 'UNAUTHENTICATED' },
+            { status: 401 },
+          ),
+        ),
+      );
+      const { user } = await openChanged();
+
+      await user.click(screen.getByRole('button', { name: text.save }));
+
+      expect(await screen.findByRole('button', { name: messages.auth.submit })).toBeInTheDocument();
+      expect(window.location.pathname).toBe('/login');
+      expectNoQuestion();
+    });
+
     it('menolak teks yang melebihi batas server tanpa memanggil server', async () => {
       let puts = 0;
       server.use(
@@ -730,3 +908,73 @@ describe.each(cases)(
     });
   },
 );
+
+describe('Meninggalkan form dokumen yang sudah diubah', () => {
+  const list = '/finance/manual-journals';
+  const reference = () => screen.getByLabelText(messages.manualJournals.referenceLabel);
+  const serve = [
+    signedInAs(admin),
+    http.get('/api/v1/manual-journals', () => HttpResponse.json({ items: [], total: 0 })),
+    http.get('/api/v1/manual-journals/form-options', () => HttpResponse.json(journalOptions)),
+  ];
+
+  /** A new Jurnal Manual, reached from its list, with a reference typed. */
+  async function openChanged() {
+    server.use(...serve);
+    const user = userEvent.setup();
+    renderApp(list);
+    await user.click(await screen.findByRole('link', { name: messages.manualJournals.create }));
+    await screen.findByRole('button', { name: text.save });
+    await user.type(reference(), 'REF-1');
+    return user;
+  }
+
+  it('bertanya pada tautan menu, dan Escape berarti lanjut mengisi', async () => {
+    const user = await openChanged();
+    const menu = screen.getByRole('link', { name: messages.nav.customers });
+
+    await user.click(menu);
+    const stay = within(await unsavedQuestion()).getByRole('button', {
+      name: messages.unsavedChanges.stay,
+    });
+    await waitFor(() => {
+      expect(stay).toHaveFocus();
+    });
+    await user.keyboard('{Escape}');
+
+    await waitFor(expectNoQuestion);
+    expect(window.location.pathname).toBe(`${list}/new`);
+    expect(reference()).toHaveValue('REF-1');
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it('bertanya pada tombol kembali peramban', async () => {
+    const user = await openChanged();
+
+    window.history.back();
+    await answer(user, 'stay');
+    await waitFor(() => {
+      expect(window.location.pathname).toBe(`${list}/new`);
+    });
+    expect(reference()).toHaveValue('REF-1');
+
+    window.history.back();
+    await answer(user, 'discard');
+
+    await waitFor(() => {
+      expect(screen.queryByLabelText(messages.manualJournals.referenceLabel)).toBeNull();
+    });
+    expect(window.location.pathname).toBe(list);
+  });
+
+  it('tidak bertanya saat Keluar', async () => {
+    server.use(http.post('/api/v1/auth/logout', () => new HttpResponse(null, { status: 204 })));
+    const user = await openChanged();
+
+    await user.click(screen.getByText(admin.email));
+    await user.click(await screen.findByText(messages.auth.logout));
+
+    expect(await screen.findByRole('button', { name: messages.auth.submit })).toBeInTheDocument();
+    expectNoQuestion();
+  });
+});

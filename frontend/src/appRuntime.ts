@@ -25,10 +25,13 @@ export function createAppRuntime({ retry, staleTime }: AppRuntimeOptions = {}): 
       return;
     }
     // Clear only once the shell has gone: its still-mounted queries would otherwise
-    // refetch straight back into the emptied cache.
-    void router.navigate({ to: '/login', search: { redirect: href } }).then(() => {
-      queryClient.clear();
-    });
+    // refetch straight back into the emptied cache. No question about unsaved input: with the
+    // Session gone, staying on the page could not save it.
+    void router
+      .navigate({ to: '/login', search: { redirect: href }, ignoreBlocker: true })
+      .then(() => {
+        queryClient.clear();
+      });
   };
   const queryClient = createAppQueryClient({ retry, staleTime, onUnauthenticated });
   const router = createAppRouter(queryClient);

@@ -15,6 +15,7 @@ import { openingReceivable } from '../test/documents';
 import { budi, idr, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { unloadPrevented, visitAmounts } from '../test/unsavedChanges';
 
 const text = messages.openingReceivables;
 const shared = messages.documentForm;
@@ -329,5 +330,16 @@ describe('Form Saldo Awal Piutang', () => {
     await waitFor(() => {
       expect(screen.queryByRole('heading', { name: text.newTitle })).not.toBeInTheDocument();
     });
+  });
+
+  it('tidak menganggap berubah Draf yang nominalnya hanya dimasuki lalu ditinggalkan', async () => {
+    server.use(signedInAs(admin), serveOptions, serveDocument(openingReceivable.draft()));
+    const user = userEvent.setup();
+    renderApp(`/sales/opening-receivables/${documentId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    await visitAmounts(user);
+
+    expect(unloadPrevented()).toBe(false);
   });
 });

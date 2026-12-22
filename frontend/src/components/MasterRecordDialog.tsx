@@ -14,6 +14,7 @@ import {
   type Versioned,
   useSaveMasterRecord,
 } from '../hooks/useMasterRecords';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { focusFirstError } from '../lib/errorFocus';
 import { type MasterValues, codeAndStatusControl } from '../lib/masterRecords';
 import type { Entity } from '../lib/queryKeys';
@@ -21,6 +22,7 @@ import { placeServerErrors } from '../lib/serverErrors';
 import { FailureMessage } from './FailureMessage';
 import { SaveErrors } from './SaveErrors';
 import { TextField } from './TextField';
+import { UnsavedChangesDialog } from './UnsavedChangesDialog';
 
 /** What every master record has: a code that names it and whether it is still in use. */
 export interface MasterRecord extends Versioned {
@@ -117,6 +119,11 @@ export function MasterRecordDialog<
   });
   const { control, handleSubmit, setError, setFocus } = form;
   const shared = codeAndStatusControl(control);
+  const unsaved = useUnsavedChanges(form.formState.isDirty);
+  // Escape, a click outside, the close button and Batal all ask before the input is lost.
+  const close = () => {
+    unsaved.guard(onClose);
+  };
   const title = record === undefined ? text.addTitle : text.editTitle(record.code);
 
   const save = async (values: Values) => {
@@ -138,62 +145,66 @@ export function MasterRecordDialog<
   const explained = saving.error === null ? null : (master.explain?.(saving.error) ?? null);
   const codeId = `${idPrefix}-code`;
   return (
-    <Modal open title={title} onCancel={onClose} footer={null} destroyOnHidden>
-      {explained === null ? (
-        <SaveErrors
-          error={saving.error}
-          fields={master.fields}
-          conflictMessage={text.conflict}
-          failedMessage={text.saveFailed}
-        />
-      ) : (
-        <FailureMessage failure={saving.error}>{explained}</FailureMessage>
-      )}
-      <Form layout="vertical" aria-label={title} onFinish={() => void onSubmit()} noValidate>
-        {record !== undefined && master.codeLocked ? (
-          <Form.Item label={text.codeLabel} htmlFor={codeId} extra={text.codeFixed}>
-            <Input id={codeId} value={record.code} disabled />
-          </Form.Item>
-        ) : (
-          <TextField control={shared} idPrefix={idPrefix} name="code" label={text.codeLabel} />
-        )}
-        <Fields form={form} record={record} />
-        {record !== undefined && (
-          <Controller
-            name="is_active"
-            control={shared}
-            render={({ field, fieldState }) => {
-              // Only the server refuses a status, e.g. an Akun Header with active children.
-              const help = fieldState.error?.message;
-              const helpId = `${idPrefix}-is_active-help`;
-              return (
-                <Form.Item
-                  validateStatus={help === undefined ? '' : 'error'}
-                  help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
-                >
-                  <Checkbox
-                    ref={field.ref}
-                    checked={field.value}
-                    onChange={(event) => {
-                      field.onChange(event.target.checked);
-                    }}
-                    aria-invalid={help !== undefined}
-                    aria-describedby={help === undefined ? undefined : helpId}
-                  >
-                    {text.activeLabel}
-                  </Checkbox>
-                </Form.Item>
-              );
-            }}
+    <>
+      {/* Beside the dialog, not inside it: its Escape would reach the dialog's too. */}
+      <UnsavedChangesDialog changes={unsaved} />
+      <Modal open title={title} onCancel={close} footer={null} destroyOnHidden>
+        {explained === null ? (
+          <SaveErrors
+            error={saving.error}
+            fields={master.fields}
+            conflictMessage={text.conflict}
+            failedMessage={text.saveFailed}
           />
+        ) : (
+          <FailureMessage failure={saving.error}>{explained}</FailureMessage>
         )}
-        <Flex justify="end" gap={token.marginSM}>
-          <Button onClick={onClose}>{text.cancel}</Button>
-          <Button type="primary" htmlType="submit" loading={saving.isPending}>
-            {text.submit}
-          </Button>
-        </Flex>
-      </Form>
-    </Modal>
+        <Form layout="vertical" aria-label={title} onFinish={() => void onSubmit()} noValidate>
+          {record !== undefined && master.codeLocked ? (
+            <Form.Item label={text.codeLabel} htmlFor={codeId} extra={text.codeFixed}>
+              <Input id={codeId} value={record.code} disabled />
+            </Form.Item>
+          ) : (
+            <TextField control={shared} idPrefix={idPrefix} name="code" label={text.codeLabel} />
+          )}
+          <Fields form={form} record={record} />
+          {record !== undefined && (
+            <Controller
+              name="is_active"
+              control={shared}
+              render={({ field, fieldState }) => {
+                // Only the server refuses a status, e.g. an Akun Header with active children.
+                const help = fieldState.error?.message;
+                const helpId = `${idPrefix}-is_active-help`;
+                return (
+                  <Form.Item
+                    validateStatus={help === undefined ? '' : 'error'}
+                    help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
+                  >
+                    <Checkbox
+                      ref={field.ref}
+                      checked={field.value}
+                      onChange={(event) => {
+                        field.onChange(event.target.checked);
+                      }}
+                      aria-invalid={help !== undefined}
+                      aria-describedby={help === undefined ? undefined : helpId}
+                    >
+                      {text.activeLabel}
+                    </Checkbox>
+                  </Form.Item>
+                );
+              }}
+            />
+          )}
+          <Flex justify="end" gap={token.marginSM}>
+            <Button onClick={close}>{text.cancel}</Button>
+            <Button type="primary" htmlType="submit" loading={saving.isPending}>
+              {text.submit}
+            </Button>
+          </Flex>
+        </Form>
+      </Modal>
+    </>
   );
 }

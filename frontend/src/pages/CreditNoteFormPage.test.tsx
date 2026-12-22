@@ -21,6 +21,7 @@ import { renderApp } from '../test/renderApp';
 import { vectors } from '../test/taxVectors';
 import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
+import { unloadPrevented, visitAmounts } from '../test/unsavedChanges';
 
 const text = messages.creditNotes;
 const shared = messages.documentForm;
@@ -522,5 +523,34 @@ describe('Form Nota Kredit', () => {
 
     await screen.findByRole('combobox', { name: text.invoiceLabel });
     expect(screen.queryByRole('alert', { name: text.buyerNoteIncomplete })).not.toBeInTheDocument();
+  });
+
+  it('tidak menganggap berubah Draf yang nominalnya hanya dimasuki lalu ditinggalkan', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      serveInvoiceLines,
+      http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) =>
+        response(200).json(creditNote.draft()),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/credit-notes/${documentId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    await visitAmounts(user);
+
+    expect(unloadPrevented()).toBe(false);
+  });
+
+  it('tidak menganggap berubah form yang barisnya terisi otomatis dari faktur', async () => {
+    server.use(signedInAs(admin), serveOptions(), serveInvoiceLines);
+    const user = userEvent.setup();
+    renderApp(`/sales/credit-notes/new?sales_invoice_id=${invoiceId}`);
+    await screen.findByRole('button', { name: shared.save });
+
+    await visitAmounts(user);
+
+    expect(unloadPrevented()).toBe(false);
   });
 });

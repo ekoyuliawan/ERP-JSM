@@ -17,6 +17,7 @@ import { customerPayment } from '../test/documents';
 import { bcaRef, budi, idr, kasKecilRef, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { unloadPrevented, visitAmounts } from '../test/unsavedChanges';
 
 const text = messages.customerPayments;
 const shared = messages.documentForm;
@@ -925,5 +926,21 @@ describe('Form Penerimaan Pelanggan', () => {
       expect(screen.queryByRole('heading', { name: text.newTitle })).not.toBeInTheDocument();
     });
     expect(within(document.body).queryByRole('form')).not.toBeInTheDocument();
+  });
+
+  it('tidak menganggap berubah Draf yang nominalnya hanya dimasuki lalu ditinggalkan', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenInvoices([], [salesInvoice]),
+      serveDocument(customerPayment.draft()),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/customer-payments/${documentId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    await visitAmounts(user);
+
+    expect(unloadPrevented()).toBe(false);
   });
 });

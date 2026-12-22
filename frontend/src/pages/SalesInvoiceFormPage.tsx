@@ -84,7 +84,12 @@ function InvoiceHeader({ form, options, current, idPrefix }: PartProps) {
   const fillDueDate = (customerId: string, invoiceDate: string) => {
     const term = catalog.termOf.get(customerId);
     if (term !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(invoiceDate)) {
-      setValue('due_date', addDays(invoiceDate, term), { shouldValidate: true });
+      // shouldDirty, here and below: a value filled in counts when telling whether the form
+      // differs from what is saved, also when it is filled back to what it was.
+      setValue('due_date', addDays(invoiceDate, term), {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
     }
   };
   return (
@@ -164,8 +169,13 @@ function InvoiceLine({
           // A chosen Item fills the line as it sells: its name and Kode Pajak.
           const item = catalog.items.get(itemId);
           if (item !== undefined) {
-            setValue(linePath(index, 'description'), item.name, { shouldValidate: true });
-            setValue(linePath(index, 'tax_code_id'), item.defaultTaxCodeId ?? '');
+            setValue(linePath(index, 'description'), item.name, {
+              shouldDirty: true,
+              shouldValidate: true,
+            });
+            setValue(linePath(index, 'tax_code_id'), item.defaultTaxCodeId ?? '', {
+              shouldDirty: true,
+            });
           }
         }}
       />

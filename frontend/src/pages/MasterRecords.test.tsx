@@ -9,6 +9,7 @@ import { admin, signedInAs } from '../test/auth';
 import { deferred } from '../test/deferred';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { answer, expectNoQuestion, unsavedQuestion } from '../test/unsavedChanges';
 
 // The master record module, driven through Kode Pajak: every master page declares its columns,
 // fields and Permissions, and the module holds the list, dialogs, versions, and conflicts.
@@ -203,5 +204,119 @@ describe('Halaman master yang sedang atau gagal dimuat', () => {
     expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
     expect(dialog).toBeInTheDocument();
     expect(within(dialog).getByText(text.conflict)).toBeInTheDocument();
+  });
+});
+
+describe('Dialog master yang sudah diubah', () => {
+  type User = ReturnType<typeof userEvent.setup>;
+
+  const name = () => screen.getByLabelText(text.nameLabel);
+  const dialogGone = () => {
+    expect(screen.queryByLabelText(text.nameLabel)).not.toBeInTheDocument();
+  };
+
+  async function openAdd() {
+    server.use(signedInAs(admin), serveList([ppn12]));
+    const user = userEvent.setup();
+    renderApp('/finance/tax-codes');
+    await screen.findByText('PPN12', { selector: 'td' });
+    await user.click(screen.getByRole('button', { name: text.add }));
+    await screen.findByLabelText(text.nameLabel);
+    return user;
+  }
+
+  const closings = [
+    { way: 'Escape', close: (user: User) => user.keyboard('{Escape}') },
+    {
+      way: 'klik di luar dialog',
+      close: async (user: User) => {
+        const outside = name().closest('.ant-modal-wrap');
+        if (outside === null) {
+          throw new Error('the dialog has nothing around it');
+        }
+        await user.click(outside);
+      },
+    },
+    {
+      way: 'tombol tutup',
+      close: (user: User) => user.click(screen.getByRole('button', { name: 'Tutup' })),
+    },
+    {
+      way: 'Batal',
+      close: (user: User) => user.click(screen.getByRole('button', { name: text.cancel })),
+    },
+  ];
+
+  it.each(closings)('bertanya pada $way sebelum isiannya hilang', async ({ close }) => {
+    const user = await openAdd();
+    await user.type(name(), 'PPN baru');
+
+    await close(user);
+    expect(await unsavedQuestion()).toHaveTextContent(messages.unsavedChanges.body);
+    await answer(user, 'stay');
+
+    await waitFor(expectNoQuestion);
+    expect(name()).toHaveValue('PPN baru');
+
+    await close(user);
+    await answer(user, 'discard');
+
+    await waitFor(dialogGone);
+  });
+
+  it.each(closings)('langsung menutup pada $way bila belum diubah', async ({ close }) => {
+    const user = await openAdd();
+    await user.type(name(), 'x{Backspace}');
+
+    await close(user);
+
+    await waitFor(dialogGone);
+    expectNoQuestion();
+  });
+
+  it('langsung menutup Ubah yang isiannya hanya dimasuki lalu ditinggalkan', async () => {
+    server.use(signedInAs(admin), serveList([ppn12]));
+    const user = userEvent.setup();
+    renderApp('/finance/tax-codes');
+    await screen.findByText('PPN12', { selector: 'td' });
+    await user.click(within(row('PPN12')).getByRole('button', { name: text.edit }));
+    await screen.findByLabelText(text.nameLabel);
+    await user.click(name());
+    await user.tab();
+    await user.tab();
+    await user.tab();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(dialogGone);
+    expectNoQuestion();
+  });
+
+  it('bertanya pada tombol kembali peramban', async () => {
+    server.use(
+      signedInAs(admin),
+      serveList([ppn12]),
+      http.get('/api/v1/cost-centers', ({ response }) =>
+        response(200).json({ items: [], total: 0 }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp('/finance/cost-centers');
+    await user.click(await screen.findByRole('link', { name: messages.nav.taxCodes }));
+    await user.click(await screen.findByRole('button', { name: text.add }));
+    await user.type(await screen.findByLabelText(text.nameLabel), 'PPN baru');
+
+    window.history.back();
+    await answer(user, 'stay');
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/finance/tax-codes');
+    });
+    expect(name()).toHaveValue('PPN baru');
+
+    window.history.back();
+    await answer(user, 'discard');
+
+    await waitFor(dialogGone);
+    expect(window.location.pathname).toBe('/finance/cost-centers');
   });
 });

@@ -18,6 +18,7 @@ import { bcaRef, budi, idr, kasKecilRef, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
+import { unloadPrevented, visitAmounts } from '../test/unsavedChanges';
 
 const text = messages.customerRefunds;
 const shared = messages.documentForm;
@@ -315,5 +316,16 @@ describe('Form Pengembalian Dana Pelanggan', () => {
 
     expect(await screen.findByText(cycle.conflict)).toBeInTheDocument();
     expect(screen.getByLabelText(text.referenceLabel)).toHaveValue('TRF-RFD-001-B');
+  });
+
+  it('tidak menganggap berubah Draf yang nominalnya hanya dimasuki lalu ditinggalkan', async () => {
+    server.use(signedInAs(admin), serveOptions, serveCredit(), serveRefund(customerRefund.draft()));
+    const user = userEvent.setup();
+    renderApp(`/sales/customer-refunds/${draftId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    await visitAmounts(user);
+
+    expect(unloadPrevented()).toBe(false);
   });
 });
