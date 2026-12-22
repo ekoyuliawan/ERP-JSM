@@ -9,13 +9,13 @@ import {
   type DocumentLineProps,
   type DocumentPartProps,
   DocumentFormPage,
-  Loading,
 } from '../components/DocumentFormPage';
 import { BuyerNoteWarning } from '../components/BuyerNoteWarning';
 import { FormField } from '../components/FormField';
 import { FormTotals } from '../components/FormTotals';
 import { RequirePermission } from '../components/RequirePermission';
 import { TextField } from '../components/TextField';
+import { Loading } from '../components/Unavailable';
 import { creditNoteFormApi, useInvoiceLines } from '../hooks/useCreditNotes';
 import { useDocumentFormOptions } from '../hooks/useSourceDocument';
 import type { CreditNote, CreditNoteFormOptions, CreditNoteInput } from '../lib/api/client';
@@ -373,7 +373,7 @@ function NewCreditNoteFrom({ invoiceId }: { invoiceId: string }) {
   const invoiceLines = useInvoiceLines(invoiceId);
   const options = useDocumentFormOptions(creditNotes, creditNoteFormApi.fetchOptions);
   if (!invoiceLines.isFetchedAfterMount || !options.isFetchedAfterMount) {
-    return <Loading />;
+    return <Loading title={text.newTitle} />;
   }
   return (
     <DocumentFormPage

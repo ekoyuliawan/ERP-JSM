@@ -19,6 +19,7 @@ import {
   salesInvoices,
 } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
+import { deferred } from '../test/deferred';
 import { cashDisbursement, cashReceipt, manualJournal, salesInvoice } from '../test/documents';
 import {
   bcaRef,
@@ -87,6 +88,12 @@ interface Case {
   page: string;
   api: string;
   options: object;
+  formText: {
+    newTitle: string;
+    editTitle: (code: string) => string;
+    optionsFailed: string;
+    notDraft: string;
+  };
   fixtures: {
     draft(fields?: { version?: number }): Draft;
     submitted(fields?: { version?: number }): object;
@@ -104,6 +111,7 @@ const cases: Case[] = [
     page: '/finance/manual-journals',
     api: '/api/v1/manual-journals',
     options: journalOptions,
+    formText: messages.manualJournals,
     fixtures: manualJournal,
     amountLabel: messages.manualJournals.amountLabel,
     shortTextLabel: messages.manualJournals.referenceLabel,
@@ -114,6 +122,7 @@ const cases: Case[] = [
     page: '/sales/invoices',
     api: '/api/v1/sales-invoices',
     options: invoiceOptions,
+    formText: messages.salesInvoices,
     fixtures: salesInvoice,
     amountLabel: messages.salesInvoices.unitPriceLabel,
     shortTextLabel: messages.salesInvoices.customerReferenceLabel,
@@ -124,6 +133,7 @@ const cases: Case[] = [
     page: '/cash-bank/disbursements',
     api: '/api/v1/cash-disbursements',
     options: disbursementOptions,
+    formText: messages.cashDisbursements,
     fixtures: cashDisbursement,
     amountLabel: messages.cashDisbursements.amountLabel,
     shortTextLabel: messages.cashDisbursements.referenceLabel,
@@ -134,6 +144,7 @@ const cases: Case[] = [
     page: '/cash-bank/receipts',
     api: '/api/v1/cash-receipts',
     options: receiptOptions,
+    formText: messages.cashReceipts,
     fixtures: cashReceipt,
     amountLabel: messages.cashReceipts.amountLabel,
     shortTextLabel: messages.cashReceipts.referenceLabel,
@@ -163,7 +174,17 @@ function offered(label: string): HTMLElement[] {
 
 describe.each(cases)(
   'Form $document.label',
-  ({ document, page, api, options, fixtures, amountLabel, shortTextLabel, costCenterLabel }) => {
+  ({
+    document,
+    page,
+    api,
+    options,
+    formText,
+    fixtures,
+    amountLabel,
+    shortTextLabel,
+    costCenterLabel,
+  }) => {
     const cycle = messages.sourceDocument(document.label);
     const { id, draft_code } = fixtures.draft();
     const url = (path = '') => `${window.location.origin}${api}${path}`;
@@ -179,6 +200,147 @@ describe.each(cases)(
       await screen.findByRole('button', { name: text.save });
       return user;
     }
+
+    const broken = () => new HttpResponse(null, { status: 500 });
+    const retryButton = () => screen.getByRole('button', { name: messages.retry });
+    const heading = (name: string) => screen.getByRole('heading', { name });
+
+    /** The Draf and the choices, each failing its first `fails` requests, and counting them. */
+    function serveFailing(fails: { draft?: number; options?: number }) {
+      const requests = { draft: 0, options: 0 };
+      const first = deferred();
+      server.use(
+        signedInAs(admin),
+        http.get(url('/form-options'), async () => {
+          requests.options += 1;
+          await first.promise;
+          return requests.options <= (fails.options ?? 0) ? broken() : HttpResponse.json(options);
+        }),
+        http.get(url('/:id'), async () => {
+          requests.draft += 1;
+          await first.promise;
+          return requests.draft <= (fails.draft ?? 0)
+            ? broken()
+            : HttpResponse.json(fixtures.draft());
+        }),
+      );
+      return { requests, answer: first.resolve };
+    }
+
+    it('berjudul selama form baru dimuat dan saat gagal, dan Coba lagi memulihkannya', async () => {
+      const { answer } = serveFailing({ options: 1 });
+      const user = userEvent.setup();
+      renderApp(document.routes.create.to);
+
+      expect(await screen.findByRole('heading', { name: formText.newTitle })).toBeInTheDocument();
+      answer();
+      expect(await screen.findByText(formText.optionsFailed)).toBeInTheDocument();
+      expect(heading(formText.newTitle)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: cycle.backToList })).toBeInTheDocument();
+
+      await user.click(retryButton());
+
+      expect(await screen.findByRole('button', { name: text.save })).toBeInTheDocument();
+    });
+
+    it.each([
+      { failed: 'Draf', fails: { draft: 1 }, message: cycle.loadFailed },
+      { failed: 'pilihan', fails: { options: 1 }, message: formText.optionsFailed },
+      { failed: 'Draf dan pilihan', fails: { draft: 1, options: 1 }, message: cycle.loadFailed },
+    ])(
+      'berjudul selama form ubah dimuat dan saat $failed gagal, dan Coba lagi memuat ulang yang gagal saja',
+      async ({ fails, message }) => {
+        const { requests, answer } = serveFailing(fails);
+        const user = userEvent.setup();
+        renderApp(`${page}/${id}/edit`);
+
+        expect(
+          await screen.findByRole('heading', { name: cycle.editDocumentTitle }),
+        ).toBeInTheDocument();
+        answer();
+        expect(await screen.findByText(message)).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: cycle.backToList })).toBeInTheDocument();
+
+        await user.click(retryButton());
+
+        expect(await screen.findByRole('button', { name: text.save })).toBeInTheDocument();
+        expect(heading(formText.editTitle(draft_code))).toBeInTheDocument();
+        expect(requests).toEqual({
+          draft: 1 + (fails.draft ?? 0),
+          options: 1 + (fails.options ?? 0),
+        });
+      },
+    );
+
+    it.each([
+      {
+        state: 'tidak ditemukan',
+        status: 404,
+        answer: { type: 'about:blank', title: 'Not Found', status: 404, code: 'NOT_FOUND' },
+        title: cycle.editDocumentTitle,
+        message: cycle.notFound,
+      },
+      {
+        state: 'sudah tidak berstatus Draf',
+        status: 200,
+        answer: fixtures.submitted(),
+        title: formText.editTitle(draft_code),
+        message: formText.notDraft,
+      },
+    ])(
+      'menampilkan form ubah berjudul tanpa Coba lagi bila Draf-nya $state',
+      async ({ status, answer, title, message }) => {
+        server.use(
+          signedInAs(admin),
+          serveOptions,
+          http.get(url('/:id'), () => HttpResponse.json(answer, { status })),
+        );
+        renderApp(`${page}/${id}/edit`);
+
+        expect(await screen.findByText(message)).toBeInTheDocument();
+        expect(heading(title)).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: messages.retry })).not.toBeInTheDocument();
+      },
+    );
+
+    it('mempertahankan isian dan pesan konflik bila muat ulang sesudahnya gagal', async () => {
+      let failing = false;
+      let failed = 0;
+      const answered = (body: object) => () => {
+        if (!failing) {
+          return HttpResponse.json(body);
+        }
+        failed += 1;
+        return broken();
+      };
+      server.use(
+        signedInAs(admin),
+        http.get(url('/form-options'), answered(options)),
+        http.get(url('/:id'), answered(fixtures.draft())),
+        http.put(url('/:id'), () => {
+          failing = true;
+          return HttpResponse.json(
+            { type: 'about:blank', title: 'Conflict', status: 409, code: 'VERSION_CONFLICT' },
+            { status: 409 },
+          );
+        }),
+      );
+      const user = userEvent.setup();
+      const { queryClient } = renderApp(`${page}/${id}/edit`);
+      await screen.findByRole('button', { name: text.save });
+      await user.clear(screen.getByLabelText(shortTextLabel));
+      await user.type(screen.getByLabelText(shortTextLabel), 'PO-777');
+
+      await user.click(screen.getByRole('button', { name: text.save }));
+
+      expect(await screen.findByText(cycle.conflict)).toBeInTheDocument();
+      await waitFor(() => {
+        expect(failed).toBe(2);
+        expect(queryClient.isFetching()).toBe(0);
+      });
+      expect(screen.getByLabelText(shortTextLabel)).toHaveValue('PO-777');
+      expect(screen.getByText(cycle.conflict)).toBeInTheDocument();
+    });
 
     it('menyimpan Draf lalu mengajukannya dengan versi masing-masing dalam satu langkah', async () => {
       const puts: { version?: number }[] = [];

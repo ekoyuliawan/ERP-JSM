@@ -17,6 +17,7 @@ import {
 import { useState } from 'react';
 
 import { Forbidden } from '../components/Forbidden';
+import { LoadFailed } from '../components/LoadFailed';
 import { ReceiveWithholdingCertificatesDialog } from '../components/ReceiveWithholdingCertificatesDialog';
 import { RequirePermission } from '../components/RequirePermission';
 import { SaveErrors } from '../components/SaveErrors';
@@ -33,6 +34,7 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { can } from '../lib/permissions';
+import { hasOwnData, listRows, loadFailed } from '../lib/queryState';
 import {
   type WithholdingCertificateSearch,
   isWithholdingFiltered,
@@ -150,6 +152,7 @@ function WithholdingCertificates() {
   const anyWaiting = chosen.some(({ status }) => status === 'CORRECTION_PENDING');
   const allWaiting = chosen.every(({ status }) => status === 'CORRECTION_PENDING');
   const idPrefix = 'withholding-certificate';
+  const failed = loadFailed(query);
 
   return (
     <Flex vertical gap={token.marginMD}>
@@ -256,12 +259,11 @@ function WithholdingCertificates() {
             title={text.invalidRange}
           />
         )}
-        {query.isError && (
-          <Alert
-            type="error"
-            showIcon
+        {failed && (
+          <LoadFailed
+            message={text.loadFailed}
+            retry={[query]}
             style={{ marginBottom: token.marginMD }}
-            title={text.loadFailed}
           />
         )}
         <SaveErrors
@@ -270,34 +272,37 @@ function WithholdingCertificates() {
           conflictMessage={text.conflict}
           failedMessage={text.cancelFailed}
         />
-        <Table<WithholdingCertificate>
-          rowKey="id"
-          columns={columns(query.data?.currency.minor_unit ?? 0)}
-          dataSource={rangeValid ? query.data?.items : []}
-          loading={query.isFetching}
-          {...(canUpdate && {
-            rowSelection: {
-              selectedRowKeys: selected,
-              preserveSelectedRowKeys: true,
-              onChange: (keys: React.Key[]) => {
-                setSelected(keys.map(String));
+        {/* A table with nothing loaded would claim there are no Bukti Potong. */}
+        {(!failed || hasOwnData(query)) && (
+          <Table<WithholdingCertificate>
+            rowKey="id"
+            columns={columns(query.data?.currency.minor_unit ?? 0)}
+            dataSource={rangeValid ? listRows(query) : []}
+            loading={query.isFetching}
+            {...(canUpdate && {
+              rowSelection: {
+                selectedRowKeys: selected,
+                preserveSelectedRowKeys: true,
+                onChange: (keys: React.Key[]) => {
+                  setSelected(keys.map(String));
+                },
               },
-            },
-          })}
-          locale={{
-            emptyText: isWithholdingFiltered(search) ? text.emptyFiltered : text.empty,
-          }}
-          pagination={{
-            current: search.page,
-            pageSize: withholdingCertificatePageSize,
-            total: rangeValid ? (query.data?.total ?? 0) : 0,
-            showSizeChanger: false,
-            showTotal: (total) => text.total(total),
-            onChange: (page) => {
-              onSearch({ page });
-            },
-          }}
-        />
+            })}
+            locale={{
+              emptyText: isWithholdingFiltered(search) ? text.emptyFiltered : text.empty,
+            }}
+            pagination={{
+              current: search.page,
+              pageSize: withholdingCertificatePageSize,
+              total: rangeValid ? (query.data?.total ?? 0) : 0,
+              showSizeChanger: false,
+              showTotal: (total) => text.total(total),
+              onChange: (page) => {
+                onSearch({ page });
+              },
+            }}
+          />
+        )}
       </Card>
       {receiving !== null && (
         <ReceiveWithholdingCertificatesDialog

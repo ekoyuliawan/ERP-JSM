@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { UnreceivedWithholdingCertificates, WithholdingCertificate } from '../lib/api/client';
@@ -12,6 +13,7 @@ import {
   warehouseStaff,
   withholdingCertificateReader,
 } from '../test/auth';
+import { deferred } from '../test/deferred';
 import { captureDownloads, xlsxResponse } from '../test/downloads';
 import { kopLines, linkSearch, pageRule } from '../test/print';
 import { renderApp } from '../test/renderApp';
@@ -554,5 +556,83 @@ describe('Bukti Potong belum diterima diekspor dan dicetak', () => {
     renderApp('/print/sales/unreceived-withholding-certificates?as_of=2026-04-15');
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
+  });
+});
+
+describe('Daftar Bukti Potong yang sedang atau gagal dimuat', () => {
+  const broken = http.get('/api/v1/withholding-certificates', ({ response }) =>
+    response.untyped(new HttpResponse(null, { status: 500 })),
+  );
+
+  function expectHeaderAndFilters() {
+    expect(screen.getByRole('heading', { name: text.title })).toBeInTheDocument();
+    for (const name of [text.cancelReceipt, text.receiveCorrection, text.receive]) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    }
+    for (const name of [text.customerLabel, text.statusLabel]) {
+      expect(screen.getByRole('combobox', { name })).toBeInTheDocument();
+    }
+    expect(screen.getByLabelText(text.dateFromLabel)).toBeInTheDocument();
+    expect(screen.getByLabelText(text.dateToLabel)).toBeInTheDocument();
+  }
+
+  it('tidak mengaku kosong selama muat pertama', async () => {
+    const held = deferred();
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/withholding-certificates', async ({ response }) => {
+        await held.promise;
+        return response(200).json({
+          items: [],
+          total: 0,
+          currency: { code: 'IDR', minor_unit: 2 },
+        });
+      }),
+      ...serve([]).handlers,
+    );
+    renderApp('/sales/withholding-certificates');
+
+    expect(await screen.findByRole('heading', { name: text.title })).toBeInTheDocument();
+    expectHeaderAndFilters();
+    expect(screen.queryByText(text.empty)).not.toBeInTheDocument();
+    held.resolve();
+    expect(await screen.findByText(text.empty)).toBeInTheDocument();
+  });
+
+  it('tidak mengaku kosong saat gagal, dan Coba lagi menampilkan barisnya', async () => {
+    const { handlers } = serve([first]);
+    server.use(signedInAs(admin), broken, ...handlers);
+    const user = userEvent.setup();
+    renderApp('/sales/withholding-certificates');
+
+    expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
+    expectHeaderAndFilters();
+    expect(screen.queryByRole('columnheader', { name: text.amountLabel })).not.toBeInTheDocument();
+    expect(screen.queryByText(text.empty)).not.toBeInTheDocument();
+
+    server.use(...handlers);
+    await user.click(screen.getByRole('button', { name: messages.retry }));
+
+    expect(await screen.findByText(text.total(1))).toBeInTheDocument();
+    expect(screen.queryByText(text.loadFailed)).not.toBeInTheDocument();
+  });
+
+  it('mempertahankan baris yang sudah tampil bersama pesan gagal saat muat ulang gagal', async () => {
+    const { user } = await openAs(admin, [first]);
+    await screen.findByText(text.total(1));
+
+    server.use(broken);
+    await chooseOption(user, document.body, text.statusLabel, text.statuses.PENDING);
+    await screen.findByText(text.loadFailed);
+    // Back to a filter already loaded: its rows show at once, and reloading them fails.
+    await chooseOption(user, document.body, text.statusLabel, text.allStatuses);
+
+    await waitFor(() => {
+      expect(screen.getByText('INV/2026/03/0001')).toBeInTheDocument();
+      expect(screen.getByText(text.loadFailed)).toBeInTheDocument();
+    });
+    expect(
+      screen.getByRole('button', { name: (name) => name.endsWith(messages.retry) }),
+    ).toBeInTheDocument();
   });
 });

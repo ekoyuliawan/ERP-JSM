@@ -80,6 +80,8 @@ async function openNew() {
   const user = userEvent.setup();
   renderApp('/sales/opening-receivables/new');
   await screen.findByRole('heading', { name: text.newTitle });
+  // The title shows while the form loads; it is in once it can be saved.
+  await screen.findByRole('button', { name: shared.save });
   return user;
 }
 
@@ -265,6 +267,7 @@ describe('Form Saldo Awal Piutang', () => {
     const user = userEvent.setup();
     renderApp(`/sales/opening-receivables/${documentId}/edit`);
     await screen.findByRole('heading', { name: text.editTitle('DRAFT-0001') });
+    await screen.findByRole('button', { name: shared.save });
 
     expect(screen.getByLabelText(text.dateLabel)).toHaveValue('2026-01-01');
     expect(field(text.invoiceNumberLabel, 1)).toHaveValue('INV-2025/0412');

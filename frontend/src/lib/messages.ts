@@ -27,6 +27,8 @@ export const messages = {
     loginFailed: 'Login gagal. Coba lagi beberapa saat lagi.',
   },
   rejected: 'Ditolak server',
+  /** Loads again what failed to load. */
+  retry: 'Coba lagi',
   documentStatus: {
     DRAFT: 'Draf',
     SUBMITTED: 'Diajukan',
@@ -36,6 +38,8 @@ export const messages = {
   /** The cycle texts of one kind of Source Document, built from its Label UI (GLOSSARY). */
   sourceDocument: (label: string) => ({
     detailTitle: (code: string) => `${label} ${code}`,
+    /** The title of a Draf's form until its code is known. */
+    editDocumentTitle: `Ubah ${label}`,
     backToList: 'Kembali ke daftar',
     codeLabel: 'Kode',
     numberLabel: 'Nomor',

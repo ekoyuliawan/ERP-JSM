@@ -76,6 +76,8 @@ describe('Form Kas Keluar', () => {
     const user = userEvent.setup();
     renderApp('/cash-bank/disbursements/new');
     await screen.findByRole('heading', { name: text.newTitle });
+    // The title shows while the form loads; it is in once it can be saved.
+    await screen.findByRole('button', { name: shared.save });
     expect(netTotal()).toBe('0,00');
 
     await user.type(field(text.amountLabel, 1), '1500000,5');
@@ -106,6 +108,7 @@ describe('Form Kas Keluar', () => {
     const user = userEvent.setup();
     renderApp('/cash-bank/disbursements/new');
     await screen.findByRole('heading', { name: text.newTitle });
+    await screen.findByRole('button', { name: shared.save });
 
     await choose(user, text.cashAccountLabel, shared.refLabel('BCA', 'Bank BCA Operasional'));
     const date = screen.getByLabelText(text.dateLabel);
@@ -175,6 +178,7 @@ describe('Form Kas Keluar', () => {
     const user = userEvent.setup();
     renderApp('/cash-bank/disbursements/new');
     await screen.findByRole('heading', { name: text.newTitle });
+    await screen.findByRole('button', { name: shared.save });
 
     await user.click(screen.getByRole('button', { name: shared.save }));
 

@@ -18,8 +18,10 @@ import type { Me, Permission } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
 import type { MasterValues } from '../lib/masterRecords';
 import { can } from '../lib/permissions';
+import { hasOwnData, listRows, loadFailed } from '../lib/queryState';
 import { type RecordStatus, recordPageSize } from '../lib/recordSearch';
 import { Forbidden } from './Forbidden';
+import { LoadFailed } from './LoadFailed';
 import {
   type MasterDialogText,
   type MasterForm,
@@ -123,10 +125,7 @@ function MasterRecordList<
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
   }
-  if (query.isError) {
-    return <Alert type="error" showIcon title={text.loadFailed} />;
-  }
-  if (query.data === undefined || me.data === undefined) {
+  if (me.data === undefined) {
     return (
       <Flex justify="center">
         <Spin />
@@ -139,6 +138,7 @@ function MasterRecordList<
     setDialog(next);
   };
   const filtered = search.status !== 'all' || (search.q ?? '') !== '';
+  const failed = loadFailed(query);
 
   return (
     <Card
@@ -187,25 +187,35 @@ function MasterRecordList<
           }}
         />
       </Flex>
-      <Table<Record>
-        rowKey="id"
-        columns={columnsOf(master, may(me.data, master, 'update'), (record) => {
-          open({ mode: 'edit', record });
-        })}
-        dataSource={query.data.items}
-        loading={query.isFetching}
-        locale={{ emptyText: filtered ? text.emptyFiltered : text.empty }}
-        pagination={{
-          current: search.page,
-          pageSize: recordPageSize,
-          total: query.data.total,
-          showSizeChanger: false,
-          showTotal: (total) => text.total(total),
-          onChange: (page) => {
-            onSearch({ page });
-          },
-        }}
-      />
+      {failed && (
+        <LoadFailed
+          message={text.loadFailed}
+          retry={[query]}
+          style={{ marginBottom: token.marginMD }}
+        />
+      )}
+      {/* A table with nothing loaded would claim there are no records. */}
+      {(!failed || hasOwnData(query)) && (
+        <Table<Record>
+          rowKey="id"
+          columns={columnsOf(master, may(me.data, master, 'update'), (record) => {
+            open({ mode: 'edit', record });
+          })}
+          dataSource={listRows(query)}
+          loading={query.isFetching}
+          locale={{ emptyText: filtered ? text.emptyFiltered : text.empty }}
+          pagination={{
+            current: search.page,
+            pageSize: recordPageSize,
+            total: query.data?.total ?? 0,
+            showSizeChanger: false,
+            showTotal: (total) => text.total(total),
+            onChange: (page) => {
+              onSearch({ page });
+            },
+          }}
+        />
+      )}
       {dialog !== null && (
         <MasterRecordDialog
           key={dialog.mode === 'edit' ? dialog.record.id : 'new'}

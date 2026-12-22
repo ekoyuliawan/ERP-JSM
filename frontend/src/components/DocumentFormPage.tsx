@@ -1,5 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Button, Card, Flex, Form, Spin, theme } from 'antd';
+import { Button, Card, Flex, Form, theme } from 'antd';
 import { type ComponentType, useState } from 'react';
 import {
   type DefaultValues,
@@ -25,6 +25,7 @@ import { today } from '../lib/dates';
 import { type Ref, heldRefs, linesControl } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
+import { loadFailed } from '../lib/queryState';
 import { placeServerErrors } from '../lib/serverErrors';
 import { type SourceDocumentAdapter, cycleText, documentPermission } from '../lib/sourceDocuments';
 import { HeldRefs } from './DocumentFormFields';
@@ -32,7 +33,7 @@ import { Forbidden } from './Forbidden';
 import { RequirePermission } from './RequirePermission';
 import { SaveErrors } from './SaveErrors';
 import type { CycleDocument } from './SourceDocumentPage';
-import { Unavailable } from './Unavailable';
+import { Loading, Unavailable } from './Unavailable';
 
 const text = messages.documentForm;
 
@@ -133,14 +134,6 @@ export function DocumentFormPage<
   );
 }
 
-export function Loading() {
-  return (
-    <Flex justify="center">
-      <Spin />
-    </Flex>
-  );
-}
-
 function NewDocument<
   Document extends CycleDocument,
   Options extends { currency: Currency },
@@ -152,19 +145,23 @@ function NewDocument<
   if (options.error instanceof PermissionDeniedError) {
     return <Forbidden />;
   }
-  if (options.isError) {
+  // Choices already loaded stay in use: the form, and what was typed into it, outlive a failed
+  // load after it.
+  if (options.data !== undefined) {
+    return <DocumentForm form={form} options={options.data} />;
+  }
+  if (loadFailed(options)) {
     return (
       <Unavailable
+        title={form.text.newTitle}
         message={form.text.optionsFailed}
+        retry={[options]}
         back={{ to: form.document.routes.list.to }}
         backLabel={cycle.backToList}
       />
     );
   }
-  if (options.data === undefined) {
-    return <Loading />;
-  }
-  return <DocumentForm form={form} options={options.data} />;
+  return <Loading title={form.text.newTitle} />;
 }
 
 function EditDocument<
@@ -184,25 +181,43 @@ function EditDocument<
   ) {
     return <Forbidden />;
   }
-  if (current.isError) {
+  const title =
+    current.data === undefined
+      ? cycle.editDocumentTitle
+      : form.text.editTitle(current.data.draft_code);
+  if (current.data === undefined || options.data === undefined) {
+    const currentFailed = current.data === undefined && loadFailed(current);
+    const optionsFailed = options.data === undefined && loadFailed(options);
+    if (!currentFailed && !optionsFailed) {
+      return <Loading title={title} />;
+    }
+    const notFound = current.error instanceof NotFoundError;
+    let message = form.text.optionsFailed;
+    if (currentFailed) {
+      message = notFound ? cycle.notFound : cycle.loadFailed;
+    }
     return (
       <Unavailable
-        message={current.error instanceof NotFoundError ? cycle.notFound : cycle.loadFailed}
+        title={title}
+        message={message}
+        // Loading again cannot bring back a document that is gone.
+        retry={
+          notFound ? [] : [...(currentFailed ? [current] : []), ...(optionsFailed ? [options] : [])]
+        }
         back={back}
         backLabel={cycle.backToList}
       />
     );
   }
-  if (options.isError) {
-    return (
-      <Unavailable message={form.text.optionsFailed} back={back} backLabel={cycle.backToList} />
-    );
-  }
-  if (current.data === undefined || options.data === undefined) {
-    return <Loading />;
-  }
   if (current.data.status !== 'DRAFT') {
-    return <Unavailable message={form.text.notDraft} back={back} backLabel={cycle.backToList} />;
+    return (
+      <Unavailable
+        title={title}
+        message={form.text.notDraft}
+        back={back}
+        backLabel={cycle.backToList}
+      />
+    );
   }
   // Keyed by id only: a reload after a conflict must not wipe what the User typed.
   return (

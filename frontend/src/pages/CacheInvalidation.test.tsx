@@ -83,6 +83,8 @@ describe('Invalidasi lintas entitas', () => {
     const { router } = renderApp('/sales/invoices/new', neverStale);
     const invoiceText = messages.salesInvoices;
     await screen.findByRole('heading', { name: invoiceText.newTitle });
+    // The title shows while the form loads; it is in once it can be saved.
+    await screen.findByRole('button', { name: messages.documentForm.save });
     expect(await optionsOf(user, invoiceText.customerLabel)).toEqual([
       messages.documentForm.refLabel('SINAR', 'PT Sinar Jaya'),
     ]);
@@ -100,6 +102,7 @@ describe('Invalidasi lintas entitas', () => {
 
     await router.navigate({ to: '/sales/invoices/new' });
     await screen.findByRole('heading', { name: invoiceText.newTitle });
+    await screen.findByRole('button', { name: messages.documentForm.save });
     expect(await optionsOf(user, invoiceText.customerLabel)).toEqual([
       messages.documentForm.refLabel('SINAR', 'PT Sinar Jaya'),
       messages.documentForm.refLabel('BUDI', 'CV Budi'),

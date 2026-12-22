@@ -181,6 +181,8 @@ async function openNew() {
   const user = userEvent.setup();
   renderApp('/sales/customer-payments/new');
   await screen.findByRole('heading', { name: text.newTitle });
+  // The title shows while the form loads; it is in once it can be saved.
+  await screen.findByRole('button', { name: shared.save });
   return user;
 }
 
@@ -829,6 +831,7 @@ describe('Form Penerimaan Pelanggan', () => {
     const user = userEvent.setup();
     renderApp(`/sales/customer-payments/${documentId}/edit`);
     await screen.findByRole('heading', { name: text.editTitle('DRAFT-0001') });
+    await screen.findByRole('button', { name: shared.save });
 
     expect(await screen.findByText(text.discountDiffers('20.000,00'))).toBeInTheDocument();
 
@@ -859,6 +862,7 @@ describe('Form Penerimaan Pelanggan', () => {
     const user = userEvent.setup();
     renderApp(`/sales/customer-payments/${documentId}/edit`);
     await screen.findByRole('heading', { name: text.editTitle('DRAFT-0001') });
+    await screen.findByRole('button', { name: shared.save });
 
     expect(screen.getByLabelText(text.dateLabel)).toHaveValue('2026-12-10');
     expect(screen.getByLabelText(text.cashReceivedLabel)).toHaveValue('1.000.000,00');

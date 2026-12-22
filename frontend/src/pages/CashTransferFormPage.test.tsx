@@ -75,6 +75,8 @@ describe('Form Transfer Kas/Bank', () => {
     const user = userEvent.setup();
     renderApp('/cash-bank/transfers/new');
     await screen.findByRole('heading', { name: text.newTitle });
+    // The title shows while the form loads; it is in once it can be saved.
+    await screen.findByRole('button', { name: shared.save });
     expect(outflow()).toBe('0,00');
     expect(inflow()).toBe('0,00');
 
@@ -117,6 +119,7 @@ describe('Form Transfer Kas/Bank', () => {
     const user = userEvent.setup();
     renderApp('/cash-bank/transfers/new');
     await screen.findByRole('heading', { name: text.newTitle });
+    await screen.findByRole('button', { name: shared.save });
 
     await choose(user, text.sourceLabel, shared.refLabel('BCA', 'Bank BCA Operasional'));
     await choose(user, text.destinationLabel, shared.refLabel('KAS', 'Kas Kecil'));
@@ -159,6 +162,7 @@ describe('Form Transfer Kas/Bank', () => {
     const user = userEvent.setup();
     renderApp('/cash-bank/transfers/new');
     await screen.findByRole('heading', { name: text.newTitle });
+    await screen.findByRole('button', { name: shared.save });
 
     await choose(user, text.sourceLabel, shared.refLabel('KAS', 'Kas Kecil'));
     await choose(user, text.destinationLabel, shared.refLabel('BCA', 'Bank BCA Operasional'));
@@ -218,6 +222,7 @@ describe('Form Transfer Kas/Bank', () => {
     const user = userEvent.setup();
     renderApp('/cash-bank/transfers/new');
     await screen.findByRole('heading', { name: text.newTitle });
+    await screen.findByRole('button', { name: shared.save });
 
     await user.click(screen.getByRole('button', { name: shared.save }));
     expect(await screen.findByText(text.sourceRequired)).toBeInTheDocument();
