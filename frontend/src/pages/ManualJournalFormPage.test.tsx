@@ -17,6 +17,7 @@ import {
   manualJournalSubmitter,
   signedInAs,
 } from '../test/auth';
+import { confirmPosting } from '../test/cycle';
 import { manualJournal } from '../test/documents';
 import { bpo, cash, idr, revenue, salaries } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
@@ -683,7 +684,7 @@ describe('Detail Jurnal Umum', () => {
       screen.queryByRole('heading', { name: cycle.journalEntryTitle }),
     ).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: cycle.post }));
+    await confirmPosting(user);
 
     expect(
       await screen.findByRole('heading', { name: cycle.detailTitle('JV/2026/12/0001') }),
@@ -756,7 +757,7 @@ describe('Detail Jurnal Umum', () => {
     renderApp(`/finance/manual-journals/${journalId}`);
     await screen.findByText(messages.documentStatus.SUBMITTED, statusTag);
 
-    await user.click(screen.getByRole('button', { name: cycle.post }));
+    await confirmPosting(user);
 
     expect(await screen.findByText(cycle.postRejected)).toBeInTheDocument();
     expect(

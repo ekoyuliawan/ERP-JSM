@@ -6,6 +6,7 @@ import type { RefundCreditSource } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { customerRefunds, cycleText } from '../lib/sourceDocuments';
 import { admin, customerRefundReader, signedInAs } from '../test/auth';
+import { confirmPosting } from '../test/cycle';
 import { customerRefund } from '../test/documents';
 import { bankBca, receivables } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
@@ -66,7 +67,7 @@ describe('Detail Pengembalian Dana Pelanggan', () => {
     renderApp(`/sales/customer-refunds/${documentId}`);
     await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
 
-    await user.click(screen.getByRole('button', { name: cycle.post }));
+    await confirmPosting(user);
 
     expect(
       await screen.findByRole('heading', { name: cycle.detailTitle('PDP/BCA/2026/12/0001') }),

@@ -14,6 +14,7 @@ import type {
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, signedInAs } from '../test/auth';
+import { confirmPosting } from '../test/cycle';
 import { customerPayment, manualJournal, salesInvoice } from '../test/documents';
 import { budi, cash, idr, net14, net30, receivables, salaries, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
@@ -164,7 +165,7 @@ describe('Invalidasi lintas entitas', () => {
 
     await router.navigate({ href: `/finance/manual-journals/${journalId}` });
     const journalTextCycle = messages.sourceDocument('Jurnal Umum');
-    await user.click(await screen.findByRole('button', { name: journalTextCycle.post }));
+    await confirmPosting(user);
     await screen.findByRole('heading', { name: journalTextCycle.detailTitle('JV/2026/12/0001') });
 
     await router.navigate({ href: ledgerPath });
@@ -278,7 +279,7 @@ describe('Invalidasi lintas entitas', () => {
 
     await router.navigate({ href: `/sales/invoices/${invoiceId}` });
     const invoiceTextCycle = messages.sourceDocument('Faktur Penjualan');
-    await user.click(await screen.findByRole('button', { name: invoiceTextCycle.post }));
+    await confirmPosting(user);
     await screen.findByRole('heading', { name: invoiceTextCycle.detailTitle('INV/2026/03/0001') });
 
     await router.navigate({ to: '/finance/account-mappings' });
@@ -349,7 +350,7 @@ describe('Invalidasi lintas entitas', () => {
     const paymentCycle = messages.sourceDocument('Penerimaan Pelanggan');
 
     await router.navigate({ href: `/sales/customer-payments/${customerPayment.draft().id}` });
-    await user.click(await screen.findByRole('button', { name: paymentCycle.post }));
+    await confirmPosting(user);
     await screen.findByRole('heading', { name: paymentCycle.detailTitle('PP/BCA/2026/12/0001') });
 
     await router.navigate({ href: `/sales/invoices/${invoiceId}` });

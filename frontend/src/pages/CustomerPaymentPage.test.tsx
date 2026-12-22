@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { messages } from '../lib/messages';
 import { cycleText, customerPayments } from '../lib/sourceDocuments';
 import { admin, customerPaymentReader, signedInAs } from '../test/auth';
+import { confirmPosting } from '../test/cycle';
 import { customerPayment } from '../test/documents';
 import { bankBca, receivables } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
@@ -135,7 +136,7 @@ describe('Detail Penerimaan Pelanggan', () => {
     await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
     expect(screen.queryByRole('link', { name: messages.reports.print })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: cycle.post }));
+    await confirmPosting(user);
 
     expect(
       await screen.findByRole('heading', { name: cycle.detailTitle('PP/BCA/2026/12/0001') }),

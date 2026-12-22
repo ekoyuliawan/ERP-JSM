@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { messages } from '../lib/messages';
 import { creditNotes, cycleText } from '../lib/sourceDocuments';
 import { admin, creditNoteReader, signedInAs } from '../test/auth';
+import { confirmPosting } from '../test/cycle';
 import { creditNote } from '../test/documents';
 import { bpo, receivables, ppnOut, revenue } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
@@ -74,7 +75,7 @@ describe('Detail Nota Kredit', () => {
     // Only a posted or voided Nota Kredit has an official number to print.
     expect(screen.queryByRole('link', { name: messages.reports.print })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: cycle.post }));
+    await confirmPosting(user);
 
     expect(
       await screen.findByRole('heading', { name: cycle.detailTitle('NK/2026/03/0001') }),
@@ -239,7 +240,7 @@ describe('Detail Nota Kredit', () => {
     renderApp(`/sales/credit-notes/${documentId}`);
     await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
 
-    await user.click(screen.getByRole('button', { name: cycle.post }));
+    await confirmPosting(user);
 
     expect(
       await screen.findByText('nomor dan tanggal nota pembatalan dari pembeli belum diisi'),

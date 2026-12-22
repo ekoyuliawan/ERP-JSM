@@ -1,5 +1,5 @@
-import { screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
@@ -7,16 +7,23 @@ import { messages } from '../lib/messages';
 import {
   type SourceDocumentAdapter,
   cashDisbursements,
+  cashReceipts,
+  cashTransfers,
   creditNotes,
+  customerPayments,
   customerRefunds,
   manualJournals,
   openingReceivables,
   salesInvoices,
 } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
+import { confirmPosting } from '../test/cycle';
 import {
   cashDisbursement,
+  cashReceipt,
+  cashTransfer,
   creditNote,
+  customerPayment,
   customerRefund,
   manualJournal,
   openingReceivable,
@@ -52,12 +59,16 @@ interface Draft {
   draft_code: string;
 }
 
+interface Numbered {
+  number?: string;
+}
+
 /** One Source Document as the cycle tests drive it: its adapter, page, and fixtures. */
 interface Case {
   document: SourceDocumentAdapter<unknown>;
   page: string;
   api: string;
-  fixtures: { draft(): Draft; submitted(): object };
+  fixtures: { draft(): Draft; submitted(): object; posted(): Numbered; voided(): object };
 }
 
 const cases: Case[] = [
@@ -86,6 +97,24 @@ const cases: Case[] = [
     fixtures: cashDisbursement,
   },
   {
+    document: cashReceipts,
+    page: '/cash-bank/receipts',
+    api: '/api/v1/cash-receipts',
+    fixtures: cashReceipt,
+  },
+  {
+    document: cashTransfers,
+    page: '/cash-bank/transfers',
+    api: '/api/v1/cash-transfers',
+    fixtures: cashTransfer,
+  },
+  {
+    document: customerPayments,
+    page: '/sales/customer-payments',
+    api: '/api/v1/customer-payments',
+    fixtures: customerPayment,
+  },
+  {
     document: creditNotes,
     page: '/sales/credit-notes',
     api: '/api/v1/credit-notes',
@@ -108,6 +137,27 @@ function answer(api: string, action: string, status: number, body: object) {
   return http.post(`${window.location.origin}${api}/:id/${action}`, () =>
     HttpResponse.json(body, { status }),
   );
+}
+
+/** A cycle endpoint that moves the document to what it answers, counting its requests. */
+function accepting(api: string, action: string, requests: string[], next: () => object) {
+  return http.post(`${window.location.origin}${api}/:id/${action}`, () => {
+    requests.push(action);
+    return HttpResponse.json(next());
+  });
+}
+
+/** The messages of cycle actions on screen; the totals, `output` elements, share their role. */
+function announcements(): HTMLElement[] {
+  return screen.queryAllByRole('status').filter((element) => element.tagName !== 'OUTPUT');
+}
+
+/** The one success message on screen, holding the focus its action's button left behind. */
+async function expectAnnounced(message: string) {
+  await waitFor(() => {
+    expect(announcements().map((element) => element.textContent)).toEqual([message]);
+    expect(announcements()[0]).toHaveFocus();
+  });
 }
 
 /** A button that may have been busy before: AntD under jsdom keeps its "loading" icon label. */
@@ -138,13 +188,82 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
     await user.click(await screen.findByRole('button', { name: text.submit }));
     expect(await screen.findByText(text.conflict)).toBeInTheDocument();
 
-    await user.click(await settledButton(text.post));
+    await confirmPosting(user);
     expect(await screen.findByText(text.postRejected)).toBeInTheDocument();
     expect(screen.queryByText(text.conflict)).not.toBeInTheDocument();
 
     await user.click(await settledButton(text.returnToDraft));
     expect(await screen.findByText(text.conflict)).toBeInTheDocument();
     expect(screen.queryByText(text.postRejected)).not.toBeInTheDocument();
+  });
+
+  it('meminta konfirmasi sebelum Posting, lalu mengirimnya tepat satu kali', async () => {
+    let current: object = fixtures.draft();
+    const requests: string[] = [];
+    const move = (next: object) => () => (current = next);
+    server.use(
+      signedInAs(admin),
+      serve(api, () => current),
+      accepting(api, 'submit', requests, move(fixtures.submitted())),
+      accepting(api, 'post', requests, move(fixtures.posted())),
+    );
+    const user = userEvent.setup();
+    renderApp(`${page}/${id}`);
+
+    await user.click(await screen.findByRole('button', { name: text.submit }));
+    await user.click(await screen.findByRole('button', { name: text.post }));
+
+    const { draft_code } = fixtures.draft();
+    expect(await screen.findByText(text.postConfirm(draft_code))).toBeInTheDocument();
+    expect(screen.getByText(text.postHelp)).toBeInTheDocument();
+    expect(requests).toEqual(['submit']);
+
+    await user.click(screen.getByRole('button', { name: text.confirmPost }));
+
+    const { number = '' } = fixtures.posted();
+    expect(
+      await screen.findByRole('heading', { name: text.detailTitle(number) }),
+    ).toBeInTheDocument();
+    expect(requests).toEqual(['submit', 'post']);
+  });
+
+  it('mengumumkan setiap aksi yang berhasil dan memindahkan fokus ke pesannya', async () => {
+    let current: object = fixtures.draft();
+    const requests: string[] = [];
+    const move = (next: object) => () => (current = next);
+    server.use(
+      signedInAs(admin),
+      serve(api, () => current),
+      accepting(api, 'submit', requests, move(fixtures.submitted())),
+      accepting(api, 'return-to-draft', requests, move(fixtures.draft())),
+      accepting(api, 'post', requests, move(fixtures.posted())),
+      accepting(api, 'void', requests, move(fixtures.voided())),
+    );
+    const user = userEvent.setup();
+    renderApp(`${page}/${id}`);
+    const submit = await screen.findByRole('button', { name: text.submit });
+    expect(announcements()).toEqual([]);
+
+    await user.click(submit);
+    await expectAnnounced(text.submitted);
+
+    await user.click(await settledButton(text.returnToDraft));
+    await expectAnnounced(text.returned);
+
+    await user.click(await settledButton(text.submit));
+    await expectAnnounced(text.submitted);
+
+    await confirmPosting(user);
+    const { number = '' } = fixtures.posted();
+    await expectAnnounced(text.posted(number));
+
+    // Opening the dialog starts the next action, so the last message goes.
+    await user.click(screen.getByRole('button', { name: text.void }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(announcements()).toEqual([]);
+    await user.type(dialog.getByLabelText(messages.voidForm.reasonLabel), 'salah catat');
+    await user.click(dialog.getByRole('button', { name: text.confirmVoid }));
+    await expectAnnounced(text.voided);
   });
 });
 
@@ -157,6 +276,40 @@ describe('Siklus Source Document', () => {
   const { id, draft_code } = fixtures.draft();
 
   it.each([
+    { action: 'return-to-draft', failure: text.returnFailed, label: text.returnToDraft },
+    { action: 'post', failure: text.postFailed, label: text.post },
+  ])(
+    'menghapus pesan berhasil saat aksi berikutnya ($action) gagal',
+    async ({ action, failure, label }) => {
+      let current: object = fixtures.draft();
+      server.use(
+        signedInAs(admin),
+        serve(api, () => current),
+        accepting(api, 'submit', [], () => (current = fixtures.submitted())),
+        answer(api, action, 500, {
+          type: 'about:blank',
+          title: 'Internal',
+          status: 500,
+          code: 'INTERNAL_ERROR',
+        }),
+      );
+      const user = userEvent.setup();
+      renderApp(`${page}/${id}`);
+      await user.click(await screen.findByRole('button', { name: text.submit }));
+      await expectAnnounced(text.submitted);
+
+      if (action === 'post') {
+        await confirmPosting(user);
+      } else {
+        await user.click(await settledButton(label));
+      }
+
+      expect(await screen.findByText(failure)).toBeInTheDocument();
+      expect(announcements()).toEqual([]);
+    },
+  );
+
+  it.each([
     { action: 'submit', label: text.submit, at: () => fixtures.draft() },
     { action: 'return-to-draft', label: text.returnToDraft, at: () => fixtures.submitted() },
     { action: 'post', label: text.post, at: () => fixtures.submitted() },
@@ -165,10 +318,88 @@ describe('Siklus Source Document', () => {
     const user = userEvent.setup();
     renderApp(`${page}/${id}`);
 
-    await user.click(await screen.findByRole('button', { name: label }));
+    if (action === 'post') {
+      await confirmPosting(user);
+    } else {
+      await user.click(await screen.findByRole('button', { name: label }));
+    }
 
     expect(await screen.findByText(text.conflict)).toBeInTheDocument();
     expect(await settledButton(label)).toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      way: 'Batal',
+      cancel: async (user: UserEvent) => {
+        await user.click(screen.getByRole('button', { name: text.cancel }));
+      },
+    },
+    {
+      way: 'Escape',
+      cancel: async (user: UserEvent) => {
+        await user.keyboard('{Escape}');
+      },
+    },
+    {
+      way: 'klik di luar',
+      cancel: async (user: UserEvent) => {
+        await user.click(screen.getByRole('heading', { name: text.detailTitle(draft_code) }));
+      },
+    },
+  ])('tidak mengirim apa pun bila konfirmasi Posting ditutup dengan $way', async ({ cancel }) => {
+    const requests: string[] = [];
+    server.use(
+      signedInAs(admin),
+      serve(api, () => fixtures.submitted()),
+      accepting(api, 'post', requests, () => fixtures.posted()),
+    );
+    const user = userEvent.setup();
+    renderApp(`${page}/${id}`);
+
+    await user.click(await screen.findByRole('button', { name: text.post }));
+    await screen.findByText(text.postConfirm(draft_code));
+    await cancel(user);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: text.post })).not.toHaveClass('ant-popover-open');
+    });
+    expect(requests).toEqual([]);
+    // Only a Diajukan document offers Posting.
+    expect(screen.getByRole('button', { name: text.post })).toBeInTheDocument();
+  });
+
+  it('menahan konfirmasi Posting terbuka dan sibuk selama permintaannya berjalan', async () => {
+    let current: object = fixtures.submitted();
+    let requests = 0;
+    let release = (): void => undefined;
+    const answered = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      signedInAs(admin),
+      serve(api, () => current),
+      http.post(`${window.location.origin}${api}/:id/post`, async () => {
+        requests += 1;
+        await answered;
+        current = fixtures.posted();
+        return HttpResponse.json(current);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`${page}/${id}`);
+
+    await confirmPosting(user);
+    const busy = await settledButton(text.confirmPost);
+    await waitFor(() => {
+      expect(busy).toHaveClass('ant-btn-loading');
+    });
+    await user.click(busy);
+    release();
+
+    const { number = '' } = fixtures.posted();
+    await expectAnnounced(text.posted(number));
+    expect(requests).toBe(1);
   });
 
   it.each([

@@ -3,6 +3,7 @@ import { Alert, Button, Card, Descriptions, Flex, Popconfirm, Spin, theme } from
 import { type ReactNode, useState } from 'react';
 
 import { useMe } from '../hooks/useAuth';
+import { useFocusWhenShown } from '../hooks/useFocusWhenShown';
 import {
   useDeleteDocument,
   useDocumentTransition,
@@ -128,17 +129,54 @@ function DocumentDetail<Document extends CycleDocument>({
   const minorUnit = current.currency.minor_unit;
   const code = current.number ?? current.draft_code;
 
-  // Starting one cycle action clears what any other one failed with.
-  const start = (action: { reset: () => void }) => {
-    for (const other of [submit, returnToDraft, post, voidDocument, remove]) {
-      if (other !== action) {
-        other.reset();
-      }
+  // What each status change says once it is through, and why it was refused or failed.
+  const transitions = [
+    {
+      mutation: submit,
+      done: text.submitted,
+      rejected: text.submitRejected,
+      failed: text.submitFailed,
+    },
+    {
+      mutation: post,
+      done: text.posted(code),
+      rejected: text.postRejected,
+      failed: text.postFailed,
+    },
+    {
+      mutation: returnToDraft,
+      done: text.returned,
+      rejected: text.returnRejected,
+      failed: text.returnFailed,
+    },
+  ];
+  // The dialog of a Void is still open when its request succeeds, and holds the focus until then.
+  const done = voiding
+    ? undefined
+    : [...transitions, { mutation: voidDocument, done: text.voided }].find(
+        ({ mutation }) => mutation.isSuccess,
+      )?.done;
+  const doneRef = useFocusWhenShown<HTMLDivElement>(done);
+
+  // Starting a cycle action clears what the last one ended with, so a success message and a
+  // failure never show together.
+  const start = () => {
+    for (const action of [submit, returnToDraft, post, voidDocument, remove]) {
+      action.reset();
+    }
+  };
+
+  const onPost = async () => {
+    start();
+    try {
+      await post.mutateAsync(version);
+    } catch {
+      // The alert below says why; the document stays on screen.
     }
   };
 
   const onDelete = async () => {
-    start(remove);
+    start();
     try {
       await remove.mutateAsync(version);
       await navigate(document.routes.list);
@@ -161,7 +199,7 @@ function DocumentDetail<Document extends CycleDocument>({
               type="primary"
               loading={submit.isPending}
               onClick={() => {
-                start(submit);
+                start();
                 submit.mutate(version);
               }}
             >
@@ -169,22 +207,28 @@ function DocumentDetail<Document extends CycleDocument>({
             </Button>
           )}
           {actions.postable && (
-            <Button
-              type="primary"
-              loading={post.isPending}
-              onClick={() => {
-                start(post);
-                post.mutate(version);
-              }}
+            // Posting can only be undone by a Void, and its button takes the place of Ajukan, so a
+            // second click on the same spot must not send it.
+            <Popconfirm
+              title={text.postConfirm(current.draft_code)}
+              description={text.postHelp}
+              okText={text.confirmPost}
+              cancelText={text.cancel}
+              // AntD keeps the popup open and its button busy until a returned promise settles,
+              // which its `void` type does not say.
+              // eslint-disable-next-line @typescript-eslint/no-misused-promises
+              onConfirm={onPost}
             >
-              {text.post}
-            </Button>
+              <Button type="primary" loading={post.isPending}>
+                {text.post}
+              </Button>
+            </Popconfirm>
           )}
           {actions.voidable && (
             <Button
               danger
               onClick={() => {
-                start(voidDocument);
+                start();
                 setVoiding(true);
               }}
             >
@@ -195,7 +239,7 @@ function DocumentDetail<Document extends CycleDocument>({
             <Button
               loading={returnToDraft.isPending}
               onClick={() => {
-                start(returnToDraft);
+                start();
                 returnToDraft.mutate(version);
               }}
             >
@@ -228,11 +272,12 @@ function DocumentDetail<Document extends CycleDocument>({
           title={remove.error instanceof VersionConflictError ? text.conflict : text.deleteFailed}
         />
       )}
-      {[
-        { mutation: submit, rejected: text.submitRejected, failed: text.submitFailed },
-        { mutation: post, rejected: text.postRejected, failed: text.postFailed },
-        { mutation: returnToDraft, rejected: text.returnRejected, failed: text.returnFailed },
-      ].map(({ mutation, rejected, failed }) => (
+      {done !== undefined && (
+        <div ref={doneRef} role="status" tabIndex={-1} style={{ marginBottom: token.marginMD }}>
+          <Alert type="success" showIcon role="none" title={done} />
+        </div>
+      )}
+      {transitions.map(({ mutation, rejected, failed }) => (
         <TransitionErrors
           key={rejected}
           error={mutation.error}
@@ -283,7 +328,6 @@ function DocumentDetail<Document extends CycleDocument>({
           pending={voidDocument.isPending}
           error={voidDocument.error}
           onClose={() => {
-            voidDocument.reset();
             setVoiding(false);
           }}
         />

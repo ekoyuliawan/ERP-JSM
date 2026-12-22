@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { messages } from '../lib/messages';
 import { cycleText, cashDisbursements } from '../lib/sourceDocuments';
 import { admin, cashDisbursementReader, signedInAs } from '../test/auth';
+import { confirmPosting } from '../test/cycle';
 import { cashDisbursement } from '../test/documents';
 import { bankBca, rent } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
@@ -63,7 +64,7 @@ describe('Detail Kas Keluar', () => {
     renderApp(`/cash-bank/disbursements/${documentId}`);
     await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
 
-    await user.click(screen.getByRole('button', { name: cycle.post }));
+    await confirmPosting(user);
 
     expect(
       await screen.findByRole('heading', { name: cycle.detailTitle('BKK/BCA/2026/12/0001') }),
@@ -100,7 +101,7 @@ describe('Detail Kas Keluar', () => {
     renderApp(`/cash-bank/disbursements/${documentId}`);
     await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
 
-    await user.click(screen.getByRole('button', { name: cycle.post }));
+    await confirmPosting(user);
 
     expect(await screen.findByText(cycle.postRejected)).toBeInTheDocument();
     expect(screen.getByText(message)).toBeInTheDocument();

@@ -96,6 +96,12 @@ async function addAccount(page: Page, account: NewAccount) {
   await expect(page.getByText(account.name, { exact: true })).toBeVisible();
 }
 
+/** Posting asks first; only its confirmation posts. */
+async function confirmPosting(page: Page, cycle: ReturnType<typeof messages.sourceDocument>) {
+  await page.getByRole('button', { name: cycle.post, exact: true }).click();
+  await page.getByRole('button', { name: cycle.confirmPost }).click();
+}
+
 interface JournalLine {
   /** The Account as the journal form lists it: "9101 · Kas Smoke". */
   account: string;
@@ -126,7 +132,7 @@ async function postJournal(
   await expect(
     page.locator('.ant-tag', { hasText: messages.documentStatus.SUBMITTED }),
   ).toBeVisible();
-  await page.getByRole('button', { name: textCycle.post }).click();
+  await confirmPosting(page, textCycle);
   await expect(page.locator('.ant-tag', { hasText: messages.documentStatus.POSTED })).toBeVisible();
   await expect(page.getByRole('heading', { name: textCycle.journalEntryTitle })).toBeVisible();
 }
@@ -499,7 +505,7 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   await expect(
     page.locator('.ant-tag', { hasText: messages.documentStatus.SUBMITTED }),
   ).toBeVisible();
-  await page.getByRole('button', { name: invoicesCycle.post }).click();
+  await confirmPosting(page, invoicesCycle);
   await expect(page.locator('.ant-tag', { hasText: messages.documentStatus.POSTED })).toBeVisible();
   const invoiceNumber = `INV/${String(nextYear)}/01/0001`;
   await expect(
@@ -598,7 +604,7 @@ test('Kas Masuk diposting, lalu dicetak dengan empat penanda tangan sebaris', as
     .getByRole('textbox', { name: messages.documentForm.inLine(receipts.amountLabel, 1) })
     .fill('250000');
   await page.getByRole('button', { name: messages.documentForm.saveAndSubmit }).click();
-  await page.getByRole('button', { name: cycle.post }).click();
+  await confirmPosting(page, cycle);
   await expect(page.locator('.ant-tag', { hasText: messages.documentStatus.POSTED })).toBeVisible();
 
   const printUrl = await printAddress(page);

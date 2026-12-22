@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { messages } from '../lib/messages';
 import { cashTransfers, cycleText } from '../lib/sourceDocuments';
 import { admin, cashTransferReader, signedInAs } from '../test/auth';
+import { confirmPosting } from '../test/cycle';
 import { cashTransfer } from '../test/documents';
 import { bankBca, bankCharges, cash } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
@@ -57,7 +58,7 @@ describe('Detail Transfer Kas/Bank', () => {
     renderApp(`/cash-bank/transfers/${documentId}`);
     await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
 
-    await user.click(screen.getByRole('button', { name: cycle.post }));
+    await confirmPosting(user);
 
     expect(
       await screen.findByRole('heading', { name: cycle.detailTitle('TRF/BCA/2026/12/0001') }),
