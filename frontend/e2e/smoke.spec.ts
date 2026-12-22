@@ -36,6 +36,15 @@ async function login(page: Page) {
   await expect(page.getByRole('button', { name: adminEmail })).toBeVisible();
 }
 
+/** Where the Cetak link of the open document leads. */
+async function printAddress(page: Page): Promise<string> {
+  const url = await page.getByRole('link', { name: messages.reports.print }).getAttribute('href');
+  if (url === null) {
+    throw new Error('the Cetak link has no address');
+  }
+  return url;
+}
+
 // An AntD Select: open it, then pick the option. Closed dropdowns stay in the page, hidden.
 async function choose(page: Page, label: string, option: string) {
   await page.getByRole('combobox', { name: label }).click();
@@ -518,10 +527,7 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
     await page.goto(invoiceUrl);
   }
 
-  const printUrl = await page.getByRole('link', { name: reports.print }).getAttribute('href');
-  if (printUrl === null) {
-    throw new Error('the Cetak link has no address');
-  }
+  const printUrl = await printAddress(page);
   await page.goto(printUrl);
   await expect(page.getByRole('heading', { name: messages.salesInvoicePrint.title })).toBeVisible();
   await expect(
@@ -556,8 +562,9 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   await expect(page.getByText(reports.balanced, { exact: true })).toBeVisible();
 });
 
-// Kas Masuk on the Accounts of Slice 2, in the Fiscal Year Slice 3 opened: its print must
-// hold the four signature boxes side by side on a portrait page, which jsdom cannot lay out.
+// Kas Masuk on the Accounts of the Slice 1 and 2 tests, in the Fiscal Year Slice 3 opened: its
+// print must hold the four signature boxes side by side on a portrait page, which jsdom cannot
+// lay out.
 test('Kas Masuk diposting, lalu dicetak dengan empat penanda tangan sebaris', async ({ page }) => {
   const receipts = messages.cashReceipts;
   const cycle = messages.sourceDocument('Kas Masuk');
@@ -594,15 +601,10 @@ test('Kas Masuk diposting, lalu dicetak dengan empat penanda tangan sebaris', as
   await page.getByRole('button', { name: cycle.post }).click();
   await expect(page.locator('.ant-tag', { hasText: messages.documentStatus.POSTED })).toBeVisible();
 
-  const printUrl = await page
-    .getByRole('link', { name: messages.reports.print })
-    .getAttribute('href');
-  if (printUrl === null) {
-    throw new Error('the Cetak link has no address');
-  }
-  // The printable width of an A4 portrait page with 10 mm margins, in CSS pixels.
-  const pageWidth = 718;
-  await page.setViewportSize({ width: pageWidth, height: 1016 });
+  const printUrl = await printAddress(page);
+  // A4 portrait less the 12 mm side margins of PrintedPage's @page rule: 186 mm, in CSS pixels.
+  const pageWidth = 703;
+  await page.setViewportSize({ width: pageWidth, height: 1000 });
   await page.emulateMedia({ media: 'print' });
   await page.goto(printUrl);
   await expect(page.getByRole('heading', { name: print.title })).toBeVisible();
