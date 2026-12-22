@@ -97,9 +97,7 @@ func withCredit(a map[string]any, credit string) map[string]any {
 // the rest is credit.
 func (w world) postedOverpayment(t *testing.T, bank cashAccount, date string, invoice submittedInvoice, cashReceived, cash string) customerPayment {
 	t.Helper()
-	draft := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,
-		paymentBody(w.sinar, bank, date, cashReceived, invoiceAllocation(invoice, cash))))
-	return decodeInto[customerPayment](t, customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
+	return w.postedReceipt(t, bank, date, cashReceived, invoiceAllocation(invoice, cash))
 }
 
 func TestCreditIsUsedFromTheOldestSourceFirstAndAPaymentOfNoCashJournalsGrossLines(t *testing.T) {

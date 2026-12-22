@@ -2186,7 +2186,11 @@ paths:
         (`WITHHOLDING_CERTIFICATE_RECEIVED`); Batalkan penerimaannya lebih dulu, atau bila Bukti
         Potongnya sudah dikoreksi Nota Kredit POSTED, atau tanpa penerimaan ini Koreksi PPh 23 sebuah
         Nota Kredit atas faktur yang dilunasinya menjadi terlalu besar
-        (`WITHHOLDING_CERTIFICATE_CORRECTED`); void Nota Kredit itu lebih dulu, atau bila lebih
+        (`WITHHOLDING_CERTIFICATE_CORRECTED`); void Nota Kredit itu lebih dulu. Alasan yang terakhir
+        tidak berlaku bagi penerimaan yang memakai Kredit Pelanggan Nota Kredit itu, bila ia
+        satu-satunya Nota Kredit POSTED yang mengoreksi PPh 23 faktur itu dan Bukti Potong
+        pembetulannya belum dicatat: penerimaan itu di-void lebih dulu, lalu Nota Kreditnya. Void
+        juga ditolak bila lebih
         bayarnya sudah dipakai Penerimaan Pelanggan POSTED lain (`CUSTOMER_CREDIT_USED`); void
         penerimaan pemakai lebih dulu. Bukti Potong PENDING-nya dihapus dan Kredit dipakai yang
         diambilnya kembali ke sumbernya.
@@ -9947,7 +9951,9 @@ components:
         `withholding_certificates`) bila ada Bukti Potong atasnya yang sudah diterima; pesannya menyebut
         nomor Bukti Potongnya, dengan `WITHHOLDING_CERTIFICATE_CORRECTED` (field yang sama) bila Nota
         Kredit POSTED masih mengoreksi Bukti Potongnya atau Koreksi PPh 23-nya menjadi terlalu besar tanpa
-        penerimaan itu; pesannya menyebut nomor Nota Kredit itu, atau dengan `CUSTOMER_CREDIT_USED` (field `customer_credit`) bila lebih
+        penerimaan itu (kecuali penerimaan yang memakai Kredit Pelanggan satu-satunya Nota Kredit
+        pengoreksi di faktur itu, yang Bukti Potong pembetulannya belum dicatat); pesannya menyebut
+        nomor Nota Kredit itu, atau dengan `CUSTOMER_CREDIT_USED` (field `customer_credit`) bila lebih
         bayarnya sudah dipakai Penerimaan Pelanggan POSTED lain; pesannya menyebut nomor pemakainya.
         Ajukan dan Posting Penerimaan Pelanggan menolak Kredit dipakai yang melebihi Kredit Pelanggan
         tersedia dengan `CUSTOMER_CREDIT_INSUFFICIENT` (field `allocations.<i>.credit_used`). Setiap pelanggaran tercantum di `errors` beserta field dan

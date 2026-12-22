@@ -380,8 +380,8 @@ func (c paymentChecker) cashAccountOf(ctx context.Context, tx pgx.Tx, header sto
 // checkVoid is what voiding a Customer Payment needs besides its reversal: the cash it took in
 // is taken out again on the void date, which may not leave the Cash Account below zero, no
 // Withholding Certificate of it may have its Bukti Potong received, and no other POSTED payment may have
-// drawn its overpayment, and no Credit Note's Koreksi PPh 23 may be left too large without it
-// (creditNotesBlockingVoid). The void already holds the Cash Account FOR UPDATE (it locks those of the entry
+// drawn its overpayment, and no Credit Note's Koreksi PPh 23 may be left too large without it, save where it goes
+// first as the consumer of that Credit Note's credit (creditNotesBlockingVoid). The void already holds the Cash Account FOR UPDATE (it locks those of the entry
 // it reverses) and the payment itself, which a payment drawing its credit waits for. The invoices it
 // settled are locked here, as posting locks them, so a Credit Note posting on one of them runs before
 // this void or after it, never between reading the PPh 23 withheld and reducing its Bukti Potong. The
