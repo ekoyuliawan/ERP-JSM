@@ -38,18 +38,10 @@ func newDrawnOverACorrection(t *testing.T, beforeNote func(w world, newer custom
 	return d
 }
 
-// posted posts a receipt of cashReceived on date over allocations.
-func (w world) posted(t *testing.T, bank cashAccount, date, cashReceived string, allocations ...map[string]any) customerPayment {
+// postDrawingReceipt settles what is left of the invoice with the Nota Kredit's credit and 100000 of PPh 23.
+func (d drawnOverACorrection) postDrawingReceipt(t *testing.T) customerPayment {
 	t.Helper()
-	draft := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,
-		paymentBody(w.sinar, bank, date, cashReceived, allocations...)))
-	return decodeInto[customerPayment](t, customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
-}
-
-// drawer settles what is left of the invoice with the Nota Kredit's credit and 100000 of PPh 23.
-func (d drawnOverACorrection) drawer(t *testing.T) customerPayment {
-	t.Helper()
-	return d.posted(t, d.bank, "2026-03-31", "0", withPPh23(withCredit(invoiceAllocation(d.invoice, "0"), "2450000"), "100000"))
+	return d.postedReceipt(t, d.bank, "2026-03-31", "0", withPPh23(withCredit(invoiceAllocation(d.invoice, "0"), "2450000"), "100000"))
 }
 
 // closingBalances is what every account of the 2026 trial balance closes at, those at zero left out.
@@ -77,13 +69,13 @@ func TestAPaymentThatDrewTheCreditOfTheOnlyCorrectingCreditNoteIsVoidedBeforeIt(
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := newDrawnOverACorrection(t, nil)
-			var drawer customerPayment
+			var drawing customerPayment
 			if c.onAnotherInvoice {
 				other := d.postedPlainInvoice(t, "2026-03-22", "2450000")
-				drawer = d.posted(t, d.bank, "2026-03-31", "2450000",
+				drawing = d.postedReceipt(t, d.bank, "2026-03-31", "2450000",
 					withPPh23(invoiceAllocation(d.invoice, "2450000"), "100000"), withCredit(invoiceAllocation(other, "0"), "2450000"))
 			} else {
-				drawer = d.drawer(t)
+				drawing = d.postDrawingReceipt(t)
 			}
 			customerPayments.mustVoid(t, d.srv.URL, d.admin, d.older.ID, d.older.Version, "2026-04-01", "Salah")
 
@@ -95,7 +87,7 @@ func TestAPaymentThatDrewTheCreditOfTheOnlyCorrectingCreditNoteIsVoidedBeforeIt(
 				date: "2026-04-10", reason: "Salah", code: correctedCode, fields: []string{"withholding_certificates " + correctedCode},
 			})
 
-			customerPayments.mustVoid(t, d.srv.URL, d.admin, drawer.ID, drawer.Version, "2026-04-10", "Salah")
+			customerPayments.mustVoid(t, d.srv.URL, d.admin, drawing.ID, drawing.Version, "2026-04-10", "Salah")
 			creditNotes.mustVoid(t, d.srv.URL, d.admin, d.note.ID, d.note.Version, "2026-04-10", "Salah")
 
 			got := d.certificates(t, url.Values{})
@@ -127,10 +119,10 @@ func TestAPaymentThatDrewCreditIsRefusedItsVoidWhileTwoCreditNotesCorrectedTheIn
 		t.Fatalf("corrections %s and %s, want 150000 and 50000", valueOf(first.PPh23Correction), valueOf(second.PPh23Correction))
 	}
 	customerPayments.mustVoid(t, w.srv.URL, w.admin, unwithheld.ID, unwithheld.Version, "2026-03-25", "Salah")
-	drawer := w.posted(t, bank, "2026-03-31", "0", withPPh23(withCredit(invoiceAllocation(invoice, "0"), "2450000"), "100000"))
+	drawing := w.postedReceipt(t, bank, "2026-03-31", "0", withPPh23(withCredit(invoiceAllocation(invoice, "0"), "2450000"), "100000"))
 	customerPayments.mustVoid(t, w.srv.URL, w.admin, older.ID, older.Version, "2026-04-01", "Salah")
 
-	customerPayments.mustRefuseVoid(t, w.srv.URL, w.admin, drawer.ID, drawer.Version, voidRefusal{
+	customerPayments.mustRefuseVoid(t, w.srv.URL, w.admin, drawing.ID, drawing.Version, voidRefusal{
 		date: "2026-04-10", reason: "Salah", code: correctedCode, fields: []string{"withholding_certificates " + correctedCode},
 	})
 }
@@ -147,10 +139,10 @@ func TestAPaymentThatDrewCreditIsRefusedItsVoidOnceTheCorrectedBuktiPotongIsReco
 		w.mustOK(t, w.receiveCertificates(t, w.admin, "BP-001", "2026-03-18", certificateOf(w, newer)))
 	})
 	d.mustOK(t, d.receiveCorrection(t, "BP-002", "2026-03-22", certificateOf(d.world, d.newer)))
-	drawer := d.drawer(t)
+	drawing := d.postDrawingReceipt(t)
 	customerPayments.mustVoid(t, d.srv.URL, d.admin, d.older.ID, d.older.Version, "2026-04-01", "Salah")
 
-	customerPayments.mustRefuseVoid(t, d.srv.URL, d.admin, drawer.ID, drawer.Version, voidRefusal{
+	customerPayments.mustRefuseVoid(t, d.srv.URL, d.admin, drawing.ID, drawing.Version, voidRefusal{
 		date: "2026-04-10", reason: "Salah", code: correctedCode, fields: []string{"withholding_certificates " + correctedCode},
 	})
 }
@@ -162,7 +154,7 @@ func TestAPaymentThatDrewCreditIsStillRefusedItsVoidByAnotherInvoicesCreditNote(
 	service := invoiceLine(d.jasa, "1", "5000000", &d.ppn)
 	other := d.postedInvoice(t, "2026-03-22", service, service)
 	mustRecordTaxInvoice(t, d.srv.URL, d.admin, other.ID, otherTaxInvoiceNumber, "2026-03-22")
-	both := d.posted(t, d.bank, "2026-03-31", "5450000",
+	both := d.postedReceipt(t, d.bank, "2026-03-31", "5450000",
 		withPPh23(withCredit(invoiceAllocation(d.invoice, "0"), "2450000"), "100000"), withPPh23(invoiceAllocation(other, "5450000"), "100000"))
 	d.postedPayment(t, d.bank, other, "2026-04-02", "5450000", "100000")
 	otherNote := d.postedNotedCreditNote(t, other, "2026-04-03", cancelLine(1, "5000000"))

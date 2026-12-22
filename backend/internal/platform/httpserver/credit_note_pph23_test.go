@@ -47,9 +47,7 @@ func (w world) postedNotedCreditNote(t *testing.T, invoice submittedInvoice, dat
 // postedPayment pays cash of invoice on date into bank, with pph23 withheld.
 func (w world) postedPayment(t *testing.T, bank cashAccount, invoice submittedInvoice, date, cash, pph23 string) customerPayment {
 	t.Helper()
-	draft := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,
-		paymentBody(w.sinar, bank, date, cash, withPPh23(invoiceAllocation(invoice, cash), pph23))))
-	return decodeInto[customerPayment](t, customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
+	return w.postedReceipt(t, bank, date, cash, withPPh23(invoiceAllocation(invoice, cash), pph23))
 }
 
 func TestACreditNoteCorrectsThePPh23TheCustomerWithheldOnTheCancelledServicesAndAwaitsItsCorrectedBuktiPotong(t *testing.T) {

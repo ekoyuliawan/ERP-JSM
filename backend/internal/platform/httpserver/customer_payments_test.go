@@ -118,6 +118,14 @@ func paymentBody(c customer, bank cashAccount, date, cashReceived string, alloca
 	}
 }
 
+// postedReceipt posts a receipt of cashReceived on date into bank over allocations.
+func (w world) postedReceipt(t *testing.T, bank cashAccount, date, cashReceived string, allocations ...map[string]any) customerPayment {
+	t.Helper()
+	draft := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,
+		paymentBody(w.sinar, bank, date, cashReceived, allocations...)))
+	return decodeInto[customerPayment](t, customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
+}
+
 // postedPlainInvoice posts an invoice of c's amount (no PPN) dated date, due 30 days on.
 func (w world) postedPlainInvoice(t *testing.T, date, amount string) submittedInvoice {
 	t.Helper()

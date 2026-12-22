@@ -69,7 +69,7 @@ func creditNotesBlockingVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, f
 // voidedBeforeItsCreditNote says whether the payment being voided goes first, as any consumer of a Customer Credit
 // does, so the Credit Note it drew from can be voided next: notes are the ones that corrected PPh 23 on the invoice. It
 // must be the only one, or with the payment gone two could each refuse its Void on account of the other; and its
-// corrected Bukti Potong must not be recorded yet, or it could not be voided at all.
+// corrected Bukti Potong must not be recorded yet, or it could not be voided while that stands.
 func voidedBeforeItsCreditNote(ctx context.Context, tx pgx.Tx, fin finance.Service, notes []store.ListCorrectingCreditNotesOfSalesInvoiceRow) (bool, error) {
 	if len(notes) != 1 || !notes[0].CreditDrawn {
 		return false, nil
