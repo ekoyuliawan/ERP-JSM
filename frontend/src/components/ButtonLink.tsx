@@ -9,7 +9,8 @@ interface LinkButtonProps extends Omit<ButtonProps, 'type'> {
 
 function LinkButton({ primary = false, children, ...props }: LinkButtonProps) {
   return (
-    <Button {...props} type={primary ? 'primary' : 'default'}>
+    // `type` only when asked for: AntD lets any `type` override `variant` and `color`.
+    <Button {...props} {...(primary && { type: 'primary' })}>
       {children}
     </Button>
   );
