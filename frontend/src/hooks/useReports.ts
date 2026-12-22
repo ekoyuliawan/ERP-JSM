@@ -9,7 +9,7 @@ import {
   type ReceivablesAging,
   type TrialBalance,
 } from '../lib/api/client';
-import { unwrap } from '../lib/api/errors';
+import { ReceivableSubledgerMismatchError, unwrap } from '../lib/api/errors';
 import { queryKeys } from '../lib/queryKeys';
 import type {
   BalanceSheetQuery,
@@ -90,12 +90,15 @@ async function fetchBalanceSheet(query: BalanceSheetQuery): Promise<BalanceSheet
 }
 
 export function useBalanceSheet(query: BalanceSheetQuery) {
-  return useQuery({
+  const report = useQuery({
     queryKey: queryKeys.balanceSheet.list(query),
     queryFn: () => fetchBalanceSheet(query),
     placeholderData: keepPreviousData,
     retry: false,
   });
+  // Books that disagree take the figures already loaded off the page too.
+  const data = report.error instanceof ReceivableSubledgerMismatchError ? undefined : report.data;
+  return { data, error: report.error, isError: report.isError, isFetching: report.isFetching };
 }
 
 async function fetchReceivablesAging(query: ReceivablesAgingQuery): Promise<ReceivablesAging> {

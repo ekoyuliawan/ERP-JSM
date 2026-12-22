@@ -48,8 +48,7 @@ function BalanceSheetContent() {
   const refine = (change: Partial<BalanceSheetSearch>) => {
     void navigate({ search: (prev) => ({ ...prev, ...change }) });
   };
-  // Books that disagree take the figures already loaded off the page too.
-  const data = report.error instanceof ReceivableSubledgerMismatchError ? undefined : report.data;
+  const data = report.data;
   // A date outside every Fiscal Year is refused on the date field.
   const asOfError =
     report.error instanceof ServerValidationError

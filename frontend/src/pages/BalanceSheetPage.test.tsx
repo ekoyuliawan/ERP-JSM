@@ -274,6 +274,19 @@ describe('Neraca', () => {
     expect(screen.getByRole('button', { name: text.exportExcel })).toBeDisabled();
   });
 
+  it('menjelaskan selisih yang baru ditemukan saat mengekspor', async () => {
+    server.use(
+      http.get('/api/v1/reports/balance-sheet/export', ({ response }) =>
+        response(409).json(mismatch),
+      ),
+    );
+    const { user } = await openBalanceSheetAs(admin, '/finance/balance-sheet?as_of=2027-03-31');
+
+    await user.click(screen.getByRole('button', { name: text.exportExcel }));
+
+    expect(await screen.findByText(text.exportRejected(mismatchMessage))).toBeInTheDocument();
+  });
+
   it('menampilkan penolakan tanggal di luar Tahun Fiskal pada field tanggal', async () => {
     server.use(
       signedInAs(admin),
