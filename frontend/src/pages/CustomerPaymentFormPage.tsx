@@ -199,6 +199,9 @@ function DocumentLine({
   ]);
   const estimated = line.estimated_pph23;
   const differs = estimated !== '' && compareAmounts(withheldOf(line), estimated) !== 0;
+  // What loading the invoice on this date would fill in; unknown while it is not among the open ones.
+  const invoice = open.data?.find(({ id }) => id === line.invoice_id);
+  const termDiscount = invoice === undefined ? null : expectedDeductions(invoice).discount;
   return (
     <>
       <FormField control={control} name={linePath(index, 'invoice_id')} idPrefix={idPrefix}>
@@ -288,6 +291,11 @@ function DocumentLine({
         width={170}
         format={format}
       />
+      {termDiscount !== null && compareAmounts(discountOf(line), termDiscount) !== 0 && (
+        <Typography.Text type="warning" role="status" style={{ lineHeight: '32px' }}>
+          {text.discountDiffers(format(termDiscount))}
+        </Typography.Text>
+      )}
       {differs && (
         <Typography.Text type="warning" role="status" style={{ lineHeight: '32px' }}>
           {text.pph23Differs(format(estimated))}

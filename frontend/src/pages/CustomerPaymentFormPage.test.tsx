@@ -377,6 +377,106 @@ describe('Form Penerimaan Pelanggan', () => {
     expect(discountOf(1)).toHaveValue('20.000,00');
   });
 
+  it('tidak memperingatkan Diskon pelunasan yang terisi otomatis, dan memperingatkan diskon termin 0 begitu Tanggal penerimaan diganti ke sesudah batas harinya', async () => {
+    const bodies: CustomerPaymentInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      // Termin 2/10 n/30 atas faktur 1 Desember: diskon 20.000 paling lambat 11 Desember.
+      http.get('/api/v1/customer-payments/open-invoices', ({ request, response }) => {
+        const date = new URL(request.url).searchParams.get('date') ?? '';
+        const discount = date <= '2026-12-11' ? '20000' : '0';
+        return response(200).json({ items: [{ ...salesInvoice, discount }] });
+      }),
+      http.post('/api/v1/customer-payments', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(customerPayment.draft());
+      }),
+      serveDocument(customerPayment.draft()),
+    );
+    const user = await openNew();
+    await startPayment(user);
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+    await waitFor(() => {
+      expect(discountOf(1)).toHaveValue('20.000,00');
+    });
+    expect(screen.queryByText(text.discountDiffers('20.000,00'))).not.toBeInTheDocument();
+
+    await setDate(user, text.dateLabel, '2026-12-12');
+
+    expect(await screen.findByText(text.discountDiffers('0,00'))).toHaveAttribute('role', 'status');
+    expect(discountOf(1)).toHaveValue('20.000,00');
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expect(bodies.at(0)?.allocations).toEqual([
+      {
+        invoice_kind: 'SALES_INVOICE',
+        invoice_id: salesInvoice.id,
+        cash: '980000',
+        discount: '20000',
+      },
+    ]);
+  });
+
+  it('memperingatkan Diskon pelunasan yang diketik berbeda dari diskon termin, sampai nilainya disamakan', async () => {
+    const discounted: OpenInvoice = { ...salesInvoice, discount: '20000' };
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices([], [discounted]));
+    const user = await openNew();
+    await startPayment(user);
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+    await waitFor(() => {
+      expect(discountOf(1)).toHaveValue('20.000,00');
+    });
+
+    await user.clear(discountOf(1));
+    await user.type(discountOf(1), '10000');
+
+    expect(screen.getByText(text.discountDiffers('20.000,00'))).toBeInTheDocument();
+
+    await user.clear(discountOf(1));
+    await user.type(discountOf(1), '20000');
+
+    expect(screen.queryByText(text.discountDiffers('20.000,00'))).not.toBeInTheDocument();
+  });
+
+  it('memperingatkan diskon termin 0 atas diskon yang diketik pada faktur tanpa diskon termin dan faktur lama', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices());
+    const user = await openNew();
+    await startPayment(user);
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+    await waitFor(() => {
+      expect(cashLines()).toBe(2);
+    });
+    expect(screen.queryByText(text.discountDiffers('0,00'))).not.toBeInTheDocument();
+
+    // Baris 1 faktur lama (Saldo Awal Piutang), baris 2 Faktur Penjualan tanpa diskon termin.
+    await user.type(discountOf(1), '5000');
+    expect(screen.getAllByText(text.discountDiffers('0,00'))).toHaveLength(1);
+
+    await user.type(discountOf(2), '5000');
+    expect(screen.getAllByText(text.discountDiffers('0,00'))).toHaveLength(2);
+  });
+
+  it('membandingkan Diskon pelunasan dengan isi otomatisnya: 0 bila diskon termin akan menghabiskan sisa sesudah PPh 23', async () => {
+    // Sesudah PPh 23 990.000 tersisa 10.000, kurang dari diskon termin 20.000, sehingga tidak diisi.
+    const capped: OpenInvoice = { ...salesInvoice, estimated_pph23: '990000', discount: '20000' };
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices([], [capped]));
+    const user = await openNew();
+    await startPayment(user);
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+    await waitFor(() => {
+      expect(cashLines()).toBe(1);
+    });
+    expect(discountOf(1)).toHaveValue('');
+    expect(screen.queryByText(text.discountDiffers('20.000,00'))).not.toBeInTheDocument();
+
+    await user.type(discountOf(1), '5000');
+
+    expect(screen.getByText(text.discountDiffers('0,00'))).toBeInTheDocument();
+  });
+
   it('meminta Kredit Pelanggan pada tanggal penerimaan: sumber bertanggal sesudahnya tidak ikut tersedia', async () => {
     const asked: string[] = [];
     server.use(
