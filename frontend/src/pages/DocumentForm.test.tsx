@@ -921,7 +921,6 @@ describe.each(cases)(
     });
 
     describe('Enter di form', () => {
-      const atDetail = () => screen.findByRole('heading', { name: cycle.detailTitle(draft_code) });
       const amount = () => screen.getByRole('textbox', { name: text.inLine(amountLabel, 1) });
       const reference = () => screen.getByLabelText(shortTextLabel);
       const date = () => screen.getByLabelText(dateLabel);
@@ -960,6 +959,22 @@ describe.each(cases)(
         return writes;
       }
 
+      /**
+       * Saves by the button and waits for it, then expects that one save, holding `typed`. A save
+       * started before it would be counted beside it, or keep the button busy and hold the form
+       * as it was before `typed`. So nothing here depends on how soon a write is recorded.
+       */
+      async function expectOnlySave(
+        user: ReturnType<typeof userEvent.setup>,
+        writes: ReturnType<typeof serveWrites>,
+        typed: string,
+      ) {
+        await user.click(screen.getByRole('button', { name: text.save }));
+        expect(await atDetail()).toBeInTheDocument();
+        expect(writes).toHaveLength(1);
+        expect(JSON.stringify(writes[0]?.body)).toContain(JSON.stringify(typed));
+      }
+
       it.each([
         { where: 'nominal baris', field: amount, typed: '77', then: '778' },
         { where: 'isian teks kepala', field: reference, typed: 'PO-77', then: 'PO-778' },
@@ -972,13 +987,13 @@ describe.each(cases)(
           await user.clear(input);
 
           await user.type(input, `${typed}{Enter}`);
-          // A save that Enter started would be on its way by the time another key is taken.
+          // Another key lands in the input only if the focus stayed there.
           await user.keyboard('8');
 
           expect(input).toHaveFocus();
           expect(input).toHaveValue(then);
           expect(window.location.pathname).toBe(`${page}/${id}/edit`);
-          expect(writes).toEqual([]);
+          await expectOnlySave(user, writes, then);
         },
       );
 
@@ -987,18 +1002,18 @@ describe.each(cases)(
         { where: 'tanggal kepala', field: date },
         { where: 'nominal baris', field: amount },
       ])('tidak memunculkan kesalahan di $where form baru yang kosong', async ({ field }) => {
-        const writes = serveWrites();
+        server.use(signedInAs(admin), serveOptions);
         const user = userEvent.setup();
         renderApp(`${page}/new`);
         await screen.findByRole('button', { name: text.save });
         const input = field();
 
         await user.type(input, '{Enter}');
-        await user.keyboard('{Shift}');
+        // Validation is asynchronous: one that Enter started gets time to show.
+        await new Promise((resolve) => setTimeout(resolve, 50));
 
         expect(input).toHaveFocus();
         expect(window.document.querySelector('[aria-invalid="true"]')).toBeNull();
-        expect(writes).toEqual([]);
       });
 
       it('tidak menyimpan dari peristiwa submit formnya', async () => {
@@ -1007,9 +1022,10 @@ describe.each(cases)(
 
         // What a browser raises for Enter in a form with a single text input and no submit button.
         fireEvent.submit(screen.getByRole('form', { name: formText.editTitle(draft_code) }));
-        await user.type(reference(), '8');
+        await user.clear(reference());
+        await user.type(reference(), 'PO-8');
 
-        expect(writes).toEqual([]);
+        await expectOnlySave(user, writes, 'PO-8');
       });
 
       it.each([
@@ -1041,11 +1057,8 @@ describe.each(cases)(
         expect(select).toHaveAttribute('aria-expanded', 'true');
         await user.keyboard(ops.code);
         pressEnter();
-        expect(writes).toEqual([]);
-        await user.click(screen.getByRole('button', { name: text.save }));
 
-        expect(await atDetail()).toBeInTheDocument();
-        expect(writes[0]?.body).toHaveProperty('lines.0.cost_center_id', ops.id);
+        await expectOnlySave(user, writes, ops.id);
       });
 
       it('tetap membuat baris baru di isian beberapa baris', async () => {
@@ -1057,7 +1070,7 @@ describe.each(cases)(
         await user.type(notes, 'satu{Enter}dua');
 
         expect(notes).toHaveValue('satu\ndua');
-        expect(writes).toEqual([]);
+        await expectOnlySave(user, writes, 'satu\ndua');
       });
 
       it('tetap menjalankan Tambah baris, Hapus baris, dan Batal', async () => {
@@ -1071,7 +1084,7 @@ describe.each(cases)(
         screen.getByRole('button', { name: text.removeLine(count + 1) }).focus();
         await user.keyboard('{Enter}');
         expect(removeButtons()).toHaveLength(count);
-        screen.getByRole('link', { name: cycle.cancel }).focus();
+        cancel().focus();
         await user.keyboard('{Enter}');
 
         expect(await atDetail()).toBeInTheDocument();
