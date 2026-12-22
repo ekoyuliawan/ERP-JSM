@@ -29,12 +29,11 @@ import {
 } from '../lib/documentSearch';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
-import { hasOwnData, listRows, loadFailed } from '../lib/queryState';
 import { type SourceDocumentAdapter, cycleText, documentPermission } from '../lib/sourceDocuments';
 import { ButtonLink } from './ButtonLink';
 import { DocumentStatusTag } from './DocumentStatusTag';
 import { Forbidden } from './Forbidden';
-import { LoadFailed } from './LoadFailed';
+import { ListContent } from './ListContent';
 import { RequirePermission } from './RequirePermission';
 
 const text = messages.documentForm;
@@ -152,7 +151,6 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
     ...list.amounts,
   ];
   const statusId = `${idPrefix}-status-filter`;
-  const failed = loadFailed(query);
 
   return (
     <Card
@@ -209,33 +207,26 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
           title={text.invalidRange}
         />
       )}
-      {failed && (
-        <LoadFailed
-          message={cycle.loadFailed}
-          retry={[query]}
-          style={{ marginBottom: token.marginMD }}
-        />
-      )}
-      {/* A table with nothing loaded would claim there are no documents. */}
-      {(!failed || hasOwnData(query)) && (
-        <Table<Summary>
-          rowKey="id"
-          columns={columns}
-          dataSource={valid ? listRows(query) : []}
-          loading={query.isFetching}
-          locale={{ emptyText: isFiltered(search) ? list.text.emptyFiltered : list.text.empty }}
-          pagination={{
-            current: search.page,
-            pageSize: documentPageSize,
-            total: valid ? (query.data?.total ?? 0) : 0,
-            showSizeChanger: false,
-            showTotal: (total) => list.text.total(total),
-            onChange: (page) => {
-              onSearch(pageChange<Search>(page));
-            },
-          }}
-        />
-      )}
+      <ListContent message={cycle.loadFailed} query={query} asked={valid}>
+        {(shown) => (
+          <Table<Summary>
+            {...shown}
+            rowKey="id"
+            columns={columns}
+            locale={{ emptyText: isFiltered(search) ? list.text.emptyFiltered : list.text.empty }}
+            pagination={{
+              current: search.page,
+              pageSize: documentPageSize,
+              total: valid ? (query.data?.total ?? 0) : 0,
+              showSizeChanger: false,
+              showTotal: (total) => list.text.total(total),
+              onChange: (page) => {
+                onSearch(pageChange<Search>(page));
+              },
+            }}
+          />
+        )}
+      </ListContent>
     </Card>
   );
 }

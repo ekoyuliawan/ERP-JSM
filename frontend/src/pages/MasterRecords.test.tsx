@@ -120,6 +120,24 @@ describe('Halaman master yang sedang atau gagal dimuat', () => {
     expect(await screen.findByText(text.empty)).toBeInTheDocument();
   });
 
+  it('tidak mengaku kosong selama peramban offline', async () => {
+    server.use(signedInAs(admin), serveList([]));
+    const user = userEvent.setup();
+    renderApp('/');
+    const link = await screen.findByRole('link', { name: messages.nav.taxCodes });
+
+    window.dispatchEvent(new Event('offline'));
+    try {
+      await user.click(link);
+
+      expect(await screen.findByRole('heading', { name: text.title })).toBeInTheDocument();
+      expect(screen.queryByText(text.empty)).not.toBeInTheDocument();
+    } finally {
+      window.dispatchEvent(new Event('online'));
+    }
+    expect(await screen.findByText(text.empty)).toBeInTheDocument();
+  });
+
   it('tidak mengaku kosong saat gagal, dan Coba lagi menampilkan barisnya', async () => {
     server.use(signedInAs(admin), broken);
     const user = userEvent.setup();

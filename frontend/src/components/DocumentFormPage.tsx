@@ -12,6 +12,7 @@ import {
 } from 'react-hook-form';
 
 import { useMe } from '../hooks/useAuth';
+import { useLoadFailure } from '../hooks/useLoadFailure';
 import {
   useDocumentChange,
   useDocumentFormOptions,
@@ -19,13 +20,13 @@ import {
   useSourceDocument,
 } from '../hooks/useSourceDocument';
 import type { Currency } from '../lib/api/client';
-import { NotFoundError, PermissionDeniedError } from '../lib/api/errors';
+import { PermissionDeniedError } from '../lib/api/errors';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import { today } from '../lib/dates';
 import { type Ref, heldRefs, linesControl } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
-import { loadFailed } from '../lib/queryState';
+import { documentFailure } from '../lib/queryState';
 import { placeServerErrors } from '../lib/serverErrors';
 import { type SourceDocumentAdapter, cycleText, documentPermission } from '../lib/sourceDocuments';
 import { HeldRefs } from './DocumentFormFields';
@@ -142,6 +143,7 @@ function NewDocument<
 >({ form }: { form: DocumentFormDeclaration<Document, Options, Values, Input> }) {
   const cycle = cycleText(form.document);
   const options = useDocumentFormOptions(form.document, form.fetchOptions);
+  const optionsError = useLoadFailure(options);
   if (options.error instanceof PermissionDeniedError) {
     return <Forbidden />;
   }
@@ -150,7 +152,7 @@ function NewDocument<
   if (options.data !== undefined) {
     return <DocumentForm form={form} options={options.data} />;
   }
-  if (loadFailed(options)) {
+  if (optionsError !== null) {
     return (
       <Unavailable
         title={form.text.newTitle}
@@ -173,6 +175,8 @@ function EditDocument<
   const cycle = cycleText(form.document);
   const current = useSourceDocument(form.document, id);
   const options = useDocumentFormOptions(form.document, form.fetchOptions);
+  const currentError = useLoadFailure(current);
+  const optionsError = useLoadFailure(options);
   const back = { to: form.document.routes.list.to };
 
   if (
@@ -185,35 +189,40 @@ function EditDocument<
     current.data === undefined
       ? cycle.editDocumentTitle
       : form.text.editTitle(current.data.draft_code);
-  if (current.data === undefined || options.data === undefined) {
-    const currentFailed = current.data === undefined && loadFailed(current);
-    const optionsFailed = options.data === undefined && loadFailed(options);
-    if (!currentFailed && !optionsFailed) {
-      return <Loading title={title} />;
-    }
-    const notFound = current.error instanceof NotFoundError;
-    let message = form.text.optionsFailed;
-    if (currentFailed) {
-      message = notFound ? cycle.notFound : cycle.loadFailed;
-    }
+  // Said before the choices are in: loading them again would not make the document editable.
+  if (current.data !== undefined && current.data.status !== 'DRAFT') {
     return (
       <Unavailable
         title={title}
-        message={message}
-        // Loading again cannot bring back a document that is gone.
-        retry={
-          notFound ? [] : [...(currentFailed ? [current] : []), ...(optionsFailed ? [options] : [])]
-        }
+        message={form.text.notDraft}
         back={back}
         backLabel={cycle.backToList}
       />
     );
   }
-  if (current.data.status !== 'DRAFT') {
+  if (current.data === undefined || options.data === undefined) {
+    const lostDocument =
+      current.data === undefined && currentError !== null
+        ? documentFailure(currentError, current, cycle)
+        : undefined;
+    const lostOptions =
+      options.data === undefined && optionsError !== null
+        ? { message: form.text.optionsFailed, retry: [options] }
+        : undefined;
+    const failure = lostDocument ?? lostOptions;
+    if (failure === undefined) {
+      return <Loading title={title} />;
+    }
+    // Coba lagi loads what failed, and nothing when the document is gone.
+    const retry =
+      lostDocument?.retry.length === 0
+        ? []
+        : [...(lostDocument?.retry ?? []), ...(lostOptions?.retry ?? [])];
     return (
       <Unavailable
         title={title}
-        message={form.text.notDraft}
+        message={failure.message}
+        retry={retry}
         back={back}
         backLabel={cycle.backToList}
       />

@@ -27,7 +27,6 @@ export const messages = {
     loginFailed: 'Login gagal. Coba lagi beberapa saat lagi.',
   },
   rejected: 'Ditolak server',
-  /** Loads again what failed to load. */
   retry: 'Coba lagi',
   documentStatus: {
     DRAFT: 'Draf',

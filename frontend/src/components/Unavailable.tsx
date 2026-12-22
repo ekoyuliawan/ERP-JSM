@@ -14,7 +14,6 @@ function TitledCard({ title, children }: { title: string; children: ReactNode })
   );
 }
 
-/** A document's page while it loads. */
 export function Loading({ title }: { title: string }) {
   return (
     <TitledCard title={title}>

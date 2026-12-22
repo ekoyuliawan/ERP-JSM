@@ -1,22 +1,10 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 
-type LoadState = Pick<
-  UseQueryResult,
-  'data' | 'isError' | 'isPlaceholderData' | 'errorUpdateCount'
->;
+import { NotFoundError } from './api/errors';
 
 /** Whether the query holds what the server answered for it, not the previous page kept meanwhile. */
-export function hasOwnData(query: LoadState): boolean {
+export function hasOwnData(query: Pick<UseQueryResult, 'data' | 'isPlaceholderData'>): boolean {
   return query.data !== undefined && !query.isPlaceholderData;
-}
-
-/**
- * Whether the last load of a query failed, also while the load after it runs. TanStack Query drops
- * the error of a query without data when it loads it again, which would take away the message and
- * its Coba lagi button, and the focus with them.
- */
-export function loadFailed(query: LoadState): boolean {
-  return query.isError || (query.errorUpdateCount > 0 && !hasOwnData(query));
 }
 
 /**
@@ -29,4 +17,18 @@ export function listRows<Item>(query: {
 }): Item[] | undefined {
   const rows = query.data?.items;
   return query.isPlaceholderData && rows?.length === 0 ? undefined : rows;
+}
+
+/**
+ * What a document's page says when the document cannot be loaded, and what Coba lagi loads:
+ * nothing for one that is gone, which loading again cannot bring back.
+ */
+export function documentFailure<Query>(
+  error: Error,
+  query: Query,
+  text: { notFound: string; loadFailed: string },
+): { message: string; retry: Query[] } {
+  return error instanceof NotFoundError
+    ? { message: text.notFound, retry: [] }
+    : { message: text.loadFailed, retry: [query] };
 }

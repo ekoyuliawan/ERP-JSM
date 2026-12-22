@@ -208,6 +208,7 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
       await screen.findByRole('heading', { name: text.detailTitle(fixtures.draft().draft_code) }),
     ).toBeInTheDocument();
     expect(screen.queryByText(text.loadFailed)).not.toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveFocus();
   });
 
   it('memulai aksi siklus mana pun menghapus error aksi lain', async () => {
@@ -333,6 +334,43 @@ describe('Siklus Source Document', () => {
     expect(screen.queryByRole('button', { name: messages.retry })).not.toBeInTheDocument();
   });
 
+  it('memuat ulang dokumen yang tadi tidak ditemukan tanpa mengaku gagal dimuat', async () => {
+    const held = deferred();
+    let requests = 0;
+    server.use(
+      signedInAs(admin),
+      http.get(`${window.location.origin}${api}`, () => HttpResponse.json({ items: [], total: 0 })),
+      http.get(`${window.location.origin}${api}/filter-options`, () =>
+        HttpResponse.json({ customers: [], cash_accounts: [] }),
+      ),
+      http.get(`${window.location.origin}${api}/:id`, async () => {
+        requests += 1;
+        if (requests > 1) {
+          await held.promise;
+        }
+        return HttpResponse.json(
+          { type: 'about:blank', title: 'Not Found', status: 404, code: 'NOT_FOUND' },
+          { status: 404 },
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    const { router } = renderApp(`${page}/${id}`);
+    await user.click(await screen.findByRole('link', { name: text.backToList }));
+    await screen.findByRole('table');
+
+    await router.navigate(document.routes.detail(id));
+
+    await waitFor(() => {
+      expect(requests).toBe(2);
+    });
+    expect(screen.getByRole('heading', { name: document.label })).toBeInTheDocument();
+    expect(screen.queryByText(text.loadFailed)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Coba lagi/ })).not.toBeInTheDocument();
+    held.resolve();
+    expect(await screen.findByText(text.notFound)).toBeInTheDocument();
+  });
+
   it('mempertahankan dokumen di layar bila muat ulang di latarnya gagal', async () => {
     let failing = false;
     server.use(
@@ -358,6 +396,7 @@ describe('Siklus Source Document', () => {
     await waitFor(() => {
       expect(screen.queryByText(text.loadFailed)).not.toBeInTheDocument();
     });
+    expect(screen.getByRole('main')).toHaveFocus();
   });
 
   it('menawarkan Ubah pada Draf sebagai tautan, bukan tombol utama', async () => {

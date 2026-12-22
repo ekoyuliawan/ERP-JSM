@@ -5,6 +5,7 @@ import { type KeyboardEvent, type ReactNode, type RefAttributes, useRef, useStat
 import { useMe } from '../hooks/useAuth';
 import { useFocusOnMount } from '../hooks/useFocusOnMount';
 import { useFocusWhenShown } from '../hooks/useFocusWhenShown';
+import { useLoadFailure } from '../hooks/useLoadFailure';
 import {
   useDeleteDocument,
   useDocumentTransition,
@@ -12,9 +13,9 @@ import {
   useVoidDocument,
 } from '../hooks/useSourceDocument';
 import type { Currency, DocumentStatus, DocumentTrail } from '../lib/api/client';
-import { NotFoundError, PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
+import { PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
 import { formatDate, formatDateTime } from '../lib/dates';
-import { loadFailed } from '../lib/queryState';
+import { documentFailure } from '../lib/queryState';
 import {
   type CycleActions,
   type SourceDocumentAdapter,
@@ -75,21 +76,17 @@ function SourceDocumentContent<Document extends CycleDocument>(
   const text = cycleText(document);
   const query = useSourceDocument(document, id);
   const me = useMe();
+  const error = useLoadFailure(query);
 
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
   }
-  const failed = loadFailed(query);
-  const notFound = query.error instanceof NotFoundError;
-  const message = notFound ? text.notFound : text.loadFailed;
-  // Loading again cannot bring back a document that is gone.
-  const retry = notFound ? [] : [query];
-  if (query.data === undefined && failed) {
+  const failure = error === null ? undefined : documentFailure(error, query, text);
+  if (query.data === undefined && failure !== undefined) {
     return (
       <Unavailable
         title={document.label}
-        message={message}
-        retry={retry}
+        {...failure}
         back={{ to: document.routes.list.to }}
         backLabel={text.backToList}
       />
@@ -105,7 +102,7 @@ function SourceDocumentContent<Document extends CycleDocument>(
       {...props}
       current={query.data}
       actions={cycleActions(document, query.data.status, me.data)}
-      reloadFailure={failed ? { message, retry } : undefined}
+      reloadFailure={failure}
     />
   );
 }

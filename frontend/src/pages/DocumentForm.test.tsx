@@ -303,6 +303,18 @@ describe.each(cases)(
       },
     );
 
+    it('tidak menawarkan Coba lagi untuk dokumen bukan Draf meski pilihannya gagal', async () => {
+      server.use(
+        signedInAs(admin),
+        http.get(url('/form-options'), broken),
+        http.get(url('/:id'), () => HttpResponse.json(fixtures.submitted())),
+      );
+      renderApp(`${page}/${id}/edit`);
+
+      expect(await screen.findByText(formText.notDraft)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: messages.retry })).not.toBeInTheDocument();
+    });
+
     it('mempertahankan isian dan pesan konflik bila muat ulang sesudahnya gagal', async () => {
       let failing = false;
       let failed = 0;

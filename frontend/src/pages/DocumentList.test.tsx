@@ -312,6 +312,25 @@ describe('Daftar Source Document yang sedang atau gagal dimuat ulang', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     held.resolve();
     expect(await screen.findByText(fixtures.draft().draft_code)).toBeInTheDocument();
+    // Coba lagi is gone: the focus stays in the page instead of going back to its start.
+    expect(screen.getByRole('main')).toHaveFocus();
+  });
+
+  it('menahan fokus di isi halaman bila tabel hilang karena halaman berikutnya gagal', async () => {
+    serveEveryList(({ request }) =>
+      new URL(request.url).searchParams.get('page') === '2'
+        ? broken()
+        : HttpResponse.json({ items: [fixtures.draft()], total: 120 }),
+    );
+    const user = userEvent.setup();
+    renderApp(page);
+    await screen.findByText(fixtures.draft().draft_code);
+
+    await user.click(within(screen.getByTitle('2')).getByRole('button'));
+
+    expect(await screen.findByText(cycle.loadFailed)).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveFocus();
   });
 
   it('mempertahankan baris yang sudah tampil bersama pesan gagal dan Coba lagi', async () => {
