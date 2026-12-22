@@ -156,6 +156,18 @@ describe('Siklus Source Document', () => {
   const text = messages.sourceDocument(document.label);
   const { id, draft_code } = fixtures.draft();
 
+  it('menawarkan Ubah pada Draf sebagai tautan, bukan tombol utama', async () => {
+    server.use(
+      signedInAs(admin),
+      serve(api, () => fixtures.draft()),
+    );
+    renderApp(`${page}/${id}`);
+
+    const edit = await screen.findByRole('link', { name: text.edit });
+    expect(edit).toHaveAttribute('href', `${page}/${id}/edit`);
+    expect(edit).not.toHaveClass('ant-btn-primary');
+  });
+
   it.each([
     { action: 'submit', label: text.submit, at: () => fixtures.draft() },
     { action: 'return-to-draft', label: text.returnToDraft, at: () => fixtures.submitted() },

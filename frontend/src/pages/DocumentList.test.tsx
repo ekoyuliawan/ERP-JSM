@@ -6,10 +6,12 @@ import { describe, expect, it } from 'vitest';
 import { messages } from '../lib/messages';
 import {
   type SourceDocumentAdapter,
+  type SourceDocumentType,
   cashDisbursements,
   manualJournals,
   openingReceivables,
   salesInvoices,
+  sourceDocuments,
 } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
 import { bcaRef, idr, sinar } from '../test/fixtures';
@@ -188,5 +190,38 @@ describe.each(cases)(
 
       expect(await screen.findByText(emptyFiltered)).toBeInTheDocument();
     });
+  },
+);
+
+// Every Source Document, not only those driven above: a new one does not type-check until listed.
+const createLabels: Readonly<Record<SourceDocumentType, string>> = {
+  MANUAL_JOURNAL: messages.manualJournals.create,
+  SALES_INVOICE: messages.salesInvoices.create,
+  OPENING_RECEIVABLE: messages.openingReceivables.create,
+  CASH_DISBURSEMENT: messages.cashDisbursements.create,
+  CASH_RECEIPT: messages.cashReceipts.create,
+  CASH_TRANSFER: messages.cashTransfers.create,
+  CUSTOMER_PAYMENT: messages.customerPayments.create,
+  CREDIT_NOTE: messages.creditNotes.create,
+  CUSTOMER_REFUND: messages.customerRefunds.create,
+};
+
+it.each(Object.values(sourceDocuments))(
+  'menawarkan pembuatan $label sebagai tombol utama',
+  async (document) => {
+    server.use(
+      signedInAs(admin),
+      http.get(`${window.location.origin}/api/v1/:documents`, () =>
+        HttpResponse.json({ items: [], total: 0 }),
+      ),
+      http.get(`${window.location.origin}/api/v1/:documents/filter-options`, () =>
+        HttpResponse.json({ customers: [], cash_accounts: [] }),
+      ),
+    );
+    renderApp(document.routes.list.to);
+
+    const create = await screen.findByRole('link', { name: createLabels[document.type] });
+    expect(create).toHaveAttribute('href', document.routes.create.to);
+    expect(create).toHaveClass('ant-btn-primary');
   },
 );
