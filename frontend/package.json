@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint . --max-warnings=0 && prettier --check . && jscpd --config .jscpd.json",
+    "lint:prune": "eslint . --prune-suppressions",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "format": "prettier --write .",

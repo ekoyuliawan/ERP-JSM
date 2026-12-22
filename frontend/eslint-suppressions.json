@@ -1,0 +1,92 @@
+{
+  "src/components/CashMovementDetail.tsx": {
+    "ui/table-scroll": {
+      "count": 1
+    }
+  },
+  "src/components/CustomerCreditButton.tsx": {
+    "ui/token-values": {
+      "count": 1
+    }
+  },
+  "src/components/DocumentListPage.tsx": {
+    "ui/table-scroll": {
+      "count": 1
+    }
+  },
+  "src/components/JournalEntrySection.tsx": {
+    "ui/table-scroll": {
+      "count": 1
+    }
+  },
+  "src/components/MasterRecordPage.tsx": {
+    "ui/table-scroll": {
+      "count": 1
+    }
+  },
+  "src/components/ReceivablesAgingTable.tsx": {
+    "ui/table-scroll": {
+      "count": 1
+    }
+  },
+  "src/components/StatementTable.tsx": {
+    "ui/table-scroll": {
+      "count": 1
+    }
+  },
+  "src/components/TrialBalanceTable.tsx": {
+    "ui/table-scroll": {
+      "count": 1
+    }
+  },
+  "src/components/UnreceivedWithholdingCertificatesTable.tsx": {
+    "ui/table-scroll": {
+      "count": 1
+    }
+  },
+  "src/pages/BankReconciliationPage.tsx": {
+    "ui/table-scroll": {
+      "count": 1
+    }
+  },
+  "src/pages/BankReconciliationsPage.tsx": {
+    "ui/table-scroll": {
+      "count": 1
+    }
+  },
+  "src/pages/ChartOfAccountsPage.tsx": {
+    "ui/table-scroll": {
+      "count": 1
+    }
+  },
+  "src/pages/CreditNoteFormPage.tsx": {
+    "ui/token-values": {
+      "count": 6
+    }
+  },
+  "src/pages/CustomerPaymentFormPage.tsx": {
+    "ui/token-values": {
+      "count": 6
+    }
+  },
+  "src/pages/FiscalYearsPage.tsx": {
+    "ui/table-scroll": {
+      "count": 1
+    }
+  },
+  "src/pages/GeneralLedgerPage.tsx": {
+    "ui/table-scroll": {
+      "count": 1
+    }
+  },
+  "src/pages/ManualJournalPage.tsx": {
+    "ui/table-scroll": {
+      "count": 1
+    }
+  },
+  "src/pages/WithholdingCertificatesPage.tsx": {
+    "ui/table-scroll": {
+      "count": 1
+    }
+  }
+}
