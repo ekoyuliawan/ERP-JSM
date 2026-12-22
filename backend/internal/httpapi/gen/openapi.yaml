@@ -4821,7 +4821,11 @@ paths:
         "403":
           $ref: "#/components/responses/PermissionDenied"
         "409":
-          description: "`ACCOUNT_MAPPING_MISSING`: Akun Laba Ditahan (`RETAINED_EARNINGS`) belum dipetakan"
+          description: >
+            `ACCOUNT_MAPPING_MISSING`: Akun Laba Ditahan (`RETAINED_EARNINGS`) belum dipetakan.
+            `RECEIVABLE_SUBLEDGER_MISMATCH`: piutang per Pelanggan tidak sama dengan saldo Akun
+            Piutang Usaha pada tanggal Neraca atau kolom pembandingnya (`receivable_mismatch`);
+            tidak ada angka yang disajikan.
           content:
             application/problem+json:
               schema:
@@ -4978,7 +4982,11 @@ paths:
         "403":
           $ref: "#/components/responses/PermissionDenied"
         "409":
-          description: "`ACCOUNT_MAPPING_MISSING`: Akun Laba Ditahan (`RETAINED_EARNINGS`) belum dipetakan"
+          description: >
+            `ACCOUNT_MAPPING_MISSING`: Akun Laba Ditahan (`RETAINED_EARNINGS`) belum dipetakan.
+            `RECEIVABLE_SUBLEDGER_MISMATCH`: piutang per Pelanggan tidak sama dengan saldo Akun
+            Piutang Usaha pada tanggal Neraca atau kolom pembandingnya (`receivable_mismatch`);
+            tidak ada angka yang disajikan.
           content:
             application/problem+json:
               schema:
@@ -9774,6 +9782,7 @@ components:
         - CREDIT_NOTE_TAX_INCOMPLETE
         - WITHHOLDING_CERTIFICATE_CORRECTED
         - WITHHOLDING_CORRECTION_RECEIVED
+        - RECEIVABLE_SUBLEDGER_MISMATCH
       x-enum-varnames:
         - ErrorCodeInvalidRequest
         - ErrorCodeValidationFailed
@@ -9807,6 +9816,7 @@ components:
         - ErrorCodeCreditNoteTaxIncomplete
         - ErrorCodeWithholdingCertificateCorrected
         - ErrorCodeWithholdingCorrectionReceived
+        - ErrorCodeReceivableSubledgerMismatch
     FieldError:
       type: object
       additionalProperties: false
@@ -9863,6 +9873,32 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PendingDocument"
+        receivable_mismatch:
+          description: Untuk `RECEIVABLE_SUBLEDGER_MISMATCH`
+          allOf:
+            - $ref: "#/components/schemas/ReceivableMismatch"
+    ReceivableMismatch:
+      description: Selisih antara piutang per Pelanggan dan saldo Akun Piutang Usaha pada satu tanggal.
+      type: object
+      additionalProperties: false
+      required: [as_of, receivables, ledger, currency]
+      properties:
+        as_of:
+          description: Tanggal yang berselisih, yaitu tanggal Neraca atau tanggal kolom pembandingnya
+          type: string
+          format: date
+        receivables:
+          description: Jumlah piutang neto semua Pelanggan; negatif bila lebih banyak Kredit Pelanggan
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        ledger:
+          description: Saldo Akun Piutang Usaha di Buku Besar, Debit positif
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        currency:
+          description: Base Currency, mata uang kedua nominal
+          allOf:
+            - $ref: "#/components/schemas/Currency"
   responses:
     ReportExport:
       description: >

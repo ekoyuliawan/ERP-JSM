@@ -220,7 +220,7 @@ func (s *service) BalanceSheet(ctx context.Context, filter BalanceSheetFilter) (
 
 // receivableControlOf is how the Neraca treats the Account mapped to AR_TRADE, nil while none is mapped:
 // then no Document can post to it and there is nothing to reconcile.
-func receivableControlOf(ctx context.Context, q *store.Queries, receivables receivablesOn) (*receivableControl, error) {
+func receivableControlOf(ctx context.Context, q *store.Queries, receivables receivablesOn, currency Currency) (*receivableControl, error) {
 	mapped, err := q.MappedAccount(ctx, string(AccountMappingARTrade))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -236,7 +236,7 @@ func receivableControlOf(ctx context.Context, q *store.Queries, receivables rece
 	if account.ReportLine != nil {
 		row = *account.ReportLine
 	}
-	return &receivableControl{account: AccountRef{ID: mapped.ID, Code: mapped.Code, Name: mapped.Name}, row: row, receivables: receivables}, nil
+	return &receivableControl{account: AccountRef{ID: mapped.ID, Code: mapped.Code, Name: mapped.Name}, row: row, receivables: receivables, currency: currency}, nil
 }
 
 func balanceSheetOf(ctx context.Context, q *store.Queries, receivables receivablesOn, currency Currency, filter BalanceSheetFilter) (BalanceSheet, error) {
@@ -257,7 +257,7 @@ func balanceSheetOf(ctx context.Context, q *store.Queries, receivables receivabl
 		return BalanceSheet{}, fmt.Errorf("find retained earnings account: %w", err)
 	}
 	retained := AccountRef{ID: mapped.ID, Code: mapped.Code, Name: mapped.Name}
-	control, err := receivableControlOf(ctx, q, receivables)
+	control, err := receivableControlOf(ctx, q, receivables, currency)
 	if err != nil {
 		return BalanceSheet{}, err
 	}

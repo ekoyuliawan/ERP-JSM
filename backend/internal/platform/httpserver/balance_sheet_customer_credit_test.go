@@ -159,19 +159,79 @@ func TestTheBalanceSheetShowsReceivablesOfAnAccountWithoutAReportLineAmongTheUnm
 	report.requireBalanced(t)
 }
 
-func TestTheBalanceSheetFailsWhenTheReceivablesOfCustomersAreNotTheBalanceOfArTrade(t *testing.T) {
-	w := newWorld(t)
-	w.creditOnlyBooks(t)
-	// A payment altered behind the books' back: its customer's receivable no longer matches AR_TRADE.
+// mismatchProblem is the problem that answers a Neraca whose receivables per Customer are not AR_TRADE.
+type mismatchProblem struct {
+	Code     string `json:"code"`
+	Detail   string `json:"detail"`
+	Mismatch struct {
+		AsOf        string `json:"as_of"`
+		Receivables string `json:"receivables"`
+		Ledger      string `json:"ledger"`
+		Currency    struct {
+			Code      string `json:"code"`
+			MinorUnit int    `json:"minor_unit"`
+		} `json:"currency"`
+	} `json:"receivable_mismatch"`
+}
+
+// requireMismatch fails unless res refuses with RECEIVABLE_SUBLEDGER_MISMATCH, saying what differs on asOf.
+func requireMismatch(t *testing.T, res response, asOf, receivables, ledger string) {
+	t.Helper()
+	if res.status != http.StatusConflict || res.problemCode(t) != "RECEIVABLE_SUBLEDGER_MISMATCH" {
+		t.Fatalf("status %d body %s, want 409 RECEIVABLE_SUBLEDGER_MISMATCH", res.status, res.body)
+	}
+	got := decodeInto[mismatchProblem](t, res)
+	detail := "piutang per Pelanggan " + receivables + " tidak sama dengan saldo Piutang Usaha " + ledger + " per " + asOf
+	if got.Detail != detail {
+		t.Errorf("detail = %q, want %q", got.Detail, detail)
+	}
+	m := got.Mismatch
+	if m.AsOf != asOf || m.Receivables != receivables || m.Ledger != ledger || m.Currency.Code != "IDR" || m.Currency.MinorUnit != 2 {
+		t.Errorf("receivable_mismatch = %+v, want %s: receivables %s, ledger %s in IDR of 2 decimals", m, asOf, receivables, ledger)
+	}
+}
+
+// alterPayment changes a payment behind the books' back, so that its Customer's receivable no longer matches AR_TRADE.
+func (w world) alterPayment(t *testing.T) {
+	t.Helper()
 	if _, err := w.Pool.Exec(context.Background(), "UPDATE sls_customer_payments SET cash_received = cash_received + 1"); err != nil {
 		t.Fatalf("alter the payment: %v", err)
 	}
+}
+
+func TestTheBalanceSheetIsRefusedWhenTheReceivablesOfCustomersAreNotTheBalanceOfArTrade(t *testing.T) {
+	w := newWorld(t)
+	w.creditOnlyBooks(t)
+	w.alterPayment(t)
 
 	res := getBalanceSheet(t, w.srv.URL, w.admin, "as_of=2026-04-30")
 
-	if res.status != http.StatusInternalServerError {
-		t.Errorf("status %d body %s, want 500: no figures when the subledger and AR_TRADE differ", res.status, res.body)
+	requireMismatch(t, res, "2026-04-30", "-200001", "-200000")
+}
+
+func TestTheBalanceSheetIsRefusedWhenOnlyTheComparativeColumnDiffers(t *testing.T) {
+	w := newWorld(t, apptest.FromYear(2025))
+	invoice := w.postedPlainInvoice(t, "2026-01-10", "100000")
+	// The invoice now claims a date before its Journal Entry: at the end of 2025 the Customer owes it, the
+	// ledger does not have it yet. From 2026-01-10 the two agree again.
+	if _, err := w.Pool.Exec(context.Background(), "UPDATE sls_sales_invoices SET invoice_date = '2025-12-20', due_date = '2025-12-20' WHERE id = $1", invoice.ID); err != nil {
+		t.Fatalf("backdate the invoice: %v", err)
 	}
+	mustBalanceSheet(t, w.srv.URL, w.admin, "as_of=2026-03-31")
+
+	res := getBalanceSheet(t, w.srv.URL, w.admin, "as_of=2026-03-31&compare=true")
+
+	requireMismatch(t, res, "2025-12-31", "100000", "0")
+}
+
+func TestTheBalanceSheetExportIsRefusedWhenTheReceivablesOfCustomersAreNotTheBalanceOfArTrade(t *testing.T) {
+	w := newWorld(t)
+	w.creditOnlyBooks(t)
+	w.alterPayment(t)
+
+	res := getReport(t, w.srv.URL, w.admin, "balance-sheet/export?as_of=2026-04-30")
+
+	requireMismatch(t, res, "2026-04-30", "-200001", "-200000")
 }
 
 func TestTheBalanceSheetExportCarriesKreditPelanggan(t *testing.T) {

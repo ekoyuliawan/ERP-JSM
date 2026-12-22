@@ -148,6 +148,8 @@ export const messages = {
     retainedEarningsUnmapped:
       'Neraca belum dapat disusun karena Akun Laba Ditahan belum ditunjuk di Pemetaan Akun.',
     accountMappingsLink: 'Buka Pemetaan Akun',
+    receivableMismatch: (receivables: string, ledger: string, date: string) =>
+      `Piutang per Pelanggan ${receivables} tidak sama dengan saldo Piutang Usaha ${ledger} per ${date}; Neraca tidak dapat disusun. Hubungi administrator.`,
     compareLabel: 'Bandingkan dengan tahun lalu',
     unmappedWarning:
       'Sebagian Akun Pendapatan atau Beban belum dipetakan ke Pos Laporan, sehingga nilainya tampil di baris "belum dipetakan".',

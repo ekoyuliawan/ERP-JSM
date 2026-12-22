@@ -31,10 +31,12 @@ type ReceivableSubledgerMismatchError struct {
 	Ledger decimal.Decimal
 	// Subledger is the sum of the receivables of the Customers.
 	Subledger decimal.Decimal
+	// Currency is the Base Currency of both amounts.
+	Currency Currency
 }
 
 func (e *ReceivableSubledgerMismatchError) Error() string {
-	return fmt.Sprintf("piutang per Pelanggan %s tidak sama dengan saldo AR_TRADE %s per %s",
+	return fmt.Sprintf("piutang per Pelanggan %s tidak sama dengan saldo Piutang Usaha %s per %s",
 		e.Subledger, e.Ledger, e.AsOf.Format(time.DateOnly))
 }
 
@@ -49,6 +51,7 @@ type receivableControl struct {
 	// row is the row of the Neraca the Account sits in: its Report Line, or the unmapped Assets.
 	row         string
 	receivables receivablesOn
+	currency    Currency
 }
 
 // reclassify turns the ledger balance of the control Account on asOf into what Customers owe and what they
@@ -66,7 +69,7 @@ func (c receivableControl) reclassify(asOf time.Time, ledger decimal.Decimal) (o
 		}
 	}
 	if net := owed.Sub(credit); !net.Equal(ledger) {
-		return decimal.Zero, decimal.Zero, &ReceivableSubledgerMismatchError{AsOf: asOf, Ledger: ledger, Subledger: net}
+		return decimal.Zero, decimal.Zero, &ReceivableSubledgerMismatchError{AsOf: asOf, Ledger: ledger, Subledger: net, Currency: c.currency}
 	}
 	return owed, credit, nil
 }

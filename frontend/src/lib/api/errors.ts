@@ -2,6 +2,7 @@ import {
   type ErrorCode,
   type FieldError,
   type PendingDocument,
+  type ReceivableMismatch,
   UnauthenticatedError,
 } from './client';
 import { messages } from '../messages';
@@ -68,6 +69,17 @@ export class AccountMappingMissingError extends Error {
   }
 }
 
+/** The receivables of the Customers do not add up to the balance of Piutang Usaha: no Neraca. */
+export class ReceivableSubledgerMismatchError extends Error {
+  readonly mismatch: ReceivableMismatch;
+
+  constructor(mismatch: ReceivableMismatch) {
+    super('Piutang per Pelanggan tidak sama dengan saldo Piutang Usaha');
+    this.name = 'ReceivableSubledgerMismatchError';
+    this.mismatch = mismatch;
+  }
+}
+
 /** What the request named does not exist, e.g. a deleted draft. */
 export class NotFoundError extends Error {
   constructor() {
@@ -106,6 +118,7 @@ interface ProblemBody {
   detail?: string;
   errors?: FieldError[];
   pending_documents?: PendingDocument[];
+  receivable_mismatch?: ReceivableMismatch;
 }
 
 type ErrorOfProblem = (problem: ProblemBody, fallback: () => Error) => Error;
@@ -152,6 +165,10 @@ export const errorOfCode: Readonly<Record<ErrorCode, ErrorOfProblem>> = {
   CUSTOMER_CREDIT_USED: validation,
   CREDIT_NOTE_LINE_EXCEEDED: validation,
   CREDIT_NOTE_TAX_INCOMPLETE: validation,
+  RECEIVABLE_SUBLEDGER_MISMATCH: (problem, fallback) =>
+    problem.receivable_mismatch === undefined
+      ? fallback()
+      : new ReceivableSubledgerMismatchError(problem.receivable_mismatch),
 };
 
 function isErrorCode(code: string): code is ErrorCode {

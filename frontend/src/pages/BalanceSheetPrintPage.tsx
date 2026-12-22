@@ -9,10 +9,12 @@ import { useBalanceSheet } from '../hooks/useReports';
 import {
   AccountMappingMissingError,
   PermissionDeniedError,
+  ReceivableSubledgerMismatchError,
   ServerValidationError,
 } from '../lib/api/errors';
 import { formatDate, formatLongDate } from '../lib/dates';
 import { messages } from '../lib/messages';
+import { receivableMismatchMessage } from '../lib/receivableMismatch';
 import { balanceSheetQuery } from '../lib/reportSearch';
 
 const text = messages.reports;
@@ -30,6 +32,9 @@ export function BalanceSheetPrintPage() {
 function failure(error: Error): string {
   if (error instanceof AccountMappingMissingError) {
     return text.retainedEarningsUnmapped;
+  }
+  if (error instanceof ReceivableSubledgerMismatchError) {
+    return receivableMismatchMessage(error.mismatch);
   }
   if (error instanceof ServerValidationError) {
     return error.fields.map((f) => f.message).join('; ');

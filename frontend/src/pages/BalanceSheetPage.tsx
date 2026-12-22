@@ -13,11 +13,13 @@ import { useBalanceSheet } from '../hooks/useReports';
 import {
   AccountMappingMissingError,
   PermissionDeniedError,
+  ReceivableSubledgerMismatchError,
   ServerValidationError,
 } from '../lib/api/errors';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
+import { receivableMismatchMessage } from '../lib/receivableMismatch';
 import { type BalanceSheetSearch, balanceSheetQuery } from '../lib/reportSearch';
 
 const text = messages.reports;
@@ -46,7 +48,8 @@ function BalanceSheetContent() {
   const refine = (change: Partial<BalanceSheetSearch>) => {
     void navigate({ search: (prev) => ({ ...prev, ...change }) });
   };
-  const data = report.data;
+  // Books that disagree take the figures already loaded off the page too.
+  const data = report.error instanceof ReceivableSubledgerMismatchError ? undefined : report.data;
   // A date outside every Fiscal Year is refused on the date field.
   const asOfError =
     report.error instanceof ServerValidationError
@@ -116,7 +119,11 @@ function BalanceSheetContent() {
             type="error"
             showIcon
             style={{ marginBottom: token.marginMD }}
-            title={text.loadFailed}
+            title={
+              report.error instanceof ReceivableSubledgerMismatchError
+                ? receivableMismatchMessage(report.error.mismatch)
+                : text.loadFailed
+            }
           />
         )
       )}
