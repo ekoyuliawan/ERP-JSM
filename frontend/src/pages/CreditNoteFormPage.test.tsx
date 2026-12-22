@@ -123,6 +123,42 @@ const serviceWithPph23: CancellableLine = {
 
 type User = ReturnType<typeof userEvent.setup>;
 
+const summaryLabels = [
+  text.subtotalLabel,
+  text.dppLabel,
+  text.ppnLabel,
+  text.totalLabel,
+  text.pph23CorrectionLabel,
+  text.outstandingLabel,
+  text.reductionLabel,
+  text.creditMadeLabel,
+];
+
+/** Every figure the summary under the lines shows, by its label. */
+function summary(): Record<string, string | null> {
+  return Object.fromEntries(
+    summaryLabels.flatMap((label) => {
+      const shown = screen.queryByLabelText(label);
+      return shown === null ? [] : [[label, shown.textContent]];
+    }),
+  );
+}
+
+/** The summary while the invoice's lines are not here: what the form options already give. */
+const onlyOutstanding = { [text.outstandingLabel]: '13.000.000,00' };
+
+/** The summary of 5.000.000 cancelled of a 12.000.000 service, 240.000 of PPh 23 withheld on it. */
+const wholeSummary = {
+  [text.subtotalLabel]: '5.000.000,00',
+  [text.dppLabel]: '4.583.333,33',
+  [text.ppnLabel]: '550.000,00',
+  [text.totalLabel]: '5.550.000,00',
+  [text.pph23CorrectionLabel]: '100.000,00',
+  [text.outstandingLabel]: '13.000.000,00',
+  [text.reductionLabel]: '5.450.000,00',
+  [text.creditMadeLabel]: '0,00',
+};
+
 function amountOf(line: number): HTMLElement {
   return screen.getByRole('textbox', { name: shared.inLine(text.amountLabel, line) });
 }
@@ -396,6 +432,34 @@ describe('Form Nota Kredit', () => {
     expect(figure(text.creditMadeLabel)).toBe('13.320.000,00');
   });
 
+  it('menampilkan total nol sebelum faktur dipilih dan atas faktur yang dijawab tanpa baris', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      http.get('/api/v1/credit-notes/invoice-lines', ({ response }) =>
+        response(200).json({ items: [] }),
+      ),
+    );
+    const user = await openNew();
+    const zeroTotals = {
+      [text.subtotalLabel]: '0,00',
+      [text.dppLabel]: '0,00',
+      [text.ppnLabel]: '0,00',
+      [text.totalLabel]: '0,00',
+    };
+    expect(summary()).toEqual(zeroTotals);
+
+    await startNote(user);
+    await screen.findByText(text.noInvoiceLines);
+
+    expect(summary()).toEqual({
+      ...zeroTotals,
+      [text.outstandingLabel]: '13.000.000,00',
+      [text.reductionLabel]: '0,00',
+      [text.creditMadeLabel]: '0,00',
+    });
+  });
+
   it('menolak alasan kosong dan nomor nota pembatalan tanpa tanggal sebelum mengirim', async () => {
     let posted = 0;
     server.use(
@@ -593,11 +657,21 @@ describe('Form Nota Kredit bila baris faktur gagal dimuat', () => {
   const loadButton = () => screen.getByRole('button', { name: text.loadInvoiceLines });
 
   /** A Draf whose invoice lines answer 500 while `failing`, once `held` lets the answer go. */
-  async function openDraft({ failing }: { failing: boolean }) {
-    const lines = { failing, held: Promise.resolve(), items: [taxedLine, plainLine] };
+  async function openDraft({
+    failing,
+    held = Promise.resolve(),
+    items = [taxedLine, plainLine],
+    pph23WithheldLeft = '0',
+  }: {
+    failing: boolean;
+    held?: Promise<void>;
+    items?: CancellableLine[];
+    pph23WithheldLeft?: string;
+  }) {
+    const lines = { failing, held, items };
     server.use(
       signedInAs(admin),
-      serveOptions(),
+      serveOptions('13000000', recorded, pph23WithheldLeft),
       http.get('/api/v1/credit-notes/invoice-lines', async ({ response }) => {
         await lines.held;
         return lines.failing
@@ -663,6 +737,51 @@ describe('Form Nota Kredit bila baris faktur gagal dimuat', () => {
     expect(retryButton()).toBeInTheDocument();
     await user.click(loadButton());
     expect(amountOf(1)).toHaveValue('10.000.000,00');
+  });
+
+  /** The Draf cancels 5.000.000 of a service whose invoice had 240.000 of PPh 23 withheld. */
+  const withheldService = { items: [serviceWithPph23], pph23WithheldLeft: '240000' };
+
+  it('hanya menampilkan Sisa faktur di ringkasan selama baris faktur masih dimuat', async () => {
+    const held = deferred();
+    await openDraft({ failing: false, held: held.promise, ...withheldService });
+
+    expect(summary()).toEqual(onlyOutstanding);
+
+    held.resolve();
+    await waitFor(() => {
+      expect(summary()).toEqual(wholeSummary);
+    });
+  });
+
+  it('hanya menampilkan Sisa faktur bila baris faktur dijawab 500, dan seluruh ringkasan sesudah Coba lagi', async () => {
+    const { user, lines } = await openDraft({ failing: true, ...withheldService });
+    await screen.findByText(text.invoiceLinesFailed);
+
+    expect(summary()).toEqual(onlyOutstanding);
+    expect(amountOf(1)).toHaveValue('5.000.000,00');
+
+    lines.failing = false;
+    await user.click(retryButton());
+
+    await waitFor(() => {
+      expect(summary()).toEqual(wholeSummary);
+    });
+    expect(amountOf(1)).toHaveValue('5.000.000,00');
+  });
+
+  it('tetap menghitung ringkasan dari baris faktur yang sudah ada bila memuat ulangnya gagal', async () => {
+    const { user, lines } = await openDraft({ failing: false, ...withheldService });
+    await waitFor(() => {
+      expect(summary()).toEqual(wholeSummary);
+    });
+
+    lines.failing = true;
+    // The new row asks for the invoice's lines again.
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await screen.findByText(text.invoiceLinesFailed);
+
+    expect(summary()).toEqual(wholeSummary);
   });
 
   it('tidak mengaku faktur tak punya baris selama muat ulangnya gagal', async () => {
