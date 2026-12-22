@@ -2184,8 +2184,9 @@ paths:
         Rekonsiliasi Bank Selesai (`DOCUMENT_RECONCILED`), selain aturan tanggal void seperti
         dokumen lain. Void juga ditolak bila ada Bukti Potong atas penerimaan ini yang RECEIVED
         (`WITHHOLDING_CERTIFICATE_RECEIVED`); Batalkan penerimaannya lebih dulu, atau bila Bukti
-        Potongnya sudah dikoreksi Nota Kredit POSTED (`WITHHOLDING_CERTIFICATE_CORRECTED`); void
-        Nota Kredit itu lebih dulu, atau bila lebih
+        Potongnya sudah dikoreksi Nota Kredit POSTED, atau tanpa penerimaan ini Koreksi PPh 23 sebuah
+        Nota Kredit atas faktur yang dilunasinya menjadi terlalu besar
+        (`WITHHOLDING_CERTIFICATE_CORRECTED`); void Nota Kredit itu lebih dulu, atau bila lebih
         bayarnya sudah dipakai Penerimaan Pelanggan POSTED lain (`CUSTOMER_CREDIT_USED`); void
         penerimaan pemakai lebih dulu. Bukti Potong PENDING-nya dihapus dan Kredit dipakai yang
         diambilnya kembali ke sumbernya.
@@ -2913,7 +2914,12 @@ paths:
         mendapat sisanya kembali serta nilai barisnya dapat dibatalkan lagi. Koreksi PPh 23-nya
         dikembalikan ke Bukti Potong faktur itu: yang Menunggu pembetulan kembali Diterima dengan nomor
         lamanya. Void ditolak dengan `WITHHOLDING_CORRECTION_RECEIVED` (field `withholding_certificates`)
-        bila Bukti Potong pembetulan atas koreksinya sudah dicatat; pesannya menyebut nomornya.
+        bila Bukti Potong pembetulan atas koreksinya sudah dicatat; pesannya menyebut nomornya. Void
+        ditolak juga dengan `WITHHOLDING_CERTIFICATE_CORRECTED` (field yang sama) bila tanpa Nota Kredit
+        ini PPh 23 dipotong yang belum dikoreksi lebih kecil daripada yang lebih kecil antara seluruh PPh
+        23 dipotong atas faktur dan Perkiraan PPh 23 atas nilai baris yang tersisa, di luar selisih
+        pembulatan (satu satuan terkecil per baris faktur); pesannya menyebut Nota Kredit POSTED yang
+        mengoreksi PPh 23 faktur itu, yang harus di-void lebih dulu.
       x-required-permission: credit_note.void
       parameters:
         - $ref: "#/components/parameters/CreditNoteId"
@@ -9940,7 +9946,8 @@ components:
         Penerimaan Pelanggan ditolak dengan `WITHHOLDING_CERTIFICATE_RECEIVED` (field
         `withholding_certificates`) bila ada Bukti Potong atasnya yang sudah diterima; pesannya menyebut
         nomor Bukti Potongnya, dengan `WITHHOLDING_CERTIFICATE_CORRECTED` (field yang sama) bila Nota
-        Kredit POSTED masih mengoreksi Bukti Potongnya; pesannya menyebut nomor Nota Kredit itu, atau dengan `CUSTOMER_CREDIT_USED` (field `customer_credit`) bila lebih
+        Kredit POSTED masih mengoreksi Bukti Potongnya atau Koreksi PPh 23-nya menjadi terlalu besar tanpa
+        penerimaan itu; pesannya menyebut nomor Nota Kredit itu, atau dengan `CUSTOMER_CREDIT_USED` (field `customer_credit`) bila lebih
         bayarnya sudah dipakai Penerimaan Pelanggan POSTED lain; pesannya menyebut nomor pemakainya.
         Ajukan dan Posting Penerimaan Pelanggan menolak Kredit dipakai yang melebihi Kredit Pelanggan
         tersedia dengan `CUSTOMER_CREDIT_INSUFFICIENT` (field `allocations.<i>.credit_used`). Setiap pelanggaran tercantum di `errors` beserta field dan

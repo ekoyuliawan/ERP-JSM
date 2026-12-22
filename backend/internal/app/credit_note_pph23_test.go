@@ -266,3 +266,117 @@ func mustPosted(t *testing.T, in instance, doc sourceDocument, id uuid.UUID, ver
 	}
 	return state
 }
+
+// Voiding a Nota Kredit while another of the same invoice posts never ends with the newer one's Koreksi PPh 23 too
+// large without the voided one: the Void reads what stays with the invoice locked. The Customer withheld 150 of the
+// 200 its two services are estimated at, the first Nota Kredit corrected 50, and the second is being posted: after it,
+// its 100 leaves 50 for the first service, so the Void is refused; before it, the second corrects only 50.
+func TestTheVoidOfACreditNoteAlongsideThePostingOfAnotherLeavesNoCorrectionTooLarge(t *testing.T) {
+	setup := func(t *testing.T) (in instance, first, second documentState) {
+		in = newInstance(t)
+		invoice := in.twoServicesInvoice(t)
+		mustPosted(t, in, customerPayment, in.withholdingPayment(t, invoice.ID, 9850, 150).ID, 1)
+		draft := in.submittedServiceNote(t, invoice.ID, 1)
+		if err := post(in)(ref(creditNote, draft.ID, draft.Version)); err != nil {
+			t.Fatalf("post the first Nota Kredit: %v", err)
+		}
+		return in, creditNote.read(t, in, draft.ID), in.submittedServiceNote(t, invoice.ID, 2)
+	}
+	t.Run("the Posting first", func(t *testing.T) {
+		in, first, second := setup(t)
+
+		r := race(t, in, creditNote.table, in.postNote(second), in.voidNote(first))
+
+		if r.action != nil {
+			t.Fatalf("the Posting answered %v, want the second Nota Kredit posted", r.action)
+		}
+		if got, want := rejectedFields(t, r.contender), []string{"withholding_certificates WITHHOLDING_CERTIFICATE_CORRECTED"}; !slices.Equal(got, want) {
+			t.Errorf("the Void answered %v (%v), want it refused naming %v", r.contender, got, want)
+		}
+		in.wantCorrection(t, second.ID, 100)
+		in.wantCertificates(t, 0)
+	})
+	t.Run("the Void first", func(t *testing.T) {
+		in, first, second := setup(t)
+
+		r := race(t, in, creditNote.table, in.voidNote(first), in.postNote(second))
+
+		if r.action != nil || r.contender != nil {
+			t.Fatalf("the Void answered %v and the Posting %v, want both to go through", r.action, r.contender)
+		}
+		in.wantCorrection(t, second.ID, 50)
+		in.wantCertificates(t, 100)
+	})
+}
+
+// The Void of a Nota Kredit and the Posting of a Penerimaan Pelanggan that draws its credit on the same invoice lock
+// the two in one order, the Nota Kredit before the invoice, so neither waits on the other in a circle. The invoice,
+// paid in full and then cancelled by half, is open again since that payment was voided.
+func TestTheVoidOfACreditNoteAlongsideAPaymentDrawingItsCreditDoesNotDeadlock(t *testing.T) {
+	setup := func(t *testing.T) (in instance, invoiceID uuid.UUID, note, drawing documentState) {
+		t.Helper()
+		in = newInstance(t)
+		ctx := context.Background()
+		invoice := in.twoServicesInvoice(t)
+		paid := mustPosted(t, in, customerPayment, in.withholdingPayment(t, invoice.ID, 10000, 0).ID, 1)
+		note = in.submittedServiceNote(t, invoice.ID, 1)
+		if err := post(in)(ref(creditNote, note.ID, note.Version)); err != nil {
+			t.Fatalf("post the Nota Kredit: %v", err)
+		}
+		note = creditNote.read(t, in, note.ID)
+		if err := voidOn(in, date(time.March, 16))(ref(customerPayment, paid.ID, paid.Version)); err != nil {
+			t.Fatalf("void the payment: %v", err)
+		}
+		created, err := in.Sales.CreateCustomerPayment(ctx, in.By(), sales.CustomerPaymentDraft{
+			CustomerID: in.Customer.ID, CashAccountID: in.cashAccount(t).ID, DocumentDate: date(time.March, 18),
+			Allocations: []sales.AllocationInput{{InvoiceKind: sales.InvoiceKindSales, InvoiceID: invoice.ID, CreditUsed: decimal.NewFromInt(5000)}},
+		})
+		if err != nil {
+			t.Fatalf("create the payment drawing the credit: %v", err)
+		}
+		drawing = customerPaymentState(created)
+		if err := submit(in)(ref(customerPayment, drawing.ID, drawing.Version)); err != nil {
+			t.Fatalf("submit the payment: %v", err)
+		}
+		return in, invoice.ID, note, customerPayment.read(t, in, drawing.ID)
+	}
+	// A connection of its own holds the invoice until both wait, the payment first.
+	t.Run("the payment first", func(t *testing.T) {
+		in, invoiceID, note, drawing := setup(t)
+		racers, release := holdRow(t, in, "SELECT id FROM sls_sales_invoices WHERE id = $1 FOR UPDATE", invoiceID)
+
+		posted, voided := make(chan error, 1), make(chan error, 1)
+		racers.Go(func() { posted <- in.postPayment(drawing)() })
+		if done, err := untilWaiting(t, in, 1, posted); done {
+			t.Fatalf("the payment answered %v before the invoice was let go", err)
+		}
+		racers.Go(func() { voided <- in.voidNote(note)() })
+		if done, err := untilWaiting(t, in, 2, voided); done {
+			t.Fatalf("the Void answered %v before the invoice was let go", err)
+		}
+		release()
+
+		if err := <-posted; err != nil {
+			t.Errorf("the payment answered %v, want it posted", err)
+		}
+		if got, want := rejectedFields(t, <-voided), []string{"customer_credit CUSTOMER_CREDIT_USED"}; !slices.Equal(got, want) {
+			t.Errorf("the Void was refused with %v, want %v", got, want)
+		}
+	})
+	t.Run("the Void first", func(t *testing.T) {
+		in, _, note, drawing := setup(t)
+
+		r := race(t, in, creditNote.table, in.voidNote(note), in.postPayment(drawing))
+
+		if r.action != nil {
+			t.Fatalf("the Void answered %v, want the Nota Kredit voided", r.action)
+		}
+		if got, want := rejectedFields(t, r.contender), []string{"allocations.0.credit_used CUSTOMER_CREDIT_INSUFFICIENT"}; !slices.Equal(got, want) {
+			t.Errorf("the payment answered %v (%v), want it refused naming %v", r.contender, got, want)
+		}
+	})
+}
+
+func (in instance) voidNote(s documentState) func() error {
+	return func() error { return voidOn(in, date(time.March, 20))(ref(creditNote, s.ID, s.Version)) }
+}

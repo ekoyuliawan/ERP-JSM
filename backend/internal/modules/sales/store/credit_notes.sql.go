@@ -382,6 +382,40 @@ func (q *Queries) ListCancellableInvoices(ctx context.Context) ([]ListCancellabl
 	return items, nil
 }
 
+const listCorrectingCreditNoteNumbersOfSalesInvoice = `-- name: ListCorrectingCreditNoteNumbersOfSalesInvoice :many
+SELECT n.number::text AS number
+FROM sls_credit_notes n
+WHERE n.status = 'POSTED' AND n.sales_invoice_id = $1 AND n.pph23_correction > 0
+  AND n.id <> $2
+ORDER BY n.number
+`
+
+type ListCorrectingCreditNoteNumbersOfSalesInvoiceParams struct {
+	SalesInvoiceID       uuid.UUID
+	ExcludedCreditNoteID uuid.UUID
+}
+
+// The numbers of the POSTED Credit Notes, other than excluded_credit_note_id, that corrected PPh 23 on a Sales Invoice.
+func (q *Queries) ListCorrectingCreditNoteNumbersOfSalesInvoice(ctx context.Context, arg ListCorrectingCreditNoteNumbersOfSalesInvoiceParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, listCorrectingCreditNoteNumbersOfSalesInvoice, arg.SalesInvoiceID, arg.ExcludedCreditNoteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var number string
+		if err := rows.Scan(&number); err != nil {
+			return nil, err
+		}
+		items = append(items, number)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCreditNoteLines = `-- name: ListCreditNoteLines :many
 SELECT l.line_no, l.sales_invoice_line_id, l.amount, l.dpp_amount, l.ppn_amount,
        il.line_no AS invoice_line_no, il.item_id, il.description, il.amount AS invoice_line_amount, il.tax_code_id,
@@ -660,22 +694,37 @@ func (q *Queries) NextCreditNoteDraftNumber(ctx context.Context) (int64, error) 
 }
 
 const pPh23WithheldLeftOfSalesInvoice = `-- name: PPh23WithheldLeftOfSalesInvoice :one
-SELECT (COALESCE((SELECT sum(a.pph23_withheld)
-                  FROM sls_customer_payment_allocations a
-                  JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-                  WHERE p.status = 'POSTED' AND a.sales_invoice_id = $1::uuid), 0)
-        - COALESCE((SELECT sum(n.pph23_correction) FROM sls_credit_notes n
-                    WHERE n.status = 'POSTED' AND n.sales_invoice_id = $1::uuid), 0))::numeric AS withheld_left
+SELECT w.withheld::numeric AS withheld,
+       (w.withheld - COALESCE((SELECT sum(n.pph23_correction) FROM sls_credit_notes n
+                               WHERE n.status = 'POSTED' AND n.sales_invoice_id = $1::uuid
+                                 AND n.id <> $2::uuid), 0))::numeric AS withheld_left
+FROM (SELECT COALESCE((SELECT sum(a.pph23_withheld)
+                       FROM sls_customer_payment_allocations a
+                       JOIN sls_customer_payments p ON p.id = a.customer_payment_id
+                       WHERE p.status = 'POSTED' AND a.sales_invoice_id = $1::uuid
+                         AND p.id <> $3::uuid), 0)::numeric AS withheld) w
 `
 
-// What Customers withheld of PPh 23 on a Sales Invoice in POSTED payments, less what POSTED Credit Notes
-// already corrected: the most a Credit Note may still correct. Read under the invoice's lock, as every payment
+type PPh23WithheldLeftOfSalesInvoiceParams struct {
+	SalesInvoiceID       uuid.UUID
+	ExcludedCreditNoteID uuid.UUID
+	ExcludedPaymentID    uuid.UUID
+}
+
+type PPh23WithheldLeftOfSalesInvoiceRow struct {
+	Withheld     decimal.Decimal
+	WithheldLeft decimal.Decimal
+}
+
+// What Customers withheld of PPh 23 on a Sales Invoice in POSTED payments (withheld), and that less what POSTED Credit
+// Notes already corrected (withheld_left), the most a Credit Note may still correct. A Void check leaves out the payment
+// or the Credit Note it voids, to read both as they stand without it. Read under the invoice's lock, as every payment
 // and Credit Note over it takes it.
-func (q *Queries) PPh23WithheldLeftOfSalesInvoice(ctx context.Context, salesInvoiceID uuid.UUID) (decimal.Decimal, error) {
-	row := q.db.QueryRow(ctx, pPh23WithheldLeftOfSalesInvoice, salesInvoiceID)
-	var withheld_left decimal.Decimal
-	err := row.Scan(&withheld_left)
-	return withheld_left, err
+func (q *Queries) PPh23WithheldLeftOfSalesInvoice(ctx context.Context, arg PPh23WithheldLeftOfSalesInvoiceParams) (PPh23WithheldLeftOfSalesInvoiceRow, error) {
+	row := q.db.QueryRow(ctx, pPh23WithheldLeftOfSalesInvoice, arg.SalesInvoiceID, arg.ExcludedCreditNoteID, arg.ExcludedPaymentID)
+	var i PPh23WithheldLeftOfSalesInvoiceRow
+	err := row.Scan(&i.Withheld, &i.WithheldLeft)
+	return i, err
 }
 
 const postCreditNote = `-- name: PostCreditNote :execrows

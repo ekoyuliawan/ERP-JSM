@@ -217,12 +217,24 @@ SELECT * FROM (
 ORDER BY invoice_date DESC, number DESC, id;
 
 -- name: PPh23WithheldLeftOfSalesInvoice :one
--- What Customers withheld of PPh 23 on a Sales Invoice in POSTED payments, less what POSTED Credit Notes
--- already corrected: the most a Credit Note may still correct. Read under the invoice's lock, as every payment
+-- What Customers withheld of PPh 23 on a Sales Invoice in POSTED payments (withheld), and that less what POSTED Credit
+-- Notes already corrected (withheld_left), the most a Credit Note may still correct. A Void check leaves out the payment
+-- or the Credit Note it voids, to read both as they stand without it. Read under the invoice's lock, as every payment
 -- and Credit Note over it takes it.
-SELECT (COALESCE((SELECT sum(a.pph23_withheld)
-                  FROM sls_customer_payment_allocations a
-                  JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-                  WHERE p.status = 'POSTED' AND a.sales_invoice_id = sqlc.arg(sales_invoice_id)::uuid), 0)
-        - COALESCE((SELECT sum(n.pph23_correction) FROM sls_credit_notes n
-                    WHERE n.status = 'POSTED' AND n.sales_invoice_id = sqlc.arg(sales_invoice_id)::uuid), 0))::numeric AS withheld_left;
+SELECT w.withheld::numeric AS withheld,
+       (w.withheld - COALESCE((SELECT sum(n.pph23_correction) FROM sls_credit_notes n
+                               WHERE n.status = 'POSTED' AND n.sales_invoice_id = sqlc.arg(sales_invoice_id)::uuid
+                                 AND n.id <> sqlc.arg(excluded_credit_note_id)::uuid), 0))::numeric AS withheld_left
+FROM (SELECT COALESCE((SELECT sum(a.pph23_withheld)
+                       FROM sls_customer_payment_allocations a
+                       JOIN sls_customer_payments p ON p.id = a.customer_payment_id
+                       WHERE p.status = 'POSTED' AND a.sales_invoice_id = sqlc.arg(sales_invoice_id)::uuid
+                         AND p.id <> sqlc.arg(excluded_payment_id)::uuid), 0)::numeric AS withheld) w;
+
+-- name: ListCorrectingCreditNoteNumbersOfSalesInvoice :many
+-- The numbers of the POSTED Credit Notes, other than excluded_credit_note_id, that corrected PPh 23 on a Sales Invoice.
+SELECT n.number::text AS number
+FROM sls_credit_notes n
+WHERE n.status = 'POSTED' AND n.sales_invoice_id = @sales_invoice_id AND n.pph23_correction > 0
+  AND n.id <> @excluded_credit_note_id
+ORDER BY n.number;

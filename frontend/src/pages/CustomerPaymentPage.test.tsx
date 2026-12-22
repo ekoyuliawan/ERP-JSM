@@ -198,4 +198,37 @@ describe('Detail Penerimaan Pelanggan', () => {
     expect(screen.queryByRole('link', { name: cycle.edit })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: cycle.submit })).not.toBeInTheDocument();
   });
+
+  it('menampilkan di dialog Void Nota Kredit yang harus di-void lebih dulu', async () => {
+    server.use(
+      signedInAs(admin),
+      serve(customerPayment.posted()),
+      http.post('/api/v1/customer-payments/{customerPaymentId}/void', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'WITHHOLDING_CERTIFICATE_CORRECTED',
+          errors: [
+            {
+              field: 'withholding_certificates',
+              code: 'WITHHOLDING_CERTIFICATE_CORRECTED',
+              message:
+                'Koreksi PPh 23 Nota Kredit NK/2026/03/0001 memperhitungkan PPh 23 penerimaan ini; void Nota Kredit itu lebih dulu',
+            },
+          ],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/customer-payments/${documentId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('PP/BCA/2026/12/0001') });
+
+    await user.click(screen.getByRole('button', { name: cycle.void }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah nilai');
+    await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
+
+    expect(await within(dialog).findByText(/Nota Kredit NK\/2026\/03\/0001/)).toBeInTheDocument();
+  });
 });
