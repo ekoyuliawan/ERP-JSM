@@ -283,6 +283,7 @@ describe('Form Nota Kredit yang dibuka dari Faktur Penjualan', () => {
   });
 
   it('memilih fakturnya dan menyilakan memuat barisnya sendiri bila baris faktur tidak terbaca', async () => {
+    const user = userEvent.setup();
     server.use(
       signedInAs(admin),
       http.get('/api/v1/credit-notes/invoice-lines', ({ response }) =>
@@ -304,5 +305,19 @@ describe('Form Nota Kredit yang dibuka dari Faktur Penjualan', () => {
     expect(
       screen.queryByRole('textbox', { name: shared.inLine(text.amountLabel, 1) }),
     ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: text.loadInvoiceLines })).toBeDisabled();
+
+    server.use(
+      http.get('/api/v1/credit-notes/invoice-lines', ({ response }) =>
+        response(200).json({ items: [taxedLine, plainLine] }),
+      ),
+    );
+    await user.click(screen.getByRole('button', { name: messages.retry }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: text.loadInvoiceLines })).toBeEnabled();
+    });
+    await user.click(screen.getByRole('button', { name: text.loadInvoiceLines }));
+
+    expect(amountOf(1)).toHaveValue('10.000.000,00');
   });
 });

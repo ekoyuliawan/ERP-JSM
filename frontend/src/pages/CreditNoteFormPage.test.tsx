@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import type {
@@ -584,5 +585,85 @@ describe('Form Nota Kredit', () => {
 
     expect(amountOf(1)).toHaveValue('10.000.000,00');
     expect(unloadPrevented()).toBe(false);
+  });
+});
+
+describe('Form Nota Kredit bila baris faktur gagal dimuat', () => {
+  // A busy button's name starts with the label of AntD's spinner.
+  const retryButton = () =>
+    screen.getByRole('button', { name: (name) => name.endsWith(messages.retry) });
+  const loadButton = () => screen.getByRole('button', { name: text.loadInvoiceLines });
+
+  /** A Draf whose invoice lines answer 500 while `failing`, once `held` lets the answer go. */
+  async function openDraft({ failing }: { failing: boolean }) {
+    const lines = { failing, held: Promise.resolve() };
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      http.get('/api/v1/credit-notes/invoice-lines', async ({ response }) => {
+        await lines.held;
+        return lines.failing
+          ? response.untyped(new HttpResponse(null, { status: 500 }))
+          : response(200).json({ items: [taxedLine, plainLine] });
+      }),
+      http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) =>
+        response(200).json(creditNote.draft()),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/credit-notes/${documentId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+    return { user, lines };
+  }
+
+  it('mematikan Muat baris faktur tanpa membuang baris, dan Coba lagi hanya memuat datanya', async () => {
+    const { user, lines } = await openDraft({ failing: true });
+
+    expect(await screen.findByText(text.invoiceLinesFailed)).toBeInTheDocument();
+    expect(loadButton()).toBeDisabled();
+    expect(amountOf(1)).toHaveValue('5.000.000,00');
+
+    const held = deferred();
+    lines.held = held.promise;
+    lines.failing = false;
+    await user.click(retryButton());
+
+    expect(retryButton()).toHaveClass('ant-btn-loading');
+    expect(retryButton()).toHaveFocus();
+    expect(screen.getByText(text.invoiceLinesFailed)).toBeInTheDocument();
+    expect(loadButton()).toBeDisabled();
+    held.resolve();
+
+    await waitFor(() => {
+      expect(loadButton()).toBeEnabled();
+    });
+    expect(screen.queryByText(text.invoiceLinesFailed)).not.toBeInTheDocument();
+    // Coba lagi is gone: the focus stays in the page instead of going back to its start.
+    expect(screen.getByRole('main')).toHaveFocus();
+    expect(amountOf(1)).toHaveValue('5.000.000,00');
+    expect(
+      screen.queryByRole('textbox', { name: shared.inLine(text.amountLabel, 2) }),
+    ).not.toBeInTheDocument();
+
+    await user.click(loadButton());
+
+    expect(amountOf(1)).toHaveValue('10.000.000,00');
+    expect(amountOf(2)).toHaveValue('1.000.000,00');
+  });
+
+  it('tetap memakai baris faktur yang sudah ada bila memuat ulangnya gagal', async () => {
+    const { user, lines } = await openDraft({ failing: false });
+    await waitFor(() => {
+      expect(loadButton()).toBeEnabled();
+    });
+
+    lines.failing = true;
+    // The new row asks for the invoice's lines again.
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+
+    expect(await screen.findByText(text.invoiceLinesFailed)).toBeInTheDocument();
+    expect(retryButton()).toBeInTheDocument();
+    await user.click(loadButton());
+    expect(amountOf(1)).toHaveValue('10.000.000,00');
   });
 });

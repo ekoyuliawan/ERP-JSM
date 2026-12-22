@@ -61,12 +61,12 @@
   },
   "src/pages/CreditNoteFormPage.tsx": {
     "ui/token-values": {
-      "count": 6
+      "count": 3
     }
   },
   "src/pages/CustomerPaymentFormPage.tsx": {
     "ui/token-values": {
-      "count": 6
+      "count": 3
     }
   },
   "src/pages/FiscalYearsPage.tsx": {
