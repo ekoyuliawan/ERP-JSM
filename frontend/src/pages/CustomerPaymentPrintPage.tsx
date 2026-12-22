@@ -31,7 +31,12 @@ const invoiceColumns: TableColumnsType<CustomerPaymentAllocation> = [
   {
     title: text.invoiceLabel,
     key: 'invoice',
-    render: (_, { invoice }) => invoice.number,
+    // An old invoice number is free text: one with nowhere to break would push Dilunasi off the paper.
+    render: (_, { invoice }) => (
+      <span style={{ display: 'inline-block', minWidth: '16ch', overflowWrap: 'anywhere' }}>
+        {invoice.number}
+      </span>
+    ),
   },
   {
     title: text.invoiceDateLabel,
