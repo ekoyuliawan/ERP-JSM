@@ -6,6 +6,7 @@ import type { Me, SalesInvoice } from '../lib/api/client';
 import { formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
+import { confirmPosting } from '../test/cycle';
 import { salesInvoice } from '../test/documents';
 import { bpo, jasa, otherRevenue, ppn12, receivables, reimb, revenue } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
@@ -329,7 +330,7 @@ describe('Detail Faktur Penjualan', () => {
     renderApp(`/sales/invoices/${invoiceId}`);
     await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
 
-    await user.click(screen.getByRole('button', { name: cycle.post }));
+    await confirmPosting(user);
 
     expect(
       await screen.findByRole('heading', { name: cycle.detailTitle('INV/2026/03/0001') }),
@@ -379,7 +380,7 @@ describe('Detail Faktur Penjualan', () => {
     renderApp(`/sales/invoices/${invoiceId}`);
     await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
 
-    await user.click(screen.getByRole('button', { name: cycle.post }));
+    await confirmPosting(user);
 
     const alert = await screen.findByRole('alert');
     expect(within(alert).getByText(cycle.postRejected)).toBeInTheDocument();

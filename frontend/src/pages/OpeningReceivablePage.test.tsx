@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { messages } from '../lib/messages';
 import { cycleText, openingReceivables } from '../lib/sourceDocuments';
 import { admin, openingReceivableReader, signedInAs } from '../test/auth';
+import { confirmPosting } from '../test/cycle';
 import { openingReceivable } from '../test/documents';
 import { openingEquity, receivables } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
@@ -65,7 +66,7 @@ describe('Detail Saldo Awal Piutang', () => {
     renderApp(`/sales/opening-receivables/${documentId}`);
     await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
 
-    await user.click(screen.getByRole('button', { name: cycle.post }));
+    await confirmPosting(user);
 
     expect(
       await screen.findByRole('heading', { name: cycle.detailTitle('SAP/2026/0001') }),
