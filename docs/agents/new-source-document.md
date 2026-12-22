@@ -18,7 +18,7 @@ The touch points of a ticket that adds a Source Document (Saldo Awal Piutang #14
 - `npm run gen:api` after the OpenAPI change.
 - **Registry**: an `adapter(...)` in `frontend/src/lib/sourceDocuments.ts` (routes, permissions, label), entries in `frontend/src/lib/queryKeys.ts` and `frontend/src/router.tsx`, a menu item in `frontend/src/components/AppShell.tsx`, texts in `frontend/src/lib/messages.ts`, the permissions in `frontend/src/test/auth.ts`.
 - **Pages**: a list, a form and a detail page built on the shared modules (document list, lined document form, document lifecycle), never restyled.
-- **Tests**: a case in `frontend/guardrails/offered-in.test.ts`, the fixtures in `frontend/src/test/documents.ts`, its `createLabels` entry in `frontend/src/pages/DocumentList.test.tsx`, a test file per page through `renderApp`.
+- **Tests**: a case in `frontend/guardrails/offered-in.test.ts`, the fixtures in `frontend/src/test/documents.ts`, its `everyDocument` entry in `frontend/src/pages/DocumentList.test.tsx`, a test file per page through `renderApp`.
 
 ## Docs
 
