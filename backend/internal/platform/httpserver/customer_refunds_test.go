@@ -130,6 +130,53 @@ func TestVoidingACustomerRefundGivesItsCreditBackAndVoidingTheSourceOfSpentCredi
 	customerPayments.mustVoid(t, w.srv.URL, w.admin, source.ID, source.Version, "2026-04-07", "Salah input")
 }
 
+// aprilStatement is the balance of BCA on 30 April after tickedRefund: the funding of enough, 1400000
+// received on 31 March and 300000 refunded on 5 April.
+const aprilStatement = "1001100000"
+
+// tickedRefund posts a refund of 300000 of the 400000 w.sinar overpaid through source, and starts the
+// Bank Reconciliation of April of its Cash Account with every line ticked.
+func (w world) tickedRefund(t *testing.T) (source customerPayment, refund customerRefund, april bankReconciliation) {
+	t.Helper()
+	bank := w.fundedBank(t)
+	paid := w.postedPlainInvoice(t, "2026-03-10", "1000000")
+	source = w.postedOverpayment(t, bank, "2026-03-31", paid, "1400000", "1000000")
+	refund = w.postedRefund(t, bank, "2026-04-05", "300000")
+	draft := mustCreateReconciliation(t, w.served, bank.ID, "2026-04-30", aprilStatement)
+	april = mustChangeReconciliation(t, w.served, draft, "2026-04-30", aprilStatement, []string{
+		lineIDOf(t, draft, "2026-01-01", "DEBIT", enough),
+		lineIDOf(t, draft, "2026-03-31", "DEBIT", "1400000"),
+		lineIDOf(t, draft, "2026-04-05", "CREDIT", "300000"),
+	})
+	return source, refund, april
+}
+
+func TestACustomerRefundMatchedInACompletedReconciliationCannotBeVoidedUntilItIsReopened(t *testing.T) {
+	w := newWorld(t)
+	source, refund, draft := w.tickedRefund(t)
+	april := mustReconciliationAction(t, w.served, "complete", draft)
+
+	customerRefunds.mustRefuseVoid(t, w.srv.URL, w.admin, refund.ID, refund.Version,
+		voidRefusal{"2026-05-02", "Salah input", "DOCUMENT_RECONCILED", []string{"bank_reconciliation DOCUMENT_RECONCILED"}})
+	if got, want := w.customerCredit(t, w.sinar).Available, "100000"; got != want {
+		t.Errorf("credit after the refused void = %s, want %s: the refund still draws it", got, want)
+	}
+
+	mustReconciliationAction(t, w.served, "reopen", april)
+
+	customerRefunds.mustVoid(t, w.srv.URL, w.admin, refund.ID, refund.Version, "2026-05-02", "Salah input")
+	if got, want := w.customerCredit(t, w.sinar).summary(), "available 400000: "+valueOf(source.Number)+" 400000/0/400000; "; got != want {
+		t.Errorf("credit after the void = %q, want %q: the credit is given back", got, want)
+	}
+}
+
+func TestATickInADraftReconciliationDoesNotHoldACustomerRefundsVoid(t *testing.T) {
+	w := newWorld(t)
+	_, refund, _ := w.tickedRefund(t)
+
+	customerRefunds.mustVoid(t, w.srv.URL, w.admin, refund.ID, refund.Version, "2026-05-02", "Salah input")
+}
+
 func TestACustomerRefundBeyondTheCreditAvailableOnItsDateIsRefusedAtSubmitAndAtPostingNamingTheAmount(t *testing.T) {
 	w := newWorld(t)
 	bank := w.fundedBank(t)
@@ -232,11 +279,16 @@ func TestReceivablesAgingAndTheBalanceSheetCountARefundFromItsDateUntilItsVoidAn
 		if ledger := w.arTradeBalance(t, tc.asOf); !decimal.RequireFromString(report.Totals.Balance).Equal(ledger) {
 			t.Errorf("total on %s = %s, want the balance of AR_TRADE %s", tc.asOf, report.Totals.Balance, ledger)
 		}
+		sheet := mustBalanceSheet(t, w.srv.URL, w.admin, "as_of="+tc.asOf)
+		if got := sheet.total(t, "CUSTOMER_CREDIT"); got != tc.credit {
+			t.Errorf("Kredit pelanggan on the balance sheet on %s = %s, want %s as on the receivables aging", tc.asOf, got, tc.credit)
+		}
+		sheet.requireBalanced(t)
 	}
 
 	again := w.postedRefund(t, bank, "2026-04-12", "250000")
 	report := mustBalanceSheet(t, w.srv.URL, w.admin, "as_of=2026-04-30")
-	if got, want := report.total(t, "CUSTOMER_CREDIT"), "150000"; !strings.HasPrefix(got, want) {
+	if got, want := report.total(t, "CUSTOMER_CREDIT"), "150000"; got != want {
 		t.Errorf("Kredit pelanggan on the balance sheet = %s, want %s: 400000 less the 250000 of %s", got, want, valueOf(again.Number))
 	}
 	report.requireBalanced(t)
