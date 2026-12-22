@@ -104,6 +104,23 @@ func TestAPaymentThatDrewTheCreditOfTheOnlyCorrectingCreditNoteIsVoidedBeforeIt(
 	}
 }
 
+// Every receipt that drew the credit goes before the Nota Kredit, the second as much as the first.
+func TestEveryPaymentThatDrewTheCreditOfTheOnlyCorrectingCreditNoteIsVoidedBeforeIt(t *testing.T) {
+	d := newDrawnOverACorrection(t, nil)
+	first := d.postedReceipt(t, d.bank, "2026-03-31", "0", withPPh23(withCredit(invoiceAllocation(d.invoice, "0"), "1200000"), "50000"))
+	second := d.postedReceipt(t, d.bank, "2026-03-31", "0", withPPh23(withCredit(invoiceAllocation(d.invoice, "0"), "1250000"), "50000"))
+	customerPayments.mustVoid(t, d.srv.URL, d.admin, d.older.ID, d.older.Version, "2026-04-01", "Salah")
+
+	customerPayments.mustVoid(t, d.srv.URL, d.admin, first.ID, first.Version, "2026-04-10", "Salah")
+	customerPayments.mustVoid(t, d.srv.URL, d.admin, second.ID, second.Version, "2026-04-10", "Salah")
+	creditNotes.mustVoid(t, d.srv.URL, d.admin, d.note.ID, d.note.Version, "2026-04-10", "Salah")
+
+	got := d.certificates(t, url.Values{})
+	if len(got) != 1 || got[0].CustomerPayment.ID != d.newer.ID || got[0].Amount != "100000" {
+		t.Errorf("certificates = %s, want only the newer receipt's 100000", summaries(got))
+	}
+}
+
 // With two Nota Kredit correcting PPh 23 on the invoice, voiding the drawer could leave the two refusing each other, so
 // the receipt that drew one's credit is refused as any other.
 func TestAPaymentThatDrewCreditIsRefusedItsVoidWhileTwoCreditNotesCorrectedTheInvoice(t *testing.T) {
