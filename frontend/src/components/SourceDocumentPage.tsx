@@ -1,20 +1,11 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import {
-  Alert,
-  Button,
-  type ButtonProps,
-  Card,
-  Descriptions,
-  Flex,
-  Popconfirm,
-  Spin,
-  theme,
-} from 'antd';
+import { Alert, Button, type ButtonProps, Card, Descriptions, Flex, Popconfirm, theme } from 'antd';
 import { type KeyboardEvent, type ReactNode, type RefAttributes, useRef, useState } from 'react';
 
 import { useMe } from '../hooks/useAuth';
 import { useFocusOnMount } from '../hooks/useFocusOnMount';
 import { useFocusWhenShown } from '../hooks/useFocusWhenShown';
+import { useLoadFailure } from '../hooks/useLoadFailure';
 import {
   useDeleteDocument,
   useDocumentTransition,
@@ -22,8 +13,9 @@ import {
   useVoidDocument,
 } from '../hooks/useSourceDocument';
 import type { Currency, DocumentStatus, DocumentTrail } from '../lib/api/client';
-import { NotFoundError, PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
+import { PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
 import { formatDate, formatDateTime } from '../lib/dates';
+import { documentFailure } from '../lib/queryState';
 import {
   type CycleActions,
   type SourceDocumentAdapter,
@@ -35,9 +27,10 @@ import { ButtonLink } from './ButtonLink';
 import { DocumentStatusTag } from './DocumentStatusTag';
 import { Forbidden } from './Forbidden';
 import { JournalEntrySection } from './JournalEntrySection';
+import { LoadFailed, type Retriable } from './LoadFailed';
 import { RequirePermission } from './RequirePermission';
 import { TransitionErrors } from './TransitionErrors';
-import { Unavailable } from './Unavailable';
+import { Loading, Unavailable } from './Unavailable';
 import { VoidDialog } from './VoidDialog';
 
 /** What every Source Document carries apart from its own fields (ADR 0015). */
@@ -83,25 +76,24 @@ function SourceDocumentContent<Document extends CycleDocument>(
   const text = cycleText(document);
   const query = useSourceDocument(document, id);
   const me = useMe();
+  const error = useLoadFailure(query);
 
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
   }
-  if (query.isError) {
+  const failure = error === null ? undefined : documentFailure(error, query, text);
+  if (query.data === undefined && failure !== undefined) {
     return (
       <Unavailable
-        message={query.error instanceof NotFoundError ? text.notFound : text.loadFailed}
+        title={document.label}
+        {...failure}
         back={{ to: document.routes.list.to }}
         backLabel={text.backToList}
       />
     );
   }
   if (query.data === undefined || me.data === undefined) {
-    return (
-      <Flex justify="center">
-        <Spin />
-      </Flex>
-    );
+    return <Loading title={document.label} />;
   }
   return (
     <DocumentDetail
@@ -110,6 +102,7 @@ function SourceDocumentContent<Document extends CycleDocument>(
       {...props}
       current={query.data}
       actions={cycleActions(document, query.data.status, me.data)}
+      reloadFailure={failure}
     />
   );
 }
@@ -119,6 +112,8 @@ interface DocumentDetailProps<
 > extends SourceDocumentPageProps<Document> {
   current: Document;
   actions: CycleActions;
+  /** Why the document on screen could not be loaded again, if it could not. */
+  reloadFailure: { message: string; retry: readonly Retriable[] } | undefined;
 }
 
 function DocumentDetail<Document extends CycleDocument>({
@@ -128,6 +123,7 @@ function DocumentDetail<Document extends CycleDocument>({
   fields,
   body,
   links,
+  reloadFailure,
 }: DocumentDetailProps<Document>) {
   const { token } = theme.useToken();
   const text = cycleText(document);
@@ -299,6 +295,9 @@ function DocumentDetail<Document extends CycleDocument>({
         </Flex>
       }
     >
+      {reloadFailure !== undefined && (
+        <LoadFailed {...reloadFailure} style={{ marginBottom: token.marginMD }} />
+      )}
       {remove.error !== null && (
         <Alert
           type={remove.error instanceof VersionConflictError ? 'warning' : 'error'}

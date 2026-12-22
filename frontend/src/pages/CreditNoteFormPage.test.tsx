@@ -14,6 +14,7 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { creditNotes, cycleText } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
+import { deferred } from '../test/deferred';
 import { creditNote } from '../test/documents';
 import { bpo, idr, jasa, ppn12, revenue, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
@@ -136,7 +137,9 @@ async function setDate(user: User, label: string, date: string) {
 async function openNew() {
   const user = userEvent.setup();
   renderApp('/sales/credit-notes/new');
+  // The title shows while the choices load; the form is in once it can be saved.
   await screen.findByRole('heading', { name: text.newTitle });
+  await screen.findByRole('button', { name: shared.save });
   return user;
 }
 
@@ -159,6 +162,23 @@ function rejected(errors: { field: string; code: ErrorCode; message: string }[])
 }
 
 describe('Form Nota Kredit', () => {
+  it('berjudul selama form dari faktur menunggu baris fakturnya', async () => {
+    const held = deferred();
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      http.get('/api/v1/credit-notes/invoice-lines', async ({ response }) => {
+        await held.promise;
+        return response(200).json({ items: [taxedLine] });
+      }),
+    );
+    renderApp(`/sales/credit-notes/new?sales_invoice_id=${invoiceId}`);
+
+    expect(await screen.findByRole('heading', { name: text.newTitle })).toBeInTheDocument();
+    held.resolve();
+    expect(await screen.findByRole('button', { name: shared.save })).toBeInTheDocument();
+  });
+
   it('memuat sisa setiap baris faktur, menghitung DPP dan PPN seperti server, dan menyimpan Nilai dibatalkan', async () => {
     const bodies: CreditNoteInput[] = [];
     server.use(
@@ -442,6 +462,8 @@ describe('Form Nota Kredit', () => {
     const user = userEvent.setup();
     renderApp(`/sales/credit-notes/${documentId}/edit`);
     await screen.findByRole('heading', { name: text.editTitle('DRAFT-0001') });
+    // The title shows while the form loads; it is in once it can be saved.
+    await screen.findByRole('button', { name: shared.save });
 
     expect(screen.getByLabelText(text.reasonLabel)).toHaveValue('Jasa dibatalkan sebagian');
     expect(amountOf(1)).toHaveValue('5.000.000,00');

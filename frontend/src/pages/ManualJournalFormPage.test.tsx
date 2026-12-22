@@ -134,6 +134,8 @@ describe('Form Jurnal Umum', () => {
     const user = userEvent.setup();
     renderApp('/finance/manual-journals/new');
     await screen.findByRole('heading', { name: text.newTitle });
+    // The title shows while the form loads; it is in once it can be saved.
+    await screen.findByRole('button', { name: shared.save });
 
     const date = screen.getByLabelText(text.dateLabel);
     await user.clear(date);
@@ -182,6 +184,7 @@ describe('Form Jurnal Umum', () => {
     const user = userEvent.setup();
     renderApp('/finance/manual-journals/new');
     await screen.findByRole('heading', { name: text.newTitle });
+    await screen.findByRole('button', { name: shared.save });
 
     await user.type(field(text.amountLabel, 1), '0,1');
     await user.type(field(text.amountLabel, 2), '0,35');
@@ -212,6 +215,7 @@ describe('Form Jurnal Umum', () => {
     const user = userEvent.setup();
     renderApp('/finance/manual-journals/new');
     await screen.findByRole('heading', { name: text.newTitle });
+    await screen.findByRole('button', { name: shared.save });
 
     await user.type(screen.getByLabelText(text.descriptionLabel), 'Koreksi');
     await user.type(field(text.amountLabel, 1), '10,505');
@@ -248,6 +252,7 @@ describe('Form Jurnal Umum', () => {
     const user = userEvent.setup();
     renderApp('/finance/manual-journals/new');
     await screen.findByRole('heading', { name: text.newTitle });
+    await screen.findByRole('button', { name: shared.save });
 
     await user.type(screen.getByLabelText(text.descriptionLabel), 'Koreksi');
     await choose(user, shared.inLine(text.accountLabel, 1), shared.refLabel('1101', 'Kas'));
@@ -311,6 +316,7 @@ describe('Form Jurnal Umum', () => {
     const user = userEvent.setup();
     renderApp('/finance/manual-journals/new');
     await screen.findByRole('heading', { name: text.newTitle });
+    await screen.findByRole('button', { name: shared.save });
 
     await user.type(screen.getByLabelText(text.descriptionLabel), 'Koreksi');
     await choose(user, shared.inLine(text.accountLabel, 1), shared.refLabel('1101', 'Kas'));
@@ -363,6 +369,7 @@ describe('Form Jurnal Umum', () => {
     const user = userEvent.setup();
     renderApp('/finance/manual-journals/new');
     await screen.findByRole('heading', { name: text.newTitle });
+    await screen.findByRole('button', { name: shared.save });
 
     await user.type(screen.getByLabelText(text.descriptionLabel), 'Pelunasan');
     await choose(user, shared.inLine(text.accountLabel, 1), shared.refLabel('1101', 'Kas'));
@@ -391,6 +398,7 @@ describe('Form Jurnal Umum', () => {
     );
     renderApp('/finance/manual-journals/new');
     await screen.findByRole('heading', { name: text.newTitle });
+    await screen.findByRole('button', { name: shared.save });
 
     expect(screen.getByRole('button', { name: shared.save })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: shared.saveAndSubmit })).not.toBeInTheDocument();
@@ -401,6 +409,7 @@ describe('Form Jurnal Umum', () => {
     const user = userEvent.setup();
     renderApp('/finance/manual-journals/new');
     await screen.findByRole('heading', { name: text.newTitle });
+    await screen.findByRole('button', { name: shared.save });
 
     await user.click(screen.getByRole('button', { name: shared.addLine }));
     await user.type(field(text.amountLabel, 3), '7');
@@ -429,6 +438,7 @@ describe('Form Jurnal Umum', () => {
     const user = userEvent.setup();
     renderApp(`/finance/manual-journals/${journalId}/edit`);
     await screen.findByRole('heading', { name: text.editTitle('DRAFT-0007') });
+    await screen.findByRole('button', { name: shared.save });
 
     // The draft's own lines show, including an account no longer offered (6101).
     expect(screen.getByLabelText(text.descriptionLabel)).toHaveValue('Gaji Desember');

@@ -14,8 +14,21 @@ import {
   sourceDocuments,
 } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
+import { deferred } from '../test/deferred';
+import {
+  cashDisbursement,
+  cashReceipt,
+  cashTransfer,
+  creditNote,
+  customerPayment,
+  customerRefund,
+  manualJournal,
+  openingReceivable,
+  salesInvoice,
+} from '../test/documents';
 import { bcaRef, idr, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
+import { chooseOption } from '../test/select';
 import { server } from '../test/server';
 
 // The list module of every Source Document, driven through each document's list page: the
@@ -194,34 +207,194 @@ describe.each(cases)(
 );
 
 // Every Source Document, not only those driven above: a new one does not type-check until listed.
-const createLabels: Readonly<Record<SourceDocumentType, string>> = {
-  MANUAL_JOURNAL: messages.manualJournals.create,
-  SALES_INVOICE: messages.salesInvoices.create,
-  OPENING_RECEIVABLE: messages.openingReceivables.create,
-  CASH_DISBURSEMENT: messages.cashDisbursements.create,
-  CASH_RECEIPT: messages.cashReceipts.create,
-  CASH_TRANSFER: messages.cashTransfers.create,
-  CUSTOMER_PAYMENT: messages.customerPayments.create,
-  CREDIT_NOTE: messages.creditNotes.create,
-  CUSTOMER_REFUND: messages.customerRefunds.create,
+interface Listed {
+  text: { title: string; create: string; empty: string };
+  /** Its Draf, shown as a row of its list. */
+  fixtures: { draft(): { draft_code: string } };
+}
+
+const everyDocument: Readonly<Record<SourceDocumentType, Listed>> = {
+  MANUAL_JOURNAL: { text: messages.manualJournals, fixtures: manualJournal },
+  SALES_INVOICE: { text: messages.salesInvoices, fixtures: salesInvoice },
+  OPENING_RECEIVABLE: { text: messages.openingReceivables, fixtures: openingReceivable },
+  CASH_DISBURSEMENT: { text: messages.cashDisbursements, fixtures: cashDisbursement },
+  CASH_RECEIPT: { text: messages.cashReceipts, fixtures: cashReceipt },
+  CASH_TRANSFER: { text: messages.cashTransfers, fixtures: cashTransfer },
+  CUSTOMER_PAYMENT: { text: messages.customerPayments, fixtures: customerPayment },
+  CREDIT_NOTE: { text: messages.creditNotes, fixtures: creditNote },
+  CUSTOMER_REFUND: { text: messages.customerRefunds, fixtures: customerRefund },
 };
+
+/** Every document's list and its filter options, answered by `answer`. */
+function serveEveryList(answer: (info: { request: Request }) => Response | Promise<Response>) {
+  server.use(
+    signedInAs(admin),
+    http.get(`${window.location.origin}/api/v1/:documents`, answer),
+    http.get(`${window.location.origin}/api/v1/:documents/filter-options`, () =>
+      HttpResponse.json({ customers: [], cash_accounts: [] }),
+    ),
+  );
+}
 
 it.each(Object.values(sourceDocuments))(
   'menawarkan pembuatan $label sebagai tombol utama',
   async (document) => {
-    server.use(
-      signedInAs(admin),
-      http.get(`${window.location.origin}/api/v1/:documents`, () =>
-        HttpResponse.json({ items: [], total: 0 }),
-      ),
-      http.get(`${window.location.origin}/api/v1/:documents/filter-options`, () =>
-        HttpResponse.json({ customers: [], cash_accounts: [] }),
-      ),
-    );
+    serveEveryList(() => HttpResponse.json({ items: [], total: 0 }));
     renderApp(document.routes.list.to);
 
-    const create = await screen.findByRole('link', { name: createLabels[document.type] });
+    const create = await screen.findByRole('link', {
+      name: everyDocument[document.type].text.create,
+    });
     expect(create).toHaveAttribute('href', document.routes.create.to);
     expect(create).toHaveClass('ant-btn-primary');
   },
 );
+
+it.each(Object.values(sourceDocuments))(
+  'Daftar $label yang gagal dimuat tetap utuh, tidak mengaku kosong, dan menawarkan Coba lagi',
+  async (document) => {
+    const { text: listText, fixtures } = everyDocument[document.type];
+    const cycle = messages.sourceDocument(document.label);
+    let failing = true;
+    serveEveryList(() =>
+      failing
+        ? new HttpResponse(null, { status: 500 })
+        : HttpResponse.json({ items: [fixtures.draft()], total: 1 }),
+    );
+    const user = userEvent.setup();
+    renderApp(document.routes.list.to);
+
+    expect(await screen.findByText(cycle.loadFailed)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: listText.title })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: listText.create })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: cycle.statusLabel })).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByText(listText.empty)).not.toBeInTheDocument();
+
+    failing = false;
+    await user.click(screen.getByRole('button', { name: messages.retry }));
+
+    expect(await screen.findByText(fixtures.draft().draft_code)).toBeInTheDocument();
+    expect(screen.queryByText(cycle.loadFailed)).not.toBeInTheDocument();
+  },
+);
+
+describe('Daftar Source Document yang sedang atau gagal dimuat ulang', () => {
+  const { text: listText, fixtures } = everyDocument.SALES_INVOICE;
+  const cycle = messages.sourceDocument(salesInvoices.label);
+  const page = salesInvoices.routes.list.to;
+  const found = () => HttpResponse.json({ items: [fixtures.draft()], total: 1 });
+  const broken = () => new HttpResponse(null, { status: 500 });
+  // A busy button's name starts with the label of AntD's spinner.
+  const retryButton = () =>
+    screen.getByRole('button', { name: (name) => name.endsWith(messages.retry) });
+
+  it('menahan Coba lagi di tempatnya, sibuk dan berfokus, selama memuat ulang', async () => {
+    const held = deferred();
+    let requests = 0;
+    serveEveryList(async () => {
+      requests += 1;
+      if (requests === 1) {
+        return broken();
+      }
+      await held.promise;
+      return found();
+    });
+    const user = userEvent.setup();
+    renderApp(page);
+    await screen.findByText(cycle.loadFailed);
+
+    await user.click(retryButton());
+
+    expect(retryButton()).toHaveClass('ant-btn-loading');
+    expect(retryButton()).toHaveFocus();
+    expect(screen.getByText(cycle.loadFailed)).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    held.resolve();
+    expect(await screen.findByText(fixtures.draft().draft_code)).toBeInTheDocument();
+    // Coba lagi is gone: the focus stays in the page instead of going back to its start.
+    expect(screen.getByRole('main')).toHaveFocus();
+  });
+
+  it('menahan fokus di isi halaman bila tabel hilang karena halaman berikutnya gagal', async () => {
+    serveEveryList(({ request }) =>
+      new URL(request.url).searchParams.get('page') === '2'
+        ? broken()
+        : HttpResponse.json({ items: [fixtures.draft()], total: 120 }),
+    );
+    const user = userEvent.setup();
+    renderApp(page);
+    await screen.findByText(fixtures.draft().draft_code);
+
+    await user.click(within(screen.getByTitle('2')).getByRole('button'));
+
+    expect(await screen.findByText(cycle.loadFailed)).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveFocus();
+  });
+
+  it('mempertahankan baris yang sudah tampil bersama pesan gagal dan Coba lagi', async () => {
+    let failing = false;
+    serveEveryList(() => (failing ? broken() : found()));
+    const user = userEvent.setup();
+    renderApp(page);
+    await screen.findByText(fixtures.draft().draft_code);
+
+    failing = true;
+    await chooseOption(user, document.body, cycle.statusLabel, messages.documentStatus.POSTED);
+    await screen.findByText(cycle.loadFailed);
+    // Back to a filter already loaded: its rows show at once, and reloading them fails.
+    await chooseOption(user, document.body, cycle.statusLabel, messages.documentForm.allStatuses);
+
+    await waitFor(() => {
+      expect(screen.getByText(fixtures.draft().draft_code)).toBeInTheDocument();
+      expect(screen.getByText(cycle.loadFailed)).toBeInTheDocument();
+    });
+    failing = false;
+    await user.click(retryButton());
+    await waitFor(() => {
+      expect(screen.queryByText(cycle.loadFailed)).not.toBeInTheDocument();
+    });
+    expect(screen.getByText(fixtures.draft().draft_code)).toBeInTheDocument();
+  });
+
+  it('tidak mengaku kosong sebelum server menjawab', async () => {
+    const first = deferred();
+    const unfiltered = deferred();
+    let requests = 0;
+    serveEveryList(async () => {
+      requests += 1;
+      await (requests === 1 ? first : unfiltered).promise;
+      return HttpResponse.json({ items: [], total: 0 });
+    });
+    renderApp(page);
+
+    expect(await screen.findByRole('heading', { name: listText.title })).toBeInTheDocument();
+    expect(screen.queryByText(listText.empty)).not.toBeInTheDocument();
+    first.resolve();
+    expect(await screen.findByText(listText.empty)).toBeInTheDocument();
+  });
+
+  it('tidak mengaku kosong dari jawaban saringan sebelumnya selama saringan baru dimuat', async () => {
+    const held = deferred();
+    serveEveryList(async ({ request }) => {
+      if (!new URL(request.url).searchParams.has('status')) {
+        await held.promise;
+      }
+      return HttpResponse.json({ items: [], total: 0 });
+    });
+    const user = userEvent.setup();
+    renderApp(`${page}?status=POSTED`);
+    const { emptyFiltered } = messages.salesInvoices;
+    await screen.findByText(emptyFiltered);
+
+    await chooseOption(user, document.body, cycle.statusLabel, messages.documentForm.allStatuses);
+
+    await waitFor(() => {
+      expect(screen.queryByText(emptyFiltered)).not.toBeInTheDocument();
+    });
+    expect(screen.queryByText(listText.empty)).not.toBeInTheDocument();
+    held.resolve();
+    expect(await screen.findByText(listText.empty)).toBeInTheDocument();
+  });
+});

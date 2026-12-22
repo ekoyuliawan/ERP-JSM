@@ -33,6 +33,7 @@ import { type SourceDocumentAdapter, cycleText, documentPermission } from '../li
 import { ButtonLink } from './ButtonLink';
 import { DocumentStatusTag } from './DocumentStatusTag';
 import { Forbidden } from './Forbidden';
+import { ListContent } from './ListContent';
 import { RequirePermission } from './RequirePermission';
 
 const text = messages.documentForm;
@@ -206,31 +207,26 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
           title={text.invalidRange}
         />
       )}
-      {query.isError && (
-        <Alert
-          type="error"
-          showIcon
-          style={{ marginBottom: token.marginMD }}
-          title={cycle.loadFailed}
-        />
-      )}
-      <Table<Summary>
-        rowKey="id"
-        columns={columns}
-        dataSource={valid ? query.data?.items : []}
-        loading={query.isFetching}
-        locale={{ emptyText: isFiltered(search) ? list.text.emptyFiltered : list.text.empty }}
-        pagination={{
-          current: search.page,
-          pageSize: documentPageSize,
-          total: valid ? (query.data?.total ?? 0) : 0,
-          showSizeChanger: false,
-          showTotal: (total) => list.text.total(total),
-          onChange: (page) => {
-            onSearch(pageChange<Search>(page));
-          },
-        }}
-      />
+      <ListContent message={cycle.loadFailed} query={query} asked={valid}>
+        {(shown) => (
+          <Table<Summary>
+            {...shown}
+            rowKey="id"
+            columns={columns}
+            locale={{ emptyText: isFiltered(search) ? list.text.emptyFiltered : list.text.empty }}
+            pagination={{
+              current: search.page,
+              pageSize: documentPageSize,
+              total: valid ? (query.data?.total ?? 0) : 0,
+              showSizeChanger: false,
+              showTotal: (total) => list.text.total(total),
+              onChange: (page) => {
+                onSearch(pageChange<Search>(page));
+              },
+            }}
+          />
+        )}
+      </ListContent>
     </Card>
   );
 }

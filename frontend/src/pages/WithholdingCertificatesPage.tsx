@@ -17,6 +17,7 @@ import {
 import { useState } from 'react';
 
 import { Forbidden } from '../components/Forbidden';
+import { ListContent } from '../components/ListContent';
 import { ReceiveWithholdingCertificatesDialog } from '../components/ReceiveWithholdingCertificatesDialog';
 import { RequirePermission } from '../components/RequirePermission';
 import { SaveErrors } from '../components/SaveErrors';
@@ -256,48 +257,43 @@ function WithholdingCertificates() {
             title={text.invalidRange}
           />
         )}
-        {query.isError && (
-          <Alert
-            type="error"
-            showIcon
-            style={{ marginBottom: token.marginMD }}
-            title={text.loadFailed}
-          />
-        )}
         <SaveErrors
           error={cancel.error}
           fields={[]}
           conflictMessage={text.conflict}
           failedMessage={text.cancelFailed}
         />
-        <Table<WithholdingCertificate>
-          rowKey="id"
-          columns={columns(query.data?.currency.minor_unit ?? 0)}
-          dataSource={rangeValid ? query.data?.items : []}
-          loading={query.isFetching}
-          {...(canUpdate && {
-            rowSelection: {
-              selectedRowKeys: selected,
-              preserveSelectedRowKeys: true,
-              onChange: (keys: React.Key[]) => {
-                setSelected(keys.map(String));
-              },
-            },
-          })}
-          locale={{
-            emptyText: isWithholdingFiltered(search) ? text.emptyFiltered : text.empty,
-          }}
-          pagination={{
-            current: search.page,
-            pageSize: withholdingCertificatePageSize,
-            total: rangeValid ? (query.data?.total ?? 0) : 0,
-            showSizeChanger: false,
-            showTotal: (total) => text.total(total),
-            onChange: (page) => {
-              onSearch({ page });
-            },
-          }}
-        />
+        <ListContent message={text.loadFailed} query={query} asked={rangeValid}>
+          {(shown) => (
+            <Table<WithholdingCertificate>
+              {...shown}
+              rowKey="id"
+              columns={columns(query.data?.currency.minor_unit ?? 0)}
+              {...(canUpdate && {
+                rowSelection: {
+                  selectedRowKeys: selected,
+                  preserveSelectedRowKeys: true,
+                  onChange: (keys: React.Key[]) => {
+                    setSelected(keys.map(String));
+                  },
+                },
+              })}
+              locale={{
+                emptyText: isWithholdingFiltered(search) ? text.emptyFiltered : text.empty,
+              }}
+              pagination={{
+                current: search.page,
+                pageSize: withholdingCertificatePageSize,
+                total: rangeValid ? (query.data?.total ?? 0) : 0,
+                showSizeChanger: false,
+                showTotal: (total) => text.total(total),
+                onChange: (page) => {
+                  onSearch({ page });
+                },
+              }}
+            />
+          )}
+        </ListContent>
       </Card>
       {receiving !== null && (
         <ReceiveWithholdingCertificatesDialog

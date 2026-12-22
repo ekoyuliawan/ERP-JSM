@@ -92,6 +92,8 @@ async function openNew() {
   const user = userEvent.setup();
   renderApp('/sales/invoices/new');
   await screen.findByRole('heading', { name: text.newTitle });
+  // The title shows while the form loads; it is in once it can be saved.
+  await screen.findByRole('button', { name: shared.save });
   return user;
 }
 
@@ -287,6 +289,7 @@ describe('Form Faktur Penjualan', () => {
     const user = userEvent.setup();
     renderApp(`/sales/invoices/${invoiceId}/edit`);
     await screen.findByRole('heading', { name: text.editTitle('DRAFT-0001') });
+    await screen.findByRole('button', { name: shared.save });
 
     expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('2026-04-09');
     expect(field(text.descriptionLabel, 1)).toHaveValue('Jasa Outsourcing Maret');

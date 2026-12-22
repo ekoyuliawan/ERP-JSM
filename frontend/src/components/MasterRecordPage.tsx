@@ -20,6 +20,7 @@ import type { MasterValues } from '../lib/masterRecords';
 import { can } from '../lib/permissions';
 import { type RecordStatus, recordPageSize } from '../lib/recordSearch';
 import { Forbidden } from './Forbidden';
+import { ListContent } from './ListContent';
 import {
   type MasterDialogText,
   type MasterForm,
@@ -123,10 +124,7 @@ function MasterRecordList<
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
   }
-  if (query.isError) {
-    return <Alert type="error" showIcon title={text.loadFailed} />;
-  }
-  if (query.data === undefined || me.data === undefined) {
+  if (me.data === undefined) {
     return (
       <Flex justify="center">
         <Spin />
@@ -187,25 +185,28 @@ function MasterRecordList<
           }}
         />
       </Flex>
-      <Table<Record>
-        rowKey="id"
-        columns={columnsOf(master, may(me.data, master, 'update'), (record) => {
-          open({ mode: 'edit', record });
-        })}
-        dataSource={query.data.items}
-        loading={query.isFetching}
-        locale={{ emptyText: filtered ? text.emptyFiltered : text.empty }}
-        pagination={{
-          current: search.page,
-          pageSize: recordPageSize,
-          total: query.data.total,
-          showSizeChanger: false,
-          showTotal: (total) => text.total(total),
-          onChange: (page) => {
-            onSearch({ page });
-          },
-        }}
-      />
+      <ListContent message={text.loadFailed} query={query}>
+        {(shown) => (
+          <Table<Record>
+            {...shown}
+            rowKey="id"
+            columns={columnsOf(master, may(me.data, master, 'update'), (record) => {
+              open({ mode: 'edit', record });
+            })}
+            locale={{ emptyText: filtered ? text.emptyFiltered : text.empty }}
+            pagination={{
+              current: search.page,
+              pageSize: recordPageSize,
+              total: query.data?.total ?? 0,
+              showSizeChanger: false,
+              showTotal: (total) => text.total(total),
+              onChange: (page) => {
+                onSearch({ page });
+              },
+            }}
+          />
+        )}
+      </ListContent>
       {dialog !== null && (
         <MasterRecordDialog
           key={dialog.mode === 'edit' ? dialog.record.id : 'new'}

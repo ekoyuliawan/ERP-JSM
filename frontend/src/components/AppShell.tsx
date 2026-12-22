@@ -336,7 +336,8 @@ export function AppShell() {
             items={navigationItems(me.data)}
           />
         </Layout.Sider>
-        <Layout.Content style={{ padding: token.paddingLG }}>
+        {/* Focusable so a page can keep the focus here when what held it leaves it. */}
+        <Layout.Content tabIndex={-1} style={{ padding: token.paddingLG, outline: 'none' }}>
           <Outlet />
         </Layout.Content>
       </Layout>

@@ -1,5 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Alert, Button, Card, Flex, Form, Spin, theme } from 'antd';
+import { Alert, Button, Card, Flex, Form, theme } from 'antd';
 import { type ComponentType, useState } from 'react';
 import {
   type DefaultValues,
@@ -12,6 +12,7 @@ import {
 } from 'react-hook-form';
 
 import { useMe } from '../hooks/useAuth';
+import { useLoadFailure } from '../hooks/useLoadFailure';
 import {
   useDocumentChange,
   useDocumentFormOptions,
@@ -19,13 +20,14 @@ import {
   useSourceDocument,
 } from '../hooks/useSourceDocument';
 import type { Currency } from '../lib/api/client';
-import { NotFoundError, PermissionDeniedError } from '../lib/api/errors';
+import { PermissionDeniedError } from '../lib/api/errors';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import { today } from '../lib/dates';
 import { type Ref, heldRefs, linesControl } from '../lib/documentForm';
 import { focusFirstError, wholeLinesError } from '../lib/errorFocus';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
+import { documentFailure } from '../lib/queryState';
 import { placeServerErrors } from '../lib/serverErrors';
 import { type SourceDocumentAdapter, cycleText, documentPermission } from '../lib/sourceDocuments';
 import { HeldRefs } from './DocumentFormFields';
@@ -34,7 +36,7 @@ import { Forbidden } from './Forbidden';
 import { RequirePermission } from './RequirePermission';
 import { SaveErrors } from './SaveErrors';
 import type { CycleDocument } from './SourceDocumentPage';
-import { Unavailable } from './Unavailable';
+import { Loading, Unavailable } from './Unavailable';
 
 const text = messages.documentForm;
 
@@ -138,14 +140,6 @@ export function DocumentFormPage<
   );
 }
 
-export function Loading() {
-  return (
-    <Flex justify="center">
-      <Spin />
-    </Flex>
-  );
-}
-
 function NewDocument<
   Document extends CycleDocument,
   Options extends { currency: Currency },
@@ -154,22 +148,27 @@ function NewDocument<
 >({ form }: { form: DocumentFormDeclaration<Document, Options, Values, Input> }) {
   const cycle = cycleText(form.document);
   const options = useDocumentFormOptions(form.document, form.fetchOptions);
+  const optionsError = useLoadFailure(options);
   if (options.error instanceof PermissionDeniedError) {
     return <Forbidden />;
   }
-  if (options.isError) {
+  // Choices already loaded stay in use: the form, and what was typed into it, outlive a failed
+  // load after it.
+  if (options.data !== undefined) {
+    return <DocumentForm form={form} options={options.data} />;
+  }
+  if (optionsError !== null) {
     return (
       <Unavailable
+        title={form.text.newTitle}
         message={form.text.optionsFailed}
+        retry={[options]}
         back={{ to: form.document.routes.list.to }}
         backLabel={cycle.backToList}
       />
     );
   }
-  if (options.data === undefined) {
-    return <Loading />;
-  }
-  return <DocumentForm form={form} options={options.data} />;
+  return <Loading title={form.text.newTitle} />;
 }
 
 function EditDocument<
@@ -181,6 +180,8 @@ function EditDocument<
   const cycle = cycleText(form.document);
   const current = useSourceDocument(form.document, id);
   const options = useDocumentFormOptions(form.document, form.fetchOptions);
+  const currentError = useLoadFailure(current);
+  const optionsError = useLoadFailure(options);
   const back = { to: form.document.routes.list.to };
 
   if (
@@ -189,25 +190,48 @@ function EditDocument<
   ) {
     return <Forbidden />;
   }
-  if (current.isError) {
+  const title =
+    current.data === undefined
+      ? cycle.editDocumentTitle
+      : form.text.editTitle(current.data.draft_code);
+  // Said before the choices are in: loading them again would not make the document editable.
+  if (current.data !== undefined && current.data.status !== 'DRAFT') {
     return (
       <Unavailable
-        message={current.error instanceof NotFoundError ? cycle.notFound : cycle.loadFailed}
+        title={title}
+        message={form.text.notDraft}
         back={back}
         backLabel={cycle.backToList}
       />
     );
   }
-  if (options.isError) {
-    return (
-      <Unavailable message={form.text.optionsFailed} back={back} backLabel={cycle.backToList} />
-    );
-  }
   if (current.data === undefined || options.data === undefined) {
-    return <Loading />;
-  }
-  if (current.data.status !== 'DRAFT') {
-    return <Unavailable message={form.text.notDraft} back={back} backLabel={cycle.backToList} />;
+    const lostDocument =
+      current.data === undefined && currentError !== null
+        ? documentFailure(currentError, current, cycle)
+        : undefined;
+    const lostOptions =
+      options.data === undefined && optionsError !== null
+        ? { message: form.text.optionsFailed, retry: [options] }
+        : undefined;
+    const failure = lostDocument ?? lostOptions;
+    if (failure === undefined) {
+      return <Loading title={title} />;
+    }
+    // Coba lagi loads what failed, and nothing when the document is gone.
+    const retry =
+      lostDocument?.retry.length === 0
+        ? []
+        : [...(lostDocument?.retry ?? []), ...(lostOptions?.retry ?? [])];
+    return (
+      <Unavailable
+        title={title}
+        message={failure.message}
+        retry={retry}
+        back={back}
+        backLabel={cycle.backToList}
+      />
+    );
   }
   // Keyed by id only: a reload after a conflict must not wipe what the User typed.
   return (

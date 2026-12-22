@@ -1,10 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import type { TaxCode } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, signedInAs } from '../test/auth';
+import { deferred } from '../test/deferred';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -63,7 +65,7 @@ describe('Master record', () => {
     );
     const user = userEvent.setup();
     renderApp('/finance/tax-codes');
-    await screen.findByRole('heading', { name: text.title });
+    await screen.findByText('PPN12', { selector: 'td' });
 
     await user.click(within(row('PPN12')).getByRole('button', { name: text.edit }));
     let dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN12') });
@@ -84,5 +86,122 @@ describe('Master record', () => {
 
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
     expect(sent[1]).toEqual({ name: 'PPN 12% baru', is_active: false, version: 4 });
+  });
+});
+
+describe('Halaman master yang sedang atau gagal dimuat', () => {
+  const broken = http.get('/api/v1/tax-codes', ({ response }) =>
+    response.untyped(new HttpResponse(null, { status: 500 })),
+  );
+
+  function expectHeader() {
+    expect(screen.getByRole('heading', { name: text.title })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: text.add })).toBeInTheDocument();
+    expect(
+      screen.getByRole('radiogroup', { name: messages.statusFilter.label }),
+    ).toBeInTheDocument();
+  }
+
+  it('tetap berjudul dan tidak mengaku kosong selama muat pertama', async () => {
+    const held = deferred();
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/tax-codes', async ({ response }) => {
+        await held.promise;
+        return response(200).json({ items: [], total: 0 });
+      }),
+    );
+    renderApp('/finance/tax-codes');
+
+    expect(await screen.findByRole('heading', { name: text.title })).toBeInTheDocument();
+    expectHeader();
+    expect(screen.queryByText(text.empty)).not.toBeInTheDocument();
+    held.resolve();
+    expect(await screen.findByText(text.empty)).toBeInTheDocument();
+  });
+
+  it('tidak mengaku kosong selama peramban offline', async () => {
+    server.use(signedInAs(admin), serveList([]));
+    const user = userEvent.setup();
+    renderApp('/');
+    const link = await screen.findByRole('link', { name: messages.nav.taxCodes });
+
+    window.dispatchEvent(new Event('offline'));
+    try {
+      await user.click(link);
+
+      expect(await screen.findByRole('heading', { name: text.title })).toBeInTheDocument();
+      expect(screen.queryByText(text.empty)).not.toBeInTheDocument();
+    } finally {
+      window.dispatchEvent(new Event('online'));
+    }
+    expect(await screen.findByText(text.empty)).toBeInTheDocument();
+  });
+
+  it('tidak mengaku kosong saat gagal, dan Coba lagi menampilkan barisnya', async () => {
+    server.use(signedInAs(admin), broken);
+    const user = userEvent.setup();
+    renderApp('/finance/tax-codes');
+
+    expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
+    expectHeader();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByText(text.empty)).not.toBeInTheDocument();
+
+    server.use(serveList([ppn12]));
+    await user.click(screen.getByRole('button', { name: messages.retry }));
+
+    expect(await screen.findByText('PPN12', { selector: 'td' })).toBeInTheDocument();
+    expect(screen.queryByText(text.loadFailed)).not.toBeInTheDocument();
+  });
+
+  it('sesudah simpan berhasil lalu muat ulang gagal, tetap menampilkan baris dan hasil simpannya', async () => {
+    server.use(
+      signedInAs(admin),
+      serveList([ppn12]),
+      http.put('/api/v1/tax-codes/{taxCodeId}', ({ response }) => {
+        server.use(broken);
+        return response(200).json({ ...ppn12, version: 4 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/finance/tax-codes');
+    await screen.findByText('PPN12', { selector: 'td' });
+
+    await user.click(within(row('PPN12')).getByRole('button', { name: text.edit }));
+    const dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN12') });
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: messages.retry })).toBeInTheDocument();
+    expect(within(row('PPN12')).getByText(ppn12.name)).toBeInTheDocument();
+  });
+
+  it('menahan dialog yang terbuka bila muat ulang di latarnya gagal', async () => {
+    server.use(
+      signedInAs(admin),
+      serveList([ppn12]),
+      http.put('/api/v1/tax-codes/{taxCodeId}', ({ response }) => {
+        server.use(broken);
+        return response(409).json({
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          code: 'VERSION_CONFLICT',
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/finance/tax-codes');
+    await screen.findByText('PPN12', { selector: 'td' });
+
+    await user.click(within(row('PPN12')).getByRole('button', { name: text.edit }));
+    const dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN12') });
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByText(text.conflict)).toBeInTheDocument();
   });
 });

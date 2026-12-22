@@ -68,6 +68,8 @@ async function openItemsAs(me = admin, items = [fee, outsourcing]) {
   const user = userEvent.setup();
   renderApp('/sales/items');
   await screen.findByRole('heading', { name: text.title });
+  // The title shows while the list loads; the records are in once it counts them.
+  await screen.findByText(items.length === 0 ? text.empty : text.total(items.length));
   return { user, queries: list.queries };
 }
 

@@ -116,6 +116,8 @@ describe('Form Pengembalian Dana Pelanggan', () => {
     const user = userEvent.setup();
     renderApp('/sales/customer-refunds/new');
     await screen.findByRole('heading', { name: text.newTitle });
+    // The title shows while the form loads; it is in once it can be saved.
+    await screen.findByRole('button', { name: shared.save });
 
     await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
     await choose(user, text.cashAccountLabel, shared.refLabel('BCA', 'Bank BCA Operasional'));
@@ -142,6 +144,7 @@ describe('Form Pengembalian Dana Pelanggan', () => {
     const user = userEvent.setup();
     renderApp('/sales/customer-refunds/new');
     await screen.findByRole('heading', { name: text.newTitle });
+    await screen.findByRole('button', { name: shared.save });
     await typeInto(user, text.dateLabel, '2026-12-10');
 
     // Nothing is asked until a Pelanggan is chosen.
@@ -187,6 +190,7 @@ describe('Form Pengembalian Dana Pelanggan', () => {
     const user = userEvent.setup();
     renderApp('/sales/customer-refunds/new');
     await screen.findByRole('heading', { name: text.newTitle });
+    await screen.findByRole('button', { name: shared.save });
     await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
     await choose(user, text.cashAccountLabel, shared.refLabel('BCA', 'Bank BCA Operasional'));
     await typeInto(user, text.dateLabel, '2026-12-10');
@@ -236,6 +240,7 @@ describe('Form Pengembalian Dana Pelanggan', () => {
     const user = userEvent.setup();
     renderApp('/sales/customer-refunds/new');
     await screen.findByRole('heading', { name: text.newTitle });
+    await screen.findByRole('button', { name: shared.save });
 
     await user.click(screen.getByRole('button', { name: shared.save }));
     expect(await screen.findByText(text.customerRequired)).toBeInTheDocument();

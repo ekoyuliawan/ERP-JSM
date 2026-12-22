@@ -18,6 +18,7 @@ import {
 } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
 import { confirmPosting } from '../test/cycle';
+import { deferred } from '../test/deferred';
 import {
   cashDisbursement,
   cashReceipt,
@@ -178,6 +179,38 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
   const text = messages.sourceDocument(document.label);
   const { id } = fixtures.draft();
 
+  it('berjudul selama dimuat dan saat gagal, dan Coba lagi memulihkannya', async () => {
+    const held = deferred();
+    let requests = 0;
+    server.use(
+      signedInAs(admin),
+      http.get(`${window.location.origin}${api}/:id`, async () => {
+        requests += 1;
+        if (requests > 1) {
+          return HttpResponse.json(fixtures.draft());
+        }
+        await held.promise;
+        return new HttpResponse(null, { status: 500 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`${page}/${id}`);
+
+    expect(await screen.findByRole('heading', { name: document.label })).toBeInTheDocument();
+    held.resolve();
+    expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: document.label })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: text.backToList })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: messages.retry }));
+
+    expect(
+      await screen.findByRole('heading', { name: text.detailTitle(fixtures.draft().draft_code) }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(text.loadFailed)).not.toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveFocus();
+  });
+
   it('memulai aksi siklus mana pun menghapus error aksi lain', async () => {
     // Someone else submits the Draf first: the conflict reloads it as Diajukan.
     let current: object = fixtures.draft();
@@ -283,6 +316,88 @@ describe('Siklus Source Document', () => {
   }
   const text = messages.sourceDocument(document.label);
   const { id, draft_code } = fixtures.draft();
+
+  it('berjudul tanpa Coba lagi bila dokumennya tidak ditemukan', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get(`${window.location.origin}${api}/:id`, () =>
+        HttpResponse.json(
+          { type: 'about:blank', title: 'Not Found', status: 404, code: 'NOT_FOUND' },
+          { status: 404 },
+        ),
+      ),
+    );
+    renderApp(`${page}/${id}`);
+
+    expect(await screen.findByText(text.notFound)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: document.label })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: messages.retry })).not.toBeInTheDocument();
+  });
+
+  it('memuat ulang dokumen yang tadi tidak ditemukan tanpa mengaku gagal dimuat', async () => {
+    const held = deferred();
+    let requests = 0;
+    server.use(
+      signedInAs(admin),
+      http.get(`${window.location.origin}${api}`, () => HttpResponse.json({ items: [], total: 0 })),
+      http.get(`${window.location.origin}${api}/filter-options`, () =>
+        HttpResponse.json({ customers: [], cash_accounts: [] }),
+      ),
+      http.get(`${window.location.origin}${api}/:id`, async () => {
+        requests += 1;
+        if (requests > 1) {
+          await held.promise;
+        }
+        return HttpResponse.json(
+          { type: 'about:blank', title: 'Not Found', status: 404, code: 'NOT_FOUND' },
+          { status: 404 },
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    const { router } = renderApp(`${page}/${id}`);
+    await user.click(await screen.findByRole('link', { name: text.backToList }));
+    await screen.findByRole('table');
+
+    await router.navigate(document.routes.detail(id));
+
+    await waitFor(() => {
+      expect(requests).toBe(2);
+    });
+    expect(screen.getByRole('heading', { name: document.label })).toBeInTheDocument();
+    expect(screen.queryByText(text.loadFailed)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Coba lagi/ })).not.toBeInTheDocument();
+    held.resolve();
+    expect(await screen.findByText(text.notFound)).toBeInTheDocument();
+  });
+
+  it('mempertahankan dokumen di layar bila muat ulang di latarnya gagal', async () => {
+    let failing = false;
+    server.use(
+      signedInAs(admin),
+      http.get(`${window.location.origin}${api}/:id`, () =>
+        failing ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(fixtures.draft()),
+      ),
+      http.post(`${window.location.origin}${api}/:id/submit`, () => {
+        failing = true;
+        return HttpResponse.json(conflict, { status: 409 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`${page}/${id}`);
+
+    await user.click(await screen.findByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
+    expect(screen.getByText(text.conflict)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: text.detailTitle(draft_code) })).toBeInTheDocument();
+    failing = false;
+    await user.click(screen.getByRole('button', { name: messages.retry }));
+    await waitFor(() => {
+      expect(screen.queryByText(text.loadFailed)).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('main')).toHaveFocus();
+  });
 
   it('menawarkan Ubah pada Draf sebagai tautan, bukan tombol utama', async () => {
     server.use(
@@ -476,16 +591,13 @@ describe('Siklus Source Document', () => {
   it('menahan konfirmasi Posting terbuka dan sibuk selama permintaannya berjalan', async () => {
     let current: object = fixtures.submitted();
     let requests = 0;
-    let release = (): void => undefined;
-    const answered = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const answered = deferred();
     server.use(
       signedInAs(admin),
       serve(api, () => current),
       http.post(`${window.location.origin}${api}/:id/post`, async () => {
         requests += 1;
-        await answered;
+        await answered.promise;
         current = fixtures.posted();
         return HttpResponse.json(current);
       }),
@@ -499,7 +611,7 @@ describe('Siklus Source Document', () => {
       expect(busy).toHaveClass('ant-btn-loading');
     });
     await user.click(busy);
-    release();
+    answered.resolve();
 
     const { number = '' } = fixtures.posted();
     await expectAnnounced(text.posted(number));

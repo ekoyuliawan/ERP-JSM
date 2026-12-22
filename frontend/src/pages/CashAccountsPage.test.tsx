@@ -74,6 +74,8 @@ async function openCashAccountsAs(me = admin, items = [bca, kasKecil]) {
   const user = userEvent.setup();
   renderApp('/cash-bank/accounts');
   await screen.findByRole('heading', { name: text.title });
+  // The title shows while the list loads; the records are in once it counts them.
+  await screen.findByText(items.length === 0 ? text.empty : text.total(items.length));
   return { user, queries: list.queries };
 }
 

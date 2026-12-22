@@ -200,6 +200,8 @@ describe('Form Nota Kredit yang dibuka dari Faktur Penjualan', () => {
     await user.click(await screen.findByRole('link', { name: buttonName }));
 
     await screen.findByRole('heading', { name: text.newTitle });
+    // The title shows while the form loads; it is in once it can be saved.
+    await screen.findByRole('button', { name: shared.save });
     expect(await screen.findByTitle(/INV\/2026\/03\/0001/)).toBeInTheDocument();
     await waitFor(() => {
       expect(amountOf(1)).toHaveValue('10.000.000,00');
@@ -232,6 +234,7 @@ describe('Form Nota Kredit yang dibuka dari Faktur Penjualan', () => {
     renderApp(`/sales/credit-notes/new?sales_invoice_id=${invoiceId}`);
 
     await screen.findByRole('heading', { name: text.newTitle });
+    await screen.findByRole('button', { name: shared.save });
     expect(await screen.findByText(text.chooseInvoice)).toBeInTheDocument();
     expect(
       screen.queryByRole('textbox', { name: shared.inLine(text.amountLabel, 1) }),
@@ -275,6 +278,7 @@ describe('Form Nota Kredit yang dibuka dari Faktur Penjualan', () => {
     renderApp('/sales/credit-notes/new?sales_invoice_id=bukan-id');
 
     await screen.findByRole('heading', { name: text.newTitle });
+    await screen.findByRole('button', { name: shared.save });
     expect(await screen.findByText(text.chooseInvoice)).toBeInTheDocument();
   });
 
@@ -294,6 +298,7 @@ describe('Form Nota Kredit yang dibuka dari Faktur Penjualan', () => {
     renderApp(`/sales/credit-notes/new?sales_invoice_id=${invoiceId}`);
 
     await screen.findByRole('heading', { name: text.newTitle });
+    await screen.findByRole('button', { name: shared.save });
     expect(await screen.findByTitle(/INV\/2026\/03\/0001/)).toBeInTheDocument();
     expect(await screen.findByText(text.invoiceLinesFailed)).toBeInTheDocument();
     expect(
