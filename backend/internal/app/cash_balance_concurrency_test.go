@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -42,6 +43,43 @@ func TestTwoKasKeluarPostedTogetherFromACashAccountThatHoldsOnlyEnoughForOneLeav
 	}
 	if got, want := rejectedFields(t, refused), []string{"cash_account_id CASH_BALANCE_NEGATIVE"}; !slices.Equal(got, want) {
 		t.Errorf("the refused Posting named %v, want %v", got, want)
+	}
+}
+
+// A Void of a Kas Masuk takes its money out again, so it is held to the same balance as a Posting of a
+// Kas Keluar and must be the only action on the Cash Account until it commits. The race runs both ways
+// round: whichever goes first is held just before it writes its document, and the other must see what
+// it did and be refused.
+func TestPostingAKasKeluarAndVoidingAKasMasukTogetherFromACashAccountThatHoldsOnlyEnoughForOneLeaveTheBalanceAboveZero(t *testing.T) {
+	for _, voidFirst := range []bool{false, true} {
+		t.Run(fmt.Sprintf("void first %t", voidFirst), func(t *testing.T) {
+			in := newInstance(t)
+			c := in.cashAccount(t)
+			in.allowOverdraft(t, c, false)
+			// The Kas Masuk of 1000 on 10 March is all the money: the Kas Keluar of 1000 on 15 March spends
+			// it, and so does voiding the Kas Masuk on 20 March.
+			received := inStatusOn(t, in, cashReceipt, "POSTED", date(time.March, 10))
+			submitted := inStatusOn(t, in, cashDisbursement, "SUBMITTED", date(time.March, 15))
+			spend := func() error { return post(in)(ref(cashDisbursement, submitted.ID, submitted.Version)) }
+			takeBack := func() error { return voidOn(in, date(time.March, 20))(ref(cashReceipt, received.ID, received.Version)) }
+			first, second := spend, takeBack
+			if voidFirst {
+				first, second = takeBack, spend
+			}
+
+			// Both documents are rows of the one table of the cash movements.
+			r := race(t, in, cashDisbursement.table, first, second)
+
+			if r.action != nil || r.contender == nil {
+				t.Fatalf("the first answered %v and the second %v, want the first done and the second refused", r.action, r.contender)
+			}
+			if got, want := rejectedFields(t, r.contender), []string{"cash_account_id CASH_BALANCE_NEGATIVE"}; !slices.Equal(got, want) {
+				t.Errorf("the refused action named %v, want %v", got, want)
+			}
+			if got := in.cashAccount(t).Balance; !got.IsZero() {
+				t.Errorf("the balance of the Cash Account is %s, want 0: its 1000 was taken once", got)
+			}
+		})
 	}
 }
 
