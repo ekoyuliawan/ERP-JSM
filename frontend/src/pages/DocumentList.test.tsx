@@ -28,6 +28,7 @@ import {
 } from '../test/documents';
 import { bcaRef, idr, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
+import { retryButton } from '../test/retryButton';
 import { chooseOption } from '../test/select';
 import { server } from '../test/server';
 
@@ -285,9 +286,6 @@ describe('Daftar Source Document yang sedang atau gagal dimuat ulang', () => {
   const page = salesInvoices.routes.list.to;
   const found = () => HttpResponse.json({ items: [fixtures.draft()], total: 1 });
   const broken = () => new HttpResponse(null, { status: 500 });
-  // A busy button's name starts with the label of AntD's spinner.
-  const retryButton = () =>
-    screen.getByRole('button', { name: (name) => name.endsWith(messages.retry) });
 
   it('menahan Coba lagi di tempatnya, sibuk dan berfokus, selama memuat ulang', async () => {
     const held = deferred();

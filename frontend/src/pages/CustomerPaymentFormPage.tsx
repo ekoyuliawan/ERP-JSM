@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Button, Flex, Select, Typography, theme } from 'antd';
+import { Flex, Select, Typography, theme } from 'antd';
 import { type Control, useWatch } from 'react-hook-form';
 
 import { DateField, NumberInput, RefSelect } from '../components/DocumentFormFields';
@@ -12,6 +12,7 @@ import {
 } from '../components/DocumentFormPage';
 import { FormField } from '../components/FormField';
 import { FormTotals } from '../components/FormTotals';
+import { LoadLines } from '../components/LoadLines';
 import { TextField } from '../components/TextField';
 import { useCustomerCredit } from '../hooks/useCustomerCredit';
 import { customerPaymentFormApi, useOpenInvoices } from '../hooks/useCustomerPayments';
@@ -67,42 +68,30 @@ function LoadOpenInvoices({ form, currency }: PartProps) {
   const customerId = useWatch({ control, name: 'customer_id' });
   const date = useWatch({ control, name: 'document_date' });
   const open = useOpenInvoices(customerId, date);
-  const ready = customerId !== '' && date !== '';
-  const load = () => {
-    const invoices = open.data ?? [];
-    const lines = linesForOpenInvoices(invoices, getValues('cash_received'), currency.minor_unit);
-    setValue('lines', lines, { shouldDirty: true });
-    if (parseAmount(getValues('cash_received')) === null) {
-      setValue('cash_received', formatAmount(allocatedCash(lines), currency.minor_unit), {
-        shouldDirty: true,
-      });
-    }
-  };
   return (
-    <Flex vertical gap={4} style={{ marginBottom: 16 }}>
-      <Flex gap={8} align="center" wrap>
-        <Button
-          aria-describedby="customer-payment-load-help"
-          disabled={!ready || open.isFetching}
-          onClick={load}
-        >
-          {text.loadOpenInvoices}
-        </Button>
-        <Typography.Text id="customer-payment-load-help" type="secondary">
-          {ready ? text.loadOpenInvoicesHelp : text.chooseCustomerAndDate}
-        </Typography.Text>
-      </Flex>
-      {open.isError && (
-        <Typography.Text type="danger" role="alert">
-          {text.openInvoicesFailed}
-        </Typography.Text>
-      )}
-      {open.data?.length === 0 && (
-        <Typography.Text type="warning" role="status">
-          {text.noOpenInvoices}
-        </Typography.Text>
-      )}
-    </Flex>
+    <LoadLines
+      helpId="customer-payment-load-help"
+      label={text.loadOpenInvoices}
+      help={
+        customerId === '' || date === '' ? text.chooseCustomerAndDate : text.loadOpenInvoicesHelp
+      }
+      query={open}
+      failedText={text.openInvoicesFailed}
+      emptyText={text.noOpenInvoices}
+      onLoad={(invoices) => {
+        const lines = linesForOpenInvoices(
+          invoices,
+          getValues('cash_received'),
+          currency.minor_unit,
+        );
+        setValue('lines', lines, { shouldDirty: true });
+        if (parseAmount(getValues('cash_received')) === null) {
+          setValue('cash_received', formatAmount(allocatedCash(lines), currency.minor_unit), {
+            shouldDirty: true,
+          });
+        }
+      }}
+    />
   );
 }
 

@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Button, Flex, Select, Typography, theme } from 'antd';
+import { Flex, Select, Typography, theme } from 'antd';
 import { useWatch } from 'react-hook-form';
 
 import { DateField, NumberInput } from '../components/DocumentFormFields';
@@ -13,6 +13,7 @@ import {
 import { BuyerNoteWarning } from '../components/BuyerNoteWarning';
 import { FormField } from '../components/FormField';
 import { FormTotals } from '../components/FormTotals';
+import { LoadLines } from '../components/LoadLines';
 import { RequirePermission } from '../components/RequirePermission';
 import { TextField } from '../components/TextField';
 import { Loading } from '../components/Unavailable';
@@ -73,37 +74,21 @@ function offeredInvoices({ options, current, currency }: PartProps) {
 function LoadInvoiceLines({ form, currency }: PartProps) {
   const { control, setValue } = form;
   const invoiceId = useWatch({ control, name: 'sales_invoice_id' });
-  const lines = useInvoiceLines(invoiceId);
-  const ready = invoiceId !== '';
+  const invoiceLines = useInvoiceLines(invoiceId);
   return (
-    <Flex vertical gap={4} style={{ marginBottom: 16 }}>
-      <Flex gap={8} align="center" wrap>
-        <Button
-          aria-describedby="credit-note-load-help"
-          disabled={!ready || lines.isFetching}
-          onClick={() => {
-            setValue('lines', linesForInvoiceLines(lines.data ?? [], currency.minor_unit), {
-              shouldDirty: true,
-            });
-          }}
-        >
-          {text.loadInvoiceLines}
-        </Button>
-        <Typography.Text id="credit-note-load-help" type="secondary">
-          {ready ? text.loadInvoiceLinesHelp : text.chooseInvoiceFirst}
-        </Typography.Text>
-      </Flex>
-      {lines.isError && (
-        <Typography.Text type="danger" role="alert">
-          {text.invoiceLinesFailed}
-        </Typography.Text>
-      )}
-      {lines.data?.length === 0 && (
-        <Typography.Text type="warning" role="status">
-          {text.noInvoiceLines}
-        </Typography.Text>
-      )}
-    </Flex>
+    <LoadLines
+      helpId="credit-note-load-help"
+      label={text.loadInvoiceLines}
+      help={invoiceId === '' ? text.chooseInvoiceFirst : text.loadInvoiceLinesHelp}
+      query={invoiceLines}
+      failedText={text.invoiceLinesFailed}
+      emptyText={text.noInvoiceLines}
+      onLoad={(loaded) => {
+        setValue('lines', linesForInvoiceLines(loaded, currency.minor_unit), {
+          shouldDirty: true,
+        });
+      }}
+    />
   );
 }
 

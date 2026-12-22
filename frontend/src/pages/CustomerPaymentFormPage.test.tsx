@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import type {
@@ -13,9 +14,11 @@ import type {
 import { messages } from '../lib/messages';
 import { cycleText, customerPayments } from '../lib/sourceDocuments';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
+import { deferred } from '../test/deferred';
 import { customerPayment } from '../test/documents';
 import { bcaRef, budi, idr, kasKecilRef, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
+import { retryButton } from '../test/retryButton';
 import { http, server } from '../test/server';
 import { unloadPrevented, visitAmounts } from '../test/unsavedChanges';
 
@@ -942,5 +945,87 @@ describe('Form Penerimaan Pelanggan', () => {
     await visitAmounts(user);
 
     expect(unloadPrevented()).toBe(false);
+  });
+});
+
+describe('Form Penerimaan Pelanggan bila faktur terbuka gagal dimuat', () => {
+  const loadButton = () => screen.getByRole('button', { name: text.loadOpenInvoices });
+  const cashReceived = () => screen.getByLabelText(text.cashReceivedLabel);
+
+  /** A Draf whose open invoices answer 500 while `failing`, once `held` lets the answer go. */
+  async function openDraft() {
+    const open = { failing: false, held: Promise.resolve() };
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveCredit(),
+      http.get('/api/v1/customer-payments/open-invoices', async ({ response }) => {
+        await open.held;
+        return open.failing
+          ? response.untyped(new HttpResponse(null, { status: 500 }))
+          : response(200).json({ items: [oldInvoice, salesInvoice] });
+      }),
+      serveDocument(customerPayment.draft()),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/customer-payments/${documentId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+    await waitFor(() => {
+      expect(loadButton()).toBeEnabled();
+    });
+    return { user, open };
+  }
+
+  it('mematikan Muat faktur terbuka tanpa mengubah baris dan Tunai diterima, dan Coba lagi hanya memuat datanya', async () => {
+    const { user, open } = await openDraft();
+    await user.clear(cashReceived());
+    open.failing = true;
+    await setDate(user, text.dateLabel, '2026-12-11');
+
+    expect(await screen.findByText(text.openInvoicesFailed)).toBeInTheDocument();
+    expect(loadButton()).toBeDisabled();
+    expect(cashOf(1)).toHaveValue('600.000,00');
+    expect(cashOf(2)).toHaveValue('400.000,00');
+    expect(cashReceived()).toHaveValue('');
+
+    const held = deferred();
+    open.held = held.promise;
+    open.failing = false;
+    await user.click(retryButton());
+
+    expect(retryButton()).toHaveClass('ant-btn-loading');
+    expect(retryButton()).toHaveFocus();
+    expect(screen.getByText(text.openInvoicesFailed)).toBeInTheDocument();
+    expect(loadButton()).toBeDisabled();
+    held.resolve();
+
+    await waitFor(() => {
+      expect(loadButton()).toBeEnabled();
+    });
+    expect(screen.queryByText(text.openInvoicesFailed)).not.toBeInTheDocument();
+    // Coba lagi is gone: the focus stays in the page instead of going back to its start.
+    expect(screen.getByRole('main')).toHaveFocus();
+    expect(cashOf(1)).toHaveValue('600.000,00');
+    expect(cashReceived()).toHaveValue('');
+
+    await user.click(loadButton());
+
+    expect(cashOf(1)).toHaveValue('400.000,00');
+    expect(cashOf(2)).toHaveValue('1.000.000,00');
+    expect(cashReceived()).toHaveValue('1.400.000,00');
+  });
+
+  it('tetap memakai faktur terbuka yang sudah ada bila memuat ulangnya gagal', async () => {
+    const { user, open } = await openDraft();
+
+    open.failing = true;
+    // The new row asks for the open invoices again.
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+
+    expect(await screen.findByText(text.openInvoicesFailed)).toBeInTheDocument();
+    expect(retryButton()).toBeInTheDocument();
+    await user.click(loadButton());
+    expect(cashOf(1)).toHaveValue('400.000,00');
+    expect(cashOf(2)).toHaveValue('600.000,00');
   });
 });
