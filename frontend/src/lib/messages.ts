@@ -28,6 +28,12 @@ export const messages = {
   },
   rejected: 'Ditolak server',
   retry: 'Coba lagi',
+  unsavedChanges: {
+    title: 'Perubahan belum disimpan',
+    body: 'Isian yang sudah diketik akan hilang.',
+    stay: 'Lanjut mengisi',
+    discard: 'Buang perubahan',
+  },
   documentStatus: {
     DRAFT: 'Draf',
     SUBMITTED: 'Diajukan',

@@ -251,7 +251,9 @@ function DocumentLine({
                 field.onChange(value);
                 const picked = invoiceLineNo(invoiceLines, value);
                 if (picked !== undefined) {
-                  setValue(linePath(index, 'amount'), format(leftOf(picked)));
+                  setValue(linePath(index, 'amount'), format(leftOf(picked)), {
+                    shouldDirty: true,
+                  });
                 }
               }}
               {...describedBy}

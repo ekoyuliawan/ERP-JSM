@@ -294,7 +294,8 @@ export function AppShell() {
   const handleLogout = () => {
     logout.mutate(undefined, {
       onSuccess: () => {
-        void navigate({ to: '/login' });
+        // No question about unsaved input: the Session it would be saved with has ended.
+        void navigate({ to: '/login', ignoreBlocker: true });
       },
     });
   };

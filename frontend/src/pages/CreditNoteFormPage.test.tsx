@@ -21,6 +21,7 @@ import { renderApp } from '../test/renderApp';
 import { vectors } from '../test/taxVectors';
 import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
+import { unloadPrevented, visitAmounts } from '../test/unsavedChanges';
 
 const text = messages.creditNotes;
 const shared = messages.documentForm;
@@ -522,5 +523,66 @@ describe('Form Nota Kredit', () => {
 
     await screen.findByRole('combobox', { name: text.invoiceLabel });
     expect(screen.queryByRole('alert', { name: text.buyerNoteIncomplete })).not.toBeInTheDocument();
+  });
+
+  it('tidak menganggap berubah Draf yang nominalnya hanya dimasuki lalu ditinggalkan', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      serveInvoiceLines,
+      http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) =>
+        response(200).json(creditNote.draft()),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/credit-notes/${documentId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    await visitAmounts(user);
+
+    expect(unloadPrevented()).toBe(false);
+  });
+
+  it('tidak menganggap berubah form yang barisnya terisi otomatis dari faktur', async () => {
+    server.use(signedInAs(admin), serveOptions(), serveInvoiceLines);
+    const user = userEvent.setup();
+    renderApp(`/sales/credit-notes/new?sales_invoice_id=${invoiceId}`);
+    await screen.findByRole('button', { name: shared.save });
+
+    await visitAmounts(user);
+
+    expect(unloadPrevented()).toBe(false);
+  });
+
+  it('tidak menganggap berubah baris yang dihapus lalu dipilih lagi dengan nilai yang sama', async () => {
+    const draft = creditNote.draft();
+    const [first] = draft.lines;
+    if (first === undefined) {
+      throw new Error('the Draf has no line');
+    }
+    // All that is left of the invoice line, which is what choosing it fills in.
+    const lines = [{ ...first, amount: '10000000' }];
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      serveInvoiceLines,
+      http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) =>
+        response(200).json({ ...draft, lines }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/credit-notes/${documentId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    await user.click(screen.getByRole('button', { name: shared.removeLine(1) }));
+    expect(unloadPrevented()).toBe(true);
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await user.click(
+      screen.getByRole('combobox', { name: shared.inLine(text.invoiceLineLabel, 1) }),
+    );
+    await user.click(await screen.findByTitle(new RegExp(taxedLine.description)));
+
+    expect(amountOf(1)).toHaveValue('10.000.000,00');
+    expect(unloadPrevented()).toBe(false);
   });
 });

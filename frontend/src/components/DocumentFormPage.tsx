@@ -19,6 +19,7 @@ import {
   useDocumentTransition,
   useSourceDocument,
 } from '../hooks/useSourceDocument';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { Currency } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
@@ -37,6 +38,7 @@ import { RequirePermission } from './RequirePermission';
 import { SaveErrors } from './SaveErrors';
 import type { CycleDocument } from './SourceDocumentPage';
 import { Loading, Unavailable } from './Unavailable';
+import { UnsavedChangesDialog } from './UnsavedChangesDialog';
 
 const text = messages.documentForm;
 
@@ -284,20 +286,28 @@ function DocumentForm<
   // Saves refused only for the lines as a whole, whose message then takes the focus.
   const [refusedLines, setRefusedLines] = useState(0);
   const linesError = wholeLinesError(form.formState.errors);
-  // A document without lines holds no `lines` value, so this stays empty and draws nothing.
-  const lines = useFieldArray({ control: linesControl(form.control), name: 'lines' });
+  // A document without lines holds no `lines` value, so this stays empty and draws nothing. It is
+  // switched off there: the empty list it would add counts as a change to the form.
+  const lines = useFieldArray({
+    control: linesControl(form.control),
+    name: 'lines',
+    disabled: Line === undefined,
+  });
   const title =
     current === undefined
       ? declaration.text.newTitle
       : declaration.text.editTitle(current.draft_code);
   const fields = declaration.fields(lines.fields.length);
   const parts = { form, options, current, currency, idPrefix };
+  const unsaved = useUnsavedChanges(form.formState.isDirty);
 
   // Saves the Draf and, when asked, submits it too. A Draf the Posting Engine rejects stays
   // saved here, each rule it breaks shown on the field or line it names.
   const persist = (andSubmit: boolean) => {
     const saveDraft = async (values: Values) => {
       const body = declaration.toInput(values);
+      // As typed, which the schema may have trimmed: what a later change is measured against.
+      const typed = structuredClone(form.getValues());
       submit.reset();
       try {
         let latest =
@@ -305,10 +315,16 @@ function DocumentForm<
             ? await create.mutateAsync(body)
             : await update.mutateAsync({ ...saved, body });
         setSaved({ id: latest.id, version: latest.version });
+        form.resetDefaultValues(typed);
         if (andSubmit) {
           latest = await submit.mutateAsync({ id: latest.id, version: latest.version });
         }
-        await navigate(document.routes.detail(latest.id));
+        // A User who is leaving, or has left while this saved, goes where they chose.
+        if (unsaved.saved()) {
+          return;
+        }
+        // Saved: there is nothing to ask about.
+        await navigate({ ...document.routes.detail(latest.id), ignoreBlocker: true });
       } catch (error) {
         placeServerErrors(error, fields, form.setError);
       }
@@ -323,6 +339,7 @@ function DocumentForm<
 
   return (
     <Card title={<h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{title}</h1>}>
+      <UnsavedChangesDialog changes={unsaved} />
       <SaveErrors
         error={submit.error ?? save.error}
         fields={fields}

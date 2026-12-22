@@ -16,6 +16,7 @@ import { bankCharges, bcaRef, bpo, idr, kasKecilRef, rent } from '../test/fixtur
 import { renderApp } from '../test/renderApp';
 import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
+import { unloadPrevented, visitAmounts } from '../test/unsavedChanges';
 
 const text = messages.cashTransfers;
 const shared = messages.documentForm;
@@ -303,5 +304,24 @@ describe('Form Transfer Kas/Bank', () => {
 
     expect(await screen.findByText(cycle.conflict)).toBeInTheDocument();
     expect(screen.getByLabelText(text.referenceLabel)).toHaveValue('TRF-001-B');
+  });
+
+  it('tidak menganggap berubah Draf yang nominalnya hanya dimasuki lalu ditinggalkan', async () => {
+    server.use(signedInAs(admin), serveOptions, serveTransfer(cashTransfer.draft()));
+    const user = userEvent.setup();
+    renderApp(`/cash-bank/transfers/${draftId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    await visitAmounts(user);
+
+    expect(unloadPrevented()).toBe(false);
+  });
+
+  it('tidak menganggap berubah form baru, yang tanpa baris, yang belum diisi', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    renderApp('/cash-bank/transfers/new');
+    await screen.findByRole('button', { name: shared.save });
+
+    expect(unloadPrevented()).toBe(false);
   });
 });

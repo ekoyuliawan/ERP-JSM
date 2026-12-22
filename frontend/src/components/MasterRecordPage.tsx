@@ -216,7 +216,9 @@ function MasterRecordList<
             setDialog(null);
           }}
           onSaved={() => {
-            setDialog(null);
+            // Only the dialog that saved: one discarded while it saved may have been followed
+            // by another, with input of its own.
+            setDialog((current) => (current === dialog ? null : current));
             setSaved(true);
           }}
         />

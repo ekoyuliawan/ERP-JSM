@@ -9,6 +9,7 @@ import { idr, net30, net45 } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
+import { answer } from '../test/unsavedChanges';
 
 const text = messages.customers;
 
@@ -247,6 +248,7 @@ describe('Pelanggan', () => {
     ).toHaveAccessibleDescription(text.paymentTermRequired);
 
     await user.click(within(dialog).getByRole('button', { name: text.cancel }));
+    await answer(user, 'discard');
     await user.click(screen.getByRole('button', { name: text.add }));
     dialog = await screen.findByRole('dialog', { name: text.addTitle });
     await user.type(within(dialog).getByLabelText(text.codeLabel), 'X');

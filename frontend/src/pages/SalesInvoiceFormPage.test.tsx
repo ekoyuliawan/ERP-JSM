@@ -14,6 +14,7 @@ import { salesInvoice } from '../test/documents';
 import { bpo, budi, idr, jasa, net14, net30, ppn12, reimb, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { unloadPrevented } from '../test/unsavedChanges';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.salesInvoices;
@@ -349,5 +350,37 @@ describe('Form Faktur Penjualan', () => {
     await waitFor(() => {
       expect(screen.queryByRole('heading', { name: text.newTitle })).not.toBeInTheDocument();
     });
+  });
+
+  it('tidak menganggap berubah tanggal faktur yang dikembalikan, bersama jatuh tempo yang mengikutinya', async () => {
+    server.use(signedInAs(admin), serveOptions, serveInvoice(salesInvoice.draft()));
+    const user = userEvent.setup();
+    renderApp(`/sales/invoices/${invoiceId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    await setDate(user, text.invoiceDateLabel, '2026-03-12');
+    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('2026-04-11');
+    expect(unloadPrevented()).toBe(true);
+    await setDate(user, text.invoiceDateLabel, '2026-03-10');
+
+    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('2026-04-09');
+    expect(unloadPrevented()).toBe(false);
+  });
+
+  it('tidak menganggap berubah Item yang dikembalikan, bersama deskripsi dan Kode Pajak yang diisinya', async () => {
+    const draft = salesInvoice.draft();
+    const lines = draft.lines.map((line) => ({ ...line, description: jasa.name }));
+    server.use(signedInAs(admin), serveOptions, serveInvoice({ ...draft, lines }));
+    const user = userEvent.setup();
+    renderApp(`/sales/invoices/${invoiceId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+    const item = shared.inLine(text.itemLabel, 1);
+
+    await choose(user, item, shared.refLabel(reimb.code, reimb.name));
+    expect(unloadPrevented()).toBe(true);
+    await choose(user, item, shared.refLabel(jasa.code, jasa.name));
+
+    expect(field(text.descriptionLabel, 1)).toHaveValue(jasa.name);
+    expect(unloadPrevented()).toBe(false);
   });
 });
