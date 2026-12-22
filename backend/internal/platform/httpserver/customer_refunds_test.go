@@ -136,25 +136,25 @@ const aprilStatement = "1001100000"
 
 // tickedRefund posts a refund of 300000 of the 400000 w.sinar overpaid through source, and starts the
 // Bank Reconciliation of April of its Cash Account with every line ticked.
-func (w world) tickedRefund(t *testing.T) (source customerPayment, refund customerRefund, april bankReconciliation) {
+func (w world) tickedRefund(t *testing.T) (source customerPayment, refund customerRefund, ticked bankReconciliation) {
 	t.Helper()
 	bank := w.fundedBank(t)
 	paid := w.postedPlainInvoice(t, "2026-03-10", "1000000")
 	source = w.postedOverpayment(t, bank, "2026-03-31", paid, "1400000", "1000000")
 	refund = w.postedRefund(t, bank, "2026-04-05", "300000")
 	draft := mustCreateReconciliation(t, w.served, bank.ID, "2026-04-30", aprilStatement)
-	april = mustChangeReconciliation(t, w.served, draft, "2026-04-30", aprilStatement, []string{
+	ticked = mustChangeReconciliation(t, w.served, draft, "2026-04-30", aprilStatement, []string{
 		lineIDOf(t, draft, "2026-01-01", "DEBIT", enough),
 		lineIDOf(t, draft, "2026-03-31", "DEBIT", "1400000"),
 		lineIDOf(t, draft, "2026-04-05", "CREDIT", "300000"),
 	})
-	return source, refund, april
+	return source, refund, ticked
 }
 
 func TestACustomerRefundMatchedInACompletedReconciliationCannotBeVoidedUntilItIsReopened(t *testing.T) {
 	w := newWorld(t)
-	source, refund, draft := w.tickedRefund(t)
-	april := mustReconciliationAction(t, w.served, "complete", draft)
+	source, refund, ticked := w.tickedRefund(t)
+	april := mustReconciliationAction(t, w.served, "complete", ticked)
 
 	customerRefunds.mustRefuseVoid(t, w.srv.URL, w.admin, refund.ID, refund.Version,
 		voidRefusal{"2026-05-02", "Salah input", "DOCUMENT_RECONCILED", []string{"bank_reconciliation DOCUMENT_RECONCILED"}})
