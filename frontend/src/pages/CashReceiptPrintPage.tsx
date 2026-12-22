@@ -8,7 +8,7 @@ import { cashReceipts } from '../lib/sourceDocuments';
 
 const text = messages.cashReceiptPrint;
 const route = getRouteApi('/print/cash-bank/receipts/$cashReceiptId');
-const signers = [text.preparedBy, text.approvedBy, text.receivedBy];
+const signers = [text.preparedBy, text.approvedBy, text.depositedBy, text.receivedBy];
 const payer = { label: text.payerLabel, of: (receipt: CashReceipt) => receipt.payer };
 
 export function CashReceiptPrintPage() {

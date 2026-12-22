@@ -555,3 +555,79 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   }
   await expect(page.getByText(reports.balanced, { exact: true })).toBeVisible();
 });
+
+// Kas Masuk on the Accounts of Slice 2, in the Fiscal Year Slice 3 opened: its print must
+// hold the four signature boxes side by side on a portrait page, which jsdom cannot lay out.
+test('Kas Masuk diposting, lalu dicetak dengan empat penanda tangan sebaris', async ({ page }) => {
+  const receipts = messages.cashReceipts;
+  const cycle = messages.sourceDocument('Kas Masuk');
+  const print = messages.cashReceiptPrint;
+  await login(page);
+
+  const accounts = messages.cashAccounts;
+  await page.getByRole('link', { name: messages.nav.cashAccounts }).click();
+  await page.getByRole('button', { name: accounts.add }).click();
+  const dialog = page.getByRole('dialog', { name: accounts.addTitle });
+  await dialog.getByLabel(accounts.codeLabel, { exact: true }).fill('KSM');
+  await dialog.getByLabel(accounts.nameLabel, { exact: true }).fill('Kas Cetak Smoke');
+  await choose(page, accounts.accountLabel, '9102 - Bank Smoke');
+  await dialog.getByRole('button', { name: accounts.submit }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole('link', { name: messages.nav.cashReceipts }).click();
+  await page.getByRole('link', { name: receipts.create }).click();
+  await page.getByLabel(receipts.dateLabel, { exact: true }).fill(`${String(year + 1)}-01-20`);
+  await search(
+    page,
+    receipts.cashAccountLabel,
+    messages.documentForm.refLabel('KSM', 'Kas Cetak Smoke'),
+  );
+  await search(
+    page,
+    messages.documentForm.inLine(receipts.accountLabel, 1),
+    messages.documentForm.refLabel('9401', 'Pendapatan Smoke'),
+  );
+  await page
+    .getByRole('textbox', { name: messages.documentForm.inLine(receipts.amountLabel, 1) })
+    .fill('250000');
+  await page.getByRole('button', { name: messages.documentForm.saveAndSubmit }).click();
+  await page.getByRole('button', { name: cycle.post }).click();
+  await expect(page.locator('.ant-tag', { hasText: messages.documentStatus.POSTED })).toBeVisible();
+
+  const printUrl = await page
+    .getByRole('link', { name: messages.reports.print })
+    .getAttribute('href');
+  if (printUrl === null) {
+    throw new Error('the Cetak link has no address');
+  }
+  // The printable width of an A4 portrait page with 10 mm margins, in CSS pixels.
+  const pageWidth = 718;
+  await page.setViewportSize({ width: pageWidth, height: 1016 });
+  await page.emulateMedia({ media: 'print' });
+  await page.goto(printUrl);
+  await expect(page.getByRole('heading', { name: print.title })).toBeVisible();
+
+  const signers = page.getByText(/ oleh$/);
+  await expect(signers).toHaveText([
+    'Dibuat oleh',
+    'Disetujui oleh',
+    'Disetor oleh',
+    'Diterima oleh',
+  ]);
+  // The line of a label spans its whole signature box. "Dibuat oleh" is the shortest, so a
+  // label too wide for its box would wrap and stand taller than it.
+  const boxes = await Promise.all(
+    (await signers.all()).map(async (label) => {
+      const box = await label.boundingBox();
+      if (box === null) {
+        throw new Error('a signature label is not drawn');
+      }
+      return box;
+    }),
+  );
+  for (const box of boxes) {
+    expect(box.y).toBe(boxes[0]?.y);
+    expect(box.x + box.width).toBeLessThanOrEqual(pageWidth);
+    expect(box.height).toBe(boxes[0]?.height);
+  }
+});
