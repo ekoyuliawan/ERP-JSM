@@ -33,6 +33,7 @@ import {
   salaries,
   sinar,
 } from '../test/fixtures';
+import { expectFocusedMessage } from '../test/focus';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 
@@ -100,6 +101,8 @@ interface Case {
   };
   /** A money input of each line, shown back in id-ID form once left. */
   amountLabel: string;
+  /** The line field the server names it by. */
+  amountField: string;
   /** A header text the server holds to 100 characters. */
   shortTextLabel: string;
   costCenterLabel: string;
@@ -123,6 +126,7 @@ const cases: Case[] = [
     options: journalOptions,
     fixtures: manualJournal,
     amountLabel: messages.manualJournals.amountLabel,
+    amountField: 'amount',
     shortTextLabel: messages.manualJournals.referenceLabel,
     costCenterLabel: messages.manualJournals.costCenterLabel,
     saveFailed: messages.manualJournals.saveFailed,
@@ -139,6 +143,7 @@ const cases: Case[] = [
     options: invoiceOptions,
     fixtures: salesInvoice,
     amountLabel: messages.salesInvoices.unitPriceLabel,
+    amountField: 'unit_price',
     shortTextLabel: messages.salesInvoices.customerReferenceLabel,
     costCenterLabel: messages.salesInvoices.costCenterLabel,
     saveFailed: messages.salesInvoices.saveFailed,
@@ -155,6 +160,7 @@ const cases: Case[] = [
     options: disbursementOptions,
     fixtures: cashDisbursement,
     amountLabel: messages.cashDisbursements.amountLabel,
+    amountField: 'amount',
     shortTextLabel: messages.cashDisbursements.referenceLabel,
     costCenterLabel: messages.cashDisbursements.costCenterLabel,
     saveFailed: messages.cashDisbursements.saveFailed,
@@ -171,6 +177,7 @@ const cases: Case[] = [
     options: receiptOptions,
     fixtures: cashReceipt,
     amountLabel: messages.cashReceipts.amountLabel,
+    amountField: 'amount',
     shortTextLabel: messages.cashReceipts.referenceLabel,
     costCenterLabel: messages.cashReceipts.costCenterLabel,
     saveFailed: messages.cashReceipts.saveFailed,
@@ -211,6 +218,7 @@ describe.each(cases)(
     options,
     fixtures,
     amountLabel,
+    amountField,
     shortTextLabel,
     costCenterLabel,
     firstRequired,
@@ -226,21 +234,13 @@ describe.each(cases)(
         actions.some((action) => permission === `${document.permissions}.${action}`),
       );
 
+    const serveDraft = http.get(url('/:id'), () => HttpResponse.json(fixtures.draft()));
+
     async function openEdit() {
       const user = userEvent.setup();
       renderApp(`${page}/${id}/edit`);
       await screen.findByRole('button', { name: text.save });
       return user;
-    }
-
-    const serveDraft = http.get(url('/:id'), () => HttpResponse.json(fixtures.draft()));
-
-    /** The message a failed save shows, once it holds the focus. */
-    async function focusedMessage(message: string) {
-      const shown = await screen.findByText(message);
-      await waitFor(() => {
-        expect(shown.closest('[tabindex="-1"]')).toHaveFocus();
-      });
     }
 
     it('memfokuskan isian wajib pertama yang kosong saat disimpan', async () => {
@@ -261,11 +261,7 @@ describe.each(cases)(
     });
 
     it('memfokuskan satu-satunya isian baris yang salah saat disimpan', async () => {
-      server.use(
-        signedInAs(admin),
-        serveOptions,
-        http.get(url('/:id'), () => HttpResponse.json(fixtures.draft())),
-      );
+      server.use(signedInAs(admin), serveOptions, serveDraft);
       const user = await openEdit();
       const lines = screen.getAllByRole('button', { name: /^Hapus baris/ }).length;
       const amount = screen.getByRole('textbox', { name: text.inLine(amountLabel, lines) });
@@ -340,14 +336,44 @@ describe.each(cases)(
         const save = screen.getByRole('button', { name: text.save });
 
         await user.click(save);
-        await focusedMessage(message);
+        await expectFocusedMessage(message);
         await user.click(await settledButton(text.save));
 
-        await focusedMessage(message);
+        await expectFocusedMessage(message);
         expect(puts).toBe(2);
         expect(reference).toHaveValue('REF-1');
       },
     );
+
+    it('tidak memindahkan fokus ke pesan saat baris yang ditolak dihapus', async () => {
+      // The last line: removing it takes its fields out of the form.
+      const count = fixtures.draft().lines.length;
+      server.use(
+        signedInAs(admin),
+        serveOptions,
+        serveDraft,
+        http.put(url('/:id'), () =>
+          HttpResponse.json(
+            validationFailed([
+              { field: `lines.${String(count - 1)}.${amountField}`, message: 'nominal ditolak' },
+            ]),
+            { status: 422 },
+          ),
+        ),
+      );
+      const user = await openEdit();
+      const amount = screen.getByRole('textbox', { name: text.inLine(amountLabel, count) });
+      await user.click(screen.getByRole('button', { name: text.save }));
+      await waitFor(() => {
+        expect(amount).toHaveFocus();
+      });
+
+      await user.click(screen.getByRole('button', { name: text.removeLine(count) }));
+
+      // With its line gone the error has no input left, so it shows above the form.
+      const shown = await screen.findByText('nominal ditolak', { selector: '.ant-alert *' });
+      expect(shown.closest('[tabindex="-1"]')).not.toHaveFocus();
+    });
 
     it('memfokuskan pesan kesalahan seluruh baris dari server', async () => {
       server.use(
@@ -365,7 +391,7 @@ describe.each(cases)(
 
       await user.click(screen.getByRole('button', { name: text.save }));
 
-      await focusedMessage('baris tidak bisa disimpan');
+      await expectFocusedMessage('baris tidak bisa disimpan');
     });
 
     it('menampilkan dan memfokuskan batas jumlah baris saat disimpan', async () => {
@@ -381,10 +407,10 @@ describe.each(cases)(
       const save = screen.getByRole('button', { name: text.save });
 
       await user.click(save);
-      await focusedMessage(text.tooManyLines(documentLimits.lines));
+      await expectFocusedMessage(text.tooManyLines(documentLimits.lines));
       await user.click(save);
 
-      await focusedMessage(text.tooManyLines(documentLimits.lines));
+      await expectFocusedMessage(text.tooManyLines(documentLimits.lines));
     });
 
     it('menyimpan Draf lalu mengajukannya dengan versi masing-masing dalam satu langkah', async () => {

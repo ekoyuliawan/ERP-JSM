@@ -8,6 +8,7 @@ import { messages } from '../lib/messages';
 import { admin, manualJournalReviewer, signedInAs } from '../test/auth';
 import { manualJournal } from '../test/documents';
 import { cash, salaries } from '../test/fixtures';
+import { expectFocusedMessage } from '../test/focus';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 import { cycleText, manualJournals } from '../lib/sourceDocuments';
@@ -136,10 +137,7 @@ describe('Void Jurnal Umum', () => {
 
     await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
 
-    const conflict = await within(dialog).findByText(cycle.conflict);
-    await waitFor(() => {
-      expect(conflict.closest('[tabindex="-1"]')).toHaveFocus();
-    });
+    await expectFocusedMessage(cycle.conflict);
   });
 
   it('menempatkan penolakan tanggal void dari server pada field-nya', async () => {

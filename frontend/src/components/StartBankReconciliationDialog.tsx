@@ -65,7 +65,11 @@ export function StartBankReconciliationDialog({
     }
   };
   const onSubmit = handleSubmit(save, (errors) => {
-    focusFirstError(errors, startReconciliationFields, setFocus);
+    // Until its options load there is no account input to focus, so the next one takes it.
+    const shown = startReconciliationFields.filter(
+      (name) => name !== 'cash_account_id' || options.data !== undefined,
+    );
+    focusFirstError(errors, shown, setFocus);
   });
 
   let accountField;

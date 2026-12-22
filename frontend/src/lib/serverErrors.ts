@@ -15,10 +15,10 @@ export function placeServerErrors<Values extends FieldValues>(
   if (!(error instanceof ServerValidationError)) {
     return;
   }
-  const messages = new Map(error.fields.map(({ field, message }) => [field, message]));
+  const messageByField = new Map(error.fields.map(({ field, message }) => [field, message]));
   let shouldFocus = true;
   for (const name of fields) {
-    const message = messages.get(name);
+    const message = messageByField.get(name);
     if (message !== undefined) {
       setError(name, { message }, { shouldFocus });
       shouldFocus = false;

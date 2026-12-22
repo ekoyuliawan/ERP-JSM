@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { Forbidden } from '../components/Forbidden';
 import { RequirePermission } from '../components/RequirePermission';
+import { FailureMessage } from '../components/FailureMessage';
 import { SaveErrors } from '../components/SaveErrors';
 import { useAccountMappings, useUpdateAccountMapping } from '../hooks/useAccountMappings';
 import { useMe } from '../hooks/useAuth';
@@ -55,12 +56,14 @@ function AccountMappingsContent() {
         />
       )}
       {mutation.error instanceof AccountMappingLockedError ? (
-        <Alert
-          type="error"
-          showIcon
-          style={{ marginBottom: token.marginMD }}
-          title={text.lockedError}
-        />
+        <FailureMessage failure={mutation.error}>
+          <Alert
+            type="error"
+            showIcon
+            style={{ marginBottom: token.marginMD }}
+            title={text.lockedError}
+          />
+        </FailureMessage>
       ) : (
         <SaveErrors
           error={mutation.error}

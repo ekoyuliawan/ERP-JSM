@@ -207,6 +207,27 @@ describe('Daftar Rekonsiliasi Bank', () => {
     });
   });
 
+  it('memfokuskan isian kosong yang sudah ada saat pilihan rekening belum dimuat', async () => {
+    server.use(signedInAs(admin));
+    serve([april]);
+    server.use(
+      http.get('/api/v1/bank-reconciliations/form-options', async ({ response }) => {
+        await new Promise<never>(() => undefined);
+        return response(200).json({ cash_accounts: [] });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/cash-bank/reconciliations');
+    await user.click(await screen.findByRole('button', { name: text.start }));
+    const dialog = await screen.findByRole('dialog', { name: text.startTitle });
+
+    await user.click(within(dialog).getByRole('button', { name: text.startSubmit }));
+
+    await waitFor(() => {
+      expect(within(dialog).getByLabelText(text.statementDateLabel)).toHaveFocus();
+    });
+  });
+
   it('menandai field yang ditolak server dan memeriksa isian sebelum mengirim', async () => {
     const { user } = await openListAs();
     server.use(

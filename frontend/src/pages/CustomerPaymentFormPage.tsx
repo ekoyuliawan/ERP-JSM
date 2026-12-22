@@ -259,6 +259,7 @@ function DocumentLine({
             <span
               ref={field.ref}
               tabIndex={-1}
+              {...describedBy}
               style={{ display: 'inline-block', minWidth: 360, lineHeight: '32px' }}
             >
               {text.invoiceLabel} {line.number} ({text.invoiceKind[line.invoice_kind]})

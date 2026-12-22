@@ -1,5 +1,5 @@
 import { Alert, theme } from 'antd';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { ServerValidationError } from '../lib/api/errors';
 import { BankReconciliationLink } from './BankReconciliationLink';
@@ -21,13 +21,19 @@ interface SaveErrorsProps {
 export function SaveErrors({ error, fields, conflictMessage, failedMessage }: SaveErrorsProps) {
   const { token } = theme.useToken();
   const style = { marginBottom: token.marginMD };
+  const namesField = () =>
+    error instanceof ServerValidationError &&
+    error.fields.some(({ field }) => fields.includes(field));
+  // Judged once, as the error arrives: a line removed later takes its fields with it, and the
+  // message that then lists its error must not pull the focus from where the User is.
+  const [judged, setJudged] = useState(() => ({ error, onForm: namesField() }));
+  if (judged.error !== error) {
+    setJudged({ error, onForm: namesField() });
+  }
   if (error === null) {
     return null;
   }
   let alerts: ReactNode = refusalAlert(error, conflictMessage, style);
-  const onForm =
-    error instanceof ServerValidationError &&
-    error.fields.some(({ field }) => fields.includes(field));
   if (alerts === null && error instanceof ServerValidationError) {
     alerts = error.fields
       .filter(({ field }) => !fields.includes(field))
@@ -47,5 +53,5 @@ export function SaveErrors({ error, fields, conflictMessage, failedMessage }: Sa
       ));
   }
   alerts ??= <Alert type="error" showIcon style={style} title={failedMessage} />;
-  return <FailureMessage failure={onForm ? undefined : error}>{alerts}</FailureMessage>;
+  return <FailureMessage failure={judged.onForm ? undefined : error}>{alerts}</FailureMessage>;
 }

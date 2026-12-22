@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { Account, AccountTreeNode, ReportLine } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { accountReader, admin, signedInAs, warehouseStaff } from '../test/auth';
+import { expectFocusedMessage } from '../test/focus';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -358,10 +359,7 @@ describe('Bagan Akun', () => {
     await user.click(within(dialog).getByRole('checkbox', { name: text.activeLabel }));
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
-    const mapped = await within(dialog).findByText(text.mapped);
-    await waitFor(() => {
-      expect(mapped.closest('[tabindex="-1"]')).toHaveFocus();
-    });
+    await expectFocusedMessage(text.mapped);
   });
 
   it('menampilkan dan memfokuskan penolakan server atas status aktif', async () => {

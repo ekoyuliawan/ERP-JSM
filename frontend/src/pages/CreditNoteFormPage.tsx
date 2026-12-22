@@ -261,6 +261,7 @@ function DocumentLine({
             <span
               ref={field.ref}
               tabIndex={-1}
+              {...describedBy}
               style={{ display: 'inline-block', minWidth: 360, lineHeight: '32px' }}
             >
               {chosen === undefined
