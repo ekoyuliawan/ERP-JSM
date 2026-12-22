@@ -137,6 +137,7 @@ function TransferHeader({ form, options, currency }: PartProps) {
         >
           {(field, describedBy) => (
             <Select
+              ref={field.ref}
               id={`${idPrefix}-fee-bearer`}
               aria-label={text.feeBearerLabel}
               placeholder={text.feeBearerLabel}

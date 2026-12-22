@@ -217,6 +217,7 @@ function DocumentLine({
         {(field, describedBy) =>
           line.invoice_id === '' ? (
             <Select
+              ref={field.ref}
               aria-label={messages.documentForm.inLine(text.invoiceLabel, no)}
               placeholder={text.chooseInvoice}
               style={{ width: 360 }}
@@ -254,7 +255,13 @@ function DocumentLine({
               {...describedBy}
             />
           ) : (
-            <span style={{ display: 'inline-block', minWidth: 360, lineHeight: '32px' }}>
+            // Focusable, so an error the server puts on the chosen invoice can focus it.
+            <span
+              ref={field.ref}
+              tabIndex={-1}
+              {...describedBy}
+              style={{ display: 'inline-block', minWidth: 360, lineHeight: '32px' }}
+            >
               {text.invoiceLabel} {line.number} ({text.invoiceKind[line.invoice_kind]})
               {line.due_date === '' ? '' : `, ${text.dueDateLabel} ${formatDate(line.due_date)}`}
               {line.outstanding === ''

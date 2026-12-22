@@ -53,16 +53,19 @@ export function accountFormSchemaFor(editing: Account | undefined) {
   });
 }
 
-/** Fields the form has an input for; server errors on any other field are shown above it. */
+/**
+ * Fields the form has an input for, in the order on screen; server errors on any other field
+ * are shown above it.
+ */
 export const accountFormFields = [
   'code',
   'name',
   'account_type',
   'is_postable',
-  'parent_id',
-  'is_active',
-  'is_cost_center_required',
   'report_line',
+  'parent_id',
+  'is_cost_center_required',
+  'is_active',
 ] as const satisfies readonly (keyof AccountFormValues)[];
 
 export function newAccountValues(): Partial<AccountFormValues> {

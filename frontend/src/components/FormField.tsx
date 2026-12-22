@@ -1,6 +1,12 @@
 import { Form } from 'antd';
 import type { ReactNode } from 'react';
-import { type Control, Controller, type FieldPath, type FieldValues } from 'react-hook-form';
+import {
+  type Control,
+  Controller,
+  type FieldPath,
+  type FieldValues,
+  type RefCallBack,
+} from 'react-hook-form';
 
 export interface BoundField<Name extends string> {
   name: Name;
@@ -8,6 +14,8 @@ export interface BoundField<Name extends string> {
   /** Takes an input change event or the new value, as react-hook-form does. */
   onChange: (eventOrValue: unknown) => void;
   onBlur: () => void;
+  /** Goes on the input, so a save that fails on the field can focus it. */
+  ref: RefCallBack;
 }
 
 interface FormFieldProps<Values extends FieldValues, Name extends FieldPath<Values>> {
@@ -52,7 +60,7 @@ export function FormField<Values extends FieldValues, Name extends FieldPath<Val
             help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
           >
             {children(
-              { name, value, onChange: field.onChange, onBlur: field.onBlur },
+              { name, value, onChange: field.onChange, onBlur: field.onBlur, ref: field.ref },
               help === undefined
                 ? { 'aria-invalid': false }
                 : { 'aria-invalid': true, 'aria-describedby': helpId },

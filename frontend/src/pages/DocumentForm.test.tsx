@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type {
   CashMovementFormOptions,
@@ -10,6 +10,7 @@ import type {
   Permission,
   SalesInvoiceFormOptions,
 } from '../lib/api/client';
+import { documentLimits } from '../lib/documentLimits';
 import { messages } from '../lib/messages';
 import {
   type SourceDocumentAdapter,
@@ -32,6 +33,7 @@ import {
   salaries,
   sinar,
 } from '../test/fixtures';
+import { expectFocusedMessage } from '../test/focus';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 
@@ -39,6 +41,12 @@ import { server } from '../test/server';
 // form: the Draf fixture of both holds Pusat Biaya BPO on its first line, since deactivated, so
 // neither document's options offer it any more.
 const text = messages.documentForm;
+
+// 501 lines are slow under jsdom, so these tests hold a document to 3.
+vi.mock('../lib/documentLimits', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/documentLimits')>();
+  return { documentLimits: { ...actual.documentLimits, lines: 3 } };
+});
 
 const ops: CostCenterRef = {
   id: '0190f1d2-0000-7000-8000-00000000c002',
@@ -88,14 +96,26 @@ interface Case {
   api: string;
   options: object;
   fixtures: {
-    draft(fields?: { version?: number }): Draft;
+    draft(fields?: { version?: number }): Draft & { lines: object[] };
     submitted(fields?: { version?: number }): object;
   };
   /** A money input of each line, shown back in id-ID form once left. */
   amountLabel: string;
+  /** The line field the server names it by. */
+  amountField: string;
   /** A header text the server holds to 100 characters. */
   shortTextLabel: string;
   costCenterLabel: string;
+  /** The first required header field on screen; `filled` when a new document starts it filled. */
+  firstRequired: { label: string; filled?: boolean };
+  /** Two header fields the server may name, by field and label, in the order on screen. */
+  headerFields: [ServerField, ServerField];
+  saveFailed: string;
+}
+
+interface ServerField {
+  field: string;
+  label: string;
 }
 
 const cases: Case[] = [
@@ -106,8 +126,15 @@ const cases: Case[] = [
     options: journalOptions,
     fixtures: manualJournal,
     amountLabel: messages.manualJournals.amountLabel,
+    amountField: 'amount',
     shortTextLabel: messages.manualJournals.referenceLabel,
     costCenterLabel: messages.manualJournals.costCenterLabel,
+    saveFailed: messages.manualJournals.saveFailed,
+    firstRequired: { label: messages.manualJournals.dateLabel, filled: true },
+    headerFields: [
+      { field: 'external_reference', label: messages.manualJournals.referenceLabel },
+      { field: 'description', label: messages.manualJournals.descriptionLabel },
+    ],
   },
   {
     document: salesInvoices,
@@ -116,8 +143,15 @@ const cases: Case[] = [
     options: invoiceOptions,
     fixtures: salesInvoice,
     amountLabel: messages.salesInvoices.unitPriceLabel,
+    amountField: 'unit_price',
     shortTextLabel: messages.salesInvoices.customerReferenceLabel,
     costCenterLabel: messages.salesInvoices.costCenterLabel,
+    saveFailed: messages.salesInvoices.saveFailed,
+    firstRequired: { label: messages.salesInvoices.customerLabel },
+    headerFields: [
+      { field: 'customer_id', label: messages.salesInvoices.customerLabel },
+      { field: 'invoice_date', label: messages.salesInvoices.invoiceDateLabel },
+    ],
   },
   {
     document: cashDisbursements,
@@ -126,8 +160,15 @@ const cases: Case[] = [
     options: disbursementOptions,
     fixtures: cashDisbursement,
     amountLabel: messages.cashDisbursements.amountLabel,
+    amountField: 'amount',
     shortTextLabel: messages.cashDisbursements.referenceLabel,
     costCenterLabel: messages.cashDisbursements.costCenterLabel,
+    saveFailed: messages.cashDisbursements.saveFailed,
+    firstRequired: { label: messages.cashDisbursements.cashAccountLabel },
+    headerFields: [
+      { field: 'cash_account_id', label: messages.cashDisbursements.cashAccountLabel },
+      { field: 'document_date', label: messages.cashDisbursements.dateLabel },
+    ],
   },
   {
     document: cashReceipts,
@@ -136,8 +177,15 @@ const cases: Case[] = [
     options: receiptOptions,
     fixtures: cashReceipt,
     amountLabel: messages.cashReceipts.amountLabel,
+    amountField: 'amount',
     shortTextLabel: messages.cashReceipts.referenceLabel,
     costCenterLabel: messages.cashReceipts.costCenterLabel,
+    saveFailed: messages.cashReceipts.saveFailed,
+    firstRequired: { label: messages.cashReceipts.cashAccountLabel },
+    headerFields: [
+      { field: 'cash_account_id', label: messages.cashReceipts.cashAccountLabel },
+      { field: 'document_date', label: messages.cashReceipts.dateLabel },
+    ],
   },
 ];
 
@@ -163,7 +211,20 @@ function offered(label: string): HTMLElement[] {
 
 describe.each(cases)(
   'Form $document.label',
-  ({ document, page, api, options, fixtures, amountLabel, shortTextLabel, costCenterLabel }) => {
+  ({
+    document,
+    page,
+    api,
+    options,
+    fixtures,
+    amountLabel,
+    amountField,
+    shortTextLabel,
+    costCenterLabel,
+    firstRequired,
+    headerFields,
+    saveFailed,
+  }) => {
     const cycle = messages.sourceDocument(document.label);
     const { id, draft_code } = fixtures.draft();
     const url = (path = '') => `${window.location.origin}${api}${path}`;
@@ -173,12 +234,184 @@ describe.each(cases)(
         actions.some((action) => permission === `${document.permissions}.${action}`),
       );
 
+    const serveDraft = http.get(url('/:id'), () => HttpResponse.json(fixtures.draft()));
+
     async function openEdit() {
       const user = userEvent.setup();
       renderApp(`${page}/${id}/edit`);
       await screen.findByRole('button', { name: text.save });
       return user;
     }
+
+    it('memfokuskan isian wajib pertama yang kosong saat disimpan', async () => {
+      server.use(signedInAs(admin), serveOptions);
+      const user = userEvent.setup();
+      renderApp(`${page}/new`);
+      const save = await screen.findByRole('button', { name: text.save });
+      const first = screen.getByLabelText(firstRequired.label);
+      if (firstRequired.filled === true) {
+        await user.clear(first);
+      }
+
+      await user.click(save);
+
+      await waitFor(() => {
+        expect(first).toHaveFocus();
+      });
+    });
+
+    it('memfokuskan satu-satunya isian baris yang salah saat disimpan', async () => {
+      server.use(signedInAs(admin), serveOptions, serveDraft);
+      const user = await openEdit();
+      const lines = screen.getAllByRole('button', { name: /^Hapus baris/ }).length;
+      const amount = screen.getByRole('textbox', { name: text.inLine(amountLabel, lines) });
+      await user.clear(amount);
+
+      await user.click(screen.getByRole('button', { name: text.save }));
+
+      await waitFor(() => {
+        expect(amount).toHaveFocus();
+      });
+    });
+
+    const [upper, lower] = headerFields;
+    const reversed = [
+      { field: lower.field, message: 'Isian kedua ditolak' },
+      { field: upper.field, message: 'Isian pertama ditolak' },
+    ];
+
+    it.each([
+      { action: text.save, path: '/:id', method: 'put' as const },
+      { action: text.saveAndSubmit, path: '/:id/submit', method: 'post' as const },
+    ])(
+      '$action yang ditolak server memfokuskan isian disebut yang paling atas di layar',
+      async ({ action, path, method }) => {
+        server.use(
+          signedInAs(admin),
+          serveOptions,
+          serveDraft,
+          http.put(url('/:id'), () => HttpResponse.json(fixtures.draft({ version: 4 }))),
+        );
+        server.use(
+          http[method](url(path), () =>
+            HttpResponse.json(validationFailed(reversed), { status: 422 }),
+          ),
+        );
+        const user = await openEdit();
+
+        await user.click(screen.getByRole('button', { name: action }));
+
+        await waitFor(() => {
+          expect(screen.getByLabelText(upper.label)).toHaveFocus();
+        });
+        expect(screen.getByLabelText(lower.label)).toHaveAccessibleDescription(
+          'Isian kedua ditolak',
+        );
+      },
+    );
+
+    it.each([
+      { status: 409, code: 'VERSION_CONFLICT', message: cycle.conflict },
+      { status: 500, code: 'INTERNAL_ERROR', message: saveFailed },
+    ])(
+      'memfokuskan pesan gagal simpan $status, juga saat simpan diulang',
+      async ({ status, code, message }) => {
+        let puts = 0;
+        server.use(
+          signedInAs(admin),
+          serveOptions,
+          serveDraft,
+          http.put(url('/:id'), () => {
+            puts += 1;
+            return HttpResponse.json(
+              { type: 'about:blank', title: 'Gagal', status, code },
+              { status },
+            );
+          }),
+        );
+        const user = await openEdit();
+        const reference = screen.getByLabelText(shortTextLabel);
+        await user.clear(reference);
+        await user.type(reference, 'REF-1');
+        const save = screen.getByRole('button', { name: text.save });
+
+        await user.click(save);
+        await expectFocusedMessage(message);
+        await user.click(await settledButton(text.save));
+
+        await expectFocusedMessage(message);
+        expect(puts).toBe(2);
+        expect(reference).toHaveValue('REF-1');
+      },
+    );
+
+    it('tidak memindahkan fokus ke pesan saat baris yang ditolak dihapus', async () => {
+      // The last line: removing it takes its fields out of the form.
+      const count = fixtures.draft().lines.length;
+      server.use(
+        signedInAs(admin),
+        serveOptions,
+        serveDraft,
+        http.put(url('/:id'), () =>
+          HttpResponse.json(
+            validationFailed([
+              { field: `lines.${String(count - 1)}.${amountField}`, message: 'nominal ditolak' },
+            ]),
+            { status: 422 },
+          ),
+        ),
+      );
+      const user = await openEdit();
+      const amount = screen.getByRole('textbox', { name: text.inLine(amountLabel, count) });
+      await user.click(screen.getByRole('button', { name: text.save }));
+      await waitFor(() => {
+        expect(amount).toHaveFocus();
+      });
+
+      await user.click(screen.getByRole('button', { name: text.removeLine(count) }));
+
+      // With its line gone the error has no input left, so it shows above the form.
+      const shown = await screen.findByText('nominal ditolak', { selector: '.ant-alert *' });
+      expect(shown.closest('[tabindex="-1"]')).not.toHaveFocus();
+    });
+
+    it('memfokuskan pesan kesalahan seluruh baris dari server', async () => {
+      server.use(
+        signedInAs(admin),
+        serveOptions,
+        serveDraft,
+        http.put(url('/:id'), () =>
+          HttpResponse.json(
+            validationFailed([{ field: 'lines', message: 'baris tidak bisa disimpan' }]),
+            { status: 422 },
+          ),
+        ),
+      );
+      const user = await openEdit();
+
+      await user.click(screen.getByRole('button', { name: text.save }));
+
+      await expectFocusedMessage('baris tidak bisa disimpan');
+    });
+
+    it('menampilkan dan memfokuskan batas jumlah baris saat disimpan', async () => {
+      const draft = fixtures.draft();
+      const [line] = draft.lines;
+      const lines = Array.from({ length: documentLimits.lines + 1 }, () => line);
+      server.use(
+        signedInAs(admin),
+        serveOptions,
+        http.get(url('/:id'), () => HttpResponse.json({ ...draft, lines })),
+      );
+      const user = await openEdit();
+      const save = screen.getByRole('button', { name: text.save });
+
+      await user.click(save);
+      await expectFocusedMessage(text.tooManyLines(documentLimits.lines));
+      await user.click(save);
+
+      await expectFocusedMessage(text.tooManyLines(documentLimits.lines));
+    });
 
     it('menyimpan Draf lalu mengajukannya dengan versi masing-masing dalam satu langkah', async () => {
       const puts: { version?: number }[] = [];
@@ -243,11 +476,11 @@ describe.each(cases)(
 
       await user.click(screen.getByRole('button', { name: text.save }));
 
+      const costCenter = screen.getByRole('combobox', { name: text.inLine(costCenterLabel, 1) });
       await waitFor(() => {
-        expect(
-          screen.getByRole('combobox', { name: text.inLine(costCenterLabel, 1) }),
-        ).toHaveAccessibleDescription('Pusat Biaya BPO sudah nonaktif');
+        expect(costCenter).toHaveFocus();
       });
+      expect(costCenter).toHaveAccessibleDescription('Pusat Biaya BPO sudah nonaktif');
       expect(screen.getByText('paling banyak 500 baris')).toBeInTheDocument();
     });
 
