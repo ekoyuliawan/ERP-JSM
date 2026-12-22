@@ -4885,7 +4885,8 @@ export interface components {
       | 'CREDIT_NOTE_LINE_EXCEEDED'
       | 'CREDIT_NOTE_TAX_INCOMPLETE'
       | 'WITHHOLDING_CERTIFICATE_CORRECTED'
-      | 'WITHHOLDING_CORRECTION_RECEIVED';
+      | 'WITHHOLDING_CORRECTION_RECEIVED'
+      | 'RECEIVABLE_SUBLEDGER_MISMATCH';
     FieldError: {
       /** @description Nama field yang tidak valid, misal `npwp`; baris memakai indeksnya, misal `lines.2.account_id`, dan `lines` untuk seluruh baris. */
       field: string;
@@ -4911,6 +4912,22 @@ export interface components {
       errors?: components['schemas']['FieldError'][];
       /** @description Untuk `FISCAL_PERIOD_HAS_PENDING_DOCUMENTS`: jumlah dokumen SUBMITTED per jenis yang menahan penutupan periode. */
       pending_documents?: components['schemas']['PendingDocument'][];
+      /** @description Untuk `RECEIVABLE_SUBLEDGER_MISMATCH` */
+      receivable_mismatch?: components['schemas']['ReceivableMismatch'];
+    };
+    /** @description Selisih antara piutang per Pelanggan dan saldo Akun Piutang Usaha pada satu tanggal. */
+    ReceivableMismatch: {
+      /**
+       * Format: date
+       * @description Tanggal yang berselisih, yaitu tanggal Neraca atau tanggal kolom pembandingnya
+       */
+      as_of: string;
+      /** @description Jumlah piutang neto semua Pelanggan; negatif bila lebih banyak Kredit Pelanggan */
+      receivables: components['schemas']['Decimal4'];
+      /** @description Saldo Akun Piutang Usaha di Buku Besar, Debit positif */
+      ledger: components['schemas']['Decimal4'];
+      /** @description Base Currency, mata uang kedua nominal */
+      currency: components['schemas']['Currency'];
     };
   };
   responses: {
@@ -9664,7 +9681,7 @@ export interface operations {
       400: components['responses']['InvalidRequest'];
       401: components['responses']['Unauthenticated'];
       403: components['responses']['PermissionDenied'];
-      /** @description `ACCOUNT_MAPPING_MISSING`: Akun Laba Ditahan (`RETAINED_EARNINGS`) belum dipetakan */
+      /** @description `ACCOUNT_MAPPING_MISSING`: Akun Laba Ditahan (`RETAINED_EARNINGS`) belum dipetakan. `RECEIVABLE_SUBLEDGER_MISMATCH`: piutang per Pelanggan tidak sama dengan saldo Akun Piutang Usaha pada tanggal Neraca atau kolom pembandingnya (`receivable_mismatch`); tidak ada angka yang disajikan. */
       409: {
         headers: {
           [name: string]: unknown;
@@ -9781,7 +9798,7 @@ export interface operations {
       400: components['responses']['InvalidRequest'];
       401: components['responses']['Unauthenticated'];
       403: components['responses']['PermissionDenied'];
-      /** @description `ACCOUNT_MAPPING_MISSING`: Akun Laba Ditahan (`RETAINED_EARNINGS`) belum dipetakan */
+      /** @description `ACCOUNT_MAPPING_MISSING`: Akun Laba Ditahan (`RETAINED_EARNINGS`) belum dipetakan. `RECEIVABLE_SUBLEDGER_MISMATCH`: piutang per Pelanggan tidak sama dengan saldo Akun Piutang Usaha pada tanggal Neraca atau kolom pembandingnya (`receivable_mismatch`); tidak ada angka yang disajikan. */
       409: {
         headers: {
           [name: string]: unknown;

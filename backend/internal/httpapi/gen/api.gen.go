@@ -277,6 +277,7 @@ const (
 	ErrorCodeNotFound                        ErrorCode = "NOT_FOUND"
 	ErrorCodeOriginRejected                  ErrorCode = "ORIGIN_REJECTED"
 	ErrorCodePermissionDenied                ErrorCode = "PERMISSION_DENIED"
+	ErrorCodeReceivableSubledgerMismatch     ErrorCode = "RECEIVABLE_SUBLEDGER_MISMATCH"
 	ErrorCodeUnauthenticated                 ErrorCode = "UNAUTHENTICATED"
 	ErrorCodeValidationFailed                ErrorCode = "VALIDATION_FAILED"
 	ErrorCodeVersionConflict                 ErrorCode = "VERSION_CONFLICT"
@@ -339,6 +340,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeOriginRejected:
 		return true
 	case ErrorCodePermissionDenied:
+		return true
+	case ErrorCodeReceivableSubledgerMismatch:
 		return true
 	case ErrorCodeUnauthenticated:
 		return true
@@ -3277,9 +3280,12 @@ type Problem struct {
 
 	// PendingDocuments Untuk `FISCAL_PERIOD_HAS_PENDING_DOCUMENTS`: jumlah dokumen SUBMITTED per jenis yang menahan penutupan periode.
 	PendingDocuments *[]PendingDocument `json:"pending_documents,omitempty"`
-	Status           int                `json:"status"`
-	Title            string             `json:"title"`
-	Type             string             `json:"type"`
+
+	// ReceivableMismatch Untuk `RECEIVABLE_SUBLEDGER_MISMATCH`
+	ReceivableMismatch *ReceivableMismatch `json:"receivable_mismatch,omitempty"`
+	Status             int                 `json:"status"`
+	Title              string              `json:"title"`
+	Type               string              `json:"type"`
 }
 
 // ProfitAndLoss defines model for ProfitAndLoss.
@@ -3326,6 +3332,21 @@ type ProfitAndLossRow struct {
 
 // ProfitAndLossRowKind `REPORT_LINE`: satu Pos Laporan. `UNMAPPED`: Akun satu tipe yang belum punya Pos. `SUBTOTAL`: laba berjalan dari semua baris di atasnya.
 type ProfitAndLossRowKind string
+
+// ReceivableMismatch Selisih antara piutang per Pelanggan dan saldo Akun Piutang Usaha pada satu tanggal.
+type ReceivableMismatch struct {
+	// AsOf Tanggal yang berselisih, yaitu tanggal Neraca atau tanggal kolom pembandingnya
+	AsOf openapi_types.Date `json:"as_of"`
+
+	// Currency Base Currency, mata uang kedua nominal
+	Currency Currency `json:"currency"`
+
+	// Ledger Saldo Akun Piutang Usaha di Buku Besar, Debit positif
+	Ledger Decimal4 `json:"ledger"`
+
+	// Receivables Jumlah piutang neto semua Pelanggan; negatif bila lebih banyak Kredit Pelanggan
+	Receivables Decimal4 `json:"receivables"`
+}
 
 // ReceivablesAging defines model for ReceivablesAging.
 type ReceivablesAging struct {

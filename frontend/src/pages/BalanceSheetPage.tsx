@@ -13,11 +13,13 @@ import { useBalanceSheet } from '../hooks/useReports';
 import {
   AccountMappingMissingError,
   PermissionDeniedError,
+  ReceivableSubledgerMismatchError,
   ServerValidationError,
 } from '../lib/api/errors';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
+import { receivableMismatchMessage } from '../lib/receivableMismatch';
 import { type BalanceSheetSearch, balanceSheetQuery } from '../lib/reportSearch';
 
 const text = messages.reports;
@@ -116,7 +118,11 @@ function BalanceSheetContent() {
             type="error"
             showIcon
             style={{ marginBottom: token.marginMD }}
-            title={text.loadFailed}
+            title={
+              report.error instanceof ReceivableSubledgerMismatchError
+                ? receivableMismatchMessage(report.error.mismatch)
+                : text.loadFailed
+            }
           />
         )
       )}

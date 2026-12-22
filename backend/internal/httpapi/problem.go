@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
@@ -93,6 +94,7 @@ func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
 		rejected *finance.PostingRejectedError
 		pending  *finance.FiscalPeriodHasPendingDocumentsError
 		missing  *finance.AccountMappingMissingError
+		mismatch *finance.ReceivableSubledgerMismatchError
 		notFound *core.NotFoundError
 	)
 	switch {
@@ -126,6 +128,10 @@ func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
 		WriteProblem(w, http.StatusConflict, gen.ErrorCodeAccountMappingMissing, missing.Error())
 	case errors.As(err, &pending):
 		writePendingDocumentsProblem(w, pending)
+	case errors.As(err, &mismatch):
+		// The books disagree with themselves: an administrator has to find out why.
+		slog.ErrorContext(r.Context(), "receivables do not match AR_TRADE", "path", r.URL.Path, "error", err)
+		writeReceivableMismatchProblem(w, mismatch)
 	case errors.As(err, &invalid):
 		writeValidationProblem(w, invalid)
 	case errors.As(err, &rejected):
@@ -151,5 +157,20 @@ func writePendingDocumentsProblem(w http.ResponseWriter, pending *finance.Fiscal
 	detail := pending.Error()
 	problem.Detail = &detail
 	problem.PendingDocuments = &documents
+	writeProblemBody(w, problem)
+}
+
+// writeReceivableMismatchProblem refuses the Neraca, saying on which date the receivables of the Customers
+// and AR_TRADE differ, and by what.
+func writeReceivableMismatchProblem(w http.ResponseWriter, mismatch *finance.ReceivableSubledgerMismatchError) {
+	problem := newProblem(http.StatusConflict, gen.ErrorCodeReceivableSubledgerMismatch)
+	detail := mismatch.Error()
+	problem.Detail = &detail
+	problem.ReceivableMismatch = &gen.ReceivableMismatch{
+		AsOf:        openapi_types.Date{Time: mismatch.AsOf},
+		Receivables: mismatch.Subledger,
+		Ledger:      mismatch.Ledger,
+		Currency:    toCurrency(mismatch.Currency),
+	}
 	writeProblemBody(w, problem)
 }

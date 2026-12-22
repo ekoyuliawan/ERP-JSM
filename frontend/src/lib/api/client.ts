@@ -65,6 +65,7 @@ export type FiscalYearPage = components['schemas']['FiscalYearPage'];
 export type CreateFiscalYearRequest = components['schemas']['CreateFiscalYearRequest'];
 export type ErrorCode = components['schemas']['ErrorCode'];
 export type PendingDocument = components['schemas']['PendingDocument'];
+export type ReceivableMismatch = components['schemas']['ReceivableMismatch'];
 export type DocumentStatus = components['schemas']['DocumentStatus'];
 export type DocumentTrail = components['schemas']['DocumentTrail'];
 export type ManualJournal = components['schemas']['ManualJournal'];

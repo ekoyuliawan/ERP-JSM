@@ -82,6 +82,27 @@ function serveBalanceSheet(report: BalanceSheet) {
   return { handler, queries };
 }
 
+// The books disagree with themselves: more Kredit Pelanggan per Customer than AR_TRADE holds.
+const mismatch = {
+  type: 'about:blank',
+  title: 'Conflict',
+  status: 409,
+  code: 'RECEIVABLE_SUBLEDGER_MISMATCH',
+  detail:
+    'piutang per Pelanggan -200001 tidak sama dengan saldo Piutang Usaha -200000 per 2026-12-31',
+  receivable_mismatch: {
+    as_of: '2026-12-31',
+    receivables: '-200001',
+    ledger: '-200000',
+    currency: idr,
+  },
+} as const;
+const mismatchMessage =
+  'Piutang per Pelanggan (200.001,00) tidak sama dengan saldo Piutang Usaha (200.000,00) per 31 Des 2026; Neraca tidak dapat disusun. Hubungi administrator.';
+const refuseBalanceSheet = http.get('/api/v1/reports/balance-sheet', ({ response }) =>
+  response(409).json(mismatch),
+);
+
 /** The text of each cell in the row whose first cell reads label. */
 function cells(label: string): string[] {
   const tr = screen.getByText(label).closest('tr');
@@ -227,6 +248,45 @@ describe('Neraca', () => {
     expect(link).toHaveAttribute('href', '/finance/account-mappings');
   });
 
+  it('menjelaskan selisih piutang per Pelanggan dengan saldo Piutang Usaha', async () => {
+    server.use(signedInAs(admin), refuseBalanceSheet);
+    renderApp('/finance/balance-sheet?as_of=2027-03-31&compare=true');
+
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText(mismatchMessage)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: text.exportExcel })).toBeDisabled();
+  });
+
+  it('tidak menampilkan angka yang sudah dimuat bila selisih ditemukan saat dimuat ulang', async () => {
+    const { user } = await openBalanceSheetAs(admin, '/finance/balance-sheet?as_of=2027-03-31');
+    server.use(refuseBalanceSheet);
+    const compare = screen.getByRole('checkbox', { name: text.compareYearEndLabel });
+    await user.click(compare);
+    await screen.findByText(mismatchMessage);
+
+    // Back to the report already loaded: it is asked for again and refused.
+    await user.click(compare);
+
+    await waitFor(() => {
+      expect(screen.getByText(mismatchMessage)).toBeInTheDocument();
+      expect(screen.queryByText('Total Aset')).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: text.exportExcel })).toBeDisabled();
+  });
+
+  it('menjelaskan selisih yang baru ditemukan saat mengekspor', async () => {
+    server.use(
+      http.get('/api/v1/reports/balance-sheet/export', ({ response }) =>
+        response(409).json(mismatch),
+      ),
+    );
+    const { user } = await openBalanceSheetAs(admin, '/finance/balance-sheet?as_of=2027-03-31');
+
+    await user.click(screen.getByRole('button', { name: text.exportExcel }));
+
+    expect(await screen.findByText(text.exportRejected(mismatchMessage))).toBeInTheDocument();
+  });
+
   it('menampilkan penolakan tanggal di luar Tahun Fiskal pada field tanggal', async () => {
     server.use(
       signedInAs(admin),
@@ -321,6 +381,14 @@ describe('Neraca tercetak', () => {
       as_of: '2027-03-31',
       compare: 'true',
     });
+  });
+
+  it('mencetak penjelasan selisih piutang, bukan angka', async () => {
+    server.use(signedInAs(financialReportReader), refuseBalanceSheet);
+    renderApp('/print/finance/balance-sheet?as_of=2027-03-31&compare=true');
+
+    expect(await screen.findByText(mismatchMessage)).toBeInTheDocument();
+    expect(screen.queryByText('Total Aset')).not.toBeInTheDocument();
   });
 
   it('mencetak kop per tanggal, kelompok, dan total di A4 tegak', async () => {
