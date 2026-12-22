@@ -328,10 +328,9 @@ func TestACreditNoteCannotBeVoidedOnceTheCorrectedBuktiPotongIsRecorded(t *testi
 	w.mustOK(t, w.receiveCorrection(t, "BP-NEW", "2026-04-05", w.certificates(t, url.Values{})[0]))
 
 	code := "WITHHOLDING_CORRECTION_RECEIVED"
-	creditNotes.mustRefuseVoid(t, w.srv.URL, w.admin, note.ID, note.Version, voidRefusal{
+	res := creditNotes.mustRefuseVoid(t, w.srv.URL, w.admin, note.ID, note.Version, voidRefusal{
 		date: "2026-04-10", reason: "Salah", code: code, fields: []string{"withholding_certificates " + code},
 	})
-	res := creditNotes.void(t, w.srv.URL, w.admin, note.ID, note.Version, "2026-04-10", "Salah")
 	if message := res.postingMessage(t, "withholding_certificates"); !strings.Contains(message, "BP-NEW") {
 		t.Errorf("message = %q, want it to name the corrected Bukti Potong BP-NEW", message)
 	}
@@ -353,10 +352,9 @@ func TestOnlyTheCreditNotesTheCorrectedBuktiPotongAnsweredAreRefusedTheirVoid(t 
 	}
 
 	code := "WITHHOLDING_CORRECTION_RECEIVED"
-	creditNotes.mustRefuseVoid(t, w.srv.URL, w.admin, older.ID, older.Version, voidRefusal{
+	res := creditNotes.mustRefuseVoid(t, w.srv.URL, w.admin, older.ID, older.Version, voidRefusal{
 		date: "2026-04-10", reason: "Salah", code: code, fields: []string{"withholding_certificates " + code},
 	})
-	res := creditNotes.void(t, w.srv.URL, w.admin, older.ID, older.Version, "2026-04-10", "Salah")
 	if message := res.postingMessage(t, "withholding_certificates"); !strings.Contains(message, "BP-NEW") {
 		t.Errorf("message = %q, want it to name the corrected Bukti Potong BP-NEW", message)
 	}
@@ -393,10 +391,9 @@ func TestACustomerPaymentWhoseBuktiPotongACreditNoteCorrectedCannotBeVoidedBefor
 
 	// The certificate was never received, so only what the Nota Kredit took off it stands in the way.
 	code := "WITHHOLDING_CERTIFICATE_CORRECTED"
-	customerPayments.mustRefuseVoid(t, w.srv.URL, w.admin, payment.ID, payment.Version, voidRefusal{
+	res := customerPayments.mustRefuseVoid(t, w.srv.URL, w.admin, payment.ID, payment.Version, voidRefusal{
 		date: "2026-03-30", reason: "Salah", code: code, fields: []string{"withholding_certificates " + code},
 	})
-	res := customerPayments.void(t, w.srv.URL, w.admin, payment.ID, payment.Version, "2026-03-30", "Salah")
 	if message := res.postingMessage(t, "withholding_certificates"); !strings.Contains(message, valueOf(note.Number)) {
 		t.Errorf("message = %q, want it to name %s", message, valueOf(note.Number))
 	}

@@ -1,6 +1,9 @@
 // Seluruh teks UI dipusatkan di sini agar kelak mudah dipindah ke library i18n.
 const appName = 'ERP-JSM';
 
+/** The one label of a cancelled value, on the Nota Kredit, its print and the Faktur Penjualan. */
+const cancelledValueLabel = 'Nilai dibatalkan';
+
 /** What a source of Kredit Pelanggan is: the receipt that was overpaid or the Nota Kredit that left more than its invoice owed. */
 /** The heading of the column that tells those two apart. */
 const creditKindColumn = 'Jenis';
@@ -1023,7 +1026,7 @@ export const messages = {
     billedNitkuLabel: 'NITKU',
     billedAddressLabel: 'Alamat penagihan',
     recordTaxInvoice: 'Catat Faktur Pajak',
-    cancelledLabel: 'Nilai dibatalkan',
+    cancelledLabel: cancelledValueLabel,
     taxInvoiceHelp:
       'Salin nomor dan tanggal Faktur Pajak dari Coretax. Mencatat ini tidak menjurnal dan tidak mengubah status faktur; mencatat lagi mengganti yang sebelumnya.',
     taxInvoiceNumberLabel: 'Nomor Faktur Pajak',
@@ -1122,11 +1125,11 @@ export const messages = {
       `${String(no)}. ${description}, sisa ${left}`,
     invoiceLineText: (no: number, description: string, left: string) =>
       `Baris ${String(no)}: ${description}, sisa ${left}`,
-    amountLabel: 'Nilai dibatalkan',
+    amountLabel: cancelledValueLabel,
     dppLabel: 'DPP Nilai Lain',
     ppnLabel: 'PPN',
     totalLabel: 'Total',
-    subtotalLabel: 'Σ Nilai dibatalkan',
+    subtotalLabel: `Σ ${cancelledValueLabel}`,
     outstandingLabel: 'Sisa faktur',
     exceedsLine: (left: string) => `Melebihi sisa baris faktur ${left}`,
     pph23CorrectionLabel: 'Koreksi PPh 23',
@@ -1390,10 +1393,10 @@ export const messages = {
     notesLabel: 'Catatan',
     lineNumberLabel: 'No',
     invoiceLineLabel: 'Baris faktur',
-    amountLabel: 'Nilai dibatalkan',
+    amountLabel: cancelledValueLabel,
     dppLabel: 'DPP Nilai Lain',
     ppnLabel: 'PPN',
-    subtotalLabel: 'Σ Nilai dibatalkan',
+    subtotalLabel: `Σ ${cancelledValueLabel}`,
     totalLabel: 'Total',
     totalsTitle: 'Total Nota Kredit',
     inWords: (words: string) => `Terbilang: ${words}`,

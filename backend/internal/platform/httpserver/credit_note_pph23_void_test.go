@@ -45,10 +45,9 @@ func TestAnOlderCreditNoteIsRefusedItsVoidWhileItWouldLeaveANewerOneCorrectingTo
 			}
 			before := w.booksOf(t, invoice)
 
-			creditNotes.mustRefuseVoid(t, w.srv.URL, w.admin, first.ID, first.Version, voidRefusal{
+			res := creditNotes.mustRefuseVoid(t, w.srv.URL, w.admin, first.ID, first.Version, voidRefusal{
 				date: "2026-03-30", reason: "Salah", code: correctedCode, fields: []string{"withholding_certificates " + correctedCode},
 			})
-			res := creditNotes.void(t, w.srv.URL, w.admin, first.ID, first.Version, "2026-03-30", "Salah")
 			if message := res.postingMessage(t, "withholding_certificates"); !strings.Contains(message, valueOf(second.Number)) {
 				t.Errorf("message = %q, want it to name %s", message, valueOf(second.Number))
 			}
@@ -73,10 +72,9 @@ func TestAPaymentIsRefusedItsVoidWhileItWouldLeaveACreditNoteCorrectingTooMuch(t
 	}
 
 	for name, payment := range map[string]customerPayment{"older": older, "newer": newer} {
-		customerPayments.mustRefuseVoid(t, w.srv.URL, w.admin, payment.ID, payment.Version, voidRefusal{
+		res := customerPayments.mustRefuseVoid(t, w.srv.URL, w.admin, payment.ID, payment.Version, voidRefusal{
 			date: "2026-03-30", reason: "Salah", code: correctedCode, fields: []string{"withholding_certificates " + correctedCode},
 		})
-		res := customerPayments.void(t, w.srv.URL, w.admin, payment.ID, payment.Version, "2026-03-30", "Salah")
 		if message := res.postingMessage(t, "withholding_certificates"); strings.Count(message, valueOf(note.Number)) != 1 {
 			t.Errorf("message for the %s = %q, want it to name %s once", name, message, valueOf(note.Number))
 		}

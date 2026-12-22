@@ -14,6 +14,7 @@ import {
 import { BuyerNoteWarning } from '../components/BuyerNoteWarning';
 import { FormField } from '../components/FormField';
 import { FormTotals } from '../components/FormTotals';
+import { RequirePermission } from '../components/RequirePermission';
 import { TextField } from '../components/TextField';
 import { creditNoteFormApi, useInvoiceLines } from '../hooks/useCreditNotes';
 import { useDocumentFormOptions } from '../hooks/useSourceDocument';
@@ -47,7 +48,7 @@ import {
   parseAmount,
   subtractAmounts,
 } from '../lib/money';
-import { creditNotes } from '../lib/sourceDocuments';
+import { creditNotes, documentPermission } from '../lib/sourceDocuments';
 
 const text = messages.creditNotes;
 const editRoute = getRouteApi('/shell/sales/credit-notes/$creditNoteId/edit');
@@ -398,7 +399,10 @@ export function NewCreditNotePage() {
   return sales_invoice_id === undefined ? (
     <DocumentFormPage form={creditNoteForm} />
   ) : (
-    <NewCreditNoteFrom invoiceId={sales_invoice_id} />
+    // DocumentFormPage asks the same, but only after NewCreditNoteFrom has read the invoice's lines.
+    <RequirePermission permission={documentPermission(creditNotes, 'create')}>
+      <NewCreditNoteFrom invoiceId={sales_invoice_id} />
+    </RequirePermission>
   );
 }
 

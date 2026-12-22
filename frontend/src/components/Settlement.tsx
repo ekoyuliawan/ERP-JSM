@@ -5,7 +5,7 @@ import type { Settlement, SettlementStatus } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { compareAmounts, formatAmount } from '../lib/money';
-import { creditNotes, customerPayments } from '../lib/sourceDocuments';
+import { type Destination, creditNotes, customerPayments } from '../lib/sourceDocuments';
 
 const text = messages.settlement;
 
@@ -20,6 +20,35 @@ export function SettlementTag({ status }: { status: SettlementStatus }) {
   return <Tag color={colors[status]}>{text.status[status]}</Tag>;
 }
 
+interface SettlementEntry {
+  id: string;
+  link: Destination;
+  number: string;
+  date: string;
+  value: string;
+}
+
+/** The documents that took something off an invoice, one row each, or `empty` when there are none. */
+function SettlementList({ entries, empty }: { entries: SettlementEntry[]; empty: string }) {
+  const { token } = theme.useToken();
+  if (entries.length === 0) {
+    return <span>{empty}</span>;
+  }
+  return (
+    <Flex vertical gap={token.marginXXS}>
+      {entries.map((entry) => (
+        <span key={entry.id}>
+          <Link {...entry.link}>{entry.number}</Link>
+          {', '}
+          {formatDate(entry.date)}
+          {': '}
+          {entry.value}
+        </span>
+      ))}
+    </Flex>
+  );
+}
+
 /** The Penerimaan Pelanggan that settled an invoice, each a link to the receipt. */
 export function SettlementPayments({
   settlement,
@@ -28,24 +57,17 @@ export function SettlementPayments({
   settlement: Settlement;
   minorUnit: number;
 }) {
-  const { token } = theme.useToken();
-  if (settlement.payments.length === 0) {
-    return <span>{text.noPayments}</span>;
-  }
   return (
-    <Flex vertical gap={token.marginXXS}>
-      {settlement.payments.map((payment) => (
-        <span key={payment.customer_payment_id}>
-          <Link {...customerPayments.routes.detail(payment.customer_payment_id)}>
-            {payment.number}
-          </Link>
-          {', '}
-          {formatDate(payment.document_date)}
-          {': '}
-          {formatAmount(payment.settled, minorUnit)}
-        </span>
-      ))}
-    </Flex>
+    <SettlementList
+      empty={text.noPayments}
+      entries={settlement.payments.map((payment) => ({
+        id: payment.customer_payment_id,
+        link: customerPayments.routes.detail(payment.customer_payment_id),
+        number: payment.number,
+        date: payment.document_date,
+        value: formatAmount(payment.settled, minorUnit),
+      }))}
+    />
   );
 }
 
@@ -57,24 +79,21 @@ function SettlementCreditNotes({
   settlement: Settlement;
   minorUnit: number;
 }) {
-  const { token } = theme.useToken();
-  if (settlement.credit_notes.length === 0) {
-    return <span>{text.noCreditNotes}</span>;
-  }
+  const money = (amount: string) => formatAmount(amount, minorUnit);
   return (
-    <Flex vertical gap={token.marginXXS}>
-      {settlement.credit_notes.map((note) => (
-        <span key={note.credit_note_id}>
-          <Link {...creditNotes.routes.detail(note.credit_note_id)}>{note.number}</Link>
-          {', '}
-          {formatDate(note.document_date)}
-          {': '}
-          {formatAmount(note.total, minorUnit)}
-          {compareAmounts(note.reduction, note.total) !== 0 &&
-            `, ${text.reducedInvoice(formatAmount(note.reduction, minorUnit))}`}
-        </span>
-      ))}
-    </Flex>
+    <SettlementList
+      empty={text.noCreditNotes}
+      entries={settlement.credit_notes.map((note) => ({
+        id: note.credit_note_id,
+        link: creditNotes.routes.detail(note.credit_note_id),
+        number: note.number,
+        date: note.document_date,
+        value:
+          compareAmounts(note.reduction, note.total) === 0
+            ? money(note.total)
+            : `${money(note.total)}, ${text.reducedInvoice(money(note.reduction))}`,
+      }))}
+    />
   );
 }
 

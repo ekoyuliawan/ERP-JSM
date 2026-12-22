@@ -57,6 +57,53 @@ describe('Pelunasan Faktur Penjualan', () => {
     expect(section.getByText(/31 Mar 2026: 100\.000,00/)).toBeInTheDocument();
   });
 
+  it('menulis tiap Penerimaan Pelanggan dan Nota Kredit sebagai satu baris: tautan nomornya, tanggal, dan nilainya', async () => {
+    const note = (suffix: string, total: string, reduction: string) => ({
+      credit_note_id: `0190f1d2-0000-7000-8000-00000000f3${suffix}`,
+      number: `NK/2026/03/00${suffix}`,
+      document_date: '2026-03-20',
+      total,
+      reduction,
+    });
+    const settlement: Settlement = {
+      ...partial,
+      payments: [
+        ...partial.payments,
+        {
+          customer_payment_id: '0190f1d2-0000-7000-8000-00000000f102',
+          number: 'PP/BCA/2026/04/0001',
+          document_date: '2026-04-01',
+          settled: '50000.5',
+        },
+      ],
+      // The first took all of its Total off the invoice; only 1.000 of the second was still owed.
+      credit_notes: [note('01', '2000', '2000'), note('02', '3000', '1000')],
+    };
+    server.use(signedInAs(admin), serveInvoice(salesInvoice.posted({ settlement })));
+    renderApp(`/sales/invoices/${salesInvoice.draft().id}`);
+    await screen.findByRole('heading', { name: invoiceCycle.detailTitle('INV/2026/03/0001') });
+
+    const section = within(screen.getByRole('region', { name: text.title }));
+    const rows = section
+      .getAllByRole('link')
+      .map((link) => [link.getAttribute('href'), link.parentElement?.textContent]);
+    expect(rows).toEqual([
+      [`/sales/customer-payments/${paymentId}`, 'PP/BCA/2026/03/0001, 31 Mar 2026: 100.000,00'],
+      [
+        '/sales/customer-payments/0190f1d2-0000-7000-8000-00000000f102',
+        'PP/BCA/2026/04/0001, 1 Apr 2026: 50.000,50',
+      ],
+      [
+        '/sales/credit-notes/0190f1d2-0000-7000-8000-00000000f301',
+        'NK/2026/03/0001, 20 Mar 2026: 2.000,00',
+      ],
+      [
+        '/sales/credit-notes/0190f1d2-0000-7000-8000-00000000f302',
+        `NK/2026/03/0002, 20 Mar 2026: 3.000,00, ${text.reducedInvoice('1.000,00')}`,
+      ],
+    ]);
+  });
+
   it('menandai faktur yang belum diterima uangnya sebagai Belum lunas', async () => {
     server.use(signedInAs(admin), serveInvoice(salesInvoice.posted({ settlement: unpaid })));
     renderApp(`/sales/invoices/${salesInvoice.draft().id}`);

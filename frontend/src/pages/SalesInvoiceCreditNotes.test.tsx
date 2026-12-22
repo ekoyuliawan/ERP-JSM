@@ -208,6 +208,25 @@ describe('Form Nota Kredit yang dibuka dari Faktur Penjualan', () => {
     expect(screen.getByLabelText(text.totalLabel)).toHaveTextContent('12.100.000,00');
   });
 
+  it('ditolak tanpa izin credit_note.create sebelum baris faktur dan pilihan form diminta', async () => {
+    const asked: string[] = [];
+    server.use(
+      signedInAs(salesInvoiceReader),
+      http.get('/api/v1/credit-notes/form-options', ({ response }) => {
+        asked.push('form-options');
+        return response(200).json(options);
+      }),
+      http.get('/api/v1/credit-notes/invoice-lines', ({ response }) => {
+        asked.push('invoice-lines');
+        return response(200).json({ items: [taxedLine, plainLine] });
+      }),
+    );
+    renderApp(`/sales/credit-notes/new?sales_invoice_id=${invoiceId}`);
+
+    expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
+    expect(asked).toEqual([]);
+  });
+
   it('dibuka kosong bila fakturnya tidak lagi ditawarkan', async () => {
     server.use(signedInAs(admin), ...serveForm({ currency: idr, invoices: [] }));
     renderApp(`/sales/credit-notes/new?sales_invoice_id=${invoiceId}`);
