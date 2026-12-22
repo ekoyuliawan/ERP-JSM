@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
@@ -120,6 +120,9 @@ interface Case {
   /** A header text the server holds to 100 characters. */
   shortTextLabel: string;
   costCenterLabel: string;
+  /** The header date, and the header text that takes more than one row. */
+  dateLabel: string;
+  multilineLabel: string;
   /** The first required header field on screen; `filled` when a new document starts it filled. */
   firstRequired: { label: string; filled?: boolean };
   /** Two header fields the server may name, by field and label, in the order on screen. */
@@ -144,6 +147,8 @@ const cases: Case[] = [
     amountField: 'amount',
     shortTextLabel: messages.manualJournals.referenceLabel,
     costCenterLabel: messages.manualJournals.costCenterLabel,
+    dateLabel: messages.manualJournals.dateLabel,
+    multilineLabel: messages.manualJournals.descriptionLabel,
     saveFailed: messages.manualJournals.saveFailed,
     firstRequired: { label: messages.manualJournals.dateLabel, filled: true },
     headerFields: [
@@ -162,6 +167,8 @@ const cases: Case[] = [
     amountField: 'unit_price',
     shortTextLabel: messages.salesInvoices.customerReferenceLabel,
     costCenterLabel: messages.salesInvoices.costCenterLabel,
+    dateLabel: messages.salesInvoices.invoiceDateLabel,
+    multilineLabel: messages.salesInvoices.notesLabel,
     saveFailed: messages.salesInvoices.saveFailed,
     firstRequired: { label: messages.salesInvoices.customerLabel },
     headerFields: [
@@ -180,6 +187,8 @@ const cases: Case[] = [
     amountField: 'amount',
     shortTextLabel: messages.cashDisbursements.referenceLabel,
     costCenterLabel: messages.cashDisbursements.costCenterLabel,
+    dateLabel: messages.cashDisbursements.dateLabel,
+    multilineLabel: messages.cashDisbursements.notesLabel,
     saveFailed: messages.cashDisbursements.saveFailed,
     firstRequired: { label: messages.cashDisbursements.cashAccountLabel },
     headerFields: [
@@ -198,6 +207,8 @@ const cases: Case[] = [
     amountField: 'amount',
     shortTextLabel: messages.cashReceipts.referenceLabel,
     costCenterLabel: messages.cashReceipts.costCenterLabel,
+    dateLabel: messages.cashReceipts.dateLabel,
+    multilineLabel: messages.cashReceipts.notesLabel,
     saveFailed: messages.cashReceipts.saveFailed,
     firstRequired: { label: messages.cashReceipts.cashAccountLabel },
     headerFields: [
@@ -240,6 +251,8 @@ describe.each(cases)(
     amountField,
     shortTextLabel,
     costCenterLabel,
+    dateLabel,
+    multilineLabel,
     firstRequired,
     headerFields,
     saveFailed,
@@ -905,6 +918,165 @@ describe.each(cases)(
       });
       expect(await settledButton(text.save)).toBeEnabled();
       expect(puts).toBe(0);
+    });
+
+    describe('Enter di form', () => {
+      const atDetail = () => screen.findByRole('heading', { name: cycle.detailTitle(draft_code) });
+      const amount = () => screen.getByRole('textbox', { name: text.inLine(amountLabel, 1) });
+      const reference = () => screen.getByLabelText(shortTextLabel);
+      const date = () => screen.getByLabelText(dateLabel);
+      const removeButtons = () => screen.getAllByRole('button', { name: /^Hapus baris/ });
+
+      /** Serves a save and a submit, keeping what each write sent. */
+      function serveWrites() {
+        const writes: { method: string; path: string; body: unknown }[] = [];
+        let current: object = fixtures.draft();
+        const taking =
+          (next: () => object) =>
+          async ({ request }: { request: Request }) => {
+            const { method } = request;
+            const path = new URL(request.url).pathname.slice(api.length);
+            writes.push({ method, path, body: await request.json() });
+            current = next();
+            return HttpResponse.json(current);
+          };
+        server.use(
+          signedInAs(admin),
+          serveOptions,
+          http.get(url('/:id'), () => HttpResponse.json(current)),
+          http.post(
+            url(),
+            taking(() => fixtures.draft()),
+          ),
+          http.put(
+            url('/:id'),
+            taking(() => fixtures.draft({ version: 4 })),
+          ),
+          http.post(
+            url('/:id/submit'),
+            taking(() => fixtures.submitted({ version: 5 })),
+          ),
+        );
+        return writes;
+      }
+
+      it.each([
+        { where: 'nominal baris', field: amount, typed: '77', then: '778' },
+        { where: 'isian teks kepala', field: reference, typed: 'PO-77', then: 'PO-778' },
+      ])(
+        'tidak menyimpan di $where; alamat, isian, dan fokus tetap',
+        async ({ field, typed, then }) => {
+          const writes = serveWrites();
+          const user = await openEdit();
+          const input = field();
+          await user.clear(input);
+
+          await user.type(input, `${typed}{Enter}`);
+          // A save that Enter started would be on its way by the time another key is taken.
+          await user.keyboard('8');
+
+          expect(input).toHaveFocus();
+          expect(input).toHaveValue(then);
+          expect(window.location.pathname).toBe(`${page}/${id}/edit`);
+          expect(writes).toEqual([]);
+        },
+      );
+
+      it.each([
+        { where: 'isian teks kepala', field: reference },
+        { where: 'tanggal kepala', field: date },
+        { where: 'nominal baris', field: amount },
+      ])('tidak memunculkan kesalahan di $where form baru yang kosong', async ({ field }) => {
+        const writes = serveWrites();
+        const user = userEvent.setup();
+        renderApp(`${page}/new`);
+        await screen.findByRole('button', { name: text.save });
+        const input = field();
+
+        await user.type(input, '{Enter}');
+        await user.keyboard('{Shift}');
+
+        expect(input).toHaveFocus();
+        expect(window.document.querySelector('[aria-invalid="true"]')).toBeNull();
+        expect(writes).toEqual([]);
+      });
+
+      it('tidak menyimpan dari peristiwa submit formnya', async () => {
+        const writes = serveWrites();
+        const user = await openEdit();
+
+        // What a browser raises for Enter in a form with a single text input and no submit button.
+        fireEvent.submit(screen.getByRole('form', { name: formText.editTitle(draft_code) }));
+        await user.type(reference(), '8');
+
+        expect(writes).toEqual([]);
+      });
+
+      it.each([
+        { action: text.save, sent: ['PUT /' + id] },
+        { action: text.saveAndSubmit, sent: ['PUT /' + id, `POST /${id}/submit`] },
+      ])('menyimpan tepat sekali saat fokus di $action', async ({ action, sent }) => {
+        const writes = serveWrites();
+        const user = await openEdit();
+
+        screen.getByRole('button', { name: action }).focus();
+        await user.keyboard('{Enter}');
+
+        expect(await atDetail()).toBeInTheDocument();
+        expect(writes.map(({ method, path }) => `${method} ${path}`)).toEqual(sent);
+      });
+
+      it('tetap membuka dan memilih di pilihan', async () => {
+        const writes = serveWrites();
+        const user = await openEdit();
+        const select = screen.getByRole('combobox', { name: text.inLine(costCenterLabel, 1) });
+        // rc-select reads the key code, which user-event leaves out.
+        const pressEnter = () => {
+          fireEvent.keyDown(select, { key: 'Enter', keyCode: 13 });
+          fireEvent.keyUp(select, { key: 'Enter', keyCode: 13 });
+        };
+
+        select.focus();
+        pressEnter();
+        expect(select).toHaveAttribute('aria-expanded', 'true');
+        await user.keyboard(ops.code);
+        pressEnter();
+        expect(writes).toEqual([]);
+        await user.click(screen.getByRole('button', { name: text.save }));
+
+        expect(await atDetail()).toBeInTheDocument();
+        expect(writes[0]?.body).toHaveProperty('lines.0.cost_center_id', ops.id);
+      });
+
+      it('tetap membuat baris baru di isian beberapa baris', async () => {
+        const writes = serveWrites();
+        const user = await openEdit();
+        const notes = screen.getByLabelText(multilineLabel);
+        await user.clear(notes);
+
+        await user.type(notes, 'satu{Enter}dua');
+
+        expect(notes).toHaveValue('satu\ndua');
+        expect(writes).toEqual([]);
+      });
+
+      it('tetap menjalankan Tambah baris, Hapus baris, dan Batal', async () => {
+        const writes = serveWrites();
+        const user = await openEdit();
+        const count = removeButtons().length;
+
+        screen.getByRole('button', { name: text.addLine }).focus();
+        await user.keyboard('{Enter}');
+        expect(removeButtons()).toHaveLength(count + 1);
+        screen.getByRole('button', { name: text.removeLine(count + 1) }).focus();
+        await user.keyboard('{Enter}');
+        expect(removeButtons()).toHaveLength(count);
+        screen.getByRole('link', { name: cycle.cancel }).focus();
+        await user.keyboard('{Enter}');
+
+        expect(await atDetail()).toBeInTheDocument();
+        expect(writes).toEqual([]);
+      });
     });
   },
 );
