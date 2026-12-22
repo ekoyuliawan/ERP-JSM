@@ -177,6 +177,27 @@ describe('Pelanggan', () => {
     });
   });
 
+  it('menyimpan Pelanggan saat Enter ditekan di isian teks dialognya', async () => {
+    let posts = 0;
+    server.use(
+      http.post('/api/v1/customers', ({ response }) => {
+        posts += 1;
+        return response(201).json(sinar);
+      }),
+    );
+    const { user } = await openCustomersAs(admin, []);
+
+    await user.click(screen.getByRole('button', { name: text.add }));
+    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+    await user.type(within(dialog).getByLabelText(text.codeLabel), 'SJ-JKT');
+    await user.type(within(dialog).getByLabelText(text.billingAddressLabel), 'Jakarta');
+    await chooseOption(user, dialog, text.paymentTermLabel, 'Net 45');
+    await user.type(within(dialog).getByLabelText(text.nameLabel), 'PT Sinar Jaya{Enter}');
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(posts).toBe(1);
+  });
+
   it('menandai Pelanggan sebagai Pemotong PPh 23, dan mengubah tandanya dari Pelanggan yang tersimpan', async () => {
     const sent: unknown[] = [];
     server.use(

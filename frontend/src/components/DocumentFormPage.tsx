@@ -357,12 +357,10 @@ function DocumentForm<
         )}
       </FailureMessage>
       <HeldRefs.Provider value={heldRefs(current === undefined ? [] : declaration.held(current))}>
-        <Form
-          layout="vertical"
-          aria-label={title}
-          onFinish={() => void persist(false)()}
-          noValidate
-        >
+        {/* Saved by its buttons only: Enter in an input would leave a form half filled in. So no
+            submit button and no onFinish, which a browser still reaches by Enter in a form with a
+            single text input. */}
+        <Form layout="vertical" aria-label={title} noValidate>
           <Header {...parts} />
           {Line !== undefined && emptyLine !== undefined && (
             <>
@@ -416,9 +414,9 @@ function DocumentForm<
             </Link>
             <Button
               type={canSubmit ? 'default' : 'primary'}
-              htmlType="submit"
               loading={save.isPending && !submit.isPending}
               disabled={busy}
+              onClick={() => void persist(false)()}
             >
               {text.save}
             </Button>
