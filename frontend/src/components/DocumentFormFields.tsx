@@ -67,6 +67,7 @@ export function RefSelect<Values extends FieldValues, Name extends FieldPath<Val
     >
       {(field, describedBy) => (
         <Select
+          ref={field.ref}
           {...(id === undefined ? {} : { id })}
           aria-label={nameOf(label, line)}
           placeholder={placeholder ?? label}
@@ -115,6 +116,7 @@ export function NumberInput<Values extends FieldValues, Name extends FieldPath<V
     >
       {(field, describedBy) => (
         <Input
+          ref={field.ref}
           {...(id === undefined ? {} : { id })}
           aria-label={nameOf(label, line)}
           placeholder={label}
@@ -159,6 +161,7 @@ export function DateField<Values extends FieldValues, Name extends FieldPath<Val
     <FormField control={control} name={name} idPrefix={idPrefix} label={label} id={id}>
       {(field, describedBy) => (
         <Input
+          ref={field.ref}
           id={id}
           type="date"
           value={field.value}
@@ -196,6 +199,7 @@ export function LineText<Values extends FieldValues, Name extends FieldPath<Valu
     <FormField control={control} name={name} idPrefix={idPrefix}>
       {(field, describedBy) => (
         <Input
+          ref={field.ref}
           type={type}
           aria-label={nameOf(label, line)}
           placeholder={label}

@@ -14,6 +14,7 @@ import {
   startReconciliationFields,
   startReconciliationSchema,
 } from '../lib/bankReconciliation';
+import { focusFirstError } from '../lib/errorFocus';
 import { messages } from '../lib/messages';
 import { placeServerErrors } from '../lib/serverErrors';
 import { DateField } from './DocumentFormFields';
@@ -41,11 +42,13 @@ export function StartBankReconciliationDialog({
   const form = useForm<StartReconciliationValues>({
     resolver: zodResolver(startReconciliationSchema),
     mode: 'onTouched',
+    // The account's input mounts once its options load, maybe after the two below it.
+    shouldFocusError: false,
     defaultValues: startReconciliationDefaults,
   });
-  const { control, handleSubmit, setError } = form;
+  const { control, handleSubmit, setError, setFocus } = form;
 
-  const onSubmit = handleSubmit(async (values) => {
+  const save = async (values: StartReconciliationValues) => {
     const statementBalance = parseSignedAmount(values.statement_balance);
     if (statementBalance === null) {
       return;
@@ -60,6 +63,9 @@ export function StartBankReconciliationDialog({
     } catch (error) {
       placeServerErrors(error, startReconciliationFields, setError);
     }
+  };
+  const onSubmit = handleSubmit(save, (errors) => {
+    focusFirstError(errors, startReconciliationFields, setFocus);
   });
 
   let accountField;
@@ -114,6 +120,7 @@ export function StartBankReconciliationDialog({
         >
           {(field, describedBy) => (
             <Input
+              ref={field.ref}
               id={`${idPrefix}-statement-balance`}
               inputMode="decimal"
               style={{ textAlign: 'right' }}

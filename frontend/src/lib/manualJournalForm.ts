@@ -45,7 +45,7 @@ export function manualJournalSchema(currency: Currency) {
   }) satisfies z.ZodType<ManualJournalValues>;
 }
 
-const headerFields = ['journal_date', 'description', 'external_reference'] as const;
+const headerFields = ['journal_date', 'external_reference', 'description'] as const;
 const lineFields = ['account_id', 'side', 'amount', 'cost_center_id', 'memo'] as const;
 
 /** Every field the form shows a server error on, for a form with `lineCount` lines. */

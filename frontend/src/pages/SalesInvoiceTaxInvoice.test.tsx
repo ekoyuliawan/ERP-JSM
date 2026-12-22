@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -106,6 +106,18 @@ describe('Catat Faktur Pajak', () => {
       text.taxInvoiceDateRequired,
     );
     expect(called).toBe(false);
+  });
+
+  it('memfokuskan tanggal Faktur Pajak bila hanya itu yang kosong', async () => {
+    const user = await openDetail(salesInvoice.posted());
+    const dialog = await openDialog(user);
+    await user.type(within(dialog).getByLabelText(text.taxInvoiceNumberLabel), number);
+
+    await user.click(within(dialog).getByRole('button', { name: text.saveTaxInvoice }));
+
+    await waitFor(() => {
+      expect(within(dialog).getByLabelText(text.taxInvoiceDateLabel)).toHaveFocus();
+    });
   });
 
   it('menampilkan penolakan server di samping nomor, misal nomor yang sudah dipakai faktur lain', async () => {

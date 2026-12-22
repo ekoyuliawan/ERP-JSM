@@ -180,6 +180,33 @@ describe('Daftar Rekonsiliasi Bank', () => {
     ).toBeInTheDocument();
   });
 
+  it('memfokuskan rekening, isian teratas yang kosong, juga bila pilihannya dimuat belakangan', async () => {
+    server.use(signedInAs(admin));
+    serve([april]);
+    let load = (): void => undefined;
+    const loading = new Promise<void>((resolve) => {
+      load = resolve;
+    });
+    server.use(
+      http.get('/api/v1/bank-reconciliations/form-options', async ({ response }) => {
+        await loading;
+        return response(200).json({ cash_accounts: [bca, kas] });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/cash-bank/reconciliations');
+    await user.click(await screen.findByRole('button', { name: text.start }));
+    const dialog = await screen.findByRole('dialog', { name: text.startTitle });
+    load();
+    const account = await within(dialog).findByRole('combobox', { name: text.cashAccountLabel });
+
+    await user.click(within(dialog).getByRole('button', { name: text.startSubmit }));
+
+    await waitFor(() => {
+      expect(account).toHaveFocus();
+    });
+  });
+
   it('menandai field yang ditolak server dan memeriksa isian sebelum mengirim', async () => {
     const { user } = await openListAs();
     server.use(

@@ -142,6 +142,7 @@ function DocumentHeader(props: PartProps) {
         >
           {(field, describedBy) => (
             <Select
+              ref={field.ref}
               id="credit-note-invoice"
               placeholder={text.chooseInvoice}
               style={{ width: 420 }}
@@ -228,6 +229,7 @@ function DocumentLine({
         {(field, describedBy) =>
           line.invoice_line_no === '' ? (
             <Select
+              ref={field.ref}
               aria-label={messages.documentForm.inLine(text.invoiceLineLabel, no)}
               placeholder={text.chooseInvoiceLine}
               style={{ width: 360 }}
@@ -255,7 +257,12 @@ function DocumentLine({
               {...describedBy}
             />
           ) : (
-            <span style={{ display: 'inline-block', minWidth: 360, lineHeight: '32px' }}>
+            // Focusable, so an error the server puts on the chosen line can focus it.
+            <span
+              ref={field.ref}
+              tabIndex={-1}
+              style={{ display: 'inline-block', minWidth: 360, lineHeight: '32px' }}
+            >
               {chosen === undefined
                 ? `${text.invoiceLineLabel} ${line.invoice_line_no}`
                 : text.invoiceLineText(
