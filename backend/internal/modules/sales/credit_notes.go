@@ -24,7 +24,8 @@ var ErrCreditNoteNotFound = core.NotFound("nota kredit tidak ditemukan")
 type CreditNoteDraft struct {
 	SalesInvoiceID uuid.UUID
 	DocumentDate   time.Time
-	Reason         string
+	// Reason (Alasan pembatalan) is why the services were cancelled.
+	Reason string
 	// BuyerNoteNumber and BuyerNoteDate are the number and date of the buyer's own cancellation note
 	// (nota pembatalan); both or neither. Nil date means none.
 	BuyerNoteNumber string
