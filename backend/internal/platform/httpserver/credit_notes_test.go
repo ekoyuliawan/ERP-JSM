@@ -258,12 +258,12 @@ func TestAnInvoiceWithAPostedCreditNoteIsNotVoided(t *testing.T) {
 	draft := decodeInto[creditNote](t, creditNotes.mustCreate(t, w.srv.URL, w.admin, creditNoteBody(invoice, "2026-03-20", "Batal", cancelLine(1, "1000"))))
 	posted := decodeInto[creditNote](t, creditNotes.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
 
-	if res := salesInvoices.void(t, w.srv.URL, w.admin, invoice.ID, invoice.Version, "2026-03-25", "Salah"); !strings.Contains(string(res.body), valueOf(posted.Number)) {
-		t.Errorf("void refusal %s, want it to name the Nota Kredit %s", res.body, valueOf(posted.Number))
-	}
-	salesInvoices.mustRefuseVoid(t, w.srv.URL, w.admin, invoice.ID, invoice.Version, voidRefusal{
+	res := salesInvoices.mustRefuseVoid(t, w.srv.URL, w.admin, invoice.ID, invoice.Version, voidRefusal{
 		date: "2026-03-25", reason: "Salah", code: "DOCUMENT_SETTLED", fields: []string{"credit_note DOCUMENT_SETTLED"},
 	})
+	if !strings.Contains(string(res.body), valueOf(posted.Number)) {
+		t.Errorf("void refusal %s, want it to name the Nota Kredit %s", res.body, valueOf(posted.Number))
+	}
 	creditNotes.mustVoid(t, w.srv.URL, w.admin, posted.ID, posted.Version, "2026-03-25", "Salah")
 	salesInvoices.mustVoid(t, w.srv.URL, w.admin, invoice.ID, invoice.Version, "2026-03-26", "Salah")
 }

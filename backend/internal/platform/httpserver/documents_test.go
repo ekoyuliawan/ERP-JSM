@@ -99,8 +99,8 @@ type voidRefusal struct {
 }
 
 // mustRefuseVoid voids the POSTED document id at version, wants the refusal, and wants the
-// document still POSTED at that version afterwards.
-func (d documentClient) mustRefuseVoid(t *testing.T, baseURL string, cookie *http.Cookie, id string, version int, want voidRefusal) {
+// document still POSTED at that version afterwards. It answers the refusal, for what want cannot say.
+func (d documentClient) mustRefuseVoid(t *testing.T, baseURL string, cookie *http.Cookie, id string, version int, want voidRefusal) response {
 	t.Helper()
 	res := d.void(t, baseURL, cookie, id, version, want.date, want.reason)
 	var fields []string
@@ -123,6 +123,7 @@ func (d documentClient) mustRefuseVoid(t *testing.T, baseURL string, cookie *htt
 	if after.Status != "POSTED" || after.Version != version {
 		t.Errorf("after the rejected void: %s version %d, want it POSTED and unchanged", after.Status, after.Version)
 	}
+	return res
 }
 
 func (d documentClient) must(t *testing.T, status int, action string, res response) response {

@@ -24,8 +24,7 @@ var ErrCreditNoteNotFound = core.NotFound("nota kredit tidak ditemukan")
 type CreditNoteDraft struct {
 	SalesInvoiceID uuid.UUID
 	DocumentDate   time.Time
-	// Reason (Alasan pembatalan) is why the services were cancelled.
-	Reason string
+	Reason         string
 	// BuyerNoteNumber and BuyerNoteDate are the number and date of the buyer's own cancellation note
 	// (nota pembatalan); both or neither. Nil date means none.
 	BuyerNoteNumber string
@@ -94,19 +93,17 @@ type CreditNoteInvoiceTax struct {
 // CreditNoteLine is one invoice line a Credit Note cancels part of: what the invoice line says of its
 // Item, Tax Code, Revenue Account and Cost Center, and the value cancelled with its DPP Nilai Lain and PPN.
 type CreditNoteLine struct {
-	LineNo        int32
-	InvoiceLineNo int32
-	Item          core.ItemRef
-	Description   string
-	// InvoiceLineAmount is the value of the invoice line.
+	LineNo            int32
+	InvoiceLineNo     int32
+	Item              core.ItemRef
+	Description       string
 	InvoiceLineAmount decimal.Decimal
 	TaxCode           *finance.TaxCodeRef
-	// Amount is the value cancelled (Nilai dibatalkan).
-	Amount         decimal.Decimal
-	DPPAmount      decimal.Decimal
-	PPNAmount      decimal.Decimal
-	RevenueAccount finance.AccountRef
-	CostCenter     *core.CostCenterRef
+	Amount            decimal.Decimal
+	DPPAmount         decimal.Decimal
+	PPNAmount         decimal.Decimal
+	RevenueAccount    finance.AccountRef
+	CostCenter        *core.CostCenterRef
 }
 
 // CreditNoteFilter keeps the Credit Notes matching every field set; nil fields keep all. Date ranges are
