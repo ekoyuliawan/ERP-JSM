@@ -1,8 +1,19 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Alert, Button, Card, Descriptions, Flex, Popconfirm, Spin, theme } from 'antd';
-import { type ReactNode, useState } from 'react';
+import {
+  Alert,
+  Button,
+  type ButtonProps,
+  Card,
+  Descriptions,
+  Flex,
+  Popconfirm,
+  Spin,
+  theme,
+} from 'antd';
+import { type KeyboardEvent, type ReactNode, type RefAttributes, useRef, useState } from 'react';
 
 import { useMe } from '../hooks/useAuth';
+import { useFocusOnMount } from '../hooks/useFocusOnMount';
 import { useFocusWhenShown } from '../hooks/useFocusWhenShown';
 import {
   useDeleteDocument,
@@ -94,6 +105,8 @@ function SourceDocumentContent<Document extends CycleDocument>(
   }
   return (
     <DocumentDetail
+      // Another document starts afresh: what the last action on this one said stays behind.
+      key={query.data.id}
       {...props}
       current={query.data}
       actions={cycleActions(document, query.data.status, me.data)}
@@ -125,6 +138,7 @@ function DocumentDetail<Document extends CycleDocument>({
   const voidDocument = useVoidDocument(document);
   const remove = useDeleteDocument(document);
   const [voiding, setVoiding] = useState(false);
+  const postButton = useRef<HTMLButtonElement>(null);
   const version = { id: current.id, version: current.version };
   const minorUnit = current.currency.minor_unit;
   const code = current.number ?? current.draft_code;
@@ -150,20 +164,35 @@ function DocumentDetail<Document extends CycleDocument>({
       failed: text.returnFailed,
     },
   ];
+  const outcomes = [...transitions, { mutation: voidDocument, done: text.voided }];
   // The dialog of a Void is still open when its request succeeds, and holds the focus until then.
-  const done = voiding
-    ? undefined
-    : [...transitions, { mutation: voidDocument, done: text.voided }].find(
-        ({ mutation }) => mutation.isSuccess,
-      )?.done;
+  const done = voiding ? undefined : outcomes.find(({ mutation }) => mutation.isSuccess)?.done;
   const doneRef = useFocusWhenShown<HTMLDivElement>(done);
 
   // Starting a cycle action clears what the last one ended with, so a success message and a
   // failure never show together.
   const start = () => {
-    for (const action of [submit, returnToDraft, post, voidDocument, remove]) {
+    for (const action of [...outcomes.map(({ mutation }) => mutation), remove]) {
       action.reset();
     }
+  };
+
+  // The confirmation of a Posting holds the focus while open; closed without posting, it gives
+  // the focus back to the button that opened it.
+  const focusPost = () => {
+    postButton.current?.focus();
+  };
+  const focusPostOnEscape = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      focusPost();
+    }
+  };
+  // Batal takes the focus on every opening, so the keyboard reaches the confirmation and a second
+  // Enter does not post.
+  const cancelRef = useFocusOnMount();
+  const cancelPostProps: ButtonProps & RefAttributes<HTMLButtonElement> = {
+    ref: cancelRef,
+    onKeyDown: focusPostOnEscape,
   };
 
   const onPost = async () => {
@@ -172,6 +201,7 @@ function DocumentDetail<Document extends CycleDocument>({
       await post.mutateAsync(version);
     } catch {
       // The alert below says why; the document stays on screen.
+      focusPost();
     }
   };
 
@@ -218,8 +248,13 @@ function DocumentDetail<Document extends CycleDocument>({
               // which its `void` type does not say.
               // eslint-disable-next-line @typescript-eslint/no-misused-promises
               onConfirm={onPost}
+              onCancel={focusPost}
+              // Mounted anew each time it opens, so Batal is focused each time.
+              destroyOnHidden
+              cancelButtonProps={cancelPostProps}
+              okButtonProps={{ onKeyDown: focusPostOnEscape }}
             >
-              <Button type="primary" loading={post.isPending}>
+              <Button ref={postButton} type="primary" loading={post.isPending}>
                 {text.post}
               </Button>
             </Popconfirm>

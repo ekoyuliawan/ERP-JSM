@@ -160,6 +160,15 @@ async function expectAnnounced(message: string) {
   });
 }
 
+/** Starts one cycle action from its button, confirming the one that asks first. */
+async function startAction(user: UserEvent, action: string, label: string): Promise<void> {
+  if (action === 'post') {
+    await confirmPosting(user);
+  } else {
+    await user.click(await settledButton(label));
+  }
+}
+
 /** A button that may have been busy before: AntD under jsdom keeps its "loading" icon label. */
 function settledButton(name: string): Promise<HTMLElement> {
   return screen.findByRole('button', { name: (accessible) => accessible.endsWith(name) });
@@ -298,11 +307,7 @@ describe('Siklus Source Document', () => {
       await user.click(await screen.findByRole('button', { name: text.submit }));
       await expectAnnounced(text.submitted);
 
-      if (action === 'post') {
-        await confirmPosting(user);
-      } else {
-        await user.click(await settledButton(label));
-      }
+      await startAction(user, action, label);
 
       expect(await screen.findByText(failure)).toBeInTheDocument();
       expect(announcements()).toEqual([]);
@@ -318,11 +323,7 @@ describe('Siklus Source Document', () => {
     const user = userEvent.setup();
     renderApp(`${page}/${id}`);
 
-    if (action === 'post') {
-      await confirmPosting(user);
-    } else {
-      await user.click(await screen.findByRole('button', { name: label }));
-    }
+    await startAction(user, action, label);
 
     expect(await screen.findByText(text.conflict)).toBeInTheDocument();
     expect(await settledButton(label)).toBeInTheDocument();
@@ -367,6 +368,97 @@ describe('Siklus Source Document', () => {
     expect(requests).toEqual([]);
     // Only a Diajukan document offers Posting.
     expect(screen.getByRole('button', { name: text.post })).toBeInTheDocument();
+  });
+
+  it('memfokuskan Batal saat konfirmasi Posting dibuka dari keyboard, setiap kali', async () => {
+    const requests: string[] = [];
+    server.use(
+      signedInAs(admin),
+      serve(api, () => fixtures.submitted()),
+      accepting(api, 'post', requests, () => fixtures.posted()),
+    );
+    const user = userEvent.setup();
+    renderApp(`${page}/${id}`);
+    const post = await screen.findByRole('button', { name: text.post });
+    post.focus();
+
+    // Twice: the popup of a second opening takes the focus too.
+    for (let opening = 0; opening < 2; opening++) {
+      await user.keyboard('{Enter}');
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: text.cancel })).toHaveFocus();
+      });
+      // A second Enter cancels, so it cannot post by being pressed twice.
+      await user.keyboard('{Enter}');
+      await waitFor(() => {
+        expect(post).toHaveFocus();
+      });
+    }
+    expect(requests).toEqual([]);
+  });
+
+  it.each([
+    {
+      way: 'Escape',
+      close: async (user: UserEvent) => {
+        await user.keyboard('{Escape}');
+      },
+    },
+    {
+      way: 'penolakan server',
+      close: async (user: UserEvent) => {
+        await user.click(screen.getByRole('button', { name: text.confirmPost }));
+        await screen.findByText(text.postRejected);
+      },
+    },
+  ])(
+    'mengembalikan fokus ke Posting sesudah konfirmasinya ditutup oleh $way',
+    async ({ close }) => {
+      server.use(
+        signedInAs(admin),
+        serve(api, () => fixtures.submitted()),
+        answer(api, 'post', 422, postingRejected),
+      );
+      const user = userEvent.setup();
+      renderApp(`${page}/${id}`);
+      await user.click(await screen.findByRole('button', { name: text.post }));
+      await screen.findByText(text.postConfirm(draft_code));
+
+      await close(user);
+
+      await waitFor(() => {
+        expect(
+          screen.getByRole('button', { name: (name) => name.endsWith(text.post) }),
+        ).toHaveFocus();
+      });
+    },
+  );
+
+  it('tidak membawa pesan berhasil ke dokumen lain yang sudah dimuat', async () => {
+    const other = manualJournal.draft({
+      id: '00000000-0000-4000-8000-0000000000ff',
+      draft_code: 'DRAFT-0099',
+    });
+    let current: object = fixtures.draft();
+    server.use(
+      signedInAs(admin),
+      http.get(`${window.location.origin}${api}/:id`, ({ params }) =>
+        HttpResponse.json(params.id === other.id ? other : current),
+      ),
+      accepting(api, 'submit', [], () => (current = fixtures.submitted())),
+    );
+    const user = userEvent.setup();
+    const { router } = renderApp(`${page}/${other.id}`, { staleTime: 60_000 });
+    await screen.findByRole('heading', { name: text.detailTitle(other.draft_code) });
+    await router.navigate(document.routes.detail(id));
+    await user.click(await screen.findByRole('button', { name: text.submit }));
+    await expectAnnounced(text.submitted);
+
+    // As a jump through the browser history would: straight from one document to another.
+    await router.navigate(document.routes.detail(other.id));
+
+    await screen.findByRole('heading', { name: text.detailTitle(other.draft_code) });
+    expect(announcements()).toEqual([]);
   });
 
   it('menahan konfirmasi Posting terbuka dan sibuk selama permintaannya berjalan', async () => {
