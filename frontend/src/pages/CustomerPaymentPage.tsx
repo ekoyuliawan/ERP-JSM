@@ -4,6 +4,10 @@ import { Descriptions, Flex, Table, theme, type TableColumnsType } from 'antd';
 import { PrintLink } from '../components/PrintLink';
 import { SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { CustomerPayment, CustomerPaymentAllocation } from '../lib/api/client';
+import {
+  customerPaymentAmountColumns,
+  customerPaymentAmounts,
+} from '../lib/customerPaymentColumns';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive } from '../lib/money';
@@ -69,7 +73,6 @@ function paymentFields(payment: CustomerPayment) {
 
 /** The columns of the allocations table on the detail page. */
 function allocationColumns(minorUnit: number): TableColumnsType<CustomerPaymentAllocation> {
-  const money = (amount: string) => formatAmount(amount, minorUnit);
   return [
     { title: shared.lineNumberLabel, dataIndex: 'line_no', key: 'no' },
     {
@@ -87,31 +90,7 @@ function allocationColumns(minorUnit: number): TableColumnsType<CustomerPaymentA
       key: 'due-date',
       render: (_, { invoice }) => formatDate(invoice.due_date),
     },
-    { title: text.cashLabel, key: 'cash', align: 'right', render: (_, line) => money(line.cash) },
-    {
-      title: text.discountLabel,
-      key: 'discount',
-      align: 'right',
-      render: (_, line) => money(line.discount),
-    },
-    {
-      title: text.pph23Label,
-      key: 'pph23',
-      align: 'right',
-      render: (_, line) => money(line.pph23_withheld),
-    },
-    {
-      title: text.creditUsedLabel,
-      key: 'credit-used',
-      align: 'right',
-      render: (_, line) => money(line.credit_used),
-    },
-    {
-      title: text.settledLabel,
-      key: 'settled',
-      align: 'right',
-      render: (_, line) => money(line.settled),
-    },
+    ...customerPaymentAmountColumns(customerPaymentAmounts(text), minorUnit),
   ];
 }
 
