@@ -3172,6 +3172,33 @@ paths:
           $ref: "#/components/responses/PermissionDenied"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/reports/unreceived-withholding-certificates/export:
+    get:
+      operationId: exportUnreceivedWithholdingCertificates
+      summary: Bukti Potong belum diterima sebagai file Excel
+      description: >
+        Parameter, izin, isi, dan urutan sama seperti Bukti Potong belum diterima: satu baris per
+        Pelanggan menurut kode, lalu baris Total.
+      x-required-permission: withholding_certificate.read
+      parameters:
+        - name: as_of
+          in: query
+          required: true
+          description: Tanggal umur dihitung
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          $ref: "#/components/responses/ReportExport"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/cash-disbursements:
     get:
       operationId: listCashDisbursements
