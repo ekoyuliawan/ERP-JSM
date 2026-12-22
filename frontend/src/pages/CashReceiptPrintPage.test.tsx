@@ -61,9 +61,12 @@ describe('Cetak Bukti Kas Masuk', () => {
     ).toEqual(['2', '6101 — Beban Gaji', '', 'Pajak jasa giro', '50.000,00', '']);
     expect(screen.getByText(text.netTotalLabel).closest('tr')).toHaveTextContent('200.000,00');
     expect(screen.getByText(text.inWords('Dua ratus ribu rupiah'))).toBeInTheDocument();
-    for (const role of [text.preparedBy, text.approvedBy, text.receivedBy]) {
-      expect(screen.getByText(role)).toBeInTheDocument();
-    }
+    expect(screen.getAllByText(/ oleh$/).map((role) => role.textContent)).toEqual([
+      'Dibuat oleh',
+      'Disetujui oleh',
+      'Disetor oleh',
+      'Diterima oleh',
+    ]);
     expect(screen.queryByText(text.voided)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: messages.reports.print }));

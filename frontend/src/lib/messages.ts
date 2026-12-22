@@ -884,6 +884,7 @@ export const messages = {
     inWords: (words: string) => `Terbilang: ${words}`,
     preparedBy: 'Dibuat oleh',
     approvedBy: 'Disetujui oleh',
+    depositedBy: 'Disetor oleh',
     receivedBy: 'Diterima oleh',
     voided: 'DIBATALKAN',
     notPrintable: 'Hanya Kas Masuk yang sudah diposting atau di-void yang dapat dicetak.',
