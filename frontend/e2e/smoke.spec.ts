@@ -460,7 +460,6 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
 
   const customers = messages.customers;
   const customer = { code: 'SINAR', name: 'PT Sinar Jaya Smoke' };
-  // Exact: "Penerimaan Pelanggan" in the same menu also contains the name.
   await visit(page, messages.nav.sales, messages.nav.customers);
   await page.getByRole('button', { name: customers.add }).click();
   const customerDialog = page.getByRole('dialog', { name: customers.addTitle });

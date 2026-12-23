@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import type { BankReconciliation } from '../lib/api/client';
+import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { admin, signedInAs } from '../test/auth';
 import { renderApp } from '../test/renderApp';
@@ -82,5 +83,8 @@ describe('Laporan Rekonsiliasi Bank', () => {
     expect(within(inTransit).getByText('Cek 0042', { exact: false })).toBeInTheDocument();
     expect(within(inTransit).queryByText('JV/2026/03/0001')).not.toBeInTheDocument();
     expect(within(inTransit).getByText('500.000,50')).toBeInTheDocument();
+    expect(document.title).toBe(
+      `${text.heading('KAS', 'Kas Kecil', formatDate(reconciliation.statement_date))} · ${messages.appName}`,
+    );
   });
 });

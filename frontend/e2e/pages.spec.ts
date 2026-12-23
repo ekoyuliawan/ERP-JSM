@@ -493,6 +493,12 @@ test.describe('kerangka halaman', () => {
     for (const module of modules) {
       await expect(drawer.getByRole('heading', { name: module })).toBeVisible();
     }
+    // The drawer is drawn outside the frame: its entries carry the menu's own look all the same.
+    const home = drawer
+      .getByRole('navigation', { name: nav.menu })
+      .getByRole('link', { name: nav.home });
+    // A flex item of the column it is in: unstyled, it would be an inline link.
+    await expect(home).toHaveCSS('display', 'flex');
     expect(
       (await new AxeBuilder({ page }).include('.ant-drawer').withTags(wcag).analyze()).violations,
     ).toEqual([]);

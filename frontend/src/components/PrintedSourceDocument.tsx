@@ -2,6 +2,7 @@ import { Alert, Flex, Spin, theme } from 'antd';
 import type { ReactNode } from 'react';
 
 import { useMe } from '../hooks/useAuth';
+import { usePageSubject } from '../hooks/usePageSubject';
 import { useSourceDocument } from '../hooks/useSourceDocument';
 import type { Me } from '../lib/api/client';
 import { NotFoundError, PermissionDeniedError } from '../lib/api/errors';
@@ -9,6 +10,7 @@ import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import {
   type SourceDocumentAdapter,
+  cycleText,
   documentPermission,
   isPrintable,
 } from '../lib/sourceDocuments';
@@ -53,6 +55,8 @@ function LoadedDocument<Document extends CycleDocument>({
 }: PrintedSourceDocumentProps<Document>) {
   const query = useSourceDocument(document, id);
   const me = useMe();
+  const code = query.data?.number ?? query.data?.draft_code;
+  usePageSubject(code === undefined ? undefined : cycleText(document).detailTitle(code));
 
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;

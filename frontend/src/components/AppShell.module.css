@@ -29,6 +29,14 @@
   gap: var(--ant-margin-xxs);
 }
 
+/* The same entries, one above the other, behind the button. */
+.drawerMenu {
+  composes: menu;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+
 .module {
   position: relative;
 }
@@ -49,6 +57,13 @@
 
 .menu .tab:hover {
   background: var(--ant-color-bg-container);
+}
+
+/* Behind the button, Beranda and the titles start where the pages' names do. */
+.drawerMenu .tab,
+.drawerMenu .groupTitle,
+.drawerMenu .moduleTitle {
+  padding-inline: var(--ant-padding-xs);
 }
 
 /* Brass marks the module and page open now. */
@@ -97,6 +112,10 @@
 
 .moduleTitle {
   margin-top: var(--ant-margin);
+}
+
+.moduleTitle[aria-current] {
+  color: var(--ant-color-link);
 }
 
 .pages {

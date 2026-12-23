@@ -1,7 +1,7 @@
 import { DownOutlined, MenuOutlined, PlusOutlined } from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
 import { Button, Drawer } from 'antd';
-import { type KeyboardEvent, type MouseEvent, useId, useRef, useState } from 'react';
+import { type KeyboardEvent, type MouseEvent, useId, useState } from 'react';
 
 import { messages } from '../lib/messages';
 import { type NavModule, type NavPage, homePage } from '../lib/navigation';
@@ -18,11 +18,24 @@ export interface MenuProps {
   onFollow: () => void;
 }
 
-// A click that opens the link elsewhere leaves this page, and the menu, as they are.
-function followed(event: MouseEvent, onFollow: () => void) {
-  if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
-    onFollow();
-  }
+// A link's click handler. A click that opens the link elsewhere leaves this page, and the menu, as
+// they are.
+function whenFollowedHere(onFollow: () => void) {
+  return (event: MouseEvent) => {
+    if (
+      event.button === 0 &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey &&
+      !event.altKey
+    ) {
+      onFollow();
+    }
+  };
+}
+
+function holds(module: NavModule, page: NavPage | undefined) {
+  return module.pages.some((entry) => entry === page);
 }
 
 // Only the page itself is "the current page"; the one it is nested under is marked as current.
@@ -34,9 +47,7 @@ function HomeLink({ onFollow }: { onFollow: () => void }) {
       {...homePage.to}
       activeOptions={exactPage}
       className={styles.tab}
-      onClick={(event) => {
-        followed(event, onFollow);
-      }}
+      onClick={whenFollowedHere(onFollow)}
     >
       {homePage.label}
     </Link>
@@ -72,11 +83,9 @@ function ModulePages({
                 <Link
                   {...page.to}
                   activeOptions={exactPage}
-                  aria-current={page.to.to === current?.to.to ? 'true' : undefined}
+                  aria-current={page === current ? 'true' : undefined}
                   className={styles.page}
-                  onClick={(event) => {
-                    followed(event, onFollow);
-                  }}
+                  onClick={whenFollowedHere(onFollow)}
                 >
                   {page.label}
                 </Link>
@@ -89,9 +98,7 @@ function ModulePages({
                     icon={<PlusOutlined aria-hidden />}
                     aria-label={page.create.label}
                     title={page.create.label}
-                    onClick={(event) => {
-                      followed(event, onFollow);
-                    }}
+                    onClick={whenFollowedHere(onFollow)}
                   />
                 )}
               </li>
@@ -115,7 +122,6 @@ export function TopMenu({ modules, current, onFollow }: MenuProps) {
       <HomeLink onFollow={onFollow} />
       {modules.map((module) => {
         const expanded = open === module.label;
-        const here = module.pages.some((page) => page.to.to === current?.to.to);
         return (
           <div
             key={module.label}
@@ -138,7 +144,7 @@ export function TopMenu({ modules, current, onFollow }: MenuProps) {
               className={styles.tab}
               aria-expanded={expanded}
               aria-controls={expanded ? panelId : undefined}
-              aria-current={here ? 'true' : undefined}
+              aria-current={holds(module, current) ? 'true' : undefined}
               onClick={(event) => {
                 // Safari does not focus a clicked button, and the panel closes when focus leaves.
                 event.currentTarget.focus();
@@ -179,9 +185,9 @@ export function DrawerMenu({ modules, current, onFollow }: MenuProps) {
   const [open, setOpen] = useState(false);
   // AntD gives the focus back to the button when the drawer closes, which after following a link
   // would leave it on the menu instead of the page.
-  const followedLink = useRef(false);
+  const [followedLink, setFollowedLink] = useState(false);
   const follow = () => {
-    followedLink.current = true;
+    setFollowedLink(true);
     setOpen(false);
   };
   return (
@@ -190,7 +196,7 @@ export function DrawerMenu({ modules, current, onFollow }: MenuProps) {
         icon={<MenuOutlined aria-hidden />}
         aria-haspopup="dialog"
         onClick={() => {
-          followedLink.current = false;
+          setFollowedLink(false);
           setOpen(true);
         }}
       >
@@ -204,19 +210,28 @@ export function DrawerMenu({ modules, current, onFollow }: MenuProps) {
         onClose={() => {
           setOpen(false);
         }}
+        focusable={{ focusTriggerAfterClose: !followedLink }}
         afterOpenChange={(shown) => {
-          if (!shown && followedLink.current) {
+          if (!shown && followedLink) {
             onFollow();
           }
         }}
       >
-        <HomeLink onFollow={follow} />
-        {modules.map((module) => (
-          <section key={module.label}>
-            <h2 className={styles.moduleTitle}>{module.label}</h2>
-            <ModulePages module={module} current={current} onFollow={follow} />
-          </section>
-        ))}
+        {/* The drawer is drawn outside the frame's own `nav`, so it is one itself. */}
+        <nav className={styles.drawerMenu} aria-label={nav.menu}>
+          <HomeLink onFollow={follow} />
+          {modules.map((module) => (
+            <section key={module.label}>
+              <h2
+                className={styles.moduleTitle}
+                aria-current={holds(module, current) ? 'true' : undefined}
+              >
+                {module.label}
+              </h2>
+              <ModulePages module={module} current={current} onFollow={follow} />
+            </section>
+          ))}
+        </nav>
       </Drawer>
     </nav>
   );

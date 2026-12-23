@@ -97,6 +97,17 @@ describe('judul tab', () => {
     await expectTab(messages.auth.title);
   });
 
+  it('menyebut nomor dokumen di cetakannya', async () => {
+    const posted = salesInvoice.posted();
+    server.use(
+      signedIn,
+      anyRequest.get(`*/api/v1/sales-invoices/${posted.id}`, () => HttpResponse.json(posted)),
+    );
+    renderApp(`/print/sales/invoices/${posted.id}`);
+
+    await expectTab(cycle.detailTitle(String(posted.number)));
+  });
+
   it.each([
     ['/print/sales/invoices/0190f1d2-0000-7000-8000-00000000f001', messages.nav.salesInvoices],
     [
