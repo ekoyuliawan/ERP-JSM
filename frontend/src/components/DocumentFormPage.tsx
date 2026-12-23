@@ -59,7 +59,7 @@ export interface DocumentPartProps<Document, Options, Values extends FieldValues
    * The Draf as opened or as this form last saved it, never a copy saved by someone else; none
    * for a new document not yet saved.
    */
-  current: Document | undefined;
+  saved: Document | undefined;
   currency: Currency;
   /** Makes the inputs' ids unique on the page, e.g. "sales-invoice". */
   idPrefix: string;
@@ -311,7 +311,7 @@ function DocumentForm<
       ? declaration.text.newTitle
       : declaration.text.editTitle(current.draft_code);
   const fields = declaration.fields(lines.fields.length);
-  const parts = { form, options, current: saved, currency, idPrefix };
+  const parts = { form, options, saved, currency, idPrefix };
   const unsaved = useUnsavedChanges(form.formState.isDirty);
 
   // Saves the Draf and, when asked, submits it too. A Draf the Posting Engine rejects stays
