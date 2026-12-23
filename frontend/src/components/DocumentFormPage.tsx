@@ -55,7 +55,10 @@ export interface DocumentFormText {
 export interface DocumentPartProps<Document, Options, Values extends FieldValues> {
   form: UseFormReturn<Values>;
   options: Options;
-  /** The Draf being changed; none for a new document. */
+  /**
+   * The Draf as opened or as this form last saved it, never a copy saved by someone else; none
+   * for a new document not yet saved.
+   */
   current: Document | undefined;
   currency: Currency;
   /** Makes the inputs' ids unique on the page, e.g. "sales-invoice". */
@@ -273,12 +276,11 @@ function DocumentForm<
   const update = useDocumentChange(document, declaration.update);
   const submit = useDocumentTransition(document, 'submit');
   // The Draf as this form last saved it: the one opened for editing, or the one its first save
-  // created, so saving again updates it. Its version is the one this edit started from, even
-  // after the Draf reloads, so a change saved by someone else meanwhile is reported as a
-  // conflict instead of being overwritten.
-  const [saved, setSaved] = useState(
-    current === undefined ? undefined : { id: current.id, version: current.version },
-  );
+  // created, so saving again updates it. It stays while `current` reloads, so what explains the
+  // fields (labels, units, warnings) stays with what is in them, and its version is the one
+  // this edit started from: a change saved by someone else meanwhile is reported as a conflict
+  // instead of being overwritten.
+  const [saved, setSaved] = useState(current);
   const save = saved === undefined ? create : update;
   const busy = save.isPending || submit.isPending;
   // The Draf was submitted, posted, or voided by someone else under the open form. This form's own
@@ -309,7 +311,7 @@ function DocumentForm<
       ? declaration.text.newTitle
       : declaration.text.editTitle(current.draft_code);
   const fields = declaration.fields(lines.fields.length);
-  const parts = { form, options, current, currency, idPrefix };
+  const parts = { form, options, current: saved, currency, idPrefix };
   const unsaved = useUnsavedChanges(form.formState.isDirty);
 
   // Saves the Draf and, when asked, submits it too. A Draf the Posting Engine rejects stays
@@ -324,8 +326,8 @@ function DocumentForm<
         let latest =
           saved === undefined
             ? await create.mutateAsync(body)
-            : await update.mutateAsync({ ...saved, body });
-        setSaved({ id: latest.id, version: latest.version });
+            : await update.mutateAsync({ id: saved.id, version: saved.version, body });
+        setSaved(latest);
         form.resetDefaultValues(typed);
         if (andSubmit) {
           latest = await submit.mutateAsync({ id: latest.id, version: latest.version });
@@ -384,7 +386,7 @@ function DocumentForm<
           />
         )}
       </FailureMessage>
-      <HeldRefs.Provider value={heldRefs(current === undefined ? [] : declaration.held(current))}>
+      <HeldRefs.Provider value={heldRefs(saved === undefined ? [] : declaration.held(saved))}>
         {/* Saved by its buttons only: Enter in an input would leave a form half filled in. So no
             submit button and no onFinish, which a browser still reaches by Enter in a form with a
             single text input. */}

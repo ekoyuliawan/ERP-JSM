@@ -37,6 +37,7 @@ import {
   sinar,
 } from '../test/fixtures';
 import { expectFocusedMessage } from '../test/focus';
+import { reconnect } from '../test/reconnect';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 import {
@@ -1271,14 +1272,6 @@ describe('Status dokumen yang berubah saat formnya diubah', () => {
     await user.clear(reference());
     await user.type(reference(), 'PO-777');
     return { user, queryClient };
-  }
-
-  /** What reloads everything on screen without the User doing anything. */
-  function reconnect() {
-    act(() => {
-      onlineManager.setOnline(false);
-      onlineManager.setOnline(true);
-    });
   }
 
   async function expectKeptButUnsavable() {

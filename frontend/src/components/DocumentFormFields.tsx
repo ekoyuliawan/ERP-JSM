@@ -11,7 +11,7 @@ function nameOf(label: string, line: number | undefined): string {
   return line === undefined ? label : messages.documentForm.inLine(label, line);
 }
 
-/** The refs the Draf being changed holds, by id; none on a new document. */
+/** The refs the Draf behind the fields holds, by id; none on a new document not yet saved. */
 export const HeldRefs = createContext<Map<string, Ref>>(new Map());
 
 interface DocumentFieldProps<Values extends FieldValues, Name extends FieldPath<Values>> {
