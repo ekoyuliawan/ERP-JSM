@@ -7,7 +7,8 @@
 # then the backend tests and last the frontend tests: run side by side, the backend's
 # race-enabled tests starve Vitest's page tests. Each stage prints how long it took.
 # `generated` and `gate` also run alone, to repeat the one stage that failed on a flake
-# without running the rest again.
+# without running the rest again. `static` runs both sides' static checks, the ones worth
+# having before a review.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -58,12 +59,14 @@ require_docker() {
   docker info >/dev/null 2>&1 || { echo "Docker is not running: start Docker Desktop, the backend tests need it." >&2; return 1; }
 }
 
-# stage NAME COMMAND...: the command under a heading, with how long it took.
+# stage NAME COMMAND...: the command under a heading, with how long it took. It returns the
+# command's failure itself: `set -e` is off inside `stage A && stage B`, so without the `|| return`
+# a type or lint error passed in `verify.sh backend|frontend`, the two CI runs.
 stage() {
   local name=$1 started=$SECONDS
   shift
   echo "== $name"
-  "$@"
+  "$@" || return
   echo "   $name: $((SECONDS - started)) s"
 }
 
@@ -80,26 +83,47 @@ frontend() { stage "frontend static" frontend_static && stage "frontend tests" f
 # conflict) and the tests gate.
 gate() { node scripts/check-migrations.mjs origin/main && node scripts/check-tests.mjs origin/main; }
 
+# Whether this branch, uncommitted files included, changes nothing the backend tests read: every
+# path is under frontend/ or docs/, or is Markdown at the root. Anything else, api/ and scripts/
+# included, no change at all, or no origin/main to compare with, answers no.
+backend_untouched() {
+  local changed
+  changed=$(git diff --name-only --no-renames --merge-base origin/main 2>/dev/null) || return 1
+  changed+=$'\n'$(git ls-files --others --exclude-standard)
+  changed=$(grep . <<<"$changed") || return 1
+  ! grep -qvE '^(frontend/|docs/|[^/]+\.md$)' <<<"$changed"
+}
+
+static() { stage "backend static" backend_static && stage "frontend static" frontend_static; }
+
 case "${1:-all}" in
   backend) backend; exit ;;
   frontend) frontend; exit ;;
   generated) scripts/check-generated.sh; exit ;;
   gate) gate; exit ;;
+  static) static; exit ;;
   all) ;;
-  *) echo "usage: scripts/verify.sh [backend|frontend|generated|gate]" >&2; exit 2 ;;
+  *) echo "usage: scripts/verify.sh [backend|frontend|static|generated|gate]" >&2; exit 2 ;;
 esac
 
 clean_at_start=true
 [[ -z "$(git status --porcelain --untracked-files=all)" ]] || clean_at_start=false
 
-require_docker
-stage "backend static" backend_static
-stage "frontend static" frontend_static
+# In a fresh worktree Go's test cache is empty, so a frontend ticket paid three minutes for
+# backend tests it could not change, and in #233 and #235 they ran this machine out of memory.
+# CI still runs them on every PR.
+run_backend_tests=true
+if backend_untouched; then run_backend_tests=false; else require_docker; fi
+static
 if [[ "$clean_at_start" == true ]]; then
   stage "generated code" scripts/check-generated.sh
   stage "migrations and tests gate" gate
 fi
-stage "backend tests" backend_tests
+if [[ "$run_backend_tests" == true ]]; then
+  stage "backend tests" backend_tests
+else
+  echo "== backend tests: skipped, the branch changes only frontend/ and docs; CI runs them."
+fi
 stage "frontend tests" frontend_tests
 
 if [[ "$clean_at_start" == false ]]; then
