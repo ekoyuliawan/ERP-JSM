@@ -110,7 +110,7 @@ export const messages = {
     save: 'Simpan draf',
     saveAndSubmit: 'Simpan & ajukan',
     statusChanged:
-      'Status dokumen ini sudah diubah orang lain, jadi isian di sini tidak bisa disimpan. Salin yang masih diperlukan sebelum meninggalkan halaman ini.',
+      'Status dokumen ini sudah berubah, jadi isian di sini tidak bisa disimpan. Salin yang masih diperlukan sebelum meninggalkan halaman ini.',
     openChangedDocument: 'Buka dokumennya',
     allStatuses: 'Semua status',
     invalidRange: 'Tanggal akhir tidak boleh sebelum tanggal awal.',
