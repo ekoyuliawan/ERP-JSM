@@ -58,16 +58,16 @@ const newRoute = getRouteApi('/shell/sales/credit-notes/new');
 type PartProps = DocumentPartProps<CreditNote, CreditNoteFormOptions, CreditNoteValues>;
 
 /** The invoices the form offers, with the one a Draf already cancels if it no longer owes. */
-function offeredInvoices({ options, current, currency }: PartProps) {
+function offeredInvoices({ options, saved, currency }: PartProps) {
   const format = (amount: string) => formatAmount(amount, currency.minor_unit);
   const offered = options.invoices.map((invoice) => ({
     value: invoice.id,
     label: text.invoiceOption(invoice.number, invoice.customer.name, format(invoice.outstanding)),
   }));
-  const held = current?.sales_invoice;
+  const held = saved?.sales_invoice;
   return held === undefined || offered.some(({ value }) => value === held.id)
     ? offered
-    : [...offered, { value: held.id, label: `${held.number} - ${current?.customer.name ?? ''}` }];
+    : [...offered, { value: held.id, label: `${held.number} - ${saved?.customer.name ?? ''}` }];
 }
 
 /** Fills the lines with all that is left of each line of the chosen Faktur Penjualan. */
@@ -93,7 +93,7 @@ function LoadInvoiceLines({ form, currency }: PartProps) {
 }
 
 /** What the chosen invoice's tax still asks of the buyer's note, as typed so far. */
-function BuyerNoteGaps({ form, options, current }: PartProps) {
+function BuyerNoteGaps({ form, options, saved }: PartProps) {
   const { control } = form;
   const [invoiceId, document_date, buyer_note_number, buyer_note_date] = useWatch({
     control,
@@ -102,7 +102,7 @@ function BuyerNoteGaps({ form, options, current }: PartProps) {
   // A Draf whose invoice no longer owes anything still names it: its tax comes with the Draf.
   const tax =
     options.invoices.find((invoice) => invoice.id === invoiceId)?.tax ??
-    (current?.sales_invoice.id === invoiceId ? current.invoice_tax : undefined);
+    (saved?.sales_invoice.id === invoiceId ? saved.invoice_tax : undefined);
   return (
     <BuyerNoteWarning
       gaps={buyerNoteGaps(tax, { document_date, buyer_note_number, buyer_note_date })}

@@ -72,14 +72,14 @@ function catalogOf(options: SalesInvoiceFormOptions, invoice?: SalesInvoice): Ca
 }
 
 /** The catalog of the form's choices, built once for them rather than on every line. */
-function useCatalog(options: SalesInvoiceFormOptions, current: SalesInvoice | undefined) {
-  return useMemo(() => catalogOf(options, current), [options, current]);
+function useCatalog(options: SalesInvoiceFormOptions, saved: SalesInvoice | undefined) {
+  return useMemo(() => catalogOf(options, saved), [options, saved]);
 }
 
-function InvoiceHeader({ form, options, current, idPrefix }: PartProps) {
+function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
   const { token } = theme.useToken();
   const { control, setValue, getValues } = form;
-  const catalog = useCatalog(options, current);
+  const catalog = useCatalog(options, saved);
   // The due date follows the Customer's Termin pembayaran from the invoice date, as both change.
   const fillDueDate = (customerId: string, invoiceDate: string) => {
     const term = catalog.termOf.get(customerId);
@@ -147,14 +147,14 @@ function InvoiceHeader({ form, options, current, idPrefix }: PartProps) {
 function InvoiceLine({
   form,
   options,
-  current,
+  saved,
   currency,
   idPrefix,
   index,
 }: DocumentLineProps<SalesInvoice, SalesInvoiceFormOptions, SalesInvoiceValues>) {
   const no = index + 1;
   const { control, setValue } = form;
-  const catalog = useCatalog(options, current);
+  const catalog = useCatalog(options, saved);
   return (
     <>
       <RefSelect
@@ -237,11 +237,11 @@ function InvoiceLine({
   );
 }
 
-function InvoiceTotals({ form, options, current, currency }: PartProps) {
+function InvoiceTotals({ form, options, saved, currency }: PartProps) {
   return (
     <PreviewTotals
       control={form.control}
-      catalog={useCatalog(options, current)}
+      catalog={useCatalog(options, saved)}
       minorUnit={currency.minor_unit}
     />
   );

@@ -12,7 +12,9 @@ import { messages } from '../lib/messages';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { salesInvoice } from '../test/documents';
 import { bpo, budi, idr, jasa, net14, net30, ppn12, reimb, sinar } from '../test/fixtures';
+import { reconnectAndSettle } from '../test/reconnect';
 import { renderApp } from '../test/renderApp';
+import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
 import { unloadPrevented } from '../test/unsavedChanges';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
@@ -382,5 +384,123 @@ describe('Form Faktur Penjualan', () => {
 
     expect(field(text.descriptionLabel, 1)).toHaveValue(jasa.name);
     expect(unloadPrevented()).toBe(false);
+  });
+});
+
+describe('Form ubah Faktur Penjualan yang Drafnya diubah orang lain', () => {
+  const draft = salesInvoice.draft();
+  const itemLabel = shared.inLine(text.itemLabel, 1);
+  const unit = () => screen.getByLabelText(shared.inLine(text.unitLabel, 1));
+  /** The Draf with its one line now selling Reimbursement, by the Paket. */
+  const reimbursed = salesInvoice.draft({
+    version: 4,
+    lines: draft.lines.map((line) => ({ ...line, item: reimb, unit: 'Paket' })),
+  });
+  const without = (id: string): SalesInvoiceFormOptions => ({
+    ...formOptions,
+    items: formOptions.items.filter((item) => item.id !== id),
+  });
+
+  /** The Draf and the choices as the server holds them, which others may change. */
+  function serve(offered: SalesInvoiceFormOptions = formOptions) {
+    const held = { document: draft, offered };
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/sales-invoices/form-options', ({ response }) =>
+        response(200).json(held.offered),
+      ),
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(200).json(held.document),
+      ),
+    );
+    return held;
+  }
+
+  async function openEdit() {
+    const user = userEvent.setup();
+    const { queryClient } = renderApp(`/sales/invoices/${invoiceId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+    return { user, queryClient };
+  }
+
+  it('tetap menampilkan Satuan dan pilihan barang nonaktifnya sesudah dimuat ulang', async () => {
+    const held = serve(without(jasa.id));
+    const { user, queryClient } = await openEdit();
+    expect(unit()).toHaveTextContent('Orang');
+
+    held.document = reimbursed;
+    await reconnectAndSettle(queryClient);
+
+    expect(unit()).toHaveTextContent('Orang');
+    await chooseOption(user, document.body, itemLabel, shared.refLabel('JASA', 'Jasa Outsourcing'));
+    expect(unit()).toHaveTextContent('Orang');
+  });
+
+  /** The server saves what the form sends as `reimbursed`, then refuses to submit it. */
+  function refuseSubmit(held: ReturnType<typeof serve>) {
+    const keep = () => {
+      held.document = reimbursed;
+    };
+    server.use(
+      http.post('/api/v1/sales-invoices', ({ response }) => {
+        keep();
+        return response(201).json(reimbursed);
+      }),
+      http.put('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) => {
+        keep();
+        return response(200).json(reimbursed);
+      }),
+      http.post('/api/v1/sales-invoices/{salesInvoiceId}/submit', ({ response }) =>
+        response(422).json(
+          rejected([
+            {
+              field: 'lines.0.item_id',
+              code: 'VALIDATION_FAILED',
+              message: 'belum punya Akun Pendapatan',
+            },
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /** Chooses Reimbursement, submits, and waits for the refusal the saved Draf stays open with. */
+  async function submitRefused(user: User) {
+    await chooseOption(user, document.body, itemLabel, shared.refLabel('REIMB', 'Reimbursement'));
+    await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
+    await screen.findByText('belum punya Akun Pendapatan');
+  }
+
+  it('membaca keterangan dari simpanan form sendiri bila pengajuannya ditolak', async () => {
+    const held = serve();
+    refuseSubmit(held);
+    const { user, queryClient } = await openEdit();
+    await submitRefused(user);
+
+    // Reimbursement is deactivated, and someone else puts Jasa back on the line.
+    held.document = salesInvoice.draft({ version: 5 });
+    held.offered = without(reimb.id);
+    await reconnectAndSettle(queryClient);
+
+    expect(unit()).toHaveTextContent('Paket');
+  });
+
+  it('membaca keterangan dari simpanan pertama dokumen baru bila pengajuannya ditolak', async () => {
+    const held = serve();
+    refuseSubmit(held);
+    const user = userEvent.setup();
+    const { queryClient } = renderApp('/sales/invoices/new');
+    await screen.findByRole('button', { name: shared.save });
+    await setDate(user, text.invoiceDateLabel, '2026-03-10');
+    await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
+    await user.type(field(text.quantityLabel, 1), '1');
+    await user.type(field(text.unitPriceLabel, 1), '1000');
+    await submitRefused(user);
+
+    held.offered = without(reimb.id);
+    await reconnectAndSettle(queryClient);
+
+    expect(unit()).toHaveTextContent('Paket');
+    expect(screen.getByRole('heading', { name: text.newTitle })).toBeInTheDocument();
   });
 });

@@ -18,6 +18,7 @@ import { admin, signedInAs } from '../test/auth';
 import { deferred } from '../test/deferred';
 import { creditNote } from '../test/documents';
 import { bpo, idr, jasa, ppn12, revenue, sinar } from '../test/fixtures';
+import { reconnectAndSettle } from '../test/reconnect';
 import { renderApp } from '../test/renderApp';
 import { retryButton } from '../test/retryButton';
 import { vectors } from '../test/taxVectors';
@@ -797,5 +798,38 @@ describe('Form Nota Kredit bila baris faktur gagal dimuat', () => {
 
     expect(await screen.findByText(text.invoiceLinesFailed)).toBeInTheDocument();
     expect(screen.queryByText(text.noInvoiceLines)).not.toBeInTheDocument();
+  });
+});
+
+describe('Form ubah Nota Kredit yang Drafnya diubah orang lain', () => {
+  it('tetap memperingatkan nota pembatalan menurut faktur di isian sesudah dimuat ulang', async () => {
+    let held = creditNote.draft();
+    server.use(
+      signedInAs(admin),
+      // The Draf's invoice owes nothing anymore, so only the Draf tells what its tax asks.
+      http.get('/api/v1/credit-notes/form-options', ({ response }) =>
+        response(200).json({ currency: idr, invoices: [] }),
+      ),
+      serveInvoiceLines,
+      http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) => response(200).json(held)),
+    );
+    const { queryClient } = renderApp(`/sales/credit-notes/${documentId}/edit`);
+    const warning = () => screen.queryByRole('alert', { name: text.buyerNoteIncomplete });
+    await screen.findByRole('button', { name: shared.save });
+    expect(warning()).toBeInTheDocument();
+
+    // Someone else moves the Draf to an invoice without PPN.
+    held = creditNote.draft({
+      version: 4,
+      sales_invoice: {
+        id: '0190f1d2-0000-7000-8000-00000000f002',
+        number: 'INV/2026/03/0002',
+        invoice_date: '2026-03-12',
+      },
+      invoice_tax: { total_ppn: '0' },
+    });
+    await reconnectAndSettle(queryClient);
+
+    expect(warning()).toBeInTheDocument();
   });
 });
