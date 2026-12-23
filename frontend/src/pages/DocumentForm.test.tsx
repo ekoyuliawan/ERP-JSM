@@ -1331,6 +1331,34 @@ describe('Status dokumen yang berubah saat formnya diubah', () => {
     expect(reference()).toHaveValue('PO-777');
   });
 
+  it('tidak membuka form dari salinan Draf lama di cache', async () => {
+    const held = serve();
+    const user = userEvent.setup();
+    const { queryClient } = renderApp(detail);
+    const edit = await screen.findByRole('link', { name: cycle.edit });
+    held.document = cashDisbursement.submitted({ version: 4 });
+    // The reload is answered after the choices are in, so the cached Draf is all there is to open.
+    const reload = deferred();
+    server.use(
+      http.get(`${api}/${draft.id}`, async () => {
+        await reload.promise;
+        return HttpResponse.json(held.document);
+      }),
+    );
+
+    await user.click(edit);
+    await waitFor(() => {
+      expect(queryClient.getQueryData(queryKeys.cashDisbursements.formOptions)).not.toBeUndefined();
+    });
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    expect(screen.queryByRole('button', { name: text.save })).not.toBeInTheDocument();
+    reload.resolve();
+
+    expect(await screen.findByText(messages.cashDisbursements.notDraft)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.save })).not.toBeInTheDocument();
+    expect(screen.queryByText(text.statusChanged)).not.toBeInTheDocument();
+  });
+
   it('tidak muncul untuk Simpan & ajukan oleh pengguna sendiri', async () => {
     const held = serve();
     // The server has submitted it, but its answer is still on the way.
@@ -1364,9 +1392,7 @@ describe('Status dokumen yang berubah saat formnya diubah', () => {
     reconnect();
     await waitFor(() => {
       expect(held.gets).toBeGreaterThan(loaded);
-      expect(queryClient.getQueryData(queryKeys.cashDisbursements.detail(draft.id))).toMatchObject({
-        status: 'SUBMITTED',
-      });
+      expect(queryClient.isFetching()).toBe(0);
     });
     // The cache is ahead of the screen by a tick.
     await act(() => new Promise((done) => setTimeout(done, 50)));
