@@ -67,8 +67,21 @@ describe('halaman login', () => {
 
     await submitLogin(admin.email, 'password-yang-salah');
 
-    expect(await screen.findByText(messages.auth.invalidCredentials)).toBeInTheDocument();
+    const message = await screen.findByText(messages.auth.invalidCredentials);
+    // The button that was pressed is not where the answer is: the focus goes to the message.
+    await waitFor(() => {
+      expect(message).toBeVisible();
+      expect(document.activeElement).toContainElement(message);
+    });
+    expect(document.activeElement).not.toBe(document.body);
     expect(router.state.location.pathname).toBe('/login');
+  });
+
+  it('menandai kedua isian wajib sebelum dikirim', async () => {
+    renderApp('/login');
+
+    expect(await screen.findByLabelText(messages.auth.emailLabel)).toBeRequired();
+    expect(screen.getByLabelText(messages.auth.passwordLabel)).toBeRequired();
   });
 
   it('memvalidasi email sebelum mengirim', async () => {

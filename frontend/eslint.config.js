@@ -1,5 +1,6 @@
 // Deterministic guardrails from coding-standards.md §3. Each restriction is proven by a red
 // fixture in guardrails/fixtures (see guardrails/eslint.test.ts).
+import css from '@eslint/css';
 import js from '@eslint/js';
 import { defineConfig } from 'eslint/config';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -30,6 +31,18 @@ const productionImports = {
       regex: '(^|/)test(/|$)',
       message:
         'Pendukung tes (src/test) hanya boleh diimpor tes dan pendukung tes lain (coding-standards.md §1, Tes Ikut Setiap Perubahan).',
+    },
+  ],
+};
+
+const pageImports = {
+  ...productionImports,
+  patterns: [
+    ...productionImports.patterns,
+    {
+      regex: '\\.(css|scss|sass|less)(\\?.*)?$',
+      message:
+        'Halaman tidak punya atau memakai berkas gaya; tampilannya datang dari modul bersama di src/components (coding-standards.md §3).',
     },
   ],
 };
@@ -164,6 +177,28 @@ export default defineConfig(
     rules: {
       'no-restricted-globals': 'off',
       'no-restricted-syntax': 'off',
+    },
+  },
+  {
+    files: ['**/*.css'],
+    plugins: { css, ui: uiRules },
+    language: 'css/css',
+    rules: { 'ui/style-file': 'error' },
+  },
+  {
+    files: ['**/src/components/**/*.module.css'],
+    rules: { 'ui/style-file': 'off', 'ui/style-values': 'error' },
+  },
+  // What the theme says to plain elements, which no token reaches.
+  {
+    files: ['src/theme.css'],
+    rules: { 'ui/style-file': 'off' },
+  },
+  {
+    files: ['**/src/pages/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', pageImports],
     },
   },
   {

@@ -1,0 +1,187 @@
+// The Klasik look (#263): the only place a colour, spacing, radius or font is written down.
+// Components read these through `theme.useToken()`, style sheets through `var(--ant-…)`.
+import { type ConfigProviderProps, type ThemeConfig, theme } from 'antd';
+
+// The palette (#263). Content is ink on paper; the frame is the reverse, with brass for accent.
+const ink = '#211e1c';
+const muted = '#5f5952';
+const paper = '#ffffff';
+const rowTint = '#f7f6f4';
+const hairline = '#e2dfdb';
+const edge = '#8f8982';
+const teal = '#125b6b';
+const tealWash = '#e2eff1';
+const cream = '#f8f5f1';
+const sand = '#c4bbb1';
+const raised = '#2e2a27';
+const frameRule = '#4a443f';
+const brass = '#dcbd84';
+
+const fonts = {
+  fontFamily: "'Source Sans 3 Variable', system-ui, sans-serif",
+  // Not an AntD token: theme.css gives it to headings. Numbers without a unit are strings,
+  // or their CSS variable would get one.
+  fontFamilyHeading: "'Source Serif 4 Variable', Georgia, serif",
+};
+
+const headings = {
+  fontWeightPageTitle: '480',
+  fontWeightSectionTitle: '560',
+  letterSpacingTitle: '-0.012em',
+  fontSizeHeading4: 28,
+  lineHeightHeading4: 1.25,
+  fontSizeHeading5: 18,
+};
+
+const shape = {
+  fontSize: 15,
+  borderRadius: 5,
+  borderRadiusLG: 6,
+  borderRadiusSM: 3,
+  controlHeight: 38,
+  motionDurationFast: '220ms',
+  motionDurationMid: '220ms',
+  motionDurationSlow: '220ms',
+};
+
+const primary = {
+  colorPrimary: '#17697a',
+  colorPrimaryHover: '#115565',
+  colorPrimaryActive: '#0d4552',
+};
+
+const button = {
+  ...primary,
+  fontWeight: 600,
+  primaryColor: paper,
+  primaryShadow: 'none',
+  defaultShadow: 'none',
+  dangerShadow: 'none',
+  paddingInline: 16,
+};
+
+const panelShadow = '0 0 0 1px rgb(33 30 28 / 8%), 0 20px 48px rgb(33 30 28 / 20%)';
+
+const field = {
+  activeBorderColor: primary.colorPrimary,
+  hoverBorderColor: muted,
+};
+
+const frameSizes = { signInWidth: 380 };
+
+/** Paper, cards and tables: the content of every screen. */
+export const contentTheme: ThemeConfig = {
+  // Nothing of the frame around it reaches the content.
+  inherit: false,
+  token: {
+    ...fonts,
+    ...headings,
+    ...shape,
+    ...primary,
+    colorPrimaryBorder: primary.colorPrimary,
+    colorInfo: teal,
+    colorInfoBg: tealWash,
+    colorLink: teal,
+    colorLinkHover: ink,
+    colorSuccess: '#2e6236',
+    colorSuccessBg: '#e8f1e8',
+    colorWarning: '#8a4b08',
+    colorWarningBg: '#fbeeda',
+    colorError: '#a32a21',
+    colorErrorBg: '#faebe8',
+    colorText: ink,
+    colorTextHeading: ink,
+    colorTextSecondary: muted,
+    colorTextTertiary: muted,
+    colorTextDescription: muted,
+    colorTextQuaternary: muted,
+    colorTextPlaceholder: muted,
+    colorFillTertiary: 'transparent',
+    colorFillSecondary: hairline,
+    colorBgLayout: '#f0efed',
+    colorBgContainer: paper,
+    colorBorder: edge,
+    colorBorderSecondary: hairline,
+    controlItemBgActive: tealWash,
+    controlItemBgHover: rowTint,
+    boxShadow: panelShadow,
+    boxShadowSecondary: panelShadow,
+  },
+  components: {
+    Button: {
+      ...button,
+      defaultBorderColor: edge,
+      defaultHoverColor: ink,
+      defaultHoverBorderColor: ink,
+      defaultActiveColor: ink,
+      defaultActiveBorderColor: ink,
+    },
+    Table: {
+      headerBg: paper,
+      headerColor: muted,
+      headerSplitColor: 'transparent',
+      headerBorderRadius: 0,
+      rowHoverBg: rowTint,
+      cellPaddingBlockSM: 10,
+      cellPaddingInlineSM: 10,
+      borderColor: hairline,
+    },
+    // Draf and Dibatalkan, the tags without a status colour.
+    Tag: { defaultBg: '#eeecea', defaultColor: muted },
+    Form: { labelFontSize: 14 },
+    Select: { ...field, optionSelectedBg: tealWash, optionSelectedColor: ink },
+    Input: field,
+    DatePicker: field,
+    Alert: { borderRadiusLG: 5 },
+    Pagination: { itemActiveBg: tealWash },
+  },
+};
+
+/** The graphite frame around the content. */
+export const frameTheme: ThemeConfig = {
+  inherit: false,
+  algorithm: theme.darkAlgorithm,
+  token: {
+    ...fonts,
+    ...headings,
+    ...shape,
+    ...primary,
+    colorPrimaryBorder: brass,
+    colorLink: brass,
+    colorText: cream,
+    colorTextHeading: cream,
+    colorTextSecondary: sand,
+    colorTextDescription: sand,
+    colorTextPlaceholder: sand,
+    colorBgLayout: ink,
+    colorBgContainer: raised,
+    colorBgElevated: raised,
+    colorBorder: sand,
+    colorBorderSecondary: frameRule,
+    colorError: '#f5a89c',
+    ...frameSizes,
+  },
+  components: {
+    // darkAlgorithm dims colorPrimary, so the primary button states it again.
+    Button: {
+      ...button,
+      defaultBg: 'transparent',
+      defaultColor: cream,
+      defaultBorderColor: sand,
+      defaultHoverBg: raised,
+      defaultHoverColor: cream,
+      defaultHoverBorderColor: cream,
+      defaultActiveBg: frameRule,
+      defaultActiveColor: cream,
+      defaultActiveBorderColor: cream,
+    },
+  },
+};
+
+/** How the application is set up: the content theme, and the look AntD takes as a prop. */
+export const appearance: ConfigProviderProps = {
+  theme: contentTheme,
+  variant: 'underlined',
+  // A page title in the larger serif turns to a second line instead of being cut off.
+  card: { styles: { title: { whiteSpace: 'normal' } } },
+};

@@ -1,0 +1,426 @@
+/// <reference lib="dom" />
+// What only a real browser can see (spec #262, Testing Decisions): contrast, layout at the two
+// desktop widths, motion, fonts, and the look of each kind of page. The API is answered here with
+// fixed data, so a run never depends on what the Instance holds or on today's date.
+import AxeBuilder from '@axe-core/playwright';
+import { type Locator, type Page, type Route, expect, test } from '@playwright/test';
+
+import type { components } from '../src/lib/api/schema.d.ts';
+import { messages } from '../src/lib/messages.ts';
+
+type Schemas = components['schemas'];
+
+const widths = [1200, 1024];
+const wcag = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+const today = new Date('2026-04-15T03:00:00Z');
+
+const idr: Schemas['Currency'] = { code: 'IDR', minor_unit: 2 };
+const customer: Schemas['CustomerRef'] = {
+  id: '0190f1d2-0000-7000-8000-0000000c0001',
+  code: 'SINAR',
+  name: 'PT Sinar Jaya',
+};
+const user = { id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e1f', email: 'admin@jsm.co.id' };
+const account = (code: string, name: string) => ({
+  id: `0190f1d2-0000-7000-8000-0000000a${code}`,
+  code,
+  name,
+});
+
+const me: Schemas['Me'] = {
+  ...user,
+  fiscal_year_start_month: 1,
+  company: {
+    legal_name: 'PT Jaya Sentosa Makmur',
+    npwp: '0123456789012345',
+    address: 'Jl. Industri No. 7, Bekasi',
+  },
+  permissions: [
+    'company_settings.read',
+    'account.read',
+    'cash_account.read',
+    'financial_report.read',
+    'customer.read',
+    'customer.create',
+    'customer.update',
+    'sales_invoice.read',
+    'sales_invoice.create',
+    'sales_invoice.post',
+    'sales_invoice.void',
+    'withholding_certificate.read',
+    'withholding_certificate.update',
+    'faktur_pajak.update',
+  ],
+};
+
+const summaries: Schemas['SalesInvoiceSummary'][] = (
+  ['DRAFT', 'SUBMITTED', 'POSTED', 'VOIDED'] as const
+).map((status, index) => ({
+  id: `0190f1d2-0000-7000-8000-00000000f00${String(index + 1)}`,
+  draft_code: `DRAFT-000${String(index + 1)}`,
+  ...(status === 'POSTED' || status === 'VOIDED'
+    ? { number: `INV/2026/03/000${String(index + 1)}` }
+    : {}),
+  status,
+  customer,
+  invoice_date: '2026-03-10',
+  due_date: '2026-04-09',
+  currency: idr,
+  total: '13320000',
+}));
+
+const posted: Schemas['SalesInvoice'] = {
+  id: '0190f1d2-0000-7000-8000-00000000f003',
+  draft_code: 'DRAFT-0003',
+  number: 'INV/2026/03/0003',
+  status: 'POSTED',
+  customer,
+  invoice_date: '2026-03-10',
+  due_date: '2026-04-09',
+  currency: idr,
+  exchange_rate: '1',
+  lines: [
+    {
+      line_no: 1,
+      item: { id: '0190f1d2-0000-7000-8000-0000000b0001', code: 'JASA', name: 'Jasa Outsourcing' },
+      description: 'Jasa Outsourcing Maret',
+      quantity: '1',
+      unit: 'Orang',
+      unit_price: '12000000',
+      amount: '12000000',
+      tax_code: {
+        id: '0190f1d2-0000-7000-8000-0000000d0012',
+        code: 'PPN12',
+        name: 'PPN 12%',
+        is_active: true,
+      },
+      dpp_amount: '11000000',
+      ppn_amount: '1320000',
+      revenue_account: account('4101', 'Pendapatan Jasa'),
+      cancelled: '0',
+    },
+  ],
+  subtotal: '12000000',
+  total_dpp: '11000000',
+  total_ppn: '1320000',
+  total: '13320000',
+  settlement: { outstanding: '3320000', status: 'PARTIAL', payments: [], credit_notes: [] },
+  version: 3,
+  trail: {
+    created_at: '2026-03-10T02:00:00Z',
+    created_by: user,
+    updated_at: '2026-03-12T02:00:00Z',
+    updated_by: user,
+    submitted_at: '2026-03-11T02:00:00Z',
+    submitted_by: user,
+    posted_at: '2026-03-12T02:00:00Z',
+    posted_by: user,
+    journal_entry: {
+      id: '0190f1d2-0000-7000-8000-00000000e001',
+      entry_date: '2026-03-10',
+      entry_kind: 'ORIGINAL',
+      source_type: 'SALES_INVOICE',
+      source_number: 'INV/2026/03/0003',
+      description: 'Faktur Penjualan INV/2026/03/0003 - PT Sinar Jaya',
+      lines: (
+        [
+          ['DEBIT', '1201', 'Piutang Usaha', '13320000'],
+          ['CREDIT', '4101', 'Pendapatan Jasa', '12000000'],
+          ['CREDIT', '2101', 'PPN Keluaran', '1320000'],
+        ] as const
+      ).map(([side, code, name, amount]) => ({
+        account: account(code, name),
+        side,
+        currency_code: 'IDR',
+        exchange_rate: '1',
+        amount_tx: amount,
+        amount_base: amount,
+      })),
+    },
+  },
+};
+
+const formOptions: Schemas['SalesInvoiceFormOptions'] = {
+  currency: idr,
+  customers: [],
+  items: [],
+  tax_codes: [],
+  cost_centers: [],
+};
+
+const customers: Schemas['CustomerPage'] = {
+  items: [true, false].map((active) => ({
+    id: `0190f1d2-0000-7000-8000-0000000c000${active ? '1' : '2'}`,
+    code: active ? 'SINAR' : 'LAMA',
+    name: active ? 'PT Sinar Jaya' : 'CV Lama',
+    billing_address: 'Jl. Gatot Subroto 1, Jakarta',
+    payment_term: { id: '0190f1d2-0000-7000-8000-0000000d0030', name: 'Net 30', net_days: 30 },
+    withholds_pph23: false,
+    is_active: active,
+    version: 1,
+    updated_at: '2026-03-10T02:00:00Z',
+    updated_by: user,
+  })),
+  total: 2,
+};
+
+const certificates: Schemas['WithholdingCertificatePage'] = {
+  items: (['PENDING', 'RECEIVED'] as const).map((status, index) => ({
+    id: `0190f1d2-0000-7000-8000-0000000e000${String(index + 1)}`,
+    customer,
+    customer_payment: { id: '0190f1d2-0000-7000-8000-0000000f0001', number: 'PAY/2026/03/0001' },
+    invoice: { kind: 'SALES_INVOICE', id: posted.id, number: 'INV/2026/03/0003' },
+    amount: '240000',
+    withheld_date: '2026-03-20',
+    status,
+    number: status === 'RECEIVED' ? 'BP-0001' : null,
+    received_date: status === 'RECEIVED' ? '2026-03-25' : null,
+    received_at: status === 'RECEIVED' ? '2026-03-25T02:00:00Z' : null,
+    previous_numbers: [],
+  })),
+  total: 2,
+  currency: idr,
+};
+
+const aging: Schemas['UnreceivedWithholdingCertificateAging'] = {
+  count: 1,
+  total: '240000',
+  age_0_30: '240000',
+  age_31_60: '0',
+  age_61_90: '0',
+  age_over_90: '0',
+};
+
+const unreceived: Schemas['UnreceivedWithholdingCertificates'] = {
+  as_of: '2026-04-15',
+  currency: idr,
+  rows: [{ customer, aging }],
+  totals: aging,
+};
+
+const responses: Record<string, unknown> = {
+  '/api/v1/me': me,
+  '/api/v1/sales-invoices': { items: summaries, total: summaries.length },
+  '/api/v1/sales-invoices/filter-options': { customers: [customer] },
+  '/api/v1/sales-invoices/form-options': formOptions,
+  [`/api/v1/sales-invoices/${posted.id}`]: posted,
+  '/api/v1/customers': customers,
+  '/api/v1/customers/form-options': { payment_terms: [] },
+  '/api/v1/withholding-certificates': certificates,
+  '/api/v1/withholding-certificates/filter-options': { customers: [customer] },
+  '/api/v1/reports/unreceived-withholding-certificates': unreceived,
+};
+
+/**
+ * Fixes the clock, stills the page so nothing is read halfway through a fade, and answers the API;
+ * a request without an answer here fails the page loudly.
+ */
+async function open(page: Page, path: string) {
+  await page.clock.setFixedTime(today);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    async (route: Route) => {
+      const url = new URL(route.request().url());
+      const body = responses[url.pathname];
+      if (body === undefined) {
+        await route.fulfill({ status: 500, body: `no fixture for ${url.pathname}` });
+        return;
+      }
+      await route.fulfill({ json: body });
+    },
+  );
+  await page.goto(path);
+}
+
+/** Text that runs past its box, or past the window, and can only be read by scrolling sideways. */
+function clippedText(page: Page) {
+  return page.evaluate(() => {
+    const clipped: string[] = [];
+    for (const element of document.body.querySelectorAll<HTMLElement>('*')) {
+      const hasText = [...element.childNodes].some(
+        (node) => node instanceof Text && node.data.trim() !== '',
+      );
+      if (!hasText || !element.checkVisibility({ visibilityProperty: true })) {
+        continue;
+      }
+      const hides = getComputedStyle(element).overflowX !== 'visible';
+      const box = element.getBoundingClientRect();
+      if (
+        (hides && element.scrollWidth > element.clientWidth) ||
+        box.right > document.documentElement.clientWidth ||
+        box.left < 0
+      ) {
+        clipped.push(element.textContent.trim());
+      }
+    }
+    return clipped;
+  });
+}
+
+/** Elements that still move: an animation that repeats or lasts, or a transition that lasts. */
+function moving(page: Page) {
+  return page.evaluate(() => {
+    const longest = (value: string) =>
+      Math.max(...value.split(',').map((part) => parseFloat(part)));
+    const found: string[] = [];
+    for (const element of document.querySelectorAll('*')) {
+      for (const pseudo of [null, '::before', '::after']) {
+        const style = getComputedStyle(element, pseudo);
+        const animates =
+          style.animationName !== 'none' &&
+          (longest(style.animationDuration) > 0.001 ||
+            style.animationIterationCount.includes('infinite'));
+        if (animates || longest(style.transitionDuration) > 0.001) {
+          found.push(`${element.tagName}.${element.getAttribute('class') ?? ''}${pseudo ?? ''}`);
+        }
+      }
+    }
+    return found;
+  });
+}
+
+/**
+ * Placeholders under 4.5:1, the pair of #239 axe does not read: the text of `::placeholder`
+ * against the first background behind its field.
+ */
+function faintPlaceholders(page: Page) {
+  return page.evaluate(() => {
+    const channels = (color: string) => (color.match(/[\d.]+/g) ?? []).map(Number);
+    const luminance = (color: string) =>
+      channels(color)
+        .slice(0, 3)
+        .map((c) => c / 255)
+        .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+        .reduce((sum, c, i) => sum + c * ([0.2126, 0.7152, 0.0722][i] ?? 0), 0);
+    const background = (element: Element): string => {
+      const color = getComputedStyle(element).backgroundColor;
+      if (channels(color)[3] !== 0 || element.parentElement === null) {
+        return color;
+      }
+      return background(element.parentElement);
+    };
+    return [...document.querySelectorAll<HTMLInputElement>('input[placeholder], textarea')]
+      .filter((field) => field.placeholder !== '')
+      .filter((field) => {
+        const text = getComputedStyle(field, '::placeholder').color;
+        const pair = [luminance(background(field)), luminance(text)];
+        return (Math.max(...pair) + 0.05) / (Math.min(...pair) + 0.05) < 4.5;
+      })
+      .map((field) => field.placeholder);
+  });
+}
+
+/** Opens a page and waits until it shows `shown` in its own fonts. */
+async function openAt(page: Page, path: string, shown: Locator) {
+  await open(page, path);
+  await expect(shown).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+test.describe('halaman login', () => {
+  const submit = (page: Page) => page.getByRole('button', { name: messages.auth.submit });
+  const openLogin = (page: Page) => openAt(page, '/login', submit(page));
+
+  for (const width of widths) {
+    test(`lolos axe WCAG A/AA pada ${String(width)}px, juga saat menampilkan kesalahan isian`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openLogin(page);
+      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+
+      await submit(page).click();
+      await expect(page.getByText(messages.auth.passwordRequired)).toBeVisible();
+      // The message still fades in for a frame or two, which reads as a fainter colour.
+      await expect(async () => {
+        expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+      }).toPass({ timeout: 5000 });
+    });
+
+    test(`tidak meluap ke samping dan teksnya utuh pada ${String(width)}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openLogin(page);
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+      expect(await clippedText(page)).toEqual([]);
+    });
+  }
+
+  test('huruf dilayani aplikasi sendiri, tanpa permintaan ke server lain', async ({
+    page,
+    baseURL,
+  }) => {
+    const requests: string[] = [];
+    page.on('request', (request) => requests.push(request.url()));
+    await openLogin(page);
+
+    const origin = new URL(baseURL ?? '').origin;
+    expect(requests.filter((url) => !url.startsWith(origin) && !url.startsWith('data:'))).toEqual(
+      [],
+    );
+    const loaded = await page.evaluate(() =>
+      [...document.fonts].filter((face) => face.status === 'loaded').map((face) => face.family),
+    );
+    expect(new Set(loaded)).toEqual(new Set(['Source Sans 3 Variable', 'Source Serif 4 Variable']));
+  });
+
+  test('tidak beranimasi saat perangkat meminta kurangi gerak', async ({ page }) => {
+    await open(page, '/login');
+    // A login that never answers keeps the button's spinner on screen.
+    await page.route('**/api/v1/auth/login', () => undefined);
+    await page.getByLabel(messages.auth.emailLabel).fill(user.email);
+    await page.getByLabel(messages.auth.passwordLabel, { exact: true }).fill('kata-sandi-uji');
+    await submit(page).click();
+    await expect(page.locator('form').getByRole('img', { name: 'loading' })).toBeVisible();
+
+    expect(await moving(page)).toEqual([]);
+  });
+
+  test('tampil seperti gambar acuan', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await openLogin(page);
+    await expect(page).toHaveScreenshot('login.png', { animations: 'disabled' });
+  });
+});
+
+// A dialog is what moves most: it must stand still and still open and close.
+test('dialog tetap terbuka dan tertutup saat perangkat meminta kurangi gerak', async ({ page }) => {
+  await open(page, '/sales/customers');
+  await page.getByRole('button', { name: messages.customers.add }).click();
+  const dialog = page.getByRole('dialog', { name: messages.customers.addTitle });
+  await expect(dialog).toBeVisible();
+  expect(await moving(page)).toEqual([]);
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
+// The text and background pairs of #239, each on a page that shows them. Only contrast is held
+// here: the rest of axe and the layout checks join with the ticket that finishes each kind of page.
+test.describe('kontras teks', () => {
+  const pages = [
+    ['daftar', '/sales/invoices', messages.documentStatus.VOIDED],
+    ['detail', `/sales/invoices/${posted.id}`, messages.settlement.status.PARTIAL],
+    ['form', '/sales/invoices/new', messages.documentForm.save],
+    ['master', '/sales/customers', messages.customers.inactive],
+    [
+      'Bukti Potong',
+      '/sales/withholding-certificates',
+      messages.withholdingCertificates.statuses.PENDING,
+    ],
+  ] as const;
+
+  for (const [kind, path, shown] of pages) {
+    test(`${kind} lolos kontras axe`, async ({ page }) => {
+      await openAt(page, path, page.getByText(shown, { exact: true }).first());
+
+      const results = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
+      expect(results.violations).toEqual([]);
+      expect(await faintPlaceholders(page)).toEqual([]);
+    });
+  }
+});

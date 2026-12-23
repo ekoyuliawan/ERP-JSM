@@ -5,9 +5,9 @@ import { messages } from '../lib/messages';
 
 const colors: Record<DocumentStatus, string> = {
   DRAFT: 'default',
-  SUBMITTED: 'processing',
+  SUBMITTED: 'warning',
   POSTED: 'success',
-  VOIDED: 'error',
+  VOIDED: 'default',
 };
 
 /** A document's Document Status, labelled and colored the same for every kind of document. */

@@ -91,11 +91,103 @@ const screenText = rule(
   }),
 );
 
+// Every other style sheet is one more place a page's look can drift from the rest.
+const styleFile = rule(
+  'Berkas gaya hanya CSS Module milik modul bersama di src/components; halaman tidak punya gaya sendiri (coding-standards.md §3).',
+  (report) => ({
+    // At the first rule, so the finding points at the styling rather than at a header comment.
+    StyleSheet(node) {
+      report(node.children[0] ?? node);
+    },
+  }),
+);
+
+// Lengths relative to a box or the viewport lay a page out; every other dimension is a
+// spacing, size or duration that belongs to the theme.
+const layoutUnits = /^(fr|[dsl]?v(w|h|i|b|min|max)|cq(w|h|i|b|min|max)|deg|turn|rad|grad)$/i;
+const colorFunctions = /^(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark)$/i;
+const keywords = /^(inherit|initial|unset|revert|revert-layer)$/i;
+// Every literal in these is a type choice: a family, a size by name or percentage, a weight.
+const typography = /^(font|font-family|font-size|font-weight|line-height)$/;
+const namedWidths = /^(thin|medium|thick)$/i;
+
+// var() is how a token arrives: an AntD variable, with no fallback that is a fixed value again.
+function isToken(call) {
+  const [name, ...fallback] = call.children;
+  return name.name.startsWith('--ant-') && fallback.length === 0;
+}
+
+function isColorName(name, lexer) {
+  return (
+    name.toLowerCase() !== 'transparent' &&
+    ['named-color', 'system-color'].some((type) => lexer.matchType(type, name).matched !== null)
+  );
+}
+
+function isFixed(property, node, lexer) {
+  switch (node.type) {
+    case 'Hash':
+      return true;
+    case 'Dimension':
+      return Number(node.value) !== 0 && !layoutUnits.test(node.unit);
+    case 'Number':
+    case 'String':
+      return typography.test(property);
+    case 'Percentage':
+      return typography.test(property) || property.includes('radius');
+    case 'Identifier':
+      if (typography.test(property)) {
+        return !keywords.test(node.name);
+      }
+      if (/^(border|outline)/.test(property) && namedWidths.test(node.name)) {
+        return true;
+      }
+      return isColorName(node.name, lexer);
+    case 'Function':
+      if (node.name.toLowerCase() === 'var') {
+        return !isToken(node);
+      }
+      if (colorFunctions.test(node.name)) {
+        return true;
+      }
+      // A factor in a calculation over tokens is not a size of its own.
+      if (node.name.toLowerCase() === 'calc') {
+        return node.children.some(
+          (child) => child.type !== 'Number' && isFixed(property, child, lexer),
+        );
+      }
+      break;
+  }
+  return (node.children ?? []).some((child) => isFixed(property, child, lexer));
+}
+
+const styleValues = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      refused:
+        'Ambil warna, jarak, sudut, huruf, dan durasi dari variabel token: var(--ant-…), bukan nilai tetap atau variabel buatan sendiri (coding-standards.md §3).',
+    },
+  },
+  create: (context) => ({
+    Declaration(node) {
+      const property = node.property.toLowerCase();
+      // A custom property is parsed as raw text, so a fixed value would hide in it.
+      if (property.startsWith('--') || isFixed(property, node.value, context.sourceCode.lexer)) {
+        context.report({ node, messageId: 'refused' });
+      }
+    },
+  }),
+};
+
 export const uiRules = {
   rules: {
     'table-scroll': tableScroll,
     'token-values': tokenValues,
     'named-button': namedButton,
     'screen-text': screenText,
+    'style-file': styleFile,
+    'style-values': styleValues,
   },
 };

@@ -1,0 +1,71 @@
+/* Red fixture: every line after a want marker must be reported by that rule. */
+.refused {
+  /* want: ui/style-values */
+  color: #211e1c;
+  /* want: ui/style-values */
+  background: white;
+  /* want: ui/style-values */
+  box-shadow: 0 0 0 var(--ant-line-width) rgb(33 30 28 / 8%);
+  /* want: ui/style-values */
+  border: 1px solid var(--ant-color-border);
+  /* want: ui/style-values */
+  padding: 24px;
+  /* want: ui/style-values */
+  border-radius: 0.5rem;
+  /* want: ui/style-values */
+  margin: calc(var(--ant-margin) + 4px);
+  /* want: ui/style-values */
+  gap: var(--ant-margin, 8px);
+  /* want: ui/style-values */
+  --gap: 12px;
+  /* want: ui/style-values */
+  transition: opacity 220ms;
+  /* want: ui/style-values */
+  font-weight: 600;
+  /* want: ui/style-values */
+  font-family: Georgia, serif;
+  /* want: ui/style-values */
+  color: var(--brand);
+  /* want: ui/style-values */
+  font: 600 var(--ant-font-size) Georgia;
+  /* want: ui/style-values */
+  font-size: large;
+  /* want: ui/style-values */
+  font-size: 120%;
+  /* want: ui/style-values */
+  line-height: 1.5;
+  /* want: ui/style-values */
+  border-width: thick;
+  /* want: ui/style-values */
+  border: medium solid var(--ant-color-border);
+  /* want: ui/style-values */
+  border-radius: 50%;
+  /* want: ui/style-values */
+  color: Canvas;
+}
+
+.allowed {
+  color: var(--ant-color-text);
+  background: transparent;
+  border: var(--ant-line-width) solid var(--ant-color-border);
+  padding: calc(var(--ant-padding-lg) * 2) 0;
+  border-radius: var(--ant-border-radius-lg);
+  font-family: var(--ant-font-family);
+  font-weight: inherit;
+  width: 100%;
+  min-height: 100vh;
+  flex: 1;
+  grid-template-columns: 1fr auto;
+  max-width: 100cqw;
+  height: 100svmin;
+  inline-size: 50vi;
+  rotate: 1.5rad;
+  font: inherit;
+  line-height: var(--ant-line-height);
+}
+
+@media (max-width: 1199px) {
+  .allowed {
+    padding: 0;
+  }
+}

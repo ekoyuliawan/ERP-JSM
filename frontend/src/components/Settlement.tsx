@@ -11,7 +11,7 @@ const text = messages.settlement;
 
 const colors: Record<SettlementStatus, string> = {
   UNPAID: 'default',
-  PARTIAL: 'warning',
+  PARTIAL: 'processing',
   PAID: 'success',
 };
 

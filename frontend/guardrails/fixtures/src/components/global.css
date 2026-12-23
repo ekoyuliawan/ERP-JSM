@@ -1,0 +1,5 @@
+/* A style sheet that is not a CSS Module of a shared module. */
+/* want: ui/style-file */
+.widget {
+  color: var(--ant-color-text);
+}

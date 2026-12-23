@@ -1,0 +1,5 @@
+/* A page holds no style sheet of its own. */
+/* want: ui/style-file */
+.invoice {
+  color: var(--ant-color-text);
+}
