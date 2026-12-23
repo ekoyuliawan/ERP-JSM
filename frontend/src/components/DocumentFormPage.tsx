@@ -136,7 +136,8 @@ export function DocumentFormPage<
       {props.id === undefined ? (
         <NewDocument form={props.form} />
       ) : (
-        <EditDocument form={props.form} id={props.id} />
+        // Keyed by id only: a reload after a conflict must not wipe what the User typed.
+        <EditDocument key={props.id} form={props.form} id={props.id} />
       )}
     </RequirePermission>
   );
@@ -185,6 +186,11 @@ function EditDocument<
   const currentError = useLoadFailure(current);
   const optionsError = useLoadFailure(options);
   const back = { to: form.document.routes.list.to };
+  // Whether the form has been on screen. From then on a status change leaves it there, with what
+  // was typed into it; a document that is no Draf when the form would open gets none.
+  const [opened, setOpened] = useState(false);
+  // A cached Draf may be out of date, so the form does not open while it is being loaded again.
+  const checking = !opened && current.isFetching;
 
   if (
     current.error instanceof PermissionDeniedError ||
@@ -197,7 +203,7 @@ function EditDocument<
       ? cycle.editDocumentTitle
       : form.text.editTitle(current.data.draft_code);
   // Said before the choices are in: loading them again would not make the document editable.
-  if (current.data !== undefined && current.data.status !== 'DRAFT') {
+  if (!opened && current.data !== undefined && current.data.status !== 'DRAFT') {
     return (
       <Unavailable
         title={title}
@@ -207,7 +213,7 @@ function EditDocument<
       />
     );
   }
-  if (current.data === undefined || options.data === undefined) {
+  if (current.data === undefined || options.data === undefined || checking) {
     const lostDocument =
       current.data === undefined && currentError !== null
         ? documentFailure(currentError, current, cycle)
@@ -235,10 +241,10 @@ function EditDocument<
       />
     );
   }
-  // Keyed by id only: a reload after a conflict must not wipe what the User typed.
-  return (
-    <DocumentForm key={current.data.id} form={form} options={options.data} current={current.data} />
-  );
+  if (!opened) {
+    setOpened(true);
+  }
+  return <DocumentForm form={form} options={options.data} current={current.data} />;
 }
 
 interface DocumentFormProps<
@@ -275,6 +281,11 @@ function DocumentForm<
   );
   const save = saved === undefined ? create : update;
   const busy = save.isPending || submit.isPending;
+  // The Draf was submitted, posted, or voided by someone else under the open form. This form's own
+  // Simpan & ajukan changes the status too, on its way to the document's page.
+  const ownSubmit = submit.isPending || submit.isSuccess;
+  const changedDocument =
+    current !== undefined && current.status !== 'DRAFT' && !ownSubmit ? current : undefined;
   const canSubmit = me.data !== undefined && can(me.data, documentPermission(document, 'submit'));
   const currency = current?.currency ?? options.currency;
   const form = useForm<Values>({
@@ -340,8 +351,25 @@ function DocumentForm<
   return (
     <Card title={<h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{title}</h1>}>
       <UnsavedChangesDialog changes={unsaved} />
+      <FailureMessage failure={changedDocument?.id}>
+        {changedDocument !== undefined && (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: token.marginMD }}
+            title={text.statusChanged}
+            description={
+              <Link {...document.routes.detail(changedDocument.id)}>
+                {text.openChangedDocument}
+              </Link>
+            }
+          />
+        )}
+      </FailureMessage>
+      {/* A save refused before the status was seen to change has nothing more to say: opening
+          the form again, as its conflict message asks, would offer no form. */}
       <SaveErrors
-        error={submit.error ?? save.error}
+        error={changedDocument === undefined ? (submit.error ?? save.error) : null}
         fields={fields}
         conflictMessage={cycle.conflict}
         failedMessage={submit.error === null ? declaration.text.saveFailed : cycle.submitFailed}
@@ -415,13 +443,18 @@ function DocumentForm<
             <Button
               type={canSubmit ? 'default' : 'primary'}
               loading={save.isPending && !submit.isPending}
-              disabled={busy}
+              disabled={busy || changedDocument !== undefined}
               onClick={() => void persist(false)()}
             >
               {text.save}
             </Button>
             {canSubmit && (
-              <Button type="primary" loading={busy} onClick={() => void persist(true)()}>
+              <Button
+                type="primary"
+                loading={busy}
+                disabled={changedDocument !== undefined}
+                onClick={() => void persist(true)()}
+              >
                 {text.saveAndSubmit}
               </Button>
             )}

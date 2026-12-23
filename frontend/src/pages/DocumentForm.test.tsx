@@ -1,7 +1,8 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type {
   CashMovementFormOptions,
@@ -12,6 +13,7 @@ import type {
 } from '../lib/api/client';
 import { documentLimits } from '../lib/documentLimits';
 import { messages } from '../lib/messages';
+import { queryKeys } from '../lib/queryKeys';
 import {
   type SourceDocumentAdapter,
   cashDisbursements,
@@ -1221,5 +1223,186 @@ describe('Meninggalkan form dokumen yang sudah diubah', () => {
 
     expect(await screen.findByRole('button', { name: messages.auth.submit })).toBeInTheDocument();
     expectNoQuestion();
+  });
+});
+
+describe('Status dokumen yang berubah saat formnya diubah', () => {
+  const draft = cashDisbursement.draft();
+  const api = '/api/v1/cash-disbursements';
+  const detail = `/cash-bank/disbursements/${draft.id}`;
+  const cycle = messages.sourceDocument(cashDisbursements.label);
+  const reference = () => screen.getByLabelText(messages.cashDisbursements.referenceLabel);
+  const button = (name: string) =>
+    screen.getByRole('button', { name: (accessible) => accessible.endsWith(name) });
+
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
+
+  /** The Draf as the server holds it, which someone else or this form may change. */
+  function serve() {
+    const held: { document: object; gets: number; puts: unknown[] } = {
+      document: draft,
+      gets: 0,
+      puts: [],
+    };
+    server.use(
+      signedInAs(admin),
+      http.get(`${api}/form-options`, () => HttpResponse.json(disbursementOptions)),
+      http.get(`${api}/:id`, () => {
+        held.gets += 1;
+        return HttpResponse.json(held.document);
+      }),
+      http.put(`${api}/:id`, async ({ request }) => {
+        held.puts.push(await request.json());
+        return HttpResponse.json(
+          { type: 'about:blank', title: 'Conflict', status: 409, code: 'VERSION_CONFLICT' },
+          { status: 409 },
+        );
+      }),
+    );
+    return held;
+  }
+
+  async function openChanged() {
+    const user = userEvent.setup();
+    const { queryClient } = renderApp(`${detail}/edit`);
+    await screen.findByRole('button', { name: text.save });
+    await user.clear(reference());
+    await user.type(reference(), 'PO-777');
+    return { user, queryClient };
+  }
+
+  /** What reloads everything on screen without the User doing anything. */
+  function reconnect() {
+    act(() => {
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+    });
+  }
+
+  async function expectKeptButUnsavable() {
+    await expectFocusedMessage(text.statusChanged);
+    expect(screen.getByRole('alert')).toHaveTextContent(text.statusChanged);
+    expect(reference()).toHaveValue('PO-777');
+    expect(reference()).toBeEnabled();
+    expect(button(text.save)).toBeDisabled();
+    expect(button(text.saveAndSubmit)).toBeDisabled();
+    expect(screen.queryByText(cycle.conflict)).not.toBeInTheDocument();
+    expect(screen.queryByText(messages.cashDisbursements.notDraft)).not.toBeInTheDocument();
+  }
+
+  it('mempertahankan isian bila simpanan dijawab konflik lalu dokumennya sudah Diajukan', async () => {
+    const held = serve();
+    const { user } = await openChanged();
+    held.document = cashDisbursement.submitted({ version: 4 });
+
+    await user.click(button(text.save));
+
+    await expectKeptButUnsavable();
+
+    await user.click(screen.getByRole('link', { name: text.openChangedDocument }));
+    await answer(user, 'discard');
+
+    expect(
+      await screen.findByRole('heading', { name: cycle.detailTitle(draft.draft_code) }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe(detail);
+  });
+
+  it('berlaku juga tanpa menyimpan, dan versi awal tetap dipakai sesudah kembali Draf', async () => {
+    const held = serve();
+    const { user } = await openChanged();
+    held.document = cashDisbursement.submitted({ version: 4 });
+
+    reconnect();
+
+    await expectKeptButUnsavable();
+
+    held.document = cashDisbursement.draft({ version: 5 });
+    reconnect();
+    await waitFor(() => {
+      expect(screen.queryByText(text.statusChanged)).not.toBeInTheDocument();
+    });
+    await user.click(button(text.save));
+
+    expect(await screen.findByText(cycle.conflict)).toBeInTheDocument();
+    expect(held.puts).toEqual([expect.objectContaining({ version: draft.version })]);
+    expect(reference()).toHaveValue('PO-777');
+  });
+
+  it('tidak membuka form dari salinan Draf lama di cache', async () => {
+    const held = serve();
+    const user = userEvent.setup();
+    const { queryClient } = renderApp(detail);
+    const edit = await screen.findByRole('link', { name: cycle.edit });
+    held.document = cashDisbursement.submitted({ version: 4 });
+    // The reload is answered after the choices are in, so the cached Draf is all there is to open.
+    const reload = deferred();
+    server.use(
+      http.get(`${api}/${draft.id}`, async () => {
+        await reload.promise;
+        return HttpResponse.json(held.document);
+      }),
+    );
+
+    await user.click(edit);
+    await waitFor(() => {
+      expect(queryClient.getQueryData(queryKeys.cashDisbursements.formOptions)).not.toBeUndefined();
+    });
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    expect(screen.queryByRole('button', { name: text.save })).not.toBeInTheDocument();
+    reload.resolve();
+
+    expect(await screen.findByText(messages.cashDisbursements.notDraft)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.save })).not.toBeInTheDocument();
+    expect(screen.queryByText(text.statusChanged)).not.toBeInTheDocument();
+  });
+
+  it('tidak muncul untuk Simpan & ajukan oleh pengguna sendiri', async () => {
+    const held = serve();
+    // The server has submitted it, but its answer is still on the way.
+    const answered = deferred();
+    server.use(
+      http.put(`${api}/:id`, () => {
+        held.document = cashDisbursement.draft({ version: 4 });
+        return HttpResponse.json(cashDisbursement.draft({ version: 4 }));
+      }),
+      http.post(`${api}/:id/submit`, async () => {
+        held.document = cashDisbursement.submitted({ version: 5 });
+        await answered.promise;
+        return HttpResponse.json(cashDisbursement.submitted({ version: 5 }));
+      }),
+    );
+    const { user, queryClient } = await openChanged();
+    // Every node ever added: the warning would be on screen only until the page is left.
+    let warned = false;
+    const observer = new MutationObserver((records) => {
+      warned ||= records.some((record) =>
+        [...record.addedNodes].some((node) => node.textContent?.includes(text.statusChanged)),
+      );
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    await user.click(button(text.saveAndSubmit));
+    await waitFor(() => {
+      expect(held.document).toHaveProperty('status', 'SUBMITTED');
+    });
+    const loaded = held.gets;
+    reconnect();
+    await waitFor(() => {
+      expect(held.gets).toBeGreaterThan(loaded);
+      expect(queryClient.isFetching()).toBe(0);
+    });
+    // The cache is ahead of the screen by a tick.
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    expect(reference()).toHaveValue('PO-777');
+    answered.resolve();
+
+    expect(
+      await screen.findByRole('heading', { name: cycle.detailTitle(draft.draft_code) }),
+    ).toBeInTheDocument();
+    observer.disconnect();
+    expect(warned).toBe(false);
   });
 });
