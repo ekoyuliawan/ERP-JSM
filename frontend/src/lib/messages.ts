@@ -109,6 +109,9 @@ export const messages = {
     tooManyLines: (max: number) => `Paling banyak ${String(max)} baris`,
     save: 'Simpan draf',
     saveAndSubmit: 'Simpan & ajukan',
+    statusChanged:
+      'Status dokumen ini sudah diubah orang lain, jadi isian di sini tidak bisa disimpan.',
+    openChangedDocument: 'Buka dokumennya',
     allStatuses: 'Semua status',
     invalidRange: 'Tanggal akhir tidak boleh sebelum tanggal awal.',
   },
