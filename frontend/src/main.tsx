@@ -1,3 +1,7 @@
+import '@fontsource-variable/source-sans-3/index.css';
+import '@fontsource-variable/source-serif-4/opsz.css';
+import './theme.css';
+
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 

@@ -1,0 +1,42 @@
+/* What a token cannot reach: plain elements, and motion AntD keeps running. The values are
+   theme.ts's, read through their variables. */
+
+@media screen {
+  body {
+    margin: 0;
+  }
+}
+
+.app-theme {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* A printed page keeps the look it had: its layout on paper is fixed. */
+.printed-report {
+  font-variant-numeric: normal;
+}
+
+.app-theme :is(h1, h2, h3):not(.printed-report *) {
+  font-family: var(--ant-font-family-heading);
+  font-weight: var(--ant-font-weight-section-title);
+}
+
+.app-theme h1:not(.printed-report *) {
+  font-weight: var(--ant-font-weight-page-title);
+  line-height: var(--ant-line-height-heading-4);
+  letter-spacing: var(--ant-letter-spacing-title);
+}
+
+/* Cut to nothing rather than `animation: none`, so the end events AntD's motion waits for still
+   fire. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+}

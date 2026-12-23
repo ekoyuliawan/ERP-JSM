@@ -16,7 +16,7 @@ const creditSourceKind = {
 export const messages = {
   appName,
   auth: {
-    title: `Masuk ke ${appName}`,
+    title: 'Masuk',
     emailLabel: 'Email',
     passwordLabel: 'Password',
     submit: 'Masuk',

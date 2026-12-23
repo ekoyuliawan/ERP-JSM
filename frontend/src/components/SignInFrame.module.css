@@ -1,0 +1,34 @@
+.frame {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: var(--ant-padding-lg);
+  background: var(--ant-color-bg-layout);
+  color: var(--ant-color-text);
+}
+
+.column {
+  width: var(--ant-sign-in-width);
+  max-width: 100%;
+}
+
+.brand {
+  margin: 0 0 var(--ant-margin-lg);
+  font-family: var(--ant-font-family-heading);
+  font-size: var(--ant-font-size-heading-4);
+  font-weight: var(--ant-font-weight-page-title);
+  text-align: center;
+}
+
+/* The brass rule under the name. */
+.brand::after {
+  display: block;
+  width: var(--ant-control-height-lg);
+  margin: var(--ant-margin-xs) auto 0;
+  border-bottom: var(--ant-line-width-bold) solid var(--ant-color-link);
+  content: '';
+}
+
+.title {
+  margin: 0 0 var(--ant-margin-lg);
+  font-size: var(--ant-font-size-heading-4);
+}

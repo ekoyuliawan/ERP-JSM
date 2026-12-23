@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-router';
 
 import { AppShell } from './components/AppShell';
+import { PrintSurface } from './components/PrintSurface';
 import { accountSearchDefaults, accountSearchSchema } from './lib/accountSearch';
 import {
   statusSearchDefaults,
@@ -527,7 +528,7 @@ const trialBalanceRoute = createRoute({
 const printRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/print',
-  component: Outlet,
+  component: PrintSurface,
 });
 
 const trialBalancePrintRoute = createRoute({

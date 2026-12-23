@@ -1,0 +1,47 @@
+/* Red fixture: every line after a want marker must be reported by that rule. */
+.refused {
+  /* want: ui/style-values */
+  color: #211e1c;
+  /* want: ui/style-values */
+  background: white;
+  /* want: ui/style-values */
+  box-shadow: 0 0 0 var(--ant-line-width) rgb(33 30 28 / 8%);
+  /* want: ui/style-values */
+  border: 1px solid var(--ant-color-border);
+  /* want: ui/style-values */
+  padding: 24px;
+  /* want: ui/style-values */
+  border-radius: 0.5rem;
+  /* want: ui/style-values */
+  margin: calc(var(--ant-margin) + 4px);
+  /* want: ui/style-values */
+  gap: var(--ant-margin, 8px);
+  /* want: ui/style-values */
+  --gap: 12px;
+  /* want: ui/style-values */
+  transition: opacity 220ms;
+  /* want: ui/style-values */
+  font-weight: 600;
+  /* want: ui/style-values */
+  font-family: Georgia, serif;
+}
+
+.allowed {
+  color: var(--ant-color-text);
+  background: transparent;
+  border: var(--ant-line-width) solid var(--ant-color-border);
+  padding: calc(var(--ant-padding-lg) * 2) 0;
+  border-radius: var(--ant-border-radius-lg);
+  font-family: var(--ant-font-family);
+  font-weight: inherit;
+  width: 100%;
+  min-height: 100vh;
+  flex: 1;
+  grid-template-columns: 1fr auto;
+}
+
+@media (max-width: 1199px) {
+  .allowed {
+    padding: 0;
+  }
+}

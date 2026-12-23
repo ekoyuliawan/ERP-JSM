@@ -1,5 +1,5 @@
 // Proves that eslint.config.js rejects what coding-standards.md §3 forbids. Each violation
-// in guardrails/fixtures is preceded by "// want: <rule>"; the reported guardrail findings
+// in guardrails/fixtures is preceded by a "want: <rule>" comment; the reported guardrail findings
 // must match the markers exactly, so a rule that stops firing and a rule that fires on
 // allowed code both fail.
 import { readFileSync } from 'node:fs';
@@ -20,6 +20,8 @@ const guardrailRules = new Set([
   'ui/token-values',
   'ui/named-button',
   'ui/screen-text',
+  'ui/style-file',
+  'ui/style-values',
 ]);
 
 function relative(file: string): string {
@@ -30,14 +32,14 @@ function markers(file: string): string[] {
   return readFileSync(file, 'utf8')
     .split('\n')
     .flatMap((text, index) => {
-      const match = /^\s*(?:\/\/|\{\/\*) want: (\S+)(?: \*\/\})?\s*$/.exec(text);
+      const match = /^\s*(?:\/\/|\{?\/\*) want: (\S+)(?: \*\/\}?)?\s*$/.exec(text);
       return match?.[1] === undefined ? [] : [`${relative(file)}:${String(index + 2)} ${match[1]}`];
     });
 }
 
 it('ESLint menolak setiap pelanggaran di fixture dan tidak menandai kode yang diizinkan', async () => {
   const eslint = new ESLint({ cwd: frontendRoot, ignore: false });
-  const results = await eslint.lintFiles(['guardrails/fixtures/src/**/*.{ts,tsx}']);
+  const results = await eslint.lintFiles(['guardrails/fixtures/src/**/*.{ts,tsx,css}']);
 
   const fatal = results.flatMap((r) => r.messages.filter((m) => m.fatal === true));
   expect(fatal).toEqual([]);
