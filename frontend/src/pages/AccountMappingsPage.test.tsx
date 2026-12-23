@@ -7,6 +7,7 @@ import { messages } from '../lib/messages';
 import { accountMappingReader, admin, signedInAs, warehouseStaff } from '../test/auth';
 import { account, openingEquity, ppnOut, receivables, retained } from '../test/fixtures';
 import { expectFocusedMessage } from '../test/focus';
+import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -289,7 +290,7 @@ describe('Pemetaan Akun', () => {
 
   it('muncul di menu Keuangan hanya bagi yang punya izin', async () => {
     await openMappingsAs();
-    expect(screen.getByRole('link', { name: messages.nav.accountMappings })).toBeInTheDocument();
+    expect(await menuEntry(messages.nav.finance, messages.nav.accountMappings)).toBeInTheDocument();
   });
 
   it('menolak halaman bagi yang tidak punya izin', async () => {
@@ -298,7 +299,7 @@ describe('Pemetaan Akun', () => {
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
     expect(
-      screen.queryByRole('link', { name: messages.nav.accountMappings }),
+      await menuEntry(messages.nav.finance, messages.nav.accountMappings),
     ).not.toBeInTheDocument();
   });
 });

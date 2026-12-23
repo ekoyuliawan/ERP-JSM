@@ -2,6 +2,7 @@ import { theme } from 'antd';
 import { type ReactNode, useState } from 'react';
 
 import { useMe } from '../hooks/useAuth';
+import { usePageSubject } from '../hooks/usePageSubject';
 import type { CostCenterRef } from '../lib/api/client';
 import { formatPrintedAt } from '../lib/dates';
 import { messages } from '../lib/messages';
@@ -31,6 +32,7 @@ export function PrintedReport({
 }: PrintedReportProps) {
   const { token } = theme.useToken();
   const me = useMe();
+  usePageSubject(title);
   // The moment the view opened, so the kop does not change while the User prints.
   const [printedAt] = useState(() => new Date());
   if (me.data === undefined) {

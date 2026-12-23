@@ -6,6 +6,7 @@ import type { Item, ItemFormOptions } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, itemReader, signedInAs, warehouseStaff } from '../test/auth';
 import { account, ppn12, revenue } from '../test/fixtures';
+import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -102,7 +103,7 @@ describe('Barang & Jasa', () => {
   it('menampilkan satuan, Akun Pendapatan, dan Kode Pajak default di menu Penjualan', async () => {
     const { queries } = await openItemsAs();
 
-    expect(screen.getByRole('link', { name: messages.nav.items })).toBeInTheDocument();
+    expect(await menuEntry(messages.nav.sales, messages.nav.items)).toBeInTheDocument();
     const os = within(row('OS-01'));
     expect(os.getByText('Jasa')).toBeInTheDocument();
     expect(os.getByText('Orang')).toBeInTheDocument();
@@ -137,7 +138,7 @@ describe('Barang & Jasa', () => {
     renderApp('/sales/items');
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: messages.nav.items })).not.toBeInTheDocument();
+    expect(await menuEntry(messages.nav.sales, messages.nav.items)).not.toBeInTheDocument();
   });
 
   it('hanya menampilkan tombol tambah dan ubah kepada pemegang Permission-nya', async () => {

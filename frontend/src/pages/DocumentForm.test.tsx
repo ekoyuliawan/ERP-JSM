@@ -38,6 +38,7 @@ import {
 } from '../test/fixtures';
 import { expectFocusedMessage } from '../test/focus';
 import { reconnect } from '../test/reconnect';
+import { visit } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 import {
@@ -1119,9 +1120,8 @@ describe('Meninggalkan form dokumen yang sudah diubah', () => {
 
   it('bertanya pada tautan menu, dan Escape berarti lanjut mengisi', async () => {
     const user = await openChanged();
-    const menu = screen.getByRole('link', { name: messages.nav.customers });
 
-    await user.click(menu);
+    await visit(user, messages.nav.sales, messages.nav.customers);
     const stay = within(await unsavedQuestion()).getByRole('button', {
       name: messages.unsavedChanges.stay,
     });
@@ -1136,7 +1136,7 @@ describe('Meninggalkan form dokumen yang sudah diubah', () => {
     expect(document.body).not.toHaveFocus();
 
     server.use(http.get('/api/v1/customers', () => HttpResponse.json({ items: [], total: 0 })));
-    await user.click(menu);
+    await visit(user, messages.nav.sales, messages.nav.customers);
     await answer(user, 'discard');
 
     expect(
@@ -1181,7 +1181,7 @@ describe('Meninggalkan form dokumen yang sudah diubah', () => {
     await screen.findByRole('button', { name: text.save });
     await user.type(reference(), '8');
     await user.click(screen.getByRole('button', { name: text.save }));
-    await user.click(screen.getByRole('link', { name: messages.nav.manualJournals }));
+    await visit(user, messages.nav.finance, messages.nav.manualJournals);
     await unsavedQuestion();
     const finish = async () => {
       held.resolve();

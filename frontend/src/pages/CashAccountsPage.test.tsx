@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { CashAccount } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, cashAccountReader, signedInAs, warehouseStaff } from '../test/auth';
+import { findMainMenu, menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -96,8 +97,12 @@ describe('Rekening Kas/Bank', () => {
   it('menampilkan jenis, rekening bank, saldo hari ini, dan tautan Buku Besar di grup Kas & Bank', async () => {
     const { queries } = await openCashAccountsAs();
 
-    expect(screen.getByText(messages.nav.cashAndBank)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: messages.nav.cashAccounts })).toBeInTheDocument();
+    expect(
+      within(await findMainMenu()).getByRole('button', { name: messages.nav.cashAndBank }),
+    ).toBeInTheDocument();
+    expect(
+      await menuEntry(messages.nav.cashAndBank, messages.nav.cashAccounts),
+    ).toBeInTheDocument();
     const bank = within(row('BCA'));
     expect(bank.getByText(text.kind.BANK)).toBeInTheDocument();
     expect(bank.getByText('Bank Central Asia 1234567890 a.n. PT Jasa Mitra')).toBeInTheDocument();
@@ -118,7 +123,9 @@ describe('Rekening Kas/Bank', () => {
     renderApp('/cash-bank/accounts');
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: messages.nav.cashAccounts })).not.toBeInTheDocument();
+    expect(
+      await menuEntry(messages.nav.cashAndBank, messages.nav.cashAccounts),
+    ).not.toBeInTheDocument();
   });
 
   it('hanya menampilkan tombol tambah dan ubah kepada pemegang Permission-nya', async () => {

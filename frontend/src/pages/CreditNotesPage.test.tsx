@@ -7,6 +7,7 @@ import { messages } from '../lib/messages';
 import { creditNotes, cycleText } from '../lib/sourceDocuments';
 import { admin, creditNoteReader, signedInAs, warehouseStaff } from '../test/auth';
 import { budi, idr, sinar } from '../test/fixtures';
+import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
@@ -70,7 +71,7 @@ describe('Daftar Nota Kredit', () => {
   it('menampilkan tanggal, Pelanggan, faktur, status, dan total, dengan menu di Penjualan', async () => {
     await openListAs();
 
-    expect(screen.getByRole('link', { name: messages.nav.creditNotes })).toBeInTheDocument();
+    expect(await menuEntry(messages.nav.sales, messages.nav.creditNotes)).toBeInTheDocument();
     const first = within(row('DRAFT-0002'));
     expect(first.getByText('20 Mar 2026')).toBeInTheDocument();
     expect(first.getByText('SINAR — PT Sinar Jaya')).toBeInTheDocument();
@@ -106,7 +107,7 @@ describe('Daftar Nota Kredit', () => {
     renderApp('/sales/credit-notes');
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: messages.nav.creditNotes })).not.toBeInTheDocument();
+    expect(await menuEntry(messages.nav.sales, messages.nav.creditNotes)).not.toBeInTheDocument();
   });
 
   it('hanya menampilkan tombol buat kepada pemegang credit_note.create', async () => {

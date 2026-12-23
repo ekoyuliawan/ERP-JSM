@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { TaxCode } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, signedInAs, taxCodeReader, warehouseStaff } from '../test/auth';
+import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -74,7 +75,7 @@ describe('Kode Pajak', () => {
   it('menampilkan rasio DPP dan tarif sebagai persen di menu Keuangan', async () => {
     const { queries } = await openTaxCodesAs();
 
-    expect(screen.getByRole('link', { name: messages.nav.taxCodes })).toBeInTheDocument();
+    expect(await menuEntry(messages.nav.finance, messages.nav.taxCodes)).toBeInTheDocument();
     const ppn = within(row('PPN12'));
     expect(ppn.getByText('11/12')).toBeInTheDocument();
     expect(ppn.getByText('12%')).toBeInTheDocument();
@@ -89,7 +90,7 @@ describe('Kode Pajak', () => {
     renderApp('/finance/tax-codes');
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: messages.nav.taxCodes })).not.toBeInTheDocument();
+    expect(await menuEntry(messages.nav.finance, messages.nav.taxCodes)).not.toBeInTheDocument();
   });
 
   it('hanya menampilkan tombol tambah dan ubah kepada pemegang Permission-nya', async () => {

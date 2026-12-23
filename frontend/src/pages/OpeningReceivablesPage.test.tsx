@@ -5,6 +5,7 @@ import type { OpeningReceivableSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, openingReceivableReader, signedInAs, warehouseStaff } from '../test/auth';
 import { idr } from '../test/fixtures';
+import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -57,7 +58,9 @@ describe('Daftar Saldo Awal Piutang', () => {
   it('menampilkan tanggal, jumlah faktur, status, dan total, dengan menu di Penjualan', async () => {
     await openListAs();
 
-    expect(screen.getByRole('link', { name: messages.nav.openingReceivables })).toBeInTheDocument();
+    expect(
+      await menuEntry(messages.nav.sales, messages.nav.openingReceivables),
+    ).toBeInTheDocument();
     const draft = within(row('DRAFT-0002'));
     expect(draft.getByText('1 Jan 2026')).toBeInTheDocument();
     expect(draft.getByText('2')).toBeInTheDocument();
@@ -75,7 +78,7 @@ describe('Daftar Saldo Awal Piutang', () => {
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
     expect(
-      screen.queryByRole('link', { name: messages.nav.openingReceivables }),
+      await menuEntry(messages.nav.sales, messages.nav.openingReceivables),
     ).not.toBeInTheDocument();
   });
 

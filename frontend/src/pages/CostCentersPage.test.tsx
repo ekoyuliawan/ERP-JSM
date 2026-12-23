@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { CostCenter } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, costCenterReader, signedInAs, warehouseStaff } from '../test/auth';
+import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -90,7 +91,7 @@ describe('Pusat Biaya', () => {
   it('menampilkan daftar Pusat Biaya beserta statusnya di menu Keuangan', async () => {
     const { queries } = await openCostCentersAs();
 
-    expect(screen.getByRole('link', { name: messages.nav.costCenters })).toBeInTheDocument();
+    expect(await menuEntry(messages.nav.finance, messages.nav.costCenters)).toBeInTheDocument();
     expect(within(row('BPO')).getByText('Business Process Outsourcing')).toBeInTheDocument();
     expect(within(row('BPO')).getByText(text.active)).toBeInTheDocument();
     expect(within(row('TEL')).getByText(text.inactive)).toBeInTheDocument();
@@ -103,7 +104,7 @@ describe('Pusat Biaya', () => {
     renderApp('/finance/cost-centers');
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: messages.nav.costCenters })).not.toBeInTheDocument();
+    expect(await menuEntry(messages.nav.finance, messages.nav.costCenters)).not.toBeInTheDocument();
   });
 
   it('hanya menampilkan tombol tambah dan ubah kepada pemegang Permission-nya', async () => {

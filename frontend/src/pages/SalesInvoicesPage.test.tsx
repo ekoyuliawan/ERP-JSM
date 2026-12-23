@@ -6,6 +6,7 @@ import type { SalesInvoiceSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, salesInvoiceReader, signedInAs, warehouseStaff } from '../test/auth';
 import { budi, idr, sinar } from '../test/fixtures';
+import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
@@ -88,7 +89,7 @@ describe('Daftar Faktur Penjualan', () => {
   it('menampilkan Faktur Penjualan dengan Pelanggan, tanggal, jatuh tempo, status, dan total di menu Penjualan', async () => {
     const { queries } = await openListAs();
 
-    expect(screen.getByRole('link', { name: messages.nav.salesInvoices })).toBeInTheDocument();
+    expect(await menuEntry(messages.nav.sales, messages.nav.salesInvoices)).toBeInTheDocument();
     const draft = within(row('DRAFT-0002'));
     expect(draft.getByText('SINAR — PT Sinar Jaya')).toBeInTheDocument();
     expect(draft.getByText('10 Mar 2026')).toBeInTheDocument();
@@ -105,9 +106,7 @@ describe('Daftar Faktur Penjualan', () => {
     renderApp('/sales/invoices');
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
-    expect(
-      screen.queryByRole('link', { name: messages.nav.salesInvoices }),
-    ).not.toBeInTheDocument();
+    expect(await menuEntry(messages.nav.sales, messages.nav.salesInvoices)).not.toBeInTheDocument();
   });
 
   it('hanya menampilkan tombol buat kepada pemegang sales_invoice.create', async () => {

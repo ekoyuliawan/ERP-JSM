@@ -6,6 +6,7 @@ import type { Customer, CustomerCredit, PaymentTermRef } from '../lib/api/client
 import { messages } from '../lib/messages';
 import { admin, customerReader, signedInAs, warehouseStaff } from '../test/auth';
 import { idr, net30, net45 } from '../test/fixtures';
+import { findMainMenu, menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
@@ -99,8 +100,10 @@ describe('Pelanggan', () => {
   it('menampilkan NPWP dan termin pembayaran di menu Penjualan', async () => {
     const { queries } = await openCustomersAs();
 
-    expect(screen.getByRole('link', { name: messages.nav.customers })).toBeInTheDocument();
-    expect(screen.getByText(messages.nav.sales)).toBeInTheDocument();
+    expect(await menuEntry(messages.nav.sales, messages.nav.customers)).toBeInTheDocument();
+    expect(
+      within(await findMainMenu()).getByRole('button', { name: messages.nav.sales }),
+    ).toBeInTheDocument();
     const sj = within(row('SJ-JKT'));
     expect(sj.getByText(sinarNpwp)).toBeInTheDocument();
     expect(sj.getByText('Net 30')).toBeInTheDocument();
@@ -133,8 +136,10 @@ describe('Pelanggan', () => {
     renderApp('/sales/customers');
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: messages.nav.customers })).not.toBeInTheDocument();
-    expect(screen.queryByText(messages.nav.sales)).not.toBeInTheDocument();
+    expect(await menuEntry(messages.nav.sales, messages.nav.customers)).not.toBeInTheDocument();
+    expect(
+      within(await findMainMenu()).queryByRole('button', { name: messages.nav.sales }),
+    ).not.toBeInTheDocument();
   });
 
   it('hanya menampilkan tombol tambah dan ubah kepada pemegang Permission-nya', async () => {
