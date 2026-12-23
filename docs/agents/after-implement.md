@@ -2,7 +2,7 @@
 
 Four steps, in order; `docs/agents/implement.md` points here.
 
-1. **Verify the commits.** Run `scripts/verify.sh` on the clean tree; for a ticket that calls for the `tests-reviewed` label, `TESTS_REVIEWED=1 scripts/verify.sh`, as CI runs it once the label is on. **Done when it exits 0, generated-code check, migration numbers and tests gate included.**
+1. **Verify the commits.** Run `scripts/verify.sh` on the clean tree, the ticket's one full run; for a ticket that calls for the `tests-reviewed` label, `TESTS_REVIEWED=1 scripts/verify.sh`, as CI runs it once the label is on. **Done when it exits 0, generated-code check, migration numbers and tests gate included.**
 2. **Open the PR with `/pr`**, with the review summary and a red → green run in Evidence. The `tests-reviewed` label is the user's to set, never the agent's: open the PR without it, and end the report by saying `tests-gate` stays red until the user sets it with `gh pr edit <N> --add-label tests-reviewed`. **Done when the PR URL is printed.**
 3. **Hand CI to a watcher.** Where the harness offers PR auto-fix (the Claude desktop app), turn it on for the PR and report the checks as they stand. Elsewhere, `gh pr checks <N> --watch` (jobs in `.github/workflows/`) and report the result, never a pending one. **Done when auto-fix is on or every check has passed or failed.**
 4. **Hand over the next step.** Run the **Spec frontier** query (`docs/agents/issue-tracker.md`) on the ticket's spec, and recommend the first case that applies:
