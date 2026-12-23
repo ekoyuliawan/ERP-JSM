@@ -3,7 +3,7 @@
 // desktop widths, motion, fonts, and the look of each kind of page. The API is answered here with
 // fixed data, so a run never depends on what the Instance holds or on today's date.
 import AxeBuilder from '@axe-core/playwright';
-import { type Page, type Route, expect, test } from '@playwright/test';
+import { type Locator, type Page, type Route, expect, test } from '@playwright/test';
 
 import type { components } from '../src/lib/api/schema.d.ts';
 import { messages } from '../src/lib/messages.ts';
@@ -280,28 +280,67 @@ function moving(page: Page) {
   });
 }
 
+/**
+ * Placeholders under 4.5:1, the pair of #239 axe does not read: the text of `::placeholder`
+ * against the first background behind its field.
+ */
+function faintPlaceholders(page: Page) {
+  return page.evaluate(() => {
+    const channels = (color: string) => (color.match(/[\d.]+/g) ?? []).map(Number);
+    const luminance = (color: string) =>
+      channels(color)
+        .slice(0, 3)
+        .map((c) => c / 255)
+        .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+        .reduce((sum, c, i) => sum + c * ([0.2126, 0.7152, 0.0722][i] ?? 0), 0);
+    const background = (element: Element): string => {
+      const color = getComputedStyle(element).backgroundColor;
+      if (channels(color)[3] !== 0 || element.parentElement === null) {
+        return color;
+      }
+      return background(element.parentElement);
+    };
+    return [...document.querySelectorAll<HTMLInputElement>('input[placeholder], textarea')]
+      .filter((field) => field.placeholder !== '')
+      .filter((field) => {
+        const text = getComputedStyle(field, '::placeholder').color;
+        const pair = [luminance(background(field)), luminance(text)];
+        return (Math.max(...pair) + 0.05) / (Math.min(...pair) + 0.05) < 4.5;
+      })
+      .map((field) => field.placeholder);
+  });
+}
+
+/** Opens a page and waits until it shows `shown` in its own fonts. */
+async function openAt(page: Page, path: string, shown: Locator) {
+  await open(page, path);
+  await expect(shown).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}
+
 test.describe('halaman login', () => {
   const submit = (page: Page) => page.getByRole('button', { name: messages.auth.submit });
-
-  test('lolos axe WCAG A/AA, juga saat menampilkan kesalahan isian', async ({ page }) => {
-    await open(page, '/login');
-    await expect(submit(page)).toBeVisible();
-    expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
-
-    await submit(page).click();
-    await expect(page.getByText(messages.auth.passwordRequired)).toBeVisible();
-    // The message still fades in for a frame or two, which reads as a fainter colour.
-    await expect(async () => {
-      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
-    }).toPass({ timeout: 5000 });
-  });
+  const openLogin = (page: Page) => openAt(page, '/login', submit(page));
 
   for (const width of widths) {
+    test(`lolos axe WCAG A/AA pada ${String(width)}px, juga saat menampilkan kesalahan isian`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openLogin(page);
+      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+
+      await submit(page).click();
+      await expect(page.getByText(messages.auth.passwordRequired)).toBeVisible();
+      // The message still fades in for a frame or two, which reads as a fainter colour.
+      await expect(async () => {
+        expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+      }).toPass({ timeout: 5000 });
+    });
+
     test(`tidak meluap ke samping dan teksnya utuh pada ${String(width)}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
-      await open(page, '/login');
-      await expect(submit(page)).toBeVisible();
-      await page.evaluate(() => document.fonts.ready);
+      await openLogin(page);
 
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -317,9 +356,7 @@ test.describe('halaman login', () => {
   }) => {
     const requests: string[] = [];
     page.on('request', (request) => requests.push(request.url()));
-    await open(page, '/login');
-    await expect(submit(page)).toBeVisible();
-    await page.evaluate(() => document.fonts.ready);
+    await openLogin(page);
 
     const origin = new URL(baseURL ?? '').origin;
     expect(requests.filter((url) => !url.startsWith(origin) && !url.startsWith('data:'))).toEqual(
@@ -345,9 +382,7 @@ test.describe('halaman login', () => {
 
   test('tampil seperti gambar acuan', async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 800 });
-    await open(page, '/login');
-    await expect(submit(page)).toBeVisible();
-    await page.evaluate(() => document.fonts.ready);
+    await openLogin(page);
     await expect(page).toHaveScreenshot('login.png', { animations: 'disabled' });
   });
 });
@@ -381,12 +416,11 @@ test.describe('kontras teks', () => {
 
   for (const [kind, path, shown] of pages) {
     test(`${kind} lolos kontras axe`, async ({ page }) => {
-      await open(page, path);
-      await expect(page.getByText(shown, { exact: true }).first()).toBeVisible();
-      await page.evaluate(() => document.fonts.ready);
+      await openAt(page, path, page.getByText(shown, { exact: true }).first());
 
       const results = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
       expect(results.violations).toEqual([]);
+      expect(await faintPlaceholders(page)).toEqual([]);
     });
   }
 });

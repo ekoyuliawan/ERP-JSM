@@ -102,11 +102,27 @@ const styleFile = rule(
   }),
 );
 
-// Lengths relative to the box or the viewport lay a page out; every other dimension is a
+// Lengths relative to a box or the viewport lay a page out; every other dimension is a
 // spacing, size or duration that belongs to the theme.
-const layoutUnits = /^(fr|vw|vh|vmin|vmax|dvw|dvh|svw|svh|lvw|lvh|deg|turn)$/i;
+const layoutUnits = /^(fr|[dsl]?v(w|h|i|b|min|max)|cq(w|h|i|b|min|max)|deg|turn|rad|grad)$/i;
 const colorFunctions = /^(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark)$/i;
 const keywords = /^(inherit|initial|unset|revert|revert-layer)$/i;
+// Every literal in these is a type choice: a family, a size by name or percentage, a weight.
+const typography = /^(font|font-family|font-size|font-weight|line-height)$/;
+const namedWidths = /^(thin|medium|thick)$/i;
+
+// var() is how a token arrives: an AntD variable, with no fallback that is a fixed value again.
+function isToken(call) {
+  const [name, ...fallback] = call.children;
+  return name.name.startsWith('--ant-') && fallback.length === 0;
+}
+
+function isColorName(name, lexer) {
+  return (
+    name.toLowerCase() !== 'transparent' &&
+    ['named-color', 'system-color'].some((type) => lexer.matchType(type, name).matched !== null)
+  );
+}
 
 function isFixed(property, node, lexer) {
   switch (node.type) {
@@ -115,27 +131,30 @@ function isFixed(property, node, lexer) {
     case 'Dimension':
       return Number(node.value) !== 0 && !layoutUnits.test(node.unit);
     case 'Number':
-      return property === 'font-weight';
     case 'String':
-      return property === 'font-family';
+      return typography.test(property);
+    case 'Percentage':
+      return typography.test(property) || property.includes('radius');
     case 'Identifier':
-      if (property === 'font-family') {
+      if (typography.test(property)) {
         return !keywords.test(node.name);
       }
-      if (property === 'font-weight') {
-        return !keywords.test(node.name);
+      if (/^(border|outline)/.test(property) && namedWidths.test(node.name)) {
+        return true;
       }
-      return (
-        lexer.matchType('named-color', node.name).matched !== null &&
-        node.name.toLowerCase() !== 'transparent'
-      );
+      return isColorName(node.name, lexer);
     case 'Function':
-      // var() is how a token arrives; a fallback after its name is a fixed value again.
       if (node.name.toLowerCase() === 'var') {
-        return node.children.length > 1;
+        return !isToken(node);
       }
       if (colorFunctions.test(node.name)) {
         return true;
+      }
+      // A factor in a calculation over tokens is not a size of its own.
+      if (node.name.toLowerCase() === 'calc') {
+        return node.children.some(
+          (child) => child.type !== 'Number' && isFixed(property, child, lexer),
+        );
       }
       break;
   }

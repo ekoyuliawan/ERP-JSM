@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Descriptions, Table, Typography, type TableColumnsType } from 'antd';
+import { Descriptions, Table, Typography, theme, type TableColumnsType } from 'antd';
 
 import { SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { CustomerRefund, RefundCreditSource } from '../lib/api/client';
@@ -59,12 +59,17 @@ function sourceColumns(minorUnit: number): TableColumnsType<RefundCreditSource> 
 
 /** The Penerimaan Pelanggan or Nota Kredit whose Kredit a posted refund paid back, oldest first. */
 function CreditSources({ refund }: { refund: CustomerRefund }) {
+  const { token } = theme.useToken();
   if (refund.credit_sources.length === 0) {
     return null;
   }
   return (
     <section aria-labelledby="customer-refund-sources-title">
-      <Typography.Title level={4} id="customer-refund-sources-title">
+      <Typography.Title
+        level={2}
+        id="customer-refund-sources-title"
+        style={{ fontSize: token.fontSizeHeading5 }}
+      >
         {text.creditSourcesTitle}
       </Typography.Title>
       <Typography.Paragraph type="secondary">{text.creditSourcesHelp}</Typography.Paragraph>

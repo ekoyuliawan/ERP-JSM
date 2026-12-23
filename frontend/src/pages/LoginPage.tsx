@@ -3,6 +3,7 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Alert, Button, Form, Input, theme } from 'antd';
 import { Controller, useForm } from 'react-hook-form';
 
+import { FailureMessage } from '../components/FailureMessage';
 import { SignInFrame } from '../components/SignInFrame';
 import { InvalidCredentialsError, useLogin } from '../hooks/useAuth';
 import type { LoginRequest } from '../lib/api/client';
@@ -30,16 +31,18 @@ export function LoginPage() {
   return (
     <SignInFrame title={messages.auth.title}>
       {login.isError && (
-        <Alert
-          type="error"
-          showIcon
-          style={{ marginBottom: token.marginMD }}
-          title={
-            login.error instanceof InvalidCredentialsError
-              ? messages.auth.invalidCredentials
-              : messages.auth.loginFailed
-          }
-        />
+        <FailureMessage failure={login.error}>
+          <Alert
+            type="error"
+            showIcon
+            style={{ marginBottom: token.marginMD }}
+            title={
+              login.error instanceof InvalidCredentialsError
+                ? messages.auth.invalidCredentials
+                : messages.auth.loginFailed
+            }
+          />
+        </FailureMessage>
       )}
       <Form layout="vertical" onFinish={() => void onSubmit()} noValidate>
         <Controller
@@ -49,10 +52,11 @@ export function LoginPage() {
             <Form.Item
               label={messages.auth.emailLabel}
               htmlFor="login-email"
+              required
               validateStatus={fieldState.error ? 'error' : ''}
               help={fieldState.error?.message}
             >
-              <Input {...field} id="login-email" type="email" autoComplete="username" />
+              <Input {...field} id="login-email" type="email" autoComplete="username" required />
             </Form.Item>
           )}
         />
@@ -63,10 +67,16 @@ export function LoginPage() {
             <Form.Item
               label={messages.auth.passwordLabel}
               htmlFor="login-password"
+              required
               validateStatus={fieldState.error ? 'error' : ''}
               help={fieldState.error?.message}
             >
-              <Input.Password {...field} id="login-password" autoComplete="current-password" />
+              <Input.Password
+                {...field}
+                id="login-password"
+                autoComplete="current-password"
+                required
+              />
             </Form.Item>
           )}
         />

@@ -108,8 +108,18 @@ jobs:
       - run: docker compose --profile app up -d --wait app
       - run: npm run e2e
         working-directory: frontend
+      - if: failure()
+        run: docker compose --profile app logs
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
       # A reference image that is missing or has changed is redrawn here, the only place they are
-      # made, for the developer to look at and commit (coding-standards.md §1, Gambar Acuan).
+      # made, for the developer to look at and commit (coding-standards.md §1, Gambar Acuan). After
+      # the report is uploaded, because a second run overwrites it.
       - if: failure()
         run: npx playwright test pages.spec.ts --grep "gambar acuan" --update-snapshots=changed
         working-directory: frontend
@@ -120,12 +130,3 @@ jobs:
           name: reference-images
           path: frontend/e2e/pages.spec.ts-snapshots
           if-no-files-found: ignore
-      - if: failure()
-        run: docker compose --profile app logs
-      - if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-report
-          path: |
-            frontend/playwright-report
-            frontend/test-results

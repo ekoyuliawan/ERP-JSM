@@ -40,7 +40,7 @@ const pageImports = {
   patterns: [
     ...productionImports.patterns,
     {
-      regex: '\\.css$',
+      regex: '\\.(css|scss|sass|less)(\\?.*)?$',
       message:
         'Halaman tidak punya atau memakai berkas gaya; tampilannya datang dari modul bersama di src/components (coding-standards.md §3).',
     },

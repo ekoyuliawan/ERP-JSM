@@ -1,6 +1,21 @@
 // The Klasik look (#263): the only place a colour, spacing, radius or font is written down.
 // Components read these through `theme.useToken()`, style sheets through `var(--ant-…)`.
-import { type ThemeConfig, theme } from 'antd';
+import { type ConfigProviderProps, type ThemeConfig, theme } from 'antd';
+
+// The palette (#263). Content is ink on paper; the frame is the reverse, with brass for accent.
+const ink = '#211e1c';
+const muted = '#5f5952';
+const paper = '#ffffff';
+const rowTint = '#f7f6f4';
+const hairline = '#e2dfdb';
+const edge = '#8f8982';
+const teal = '#125b6b';
+const tealWash = '#e2eff1';
+const cream = '#f8f5f1';
+const sand = '#c4bbb1';
+const raised = '#2e2a27';
+const frameRule = '#4a443f';
+const brass = '#dcbd84';
 
 const fonts = {
   fontFamily: "'Source Sans 3 Variable', system-ui, sans-serif",
@@ -38,7 +53,7 @@ const primary = {
 const button = {
   ...primary,
   fontWeight: 600,
-  primaryColor: '#ffffff',
+  primaryColor: paper,
   primaryShadow: 'none',
   defaultShadow: 'none',
   dangerShadow: 'none',
@@ -49,7 +64,7 @@ const panelShadow = '0 0 0 1px rgb(33 30 28 / 8%), 0 20px 48px rgb(33 30 28 / 20
 
 const field = {
   activeBorderColor: primary.colorPrimary,
-  hoverBorderColor: '#5f5952',
+  hoverBorderColor: muted,
 };
 
 const frameSizes = { signInWidth: 380 };
@@ -63,61 +78,62 @@ export const contentTheme: ThemeConfig = {
     ...headings,
     ...shape,
     ...primary,
-    colorPrimaryBorder: '#17697a',
-    colorInfo: '#125b6b',
-    colorInfoBg: '#e2eff1',
-    colorLink: '#125b6b',
-    colorLinkHover: '#211e1c',
+    colorPrimaryBorder: primary.colorPrimary,
+    colorInfo: teal,
+    colorInfoBg: tealWash,
+    colorLink: teal,
+    colorLinkHover: ink,
     colorSuccess: '#2e6236',
     colorSuccessBg: '#e8f1e8',
     colorWarning: '#8a4b08',
     colorWarningBg: '#fbeeda',
     colorError: '#a32a21',
     colorErrorBg: '#faebe8',
-    colorText: '#211e1c',
-    colorTextHeading: '#211e1c',
-    colorTextSecondary: '#5f5952',
-    colorTextTertiary: '#5f5952',
-    colorTextDescription: '#5f5952',
-    colorTextQuaternary: '#5f5952',
-    colorTextPlaceholder: '#5f5952',
+    colorText: ink,
+    colorTextHeading: ink,
+    colorTextSecondary: muted,
+    colorTextTertiary: muted,
+    colorTextDescription: muted,
+    colorTextQuaternary: muted,
+    colorTextPlaceholder: muted,
     colorFillTertiary: 'transparent',
-    colorFillSecondary: '#e2dfdb',
+    colorFillSecondary: hairline,
     colorBgLayout: '#f0efed',
-    colorBgContainer: '#ffffff',
-    colorBorder: '#8f8982',
-    colorBorderSecondary: '#e2dfdb',
-    controlItemBgActive: '#e2eff1',
-    controlItemBgHover: '#f7f6f4',
+    colorBgContainer: paper,
+    colorBorder: edge,
+    colorBorderSecondary: hairline,
+    controlItemBgActive: tealWash,
+    controlItemBgHover: rowTint,
     boxShadow: panelShadow,
     boxShadowSecondary: panelShadow,
   },
   components: {
     Button: {
       ...button,
-      defaultBorderColor: '#8f8982',
-      defaultHoverColor: '#211e1c',
-      defaultHoverBorderColor: '#211e1c',
-      defaultActiveColor: '#211e1c',
-      defaultActiveBorderColor: '#211e1c',
+      defaultBorderColor: edge,
+      defaultHoverColor: ink,
+      defaultHoverBorderColor: ink,
+      defaultActiveColor: ink,
+      defaultActiveBorderColor: ink,
     },
     Table: {
-      headerBg: '#ffffff',
-      headerColor: '#5f5952',
+      headerBg: paper,
+      headerColor: muted,
       headerSplitColor: 'transparent',
       headerBorderRadius: 0,
-      rowHoverBg: '#f7f6f4',
+      rowHoverBg: rowTint,
       cellPaddingBlockSM: 10,
       cellPaddingInlineSM: 10,
-      borderColor: '#e2dfdb',
+      borderColor: hairline,
     },
     // Draf and Dibatalkan, the tags without a status colour.
-    Tag: { defaultBg: '#eeecea', defaultColor: '#5f5952' },
-    Select: { ...field, optionSelectedBg: '#e2eff1', optionSelectedColor: '#211e1c' },
+    Tag: { defaultBg: '#eeecea', defaultColor: muted },
+    Form: { labelFontSize: 14 },
+    Select: { ...field, optionSelectedBg: tealWash, optionSelectedColor: ink },
     Input: field,
     DatePicker: field,
     Alert: { borderRadiusLG: 5 },
-    Pagination: { itemActiveBg: '#e2eff1' },
+    Pagination: { itemActiveBg: tealWash },
   },
 };
 
@@ -130,19 +146,18 @@ export const frameTheme: ThemeConfig = {
     ...headings,
     ...shape,
     ...primary,
-    // Brass: the accent of the frame.
-    colorPrimaryBorder: '#dcbd84',
-    colorLink: '#dcbd84',
-    colorText: '#f8f5f1',
-    colorTextHeading: '#f8f5f1',
-    colorTextSecondary: '#c4bbb1',
-    colorTextDescription: '#c4bbb1',
-    colorTextPlaceholder: '#c4bbb1',
-    colorBgLayout: '#211e1c',
-    colorBgContainer: '#2e2a27',
-    colorBgElevated: '#2e2a27',
-    colorBorder: '#c4bbb1',
-    colorBorderSecondary: '#4a443f',
+    colorPrimaryBorder: brass,
+    colorLink: brass,
+    colorText: cream,
+    colorTextHeading: cream,
+    colorTextSecondary: sand,
+    colorTextDescription: sand,
+    colorTextPlaceholder: sand,
+    colorBgLayout: ink,
+    colorBgContainer: raised,
+    colorBgElevated: raised,
+    colorBorder: sand,
+    colorBorderSecondary: frameRule,
     colorError: '#f5a89c',
     ...frameSizes,
   },
@@ -151,14 +166,22 @@ export const frameTheme: ThemeConfig = {
     Button: {
       ...button,
       defaultBg: 'transparent',
-      defaultColor: '#f8f5f1',
-      defaultBorderColor: '#c4bbb1',
-      defaultHoverBg: '#2e2a27',
-      defaultHoverColor: '#f8f5f1',
-      defaultHoverBorderColor: '#f8f5f1',
-      defaultActiveBg: '#4a443f',
-      defaultActiveColor: '#f8f5f1',
-      defaultActiveBorderColor: '#f8f5f1',
+      defaultColor: cream,
+      defaultBorderColor: sand,
+      defaultHoverBg: raised,
+      defaultHoverColor: cream,
+      defaultHoverBorderColor: cream,
+      defaultActiveBg: frameRule,
+      defaultActiveColor: cream,
+      defaultActiveBorderColor: cream,
     },
   },
+};
+
+/** How the application is set up: the content theme, and the look AntD takes as a prop. */
+export const appearance: ConfigProviderProps = {
+  theme: contentTheme,
+  variant: 'underlined',
+  // A page title in the larger serif turns to a second line instead of being cut off.
+  card: { styles: { title: { whiteSpace: 'normal' } } },
 };

@@ -3,6 +3,10 @@
 import './Invoice.module.css';
 // want: no-restricted-imports
 import '../components/Widget.module.css';
+// want: no-restricted-imports
+import './invoice.scss';
+// want: no-restricted-imports
+import './invoice.css?inline';
 
 export function StyledPage() {
   return null;
