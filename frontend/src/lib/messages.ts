@@ -123,6 +123,21 @@ export const messages = {
     lastMonth: 'Bulan lalu',
   },
   statusFilter: { label: 'Status', all: 'Semua', active: 'Aktif', inactive: 'Nonaktif' },
+  search: {
+    title: 'Cari halaman',
+    button: 'Cari',
+    placeholder: 'Ketik nama halaman atau “Buat …”',
+    pages: 'Halaman',
+    create: 'Buat',
+    none: (query: string) => `Tidak ada halaman atau aksi yang cocok dengan “${query}”.`,
+  },
+  shortcuts: {
+    title: 'Pintasan papan ketik',
+    anywhere: 'Di mana saja',
+    search: 'Cari halaman atau buat dokumen baru',
+    list: 'Buka daftar pintasan ini',
+    close: 'Tutup menu, pencarian, atau dialog',
+  },
   nav: {
     menu: 'Menu utama',
     menuButton: 'Menu',

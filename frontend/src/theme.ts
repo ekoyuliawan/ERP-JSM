@@ -183,6 +183,12 @@ export const frameTheme: ThemeConfig = {
   },
 };
 
+/**
+ * For a dialog a key opens: it is there at once, gone at once with the focus given back, and above
+ * whatever is open, such as the confirmation of a Posting (1060).
+ */
+export const instantTheme: ThemeConfig = { token: { motion: false, zIndexPopupBase: 1100 } };
+
 /** How the application is set up: the content theme, and the look AntD takes as a prop. */
 export const appearance: ConfigProviderProps = {
   theme: contentTheme,

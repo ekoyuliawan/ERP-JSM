@@ -1,0 +1,26 @@
+.title {
+  margin: var(--ant-margin) 0 var(--ant-margin-xs);
+  font-size: var(--ant-font-size-lg);
+}
+
+.list {
+  margin: 0;
+}
+
+.shortcut {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  gap: var(--ant-margin);
+  padding: var(--ant-padding-xxs) 0;
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ant-margin-xxs);
+}
+
+.does {
+  margin: 0;
+}

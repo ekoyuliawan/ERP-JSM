@@ -13,7 +13,7 @@ import {
   warehouseStaff,
 } from '../test/auth';
 import { idr } from '../test/fixtures';
-import { findMainMenu, openModule, visit } from '../test/menu';
+import { findMainMenu, openModule, pagesWithoutData, visit } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 import { answer, expectNoQuestion, unsavedQuestion } from '../test/unsavedChanges';
@@ -21,16 +21,6 @@ import { answer, expectNoQuestion, unsavedQuestion } from '../test/unsavedChange
 const nav = messages.nav;
 const modules = [nav.sales, nav.cashAndBank, nav.finance, nav.reports, nav.settings];
 const documentId = '0190f1d2-0000-7000-8000-00000000f001';
-
-/** The menu is the subject here: what a page asks its server for is answered "not found". */
-const pagesWithoutData = anyRequest.get('*/api/v1/*', ({ request }) =>
-  new URL(request.url).pathname === '/api/v1/me'
-    ? undefined
-    : HttpResponse.json(
-        { type: 'about:blank', title: 'Not Found', status: 404, code: 'NOT_FOUND' },
-        { status: 404 },
-      ),
-);
 
 function open(path: string, me = admin) {
   server.use(signedInAs(me), pagesWithoutData);
@@ -270,6 +260,25 @@ describe('menu di bawah 1024px', () => {
 
     const drawer = await openDrawer(user);
     await user.click(within(drawer).getByRole('link', { name: nav.customers }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/sales/customers');
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('main')).toHaveFocus();
+  });
+
+  it('tertutup saat halaman dibuka lewat pencarian di atasnya', async () => {
+    const { user, router } = open('/');
+    await openDrawer(user);
+
+    await user.keyboard('{Control>}k{/Control}');
+    await user.type(
+      screen.getByRole('combobox', { name: messages.search.title }),
+      'pelanggan{Enter}',
+    );
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/sales/customers');

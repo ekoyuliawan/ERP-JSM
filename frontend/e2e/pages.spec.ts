@@ -144,6 +144,14 @@ const posted: Schemas['SalesInvoice'] = {
   },
 };
 
+/** The same Faktur before its Posting, for the confirmation that asks. */
+const submitted: Schemas['SalesInvoice'] = {
+  ...posted,
+  id: '0190f1d2-0000-7000-8000-00000000f002',
+  draft_code: 'DRAFT-0002',
+  status: 'SUBMITTED',
+};
+
 const formOptions: Schemas['SalesInvoiceFormOptions'] = {
   currency: idr,
   customers: [],
@@ -208,6 +216,7 @@ const responses: Record<string, unknown> = {
   '/api/v1/sales-invoices/filter-options': { customers: [customer] },
   '/api/v1/sales-invoices/form-options': formOptions,
   [`/api/v1/sales-invoices/${posted.id}`]: posted,
+  [`/api/v1/sales-invoices/${submitted.id}`]: submitted,
   '/api/v1/customers': customers,
   '/api/v1/customers/form-options': { payment_terms: [] },
   '/api/v1/withholding-certificates': certificates,
@@ -669,5 +678,109 @@ test.describe('kerangka halaman', () => {
       'menu-penjualan.png',
       { animations: 'disabled' },
     );
+  });
+});
+
+// The two dialogs a key opens. Where the focus goes back to is only read here: a closing
+// animation never ends in the page tests.
+test.describe('pencarian dan daftar pintasan', () => {
+  const search = (page: Page) => page.getByRole('combobox', { name: messages.search.title });
+  const list = (page: Page) => page.getByRole('dialog', { name: messages.shortcuts.title });
+  const openList = (page: Page) =>
+    openAt(page, '/sales/customers', page.getByRole('cell', { name: 'SINAR', exact: true }));
+
+  for (const width of widths) {
+    test(`lolos axe WCAG A/AA dan utuh pada ${String(width)}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openList(page);
+      const violations = async () =>
+        (await new AxeBuilder({ page }).include('[role="dialog"]').withTags(wcag).analyze())
+          .violations;
+
+      await page.keyboard.press('Control+k');
+      await expect(search(page)).toBeFocused();
+      expect(await violations()).toEqual([]);
+      expect(await clippedText(page)).toEqual([]);
+      await page.keyboard.press('Escape');
+
+      await page.keyboard.press('?');
+      await expect(list(page)).toBeVisible();
+      expect(await violations()).toEqual([]);
+      expect(await clippedText(page)).toEqual([]);
+    });
+  }
+
+  test('pencarian terbuka di atas dialog, dan fokus kembali ke isian asalnya', async ({ page }) => {
+    await openList(page);
+    await page.getByRole('button', { name: messages.customers.add }).click();
+    const name = page
+      .getByRole('dialog', { name: messages.customers.addTitle })
+      .getByLabel(messages.customers.nameLabel, { exact: true });
+    await name.fill('PT Baru');
+
+    await page.keyboard.press('Control+k');
+    await expect(search(page)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(name).toBeFocused();
+
+    // Leaving the changed dialog asks first; staying gives the field its focus back.
+    await page.keyboard.press('Control+k');
+    await search(page).fill(messages.nav.salesInvoices);
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: messages.unsavedChanges.stay }).click();
+
+    await expect(name).toBeFocused();
+    await expect(name).toHaveValue('PT Baru');
+    await expect(page).toHaveURL(/\/sales\/customers$/);
+  });
+
+  test('pencarian menutupi konfirmasi Posting yang sedang terbuka', async ({ page }) => {
+    await openAt(page, `/sales/invoices/${submitted.id}`, page.getByRole('heading', { level: 1 }));
+    await page
+      .getByRole('button', {
+        name: messages.sourceDocument(messages.salesInvoices.title).post,
+        exact: true,
+      })
+      .click();
+    const question = page.getByRole('tooltip');
+    await expect(question).toBeVisible();
+    const confirm = question.getByRole('button').last();
+    const covered = () =>
+      confirm.evaluate((button) => {
+        const box = button.getBoundingClientRect();
+        const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return !button.contains(top);
+      });
+    // The popup is placed a frame after it shows.
+    await expect.poll(covered).toBe(false);
+
+    await page.keyboard.press('Control+k');
+    await expect(search(page)).toBeFocused();
+
+    await expect.poll(covered).toBe(true);
+  });
+
+  test('daftar pintasan dibuka dari menu User dan fokus kembali ke tombolnya', async ({ page }) => {
+    await openList(page);
+    const account = page.getByRole('button', { name: user.email });
+
+    await account.click();
+    await page.getByRole('menuitem', { name: messages.shortcuts.title }).click();
+    await expect(list(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await expect(list(page)).toBeHidden();
+    await expect(account).toBeFocused();
+  });
+
+  test('halaman yang dipilih terbuka dengan fokus di isinya', async ({ page }) => {
+    await openList(page);
+
+    await page.keyboard.press('Control+k');
+    await search(page).fill(messages.nav.salesInvoices);
+    await page.keyboard.press('Enter');
+
+    await expect(page).toHaveURL(/\/sales\/invoices$/);
+    await expect(page.getByRole('main')).toBeFocused();
   });
 });
