@@ -2131,7 +2131,7 @@ test.describe('form dokumen', () => {
               {
                 ...offered,
                 billing_address: unbroken.repeat(3),
-                payment_term: { ...offered?.payment_term, name: unbroken },
+                payment_term: { ...offered.payment_term, name: unbroken },
               },
             ],
           },
