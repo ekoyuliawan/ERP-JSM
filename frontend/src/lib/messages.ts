@@ -179,6 +179,7 @@ export const messages = {
       next: 'isian berikutnya',
       moveHint: 'pindah baris',
       removeHint: 'hapus baris',
+      newLineHint: 'baris baru di catatan',
       saveHint: 'simpan draf',
       submitHint: 'simpan & ajukan',
     },

@@ -826,9 +826,9 @@ describe('Papan ketik di form Faktur Penjualan', () => {
     press(item, 'ArrowDown');
     expect(item).toHaveAttribute('aria-expanded', 'true');
 
-    // Left to the browser, which moves the focus.
-    expect(press(item, 'Tab')).toBe(true);
+    press(item, 'Tab');
 
+    expect(field(text.descriptionLabel, 1)).toHaveFocus();
     expect(field(text.descriptionLabel, 1)).toHaveValue('');
   });
 
@@ -921,7 +921,33 @@ describe('Papan ketik di form Faktur Penjualan', () => {
     expect(descriptions()).toHaveLength(2);
   });
 
-  it('tidak mengeluarkan tombol Hapus dari urutan Tab yang dilalui isian', async () => {
+  it('melewati tombol pengosong pilihan yang terisi, ke depan dan ke belakang', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    // Choosing the Item fills Kode Pajak, which then has a button that empties it.
+    await choose(user, shared.inLine(text.itemLabel, 1), shared.refLabel(jasa.code, jasa.name));
+    list(text.taxCodeLabel, 1).focus();
+
+    await user.tab();
+    expect(list(text.costCenterLabel, 1)).toHaveFocus();
+
+    await user.tab({ shift: true });
+    expect(list(text.taxCodeLabel, 1)).toHaveFocus();
+  });
+
+  it('tidak mengurungkan dengan Ctrl+Z sesudah ketikan yang belum diterima isiannya', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await threeLines(user);
+    field(text.descriptionLabel, 1).focus();
+    await user.keyboard('{Alt>}{Delete}{/Alt}');
+
+    await user.type(screen.getByLabelText(text.dueDateLabel), '1/1{Control>}z{/Control}');
+
+    expect(descriptions()).toEqual(['dua', 'tiga']);
+  });
+
+  it('melewati tombol Hapus saat Tab dari isian terakhir sebuah baris', async () => {
     server.use(signedInAs(admin), serveOptions);
     const user = await openNew();
     await user.click(screen.getByRole('button', { name: shared.addLine }));

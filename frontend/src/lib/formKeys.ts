@@ -4,6 +4,8 @@ import type { KeyboardEvent } from 'react';
 
 const isian = 'input:not([type="hidden"]), textarea';
 const reachable = `${isian}, button, a[href]`;
+// The buttons that empty a filled list or date: Tab would stop there on its way to the next isian.
+const emptying = '.ant-select-clear, .ant-picker-clear';
 
 function under(form: Element, selector: string): HTMLElement[] {
   return [...form.querySelectorAll<HTMLElement>(selector)].filter(
@@ -50,6 +52,7 @@ export function beforeIsian(event: KeyboardEvent<HTMLElement>, atEnd: () => void
     // typed or moved to is taken; a list merely passed through is left alone.
     if (key === 'Tab' && !arrowed.has(target) && (target as HTMLInputElement).value === '') {
       event.stopPropagation();
+      tabOn(event, form, target);
     }
     return;
   }
@@ -81,10 +84,21 @@ export function afterIsian(event: KeyboardEvent<HTMLElement>, atEnd: () => void)
         goOn(form, target, atEnd);
       }
     });
-  } else if (key === 'Tab' && isList(target) && event.defaultPrevented) {
-    // The list took its choice and held the focus back.
-    const all = under(form, reachable);
-    all[all.indexOf(target) + (event.shiftKey ? -1 : 1)]?.focus();
+  } else if (key === 'Tab') {
+    tabOn(event, form, target);
+  }
+}
+
+/**
+ * Moves the focus as Tab does, past the buttons that empty a list or date, also when an open list
+ * took its choice and held the focus back. Past the last stop the browser is left to it.
+ */
+function tabOn(event: KeyboardEvent, form: Element, from: HTMLElement): void {
+  const stops = under(form, reachable).filter((element) => element.closest(emptying) === null);
+  const next = stops[stops.indexOf(from) + (event.shiftKey ? -1 : 1)];
+  if (next !== undefined) {
+    event.preventDefault();
+    next.focus();
   }
 }
 

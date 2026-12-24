@@ -1188,6 +1188,21 @@ describe.each(cases)(
         expect(screen.getByText(messages.shortcuts.form.submitHint)).toBeInTheDocument();
       });
 
+      it('menaruh fokus di baris yang wajar sesudah sebuah baris dihapus', async () => {
+        server.use(signedInAs(admin), serveOptions, serveDraft);
+        const user = await openEdit();
+        await user.click(screen.getByRole('button', { name: text.addLine }));
+        const count = removeButtons().length;
+
+        await user.click(screen.getByRole('button', { name: text.removeLine(1) }));
+        expect(screen.getByRole('button', { name: text.removeLine(1) })).toHaveFocus();
+
+        for (let line = count - 1; line > 0; line -= 1) {
+          await user.click(screen.getByRole('button', { name: text.removeLine(line) }));
+        }
+        expect(screen.getByRole('button', { name: text.addLine })).toHaveFocus();
+      });
+
       it('tetap menjalankan Tambah baris, Hapus baris, dan Batal', async () => {
         const writes = serveWrites();
         const user = await openEdit();

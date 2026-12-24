@@ -36,6 +36,11 @@ export function withCommand(event: {
   return command && !other && !event.altKey && !event.shiftKey;
 }
 
+/** The command key as printed on the keyboard. */
+function commandKey(): string {
+  return isMac() ? 'Cmd' : 'Ctrl';
+}
+
 /** The chord that opens the search: as printed on the keyboard, and as ARIA writes it. */
 export function searchKeys() {
   return isMac() ? { label: 'Cmd K', aria: 'Meta+K' } : { label: 'Ctrl K', aria: 'Control+K' };
@@ -66,10 +71,11 @@ export interface KeyHint {
 export function formShortcuts({ grid, submit }: { grid: boolean; submit: boolean }): {
   list: ShortcutList;
   lineHints: readonly KeyHint[];
+  undoKeys: string;
   saveHints: readonly KeyHint[];
 } {
   const { form } = text;
-  const command = isMac() ? 'Cmd' : 'Ctrl';
+  const command = commandKey();
   const save = `${command} S`;
   const send = `${command} Enter`;
   return {
@@ -93,7 +99,9 @@ export function formShortcuts({ grid, submit }: { grid: boolean; submit: boolean
       { keys: 'Enter', does: form.next },
       { keys: 'Alt ↑↓', does: form.moveHint },
       { keys: 'Alt Delete', does: form.removeHint },
+      { keys: 'Shift Enter', does: form.newLineHint },
     ],
+    undoKeys: `${command} Z`,
     saveHints: [
       { keys: save, does: form.saveHint },
       ...(submit ? [{ keys: send, does: form.submitHint }] : []),

@@ -33,8 +33,6 @@ export interface DateInputProps {
   'aria-required'?: true;
   placeholder?: string;
   style?: CSSProperties;
-  /** false leaves out the button that empties it, which Tab would stop at. */
-  allowClear?: false;
   /** null leaves out the calendar's mark, where one beside it already says a date goes here. */
   suffixIcon?: null;
   /** Marks the input as wrong where no Form.Item around it does. */

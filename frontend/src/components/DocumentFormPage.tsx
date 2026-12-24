@@ -371,11 +371,14 @@ function DocumentForm<
       const line = lineCopy(getValues(), index);
       remove(index);
       const after = JSON.stringify(getValues());
+      typed.current = false;
       setRemoved((all) => [...all, { index, line, after }]);
     },
     [remove, getValues],
   );
   const addButton = useRef<HTMLButtonElement>(null);
+  // Whether something was typed since the last removal, also what its isian has not taken yet.
+  const typed = useRef(false);
   const focusAddButton = useCallback(() => {
     addButton.current?.focus();
   }, []);
@@ -425,6 +428,14 @@ function DocumentForm<
         setRefusedLines((count) => count + 1);
       }
     });
+  };
+  // The button pressed goes with its line: the focus moves to that of the line in its place.
+  const removeFlexLine = (formElement: Element, index: number) => {
+    flushSync(() => {
+      lines.remove(index);
+    });
+    const left = [...formElement.querySelectorAll<HTMLElement>('[data-remove]')];
+    (left[index] ?? left.at(-1) ?? addButton.current)?.focus();
   };
   // A second save asked for before the first is on its way would create a second Draf.
   const sending = useRef(false);
@@ -540,8 +551,9 @@ function DocumentForm<
       });
     }
   };
-  const addLine = (more?: Pick<ComponentProps<typeof Button>, 'type' | 'icon' | 'ref'>) => (
+  const addLine = (more?: Pick<ComponentProps<typeof Button>, 'type' | 'icon'>) => (
     <Button
+      ref={addButton}
       {...more}
       onClick={(event) => {
         const formElement = event.currentTarget.closest('form');
@@ -567,6 +579,7 @@ function DocumentForm<
           if (
             withCommand(event) &&
             event.key.toLowerCase() === 'z' &&
+            !typed.current &&
             lastRemoved?.after === JSON.stringify(getValues())
           ) {
             // Instead of the isian's own undo, which has nothing typed since to take back.
@@ -577,6 +590,9 @@ function DocumentForm<
           beforeIsian(event, () => {
             appendLine(event.currentTarget);
           });
+        }}
+        onInputCapture={() => {
+          typed.current = true;
         }}
         onKeyDown={(event) => {
           const formElement = event.currentTarget;
@@ -634,16 +650,13 @@ function DocumentForm<
                     >
                       {text.undo}
                     </Button>
+                    <Typography.Text keyboard>{shortcuts.undoKeys}</Typography.Text>
                   </>
                 )}
               </Flex>
               <div className={styles.underLines}>
                 <Flex align="center" gap={token.marginSM} wrap>
-                  {addLine({
-                    type: 'link',
-                    icon: <PlusIcon aria-hidden />,
-                    ref: addButton,
-                  })}
+                  {addLine({ type: 'link', icon: <PlusIcon aria-hidden /> })}
                   <KeyHints hints={shortcuts.lineHints} />
                 </Flex>
                 <Totals {...parts} />
@@ -691,8 +704,12 @@ function DocumentForm<
                     <Line {...parts} index={index} />
                     <Button
                       aria-label={text.removeLine(no)}
-                      onClick={() => {
-                        lines.remove(index);
+                      data-remove
+                      onClick={(event) => {
+                        const formElement = event.currentTarget.closest('form');
+                        if (formElement !== null) {
+                          removeFlexLine(formElement, index);
+                        }
                       }}
                     >
                       ✕
