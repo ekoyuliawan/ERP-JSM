@@ -22,6 +22,7 @@ export function CashTransferPage() {
       document={cashTransfers}
       id={cashTransferId}
       arrangement={{
+        date: (transfer) => transfer.document_date,
         figures: transferFigures,
         sheet: (transfer) => <TransferSheet transfer={transfer} />,
       }}

@@ -4504,6 +4504,8 @@ export interface components {
       /** @description Bulan pertama Tahun Fiskal perusahaan (1-12), agar laporan dapat memulai rentang bawaannya dari awal Tahun Fiskal berjalan tanpa izin Pengaturan Perusahaan */
       fiscal_year_start_month: number;
       company: components['schemas']['CompanyHeading'];
+      /** @description Apakah perusahaan punya Pusat Biaya aktif, agar pemeriksa tanpa `cost_center.read` tetap diingatkan atas baris tanpa Pusat Biaya */
+      uses_cost_centers: boolean;
     };
     /** @description Identitas perusahaan untuk kop laporan cetak, tersedia bagi setiap User tanpa izin Pengaturan Perusahaan */
     CompanyHeading: {

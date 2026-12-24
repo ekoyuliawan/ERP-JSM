@@ -75,6 +75,8 @@ export const messages = {
     postHelp:
       'Dokumen mendapat nomor resmi dan Entri Jurnal. Sesudahnya tidak bisa diubah atau dikembalikan ke Draf, hanya bisa dibatalkan lewat Void.',
     confirmPost: 'Ya, posting',
+    /** The date the Posting confirmation reads back. */
+    recapDateLabel: 'Tanggal',
     void: 'Void',
     edit: 'Ubah',
     delete: 'Hapus',
@@ -108,6 +110,17 @@ export const messages = {
       `Dibuat saat void, bertanggal ${date}: setiap baris Entri Jurnal dengan sisi ditukar.`,
     pendingLink: `Lihat ${label} Diajukan`,
   }),
+  /** What is odd about a Diajukan document but not forbidden, listed before its Posting. */
+  documentChecks: {
+    title: 'Perlu diperiksa',
+    oddDate: (date: string) => `Tanggal ${date} di luar bulan berjalan`,
+    zeroPrice: 'Harga satuan 0',
+    untaxed: 'Tanpa Kode Pajak',
+    uncentred: 'Tanpa Pusat Biaya',
+    lines: 'baris',
+    line: (no: number) => `Baris ${String(no)}`,
+    others: (count: number) => `dan ${String(count)} lainnya`,
+  },
   /** The form and list of every Source Document with lines, whatever its kind. */
   documentForm: {
     linesTitle: 'Baris',
@@ -1035,6 +1048,13 @@ export const messages = {
     emptyFiltered: 'Tidak ada Faktur Penjualan yang cocok dengan filter.',
     total: (total: number) => `${String(total)} Faktur Penjualan`,
     create: 'Buat Faktur Penjualan',
+    voidPaidTitle: 'Faktur ini belum bisa dibatalkan',
+    voidPaidHelp:
+      'Sudah ada Penerimaan Pelanggan yang melunasinya. Void penerimaannya lebih dulu, atau kurangi tagihannya dengan Nota Kredit.',
+    /** When Nota Kredit have cancelled every line, another is no way out. */
+    voidPaidNothingLeftHelp:
+      'Sudah ada Penerimaan Pelanggan yang melunasinya. Void penerimaannya lebih dulu.',
+    voidPaidNotesHelp: 'Sebelum faktur bisa dibatalkan, Void juga Nota Kreditnya.',
     newTitle: 'Faktur Penjualan baru',
     editTitle: (code: string) => `Ubah Faktur Penjualan ${code}`,
     customerLabel: 'Pelanggan',

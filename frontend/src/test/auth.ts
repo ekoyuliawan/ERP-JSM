@@ -111,6 +111,7 @@ export const admin: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: everyPermission,
+  uses_cost_centers: true,
 };
 
 export const accountMappingReader: Me = {
@@ -119,6 +120,7 @@ export const accountMappingReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['account_mapping.read'],
+  uses_cost_centers: true,
 };
 
 export const reportReader: Me = {
@@ -127,6 +129,7 @@ export const reportReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['journal_entry.read'],
+  uses_cost_centers: true,
 };
 
 export const settingsReader: Me = {
@@ -135,6 +138,7 @@ export const settingsReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['company_settings.read'],
+  uses_cost_centers: true,
 };
 
 export const accountReader: Me = {
@@ -143,6 +147,7 @@ export const accountReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['account.read'],
+  uses_cost_centers: true,
 };
 
 export const costCenterReader: Me = {
@@ -151,6 +156,7 @@ export const costCenterReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['cost_center.read'],
+  uses_cost_centers: true,
 };
 
 export const taxCodeReader: Me = {
@@ -159,6 +165,7 @@ export const taxCodeReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['tax_code.read'],
+  uses_cost_centers: true,
 };
 
 export const paymentTermReader: Me = {
@@ -167,6 +174,7 @@ export const paymentTermReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['payment_term.read'],
+  uses_cost_centers: true,
 };
 
 /** Reads the Bukti Potong but cannot record or cancel their receipt. */
@@ -176,6 +184,7 @@ export const withholdingCertificateReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['withholding_certificate.read'],
+  uses_cost_centers: true,
 };
 
 export const cashAccountReader: Me = {
@@ -184,6 +193,7 @@ export const cashAccountReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['cash_account.read'],
+  uses_cost_centers: true,
 };
 
 export const bankReconciliationReader: Me = {
@@ -192,6 +202,7 @@ export const bankReconciliationReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['bank_reconciliation.read'],
+  uses_cost_centers: true,
 };
 
 export const customerReader: Me = {
@@ -200,6 +211,7 @@ export const customerReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['customer.read'],
+  uses_cost_centers: true,
 };
 
 export const fiscalPeriodReader: Me = {
@@ -208,6 +220,7 @@ export const fiscalPeriodReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['fiscal_period.read'],
+  uses_cost_centers: true,
 };
 
 export const manualJournalReader: Me = {
@@ -216,6 +229,7 @@ export const manualJournalReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['manual_journal.read'],
+  uses_cost_centers: true,
 };
 
 export const manualJournalSubmitter: Me = {
@@ -224,6 +238,7 @@ export const manualJournalSubmitter: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['manual_journal.read', 'manual_journal.create', 'manual_journal.submit'],
+  uses_cost_centers: true,
 };
 
 export const manualJournalReviewer: Me = {
@@ -232,6 +247,7 @@ export const manualJournalReviewer: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['manual_journal.read', 'manual_journal.post'],
+  uses_cost_centers: true,
 };
 
 export const warehouseStaff: Me = {
@@ -240,6 +256,7 @@ export const warehouseStaff: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: [],
+  uses_cost_centers: true,
 };
 
 export function signedInAs(me: Me) {
@@ -269,6 +286,7 @@ export const financialReportReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['financial_report.read'],
+  uses_cost_centers: true,
 };
 
 export const itemReader: Me = {
@@ -277,6 +295,7 @@ export const itemReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['item.read'],
+  uses_cost_centers: true,
 };
 
 export const salesInvoiceReader: Me = {
@@ -285,6 +304,7 @@ export const salesInvoiceReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['sales_invoice.read'],
+  uses_cost_centers: true,
 };
 
 export const openingReceivableReader: Me = {
@@ -293,6 +313,7 @@ export const openingReceivableReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['opening_receivable.read'],
+  uses_cost_centers: true,
 };
 
 export const creditNoteReader: Me = {
@@ -301,6 +322,7 @@ export const creditNoteReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['credit_note.read'],
+  uses_cost_centers: true,
 };
 
 export const customerPaymentReader: Me = {
@@ -309,6 +331,7 @@ export const customerPaymentReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['customer_payment.read'],
+  uses_cost_centers: true,
 };
 
 export const customerRefundReader: Me = {
@@ -317,6 +340,7 @@ export const customerRefundReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['customer_refund.read'],
+  uses_cost_centers: true,
 };
 
 export const cashDisbursementReader: Me = {
@@ -325,6 +349,7 @@ export const cashDisbursementReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['cash_disbursement.read'],
+  uses_cost_centers: true,
 };
 
 export const cashReceiptReader: Me = {
@@ -333,6 +358,7 @@ export const cashReceiptReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['cash_receipt.read'],
+  uses_cost_centers: true,
 };
 
 export const cashTransferReader: Me = {
@@ -341,4 +367,5 @@ export const cashTransferReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['cash_transfer.read'],
+  uses_cost_centers: true,
 };

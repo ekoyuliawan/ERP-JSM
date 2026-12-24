@@ -2,6 +2,7 @@ import { ConfigProvider, Table, type TableProps, Typography } from 'antd';
 
 import { useScrollRegion } from '../hooks/useScrollRegion';
 import { useStickyOffset } from '../hooks/useStickyHead';
+import { lineRow } from '../lib/lineChecks';
 import { messages } from '../lib/messages';
 import { sheetLinesTheme } from '../theme';
 import styles from './SheetLines.module.css';
@@ -81,6 +82,8 @@ export function SheetLines<Row extends object>({
           {...(dataSource !== undefined && { dataSource })}
           size="small"
           pagination={false}
+          // Its rows are in the order of the line numbers.
+          onRow={(_, index) => lineRow((index ?? 0) + 1)}
           scroll={{ x: true }}
           sticky={{ offsetHeader }}
           className={styles.lines ?? ''}

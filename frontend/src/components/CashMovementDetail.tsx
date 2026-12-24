@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import type { CashMovementCashAccount, CashMovementLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
+import { uncentredLines } from '../lib/lineChecks';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { isPrintable } from '../lib/sourceDocuments';
@@ -12,7 +13,7 @@ import { DocumentTotals } from './DocumentTotals';
 import { closingFacts, SheetHead } from './SheetHead';
 import { LineAccount, LineCode, LineCostCenter, SheetFoot, SheetLines } from './SheetLines';
 import { SheetNotes, SheetParty } from './SheetParty';
-import type { Arrangement, CycleDocument } from './SourceDocumentPage';
+import type { Arrangement, CycleDocument, Party } from './SourceDocumentPage';
 
 const shared = messages.documentForm;
 
@@ -44,10 +45,7 @@ export interface CashMovementDetailText {
 }
 
 /** The party a movement names: Penerima of a Kas Keluar, Pemberi of a Kas Masuk. */
-export interface Counterparty<Movement> {
-  label: string;
-  of: (movement: Movement) => string | undefined;
-}
+export type Counterparty<Movement> = Party<Movement>;
 
 /** How a Kas Keluar or Kas Masuk is arranged on its detail page (DocumentSheet). */
 export function cashMovementArrangement<Movement extends CashMovement>(
@@ -58,7 +56,11 @@ export function cashMovementArrangement<Movement extends CashMovement>(
   printLink: (movement: Movement) => ReactNode,
 ): Arrangement<Movement> {
   return {
-    party: counterparty.of,
+    party: counterparty,
+    date: (movement) => movement.document_date,
+    lineChecks: (movement) => ({
+      uncentred: uncentredLines(movement.lines),
+    }),
     figures: (movement): KeyFigures => [
       { ...amountFigure(text.netTotalLabel, movement.net_total, movement), lead: true },
     ],

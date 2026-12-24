@@ -9043,7 +9043,7 @@ components:
     Me:
       type: object
       additionalProperties: false
-      required: [id, email, permissions, fiscal_year_start_month, company]
+      required: [id, email, permissions, fiscal_year_start_month, company, uses_cost_centers]
       properties:
         id:
           type: string
@@ -9064,6 +9064,11 @@ components:
           maximum: 12
         company:
           $ref: "#/components/schemas/CompanyHeading"
+        uses_cost_centers:
+          description: >
+            Apakah perusahaan punya Pusat Biaya aktif, agar pemeriksa tanpa `cost_center.read`
+            tetap diingatkan atas baris tanpa Pusat Biaya
+          type: boolean
     CompanyHeading:
       description: >
         Identitas perusahaan untuk kop laporan cetak, tersedia bagi setiap User tanpa izin

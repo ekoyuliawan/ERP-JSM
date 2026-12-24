@@ -27,6 +27,7 @@ export function OpeningReceivablePage() {
       document={openingReceivables}
       id={openingReceivableId}
       arrangement={{
+        date: (document) => document.document_date,
         figures: openingReceivableFigures,
         sheet: (document) => <OpeningReceivableSheet document={document} />,
         related: (document) =>

@@ -1,11 +1,12 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Typography, type TableColumnsType } from 'antd';
+import { Button, Typography, type TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
 import { useCreditNoteAction } from '../components/CreditNoteAction';
 import type { KeyFigure, KeyFigures } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
 import { EstimatedPph23 } from '../components/EstimatedPph23';
+import type { MoreAction } from '../components/MoreActions';
 import { PrintLink } from '../components/PrintLink';
 import { PaidShare, SettlementRelated, SettlementStanding } from '../components/Settlement';
 import { closingFacts, SheetHead } from '../components/SheetHead';
@@ -21,11 +22,14 @@ import { SheetNotes, SheetParty } from '../components/SheetParty';
 import { SideNote } from '../components/SideSection';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
 import { TaxInvoiceButton, useTaxInvoiceAction } from '../components/TaxInvoiceAction';
+import type { VoidBlock } from '../components/VoidBlockedDialog';
 import type { SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
+import { hasLeftToCancel } from '../lib/creditNoteForm';
 import { daysBetween, formatDate, formatDateTime, today } from '../lib/dates';
+import { lineNumbers, uncentredLines } from '../lib/lineChecks';
 import { messages } from '../lib/messages';
 import { formatAmount, formatQuantity, isPositive } from '../lib/money';
-import { isPrintable, salesInvoices } from '../lib/sourceDocuments';
+import { creditNotes, customerPayments, isPrintable, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.salesInvoices;
 const shared = messages.documentForm;
@@ -39,7 +43,16 @@ export function SalesInvoicePage() {
       document={salesInvoices}
       id={salesInvoiceId}
       arrangement={{
-        party: (invoice) => shared.refLabel(invoice.customer.code, invoice.customer.name),
+        party: {
+          label: text.customerLabel,
+          of: (invoice) => shared.refLabel(invoice.customer.code, invoice.customer.name),
+        },
+        date: (invoice) => invoice.invoice_date,
+        lineChecks: (invoice) => ({
+          zeroPrice: lineNumbers(invoice.lines, (line) => !isPositive(line.unit_price)),
+          untaxed: lineNumbers(invoice.lines, (line) => line.tax_code === undefined),
+          uncentred: uncentredLines(invoice.lines),
+        }),
         standing: (invoice) =>
           invoice.settlement !== undefined && (
             <SettlementStanding status={invoice.settlement.status} />
@@ -92,6 +105,43 @@ function useInvoiceActions(invoice: SalesInvoice): DocumentActions {
       </>
     ),
     dialogs: taxInvoice.dialog,
+    voidBlock: paidVoidBlock(invoice, creditNote),
+  };
+}
+
+/** A settled invoice is not voided: its receipts are voided first, or a Nota Kredit cancels it. */
+function paidVoidBlock(
+  invoice: SalesInvoice,
+  creditNote: MoreAction | undefined,
+): VoidBlock | undefined {
+  const { payments = [], credit_notes: notes = [] } = invoice.settlement ?? {};
+  if (payments.length === 0) {
+    return undefined;
+  }
+  return {
+    title: text.voidPaidTitle,
+    help: [
+      hasLeftToCancel(invoice.lines) ? text.voidPaidHelp : text.voidPaidNothingLeftHelp,
+      // Its Nota Kredit refuse the void too.
+      ...(notes.length === 0 ? [] : [text.voidPaidNotesHelp]),
+    ],
+    documents: [
+      ...payments.map((payment) => ({
+        id: payment.customer_payment_id,
+        number: payment.number,
+        link: customerPayments.routes.detail(payment.customer_payment_id),
+      })),
+      ...notes.map((note) => ({
+        id: note.credit_note_id,
+        number: note.number,
+        link: creditNotes.routes.detail(note.credit_note_id),
+      })),
+    ],
+    action: creditNote !== undefined && (
+      <Button type="primary" onClick={creditNote.onSelect}>
+        {creditNote.label}
+      </Button>
+    ),
   };
 }
 

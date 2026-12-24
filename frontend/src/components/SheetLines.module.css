@@ -13,6 +13,11 @@
   vertical-align: top;
 }
 
+/* The line somebody was sent to (DocumentChecks). */
+.lines tr:focus > .cell {
+  background: var(--ant-control-item-bg-active);
+}
+
 /* A name with no space would otherwise set the width of its column. */
 .name {
   min-width: var(--ant-line-name-width);

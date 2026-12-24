@@ -1,5 +1,5 @@
 import { Button, type ButtonProps, Popconfirm } from 'antd';
-import { type KeyboardEvent, type RefAttributes, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, type RefAttributes, useRef, useState } from 'react';
 
 import { useFocusOnOpen } from '../hooks/useFocusOnOpen';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
@@ -10,7 +10,7 @@ interface ConfirmButtonProps extends Pick<
 > {
   /** The question, and what saying yes to it does. */
   title: string;
-  description?: string | undefined;
+  description?: ReactNode;
   confirmLabel: string;
   cancelLabel: string;
   /** Sends the action. Both buttons of the question stay busy until this settles. */

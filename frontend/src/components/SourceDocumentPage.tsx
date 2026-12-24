@@ -15,6 +15,7 @@ import {
 import type { Currency, DocumentStatus, DocumentTrail } from '../lib/api/client';
 import { PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
 import { formatDate } from '../lib/dates';
+import type { LineChecks } from '../lib/lineChecks';
 import { documentFailure } from '../lib/queryState';
 import {
   type CycleActions,
@@ -25,6 +26,7 @@ import {
 } from '../lib/sourceDocuments';
 import { ButtonLink } from './ButtonLink';
 import { ConfirmButton } from './ConfirmButton';
+import { DocumentChecks } from './DocumentChecks';
 import { type KeyFigures, DocumentSheet } from './DocumentSheet';
 import { DocumentStatusLabel } from './DocumentStatusLabel';
 import { DocumentTrailSteps } from './DocumentTrailSteps';
@@ -32,10 +34,12 @@ import { Forbidden } from './Forbidden';
 import { JournalEntryList } from './JournalEntryList';
 import { LoadFailed, type Retriable } from './LoadFailed';
 import { type MoreAction, MoreActions } from './MoreActions';
+import { PostingRecap, type RecapRow } from './PostingRecap';
 import { RequirePermission } from './RequirePermission';
 import { SuccessMessage } from './SuccessMessage';
 import { TransitionErrors } from './TransitionErrors';
 import { Loading, Unavailable } from './Unavailable';
+import { type VoidBlock, VoidBlockedDialog } from './VoidBlockedDialog';
 import { VoidDialog } from './VoidDialog';
 
 /** What every Source Document carries apart from its own fields (ADR 0015). */
@@ -57,15 +61,35 @@ export interface DocumentActions {
   buttons?: ReactNode;
   /** The dialogs its actions open, which stay outside the frame and its colours. */
   dialogs?: ReactNode;
+  /** Set while the document cannot be voided: choosing Void then says why instead of asking. */
+  voidBlock?: VoidBlock | undefined;
+}
+
+/** The party a document is with, and what it calls them. */
+export interface Party<Document> {
+  label: string;
+  of: (current: Document) => string | undefined;
 }
 
 /** What one kind of Source Document puts on the arranged detail page (DocumentSheet). */
 export interface Arrangement<Document> {
-  /** Who the document is with, under its number; left out when it is not with one party. */
-  party?: (current: Document) => string | undefined;
+  /**
+   * Who the document is with, under its number and in the question before its Posting; left out
+   * when it is not with one party.
+   */
+  party?: Party<Document>;
+  /** The date it is booked on. */
+  date: (current: Document) => string;
+  /** The lines to look at before its Posting, for the columns its lines have (DocumentChecks). */
+  lineChecks?: (current: Document) => LineChecks;
   /** Beside its status, e.g. its Settlement. */
   standing?: (current: Document) => ReactNode;
   figures: (current: Document) => KeyFigures;
+  /**
+   * What the question before its Posting reads back as its Total; the `lead` figure where this is
+   * left out.
+   */
+  totals?: (current: Document) => RecapRow[];
   /** Its header data, lines, and totals. */
   sheet: (current: Document) => ReactNode;
   /** The documents it relates to, beside the sheet. */
@@ -132,6 +156,7 @@ function SourceDocumentContent<Document extends CycleDocument>(
       {...props}
       current={query.data}
       actions={cycleActions(document, query.data.status, me.data)}
+      usesCostCenters={me.data.uses_cost_centers}
       reloadFailure={failure}
     />
   );
@@ -140,6 +165,7 @@ function SourceDocumentContent<Document extends CycleDocument>(
 type DocumentDetailProps<Document extends CycleDocument> = SourceDocumentPageProps<Document> & {
   current: Document;
   actions: CycleActions;
+  usesCostCenters: boolean;
   /** Why the document on screen could not be loaded again, if it could not. */
   reloadFailure: { message: string; retry: readonly Retriable[] } | undefined;
 };
@@ -147,7 +173,7 @@ type DocumentDetailProps<Document extends CycleDocument> = SourceDocumentPagePro
 function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailProps<Document>) {
   const { document, current, actions, reloadFailure, arrangement } = props;
   const useActions = arrangement.useActions ?? useNoActions;
-  const { more, buttons, dialogs } = useActions(current);
+  const { more, buttons, dialogs, voidBlock } = useActions(current);
   const { journal_entry: entry, reversal_journal_entry: reversal } = current.trail;
   const { token } = theme.useToken();
   const text = cycleText(document);
@@ -213,6 +239,19 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
     start();
     setVoiding(true);
   };
+  const party = arrangement.party?.of(current);
+  const date = arrangement.date(current);
+  // Before Posting the figure the page is read for is the document's Total.
+  const lead = arrangement.figures(current).find((figure) => figure?.lead === true);
+  const totals = arrangement.totals?.(current) ?? (lead === undefined ? [] : [lead]);
+  const recap = [
+    ...(arrangement.party === undefined || party === undefined
+      ? []
+      : [{ label: arrangement.party.label, value: party }]),
+    { label: text.recapDateLabel, value: formatDate(date) },
+    ...totals,
+  ];
+
   const submitButton = actions.submittable && (
     <Button
       type="primary"
@@ -230,7 +269,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
     // second click on the same spot must not send it.
     <ConfirmButton
       title={text.postConfirm(current.draft_code)}
-      description={text.postHelp}
+      description={<PostingRecap rows={recap} help={text.postHelp} />}
       confirmLabel={text.confirmPost}
       cancelLabel={text.cancel}
       onConfirm={onPost}
@@ -297,21 +336,26 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
       ))}
     </Notices>
   );
-  const voidDialog = voiding && (
-    <VoidDialog
-      title={text.voidTitle(code)}
-      help={text.voidHelp}
-      confirmLabel={text.confirmVoid}
-      conflictMessage={text.conflict}
-      failedMessage={text.voidFailed}
-      onVoid={(values) => voidDocument.mutateAsync({ ...version, ...values })}
-      pending={voidDocument.isPending}
-      error={voidDocument.error}
-      onClose={() => {
-        setVoiding(false);
-      }}
-    />
-  );
+  const closeVoid = () => {
+    setVoiding(false);
+  };
+  const voidDialog =
+    voiding &&
+    (voidBlock === undefined ? (
+      <VoidDialog
+        title={text.voidTitle(code)}
+        help={text.voidHelp}
+        confirmLabel={text.confirmVoid}
+        conflictMessage={text.conflict}
+        failedMessage={text.voidFailed}
+        onVoid={(values) => voidDocument.mutateAsync({ ...version, ...values })}
+        pending={voidDocument.isPending}
+        error={voidDocument.error}
+        onClose={closeVoid}
+      />
+    ) : (
+      <VoidBlockedDialog {...voidBlock} closeLabel={text.cancel} onClose={closeVoid} />
+    ));
 
   const voidAction: MoreAction | undefined = actions.voidable
     ? { key: 'void', label: text.void, danger: true, onSelect: startVoid }
@@ -327,7 +371,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
             {arrangement.standing?.(current)}
           </>
         }
-        party={arrangement.party?.(current)}
+        party={party}
         figures={arrangement.figures(current)}
         actions={
           <>
@@ -342,7 +386,18 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
             {postButton}
           </>
         }
-        notices={notices}
+        notices={
+          <>
+            {notices}
+            {current.status === 'SUBMITTED' && (
+              <DocumentChecks
+                date={date}
+                lines={arrangement.lineChecks?.(current) ?? {}}
+                usesCostCenters={props.usesCostCenters}
+              />
+            )}
+          </>
+        }
         aside={
           <>
             {arrangement.related?.(current)}

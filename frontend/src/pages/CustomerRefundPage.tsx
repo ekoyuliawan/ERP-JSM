@@ -33,7 +33,11 @@ export function CustomerRefundPage() {
       document={customerRefunds}
       id={customerRefundId}
       arrangement={{
-        party: (refund) => shared.refLabel(refund.customer.code, refund.customer.name),
+        party: {
+          label: text.customerLabel,
+          of: (refund) => shared.refLabel(refund.customer.code, refund.customer.name),
+        },
+        date: (refund) => refund.document_date,
         figures: refundFigures,
         sheet: (refund) => <RefundSheet refund={refund} />,
         related: (refund) => <CreditSources refund={refund} />,

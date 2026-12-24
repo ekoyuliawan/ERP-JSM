@@ -30,8 +30,21 @@ export function CustomerPaymentPage() {
       document={customerPayments}
       id={customerPaymentId}
       arrangement={{
-        party: (payment) => shared.refLabel(payment.customer.code, payment.customer.name),
+        party: {
+          label: text.customerLabel,
+          of: (payment) => shared.refLabel(payment.customer.code, payment.customer.name),
+        },
+        date: (payment) => payment.document_date,
         figures: paymentFigures,
+        // What it settles is more than the cash with a discount, PPh 23, or Kredit used.
+        totals: (payment) =>
+          [
+            { label: text.cashReceivedLabel, amount: payment.cash_received },
+            { label: text.settledTotalLabel, amount: payment.total_settled },
+          ].map(({ label, amount }) => ({
+            label,
+            value: <Amount shown={formatAmount(amount, payment.currency.minor_unit)} />,
+          })),
         sheet: (payment) => <PaymentSheet payment={payment} />,
         useActions: usePaymentActions,
       }}
