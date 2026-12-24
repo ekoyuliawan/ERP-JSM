@@ -7,7 +7,7 @@ Aplikasi ERP B2B Single-Tenant Config-Driven dengan modul `core`, `finance`, `pr
 - **Baseline Desember 2026:** Selalu gunakan MCP `context7` untuk mengecek API terbaru (`Vite 8`, `Ant Design v6`, `Zod v4`) dan instal paket baru via `@latest`.
 
 ## Deterministic Verification (Wajib Hijau Sebelum Selesai)
-- `scripts/verify.sh`: backend lalu frontend; job `backend` dan `frontend` di CI (`.github/workflows/`) memanggil skrip yang sama. Status CI sebuah PR: `gh pr checks <N> --watch`.
+- `scripts/verify.sh static` di laptop, lalu semua tes di CI pada PR (`.github/workflows/`, lewat skrip yang sama). Status CI sebuah PR: `gh pr checks <N> --watch`.
 
 ## Agent skills
 
