@@ -581,25 +581,31 @@ describe('Dialog Tambah Akun yang belum diubah', () => {
   });
 
   it('menyebut batas 100 karakter di isian nama sebelum dikirim', async () => {
-    let requests = 0;
+    const sent: unknown[] = [];
     server.use(
-      http.post('/api/v1/accounts', ({ response }) => {
-        requests += 1;
-        return response(201).json(cash);
+      http.put('/api/v1/accounts/{accountId}', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(200).json(cash);
       }),
     );
     const { user } = await openChartAs();
 
-    await user.click(screen.getByRole('button', { name: text.add }));
-    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+    await user.click(within(row('1101')).getByRole('button', { name: text.edit }));
+    const dialog = await screen.findByRole('dialog', { name: text.editTitle('1101') });
     const name = within(dialog).getByLabelText(text.nameLabel);
-    await user.click(name);
+    await user.clear(name);
     await user.paste('n'.repeat(101));
     await user.tab();
     await waitFor(() => {
       expect(name).toHaveAccessibleDescription('Paling banyak 100 karakter');
     });
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
-    expect(requests).toBe(0);
+    await user.clear(name);
+    await user.paste('n'.repeat(100));
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    // Only the second save reached the server.
+    expect(sent).toEqual([expect.objectContaining({ name: 'n'.repeat(100) })]);
   });
 });

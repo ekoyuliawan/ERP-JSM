@@ -482,32 +482,42 @@ describe('Pelanggan', () => {
   });
 
   it('menyebut batas nama dan alamat penagihan di isiannya sebelum dikirim', async () => {
-    let requests = 0;
+    const sent: unknown[] = [];
     server.use(
-      http.post('/api/v1/customers', ({ response }) => {
-        requests += 1;
-        return response(201).json(sinar);
+      http.put('/api/v1/customers/{customerId}', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(200).json(sinar);
       }),
     );
     const { user } = await openCustomersAs();
 
-    await user.click(screen.getByRole('button', { name: text.add }));
-    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+    await user.click(within(row('SJ-JKT')).getByRole('button', { name: text.edit }));
+    const dialog = await screen.findByRole('dialog', { name: text.editTitle('SJ-JKT') });
     const name = within(dialog).getByLabelText(text.nameLabel);
-    await user.click(name);
+    await user.clear(name);
     await user.paste('n'.repeat(101));
     await user.tab();
     await waitFor(() => {
       expect(name).toHaveAccessibleDescription('Paling banyak 100 karakter');
     });
     const address = within(dialog).getByLabelText(text.billingAddressLabel);
-    await user.click(address);
+    await user.clear(address);
     await user.paste('a'.repeat(501));
     await user.tab();
     await waitFor(() => {
       expect(address).toHaveAccessibleDescription('Paling banyak 500 karakter');
     });
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
-    expect(requests).toBe(0);
+    await user.clear(name);
+    await user.paste('n'.repeat(100));
+    await user.clear(address);
+    await user.paste('a'.repeat(500));
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    // Only the second save reached the server.
+    expect(sent).toEqual([
+      expect.objectContaining({ name: 'n'.repeat(100), billing_address: 'a'.repeat(500) }),
+    ]);
   });
 });

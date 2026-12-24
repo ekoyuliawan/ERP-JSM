@@ -229,10 +229,10 @@ describe('Kode Pajak', () => {
   });
 
   it('menyebut batas 100 karakter di isian nama sebelum dikirim', async () => {
-    let requests = 0;
+    const sent: unknown[] = [];
     server.use(
-      http.post('/api/v1/tax-codes', ({ response }) => {
-        requests += 1;
+      http.post('/api/v1/tax-codes', async ({ request, response }) => {
+        sent.push(await request.json());
         return response(201).json(ppn12);
       }),
     );
@@ -240,6 +240,9 @@ describe('Kode Pajak', () => {
 
     await user.click(screen.getByRole('button', { name: text.add }));
     const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+    await user.type(within(dialog).getByLabelText(text.codeLabel), 'PPN13');
+    await user.type(within(dialog).getByLabelText(text.ppnRateLabel), '12');
+    await user.type(within(dialog).getByLabelText(text.pph23RateLabel), '0');
     const name = within(dialog).getByLabelText(text.nameLabel);
     await user.click(name);
     await user.paste('n'.repeat(101));
@@ -248,7 +251,13 @@ describe('Kode Pajak', () => {
       expect(name).toHaveAccessibleDescription('Paling banyak 100 karakter');
     });
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
-    expect(requests).toBe(0);
+    await user.clear(name);
+    await user.paste('n'.repeat(100));
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    // Only the second save reached the server.
+    expect(sent).toEqual([expect.objectContaining({ name: 'n'.repeat(100) })]);
   });
 
   it('menampilkan nama lama di atas 100 karakter, dan menahannya baru saat diubah', async () => {

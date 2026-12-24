@@ -165,11 +165,32 @@ func TestMastersWithLongerNamesFromBeforeTheLimitsStayInUse(t *testing.T) {
 	if got := byID(t, customers, func(c customer) string { return c.ID }, w.sinar.ID); got.Name != name || got.BillingAddress != address {
 		t.Errorf("customer = %q at %q, want the longer name and address", got.Name, got.BillingAddress)
 	}
+	for master, got := range map[string]string{
+		"item":        byID(t, listItems(t, srv.URL, admin, "").Items, func(i item) string { return i.ID }, w.jasa.ID).Name,
+		"account":     accountsByID(listAccounts(t, srv.URL, admin).Items)[w.rent.ID].Name,
+		"cost center": byID(t, listCostCenters(t, srv.URL, admin, "").Items, func(c costCenter) string { return c.ID }, w.bpo.ID).Name,
+		"tax code":    byID(t, listTaxCodes(t, srv.URL, admin, "").Items, func(c taxCode) string { return c.ID }, w.ppn.ID).Name,
+	} {
+		if got != name {
+			t.Errorf("%s = %q, want the longer name", master, got)
+		}
+	}
 	if got := decodeInto[salesInvoice](t, salesInvoices.mustGet(t, srv.URL, admin, invoice.ID)).Customer.Name; got != name {
 		t.Errorf("customer on the invoice = %q, want the longer name", got)
 	}
 
 	// Deactivating changes the record, so the name has to be shortened with it.
+	jasa := w.itemBody(w.jasa.Code)
+	delete(jasa, "code")
+	jasa["name"], jasa["is_active"], jasa["version"] = name, false, w.jasa.Version
+	wantTooLong(t, "deactivate item", updateItem(t, srv.URL, admin, w.jasa.ID, jasa), "name", "100")
+	account := changeOf(w.rent)
+	account["name"], account["is_active"] = name, false
+	wantTooLong(t, "deactivate account", updateAccount(t, srv.URL, admin, w.rent.ID, account), "name", "100")
+	bpo := map[string]any{"name": name, "is_active": false, "version": w.bpo.Version}
+	wantTooLong(t, "deactivate cost center", call(t, http.MethodPut, srv.URL+"/api/v1/cost-centers/"+w.bpo.ID, bpo, admin), "name", "100")
+	ppn := map[string]any{"name": name, "is_active": false, "version": w.ppn.Version}
+	wantTooLong(t, "deactivate tax code", updateTaxCode(t, srv.URL, admin, w.ppn.ID, ppn), "name", "100")
 	sinar := map[string]any{
 		"name": name, "billing_address": address, "payment_term_id": w.sinar.PaymentTerm.ID,
 		"is_active": false, "version": w.sinar.Version,
