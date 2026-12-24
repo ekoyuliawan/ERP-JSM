@@ -43,6 +43,36 @@ export function TotalFigure(total: Omit<DocumentTotal, 'final'> & { minorUnit: n
   );
 }
 
+/**
+ * The figures in the bar of a document whose two sides have to come out equal: each side, their
+ * difference as large as a Total, and under it whether they balance.
+ */
+export function BalanceFigures({
+  sides,
+  difference,
+  status,
+  minorUnit,
+}: {
+  sides: readonly Omit<DocumentTotal, 'final'>[];
+  difference: Omit<DocumentTotal, 'final'>;
+  status: React.ReactNode;
+  minorUnit: number;
+}) {
+  return (
+    <div className={styles.balance}>
+      <div className={styles.sides}>
+        {sides.map((side) => (
+          <TotalRow key={side.id} {...side} minorUnit={minorUnit} />
+        ))}
+      </div>
+      <div className={styles.difference}>
+        <TotalFigure {...difference} minorUnit={minorUnit} />
+        {status}
+      </div>
+    </div>
+  );
+}
+
 function TotalRow({ id, label, amount, final, minorUnit }: DocumentTotal & { minorUnit: number }) {
   return (
     <div className={styles.row} data-final={final}>

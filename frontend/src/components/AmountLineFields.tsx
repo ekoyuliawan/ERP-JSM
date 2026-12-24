@@ -27,7 +27,6 @@ interface AmountFieldProps {
   idPrefix: string;
   /** The line's 0-based place in the form's lines. */
   index: number;
-  width: number | '100%';
   text: AmountLineText;
   /** Whether to mark it; its schema refuses it empty either way. */
   required?: boolean;
@@ -42,6 +41,7 @@ function AccountField({
   return (
     <RefSelect
       {...field}
+      width="100%"
       name={linePath(index, 'account_id')}
       label={text.accountLabel}
       line={index + 1}
@@ -54,6 +54,7 @@ function SideField({ index, text, ...field }: AmountFieldProps) {
   return (
     <ChoiceSelect
       {...field}
+      width="100%"
       name={linePath(index, 'side')}
       label={text.sideLabel}
       line={index + 1}
@@ -71,6 +72,7 @@ function NominalField({
   return (
     <NumberInput
       {...field}
+      width="100%"
       name={linePath(index, 'amount')}
       label={text.amountLabel}
       line={index + 1}
@@ -88,6 +90,7 @@ function CostCenterField({
   return (
     <RefSelect
       {...field}
+      width="100%"
       name={linePath(index, 'cost_center_id')}
       label={text.costCenterLabel}
       line={index + 1}
@@ -95,36 +98,6 @@ function CostCenterField({
       offered={costCenters}
       clearable
     />
-  );
-}
-
-interface AmountLineFieldsProps {
-  control: Control<AmountLinedValues>;
-  idPrefix: string;
-  index: number;
-  currency: Currency;
-  accounts: readonly Ref[];
-  costCenters: readonly Ref[];
-  text: AmountLineText;
-}
-
-/**
- * What every document that posts amounts to Accounts asks of a line: its Akun, Sisi, Nominal
- * and Pusat Biaya. A document adds its own text after them.
- */
-export function AmountLineFields({
-  currency,
-  accounts,
-  costCenters,
-  ...field
-}: AmountLineFieldsProps) {
-  return (
-    <>
-      <AccountField {...field} width={280} accounts={accounts} />
-      <SideField {...field} width={110} />
-      <NominalField {...field} width={180} currency={currency} />
-      <CostCenterField {...field} width={220} costCenters={costCenters} />
-    </>
   );
 }
 
@@ -137,7 +110,10 @@ export interface AmountCellProps<Values extends AmountLinedValues> {
   index: number;
 }
 
-/** The same four as the columns of a line grid. */
+/**
+ * What every document that posts amounts to Accounts asks of a line: its Akun, Sisi, Nominal
+ * and Pusat Biaya, as columns of its line grid. A document adds its own text after them.
+ */
 export function amountLineColumns<Values extends AmountLinedValues>(
   text: AmountLineText,
 ): readonly LineColumn<AmountCellProps<Values>>[] {
@@ -146,7 +122,6 @@ export function amountLineColumns<Values extends AmountLinedValues>(
     idPrefix,
     index,
     text,
-    width: '100%' as const,
   });
   return [
     {

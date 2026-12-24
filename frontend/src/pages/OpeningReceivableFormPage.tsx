@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Flex, Typography } from 'antd';
-import { type Control, useWatch } from 'react-hook-form';
+import { Col, Typography } from 'antd';
+import { useWatch } from 'react-hook-form';
 
 import {
   DateField,
@@ -16,7 +16,9 @@ import {
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
-import { DocumentTotals } from '../components/DocumentTotals';
+import { TotalFigure } from '../components/DocumentTotals';
+import { HeaderFields } from '../components/HeaderFields';
+import type { LineColumn } from '../components/LineGrid';
 import { TextField } from '../components/TextField';
 import { openingReceivableFormApi } from '../hooks/useOpeningReceivables';
 import type {
@@ -51,102 +53,139 @@ function DocumentHeader({ form, idPrefix }: PartProps) {
   const { control } = form;
   return (
     <>
-      <Flex vertical>
-        <DateField
-          control={control}
-          idPrefix={idPrefix}
-          name="document_date"
-          label={text.dateLabel}
-          id="opening-receivable-date"
-        />
-      </Flex>
-      <TextField
-        control={control}
-        idPrefix={idPrefix}
-        name="notes"
-        label={text.notesLabel}
-        multiline
-      />
-      <Typography.Paragraph type="secondary">{text.linesHelp}</Typography.Paragraph>
+      <HeaderFields>
+        <Col span={6}>
+          <DateField
+            control={control}
+            idPrefix={idPrefix}
+            name="document_date"
+            label={text.dateLabel}
+            id="opening-receivable-date"
+            required
+          />
+        </Col>
+        <Col span={18}>
+          <TextField
+            control={control}
+            idPrefix={idPrefix}
+            name="notes"
+            label={text.notesLabel}
+            multiline
+          />
+        </Col>
+      </HeaderFields>
+      <Typography.Text type="secondary">{text.linesHelp}</Typography.Text>
     </>
   );
 }
 
-function DocumentLine({
-  form,
-  options,
-  currency,
-  idPrefix,
-  index,
-}: DocumentLineProps<OpeningReceivable, OpeningReceivableFormOptions, OpeningReceivableValues>) {
-  const no = index + 1;
-  const { control } = form;
-  const format = (amount: string) => formatAmount(amount, currency.minor_unit);
+type LineCellProps = DocumentLineProps<
+  OpeningReceivable,
+  OpeningReceivableFormOptions,
+  OpeningReceivableValues
+>;
+
+function CustomerCell({ form, options, idPrefix, index }: LineCellProps) {
   return (
-    <>
-      <RefSelect
-        control={control}
-        idPrefix={idPrefix}
-        name={linePath(index, 'customer_id')}
-        label={text.customerLabel}
-        line={no}
-        width={240}
-        offered={options.customers}
-      />
-      <LineText
-        control={control}
-        idPrefix={idPrefix}
-        name={linePath(index, 'invoice_number')}
-        label={text.invoiceNumberLabel}
-        line={no}
-        width={170}
-      />
-      <LineDate
-        control={control}
-        idPrefix={idPrefix}
-        name={linePath(index, 'invoice_date')}
-        label={text.invoiceDateLabel}
-        line={no}
-        width={160}
-      />
-      <LineDate
-        control={control}
-        idPrefix={idPrefix}
-        name={linePath(index, 'due_date')}
-        label={text.dueDateLabel}
-        line={no}
-        width={160}
-      />
-      <NumberInput
-        control={control}
-        idPrefix={idPrefix}
-        name={linePath(index, 'outstanding_amount')}
-        label={text.outstandingLabel}
-        line={no}
-        width={170}
-        format={format}
-      />
-      <NumberInput
-        control={control}
-        idPrefix={idPrefix}
-        name={linePath(index, 'estimated_pph23')}
-        label={text.pph23Label}
-        line={no}
-        width={150}
-        format={format}
-      />
-    </>
+    <RefSelect
+      control={form.control}
+      idPrefix={idPrefix}
+      name={linePath(index, 'customer_id')}
+      label={text.customerLabel}
+      line={index + 1}
+      required
+      width="100%"
+      shows="name"
+      offered={options.customers}
+    />
   );
 }
 
-interface TotalProps {
-  control: Control<OpeningReceivableValues>;
-  minorUnit: number;
+function InvoiceNumberCell({ form, idPrefix, index }: LineCellProps) {
+  return (
+    <LineText
+      control={form.control}
+      idPrefix={idPrefix}
+      name={linePath(index, 'invoice_number')}
+      label={text.invoiceNumberLabel}
+      line={index + 1}
+      required
+      width="100%"
+    />
+  );
 }
+
+/** A column for one of a line's two dates. */
+function dateColumn(key: 'invoice_date' | 'due_date', title: string): LineColumn<LineCellProps> {
+  return {
+    key,
+    title,
+    required: true,
+    width: 'var(--ant-date-column-width)',
+    Cell: ({ form, idPrefix, index }) => (
+      <LineDate
+        control={form.control}
+        idPrefix={idPrefix}
+        name={linePath(index, key)}
+        label={title}
+        line={index + 1}
+        required
+        width="100%"
+      />
+    ),
+  };
+}
+
+/** A column for one of a line's two amounts. */
+function amountColumn(
+  key: 'outstanding_amount' | 'estimated_pph23',
+  title: string,
+  required: boolean,
+): LineColumn<LineCellProps> {
+  return {
+    key,
+    title,
+    required,
+    align: 'end',
+    width: 'var(--ant-amount-column-width)',
+    Cell: ({ form, currency, idPrefix, index }) => (
+      <NumberInput
+        control={form.control}
+        idPrefix={idPrefix}
+        name={linePath(index, key)}
+        label={title}
+        line={index + 1}
+        required={required}
+        width="100%"
+        format={(amount) => formatAmount(amount, currency.minor_unit)}
+      />
+    ),
+  };
+}
+
+const lineColumns: readonly LineColumn<LineCellProps>[] = [
+  {
+    key: 'customer',
+    title: text.customerLabel,
+    required: true,
+    holdsName: true,
+    Cell: CustomerCell,
+  },
+  {
+    key: 'invoice-number',
+    title: text.invoiceNumberLabel,
+    required: true,
+    Cell: InvoiceNumberCell,
+  },
+  dateColumn('invoice_date', text.invoiceDateLabel),
+  dateColumn('due_date', text.dueDateLabel),
+  amountColumn('outstanding_amount', text.outstandingLabel, true),
+  amountColumn('estimated_pph23', text.pph23Label, false),
+];
 
 /** What the rows typed so far add up to; a row not yet a valid amount counts as nothing. */
-function PreviewTotal({ control, minorUnit }: TotalProps) {
-  const lines = useWatch({ control, name: 'lines' });
+function DocumentTotal({ form, currency }: PartProps) {
+  const lines = useWatch({ control: form.control, name: 'lines' });
   const total = sumAmounts(
     lines.flatMap((line) => {
       const amount = parseAmount(line.outstanding_amount);
@@ -154,17 +193,13 @@ function PreviewTotal({ control, minorUnit }: TotalProps) {
     }),
   );
   return (
-    <DocumentTotals
-      rows={[
-        { id: 'opening-receivable-total', label: text.totalLabel, amount: total, final: true },
-      ]}
-      minorUnit={minorUnit}
+    <TotalFigure
+      id="opening-receivable-total"
+      label={text.totalLabel}
+      amount={total}
+      minorUnit={currency.minor_unit}
     />
   );
-}
-
-function DocumentTotal({ form, currency }: PartProps) {
-  return <PreviewTotal control={form.control} minorUnit={currency.minor_unit} />;
 }
 
 const openingReceivableForm: DocumentFormDeclaration<
@@ -187,8 +222,7 @@ const openingReceivableForm: DocumentFormDeclaration<
   emptyLine,
   held: (document) => document.lines.map((line) => line.customer),
   Header: DocumentHeader,
-  Line: DocumentLine,
-  Totals: DocumentTotal,
+  framed: { columns: lineColumns, Total: DocumentTotal },
 };
 
 export function NewOpeningReceivablePage() {
