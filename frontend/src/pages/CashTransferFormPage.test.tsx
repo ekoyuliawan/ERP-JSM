@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -47,10 +47,15 @@ async function choose(user: User, label: string, option: string) {
   await chooseOption(user, document.body, label, option);
 }
 
+/** The isian named `label`; the bar's total may go by the same name. */
+function input(label: string): HTMLElement {
+  return screen.getByRole('textbox', { name: label });
+}
+
 async function typeInto(user: User, label: string, value: string) {
-  const input = screen.getByLabelText(label);
-  await user.clear(input);
-  await user.type(input, value);
+  const field = input(label);
+  await user.clear(field);
+  await user.type(field, value);
 }
 
 function rejected(errors: { field: string; code: ErrorCode; message: string }[]) {
@@ -72,6 +77,30 @@ function inflow(): string | null {
 }
 
 describe('Form Transfer Kas/Bank', () => {
+  it('menaruh Nominal sebagai total di bilah bawah, dan menandai isian wajib', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = userEvent.setup();
+    renderApp('/cash-bank/transfers/new');
+    await screen.findByRole('button', { name: shared.save });
+    const bar = screen.getByRole('group', { name: shared.barLabel });
+    const total = () => within(bar).getByRole('status', { name: text.amountLabel });
+    expect(total()).toHaveTextContent('0,00');
+
+    await typeInto(user, text.amountLabel, '1500000,5');
+
+    expect(total()).toHaveTextContent('1.500.000,50');
+    for (const required of [
+      screen.getByRole('combobox', { name: text.sourceLabel }),
+      screen.getByRole('combobox', { name: text.destinationLabel }),
+      screen.getByLabelText(text.dateLabel),
+      screen.getByRole('textbox', { name: text.amountLabel }),
+    ]) {
+      expect(required).toBeRequired();
+    }
+    // Needed only once there is a fee.
+    expect(screen.getByRole('textbox', { name: text.feeAmountLabel })).not.toBeRequired();
+  });
+
   it('menghitung ulang yang keluar dan yang diterima setiap nominal, biaya, atau penanggungnya berubah', async () => {
     server.use(signedInAs(admin), serveOptions);
     const user = userEvent.setup();
@@ -205,7 +234,7 @@ describe('Form Transfer Kas/Bank', () => {
     renderApp(`/cash-bank/transfers/${draftId}/edit`);
     await screen.findByRole('button', { name: shared.save });
 
-    expect(screen.getByLabelText(text.amountLabel)).toHaveValue('1.000.000,00');
+    expect(input(text.amountLabel)).toHaveValue('1.000.000,00');
     expect(screen.getByLabelText(text.feeAmountLabel)).toHaveValue('6.500,00');
     expect(outflow()).toBe('1.006.500,00');
     expect(inflow()).toBe('1.000.000,00');

@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Flex, Select, theme } from 'antd';
+import { Col } from 'antd';
 import { useWatch } from 'react-hook-form';
 
 import { CashTransferFlows } from '../components/CashTransferFlows';
@@ -9,9 +9,10 @@ import {
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
-import { DateField, NumberInput, RefSelect } from '../components/DocumentFormFields';
-import { FormField } from '../components/FormField';
-import { TextField } from '../components/TextField';
+import { ChoiceSelect, NumberInput, RefSelect } from '../components/DocumentFormFields';
+import { TotalFigure } from '../components/DocumentTotals';
+import { FormSection, HeaderFields } from '../components/HeaderFields';
+import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
 import { cashTransferFormApi } from '../hooks/useCashTransfers';
 import type { CashTransfer, CashTransferFormOptions, CashTransferInput } from '../lib/api/client';
 import {
@@ -24,8 +25,9 @@ import {
   newCashTransferValues,
   transferFlows,
 } from '../lib/cashTransferForm';
+import { moneyHeaderControl } from '../lib/documentForm';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
+import { formatAmount, parseAmount } from '../lib/money';
 import { cashTransfers } from '../lib/sourceDocuments';
 
 const text = messages.cashTransfers;
@@ -40,121 +42,119 @@ const bearerOptions: { value: string; label: string }[] = feeBearers.map((bearer
 }));
 
 function TransferHeader({ form, options, currency }: PartProps) {
-  const { token } = theme.useToken();
   const { control } = form;
   const format = (amount: string) => formatAmount(amount, currency.minor_unit);
   return (
     <>
-      <Flex gap={token.marginMD} wrap>
-        <RefSelect
-          control={control}
-          idPrefix={idPrefix}
-          name="source_cash_account_id"
-          label={text.sourceLabel}
-          id={`${idPrefix}-source`}
-          width={280}
-          offered={options.cash_accounts}
-        />
-        <RefSelect
-          control={control}
-          idPrefix={idPrefix}
-          name="destination_cash_account_id"
-          label={text.destinationLabel}
-          id={`${idPrefix}-destination`}
-          width={280}
-          offered={options.cash_accounts}
-        />
-        <DateField
-          control={control}
-          idPrefix={idPrefix}
-          name="document_date"
-          label={text.dateLabel}
-          id={`${idPrefix}-date`}
-        />
-        <NumberInput
-          control={control}
-          idPrefix={idPrefix}
-          name="amount"
-          label={text.amountLabel}
-          id={`${idPrefix}-amount`}
-          width={180}
-          format={format}
-        />
-        <Flex vertical flex={1}>
-          <TextField
+      <HeaderFields>
+        <Col span={12}>
+          <RefSelect
             control={control}
             idPrefix={idPrefix}
-            name="reference"
-            label={text.referenceLabel}
+            name="source_cash_account_id"
+            label={text.sourceLabel}
+            id={`${idPrefix}-source`}
+            required
+            width="100%"
+            offered={options.cash_accounts}
           />
-        </Flex>
-      </Flex>
-      <TextField
-        control={control}
-        idPrefix={idPrefix}
-        name="notes"
-        label={text.notesLabel}
-        multiline
-      />
-      <h2 style={{ fontSize: token.fontSizeHeading5 }}>{text.feeTitle}</h2>
-      <p style={{ color: token.colorTextSecondary }}>{text.feeHelp}</p>
-      <Flex gap={token.marginMD} wrap>
-        <RefSelect
-          control={control}
+        </Col>
+        <Col span={12}>
+          <RefSelect
+            control={control}
+            idPrefix={idPrefix}
+            name="destination_cash_account_id"
+            label={text.destinationLabel}
+            id={`${idPrefix}-destination`}
+            required
+            width="100%"
+            offered={options.cash_accounts}
+          />
+        </Col>
+        <MoneyHeaderFields
+          control={moneyHeaderControl(control)}
           idPrefix={idPrefix}
-          name="fee_account_id"
-          label={text.feeAccountLabel}
-          id={`${idPrefix}-fee-account`}
-          width={280}
-          offered={options.fee_accounts}
-          clearable
-        />
-        <NumberInput
-          control={control}
-          idPrefix={idPrefix}
-          name="fee_amount"
-          label={text.feeAmountLabel}
-          id={`${idPrefix}-fee-amount`}
-          width={180}
-          format={format}
-        />
-        <RefSelect
-          control={control}
-          idPrefix={idPrefix}
-          name="fee_cost_center_id"
-          label={text.feeCostCenterLabel}
-          id={`${idPrefix}-fee-cost-center`}
-          width={220}
-          offered={options.cost_centers}
-          clearable
-        />
-        <FormField
-          control={control}
-          idPrefix={idPrefix}
-          name="fee_bearer"
-          label={text.feeBearerLabel}
-          id={`${idPrefix}-fee-bearer`}
-        >
-          {(field, describedBy) => (
-            <Select
-              ref={field.ref}
-              id={`${idPrefix}-fee-bearer`}
-              aria-label={text.feeBearerLabel}
-              placeholder={text.feeBearerLabel}
-              style={{ width: 240 }}
-              allowClear
-              options={bearerOptions}
-              value={field.value === '' ? undefined : field.value}
-              onChange={(bearer?: string) => {
-                field.onChange(bearer ?? '');
-              }}
-              onBlur={field.onBlur}
-              {...describedBy}
+          text={text}
+          beside={
+            <NumberInput
+              control={control}
+              idPrefix={idPrefix}
+              name="amount"
+              label={text.amountLabel}
+              id={`${idPrefix}-amount`}
+              required
+              width="100%"
+              format={format}
             />
-          )}
-        </FormField>
-      </Flex>
+          }
+          notesSpan={24}
+        />
+      </HeaderFields>
+      <FormSection title={text.feeTitle} help={text.feeHelp}>
+        <HeaderFields>
+          <Col span={8}>
+            <RefSelect
+              control={control}
+              idPrefix={idPrefix}
+              name="fee_account_id"
+              label={text.feeAccountLabel}
+              id={`${idPrefix}-fee-account`}
+              width="100%"
+              offered={options.fee_accounts}
+              clearable
+            />
+          </Col>
+          <Col span={4}>
+            <NumberInput
+              control={control}
+              idPrefix={idPrefix}
+              name="fee_amount"
+              label={text.feeAmountLabel}
+              id={`${idPrefix}-fee-amount`}
+              width="100%"
+              format={format}
+            />
+          </Col>
+          <Col span={6}>
+            <RefSelect
+              control={control}
+              idPrefix={idPrefix}
+              name="fee_cost_center_id"
+              label={text.feeCostCenterLabel}
+              id={`${idPrefix}-fee-cost-center`}
+              width="100%"
+              offered={options.cost_centers}
+              clearable
+            />
+          </Col>
+          <Col span={6}>
+            <ChoiceSelect
+              control={control}
+              idPrefix={idPrefix}
+              name="fee_bearer"
+              label={text.feeBearerLabel}
+              id={`${idPrefix}-fee-bearer`}
+              width="100%"
+              options={bearerOptions}
+              clearable
+            />
+          </Col>
+        </HeaderFields>
+      </FormSection>
     </>
+  );
+}
+
+/** The Nominal as the Total in the bar, as the Transfer's page leads with it. */
+function TransferTotal({ form, currency }: PartProps) {
+  const amount = useWatch({ control: form.control, name: 'amount' });
+  return (
+    <TotalFigure
+      id={`${idPrefix}-total`}
+      label={text.amountLabel}
+      amount={parseAmount(amount) ?? '0'}
+      minorUnit={currency.minor_unit}
+    />
   );
 }
 
@@ -196,6 +196,7 @@ const cashTransferForm: DocumentFormDeclaration<
     current.fee_cost_center,
   ],
   Header: TransferHeader,
+  framed: { Total: TransferTotal },
   Totals: TransferFlows,
 };
 

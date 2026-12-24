@@ -1,4 +1,4 @@
-import { Flex, Tag, Typography, theme } from 'antd';
+import { Col, Tag, Typography } from 'antd';
 import type { ReactNode } from 'react';
 import { type UseFormReturn, useWatch } from 'react-hook-form';
 
@@ -8,12 +8,14 @@ import {
   cashMovementControl,
   cashMovementNetTotal,
 } from '../lib/cashMovementForm';
-import { amountLinesControl, linePath } from '../lib/documentForm';
+import { linePath, moneyHeaderControl } from '../lib/documentForm';
 import { isPositive } from '../lib/money';
-import { type AmountLineText, AmountLineFields } from './AmountLineFields';
-import { DateField, LineText, RefSelect } from './DocumentFormFields';
-import { DocumentTotals } from './DocumentTotals';
-import { TextField } from './TextField';
+import { type AmountCellProps, type AmountLineText, amountLineColumns } from './AmountLineFields';
+import { LineText, RefSelect } from './DocumentFormFields';
+import { DocumentTotals, TotalFigure } from './DocumentTotals';
+import { HeaderFields } from './HeaderFields';
+import type { LineColumn } from './LineGrid';
+import { MoneyHeaderFields } from './MoneyHeaderFields';
 
 /** The texts of a cash movement's form; each document's messages hold them under these names. */
 export interface CashMovementFormText extends AmountLineText {
@@ -42,7 +44,7 @@ interface CashMovementHeaderProps<
   counterparty: ReactNode;
 }
 
-/** The fields above the lines of a Kas Keluar or Kas Masuk, with its party between them. */
+/** The fields above the lines of a Kas Keluar or Kas Masuk, with its party among them. */
 export function CashMovementHeader<Values extends CashMovementFormValues>({
   form,
   idPrefix,
@@ -50,90 +52,56 @@ export function CashMovementHeader<Values extends CashMovementFormValues>({
   options,
   counterparty,
 }: CashMovementHeaderProps<Values>) {
-  const { token } = theme.useToken();
   const control = cashMovementControl(form.control);
   return (
     <>
-      <Flex gap={token.marginMD} wrap>
-        <RefSelect
-          control={control}
-          idPrefix={idPrefix}
-          name="cash_account_id"
-          label={text.cashAccountLabel}
-          id={`${idPrefix}-cash-account`}
-          width={280}
-          offered={options.cash_accounts}
-        />
-        <DateField
-          control={control}
-          idPrefix={idPrefix}
-          name="document_date"
-          label={text.dateLabel}
-          id={`${idPrefix}-date`}
-        />
-        <Flex vertical flex={1}>
-          {counterparty}
-        </Flex>
-        <Flex vertical flex={1}>
-          <TextField
+      <HeaderFields>
+        <Col span={12}>
+          <RefSelect
             control={control}
             idPrefix={idPrefix}
-            name="reference"
-            label={text.referenceLabel}
+            name="cash_account_id"
+            label={text.cashAccountLabel}
+            id={`${idPrefix}-cash-account`}
+            required
+            width="100%"
+            offered={options.cash_accounts}
           />
-        </Flex>
-      </Flex>
-      <TextField
-        control={control}
-        idPrefix={idPrefix}
-        name="notes"
-        label={text.notesLabel}
-        multiline
-      />
-      <Typography.Paragraph type="secondary">{text.linesHelp}</Typography.Paragraph>
+        </Col>
+        <MoneyHeaderFields
+          control={moneyHeaderControl(form.control)}
+          idPrefix={idPrefix}
+          text={text}
+          beside={counterparty}
+          notesSpan={12}
+        />
+      </HeaderFields>
+      <Typography.Text type="secondary">{text.linesHelp}</Typography.Text>
     </>
   );
 }
 
-interface CashMovementLineProps<
-  Values extends CashMovementFormValues,
-> extends CashMovementPartProps<Values> {
-  options: CashMovementFormOptions;
-  currency: Currency;
-  /** The line's 0-based place in the form's lines. */
-  index: number;
-}
-
-/** One line of a Kas Keluar or Kas Masuk: the amount line's fields, then its Keterangan. */
-export function CashMovementLineFields<Values extends CashMovementFormValues>({
-  form,
-  idPrefix,
-  text,
-  options,
-  currency,
-  index,
-}: CashMovementLineProps<Values>) {
-  return (
-    <>
-      <AmountLineFields
-        control={amountLinesControl(form.control)}
-        idPrefix={idPrefix}
-        index={index}
-        currency={currency}
-        accounts={options.accounts}
-        costCenters={options.cost_centers}
-        text={text}
-      />
-      <LineText
-        control={cashMovementControl(form.control)}
-        idPrefix={idPrefix}
-        name={linePath(index, 'description')}
-        label={text.descriptionLabel}
-        line={index + 1}
-        width={220}
-      />
-    </>
-  );
+/** The columns of a Kas Keluar or Kas Masuk: the amount line's, then its Keterangan. */
+export function cashMovementColumns<Values extends CashMovementFormValues>(
+  text: CashMovementFormText,
+): readonly LineColumn<AmountCellProps<Values>>[] {
+  return [
+    ...amountLineColumns<Values>(text),
+    {
+      key: 'description',
+      title: text.descriptionLabel,
+      Cell: ({ form, idPrefix, index }) => (
+        <LineText
+          control={cashMovementControl(form.control)}
+          idPrefix={idPrefix}
+          name={linePath(index, 'description')}
+          label={text.descriptionLabel}
+          line={index + 1}
+          width="100%"
+        />
+      ),
+    },
+  ];
 }
 
 interface CashMovementNetTotalProps<
@@ -145,6 +113,15 @@ interface CashMovementNetTotalProps<
 }
 
 /** The total that moves through the Rekening Kas/Bank, recomputed as the User types. */
+function useNetTotal<Values extends CashMovementFormValues>(
+  form: UseFormReturn<Values>,
+  positiveSide: 'DEBIT' | 'CREDIT',
+) {
+  const lines = useWatch({ control: cashMovementControl(form.control), name: 'lines' });
+  return cashMovementNetTotal(lines, positiveSide);
+}
+
+/** The Total bersih, in the bar. */
 export function CashMovementNetTotal<Values extends CashMovementFormValues>({
   form,
   idPrefix,
@@ -152,15 +129,26 @@ export function CashMovementNetTotal<Values extends CashMovementFormValues>({
   currency,
   positiveSide,
 }: CashMovementNetTotalProps<Values>) {
-  const lines = useWatch({ control: cashMovementControl(form.control), name: 'lines' });
-  const total = cashMovementNetTotal(lines, positiveSide);
   return (
-    <DocumentTotals
-      rows={[
-        { id: `${idPrefix}-net-total`, label: text.netTotalLabel, amount: total, final: true },
-      ]}
+    <TotalFigure
+      id={`${idPrefix}-net-total`}
+      label={text.netTotalLabel}
+      amount={useNetTotal(form, positiveSide)}
       minorUnit={currency.minor_unit}
-    >
+    />
+  );
+}
+
+/** Under the lines: that a Total bersih of 0 or less cannot be submitted. */
+export function CashMovementNotPositive<Values extends CashMovementFormValues>({
+  form,
+  text,
+  currency,
+  positiveSide,
+}: CashMovementNetTotalProps<Values>) {
+  const total = useNetTotal(form, positiveSide);
+  return (
+    <DocumentTotals rows={[]} minorUnit={currency.minor_unit}>
       {!isPositive(total) && <Tag color="warning">{text.notPositive}</Tag>}
     </DocumentTotals>
   );

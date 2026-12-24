@@ -752,13 +752,8 @@ const responses: Record<string, unknown> = {
   '/api/v1/reports/unreceived-withholding-certificates': unreceived,
 };
 
-/**
- * Fixes the clock, stills the page so nothing is read halfway through a fade, and answers the API;
- * a request without an answer here fails the page loudly.
- */
-async function open(page: Page, path: string, instead: Record<string, unknown> = {}) {
-  await page.clock.setFixedTime(today);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+/** Answers the API; a request without an answer here fails the page loudly. */
+async function answer(page: Page, instead: Record<string, unknown>) {
   await page.route(
     (url) => url.pathname.startsWith('/api/'),
     async (route: Route) => {
@@ -771,6 +766,13 @@ async function open(page: Page, path: string, instead: Record<string, unknown> =
       await route.fulfill({ json: body });
     },
   );
+}
+
+/** Fixes the clock, stills the page so nothing is read halfway through a fade, and opens `path`. */
+async function open(page: Page, path: string, instead: Record<string, unknown> = {}) {
+  await page.clock.setFixedTime(today);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await answer(page, instead);
   await page.goto(path);
 }
 
@@ -2249,5 +2251,128 @@ test.describe('form dokumen', () => {
   test('tampil seperti gambar acuan', async ({ page }) => {
     await openForm(page, 1200);
     await expect(page).toHaveScreenshot('form.png', { animations: 'disabled' });
+  });
+});
+
+// The Kas & Bank forms use the same cards, grid and bar (#278). A Kas Keluar of 60 worst-case
+// lines stands for both documents with lines, which one module declares the columns of.
+test.describe('form Kas & Bank', () => {
+  const shared = messages.documentForm;
+  const bar = (page: Page) => page.getByRole('group', { name: shared.barLabel });
+  const creator: Schemas['Me'] = {
+    ...me,
+    permissions: [
+      ...me.permissions,
+      'cash_disbursement.create',
+      'cash_disbursement.submit',
+      'cash_transfer.create',
+      'cash_transfer.submit',
+      'customer_refund.create',
+      'customer_refund.submit',
+    ],
+  };
+  const worstDisbursement: Schemas['CashDisbursement'] = {
+    ...disbursement,
+    id: '0190f1d2-0000-7000-8000-00000000a610',
+    status: 'DRAFT',
+    number: undefined,
+    lines: Array.from({ length: 60 }, (_, index) => ({
+      line_no: index + 1,
+      account: account('6201', unbroken),
+      side: index % 2 === 0 ? ('DEBIT' as const) : ('CREDIT' as const),
+      amount: huge,
+      description: unbroken,
+      cost_center: costCenter,
+    })),
+    net_total: huge,
+  };
+  const instead = {
+    '/api/v1/me': creator,
+    [`/api/v1/cash-disbursements/${worstDisbursement.id}`]: worstDisbursement,
+    '/api/v1/customer-refunds/form-options': {
+      currency: idr,
+      customers: [customer],
+      cash_accounts: [bankAccount],
+    },
+  };
+  const openForm = async (page: Page, width: number, path: string) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openAt(page, path, page.getByText(shared.save, { exact: true }), instead);
+  };
+
+  const forms = [
+    ['Kas Keluar', `/cash-bank/disbursements/${worstDisbursement.id}/edit`],
+    ['Transfer Kas/Bank', '/cash-bank/transfers/new'],
+    ['Pengembalian Dana', '/sales/customer-refunds/new'],
+  ] as const;
+
+  for (const width of widths) {
+    for (const [kind, path] of forms) {
+      test(`${kind} lolos axe, tidak bergulir ke samping, dan bilahnya terlihat pada ${String(width)}px`, async ({
+        page,
+      }) => {
+        await openForm(page, width, path);
+
+        expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+        expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+        for (const name of [shared.save, shared.saveAndSubmit]) {
+          await expect(bar(page).getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+        }
+      });
+    }
+  }
+
+  test('baris Kas Keluar tetap satu baris layar pada 1200px, juga untuk data terburuk', async ({
+    page,
+  }) => {
+    await openForm(page, 1200, `/cash-bank/disbursements/${worstDisbursement.id}/edit`);
+    const rows = page.getByRole('table', { name: shared.linesTitle }).locator('tbody tr');
+    await expect(rows).toHaveCount(60);
+
+    const heights = await rows.evaluateAll((all) =>
+      all.map((row) => row.getBoundingClientRect().height),
+    );
+    expect(Math.max(...heights)).toBeLessThanOrEqual(48);
+    // A Nominal of 13 digits is read whole.
+    const cut = await rows
+      .locator('input[inputmode="decimal"]')
+      .evaluateAll((all) => all.filter((each) => each.scrollWidth > each.clientWidth).length);
+    expect(cut).toBe(0);
+  });
+
+  // With the browser's own timers: the fixed clock of the other checks runs a timer late enough to
+  // hide a list that has not closed yet.
+  test('Enter yang memilih di pilihan pindah ke isian berikutnya', async ({ page }) => {
+    const text = messages.cashDisbursements;
+    await answer(page, {
+      ...instead,
+      '/api/v1/cash-disbursements/form-options': {
+        currency: idr,
+        cash_accounts: [bankAccount],
+        accounts: [],
+        cost_centers: [],
+      },
+    });
+    await page.goto('/cash-bank/disbursements/new');
+    await page.getByRole('combobox', { name: text.cashAccountLabel }).focus();
+    await page.keyboard.type(bankAccount.code);
+
+    await page.keyboard.press('Enter');
+
+    await expect(page.getByLabel(text.dateLabel)).toBeFocused();
+  });
+
+  // Only a browser types the Enter into whatever has the focus once its keydown is over.
+  test('Enter di isian satu baris tidak meninggalkan baris kosong di Catatan', async ({ page }) => {
+    const text = messages.cashDisbursements;
+    await openForm(page, 1200, `/cash-bank/disbursements/${worstDisbursement.id}/edit`);
+    const notes = page.getByLabel(text.notesLabel);
+    const before = await notes.inputValue();
+    await page.getByLabel(text.referenceLabel).focus();
+
+    await page.keyboard.press('Enter');
+
+    await expect(notes).toBeFocused();
+    await expect(notes).toHaveValue(before);
   });
 });

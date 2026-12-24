@@ -3,12 +3,12 @@ import { getRouteApi } from '@tanstack/react-router';
 
 import {
   CashMovementHeader,
-  CashMovementLineFields,
   CashMovementNetTotal,
+  CashMovementNotPositive,
+  cashMovementColumns,
 } from '../components/CashMovementFormParts';
 import {
   type DocumentFormDeclaration,
-  type DocumentLineProps,
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
@@ -58,15 +58,15 @@ function DisbursementHeader(props: PartProps) {
   );
 }
 
-function DisbursementLine(
-  props: DocumentLineProps<CashDisbursement, CashMovementFormOptions, CashDisbursementValues>,
-) {
-  return <CashMovementLineFields {...props} text={text} />;
-}
+const columns = cashMovementColumns<CashDisbursementValues>(text);
 
-/** The total that leaves the Rekening Kas/Bank, recomputed as the User types. */
+/** The total that leaves the Rekening Kas/Bank, in the bar. */
 function NetTotal(props: PartProps) {
   return <CashMovementNetTotal {...props} text={text} positiveSide="DEBIT" />;
+}
+
+function NotPositive(props: PartProps) {
+  return <CashMovementNotPositive {...props} text={text} positiveSide="DEBIT" />;
 }
 
 const cashDisbursementForm: DocumentFormDeclaration<
@@ -92,8 +92,8 @@ const cashDisbursementForm: DocumentFormDeclaration<
     ...current.lines.flatMap((line) => [line.account, line.cost_center]),
   ],
   Header: DisbursementHeader,
-  Line: DisbursementLine,
-  Totals: NetTotal,
+  framed: { columns, Total: NetTotal },
+  Totals: NotPositive,
 };
 
 export function NewCashDisbursementPage() {
