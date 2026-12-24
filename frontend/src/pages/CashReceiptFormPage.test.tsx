@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -72,6 +72,38 @@ function netTotal(): string | null {
 }
 
 describe('Form Kas Masuk', () => {
+  it('menaruh baris di kisi berkepala kolom, Total bersih di bilah bawah, dan menandai isian wajib', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    renderApp('/cash-bank/receipts/new');
+    await screen.findByRole('button', { name: shared.save });
+
+    const grid = screen.getByRole('table', { name: shared.linesTitle });
+    expect(
+      within(grid)
+        .getAllByRole('columnheader')
+        .map((column) => column.textContent),
+    ).toEqual([
+      shared.lineNumberLabel,
+      text.accountLabel,
+      text.sideLabel,
+      text.amountLabel,
+      text.costCenterLabel,
+      text.descriptionLabel,
+    ]);
+    const bar = screen.getByRole('group', { name: shared.barLabel });
+    expect(within(bar).getByLabelText(text.netTotalLabel)).toHaveTextContent('0,00');
+    for (const required of [
+      screen.getByRole('combobox', { name: text.cashAccountLabel }),
+      screen.getByLabelText(text.dateLabel),
+      screen.getByRole('combobox', { name: shared.inLine(text.accountLabel, 1) }),
+      screen.getByRole('combobox', { name: shared.inLine(text.sideLabel, 1) }),
+      field(text.amountLabel, 1),
+    ]) {
+      expect(required).toBeRequired();
+    }
+    expect(field(text.descriptionLabel, 1)).not.toBeRequired();
+  });
+
   it('menghitung ulang total bersih setiap baris berubah, dengan baris Debit sebagai pengurang', async () => {
     server.use(signedInAs(admin), serveOptions);
     const user = userEvent.setup();

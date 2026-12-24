@@ -75,18 +75,34 @@ export function afterIsian(event: KeyboardEvent<HTMLElement>, atEnd: () => void)
   }
   if (key === 'Enter' && !event.shiftKey) {
     if (!isList(target)) {
+      // Else the browser types the Enter into what has the focus next, a new line in a Catatan.
+      event.preventDefault();
       goOn(form, target, atEnd);
       return;
     }
-    // The list closes only once React has drawn the choice.
-    setTimeout(() => {
-      if (document.activeElement === target && !isOpenList(target)) {
+    onceClosed(target, () => {
+      if (document.activeElement === target) {
         goOn(form, target, atEnd);
       }
     });
   } else if (key === 'Tab') {
     tabOn(event, form, target);
   }
+}
+
+/**
+ * Runs `then` once the list has closed, and not at all if it stays open. AntD closes it a task
+ * after the key, and React draws that later still, so one timer may run too early: it looks every
+ * 10 ms and gives up after some 200, well past what closing takes.
+ */
+function onceClosed(list: Element, then: () => void, looks = 20): void {
+  setTimeout(() => {
+    if (!isOpenList(list)) {
+      then();
+    } else if (looks > 1) {
+      onceClosed(list, then, looks - 1);
+    }
+  }, 10);
 }
 
 /**

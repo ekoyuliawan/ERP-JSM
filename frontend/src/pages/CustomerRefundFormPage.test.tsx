@@ -1,5 +1,6 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import type {
@@ -82,10 +83,15 @@ async function choose(user: User, label: string, option: string) {
   await chooseOption(user, document.body, label, option);
 }
 
+/** The isian named `label`; the bar's total may go by the same name. */
+function input(label: string): HTMLElement {
+  return screen.getByRole('textbox', { name: label });
+}
+
 async function typeInto(user: User, label: string, value: string) {
-  const input = screen.getByLabelText(label);
-  await user.clear(input);
-  await user.type(input, value);
+  const field = input(label);
+  await user.clear(field);
+  await user.type(field, value);
 }
 
 function rejected(errors: { field: string; code: ErrorCode; message: string }[]) {
@@ -103,6 +109,59 @@ function figure(label: string): string | null {
 }
 
 describe('Form Pengembalian Dana Pelanggan', () => {
+  it('menaruh Nominal sebagai total di bilah bawah, dan menandai isian wajib', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = userEvent.setup();
+    renderApp('/sales/customer-refunds/new');
+    await screen.findByRole('button', { name: shared.save });
+    const bar = screen.getByRole('group', { name: shared.barLabel });
+    const total = () => within(bar).getByRole('status', { name: text.amountLabel });
+    expect(total()).toHaveTextContent('0,00');
+
+    await typeInto(user, text.amountLabel, '250000,5');
+
+    expect(total()).toHaveTextContent('250.000,50');
+    for (const required of [
+      screen.getByRole('combobox', { name: text.customerLabel }),
+      screen.getByRole('combobox', { name: text.cashAccountLabel }),
+      screen.getByLabelText(text.dateLabel),
+      input(text.amountLabel),
+    ]) {
+      expect(required).toBeRequired();
+    }
+  });
+
+  it('menawarkan Coba lagi saat Kredit Pelanggan gagal dimuat, tanpa menghilangkan isian', async () => {
+    let asked = 0;
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.get('/api/v1/customers/{customerId}/credit', ({ response }) => {
+        asked += 1;
+        return asked === 1
+          ? response.untyped(new HttpResponse(null, { status: 500 }))
+          : response(200).json(sinarCredit);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/sales/customer-refunds/new');
+    await screen.findByRole('button', { name: shared.save });
+    await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
+    await typeInto(user, text.amountLabel, '300000');
+    await typeInto(user, text.referenceLabel, 'TRF-RFD-002');
+    expect(await screen.findByText(text.creditFailed)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: messages.retry }));
+
+    await waitFor(() => {
+      expect(figure(text.creditAvailableLabel)).toBe('400.000,00');
+    });
+    expect(figure(text.creditLeftLabel)).toBe('100.000,00');
+    expect(screen.queryByText(text.creditFailed)).not.toBeInTheDocument();
+    expect(input(text.amountLabel)).toHaveValue('300.000,00');
+    expect(input(text.referenceLabel)).toHaveValue('TRF-RFD-002');
+  });
+
   it('menyimpan Draf dengan nominal persis, lalu membuka detailnya', async () => {
     const bodies: CustomerRefundInput[] = [];
     server.use(
@@ -224,7 +283,7 @@ describe('Form Pengembalian Dana Pelanggan', () => {
     renderApp(`/sales/customer-refunds/${draftId}/edit`);
     await screen.findByRole('button', { name: shared.save });
 
-    expect(screen.getByLabelText(text.amountLabel)).toHaveValue('500.000,00');
+    expect(input(text.amountLabel)).toHaveValue('500.000,00');
     expect(screen.getByLabelText(text.referenceLabel)).toHaveValue('TRF-RFD-001');
     expect(screen.getByLabelText(text.dateLabel)).toHaveValue('10 Des 2026');
   });

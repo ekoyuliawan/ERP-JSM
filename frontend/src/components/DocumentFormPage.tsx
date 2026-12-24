@@ -96,17 +96,20 @@ export interface DocumentLineProps<
   index: number;
 }
 
-/** A form drawn as a line grid under its header, with the Total and the buttons at its foot. */
-export interface DocumentGrid<Document, Options, Values extends FieldValues> {
-  /** The columns between a line's number and its Hapus button. */
-  columns: readonly LineColumn<DocumentLineProps<Document, Options, Values>>[];
+/** A form laid out in cards, with its Total and the buttons in a bar at the foot of the window. */
+export interface DocumentFrame<Document, Options, Values extends FieldValues> {
+  /**
+   * The columns of its line grid between a line's number and its Hapus button; none for a
+   * document without lines.
+   */
+  columns?: readonly LineColumn<DocumentLineProps<Document, Options, Values>>[];
   /** The document's Total in the bar, as a TotalFigure. */
   Total: ComponentType<DocumentPartProps<Document, Options, Values>>;
 }
 
 /**
  * What a document declares about its form; the module does the rest. A document with lines
- * declares `emptyLine`, a `Line` or a `grid`, and has a `lines` value; one without, such as a
+ * declares `emptyLine`, a `Line` or `framed.columns`, and has a `lines` value; one without, such as a
  * Transfer Kas/Bank, declares none and the form shows no lines.
  */
 export interface DocumentFormDeclaration<
@@ -138,9 +141,12 @@ export interface DocumentFormDeclaration<
   Header: ComponentType<DocumentPartProps<Document, Options, Values>>;
   /** The fields of one line, between its number and its Hapus button. */
   Line?: ComponentType<DocumentLineProps<Document, Options, Values>>;
-  /** In place of `Line`, for a form laid out as a grid. */
-  grid?: DocumentGrid<Document, Options, Values>;
-  /** What the lines add up to, under them; the figures of a document without lines. */
+  /** In place of `Line`, for a form laid out in cards. */
+  framed?: DocumentFrame<Document, Options, Values>;
+  /**
+   * Under the lines, what they add up to or what is wrong with it; the figures of a document
+   * without lines.
+   */
   Totals: ComponentType<DocumentPartProps<Document, Options, Values>>;
 }
 
@@ -185,7 +191,7 @@ function NewDocument<
   Input,
 >({ form }: { form: DocumentFormDeclaration<Document, Options, Values, Input> }) {
   const cycle = cycleText(form.document);
-  const framed = form.grid !== undefined;
+  const framed = form.framed !== undefined;
   const options = useDocumentFormOptions(form.document, form.fetchOptions);
   const optionsError = useLoadFailure(options);
   if (options.error instanceof PermissionDeniedError) {
@@ -218,7 +224,7 @@ function EditDocument<
   Input,
 >({ form, id }: { form: DocumentFormDeclaration<Document, Options, Values, Input>; id: string }) {
   const cycle = cycleText(form.document);
-  const framed = form.grid !== undefined;
+  const framed = form.framed !== undefined;
   const current = useSourceDocument(form.document, id);
   const options = useDocumentFormOptions(form.document, form.fetchOptions);
   const currentError = useLoadFailure(current);
@@ -305,7 +311,7 @@ function DocumentForm<
   Input,
 >({ form: declaration, options, current }: DocumentFormProps<Document, Options, Values, Input>) {
   const { token } = theme.useToken();
-  const { document, idPrefix, Header, Line, grid, emptyLine, Totals } = declaration;
+  const { document, idPrefix, Header, Line, framed, emptyLine, Totals } = declaration;
   const cycle = cycleText(document);
   const navigate = useNavigate();
   const me = useMe();
@@ -455,7 +461,9 @@ function DocumentForm<
     submit: canSubmit ? () => void send(true) : undefined,
   });
 
-  const hasGrid = grid !== undefined && emptyLine !== undefined;
+  // The columns of the line grid, on a form that has one.
+  const gridColumns = emptyLine === undefined ? undefined : framed?.columns;
+  const hasGrid = gridColumns !== undefined;
   const shortcuts = useMemo(
     () => formShortcuts({ grid: hasGrid, submit: canSubmit }),
     [hasGrid, canSubmit],
@@ -607,8 +615,8 @@ function DocumentForm<
     </HeldRefs.Provider>
   );
 
-  if (grid !== undefined && emptyLine !== undefined) {
-    const { Total } = grid;
+  if (framed !== undefined) {
+    const { Total } = framed;
     return (
       <Page title={title} paper={false}>
         {messagesAbove}
@@ -625,43 +633,49 @@ function DocumentForm<
             <Card>
               <Header {...parts} />
             </Card>
-            <Card styles={{ body: { padding: token.paddingSM } }}>
-              <LineGrid
-                columns={grid.columns}
-                shared={parts}
-                ids={lines.fields.map(({ id }) => id)}
-                onRemove={removeLine}
-                onEmptied={focusAddButton}
-              />
-              <Flex role="status" align="center">
-                {lastRemoved !== undefined && (
-                  <>
-                    <Typography.Text type="secondary">
-                      {text.lineRemoved(lastRemoved.index + 1)}
-                    </Typography.Text>
-                    <Button
-                      type="link"
-                      onClick={(event) => {
-                        const formElement = event.currentTarget.closest('form');
-                        if (formElement !== null) {
-                          undoRemove(formElement);
-                        }
-                      }}
-                    >
-                      {text.undo}
-                    </Button>
-                    <Typography.Text keyboard>{shortcuts.undoKeys}</Typography.Text>
-                  </>
-                )}
-              </Flex>
-              <div className={styles.underLines}>
-                <Flex align="center" gap={token.marginSM} wrap>
-                  {addLine({ type: 'link', icon: <PlusIcon aria-hidden /> })}
-                  <KeyHints hints={shortcuts.lineHints} />
+            {gridColumns !== undefined ? (
+              <Card styles={{ body: { padding: token.paddingSM } }}>
+                <LineGrid
+                  columns={gridColumns}
+                  shared={parts}
+                  ids={lines.fields.map(({ id }) => id)}
+                  onRemove={removeLine}
+                  onEmptied={focusAddButton}
+                />
+                <Flex role="status" align="center">
+                  {lastRemoved !== undefined && (
+                    <>
+                      <Typography.Text type="secondary">
+                        {text.lineRemoved(lastRemoved.index + 1)}
+                      </Typography.Text>
+                      <Button
+                        type="link"
+                        onClick={(event) => {
+                          const formElement = event.currentTarget.closest('form');
+                          if (formElement !== null) {
+                            undoRemove(formElement);
+                          }
+                        }}
+                      >
+                        {text.undo}
+                      </Button>
+                      <Typography.Text keyboard>{shortcuts.undoKeys}</Typography.Text>
+                    </>
+                  )}
                 </Flex>
+                <div className={styles.underLines}>
+                  <Flex align="center" gap={token.marginSM} wrap>
+                    {addLine({ type: 'link', icon: <PlusIcon aria-hidden /> })}
+                    <KeyHints hints={shortcuts.lineHints} />
+                  </Flex>
+                  <Totals {...parts} />
+                </div>
+              </Card>
+            ) : (
+              <Card>
                 <Totals {...parts} />
-              </div>
-            </Card>
+              </Card>
+            )}
             <FormBar
               errorCount={errorCount}
               total={<Total {...parts} />}

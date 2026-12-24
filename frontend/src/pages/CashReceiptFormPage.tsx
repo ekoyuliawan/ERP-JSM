@@ -3,12 +3,12 @@ import { getRouteApi } from '@tanstack/react-router';
 
 import {
   CashMovementHeader,
-  CashMovementLineFields,
   CashMovementNetTotal,
+  CashMovementNotPositive,
+  cashMovementColumns,
 } from '../components/CashMovementFormParts';
 import {
   type DocumentFormDeclaration,
-  type DocumentLineProps,
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
@@ -50,15 +50,15 @@ function ReceiptHeader(props: PartProps) {
   );
 }
 
-function ReceiptLine(
-  props: DocumentLineProps<CashReceipt, CashMovementFormOptions, CashReceiptValues>,
-) {
-  return <CashMovementLineFields {...props} text={text} />;
-}
+const columns = cashMovementColumns<CashReceiptValues>(text);
 
-/** The total that enters the Rekening Kas/Bank, recomputed as the User types. */
+/** The total that enters the Rekening Kas/Bank, in the bar. */
 function NetTotal(props: PartProps) {
   return <CashMovementNetTotal {...props} text={text} positiveSide="CREDIT" />;
+}
+
+function NotPositive(props: PartProps) {
+  return <CashMovementNotPositive {...props} text={text} positiveSide="CREDIT" />;
 }
 
 const cashReceiptForm: DocumentFormDeclaration<
@@ -84,8 +84,8 @@ const cashReceiptForm: DocumentFormDeclaration<
     ...current.lines.flatMap((line) => [line.account, line.cost_center]),
   ],
   Header: ReceiptHeader,
-  Line: ReceiptLine,
-  Totals: NetTotal,
+  framed: { columns, Total: NetTotal },
+  Totals: NotPositive,
 };
 
 export function NewCashReceiptPage() {

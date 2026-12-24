@@ -111,6 +111,59 @@ export function RefSelect<Values extends FieldValues, Name extends FieldPath<Val
   );
 }
 
+interface ChoiceSelectProps<
+  Values extends FieldValues,
+  Name extends FieldPath<Values>,
+> extends DocumentFieldProps<Values, Name> {
+  options: readonly { value: string; label: string }[];
+  /** Whether the field may be left empty, e.g. who bears a fee there is none of. */
+  clearable?: boolean;
+}
+
+/** A choice among a fixed few, such as a line's Sisi. */
+export function ChoiceSelect<Values extends FieldValues, Name extends FieldPath<Values>>({
+  control,
+  name,
+  idPrefix,
+  label,
+  line,
+  width,
+  id,
+  options,
+  clearable = false,
+  required = false,
+}: ChoiceSelectProps<Values, Name>) {
+  const inGrid = useContext(InGrid);
+  return (
+    <FormField
+      control={control}
+      name={name}
+      idPrefix={idPrefix}
+      required={required}
+      {...(id === undefined ? {} : { id, label })}
+    >
+      {(field, describedBy) => (
+        <Select
+          ref={field.ref}
+          {...(id === undefined ? {} : { id })}
+          aria-label={nameOf(label, line)}
+          placeholder={label}
+          style={{ width }}
+          {...(inGrid && { popupMatchSelectWidth: filterPopupWidth, suffix: null })}
+          allowClear={clearable}
+          options={[...options]}
+          value={field.value === '' ? undefined : field.value}
+          onChange={(value?: string) => {
+            field.onChange(value ?? '');
+          }}
+          onBlur={field.onBlur}
+          {...describedBy}
+        />
+      )}
+    </FormField>
+  );
+}
+
 interface NumberInputProps<
   Values extends FieldValues,
   Name extends FieldPath<Values>,

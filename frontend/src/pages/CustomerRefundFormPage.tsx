@@ -1,18 +1,22 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Flex, Typography, theme } from 'antd';
+import { Col, Typography } from 'antd';
 import { useWatch } from 'react-hook-form';
 
-import { DateField, NumberInput, RefSelect } from '../components/DocumentFormFields';
+import { NumberInput, RefSelect } from '../components/DocumentFormFields';
 import {
   type DocumentFormDeclaration,
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
 import { DocumentTotals } from '../components/DocumentTotals';
-import { TextField } from '../components/TextField';
+import { HeaderFields } from '../components/HeaderFields';
+import { LoadFailed } from '../components/LoadFailed';
+import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
+import { NominalTotal } from '../components/NominalTotal';
 import { useCustomerCredit } from '../hooks/useCustomerCredit';
 import { customerRefundFormApi } from '../hooks/useCustomerRefunds';
+import { useLoadFailure } from '../hooks/useLoadFailure';
 import type {
   CustomerRefund,
   CustomerRefundFormOptions,
@@ -26,6 +30,7 @@ import {
   customerRefundValues,
   newCustomerRefundValues,
 } from '../lib/customerRefundForm';
+import { moneyHeaderControl, nominalControl } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import { compareAmounts, formatAmount, parseAmount, subtractAmounts } from '../lib/money';
 import { customerRefunds } from '../lib/sourceDocuments';
@@ -37,63 +42,67 @@ const idPrefix = 'customer-refund';
 type PartProps = DocumentPartProps<CustomerRefund, CustomerRefundFormOptions, CustomerRefundValues>;
 
 function RefundHeader({ form, options, currency }: PartProps) {
-  const { token } = theme.useToken();
   const { control } = form;
   return (
     <>
       <Typography.Paragraph type="secondary">{text.help}</Typography.Paragraph>
-      <Flex gap={token.marginMD} wrap>
-        <RefSelect
-          control={control}
-          idPrefix={idPrefix}
-          name="customer_id"
-          label={text.customerLabel}
-          id={`${idPrefix}-customer`}
-          width={280}
-          offered={options.customers}
-        />
-        <RefSelect
-          control={control}
-          idPrefix={idPrefix}
-          name="cash_account_id"
-          label={text.cashAccountLabel}
-          id={`${idPrefix}-cash-account`}
-          width={280}
-          offered={options.cash_accounts}
-        />
-        <DateField
-          control={control}
-          idPrefix={idPrefix}
-          name="document_date"
-          label={text.dateLabel}
-          id={`${idPrefix}-date`}
-        />
-        <NumberInput
-          control={control}
-          idPrefix={idPrefix}
-          name="amount"
-          label={text.amountLabel}
-          id={`${idPrefix}-amount`}
-          width={200}
-          format={(amount) => formatAmount(amount, currency.minor_unit)}
-        />
-        <Flex vertical flex={1}>
-          <TextField
+      <HeaderFields>
+        <Col span={12}>
+          <RefSelect
             control={control}
             idPrefix={idPrefix}
-            name="reference"
-            label={text.referenceLabel}
+            name="customer_id"
+            label={text.customerLabel}
+            id={`${idPrefix}-customer`}
+            required
+            width="100%"
+            offered={options.customers}
           />
-        </Flex>
-      </Flex>
-      <TextField
-        control={control}
-        idPrefix={idPrefix}
-        name="notes"
-        label={text.notesLabel}
-        multiline
-      />
+        </Col>
+        <Col span={12}>
+          <RefSelect
+            control={control}
+            idPrefix={idPrefix}
+            name="cash_account_id"
+            label={text.cashAccountLabel}
+            id={`${idPrefix}-cash-account`}
+            required
+            width="100%"
+            offered={options.cash_accounts}
+          />
+        </Col>
+        <MoneyHeaderFields
+          control={moneyHeaderControl(control)}
+          idPrefix={idPrefix}
+          text={text}
+          beside={
+            <NumberInput
+              control={control}
+              idPrefix={idPrefix}
+              name="amount"
+              label={text.amountLabel}
+              id={`${idPrefix}-amount`}
+              required
+              width="100%"
+              format={(amount) => formatAmount(amount, currency.minor_unit)}
+            />
+          }
+          notesSpan={24}
+        />
+      </HeaderFields>
     </>
+  );
+}
+
+/** The Nominal as the Total in the bar, as the refund's page leads with it. */
+function RefundTotal({ form, currency }: PartProps) {
+  return (
+    <NominalTotal
+      control={nominalControl(form.control)}
+      idPrefix={idPrefix}
+      label={text.amountLabel}
+      minorUnit={currency.minor_unit}
+    />
   );
 }
 
@@ -108,6 +117,8 @@ function CreditTotals({ form, currency }: PartProps) {
   const date = useWatch({ control, name: 'document_date' });
   const amount = useWatch({ control, name: 'amount' });
   const credit = useCustomerCredit(customerId, date);
+  // Kept while Coba lagi loads it again, so the button stays where the User pressed it.
+  const failure = useLoadFailure(credit);
   const available = credit.data?.available;
   const format = (value: string) => formatAmount(value, currency.minor_unit);
   const left =
@@ -124,23 +135,21 @@ function CreditTotals({ form, currency }: PartProps) {
           { id: `${idPrefix}-credit-left`, label: text.creditLeftLabel, amount: left },
         ];
   return (
-    <DocumentTotals rows={rows} minorUnit={currency.minor_unit}>
-      {customerId === '' && (
-        <Typography.Text type="secondary" role="status">
-          {text.chooseCustomerAndDate}
-        </Typography.Text>
-      )}
-      {credit.isError && (
-        <Typography.Text type="danger" role="alert">
-          {text.creditFailed}
-        </Typography.Text>
-      )}
-      {available !== undefined && left !== undefined && compareAmounts(left, '0') < 0 && (
-        <Typography.Text type="danger" role="status">
-          {text.creditExceeds(format(available))}
-        </Typography.Text>
-      )}
-    </DocumentTotals>
+    <>
+      {failure !== null && <LoadFailed message={text.creditFailed} retry={[credit]} />}
+      <DocumentTotals rows={rows} minorUnit={currency.minor_unit}>
+        {customerId === '' && (
+          <Typography.Text type="secondary" role="status">
+            {text.chooseCustomerAndDate}
+          </Typography.Text>
+        )}
+        {available !== undefined && left !== undefined && compareAmounts(left, '0') < 0 && (
+          <Typography.Text type="danger" role="status">
+            {text.creditExceeds(format(available))}
+          </Typography.Text>
+        )}
+      </DocumentTotals>
+    </>
   );
 }
 
@@ -163,6 +172,7 @@ const customerRefundForm: DocumentFormDeclaration<
   toInput: customerRefundInput,
   held: (current) => [current.customer, current.cash_account],
   Header: RefundHeader,
+  framed: { Total: RefundTotal },
   Totals: CreditTotals,
 };
 

@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Col, Row, Typography, theme } from 'antd';
+import { Col, Typography } from 'antd';
 import { useMemo } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 
@@ -13,6 +13,7 @@ import {
   DocumentFormPage,
 } from '../components/DocumentFormPage';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
+import { HeaderFields } from '../components/HeaderFields';
 import type { LineColumn } from '../components/LineGrid';
 import { TextField } from '../components/TextField';
 import { salesInvoiceFormApi } from '../hooks/useSalesInvoices';
@@ -79,7 +80,6 @@ function useCatalog(options: SalesInvoiceFormOptions, saved: SalesInvoice | unde
 }
 
 function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
-  const { token } = theme.useToken();
   const { control, setValue, getValues } = form;
   const catalog = useCatalog(options, saved);
   // The due date follows the Customer's Termin pembayaran from the invoice date, as both change.
@@ -95,7 +95,7 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
     }
   };
   return (
-    <Row gutter={[token.marginLG, token.marginXS]}>
+    <HeaderFields>
       <Col span={12}>
         <RefSelect
           control={control}
@@ -151,7 +151,7 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
           multiline
         />
       </Col>
-    </Row>
+    </HeaderFields>
   );
 }
 
@@ -408,7 +408,7 @@ const salesInvoiceForm: DocumentFormDeclaration<
     ...invoice.lines.flatMap((line) => [line.item, line.tax_code, line.cost_center]),
   ],
   Header: InvoiceHeader,
-  grid: { columns: lineColumns, Total: InvoiceTotal },
+  framed: { columns: lineColumns, Total: InvoiceTotal },
   Totals: InvoiceTotals,
 };
 

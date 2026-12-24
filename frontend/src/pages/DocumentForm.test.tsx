@@ -1402,7 +1402,10 @@ describe('Status dokumen yang berubah saat formnya diubah', () => {
 
   async function expectKeptButUnsavable() {
     await expectFocusedMessage(text.statusChanged);
-    expect(screen.getByRole('alert')).toHaveTextContent(text.statusChanged);
+    // The only alert with something to say: the bar's count of mistakes stands empty.
+    const said = screen.getAllByRole('alert').filter((alert) => alert.textContent !== '');
+    expect(said).toHaveLength(1);
+    expect(said[0]).toHaveTextContent(text.statusChanged);
     expect(reference()).toHaveValue('PO-777');
     expect(reference()).toBeEnabled();
     expect(button(text.save)).toBeDisabled();

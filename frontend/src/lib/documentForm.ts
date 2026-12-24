@@ -55,6 +55,32 @@ export function amountLinesControl<Values extends AmountLinedValues>(
   return control as unknown as Control<AmountLinedValues>;
 }
 
+/** The header of a document that moves money, whatever else it holds. */
+export interface MoneyHeaderValues extends FieldValues {
+  document_date: string;
+  reference: string;
+  notes: string;
+}
+
+/** The control of such a form, seen as only those fields, as amountLinesControl does for lines. */
+export function moneyHeaderControl<Values extends MoneyHeaderValues>(
+  control: Control<Values>,
+): Control<MoneyHeaderValues> {
+  return control as unknown as Control<MoneyHeaderValues>;
+}
+
+/** A document whose total is the one Nominal typed, with no lines to add up. */
+export interface NominalValues extends FieldValues {
+  amount: string;
+}
+
+/** The control of such a form, seen as only that field. */
+export function nominalControl<Values extends NominalValues>(
+  control: Control<Values>,
+): Control<NominalValues> {
+  return control as unknown as Control<NominalValues>;
+}
+
 /** The messages a line amount is refused with. */
 export interface AmountText {
   amountRequired: string;

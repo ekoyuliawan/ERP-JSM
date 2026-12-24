@@ -1,7 +1,7 @@
 import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash';
 import { Button, ConfigProvider } from 'antd';
 import {
-  type ComponentType,
+  type FunctionComponent,
   type KeyboardEvent,
   type ReactNode,
   memo,
@@ -33,7 +33,8 @@ export interface LineColumn<Props> {
    * other column without a width; below that the two share alike.
    */
   holdsName?: boolean;
-  Cell: ComponentType<Props>;
+  /** A function, so a column made for fewer props than a document gives still fits. */
+  Cell: FunctionComponent<Props>;
 }
 
 interface LineGridProps<Shared> {
