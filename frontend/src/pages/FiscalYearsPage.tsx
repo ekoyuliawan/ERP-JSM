@@ -9,7 +9,6 @@ import {
   InputNumber,
   Modal,
   Pagination,
-  Popconfirm,
   Spin,
   Table,
   Tag,
@@ -22,9 +21,11 @@ import { type CSSProperties, type ReactNode, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 
 import { AccountMappingsLink } from '../components/AccountMappingsLink';
+import { ConfirmButton } from '../components/ConfirmButton';
 import { Forbidden } from '../components/Forbidden';
 import { RequirePermission } from '../components/RequirePermission';
 import { SaveErrors } from '../components/SaveErrors';
+import { SuccessMessage } from '../components/SuccessMessage';
 import { useMe } from '../hooks/useAuth';
 import {
   type FiscalPeriodChange,
@@ -121,16 +122,10 @@ function FiscalYearsContent() {
     close: query.data.closable_period_id,
     reopen: query.data.reopenable_period_id,
   };
-  const change = (kind: FiscalPeriodChange, period: FiscalPeriod) => {
+  const change = async (kind: FiscalPeriodChange, period: FiscalPeriod) => {
     setNotice(null);
-    transition.mutate(
-      { change: kind, period },
-      {
-        onSuccess: () => {
-          setNotice(changeText[kind].done(periodName(period)));
-        },
-      },
-    );
+    await transition.mutateAsync({ change: kind, period });
+    setNotice(changeText[kind].done(periodName(period)));
   };
   const alertStyle = { marginBottom: token.marginMD };
 
@@ -151,7 +146,7 @@ function FiscalYearsContent() {
         )
       }
     >
-      {notice !== null && <Alert type="success" showIcon style={alertStyle} title={notice} />}
+      {notice !== null && <SuccessMessage message={notice} />}
       {transition.isError && (
         <TransitionFailure
           error={transition.error}
@@ -168,7 +163,7 @@ function FiscalYearsContent() {
             year={year}
             canUpdate={canUpdate}
             changeable={changeable}
-            busy={transition.isPending}
+            pendingPeriodId={transition.isPending ? transition.variables.period.id : undefined}
             onChange={change}
           />
         ))
@@ -272,15 +267,16 @@ interface FiscalYearSectionProps {
   year: FiscalYear;
   canUpdate: boolean;
   changeable: ChangeablePeriods;
-  busy: boolean;
-  onChange: (kind: FiscalPeriodChange, period: FiscalPeriod) => void;
+  /** The period whose change is being sent, if one is. */
+  pendingPeriodId: string | undefined;
+  onChange: (kind: FiscalPeriodChange, period: FiscalPeriod) => Promise<void>;
 }
 
 function FiscalYearSection({
   year,
   canUpdate,
   changeable,
-  busy,
+  pendingPeriodId,
   onChange,
 }: FiscalYearSectionProps) {
   const { token } = theme.useToken();
@@ -314,19 +310,18 @@ function FiscalYearSection({
         }
         const copy = changeText[kind];
         return (
-          <Popconfirm
+          <ConfirmButton
             title={copy.confirm(periodName(period))}
             description={copy.confirmHelp}
-            okText={copy.confirmOk}
-            cancelText={text.cancel}
-            onConfirm={() => {
-              onChange(kind, period);
-            }}
+            confirmLabel={copy.confirmOk}
+            cancelLabel={text.cancel}
+            onConfirm={() => onChange(kind, period)}
+            size="small"
+            // The pressed button stays on, so the focus can go back to it.
+            disabled={pendingPeriodId !== undefined && pendingPeriodId !== period.id}
           >
-            <Button size="small" disabled={busy}>
-              {copy.action}
-            </Button>
-          </Popconfirm>
+            {copy.action}
+          </ConfirmButton>
         );
       },
     });

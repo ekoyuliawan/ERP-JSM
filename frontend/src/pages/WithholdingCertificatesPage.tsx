@@ -5,7 +5,6 @@ import {
   Card,
   Flex,
   Form,
-  Popconfirm,
   Select,
   Table,
   Tag,
@@ -15,12 +14,14 @@ import {
 } from 'antd';
 import { useState } from 'react';
 
+import { ConfirmButton } from '../components/ConfirmButton';
 import { DateFilter } from '../components/DateFilter';
 import { Forbidden } from '../components/Forbidden';
 import { ListContent } from '../components/ListContent';
 import { ReceiveWithholdingCertificatesDialog } from '../components/ReceiveWithholdingCertificatesDialog';
 import { RequirePermission } from '../components/RequirePermission';
 import { SaveErrors } from '../components/SaveErrors';
+import { SuccessMessage } from '../components/SuccessMessage';
 import { UnreceivedWithholdingCertificatesReport } from '../components/UnreceivedWithholdingCertificatesReport';
 import { useMe } from '../hooks/useAuth';
 import {
@@ -135,9 +136,16 @@ function WithholdingCertificates() {
     return <Forbidden />;
   }
 
+  // What the last cancelled receipt said, cleared once the User moves on.
+  const forgetCancelled = () => {
+    if (cancel.isSuccess) {
+      cancel.reset();
+    }
+  };
   // A different filter or page shows different rows, so what was ticked is let go of.
   const onSearch = (change: Partial<WithholdingCertificateSearch>) => {
     setSelected([]);
+    forgetCancelled();
     void navigate({ search: (prev) => ({ ...prev, ...change }) });
   };
   const onFilter = (change: Partial<WithholdingCertificateSearch>) => {
@@ -160,27 +168,24 @@ function WithholdingCertificates() {
           canUpdate && (
             <Flex align="center" gap="small">
               {!none && <span>{text.selectedCount(selected.length)}</span>}
-              <Popconfirm
+              <ConfirmButton
                 title={text.cancelReceipt}
                 description={text.cancelConfirm(selected.length)}
-                okText={text.cancelReceipt}
-                cancelText={text.cancel}
-                disabled={none}
-                onConfirm={() => {
-                  cancel.mutate(selected, {
-                    onSuccess: () => {
-                      setSelected([]);
-                    },
-                  });
+                confirmLabel={text.cancelReceipt}
+                cancelLabel={text.cancel}
+                onConfirm={async () => {
+                  forgetCancelled();
+                  await cancel.mutateAsync(selected);
+                  setSelected([]);
                 }}
+                disabled={none}
               >
-                <Button disabled={none} loading={cancel.isPending}>
-                  {text.cancelReceipt}
-                </Button>
-              </Popconfirm>
+                {text.cancelReceipt}
+              </ConfirmButton>
               <Button
                 disabled={none || !allWaiting}
                 onClick={() => {
+                  forgetCancelled();
                   setReceiving('correction');
                 }}
               >
@@ -190,6 +195,7 @@ function WithholdingCertificates() {
                 type="primary"
                 disabled={none || anyWaiting}
                 onClick={() => {
+                  forgetCancelled();
                   setReceiving('receipt');
                 }}
               >
@@ -256,6 +262,7 @@ function WithholdingCertificates() {
             title={text.invalidRange}
           />
         )}
+        {cancel.isSuccess && <SuccessMessage message={text.cancelled(cancel.variables.length)} />}
         <SaveErrors
           error={cancel.error}
           fields={[]}

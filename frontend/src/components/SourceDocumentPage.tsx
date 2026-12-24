@@ -1,10 +1,8 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Alert, Button, type ButtonProps, Card, Descriptions, Flex, Popconfirm, theme } from 'antd';
-import { type KeyboardEvent, type ReactNode, type RefAttributes, useRef, useState } from 'react';
+import { Alert, Button, Card, Descriptions, Flex, theme } from 'antd';
+import { type ReactNode, useState } from 'react';
 
 import { useMe } from '../hooks/useAuth';
-import { useFocusOnMount } from '../hooks/useFocusOnMount';
-import { useFocusWhenShown } from '../hooks/useFocusWhenShown';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { usePageSubject } from '../hooks/usePageSubject';
 import {
@@ -25,11 +23,13 @@ import {
   documentPermission,
 } from '../lib/sourceDocuments';
 import { ButtonLink } from './ButtonLink';
+import { ConfirmButton } from './ConfirmButton';
 import { DocumentStatusLabel } from './DocumentStatusLabel';
 import { Forbidden } from './Forbidden';
 import { JournalEntrySection } from './JournalEntrySection';
 import { LoadFailed, type Retriable } from './LoadFailed';
 import { RequirePermission } from './RequirePermission';
+import { SuccessMessage } from './SuccessMessage';
 import { TransitionErrors } from './TransitionErrors';
 import { Loading, Unavailable } from './Unavailable';
 import { VoidDialog } from './VoidDialog';
@@ -135,7 +135,6 @@ function DocumentDetail<Document extends CycleDocument>({
   const voidDocument = useVoidDocument(document);
   const remove = useDeleteDocument(document);
   const [voiding, setVoiding] = useState(false);
-  const postButton = useRef<HTMLButtonElement>(null);
   const version = { id: current.id, version: current.version };
   const minorUnit = current.currency.minor_unit;
   const code = current.number ?? current.draft_code;
@@ -165,7 +164,6 @@ function DocumentDetail<Document extends CycleDocument>({
   const outcomes = [...transitions, { mutation: voidDocument, done: text.voided }];
   // The dialog of a Void is still open when its request succeeds, and holds the focus until then.
   const done = voiding ? undefined : outcomes.find(({ mutation }) => mutation.isSuccess)?.done;
-  const doneRef = useFocusWhenShown<HTMLDivElement>(done);
 
   // Starting a cycle action clears what the last one ended with, so a success message and a
   // failure never show together.
@@ -175,42 +173,17 @@ function DocumentDetail<Document extends CycleDocument>({
     }
   };
 
-  // The confirmation of a Posting holds the focus while open; closed without posting, it gives
-  // the focus back to the button that opened it.
-  const focusPost = () => {
-    postButton.current?.focus();
-  };
-  const focusPostOnEscape = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') {
-      focusPost();
-    }
-  };
-  // Batal takes the focus on every opening, so the keyboard reaches the confirmation and a second
-  // Enter does not post.
-  const cancelRef = useFocusOnMount();
-  const cancelPostProps: ButtonProps & RefAttributes<HTMLButtonElement> = {
-    ref: cancelRef,
-    onKeyDown: focusPostOnEscape,
-  };
-
   const onPost = async () => {
     start();
-    try {
-      await post.mutateAsync(version);
-    } catch {
-      // The alert below says why; the document stays on screen.
-      focusPost();
-    }
+    await post.mutateAsync(version);
   };
 
   const onDelete = async () => {
     start();
-    try {
-      await remove.mutateAsync(version);
-      await navigate(document.routes.list);
-    } catch {
-      // The alert below says why; the document stays on screen.
-    }
+    await remove.mutateAsync(version);
+    // Not awaited: the confirmation gives the focus back to the button first, and the page
+    // then keeps it as the document leaves.
+    void navigate(document.routes.list);
   };
 
   return (
@@ -237,25 +210,16 @@ function DocumentDetail<Document extends CycleDocument>({
           {actions.postable && (
             // Posting can only be undone by a Void, and its button takes the place of Ajukan, so a
             // second click on the same spot must not send it.
-            <Popconfirm
+            <ConfirmButton
               title={text.postConfirm(current.draft_code)}
               description={text.postHelp}
-              okText={text.confirmPost}
-              cancelText={text.cancel}
-              // AntD keeps the popup open and its button busy until a returned promise settles,
-              // which its `void` type does not say.
-              // eslint-disable-next-line @typescript-eslint/no-misused-promises
+              confirmLabel={text.confirmPost}
+              cancelLabel={text.cancel}
               onConfirm={onPost}
-              onCancel={focusPost}
-              // Mounted anew each time it opens, so Batal is focused each time.
-              destroyOnHidden
-              cancelButtonProps={cancelPostProps}
-              okButtonProps={{ onKeyDown: focusPostOnEscape }}
+              type="primary"
             >
-              <Button ref={postButton} type="primary" loading={post.isPending}>
-                {text.post}
-              </Button>
-            </Popconfirm>
+              {text.post}
+            </ConfirmButton>
           )}
           {actions.voidable && (
             <Button
@@ -282,16 +246,16 @@ function DocumentDetail<Document extends CycleDocument>({
           {actions.editable && (
             <>
               <ButtonLink {...document.routes.edit(current.id)}>{text.edit}</ButtonLink>
-              <Popconfirm
+              <ConfirmButton
                 title={text.deleteConfirm(current.draft_code)}
                 description={text.deleteHelp}
-                okText={text.confirmDelete}
-                cancelText={text.cancel}
-                okButtonProps={{ danger: true, loading: remove.isPending }}
-                onConfirm={() => void onDelete()}
+                confirmLabel={text.confirmDelete}
+                cancelLabel={text.cancel}
+                onConfirm={onDelete}
+                danger
               >
-                <Button danger>{text.delete}</Button>
-              </Popconfirm>
+                {text.delete}
+              </ConfirmButton>
             </>
           )}
         </Flex>
@@ -308,11 +272,7 @@ function DocumentDetail<Document extends CycleDocument>({
           title={remove.error instanceof VersionConflictError ? text.conflict : text.deleteFailed}
         />
       )}
-      {done !== undefined && (
-        <div ref={doneRef} role="status" tabIndex={-1} style={{ marginBottom: token.marginMD }}>
-          <Alert type="success" showIcon role="none" title={done} />
-        </div>
-      )}
+      {done !== undefined && <SuccessMessage message={done} />}
       {transitions.map(({ mutation, rejected, failed }) => (
         <TransitionErrors
           key={rejected}

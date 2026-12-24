@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,9 +13,11 @@ import {
   warehouseStaff,
   withholdingCertificateReader,
 } from '../test/auth';
+import { approveByKeyboard, askByKeyboard } from '../test/confirm';
 import { typeDate } from '../test/date';
 import { deferred } from '../test/deferred';
 import { captureDownloads, xlsxResponse } from '../test/downloads';
+import { expectFocusedMessage } from '../test/focus';
 import { kopLines, linkSearch, pageRule } from '../test/print';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
@@ -422,6 +424,62 @@ describe('Bukti Potong', () => {
     expect(screen.queryByText('0001234-26')).not.toBeInTheDocument();
   });
 
+  it('membatalkan penerimaan hanya dengan papan ketik, dan fokus pindah ke pesan berhasilnya', async () => {
+    const { user, served } = await openAs(admin, [first, received]);
+    await screen.findByText(text.total(2));
+    await user.click(within(row('INV/2026/02/0009')).getByRole('checkbox'));
+    const trigger = screen.getByRole('button', { name: text.cancelReceipt });
+
+    for (const cancel of ['{Enter}', '{Escape}']) {
+      await askByKeyboard(user, trigger);
+      await user.keyboard(cancel);
+      await waitFor(() => {
+        expect(trigger).toHaveFocus();
+      });
+    }
+    expect(served.cancelled).toEqual([]);
+
+    await askByKeyboard(user, trigger);
+    await approveByKeyboard(user);
+
+    // The button is off once nothing is ticked any more: the message takes the focus.
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(text.cancelled(1));
+      expect(screen.getByRole('status')).toHaveFocus();
+    });
+    expect(served.cancelled).toEqual([{ certificate_ids: [received.id] }]);
+  });
+
+  it.each([
+    {
+      way: 'membuka dialog Terima',
+      moveOn: async (user: UserEvent) => {
+        await user.click(within(row('INV/2026/03/0001')).getByRole('checkbox'));
+        await user.click(screen.getByRole('button', { name: text.receive }));
+      },
+    },
+    {
+      way: 'mengganti saringan',
+      moveOn: async (user: UserEvent) => {
+        await chooseOption(user, document.body, text.statusLabel, text.statuses.PENDING);
+      },
+    },
+  ])('menghapus pesan batal penerimaan saat User $way', async ({ moveOn }) => {
+    const { user } = await openAs(admin, [first, received]);
+    await screen.findByText(text.total(2));
+    await user.click(within(row('INV/2026/02/0009')).getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: text.cancelReceipt }));
+    const confirm = await screen.findByRole('tooltip');
+    await user.click(within(confirm).getByRole('button', { name: text.cancelReceipt }));
+    expect(await screen.findByRole('status')).toHaveTextContent(text.cancelled(1));
+
+    await moveOn(user);
+
+    await waitFor(() => {
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+  });
+
   it('menampilkan alasan server bila penerimaan yang dibatalkan ditolak', async () => {
     const { user } = await openAs(admin, [first, received]);
     server.use(refusal('cancel', 'semua Bukti Potong harus Diterima'));
@@ -433,6 +491,8 @@ describe('Bukti Potong', () => {
     await user.click(within(confirm).getByRole('button', { name: text.cancelReceipt }));
 
     expect(await screen.findByText('semua Bukti Potong harus Diterima')).toBeInTheDocument();
+    // The reason holds the focus, though the confirmation first gave it back to its button.
+    await expectFocusedMessage('semua Bukti Potong harus Diterima');
   });
 
   it('hanya menampilkan daftar kepada pembaca tanpa izin ubah: tanpa pilihan dan aksi', async () => {
