@@ -1,5 +1,5 @@
 import { FilterOutlined } from '@ant-design/icons';
-import { Card, ConfigProvider, Empty, Flex, Spin } from 'antd';
+import { Card, ConfigProvider, Empty, Flex } from 'antd';
 import type { ReactNode } from 'react';
 
 import { frameTheme } from '../theme';
@@ -9,16 +9,15 @@ interface PageProps {
   title: string;
   /** The page's buttons, which turn to a second line where they do not fit beside the title. */
   actions?: ReactNode;
-  /** The title stays while the page waits for what it cannot be drawn without. */
-  loading?: boolean;
   children: ReactNode;
 }
 
 /**
- * A page behind a Session: its title and actions in the frame, its content on a light sheet. A
- * part that failed to load says so with LoadFailed, and one with nothing to show with NoData.
+ * A page behind a Session: its title and actions in the frame, its content on a light sheet. The
+ * title stays whatever the content shows: a list loading or failed (ListContent), a failed load
+ * (LoadFailed), or nothing to show (NoData).
  */
-export function Page({ title, actions, loading = false, children }: PageProps) {
+export function Page({ title, actions, children }: PageProps) {
   return (
     <>
       <ConfigProvider theme={frameTheme}>
@@ -37,15 +36,7 @@ export function Page({ title, actions, loading = false, children }: PageProps) {
           )}
         </Flex>
       </ConfigProvider>
-      <Card>
-        {loading ? (
-          <Flex justify="center">
-            <Spin />
-          </Flex>
-        ) : (
-          children
-        )}
-      </Card>
+      <Card>{children}</Card>
     </>
   );
 }

@@ -39,7 +39,8 @@ const shape = {
   borderRadiusLG: 6,
   borderRadiusSM: 3,
   controlHeight: 38,
-  // Not an AntD token: the margin of a page at the widths it is designed for (AppShell).
+  // Not an AntD token: the margin of a page at the widths it is designed for (AppShell, and
+  // Page, which reaches back over it).
   pagePadding: 40,
   // Not an AntD token: how wide a name or description may run in a list before it wraps.
   listTextWidth: 260,
@@ -83,10 +84,6 @@ export const contentTheme: ThemeConfig = {
     ...shape,
     ...primary,
     colorPrimaryBorder: primary.colorPrimary,
-    // What is chosen is washed in teal, as in lists and menus; the derived shade is too dark to
-    // read text on.
-    colorPrimaryBg: tealWash,
-    colorPrimaryBgHover: tealWash,
     colorInfo: teal,
     colorInfoBg: tealWash,
     colorLink: teal,

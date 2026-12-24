@@ -465,6 +465,60 @@ describe('Daftar Faktur Penjualan', () => {
     expect(screen.getByLabelText(list.dueDateFromLabel)).toHaveValue('');
     expect(screen.queryByRole('button', { name: text.clearFilters })).not.toBeInTheDocument();
     expect(screen.queryByText(text.activeFilters(0))).not.toBeInTheDocument();
+    // Tombolnya hilang: fokus tinggal di isi halaman, tidak kembali ke awal.
+    expect(screen.getByRole('main')).toHaveFocus();
+  });
+
+  it('membuang ketikan yang bukan tanggal saat filter dihapus atau Bulan ini ditekan', async () => {
+    serveInvoices();
+    const user = userEvent.setup();
+    renderApp(`${page}?status=POSTED`);
+    await screen.findByText(salesInvoice.draft().draft_code);
+    const from = () => screen.getByLabelText(list.invoiceDateFromLabel);
+
+    await typeDate(user, from(), 'abc');
+    expect(screen.getByText(messages.date.unreadable)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: text.clearFilters }));
+    expect(from()).toHaveValue('');
+    expect(screen.queryByText(messages.date.unreadable)).not.toBeInTheDocument();
+
+    await typeDate(user, from(), 'abc');
+    await user.click(
+      within(screen.getByRole('group', { name: list.invoiceDateLabel })).getByRole('button', {
+        name: text.thisMonth,
+      }),
+    );
+    await waitFor(() => {
+      expect(from()).not.toHaveValue('abc');
+    });
+    expect(screen.queryByText(messages.date.unreadable)).not.toBeInTheDocument();
+  });
+
+  it('tidak membuka dokumen dengan klik yang menutup pilihan atau kalender', async () => {
+    const draft = salesInvoice.draft();
+    serveInvoices([draft]);
+    server.use(http.get(`${api}/${draft.id}`, () => HttpResponse.json(draft)));
+    const user = userEvent.setup();
+    renderApp(page);
+    await screen.findByText(draft.draft_code);
+    const cell = () => screen.getByRole('cell', { name: /Sinar/ });
+
+    const status = screen.getByRole('combobox', { name: /Status/ });
+    await user.click(status);
+    expect(status).toHaveAttribute('aria-expanded', 'true');
+    await user.click(cell());
+    expect(window.location.pathname).toBe(page);
+
+    await user.click(screen.getByLabelText(list.invoiceDateFromLabel));
+    await screen.findByText('Hari ini');
+    await user.click(cell());
+    expect(window.location.pathname).toBe(page);
+
+    // Klik berikutnya, tanpa apa pun yang terbuka, membuka dokumennya.
+    await user.click(cell());
+    await waitFor(() => {
+      expect(window.location.pathname).toBe(`${page}/${draft.id}`);
+    });
   });
 
   it('mengisi satu rentang dengan Bulan ini atau Bulan lalu, dan menekannya lagi melepasnya', async () => {

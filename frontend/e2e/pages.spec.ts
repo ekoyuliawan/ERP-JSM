@@ -237,6 +237,13 @@ async function open(page: Page, path: string) {
   await page.goto(path);
 }
 
+/** How far the window scrolls sideways. */
+function pageOverflow(page: Page) {
+  return page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+}
+
 /** Text that runs past its box, or past the window, and can only be read by scrolling sideways. */
 function clippedText(page: Page) {
   return page.evaluate(() => {
@@ -346,10 +353,7 @@ test.describe('halaman login', () => {
       await page.setViewportSize({ width, height: 800 });
       await openLogin(page);
 
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      expect(overflow).toBeLessThanOrEqual(0);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       expect(await clippedText(page)).toEqual([]);
     });
   }
@@ -469,11 +473,6 @@ test.describe('daftar dokumen', () => {
     await page.setViewportSize({ width, height: 800 });
     await openAt(page, path, page.getByText(longName).first());
   };
-  const pageOverflow = (page: Page) =>
-    page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-
   for (const width of widths) {
     test(`lolos axe WCAG A/AA pada ${String(width)}px`, async ({ page }) => {
       await openList(page, width, filtered);
@@ -517,6 +516,31 @@ test.describe('daftar dokumen', () => {
 
     await expect.poll(scrolled).toBeGreaterThan(0);
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  // In a real browser the popup closes itself before the click reaches the row.
+  test('klik yang menutup pilihan atau kalender tidak membuka dokumen', async ({ page }) => {
+    await openList(page, 1200);
+    const cell = page
+      .getByRole('cell', { name: 'DRAFT-0002' })
+      .locator('..')
+      .getByRole('cell')
+      .nth(2);
+
+    await page.getByRole('combobox', { name: messages.statusFilter.label }).click();
+    await expect(page.locator('.ant-select-dropdown')).toBeVisible();
+    await cell.click();
+    await expect(page.locator('.ant-select-dropdown')).toBeHidden();
+    await expect(page).toHaveURL(/\/sales\/invoices$/);
+
+    await page.getByLabel(messages.salesInvoices.invoiceDateFromLabel).click();
+    await expect(page.locator('.ant-picker-dropdown')).toBeVisible();
+    await cell.click();
+    await expect(page.locator('.ant-picker-dropdown')).toBeHidden();
+    await expect(page).toHaveURL(/\/sales\/invoices$/);
+
+    await cell.click();
+    await expect(page).toHaveURL(/\/sales\/invoices\/.+/);
   });
 
   test('nama yang panjang turun ke baris kedua', async ({ page }) => {

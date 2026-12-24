@@ -10,9 +10,11 @@ import {
   type TableColumnsType,
   Typography,
 } from 'antd';
-import type { ComponentType, MouseEvent } from 'react';
+import { type ComponentType, type MouseEvent, useState } from 'react';
 
 import { useMe } from '../hooks/useAuth';
+import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
+import { usePopupAtPointerDown } from '../hooks/usePopupAtPointerDown';
 import { useDocumentList } from '../hooks/useSourceDocument';
 import type { DocumentStatus } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
@@ -24,7 +26,6 @@ import {
   documentPageSize,
   documentStatusFilters,
   filterChange,
-  isFiltered,
   pageChange,
   rangeChange,
   rangesValid,
@@ -99,9 +100,62 @@ interface DocumentListPageProps<Summary extends DocumentSummary, Search extends 
   onSearch: (change: Partial<Search>) => void;
 }
 
+interface RangeFilterProps<Search> {
+  range: LabelledRange<Search>;
+  idPrefix: string;
+  search: Search;
+  onSearch: (change: Partial<Search>) => void;
+  /** Goes up when every filter is lifted. */
+  cleared: number;
+}
+
+/** The two dates of a range and its Bulan ini and Bulan lalu. */
+function RangeFilter<Search extends DocumentSearch>({
+  range,
+  idPrefix,
+  search,
+  onSearch,
+  cleared,
+}: RangeFilterProps<Search>) {
+  const { token } = theme.useToken();
+  // Counts presses of a preset, which replaces whatever the two inputs hold.
+  const [preset, setPreset] = useState(0);
+  const bound = (name: TextFilter<Search>) => String(search[name]);
+  return (
+    // One block, so a range turns to the next line with its Bulan ini and Bulan lalu.
+    <Flex wrap style={{ rowGap: token.marginSM }}>
+      {[
+        { name: range.from, label: range.fromLabel },
+        { name: range.to, label: range.toLabel },
+      ].map(({ name, label }) => (
+        <DateFilter
+          // A new one drops what was typed that is no date, which the value alone does not say.
+          key={`${name}-${String(cleared)}-${String(preset)}`}
+          id={`${idPrefix}-${name.replaceAll('_', '-')}`}
+          label={label}
+          value={bound(name)}
+          onChange={(date) => {
+            onSearch(filterChange<Search>(name, date));
+          }}
+        />
+      ))}
+      <MonthPresets
+        label={range.label}
+        from={bound(range.from)}
+        to={bound(range.to)}
+        onChange={(from, to) => {
+          setPreset((times) => times + 1);
+          onSearch(rangeChange(range, from, to));
+        }}
+      />
+    </Flex>
+  );
+}
+
 /**
- * The list of a Source Document: its status filter, date ranges with a warning when one is
- * inverted, its own filters, and the paged table of its documents.
+ * The list of a Source Document: its own filters, the status filter, date ranges with Bulan ini
+ * and Bulan lalu and a warning when one is inverted, the way to lift every filter, and the paged
+ * table of its documents, each opened from anywhere on its row.
  */
 export function DocumentListPage<Summary extends DocumentSummary, Search extends DocumentSearch>(
   props: DocumentListPageProps<Summary, Search>,
@@ -118,12 +172,12 @@ const statusOptions = documentStatusFilters.map((status) => ({
   label: status === 'all' ? text.allStatuses : messages.documentStatus[status],
 }));
 
+type RowClick = Pick<MouseEvent, 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey' | 'target'>;
+
 /**
  * Whether a click on a row asks to open its document: not one the link or control under it
  * answers, one asking for another tab, or the end of dragging over text to copy it.
  */
-type RowClick = Pick<MouseEvent, 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey' | 'target'>;
-
 function opensRow(event: RowClick): boolean {
   return (
     !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) &&
@@ -144,18 +198,19 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   const cycle = cycleText(document);
   const me = useMe();
   const navigate = useNavigate();
+  const keepFocus = useKeepFocusInPage();
+  const popupWasOpen = usePopupAtPointerDown();
+  // Counts Hapus semua filter, which also drops what the date inputs hold that is no date.
+  const [cleared, setCleared] = useState(0);
   const valid = rangesValid(search, list.dateRanges);
   const query = useDocumentList(document, search, list.fetchList, valid);
 
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
   }
+  // RequirePermission shows the page only once me has loaded.
   if (me.data === undefined) {
-    return (
-      <Page title={list.text.title} loading>
-        {null}
-      </Page>
-    );
+    return null;
   }
 
   const columns: TableColumnsType<Summary> = [
@@ -176,6 +231,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   ];
   const statusId = `${idPrefix}-status-filter`;
   const filterCount = activeFilterCount(search, list.dateRanges);
+  const filtered = filterCount > 0;
 
   return (
     <Page
@@ -202,49 +258,35 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
             }}
           />
         </Form.Item>
-        {list.dateRanges.map((range) => {
-          const bound = (name: TextFilter<Search>) => String(search[name]);
-          return (
-            // One block, so a range turns to the next line with its Bulan ini and Bulan lalu.
-            <Flex key={range.from} wrap style={{ rowGap: token.marginSM }}>
-              {[
-                { name: range.from, label: range.fromLabel },
-                { name: range.to, label: range.toLabel },
-              ].map(({ name, label }) => (
-                <DateFilter
-                  key={name}
-                  id={`${idPrefix}-${name.replaceAll('_', '-')}`}
-                  label={label}
-                  value={bound(name)}
-                  onChange={(date) => {
-                    onSearch(filterChange<Search>(name, date));
+        {list.dateRanges.map((range) => (
+          <RangeFilter
+            key={range.from}
+            range={range}
+            idPrefix={idPrefix}
+            search={search}
+            onSearch={onSearch}
+            cleared={cleared}
+          />
+        ))}
+        {filtered && (
+          // The button goes once pressed: the focus then stays in the page.
+          <div ref={keepFocus}>
+            <Form.Item>
+              <Flex align="center" gap={token.marginSM}>
+                <Typography.Text type="secondary">
+                  {text.activeFilters(filterCount)}
+                </Typography.Text>
+                <Button
+                  onClick={() => {
+                    setCleared((times) => times + 1);
+                    onSearch(clearedFilters(search));
                   }}
-                />
-              ))}
-              <MonthPresets
-                label={range.label}
-                from={bound(range.from)}
-                to={bound(range.to)}
-                onChange={(from, to) => {
-                  onSearch(rangeChange(range, from, to));
-                }}
-              />
-            </Flex>
-          );
-        })}
-        {filterCount > 0 && (
-          <Form.Item>
-            <Flex align="center" gap={token.marginSM}>
-              <Typography.Text type="secondary">{text.activeFilters(filterCount)}</Typography.Text>
-              <Button
-                onClick={() => {
-                  onSearch(clearedFilters(search));
-                }}
-              >
-                {text.clearFilters}
-              </Button>
-            </Flex>
-          </Form.Item>
+                >
+                  {text.clearFilters}
+                </Button>
+              </Flex>
+            </Form.Item>
+          </div>
         )}
       </Form>
       {!valid && (
@@ -265,15 +307,15 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
             rowClassName={styles.row ?? ''}
             onRow={({ id }) => ({
               onClick: (event) => {
-                if (opensRow(event)) {
+                if (!popupWasOpen.current && opensRow(event)) {
                   void navigate(document.routes.detail(id));
                 }
               },
             })}
             locale={{
               emptyText: (
-                <NoData filtered={isFiltered(search)}>
-                  {isFiltered(search) ? list.text.emptyFiltered : list.text.empty}
+                <NoData filtered={filtered}>
+                  {filtered ? list.text.emptyFiltered : list.text.empty}
                 </NoData>
               ),
             }}

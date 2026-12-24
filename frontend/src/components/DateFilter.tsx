@@ -1,3 +1,4 @@
+import { CheckOutlined } from '@ant-design/icons';
 import { Button, Flex, Form, theme } from 'antd';
 
 import { useDraftOver } from '../hooks/useDraftOver';
@@ -57,7 +58,7 @@ interface MonthPresetsProps {
   onChange: (from: string, to: string) => void;
 }
 
-const months = [
+const presets = [
   { name: messages.documentForm.thisMonth, back: 0 },
   { name: messages.documentForm.lastMonth, back: 1 },
 ];
@@ -68,14 +69,19 @@ export function MonthPresets({ label, from, to, onChange }: MonthPresetsProps) {
   return (
     <Form.Item>
       <Flex role="group" aria-label={label} gap={token.marginXXS}>
-        {months.map(({ name, back }) => {
+        {presets.map(({ name, back }) => {
           const month = monthRange(today(), back);
           const pressed = from === month.from && to === month.to;
           return (
             <Button
               key={back}
               aria-pressed={pressed}
-              {...(pressed && { color: 'primary', variant: 'filled' })}
+              // Teal and a tick, so it does not rest on colour alone.
+              {...(pressed && {
+                color: 'primary',
+                variant: 'outlined',
+                icon: <CheckOutlined aria-hidden />,
+              })}
               onClick={() => {
                 if (pressed) {
                   onChange('', '');
