@@ -29,9 +29,9 @@ P0 and P1 are fixed on the branch; P2 follows **Findings** in `docs/agents/imple
 
 CI compares each page type with `frontend/e2e/pages.spec.ts-snapshots/`, and only its runner draws those images: fonts render differently elsewhere. Opening the PR without them failed the first CI run of all four tickets that changed one (#264, #265, #266, #271).
 
-1. After the commit of the review fixes, push the branch and run `gh workflow run reference-images.yml --ref <branch>`; it takes about a minute and a half, beside `scripts/verify.sh`.
+1. After the commit of the review fixes, push the branch and run `gh workflow run reference-images.yml --ref <branch>`; it takes about a minute and a half, beside `scripts/verify.sh static`.
 2. `gh run list --workflow reference-images.yml --branch <branch> --limit 1` gives the run. Its step "Images that differ from the branch" names what changed; nothing there means nothing to commit.
 3. Otherwise empty the snapshots folder (`gh run download` does not overwrite), then `gh run download <run-id> -n reference-images -D frontend/e2e/pages.spec.ts-snapshots`, and look at each changed image, beside Klasik too.
-4. Commit them once `scripts/verify.sh` has finished, and give the reason in the PR. No stage of that script reads the images, so a commit of images alone on top of a verified commit needs no second run.
+4. Commit them once `scripts/verify.sh static` has finished, and give the reason in the PR. No stage of it reads the images, so a commit of images alone needs no second run.
 
 When the `e2e` job still fails on an image, the same four steps redraw it.

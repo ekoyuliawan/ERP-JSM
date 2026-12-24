@@ -2,7 +2,7 @@
 
 The touch points of a ticket that adds an Account Mapping code (`SALES_DISCOUNT` #150 was the last; `PPH23_PREPAID` #149 before it). Open only the files listed here: finding them by grep cost #150 a full `scripts/verify.sh` run, which failed on three tests that list Accounts.
 
-**Done when** each row below has a diff, or a line in the PR naming why the code needs none, and `cd backend && go test ./internal/platform/httpserver/` is green before the first `scripts/verify.sh`.
+**Done when** each row below has a diff, or a line in the PR naming why the code needs none, and `cd backend && go test ./internal/platform/httpserver/` is green before the review.
 
 ## Backend
 

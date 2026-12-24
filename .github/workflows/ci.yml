@@ -31,7 +31,7 @@ jobs:
       - run: scripts/verify.sh backend
         working-directory: .
 
-  frontend:
+  frontend-static:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -44,8 +44,41 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - run: scripts/verify.sh frontend
+      - run: scripts/verify.sh frontend-static
         working-directory: .
+
+  # The slowest job by far as one run (5 of CI's 6 minutes), so its test files run on three machines.
+  frontend-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/3, 2/3, 3/3]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: scripts/verify.sh frontend-tests ${{ matrix.shard }}
+        working-directory: .
+
+  # The one name branch protection requires for the four jobs above. `always()`, because a required
+  # check that is skipped counts as passed: without it a failed shard would let the PR merge.
+  frontend:
+    needs: [frontend-static, frontend-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "$STATIC $TESTS" = "success success"
+        env:
+          STATIC: ${{ needs.frontend-static.result }}
+          TESTS: ${{ needs.frontend-tests.result }}
 
   generated:
     runs-on: ubuntu-latest
@@ -95,7 +128,9 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
         working-directory: frontend
-      - run: npx playwright install --with-deps chromium
+      # Without --with-deps: the runner already has Chromium's libraries, and the pages bring their own
+      # fonts. The four CJK and Unicode font packages it adds came from a slow mirror for 11 minutes once.
+      - run: npx playwright install --only-shell chromium
         working-directory: frontend
       - run: docker compose --profile app build app
       - run: docker compose up -d --wait db
