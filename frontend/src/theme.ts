@@ -27,6 +27,10 @@ const fonts = {
 const headings = {
   fontWeightPageTitle: '480',
   fontWeightSectionTitle: '560',
+  // Not AntD tokens: the figures a document is read for, the lead one larger (#263).
+  fontSizeFigure: 32,
+  fontSizeFigureMinor: 19,
+  fontWeightFigureMinor: '500',
   letterSpacingTitle: '-0.012em',
   fontSizeHeading4: 28,
   lineHeightHeading4: 1.25,
@@ -42,6 +46,12 @@ const shape = {
   // Not an AntD token: the margin of a page at the widths it is designed for (AppShell, and
   // Page, which reaches back over it).
   pagePadding: 40,
+  // Not AntD tokens: how wide the column beside a document's sheet is, how thick the double
+  // rule under a final total is, and how thick the bar of what is paid is.
+  sideColumnWidth: 300,
+  totalRuleWidth: 4,
+  meterHeight: 4,
+  totalsWidth: 320,
   // Not AntD tokens: how wide a name or description may run in a list before it wraps, how wide
   // the search in the bar is, and how wide the filters of a list are, so they stand in one row.
   listTextWidth: 320,

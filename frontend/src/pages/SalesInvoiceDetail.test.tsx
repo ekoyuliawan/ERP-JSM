@@ -1,0 +1,254 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { Me, SalesInvoice, Settlement } from '../lib/api/client';
+import { formatDate, formatDateTime } from '../lib/dates';
+import { messages } from '../lib/messages';
+import { cycleText, salesInvoices } from '../lib/sourceDocuments';
+import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
+import { moreActions } from '../test/cycle';
+import { salesInvoice } from '../test/documents';
+import { renderApp } from '../test/renderApp';
+import { http, server } from '../test/server';
+
+// The arrangement of a detail page (#272): its head, figures, sheet, and the column beside it.
+
+const text = messages.salesInvoices;
+const settlementText = messages.settlement;
+const cycle = cycleText(salesInvoices);
+const invoiceId = salesInvoice.draft().id;
+const taxInvoice: SalesInvoice['tax_invoice'] = {
+  number: '04002600000012345',
+  date: '2026-03-12',
+  recorded_at: '2026-03-12T03:00:00Z',
+  recorded_by: { id: admin.id, email: admin.email },
+};
+
+/** 100.000 of 13.320.000 received: 0,75%. */
+const partly = (settled: string, outstanding: string): Settlement => ({
+  outstanding,
+  status: 'PARTIAL',
+  payments: [
+    {
+      customer_payment_id: '0190f1d2-0000-7000-8000-00000000f101',
+      number: 'PP/BCA/2026/03/0001',
+      document_date: '2026-03-31',
+      settled,
+    },
+  ],
+  credit_notes: [],
+});
+
+async function openDetail(invoice: SalesInvoice, me: Me = admin) {
+  server.use(
+    signedInAs(me),
+    http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+      response(200).json(invoice),
+    ),
+  );
+  const user = userEvent.setup();
+  renderApp(`/sales/invoices/${invoiceId}`);
+  await screen.findByRole('heading', {
+    name: cycle.detailTitle(invoice.number ?? invoice.draft_code),
+  });
+  return user;
+}
+
+/** The head of the document: its number, status, figures, and actions. */
+function head() {
+  const header = screen.getByRole('heading', { level: 1 }).closest('header');
+  if (header === null) {
+    throw new Error('the document has no head');
+  }
+  return within(header);
+}
+
+const figure = (label: string) => head().queryByRole('group', { name: label });
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-03-20T05:00:00Z'));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('Kepala detail Faktur Penjualan', () => {
+  it('memuat status, pelunasan, Pelanggan, sisa, jatuh tempo, dan Faktur Pajak yang Diposting', async () => {
+    await openDetail(salesInvoice.posted({ settlement: partly('3330000', '9990000') }));
+
+    expect(head().getByText(messages.documentStatus.POSTED)).toBeInTheDocument();
+    expect(head().getByText(settlementText.status.PARTIAL)).toBeInTheDocument();
+    expect(head().getByText('SINAR — PT Sinar Jaya')).toBeInTheDocument();
+    expect(figure(settlementText.outstandingLabel)).toHaveTextContent('9.990.000,00');
+    expect(figure(settlementText.outstandingLabel)).toHaveTextContent(
+      text.paidShare('25', '13.320.000,00'),
+    );
+    expect(figure(text.dueDateLabel)).toHaveTextContent(formatDate('2026-04-09'));
+    expect(figure(text.dueDateLabel)).toHaveTextContent(text.dueIn(20));
+    expect(figure(text.taxInvoiceColumn)).toHaveTextContent(text.taxInvoiceMissing);
+    expect(figure(text.totalLabel)).not.toBeInTheDocument();
+  });
+
+  it('menulis bagian yang dilunasi di bawah 1% sebagai kurang dari 1%, bukan 0%', async () => {
+    await openDetail(salesInvoice.posted({ settlement: partly('100000', '13220000') }));
+
+    expect(figure(settlementText.outstandingLabel)).toHaveTextContent(
+      text.paidShareUnderOne('13.320.000,00'),
+    );
+  });
+
+  it('tidak membulatkan sisa yang kecil menjadi 100% dilunasi', async () => {
+    await openDetail(salesInvoice.posted({ settlement: partly('13319999', '1') }));
+
+    expect(figure(settlementText.outstandingLabel)).toHaveTextContent(
+      text.paidShare('99', '13.320.000,00'),
+    );
+  });
+
+  it.each([
+    { today: '2026-04-09', note: text.dueToday },
+    { today: '2026-04-12', note: text.overdueBy(3) },
+  ])('menulis "$note" pada $today', async ({ today, note }) => {
+    vi.setSystemTime(new Date(`${today}T05:00:00Z`));
+    await openDetail(salesInvoice.posted({ settlement: partly('100000', '13220000') }));
+
+    expect(figure(text.dueDateLabel)).toHaveTextContent(note);
+  });
+
+  it('tidak menghitung hari untuk faktur yang sudah lunas', async () => {
+    await openDetail(
+      salesInvoice.posted({
+        settlement: { ...partly('13320000', '0'), status: 'PAID' },
+        tax_invoice: taxInvoice,
+      }),
+    );
+
+    expect(figure(text.dueDateLabel)).toHaveTextContent(/^Jatuh tempo9 Apr 2026$/);
+    expect(figure(text.taxInvoiceColumn)).toHaveTextContent('04002600000012345');
+    expect(figure(text.taxInvoiceColumn)).toHaveTextContent(formatDate('2026-03-12'));
+  });
+
+  it('memuat Total dan jatuh tempo pada Draf, tanpa sisa dan Faktur Pajak', async () => {
+    await openDetail(salesInvoice.draft());
+
+    expect(figure(text.totalLabel)).toHaveTextContent('13.320.000,00');
+    expect(figure(text.dueDateLabel)).toHaveTextContent(/^Jatuh tempo9 Apr 2026$/);
+    expect(figure(settlementText.outstandingLabel)).not.toBeInTheDocument();
+    expect(figure(text.taxInvoiceColumn)).not.toBeInTheDocument();
+  });
+
+  it('mencoret Total faktur yang Dibatalkan', async () => {
+    await openDetail(salesInvoice.voided());
+
+    expect(
+      within(figure(text.totalLabel) ?? document.body).getByRole('deletion'),
+    ).toHaveTextContent('13.320.000,00');
+    expect(figure(settlementText.outstandingLabel)).not.toBeInTheDocument();
+  });
+});
+
+describe('Aksi detail Faktur Penjualan', () => {
+  const unpaid: Settlement = {
+    outstanding: '13320000',
+    status: 'UNPAID',
+    payments: [],
+    credit_notes: [],
+  };
+
+  it.each([
+    { name: 'Draf', invoice: salesInvoice.draft(), primary: [cycle.submit], more: [] },
+    { name: 'Diajukan', invoice: salesInvoice.submitted(), primary: [cycle.post], more: [] },
+    {
+      name: 'Diposting tanpa Faktur Pajak',
+      invoice: salesInvoice.posted({ settlement: unpaid }),
+      primary: [],
+      more: [messages.creditNotes.create, cycle.void],
+    },
+    {
+      name: 'Diposting dengan Faktur Pajak',
+      invoice: salesInvoice.posted({ settlement: unpaid, tax_invoice: taxInvoice }),
+      primary: [],
+      more: [text.recordTaxInvoice, messages.creditNotes.create, cycle.void],
+    },
+    { name: 'Dibatalkan', invoice: salesInvoice.voided(), primary: [], more: [] },
+  ])(
+    'menampilkan paling banyak satu tombol utama dan sisanya di Aksi lain: $name',
+    async ({ invoice, primary, more }) => {
+      const user = await openDetail(invoice);
+
+      expect(
+        head()
+          .queryAllByRole('button')
+          .filter((button) => button.classList.contains('ant-btn-primary'))
+          .map((button) => button.textContent),
+      ).toEqual(primary);
+      expect(await moreActions(user)).toEqual(more);
+    },
+  );
+
+  it('menampilkan Catat Faktur Pajak sebagai tombol selama belum dicatat', async () => {
+    await openDetail(salesInvoice.posted({ settlement: unpaid }));
+
+    expect(head().getByRole('button', { name: text.recordTaxInvoice })).toBeInTheDocument();
+  });
+
+  it('tidak menawarkan Aksi lain kepada User yang hanya boleh membaca', async () => {
+    await openDetail(salesInvoice.posted({ settlement: unpaid }), salesInvoiceReader);
+
+    expect(head().queryByRole('button', { name: cycle.moreActions })).not.toBeInTheDocument();
+  });
+});
+
+describe('Lembar dan kolom samping detail Faktur Penjualan', () => {
+  it.each([
+    { term: { net_days: 30 }, shown: text.paymentTermNet(30) },
+    {
+      term: { net_days: 30, discount_percent: '2.500000', discount_days: 10 },
+      shown: text.paymentTermDiscount('2,5', 10, 30),
+    },
+  ])('menampilkan Termin pembayaran yang dibekukan sebagai $shown', async ({ term, shown }) => {
+    await openDetail(salesInvoice.submitted({ payment_term: term }));
+
+    expect(screen.getByText(messages.customers.paymentTermLabel)).toBeInTheDocument();
+    expect(screen.getByText(shown)).toBeInTheDocument();
+  });
+
+  it('menampilkan Jejak Dokumen di samping, berurutan, dengan waktu dan User tiap langkah', async () => {
+    await openDetail(salesInvoice.voided());
+
+    const trail = within(screen.getByRole('region', { name: cycle.trailTitle }));
+    const steps = trail.getAllByRole('listitem');
+    expect(steps.map((step) => step.querySelector('strong')?.textContent)).toEqual([
+      cycle.createdLabel,
+      cycle.updatedLabel,
+      cycle.submittedLabel,
+      cycle.postedLabel,
+      cycle.voidedLabel,
+    ]);
+    const voided = steps.at(-1);
+    expect(voided).toHaveTextContent(formatDateTime('2026-04-02T02:00:00Z'));
+    expect(voided).toHaveTextContent(admin.email);
+    expect(voided).toHaveTextContent(`${cycle.voidDateLabel}: ${formatDate('2026-04-02')}`);
+    expect(voided).toHaveTextContent(`${cycle.voidReasonShownLabel}: Salah harga`);
+  });
+
+  it('menaruh Penerimaan Pelanggan, Jejak Dokumen, dan Entri Jurnal di kolom samping', async () => {
+    await openDetail(salesInvoice.posted({ settlement: partly('100000', '13220000') }));
+
+    const aside = within(screen.getByRole('complementary'));
+    for (const name of [
+      messages.customerPayments.title,
+      messages.creditNotes.title,
+      cycle.trailTitle,
+      cycle.journalEntryTitle,
+    ]) {
+      expect(aside.getByRole('region', { name })).toBeInTheDocument();
+    }
+    expect(
+      aside.getByRole('link', { name: 'PP/BCA/2026/03/0001' }).closest('li'),
+    ).toHaveTextContent('PP/BCA/2026/03/000131 Mar 2026100.000,00');
+  });
+});

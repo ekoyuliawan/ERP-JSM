@@ -83,6 +83,11 @@ export function compareAmounts(a: string, b: string): -1 | 0 | 1 {
   return difference < 0n ? -1 : 1;
 }
 
+/** How many whole percent of `whole` `part` is, rounded down, so what is left never reads as 0. */
+export function wholePercentOf(part: string, whole: string): number {
+  return Number((toUnits(part) * 100n) / toUnits(whole));
+}
+
 export function isPositive(amount: string): boolean {
   return toUnits(amount) > 0n;
 }

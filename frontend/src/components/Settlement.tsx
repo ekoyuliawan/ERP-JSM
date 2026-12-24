@@ -1,13 +1,28 @@
+import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
+import { CircleHalfIcon } from '@phosphor-icons/react/dist/csr/CircleHalf';
+import { CircleIcon } from '@phosphor-icons/react/dist/csr/Circle';
+import { FileMinusIcon } from '@phosphor-icons/react/dist/csr/FileMinus';
+import { WalletIcon } from '@phosphor-icons/react/dist/csr/Wallet';
 import { Link } from '@tanstack/react-router';
-import { Descriptions, Flex, Tag, theme } from 'antd';
+import { Flex, Tag, theme } from 'antd';
 
 import type { Settlement, SettlementStatus } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { compareAmounts, formatAmount } from '../lib/money';
+import { compareAmounts, formatAmount, isPositive, sumAmounts, wholePercentOf } from '../lib/money';
 import { type Destination, creditNotes, customerPayments } from '../lib/sourceDocuments';
+import { Amount } from './Amount';
+import statusStyles from './DocumentStatusLabel.module.css';
+import styles from './Settlement.module.css';
+import { SideSection } from './SideSection';
 
 const text = messages.settlement;
+
+const icons = {
+  UNPAID: CircleIcon,
+  PARTIAL: CircleHalfIcon,
+  PAID: CheckCircleIcon,
+} satisfies Record<SettlementStatus, unknown>;
 
 const colors: Record<SettlementStatus, string> = {
   UNPAID: 'default',
@@ -71,8 +86,46 @@ export function SettlementPayments({
   );
 }
 
-/** The Nota Kredit that cancelled part of an invoice, each a link to the note. */
-function SettlementCreditNotes({
+/** Where a posted invoice stands, beside its title in the frame: an icon and its name. */
+export function SettlementStanding({ status }: { status: SettlementStatus }) {
+  const Icon = icons[status];
+  return (
+    <span className={statusStyles.status}>
+      <Icon aria-hidden className={statusStyles.icon} />
+      {text.status[status]}
+    </span>
+  );
+}
+
+/** One document that took something off an invoice, in the column beside its sheet. */
+function RelatedEntry({
+  icon: Icon,
+  link,
+  number,
+  date,
+  value,
+  note,
+}: SettlementEntry & { icon: typeof WalletIcon; note?: string }) {
+  return (
+    <li className={styles.entry}>
+      <Icon aria-hidden className={styles.icon} />
+      <Link {...link} className={styles.number}>
+        {number}
+      </Link>
+      <span className={styles.date}>{formatDate(date)}</span>
+      <span className={styles.amount}>
+        <Amount shown={value} />
+      </span>
+      {note !== undefined && <span className={styles.note}>{note}</span>}
+    </li>
+  );
+}
+
+/**
+ * The Penerimaan Pelanggan that settled a posted invoice and the Nota Kredit that cancelled part
+ * of it, beside its sheet.
+ */
+export function SettlementRelated({
   settlement,
   minorUnit,
 }: {
@@ -81,50 +134,79 @@ function SettlementCreditNotes({
 }) {
   const money = (amount: string) => formatAmount(amount, minorUnit);
   return (
-    <SettlementList
-      empty={text.noCreditNotes}
-      entries={settlement.credit_notes.map((note) => ({
-        id: note.credit_note_id,
-        link: creditNotes.routes.detail(note.credit_note_id),
-        number: note.number,
-        date: note.document_date,
-        value:
-          compareAmounts(note.reduction, note.total) === 0
-            ? money(note.total)
-            : `${money(note.total)}, ${text.reducedInvoice(money(note.reduction))}`,
-      }))}
-    />
+    <>
+      <SideSection title={messages.customerPayments.title}>
+        {settlement.payments.length === 0 ? (
+          <span className={styles.secondary}>{text.noPayments}</span>
+        ) : (
+          <ul className={styles.entries}>
+            {settlement.payments.map((payment) => (
+              <RelatedEntry
+                key={payment.customer_payment_id}
+                id={payment.customer_payment_id}
+                icon={WalletIcon}
+                link={customerPayments.routes.detail(payment.customer_payment_id)}
+                number={payment.number}
+                date={payment.document_date}
+                value={money(payment.settled)}
+              />
+            ))}
+          </ul>
+        )}
+      </SideSection>
+      <SideSection title={messages.creditNotes.title}>
+        {settlement.credit_notes.length === 0 ? (
+          <span className={styles.secondary}>{text.noCreditNotes}</span>
+        ) : (
+          <ul className={styles.entries}>
+            {settlement.credit_notes.map((note) => (
+              <RelatedEntry
+                key={note.credit_note_id}
+                id={note.credit_note_id}
+                icon={FileMinusIcon}
+                link={creditNotes.routes.detail(note.credit_note_id)}
+                number={note.number}
+                date={note.document_date}
+                value={money(note.total)}
+                {...(compareAmounts(note.reduction, note.total) !== 0 && {
+                  note: text.reducedInvoice(money(note.reduction)),
+                })}
+              />
+            ))}
+          </ul>
+        )}
+      </SideSection>
+    </>
   );
 }
 
-/** What a posted Sales Invoice shows of its settlement, under its lines. */
-export function SettlementSection({
+/**
+ * How much of an invoice's Total its Penerimaan Pelanggan have paid, under what it still owes;
+ * nothing before the first. What a Nota Kredit cancelled is not paid.
+ */
+export function PaidShare({
   settlement,
+  total,
   minorUnit,
 }: {
   settlement: Settlement;
+  total: string;
   minorUnit: number;
 }) {
-  const { token } = theme.useToken();
+  const paid = sumAmounts(settlement.payments.map((payment) => payment.settled));
+  if (!isPositive(paid)) {
+    return null;
+  }
+  const percent = wholePercentOf(paid, total);
+  const whole = formatAmount(total, minorUnit);
   return (
-    <section aria-labelledby="settlement-title" style={{ marginTop: token.marginLG }}>
-      <h2 id="settlement-title" style={{ fontSize: token.fontSizeHeading5 }}>
-        {text.title}
-      </h2>
-      <Descriptions column={1} size="small">
-        <Descriptions.Item label={text.outstandingLabel}>
-          {formatAmount(settlement.outstanding, minorUnit)}
-        </Descriptions.Item>
-        <Descriptions.Item label={text.statusLabel}>
-          <SettlementTag status={settlement.status} />
-        </Descriptions.Item>
-        <Descriptions.Item label={text.paymentsTitle}>
-          <SettlementPayments settlement={settlement} minorUnit={minorUnit} />
-        </Descriptions.Item>
-        <Descriptions.Item label={text.creditNotesTitle}>
-          <SettlementCreditNotes settlement={settlement} minorUnit={minorUnit} />
-        </Descriptions.Item>
-      </Descriptions>
-    </section>
+    <span className={styles.share}>
+      <span aria-hidden className={styles.meter}>
+        <span className={styles.paid} style={{ width: `${String(percent)}%` }} />
+      </span>
+      {percent === 0
+        ? messages.salesInvoices.paidShareUnderOne(whole)
+        : messages.salesInvoices.paidShare(String(percent), whole)}
+    </span>
   );
 }

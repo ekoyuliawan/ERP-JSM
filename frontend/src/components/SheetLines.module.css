@@ -1,0 +1,13 @@
+.lines {
+  margin-block: var(--ant-margin-lg) var(--ant-margin);
+}
+
+.lines .headCell {
+  border-top: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border);
+  border-bottom-color: var(--ant-color-border);
+  white-space: nowrap;
+}
+
+.lines .cell {
+  vertical-align: top;
+}

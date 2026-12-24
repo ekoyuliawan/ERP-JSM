@@ -10,7 +10,9 @@ import type {
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
+import { amountText } from '../test/amount';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
+import { chooseAction, moreActions } from '../test/cycle';
 import { salesInvoice } from '../test/documents';
 import { bpo, idr, jasa, ppn12, revenue, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
@@ -57,10 +59,12 @@ function serveInvoice(invoice: SalesInvoice) {
 
 async function openInvoice(invoice: SalesInvoice, me = admin) {
   server.use(signedInAs(me), serveInvoice(invoice));
+  const user = userEvent.setup();
   renderApp(`/sales/invoices/${invoiceId}`);
   await screen.findByRole('heading', {
     name: invoiceCycle.detailTitle(invoice.number ?? invoice.draft_code),
   });
+  return user;
 }
 
 const buttonName = text.create;
@@ -69,21 +73,19 @@ describe('Faktur Penjualan dan Nota Kredit yang merujuknya', () => {
   it('menampilkan Nota Kredit yang membatalkannya sebagai tautan dan nilai dibatalkan per baris', async () => {
     await openInvoice(salesInvoice.posted({ ...withCancelled('2000000'), settlement: cut }));
 
-    const section = within(screen.getByRole('region', { name: messages.settlement.title }));
-    expect(section.getByRole('link', { name: 'NK/2026/03/0001' })).toHaveAttribute(
-      'href',
-      `/sales/credit-notes/${creditNoteId}`,
-    );
-    expect(section.getByText(/20 Mar 2026: 2\.240\.000,00/)).toBeInTheDocument();
+    const section = within(screen.getByRole('region', { name: text.title }));
+    const link = section.getByRole('link', { name: 'NK/2026/03/0001' });
+    expect(link).toHaveAttribute('href', `/sales/credit-notes/${creditNoteId}`);
+    expect(link.closest('li')).toHaveTextContent('20 Mar 20262.240.000,00');
     // Of its 2.240.000 only 1.240.000 was still owed; the rest became Kredit Pelanggan.
-    expect(section.getByRole('link', { name: 'NK/2026/03/0001' }).parentElement).toHaveTextContent(
+    expect(link.closest('li')).toHaveTextContent(
       messages.settlement.reducedInvoice('1.240.000,00'),
     );
 
     expect(
       screen.getByRole('columnheader', { name: messages.salesInvoices.cancelledLabel }),
     ).toBeInTheDocument();
-    expect(screen.getByText('2.000.000,00')).toBeInTheDocument();
+    expect(screen.getByText(amountText('2.000.000,00'))).toBeInTheDocument();
   });
 
   it('tidak menambah kolom dan daftar Nota Kredit selama belum ada yang diposting', async () => {
@@ -92,54 +94,54 @@ describe('Faktur Penjualan dan Nota Kredit yang merujuknya', () => {
     expect(
       screen.queryByRole('columnheader', { name: messages.salesInvoices.cancelledLabel }),
     ).not.toBeInTheDocument();
-    const section = within(screen.getByRole('region', { name: messages.settlement.title }));
+    const section = within(screen.getByRole('region', { name: text.title }));
     expect(section.getByText(messages.settlement.noCreditNotes)).toBeInTheDocument();
   });
 });
 
 describe('Tombol Buat Nota Kredit di Faktur Penjualan', () => {
   it('ditawarkan untuk faktur Diposting yang masih bersisa kepada yang berizin credit_note.create', async () => {
-    await openInvoice(salesInvoice.posted({ settlement: untouched }));
+    const user = await openInvoice(salesInvoice.posted({ settlement: untouched }));
 
-    expect(screen.getByRole('link', { name: buttonName })).toHaveAttribute(
-      'href',
-      `/sales/credit-notes/new?sales_invoice_id=${invoiceId}`,
-    );
+    expect(await moreActions(user)).toContain(buttonName);
   });
 
   it('tidak ditawarkan untuk faktur yang bukan Diposting', async () => {
-    await openInvoice(salesInvoice.draft());
+    const user = await openInvoice(salesInvoice.draft());
 
-    expect(screen.queryByRole('link', { name: buttonName })).not.toBeInTheDocument();
+    expect(await moreActions(user)).not.toContain(buttonName);
   });
 
   it('tidak ditawarkan tanpa izin credit_note.create', async () => {
-    await openInvoice(salesInvoice.posted({ settlement: untouched }), salesInvoiceReader);
+    const user = await openInvoice(
+      salesInvoice.posted({ settlement: untouched }),
+      salesInvoiceReader,
+    );
 
-    expect(screen.queryByRole('link', { name: buttonName })).not.toBeInTheDocument();
+    expect(await moreActions(user)).not.toContain(buttonName);
   });
 
   it('ditawarkan untuk faktur lunas yang barisnya masih bersisa, karena kelebihannya menjadi Kredit Pelanggan', async () => {
-    await openInvoice(
+    const user = await openInvoice(
       salesInvoice.posted({
         ...withCancelled('0'),
         settlement: { ...untouched, outstanding: '0', status: 'PAID' },
       }),
     );
 
-    expect(screen.getByRole('link', { name: buttonName })).toBeInTheDocument();
+    expect(await moreActions(user)).toContain(buttonName);
   });
 
   it('tidak ditawarkan untuk faktur yang setiap barisnya sudah dibatalkan seluruhnya', async () => {
     const [line] = salesInvoice.posted().lines;
-    await openInvoice(
+    const user = await openInvoice(
       salesInvoice.posted({
         lines: line === undefined ? [] : [{ ...line, cancelled: line.amount }],
         settlement: { ...untouched, outstanding: '0', status: 'PAID' },
       }),
     );
 
-    expect(screen.queryByRole('link', { name: buttonName })).not.toBeInTheDocument();
+    expect(await moreActions(user)).not.toContain(buttonName);
   });
 });
 
@@ -197,11 +199,13 @@ describe('Form Nota Kredit yang dibuka dari Faktur Penjualan', () => {
     );
     const user = userEvent.setup();
     renderApp(`/sales/invoices/${invoiceId}`);
-    await user.click(await screen.findByRole('link', { name: buttonName }));
+    await screen.findByRole('heading', { name: invoiceCycle.detailTitle('INV/2026/03/0001') });
+    await chooseAction(user, buttonName);
 
     await screen.findByRole('heading', { name: text.newTitle });
     // The title shows while the form loads; it is in once it can be saved.
     await screen.findByRole('button', { name: shared.save });
+    expect(window.location.search).toBe(`?sales_invoice_id=${invoiceId}`);
     expect(await screen.findByTitle(/INV\/2026\/03\/0001/)).toBeInTheDocument();
     await waitFor(() => {
       expect(amountOf(1)).toHaveValue('10.000.000,00');

@@ -4,6 +4,9 @@ import { Table, type TableColumnsType, theme } from 'antd';
 import type { JournalEntry, JournalEntryLine } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
+import { Amount } from './Amount';
+import styles from './JournalEntrySection.module.css';
+import { SideSection } from './SideSection';
 
 const text = messages.journalEntry;
 
@@ -23,21 +26,7 @@ function entryLineColumns(
     {
       title: text.accountLabel,
       key: 'account',
-      // The Account's General Ledger on the entry's date, where this line is recorded.
-      render: (_, { account }) => (
-        <Link
-          to="/finance/general-ledger"
-          search={{
-            account_id: account.id,
-            date_from: entryDate,
-            date_to: entryDate,
-            cost_center_id: '',
-            page: 1,
-          }}
-        >
-          {text.refLabel(account.code, account.name)}
-        </Link>
-      ),
+      render: (_, { account }) => <LedgerLink account={account} date={entryDate} />,
     },
     {
       title: text.costCenterLabel,
@@ -71,6 +60,24 @@ interface JournalEntrySectionProps {
   minorUnit: number;
 }
 
+/** The Account's General Ledger on the entry's date, where a line is recorded. */
+function LedgerLink({ account, date }: { account: JournalEntryLine['account']; date: string }) {
+  return (
+    <Link
+      to="/finance/general-ledger"
+      search={{
+        account_id: account.id,
+        date_from: date,
+        date_to: date,
+        cost_center_id: '',
+        page: 1,
+      }}
+    >
+      {text.refLabel(account.code, account.name)}
+    </Link>
+  );
+}
+
 /** A posted document's Journal Entry, each Account linking to its General Ledger. */
 export function JournalEntrySection({
   id,
@@ -93,5 +100,42 @@ export function JournalEntrySection({
         pagination={false}
       />
     </section>
+  );
+}
+
+/**
+ * The Journal Entry beside a document's sheet, one entry under another, where a table of six
+ * columns does not fit.
+ */
+export function JournalEntryList({
+  title,
+  help,
+  entry,
+  minorUnit,
+}: Omit<JournalEntrySectionProps, 'id'>) {
+  return (
+    <SideSection title={title}>
+      <p className={styles.help}>{help}</p>
+      <ol className={styles.lines}>
+        {entry.lines.map((line, index) => (
+          // Lines of one entry have no id of their own and never move.
+          <li key={index} className={styles.line}>
+            <LedgerLink account={line.account} date={entry.entry_date} />
+            {line.cost_center !== undefined && (
+              <div className={styles.secondary}>
+                {text.refLabel(line.cost_center.code, line.cost_center.name)}
+              </div>
+            )}
+            {line.memo !== undefined && <div className={styles.secondary}>{line.memo}</div>}
+            <div className={styles.amount}>
+              <span className={styles.secondary}>{text.side[line.side]}</span>
+              <span>
+                <Amount shown={formatAmount(line.amount_base, minorUnit)} />
+              </span>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </SideSection>
   );
 }

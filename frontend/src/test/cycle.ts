@@ -12,3 +12,24 @@ export async function confirmPosting(user: UserEvent) {
   );
   await user.click(await screen.findByRole('button', { name: text.confirmPost }));
 }
+
+/** Chooses an action of the document on screen, from its own button or from Aksi lain. */
+export async function chooseAction(user: UserEvent, name: string) {
+  const button = screen.queryByRole('button', { name });
+  if (button !== null) {
+    await user.click(button);
+    return;
+  }
+  await user.click(screen.getByRole('button', { name: messages.sourceDocument('').moreActions }));
+  await user.click(await screen.findByRole('menuitem', { name }));
+}
+
+/** What Aksi lain of the document on screen offers: nothing when it has no such menu. */
+export async function moreActions(user: UserEvent): Promise<string[]> {
+  const trigger = screen.queryByRole('button', { name: messages.sourceDocument('').moreActions });
+  if (trigger === null) {
+    return [];
+  }
+  await user.click(trigger);
+  return (await screen.findAllByRole('menuitem')).map((item) => item.textContent);
+}

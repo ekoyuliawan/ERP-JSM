@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Button, Flex, Form, Modal, theme } from 'antd';
 import { useForm } from 'react-hook-form';
 
+import { useReturnFocus } from '../hooks/useReturnFocus';
 import { today } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { placeServerErrors } from '../lib/serverErrors';
@@ -41,6 +42,7 @@ export function VoidDialog({
   error,
   onClose,
 }: VoidDialogProps) {
+  useReturnFocus();
   const { token } = theme.useToken();
   const { control, handleSubmit, setError } = useForm<VoidValues>({
     resolver: zodResolver(voidSchema),

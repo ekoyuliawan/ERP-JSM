@@ -1,0 +1,12 @@
+.title {
+  margin: 0 0 var(--ant-margin-sm);
+  font-size: var(--ant-font-size-heading-5);
+}
+
+.note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ant-margin-xxs);
+  padding-top: var(--ant-padding);
+  border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
+}

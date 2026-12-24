@@ -9,7 +9,7 @@ import {
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
-import { FormTotals } from '../components/FormTotals';
+import { DocumentTotals } from '../components/DocumentTotals';
 import { TextField } from '../components/TextField';
 import { useCustomerCredit } from '../hooks/useCustomerCredit';
 import { customerRefundFormApi } from '../hooks/useCustomerRefunds';
@@ -124,7 +124,7 @@ function CreditTotals({ form, currency }: PartProps) {
           { id: `${idPrefix}-credit-left`, label: text.creditLeftLabel, amount: left },
         ];
   return (
-    <FormTotals rows={rows} minorUnit={currency.minor_unit}>
+    <DocumentTotals rows={rows} minorUnit={currency.minor_unit}>
       {customerId === '' && (
         <Typography.Text type="secondary" role="status">
           {text.chooseCustomerAndDate}
@@ -140,7 +140,7 @@ function CreditTotals({ form, currency }: PartProps) {
           {text.creditExceeds(format(available))}
         </Typography.Text>
       )}
-    </FormTotals>
+    </DocumentTotals>
   );
 }
 

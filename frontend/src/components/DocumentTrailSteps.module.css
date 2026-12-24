@@ -1,0 +1,33 @@
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each step hangs from its mark, with a rule down to the next. */
+.step {
+  position: relative;
+  padding-inline-start: var(--ant-padding-xl);
+  padding-bottom: var(--ant-padding);
+  overflow-wrap: anywhere;
+}
+
+.step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: var(--ant-padding-lg);
+  bottom: 0;
+  left: var(--ant-padding-xs);
+  border-inline-start: var(--ant-line-width) solid var(--ant-color-border-secondary);
+}
+
+.icon {
+  position: absolute;
+  top: var(--ant-padding-xxs);
+  left: 0;
+  color: var(--ant-color-primary);
+}
+
+.detail {
+  color: var(--ant-color-text-secondary);
+}

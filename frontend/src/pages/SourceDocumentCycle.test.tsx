@@ -18,7 +18,7 @@ import {
 } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
 import { approveByKeyboard, askByKeyboard } from '../test/confirm';
-import { confirmPosting } from '../test/cycle';
+import { chooseAction, confirmPosting } from '../test/cycle';
 import { deferred } from '../test/deferred';
 import {
   cashDisbursement,
@@ -301,7 +301,7 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
     await expectAnnounced(text.posted(number));
 
     // Opening the dialog starts the next action, so the last message goes.
-    await user.click(screen.getByRole('button', { name: text.void }));
+    await chooseAction(user, text.void);
     const dialog = within(await screen.findByRole('dialog'));
     expect(announcements()).toEqual([]);
     await user.type(dialog.getByLabelText(messages.voidForm.reasonLabel), 'salah catat');

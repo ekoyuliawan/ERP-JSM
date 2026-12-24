@@ -5,14 +5,15 @@ import { describe, expect, it } from 'vitest';
 import type { Me, SalesInvoice } from '../lib/api/client';
 import { formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
+import { amountText } from '../test/amount';
 import { typeDate } from '../test/date';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
-import { confirmPosting } from '../test/cycle';
+import { chooseAction, confirmPosting, moreActions } from '../test/cycle';
 import { salesInvoice } from '../test/documents';
 import { bpo, jasa, otherRevenue, ppn12, receivables, reimb, revenue } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
-import { trailRow } from '../test/trail';
+import { trailStep } from '../test/trail';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.salesInvoices;
@@ -104,7 +105,7 @@ describe('Detail Faktur Penjualan', () => {
     await screen.findByRole('heading', { name: cycle.detailTitle('INV/2026/03/0001') });
 
     expect(screen.getByLabelText(text.estimatedPph23Label)).toHaveTextContent('5.000,05');
-    expect(screen.getByLabelText(text.totalLabel)).toHaveTextContent('377.502,79');
+    expect(screen.getByRole('status', { name: text.totalLabel })).toHaveTextContent('377.502,79');
   });
 
   it('tidak menampilkan perkiraan PPh 23 untuk Pelanggan yang bukan Pemotong', async () => {
@@ -130,22 +131,22 @@ describe('Detail Faktur Penjualan', () => {
     expect(service.getByText('JASA — Jasa Outsourcing')).toBeInTheDocument();
     expect(service.getByText('2,5')).toBeInTheDocument();
     expect(service.getByText('Orang')).toBeInTheDocument();
-    expect(service.getByText('100.001,00')).toBeInTheDocument();
-    expect(service.getByText('250.002,50')).toBeInTheDocument();
+    expect(service.getByText(amountText('100.001,00'))).toBeInTheDocument();
+    expect(service.getByText(amountText('250.002,50'))).toBeInTheDocument();
     expect(service.getByText('PPN12 — PPN 12%')).toBeInTheDocument();
-    expect(service.getByText('229.168,96')).toBeInTheDocument();
-    expect(service.getByText('27.500,28')).toBeInTheDocument();
+    expect(service.getByText(amountText('229.168,96'))).toBeInTheDocument();
+    expect(service.getByText(amountText('27.500,28'))).toBeInTheDocument();
     expect(service.getByText('4101 — Pendapatan Jasa')).toBeInTheDocument();
     expect(service.getByText('BPO — Business Process')).toBeInTheDocument();
     const shipping = within(lineRow('Biaya kirim'));
     expect(shipping.getByText(text.noTax)).toBeInTheDocument();
-    expect(shipping.getByText('33.333,335')).toBeInTheDocument();
+    expect(shipping.getByText(amountText('33.333,335'))).toBeInTheDocument();
     expect(shipping.getByText('4102 — Pendapatan Lain')).toBeInTheDocument();
 
     expect(screen.getByLabelText(text.subtotalLabel)).toHaveTextContent('350.002,51');
     expect(screen.getByLabelText(text.totalDppLabel)).toHaveTextContent('229.168,96');
     expect(screen.getByLabelText(text.totalPpnLabel)).toHaveTextContent('27.500,28');
-    expect(screen.getByLabelText(text.totalLabel)).toHaveTextContent('377.502,79');
+    expect(screen.getByRole('status', { name: text.totalLabel })).toHaveTextContent('377.502,79');
   });
 
   it('menghapus Draf dengan versi yang dibuka lalu kembali ke daftar', async () => {
@@ -206,8 +207,8 @@ describe('Detail Faktur Penjualan', () => {
     expect(sent).toEqual([{ id: invoiceId, body: { version: 3 } }]);
     expect(screen.getByText('PT Sinar Jaya')).toBeInTheDocument();
     expect(screen.getByText('Jl. Gatot Subroto 1, Jakarta')).toBeInTheDocument();
-    expect(screen.getByText('0012345678901000')).toBeInTheDocument();
-    expect(screen.getByText('0012345678901000000000')).toBeInTheDocument();
+    expect(screen.getByText(`${text.billedNpwpLabel} 0012345678901000`)).toBeInTheDocument();
+    expect(screen.getByText(`${text.billedNitkuLabel} 0012345678901000000000`)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: cycle.edit })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: cycle.submit })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: cycle.returnToDraft })).toBeInTheDocument();
@@ -285,7 +286,8 @@ describe('Detail Faktur Penjualan', () => {
       await screen.findByText(messages.documentStatus.DRAFT, { selector: '[data-status]' }),
     ).toBeInTheDocument();
     expect(sent).toEqual([{ version: 4 }]);
-    expect(screen.queryByText('PT Sinar Jaya')).not.toBeInTheDocument();
+    expect(screen.queryByText(text.billedCustomerLabel)).not.toBeInTheDocument();
+    expect(screen.queryByText('Jl. Gatot Subroto 1, Jakarta')).not.toBeInTheDocument();
   });
 
   it('tidak menawarkan Ajukan kepada User tanpa sales_invoice.submit', async () => {
@@ -417,7 +419,7 @@ describe('Detail Faktur Penjualan', () => {
     async function openVoidDialog(user: ReturnType<typeof userEvent.setup>) {
       renderApp(`/sales/invoices/${invoiceId}`);
       await screen.findByRole('heading', { name: cycle.detailTitle('INV/2026/03/0001') });
-      await user.click(screen.getByRole('button', { name: cycle.void }));
+      await chooseAction(user, cycle.void);
       return screen.findByRole('dialog', { name: cycle.voidTitle('INV/2026/03/0001') });
     }
 
@@ -443,12 +445,10 @@ describe('Detail Faktur Penjualan', () => {
         await screen.findByText(messages.documentStatus.VOIDED, { selector: '[data-status]' }),
       ).toBeInTheDocument();
       expect(voids).toEqual([{ version: 5, void_date: '2026-04-02', reason: 'Salah harga' }]);
-      expect(
-        screen.getByText('Salah harga', { selector: '.ant-descriptions-item-content' }),
-      ).toBeInTheDocument();
-      expect(trailRow(cycle.voidedLabel)).toHaveTextContent(
-        cycle.byAt(formatDateTime('2026-04-02T02:00:00Z'), admin.email),
-      );
+      const voidStep = trailStep(cycle.voidedLabel);
+      expect(voidStep).toHaveTextContent(`${cycle.voidReasonShownLabel}: Salah harga`);
+      expect(voidStep).toHaveTextContent(formatDateTime('2026-04-02T02:00:00Z'));
+      expect(voidStep).toHaveTextContent(admin.email);
       const reversal = screen.getByRole('region', { name: cycle.reversalTitle });
       const ledger = new URL(
         within(reversal)
@@ -459,7 +459,7 @@ describe('Detail Faktur Penjualan', () => {
       expect(ledger.searchParams.get('account_id')).toBe(receivables.id);
       expect(ledger.searchParams.get('date_from')).toBe('2026-04-02');
       expect(screen.getByRole('region', { name: cycle.journalEntryTitle })).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: cycle.void })).not.toBeInTheDocument();
+      expect(await moreActions(user)).not.toContain(cycle.void);
     });
 
     it('menempatkan penolakan tanggal void dari server pada field-nya dan membiarkan faktur Diposting', async () => {
@@ -506,10 +506,11 @@ describe('Detail Faktur Penjualan', () => {
 
     it('hanya menawarkan Void kepada pemegang sales_invoice.void untuk faktur yang diposting', async () => {
       server.use(signedInAs(reviewer), servePosted);
+      const user = userEvent.setup();
       renderApp(`/sales/invoices/${invoiceId}`);
       await screen.findByRole('heading', { name: cycle.detailTitle('INV/2026/03/0001') });
 
-      expect(screen.queryByRole('button', { name: cycle.void })).not.toBeInTheDocument();
+      expect(await moreActions(user)).not.toContain(cycle.void);
     });
   });
 

@@ -16,6 +16,15 @@ export function addDays(date: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }
 
+/** How many days `to` is after `from`, negative when before, counted on the calendar. */
+export function daysBetween(from: string, to: string): number {
+  const at = (date: string) => {
+    const { year, month, day } = dateParts(date);
+    return Date.UTC(year, month - 1, day);
+  };
+  return (at(to) - at(from)) / 86_400_000;
+}
+
 const dateFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'UTC' });
 
 /** "10 Des 2026", for an API date. */

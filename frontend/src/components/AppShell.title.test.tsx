@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http as anyRequest, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -85,7 +85,8 @@ describe('judul tab', () => {
     renderApp(`/sales/invoices/${draft.id}`);
     await expectTab(cycle.detailTitle(draft.draft_code));
 
-    await user.click(screen.getByRole('link', { name: cycle.backToList }));
+    const breadcrumb = screen.getByRole('navigation', { name: messages.nav.breadcrumb });
+    await user.click(within(breadcrumb).getByRole('link', { name: messages.nav.salesInvoices }));
 
     await expectTab(messages.nav.salesInvoices);
   });

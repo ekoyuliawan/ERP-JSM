@@ -1,0 +1,14 @@
+.party {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.label {
+  color: var(--ant-color-text-secondary);
+}
+
+.name {
+  font-family: var(--ant-font-family-heading);
+  font-size: var(--ant-font-size-heading-5);
+  font-weight: var(--ant-font-weight-section-title);
+}
