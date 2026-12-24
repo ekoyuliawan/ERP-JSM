@@ -18,12 +18,13 @@ import {
   signedInAs,
 } from '../test/auth';
 import { typeDate } from '../test/date';
+import { amountText } from '../test/amount';
 import { confirmPosting } from '../test/cycle';
 import { manualJournal } from '../test/documents';
 import { bpo, cash, idr, revenue, salaries } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
-import { trailRow } from '../test/trail';
+import { trailStep } from '../test/trail';
 import { cycleText, manualJournals } from '../lib/sourceDocuments';
 
 const text = messages.manualJournals;
@@ -520,11 +521,20 @@ describe('Detail Jurnal Umum', () => {
     if (salaryRow === null) {
       throw new Error('no salary line');
     }
-    expect(
-      within(salaryRow).getByText(shared.refLabel('BPO', 'Business Process')),
-    ).toBeInTheDocument();
-    expect(within(salaryRow).getAllByText('1.500.000,50')).toHaveLength(1);
-    expect(screen.getAllByText('1.000.000,00')).toHaveLength(2);
+    // The memo reads like the Pusat Biaya's code, so it shows twice.
+    expect(within(salaryRow).getAllByText('BPO')).toHaveLength(2);
+    expect(within(salaryRow).getByText('Business Process')).toBeInTheDocument();
+    expect(within(salaryRow).getAllByText(amountText('1.500.000,50'))).toHaveLength(1);
+    // Kas credits 1.000.000 on its line, which is also the total.
+    expect(screen.getByRole('status', { name: text.totalDebitLabel })).toHaveTextContent(
+      '1.500.000,50',
+    );
+    expect(screen.getByRole('status', { name: text.totalCreditLabel })).toHaveTextContent(
+      '1.000.000,00',
+    );
+    expect(screen.getByText(shared.refLabel('1101', 'Kas')).closest('tr')).toHaveTextContent(
+      '1.000.000,00',
+    );
   });
 
   it('menghapus draf dengan version-nya lalu kembali ke daftar', async () => {
@@ -586,7 +596,7 @@ describe('Detail Jurnal Umum', () => {
       await screen.findByText(messages.documentStatus.SUBMITTED, statusLabel),
     ).toBeInTheDocument();
     expect(submits).toEqual([{ version: 3 }]);
-    expect(trailRow(cycle.submittedLabel)).toHaveTextContent(/oleh akuntan@jsm\.co\.id/);
+    expect(trailStep(cycle.submittedLabel)).toHaveTextContent('akuntan@jsm.co.id');
     // A submitted journal is no longer edited; its submitter may still take it back.
     expect(screen.queryByRole('button', { name: cycle.submit })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: cycle.edit })).not.toBeInTheDocument();
@@ -701,18 +711,18 @@ describe('Detail Jurnal Umum', () => {
     ).toBeInTheDocument();
     expect(posts).toEqual([{ version: 4 }]);
     expect(screen.getByText(messages.documentStatus.POSTED, statusLabel)).toBeInTheDocument();
-    expect(trailRow(cycle.postedLabel)).toHaveTextContent(/oleh pemeriksa@jsm\.co\.id/);
+    expect(trailStep(cycle.postedLabel)).toHaveTextContent('pemeriksa@jsm.co.id');
     const entry = screen.getByRole('region', { name: cycle.journalEntryTitle });
-    const salaryRow = within(entry).getByText(shared.refLabel('6101', 'Beban Gaji')).closest('tr');
-    const cashRow = within(entry).getByText(shared.refLabel('1101', 'Kas')).closest('tr');
+    const salaryRow = within(entry).getByText(shared.refLabel('6101', 'Beban Gaji')).closest('li');
+    const cashRow = within(entry).getByText(shared.refLabel('1101', 'Kas')).closest('li');
     if (salaryRow === null || cashRow === null) {
       throw new Error('no journal entry lines');
     }
     expect(
       within(salaryRow).getByText(shared.refLabel('BPO', 'Business Process')),
     ).toBeInTheDocument();
-    expect(within(salaryRow).getByText('1.500.000,50')).toBeInTheDocument();
-    expect(within(cashRow).getByText('1.500.000,50')).toBeInTheDocument();
+    expect(within(salaryRow).getByText(amountText('1.500.000,50'))).toBeInTheDocument();
+    expect(within(cashRow).getByText(amountText('1.500.000,50'))).toBeInTheDocument();
     // Each Account opens its General Ledger on the entry's date.
     const ledger = new URL(
       within(salaryRow)

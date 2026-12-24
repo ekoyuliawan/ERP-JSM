@@ -744,7 +744,9 @@ describe('Siklus Source Document', () => {
     await askByKeyboard(user, await screen.findByRole('button', { name: text.post }));
     await approveByKeyboard(user);
 
-    const elsewhere = screen.getByRole('link', { name: text.backToList });
+    const elsewhere = within(
+      screen.getByRole('navigation', { name: messages.nav.breadcrumb }),
+    ).getByRole('link');
     elsewhere.focus();
     answered.resolve();
 

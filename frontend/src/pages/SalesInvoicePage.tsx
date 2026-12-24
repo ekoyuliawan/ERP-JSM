@@ -9,7 +9,14 @@ import { EstimatedPph23 } from '../components/EstimatedPph23';
 import { PrintLink } from '../components/PrintLink';
 import { PaidShare, SettlementRelated, SettlementStanding } from '../components/Settlement';
 import { closingFacts, SheetHead } from '../components/SheetHead';
-import { LineCode, LineName, LineNote, SheetFoot, SheetLines } from '../components/SheetLines';
+import {
+  LineCode,
+  LineCostCenter,
+  LineName,
+  LineNote,
+  SheetFoot,
+  SheetLines,
+} from '../components/SheetLines';
 import { SheetNotes, SheetParty } from '../components/SheetParty';
 import { SideNote } from '../components/SideSection';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
@@ -283,13 +290,7 @@ function lineColumns(minorUnit: number, cancelled: boolean): TableColumnsType<Sa
     {
       title: text.costCenterLabel,
       key: 'cost-center',
-      render: (_, { cost_center }) =>
-        cost_center !== undefined && (
-          <>
-            <LineCode>{cost_center.code}</LineCode>
-            <LineNote>{cost_center.name}</LineNote>
-          </>
-        ),
+      render: (_, { cost_center }) => <LineCostCenter costCenter={cost_center} />,
     },
     {
       title: text.amountLabel,

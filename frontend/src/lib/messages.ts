@@ -50,7 +50,6 @@ export const messages = {
     editDocumentTitle: `Ubah ${label}`,
     backToList: 'Kembali ke daftar',
     codeLabel: 'Kode',
-    numberLabel: 'Nomor',
     statusLabel: 'Status',
     createdLabel: 'Dibuat',
     updatedLabel: 'Terakhir diubah',

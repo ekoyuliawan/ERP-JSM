@@ -5,11 +5,13 @@ import { describe, expect, it } from 'vitest';
 import { messages } from '../lib/messages';
 import { cashReceipts, cycleText } from '../lib/sourceDocuments';
 import { admin, cashReceiptReader, signedInAs } from '../test/auth';
-import { confirmPosting } from '../test/cycle';
+import { amountText } from '../test/amount';
+import { chooseAction, confirmPosting } from '../test/cycle';
 import { cashReceipt } from '../test/documents';
-import { bankBca, revenue } from '../test/fixtures';
+import { bankBca, bpo, revenue } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { figure, head } from '../test/sheet';
 
 const text = messages.cashReceipts;
 const shared = messages.documentForm;
@@ -31,6 +33,26 @@ function lineRow(description: string): HTMLElement {
 }
 
 describe('Detail Kas Masuk', () => {
+  it('menyebut Pemberi di bawah nomor dan total bersih sebagai angka kunci', async () => {
+    server.use(signedInAs(admin), serving(cashReceipt.draft()));
+    renderApp(`/cash-bank/receipts/${documentId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+
+    expect(head().getByText('Bank BCA')).toBeInTheDocument();
+    expect(figure(text.netTotalLabel)).toHaveTextContent('200.000,00');
+    expect(head().getByText(messages.documentStatus.DRAFT)).toBeInTheDocument();
+  });
+
+  it('mencoret total bersih dokumen yang Dibatalkan', async () => {
+    server.use(signedInAs(admin), serving(cashReceipt.voided()));
+    renderApp(`/cash-bank/receipts/${documentId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('BKM/BCA/2026/12/0001') });
+
+    const total = figure(text.netTotalLabel);
+    expect(total).not.toBeNull();
+    expect(within(total ?? document.body).getByRole('deletion')).toHaveTextContent('200.000,00');
+  });
+
   it('menampilkan rekening, pemberi, setiap baris dengan sisinya, dan total bersih', async () => {
     server.use(signedInAs(admin), serving(cashReceipt.draft({ notes: 'Rekening koran Desember' })));
     renderApp(`/cash-bank/receipts/${documentId}`);
@@ -38,17 +60,24 @@ describe('Detail Kas Masuk', () => {
 
     expect(screen.getByText('BCA — Bank BCA Operasional')).toBeInTheDocument();
     expect(screen.getByText('10 Des 2026')).toBeInTheDocument();
-    expect(screen.getByText('Bank BCA')).toBeInTheDocument();
+    // Once under the number, once as the party of the sheet.
+    expect(screen.getAllByText('Bank BCA')).toHaveLength(2);
+    expect(screen.getByText(text.payerLabel)).toBeInTheDocument();
     expect(screen.getByText('REK-001')).toBeInTheDocument();
+    expect(screen.getByText(text.currencyValue('IDR', '1'))).toBeInTheDocument();
     expect(screen.getByText('Rekening koran Desember')).toBeInTheDocument();
     const jasaGiro = within(lineRow('Jasa giro Desember'));
     expect(jasaGiro.getByText(shared.refLabel('4101', 'Pendapatan Jasa'))).toBeInTheDocument();
     expect(jasaGiro.getByText(text.side.CREDIT)).toBeInTheDocument();
-    expect(jasaGiro.getByText('250.000,00')).toBeInTheDocument();
+    expect(jasaGiro.getByText(amountText('250.000,00'))).toBeInTheDocument();
+    expect(jasaGiro.getByText(bpo.code)).toBeInTheDocument();
+    expect(jasaGiro.getByText(bpo.name)).toBeInTheDocument();
     const tax = within(lineRow('Pajak jasa giro'));
     expect(tax.getByText(text.side.DEBIT)).toBeInTheDocument();
-    expect(tax.getByText('50.000,00')).toBeInTheDocument();
-    expect(within(lineRow(text.netTotalLabel)).getByText('200.000,00')).toBeInTheDocument();
+    expect(tax.getByText(amountText('50.000,00'))).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: text.netTotalLabel })).toHaveTextContent(
+      '200.000,00',
+    );
   });
 
   it('memposting lalu menampilkan Entri Jurnal bernomor dokumen yang mendebit Akun rekeningnya sebesar total bersih', async () => {
@@ -73,9 +102,9 @@ describe('Detail Kas Masuk', () => {
     const revenueLink = entry.getByRole('link', {
       name: shared.refLabel(revenue.code, revenue.name),
     });
-    expect(revenueLink.closest('tr')).toHaveTextContent('250.000,00');
+    expect(revenueLink.closest('li')).toHaveTextContent('250.000,00');
     const bank = entry.getByRole('link', { name: shared.refLabel(bankBca.code, bankBca.name) });
-    expect(bank.closest('tr')).toHaveTextContent('200.000,00');
+    expect(bank.closest('li')).toHaveTextContent('200.000,00');
     expect(screen.getByRole('link', { name: messages.reports.print })).toHaveAttribute(
       'href',
       `/print/cash-bank/receipts/${documentId}`,
@@ -102,7 +131,7 @@ describe('Detail Kas Masuk', () => {
     renderApp(`/cash-bank/receipts/${documentId}`);
     await screen.findByRole('heading', { name: cycle.detailTitle('BKM/BCA/2026/12/0001') });
 
-    await user.click(screen.getByRole('button', { name: cycle.void }));
+    await chooseAction(user, cycle.void);
     const dialog = await screen.findByRole('dialog', {
       name: cycle.voidTitle('BKM/BCA/2026/12/0001'),
     });

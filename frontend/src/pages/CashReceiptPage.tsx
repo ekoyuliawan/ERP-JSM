@@ -1,8 +1,8 @@
 import { getRouteApi } from '@tanstack/react-router';
 
-import { cashMovementBody, cashMovementFields } from '../components/CashMovementDetail';
+import { cashMovementArrangement } from '../components/CashMovementDetail';
 import { PrintLink } from '../components/PrintLink';
-import { SourceDocumentPage } from '../components/SourceDocumentPage';
+import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { CashReceipt } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { cashReceipts, isPrintable } from '../lib/sourceDocuments';
@@ -16,16 +16,25 @@ export function CashReceiptPage() {
     <SourceDocumentPage
       document={cashReceipts}
       id={cashReceiptId}
-      fields={cashMovementFields<CashReceipt>(text, { label: text.payerLabel, of: (r) => r.payer })}
-      body={cashMovementBody(text)}
-      links={(receipt) =>
-        isPrintable(receipt) && (
-          <PrintLink
-            to="/print/cash-bank/receipts/$cashReceiptId"
-            params={{ cashReceiptId: receipt.id }}
-          />
-        )
-      }
+      arrangement={{
+        ...cashMovementArrangement<CashReceipt>(text, cashReceipts.label, {
+          label: text.payerLabel,
+          of: (receipt) => receipt.payer,
+        }),
+        useActions: useReceiptActions,
+      }}
     />
   );
+}
+
+function useReceiptActions(receipt: CashReceipt): DocumentActions {
+  return {
+    more: [],
+    buttons: isPrintable(receipt) && (
+      <PrintLink
+        to="/print/cash-bank/receipts/$cashReceiptId"
+        params={{ cashReceiptId: receipt.id }}
+      />
+    ),
+  };
 }

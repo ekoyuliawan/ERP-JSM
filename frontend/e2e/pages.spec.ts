@@ -60,9 +60,17 @@ const me: Schemas['Me'] = {
     'customer_refund.post',
     'customer_refund.void',
     'cash_receipt.read',
+    'cash_receipt.post',
+    'cash_receipt.void',
     'cash_disbursement.read',
+    'cash_disbursement.post',
+    'cash_disbursement.void',
     'cash_transfer.read',
+    'cash_transfer.post',
+    'cash_transfer.void',
     'manual_journal.read',
+    'manual_journal.post',
+    'manual_journal.void',
     'withholding_certificate.read',
     'withholding_certificate.update',
     'faktur_pajak.update',
@@ -469,27 +477,109 @@ const opening: Schemas['OpeningReceivable'] = {
   total: '196143500',
 };
 
-/** The other Sales documents, each under its own address. */
+// One posted document of each Kas & Bank kind and a Jurnal Umum, with long names beside their
+// figures (#274).
+const costCenter = {
+  id: '0190f1d2-0000-7000-8000-0000000cc001',
+  code: 'OPS-JKT',
+  name: 'Operasional Jakarta',
+};
+const longAccount = account('6301', 'Beban Administrasi Bank dan Biaya Transfer Antarbank');
+const cashLines: Schemas['CashMovementLine'][] = [
+  {
+    line_no: 1,
+    account: account('6201', 'Beban Sewa Gudang dan Kantor Cabang'),
+    description: 'Sewa gudang Cakung periode Maret 2026 termasuk biaya keamanan',
+    side: 'DEBIT',
+    amount: '98071750.5',
+    cost_center: costCenter,
+  },
+  { line_no: 2, account: longAccount, side: 'CREDIT', amount: '500000' },
+];
+const movement = {
+  cash_account: bankAccount,
+  document_date: '2026-03-20',
+  reference: 'CEK-2026-000123',
+  notes: 'Pembayaran sesuai kontrak sewa nomor 014/JSM/III/2026',
+  lines: cashLines,
+  net_total: '97571750.5',
+};
+const receipt: Schemas['CashReceipt'] = {
+  ...numbered('a501', 'BKM/BCA/2026/03/0001'),
+  ...movement,
+  payer: 'PT Nusantara Logistik Prima',
+};
+const disbursement: Schemas['CashDisbursement'] = {
+  ...numbered('a601', 'BKK/BCA/2026/03/0001'),
+  ...movement,
+  payee: 'PT Graha Sewa Properti Indonesia',
+};
+const transfer: Schemas['CashTransfer'] = {
+  ...numbered('a701', 'TRF/BCA/2026/03/0001'),
+  source_cash_account: bankAccount,
+  destination_cash_account: { ...bankAccount, code: 'KAS', name: 'Kas Kecil Cabang Surabaya' },
+  document_date: '2026-03-20',
+  amount: '98071750',
+  reference: 'TRF-000123',
+  notes: 'Pengisian kas kecil cabang',
+  fee_account: longAccount,
+  fee_amount: '6500',
+  fee_cost_center: costCenter,
+  fee_bearer: 'SOURCE',
+  outflow_amount: '98078250',
+  inflow_amount: '98071750',
+};
+const journal: Schemas['ManualJournal'] = {
+  ...numbered('a801', 'JV/2026/03/0001'),
+  journal_date: '2026-03-31',
+  description: 'Penyesuaian akrual gaji dan tunjangan karyawan outsourcing Maret 2026',
+  external_reference: 'PAYROLL-2026-03',
+  total_debit: '98071750.5',
+  total_credit: '98071750.5',
+  lines: [
+    {
+      account: account('6101', 'Beban Gaji dan Tunjangan Karyawan Outsourcing'),
+      side: 'DEBIT',
+      amount: '98071750.5',
+      cost_center: costCenter,
+      memo: 'Akrual gaji bulan berjalan untuk seluruh penempatan',
+    },
+    { account: account('2101', 'Utang Gaji'), side: 'CREDIT', amount: '98071750.5' },
+  ],
+};
+
+/** The documents other than Faktur Penjualan, each under its own address. */
 const others = [
   { path: `/sales/customer-payments/${payment.id}`, print: true },
   { path: `/sales/credit-notes/${note.id}`, print: true },
   { path: `/sales/customer-refunds/${refund.id}`, print: false },
   { path: `/sales/opening-receivables/${opening.id}`, print: false },
+  { path: `/cash-bank/receipts/${receipt.id}`, print: true },
+  { path: `/cash-bank/disbursements/${disbursement.id}`, print: true },
+  { path: `/cash-bank/transfers/${transfer.id}`, print: false },
+  { path: `/finance/manual-journals/${journal.id}`, print: false },
 ];
 
-/** The same four while they wait to be posted, which have the widest buttons. */
+/** The same while they wait to be posted, which have the widest buttons. */
 const waiting = [
-  { kind: 'customer-payments', document: payment },
-  { kind: 'credit-notes', document: note },
-  { kind: 'customer-refunds', document: refund },
-  { kind: 'opening-receivables', document: opening },
-].map(({ kind, document }) => {
+  { at: '/sales/customer-payments', document: payment },
+  { at: '/sales/credit-notes', document: note },
+  { at: '/sales/customer-refunds', document: refund },
+  { at: '/sales/opening-receivables', document: opening },
+  { at: '/cash-bank/receipts', document: receipt },
+  { at: '/cash-bank/disbursements', document: disbursement },
+  { at: '/cash-bank/transfers', document: transfer },
+  { at: '/finance/manual-journals', document: journal },
+].map(({ at, document }) => {
   const { created_at, created_by, updated_at, updated_by, submitted_at, submitted_by } =
     postedTrail;
   const id = `0190f1d2-0000-7000-8000-00000000b${document.id.slice(-3)}`;
+  // The API names the Kas & Bank documents with "cash-" in front.
+  const kind = at.split('/')[2] ?? at;
+  const api = at.startsWith('/cash-bank/') ? `cash-${kind}` : kind;
   return {
-    path: `/sales/${kind}/${id}`,
-    api: `/api/v1/${kind}/${id}`,
+    path: `${at}/${id}`,
+    api: `/api/v1/${api}/${id}`,
     body: {
       ...document,
       id,
@@ -532,6 +622,10 @@ const responses: Record<string, unknown> = {
   [`/api/v1/credit-notes/${note.id}`]: note,
   [`/api/v1/customer-refunds/${refund.id}`]: refund,
   [`/api/v1/opening-receivables/${opening.id}`]: opening,
+  [`/api/v1/cash-receipts/${receipt.id}`]: receipt,
+  [`/api/v1/cash-disbursements/${disbursement.id}`]: disbursement,
+  [`/api/v1/cash-transfers/${transfer.id}`]: transfer,
+  [`/api/v1/manual-journals/${journal.id}`]: journal,
   '/api/v1/customers': customers,
   '/api/v1/customers/form-options': { payment_terms: [] },
   '/api/v1/withholding-certificates': certificates,
@@ -1315,7 +1409,7 @@ test.describe('detail dokumen', () => {
 
 // Penerimaan Pelanggan, Nota Kredit, Pengembalian Dana Pelanggan, and Saldo Awal Piutang, drawn
 // the same way.
-test.describe('detail dokumen Penjualan lain', () => {
+test.describe('detail dokumen lain', () => {
   const cycle = messages.sourceDocument('');
   const title = (page: Page) => page.getByRole('heading', { level: 1 });
   const openOther = async (page: Page, path: string, width: number) => {

@@ -16,6 +16,22 @@ export function LineCode({ children }: { children: React.ReactNode }) {
   return <div className={styles.code}>{children}</div>;
 }
 
+/** A line's Pusat Biaya, its code over its name; nothing while it has none. */
+export function LineCostCenter({
+  costCenter,
+}: {
+  costCenter: { code: string; name: string } | undefined;
+}) {
+  return (
+    costCenter !== undefined && (
+      <>
+        <LineCode>{costCenter.code}</LineCode>
+        <LineNote>{costCenter.name}</LineNote>
+      </>
+    )
+  );
+}
+
 /** What a cell says under its main value, small. A `figure` is never broken over two lines. */
 export function LineNote({ figure, children }: { figure?: boolean; children: React.ReactNode }) {
   return <div className={figure === true ? styles.figureNote : styles.note}>{children}</div>;
