@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { CompanySettings } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, healthy, settingsReader, signedInAs, warehouseStaff } from '../test/auth';
+import { menuEntry, visit } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -34,25 +35,22 @@ const forbidden = http.get('/api/v1/company-settings', ({ response }) =>
   }),
 );
 
-function menuEntry() {
-  return screen.queryByRole('menuitem', { name: messages.nav.companySettings });
-}
-
 describe('Pengaturan Perusahaan', () => {
   it('menu tersembunyi bagi User tanpa company_settings.read', async () => {
     server.use(signedInAs(warehouseStaff), healthy);
     renderApp('/');
 
     expect(await screen.findByText(warehouseStaff.email)).toBeInTheDocument();
-    expect(menuEntry()).not.toBeInTheDocument();
+    expect(
+      await menuEntry(messages.nav.settings, messages.nav.companySettings),
+    ).not.toBeInTheDocument();
   });
 
   it('menu membuka halaman bagi User dengan company_settings.read', async () => {
     server.use(signedInAs(settingsReader), healthy, companySettings);
     const { router } = renderApp('/');
 
-    const entry = await screen.findByRole('menuitem', { name: messages.nav.companySettings });
-    await userEvent.setup().click(within(entry).getByRole('link'));
+    await visit(userEvent.setup(), messages.nav.settings, messages.nav.companySettings);
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/settings/company');

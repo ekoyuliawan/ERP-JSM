@@ -6,6 +6,7 @@ import type { BalanceSheet, BalanceSheetRow, Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, company, financialReportReader, reportReader, signedInAs } from '../test/auth';
 import { account, cash, idr, retained } from '../test/fixtures';
+import { menuEntry, openModule } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { captureDownloads, xlsxResponse } from '../test/downloads';
 import { kopLines, linkSearch, pageRule } from '../test/print';
@@ -317,12 +318,9 @@ describe('Neraca', () => {
   it('berada di grup menu Laporan setelah Laporan Laba Rugi', async () => {
     await openBalanceSheetAs(admin, '/finance/balance-sheet?as_of=2027-03-31');
 
-    const group = screen.getByText(messages.nav.reports).closest('li');
-    if (group === null) {
-      throw new Error('no Laporan group');
-    }
+    const panel = await openModule(userEvent.setup(), messages.nav.reports);
     expect(
-      within(group)
+      within(panel)
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual([
@@ -339,7 +337,9 @@ describe('Neraca', () => {
     renderApp('/finance/balance-sheet');
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: messages.nav.balanceSheet })).not.toBeInTheDocument();
+    expect(
+      await menuEntry(messages.nav.reports, messages.nav.balanceSheet),
+    ).not.toBeInTheDocument();
   });
 
   it('mengunduh Neraca yang tampil, dengan pembanding, sebagai Excel', async () => {

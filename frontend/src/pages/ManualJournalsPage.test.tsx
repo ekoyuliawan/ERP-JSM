@@ -6,6 +6,7 @@ import type { ManualJournalSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, manualJournalReader, signedInAs, warehouseStaff } from '../test/auth';
 import { idr } from '../test/fixtures';
+import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 import { cycleText, manualJournals } from '../lib/sourceDocuments';
@@ -85,7 +86,7 @@ describe('Daftar Jurnal Umum', () => {
   it('menampilkan Jurnal Umum dengan status dan totalnya dalam format id-ID di menu Keuangan', async () => {
     const { queries } = await openListAs();
 
-    expect(screen.getByRole('link', { name: messages.nav.manualJournals })).toBeInTheDocument();
+    expect(await menuEntry(messages.nav.finance, messages.nav.manualJournals)).toBeInTheDocument();
     const draft = within(row('DRAFT-0002'));
     expect(draft.getByText('Gaji Desember')).toBeInTheDocument();
     expect(draft.getByText(messages.documentStatus.DRAFT)).toBeInTheDocument();
@@ -112,7 +113,7 @@ describe('Daftar Jurnal Umum', () => {
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
     expect(
-      screen.queryByRole('link', { name: messages.nav.manualJournals }),
+      await menuEntry(messages.nav.finance, messages.nav.manualJournals),
     ).not.toBeInTheDocument();
   });
 

@@ -6,6 +6,7 @@ import type { CashDisbursementSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, cashDisbursementReader, signedInAs, warehouseStaff } from '../test/auth';
 import { bcaRef, idr, kasKecilRef } from '../test/fixtures';
+import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -70,7 +71,9 @@ describe('Daftar Kas Keluar', () => {
   it('menampilkan tanggal, rekening, penerima, status, dan total bersih, dengan menu di Kas & Bank', async () => {
     await openListAs();
 
-    expect(screen.getByRole('link', { name: messages.nav.cashDisbursements })).toBeInTheDocument();
+    expect(
+      await menuEntry(messages.nav.cashAndBank, messages.nav.cashDisbursements),
+    ).toBeInTheDocument();
     const first = within(row('DRAFT-0002'));
     expect(first.getByText('10 Des 2026')).toBeInTheDocument();
     expect(first.getByText('BCA — Bank BCA Operasional')).toBeInTheDocument();
@@ -112,7 +115,7 @@ describe('Daftar Kas Keluar', () => {
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
     expect(
-      screen.queryByRole('link', { name: messages.nav.cashDisbursements }),
+      await menuEntry(messages.nav.cashAndBank, messages.nav.cashDisbursements),
     ).not.toBeInTheDocument();
   });
 

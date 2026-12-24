@@ -6,6 +6,7 @@ import type { TrialBalance, TrialBalanceRow } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { company, reportReader, warehouseStaff, signedInAs } from '../test/auth';
 import { account, idr } from '../test/fixtures';
+import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { captureDownloads, xlsxResponse } from '../test/downloads';
 import { kopLines, linkSearch, pageRule } from '../test/print';
@@ -90,7 +91,7 @@ describe('Neraca Saldo', () => {
     renderApp('/finance/trial-balance?date_from=2026-03-01&date_to=2026-03-31');
 
     await screen.findByText(text.refLabel('1101', 'Kas'));
-    expect(screen.getByRole('link', { name: messages.nav.trialBalance })).toBeInTheDocument();
+    expect(await menuEntry(messages.nav.reports, messages.nav.trialBalance)).toBeInTheDocument();
     expect(report.queries.at(-1)).toEqual({ date_from: '2026-03-01', date_to: '2026-03-31' });
     // A zero sits blank, so each balance stands in its own column.
     expect(cells('1101', 'Kas')).toEqual([
@@ -206,7 +207,9 @@ describe('Neraca Saldo', () => {
     renderApp('/finance/trial-balance');
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: messages.nav.trialBalance })).not.toBeInTheDocument();
+    expect(
+      await menuEntry(messages.nav.reports, messages.nav.trialBalance),
+    ).not.toBeInTheDocument();
   });
 });
 

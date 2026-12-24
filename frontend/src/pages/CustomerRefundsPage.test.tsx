@@ -6,6 +6,7 @@ import type { CustomerRefundSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, customerRefundReader, signedInAs, warehouseStaff } from '../test/auth';
 import { bcaRef, budi, idr, kasKecilRef, sinar } from '../test/fixtures';
+import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
@@ -71,7 +72,7 @@ describe('Daftar Pengembalian Dana Pelanggan', () => {
   it('menampilkan tanggal, Pelanggan, rekening, status, dan nominal, dengan menu di Penjualan', async () => {
     await openListAs();
 
-    expect(screen.getByRole('link', { name: messages.nav.customerRefunds })).toBeInTheDocument();
+    expect(await menuEntry(messages.nav.sales, messages.nav.customerRefunds)).toBeInTheDocument();
     const first = within(row('DRAFT-0002'));
     expect(first.getByText('10 Des 2026')).toBeInTheDocument();
     expect(first.getByText(refLabel('SINAR', 'PT Sinar Jaya'))).toBeInTheDocument();
@@ -109,7 +110,7 @@ describe('Daftar Pengembalian Dana Pelanggan', () => {
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
     expect(
-      screen.queryByRole('link', { name: messages.nav.customerRefunds }),
+      await menuEntry(messages.nav.sales, messages.nav.customerRefunds),
     ).not.toBeInTheDocument();
   });
 

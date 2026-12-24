@@ -39,6 +39,8 @@ const shape = {
   borderRadiusLG: 6,
   borderRadiusSM: 3,
   controlHeight: 38,
+  // Not an AntD token: the margin of a page at the widths it is designed for (AppShell).
+  pagePadding: 40,
   motionDurationFast: '220ms',
   motionDurationMid: '220ms',
   motionDurationSlow: '220ms',

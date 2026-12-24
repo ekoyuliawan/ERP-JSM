@@ -15,6 +15,7 @@ import {
 import { captureDownloads, xlsxResponse } from '../test/downloads';
 import { budi, idr, sinar } from '../test/fixtures';
 import { kopLines, linkSearch, pageRule } from '../test/print';
+import { menuEntry, openModule } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -211,12 +212,9 @@ describe('Umur Piutang', () => {
   ])('dapat dibuka dan berada di menu Laporan bagi pemegang %s', async (_permission, me) => {
     await openAgingAs(me, '/sales/receivables-aging?as_of=2027-03-31');
 
-    const group = screen.getByText(messages.nav.reports).closest('li');
-    if (group === null) {
-      throw new Error('no Laporan group');
-    }
+    const panel = await openModule(userEvent.setup(), messages.nav.reports);
     expect(
-      within(group).getByRole('link', { name: messages.nav.receivablesAging }),
+      within(panel).getByRole('link', { name: messages.nav.receivablesAging }),
     ).toHaveAttribute('href', '/sales/receivables-aging');
   });
 
@@ -226,7 +224,7 @@ describe('Umur Piutang', () => {
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
     expect(
-      screen.queryByRole('link', { name: messages.nav.receivablesAging }),
+      await menuEntry(messages.nav.reports, messages.nav.receivablesAging),
     ).not.toBeInTheDocument();
   });
 

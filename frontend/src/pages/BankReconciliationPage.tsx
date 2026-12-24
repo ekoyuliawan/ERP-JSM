@@ -19,6 +19,7 @@ import { PrintLink } from '../components/PrintLink';
 import { SaveErrors } from '../components/SaveErrors';
 import { reconciliationLineColumns } from '../components/reconciliationLineColumns';
 import { useChangeBankReconciliation } from '../hooks/useBankReconciliations';
+import { usePageSubject } from '../hooks/usePageSubject';
 import type { BankReconciliation, BankReconciliationLine, Me } from '../lib/api/client';
 import {
   figuresOf,
@@ -63,6 +64,12 @@ function Workspace({ reconciliation, me }: WorkspaceProps) {
   const minorUnit = reconciliation.currency.minor_unit;
   const isDraft = reconciliation.status === 'DRAFT';
   const editable = isDraft && can(me, 'bank_reconciliation.create');
+  const heading = text.heading(
+    reconciliation.cash_account.code,
+    reconciliation.cash_account.name,
+    formatDate(reconciliation.statement_date),
+  );
+  usePageSubject(heading);
   const [ticked, setTicked] = useState(() => tickedIdsOf(reconciliation.lines));
   const [balanceText, setBalanceText] = useState(() =>
     formatAmount(reconciliation.statement_balance, minorUnit),
@@ -128,13 +135,7 @@ function Workspace({ reconciliation, me }: WorkspaceProps) {
     <Card
       title={
         <Flex align="center" gap={token.marginSM} wrap>
-          <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>
-            {text.heading(
-              reconciliation.cash_account.code,
-              reconciliation.cash_account.name,
-              formatDate(reconciliation.statement_date),
-            )}
-          </h1>
+          <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{heading}</h1>
           <Tag color={isDraft ? 'default' : 'success'}>{text.status[reconciliation.status]}</Tag>
         </Flex>
       }

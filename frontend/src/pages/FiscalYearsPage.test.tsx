@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { FiscalPeriod, FiscalYear, FiscalYearPage } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, fiscalPeriodReader, signedInAs, warehouseStaff } from '../test/auth';
+import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -116,7 +117,7 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
   it('menampilkan Tahun Fiskal terbaru lebih dulu dengan status dan riwayat tiap Periode Fiskal', async () => {
     const { queries } = await openFiscalYearsAs();
 
-    expect(screen.getByRole('link', { name: messages.nav.fiscalYears })).toBeInTheDocument();
+    expect(await menuEntry(messages.nav.finance, messages.nav.fiscalYears)).toBeInTheDocument();
     const years = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(years).toEqual(['TF 2026', 'TF 2025']);
     expect(within(row('Januari 2026')).getByText(text.closed)).toBeInTheDocument();
@@ -130,7 +131,7 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     renderApp('/finance/fiscal-years');
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: messages.nav.fiscalYears })).not.toBeInTheDocument();
+    expect(await menuEntry(messages.nav.finance, messages.nav.fiscalYears)).not.toBeInTheDocument();
   });
 
   it('hanya menampilkan tombol buat, tutup, dan buka kembali kepada pemegang Permission-nya', async () => {

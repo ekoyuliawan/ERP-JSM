@@ -36,6 +36,16 @@ async function login(page: Page) {
   await expect(page.getByRole('button', { name: adminEmail })).toBeVisible();
 }
 
+/** Follows the menu: opens the module's panel, then the page in it. */
+async function visit(page: Page, module: string, label: string) {
+  const menu = page.getByRole('navigation', { name: messages.nav.menu });
+  await menu.getByRole('button', { name: module, exact: true }).click();
+  await menu
+    .getByRole('group', { name: module })
+    .getByRole('link', { name: label, exact: true })
+    .click();
+}
+
 /** Where the Cetak link of the open document leads. */
 async function printAddress(page: Page): Promise<string> {
   const url = await page.getByRole('link', { name: messages.reports.print }).getAttribute('href');
@@ -118,7 +128,7 @@ async function postJournal(
 ) {
   const text = messages.manualJournals;
   const textCycle = messages.sourceDocument('Jurnal Umum');
-  await page.getByRole('link', { name: messages.nav.manualJournals }).click();
+  await visit(page, messages.nav.finance, messages.nav.manualJournals);
   await page.getByRole('link', { name: text.create }).click();
   await page.getByLabel(text.dateLabel, { exact: true }).fill(today);
   await page.getByLabel(text.descriptionLabel).fill(description);
@@ -144,7 +154,7 @@ function rowOf(page: Page, label: string) {
 /** Opens the Fiscal Year that starts in January of the given year. */
 async function createFiscalYear(page: Page, startYear: number) {
   const text = messages.fiscalPeriods;
-  await page.getByRole('link', { name: messages.nav.fiscalYears }).click();
+  await visit(page, messages.nav.finance, messages.nav.fiscalYears);
   await page.getByRole('button', { name: text.create }).click();
   const dialog = page.getByRole('dialog', { name: text.createTitle });
   await dialog.getByLabel(text.startYearLabel).fill(String(startYear));
@@ -182,7 +192,7 @@ test('login, ubah alamat Company Settings, muat ulang, logout', async ({ page })
   await page.getByLabel(messages.auth.passwordLabel, { exact: true }).fill(adminPassword);
   await page.getByRole('button', { name: messages.auth.submit }).click();
 
-  await page.getByRole('link', { name: messages.nav.companySettings }).click();
+  await visit(page, messages.nav.settings, messages.nav.companySettings);
   await expect(page).toHaveURL(/\/settings\/company$/);
   const address = page.getByLabel(messages.companySettings.addressLabel);
   await address.fill(newAddress);
@@ -206,7 +216,7 @@ test('Bagan Akun, Tahun Fiskal, Jurnal Umum diajukan lalu diposting, Neraca Sald
 }) => {
   await login(page);
 
-  await page.getByRole('link', { name: messages.nav.chartOfAccounts }).click();
+  await visit(page, messages.nav.finance, messages.nav.chartOfAccounts);
   await addAccount(page, { code: '9000', name: 'Aset Smoke', type: 'ASSET', kind: 'header' });
   for (const [code, name] of [
     ['9101', 'Kas Smoke'],
@@ -234,7 +244,7 @@ test('Bagan Akun, Tahun Fiskal, Jurnal Umum diajukan lalu diposting, Neraca Sald
     page.getByRole('heading', { name: /Jurnal Umum JV\/\d{4}\/\d{2}\/\d{4}/ }),
   ).toBeVisible();
 
-  await page.getByRole('link', { name: messages.nav.trialBalance }).click();
+  await visit(page, messages.nav.reports, messages.nav.trialBalance);
   await expect(page.getByText(messages.reports.refLabel('9101', 'Kas Smoke'))).toBeVisible();
   await expect(page.getByText(messages.reports.refLabel('9102', 'Bank Smoke'))).toBeVisible();
   await expect(page.getByText(messages.reports.balanced, { exact: true })).toBeVisible();
@@ -250,7 +260,7 @@ test('Pos Laporan, Laba Ditahan, Laba Rugi dan Neraca, tutup tahun, Jurnal Penut
   const periods = messages.fiscalPeriods;
   await login(page);
 
-  await page.getByRole('link', { name: messages.nav.chartOfAccounts }).click();
+  await visit(page, messages.nav.finance, messages.nav.chartOfAccounts);
   const details: NewAccount[] = [
     {
       code: '9111',
@@ -285,7 +295,7 @@ test('Pos Laporan, Laba Ditahan, Laba Rugi dan Neraca, tutup tahun, Jurnal Penut
     await addAccount(page, account);
   }
 
-  await page.getByRole('link', { name: messages.nav.accountMappings }).click();
+  await visit(page, messages.nav.finance, messages.nav.accountMappings);
   await mapAccount(page, 'RETAINED_EARNINGS', '9301 · Laba Ditahan Smoke');
 
   await postJournal(
@@ -323,7 +333,7 @@ test('Pos Laporan, Laba Ditahan, Laba Rugi dan Neraca, tutup tahun, Jurnal Penut
   };
   await expectYearEndBalanceSheet();
 
-  await page.getByRole('link', { name: messages.nav.fiscalYears }).click();
+  await visit(page, messages.nav.finance, messages.nav.fiscalYears);
   for (const month of monthNames) {
     const period = `${month} ${String(year)}`;
     await rowOf(page, period).getByRole('button', { name: periods.close }).click();
@@ -395,7 +405,7 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
     { ...ppnOut, amount: '1.320.000,00' },
   ] as const;
 
-  await page.getByRole('link', { name: messages.nav.chartOfAccounts }).click();
+  await visit(page, messages.nav.finance, messages.nav.chartOfAccounts);
   for (const [account, type, reportLine] of [
     [receivable, 'ASSET', 'Piutang usaha'],
     [revenue, 'REVENUE', 'Pendapatan'],
@@ -410,12 +420,12 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
     });
   }
 
-  await page.getByRole('link', { name: messages.nav.accountMappings }).click();
+  await visit(page, messages.nav.finance, messages.nav.accountMappings);
   await mapAccount(page, 'AR_TRADE', `${receivable.code} · ${receivable.name}`);
   await mapAccount(page, 'PPN_OUT', `${ppnOut.code} · ${ppnOut.name}`);
 
   const taxCodes = messages.taxCodes;
-  await page.getByRole('link', { name: messages.nav.taxCodes }).click();
+  await visit(page, messages.nav.finance, messages.nav.taxCodes);
   await page.getByRole('button', { name: taxCodes.add }).click();
   const taxDialog = page.getByRole('dialog', { name: taxCodes.addTitle });
   for (const [label, value] of [
@@ -434,7 +444,7 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   // The Customer takes its Payment Term from the master: a Net 30 with 2% off within 10 days.
   const terms = messages.paymentTerms;
   const term = { name: '2/10 Net 30 Smoke', net: '30', percent: '2', days: '10' };
-  await page.getByRole('link', { name: messages.nav.paymentTerms }).click();
+  await visit(page, messages.nav.sales, messages.nav.paymentTerms);
   await page.getByRole('button', { name: terms.add }).click();
   const termDialog = page.getByRole('dialog', { name: terms.addTitle });
   for (const [label, value] of [
@@ -450,8 +460,7 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
 
   const customers = messages.customers;
   const customer = { code: 'SINAR', name: 'PT Sinar Jaya Smoke' };
-  // Exact: "Penerimaan Pelanggan" in the same menu also contains the name.
-  await page.getByRole('link', { name: messages.nav.customers, exact: true }).click();
+  await visit(page, messages.nav.sales, messages.nav.customers);
   await page.getByRole('button', { name: customers.add }).click();
   const customerDialog = page.getByRole('dialog', { name: customers.addTitle });
   for (const [label, value] of [
@@ -469,7 +478,7 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   // The Items form lists Accounts and Tax Codes as "code - name".
   const items = messages.items;
   const item = { code: 'JASA', name: 'Jasa Outsourcing Smoke' };
-  await page.getByRole('link', { name: messages.nav.items }).click();
+  await visit(page, messages.nav.sales, messages.nav.items);
   await page.getByRole('button', { name: items.add }).click();
   const itemDialog = page.getByRole('dialog', { name: items.addTitle });
   await itemDialog.getByLabel(items.codeLabel, { exact: true }).fill(item.code);
@@ -480,7 +489,7 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   await itemDialog.getByRole('button', { name: items.submit }).click();
   await expect(itemDialog).toBeHidden();
 
-  await page.getByRole('link', { name: messages.nav.salesInvoices }).click();
+  await visit(page, messages.nav.sales, messages.nav.salesInvoices);
   await page.getByRole('link', { name: invoices.create }).click();
   await page.getByLabel(invoices.invoiceDateLabel, { exact: true }).fill(invoiceDate);
   await search(
@@ -578,7 +587,7 @@ test('Kas Masuk diposting, lalu dicetak dengan empat penanda tangan sebaris', as
   await login(page);
 
   const accounts = messages.cashAccounts;
-  await page.getByRole('link', { name: messages.nav.cashAccounts }).click();
+  await visit(page, messages.nav.cashAndBank, messages.nav.cashAccounts);
   await page.getByRole('button', { name: accounts.add }).click();
   const dialog = page.getByRole('dialog', { name: accounts.addTitle });
   await dialog.getByLabel(accounts.codeLabel, { exact: true }).fill('KSM');
@@ -587,7 +596,7 @@ test('Kas Masuk diposting, lalu dicetak dengan empat penanda tangan sebaris', as
   await dialog.getByRole('button', { name: accounts.submit }).click();
   await expect(dialog).toBeHidden();
 
-  await page.getByRole('link', { name: messages.nav.cashReceipts }).click();
+  await visit(page, messages.nav.cashAndBank, messages.nav.cashReceipts);
   await page.getByRole('link', { name: receipts.create }).click();
   await page.getByLabel(receipts.dateLabel, { exact: true }).fill(`${String(year + 1)}-01-20`);
   await search(

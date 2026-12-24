@@ -1,0 +1,180 @@
+/* The graphite frame of every page behind a Session: the menu and the way back up. */
+.frame {
+  background: var(--ant-color-bg-layout);
+  color: var(--ant-color-text);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ant-margin-xs) var(--ant-margin-lg);
+  padding: var(--ant-padding-sm) var(--ant-padding-lg);
+}
+
+.brand {
+  font-family: var(--ant-font-family-heading);
+  font-size: var(--ant-font-size-heading-5);
+  font-weight: var(--ant-font-weight-section-title);
+}
+
+.user {
+  margin-inline-start: auto;
+}
+
+.menu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ant-margin-xxs);
+}
+
+/* The same entries, one above the other, behind the button. */
+.drawerMenu {
+  composes: menu;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+
+.module {
+  position: relative;
+}
+
+.menu .tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ant-margin-xxs);
+  padding: var(--ant-padding-xs) var(--ant-padding-sm);
+  background: transparent;
+  border: 0;
+  border-radius: var(--ant-border-radius);
+  color: var(--ant-color-text);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.menu .tab:hover {
+  background: var(--ant-color-bg-container);
+}
+
+/* Behind the button, Beranda and the titles start where the pages' names do. */
+.drawerMenu .tab,
+.drawerMenu .groupTitle,
+.drawerMenu .moduleTitle {
+  padding-inline: var(--ant-padding-xs);
+}
+
+/* Brass marks the module and page open now. */
+.menu .tab[aria-current] {
+  color: var(--ant-color-link);
+}
+
+.menu .tab:focus-visible,
+.page:focus-visible {
+  outline: var(--ant-line-width-focus) solid var(--ant-color-link);
+}
+
+.panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: var(--ant-z-index-popup-base);
+  width: max-content;
+  margin-top: var(--ant-margin-xxs);
+  padding: var(--ant-padding);
+  background: var(--ant-color-bg-elevated);
+  border-radius: var(--ant-border-radius-lg);
+  box-shadow: var(--ant-box-shadow-secondary);
+  animation: fade var(--ant-motion-duration-mid) ease;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.groups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ant-margin-lg);
+}
+
+.groupTitle,
+.moduleTitle {
+  margin: 0 0 var(--ant-margin-xxs);
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+}
+
+.moduleTitle {
+  margin-top: var(--ant-margin);
+}
+
+.moduleTitle[aria-current] {
+  color: var(--ant-color-link);
+}
+
+.pages {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  gap: var(--ant-margin-sm);
+}
+
+.pages .page {
+  flex: 1;
+  padding: var(--ant-padding-xxs) var(--ant-padding-xs);
+  border-radius: var(--ant-border-radius-sm);
+  color: var(--ant-color-text);
+  white-space: nowrap;
+}
+
+.pages .page:hover {
+  background: var(--ant-color-border-secondary);
+}
+
+.pages .page[aria-current] {
+  color: var(--ant-color-link);
+  font-weight: var(--ant-font-weight-strong);
+}
+
+.crumbs {
+  padding: 0 var(--ant-padding-lg) var(--ant-padding-sm);
+}
+
+/* Off the top of the screen until the keyboard reaches it. */
+.skip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: var(--ant-z-index-popup-base);
+  padding: var(--ant-padding-xs) var(--ant-padding);
+  background: var(--ant-color-bg-container);
+  transform: translateY(-100%);
+}
+
+.skip:focus {
+  transform: none;
+}
+
+.content {
+  padding: var(--ant-padding-lg);
+  outline: none;
+}
+
+@media (min-width: 1200px) {
+  .bar,
+  .crumbs,
+  .content {
+    padding-inline: var(--ant-page-padding);
+  }
+}

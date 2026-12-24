@@ -5,8 +5,9 @@ import { BankReconciliationLoader } from '../components/BankReconciliationLoader
 import { FigureList } from '../components/FigureList';
 import { PrintedPage } from '../components/PrintedPage';
 import { reconciliationLineColumns } from '../components/reconciliationLineColumns';
+import { usePageSubject } from '../hooks/usePageSubject';
 import type { BankReconciliation, BankReconciliationLine, Me } from '../lib/api/client';
-import { formatLongDate } from '../lib/dates';
+import { formatDate, formatLongDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 
@@ -35,6 +36,13 @@ function PrintedReconciliation({ reconciliation, company }: PrintedReconciliatio
   const minorUnit = reconciliation.currency.minor_unit;
   const format = (amount: string) => formatAmount(amount, minorUnit);
   const inTransit = reconciliation.lines.filter((line) => !line.is_ticked);
+  usePageSubject(
+    text.heading(
+      reconciliation.cash_account.code,
+      reconciliation.cash_account.name,
+      formatDate(reconciliation.statement_date),
+    ),
+  );
   return (
     <PrintedPage orientation="portrait">
       <header style={{ marginBottom: token.marginLG }}>

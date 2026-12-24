@@ -6,6 +6,7 @@ import { useMe } from '../hooks/useAuth';
 import { useFocusOnMount } from '../hooks/useFocusOnMount';
 import { useFocusWhenShown } from '../hooks/useFocusWhenShown';
 import { useLoadFailure } from '../hooks/useLoadFailure';
+import { usePageSubject } from '../hooks/usePageSubject';
 import {
   useDeleteDocument,
   useDocumentTransition,
@@ -138,6 +139,7 @@ function DocumentDetail<Document extends CycleDocument>({
   const version = { id: current.id, version: current.version };
   const minorUnit = current.currency.minor_unit;
   const code = current.number ?? current.draft_code;
+  usePageSubject(text.detailTitle(code));
 
   // What each status change says once it is through, and why it was refused or failed.
   const transitions = [

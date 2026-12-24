@@ -424,3 +424,113 @@ test.describe('kontras teks', () => {
     });
   }
 });
+
+// The frame every page behind a Session shares: the menu across the top and the way back up. Seen
+// here on a detail page, which shows all of it.
+test.describe('kerangka halaman', () => {
+  const nav = messages.nav;
+  const modules = [nav.sales, nav.cashAndBank, nav.finance, nav.reports, nav.settings];
+  const menu = (page: Page) => page.getByRole('navigation', { name: nav.menu });
+  const openDetail = (page: Page) =>
+    openAt(page, `/sales/invoices/${posted.id}`, page.getByRole('heading', { level: 1 }));
+
+  /** The frame's own text and controls that fall outside the window. */
+  function outside(part: Locator) {
+    return part.locator('a, button, span').evaluateAll((elements) =>
+      elements
+        .filter((element) => {
+          const box = element.getBoundingClientRect();
+          return (
+            box.left < 0 ||
+            box.right > document.documentElement.clientWidth ||
+            element.scrollWidth > element.clientWidth + 1
+          );
+        })
+        // An inline box has no width of its own to run past.
+        .filter((element) => getComputedStyle(element).display !== 'inline')
+        .map((element) => element.textContent),
+    );
+  }
+
+  for (const width of widths) {
+    test(`semua entri menu terjangkau dan utuh pada ${String(width)}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openDetail(page);
+
+      await expect(menu(page).getByRole('link', { name: nav.home })).toBeInViewport({ ratio: 1 });
+      for (const module of modules) {
+        await menu(page).getByRole('button', { name: module }).click();
+        const panel = menu(page).getByRole('group', { name: module });
+        await expect(panel).toBeInViewport({ ratio: 1 });
+        expect(await outside(panel)).toEqual([]);
+      }
+      expect(await outside(page.getByRole('banner'))).toEqual([]);
+    });
+
+    test(`menu dan remah roti lolos axe WCAG A/AA pada ${String(width)}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openDetail(page);
+      await menu(page).getByRole('button', { name: nav.sales }).click();
+      await expect(menu(page).getByRole('group', { name: nav.sales })).toBeVisible();
+
+      const results = await new AxeBuilder({ page })
+        .include('header')
+        .include(`nav[aria-label="${nav.breadcrumb}"]`)
+        .withTags(wcag)
+        .analyze();
+      expect(results.violations).toEqual([]);
+      expect(await moving(page)).toEqual([]);
+    });
+  }
+
+  test('di bawah 1024px menu ada di balik satu tombol', async ({ page }) => {
+    await page.setViewportSize({ width: 1023, height: 800 });
+    await openDetail(page);
+
+    await expect(menu(page).getByRole('button')).toHaveText([nav.menuButton]);
+    await menu(page).getByRole('button').click();
+    const drawer = page.getByRole('dialog');
+    for (const module of modules) {
+      await expect(drawer.getByRole('heading', { name: module })).toBeVisible();
+    }
+    // The drawer is drawn outside the frame: its entries carry the menu's own look all the same.
+    const home = drawer
+      .getByRole('navigation', { name: nav.menu })
+      .getByRole('link', { name: nav.home });
+    // A flex item of the column it is in: unstyled, it would be an inline link.
+    await expect(home).toHaveCSS('display', 'flex');
+    expect(
+      (await new AxeBuilder({ page }).include('.ant-drawer').withTags(wcag).analyze()).violations,
+    ).toEqual([]);
+  });
+
+  test('tautan lewati ke isi muncul saat difokus dan menuju isi', async ({ page }) => {
+    await openDetail(page);
+    const skip = page.getByRole('link', { name: nav.skip });
+    await expect(skip).not.toBeInViewport();
+
+    await page.keyboard.press('Tab');
+    await expect(skip).toBeFocused();
+    await expect(skip).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Enter');
+
+    await expect(page.getByRole('main')).toBeFocused();
+  });
+
+  test('tampil seperti gambar acuan', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await openDetail(page);
+    // Only the frame: the content under it is redrawn by the tickets of each kind of page.
+    const content = await page.getByRole('main').boundingBox();
+    await expect(page).toHaveScreenshot('kerangka.png', {
+      animations: 'disabled',
+      clip: { x: 0, y: 0, width: 1200, height: content?.y ?? 0 },
+    });
+
+    await menu(page).getByRole('button', { name: nav.sales }).click();
+    await expect(menu(page).getByRole('group', { name: nav.sales })).toHaveScreenshot(
+      'menu-penjualan.png',
+      { animations: 'disabled' },
+    );
+  });
+});

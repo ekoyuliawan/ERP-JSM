@@ -6,6 +6,7 @@ import type { Me, ProfitAndLoss, ProfitAndLossRow } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, company, financialReportReader, reportReader, signedInAs } from '../test/auth';
 import { account, idr, revenue, salaries } from '../test/fixtures';
+import { menuEntry, openModule } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { captureDownloads, xlsxResponse } from '../test/downloads';
 import { kopLines, linkSearch, pageRule } from '../test/print';
@@ -205,12 +206,9 @@ describe('Laporan Laba Rugi', () => {
     await openReportAs(admin, q1);
 
     // A menu group is its title followed by its entries, in one list item.
-    const group = screen.getByText(messages.nav.reports).closest('li');
-    if (group === null) {
-      throw new Error('no Laporan group');
-    }
+    const panel = await openModule(userEvent.setup(), messages.nav.reports);
     expect(
-      within(group)
+      within(panel)
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual([
@@ -228,7 +226,7 @@ describe('Laporan Laba Rugi', () => {
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
     expect(
-      screen.queryByRole('link', { name: messages.nav.profitAndLoss }),
+      await menuEntry(messages.nav.reports, messages.nav.profitAndLoss),
     ).not.toBeInTheDocument();
   });
 

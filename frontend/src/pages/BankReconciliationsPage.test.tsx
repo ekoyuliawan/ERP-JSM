@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { BankReconciliationSummary, CashAccountRef } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, bankReconciliationReader, signedInAs, warehouseStaff } from '../test/auth';
+import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -84,7 +85,7 @@ describe('Daftar Rekonsiliasi Bank', () => {
     await openListAs();
 
     expect(
-      screen.getByRole('link', { name: messages.nav.bankReconciliations }),
+      await menuEntry(messages.nav.cashAndBank, messages.nav.bankReconciliations),
     ).toBeInTheDocument();
     const done = within(row('31 Mar 2026'));
     expect(done.getByText('KAS')).toBeInTheDocument();
@@ -116,7 +117,7 @@ describe('Daftar Rekonsiliasi Bank', () => {
     renderApp('/cash-bank/reconciliations');
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
     expect(
-      screen.queryByRole('link', { name: messages.nav.bankReconciliations }),
+      await menuEntry(messages.nav.cashAndBank, messages.nav.bankReconciliations),
     ).not.toBeInTheDocument();
   });
 

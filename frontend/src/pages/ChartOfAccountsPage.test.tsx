@@ -6,6 +6,7 @@ import type { Account, AccountTreeNode, ReportLine } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { accountReader, admin, signedInAs, warehouseStaff } from '../test/auth';
 import { expectFocusedMessage } from '../test/focus';
+import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 import { expectNoQuestion, unloadPrevented } from '../test/unsavedChanges';
@@ -116,7 +117,7 @@ describe('Bagan Akun', () => {
   it('menampilkan seluruh Bagan Akun sebagai pohon di menu Keuangan', async () => {
     await openChartAs();
 
-    expect(screen.getByRole('link', { name: messages.nav.chartOfAccounts })).toBeInTheDocument();
+    expect(await menuEntry(messages.nav.finance, messages.nav.chartOfAccounts)).toBeInTheDocument();
     // 1000 is named Aset and has the type Aset.
     expect(within(row('1000')).getAllByText(text.type.ASSET)).toHaveLength(2);
     expect(within(row('1000')).getByText(text.kind.header)).toBeInTheDocument();
@@ -142,7 +143,7 @@ describe('Bagan Akun', () => {
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
     expect(
-      screen.queryByRole('link', { name: messages.nav.chartOfAccounts }),
+      await menuEntry(messages.nav.finance, messages.nav.chartOfAccounts),
     ).not.toBeInTheDocument();
   });
 

@@ -13,6 +13,7 @@ import {
 
 import { useMe } from '../hooks/useAuth';
 import { useLoadFailure } from '../hooks/useLoadFailure';
+import { usePageSubject } from '../hooks/usePageSubject';
 import {
   useDocumentChange,
   useDocumentFormOptions,
@@ -310,6 +311,7 @@ function DocumentForm<
     current === undefined
       ? declaration.text.newTitle
       : declaration.text.editTitle(current.draft_code);
+  usePageSubject(title);
   const fields = declaration.fields(lines.fields.length);
   const parts = { form, options, saved, currency, idPrefix };
   const unsaved = useUnsavedChanges(form.formState.isDirty);

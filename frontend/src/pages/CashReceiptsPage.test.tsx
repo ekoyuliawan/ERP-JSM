@@ -6,6 +6,7 @@ import type { CashReceiptSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, cashReceiptReader, signedInAs, warehouseStaff } from '../test/auth';
 import { bcaRef, idr, kasKecilRef } from '../test/fixtures';
+import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -70,7 +71,9 @@ describe('Daftar Kas Masuk', () => {
   it('menampilkan tanggal, rekening, pemberi, status, dan total bersih, dengan menu di Kas & Bank', async () => {
     await openListAs();
 
-    expect(screen.getByRole('link', { name: messages.nav.cashReceipts })).toBeInTheDocument();
+    expect(
+      await menuEntry(messages.nav.cashAndBank, messages.nav.cashReceipts),
+    ).toBeInTheDocument();
     const first = within(row('DRAFT-0002'));
     expect(first.getByText('10 Des 2026')).toBeInTheDocument();
     expect(first.getByText('BCA — Bank BCA Operasional')).toBeInTheDocument();
@@ -111,7 +114,9 @@ describe('Daftar Kas Masuk', () => {
     renderApp('/cash-bank/receipts');
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: messages.nav.cashReceipts })).not.toBeInTheDocument();
+    expect(
+      await menuEntry(messages.nav.cashAndBank, messages.nav.cashReceipts),
+    ).not.toBeInTheDocument();
   });
 
   it('hanya menampilkan tombol buat kepada pemegang cash_receipt.create', async () => {

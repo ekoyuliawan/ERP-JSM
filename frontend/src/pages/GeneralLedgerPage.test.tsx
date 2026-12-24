@@ -6,6 +6,7 @@ import type { GeneralLedger, GeneralLedgerOptions } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, reportReader, warehouseStaff, signedInAs } from '../test/auth';
 import { bpo, cash, idr, rent } from '../test/fixtures';
+import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { captureDownloads, xlsxResponse } from '../test/downloads';
 import { http, server } from '../test/server';
@@ -82,7 +83,7 @@ describe('Buku Besar', () => {
     );
 
     await screen.findByRole('link', { name: 'JV/2026/02/0001' });
-    expect(screen.getByRole('link', { name: messages.nav.generalLedger })).toBeInTheDocument();
+    expect(await menuEntry(messages.nav.reports, messages.nav.generalLedger)).toBeInTheDocument();
     expect(ledger.queries.at(-1)).toEqual({
       account_id: cash.id,
       date_from: '2026-02-01',
@@ -266,7 +267,7 @@ describe('Buku Besar', () => {
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
     expect(
-      screen.queryByRole('link', { name: messages.nav.generalLedger }),
+      await menuEntry(messages.nav.reports, messages.nav.generalLedger),
     ).not.toBeInTheDocument();
   });
 });

@@ -7,6 +7,7 @@ import type { TaxCode } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, signedInAs } from '../test/auth';
 import { deferred } from '../test/deferred';
+import { openModule, visit } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 import { answer, expectNoQuestion, unsavedQuestion } from '../test/unsavedChanges';
@@ -125,7 +126,8 @@ describe('Halaman master yang sedang atau gagal dimuat', () => {
     server.use(signedInAs(admin), serveList([]));
     const user = userEvent.setup();
     renderApp('/');
-    const link = await screen.findByRole('link', { name: messages.nav.taxCodes });
+    const panel = await openModule(user, messages.nav.finance);
+    const link = within(panel).getByRole('link', { name: messages.nav.taxCodes });
 
     window.dispatchEvent(new Event('offline'));
     try {
@@ -309,7 +311,7 @@ describe('Dialog master yang sudah diubah', () => {
     const user = userEvent.setup();
     const { queryClient } = renderApp(from);
     if (from !== '/finance/tax-codes') {
-      await user.click(await screen.findByRole('link', { name: messages.nav.taxCodes }));
+      await visit(user, messages.nav.finance, messages.nav.taxCodes);
     }
     await screen.findByText('PPN12', { selector: 'td' });
     await user.click(within(row('PPN12')).getByRole('button', { name: text.edit }));
@@ -361,7 +363,7 @@ describe('Dialog master yang sudah diubah', () => {
     );
     const user = userEvent.setup();
     renderApp('/finance/cost-centers');
-    await user.click(await screen.findByRole('link', { name: messages.nav.taxCodes }));
+    await visit(user, messages.nav.finance, messages.nav.taxCodes);
     await user.click(await screen.findByRole('button', { name: text.add }));
     await user.type(await screen.findByLabelText(text.nameLabel), 'PPN baru');
 

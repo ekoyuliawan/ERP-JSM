@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { PaymentTerm } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, paymentTermReader, signedInAs, warehouseStaff } from '../test/auth';
+import { findMainMenu, menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -92,8 +93,10 @@ describe('Termin pembayaran', () => {
   it('menampilkan Net dan diskon pelunasan di menu Penjualan', async () => {
     const { queries } = await openPaymentTermsAs();
 
-    expect(screen.getByRole('link', { name: messages.nav.paymentTerms })).toBeInTheDocument();
-    expect(screen.getByText(messages.nav.sales)).toBeInTheDocument();
+    expect(await menuEntry(messages.nav.sales, messages.nav.paymentTerms)).toBeInTheDocument();
+    expect(
+      within(await findMainMenu()).getByRole('button', { name: messages.nav.sales }),
+    ).toBeInTheDocument();
     const thirty = within(row('Net 30'));
     expect(thirty.getByText(text.net(30))).toBeInTheDocument();
     expect(thirty.getByText(text.noDiscount)).toBeInTheDocument();
@@ -124,7 +127,7 @@ describe('Termin pembayaran', () => {
     renderApp('/sales/payment-terms');
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: messages.nav.paymentTerms })).not.toBeInTheDocument();
+    expect(await menuEntry(messages.nav.sales, messages.nav.paymentTerms)).not.toBeInTheDocument();
   });
 
   it('hanya menampilkan tombol tambah dan ubah kepada pemegang Permission-nya', async () => {

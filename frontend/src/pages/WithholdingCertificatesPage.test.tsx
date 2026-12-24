@@ -16,6 +16,7 @@ import {
 import { deferred } from '../test/deferred';
 import { captureDownloads, xlsxResponse } from '../test/downloads';
 import { kopLines, linkSearch, pageRule } from '../test/print';
+import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
@@ -238,7 +239,7 @@ describe('Bukti Potong', () => {
     const { served } = await openAs();
 
     expect(
-      screen.getByRole('link', { name: messages.nav.withholdingCertificates }),
+      await menuEntry(messages.nav.sales, messages.nav.withholdingCertificates),
     ).toBeInTheDocument();
     await screen.findByText(text.total(4));
     const pending = within(row('INV/2026/03/0002'));
@@ -450,7 +451,7 @@ describe('Bukti Potong', () => {
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
     expect(
-      screen.queryByRole('link', { name: messages.nav.withholdingCertificates }),
+      await menuEntry(messages.nav.sales, messages.nav.withholdingCertificates),
     ).not.toBeInTheDocument();
   });
 });
