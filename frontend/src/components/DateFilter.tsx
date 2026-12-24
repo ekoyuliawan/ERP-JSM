@@ -1,6 +1,6 @@
 import { Form } from 'antd';
-import { useState } from 'react';
 
+import { useDraftOver } from '../hooks/useDraftOver';
 import { isDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import type { ReportRange } from '../lib/reportSearch';
@@ -19,9 +19,8 @@ interface DateFilterProps {
 
 /** A date that filters a list or a report, labelled in its filter row. */
 export function DateFilter({ id, label, value, onChange, error }: DateFilterProps) {
-  // What was typed that is no date, over `of`, the date filtered on then.
-  const [refused, setRefused] = useState<{ text: string; of: string }>();
-  const unreadable = refused?.of === value ? refused.text : undefined;
+  // What was typed that is no date, while the filter stays as it was then.
+  const [unreadable, setUnreadable] = useDraftOver(value);
   const help = unreadable === undefined ? error : messages.date.unreadable;
   const helpId = `${id}-help`;
   return (
@@ -38,10 +37,10 @@ export function DateFilter({ id, label, value, onChange, error }: DateFilterProp
         {...(help === undefined ? {} : { 'aria-describedby': helpId })}
         onChange={(next) => {
           if (next === '' || isDate(next)) {
-            setRefused(undefined);
+            setUnreadable(undefined);
             onChange(next);
           } else {
-            setRefused({ text: next, of: value });
+            setUnreadable(next);
           }
         }}
       />

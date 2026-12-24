@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { requiredDate } from './dates';
+import { isBefore, requiredDate } from './dates';
 import type { SalesInvoice, SalesInvoiceInput } from './api/client';
 import { documentFields, documentLines, documentText } from './documentForm';
 import { messages } from './messages';
@@ -71,8 +71,7 @@ export const salesInvoiceSchema = z
       }),
     ),
   })
-  // ISO dates compare correctly as text.
-  .refine(({ invoice_date, due_date }) => due_date >= invoice_date, {
+  .refine(({ invoice_date, due_date }) => !isBefore(due_date, invoice_date), {
     path: ['due_date'],
     error: text.dueBeforeInvoice,
   }) satisfies z.ZodType<SalesInvoiceValues>;

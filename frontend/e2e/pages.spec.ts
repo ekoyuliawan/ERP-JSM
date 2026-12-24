@@ -414,6 +414,19 @@ test('pilihan dan kalender muncul di dalam jendela saat perangkat meminta kurang
   await expect(page.locator('.ant-picker-dropdown')).toBeInViewport();
 });
 
+// Leaving the input accepts what was typed and turns the calendar to it, so a click on the
+// calendar must not leave it.
+test('hari yang diklik di kalender menang atas ketikan yang belum diterima', async ({ page }) => {
+  await open(page, '/sales/invoices');
+  const from = page.getByLabel(messages.salesInvoices.invoiceDateFromLabel);
+
+  await from.click();
+  await from.pressSequentially('5/8/2026');
+  await page.getByTitle('2026-04-20').click();
+
+  await expect(from).toHaveValue('20 Apr 2026');
+});
+
 // The text and background pairs of #239, each on a page that shows them. Only contrast is held
 // here: the rest of axe and the layout checks join with the ticket that finishes each kind of page.
 test.describe('kontras teks', () => {

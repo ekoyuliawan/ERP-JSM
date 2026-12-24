@@ -49,6 +49,33 @@ async function openVoid(user: ReturnType<typeof userEvent.setup>): Promise<HTMLE
 }
 
 describe('Void Jurnal Umum', () => {
+  it('menutup kalender dengan Enter tanpa mengirim dialog', async () => {
+    const voids: unknown[] = [];
+    server.use(
+      signedInAs(admin),
+      serveJournal(posted()),
+      http.post('/api/v1/manual-journals/{manualJournalId}/void', async ({ request, response }) => {
+        voids.push(await request.json());
+        return response(200).json(voided());
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/finance/manual-journals/${journalId}`);
+    const dialog = await openVoid(user);
+    const reason = within(dialog).getByLabelText(messages.voidForm.reasonLabel);
+    await user.type(reason, 'Salah');
+
+    await user.click(within(dialog).getByLabelText(messages.voidForm.dateLabel));
+    await screen.findByTitle(today());
+    await user.keyboard('{Enter}');
+    await user.type(reason, ' Akun');
+    await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
+
+    await waitFor(() => {
+      expect(voids).toEqual([{ version: 5, void_date: today(), reason: 'Salah Akun' }]);
+    });
+  });
+
   it('mem-void dengan tanggal dan alasan lalu menampilkan Jurnal Pembalik bersisi tertukar', async () => {
     let current = posted();
     const voids: unknown[] = [];

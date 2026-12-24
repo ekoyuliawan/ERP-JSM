@@ -12,6 +12,7 @@ import {
   useState,
 } from 'react';
 
+import { useDraftOver } from '../hooks/useDraftOver';
 import { formatDate, isDate, readDate, today } from '../lib/dates';
 
 export interface DateInputProps {
@@ -39,7 +40,8 @@ interface Typing {
   type: (text: string) => void;
   /** Takes what is being typed as the value; false when nothing was. */
   accept: () => boolean;
-  close: () => void;
+  /** Closes the calendar; false when it was not open. */
+  close: () => boolean;
 }
 
 const TypingContext = createContext<Typing | null>(null);
@@ -68,11 +70,12 @@ function TypedInput({ onBlur, onKeyDown, ...props }: ComponentProps<'input'>) {
           onKeyDown?.(event);
           return;
         }
-        // The Enter that accepts a typed date does nothing else, so it cannot send a dialog.
-        if (typing.accept()) {
+        // The Enter that accepts a typed date or closes the calendar does nothing else, so it
+        // cannot send a dialog.
+        const accepted = typing.accept();
+        if (typing.close() || accepted) {
           event.preventDefault();
         }
-        typing.close();
       }}
     />
   );
@@ -91,21 +94,18 @@ function shownAs(value: string): string {
  */
 export function DateInput({ value, onChange, ...props }: DateInputProps) {
   const [open, setOpen] = useState(false);
-  // What is being typed over `of`, the value it started from; dropped once that changes.
-  const [draft, setDraft] = useState<{ text: string; of: string }>();
-  const typed = draft?.of === value ? draft.text : undefined;
+  // What is being typed, until it is accepted.
+  const [typed, setTyped] = useDraftOver(value);
   // The same day has to be the same object, or the picker starts over.
   const day = useMemo(() => (isDate(value) ? dayjs(value) : null), [value]);
   const typing: Typing = {
     text: typed ?? shownAs(value),
-    type: (text) => {
-      setDraft({ text, of: value });
-    },
+    type: setTyped,
     accept: () => {
       if (typed === undefined) {
         return false;
       }
-      setDraft(undefined);
+      setTyped(undefined);
       const text = typed.trim();
       const next = text === '' ? '' : (readDate(text, today()) ?? text);
       if (next !== value) {
@@ -115,6 +115,7 @@ export function DateInput({ value, onChange, ...props }: DateInputProps) {
     },
     close: () => {
       setOpen(false);
+      return open;
     },
   };
   return (
@@ -128,9 +129,26 @@ export function DateInput({ value, onChange, ...props }: DateInputProps) {
         // The input shows shownAs; a format of its own as a function would make it read-only.
         format="D MMM YYYY"
         onChange={(date) => {
-          setDraft(undefined);
+          setTyped(undefined);
           onChange(date === null ? '' : date.format('YYYY-MM-DD'));
         }}
+        // The calendar leaves the focus in the input: leaving it would accept what was typed, and
+        // could turn the month under the pointer. Picking the day already selected changes nothing,
+        // yet what was typed is given up: the days are in cells and "Hari ini" is a link.
+        panelRender={(panel) => (
+          <div
+            onMouseDown={(event) => {
+              event.preventDefault();
+            }}
+            onClickCapture={(event) => {
+              if (event.target instanceof Element && event.target.closest('td, a') !== null) {
+                setTyped(undefined);
+              }
+            }}
+          >
+            {panel}
+          </div>
+        )}
       />
     </TypingContext>
   );

@@ -107,7 +107,18 @@ describe('Isian tanggal', () => {
     });
   });
 
-  it.each(['31/2', '29/2/2026', '1/13', '12', 'besok', '1/12/202', '22 ja', '2026-02-30'])(
+  it.each([
+    '31/2',
+    '29/2/2026',
+    '1/13',
+    '12',
+    'besok',
+    '1/12/202',
+    '22 ja',
+    '2026-02-30',
+    '1/1/0026',
+    '0026-01-01',
+  ])(
     'membiarkan ketikan "%s" terlihat, menyebutnya salah, dan tidak mengubah filter',
     async (typed) => {
       const { user, from } = await openFilter('?date_from=2026-03-01');
@@ -149,6 +160,39 @@ describe('Isian tanggal', () => {
       expect(asked('date_from')).toBe('2026-03-17');
     });
     expect(from).toHaveValue('17 Mar 2026');
+  });
+
+  it('membuang ketikan saat hari yang sudah terpilih dipilih lagi di kalender', async () => {
+    const { user, from } = await openFilter('?date_from=2026-03-01');
+
+    await user.click(from);
+    await user.clear(from);
+    await user.type(from, '5/3/2026');
+    await user.click(await screen.findByTitle('2026-03-01'));
+    expect(from).toHaveValue('1 Mar 2026');
+    await user.tab();
+
+    expect(from).toHaveValue('1 Mar 2026');
+    expect(asked('date_from')).toBe('2026-03-01');
+  });
+
+  it('tidak memunculkan lagi ketikan salah setelah filternya berganti lalu kembali', async () => {
+    const { user, from } = await openFilter('?date_from=2026-03-01');
+    await typeDate(user, from, 'besok');
+
+    window.history.pushState(null, '', '/finance/trial-balance?date_from=2026-04-01');
+    await waitFor(() => {
+      expect(from).toHaveValue('1 Apr 2026');
+    });
+    window.history.back();
+
+    await waitFor(() => {
+      expect(asked('date_from')).toBe('2026-03-01');
+    });
+    await waitFor(() => {
+      expect(from).toHaveValue('1 Mar 2026');
+    });
+    expect(from).not.toHaveAccessibleDescription();
   });
 
   // The furthest zones either side of UTC, where a date read through a timestamp would move.

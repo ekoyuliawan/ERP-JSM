@@ -176,6 +176,22 @@ describe('Form Saldo Awal Piutang', () => {
     expect(posts).toBe(0);
   });
 
+  it('tidak membandingkan tanggal dengan ketikan yang bukan tanggal', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    const invoiceDate = screen.getByLabelText(shared.inLine(text.invoiceDateLabel, 1));
+
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '31/2/2026');
+    await typeDate(user, invoiceDate, '31/2/2026');
+    await typeDate(user, screen.getByLabelText(shared.inLine(text.dueDateLabel, 1)), '15/1/2026');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    expect(await screen.findByText(text.customerRequired)).toBeInTheDocument();
+    expect(invoiceDate).toHaveAccessibleDescription(messages.date.unreadable);
+    expect(screen.queryByText(text.dueBeforeInvoice)).not.toBeInTheDocument();
+    expect(screen.queryByText(text.invoiceAfterDate)).not.toBeInTheDocument();
+  });
+
   it('menolak nominal nol dan nominal yang bukan angka tanpa memanggil server', async () => {
     server.use(signedInAs(admin), serveOptions);
     const user = await openNew();

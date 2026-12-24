@@ -59,14 +59,21 @@ export function formatPrintedAt(moment: Date): string {
   return `${formatLongDate(today(moment))} ${pad(moment.getHours())}:${pad(moment.getMinutes())}`;
 }
 
-/** Whether `value` is an API date that exists on the calendar. */
+/** Whether `value` is an API date that exists on the calendar, from the year 1000. */
 export function isDate(value: string): boolean {
-  return z.iso.date().safeParse(value).success;
+  // Date.UTC, which formatDate uses, reads a year below 100 as one of the 1900s.
+  return !value.startsWith('0') && z.iso.date().safeParse(value).success;
+}
+
+/** Whether both are dates and `date` comes before `other`. */
+export function isBefore(date: string, other: string): boolean {
+  // API dates compare correctly as text.
+  return isDate(date) && isDate(other) && date < other;
 }
 
 /** A date a form requires: `required` while empty, and apart from that what was typed is no date. */
 export function requiredDate(required: string) {
-  return z.iso.date({
+  return z.string().refine(isDate, {
     error: (issue) => (issue.input === '' ? required : messages.date.unreadable),
   });
 }

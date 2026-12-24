@@ -258,6 +258,8 @@ describe('Form Faktur Penjualan', () => {
     });
     expect(date).toHaveAccessibleDescription(messages.date.unreadable);
     expect(date).toHaveValue('31/2/2026');
+    // Nothing to compare the due date with, so it is not called before the invoice date.
+    expect(screen.queryByText(text.dueBeforeInvoice)).not.toBeInTheDocument();
     expect(posts).toBe(0);
   });
 
