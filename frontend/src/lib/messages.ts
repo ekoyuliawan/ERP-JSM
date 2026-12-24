@@ -1087,6 +1087,8 @@ export const messages = {
     copiedMonth: (lines: string, from: string, to: string) =>
       `Deskripsi baris ${lines}: ${from} menjadi ${to}.`,
     copiedEmptied: 'Dikosongkan karena sudah nonaktif:',
+    copiedUntaxed: (lines: string) =>
+      `Baris ${lines} dihitung tanpa PPN sampai Kode Pajak dipilih.`,
     copiedEmptiedRef: (label: string, name: string) => `${label} ${name}`,
     copiedEmptiedLines: (label: string, name: string, lines: string) =>
       `${label} ${name} (baris ${lines})`,
@@ -1101,7 +1103,8 @@ export const messages = {
     invoiceDateLabel: 'Tanggal faktur',
     dueDateLabel: 'Jatuh tempo',
     dueFollowsTerm: (term: string) => `Mengikuti Termin ${term}`,
-    dueDiffersFromTerm: (term: string) => `Berbeda dari Termin ${term}`,
+    // Ajukan sets the due date by the Termin whatever a Draf holds (GLOSSARY: Sales Invoice).
+    dueDiffersFromTerm: (term: string) => `Berbeda dari Termin ${term}. Diganti saat diajukan.`,
     useTerm: 'Ikuti Termin',
     termTitle: 'Termin pembayaran',
     termNoCustomer: 'Pilih Pelanggan untuk melihat Termin pembayarannya.',

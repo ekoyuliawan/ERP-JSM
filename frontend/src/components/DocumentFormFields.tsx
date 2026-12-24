@@ -252,7 +252,8 @@ export function DateField<Values extends FieldValues, Name extends FieldPath<Val
       {...(note !== undefined && {
         extra: (
           <>
-            <span id={noteId}>{note.text}</span> {note.action}
+            <span id={noteId}>{note.text}</span>
+            {note.action !== undefined && <div>{note.action}</div>}
           </>
         ),
       })}

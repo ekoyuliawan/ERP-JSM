@@ -1003,6 +1003,7 @@ describe('Jatuh tempo dan Termin pembayaran', () => {
     await typeDate(user, dueDate(), '20/4/2099');
     await user.clear(dueDate());
     await user.tab();
+    expect(dueDate()).toHaveAccessibleDescription(text.dueFollowsTerm('Net 30'));
 
     await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '10/3/2026');
 
@@ -1023,6 +1024,42 @@ describe('Jatuh tempo dan Termin pembayaran', () => {
     await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '12/3/2026');
 
     expect(dueDate()).toHaveValue('1 Mei 2026');
+  });
+
+  it('mengikuti Termin lagi bila jatuh tempo yang ditulis sendiri menjadi sama dengan Termin', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '10/3/2026');
+    await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
+    await typeDate(user, dueDate(), '24/3/2026');
+    // Net 14 from the same date is what was written.
+    await choose(user, text.customerLabel, shared.refLabel('BUDI', 'CV Budi'));
+    expect(dueDate()).toHaveAccessibleDescription(text.dueFollowsTerm('Net 14'));
+
+    await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '20/3/2026');
+
+    expect(dueDate()).toHaveValue('3 Apr 2026');
+  });
+
+  it('tidak menimpa jatuh tempo Draf yang Pelanggannya sudah nonaktif', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/sales-invoices/form-options', ({ response }) =>
+        response(200).json({
+          ...formOptions,
+          customers: formOptions.customers.filter((customer) => customer.id !== sinar.id),
+        }),
+      ),
+      serveInvoice(salesInvoice.draft({ due_date: '2026-05-01' })),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/invoices/${invoiceId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    await choose(user, text.customerLabel, shared.refLabel('BUDI', 'CV Budi'));
+
+    expect(dueDate()).toHaveValue('1 Mei 2026');
+    expect(dueDate()).toHaveAccessibleDescription(text.dueDiffersFromTerm('Net 14'));
   });
 
   it('menampilkan Termin pembayaran dan alamat Pelanggan yang dipilih di samping form', async () => {

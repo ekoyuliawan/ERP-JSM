@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Button, Col, Typography, theme } from 'antd';
+import { Button, Col, Typography } from 'antd';
 import { useMemo, useState } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 
@@ -15,6 +16,7 @@ import {
 import { Forbidden } from '../components/Forbidden';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { HeaderFields } from '../components/HeaderFields';
+import { InvoiceCopyNotice } from '../components/InvoiceCopyNotice';
 import type { LineColumn } from '../components/LineGrid';
 import { PaymentTermPanel } from '../components/PaymentTermPanel';
 import { RequirePermission } from '../components/RequirePermission';
@@ -30,7 +32,7 @@ import type {
   SalesInvoiceInput,
 } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
-import { addDays, isDate, today } from '../lib/dates';
+import { today } from '../lib/dates';
 import { lineAt, linePath } from '../lib/documentForm';
 import { type TaxRule, documentTotals, previewLine, taxRuleOf } from '../lib/lineTax';
 import { messages } from '../lib/messages';
@@ -39,6 +41,7 @@ import { documentFailure } from '../lib/queryState';
 import {
   type SalesInvoiceLineValues,
   type SalesInvoiceValues,
+  dueByTerm,
   emptyLine,
   estimatedPph23Caption,
   newSalesInvoiceValues,
@@ -88,14 +91,6 @@ function catalogOf(options: SalesInvoiceFormOptions, invoice?: SalesInvoice): Ca
   };
 }
 
-/** When the Customer's Termin pembayaran makes an invoice of this date fall due, if both are known. */
-function termDueDate(catalog: Catalog, customerId: string, invoiceDate: string) {
-  const term = catalog.customers.get(customerId)?.payment_term;
-  return term === undefined || !isDate(invoiceDate)
-    ? undefined
-    : addDays(invoiceDate, term.net_days);
-}
-
 /** The catalog of the form's choices, built once for them rather than on every line. */
 function useCatalog(options: SalesInvoiceFormOptions, saved: SalesInvoice | undefined) {
   return useMemo(() => catalogOf(options, saved), [options, saved]);
@@ -108,26 +103,26 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
     control,
     name: ['customer_id', 'invoice_date', 'due_date'],
   });
+  const byTerm = (customer: string, date: string) =>
+    dueByTerm(catalog.customers.get(customer), date);
   // Whether the User wrote the due date, which then stays theirs. A Draf that does not fall due
-  // as the Termin pembayaran says was written so.
-  const [written, setWritten] = useState(() => {
-    if (saved === undefined) {
-      return false;
-    }
-    const following = termDueDate(catalog, saved.customer.id, saved.invoice_date);
-    return following !== undefined && following !== saved.due_date;
-  });
-  // Else it follows the Termin pembayaran from the invoice date, as Customer and date change.
+  // as the Termin pembayaran says was written so, as far as can be told: what it holds is kept.
+  const [written, setWritten] = useState(
+    () => saved !== undefined && byTerm(saved.customer.id, saved.invoice_date) !== saved.due_date,
+  );
+  const following = byTerm(customerId, invoiceDate);
+  // A date that equals what the Termin pembayaran says follows it, however it got there.
+  const follows = !written || dueDate === following;
   const fillDueDate = (customer: string, date: string) => {
-    const following = termDueDate(catalog, customer, date);
-    if (following !== undefined) {
+    setWritten(false);
+    const due = byTerm(customer, date);
+    if (due !== undefined) {
       // shouldDirty, here and below: a value filled in counts when telling whether the form
       // differs from what is saved, also when it is filled back to what it was.
-      setValue('due_date', following, { shouldDirty: true, shouldValidate: true });
+      setValue('due_date', due, { shouldDirty: true, shouldValidate: true });
     }
   };
   const term = catalog.customers.get(customerId)?.payment_term;
-  const following = termDueDate(catalog, customerId, invoiceDate);
   const dueNote =
     term === undefined || following === undefined
       ? undefined
@@ -138,13 +133,16 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
             ),
           }
         : {
-            text: <Typography.Text>{text.dueDiffersFromTerm(term.name)}</Typography.Text>,
+            text: (
+              <Typography.Text type="warning">
+                <WarningIcon aria-hidden /> {text.dueDiffersFromTerm(term.name)}
+              </Typography.Text>
+            ),
             action: (
               <Button
                 type="link"
                 size="small"
                 onClick={() => {
-                  setWritten(false);
                   fillDueDate(customerId, invoiceDate);
                   // The button goes with the difference it ends.
                   setFocus('due_date');
@@ -167,7 +165,7 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
           width="100%"
           offered={options.customers}
           onChosen={(customer) => {
-            if (!written) {
+            if (follows) {
               fillDueDate(customer, getValues('invoice_date'));
             }
           }}
@@ -182,7 +180,7 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
           id="sales-invoice-date"
           required
           onChanged={(date) => {
-            if (!written) {
+            if (follows) {
               fillDueDate(getValues('customer_id'), date);
             }
           }}
@@ -199,12 +197,13 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
           note={dueNote}
           onChanged={(date) => {
             // Left empty, or written as the Termin pembayaran says, it follows it again.
-            const byTerm = termDueDate(
-              catalog,
-              getValues('customer_id'),
-              getValues('invoice_date'),
-            );
-            setWritten(date !== '' && date !== byTerm);
+            const customer = getValues('customer_id');
+            const invoiced = getValues('invoice_date');
+            if (date === '') {
+              fillDueDate(customer, invoiced);
+            } else {
+              setWritten(date !== byTerm(customer, invoiced));
+            }
           }}
         />
       </Col>
@@ -498,48 +497,6 @@ const salesInvoiceForm: DocumentFormDeclaration<
   Totals: InvoiceTotals,
 };
 
-/** Above a copied invoice: where it comes from, and what was changed or left empty on the way. */
-function CopyNotice({
-  source,
-  options,
-}: {
-  source: SalesInvoice;
-  options: SalesInvoiceFormOptions;
-}) {
-  const { token } = theme.useToken();
-  // Of the day the form was filled: it stands for what the fields started with.
-  const [{ changes, emptied }] = useState(() => salesInvoiceCopy(source, options, today()));
-  const title = text.copiedFrom(source.number ?? source.draft_code);
-  return (
-    <section aria-label={title}>
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: token.marginMD }}
-        title={title}
-        description={
-          <>
-            {changes.map((change) => (
-              <div key={change}>{change}</div>
-            ))}
-            {emptied.length > 0 && (
-              <>
-                <div>{text.copiedEmptied}</div>
-                <ul>
-                  {emptied.map((what) => (
-                    <li key={what}>{what}</li>
-                  ))}
-                </ul>
-              </>
-            )}
-            <div>{text.copiedUnsaved}</div>
-          </>
-        }
-      />
-    </section>
-  );
-}
-
 /**
  * The form of a Faktur Penjualan copied from another. It waits for that invoice and the choices as
  * read after this page opened, as the form reads its values only once.
@@ -548,12 +505,22 @@ function NewSalesInvoiceCopy({ sourceId }: { sourceId: string }) {
   const source = useSourceDocument(salesInvoices, sourceId);
   const options = useDocumentFormOptions(salesInvoices, salesInvoiceFormApi.fetchOptions);
   const sourceError = useLoadFailure(source);
+  // The day of the copy, the same for the fields and for what is said about them.
+  const [day] = useState(today);
+  const [opened, setOpened] = useState(false);
   if (source.error instanceof PermissionDeniedError) {
     return <Forbidden />;
   }
   const invoice = source.data;
-  if (invoice === undefined && sourceError !== null) {
-    const failure = documentFailure(sourceError, source, {
+  // A cached invoice may be gone since: the form opens only once the load made for it succeeds.
+  const lost =
+    invoice === undefined
+      ? sourceError
+      : opened || !source.isFetchedAfterMount
+        ? null
+        : source.error;
+  if (lost !== null) {
+    const failure = documentFailure(lost, source, {
       notFound: text.sourceNotFound,
       loadFailed: text.sourceLoadFailed,
     });
@@ -571,14 +538,24 @@ function NewSalesInvoiceCopy({ sourceId }: { sourceId: string }) {
   if (invoice === undefined || !source.isFetchedAfterMount || !options.isFetchedAfterMount) {
     return <Loading title={text.newTitle} framed />;
   }
+  if (!opened) {
+    setOpened(true);
+  }
+  const copy =
+    options.data === undefined ? undefined : salesInvoiceCopy(invoice, options.data, day);
   return (
     <DocumentFormPage
       form={{
         ...salesInvoiceForm,
-        defaults: (_, day, choices) => salesInvoiceCopy(invoice, choices, day).values,
+        defaults: (_, __, choices) => salesInvoiceCopy(invoice, choices, day).values,
         filled: {
-          notice: options.data !== undefined && (
-            <CopyNotice source={invoice} options={options.data} />
+          notice: copy !== undefined && (
+            <InvoiceCopyNotice
+              from={invoice.number ?? invoice.draft_code}
+              changes={copy.changes}
+              emptied={copy.emptied}
+              untaxed={copy.untaxed}
+            />
           ),
         },
       }}

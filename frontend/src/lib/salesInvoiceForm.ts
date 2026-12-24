@@ -1,7 +1,12 @@
 import { z } from 'zod';
 
-import { addDays, formatDate, isBefore, requiredDate } from './dates';
-import type { SalesInvoice, SalesInvoiceFormOptions, SalesInvoiceInput } from './api/client';
+import { addDays, formatDate, isBefore, isDate, requiredDate } from './dates';
+import type {
+  InvoiceCustomer,
+  SalesInvoice,
+  SalesInvoiceFormOptions,
+  SalesInvoiceInput,
+} from './api/client';
 import { documentFields, documentLines, documentText, type Ref } from './documentForm';
 import { messages } from './messages';
 import { monthYear, moveMonth } from './months';
@@ -163,6 +168,13 @@ export function salesInvoiceInput(values: SalesInvoiceValues): SalesInvoiceInput
   };
 }
 
+/** When the Customer's Termin pembayaran makes an invoice of this date fall due, if both are known. */
+export function dueByTerm(customer: InvoiceCustomer | undefined, invoiceDate: string) {
+  return customer === undefined || !isDate(invoiceDate)
+    ? undefined
+    : addDays(invoiceDate, customer.payment_term.net_days);
+}
+
 /** Whether `ref` can still be chosen: the form offers only what is active. */
 function offers(offered: readonly { id: string }[], ref: Ref): boolean {
   return offered.some(({ id }) => id === ref.id);
@@ -171,17 +183,23 @@ function offers(offered: readonly { id: string }[], ref: Ref): boolean {
 /**
  * A new Faktur Penjualan of `day` copied from `source`: its Pelanggan, Catatan, and lines, with
  * the month named in each Deskripsi moved to that of `day`, and what is no longer active left
- * empty. `changes` and `emptied` say what was changed and left empty on the way.
+ * empty. `changes` and `emptied` say what was changed and left empty on the way, `untaxed` which
+ * lines that leaves without PPN.
  */
 export function salesInvoiceCopy(
   source: SalesInvoice,
   options: SalesInvoiceFormOptions,
   day: string,
-): { values: SalesInvoiceValues; changes: string[]; emptied: string[] } {
+): {
+  values: SalesInvoiceValues;
+  changes: string[];
+  emptied: string[];
+  untaxed: string | undefined;
+} {
   const customer = options.customers.find(({ id }) => id === source.customer.id);
   // Each record no longer offered, with the lines that lose it.
   const lost = new Map<string, { label: string; ref: Ref; lines: number[] }>();
-  const kept = (
+  const idIfOffered = (
     offered: readonly { id: string }[],
     label: string,
     ref: Ref | undefined,
@@ -205,10 +223,10 @@ export function salesInvoiceCopy(
     }
     return {
       ...(values.lines[index] ?? emptyLine()),
-      item_id: kept(options.items, text.itemLabel, line.item, no),
+      item_id: idIfOffered(options.items, text.itemLabel, line.item, no),
       description,
-      tax_code_id: kept(options.tax_codes, text.taxCodeLabel, line.tax_code, no),
-      cost_center_id: kept(options.cost_centers, text.costCenterLabel, line.cost_center, no),
+      tax_code_id: idIfOffered(options.tax_codes, text.taxCodeLabel, line.tax_code, no),
+      cost_center_id: idIfOffered(options.cost_centers, text.costCenterLabel, line.cost_center, no),
     };
   });
   const changes = [
@@ -235,16 +253,21 @@ export function salesInvoiceCopy(
       text.copiedEmptiedLines(label, named(ref), at.join(', ')),
     ),
   ];
+  const untaxed = inOrder
+    .filter(({ label }) => label === text.taxCodeLabel)
+    .flatMap(({ lines: at }) => at)
+    .sort((a, b) => a - b);
   return {
     values: {
       ...values,
       customer_id: customer?.id ?? '',
       invoice_date: day,
-      due_date: customer === undefined ? day : addDays(day, customer.payment_term.net_days),
+      due_date: dueByTerm(customer, day) ?? day,
       customer_reference: '',
       lines,
     },
     changes,
     emptied,
+    untaxed: untaxed.length === 0 ? undefined : text.copiedUntaxed(untaxed.join(', ')),
   };
 }

@@ -16,27 +16,37 @@ function capitalsLike(written: string, name: string): string {
   return written === written.toLowerCase() ? name.toLowerCase() : name;
 }
 
+/** The month of an API date: its name, and the year it is in. */
+function monthOf(date: string): { name: string; year: string } {
+  return { name: monthNames[Number(date.slice(5, 7)) - 1] ?? '', year: date.slice(0, 4) };
+}
+
 /** The month of an API date as a text names it, e.g. "Desember 2026". */
 export function monthYear(date: string): string {
-  return `${monthNames[Number(date.slice(5, 7)) - 1] ?? ''} ${date.slice(0, 4)}`;
+  const { name, year } = monthOf(date);
+  return `${name} ${year}`;
 }
 
 /**
  * `text` with the month name of the date `from` turned into that of `to`, and the year written
- * after it along with it. A month followed by another year speaks of another period and stays,
- * as does a year on its own, such as that of a contract number.
+ * right after it along with it: "Desember 2026", "Desember, 2026", "Desember '26". A month
+ * followed by another year speaks of another period and stays, as does a year on its own, such
+ * as that of a contract number.
  */
 export function moveMonth(text: string, from: string, to: string): string {
-  const [fromName = '', fromYear] = monthYear(from).split(' ');
-  const [toName = '', toYear = ''] = monthYear(to).split(' ');
+  const old = monthOf(from);
+  const next = monthOf(to);
   return text.replace(
-    new RegExp(`\\b(${fromName})\\b(?:(\\s+|\\s*[-/]\\s*)(\\d{4})\\b)?`, 'gi'),
+    new RegExp(`\\b(${old.name})\\b(?:([\\s,(/-]{0,3})(\\d{4}|['’]\\d{2})\\b)?`, 'gi'),
     (found: string, name: string, separator: string | undefined, year: string | undefined) => {
-      if (year !== undefined && year !== fromYear) {
-        return found;
+      const moved = capitalsLike(name, next.name);
+      if (year === undefined) {
+        return moved;
       }
-      const written = capitalsLike(name, toName);
-      return year === undefined ? written : `${written}${separator ?? ''}${toYear}`;
+      // Written whole, or as its last two digits after an apostrophe.
+      const mark = year.length === 4 ? '' : year.slice(0, 1);
+      const written = (whole: string) => (mark === '' ? whole : mark + whole.slice(-2));
+      return year === written(old.year) ? `${moved}${separator ?? ''}${written(next.year)}` : found;
     },
   );
 }

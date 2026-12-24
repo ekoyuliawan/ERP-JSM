@@ -192,6 +192,8 @@ describe('Salin faktur', () => {
     expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('5 Jan 2027');
     const said = within(notice());
     expect(said.getByText(text.copiedDueUnset)).toBeVisible();
+    // Without its Kode Pajak a line is priced without PPN, which the Total alone would not say.
+    expect(said.getByText(text.copiedUntaxed('1, 2, 3'))).toBeVisible();
     // Named by kind, in the order of the form, each with the lines that lose it.
     const lost = (label: string, ref: { code: string; name: string }, lines: string) =>
       text.copiedEmptiedLines(label, shared.refLabel(ref.code, ref.name), lines);
@@ -211,6 +213,62 @@ describe('Salin faktur', () => {
       shared.refLabel(budi.code, budi.name),
     );
     expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('19 Jan 2027');
+  });
+
+  it('memindahkan tahun yang ditulis sesudah koma, kurung, atau dua angka', async () => {
+    const written = [
+      'Periode Desember, 2026',
+      'Jasa bulan Desember (2026)',
+      "Retainer Desember '26",
+      "Sisa Desember '25",
+    ];
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      serveInvoice({
+        ...december,
+        lines: written.map((words, index) => ({
+          ...draftLine,
+          line_no: index + 1,
+          description: words,
+        })),
+      }),
+    );
+    await openCopy();
+
+    expect([1, 2, 3, 4].map((line) => description(line).getAttribute('value'))).toEqual([
+      'Periode Januari, 2027',
+      'Jasa bulan Januari (2027)',
+      "Retainer Januari '27",
+      "Sisa Desember '25",
+    ]);
+  });
+
+  it('mengatakan bila faktur yang sudah dibuka ternyata tidak ditemukan saat disalin', async () => {
+    let gone = false;
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        gone
+          ? response(404).json({
+              type: 'about:blank',
+              title: 'Not Found',
+              status: 404,
+              code: 'NOT_FOUND',
+            })
+          : response(200).json(december),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/invoices/${december.id}`);
+    await screen.findByRole('heading', { name: new RegExp(december.number ?? '') });
+
+    gone = true;
+    await chooseAction(user, text.copy);
+
+    expect(await screen.findByText(text.sourceNotFound)).toBeVisible();
+    expect(screen.queryByRole('button', { name: shared.save })).not.toBeInTheDocument();
   });
 
   it('bertanya sebelum salinan yang belum disimpan ditinggalkan', async () => {
