@@ -345,7 +345,7 @@ func allocationViolation(i int, a store.ListCustomerPaymentAllocationsRow, invoi
 	at := func(field string) string { return fmt.Sprintf("allocations.%d.%s", i, field) }
 	switch {
 	case !invoice.posted:
-		return finance.PostingViolation{Field: at("invoice_id"), Message: fmt.Sprintf("faktur %s belum diposting atau sudah di-void", a.InvoiceNumber)}, true
+		return finance.PostingViolation{Field: at("invoice_id"), Message: fmt.Sprintf("faktur %s belum diposting atau sudah dibatalkan", a.InvoiceNumber)}, true
 	case invoice.customerID != header.CustomerID:
 		return finance.PostingViolation{Field: at("invoice_id"), Message: fmt.Sprintf("faktur %s milik Pelanggan lain", a.InvoiceNumber)}, true
 	case invoice.bookedOn.After(header.DocumentDate):

@@ -135,7 +135,7 @@ func checkSalesInvoiceVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, id 
 
 // voidedPayment is a payment number with the date it was voided, as the refusal names it.
 func voidedPayment(number string, voidDate time.Time) string {
-	return number + " di-void " + voidDate.Format(time.DateOnly)
+	return number + " dibatalkan " + voidDate.Format(time.DateOnly)
 }
 
 // checkOpeningReceivableVoid refuses to void an Opening Receivable of which a POSTED Customer

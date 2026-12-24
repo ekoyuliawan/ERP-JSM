@@ -150,7 +150,7 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 	owed := decimal.Zero
 	switch {
 	case len(invoices) == 0 || invoices[0].Status != string(finance.DocumentPosted):
-		violations = append(violations, finance.PostingViolation{Field: "sales_invoice_id", Message: fmt.Sprintf("faktur %s belum diposting atau sudah di-void", textOf(header.InvoiceNumber))})
+		violations = append(violations, finance.PostingViolation{Field: "sales_invoice_id", Message: fmt.Sprintf("faktur %s belum diposting atau sudah dibatalkan", textOf(header.InvoiceNumber))})
 	default:
 		if stage == finance.CheckPost {
 			violations = append(violations, taxNoteGaps(CreditNoteInvoiceTax{TotalPPN: invoices[0].TotalPpn, TaxInvoiceNumber: invoices[0].TaxInvoiceNumber}, header.BuyerNoteNumber, header.BuyerNoteDate, header.DocumentDate)...)

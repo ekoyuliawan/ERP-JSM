@@ -314,7 +314,7 @@ func TestACustomerPaymentIsRefusedAtSubmitForWhatItsRulesDemandAllAtOnce(t *test
 		{"more than the invoice owes", paymentBody(w.sinar, bank, "2026-03-31", "10000001", invoiceAllocation(invoice, "10000001")), []string{"allocations.0.cash "}, "sisa"},
 		{"an invoice of another Customer", paymentBody(w.sinar, bank, "2026-03-31", "500000", invoiceAllocation(otherInvoice, "500000")), []string{"allocations.0.invoice_id "}, "Pelanggan"},
 		{"an invoice dated after the receipt", paymentBody(w.sinar, bank, "2026-03-31", "1000", invoiceAllocation(later, "1000")), []string{"allocations.0.invoice_id "}, "tanggal"},
-		{"an invoice not posted", paymentBody(w.sinar, bank, "2026-03-31", "1000", paymentAllocation("SALES_INVOICE", unposted.ID, "1000")), []string{"allocations.0.invoice_id "}, "diposting"},
+		{"an invoice not posted", paymentBody(w.sinar, bank, "2026-03-31", "1000", paymentAllocation("SALES_INVOICE", unposted.ID, "1000")), []string{"allocations.0.invoice_id "}, "belum diposting atau sudah dibatalkan"},
 		{"cash received that is not the cash allocated", paymentBody(w.sinar, bank, "2026-03-31", "900", invoiceAllocation(invoice, "1000")), []string{"cash_received "}, "Tunai"},
 	}
 	for _, tc := range cases {
@@ -455,8 +455,8 @@ func TestVoidingAnInvoiceDatedBeforeTheVoidOfThePaymentThatSettledItIsRefused(t 
 			if problem := res.postingProblem(t); problem.code != "DOCUMENT_SETTLED" || !slices.Equal(problem.fields, []string{"void_date DOCUMENT_SETTLED"}) {
 				t.Errorf("void refusal = %s %v, want DOCUMENT_SETTLED on void_date; body %s", problem.code, problem.fields, res.body)
 			}
-			if message := res.postingMessage(t, "void_date"); !strings.Contains(message, valueOf(payment.Number)) || !strings.Contains(message, "2026-04-10") {
-				t.Errorf("message = %q, want it to name %s and its void date 2026-04-10", message, valueOf(payment.Number))
+			if message := res.postingMessage(t, "void_date"); !strings.Contains(message, valueOf(payment.Number)+" dibatalkan 2026-04-10") {
+				t.Errorf("message = %q, want it to say %s was dibatalkan 2026-04-10", message, valueOf(payment.Number))
 			}
 		})
 	}
