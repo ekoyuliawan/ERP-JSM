@@ -86,7 +86,10 @@ function Proof({ payment, company }: { payment: CustomerPayment; company: Me['co
       <VoucherHeading items={heading} />
       <Table<CustomerPaymentAllocation>
         rowKey="line_no"
-        columns={[...invoiceColumns, ...customerPaymentAmountColumns(amounts, minorUnit)]}
+        columns={[
+          ...invoiceColumns,
+          ...customerPaymentAmountColumns(amounts, (amount) => formatAmount(amount, minorUnit)),
+        ]}
         dataSource={payment.allocations}
         pagination={false}
         summary={() => (

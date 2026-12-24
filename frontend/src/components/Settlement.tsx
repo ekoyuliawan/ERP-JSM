@@ -3,18 +3,14 @@ import { CircleHalfIcon } from '@phosphor-icons/react/dist/csr/CircleHalf';
 import { CircleIcon } from '@phosphor-icons/react/dist/csr/Circle';
 import { FileMinusIcon } from '@phosphor-icons/react/dist/csr/FileMinus';
 import { WalletIcon } from '@phosphor-icons/react/dist/csr/Wallet';
-import { Link } from '@tanstack/react-router';
-import { Flex, Tag, theme } from 'antd';
-
-import type { Settlement, SettlementStatus } from '../lib/api/client';
+import type { OpeningReceivableLine, Settlement, SettlementStatus } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { compareAmounts, formatAmount, isPositive, sumAmounts, wholePercentOf } from '../lib/money';
-import { type Destination, creditNotes, customerPayments } from '../lib/sourceDocuments';
-import { Amount } from './Amount';
+import { creditNotes, customerPayments } from '../lib/sourceDocuments';
 import statusStyles from './DocumentStatusLabel.module.css';
+import { RelatedDocuments } from './RelatedDocuments';
 import styles from './Settlement.module.css';
-import { SideSection } from './SideSection';
 
 const text = messages.settlement;
 
@@ -24,69 +20,7 @@ const icons = {
   PAID: CheckCircleIcon,
 } satisfies Record<SettlementStatus, unknown>;
 
-const colors: Record<SettlementStatus, string> = {
-  UNPAID: 'default',
-  PARTIAL: 'processing',
-  PAID: 'success',
-};
-
-/** Where a posted invoice stands: Belum lunas, Lunas sebagian or Lunas. */
-export function SettlementTag({ status }: { status: SettlementStatus }) {
-  return <Tag color={colors[status]}>{text.status[status]}</Tag>;
-}
-
-interface SettlementEntry {
-  id: string;
-  link: Destination;
-  number: string;
-  date: string;
-  value: string;
-}
-
-/** The documents that took something off an invoice, one row each, or `empty` when there are none. */
-function SettlementList({ entries, empty }: { entries: SettlementEntry[]; empty: string }) {
-  const { token } = theme.useToken();
-  if (entries.length === 0) {
-    return <span>{empty}</span>;
-  }
-  return (
-    <Flex vertical gap={token.marginXXS}>
-      {entries.map((entry) => (
-        <span key={entry.id}>
-          <Link {...entry.link}>{entry.number}</Link>
-          {', '}
-          {formatDate(entry.date)}
-          {': '}
-          {entry.value}
-        </span>
-      ))}
-    </Flex>
-  );
-}
-
-/** The Penerimaan Pelanggan that settled an invoice, each a link to the receipt. */
-export function SettlementPayments({
-  settlement,
-  minorUnit,
-}: {
-  settlement: Settlement;
-  minorUnit: number;
-}) {
-  return (
-    <SettlementList
-      empty={text.noPayments}
-      entries={settlement.payments.map((payment) => ({
-        id: payment.customer_payment_id,
-        link: customerPayments.routes.detail(payment.customer_payment_id),
-        number: payment.number,
-        date: payment.document_date,
-        value: formatAmount(payment.settled, minorUnit),
-      }))}
-    />
-  );
-}
-
-/** Where a posted invoice stands, beside its title in the frame: an icon and its name. */
+/** Where a posted invoice stands: an icon and its name, without a background (Klasik). */
 export function SettlementStanding({ status }: { status: SettlementStatus }) {
   const Icon = icons[status];
   return (
@@ -94,55 +28,6 @@ export function SettlementStanding({ status }: { status: SettlementStatus }) {
       <Icon aria-hidden className={statusStyles.icon} />
       {text.status[status]}
     </span>
-  );
-}
-
-/** One document that took something off an invoice, in the column beside its sheet. */
-function RelatedEntry({
-  icon: Icon,
-  link,
-  number,
-  date,
-  value,
-  note,
-}: SettlementEntry & { icon: typeof WalletIcon; note?: string }) {
-  return (
-    <li className={styles.entry}>
-      <Icon aria-hidden className={styles.icon} />
-      <Link {...link} className={styles.number}>
-        {number}
-      </Link>
-      <span className={styles.date}>{formatDate(date)}</span>
-      <span className={styles.amount}>
-        <Amount shown={value} />
-      </span>
-      {note !== undefined && <span className={styles.note}>{note}</span>}
-    </li>
-  );
-}
-
-/** The documents of one kind that took something off an invoice, or `empty` when there are none. */
-function RelatedSection({
-  title,
-  empty,
-  entries,
-}: {
-  title: string;
-  empty: string;
-  entries: Parameters<typeof RelatedEntry>[0][];
-}) {
-  return (
-    <SideSection title={title}>
-      {entries.length === 0 ? (
-        <span className={styles.secondary}>{empty}</span>
-      ) : (
-        <ul className={styles.entries}>
-          {entries.map((entry) => (
-            <RelatedEntry key={entry.id} {...entry} />
-          ))}
-        </ul>
-      )}
-    </SideSection>
   );
 }
 
@@ -160,7 +45,7 @@ export function SettlementRelated({
   const money = (amount: string) => formatAmount(amount, minorUnit);
   return (
     <>
-      <RelatedSection
+      <RelatedDocuments
         title={messages.customerPayments.title}
         empty={text.noPayments}
         entries={settlement.payments.map((payment) => ({
@@ -168,11 +53,11 @@ export function SettlementRelated({
           icon: WalletIcon,
           link: customerPayments.routes.detail(payment.customer_payment_id),
           number: payment.number,
-          date: payment.document_date,
+          detail: formatDate(payment.document_date),
           value: money(payment.settled),
         }))}
       />
-      <RelatedSection
+      <RelatedDocuments
         title={messages.creditNotes.title}
         empty={text.noCreditNotes}
         entries={settlement.credit_notes.map((note) => ({
@@ -180,7 +65,7 @@ export function SettlementRelated({
           icon: FileMinusIcon,
           link: creditNotes.routes.detail(note.credit_note_id),
           number: note.number,
-          date: note.document_date,
+          detail: formatDate(note.document_date),
           value: money(note.total),
           ...(compareAmounts(note.reduction, note.total) !== 0 && {
             note: text.reducedInvoice(money(note.reduction)),
@@ -219,5 +104,63 @@ export function PaidShare({
         ? messages.salesInvoices.paidShareUnderOne(whole)
         : messages.salesInvoices.paidShare(String(percent), whole)}
     </span>
+  );
+}
+
+/** What one receipt paid of one old invoice. */
+interface OldInvoiceShare {
+  line: OpeningReceivableLine;
+  amount: string;
+}
+
+/**
+ * The Penerimaan Pelanggan that settled the old invoices of a posted Saldo Awal Piutang, beside its
+ * sheet: each receipt once, with what it paid of this document and of which invoices.
+ */
+export function OldInvoiceReceipts({
+  lines,
+  minorUnit,
+}: {
+  lines: readonly OpeningReceivableLine[];
+  minorUnit: number;
+}) {
+  const receipts = new Map<
+    string,
+    { payment: Settlement['payments'][number]; settled: OldInvoiceShare[] }
+  >();
+  for (const line of lines) {
+    for (const payment of line.settlement?.payments ?? []) {
+      const receipt = receipts.get(payment.customer_payment_id) ?? { payment, settled: [] };
+      receipt.settled.push({ line, amount: payment.settled });
+      receipts.set(payment.customer_payment_id, receipt);
+    }
+  }
+  // Oldest first; the number settles what one day received twice.
+  const oldestFirst = [...receipts.values()].sort((a, b) =>
+    `${a.payment.document_date} ${a.payment.number}`.localeCompare(
+      `${b.payment.document_date} ${b.payment.number}`,
+    ),
+  );
+  return (
+    <RelatedDocuments
+      title={messages.customerPayments.title}
+      empty={text.noOldInvoicePayments}
+      entries={oldestFirst.map(({ payment, settled }) => ({
+        id: payment.customer_payment_id,
+        icon: WalletIcon,
+        link: customerPayments.routes.detail(payment.customer_payment_id),
+        number: payment.number,
+        detail: formatDate(payment.document_date),
+        value: formatAmount(sumAmounts(settled.map((share) => share.amount)), minorUnit),
+        note:
+          settled.length === 1
+            ? settled[0]?.line.invoice_number
+            : settled.map(({ line, amount }) => (
+                <div key={line.line_no}>
+                  {text.paidOf(line.invoice_number, formatAmount(amount, minorUnit))}
+                </div>
+              )),
+      }))}
+    />
   );
 }

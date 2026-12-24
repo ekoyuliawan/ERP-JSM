@@ -1,6 +1,8 @@
 import { ConfigProvider, Table, type TableProps } from 'antd';
 
+import { useScrollRegion } from '../hooks/useScrollRegion';
 import { useStickyOffset } from '../hooks/useStickyHead';
+import { messages } from '../lib/messages';
 import { sheetLinesTheme } from '../theme';
 import styles from './SheetLines.module.css';
 
@@ -26,7 +28,7 @@ export function SheetFoot({ children }: { children: React.ReactNode }) {
 
 /**
  * A document's lines on its sheet: ruled above and below their column heads, which stay under the
- * page's head however many lines there are.
+ * page's head however many lines there are. Columns that do not fit scroll, also by keyboard.
  */
 export function SheetLines<Row extends object>({
   rowKey,
@@ -34,20 +36,26 @@ export function SheetLines<Row extends object>({
   dataSource,
 }: Pick<TableProps<Row>, 'rowKey' | 'columns' | 'dataSource'>) {
   const offsetHeader = useStickyOffset();
+  const scrollRegion = useScrollRegion(messages.documentForm.linesTitle);
   return (
     <ConfigProvider theme={sheetLinesTheme}>
-      <Table<Row>
-        // AntD takes each of these only when it has one.
-        {...(rowKey !== undefined && { rowKey })}
-        {...(columns !== undefined && { columns })}
-        {...(dataSource !== undefined && { dataSource })}
-        size="small"
-        pagination={false}
-        scroll={{ x: true }}
-        sticky={{ offsetHeader }}
-        className={styles.lines ?? ''}
-        classNames={{ header: { cell: styles.headCell ?? '' }, body: { cell: styles.cell ?? '' } }}
-      />
+      <div ref={scrollRegion}>
+        <Table<Row>
+          // AntD takes each of these only when it has one.
+          {...(rowKey !== undefined && { rowKey })}
+          {...(columns !== undefined && { columns })}
+          {...(dataSource !== undefined && { dataSource })}
+          size="small"
+          pagination={false}
+          scroll={{ x: true }}
+          sticky={{ offsetHeader }}
+          className={styles.lines ?? ''}
+          classNames={{
+            header: { cell: styles.headCell ?? '' },
+            body: { cell: styles.cell ?? '' },
+          }}
+        />
+      </div>
     </ConfigProvider>
   );
 }

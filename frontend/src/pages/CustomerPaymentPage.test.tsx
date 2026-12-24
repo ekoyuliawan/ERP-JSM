@@ -5,11 +5,13 @@ import { describe, expect, it } from 'vitest';
 import { messages } from '../lib/messages';
 import { cycleText, customerPayments } from '../lib/sourceDocuments';
 import { admin, customerPaymentReader, signedInAs } from '../test/auth';
-import { confirmPosting } from '../test/cycle';
+import { chooseAction, confirmPosting } from '../test/cycle';
 import { customerPayment } from '../test/documents';
+import { amountText } from '../test/amount';
 import { bankBca, receivables } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { aside, figure, head } from '../test/sheet';
 
 const text = messages.customerPayments;
 const shared = messages.documentForm;
@@ -39,25 +41,27 @@ describe('Detail Penerimaan Pelanggan', () => {
     expect(screen.getByText(shared.refLabel('SINAR', 'PT Sinar Jaya'))).toBeInTheDocument();
     expect(screen.getByText(shared.refLabel('BCA', 'Bank BCA Operasional'))).toBeInTheDocument();
     expect(screen.getByText('10 Des 2026')).toBeInTheDocument();
-    expect(
-      screen.getByText(text.cashReceivedLabel).closest('.ant-descriptions-item'),
-    ).toHaveTextContent('1.000.000,00');
+    expect(figure(text.cashReceivedLabel)).toHaveTextContent('1.000.000,00');
     expect(screen.getByText('TRF-001')).toBeInTheDocument();
     expect(screen.getByText('Pelunasan Desember')).toBeInTheDocument();
     expect(screen.getByText(text.currencyValue('IDR', '1'))).toBeInTheDocument();
     const sales = within(allocationRow('INV/2026/12/0001'));
-    expect(
-      sales.getByText(`INV/2026/12/0001 (${text.invoiceKind.SALES_INVOICE})`),
-    ).toBeInTheDocument();
+    expect(sales.getByRole('link', { name: 'INV/2026/12/0001' })).toHaveAttribute(
+      'href',
+      `/sales/invoices/${customerPayment.draft().allocations[0]?.invoice.id ?? ''}`,
+    );
+    expect(sales.getByText(text.invoiceKind.SALES_INVOICE)).toBeInTheDocument();
     expect(sales.getByText('1 Des 2026')).toBeInTheDocument();
     expect(sales.getByText('31 Des 2026')).toBeInTheDocument();
-    expect(sales.getAllByText('600.000,00')).toHaveLength(2);
+    expect(sales.getAllByText(amountText('600.000,00'))).toHaveLength(2);
     const old = within(allocationRow('INV-2025/0412'));
-    expect(
-      old.getByText(`INV-2025/0412 (${text.invoiceKind.OPENING_RECEIVABLE})`),
-    ).toBeInTheDocument();
-    expect(old.getAllByText('400.000,00')).toHaveLength(2);
-    expect(screen.getByLabelText(text.settledTotalLabel)).toHaveTextContent('1.000.000,00');
+    // An old invoice of Saldo Awal Piutang has no page of its own to open.
+    expect(old.queryByRole('link')).not.toBeInTheDocument();
+    expect(old.getByText(text.invoiceKind.OPENING_RECEIVABLE)).toBeInTheDocument();
+    expect(old.getAllByText(amountText('400.000,00'))).toHaveLength(2);
+    expect(screen.getByRole('status', { name: text.settledTotalLabel })).toHaveTextContent(
+      '1.000.000,00',
+    );
   });
 
   it('menampilkan Diskon pelunasan dan PPh 23 yang dipotong Pelanggan di samping Tunai tiap faktur', async () => {
@@ -117,9 +121,29 @@ describe('Detail Penerimaan Pelanggan', () => {
       .getAllByRole('cell')
       .map((cell) => cell.textContent);
     expect(cells.slice(-2)).toEqual(['300.000,00', '600.000,00']);
+    expect(figure(text.overpaymentLabel)).toHaveTextContent('150.000,00');
+  });
+
+  it('membaca Tunai diterima dan Total dilunasi di kepala, tanpa Lebih bayar bila tidak ada', async () => {
+    server.use(signedInAs(admin), serve(customerPayment.draft()));
+    renderApp(`/sales/customer-payments/${documentId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+
+    expect(head().getByText(shared.refLabel('SINAR', 'PT Sinar Jaya'))).toBeInTheDocument();
+    expect(figure(text.cashReceivedLabel)).toHaveTextContent('1.000.000,00');
+    expect(figure(text.settledTotalLabel)).toHaveTextContent('1.000.000,00');
+    expect(figure(text.overpaymentLabel)).not.toBeInTheDocument();
+  });
+
+  it('mencoret Tunai diterima penerimaan yang Dibatalkan, dan menaruh Jejak Dokumen di samping', async () => {
+    server.use(signedInAs(admin), serve(customerPayment.voided()));
+    renderApp(`/sales/customer-payments/${documentId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('PP/BCA/2026/12/0001') });
+
     expect(
-      screen.getByText(text.overpaymentLabel).closest('.ant-descriptions-item'),
-    ).toHaveTextContent('150.000,00');
+      within(figure(text.cashReceivedLabel) ?? document.body).getByRole('deletion'),
+    ).toHaveTextContent('1.000.000,00');
+    expect(aside().getByRole('region', { name: cycle.trailTitle })).toBeInTheDocument();
   });
 
   it('memposting lalu menampilkan Debit rekening dan Kredit Piutang Usaha, dan menawarkan cetak', async () => {
@@ -178,7 +202,7 @@ describe('Detail Penerimaan Pelanggan', () => {
     renderApp(`/sales/customer-payments/${documentId}`);
     await screen.findByRole('heading', { name: cycle.detailTitle('PP/BCA/2026/12/0001') });
 
-    await user.click(screen.getByRole('button', { name: cycle.void }));
+    await chooseAction(user, cycle.void);
     const dialog = await screen.findByRole('dialog');
     await user.type(
       within(dialog).getByLabelText(messages.voidForm.reasonLabel),
@@ -225,7 +249,7 @@ describe('Detail Penerimaan Pelanggan', () => {
     renderApp(`/sales/customer-payments/${documentId}`);
     await screen.findByRole('heading', { name: cycle.detailTitle('PP/BCA/2026/12/0001') });
 
-    await user.click(screen.getByRole('button', { name: cycle.void }));
+    await chooseAction(user, cycle.void);
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah nilai');
     await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));

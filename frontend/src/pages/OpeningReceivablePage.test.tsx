@@ -5,11 +5,13 @@ import { describe, expect, it } from 'vitest';
 import { messages } from '../lib/messages';
 import { cycleText, openingReceivables } from '../lib/sourceDocuments';
 import { admin, openingReceivableReader, signedInAs } from '../test/auth';
+import { amountText } from '../test/amount';
 import { confirmPosting } from '../test/cycle';
 import { openingReceivable } from '../test/documents';
 import { openingEquity, receivables } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { figure, head } from '../test/sheet';
 
 const text = messages.openingReceivables;
 const shared = messages.documentForm;
@@ -42,12 +44,45 @@ describe('Detail Saldo Awal Piutang', () => {
     expect(first.getByText('SINAR — PT Sinar Jaya')).toBeInTheDocument();
     expect(first.getByText('20 Nov 2025')).toBeInTheDocument();
     expect(first.getByText('20 Des 2025')).toBeInTheDocument();
-    expect(first.getByText('13.320.000,00')).toBeInTheDocument();
-    expect(first.getByText('240.000,00')).toBeInTheDocument();
+    expect(first.getByText(amountText('13.320.000,00'))).toBeInTheDocument();
+    expect(first.getByText(amountText('240.000,00'))).toBeInTheDocument();
     const second = within(lineRow('FP-0099'));
     expect(second.getByText('BUDI — CV Budi')).toBeInTheDocument();
-    expect(second.getByText('5.000.000,50')).toBeInTheDocument();
-    expect(screen.getByLabelText(text.totalLabel)).toHaveTextContent('18.320.000,50');
+    expect(second.getByText(amountText('5.000.000,50'))).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: text.totalLabel })).toHaveTextContent(
+      '18.320.000,50',
+    );
+  });
+
+  it('membaca Total dan jumlah faktur di kepala, tanpa satu nama Pelanggan', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/opening-receivables/{openingReceivableId}', ({ response }) =>
+        response(200).json(openingReceivable.draft()),
+      ),
+    );
+    renderApp(`/sales/opening-receivables/${documentId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+
+    expect(figure(text.totalLabel)).toHaveTextContent('18.320.000,50');
+    expect(figure(text.lineCountLabel)).toHaveTextContent('2');
+    expect(figure(messages.settlement.outstandingLabel)).not.toBeInTheDocument();
+    expect(head().queryByText(/SINAR/)).not.toBeInTheDocument();
+  });
+
+  it('mencoret Total Saldo Awal Piutang yang Dibatalkan', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/opening-receivables/{openingReceivableId}', ({ response }) =>
+        response(200).json(openingReceivable.voided()),
+      ),
+    );
+    renderApp(`/sales/opening-receivables/${documentId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('SAP/2026/0001') });
+
+    expect(
+      within(figure(text.totalLabel) ?? document.body).getByRole('deletion'),
+    ).toHaveTextContent('18.320.000,50');
   });
 
   it('memposting lalu menampilkan satu debit Piutang Usaha per faktur lama dan kredit Ekuitas Saldo Awal', async () => {

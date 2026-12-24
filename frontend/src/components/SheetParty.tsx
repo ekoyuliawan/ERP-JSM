@@ -23,3 +23,8 @@ export function SheetParty({
     </div>
   );
 }
+
+/** What a document says in words, at the foot of its sheet; nothing while it says nothing. */
+export function SheetNotes({ label, notes }: { label: string; notes: string | undefined }) {
+  return notes === undefined ? null : <SheetParty label={label} lines={[notes]} />;
+}

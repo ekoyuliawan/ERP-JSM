@@ -1,89 +1,30 @@
+import { FileMinusIcon } from '@phosphor-icons/react/dist/csr/FileMinus';
+import { WalletIcon } from '@phosphor-icons/react/dist/csr/Wallet';
 import { getRouteApi } from '@tanstack/react-router';
-import { Descriptions, Table, Typography, theme, type TableColumnsType } from 'antd';
 
+import { Amount } from '../components/Amount';
+import type { KeyFigures } from '../components/DocumentSheet';
+import { DocumentTotals } from '../components/DocumentTotals';
+import { RelatedDocuments } from '../components/RelatedDocuments';
+import { closingFacts, SheetHead } from '../components/SheetHead';
+import { SheetFoot } from '../components/SheetLines';
+import { SheetNotes, SheetParty } from '../components/SheetParty';
 import { SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { CustomerRefund, RefundCreditSource } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
-import { customerRefunds } from '../lib/sourceDocuments';
+import { creditNotes, customerPayments, customerRefunds } from '../lib/sourceDocuments';
 
 const text = messages.customerRefunds;
-const { refLabel } = messages.documentForm;
+const shared = messages.documentForm;
 const route = getRouteApi('/shell/sales/customer-refunds/$customerRefundId');
 
-function refundFields(refund: CustomerRefund) {
-  return (
-    <>
-      <Descriptions.Item label={text.customerLabel}>
-        {refLabel(refund.customer.code, refund.customer.name)}
-      </Descriptions.Item>
-      <Descriptions.Item label={text.cashAccountLabel}>
-        {refLabel(refund.cash_account.code, refund.cash_account.name)}
-      </Descriptions.Item>
-      <Descriptions.Item label={text.dateLabel}>
-        {formatDate(refund.document_date)}
-      </Descriptions.Item>
-      <Descriptions.Item label={text.amountLabel}>
-        {formatAmount(refund.amount, refund.currency.minor_unit)}
-      </Descriptions.Item>
-      {refund.reference !== undefined && (
-        <Descriptions.Item label={text.referenceLabel}>{refund.reference}</Descriptions.Item>
-      )}
-      <Descriptions.Item label={text.currencyLabel}>
-        {text.currencyValue(refund.currency.code, refund.exchange_rate)}
-      </Descriptions.Item>
-      {refund.notes !== undefined && (
-        <Descriptions.Item label={text.notesLabel}>{refund.notes}</Descriptions.Item>
-      )}
-    </>
-  );
-}
-
-function sourceColumns(minorUnit: number): TableColumnsType<RefundCreditSource> {
-  return [
-    { title: text.creditSourceNumber, dataIndex: 'number', key: 'number' },
-    {
-      title: text.creditKindColumn,
-      key: 'kind',
-      render: (_, { kind }) => text.creditSourceKind[kind],
-    },
-    {
-      title: text.creditSourceAmount,
-      key: 'amount',
-      align: 'right',
-      render: (_, { amount }) => formatAmount(amount, minorUnit),
-    },
-  ];
-}
-
-/** The Penerimaan Pelanggan or Nota Kredit whose Kredit a posted refund paid back, oldest first. */
-function CreditSources({ refund }: { refund: CustomerRefund }) {
-  const { token } = theme.useToken();
-  if (refund.credit_sources.length === 0) {
-    return null;
-  }
-  return (
-    <section aria-labelledby="customer-refund-sources-title">
-      <Typography.Title
-        level={2}
-        id="customer-refund-sources-title"
-        style={{ fontSize: token.fontSizeHeading5 }}
-      >
-        {text.creditSourcesTitle}
-      </Typography.Title>
-      <Typography.Paragraph type="secondary">{text.creditSourcesHelp}</Typography.Paragraph>
-      <Table<RefundCreditSource>
-        rowKey="document_id"
-        columns={sourceColumns(refund.currency.minor_unit)}
-        dataSource={refund.credit_sources}
-        pagination={false}
-        scroll={{ x: 'max-content' }}
-        size="small"
-      />
-    </section>
-  );
-}
+/** Where the Kredit of a refund can come from: an overpayment or a Nota Kredit. */
+const sourceKinds = {
+  CUSTOMER_PAYMENT: { icon: WalletIcon, routes: customerPayments.routes },
+  CREDIT_NOTE: { icon: FileMinusIcon, routes: creditNotes.routes },
+} satisfies Record<RefundCreditSource['kind'], unknown>;
 
 export function CustomerRefundPage() {
   const { customerRefundId } = route.useParams();
@@ -91,8 +32,83 @@ export function CustomerRefundPage() {
     <SourceDocumentPage
       document={customerRefunds}
       id={customerRefundId}
-      fields={refundFields}
-      body={(refund) => <CreditSources refund={refund} />}
+      arrangement={{
+        party: (refund) => shared.refLabel(refund.customer.code, refund.customer.name),
+        figures: refundFigures,
+        sheet: (refund) => <RefundSheet refund={refund} />,
+        related: (refund) => <CreditSources refund={refund} />,
+      }}
+    />
+  );
+}
+
+function refundFigures(refund: CustomerRefund): KeyFigures {
+  return [
+    {
+      label: text.amountLabel,
+      lead: true,
+      value: (
+        <Amount
+          shown={formatAmount(refund.amount, refund.currency.minor_unit)}
+          struck={refund.status === 'VOIDED'}
+        />
+      ),
+    },
+  ];
+}
+
+/** The refund as a document: who is paid back, from which account, and how much. */
+function RefundSheet({ refund }: { refund: CustomerRefund }) {
+  const facts = [
+    { label: text.dateLabel, value: formatDate(refund.document_date) },
+    {
+      label: text.cashAccountLabel,
+      value: shared.refLabel(refund.cash_account.code, refund.cash_account.name),
+    },
+    { label: text.referenceLabel, value: refund.reference },
+    ...closingFacts(text, customerRefunds.label, refund),
+  ];
+  return (
+    <>
+      <SheetHead
+        facts={facts}
+        party={<SheetParty label={text.customerLabel} name={refund.customer.name} />}
+      />
+      <SheetFoot>
+        <SheetNotes label={text.notesLabel} notes={refund.notes} />
+        <DocumentTotals
+          minorUnit={refund.currency.minor_unit}
+          rows={[
+            {
+              id: 'customer-refund-amount',
+              label: text.amountLabel,
+              amount: refund.amount,
+              final: true,
+            },
+          ]}
+        />
+      </SheetFoot>
+    </>
+  );
+}
+
+/** The Penerimaan Pelanggan or Nota Kredit whose Kredit a posted refund paid back, oldest first. */
+function CreditSources({ refund }: { refund: CustomerRefund }) {
+  if (refund.credit_sources.length === 0) {
+    return null;
+  }
+  return (
+    <RelatedDocuments
+      title={text.creditSourcesTitle}
+      help={text.creditSourcesHelp}
+      entries={refund.credit_sources.map((source) => ({
+        id: source.document_id,
+        icon: sourceKinds[source.kind].icon,
+        link: sourceKinds[source.kind].routes.detail(source.document_id),
+        number: source.number,
+        detail: text.creditSourceKind[source.kind],
+        value: formatAmount(source.amount, refund.currency.minor_unit),
+      }))}
     />
   );
 }

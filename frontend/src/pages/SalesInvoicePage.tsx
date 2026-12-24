@@ -8,9 +8,9 @@ import { DocumentTotals } from '../components/DocumentTotals';
 import { EstimatedPph23 } from '../components/EstimatedPph23';
 import { PrintLink } from '../components/PrintLink';
 import { PaidShare, SettlementRelated, SettlementStanding } from '../components/Settlement';
-import { SheetHead } from '../components/SheetHead';
+import { closingFacts, SheetHead } from '../components/SheetHead';
 import { LineCode, LineName, LineNote, SheetFoot, SheetLines } from '../components/SheetLines';
-import { SheetParty } from '../components/SheetParty';
+import { SheetNotes, SheetParty } from '../components/SheetParty';
 import { SideNote } from '../components/SideSection';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
 import { TaxInvoiceButton, useTaxInvoiceAction } from '../components/TaxInvoiceAction';
@@ -155,15 +155,7 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
       value: invoice.payment_term === undefined ? undefined : termText(invoice.payment_term),
     },
     { label: text.customerReferenceLabel, value: invoice.customer_reference },
-    {
-      label: text.currencyLabel,
-      value: text.currencyValue(invoice.currency.code, invoice.exchange_rate),
-    },
-    // Before Posting the title carries the Kode itself.
-    {
-      label: messages.sourceDocument(salesInvoices.label).codeLabel,
-      value: invoice.number === undefined ? undefined : invoice.draft_code,
-    },
+    ...closingFacts(text, salesInvoices.label, invoice),
     {
       label: text.taxInvoiceRecordedLabel,
       value:
@@ -204,9 +196,7 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
         dataSource={invoice.lines}
       />
       <SheetFoot>
-        {invoice.notes === undefined ? null : (
-          <SheetParty label={text.notesLabel} lines={[invoice.notes]} />
-        )}
+        <SheetNotes label={text.notesLabel} notes={invoice.notes} />
         <DocumentTotals
           minorUnit={invoice.currency.minor_unit}
           rows={[

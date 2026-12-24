@@ -1,7 +1,7 @@
 import type { TableColumnsType } from 'antd';
+import type { ReactNode } from 'react';
 
 import type { CustomerPaymentAllocation } from './api/client';
-import { formatAmount } from './money';
 
 /** What the amounts of a Penerimaan Pelanggan's allocations are called where they are shown. */
 export interface CustomerPaymentAmountLabels {
@@ -56,12 +56,12 @@ export function customerPaymentAmounts(
 
 export function customerPaymentAmountColumns(
   amounts: readonly CustomerPaymentAmount[],
-  minorUnit: number,
+  money: (amount: string) => ReactNode,
 ): TableColumnsType<CustomerPaymentAllocation> {
   return amounts.map(({ key, label, amountOf }) => ({
     title: label,
     key,
     align: 'right',
-    render: (_, line) => formatAmount(amountOf(line), minorUnit),
+    render: (_, line) => money(amountOf(line)),
   }));
 }

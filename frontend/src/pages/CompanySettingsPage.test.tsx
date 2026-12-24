@@ -46,6 +46,41 @@ describe('Pengaturan Perusahaan', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('berjudul h1 selama dimuat dan saat gagal, dan Coba lagi memuat formnya', async () => {
+    let requests = 0;
+    server.use(
+      signedInAs(settingsReader),
+      http.get('/api/v1/company-settings', ({ response }) => {
+        requests += 1;
+        return requests === 1
+          ? response.untyped(new Response(null, { status: 500 }))
+          : response(200).json(settings);
+      }),
+    );
+    renderApp('/settings/company');
+    const title = () =>
+      screen.getByRole('heading', { level: 1, name: messages.companySettings.title });
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: messages.companySettings.title }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText(messages.companySettings.loadFailed)).toBeInTheDocument();
+    expect(title()).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: messages.retry }));
+    expect(await screen.findByDisplayValue(settings.legal_name)).toBeInTheDocument();
+  });
+
+  it('berjudul h1 di atas formnya', async () => {
+    server.use(signedInAs(settingsReader), companySettings);
+    renderApp('/settings/company');
+
+    expect(await screen.findByDisplayValue(settings.legal_name)).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: messages.companySettings.title }),
+    ).toBeInTheDocument();
+  });
+
   it('menu membuka halaman bagi User dengan company_settings.read', async () => {
     server.use(signedInAs(settingsReader), healthy, companySettings);
     const { router } = renderApp('/');
