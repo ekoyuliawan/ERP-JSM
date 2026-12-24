@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import type { CashMovementCashAccount, CashMovementLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
+import { lineNumbers } from '../lib/lineChecks';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { isPrintable } from '../lib/sourceDocuments';
@@ -58,7 +59,11 @@ export function cashMovementArrangement<Movement extends CashMovement>(
   printLink: (movement: Movement) => ReactNode,
 ): Arrangement<Movement> {
   return {
-    party: counterparty.of,
+    party: counterparty,
+    date: (movement) => movement.document_date,
+    lineChecks: (movement) => ({
+      uncentred: lineNumbers(movement.lines, (line) => line.cost_center === undefined),
+    }),
     figures: (movement): KeyFigures => [
       { ...amountFigure(text.netTotalLabel, movement.net_total, movement), lead: true },
     ],

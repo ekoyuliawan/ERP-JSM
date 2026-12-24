@@ -1,8 +1,8 @@
-import { screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import type { Settlement } from '../lib/api/client';
+import type { Me, Settlement } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { cycleText, openingReceivables, salesInvoices } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
@@ -129,41 +129,109 @@ describe('Pelunasan Faktur Penjualan', () => {
     expect(screen.queryByRole('group', { name: text.outstandingLabel })).not.toBeInTheDocument();
   });
 
-  it('menampilkan alasan void ditolak karena Penerimaan Pelanggan yang melunasinya', async () => {
-    server.use(
-      signedInAs(admin),
-      serveInvoice(salesInvoice.posted({ settlement: partial })),
-      http.post('/api/v1/sales-invoices/{salesInvoiceId}/void', ({ response }) =>
-        response(422).json({
-          type: 'about:blank',
-          title: 'Unprocessable Entity',
-          status: 422,
-          code: 'DOCUMENT_SETTLED',
-          errors: [
-            {
-              field: 'customer_payment',
-              code: 'DOCUMENT_SETTLED',
-              message:
-                'Faktur INV/2026/03/0001 sudah dilunasi Penerimaan Pelanggan PP/BCA/2026/03/0001; void penerimaannya lebih dulu',
-            },
-          ],
-        }),
-      ),
-    );
+  const refusal =
+    'Faktur INV/2026/03/0001 sudah dilunasi Penerimaan Pelanggan PP/BCA/2026/03/0001; void penerimaannya lebih dulu';
+  const refuseVoid = http.post('/api/v1/sales-invoices/{salesInvoiceId}/void', ({ response }) =>
+    response(422).json({
+      type: 'about:blank',
+      title: 'Unprocessable Entity',
+      status: 422,
+      code: 'DOCUMENT_SETTLED',
+      errors: [{ field: 'customer_payment', code: 'DOCUMENT_SETTLED', message: refusal }],
+    }),
+  );
+
+  /** Opens the posted invoice as `me` and chooses its Void. */
+  async function chooseVoid(me: Me = admin) {
+    server.use(signedInAs(me));
     const user = userEvent.setup();
     renderApp(`/sales/invoices/${salesInvoice.draft().id}`);
     await screen.findByRole('heading', { name: invoiceCycle.detailTitle('INV/2026/03/0001') });
-
     await chooseAction(user, invoiceCycle.void);
+    return user;
+  }
+
+  const sendVoid = async (user: UserEvent) => {
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah harga');
     await user.click(within(dialog).getByRole('button', { name: invoiceCycle.confirmVoid }));
+  };
+
+  const blocked = () => screen.findByRole('dialog', { name: messages.salesInvoices.voidPaidTitle });
+
+  it('menampilkan alasan void ditolak karena Penerimaan Pelanggan yang melunasinya', async () => {
+    server.use(serveInvoice(salesInvoice.posted({ settlement: unpaid })), refuseVoid);
+    const user = await chooseVoid();
+
+    await sendVoid(user);
+
+    expect(await within(screen.getByRole('dialog')).findByText(refusal)).toBeInTheDocument();
+  });
+
+  it('menjelaskan dua jalan keluar, tanpa isian void, bila faktur sudah menerima pelunasan', async () => {
+    server.use(serveInvoice(salesInvoice.posted({ settlement: partial })));
+    await chooseVoid();
+
+    const dialog = within(await blocked());
+    expect(dialog.getByText(messages.salesInvoices.voidPaidHelp)).toBeInTheDocument();
+    expect(dialog.getByRole('link', { name: 'PP/BCA/2026/03/0001' })).toHaveAttribute(
+      'href',
+      `/sales/customer-payments/${paymentId}`,
+    );
+    expect(dialog.queryByLabelText(messages.voidForm.reasonLabel)).not.toBeInTheDocument();
+  });
+
+  it('membuka form Nota Kredit faktur itu dari penjelasannya', async () => {
+    server.use(serveInvoice(salesInvoice.posted({ settlement: partial })));
+    const user = await chooseVoid();
+
+    await user.click(
+      within(await blocked()).getByRole('button', { name: messages.creditNotes.create }),
+    );
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/sales/credit-notes/new');
+    });
+    expect(window.location.search).toBe(`?sales_invoice_id=${salesInvoice.draft().id}`);
+  });
+
+  it('tidak menawarkan Nota Kredit kepada yang tidak boleh membuatnya', async () => {
+    server.use(serveInvoice(salesInvoice.posted({ settlement: partial })));
+    await chooseVoid({
+      ...admin,
+      permissions: admin.permissions.filter((permission) => permission !== 'credit_note.create'),
+    });
 
     expect(
-      await within(dialog).findByText(
-        /sudah dilunasi Penerimaan Pelanggan PP\/BCA\/2026\/03\/0001/,
+      within(await blocked()).queryByRole('button', { name: messages.creditNotes.create }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('kembali ke Aksi lain sesudah penjelasannya ditutup', async () => {
+    server.use(serveInvoice(salesInvoice.posted({ settlement: partial })));
+    const user = await chooseVoid();
+
+    await user.click(within(await blocked()).getByRole('button', { name: invoiceCycle.cancel }));
+
+    expect(
+      screen.getByRole('button', { name: messages.sourceDocument('').moreActions }),
+    ).toHaveFocus();
+  });
+
+  it('beralih ke penjelasan itu bila penerimaannya diposting sesudah halaman dibuka', async () => {
+    let settlement = unpaid;
+    server.use(
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(200).json(salesInvoice.posted({ settlement })),
       ),
-    ).toBeInTheDocument();
+      refuseVoid,
+    );
+    const user = await chooseVoid();
+    settlement = partial;
+
+    await sendVoid(user);
+
+    expect(await blocked()).toBeInTheDocument();
   });
 });
 

@@ -3034,6 +3034,9 @@ type Me struct {
 
 	// Permissions Permission efektif, gabungan seluruh Role milik User
 	Permissions []Permission `json:"permissions"`
+
+	// UsesCostCenters Apakah perusahaan punya Pusat Biaya aktif, agar pemeriksa tanpa `cost_center.read` tetap diingatkan atas baris tanpa Pusat Biaya
+	UsesCostCenters bool `json:"uses_cost_centers"`
 }
 
 // OpenInvoice Faktur terbuka seorang Pelanggan, yaitu Faktur Penjualan atau satu baris Saldo Awal Piutang yang POSTED dan masih bersisa

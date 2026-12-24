@@ -30,6 +30,7 @@ const account = (code: string, name: string) => ({
 const me: Schemas['Me'] = {
   ...user,
   fiscal_year_start_month: 1,
+  uses_cost_centers: true,
   company: {
     legal_name: 'PT Jaya Sentosa Makmur',
     npwp: '0123456789012345',

@@ -84,6 +84,7 @@ const {
   customers,
   items,
   manualJournals,
+  me,
   salesInvoices,
   openingReceivables,
   generalLedger,
@@ -113,6 +114,8 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
     accountMappings.all,
   ],
   costCenters: [
+    // Whether the company uses Pusat Biaya comes with the signed-in User.
+    me.all,
     manualJournals.formOptions,
     cashDisbursements.formOptions,
     cashReceipts.formOptions,

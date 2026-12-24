@@ -30,7 +30,11 @@ export function CustomerPaymentPage() {
       document={customerPayments}
       id={customerPaymentId}
       arrangement={{
-        party: (payment) => shared.refLabel(payment.customer.code, payment.customer.name),
+        party: {
+          label: text.customerLabel,
+          of: (payment) => shared.refLabel(payment.customer.code, payment.customer.name),
+        },
+        date: (payment) => payment.document_date,
         figures: paymentFigures,
         sheet: (payment) => <PaymentSheet payment={payment} />,
         useActions: usePaymentActions,

@@ -32,7 +32,11 @@ export function CreditNotePage() {
       document={creditNotes}
       id={creditNoteId}
       arrangement={{
-        party: (note) => shared.refLabel(note.customer.code, note.customer.name),
+        party: {
+          label: text.customerLabel,
+          of: (note) => shared.refLabel(note.customer.code, note.customer.name),
+        },
+        date: (note) => note.document_date,
         figures: creditNoteFigures,
         sheet: (note) => <CreditNoteSheet note={note} />,
         related: (note) => (

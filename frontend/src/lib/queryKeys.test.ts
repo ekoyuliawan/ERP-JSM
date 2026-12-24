@@ -32,6 +32,12 @@ describe('Rekening Kas/Bank dan Pemetaan Akun saling membatalkan pilihan', () =>
   });
 });
 
+describe('Penanda Pusat Biaya pada pengguna', () => {
+  it('menyimpan Pusat Biaya memuat ulang pengguna, yang membawa penandanya', async () => {
+    expect(await reaches(saved('costCenters'), queryKeys.me.all)).toBe(true);
+  });
+});
+
 describe('Bukti Potong mengikuti Penerimaan Pelanggan dan Pelanggan', () => {
   it('Posting atau Void Penerimaan Pelanggan memuat ulang daftar dan laporan Bukti Potong', async () => {
     const { withholdingCertificates } = queryKeys;

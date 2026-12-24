@@ -57,6 +57,8 @@ const shape = {
   // the search in the bar is, and how wide the filters of a list are, so they stand in one row.
   listTextWidth: 320,
   lineNameWidth: 200,
+  // Not an AntD token: how wide the question before a Posting is, so a Total is read on one line.
+  recapWidth: 360,
   lineNoteWidth: 88,
   searchWidth: 270,
   filterRefWidth: 200,

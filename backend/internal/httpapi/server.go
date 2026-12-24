@@ -213,8 +213,13 @@ func (s *Server) me(ctx context.Context, user core.User) (gen.Me, error) {
 	if err != nil {
 		return gen.Me{}, fmt.Errorf("read company settings: %w", err)
 	}
+	costCenters, err := s.core.ActiveCostCenters(ctx)
+	if err != nil {
+		return gen.Me{}, fmt.Errorf("read cost centers: %w", err)
+	}
 	return gen.Me{
 		Id: user.ID, Email: user.Email, Permissions: permissions,
+		UsesCostCenters:      len(costCenters) > 0,
 		FiscalYearStartMonth: int(settings.FiscalYearStartMonth),
 		Company: gen.CompanyHeading{
 			LegalName: settings.LegalName, Npwp: settings.NPWP, Address: settings.Address,

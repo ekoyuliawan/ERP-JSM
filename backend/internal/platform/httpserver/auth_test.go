@@ -92,6 +92,8 @@ type me struct {
 	Email string `json:"email"`
 	// FiscalYearStartMonth lets reports start their default range at the Fiscal Year.
 	FiscalYearStartMonth int `json:"fiscal_year_start_month"`
+	// UsesCostCenters tells a reviewer without cost_center.read whether a line without one is odd.
+	UsesCostCenters bool `json:"uses_cost_centers"`
 	// Company heads printed reports for Users without company_settings.read.
 	Company struct {
 		LegalName           string  `json:"legal_name"`
@@ -149,6 +151,39 @@ func TestProvisionedAdminCanLoginAndSeeTheirIdentity(t *testing.T) {
 	}
 	if current.Company.LegalName != "PT Jaya Sentosa Makmur" || current.Company.NPWP != "0123456789012345" {
 		t.Errorf("/me company = %+v, want the provisioned legal name and NPWP", current.Company)
+	}
+}
+
+func TestMeTellsEveryUserWhetherTheCompanyUsesCostCenters(t *testing.T) {
+	in := newInstance(t)
+	srv := in.srv
+	grantUser(t, in.Pool, "pemeriksa@jsm.co.id", map[string][]string{"Pemeriksa": {"sales_invoice.read", "sales_invoice.post"}})
+	reviewer := loginAs(t, srv.URL, "pemeriksa@jsm.co.id")
+	uses := func() bool {
+		t.Helper()
+		res := call(t, http.MethodGet, srv.URL+"/api/v1/me", nil, reviewer)
+		if res.status != http.StatusOK {
+			t.Fatalf("/me status = %d, want 200; body %s", res.status, res.body)
+		}
+		return decodeInto[me](t, res).UsesCostCenters
+	}
+	if uses() {
+		t.Error("uses_cost_centers = true on a new Instance, which has no Cost Center")
+	}
+
+	telco := createCostCenter(t, srv.URL, in.admin, "TEL", "Telco")
+
+	if !uses() {
+		t.Error("uses_cost_centers = false with an active Cost Center")
+	}
+
+	res := updateCostCenter(t, srv.URL, in.admin, telco.ID, map[string]any{"name": "Telco", "is_active": false, "version": telco.Version})
+	if res.status != http.StatusOK {
+		t.Fatalf("deactivate: status %d, want 200; body %s", res.status, res.body)
+	}
+
+	if uses() {
+		t.Error("uses_cost_centers = true with every Cost Center deactivated")
 	}
 }
 
