@@ -1,0 +1,53 @@
+import { ConfigProvider, Table, type TableProps } from 'antd';
+
+import { useStickyOffset } from '../hooks/useStickyHead';
+import { sheetLinesTheme } from '../theme';
+import styles from './SheetLines.module.css';
+
+/** What a line is for. It keeps its room, however many figures stand beside it. */
+export function LineName({ children }: { children: React.ReactNode }) {
+  return <div className={styles.name}>{children}</div>;
+}
+
+/** A cell's code, kept whole. */
+export function LineCode({ children }: { children: React.ReactNode }) {
+  return <div className={styles.code}>{children}</div>;
+}
+
+/** What a cell says under its main value, small. A `figure` is never broken over two lines. */
+export function LineNote({ figure, children }: { figure?: boolean; children: React.ReactNode }) {
+  return <div className={figure === true ? styles.figureNote : styles.note}>{children}</div>;
+}
+
+/** Under the lines: what the document says in words at the start, its totals at the end. */
+export function SheetFoot({ children }: { children: React.ReactNode }) {
+  return <div className={styles.foot}>{children}</div>;
+}
+
+/**
+ * A document's lines on its sheet: ruled above and below their column heads, which stay under the
+ * page's head however many lines there are.
+ */
+export function SheetLines<Row extends object>({
+  rowKey,
+  columns,
+  dataSource,
+}: Pick<TableProps<Row>, 'rowKey' | 'columns' | 'dataSource'>) {
+  const offsetHeader = useStickyOffset();
+  return (
+    <ConfigProvider theme={sheetLinesTheme}>
+      <Table<Row>
+        // AntD takes each of these only when it has one.
+        {...(rowKey !== undefined && { rowKey })}
+        {...(columns !== undefined && { columns })}
+        {...(dataSource !== undefined && { dataSource })}
+        size="small"
+        pagination={false}
+        scroll={{ x: true }}
+        sticky={{ offsetHeader }}
+        className={styles.lines ?? ''}
+        classNames={{ header: { cell: styles.headCell ?? '' }, body: { cell: styles.cell ?? '' } }}
+      />
+    </ConfigProvider>
+  );
+}

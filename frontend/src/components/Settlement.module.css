@@ -1,0 +1,67 @@
+.entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The icon, then the number over its date, then the amount beside both. */
+.entry {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0 var(--ant-margin-sm);
+  align-items: center;
+  padding-bottom: var(--ant-padding-sm);
+  overflow-wrap: anywhere;
+}
+
+.icon {
+  grid-column: 1;
+  grid-row: 1;
+  color: var(--ant-color-primary);
+}
+
+.number {
+  grid-column: 2;
+  grid-row: 1;
+  font-weight: var(--ant-font-weight-strong);
+}
+
+.date {
+  grid-column: 2;
+  grid-row: 2;
+  color: var(--ant-color-text-secondary);
+}
+
+.amount {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  white-space: nowrap;
+}
+
+.note {
+  grid-column: 2 / -1;
+  grid-row: 3;
+  color: var(--ant-color-text-secondary);
+}
+
+.secondary {
+  color: var(--ant-color-text-secondary);
+}
+
+.share {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ant-margin-xxs);
+}
+
+.meter {
+  display: block;
+  height: var(--ant-meter-height);
+  background: var(--ant-color-border-secondary);
+}
+
+.paid {
+  display: block;
+  height: 100%;
+  background: var(--ant-color-frame-accent);
+}

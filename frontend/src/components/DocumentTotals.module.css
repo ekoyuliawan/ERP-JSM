@@ -1,0 +1,39 @@
+/* At the end of the sheet, the captions in one column and the amounts in another. */
+.totals {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--ant-margin-xxs);
+  margin-inline-start: auto;
+  margin-bottom: var(--ant-margin);
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ant-margin-xl);
+  min-width: var(--ant-totals-width);
+}
+
+.label {
+  color: var(--ant-color-text-secondary);
+}
+
+.amount {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.row[data-final] {
+  padding-top: var(--ant-padding-xs);
+  border-top: var(--ant-line-width) solid var(--ant-color-border);
+  font-weight: var(--ant-font-weight-strong);
+}
+
+.row[data-final] .label {
+  color: var(--ant-color-text);
+}
+
+.row[data-final] .amount {
+  border-bottom: var(--ant-total-rule-width) double var(--ant-color-text);
+}

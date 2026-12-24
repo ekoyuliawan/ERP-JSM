@@ -12,7 +12,7 @@ import {
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
-import { FormTotals } from '../components/FormTotals';
+import { DocumentTotals } from '../components/DocumentTotals';
 import { TextField } from '../components/TextField';
 import { salesInvoiceFormApi } from '../hooks/useSalesInvoices';
 import type { SalesInvoice, SalesInvoiceFormOptions, SalesInvoiceInput } from '../lib/api/client';
@@ -353,14 +353,14 @@ function PreviewTotals({ control, catalog, minorUnit }: PreviewTotalsProps) {
     { id: 'sales-invoice-subtotal', label: text.subtotalLabel, amount: totals.subtotal },
     { id: 'sales-invoice-total-dpp', label: text.totalDppLabel, amount: totals.totalDpp },
     { id: 'sales-invoice-total-ppn', label: text.totalPpnLabel, amount: totals.totalPpn },
-    { id: 'sales-invoice-total', label: text.totalLabel, amount: totals.total },
+    { id: 'sales-invoice-total', label: text.totalLabel, amount: totals.total, final: true },
   ];
   return (
-    <FormTotals rows={rows} minorUnit={minorUnit}>
+    <DocumentTotals rows={rows} minorUnit={minorUnit}>
       {catalog.withholders.has(customerId) && (
         <EstimatedPph23 amount={totals.estimatedPph23} minorUnit={minorUnit} />
       )}
       <Typography.Text type="secondary">{text.previewHelp}</Typography.Text>
-    </FormTotals>
+    </DocumentTotals>
   );
 }

@@ -1,6 +1,7 @@
 import type { DocumentStatus } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { amountParts, formatAmount } from '../lib/money';
+import { formatAmount } from '../lib/money';
+import { Amount } from './Amount';
 import styles from './listColumns.module.css';
 
 // The columns of a list that hold words of the User's own: a long one turns to a second line
@@ -27,18 +28,6 @@ export function refColumn<Row>(
   });
 }
 
-/** A formatted amount, its sen faded, struck through when it no longer counts. */
-function ListedAmount({ shown, voided }: { shown: string; voided: boolean }) {
-  const { whole, fraction } = amountParts(shown);
-  const parts = (
-    <>
-      {whole}
-      {fraction !== '' && <span className={styles.cents}>{fraction}</span>}
-    </>
-  );
-  return voided ? <del>{parts}</del> : parts;
-}
-
 /** An amount of a Source Document's list; a Dibatalkan document's is struck through. */
 export function amountColumn<
   Row extends { status: DocumentStatus; currency: { minor_unit: number } },
@@ -48,9 +37,9 @@ export function amountColumn<
     key,
     align: 'right' as const,
     render: (_: unknown, row: Row) => (
-      <ListedAmount
+      <Amount
         shown={formatAmount(of(row), row.currency.minor_unit)}
-        voided={row.status === 'VOIDED'}
+        struck={row.status === 'VOIDED'}
       />
     ),
   };

@@ -15,7 +15,7 @@ import type {
 import { messages } from '../lib/messages';
 import { typeDate } from '../test/date';
 import { admin, signedInAs } from '../test/auth';
-import { confirmPosting } from '../test/cycle';
+import { chooseAction, confirmPosting } from '../test/cycle';
 import { customerPayment, manualJournal, salesInvoice } from '../test/documents';
 import { budi, cash, idr, net14, net30, receivables, salaries, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
@@ -228,7 +228,10 @@ describe('Invalidasi lintas entitas', () => {
 
     await router.navigate({ href: `/sales/invoices/${invoiceId}` });
     const invoiceTextCycle = messages.sourceDocument('Faktur Penjualan');
-    await user.click(await screen.findByRole('button', { name: invoiceTextCycle.void }));
+    await screen.findByRole('heading', {
+      name: invoiceTextCycle.detailTitle('INV/2026/03/0001'),
+    });
+    await chooseAction(user, invoiceTextCycle.void);
     const dialog = await screen.findByRole('dialog', {
       name: invoiceTextCycle.voidTitle('INV/2026/03/0001'),
     });

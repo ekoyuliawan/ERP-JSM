@@ -5,6 +5,7 @@ import { type ReactNode, useState } from 'react';
 import { useMe } from '../hooks/useAuth';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { usePageSubject } from '../hooks/usePageSubject';
+import { useScrollToWhenShown } from '../hooks/useScrollToWhenShown';
 import {
   useDeleteDocument,
   useDocumentTransition,
@@ -15,6 +16,7 @@ import type { Currency, DocumentStatus, DocumentTrail } from '../lib/api/client'
 import { PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
 import { formatDate, formatDateTime } from '../lib/dates';
 import { documentFailure } from '../lib/queryState';
+import { trailSteps } from '../lib/trail';
 import {
   type CycleActions,
   type SourceDocumentAdapter,
@@ -24,10 +26,13 @@ import {
 } from '../lib/sourceDocuments';
 import { ButtonLink } from './ButtonLink';
 import { ConfirmButton } from './ConfirmButton';
+import { type KeyFigures, DocumentSheet } from './DocumentSheet';
 import { DocumentStatusLabel } from './DocumentStatusLabel';
+import { DocumentTrailSteps } from './DocumentTrailSteps';
 import { Forbidden } from './Forbidden';
-import { JournalEntrySection } from './JournalEntrySection';
+import { JournalEntryList, JournalEntrySection } from './JournalEntrySection';
 import { LoadFailed, type Retriable } from './LoadFailed';
+import { type MoreAction, MoreActions } from './MoreActions';
 import { RequirePermission } from './RequirePermission';
 import { SuccessMessage } from './SuccessMessage';
 import { TransitionErrors } from './TransitionErrors';
@@ -45,16 +50,51 @@ export interface CycleDocument {
   trail: DocumentTrail;
 }
 
-interface SourceDocumentPageProps<Document extends CycleDocument> {
+/** A document's own actions beside the cycle's. */
+export interface DocumentActions {
+  /** Under Aksi lain, before the cycle's Void. */
+  more: readonly MoreAction[];
+  /** Buttons of its own beside the cycle's, e.g. Cetak. */
+  buttons?: ReactNode;
+  /** The dialogs its actions open, which stay outside the frame and its colours. */
+  dialogs?: ReactNode;
+}
+
+/** What one kind of Source Document puts on the arranged detail page (DocumentSheet). */
+export interface Arrangement<Document> {
+  /** Who the document is with, under its number. */
+  party: (current: Document) => string;
+  /** Beside its status, e.g. its Settlement. */
+  standing?: (current: Document) => ReactNode;
+  figures: (current: Document) => KeyFigures;
+  /** Its header data, lines, and totals. */
+  sheet: (current: Document) => ReactNode;
+  /** The documents it relates to, beside the sheet. */
+  related: (current: Document) => ReactNode;
+  /** Under the Document Trail, e.g. an estimate the document carries. */
+  afterTrail?: (current: Document) => ReactNode;
+  /** A hook, called by the page of the loaded document. */
+  useActions: (current: Document) => DocumentActions;
+}
+
+// The arranged detail takes the place of the one in a Card, which the last documents still use
+// until they move over (#273, #274).
+type Layout<Document> =
+  | {
+      arrangement?: never;
+      /** The document's own header fields, as Descriptions.Item elements. */
+      fields: (current: Document) => ReactNode;
+      /** Its lines and totals, under the header. */
+      body: (current: Document) => ReactNode;
+      /** Links of its own beside the cycle actions, e.g. Cetak. */
+      links?: (current: Document) => ReactNode;
+    }
+  | { arrangement: Arrangement<Document>; fields?: never; body?: never; links?: never };
+
+type SourceDocumentPageProps<Document extends CycleDocument> = {
   document: SourceDocumentAdapter<Document>;
   id: string;
-  /** The document's own header fields, as Descriptions.Item elements. */
-  fields: (current: Document) => ReactNode;
-  /** Its lines and totals, under the header. */
-  body: (current: Document) => ReactNode;
-  /** Links of its own beside the cycle actions, e.g. Cetak. */
-  links?: (current: Document) => ReactNode;
-}
+} & Layout<Document>;
 
 /**
  * The detail page of a Source Document: its header, Document Trail, Journal Entry and Jurnal
@@ -108,24 +148,15 @@ function SourceDocumentContent<Document extends CycleDocument>(
   );
 }
 
-interface DocumentDetailProps<
-  Document extends CycleDocument,
-> extends SourceDocumentPageProps<Document> {
+type DocumentDetailProps<Document extends CycleDocument> = SourceDocumentPageProps<Document> & {
   current: Document;
   actions: CycleActions;
   /** Why the document on screen could not be loaded again, if it could not. */
   reloadFailure: { message: string; retry: readonly Retriable[] } | undefined;
-}
+};
 
-function DocumentDetail<Document extends CycleDocument>({
-  document,
-  current,
-  actions,
-  fields,
-  body,
-  links,
-  reloadFailure,
-}: DocumentDetailProps<Document>) {
+function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailProps<Document>) {
+  const { document, current, actions, reloadFailure } = props;
   const { token } = theme.useToken();
   const text = cycleText(document);
   const navigate = useNavigate();
@@ -186,81 +217,70 @@ function DocumentDetail<Document extends CycleDocument>({
     void navigate(document.routes.list);
   };
 
-  return (
-    <Card
-      title={
-        <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.detailTitle(code)}</h1>
-      }
-      extra={
-        <Flex gap={token.marginSM}>
-          <Link {...document.routes.list}>{text.backToList}</Link>
-          {links?.(current)}
-          {actions.submittable && (
-            <Button
-              type="primary"
-              loading={submit.isPending}
-              onClick={() => {
-                start();
-                submit.mutate(version);
-              }}
-            >
-              {text.submit}
-            </Button>
-          )}
-          {actions.postable && (
-            // Posting can only be undone by a Void, and its button takes the place of Ajukan, so a
-            // second click on the same spot must not send it.
-            <ConfirmButton
-              title={text.postConfirm(current.draft_code)}
-              description={text.postHelp}
-              confirmLabel={text.confirmPost}
-              cancelLabel={text.cancel}
-              onConfirm={onPost}
-              type="primary"
-            >
-              {text.post}
-            </ConfirmButton>
-          )}
-          {actions.voidable && (
-            <Button
-              danger
-              onClick={() => {
-                start();
-                setVoiding(true);
-              }}
-            >
-              {text.void}
-            </Button>
-          )}
-          {actions.returnable && (
-            <Button
-              loading={returnToDraft.isPending}
-              onClick={() => {
-                start();
-                returnToDraft.mutate(version);
-              }}
-            >
-              {text.returnToDraft}
-            </Button>
-          )}
-          {actions.editable && (
-            <>
-              <ButtonLink {...document.routes.edit(current.id)}>{text.edit}</ButtonLink>
-              <ConfirmButton
-                title={text.deleteConfirm(current.draft_code)}
-                description={text.deleteHelp}
-                confirmLabel={text.confirmDelete}
-                cancelLabel={text.cancel}
-                onConfirm={onDelete}
-                danger
-              >
-                {text.delete}
-              </ConfirmButton>
-            </>
-          )}
-        </Flex>
-      }
+  const startVoid = () => {
+    start();
+    setVoiding(true);
+  };
+  const submitButton = actions.submittable && (
+    <Button
+      type="primary"
+      loading={submit.isPending}
+      onClick={() => {
+        start();
+        submit.mutate(version);
+      }}
     >
+      {text.submit}
+    </Button>
+  );
+  const postButton = actions.postable && (
+    // Posting can only be undone by a Void, and its button takes the place of Ajukan, so a
+    // second click on the same spot must not send it.
+    <ConfirmButton
+      title={text.postConfirm(current.draft_code)}
+      description={text.postHelp}
+      confirmLabel={text.confirmPost}
+      cancelLabel={text.cancel}
+      onConfirm={onPost}
+      type="primary"
+    >
+      {text.post}
+    </ConfirmButton>
+  );
+  const returnButton = actions.returnable && (
+    <Button
+      loading={returnToDraft.isPending}
+      onClick={() => {
+        start();
+        returnToDraft.mutate(version);
+      }}
+    >
+      {text.returnToDraft}
+    </Button>
+  );
+  const editButtons = actions.editable && (
+    <>
+      <ButtonLink {...document.routes.edit(current.id)}>{text.edit}</ButtonLink>
+      <ConfirmButton
+        title={text.deleteConfirm(current.draft_code)}
+        description={text.deleteHelp}
+        confirmLabel={text.confirmDelete}
+        cancelLabel={text.cancel}
+        onConfirm={onDelete}
+        danger
+      >
+        {text.delete}
+      </ConfirmButton>
+    </>
+  );
+
+  // The head of an arranged page stays on screen however far down the page is, so the page scrolls
+  // to why an action failed.
+  const refusal =
+    remove.error ?? transitions.find(({ mutation }) => mutation.error !== null)?.mutation.error;
+
+  const notices = (
+    <Notices failure={refusal ?? undefined}>
       {reloadFailure !== undefined && (
         <LoadFailed {...reloadFailure} style={{ marginBottom: token.marginMD }} />
       )}
@@ -283,6 +303,78 @@ function DocumentDetail<Document extends CycleDocument>({
           lineError={text.lineError}
         />
       ))}
+    </Notices>
+  );
+  const voidDialog = voiding && (
+    <VoidDialog
+      title={text.voidTitle(code)}
+      help={text.voidHelp}
+      confirmLabel={text.confirmVoid}
+      conflictMessage={text.conflict}
+      failedMessage={text.voidFailed}
+      onVoid={(values) => voidDocument.mutateAsync({ ...version, ...values })}
+      pending={voidDocument.isPending}
+      error={voidDocument.error}
+      onClose={() => {
+        setVoiding(false);
+      }}
+    />
+  );
+
+  if (props.arrangement !== undefined) {
+    return (
+      <>
+        <ArrangedDetail
+          arrangement={props.arrangement}
+          text={text}
+          current={current}
+          title={text.detailTitle(code)}
+          notices={notices}
+          voidAction={
+            actions.voidable
+              ? { key: 'void', label: text.void, danger: true, onSelect: startVoid }
+              : undefined
+          }
+          cycleButtons={
+            <>
+              {editButtons}
+              {returnButton}
+            </>
+          }
+          primary={
+            <>
+              {submitButton}
+              {postButton}
+            </>
+          }
+        />
+        {voidDialog}
+      </>
+    );
+  }
+  const { fields, body, links } = props;
+  return (
+    <Card
+      title={
+        <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.detailTitle(code)}</h1>
+      }
+      extra={
+        <Flex gap={token.marginSM}>
+          <Link {...document.routes.list}>{text.backToList}</Link>
+          {links?.(current)}
+          {submitButton}
+          {postButton}
+          {actions.voidable && (
+            <Button danger onClick={startVoid}>
+              {text.void}
+            </Button>
+          )}
+          {returnButton}
+          {editButtons}
+        </Flex>
+      }
+    >
+      {notices}
       <Descriptions column={2} style={{ marginBottom: token.marginLG }}>
         <Descriptions.Item label={text.codeLabel}>{current.draft_code}</Descriptions.Item>
         {current.number !== undefined && (
@@ -313,22 +405,91 @@ function DocumentDetail<Document extends CycleDocument>({
           minorUnit={minorUnit}
         />
       )}
-      {voiding && (
-        <VoidDialog
-          title={text.voidTitle(code)}
-          help={text.voidHelp}
-          confirmLabel={text.confirmVoid}
-          conflictMessage={text.conflict}
-          failedMessage={text.voidFailed}
-          onVoid={(values) => voidDocument.mutateAsync({ ...version, ...values })}
-          pending={voidDocument.isPending}
-          error={voidDocument.error}
-          onClose={() => {
-            setVoiding(false);
-          }}
-        />
-      )}
+      {voidDialog}
     </Card>
+  );
+}
+
+interface ArrangedDetailProps<Document extends CycleDocument> {
+  arrangement: Arrangement<Document>;
+  text: ReturnType<typeof cycleText>;
+  current: Document;
+  title: string;
+  notices: ReactNode;
+  /** Void, which stands under Aksi lain. */
+  voidAction: MoreAction | undefined;
+  /** The cycle's other buttons, before the document's own. */
+  cycleButtons: ReactNode;
+  /** The next step of the cycle, at the end. */
+  primary: ReactNode;
+}
+
+/** The detail page arranged as DocumentSheet, its cycle working as in the Card one. */
+function ArrangedDetail<Document extends CycleDocument>({
+  arrangement,
+  text,
+  current,
+  title,
+  notices,
+  voidAction,
+  cycleButtons,
+  primary,
+}: ArrangedDetailProps<Document>) {
+  const { more, buttons, dialogs } = arrangement.useActions(current);
+  const { journal_entry: entry, reversal_journal_entry: reversal } = current.trail;
+  const minorUnit = current.currency.minor_unit;
+  return (
+    <>
+      <DocumentSheet
+        title={title}
+        standing={
+          <>
+            <DocumentStatusLabel status={current.status} />
+            {arrangement.standing?.(current)}
+          </>
+        }
+        party={arrangement.party(current)}
+        figures={arrangement.figures(current)}
+        actions={
+          <>
+            <MoreActions
+              label={text.moreActions}
+              actions={voidAction === undefined ? more : [...more, voidAction]}
+            />
+            {cycleButtons}
+            {buttons}
+            {primary}
+          </>
+        }
+        notices={notices}
+        aside={
+          <>
+            {arrangement.related(current)}
+            <DocumentTrailSteps text={text} trail={current.trail} />
+            {arrangement.afterTrail?.(current)}
+            {entry !== undefined && (
+              <JournalEntryList
+                title={text.journalEntryTitle}
+                help={text.journalEntryHelp}
+                entry={entry}
+                minorUnit={minorUnit}
+              />
+            )}
+            {reversal !== undefined && (
+              <JournalEntryList
+                title={text.reversalTitle}
+                help={text.reversalHelp(formatDate(reversal.entry_date))}
+                entry={reversal}
+                minorUnit={minorUnit}
+              />
+            )}
+          </>
+        }
+      >
+        {arrangement.sheet(current)}
+      </DocumentSheet>
+      {dialogs}
+    </>
   );
 }
 
@@ -338,22 +499,13 @@ function DocumentDetail<Document extends CycleDocument>({
  * component, because Descriptions only lays out its own items.
  */
 function trailItems(text: ReturnType<typeof cycleText>, trail: DocumentTrail) {
-  const steps = [
-    { label: text.createdLabel, at: trail.created_at, by: trail.created_by },
-    { label: text.updatedLabel, at: trail.updated_at, by: trail.updated_by },
-    { label: text.submittedLabel, at: trail.submitted_at, by: trail.submitted_by },
-    { label: text.postedLabel, at: trail.posted_at, by: trail.posted_by },
-    { label: text.voidedLabel, at: trail.voided_at, by: trail.voided_by },
-  ];
   return (
     <>
-      {steps.map(({ label, at, by }) =>
-        at === undefined || by === undefined ? null : (
-          <Descriptions.Item key={label} label={label}>
-            {text.byAt(formatDateTime(at), by.email)}
-          </Descriptions.Item>
-        ),
-      )}
+      {trailSteps(text, trail).map(({ label, at, by }) => (
+        <Descriptions.Item key={label} label={label}>
+          {text.byAt(formatDateTime(at), by.email)}
+        </Descriptions.Item>
+      ))}
       {trail.void_date !== undefined && (
         <Descriptions.Item label={text.voidDateLabel}>
           {formatDate(trail.void_date)}
@@ -364,4 +516,10 @@ function trailItems(text: ReturnType<typeof cycleText>, trail: DocumentTrail) {
       )}
     </>
   );
+}
+
+/** What became of an action, above the document. A new `failure` is scrolled into view. */
+function Notices({ failure, children }: { failure: Error | undefined; children: React.ReactNode }) {
+  const ref = useScrollToWhenShown<HTMLDivElement>(failure);
+  return <div ref={ref}>{children}</div>;
 }

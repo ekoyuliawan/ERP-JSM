@@ -561,7 +561,8 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   ).toBeVisible();
 
   await page.goto(invoiceUrl);
-  await page.getByRole('button', { name: invoicesCycle.void }).click();
+  await page.getByRole('button', { name: invoicesCycle.moreActions }).click();
+  await page.getByRole('menuitem', { name: invoicesCycle.void }).click();
   const voidDialog = page.getByRole('dialog', { name: invoicesCycle.voidTitle(invoiceNumber) });
   await typeDate(voidDialog, messages.voidForm.dateLabel, invoiceDate);
   await voidDialog

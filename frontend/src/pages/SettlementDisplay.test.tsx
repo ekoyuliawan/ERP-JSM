@@ -6,6 +6,7 @@ import type { Settlement } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { cycleText, openingReceivables, salesInvoices } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
+import { chooseAction } from '../test/cycle';
 import { openingReceivable, salesInvoice } from '../test/documents';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
@@ -47,14 +48,14 @@ describe('Pelunasan Faktur Penjualan', () => {
     renderApp(`/sales/invoices/${salesInvoice.draft().id}`);
     await screen.findByRole('heading', { name: invoiceCycle.detailTitle('INV/2026/03/0001') });
 
-    const section = within(screen.getByRole('region', { name: text.title }));
-    expect(section.getByText('277.502,79')).toBeInTheDocument();
-    expect(section.getByText(text.status.PARTIAL)).toBeInTheDocument();
-    expect(section.getByRole('link', { name: 'PP/BCA/2026/03/0001' })).toHaveAttribute(
-      'href',
-      `/sales/customer-payments/${paymentId}`,
+    expect(screen.getByRole('group', { name: text.outstandingLabel })).toHaveTextContent(
+      '277.502,79',
     );
-    expect(section.getByText(/31 Mar 2026: 100\.000,00/)).toBeInTheDocument();
+    expect(screen.getByText(text.status.PARTIAL)).toBeInTheDocument();
+    const section = within(screen.getByRole('region', { name: messages.customerPayments.title }));
+    const link = section.getByRole('link', { name: 'PP/BCA/2026/03/0001' });
+    expect(link).toHaveAttribute('href', `/sales/customer-payments/${paymentId}`);
+    expect(link.closest('li')).toHaveTextContent('31 Mar 2026100.000,00');
   });
 
   it('menulis tiap Penerimaan Pelanggan dan Nota Kredit sebagai satu baris: tautan nomornya, tanggal, dan nilainya', async () => {
@@ -83,23 +84,24 @@ describe('Pelunasan Faktur Penjualan', () => {
     renderApp(`/sales/invoices/${salesInvoice.draft().id}`);
     await screen.findByRole('heading', { name: invoiceCycle.detailTitle('INV/2026/03/0001') });
 
-    const section = within(screen.getByRole('region', { name: text.title }));
-    const rows = section
-      .getAllByRole('link')
-      .map((link) => [link.getAttribute('href'), link.parentElement?.textContent]);
+    const rows = [messages.customerPayments.title, messages.creditNotes.title].flatMap((name) =>
+      within(screen.getByRole('region', { name }))
+        .getAllByRole('link')
+        .map((link) => [link.getAttribute('href'), link.closest('li')?.textContent]),
+    );
     expect(rows).toEqual([
-      [`/sales/customer-payments/${paymentId}`, 'PP/BCA/2026/03/0001, 31 Mar 2026: 100.000,00'],
+      [`/sales/customer-payments/${paymentId}`, 'PP/BCA/2026/03/000131 Mar 2026100.000,00'],
       [
         '/sales/customer-payments/0190f1d2-0000-7000-8000-00000000f102',
-        'PP/BCA/2026/04/0001, 1 Apr 2026: 50.000,50',
+        'PP/BCA/2026/04/00011 Apr 202650.000,50',
       ],
       [
         '/sales/credit-notes/0190f1d2-0000-7000-8000-00000000f301',
-        'NK/2026/03/0001, 20 Mar 2026: 2.000,00',
+        'NK/2026/03/000120 Mar 20262.000,00',
       ],
       [
         '/sales/credit-notes/0190f1d2-0000-7000-8000-00000000f302',
-        `NK/2026/03/0002, 20 Mar 2026: 3.000,00, ${text.reducedInvoice('1.000,00')}`,
+        `NK/2026/03/000220 Mar 20263.000,00${text.reducedInvoice('1.000,00')}`,
       ],
     ]);
   });
@@ -109,8 +111,8 @@ describe('Pelunasan Faktur Penjualan', () => {
     renderApp(`/sales/invoices/${salesInvoice.draft().id}`);
     await screen.findByRole('heading', { name: invoiceCycle.detailTitle('INV/2026/03/0001') });
 
-    const section = within(screen.getByRole('region', { name: text.title }));
-    expect(section.getByText(text.status.UNPAID)).toBeInTheDocument();
+    expect(screen.getByText(text.status.UNPAID)).toBeInTheDocument();
+    const section = within(screen.getByRole('region', { name: messages.customerPayments.title }));
     expect(section.getByText(text.noPayments)).toBeInTheDocument();
   });
 
@@ -119,7 +121,10 @@ describe('Pelunasan Faktur Penjualan', () => {
     renderApp(`/sales/invoices/${salesInvoice.draft().id}`);
     await screen.findByRole('heading', { name: invoiceCycle.detailTitle('DRAFT-0001') });
 
-    expect(screen.queryByRole('region', { name: text.title })).not.toBeInTheDocument();
+    for (const name of [messages.customerPayments.title, messages.creditNotes.title]) {
+      expect(screen.queryByRole('region', { name })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByRole('group', { name: text.outstandingLabel })).not.toBeInTheDocument();
   });
 
   it('menampilkan alasan void ditolak karena Penerimaan Pelanggan yang melunasinya', async () => {
@@ -147,7 +152,7 @@ describe('Pelunasan Faktur Penjualan', () => {
     renderApp(`/sales/invoices/${salesInvoice.draft().id}`);
     await screen.findByRole('heading', { name: invoiceCycle.detailTitle('INV/2026/03/0001') });
 
-    await user.click(screen.getByRole('button', { name: invoiceCycle.void }));
+    await chooseAction(user, invoiceCycle.void);
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah harga');
     await user.click(within(dialog).getByRole('button', { name: invoiceCycle.confirmVoid }));

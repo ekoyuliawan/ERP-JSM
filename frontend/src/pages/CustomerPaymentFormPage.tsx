@@ -11,7 +11,7 @@ import {
   DocumentFormPage,
 } from '../components/DocumentFormPage';
 import { FormField } from '../components/FormField';
-import { FormTotals } from '../components/FormTotals';
+import { DocumentTotals } from '../components/DocumentTotals';
 import { LoadLines } from '../components/LoadLines';
 import { TextField } from '../components/TextField';
 import { useCustomerCredit } from '../hooks/useCustomerCredit';
@@ -373,7 +373,7 @@ function PreviewTotals({ control, minorUnit }: TotalProps) {
         ]),
   ];
   return (
-    <FormTotals rows={rows} minorUnit={minorUnit}>
+    <DocumentTotals rows={rows} minorUnit={minorUnit}>
       {credit.isError && (
         <Typography.Text type="danger" role="alert">
           {text.creditFailed}
@@ -394,7 +394,7 @@ function PreviewTotals({ control, minorUnit }: TotalProps) {
           {text.creditExceeds(format(available))}
         </Typography.Text>
       )}
-    </FormTotals>
+    </DocumentTotals>
   );
 }
 

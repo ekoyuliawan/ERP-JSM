@@ -1,0 +1,121 @@
+/* The head continues the frame above: it reaches back over the padding AppShell gives the
+   content, as a page's title does (Page.module.css). */
+.head {
+  margin: calc(-1 * var(--ant-padding-lg)) calc(-1 * var(--ant-padding-lg)) var(--ant-padding-lg);
+  padding: var(--ant-padding-xs) var(--ant-padding-lg) var(--ant-padding);
+  background: var(--ant-color-bg-layout);
+  color: var(--ant-color-text);
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--ant-margin-sm) var(--ant-margin);
+}
+
+.name {
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--ant-font-size-heading-4);
+  overflow-wrap: anywhere;
+}
+
+.party {
+  color: var(--ant-color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  margin-inline-start: auto;
+}
+
+/* The lead stands at the start, the others at the end. */
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--ant-margin-xs) var(--ant-margin-xl);
+  margin-top: var(--ant-margin-sm);
+  padding-top: var(--ant-padding-sm);
+  border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
+}
+
+.leadFigure {
+  margin-inline-end: auto;
+}
+
+.figureLabel {
+  font-size: var(--ant-font-size);
+  color: var(--ant-color-text-secondary);
+}
+
+.figureLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ant-margin-xxs) var(--ant-margin-sm);
+}
+
+.figureValue {
+  font-family: var(--ant-font-family-heading);
+  font-size: var(--ant-font-size-figure-minor);
+  font-weight: var(--ant-font-weight-figure-minor);
+  overflow-wrap: anywhere;
+}
+
+.leadFigure .figureValue {
+  font-size: var(--ant-font-size-figure);
+  font-weight: var(--ant-font-weight-page-title);
+  letter-spacing: var(--ant-letter-spacing-title);
+}
+
+.figureNote {
+  color: var(--ant-color-text-secondary);
+}
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ant-margin-lg);
+  align-items: start;
+}
+
+.sheet {
+  min-width: 0;
+  padding: var(--ant-padding-lg);
+  background: var(--ant-color-bg-container);
+  border: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  border-radius: var(--ant-border-radius-lg);
+}
+
+.aside {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ant-margin-lg);
+}
+
+@media (min-width: 1024px) {
+  .head {
+    position: sticky;
+    top: 0;
+    z-index: calc(var(--ant-z-index-popup-base) - 1);
+  }
+}
+
+@media (min-width: 1200px) {
+  .head {
+    margin-inline: calc(-1 * var(--ant-page-padding));
+    padding-inline: var(--ant-page-padding);
+  }
+
+  .body {
+    grid-template-columns: minmax(0, 1fr) var(--ant-side-column-width);
+  }
+}

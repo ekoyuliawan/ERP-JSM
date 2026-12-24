@@ -1,0 +1,33 @@
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ant-margin-lg);
+  margin-bottom: var(--ant-margin-lg);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: var(--ant-margin) var(--ant-margin-xl);
+  margin: 0;
+}
+
+.fact {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.label {
+  color: var(--ant-color-text-secondary);
+}
+
+.value {
+  margin: 0;
+}
+
+@media (min-width: 1200px) {
+  .head {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}

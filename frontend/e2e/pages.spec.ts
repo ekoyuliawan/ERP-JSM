@@ -81,6 +81,40 @@ const summaries: Schemas['SalesInvoiceSummary'][] = (
   total: '13320000',
 }));
 
+const line: Schemas['SalesInvoiceLine'] = {
+  line_no: 1,
+  item: { id: '0190f1d2-0000-7000-8000-0000000b0001', code: 'JASA', name: 'Jasa Outsourcing' },
+  description: 'Jasa Outsourcing Maret',
+  quantity: '1',
+  unit: 'Orang',
+  unit_price: '12000000',
+  amount: '12000000',
+  tax_code: {
+    id: '0190f1d2-0000-7000-8000-0000000d0012',
+    code: 'PPN12',
+    name: 'PPN 12%',
+    is_active: true,
+  },
+  dpp_amount: '11000000',
+  ppn_amount: '1320000',
+  revenue_account: account('4101', 'Pendapatan Jasa'),
+  cancelled: '0',
+};
+
+const settlement: Schemas['Settlement'] = {
+  outstanding: '3320000',
+  status: 'PARTIAL',
+  payments: [
+    {
+      customer_payment_id: '0190f1d2-0000-7000-8000-0000000f0001',
+      number: 'PAY/2026/03/0001',
+      document_date: '2026-03-20',
+      settled: '10000000',
+    },
+  ],
+  credit_notes: [],
+};
+
 const posted: Schemas['SalesInvoice'] = {
   id: '0190f1d2-0000-7000-8000-00000000f003',
   draft_code: 'DRAFT-0003',
@@ -91,32 +125,12 @@ const posted: Schemas['SalesInvoice'] = {
   due_date: '2026-04-09',
   currency: idr,
   exchange_rate: '1',
-  lines: [
-    {
-      line_no: 1,
-      item: { id: '0190f1d2-0000-7000-8000-0000000b0001', code: 'JASA', name: 'Jasa Outsourcing' },
-      description: 'Jasa Outsourcing Maret',
-      quantity: '1',
-      unit: 'Orang',
-      unit_price: '12000000',
-      amount: '12000000',
-      tax_code: {
-        id: '0190f1d2-0000-7000-8000-0000000d0012',
-        code: 'PPN12',
-        name: 'PPN 12%',
-        is_active: true,
-      },
-      dpp_amount: '11000000',
-      ppn_amount: '1320000',
-      revenue_account: account('4101', 'Pendapatan Jasa'),
-      cancelled: '0',
-    },
-  ],
+  lines: [line],
   subtotal: '12000000',
   total_dpp: '11000000',
   total_ppn: '1320000',
   total: '13320000',
-  settlement: { outstanding: '3320000', status: 'PARTIAL', payments: [], credit_notes: [] },
+  settlement,
   version: 3,
   trail: {
     created_at: '2026-03-10T02:00:00Z',
@@ -157,6 +171,54 @@ const submitted: Schemas['SalesInvoice'] = {
   ...posted,
   id: '0190f1d2-0000-7000-8000-00000000f002',
   draft_code: 'DRAFT-0002',
+  status: 'SUBMITTED',
+};
+
+/** More lines than a window holds, for what stays on screen while they scroll. */
+const long: Schemas['SalesInvoice'] = {
+  ...posted,
+  id: '0190f1d2-0000-7000-8000-00000000f006',
+  lines: Array.from({ length: 60 }, (_, index) => ({ ...line, line_no: index + 1 })),
+};
+
+// The longest a Faktur gets: names with no space to turn at, amounts of 13 digits, 60 lines.
+const unbroken = 'Sinarjayaabadimakmursentosa'.repeat(4).slice(0, 100);
+const huge = '9999999999999';
+const worst: Schemas['SalesInvoice'] = {
+  ...long,
+  id: '0190f1d2-0000-7000-8000-00000000f007',
+  customer: { ...customer, name: unbroken },
+  billed_customer: { name: unbroken, billing_address: unbroken, npwp: '0012345678901000' },
+  customer_reference: unbroken,
+  notes: unbroken,
+  tax_invoice: {
+    number: '04002600000012345',
+    date: '2026-03-12',
+    recorded_at: '2026-03-12T02:00:00Z',
+    recorded_by: user,
+  },
+  lines: long.lines.map((each) => ({
+    ...each,
+    item: { ...each.item, name: unbroken },
+    description: unbroken,
+    quantity: '999999.999999',
+    unit_price: huge,
+    amount: huge,
+    dpp_amount: huge,
+    ppn_amount: huge,
+  })),
+  subtotal: huge,
+  total_dpp: huge,
+  total_ppn: huge,
+  total: huge,
+  estimated_pph23: huge,
+  settlement: { ...settlement, outstanding: huge },
+};
+
+/** `long` before its Posting, which the server refuses. */
+const unposted: Schemas['SalesInvoice'] = {
+  ...long,
+  id: '0190f1d2-0000-7000-8000-00000000f008',
   status: 'SUBMITTED',
 };
 
@@ -319,6 +381,9 @@ const responses: Record<string, unknown> = {
   '/api/v1/sales-invoices/form-options': formOptions,
   [`/api/v1/sales-invoices/${posted.id}`]: posted,
   [`/api/v1/sales-invoices/${submitted.id}`]: submitted,
+  [`/api/v1/sales-invoices/${long.id}`]: long,
+  [`/api/v1/sales-invoices/${worst.id}`]: worst,
+  [`/api/v1/sales-invoices/${unposted.id}`]: unposted,
   '/api/v1/customers': customers,
   '/api/v1/customers/form-options': { payment_terms: [] },
   '/api/v1/withholding-certificates': certificates,
@@ -938,6 +1003,165 @@ test.describe('daftar dokumen', () => {
   test('tampil seperti gambar acuan', async ({ page }) => {
     await openList(page, 1200, filtered);
     await expect(page).toHaveScreenshot('daftar.png', { animations: 'disabled' });
+  });
+});
+
+// The detail of a Source Document: its head in the frame, its sheet, and the column beside it.
+// Faktur Penjualan is the first document drawn this way.
+test.describe('detail dokumen', () => {
+  const cycle = messages.sourceDocument(messages.salesInvoices.title);
+  const title = (page: Page) => page.getByRole('heading', { level: 1 });
+  const openInvoice = async (page: Page, invoice: Schemas['SalesInvoice'], width: number) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openAt(page, `/sales/invoices/${invoice.id}`, title(page));
+  };
+  /** The number and every button of the head: the menu's own entries stand above it. */
+  const headParts = (page: Page) => [
+    title(page),
+    page.getByRole('button', { name: cycle.moreActions }),
+    page.getByRole('button', { name: messages.salesInvoices.recordTaxInvoice }),
+    page.getByRole('link', { name: messages.reports.print }),
+  ];
+  const onScreen = async (part: Locator) => {
+    await expect(part).toBeInViewport({ ratio: 1 });
+    expect(await part.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  };
+
+  for (const width of widths) {
+    test(`lolos axe WCAG A/AA pada ${String(width)}px`, async ({ page }) => {
+      await openInvoice(page, posted, width);
+
+      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+    });
+
+    // Posted without its Faktur Pajak, which has the most buttons.
+    test(`nomor dan semua tombol terbaca utuh pada ${String(width)}px`, async ({ page }) => {
+      await openInvoice(page, posted, width);
+
+      for (const part of headParts(page)) {
+        await onScreen(part);
+      }
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await clippedText(page)).toEqual([]);
+    });
+
+    test(`kepala dan judul kolom tetap terlihat saat 60 baris digulir pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openInvoice(page, long, width);
+      await page.getByRole('cell', { name: '50', exact: true }).scrollIntoViewIfNeeded();
+
+      for (const part of headParts(page)) {
+        await onScreen(part);
+      }
+      await expect(
+        page.getByRole('group', { name: messages.settlement.outstandingLabel }),
+      ).toBeInViewport({ ratio: 1 });
+      const column = page.getByRole('columnheader', {
+        name: messages.salesInvoices.amountLabel,
+        exact: true,
+      });
+      await expect(column).toBeInViewport({ ratio: 1 });
+      // Under the head, not behind it.
+      const head = await title(page).locator('xpath=ancestor::header').boundingBox();
+      const below = await column.boundingBox();
+      expect(below?.y ?? 0).toBeGreaterThanOrEqual((head?.y ?? 0) + (head?.height ?? 0) - 1);
+    });
+
+    test(`data terburuk tidak meluap ke samping pada ${String(width)}px`, async ({ page }) => {
+      await openInvoice(page, worst, width);
+
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      await onScreen(page.getByRole('link', { name: messages.reports.print }));
+      // A name with no space turns to the next line instead of pushing the columns out of sight.
+      await expect(
+        page.getByRole('columnheader', { name: messages.salesInvoices.quantityLabel }),
+      ).toBeInViewport({ ratio: 1 });
+      expect(
+        await page.getByRole('complementary').evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(1);
+    });
+  }
+
+  test('menu Aksi lain lolos axe WCAG A/AA, juga saat Void ditunjuk', async ({ page }) => {
+    await openInvoice(page, posted, 1200);
+    await page.getByRole('button', { name: cycle.moreActions }).click();
+    await expect(page.getByRole('menuitem', { name: cycle.void })).toBeVisible();
+    await expect(page.locator('.ant-dropdown')).not.toHaveClass(/-(appear|enter)/);
+
+    const menu = () => new AxeBuilder({ page }).include('.ant-dropdown').withTags(wcag).analyze();
+    expect((await menu()).violations).toEqual([]);
+
+    // Its background fades in.
+    const item = page.getByRole('menuitem', { name: cycle.void });
+    await item.hover();
+    await item.evaluate((node) =>
+      Promise.all(node.getAnimations().map((animation) => animation.finished)),
+    );
+    expect((await menu()).violations).toEqual([]);
+  });
+
+  test('alasan Posting ditolak tampil walau halaman sedang digulir jauh', async ({ page }) => {
+    await openInvoice(page, unposted, 1200);
+    await page.route('**/post', (route) =>
+      route.fulfill({
+        status: 422,
+        json: {
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'FISCAL_PERIOD_CLOSED',
+          errors: [{ field: 'invoice_date', message: 'Periode Fiskal sudah ditutup' }],
+        },
+      }),
+    );
+    await page.getByRole('cell', { name: '50', exact: true }).scrollIntoViewIfNeeded();
+
+    await page.getByRole('button', { name: cycle.post, exact: true }).click();
+    await page.getByRole('button', { name: cycle.confirmPost }).click();
+
+    const reason = page.getByRole('alert').filter({ hasText: 'Periode Fiskal sudah ditutup' });
+    await expect(reason).toBeInViewport({ ratio: 1 });
+    // Under the head, not behind it.
+    const head = await title(page).locator('xpath=ancestor::header').boundingBox();
+    const below = await reason.boundingBox();
+    expect(below?.y ?? 0).toBeGreaterThanOrEqual((head?.y ?? 0) + (head?.height ?? 0) - 1);
+  });
+
+  // The column of the names must not be what is squeezed between the columns of figures, and
+  // making room for it must not push a figure out of sight.
+  test('baris muat di lembar pada 1200px dengan kolom Barang/Jasa paling sempit 200px', async ({
+    page,
+  }) => {
+    await openInvoice(page, posted, 1200);
+    const head = page.getByRole('columnheader', { name: messages.salesInvoices.itemLabel });
+    expect((await head.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(200);
+    const hidden = await head.evaluate((cell) => {
+      const scroller = cell.closest('table')?.parentElement;
+      return scroller ? scroller.scrollWidth - scroller.clientWidth : undefined;
+    });
+    expect(hidden).toBe(0);
+  });
+
+  test('fokus kembali ke Aksi lain setelah dialog Void ditutup', async ({ page }) => {
+    await openInvoice(page, posted, 1200);
+    const more = page.getByRole('button', { name: cycle.moreActions });
+
+    await more.click();
+    await page.getByRole('menuitem', { name: cycle.void }).click();
+    const dialog = page.getByRole('dialog');
+    // Escape reaches the dialog only once it has finished appearing and taken the focus.
+    await expect(dialog).not.toHaveClass(/ant-zoom-appear/);
+    await expect(dialog.locator(':focus')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+
+    await expect(dialog).toBeHidden();
+    await expect(more).toBeFocused();
+  });
+
+  test('tampil seperti gambar acuan', async ({ page }) => {
+    await openInvoice(page, posted, 1200);
+    await expect(page).toHaveScreenshot('detail.png', { animations: 'disabled', fullPage: true });
   });
 });
 

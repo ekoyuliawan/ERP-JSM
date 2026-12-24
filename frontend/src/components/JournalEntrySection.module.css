@@ -1,0 +1,22 @@
+.help,
+.secondary {
+  color: var(--ant-color-text-secondary);
+}
+
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line {
+  padding-block: var(--ant-padding-xs);
+  border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  overflow-wrap: anywhere;
+}
+
+.amount {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ant-margin-sm);
+}

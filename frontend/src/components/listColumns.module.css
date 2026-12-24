@@ -4,7 +4,3 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-
-.cents {
-  color: var(--ant-color-text-secondary);
-}

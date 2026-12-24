@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { useMe } from '../hooks/useAuth';
+import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
+import { useReturnFocus } from '../hooks/useReturnFocus';
 import { useRecordTaxInvoice } from '../hooks/useSalesInvoices';
 import type { SalesInvoice } from '../lib/api/client';
 import { can } from '../lib/permissions';
@@ -18,42 +20,43 @@ const text = messages.salesInvoices;
 const dateId = 'tax-invoice-date';
 
 /**
- * Catat Faktur Pajak: the button a posted Faktur Penjualan offers its tax staff, and the dialog
- * that copies the Faktur Pajak's number and date from Coretax onto it.
+ * Catat Faktur Pajak: what a posted Faktur Penjualan offers its tax staff, and the dialog that
+ * copies the Faktur Pajak's number and date from Coretax onto it.
  */
-export function TaxInvoiceAction({ invoice }: { invoice: SalesInvoice }) {
+export function useTaxInvoiceAction(invoice: SalesInvoice) {
   const me = useMe();
   const [open, setOpen] = useState(false);
   const record = useRecordTaxInvoice();
-  if (
-    me.data === undefined ||
-    !can(me.data, 'faktur_pajak.update') ||
-    invoice.status !== 'POSTED'
-  ) {
-    return null;
-  }
-  return (
-    <>
-      <Button
-        onClick={() => {
-          record.reset();
-          setOpen(true);
+  const offered =
+    me.data !== undefined && can(me.data, 'faktur_pajak.update') && invoice.status === 'POSTED';
+  return {
+    offered,
+    ask: () => {
+      record.reset();
+      setOpen(true);
+    },
+    dialog: offered && open && (
+      <TaxInvoiceDialog
+        invoice={invoice}
+        onSave={(values) => record.mutateAsync({ id: invoice.id, ...values })}
+        pending={record.isPending}
+        error={record.error}
+        onClose={() => {
+          setOpen(false);
         }}
-      >
-        {text.recordTaxInvoice}
-      </Button>
-      {open && (
-        <TaxInvoiceDialog
-          invoice={invoice}
-          onSave={(values) => record.mutateAsync({ id: invoice.id, ...values })}
-          pending={record.isPending}
-          error={record.error}
-          onClose={() => {
-            setOpen(false);
-          }}
-        />
-      )}
-    </>
+      />
+    ),
+  };
+}
+
+/** Catat Faktur Pajak as a button of its own. The first record takes it away. */
+export function TaxInvoiceButton({ onClick }: { onClick: () => void }) {
+  const keepFocus = useKeepFocusInPage();
+  return (
+    // Around the button: AntD's ref does not run a ref's cleanup.
+    <span ref={keepFocus} style={{ display: 'contents' }}>
+      <Button onClick={onClick}>{text.recordTaxInvoice}</Button>
+    </span>
   );
 }
 
@@ -66,6 +69,7 @@ interface TaxInvoiceDialogProps {
 }
 
 function TaxInvoiceDialog({ invoice, onSave, pending, error, onClose }: TaxInvoiceDialogProps) {
+  useReturnFocus();
   const { token } = theme.useToken();
   const { control, handleSubmit, setError } = useForm<TaxInvoiceValues>({
     resolver: zodResolver(taxInvoiceSchema),

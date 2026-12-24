@@ -12,7 +12,7 @@ import {
 } from '../components/DocumentFormPage';
 import { BuyerNoteWarning } from '../components/BuyerNoteWarning';
 import { FormField } from '../components/FormField';
-import { FormTotals } from '../components/FormTotals';
+import { DocumentTotals } from '../components/DocumentTotals';
 import { LoadLines } from '../components/LoadLines';
 import { RequirePermission } from '../components/RequirePermission';
 import { TextField } from '../components/TextField';
@@ -306,7 +306,7 @@ function PreviewTotals({ form, options, currency }: PartProps) {
         ];
   // Every other figure is worked from the invoice's lines: without them it would be a wrong one.
   if (invoiceId !== '' && data === undefined) {
-    return <FormTotals rows={outstandingRows} minorUnit={currency.minor_unit} />;
+    return <DocumentTotals rows={outstandingRows} minorUnit={currency.minor_unit} />;
   }
   const invoiceLines = data ?? [];
   const totals = creditNoteTotals(invoiceLines, lines, currency.minor_unit);
@@ -327,7 +327,7 @@ function PreviewTotals({ form, options, currency }: PartProps) {
     { id: 'credit-note-subtotal', label: text.subtotalLabel, amount: totals.subtotal },
     { id: 'credit-note-dpp', label: text.dppLabel, amount: totals.totalDpp },
     { id: 'credit-note-ppn', label: text.ppnLabel, amount: totals.totalPpn },
-    { id: 'credit-note-total', label: text.totalLabel, amount: totals.total },
+    { id: 'credit-note-total', label: text.totalLabel, amount: totals.total, final: true },
     ...(isPositive(correction)
       ? [{ id: 'credit-note-pph23', label: text.pph23CorrectionLabel, amount: correction }]
       : []),
@@ -339,7 +339,7 @@ function PreviewTotals({ form, options, currency }: PartProps) {
           { id: 'credit-note-credit', label: text.creditMadeLabel, amount: allocation.credit },
         ]),
   ];
-  return <FormTotals rows={rows} minorUnit={currency.minor_unit} />;
+  return <DocumentTotals rows={rows} minorUnit={currency.minor_unit} />;
 }
 
 const creditNoteForm: DocumentFormDeclaration<

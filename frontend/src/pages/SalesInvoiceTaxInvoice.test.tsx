@@ -3,11 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type { SalesInvoice } from '../lib/api/client';
-import { formatDateTime } from '../lib/dates';
+import { formatDate, formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
 import { typeDate } from '../test/date';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
+import { chooseAction, moreActions } from '../test/cycle';
 import { salesInvoice } from '../test/documents';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
@@ -39,7 +40,7 @@ async function openDetail(invoice: SalesInvoice, me = admin) {
 }
 
 async function openDialog(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: text.recordTaxInvoice }));
+  await chooseAction(user, text.recordTaxInvoice);
   return screen.findByRole('dialog', { name: text.recordTaxInvoice });
 }
 
@@ -56,7 +57,8 @@ describe('Catat Faktur Pajak', () => {
       ),
     );
     const user = await openDetail(salesInvoice.posted());
-    expect(screen.queryByText(text.taxInvoiceNumberLabel)).not.toBeInTheDocument();
+    const figure = () => screen.getByRole('group', { name: text.taxInvoiceColumn });
+    expect(figure()).toHaveTextContent(text.taxInvoiceMissing);
 
     const dialog = await openDialog(user);
     await user.type(within(dialog).getByLabelText(text.taxInvoiceNumberLabel), number);
@@ -66,15 +68,13 @@ describe('Catat Faktur Pajak', () => {
     expect(await screen.findByText(number)).toBeInTheDocument();
     expect(sent).toEqual([{ id: invoiceId, body: { number, date: '2026-03-12' } }]);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByText(text.taxInvoiceNumberLabel)).toBeInTheDocument();
-    expect(
-      screen.getByText('12 Mar 2026', { selector: '.ant-descriptions-item-content' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(text.taxInvoiceRecordedLabel).closest('.ant-descriptions-item'),
-    ).toHaveTextContent(
+    expect(figure()).toHaveTextContent(number);
+    expect(figure()).toHaveTextContent(formatDate('2026-03-12'));
+    expect(screen.getByText(text.taxInvoiceRecordedLabel).nextElementSibling).toHaveTextContent(
       text.taxInvoiceRecordedBy(formatDateTime(taxInvoice.recorded_at), admin.email),
     );
+    // The button that opened the dialog is gone with the first record: the focus stays in the page.
+    expect(screen.getByRole('main')).toHaveFocus();
   });
 
   it('mengganti Faktur Pajak yang tercatat dengan dialog yang sudah berisi nomor dan tanggalnya', async () => {
@@ -152,9 +152,10 @@ describe('Catat Faktur Pajak', () => {
   });
 
   it('tidak menawarkan aksi pada Faktur Penjualan yang di-void', async () => {
-    await openDetail(salesInvoice.voided({ tax_invoice: taxInvoice }));
+    const user = await openDetail(salesInvoice.voided({ tax_invoice: taxInvoice }));
     expect(screen.getByText(number)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: text.recordTaxInvoice })).not.toBeInTheDocument();
+    expect(await moreActions(user)).not.toContain(text.recordTaxInvoice);
   });
 
   it('tidak menawarkan aksi kepada User tanpa faktur_pajak.update', async () => {

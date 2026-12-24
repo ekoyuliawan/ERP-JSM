@@ -3,7 +3,7 @@ import { Descriptions, Table, theme, type TableColumnsType } from 'antd';
 
 import { PrintLink } from '../components/PrintLink';
 import { BuyerNoteWarning } from '../components/BuyerNoteWarning';
-import { FormTotals } from '../components/FormTotals';
+import { DocumentTotals } from '../components/DocumentTotals';
 import { SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { CreditNote, CreditNoteLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
@@ -137,7 +137,7 @@ function Lines({ note }: { note: CreditNote }) {
     { id: 'credit-note-subtotal', label: text.subtotalLabel, amount: note.subtotal },
     { id: 'credit-note-dpp', label: text.dppLabel, amount: note.total_dpp },
     { id: 'credit-note-ppn', label: text.ppnLabel, amount: note.total_ppn },
-    { id: 'credit-note-total', label: text.totalLabel, amount: note.total },
+    { id: 'credit-note-total', label: text.totalLabel, amount: note.total, final: true },
   ];
   return (
     <>
@@ -149,7 +149,7 @@ function Lines({ note }: { note: CreditNote }) {
         scroll={{ x: 'max-content' }}
         style={{ marginBottom: token.marginMD }}
       />
-      <FormTotals rows={totals} minorUnit={minorUnit} />
+      <DocumentTotals rows={totals} minorUnit={minorUnit} />
     </>
   );
 }

@@ -1,20 +1,28 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Descriptions, Flex, Table, theme, type TableColumnsType } from 'antd';
+import { Typography, type TableColumnsType } from 'antd';
 
-import { CreditNoteAction } from '../components/CreditNoteAction';
+import { Amount } from '../components/Amount';
+import { useCreditNoteAction } from '../components/CreditNoteAction';
+import type { KeyFigure, KeyFigures } from '../components/DocumentSheet';
+import { DocumentTotals } from '../components/DocumentTotals';
 import { EstimatedPph23 } from '../components/EstimatedPph23';
 import { PrintLink } from '../components/PrintLink';
-import { SettlementSection } from '../components/Settlement';
-import { SourceDocumentPage } from '../components/SourceDocumentPage';
-import { TaxInvoiceAction } from '../components/TaxInvoiceAction';
+import { PaidShare, SettlementRelated, SettlementStanding } from '../components/Settlement';
+import { SheetHead } from '../components/SheetHead';
+import { LineCode, LineName, LineNote, SheetFoot, SheetLines } from '../components/SheetLines';
+import { SheetParty } from '../components/SheetParty';
+import { SideNote } from '../components/SideSection';
+import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
+import { TaxInvoiceButton, useTaxInvoiceAction } from '../components/TaxInvoiceAction';
 import type { SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
-import { formatDate, formatDateTime } from '../lib/dates';
+import { daysBetween, formatDate, formatDateTime, today } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, formatQuantity, isPositive } from '../lib/money';
 import { isPrintable, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.salesInvoices;
 const shared = messages.documentForm;
+const settlementText = messages.settlement;
 const route = getRouteApi('/shell/sales/invoices/$salesInvoiceId');
 
 export function SalesInvoicePage() {
@@ -23,96 +31,211 @@ export function SalesInvoicePage() {
     <SourceDocumentPage
       document={salesInvoices}
       id={salesInvoiceId}
-      fields={invoiceFields}
-      body={(invoice) => <InvoiceLines invoice={invoice} />}
-      links={(invoice) => (
-        <>
-          <TaxInvoiceAction invoice={invoice} />
-          <CreditNoteAction invoice={invoice} />
-          {isPrintable(invoice) && (
-            <PrintLink
-              to="/print/sales/invoices/$salesInvoiceId"
-              params={{ salesInvoiceId: invoice.id }}
+      arrangement={{
+        party: (invoice) => shared.refLabel(invoice.customer.code, invoice.customer.name),
+        standing: (invoice) =>
+          invoice.settlement !== undefined && (
+            <SettlementStanding status={invoice.settlement.status} />
+          ),
+        figures: invoiceFigures,
+        sheet: (invoice) => <InvoiceSheet invoice={invoice} />,
+        related: (invoice) =>
+          invoice.settlement !== undefined && (
+            <SettlementRelated
+              settlement={invoice.settlement}
+              minorUnit={invoice.currency.minor_unit}
             />
-          )}
-        </>
-      )}
+          ),
+        afterTrail: (invoice) =>
+          invoice.estimated_pph23 !== undefined && (
+            <SideNote>
+              <EstimatedPph23
+                amount={invoice.estimated_pph23}
+                minorUnit={invoice.currency.minor_unit}
+              />
+            </SideNote>
+          ),
+        useActions: useInvoiceActions,
+      }}
     />
   );
 }
 
-function invoiceFields(invoice: SalesInvoice) {
-  return (
-    <>
-      <Descriptions.Item label={text.customerLabel}>
-        {shared.refLabel(invoice.customer.code, invoice.customer.name)}
-      </Descriptions.Item>
-      {invoice.billed_customer !== undefined && (
-        <>
-          <Descriptions.Item label={text.billedCustomerLabel}>
-            {invoice.billed_customer.name}
-          </Descriptions.Item>
-          <Descriptions.Item label={text.billedAddressLabel}>
-            {invoice.billed_customer.billing_address}
-          </Descriptions.Item>
-          {invoice.billed_customer.npwp !== undefined && (
-            <Descriptions.Item label={text.billedNpwpLabel}>
-              {invoice.billed_customer.npwp}
-            </Descriptions.Item>
-          )}
-          {invoice.billed_customer.nitku !== undefined && (
-            <Descriptions.Item label={text.billedNitkuLabel}>
-              {invoice.billed_customer.nitku}
-            </Descriptions.Item>
-          )}
-        </>
-      )}
-      <Descriptions.Item label={text.invoiceDateLabel}>
-        {formatDate(invoice.invoice_date)}
-      </Descriptions.Item>
-      <Descriptions.Item label={text.dueDateLabel}>
-        {formatDate(invoice.due_date)}
-      </Descriptions.Item>
-      {invoice.customer_reference !== undefined && (
-        <Descriptions.Item label={text.customerReferenceLabel}>
-          {invoice.customer_reference}
-        </Descriptions.Item>
-      )}
-      <Descriptions.Item label={text.currencyLabel}>
-        {text.currencyValue(invoice.currency.code, invoice.exchange_rate)}
-      </Descriptions.Item>
-      {invoice.notes !== undefined && (
-        <Descriptions.Item label={text.notesLabel}>{invoice.notes}</Descriptions.Item>
-      )}
-      {invoice.tax_invoice !== undefined && (
-        <>
-          <Descriptions.Item label={text.taxInvoiceNumberLabel}>
-            {invoice.tax_invoice.number}
-          </Descriptions.Item>
-          <Descriptions.Item label={text.taxInvoiceDateLabel}>
-            {formatDate(invoice.tax_invoice.date)}
-          </Descriptions.Item>
-          <Descriptions.Item label={text.taxInvoiceRecordedLabel}>
-            {text.taxInvoiceRecordedBy(
+function useInvoiceActions(invoice: SalesInvoice): DocumentActions {
+  const taxInvoice = useTaxInvoiceAction(invoice);
+  const creditNote = useCreditNoteAction(invoice);
+  // Recording it is the tax staff's own next step; replacing it is rare.
+  const unrecorded = invoice.tax_invoice === undefined;
+  return {
+    more: [
+      ...(taxInvoice.offered && !unrecorded
+        ? [{ key: 'tax-invoice', label: text.recordTaxInvoice, onSelect: taxInvoice.ask }]
+        : []),
+      ...(creditNote === undefined ? [] : [creditNote]),
+    ],
+    buttons: (
+      <>
+        {taxInvoice.offered && unrecorded && <TaxInvoiceButton onClick={taxInvoice.ask} />}
+        {isPrintable(invoice) && (
+          <PrintLink
+            to="/print/sales/invoices/$salesInvoiceId"
+            params={{ salesInvoiceId: invoice.id }}
+          />
+        )}
+      </>
+    ),
+    dialogs: taxInvoice.dialog,
+  };
+}
+
+/** What it still owes once posted, its Total before; when it falls due; and its Faktur Pajak. */
+function invoiceFigures(invoice: SalesInvoice): KeyFigures {
+  const minorUnit = invoice.currency.minor_unit;
+  const { settlement, tax_invoice: taxInvoice } = invoice;
+  const lead: KeyFigure =
+    settlement === undefined
+      ? {
+          label: text.totalLabel,
+          lead: true,
+          value: (
+            <Amount
+              shown={formatAmount(invoice.total, minorUnit)}
+              struck={invoice.status === 'VOIDED'}
+            />
+          ),
+        }
+      : {
+          label: settlementText.outstandingLabel,
+          lead: true,
+          value: <Amount shown={formatAmount(settlement.outstanding, minorUnit)} />,
+          note: <PaidShare settlement={settlement} total={invoice.total} minorUnit={minorUnit} />,
+        };
+  const due: KeyFigure = {
+    label: text.dueDateLabel,
+    value: formatDate(invoice.due_date),
+    ...(settlement !== undefined &&
+      isPositive(settlement.outstanding) && { note: <Countdown due={invoice.due_date} /> }),
+  };
+  const faktur: KeyFigure | undefined =
+    invoice.status !== 'POSTED' && taxInvoice === undefined
+      ? undefined
+      : {
+          label: text.taxInvoiceColumn,
+          value: taxInvoice?.number ?? text.taxInvoiceMissing,
+          ...(taxInvoice !== undefined && { note: formatDate(taxInvoice.date) }),
+        };
+  return [lead, due, faktur];
+}
+
+/** How long until the due date, or since it, on the User's own calendar. */
+function Countdown({ due }: { due: string }) {
+  const days = daysBetween(today(), due);
+  if (days < 0) {
+    return <Typography.Text type="danger">{text.overdueBy(-days)}</Typography.Text>;
+  }
+  return days === 0 ? text.dueToday : text.dueIn(days);
+}
+
+/** "Net 30", or with its discount for paying early "2/10 n/30". */
+function termText({ net_days, discount_percent, discount_days }: PaymentTerm): string {
+  return discount_percent === undefined || discount_days === undefined
+    ? text.paymentTermNet(net_days)
+    : text.paymentTermDiscount(formatQuantity(discount_percent), discount_days, net_days);
+}
+
+type PaymentTerm = NonNullable<SalesInvoice['payment_term']>;
+
+/** The Faktur as a document: who it bills, its own dates and references, lines, and totals. */
+function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
+  const billed = invoice.billed_customer;
+  const facts = [
+    { label: text.invoiceDateLabel, value: formatDate(invoice.invoice_date) },
+    {
+      label: messages.customers.paymentTermLabel,
+      value: invoice.payment_term === undefined ? undefined : termText(invoice.payment_term),
+    },
+    { label: text.customerReferenceLabel, value: invoice.customer_reference },
+    {
+      label: text.currencyLabel,
+      value: text.currencyValue(invoice.currency.code, invoice.exchange_rate),
+    },
+    // Before Posting the title carries the Kode itself.
+    {
+      label: messages.sourceDocument(salesInvoices.label).codeLabel,
+      value: invoice.number === undefined ? undefined : invoice.draft_code,
+    },
+    {
+      label: text.taxInvoiceRecordedLabel,
+      value:
+        invoice.tax_invoice === undefined
+          ? undefined
+          : text.taxInvoiceRecordedBy(
               formatDateTime(invoice.tax_invoice.recorded_at),
               invoice.tax_invoice.recorded_by.email,
-            )}
-          </Descriptions.Item>
-        </>
-      )}
+            ),
+    },
+  ];
+  return (
+    <>
+      <SheetHead
+        facts={facts}
+        party={
+          billed === undefined ? (
+            <SheetParty label={text.customerLabel} name={invoice.customer.name} />
+          ) : (
+            <SheetParty
+              label={text.billedCustomerLabel}
+              name={billed.name}
+              lines={[
+                billed.billing_address,
+                ...(billed.npwp === undefined ? [] : [`${text.billedNpwpLabel} ${billed.npwp}`]),
+                ...(billed.nitku === undefined ? [] : [`${text.billedNitkuLabel} ${billed.nitku}`]),
+              ]}
+            />
+          )
+        }
+      />
+      <SheetLines<SalesInvoiceLine>
+        rowKey="line_no"
+        columns={lineColumns(
+          invoice.currency.minor_unit,
+          invoice.lines.some((line) => isPositive(line.cancelled)),
+        )}
+        dataSource={invoice.lines}
+      />
+      <SheetFoot>
+        {invoice.notes === undefined ? null : (
+          <SheetParty label={text.notesLabel} lines={[invoice.notes]} />
+        )}
+        <DocumentTotals
+          minorUnit={invoice.currency.minor_unit}
+          rows={[
+            { id: 'sales-invoice-subtotal', label: text.subtotalLabel, amount: invoice.subtotal },
+            { id: 'sales-invoice-total-dpp', label: text.totalDppLabel, amount: invoice.total_dpp },
+            { id: 'sales-invoice-total-ppn', label: text.totalPpnLabel, amount: invoice.total_ppn },
+            {
+              id: 'sales-invoice-total',
+              label: text.totalLabel,
+              amount: invoice.total,
+              final: true,
+            },
+          ]}
+        />
+      </SheetFoot>
     </>
   );
 }
 
 /** `cancelled` adds the Nilai dibatalkan column, which only an invoice a Nota Kredit cancelled part of has. */
 function lineColumns(minorUnit: number, cancelled: boolean): TableColumnsType<SalesInvoiceLine> {
-  const money = (amount: string) => formatAmount(amount, minorUnit);
+  const money = (amount: string) => <Amount shown={formatAmount(amount, minorUnit)} />;
   const cancelledColumn: TableColumnsType<SalesInvoiceLine> = cancelled
     ? [
         {
           title: text.cancelledLabel,
           key: 'cancelled',
           align: 'right',
+          fixed: 'end',
           render: (_, line) => money(line.cancelled),
         },
       ]
@@ -122,16 +245,29 @@ function lineColumns(minorUnit: number, cancelled: boolean): TableColumnsType<Sa
     {
       title: text.itemLabel,
       key: 'item',
-      render: (_, { item }) => shared.refLabel(item.code, item.name),
+      render: (_, line) => (
+        <LineName>
+          <Typography.Text strong>
+            {shared.refLabel(line.item.code, line.item.name)}
+          </Typography.Text>
+          <div>{line.description}</div>
+          <LineNote>
+            <span>{text.revenueAccountLabel}:</span>{' '}
+            <span>{shared.refLabel(line.revenue_account.code, line.revenue_account.name)}</span>
+          </LineNote>
+        </LineName>
+      ),
     },
-    { title: text.descriptionLabel, dataIndex: 'description', key: 'description' },
     {
       title: text.quantityLabel,
       key: 'quantity',
       align: 'right',
-      render: (_, line) => formatQuantity(line.quantity),
+      render: (_, line) => (
+        <>
+          <span>{formatQuantity(line.quantity)}</span> <span>{line.unit}</span>
+        </>
+      ),
     },
-    { title: text.unitLabel, dataIndex: 'unit', key: 'unit' },
     {
       title: text.unitPriceLabel,
       key: 'unit-price',
@@ -139,81 +275,39 @@ function lineColumns(minorUnit: number, cancelled: boolean): TableColumnsType<Sa
       render: (_, line) => money(line.unit_price),
     },
     {
-      title: text.amountLabel,
-      key: 'amount',
-      align: 'right',
-      render: (_, line) => money(line.amount),
-    },
-    ...cancelledColumn,
-    {
       title: text.taxCodeLabel,
       key: 'tax-code',
-      render: (_, { tax_code }) =>
-        tax_code === undefined ? text.noTax : shared.refLabel(tax_code.code, tax_code.name),
-    },
-    {
-      title: text.dppLabel,
-      key: 'dpp',
-      align: 'right',
-      render: (_, line) => money(line.dpp_amount),
-    },
-    {
-      title: text.ppnLabel,
-      key: 'ppn',
-      align: 'right',
-      render: (_, line) => money(line.ppn_amount),
-    },
-    {
-      title: text.revenueAccountLabel,
-      key: 'revenue-account',
-      render: (_, { revenue_account }) =>
-        shared.refLabel(revenue_account.code, revenue_account.name),
+      render: (_, line) => (
+        <>
+          <LineCode>{line.tax_code === undefined ? text.noTax : line.tax_code.code}</LineCode>
+          {line.tax_code !== undefined && <LineNote>{line.tax_code.name}</LineNote>}
+          <LineNote figure>
+            <span>{text.dppLabel}</span> <span>{money(line.dpp_amount)}</span>
+          </LineNote>
+          <LineNote figure>
+            <span>{text.ppnLabel}</span> <span>{money(line.ppn_amount)}</span>
+          </LineNote>
+        </>
+      ),
     },
     {
       title: text.costCenterLabel,
       key: 'cost-center',
       render: (_, { cost_center }) =>
-        cost_center === undefined ? '' : shared.refLabel(cost_center.code, cost_center.name),
+        cost_center !== undefined && (
+          <>
+            <LineCode>{cost_center.code}</LineCode>
+            <LineNote>{cost_center.name}</LineNote>
+          </>
+        ),
     },
+    {
+      title: text.amountLabel,
+      key: 'amount',
+      align: 'right',
+      fixed: 'end',
+      render: (_, line) => money(line.amount),
+    },
+    ...cancelledColumn,
   ];
-}
-
-function InvoiceLines({ invoice }: { invoice: SalesInvoice }) {
-  const { token } = theme.useToken();
-  const minorUnit = invoice.currency.minor_unit;
-  const totals = [
-    { id: 'sales-invoice-subtotal', label: text.subtotalLabel, amount: invoice.subtotal },
-    { id: 'sales-invoice-total-dpp', label: text.totalDppLabel, amount: invoice.total_dpp },
-    { id: 'sales-invoice-total-ppn', label: text.totalPpnLabel, amount: invoice.total_ppn },
-    { id: 'sales-invoice-total', label: text.totalLabel, amount: invoice.total },
-  ];
-  return (
-    <>
-      <Table<SalesInvoiceLine>
-        rowKey="line_no"
-        columns={lineColumns(
-          minorUnit,
-          invoice.lines.some((line) => isPositive(line.cancelled)),
-        )}
-        dataSource={invoice.lines}
-        pagination={false}
-        scroll={{ x: 'max-content' }}
-        style={{ marginBottom: token.marginMD }}
-      />
-      <Flex vertical align="end" gap={token.marginXXS}>
-        {totals.map(({ id, label, amount }) => (
-          <span key={id} style={{ whiteSpace: 'nowrap' }}>
-            <span id={id}>{label}</span>:{' '}
-            <output aria-labelledby={id}>{formatAmount(amount, minorUnit)}</output>
-          </span>
-        ))}
-        {invoice.estimated_pph23 !== undefined && (
-          <EstimatedPph23 amount={invoice.estimated_pph23} minorUnit={minorUnit} />
-        )}
-      </Flex>
-      {invoice.settlement !== undefined && (
-        <SettlementSection settlement={invoice.settlement} minorUnit={minorUnit} />
-      )}
-    </>
-  );
 }

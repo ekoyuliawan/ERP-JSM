@@ -11,8 +11,8 @@ interface EstimatedPph23Props {
 }
 
 /**
- * The PPh 23 a withholding Customer is expected to deduct, under the document's totals: an
- * estimate to read, never one of the amounts the invoice owes.
+ * The PPh 23 a withholding Customer is expected to deduct: an estimate to read, never one of the
+ * amounts the invoice owes.
  */
 export function EstimatedPph23({ amount, minorUnit }: EstimatedPph23Props) {
   return (
