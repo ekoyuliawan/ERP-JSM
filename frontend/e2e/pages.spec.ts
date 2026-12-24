@@ -47,6 +47,14 @@ const me: Schemas['Me'] = {
     'sales_invoice.create',
     'sales_invoice.post',
     'sales_invoice.void',
+    'opening_receivable.read',
+    'customer_payment.read',
+    'credit_note.read',
+    'customer_refund.read',
+    'cash_receipt.read',
+    'cash_disbursement.read',
+    'cash_transfer.read',
+    'manual_journal.read',
     'withholding_certificate.read',
     'withholding_certificate.update',
     'faktur_pajak.update',
@@ -210,7 +218,101 @@ const unreceived: Schemas['UnreceivedWithholdingCertificates'] = {
   totals: aging,
 };
 
+const bankAccount: Schemas['CashMovementCashAccount'] = {
+  id: '0190f1d2-0000-7000-8000-0000000a0001',
+  code: 'BCA',
+  name: 'BCA Operasional',
+  kind: 'BANK',
+  account: account('1102', 'Bank BCA'),
+  allow_overdraft: false,
+  is_active: true,
+};
+
+// One Draf of each document, every text short enough for one line.
+const listed = {
+  id: '0190f1d2-0000-7000-8000-00000000f101',
+  draft_code: 'DRAFT-0101',
+  status: 'DRAFT' as const,
+  currency: idr,
+};
+const openingReceivables: Schemas['OpeningReceivableSummary'][] = [
+  { ...listed, document_date: '2026-01-01', total: '5000000', line_count: 2 },
+];
+const customerPayments: Schemas['CustomerPaymentSummary'][] = [
+  {
+    ...listed,
+    customer,
+    cash_account: bankAccount,
+    document_date: '2026-03-10',
+    cash_received: '5000000',
+    total_settled: '5000000',
+  },
+];
+const creditNotes: Schemas['CreditNoteSummary'][] = [
+  {
+    ...listed,
+    customer,
+    sales_invoice: {
+      id: '0190f1d2-0000-7000-8000-00000000f003',
+      number: 'INV/2026/03/0003',
+      invoice_date: '2026-03-10',
+    },
+    document_date: '2026-03-10',
+    total: '1110000',
+  },
+];
+const customerRefunds: Schemas['CustomerRefundSummary'][] = [
+  {
+    ...listed,
+    customer,
+    cash_account: bankAccount,
+    document_date: '2026-03-10',
+    amount: '1110000',
+  },
+];
+const cashReceipts: Schemas['CashReceiptSummary'][] = [
+  { ...listed, cash_account: bankAccount, document_date: '2026-03-10', net_total: '750000' },
+];
+const cashDisbursements: Schemas['CashDisbursementSummary'][] = [
+  { ...listed, cash_account: bankAccount, document_date: '2026-03-10', net_total: '750000' },
+];
+const cashTransfers: Schemas['CashTransferSummary'][] = [
+  {
+    ...listed,
+    source_cash_account: bankAccount,
+    destination_cash_account: { ...bankAccount, code: 'KAS', name: 'Kas Kecil' },
+    document_date: '2026-03-10',
+    amount: '750000',
+  },
+];
+const manualJournals: Schemas['ManualJournalSummary'][] = [
+  {
+    ...listed,
+    journal_date: '2026-03-10',
+    description: 'Gaji Maret',
+    total_debit: '750000',
+    total_credit: '750000',
+  },
+];
+
+const oneRow = (items: unknown[]) => ({ items, total: items.length });
+const noFilters = { customers: [], cash_accounts: [] };
+
 const responses: Record<string, unknown> = {
+  '/api/v1/opening-receivables': oneRow(openingReceivables),
+  '/api/v1/customer-payments': oneRow(customerPayments),
+  '/api/v1/customer-payments/filter-options': noFilters,
+  '/api/v1/credit-notes': oneRow(creditNotes),
+  '/api/v1/credit-notes/filter-options': noFilters,
+  '/api/v1/customer-refunds': oneRow(customerRefunds),
+  '/api/v1/customer-refunds/filter-options': noFilters,
+  '/api/v1/cash-receipts': oneRow(cashReceipts),
+  '/api/v1/cash-receipts/filter-options': noFilters,
+  '/api/v1/cash-disbursements': oneRow(cashDisbursements),
+  '/api/v1/cash-disbursements/filter-options': noFilters,
+  '/api/v1/cash-transfers': oneRow(cashTransfers),
+  '/api/v1/cash-transfers/filter-options': noFilters,
+  '/api/v1/manual-journals': oneRow(manualJournals),
   '/api/v1/me': me,
   '/api/v1/sales-invoices': { items: summaries, total: summaries.length },
   '/api/v1/sales-invoices/filter-options': { customers: [customer] },
@@ -530,11 +632,12 @@ test.describe('daftar dokumen', () => {
   // In a real browser the popup closes itself before the click reaches the row.
   test('klik yang menutup pilihan atau kalender tidak membuka dokumen', async ({ page }) => {
     await openList(page, 1200);
+    // The last cell of a row, clear of the calendar that opens over its middle.
     const cell = page
       .getByRole('cell', { name: 'DRAFT-0002' })
       .locator('..')
       .getByRole('cell')
-      .nth(2);
+      .last();
 
     await page.getByRole('combobox', { name: messages.statusFilter.label }).click();
     await expect(page.locator('.ant-select-dropdown')).toBeVisible();
@@ -563,6 +666,273 @@ test.describe('daftar dokumen', () => {
     expect(
       await lines(page.getByText('SINAR — PT Sinar Jaya', { exact: true }).first()),
     ).toBeLessThan(1.5);
+  });
+
+  /** The controls of every filter of Faktur Penjualan, the list with the most of them. */
+  const filterControls = (page: Page) => {
+    const filters = page.locator('form');
+    const text = messages.salesInvoices;
+    return [
+      filters.getByRole('combobox', { name: text.customerLabel }),
+      filters.getByRole('checkbox', { name: text.taxInvoiceMissingLabel }),
+      filters.getByRole('combobox', { name: messages.statusFilter.label }),
+      filters.getByLabel(text.invoiceDateFromLabel),
+      filters.getByLabel(text.invoiceDateToLabel),
+      filters.getByLabel(text.dueDateFromLabel),
+      filters.getByLabel(text.dueDateToLabel),
+      filters.getByRole('button', { name: messages.documentForm.clearFilters }),
+    ];
+  };
+  const box = async (part: Locator) => {
+    const found = await part.boundingBox();
+    if (found === null) {
+      throw new Error('not on screen');
+    }
+    return found;
+  };
+  /** How many rows the filters stand in: controls of one row share their middle. */
+  async function filterRows(page: Page) {
+    const middles: number[] = [];
+    for (const control of filterControls(page)) {
+      const { y, height } = await box(control);
+      middles.push(y + height / 2);
+    }
+    middles.sort((a, b) => a - b);
+    return middles.filter((middle, i) => i === 0 || middle - (middles[i - 1] ?? 0) > 20).length;
+  }
+
+  for (const [width, most] of [
+    [1440, 1],
+    [1200, 2],
+  ] as const) {
+    test(`filter berada dalam paling banyak ${String(most)} baris pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openList(page, width, filtered);
+
+      expect(await filterRows(page)).toBeLessThanOrEqual(most);
+      expect(await clippedText(page)).toEqual([]);
+    });
+  }
+
+  // Every range at its longest date and the count of what filters the list: still one row.
+  test('filter terisi penuh tetap satu baris dan tanggalnya utuh pada 1440px', async ({ page }) => {
+    await openList(
+      page,
+      1440,
+      '/sales/invoices?invoice_date_from=2026-09-30&invoice_date_to=2026-09-30&due_date_from=2026-09-30&due_date_to=2026-09-30&status=VOIDED&tax_invoice_recorded=missing',
+    );
+
+    expect(await filterRows(page)).toBe(1);
+    const text = messages.salesInvoices;
+    for (const label of [
+      text.invoiceDateFromLabel,
+      text.invoiceDateToLabel,
+      text.dueDateFromLabel,
+      text.dueDateToLabel,
+    ]) {
+      const input = page.getByLabel(label);
+      await expect(input).toHaveValue('30 Sep 2026');
+      expect(await input.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    }
+  });
+
+  test('label filter berada di atas isiannya', async ({ page }) => {
+    await openList(page, 1440);
+    const text = messages.salesInvoices;
+    for (const [label, control] of [
+      [text.customerLabel, page.getByRole('combobox', { name: text.customerLabel })],
+      [
+        messages.statusFilter.label,
+        page.getByRole('combobox', { name: messages.statusFilter.label }),
+      ],
+      [text.invoiceDateLabel, page.getByLabel(text.invoiceDateFromLabel)],
+      [text.dueDateLabel, page.getByLabel(text.dueDateFromLabel)],
+    ] as const) {
+      const above = await box(page.locator('form').getByText(label, { exact: true }));
+      expect(above.y + above.height).toBeLessThanOrEqual((await box(control)).y);
+    }
+  });
+
+  for (const [width, margin] of [
+    [1440, 40],
+    [1199, 24],
+  ] as const) {
+    test(`filter dan tabel di atas kertas selebar halaman, berpinggir ${String(margin)}px pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openList(page, width);
+      const content = page.getByRole('main');
+      const head = page.getByRole('columnheader').first();
+
+      await expect(content).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      // The strong rule over the column heads runs from one side of the window to the other.
+      await expect(head).toHaveCSS('border-top', '1px solid rgb(143, 137, 130)');
+      const { x, width: across } = await box(page.getByRole('table'));
+      expect([x, x + across]).toEqual([0, width]);
+      const title = await box(page.getByRole('heading', { level: 1 }));
+      const firstFilter = await box(
+        page.locator('form').getByText(messages.salesInvoices.customerLabel, { exact: true }),
+      );
+      expect([title.x, firstFilter.x]).toEqual([margin, margin]);
+      // The first column's words start where the title does.
+      await expect(head).toHaveText(
+        messages.sourceDocument(messages.salesInvoices.title).codeLabel,
+      );
+      await expect(head).toHaveCSS('padding-left', `${String(margin)}px`);
+      // And the last column's end where Buat does.
+      await expect(page.getByRole('columnheader').last()).toHaveCSS(
+        'padding-right',
+        `${String(margin)}px`,
+      );
+      const next = await box(page.getByRole('list').last().getByRole('listitem').last());
+      expect(next.x + next.width).toBeLessThanOrEqual(width - margin + 1);
+    });
+  }
+
+  test('jumlah filter aktif dan Hapus semua filter sebaris, sejajar dengan isian', async ({
+    page,
+  }) => {
+    await openList(page, 1440, filtered);
+    const middle = async (part: Locator) => {
+      const { y, height } = await box(part);
+      return y + height / 2;
+    };
+    const form = page.locator('form');
+
+    const clear = form.getByRole('button', { name: messages.documentForm.clearFilters });
+    const count = form.getByText(messages.documentForm.activeFilters(1));
+    expect(Math.abs((await middle(count)) - (await middle(clear)))).toBeLessThan(5);
+    const from = form.getByLabel(messages.salesInvoices.dueDateFromLabel);
+    expect(Math.abs((await middle(from)) - (await middle(clear)))).toBeLessThan(5);
+  });
+
+  test('kotak centang berada sesudah rentang tanggal, dan pilihan bulan cukup besar diklik', async ({
+    page,
+  }) => {
+    await openList(page, 1440);
+    const form = page.locator('form');
+
+    const due = await box(form.getByLabel(messages.salesInvoices.dueDateToLabel));
+    const missing = await box(
+      form.getByRole('checkbox', { name: messages.salesInvoices.taxInvoiceMissingLabel }),
+    );
+    expect(missing.x).toBeGreaterThan(due.x + due.width);
+    // WCAG 2.2, 2.5.8: a target is at least 24px high.
+    for (const name of [messages.documentForm.thisMonth, messages.documentForm.lastMonth]) {
+      const preset = await box(form.getByRole('button', { name }).first());
+      expect(preset.height).toBeGreaterThanOrEqual(24);
+    }
+  });
+
+  /** The bottom border of the box that holds both ends of a range, found from its `from`. */
+  const rangeLine = (from: Locator, toLabel: string) =>
+    from.evaluate((input, label) => {
+      let held = input.parentElement;
+      while (held !== null && held.querySelector(`[aria-label="${label}"]`) === null) {
+        held = held.parentElement;
+      }
+      return held === null
+        ? ''
+        : `${getComputedStyle(held).borderBottomWidth} ${getComputedStyle(held).borderBottomColor}`;
+    }, toLabel);
+
+  test('rentang tanggal satu isian dengan satu garis bawah', async ({ page }) => {
+    await openList(page, 1440);
+    const text = messages.salesInvoices;
+    const from = page.getByLabel(text.invoiceDateFromLabel);
+    const to = page.getByLabel(text.invoiceDateToLabel);
+
+    expect(await rangeLine(from, text.invoiceDateToLabel)).toBe('1px rgb(143, 137, 130)');
+    for (const input of [from, to]) {
+      const own = await input.evaluate((el) => {
+        const picker = el.closest('.ant-picker');
+        if (picker === null) {
+          return '';
+        }
+        const { borderBottomWidth, borderBottomColor } = getComputedStyle(picker);
+        return borderBottomWidth === '0px' || borderBottomColor === 'rgba(0, 0, 0, 0)'
+          ? 'none'
+          : `${borderBottomWidth} ${borderBottomColor}`;
+      });
+      expect(own).toBe('none');
+    }
+  });
+
+  // The message is longer than one end of a range is wide: it takes the width of the range.
+  test('tanggal yang tidak terbaca dijelaskan selebar rentangnya', async ({ page }) => {
+    await openList(page, 1440);
+    const text = messages.salesInvoices;
+    const from = page.getByLabel(text.invoiceDateFromLabel);
+    const due = page.locator('form').getByText(text.dueDateLabel, { exact: true });
+    const before = await box(due);
+    await from.fill('abc');
+    await from.press('Enter');
+
+    const message = page.getByText(messages.date.unreadable);
+    const rows = await message.evaluate(
+      (el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
+    );
+    expect(rows).toBeLessThan(2.5);
+    // It does not push aside what stands after the range.
+    expect((await box(due)).x).toBe(before.x);
+    expect(await rangeLine(from, text.invoiceDateToLabel)).toBe('1px rgb(163, 42, 33)');
+    await expect(from).toHaveAttribute('aria-invalid', 'true');
+    await expect(from).toHaveAccessibleDescription(messages.date.unreadable);
+  });
+
+  const lists = [
+    ['/finance/manual-journals', 'DRAFT-0101'],
+    ['/sales/invoices', 'DRAFT-0002'],
+    ['/sales/opening-receivables', 'DRAFT-0101'],
+    ['/sales/customer-payments', 'DRAFT-0101'],
+    ['/sales/credit-notes', 'DRAFT-0101'],
+    ['/sales/customer-refunds', 'DRAFT-0101'],
+    ['/cash-bank/receipts', 'DRAFT-0101'],
+    ['/cash-bank/disbursements', 'DRAFT-0101'],
+    ['/cash-bank/transfers', 'DRAFT-0101'],
+  ] as const;
+
+  for (const [path, code] of lists) {
+    test(`baris satu baris teks setinggi 44px di ${path}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await openAt(page, path, page.getByRole('link', { name: code }));
+
+      const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: code }) });
+      expect(Math.abs((await box(row)).height - 44)).toBeLessThanOrEqual(1);
+    });
+  }
+
+  test('status berupa ikon dan teks berwarna, dan dokumen Dibatalkan redup', async ({ page }) => {
+    await openList(page, 1440);
+    const muted = 'rgb(95, 89, 82)';
+    const row = (name: string) =>
+      page.getByRole('row').filter({ has: page.getByRole('link', { name }) });
+    const posted = row('INV/2026/03/0003');
+    const voided = row('INV/2026/03/0004');
+
+    const status = posted.getByText(messages.documentStatus.POSTED, { exact: true });
+    await expect(status).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(status).toHaveCSS('border-top-width', '0px');
+    await expect(status).toHaveCSS('color', 'rgb(46, 98, 54)');
+    await expect(status.locator('svg')).toBeVisible();
+
+    await expect(posted.getByRole('link')).toHaveCSS('font-weight', '600');
+    await expect(posted.getByText(',00', { exact: true })).toHaveCSS('color', muted);
+    await expect(voided.getByRole('cell').nth(1)).toHaveCSS('color', muted);
+    await expect(voided.getByRole('deletion')).toHaveCSS('text-decoration-line', 'line-through');
+    await expect(posted.getByRole('deletion')).toHaveCount(0);
+  });
+
+  test('status di detail juga tanpa latar', async ({ page }) => {
+    await openAt(page, `/sales/invoices/${posted.id}`, page.getByRole('heading', { level: 1 }));
+    // The status is the one "Diposting" that carries an icon.
+    const status = page
+      .getByRole('main')
+      .getByText(messages.documentStatus.POSTED, { exact: true })
+      .filter({ has: page.locator('svg') });
+
+    await expect(status).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   });
 
   test('tampil seperti gambar acuan', async ({ page }) => {
@@ -611,6 +981,14 @@ test.describe('kerangka halaman', () => {
         expect(await outside(panel)).toEqual([]);
       }
       expect(await outside(page.getByRole('banner'))).toEqual([]);
+      // The menu and what stands at its right share one row.
+      const middle = async (part: Locator) => {
+        const box = await part.boundingBox();
+        return (box?.y ?? 0) + (box?.height ?? 0) / 2;
+      };
+      const home = await middle(menu(page).getByRole('link', { name: nav.home }));
+      const account = await middle(page.getByRole('button', { name: user.email }));
+      expect(Math.abs(account - home)).toBeLessThan(5);
     });
 
     test(`menu dan remah roti lolos axe WCAG A/AA pada ${String(width)}px`, async ({ page }) => {
@@ -661,6 +1039,23 @@ test.describe('kerangka halaman', () => {
     await page.keyboard.press('Enter');
 
     await expect(page.getByRole('main')).toBeFocused();
+  });
+
+  test('menu lain redup, yang sedang dibuka dan inisial User berwarna kuningan', async ({
+    page,
+  }) => {
+    await openDetail(page);
+    const brass = 'rgb(220, 189, 132)';
+
+    await expect(menu(page).getByRole('button', { name: nav.sales })).toHaveCSS('color', brass);
+    await expect(menu(page).getByRole('link', { name: nav.home })).toHaveCSS(
+      'color',
+      'rgb(196, 187, 177)',
+    );
+    await expect(page.getByRole('button', { name: user.email }).locator('.ant-avatar')).toHaveCSS(
+      'background-color',
+      brass,
+    );
   });
 
   test('tampil seperti gambar acuan', async ({ page }) => {
@@ -771,6 +1166,18 @@ test.describe('pencarian dan daftar pintasan', () => {
 
     await expect(list(page)).toBeHidden();
     await expect(account).toBeFocused();
+  });
+
+  test('daftar pintasan dari tombol bantuan mengembalikan fokus ke tombolnya', async ({ page }) => {
+    await openList(page);
+    const help = page.getByRole('button', { name: messages.shortcuts.title });
+
+    await help.click();
+    await expect(list(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await expect(list(page)).toBeHidden();
+    await expect(help).toBeFocused();
   });
 
   test('halaman yang dipilih terbuka dengan fokus di isinya', async ({ page }) => {

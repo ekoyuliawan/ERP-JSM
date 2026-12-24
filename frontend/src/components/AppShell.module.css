@@ -9,18 +9,56 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--ant-margin-xs) var(--ant-margin-lg);
+  gap: var(--ant-margin-xs) var(--ant-margin);
   padding: var(--ant-padding-sm) var(--ant-padding-lg);
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ant-margin-xs);
   font-family: var(--ant-font-family-heading);
   font-size: var(--ant-font-size-heading-5);
   font-weight: var(--ant-font-weight-section-title);
 }
 
+.mark {
+  color: var(--ant-color-frame-accent);
+}
+
 .tools {
   margin-inline-start: auto;
+}
+
+/* The search looks like the field it opens: a raised box with its words at one end and its keys at
+   the other. */
+.tools .search {
+  background: var(--ant-color-bg-container);
+  color: var(--ant-color-text-secondary);
+  font-weight: inherit;
+}
+
+.searchRest {
+  display: none;
+}
+
+.searchKeys {
+  margin-inline-start: auto;
+}
+
+/* AntD sets the keys in its code font. */
+.searchKeys kbd {
+  font-family: inherit;
+}
+
+.tools .initial {
+  background: var(--ant-color-frame-accent);
+  color: var(--ant-color-bg-layout);
+  font-weight: var(--ant-font-weight-strong);
+}
+
+.caret {
+  font-size: var(--ant-font-size-sm);
 }
 
 .menu {
@@ -46,11 +84,11 @@
   display: inline-flex;
   align-items: center;
   gap: var(--ant-margin-xxs);
-  padding: var(--ant-padding-xs) var(--ant-padding-sm);
+  padding: var(--ant-padding-xs);
   background: transparent;
   border: 0;
   border-radius: var(--ant-border-radius);
-  color: var(--ant-color-text);
+  color: var(--ant-color-text-secondary);
   font: inherit;
   white-space: nowrap;
   cursor: pointer;
@@ -69,12 +107,12 @@
 
 /* Brass marks the module and page open now. */
 .menu .tab[aria-current] {
-  color: var(--ant-color-link);
+  color: var(--ant-color-frame-accent);
 }
 
 .menu .tab:focus-visible,
 .page:focus-visible {
-  outline: var(--ant-line-width-focus) solid var(--ant-color-link);
+  outline: var(--ant-line-width-focus) solid var(--ant-color-frame-accent);
 }
 
 .panel {
@@ -116,7 +154,7 @@
 }
 
 .moduleTitle[aria-current] {
-  color: var(--ant-color-link);
+  color: var(--ant-color-frame-accent);
 }
 
 .pages {
@@ -144,7 +182,7 @@
 }
 
 .pages .page[aria-current] {
-  color: var(--ant-color-link);
+  color: var(--ant-color-frame-accent);
   font-weight: var(--ant-font-weight-strong);
 }
 
@@ -172,7 +210,25 @@
   outline: none;
 }
 
+/* A page on Page lays its content straight on paper, to the edges of the window. */
+.content:has([data-sheet]) {
+  background: var(--ant-color-bg-container);
+}
+
 @media (min-width: 1200px) {
+  .menu .tab {
+    padding-inline: var(--ant-padding-sm);
+  }
+
+  .tools .search {
+    width: var(--ant-search-width);
+    justify-content: flex-start;
+  }
+
+  .searchRest {
+    display: inline;
+  }
+
   .bar,
   .crumbs,
   .content {

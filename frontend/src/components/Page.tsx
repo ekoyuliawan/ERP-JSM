@@ -1,5 +1,5 @@
-import { FilterOutlined } from '@ant-design/icons';
-import { Card, ConfigProvider, Empty, Flex } from 'antd';
+import { FunnelIcon } from '@phosphor-icons/react/dist/csr/Funnel';
+import { ConfigProvider, Empty, Flex } from 'antd';
 import type { ReactNode } from 'react';
 
 import { frameTheme } from '../theme';
@@ -13,8 +13,8 @@ interface PageProps {
 }
 
 /**
- * A page behind a Session: its title and actions in the frame, its content on a light sheet. The
- * title stays whatever the content shows: a list loading or failed (ListContent), a failed load
+ * A page behind a Session: its title and actions in the frame, its content on a sheet of paper as
+ * wide as the page (`data-sheet`, which AppShell paints). The title stays whatever the content shows: a list loading or failed (ListContent), a failed load
  * (LoadFailed), or nothing to show (NoData).
  */
 export function Page({ title, actions, children }: PageProps) {
@@ -36,7 +36,7 @@ export function Page({ title, actions, children }: PageProps) {
           )}
         </Flex>
       </ConfigProvider>
-      <Card>{children}</Card>
+      <div data-sheet="">{children}</div>
     </>
   );
 }
@@ -49,7 +49,7 @@ export function NoData({ filtered, children }: { filtered: boolean; children: Re
       {...(filtered && { styles: { image: { height: 'auto' } } })}
       image={
         filtered ? (
-          <FilterOutlined aria-hidden className={styles.filtered} />
+          <FunnelIcon aria-hidden size="1em" className={styles.filtered} />
         ) : (
           Empty.PRESENTED_IMAGE_SIMPLE
         )

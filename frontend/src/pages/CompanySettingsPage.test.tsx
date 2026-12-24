@@ -40,7 +40,7 @@ describe('Pengaturan Perusahaan', () => {
     server.use(signedInAs(warehouseStaff), healthy);
     renderApp('/');
 
-    expect(await screen.findByText(warehouseStaff.email)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: warehouseStaff.email })).toBeInTheDocument();
     expect(
       await menuEntry(messages.nav.settings, messages.nav.companySettings),
     ).not.toBeInTheDocument();

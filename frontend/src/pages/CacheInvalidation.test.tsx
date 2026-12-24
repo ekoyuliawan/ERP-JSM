@@ -236,7 +236,7 @@ describe('Invalidasi lintas entitas', () => {
     await typeDate(user, date, '2/4/2026');
     await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah harga');
     await user.click(within(dialog).getByRole('button', { name: invoiceTextCycle.confirmVoid }));
-    await screen.findByText(messages.documentStatus.VOIDED, { selector: '.ant-tag' });
+    await screen.findByText(messages.documentStatus.VOIDED, { selector: '[data-status]' });
 
     await router.navigate({ href: trialBalancePath });
     await waitFor(() => {

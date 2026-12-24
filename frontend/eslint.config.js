@@ -23,10 +23,20 @@ const effectHook = '/^use(Layout|Insertion)?Effect$/';
 
 // The tests gate (scripts/check-tests.mjs) takes every file under src/test as test support,
 // which needs no test of its own; production code importing it would slip past the gate.
-const restrictedImports = { paths: [{ name: 'axios', message: useApiClient }] };
+const restrictedImports = {
+  paths: [{ name: 'axios', message: useApiClient }],
+  patterns: [
+    {
+      regex: '^@ant-design/icons(/|$)',
+      message:
+        'Ikon memakai Phosphor, per berkas: @phosphor-icons/react/dist/csr/<Nama> (coding-standards.md §3).',
+    },
+  ],
+};
 const productionImports = {
   ...restrictedImports,
   patterns: [
+    ...restrictedImports.patterns,
     {
       regex: '(^|/)test(/|$)',
       message:

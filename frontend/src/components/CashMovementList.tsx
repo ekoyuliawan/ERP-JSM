@@ -1,12 +1,8 @@
-import { Form, Select } from 'antd';
 import type { ComponentType } from 'react';
 
 import type { CashMovementFilterOptions } from '../lib/api/client';
 import { type CashMovementSearch, cashMovementDateRange } from '../lib/cashMovementSearch';
 import { formatDate } from '../lib/dates';
-import { filterChange } from '../lib/documentSearch';
-import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
 import type { CashMovementDetailText, Counterparty } from './CashMovementDetail';
 import type {
   DocumentFiltersProps,
@@ -14,15 +10,13 @@ import type {
   DocumentListText,
   DocumentSummary,
 } from './DocumentListPage';
-import { refColumn, textColumn } from './listColumns';
-
-const { refLabel } = messages.documentForm;
+import { amountColumn, refColumn, textColumn } from './listColumns';
+import { RefFilterSelect } from './RefFilterSelect';
 
 /** What every row of a Kas Keluar or Kas Masuk list carries. */
 export interface CashMovementSummary extends DocumentSummary {
   document_date: string;
   cash_account: { code: string; name: string };
-  currency: { minor_unit: number };
   net_total: string;
 }
 
@@ -62,28 +56,19 @@ export function cashAccountFilter({
 }: CashAccountFilterSpec): ComponentType<DocumentFiltersProps<CashMovementSearch>> {
   const filterId = `${idPrefix}-cash-account-filter`;
 
-  return function CashAccountFilter({ search, onSearch }) {
+  return function CashAccountFilter(props) {
     const options = useFilterOptions();
     return (
-      <Form.Item label={text.cashAccountLabel} htmlFor={filterId}>
-        <Select
-          id={filterId}
-          aria-label={text.cashAccountLabel}
-          style={{ minWidth: 240 }}
-          showSearch={{ optionFilterProp: 'label' }}
-          value={search.cash_account_id}
-          options={[
-            { value: '', label: text.allCashAccounts },
-            ...(options.data?.cash_accounts ?? []).map(({ id, code, name }) => ({
-              value: id,
-              label: refLabel(code, name),
-            })),
-          ]}
-          onChange={(cashAccountId: string) => {
-            onSearch(filterChange<CashMovementSearch>('cash_account_id', cashAccountId));
-          }}
-        />
-      </Form.Item>
+      <RefFilterSelect<CashMovementSearch>
+        {...props}
+        filter={{
+          id: filterId,
+          label: text.cashAccountLabel,
+          all: text.allCashAccounts,
+          field: 'cash_account_id',
+          choices: options.data?.cash_accounts ?? [],
+        }}
+      />
     );
   };
 }
@@ -108,14 +93,7 @@ export function cashMovementList<Summary extends CashMovementSummary>(
       refColumn('cash-account', text.cashAccountLabel, ({ cash_account }) => cash_account),
       textColumn(counterparty.key, counterparty.label, counterparty.of),
     ],
-    amounts: [
-      {
-        title: text.netTotalLabel,
-        key: 'net-total',
-        align: 'right',
-        render: (_, movement) => formatAmount(movement.net_total, movement.currency.minor_unit),
-      },
-    ],
+    amounts: [amountColumn('net-total', text.netTotalLabel, (movement) => movement.net_total)],
     dateRanges: [
       {
         ...cashMovementDateRange,

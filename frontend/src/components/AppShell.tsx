@@ -1,11 +1,19 @@
-import {
-  LogoutOutlined,
-  QuestionCircleOutlined,
-  SearchOutlined,
-  UserOutlined,
-} from '@ant-design/icons';
+import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
+import { QuestionIcon } from '@phosphor-icons/react/dist/csr/Question';
+import { SignOutIcon } from '@phosphor-icons/react/dist/csr/SignOut';
+import { TextAlignLeftIcon } from '@phosphor-icons/react/dist/csr/TextAlignLeft';
 import { Link, Outlet, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
-import { Breadcrumb, Button, ConfigProvider, Dropdown, Flex, Layout, Spin, Typography } from 'antd';
+import {
+  Avatar,
+  Breadcrumb,
+  Button,
+  ConfigProvider,
+  Dropdown,
+  Flex,
+  Layout,
+  Spin,
+  Typography,
+} from 'antd';
 import { type MouseEvent, useRef, useState } from 'react';
 
 import { useLogout, useMe } from '../hooks/useAuth';
@@ -125,7 +133,10 @@ export function AppShell() {
         <ConfigProvider theme={frameTheme}>
           <Flex vertical rootClassName={styles.frame ?? ''}>
             <header className={styles.bar}>
-              <span className={styles.brand}>{messages.appName}</span>
+              <span className={styles.brand}>
+                <TextAlignLeftIcon aria-hidden weight="bold" className={styles.mark} />
+                {messages.appName}
+              </span>
               <Menu
                 key={openedBySearch}
                 modules={modules}
@@ -135,40 +146,75 @@ export function AppShell() {
               <Flex align="center" gap="small" className={styles.tools ?? ''}>
                 <Button
                   type="text"
-                  icon={<SearchOutlined aria-hidden />}
+                  className={styles.search ?? ''}
+                  icon={<MagnifyingGlassIcon aria-hidden />}
                   aria-haspopup="dialog"
                   aria-keyshortcuts={searchKeys().aria}
                   onClick={handleSearchClick}
                 >
-                  {messages.search.button}
-                  <Typography.Text keyboard>{searchKeys().label}</Typography.Text>
+                  <span>
+                    {messages.search.button}{' '}
+                    <span className={styles.searchRest}>{messages.search.buttonRest}</span>
+                  </span>
+                  <Typography.Text keyboard className={styles.searchKeys ?? ''}>
+                    {searchKeys().label}
+                  </Typography.Text>
                 </Button>
+                <Button
+                  type="text"
+                  shape="circle"
+                  icon={<QuestionIcon aria-hidden />}
+                  aria-label={messages.shortcuts.title}
+                  title={messages.shortcuts.title}
+                  aria-haspopup="dialog"
+                  aria-keyshortcuts="?"
+                  onClick={(event) => {
+                    // As for the search: the dialog gives the focus back to what had it.
+                    event.currentTarget.focus();
+                    setListing(true);
+                  }}
+                />
                 <Dropdown
                   trigger={['click']}
                   menu={{
                     items: [
                       {
-                        key: 'shortcuts',
-                        icon: <QuestionCircleOutlined aria-hidden />,
-                        label: messages.shortcuts.title,
-                        extra: '?',
-                        onClick: () => {
-                          // The item closes with its menu: the focus goes back to the button.
-                          userButton.current?.focus();
-                          setListing(true);
-                        },
-                      },
-                      {
-                        key: 'logout',
-                        icon: <LogoutOutlined />,
-                        label: messages.auth.logout,
-                        onClick: handleLogout,
+                        key: 'user',
+                        type: 'group',
+                        label: me.data.email,
+                        children: [
+                          {
+                            key: 'shortcuts',
+                            icon: <QuestionIcon aria-hidden />,
+                            label: messages.shortcuts.title,
+                            extra: '?',
+                            onClick: () => {
+                              // The item closes with its menu: the focus goes back to the button.
+                              userButton.current?.focus();
+                              setListing(true);
+                            },
+                          },
+                          {
+                            key: 'logout',
+                            icon: <SignOutIcon aria-hidden />,
+                            label: messages.auth.logout,
+                            onClick: handleLogout,
+                          },
+                        ],
                       },
                     ],
                   }}
                 >
-                  <Button ref={userButton} type="text" icon={<UserOutlined />}>
-                    {me.data.email}
+                  <Button
+                    ref={userButton}
+                    type="text"
+                    shape="circle"
+                    aria-label={me.data.email}
+                    title={me.data.email}
+                  >
+                    <Avatar aria-hidden className={styles.initial ?? ''}>
+                      {me.data.email.charAt(0).toUpperCase()}
+                    </Avatar>
                   </Button>
                 </Dropdown>
               </Flex>

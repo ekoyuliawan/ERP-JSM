@@ -5,13 +5,12 @@ import {
   DocumentListPage,
 } from '../components/DocumentListPage';
 import { RefFilterSelect } from '../components/RefFilterSelect';
-import { refColumn } from '../components/listColumns';
+import { amountColumn, refColumn } from '../components/listColumns';
 import { fetchCustomerRefunds, useCustomerRefundFilterOptions } from '../hooks/useCustomerRefunds';
 import type { CustomerRefundSummary } from '../lib/api/client';
 import { type CustomerRefundSearch, customerRefundDateRange } from '../lib/customerRefundSearch';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
 import { customerRefunds } from '../lib/sourceDocuments';
 
 const text = messages.customerRefunds;
@@ -60,14 +59,7 @@ const customerRefundList: DocumentListDeclaration<CustomerRefundSummary, Custome
     refColumn('customer', text.customerLabel, ({ customer }) => customer),
     refColumn('cash-account', text.cashAccountLabel, ({ cash_account }) => cash_account),
   ],
-  amounts: [
-    {
-      title: text.amountLabel,
-      key: 'amount',
-      align: 'right',
-      render: (_, refund) => formatAmount(refund.amount, refund.currency.minor_unit),
-    },
-  ],
+  amounts: [amountColumn('amount', text.amountLabel, (refund) => refund.amount)],
   dateRanges: [
     {
       ...customerRefundDateRange,

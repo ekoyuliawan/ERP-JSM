@@ -91,8 +91,8 @@ describe('Daftar Jurnal Umum', () => {
     const draft = within(row('DRAFT-0002'));
     expect(draft.getByText('Gaji Desember')).toBeInTheDocument();
     expect(draft.getByText(messages.documentStatus.DRAFT)).toBeInTheDocument();
-    expect(draft.getByText('1.500.000,50')).toBeInTheDocument();
-    expect(draft.getByText('1.000.000,00')).toBeInTheDocument();
+    expect(draft.getByRole('cell', { name: '1.500.000,50' })).toBeInTheDocument();
+    expect(draft.getByRole('cell', { name: '1.000.000,00' })).toBeInTheDocument();
     expect(draft.getByText('10 Des 2026')).toBeInTheDocument();
     expect(screen.getByText(text.total(2))).toBeInTheDocument();
     expect(lastQuery(queries)).toEqual({ page: '1', page_size: '50' });

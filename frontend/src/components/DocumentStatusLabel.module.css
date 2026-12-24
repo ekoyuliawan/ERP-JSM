@@ -1,0 +1,30 @@
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ant-margin-xxs);
+  white-space: nowrap;
+  /* Its icon would otherwise set the baseline and make the row taller than one line of text. */
+  vertical-align: top;
+}
+
+/* The values are the theme's, which gives the frame its own (theme.ts). */
+.draft {
+  color: var(--ant-color-status-draft);
+}
+
+.submitted {
+  color: var(--ant-color-status-submitted);
+}
+
+.posted {
+  color: var(--ant-color-status-posted);
+}
+
+.voided {
+  color: var(--ant-color-status-voided);
+}
+
+.icon {
+  flex: none;
+  color: var(--ant-color-status-icon);
+}

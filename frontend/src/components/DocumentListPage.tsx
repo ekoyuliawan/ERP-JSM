@@ -1,10 +1,12 @@
 import { Link, useNavigate } from '@tanstack/react-router';
+import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import {
   Alert,
   Button,
-  Flex,
+  ConfigProvider,
   Form,
   Select,
+  Flex,
   Table,
   theme,
   type TableColumnsType,
@@ -34,10 +36,11 @@ import {
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
 import { type SourceDocumentAdapter, cycleText, documentPermission } from '../lib/sourceDocuments';
+import { filterTheme } from '../theme';
 import { ButtonLink } from './ButtonLink';
-import { DateFilter, MonthPresets } from './DateFilter';
+import { DateRangeFilter } from './DateFilter';
 import styles from './DocumentListPage.module.css';
-import { DocumentStatusTag } from './DocumentStatusTag';
+import { DocumentStatusLabel } from './DocumentStatusLabel';
 import { Forbidden } from './Forbidden';
 import { ListContent } from './ListContent';
 import { NoData, Page } from './Page';
@@ -51,6 +54,7 @@ export interface DocumentSummary {
   draft_code: string;
   number?: string;
   status: DocumentStatus;
+  currency: { minor_unit: number };
 }
 
 /** The texts of one document's list, from its own messages. */
@@ -91,6 +95,8 @@ export interface DocumentListDeclaration<
   dateRanges: readonly LabelledRange<Search>[];
   /** Filters of its own, before the status, e.g. Pelanggan. */
   Filters?: ComponentType<DocumentFiltersProps<Search>>;
+  /** Filters of its own after the date ranges, such as a checkbox. */
+  LastFilters?: ComponentType<DocumentFiltersProps<Search>>;
 }
 
 interface DocumentListPageProps<Summary extends DocumentSummary, Search extends DocumentSearch> {
@@ -117,38 +123,29 @@ function RangeFilter<Search extends DocumentSearch>({
   onSearch,
   cleared,
 }: RangeFilterProps<Search>) {
-  const { token } = theme.useToken();
   // Counts presses of a preset, which replaces whatever the two inputs hold.
   const [preset, setPreset] = useState(0);
-  const bound = (name: TextFilter<Search>) => String(search[name]);
+  const dateOf = (name: TextFilter<Search>) => String(search[name]);
+  const inputFor = (name: TextFilter<Search>, label: string, placeholder: string) => ({
+    id: `${idPrefix}-${name.replaceAll('_', '-')}`,
+    label,
+    placeholder,
+    value: dateOf(name),
+    onChange: (date: string) => {
+      onSearch(filterChange<Search>(name, date));
+    },
+  });
   return (
-    // One block, so a range turns to the next line with its Bulan ini and Bulan lalu.
-    <Flex wrap style={{ rowGap: token.marginSM }}>
-      {[
-        { name: range.from, label: range.fromLabel },
-        { name: range.to, label: range.toLabel },
-      ].map(({ name, label }) => (
-        <DateFilter
-          // A new one drops what was typed that is no date, which the value alone does not say.
-          key={`${name}-${String(cleared)}-${String(preset)}`}
-          id={`${idPrefix}-${name.replaceAll('_', '-')}`}
-          label={label}
-          value={bound(name)}
-          onChange={(date) => {
-            onSearch(filterChange<Search>(name, date));
-          }}
-        />
-      ))}
-      <MonthPresets
-        label={range.label}
-        from={bound(range.from)}
-        to={bound(range.to)}
-        onChange={(from, to) => {
-          setPreset((times) => times + 1);
-          onSearch(rangeChange(range, from, to));
-        }}
-      />
-    </Flex>
+    <DateRangeFilter
+      resetKey={`${String(cleared)}-${String(preset)}`}
+      label={range.label}
+      from={inputFor(range.from, range.fromLabel, text.rangeFrom)}
+      to={inputFor(range.to, range.toLabel, text.rangeTo)}
+      onRange={(from, to) => {
+        setPreset((times) => times + 1);
+        onSearch(rangeChange(range, from, to));
+      }}
+    />
   );
 }
 
@@ -194,7 +191,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   onSearch,
 }: DocumentListPageProps<Summary, Search>) {
   const { token } = theme.useToken();
-  const { document, idPrefix, Filters } = list;
+  const { document, idPrefix, Filters, LastFilters } = list;
   const cycle = cycleText(document);
   const me = useMe();
   const navigate = useNavigate();
@@ -218,14 +215,16 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
       title: cycle.codeLabel,
       key: 'code',
       render: (_, summary) => (
-        <Link {...document.routes.detail(summary.id)}>{summary.number ?? summary.draft_code}</Link>
+        <Link {...document.routes.detail(summary.id)} className={styles.code}>
+          {summary.number ?? summary.draft_code}
+        </Link>
       ),
     },
     ...list.columns,
     {
       title: cycle.statusLabel,
       key: 'status',
-      render: (_, summary) => <DocumentStatusTag status={summary.status} />,
+      render: (_, summary) => <DocumentStatusLabel status={summary.status} />,
     },
     ...list.amounts,
   ];
@@ -238,57 +237,64 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
       title={list.text.title}
       actions={
         can(me.data, documentPermission(document, 'create')) && (
-          <ButtonLink primary {...document.routes.create}>
+          <ButtonLink primary icon={<PlusIcon aria-hidden />} {...document.routes.create}>
             {list.text.create}
           </ButtonLink>
         )
       }
     >
-      <Form layout="inline" style={{ marginBottom: token.marginMD, rowGap: token.marginSM }}>
-        {Filters !== undefined && <Filters search={search} onSearch={onSearch} />}
-        <Form.Item label={cycle.statusLabel} htmlFor={statusId}>
-          <Select
-            id={statusId}
-            aria-label={cycle.statusLabel}
-            style={{ minWidth: 160 }}
-            value={search.status}
-            options={statusOptions}
-            onChange={(status: string) => {
-              onSearch(filterChange<Search>('status', status));
-            }}
-          />
-        </Form.Item>
-        {list.dateRanges.map((range) => (
-          <RangeFilter
-            key={range.from}
-            range={range}
-            idPrefix={idPrefix}
-            search={search}
-            onSearch={onSearch}
-            cleared={cleared}
-          />
-        ))}
-        {filtered && (
-          // The button goes once pressed: the focus then stays in the page.
-          <div ref={keepFocus}>
-            <Form.Item>
-              <Flex align="center" gap={token.marginSM}>
-                <Typography.Text type="secondary">
-                  {text.activeFilters(filterCount)}
-                </Typography.Text>
-                <Button
-                  onClick={() => {
-                    setCleared((times) => times + 1);
-                    onSearch(clearedFilters(search));
-                  }}
-                >
-                  {text.clearFilters}
-                </Button>
-              </Flex>
-            </Form.Item>
-          </div>
-        )}
-      </Form>
+      <ConfigProvider theme={filterTheme}>
+        <Form layout="vertical" className={styles.filters} style={{ marginBottom: token.marginMD }}>
+          {Filters !== undefined && <Filters search={search} onSearch={onSearch} />}
+          <Form.Item label={cycle.statusLabel} htmlFor={statusId}>
+            <Select
+              id={statusId}
+              aria-label={cycle.statusLabel}
+              className={styles.status ?? ''}
+              value={search.status}
+              options={statusOptions}
+              onChange={(status: string) => {
+                onSearch(filterChange<Search>('status', status));
+              }}
+            />
+          </Form.Item>
+          {list.dateRanges.map((range) => (
+            <RangeFilter
+              key={range.from}
+              range={range}
+              idPrefix={idPrefix}
+              search={search}
+              onSearch={onSearch}
+              cleared={cleared}
+            />
+          ))}
+          {LastFilters !== undefined && <LastFilters search={search} onSearch={onSearch} />}
+          {filtered && (
+            // The button goes once pressed: the focus then stays in the page.
+            <div ref={keepFocus}>
+              {/* A label of one space keeps it in line with the isian beside it. */}
+              <Form.Item label={'\u00a0'}>
+                <Flex align="center" gap={token.marginXXS}>
+                  <Typography.Text type="secondary">
+                    {text.activeFilters(filterCount)}
+                  </Typography.Text>
+                  <span aria-hidden>·</span>
+                  <Button
+                    type="link"
+                    className={styles.clear ?? ''}
+                    onClick={() => {
+                      setCleared((times) => times + 1);
+                      onSearch(clearedFilters(search));
+                    }}
+                  >
+                    {text.clearFilters}
+                  </Button>
+                </Flex>
+              </Form.Item>
+            </div>
+          )}
+        </Form>
+      </ConfigProvider>
       {!valid && (
         <Alert
           type="warning"
@@ -304,7 +310,15 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
             rowKey="id"
             columns={columns}
             scroll={{ x: 'max-content' }}
-            rowClassName={styles.row ?? ''}
+            className={styles.table ?? ''}
+            classNames={{
+              header: { cell: styles.headCell ?? '' },
+              body: { cell: styles.cell ?? '' },
+              pagination: { root: styles.pager ?? '' },
+            }}
+            rowClassName={({ status }) =>
+              `${styles.row ?? ''} ${status === 'VOIDED' ? (styles.voided ?? '') : ''}`
+            }
             onRow={({ id }) => ({
               onClick: (event) => {
                 if (!popupWasOpen.current && opensRow(event)) {

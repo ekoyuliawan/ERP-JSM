@@ -2,13 +2,12 @@ import { getRouteApi } from '@tanstack/react-router';
 
 import { cashAccountFilter } from '../components/CashMovementList';
 import { DocumentListPage, type DocumentListDeclaration } from '../components/DocumentListPage';
-import { refColumn } from '../components/listColumns';
+import { amountColumn, refColumn } from '../components/listColumns';
 import { fetchCashTransfers, useCashTransferFilterOptions } from '../hooks/useCashTransfers';
 import type { CashTransferSummary } from '../lib/api/client';
 import { type CashMovementSearch, cashMovementDateRange } from '../lib/cashMovementSearch';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
 import { cashTransfers } from '../lib/sourceDocuments';
 
 const text = messages.cashTransfers;
@@ -32,14 +31,7 @@ const cashTransferList: DocumentListDeclaration<CashTransferSummary, CashMovemen
       (transfer) => transfer.destination_cash_account,
     ),
   ],
-  amounts: [
-    {
-      title: text.amountLabel,
-      key: 'amount',
-      align: 'right',
-      render: (_, transfer) => formatAmount(transfer.amount, transfer.currency.minor_unit),
-    },
-  ],
+  amounts: [amountColumn('amount', text.amountLabel, (transfer) => transfer.amount)],
   dateRanges: [
     {
       ...cashMovementDateRange,

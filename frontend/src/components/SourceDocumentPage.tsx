@@ -25,7 +25,7 @@ import {
   documentPermission,
 } from '../lib/sourceDocuments';
 import { ButtonLink } from './ButtonLink';
-import { DocumentStatusTag } from './DocumentStatusTag';
+import { DocumentStatusLabel } from './DocumentStatusLabel';
 import { Forbidden } from './Forbidden';
 import { JournalEntrySection } from './JournalEntrySection';
 import { LoadFailed, type Retriable } from './LoadFailed';
@@ -329,7 +329,7 @@ function DocumentDetail<Document extends CycleDocument>({
           <Descriptions.Item label={text.numberLabel}>{current.number}</Descriptions.Item>
         )}
         <Descriptions.Item label={text.statusLabel}>
-          <DocumentStatusTag status={current.status} />
+          <DocumentStatusLabel status={current.status} />
         </Descriptions.Item>
         {fields(current)}
         {trailItems(text, current.trail)}

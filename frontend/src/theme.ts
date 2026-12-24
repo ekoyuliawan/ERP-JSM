@@ -42,8 +42,13 @@ const shape = {
   // Not an AntD token: the margin of a page at the widths it is designed for (AppShell, and
   // Page, which reaches back over it).
   pagePadding: 40,
-  // Not an AntD token: how wide a name or description may run in a list before it wraps.
-  listTextWidth: 260,
+  // Not AntD tokens: how wide a name or description may run in a list before it wraps, how wide
+  // the search in the bar is, and how wide the filters of a list are, so they stand in one row.
+  listTextWidth: 320,
+  searchWidth: 270,
+  filterRefWidth: 200,
+  filterStatusWidth: 120,
+  filterDateWidth: 120,
   motionDurationFast: '220ms',
   motionDurationMid: '220ms',
   motionDurationSlow: '220ms',
@@ -74,6 +79,34 @@ const field = {
 
 const frameSizes = { signInWidth: 380 };
 
+// Not an AntD token: what marks the page open now, the brand and the User. darkAlgorithm dims
+// colorLink, a seed, so it cannot say this.
+const frameAccent = { colorFrameAccent: brass };
+
+/** How wide the options of a list's filter open: the isian cuts a long name short. */
+export const filterPopupWidth = 320;
+
+/** Icons are Phosphor's, the size of the text beside them (#263). */
+export const iconDefaults = { size: 17, weight: 'regular' } as const;
+
+// Not AntD tokens: the colour of each Document Status, and of its icon where that is not the
+// colour of its words.
+const statusColors = {
+  colorStatusDraft: muted,
+  colorStatusSubmitted: '#8a4b08',
+  colorStatusPosted: '#2e6236',
+  colorStatusVoided: muted,
+  colorStatusIcon: 'currentColor',
+};
+// In the frame the words are the frame's text and the icon its accent.
+const frameStatusColors = {
+  colorStatusDraft: cream,
+  colorStatusSubmitted: cream,
+  colorStatusPosted: cream,
+  colorStatusVoided: cream,
+  colorStatusIcon: brass,
+};
+
 /** Paper, cards and tables: the content of every screen. */
 export const contentTheme: ThemeConfig = {
   // Nothing of the frame around it reaches the content.
@@ -83,6 +116,7 @@ export const contentTheme: ThemeConfig = {
     ...headings,
     ...shape,
     ...primary,
+    ...statusColors,
     colorPrimaryBorder: primary.colorPrimary,
     colorInfo: teal,
     colorInfoBg: tealWash,
@@ -127,13 +161,16 @@ export const contentTheme: ThemeConfig = {
       headerSplitColor: 'transparent',
       headerBorderRadius: 0,
       rowHoverBg: rowTint,
+      // A row of one line of text is 44px, whatever the size of its table.
+      cellPaddingBlock: 10,
+      cellPaddingInline: 10,
       cellPaddingBlockSM: 10,
       cellPaddingInlineSM: 10,
       borderColor: hairline,
     },
-    // Draf and Dibatalkan, the tags without a status colour.
+    // The tags without a status colour, such as an inactive record's.
     Tag: { defaultBg: '#eeecea', defaultColor: muted },
-    Form: { labelFontSize: 14 },
+    Form: { labelFontSize: 14, labelColor: muted },
     Select: { ...field, optionSelectedBg: tealWash, optionSelectedColor: ink },
     Input: field,
     DatePicker: field,
@@ -165,6 +202,8 @@ export const frameTheme: ThemeConfig = {
     colorBorderSecondary: frameRule,
     colorError: '#f5a89c',
     ...frameSizes,
+    ...frameStatusColors,
+    ...frameAccent,
   },
   components: {
     // darkAlgorithm dims colorPrimary, so the primary button states it again.
@@ -180,7 +219,14 @@ export const frameTheme: ThemeConfig = {
       defaultActiveColor: cream,
       defaultActiveBorderColor: cream,
     },
+    // The User's initial in the bar.
+    Avatar: { containerSize: 32 },
   },
+};
+
+/** A row of filters: nothing is kept under an isian for a message it does not have. */
+export const filterTheme: ThemeConfig = {
+  components: { Form: { itemMarginBottom: 0, verticalLabelPadding: 0 } },
 };
 
 /**

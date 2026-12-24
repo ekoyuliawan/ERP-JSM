@@ -1,4 +1,4 @@
-import { LockOutlined } from '@ant-design/icons';
+import { LockIcon } from '@phosphor-icons/react/dist/csr/Lock';
 import { Alert, Button, Card, Flex, Form, Select, Spin, Tag, Typography, theme } from 'antd';
 import { useState } from 'react';
 
@@ -114,7 +114,7 @@ function MappingView({ mapping }: { mapping: AccountMapping }) {
           <Flex gap="small" align="center">
             <Typography.Text>{accountLabel(mapping.account)}</Typography.Text>
             {mapping.locked && (
-              <Tag icon={<LockOutlined aria-hidden />} color="default">
+              <Tag icon={<LockIcon aria-hidden />} color="default">
                 {text.locked}
               </Tag>
             )}

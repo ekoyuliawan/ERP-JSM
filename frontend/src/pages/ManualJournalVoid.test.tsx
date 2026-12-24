@@ -35,7 +35,7 @@ function serveJournal(current: ManualJournal) {
   );
 }
 
-const statusTag = { selector: '.ant-tag' };
+const statusLabel = { selector: '[data-status]' };
 
 /** A button that may have been busy before: AntD under jsdom keeps its "loading" icon label. */
 function settledButton(name: string): Promise<HTMLElement> {
@@ -43,7 +43,7 @@ function settledButton(name: string): Promise<HTMLElement> {
 }
 
 async function openVoid(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
-  await screen.findByText(messages.documentStatus.POSTED, statusTag);
+  await screen.findByText(messages.documentStatus.POSTED, statusLabel);
   await user.click(screen.getByRole('button', { name: cycle.void }));
   return screen.findByRole('dialog', { name: cycle.voidTitle('JV/2026/12/0001') });
 }
@@ -103,7 +103,9 @@ describe('Void Jurnal Umum', () => {
     expect(voids).toEqual([]);
     await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
 
-    expect(await screen.findByText(messages.documentStatus.VOIDED, statusTag)).toBeInTheDocument();
+    expect(
+      await screen.findByText(messages.documentStatus.VOIDED, statusLabel),
+    ).toBeInTheDocument();
     expect(voids).toEqual([{ version: 5, void_date: '2026-12-15', reason: 'Salah Akun' }]);
     expect(
       screen.getByText('Salah Akun', { selector: '.ant-descriptions-item-content' }),
@@ -204,7 +206,7 @@ describe('Void Jurnal Umum', () => {
         'tanggal 2026-12-15 tidak berada di Periode Fiskal yang terbuka',
       );
     });
-    expect(screen.getByText(messages.documentStatus.POSTED, statusTag)).toBeInTheDocument();
+    expect(screen.getByText(messages.documentStatus.POSTED, statusLabel)).toBeInTheDocument();
   });
 
   it('menampilkan penolakan karena baris jurnal tercocokkan beserta tautan ke rekonsiliasinya', async () => {
@@ -244,7 +246,7 @@ describe('Void Jurnal Umum', () => {
       within(dialog).getByRole('link', { name: messages.bankReconciliations.view }),
     ).toHaveAttribute('href', `/cash-bank/reconciliations/${reconciliationId}`);
     expect(within(dialog).queryByText(cycle.conflict)).not.toBeInTheDocument();
-    expect(screen.getByText(messages.documentStatus.POSTED, statusTag)).toBeInTheDocument();
+    expect(screen.getByText(messages.documentStatus.POSTED, statusLabel)).toBeInTheDocument();
   });
 
   it('melaporkan konflik bila Jurnal Umum sudah berubah sebelum di-void', async () => {
@@ -331,13 +333,13 @@ describe('Void Jurnal Umum', () => {
   it('hanya menawarkan Void kepada pemegang manual_journal.void untuk Jurnal Umum yang diposting', async () => {
     server.use(signedInAs(manualJournalReviewer), serveJournal(posted()));
     const { unmount } = renderApp(`/finance/manual-journals/${journalId}`);
-    await screen.findByText(messages.documentStatus.POSTED, statusTag);
+    await screen.findByText(messages.documentStatus.POSTED, statusLabel);
     expect(screen.queryByRole('button', { name: cycle.void })).not.toBeInTheDocument();
     unmount();
 
     server.use(signedInAs(admin), serveJournal(voided()));
     renderApp(`/finance/manual-journals/${journalId}`);
-    await screen.findByText(messages.documentStatus.VOIDED, statusTag);
+    await screen.findByText(messages.documentStatus.VOIDED, statusLabel);
     expect(screen.queryByRole('button', { name: cycle.void })).not.toBeInTheDocument();
   });
 });

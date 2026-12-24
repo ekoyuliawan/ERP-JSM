@@ -78,9 +78,11 @@ describe('Daftar Nota Kredit', () => {
     expect(first.getByText('SINAR — PT Sinar Jaya')).toBeInTheDocument();
     expect(first.getByText('INV/2026/03/0001')).toBeInTheDocument();
     expect(first.getByText(messages.documentStatus.DRAFT)).toBeInTheDocument();
-    expect(first.getByText('5.550.000,00')).toBeInTheDocument();
+    expect(first.getByRole('cell', { name: '5.550.000,00' })).toBeInTheDocument();
     // Once numbered, a document is known by its number rather than its draft code.
-    expect(within(row('NK/2026/03/0001')).getByText('1.110.000,50')).toBeInTheDocument();
+    expect(
+      within(row('NK/2026/03/0001')).getByRole('cell', { name: '1.110.000,50' }),
+    ).toBeInTheDocument();
     expect(screen.getByText(text.total(2))).toBeInTheDocument();
   });
 

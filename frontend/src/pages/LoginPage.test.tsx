@@ -30,7 +30,7 @@ describe('halaman login', () => {
     await waitFor(() => {
       expect(router.state.location.href).toBe('/?dari=login');
     });
-    expect(await screen.findByText(admin.email)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: admin.email })).toBeInTheDocument();
   });
 
   it.each([

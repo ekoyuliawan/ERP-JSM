@@ -1,0 +1,55 @@
+.range {
+  position: relative;
+}
+
+/* On the line of the range's label. */
+.presets {
+  position: absolute;
+  inset-block-start: calc(var(--ant-line-width-bold) - var(--ant-padding-xxs));
+  inset-inline-end: 0;
+}
+
+.range .preset {
+  height: auto;
+  padding: var(--ant-padding-xxs) 0;
+  gap: var(--ant-margin-xxs);
+  font-size: var(--ant-font-size-sm);
+  font-weight: inherit;
+}
+
+.range .preset[aria-pressed='true'] {
+  font-weight: var(--ant-font-weight-strong);
+}
+
+/* One line under both inputs, which marks the range as hovered, focused or wrong. */
+.ends {
+  height: var(--ant-control-height);
+  border-bottom: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border);
+}
+
+.ends:hover {
+  border-bottom-color: var(--ant-color-text-secondary);
+}
+
+.ends:focus-within {
+  border-bottom-color: var(--ant-color-primary);
+}
+
+.ends[data-invalid='true'] {
+  border-bottom-color: var(--ant-color-error);
+}
+
+.end {
+  width: var(--ant-filter-date-width);
+}
+
+/* As wide as the range, without widening it. */
+.message {
+  display: block;
+  width: 0;
+  min-width: 100%;
+}
+
+.dash {
+  color: var(--ant-color-text-secondary);
+}

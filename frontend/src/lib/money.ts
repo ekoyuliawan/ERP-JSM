@@ -133,3 +133,11 @@ export function formatStatementAmount(amount: string, minorUnit: number): string
   const formatted = formatAmount(amount, minorUnit);
   return formatted.startsWith('-') ? `(${formatted.slice(1)})` : formatted;
 }
+
+/** A formatted amount as its whole part and its sen with the comma, empty when it has none. */
+export function amountParts(formatted: string): { whole: string; fraction: string } {
+  const comma = formatted.lastIndexOf(',');
+  return comma === -1
+    ? { whole: formatted, fraction: '' }
+    : { whole: formatted.slice(0, comma), fraction: formatted.slice(comma) };
+}

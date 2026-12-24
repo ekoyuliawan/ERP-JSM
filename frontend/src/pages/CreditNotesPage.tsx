@@ -6,13 +6,12 @@ import {
   DocumentListPage,
 } from '../components/DocumentListPage';
 import { RefFilterSelect } from '../components/RefFilterSelect';
-import { refColumn } from '../components/listColumns';
+import { amountColumn, refColumn } from '../components/listColumns';
 import { fetchCreditNotes, useCreditNoteFilterOptions } from '../hooks/useCreditNotes';
 import type { CreditNoteSummary } from '../lib/api/client';
 import { type CreditNoteSearch, creditNoteDateRange } from '../lib/creditNoteSearch';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
 import { creditNotes } from '../lib/sourceDocuments';
 
 const text = messages.creditNotes;
@@ -53,14 +52,7 @@ const creditNoteList: DocumentListDeclaration<CreditNoteSummary, CreditNoteSearc
       render: (_, { sales_invoice }) => sales_invoice.number,
     },
   ],
-  amounts: [
-    {
-      title: text.totalLabel,
-      key: 'total',
-      align: 'right',
-      render: (_, note) => formatAmount(note.total, note.currency.minor_unit),
-    },
-  ],
+  amounts: [amountColumn('total', text.totalLabel, (note) => note.total)],
   dateRanges: [
     {
       ...creditNoteDateRange,

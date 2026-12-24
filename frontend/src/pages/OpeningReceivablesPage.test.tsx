@@ -65,10 +65,10 @@ describe('Daftar Saldo Awal Piutang', () => {
     expect(draft.getByText('1 Jan 2026')).toBeInTheDocument();
     expect(draft.getByText('2')).toBeInTheDocument();
     expect(draft.getByText(messages.documentStatus.DRAFT)).toBeInTheDocument();
-    expect(draft.getByText('18.320.000,50')).toBeInTheDocument();
+    expect(draft.getByRole('cell', { name: '18.320.000,50' })).toBeInTheDocument();
     // Once numbered, a document is known by its number rather than its draft code.
     const done = within(row('SAP/2026/0001'));
-    expect(done.getByText('100.000,00')).toBeInTheDocument();
+    expect(done.getByRole('cell', { name: '100.000,00' })).toBeInTheDocument();
     expect(screen.getByText(text.total(2))).toBeInTheDocument();
   });
 
