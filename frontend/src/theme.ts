@@ -15,6 +15,7 @@ const cream = '#f8f5f1';
 const sand = '#c4bbb1';
 const raised = '#2e2a27';
 const frameRule = '#4a443f';
+const frameError = '#f5a89c';
 const brass = '#dcbd84';
 
 const fonts = {
@@ -55,6 +56,8 @@ const shape = {
   // Not AntD tokens: how wide a name or description may run in a list before it wraps, how wide
   // the search in the bar is, and how wide the filters of a list are, so they stand in one row.
   listTextWidth: 320,
+  lineNameWidth: 200,
+  lineNoteWidth: 88,
   searchWidth: 270,
   filterRefWidth: 200,
   filterStatusWidth: 120,
@@ -210,7 +213,7 @@ export const frameTheme: ThemeConfig = {
     colorBgElevated: raised,
     colorBorder: sand,
     colorBorderSecondary: frameRule,
-    colorError: '#f5a89c',
+    colorError: frameError,
     ...frameSizes,
     ...frameStatusColors,
     ...frameAccent,
@@ -231,7 +234,15 @@ export const frameTheme: ThemeConfig = {
     },
     // The User's initial in the bar.
     Avatar: { containerSize: 32 },
+    // The same for a dangerous item of a menu, such as Void under Aksi lain: darkAlgorithm dims
+    // it below what reads on the menu, and hovering it writes on it.
+    Dropdown: { colorError: frameError, colorTextLightSolid: ink },
   },
+};
+
+/** A document's lines on its sheet: seven columns and more beside a column of 300px. */
+export const sheetLinesTheme: ThemeConfig = {
+  components: { Table: { cellPaddingInlineSM: 4 } },
 };
 
 /** A row of filters: nothing is kept under an isian for a message it does not have. */

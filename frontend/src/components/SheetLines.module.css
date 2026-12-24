@@ -11,3 +11,34 @@
 .lines .cell {
   vertical-align: top;
 }
+
+/* A name with no space would otherwise set the width of its column. */
+.name {
+  min-width: var(--ant-line-name-width);
+  overflow-wrap: anywhere;
+}
+
+.note,
+.figureNote {
+  font-size: var(--ant-font-size-sm);
+  color: var(--ant-color-text-secondary);
+}
+
+/* A name may break anywhere, but not down to a letter a line. */
+.note {
+  min-width: var(--ant-line-note-width);
+  overflow-wrap: anywhere;
+}
+
+.figureNote,
+.code {
+  white-space: nowrap;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--ant-margin);
+}

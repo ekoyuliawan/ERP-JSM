@@ -5,6 +5,7 @@ import { type ReactNode, useState } from 'react';
 import { useMe } from '../hooks/useAuth';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { usePageSubject } from '../hooks/usePageSubject';
+import { useScrollToWhenShown } from '../hooks/useScrollToWhenShown';
 import {
   useDeleteDocument,
   useDocumentTransition,
@@ -273,8 +274,13 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
     </>
   );
 
+  // The head of an arranged page stays on screen however far down the page is, so the page scrolls
+  // to why an action failed.
+  const refusal =
+    remove.error ?? transitions.find(({ mutation }) => mutation.error !== null)?.mutation.error;
+
   const notices = (
-    <>
+    <Notices failure={refusal ?? undefined}>
       {reloadFailure !== undefined && (
         <LoadFailed {...reloadFailure} style={{ marginBottom: token.marginMD }} />
       )}
@@ -297,7 +303,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
           lineError={text.lineError}
         />
       ))}
-    </>
+    </Notices>
   );
   const voidDialog = voiding && (
     <VoidDialog
@@ -510,4 +516,10 @@ function trailItems(text: ReturnType<typeof cycleText>, trail: DocumentTrail) {
       )}
     </>
   );
+}
+
+/** What became of an action, above the document. A new `failure` is scrolled into view. */
+function Notices({ failure, children }: { failure: Error | undefined; children: React.ReactNode }) {
+  const ref = useScrollToWhenShown<HTMLDivElement>(failure);
+  return <div ref={ref}>{children}</div>;
 }

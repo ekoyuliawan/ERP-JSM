@@ -215,6 +215,13 @@ const worst: Schemas['SalesInvoice'] = {
   settlement: { ...settlement, outstanding: huge },
 };
 
+/** `long` before its Posting, which the server refuses. */
+const unposted: Schemas['SalesInvoice'] = {
+  ...long,
+  id: '0190f1d2-0000-7000-8000-00000000f008',
+  status: 'SUBMITTED',
+};
+
 const formOptions: Schemas['SalesInvoiceFormOptions'] = {
   currency: idr,
   customers: [],
@@ -376,6 +383,7 @@ const responses: Record<string, unknown> = {
   [`/api/v1/sales-invoices/${submitted.id}`]: submitted,
   [`/api/v1/sales-invoices/${long.id}`]: long,
   [`/api/v1/sales-invoices/${worst.id}`]: worst,
+  [`/api/v1/sales-invoices/${unposted.id}`]: unposted,
   '/api/v1/customers': customers,
   '/api/v1/customers/form-options': { payment_terms: [] },
   '/api/v1/withholding-certificates': certificates,
@@ -1074,6 +1082,66 @@ test.describe('detail dokumen', () => {
       ).toBeLessThanOrEqual(1);
     });
   }
+
+  test('menu Aksi lain lolos axe WCAG A/AA, juga saat Void ditunjuk', async ({ page }) => {
+    await openInvoice(page, posted, 1200);
+    await page.getByRole('button', { name: cycle.moreActions }).click();
+    await expect(page.getByRole('menuitem', { name: cycle.void })).toBeVisible();
+    await expect(page.locator('.ant-dropdown')).not.toHaveClass(/-(appear|enter)/);
+
+    const menu = () => new AxeBuilder({ page }).include('.ant-dropdown').withTags(wcag).analyze();
+    expect((await menu()).violations).toEqual([]);
+
+    // Its background fades in.
+    const item = page.getByRole('menuitem', { name: cycle.void });
+    await item.hover();
+    await item.evaluate((node) =>
+      Promise.all(node.getAnimations().map((animation) => animation.finished)),
+    );
+    expect((await menu()).violations).toEqual([]);
+  });
+
+  test('alasan Posting ditolak tampil walau halaman sedang digulir jauh', async ({ page }) => {
+    await openInvoice(page, unposted, 1200);
+    await page.route('**/post', (route) =>
+      route.fulfill({
+        status: 422,
+        json: {
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'FISCAL_PERIOD_CLOSED',
+          errors: [{ field: 'invoice_date', message: 'Periode Fiskal sudah ditutup' }],
+        },
+      }),
+    );
+    await page.getByRole('cell', { name: '50', exact: true }).scrollIntoViewIfNeeded();
+
+    await page.getByRole('button', { name: cycle.post, exact: true }).click();
+    await page.getByRole('button', { name: cycle.confirmPost }).click();
+
+    const reason = page.getByRole('alert').filter({ hasText: 'Periode Fiskal sudah ditutup' });
+    await expect(reason).toBeInViewport({ ratio: 1 });
+    // Under the head, not behind it.
+    const head = await title(page).locator('xpath=ancestor::header').boundingBox();
+    const below = await reason.boundingBox();
+    expect(below?.y ?? 0).toBeGreaterThanOrEqual((head?.y ?? 0) + (head?.height ?? 0) - 1);
+  });
+
+  // The column of the names must not be what is squeezed between the columns of figures, and
+  // making room for it must not push a figure out of sight.
+  test('baris muat di lembar pada 1200px dengan kolom Barang/Jasa paling sempit 200px', async ({
+    page,
+  }) => {
+    await openInvoice(page, posted, 1200);
+    const head = page.getByRole('columnheader', { name: messages.salesInvoices.itemLabel });
+    expect((await head.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(200);
+    const hidden = await head.evaluate((cell) => {
+      const scroller = cell.closest('table')?.parentElement;
+      return scroller ? scroller.scrollWidth - scroller.clientWidth : undefined;
+    });
+    expect(hidden).toBe(0);
+  });
 
   test('fokus kembali ke Aksi lain setelah dialog Void ditutup', async ({ page }) => {
     await openInvoice(page, posted, 1200);

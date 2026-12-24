@@ -121,6 +121,31 @@ function RelatedEntry({
   );
 }
 
+/** The documents of one kind that took something off an invoice, or `empty` when there are none. */
+function RelatedSection({
+  title,
+  empty,
+  entries,
+}: {
+  title: string;
+  empty: string;
+  entries: Parameters<typeof RelatedEntry>[0][];
+}) {
+  return (
+    <SideSection title={title}>
+      {entries.length === 0 ? (
+        <span className={styles.secondary}>{empty}</span>
+      ) : (
+        <ul className={styles.entries}>
+          {entries.map((entry) => (
+            <RelatedEntry key={entry.id} {...entry} />
+          ))}
+        </ul>
+      )}
+    </SideSection>
+  );
+}
+
 /**
  * The Penerimaan Pelanggan that settled a posted invoice and the Nota Kredit that cancelled part
  * of it, beside its sheet.
@@ -135,47 +160,33 @@ export function SettlementRelated({
   const money = (amount: string) => formatAmount(amount, minorUnit);
   return (
     <>
-      <SideSection title={messages.customerPayments.title}>
-        {settlement.payments.length === 0 ? (
-          <span className={styles.secondary}>{text.noPayments}</span>
-        ) : (
-          <ul className={styles.entries}>
-            {settlement.payments.map((payment) => (
-              <RelatedEntry
-                key={payment.customer_payment_id}
-                id={payment.customer_payment_id}
-                icon={WalletIcon}
-                link={customerPayments.routes.detail(payment.customer_payment_id)}
-                number={payment.number}
-                date={payment.document_date}
-                value={money(payment.settled)}
-              />
-            ))}
-          </ul>
-        )}
-      </SideSection>
-      <SideSection title={messages.creditNotes.title}>
-        {settlement.credit_notes.length === 0 ? (
-          <span className={styles.secondary}>{text.noCreditNotes}</span>
-        ) : (
-          <ul className={styles.entries}>
-            {settlement.credit_notes.map((note) => (
-              <RelatedEntry
-                key={note.credit_note_id}
-                id={note.credit_note_id}
-                icon={FileMinusIcon}
-                link={creditNotes.routes.detail(note.credit_note_id)}
-                number={note.number}
-                date={note.document_date}
-                value={money(note.total)}
-                {...(compareAmounts(note.reduction, note.total) !== 0 && {
-                  note: text.reducedInvoice(money(note.reduction)),
-                })}
-              />
-            ))}
-          </ul>
-        )}
-      </SideSection>
+      <RelatedSection
+        title={messages.customerPayments.title}
+        empty={text.noPayments}
+        entries={settlement.payments.map((payment) => ({
+          id: payment.customer_payment_id,
+          icon: WalletIcon,
+          link: customerPayments.routes.detail(payment.customer_payment_id),
+          number: payment.number,
+          date: payment.document_date,
+          value: money(payment.settled),
+        }))}
+      />
+      <RelatedSection
+        title={messages.creditNotes.title}
+        empty={text.noCreditNotes}
+        entries={settlement.credit_notes.map((note) => ({
+          id: note.credit_note_id,
+          icon: FileMinusIcon,
+          link: creditNotes.routes.detail(note.credit_note_id),
+          number: note.number,
+          date: note.document_date,
+          value: money(note.total),
+          ...(compareAmounts(note.reduction, note.total) !== 0 && {
+            note: text.reducedInvoice(money(note.reduction)),
+          }),
+        }))}
+      />
     </>
   );
 }

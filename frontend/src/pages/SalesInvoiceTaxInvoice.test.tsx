@@ -70,12 +70,11 @@ describe('Catat Faktur Pajak', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(figure()).toHaveTextContent(number);
     expect(figure()).toHaveTextContent(formatDate('2026-03-12'));
-    expect(screen.getByText(text.taxInvoiceRecordedLabel)).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        text.taxInvoiceRecordedBy(formatDateTime(taxInvoice.recorded_at), admin.email),
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText(text.taxInvoiceRecordedLabel).nextElementSibling).toHaveTextContent(
+      text.taxInvoiceRecordedBy(formatDateTime(taxInvoice.recorded_at), admin.email),
+    );
+    // The button that opened the dialog is gone with the first record: the focus stays in the page.
+    expect(screen.getByRole('main')).toHaveFocus();
   });
 
   it('mengganti Faktur Pajak yang tercatat dengan dialog yang sudah berisi nomor dan tanggalnya', async () => {

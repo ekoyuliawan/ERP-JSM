@@ -353,7 +353,7 @@ function PreviewTotals({ control, catalog, minorUnit }: PreviewTotalsProps) {
     { id: 'sales-invoice-subtotal', label: text.subtotalLabel, amount: totals.subtotal },
     { id: 'sales-invoice-total-dpp', label: text.totalDppLabel, amount: totals.totalDpp },
     { id: 'sales-invoice-total-ppn', label: text.totalPpnLabel, amount: totals.totalPpn },
-    { id: 'sales-invoice-total', label: text.totalLabel, amount: totals.total },
+    { id: 'sales-invoice-total', label: text.totalLabel, amount: totals.total, final: true },
   ];
   return (
     <DocumentTotals rows={rows} minorUnit={minorUnit}>

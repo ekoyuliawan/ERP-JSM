@@ -7,11 +7,13 @@ export interface DocumentTotal {
   id: string;
   label: string;
   amount: string;
+  /** The document's total, over a double rule. What follows from it below is not one. */
+  final?: boolean;
 }
 
 /**
  * The totals under a document's lines, on its detail and its form alike: each amount labelled by
- * its caption, the last one the final total over a double rule.
+ * its caption.
  */
 export function DocumentTotals({
   rows,
@@ -24,8 +26,8 @@ export function DocumentTotals({
 }) {
   return (
     <div className={styles.totals}>
-      {rows.map(({ id, label, amount }, index) => (
-        <div key={id} className={index === rows.length - 1 ? styles.final : styles.row}>
+      {rows.map(({ id, label, amount, final }) => (
+        <div key={id} className={styles.row} data-final={final}>
           <span id={id} className={styles.label}>
             {label}
           </span>

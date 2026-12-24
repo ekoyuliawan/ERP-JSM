@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Button, Flex, Typography, theme, type TableColumnsType } from 'antd';
+import { Typography, type TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
 import { useCreditNoteAction } from '../components/CreditNoteAction';
@@ -9,11 +9,11 @@ import { EstimatedPph23 } from '../components/EstimatedPph23';
 import { PrintLink } from '../components/PrintLink';
 import { PaidShare, SettlementRelated, SettlementStanding } from '../components/Settlement';
 import { SheetHead } from '../components/SheetHead';
-import { SheetLines } from '../components/SheetLines';
+import { LineCode, LineName, LineNote, SheetFoot, SheetLines } from '../components/SheetLines';
 import { SheetParty } from '../components/SheetParty';
 import { SideNote } from '../components/SideSection';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
-import { useTaxInvoiceAction } from '../components/TaxInvoiceAction';
+import { TaxInvoiceButton, useTaxInvoiceAction } from '../components/TaxInvoiceAction';
 import type { SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
 import { daysBetween, formatDate, formatDateTime, today } from '../lib/dates';
 import { messages } from '../lib/messages';
@@ -75,9 +75,7 @@ function useInvoiceActions(invoice: SalesInvoice): DocumentActions {
     ],
     buttons: (
       <>
-        {taxInvoice.offered && unrecorded && (
-          <Button onClick={taxInvoice.ask}>{text.recordTaxInvoice}</Button>
-        )}
+        {taxInvoice.offered && unrecorded && <TaxInvoiceButton onClick={taxInvoice.ask} />}
         {isPrintable(invoice) && (
           <PrintLink
             to="/print/sales/invoices/$salesInvoiceId"
@@ -149,7 +147,6 @@ type PaymentTerm = NonNullable<SalesInvoice['payment_term']>;
 
 /** The Faktur as a document: who it bills, its own dates and references, lines, and totals. */
 function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
-  const { token } = theme.useToken();
   const billed = invoice.billed_customer;
   const facts = [
     { label: text.invoiceDateLabel, value: formatDate(invoice.invoice_date) },
@@ -206,7 +203,7 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
         )}
         dataSource={invoice.lines}
       />
-      <Flex wrap gap={token.margin} justify="space-between" align="start">
+      <SheetFoot>
         {invoice.notes === undefined ? null : (
           <SheetParty label={text.notesLabel} lines={[invoice.notes]} />
         )}
@@ -216,10 +213,15 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
             { id: 'sales-invoice-subtotal', label: text.subtotalLabel, amount: invoice.subtotal },
             { id: 'sales-invoice-total-dpp', label: text.totalDppLabel, amount: invoice.total_dpp },
             { id: 'sales-invoice-total-ppn', label: text.totalPpnLabel, amount: invoice.total_ppn },
-            { id: 'sales-invoice-total', label: text.totalLabel, amount: invoice.total },
+            {
+              id: 'sales-invoice-total',
+              label: text.totalLabel,
+              amount: invoice.total,
+              final: true,
+            },
           ]}
         />
-      </Flex>
+      </SheetFoot>
     </>
   );
 }
@@ -233,6 +235,7 @@ function lineColumns(minorUnit: number, cancelled: boolean): TableColumnsType<Sa
           title: text.cancelledLabel,
           key: 'cancelled',
           align: 'right',
+          fixed: 'end',
           render: (_, line) => money(line.cancelled),
         },
       ]
@@ -243,17 +246,16 @@ function lineColumns(minorUnit: number, cancelled: boolean): TableColumnsType<Sa
       title: text.itemLabel,
       key: 'item',
       render: (_, line) => (
-        // A name with no space would otherwise set the width of the column.
-        <div style={{ overflowWrap: 'anywhere' }}>
+        <LineName>
           <Typography.Text strong>
             {shared.refLabel(line.item.code, line.item.name)}
           </Typography.Text>
           <div>{line.description}</div>
-          <Typography.Text type="secondary">
+          <LineNote>
             <span>{text.revenueAccountLabel}:</span>{' '}
             <span>{shared.refLabel(line.revenue_account.code, line.revenue_account.name)}</span>
-          </Typography.Text>
-        </div>
+          </LineNote>
+        </LineName>
       ),
     },
     {
@@ -277,19 +279,14 @@ function lineColumns(minorUnit: number, cancelled: boolean): TableColumnsType<Sa
       key: 'tax-code',
       render: (_, line) => (
         <>
-          <div>
-            {line.tax_code === undefined
-              ? text.noTax
-              : shared.refLabel(line.tax_code.code, line.tax_code.name)}
-          </div>
-          <Typography.Text type="secondary" style={{ whiteSpace: 'nowrap' }}>
-            <div>
-              <span>{text.dppLabel}</span> <span>{money(line.dpp_amount)}</span>
-            </div>
-            <div>
-              <span>{text.ppnLabel}</span> <span>{money(line.ppn_amount)}</span>
-            </div>
-          </Typography.Text>
+          <LineCode>{line.tax_code === undefined ? text.noTax : line.tax_code.code}</LineCode>
+          {line.tax_code !== undefined && <LineNote>{line.tax_code.name}</LineNote>}
+          <LineNote figure>
+            <span>{text.dppLabel}</span> <span>{money(line.dpp_amount)}</span>
+          </LineNote>
+          <LineNote figure>
+            <span>{text.ppnLabel}</span> <span>{money(line.ppn_amount)}</span>
+          </LineNote>
         </>
       ),
     },
@@ -297,12 +294,18 @@ function lineColumns(minorUnit: number, cancelled: boolean): TableColumnsType<Sa
       title: text.costCenterLabel,
       key: 'cost-center',
       render: (_, { cost_center }) =>
-        cost_center === undefined ? '' : shared.refLabel(cost_center.code, cost_center.name),
+        cost_center !== undefined && (
+          <>
+            <LineCode>{cost_center.code}</LineCode>
+            <LineNote>{cost_center.name}</LineNote>
+          </>
+        ),
     },
     {
       title: text.amountLabel,
       key: 'amount',
       align: 'right',
+      fixed: 'end',
       render: (_, line) => money(line.amount),
     },
     ...cancelledColumn,

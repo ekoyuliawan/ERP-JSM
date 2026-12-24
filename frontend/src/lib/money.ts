@@ -83,9 +83,13 @@ export function compareAmounts(a: string, b: string): -1 | 0 | 1 {
   return difference < 0n ? -1 : 1;
 }
 
-/** How many whole percent of `whole` `part` is, rounded down, so what is left never reads as 0. */
+/** How many whole percent of `whole` `part` is, rounded half-up, but 100 only once it is all of it. */
 export function wholePercentOf(part: string, whole: string): number {
-  return Number((toUnits(part) * 100n) / toUnits(whole));
+  const units = toUnits(part);
+  const all = toUnits(whole);
+  // Below one percent is 0, which reads as "less than 1%" rather than being rounded up to it.
+  const percent = units * 100n < all ? 0n : (units * 200n + all) / (all * 2n);
+  return Number(percent >= 100n && units < all ? 99n : percent);
 }
 
 export function isPositive(amount: string): boolean {

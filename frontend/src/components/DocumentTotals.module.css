@@ -8,8 +8,7 @@
   margin-bottom: var(--ant-margin);
 }
 
-.row,
-.final {
+.row {
   display: flex;
   justify-content: space-between;
   gap: var(--ant-margin-xl);
@@ -25,16 +24,16 @@
   white-space: nowrap;
 }
 
-.final {
+.row[data-final] {
   padding-top: var(--ant-padding-xs);
   border-top: var(--ant-line-width) solid var(--ant-color-border);
   font-weight: var(--ant-font-weight-strong);
 }
 
-.final .label {
+.row[data-final] .label {
   color: var(--ant-color-text);
 }
 
-.final .amount {
+.row[data-final] .amount {
   border-bottom: var(--ant-total-rule-width) double var(--ant-color-text);
 }

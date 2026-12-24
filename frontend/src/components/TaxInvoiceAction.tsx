@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { useMe } from '../hooks/useAuth';
+import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import { useRecordTaxInvoice } from '../hooks/useSalesInvoices';
 import type { SalesInvoice } from '../lib/api/client';
@@ -46,6 +47,17 @@ export function useTaxInvoiceAction(invoice: SalesInvoice) {
       />
     ),
   };
+}
+
+/** Catat Faktur Pajak as a button of its own. The first record takes it away. */
+export function TaxInvoiceButton({ onClick }: { onClick: () => void }) {
+  const keepFocus = useKeepFocusInPage();
+  return (
+    // Around the button: AntD's ref does not run a ref's cleanup.
+    <span ref={keepFocus} style={{ display: 'contents' }}>
+      <Button onClick={onClick}>{text.recordTaxInvoice}</Button>
+    </span>
+  );
 }
 
 interface TaxInvoiceDialogProps {

@@ -1088,7 +1088,6 @@ export const messages = {
     billedCustomerLabel: 'Ditagihkan kepada',
     billedNpwpLabel: 'NPWP',
     billedNitkuLabel: 'NITKU',
-    billedAddressLabel: 'Alamat penagihan',
     recordTaxInvoice: 'Catat Faktur Pajak',
     cancelledLabel: cancelledValueLabel,
     taxInvoiceHelp:
@@ -1474,13 +1473,11 @@ export const messages = {
   },
   /** What a posted invoice shows of its settlement by Penerimaan Pelanggan. */
   settlement: {
-    title: 'Pelunasan',
     outstandingLabel: 'Sisa faktur',
     statusLabel: 'Status pelunasan',
     status: { UNPAID: 'Belum lunas', PARTIAL: 'Lunas sebagian', PAID: 'Lunas' },
     paymentsTitle: 'Penerimaan Pelanggan yang melunasinya',
     noPayments: 'Belum ada Penerimaan Pelanggan yang diposting untuk faktur ini.',
-    creditNotesTitle: 'Nota Kredit yang membatalkannya',
     noCreditNotes: 'Belum ada Nota Kredit yang diposting untuk faktur ini.',
     reducedInvoice: (amount: string) => `mengurangi sisa ${amount}`,
   },

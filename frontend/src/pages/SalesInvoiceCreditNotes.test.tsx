@@ -110,6 +110,8 @@ describe('Tombol Buat Nota Kredit di Faktur Penjualan', () => {
     const user = await openInvoice(salesInvoice.draft());
 
     expect(await moreActions(user)).not.toContain(buttonName);
+    expect(screen.queryByRole('button', { name: buttonName })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: buttonName })).not.toBeInTheDocument();
   });
 
   it('tidak ditawarkan tanpa izin credit_note.create', async () => {
@@ -119,6 +121,8 @@ describe('Tombol Buat Nota Kredit di Faktur Penjualan', () => {
     );
 
     expect(await moreActions(user)).not.toContain(buttonName);
+    expect(screen.queryByRole('button', { name: buttonName })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: buttonName })).not.toBeInTheDocument();
   });
 
   it('ditawarkan untuk faktur lunas yang barisnya masih bersisa, karena kelebihannya menjadi Kredit Pelanggan', async () => {
@@ -142,6 +146,8 @@ describe('Tombol Buat Nota Kredit di Faktur Penjualan', () => {
     );
 
     expect(await moreActions(user)).not.toContain(buttonName);
+    expect(screen.queryByRole('button', { name: buttonName })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: buttonName })).not.toBeInTheDocument();
   });
 });
 

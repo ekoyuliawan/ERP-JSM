@@ -100,6 +100,15 @@ describe('Kepala detail Faktur Penjualan', () => {
     );
   });
 
+  it('membulatkan bagian yang dilunasi ke persen terdekat', async () => {
+    // 5.982.000 of 13.320.000 is 44,9%.
+    await openDetail(salesInvoice.posted({ settlement: partly('5982000', '7338000') }));
+
+    expect(figure(settlementText.outstandingLabel)).toHaveTextContent(
+      text.paidShare('45', '13.320.000,00'),
+    );
+  });
+
   it('tidak membulatkan sisa yang kecil menjadi 100% dilunasi', async () => {
     await openDetail(salesInvoice.posted({ settlement: partly('13319999', '1') }));
 

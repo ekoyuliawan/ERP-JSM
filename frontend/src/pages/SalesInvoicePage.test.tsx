@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { Me, SalesInvoice } from '../lib/api/client';
 import { formatDateTime } from '../lib/dates';
@@ -133,11 +133,13 @@ describe('Detail Faktur Penjualan', () => {
     expect(service.getByText('Orang')).toBeInTheDocument();
     expect(service.getByText(amountText('100.001,00'))).toBeInTheDocument();
     expect(service.getByText(amountText('250.002,50'))).toBeInTheDocument();
-    expect(service.getByText('PPN12 — PPN 12%')).toBeInTheDocument();
+    expect(service.getByText('PPN12')).toBeInTheDocument();
+    expect(service.getByText('PPN 12%')).toBeInTheDocument();
     expect(service.getByText(amountText('229.168,96'))).toBeInTheDocument();
     expect(service.getByText(amountText('27.500,28'))).toBeInTheDocument();
     expect(service.getByText('4101 — Pendapatan Jasa')).toBeInTheDocument();
-    expect(service.getByText('BPO — Business Process')).toBeInTheDocument();
+    expect(service.getByText('BPO')).toBeInTheDocument();
+    expect(service.getByText('Business Process')).toBeInTheDocument();
     const shipping = within(lineRow('Biaya kirim'));
     expect(shipping.getByText(text.noTax)).toBeInTheDocument();
     expect(shipping.getByText(amountText('33.333,335'))).toBeInTheDocument();
@@ -358,6 +360,10 @@ describe('Detail Faktur Penjualan', () => {
   });
 
   it('menampilkan alasan Faktur Penjualan belum dapat diposting dan membiarkannya Diajukan', async () => {
+    const scrolled = vi.fn();
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+      scrolled(this);
+    });
     server.use(
       signedInAs(reviewer),
       http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
@@ -387,6 +393,8 @@ describe('Detail Faktur Penjualan', () => {
 
     const alert = await screen.findByRole('alert');
     expect(within(alert).getByText(cycle.postRejected)).toBeInTheDocument();
+    // The head stays on screen while the page is scrolled, so the page scrolls to the reason.
+    expect(scrolled).toHaveBeenCalledWith(alert.parentElement);
     expect(
       within(alert)
         .getAllByRole('listitem')

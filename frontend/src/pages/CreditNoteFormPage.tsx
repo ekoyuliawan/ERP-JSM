@@ -327,7 +327,7 @@ function PreviewTotals({ form, options, currency }: PartProps) {
     { id: 'credit-note-subtotal', label: text.subtotalLabel, amount: totals.subtotal },
     { id: 'credit-note-dpp', label: text.dppLabel, amount: totals.totalDpp },
     { id: 'credit-note-ppn', label: text.ppnLabel, amount: totals.totalPpn },
-    { id: 'credit-note-total', label: text.totalLabel, amount: totals.total },
+    { id: 'credit-note-total', label: text.totalLabel, amount: totals.total, final: true },
     ...(isPositive(correction)
       ? [{ id: 'credit-note-pph23', label: text.pph23CorrectionLabel, amount: correction }]
       : []),
