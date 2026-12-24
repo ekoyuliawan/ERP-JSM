@@ -124,6 +124,8 @@ interface Case {
   /** A header text the server holds to 100 characters. */
   shortTextLabel: string;
   costCenterLabel: string;
+  /** A list of each line with another isian after it, and a choice it offers. */
+  list: { label: string; id: string; code: string };
   /** The header date, and the header text that takes more than one row. */
   dateLabel: string;
   multilineLabel: string;
@@ -151,6 +153,7 @@ const cases: Case[] = [
     amountField: 'amount',
     shortTextLabel: messages.manualJournals.referenceLabel,
     costCenterLabel: messages.manualJournals.costCenterLabel,
+    list: { label: messages.manualJournals.costCenterLabel, ...ops },
     dateLabel: messages.manualJournals.dateLabel,
     multilineLabel: messages.manualJournals.descriptionLabel,
     saveFailed: messages.manualJournals.saveFailed,
@@ -171,6 +174,8 @@ const cases: Case[] = [
     amountField: 'unit_price',
     shortTextLabel: messages.salesInvoices.customerReferenceLabel,
     costCenterLabel: messages.salesInvoices.costCenterLabel,
+    // Pusat Biaya is the last isian of an invoice's line, so an Enter there adds a line.
+    list: { label: messages.salesInvoices.taxCodeLabel, ...ppn12 },
     dateLabel: messages.salesInvoices.invoiceDateLabel,
     multilineLabel: messages.salesInvoices.notesLabel,
     saveFailed: messages.salesInvoices.saveFailed,
@@ -191,6 +196,7 @@ const cases: Case[] = [
     amountField: 'amount',
     shortTextLabel: messages.cashDisbursements.referenceLabel,
     costCenterLabel: messages.cashDisbursements.costCenterLabel,
+    list: { label: messages.cashDisbursements.costCenterLabel, ...ops },
     dateLabel: messages.cashDisbursements.dateLabel,
     multilineLabel: messages.cashDisbursements.notesLabel,
     saveFailed: messages.cashDisbursements.saveFailed,
@@ -211,6 +217,7 @@ const cases: Case[] = [
     amountField: 'amount',
     shortTextLabel: messages.cashReceipts.referenceLabel,
     costCenterLabel: messages.cashReceipts.costCenterLabel,
+    list: { label: messages.cashReceipts.costCenterLabel, ...ops },
     dateLabel: messages.cashReceipts.dateLabel,
     multilineLabel: messages.cashReceipts.notesLabel,
     saveFailed: messages.cashReceipts.saveFailed,
@@ -255,6 +262,7 @@ describe.each(cases)(
     amountField,
     shortTextLabel,
     costCenterLabel,
+    list,
     dateLabel,
     multilineLabel,
     firstRequired,
@@ -980,24 +988,28 @@ describe.each(cases)(
       }
 
       it.each([
-        { where: 'nominal baris', field: amount, typed: '77', then: '778' },
-        { where: 'isian teks kepala', field: reference, typed: 'PO-77', then: 'PO-778' },
+        { where: 'nominal baris', field: amount, typed: '77', shown: '77,00', sent: '77' },
+        {
+          where: 'isian teks kepala',
+          field: reference,
+          typed: 'PO-77',
+          shown: 'PO-77',
+          sent: 'PO-77',
+        },
       ])(
-        'tidak menyimpan di $where; alamat, isian, dan fokus tetap',
-        async ({ field, typed, then }) => {
+        'tidak menyimpan di $where; alamat dan isian tetap',
+        async ({ field, typed, shown, sent }) => {
           const writes = serveWrites();
           const user = await openEdit();
           const input = field();
           await user.clear(input);
 
           await user.type(input, `${typed}{Enter}`);
-          // Another key lands in the input only if the focus stayed there.
-          await user.keyboard('8');
 
-          expect(input).toHaveFocus();
-          expect(input).toHaveValue(then);
+          expect(input).not.toHaveFocus();
+          expect(input).toHaveValue(shown);
           expect(window.location.pathname).toBe(`${page}/${id}/edit`);
-          await expectOnlySave(user, writes, then);
+          await expectOnlySave(user, writes, sent);
         },
       );
 
@@ -1005,7 +1017,7 @@ describe.each(cases)(
         { where: 'isian teks kepala', field: reference },
         { where: 'tanggal kepala', field: date },
         { where: 'nominal baris', field: amount },
-      ])('tidak memunculkan kesalahan di $where form baru yang kosong', async ({ field }) => {
+      ])('tidak memeriksa seluruh form dari $where form baru yang kosong', async ({ field }) => {
         server.use(signedInAs(admin), serveOptions);
         const user = userEvent.setup();
         renderApp(`${page}/new`);
@@ -1016,8 +1028,10 @@ describe.each(cases)(
         // Validation is asynchronous: one that Enter started gets time to show.
         await new Promise((resolve) => setTimeout(resolve, 50));
 
-        expect(input).toHaveFocus();
-        expect(window.document.querySelector('[aria-invalid="true"]')).toBeNull();
+        // The isian left behind may say what it needs, as after Tab; no other one does.
+        const flagged = [...window.document.querySelectorAll('[aria-invalid="true"]')];
+        expect(flagged.filter((element) => element !== input)).toEqual([]);
+        expect(window.location.pathname).toBe(`${page}/new`);
       });
 
       it('tidak menyimpan dari peristiwa submit formnya', async () => {
@@ -1049,7 +1063,7 @@ describe.each(cases)(
       it('tetap membuka dan memilih di pilihan', async () => {
         const writes = serveWrites();
         const user = await openEdit();
-        const select = screen.getByRole('combobox', { name: text.inLine(costCenterLabel, 1) });
+        const select = screen.getByRole('combobox', { name: text.inLine(list.label, 1) });
         // rc-select reads the key code, which user-event leaves out.
         const pressEnter = () => {
           fireEvent.keyDown(select, { key: 'Enter', keyCode: 13 });
@@ -1057,24 +1071,136 @@ describe.each(cases)(
         };
 
         select.focus();
-        pressEnter();
+        fireEvent.keyDown(select, { key: 'ArrowDown', keyCode: 40 });
         expect(select).toHaveAttribute('aria-expanded', 'true');
-        await user.keyboard(ops.code);
+        await user.keyboard(list.code);
         pressEnter();
 
-        await expectOnlySave(user, writes, ops.id);
+        // Chosen, and on to the next isian.
+        await waitFor(() => {
+          expect(select).not.toHaveFocus();
+        });
+        expect(select).toHaveAttribute('aria-expanded', 'false');
+        await expectOnlySave(user, writes, list.id);
       });
 
-      it('tetap membuat baris baru di isian beberapa baris', async () => {
+      it('membuat baris baru di isian beberapa baris dengan Shift+Enter', async () => {
         const writes = serveWrites();
         const user = await openEdit();
         const notes = screen.getByLabelText(multilineLabel);
         await user.clear(notes);
 
-        await user.type(notes, 'satu{Enter}dua');
+        await user.type(notes, 'satu{Shift>}{Enter}{/Shift}dua');
 
         expect(notes).toHaveValue('satu\ndua');
         await expectOnlySave(user, writes, 'satu\ndua');
+      });
+
+      it('menerima isian dengan Enter lalu pindah ke isian berikutnya', async () => {
+        server.use(signedInAs(admin), serveOptions, serveDraft);
+        const user = await openEdit();
+
+        await user.type(reference(), '{Enter}');
+
+        expect(reference()).not.toHaveFocus();
+        expect(window.document.activeElement?.matches('input, textarea')).toBe(true);
+      });
+
+      it('membuka baris baru sesudah isian terakhir', async () => {
+        server.use(signedInAs(admin), serveOptions, serveDraft);
+        const user = await openEdit();
+        const count = removeButtons().length;
+        // The row of a grid, or the flex line of a form not yet drawn as one.
+        const lineOf = (line: number) => {
+          const remove = screen.getByRole('button', { name: text.removeLine(line) });
+          return remove.closest('tr') ?? remove.parentElement;
+        };
+        const last = [...(lineOf(count)?.querySelectorAll('input') ?? [])].at(-1);
+
+        last?.focus();
+        await user.keyboard('{Enter}');
+
+        expect(removeButtons()).toHaveLength(count + 1);
+        expect(lineOf(count + 1)?.querySelector('input')).toHaveFocus();
+      });
+      it.each([
+        { chord: '{Control>}s{/Control}', action: 'menyimpan Draf', sent: ['PUT /' + id] },
+        {
+          chord: '{Control>}{Enter}{/Control}',
+          action: 'menjalankan Simpan & ajukan',
+          sent: ['PUT /' + id, `POST /${id}/submit`],
+        },
+      ])('$action dengan $chord dari sebuah isian', async ({ chord, sent }) => {
+        const writes = serveWrites();
+        const user = await openEdit();
+        await user.clear(reference());
+
+        await user.type(reference(), `PO-9${chord}`);
+
+        expect(await atDetail()).toBeInTheDocument();
+        expect(writes.map(({ method, path }) => `${method} ${path}`)).toEqual(sent);
+        expect(JSON.stringify(writes[0]?.body)).toContain('"PO-9"');
+      });
+
+      it('menyimpan tanggal yang masih diketik dengan Ctrl+S', async () => {
+        const writes = serveWrites();
+        const user = await openEdit();
+        await user.clear(date());
+
+        await user.type(date(), '2/3/2026{Control>}s{/Control}');
+
+        expect(await atDetail()).toBeInTheDocument();
+        expect(JSON.stringify(writes[0]?.body)).toContain('"2026-03-02"');
+      });
+
+      it('tidak mengajukan dengan Ctrl+Enter bagi yang tidak boleh mengajukan', async () => {
+        const writes = serveWrites();
+        server.use(signedInAs({ ...admin, permissions: may('read', 'create') }));
+        const user = await openEdit();
+
+        await user.type(reference(), '{Control>}{Enter}{/Control}');
+        await new Promise((resolve) => setTimeout(resolve, 50));
+
+        expect(writes).toEqual([]);
+        expect(reference()).toHaveFocus();
+      });
+
+      it('menyimpan sekali saja bila Ctrl+S ditekan dua kali berturut-turut', async () => {
+        const writes = serveWrites();
+        const user = await openEdit();
+
+        await user.type(reference(), '8');
+
+        // The second before the first has been checked and sent.
+        fireEvent.keyDown(reference(), { key: 's', ctrlKey: true });
+        fireEvent.keyDown(reference(), { key: 's', ctrlKey: true });
+
+        expect(await atDetail()).toBeInTheDocument();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(writes).toHaveLength(1);
+      });
+
+      it('menyebut pintasan simpannya', async () => {
+        server.use(signedInAs(admin), serveOptions, serveDraft);
+        await openEdit();
+
+        expect(screen.getByText(messages.shortcuts.form.saveHint)).toBeInTheDocument();
+        expect(screen.getByText(messages.shortcuts.form.submitHint)).toBeInTheDocument();
+      });
+
+      it('menaruh fokus di baris yang wajar sesudah sebuah baris dihapus', async () => {
+        server.use(signedInAs(admin), serveOptions, serveDraft);
+        const user = await openEdit();
+        await user.click(screen.getByRole('button', { name: text.addLine }));
+        const count = removeButtons().length;
+
+        await user.click(screen.getByRole('button', { name: text.removeLine(1) }));
+        expect(screen.getByRole('button', { name: text.removeLine(1) })).toHaveFocus();
+
+        for (let line = count - 1; line > 0; line -= 1) {
+          await user.click(screen.getByRole('button', { name: text.removeLine(line) }));
+        }
+        expect(screen.getByRole('button', { name: text.addLine })).toHaveFocus();
       });
 
       it('tetap menjalankan Tambah baris, Hapus baris, dan Batal', async () => {

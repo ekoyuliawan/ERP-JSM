@@ -1977,7 +1977,12 @@ test.describe('form dokumen', () => {
     });
   const openForm = async (page: Page, width: number, id = draft.id) => {
     await page.setViewportSize({ width, height: 900 });
-    await openAt(page, `/sales/invoices/${id}/edit`, page.getByText(shared.save), asWriter);
+    await openAt(
+      page,
+      `/sales/invoices/${id}/edit`,
+      page.getByText(shared.save, { exact: true }),
+      asWriter,
+    );
   };
   /** Whether nothing lies over the middle of `part`, such as the bar or the column names. */
   const uncovered = (part: Locator) =>
@@ -2173,6 +2178,73 @@ test.describe('form dokumen', () => {
       ).toBeLessThanOrEqual(1);
     });
   }
+
+  test('faktur lima baris diisi dan diajukan hanya dengan papan ketik', async ({ page }) => {
+    const created = `/api/v1/sales-invoices/${draft.id}`;
+    const sent: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() !== 'GET') {
+        sent.push(`${request.method()} ${new URL(request.url()).pathname}`);
+      }
+    });
+    await openAt(page, '/sales/invoices/new', page.getByText(shared.save, { exact: true }), {
+      ...asWriter,
+      '/api/v1/sales-invoices': draft,
+      [`${created}/submit`]: { ...submitted, id: draft.id },
+      [created]: { ...submitted, id: draft.id },
+    });
+    const [buyer] = formOptions.customers;
+    const [sold] = formOptions.items;
+    const focused = (name: string) => expect(page.locator(':focus')).toHaveAccessibleName(name);
+    const press = (key: string) => page.keyboard.press(key);
+    await page.getByRole('combobox', { name: text.customerLabel }).focus();
+
+    await page.keyboard.type(buyer.name);
+    await press('Enter');
+    for (const label of [
+      text.invoiceDateLabel,
+      text.dueDateLabel,
+      text.customerReferenceLabel,
+      text.notesLabel,
+    ]) {
+      await focused(label);
+      await press('Enter');
+    }
+    for (let line = 1; line <= 5; line += 1) {
+      await focused(shared.inLine(text.itemLabel, line));
+      await page.keyboard.type(sold.name);
+      // Tab takes what was typed and moves on, with one press.
+      await press('Tab');
+      await focused(shared.inLine(text.descriptionLabel, line));
+      await press('Enter');
+      await page.keyboard.type(String(line));
+      await press('Enter');
+      await page.keyboard.type('1000000');
+      await press('Enter');
+      await focused(shared.inLine(text.taxCodeLabel, line));
+      await press('Enter');
+      await focused(shared.inLine(text.costCenterLabel, line));
+      if (line < 5) {
+        await press('Enter');
+      }
+    }
+    expect(sent).toEqual([]);
+    await expect(rows(page)).toHaveCount(5);
+    await press('Control+Enter');
+
+    await expect(page).toHaveURL(new RegExp(`/sales/invoices/${draft.id}$`));
+    expect(sent).toEqual(['POST /api/v1/sales-invoices', `POST ${created}/submit`]);
+  });
+
+  test('Tab selalu pindah dengan satu tekan, juga dari tanggal', async ({ page }) => {
+    await openForm(page, 1200);
+    const date = page.getByLabel(text.invoiceDateLabel);
+    await date.click();
+
+    await page.keyboard.press('Tab');
+
+    await expect(page.getByLabel(text.dueDateLabel)).toBeFocused();
+  });
 
   test('tampil seperti gambar acuan', async ({ page }) => {
     await openForm(page, 1200);

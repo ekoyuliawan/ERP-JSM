@@ -24,6 +24,11 @@ export function linesControl<Values extends FieldValues>(
   return control as unknown as Control<LinedValues>;
 }
 
+/** A copy of what line `index` of a form's values holds, to put it back after it is removed. */
+export function lineCopy(values: FieldValues, index: number): object {
+  return structuredClone((values as LinedValues).lines[index] ?? {});
+}
+
 /** The Sisi a line of a document may take. */
 export const journalSides = ['DEBIT', 'CREDIT'] as const satisfies readonly JournalSide[];
 
