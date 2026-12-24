@@ -134,7 +134,7 @@ export function AppShell() {
           <Flex vertical rootClassName={styles.frame ?? ''}>
             <header className={styles.bar}>
               <span className={styles.brand}>
-                <TextAlignLeftIcon aria-hidden className={styles.mark} />
+                <TextAlignLeftIcon aria-hidden weight="bold" className={styles.mark} />
                 {messages.appName}
               </span>
               <Menu

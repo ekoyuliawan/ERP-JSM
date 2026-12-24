@@ -2,6 +2,7 @@ import { Form, Select } from 'antd';
 
 import { type DocumentSearch, type TextFilter, filterChange } from '../lib/documentSearch';
 import { messages } from '../lib/messages';
+import { filterPopupWidth } from '../theme';
 
 import styles from './DocumentListPage.module.css';
 import type { DocumentFiltersProps } from './DocumentListPage';
@@ -30,8 +31,8 @@ export function RefFilterSelect<Search extends DocumentSearch>({
         id={filter.id}
         aria-label={filter.label}
         className={styles.ref ?? ''}
-        // The options show a long name whole, which the isian cuts short.
-        popupMatchSelectWidth={false}
+        // Wider than the isian, for a long name. A number keeps the list virtual, false would not.
+        popupMatchSelectWidth={filterPopupWidth}
         showSearch={{ optionFilterProp: 'label' }}
         // TextFilter says the key holds text, which TypeScript cannot see through the generic.
         value={String(search[filter.field])}

@@ -55,6 +55,11 @@ async function printAddress(page: Page): Promise<string> {
   return url;
 }
 
+/** The Document Status the open document shows. */
+function statusOf(page: Page, status: keyof typeof messages.documentStatus) {
+  return page.locator('[data-status]', { hasText: messages.documentStatus[status] });
+}
+
 // An AntD Select: open it, then pick the option. Closed dropdowns stay in the page, hidden.
 async function choose(page: Page, label: string, option: string) {
   await page.getByRole('combobox', { name: label }).click();
@@ -147,11 +152,9 @@ async function postJournal(
       .fill(line.amount);
   }
   await page.getByRole('button', { name: messages.documentForm.saveAndSubmit }).click();
-  await expect(
-    page.locator('.ant-tag', { hasText: messages.documentStatus.SUBMITTED }),
-  ).toBeVisible();
+  await expect(statusOf(page, 'SUBMITTED')).toBeVisible();
   await confirmPosting(page, textCycle);
-  await expect(page.locator('.ant-tag', { hasText: messages.documentStatus.POSTED })).toBeVisible();
+  await expect(statusOf(page, 'POSTED')).toBeVisible();
   await expect(page.getByRole('heading', { name: textCycle.journalEntryTitle })).toBeVisible();
 }
 
@@ -519,11 +522,9 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   await expect(page.getByLabel(invoices.totalLabel, { exact: true })).toHaveText('13.320.000,00');
   await page.getByRole('button', { name: messages.documentForm.save }).click();
   await page.getByRole('button', { name: invoicesCycle.submit }).click();
-  await expect(
-    page.locator('.ant-tag', { hasText: messages.documentStatus.SUBMITTED }),
-  ).toBeVisible();
+  await expect(statusOf(page, 'SUBMITTED')).toBeVisible();
   await confirmPosting(page, invoicesCycle);
-  await expect(page.locator('.ant-tag', { hasText: messages.documentStatus.POSTED })).toBeVisible();
+  await expect(statusOf(page, 'POSTED')).toBeVisible();
   const invoiceNumber = `INV/${String(nextYear)}/01/0001`;
   await expect(
     page.getByRole('heading', { name: invoicesCycle.detailTitle(invoiceNumber) }),
@@ -567,7 +568,7 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
     .getByLabel(messages.voidForm.reasonLabel, { exact: true })
     .fill('Smoke: salah harga');
   await voidDialog.getByRole('button', { name: invoicesCycle.confirmVoid }).click();
-  await expect(page.locator('.ant-tag', { hasText: messages.documentStatus.VOIDED })).toBeVisible();
+  await expect(statusOf(page, 'VOIDED')).toBeVisible();
   await expect(page.getByRole('region', { name: invoicesCycle.reversalTitle })).toBeVisible();
 
   // The invoice and its reversal cancel out: each Account moves both ways and closes at nil.
@@ -622,7 +623,7 @@ test('Kas Masuk diposting, lalu dicetak dengan empat penanda tangan sebaris', as
     .fill('250000');
   await page.getByRole('button', { name: messages.documentForm.saveAndSubmit }).click();
   await confirmPosting(page, cycle);
-  await expect(page.locator('.ant-tag', { hasText: messages.documentStatus.POSTED })).toBeVisible();
+  await expect(statusOf(page, 'POSTED')).toBeVisible();
 
   const printUrl = await printAddress(page);
   // A4 portrait less the 12 mm side margins of PrintedPage's @page rule: 186 mm, in CSS pixels.

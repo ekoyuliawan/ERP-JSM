@@ -42,13 +42,13 @@ const shape = {
   // Not an AntD token: the margin of a page at the widths it is designed for (AppShell, and
   // Page, which reaches back over it).
   pagePadding: 40,
-  // Not AntD tokens: how wide a name or description may run in a list before it wraps, and how
-  // wide the search and the filters of a list are, so that a list's filters stand in one row.
-  listTextWidth: 260,
+  // Not AntD tokens: how wide a name or description may run in a list before it wraps, how wide
+  // the search in the bar is, and how wide the filters of a list are, so they stand in one row.
+  listTextWidth: 320,
   searchWidth: 270,
-  filterRefWidth: 220,
-  filterStatusWidth: 130,
-  filterDateWidth: 124,
+  filterRefWidth: 200,
+  filterStatusWidth: 120,
+  filterDateWidth: 120,
   motionDurationFast: '220ms',
   motionDurationMid: '220ms',
   motionDurationSlow: '220ms',
@@ -78,6 +78,13 @@ const field = {
 };
 
 const frameSizes = { signInWidth: 380 };
+
+// Not an AntD token: what marks the page open now, the brand and the User. darkAlgorithm dims
+// colorLink, a seed, so it cannot say this.
+const frameAccent = { colorFrameAccent: brass };
+
+/** How wide the options of a list's filter open: the isian cuts a long name short. */
+export const filterPopupWidth = 320;
 
 /** Icons are Phosphor's, the size of the text beside them (#263). */
 export const iconDefaults = { size: 17, weight: 'regular' } as const;
@@ -161,7 +168,7 @@ export const contentTheme: ThemeConfig = {
       cellPaddingInlineSM: 10,
       borderColor: hairline,
     },
-    // Draf and Dibatalkan, the tags without a status colour.
+    // The tags without a status colour, such as an inactive record's.
     Tag: { defaultBg: '#eeecea', defaultColor: muted },
     Form: { labelFontSize: 14, labelColor: muted },
     Select: { ...field, optionSelectedBg: tealWash, optionSelectedColor: ink },
@@ -196,6 +203,7 @@ export const frameTheme: ThemeConfig = {
     colorError: '#f5a89c',
     ...frameSizes,
     ...frameStatusColors,
+    ...frameAccent,
   },
   components: {
     // darkAlgorithm dims colorPrimary, so the primary button states it again.

@@ -36,6 +36,8 @@ export interface DateInputProps {
   suffixIcon?: null;
   /** Marks the input as wrong where no Form.Item around it does. */
   status?: 'error';
+  /** Leaves the input without a line of its own, inside a box that draws one. */
+  variant?: 'borderless';
 }
 
 interface Typing {

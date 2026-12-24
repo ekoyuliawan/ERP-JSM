@@ -448,6 +448,27 @@ describe('Daftar Faktur Penjualan', () => {
     });
   });
 
+  it('tidak merender semua Pelanggan sekaligus pada filter yang panjang', async () => {
+    serveInvoices();
+    const many = Array.from({ length: 200 }, (_, index) => ({
+      id: `0190f1d2-0000-7000-8000-0000000c${String(index).padStart(4, '0')}`,
+      code: `C${String(index)}`,
+      name: `PT Pelanggan ${String(index)}`,
+    }));
+    server.use(http.get(`${api}/filter-options`, () => HttpResponse.json({ customers: many })));
+    const user = userEvent.setup();
+    renderApp(page);
+
+    const select = await screen.findByRole('combobox', {
+      name: messages.salesInvoices.customerLabel,
+    });
+    await screen.findByRole('row', { name: new RegExp(salesInvoice.draft().draft_code) });
+    await user.click(select);
+    await screen.findAllByText('C0 — PT Pelanggan 0');
+
+    expect(document.querySelectorAll('.ant-select-item-option').length).toBeLessThan(50);
+  });
+
   it('mencoret total dokumen yang Dibatalkan, bukan total dokumen lain', async () => {
     const draft = salesInvoice.draft();
     serveInvoices([

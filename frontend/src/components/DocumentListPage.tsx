@@ -6,9 +6,11 @@ import {
   ConfigProvider,
   Form,
   Select,
+  Flex,
   Table,
   theme,
   type TableColumnsType,
+  Typography,
 } from 'antd';
 import { type ComponentType, type MouseEvent, useState } from 'react';
 
@@ -36,7 +38,7 @@ import { can } from '../lib/permissions';
 import { type SourceDocumentAdapter, cycleText, documentPermission } from '../lib/sourceDocuments';
 import { filterTheme } from '../theme';
 import { ButtonLink } from './ButtonLink';
-import { DateRangeFilter, MonthPresets } from './DateFilter';
+import { DateRangeFilter } from './DateFilter';
 import styles from './DocumentListPage.module.css';
 import { DocumentStatusLabel } from './DocumentStatusLabel';
 import { Forbidden } from './Forbidden';
@@ -93,6 +95,8 @@ export interface DocumentListDeclaration<
   dateRanges: readonly LabelledRange<Search>[];
   /** Filters of its own, before the status, e.g. Pelanggan. */
   Filters?: ComponentType<DocumentFiltersProps<Search>>;
+  /** Filters of its own after the date ranges, such as a checkbox. */
+  LastFilters?: ComponentType<DocumentFiltersProps<Search>>;
 }
 
 interface DocumentListPageProps<Summary extends DocumentSummary, Search extends DocumentSearch> {
@@ -121,12 +125,12 @@ function RangeFilter<Search extends DocumentSearch>({
 }: RangeFilterProps<Search>) {
   // Counts presses of a preset, which replaces whatever the two inputs hold.
   const [preset, setPreset] = useState(0);
-  const bound = (name: TextFilter<Search>) => String(search[name]);
-  const end = (name: TextFilter<Search>, label: string, placeholder: string) => ({
+  const dateOf = (name: TextFilter<Search>) => String(search[name]);
+  const inputFor = (name: TextFilter<Search>, label: string, placeholder: string) => ({
     id: `${idPrefix}-${name.replaceAll('_', '-')}`,
     label,
     placeholder,
-    value: bound(name),
+    value: dateOf(name),
     onChange: (date: string) => {
       onSearch(filterChange<Search>(name, date));
     },
@@ -135,19 +139,12 @@ function RangeFilter<Search extends DocumentSearch>({
     <DateRangeFilter
       resetKey={`${String(cleared)}-${String(preset)}`}
       label={range.label}
-      from={end(range.from, range.fromLabel, text.rangeFrom)}
-      to={end(range.to, range.toLabel, text.rangeTo)}
-      presets={
-        <MonthPresets
-          label={range.label}
-          from={bound(range.from)}
-          to={bound(range.to)}
-          onChange={(from, to) => {
-            setPreset((times) => times + 1);
-            onSearch(rangeChange(range, from, to));
-          }}
-        />
-      }
+      from={inputFor(range.from, range.fromLabel, text.rangeFrom)}
+      to={inputFor(range.to, range.toLabel, text.rangeTo)}
+      onRange={(from, to) => {
+        setPreset((times) => times + 1);
+        onSearch(rangeChange(range, from, to));
+      }}
     />
   );
 }
@@ -194,7 +191,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   onSearch,
 }: DocumentListPageProps<Summary, Search>) {
   const { token } = theme.useToken();
-  const { document, idPrefix, Filters } = list;
+  const { document, idPrefix, Filters, LastFilters } = list;
   const cycle = cycleText(document);
   const me = useMe();
   const navigate = useNavigate();
@@ -271,20 +268,28 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
               cleared={cleared}
             />
           ))}
+          {LastFilters !== undefined && <LastFilters search={search} onSearch={onSearch} />}
           {filtered && (
             // The button goes once pressed: the focus then stays in the page.
             <div ref={keepFocus}>
-              <Form.Item label={text.activeFilters(filterCount)}>
-                <Button
-                  type="link"
-                  className={styles.clear ?? ''}
-                  onClick={() => {
-                    setCleared((times) => times + 1);
-                    onSearch(clearedFilters(search));
-                  }}
-                >
-                  {text.clearFilters}
-                </Button>
+              {/* A label of one space keeps it in line with the isian beside it. */}
+              <Form.Item label={'\u00a0'}>
+                <Flex align="center" gap={token.marginXXS}>
+                  <Typography.Text type="secondary">
+                    {text.activeFilters(filterCount)}
+                  </Typography.Text>
+                  <span aria-hidden>·</span>
+                  <Button
+                    type="link"
+                    className={styles.clear ?? ''}
+                    onClick={() => {
+                      setCleared((times) => times + 1);
+                      onSearch(clearedFilters(search));
+                    }}
+                  >
+                    {text.clearFilters}
+                  </Button>
+                </Flex>
               </Form.Item>
             </div>
           )}

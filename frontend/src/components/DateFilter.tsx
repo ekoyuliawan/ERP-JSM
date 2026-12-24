@@ -1,6 +1,6 @@
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
 import { Button, Flex, Form, theme, Typography } from 'antd';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment } from 'react';
 
 import { useDraftOver } from '../hooks/useDraftOver';
 import { isDate, monthRange, today } from '../lib/dates';
@@ -68,18 +68,25 @@ interface DateRangeFilterProps {
   label: string;
   from: RangeEnd;
   to: RangeEnd;
-  /** The quick picks of the range, on the line of its label. */
-  presets: ReactNode;
+  /** Bulan ini or Bulan lalu fills both ends at once, or lifts them. */
+  onRange: (from: string, to: string) => void;
   /** A new one drops what was typed that is no date, which the values alone do not say. */
   resetKey: string;
 }
 
 /** The two dates of a range as one isian, under one label. */
-export function DateRangeFilter({ presets, resetKey, ...range }: DateRangeFilterProps) {
+export function DateRangeFilter({ onRange, resetKey, ...range }: DateRangeFilterProps) {
   return (
     <div className={styles.range}>
       {/* Before the inputs, as they stand above them, so Tab reaches them in that order. */}
-      <div className={styles.presets}>{presets}</div>
+      <div className={styles.presets}>
+        <MonthPresets
+          label={range.label}
+          from={range.from.value}
+          to={range.to.value}
+          onChange={onRange}
+        />
+      </div>
       <RangeInputs key={resetKey} {...range} />
     </div>
   );
@@ -93,11 +100,12 @@ function RangeInputs({ label, from, to }: Pick<DateRangeFilterProps, 'label' | '
     { ...to, ...end },
   ];
   // Under both inputs, where a message has the width of the range.
-  const said = [...new Set(inputs.flatMap(({ message }) => message ?? []))];
+  const shownMessages = [...new Set(inputs.flatMap(({ message }) => message ?? []))];
+  const invalid = shownMessages.length > 0;
   const helpId = `${from.id}-help`;
   return (
     <Form.Item label={label} htmlFor={from.id}>
-      <Flex align="center" gap="small">
+      <Flex align="center" gap="small" className={styles.ends ?? ''} data-invalid={invalid}>
         {inputs.map(({ id, label: name, placeholder, text, message, change }, index) => (
           <Fragment key={id}>
             {index > 0 && (
@@ -109,6 +117,7 @@ function RangeInputs({ label, from, to }: Pick<DateRangeFilterProps, 'label' | '
               <DateInput
                 id={id}
                 value={text}
+                variant="borderless"
                 aria-label={name}
                 placeholder={placeholder}
                 // One calendar mark for the range, at its end.
@@ -121,9 +130,9 @@ function RangeInputs({ label, from, to }: Pick<DateRangeFilterProps, 'label' | '
           </Fragment>
         ))}
       </Flex>
-      {said.length > 0 && (
+      {invalid && (
         <Typography.Text id={helpId} type="danger" className={styles.message ?? ''}>
-          {said.join(' ')}
+          {shownMessages.join(' ')}
         </Typography.Text>
       )}
     </Form.Item>
@@ -145,7 +154,7 @@ const presets = [
 ];
 
 /** Bulan ini and Bulan lalu of a date range: each fills both ends, and pressed again lifts it. */
-export function MonthPresets({ label, from, to, onChange }: MonthPresetsProps) {
+function MonthPresets({ label, from, to, onChange }: MonthPresetsProps) {
   const { token } = theme.useToken();
   return (
     <Flex role="group" aria-label={label} gap={token.marginXS}>

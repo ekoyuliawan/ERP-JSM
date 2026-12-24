@@ -36,22 +36,17 @@ function CustomerFilter(props: DocumentFiltersProps<SalesInvoiceSearch>) {
   );
 }
 
-/** What a Faktur Penjualan list narrows by besides status and dates: its Pelanggan and Faktur Pajak. */
-function SalesInvoiceFilters(props: DocumentFiltersProps<SalesInvoiceSearch>) {
-  const { search, onSearch } = props;
+function TaxInvoiceFilter({ search, onSearch }: DocumentFiltersProps<SalesInvoiceSearch>) {
   return (
-    <>
-      <CustomerFilter {...props} />
-      <FilterToggle
-        label={text.taxInvoiceMissingLabel}
-        checked={search.tax_invoice_recorded === 'missing'}
-        onChange={(checked) => {
-          onSearch(
-            filterChange<SalesInvoiceSearch>('tax_invoice_recorded', checked ? 'missing' : ''),
-          );
-        }}
-      />
-    </>
+    <FilterToggle
+      label={text.taxInvoiceMissingLabel}
+      checked={search.tax_invoice_recorded === 'missing'}
+      onChange={(checked) => {
+        onSearch(
+          filterChange<SalesInvoiceSearch>('tax_invoice_recorded', checked ? 'missing' : ''),
+        );
+      }}
+    />
   );
 }
 
@@ -93,7 +88,8 @@ const salesInvoiceList: DocumentListDeclaration<SalesInvoiceSummary, SalesInvoic
       toLabel: text.dueDateToLabel,
     },
   ],
-  Filters: SalesInvoiceFilters,
+  Filters: CustomerFilter,
+  LastFilters: TaxInvoiceFilter,
 };
 
 export function SalesInvoicesPage() {

@@ -3,7 +3,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: var(--ant-margin-sm) var(--ant-margin-md);
+  gap: var(--ant-margin-sm) var(--ant-margin);
 }
 
 .filters .ref {

@@ -1,6 +1,6 @@
 import type { DocumentStatus } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
+import { amountParts, formatAmount } from '../lib/money';
 import styles from './listColumns.module.css';
 
 // The columns of a list that hold words of the User's own: a long one turns to a second line
@@ -29,16 +29,13 @@ export function refColumn<Row>(
 
 /** A formatted amount, its sen faded, struck through when it no longer counts. */
 function ListedAmount({ shown, voided }: { shown: string; voided: boolean }) {
-  const comma = shown.lastIndexOf(',');
-  const parts =
-    comma === -1 ? (
-      shown
-    ) : (
-      <>
-        {shown.slice(0, comma)}
-        <span className={styles.cents}>{shown.slice(comma)}</span>
-      </>
-    );
+  const { whole, fraction } = amountParts(shown);
+  const parts = (
+    <>
+      {whole}
+      {fraction !== '' && <span className={styles.cents}>{fraction}</span>}
+    </>
+  );
   return voided ? <del>{parts}</del> : parts;
 }
 

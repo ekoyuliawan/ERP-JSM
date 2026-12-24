@@ -23,7 +23,7 @@
 }
 
 .mark {
-  color: var(--ant-color-link);
+  color: var(--ant-color-frame-accent);
 }
 
 .tools {
@@ -52,7 +52,7 @@
 }
 
 .tools .initial {
-  background: var(--ant-color-link);
+  background: var(--ant-color-frame-accent);
   color: var(--ant-color-bg-layout);
   font-weight: var(--ant-font-weight-strong);
 }
@@ -88,7 +88,7 @@
   background: transparent;
   border: 0;
   border-radius: var(--ant-border-radius);
-  color: var(--ant-color-text);
+  color: var(--ant-color-text-secondary);
   font: inherit;
   white-space: nowrap;
   cursor: pointer;
@@ -107,12 +107,12 @@
 
 /* Brass marks the module and page open now. */
 .menu .tab[aria-current] {
-  color: var(--ant-color-link);
+  color: var(--ant-color-frame-accent);
 }
 
 .menu .tab:focus-visible,
 .page:focus-visible {
-  outline: var(--ant-line-width-focus) solid var(--ant-color-link);
+  outline: var(--ant-line-width-focus) solid var(--ant-color-frame-accent);
 }
 
 .panel {
@@ -154,7 +154,7 @@
 }
 
 .moduleTitle[aria-current] {
-  color: var(--ant-color-link);
+  color: var(--ant-color-frame-accent);
 }
 
 .pages {
@@ -182,7 +182,7 @@
 }
 
 .pages .page[aria-current] {
-  color: var(--ant-color-link);
+  color: var(--ant-color-frame-accent);
   font-weight: var(--ant-font-weight-strong);
 }
 

@@ -112,8 +112,8 @@ function settledButton(name: string): Promise<HTMLElement> {
   return screen.findByRole('button', { name: (accessible) => accessible.endsWith(name) });
 }
 
-/** The status shown as a tag, apart from the same word labelling when it was submitted. */
-const statusTag = { selector: '[data-status]' };
+/** The status shown in its label, apart from the same word labelling when it was submitted. */
+const statusLabel = { selector: '[data-status]' };
 
 function total(label: string): string | null {
   return screen.getByLabelText(label).textContent;
@@ -515,7 +515,7 @@ describe('Detail Jurnal Umum', () => {
     await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0007') });
 
     expect(screen.getByText(text.currencyValue('IDR', '1'))).toBeInTheDocument();
-    expect(screen.getByText(messages.documentStatus.DRAFT, statusTag)).toBeInTheDocument();
+    expect(screen.getByText(messages.documentStatus.DRAFT, statusLabel)).toBeInTheDocument();
     const salaryRow = screen.getByText(shared.refLabel('6101', 'Beban Gaji')).closest('tr');
     if (salaryRow === null) {
       throw new Error('no salary line');
@@ -583,7 +583,7 @@ describe('Detail Jurnal Umum', () => {
     await user.click(screen.getByRole('button', { name: cycle.submit }));
 
     expect(
-      await screen.findByText(messages.documentStatus.SUBMITTED, statusTag),
+      await screen.findByText(messages.documentStatus.SUBMITTED, statusLabel),
     ).toBeInTheDocument();
     expect(submits).toEqual([{ version: 3 }]);
     expect(trailRow(cycle.submittedLabel)).toHaveTextContent(/oleh akuntan@jsm\.co\.id/);
@@ -632,7 +632,7 @@ describe('Detail Jurnal Umum', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(cycle.lineError(2, 'Akun 1101 nonaktif'))).toBeInTheDocument();
     expect(screen.getByText('total Debit tidak sama dengan total Kredit')).toBeInTheDocument();
-    expect(screen.getByText(messages.documentStatus.DRAFT, statusTag)).toBeInTheDocument();
+    expect(screen.getByText(messages.documentStatus.DRAFT, statusLabel)).toBeInTheDocument();
   });
 
   it('mengembalikan Jurnal Umum yang diajukan ke Draf bagi pemeriksa', async () => {
@@ -654,11 +654,11 @@ describe('Detail Jurnal Umum', () => {
     );
     const user = userEvent.setup();
     renderApp(`/finance/manual-journals/${journalId}`);
-    await screen.findByText(messages.documentStatus.SUBMITTED, statusTag);
+    await screen.findByText(messages.documentStatus.SUBMITTED, statusLabel);
 
     await user.click(screen.getByRole('button', { name: cycle.returnToDraft }));
 
-    expect(await screen.findByText(messages.documentStatus.DRAFT, statusTag)).toBeInTheDocument();
+    expect(await screen.findByText(messages.documentStatus.DRAFT, statusLabel)).toBeInTheDocument();
     expect(returns).toEqual([{ version: 4 }]);
     // Reviewing is not submitting: the reviewer cannot submit the draft again.
     expect(screen.queryByRole('button', { name: cycle.submit })).not.toBeInTheDocument();
@@ -668,7 +668,7 @@ describe('Detail Jurnal Umum', () => {
   it('tidak menawarkan kembalikan ke Draf kepada pembaca', async () => {
     server.use(signedInAs(manualJournalReader), serveJournal(submitted(manualJournalSubmitter)));
     renderApp(`/finance/manual-journals/${journalId}`);
-    await screen.findByText(messages.documentStatus.SUBMITTED, statusTag);
+    await screen.findByText(messages.documentStatus.SUBMITTED, statusLabel);
 
     expect(screen.queryByRole('button', { name: cycle.returnToDraft })).not.toBeInTheDocument();
   });
@@ -689,7 +689,7 @@ describe('Detail Jurnal Umum', () => {
     );
     const user = userEvent.setup();
     renderApp(`/finance/manual-journals/${journalId}`);
-    await screen.findByText(messages.documentStatus.SUBMITTED, statusTag);
+    await screen.findByText(messages.documentStatus.SUBMITTED, statusLabel);
     expect(
       screen.queryByRole('heading', { name: cycle.journalEntryTitle }),
     ).not.toBeInTheDocument();
@@ -700,7 +700,7 @@ describe('Detail Jurnal Umum', () => {
       await screen.findByRole('heading', { name: cycle.detailTitle('JV/2026/12/0001') }),
     ).toBeInTheDocument();
     expect(posts).toEqual([{ version: 4 }]);
-    expect(screen.getByText(messages.documentStatus.POSTED, statusTag)).toBeInTheDocument();
+    expect(screen.getByText(messages.documentStatus.POSTED, statusLabel)).toBeInTheDocument();
     expect(trailRow(cycle.postedLabel)).toHaveTextContent(/oleh pemeriksa@jsm\.co\.id/);
     const entry = screen.getByRole('region', { name: cycle.journalEntryTitle });
     const salaryRow = within(entry).getByText(shared.refLabel('6101', 'Beban Gaji')).closest('tr');
@@ -732,7 +732,7 @@ describe('Detail Jurnal Umum', () => {
   it('hanya menawarkan Posting kepada pemegang manual_journal.post untuk Jurnal Umum yang diajukan', async () => {
     server.use(signedInAs(manualJournalSubmitter), serveJournal(submitted(manualJournalSubmitter)));
     const { unmount } = renderApp(`/finance/manual-journals/${journalId}`);
-    await screen.findByText(messages.documentStatus.SUBMITTED, statusTag);
+    await screen.findByText(messages.documentStatus.SUBMITTED, statusLabel);
     expect(screen.queryByRole('button', { name: cycle.post })).not.toBeInTheDocument();
     unmount();
 
@@ -765,7 +765,7 @@ describe('Detail Jurnal Umum', () => {
     );
     const user = userEvent.setup();
     renderApp(`/finance/manual-journals/${journalId}`);
-    await screen.findByText(messages.documentStatus.SUBMITTED, statusTag);
+    await screen.findByText(messages.documentStatus.SUBMITTED, statusLabel);
 
     await confirmPosting(user);
 
@@ -774,7 +774,7 @@ describe('Detail Jurnal Umum', () => {
       screen.getByText('tanggal 2026-12-10 tidak berada di Periode Fiskal yang terbuka'),
     ).toBeInTheDocument();
     expect(screen.getByText(cycle.lineError(1, 'Akun 6101 nonaktif'))).toBeInTheDocument();
-    expect(screen.getByText(messages.documentStatus.SUBMITTED, statusTag)).toBeInTheDocument();
+    expect(screen.getByText(messages.documentStatus.SUBMITTED, statusLabel)).toBeInTheDocument();
   });
 
   it('tidak menawarkan ubah atau hapus untuk Jurnal Umum yang sudah diposting', async () => {
