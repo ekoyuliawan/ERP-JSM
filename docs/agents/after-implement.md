@@ -7,7 +7,8 @@ Four steps, in order; `docs/agents/implement.md` points here.
 3. **Hand CI to a watcher.** Where the harness offers PR auto-fix (the Claude desktop app), turn it on for the PR and report the checks as they stand. Elsewhere, `gh pr checks <N> --watch` (jobs in `.github/workflows/`) and report the result, never a pending one. **Done when auto-fix is on or every check has passed or failed.**
 4. **Hand over the next step.** Run the **Spec frontier** query (`docs/agents/issue-tracker.md`) on the ticket's spec, and recommend the first case that applies:
    - this ticket went sideways (rework, a reverted approach, a red that took long to explain): `/retro` now, in this session, before `/clear`;
-   - the frontier has a ticket: `/implement #M` in a new session, once this PR is merged if `#M` builds on it or collides with it (`docs/agents/parallel-tickets.md`);
+   - an open `needs-triage` issue that names the spec decides how the next ticket must look or behave: `/triage #X` first (#297 waited while #271 built the very statuses it was about);
+   - the frontier has a ticket: `/implement #M`, typed by the user in a new session rather than started from a session card (the card's reports keep waking this session, whose work is over), once this PR is merged if `#M` builds on it or collides with it (`docs/agents/parallel-tickets.md`);
    - every open ticket is blocked: name the open PR each waits on, to merge first;
    - no open ticket remains: close the spec with a comment, then the route for a Slice's last ticket merged in `docs/agents/workflow.md`.
 

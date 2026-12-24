@@ -1,0 +1,46 @@
+name: Reference images
+
+# Draws the reference images of a branch before its PR is opened, on the same kind of runner that
+# compares them in ci.yml (docs/agents/ui-ticket.md, Reference images). It needs only the SPA: the
+# page checks answer the API themselves.
+#
+#   gh workflow run reference-images.yml --ref <branch>
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reference-images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx vite build
+      - name: Draw the images that are missing or have changed
+        run: |
+          npx vite preview --port 4173 --strictPort &
+          timeout 60 bash -c 'until curl -sf http://localhost:4173/ >/dev/null; do sleep 1; done'
+          npx playwright test pages.spec.ts --grep "gambar acuan" --update-snapshots=changed
+        env:
+          E2E_BASE_URL: http://localhost:4173
+      - name: Images that differ from the branch
+        run: git status --short e2e/pages.spec.ts-snapshots
+      - uses: actions/upload-artifact@v7
+        with:
+          name: reference-images
+          path: frontend/e2e/pages.spec.ts-snapshots
