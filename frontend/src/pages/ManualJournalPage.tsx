@@ -1,11 +1,11 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { type TableColumnsType, Typography } from 'antd';
+import type { TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
-import type { KeyFigure, KeyFigures } from '../components/DocumentSheet';
+import { amountFigure, type KeyFigures } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
 import { closingFacts, SheetHead } from '../components/SheetHead';
-import { LineCostCenter, LineName, SheetFoot, SheetLines } from '../components/SheetLines';
+import { LineAccount, LineCostCenter, SheetFoot, SheetLines } from '../components/SheetLines';
 import { SheetParty } from '../components/SheetParty';
 import { SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { ManualJournal, ManualJournalLine } from '../lib/api/client';
@@ -34,18 +34,9 @@ export function ManualJournalPage() {
 
 /** Both totals, which a Draf may still have apart. */
 function journalFigures(journal: ManualJournal): KeyFigures {
-  const figure = (label: string, amount: string): KeyFigure => ({
-    label,
-    value: (
-      <Amount
-        shown={formatAmount(amount, journal.currency.minor_unit)}
-        struck={journal.status === 'VOIDED'}
-      />
-    ),
-  });
   return [
-    { ...figure(text.totalDebitLabel, journal.total_debit), lead: true },
-    figure(text.totalCreditLabel, journal.total_credit),
+    { ...amountFigure(text.totalDebitLabel, journal.total_debit, journal), lead: true },
+    amountFigure(text.totalCreditLabel, journal.total_credit, journal),
   ];
 }
 
@@ -101,12 +92,7 @@ function lineColumns(minorUnit: number): TableColumnsType<NumberedLine> {
     {
       title: text.accountLabel,
       key: 'account',
-      render: (_, { account, memo }) => (
-        <LineName>
-          <Typography.Text strong>{shared.refLabel(account.code, account.name)}</Typography.Text>
-          {memo !== undefined && <div>{memo}</div>}
-        </LineName>
-      ),
+      render: (_, { account, memo }) => <LineAccount account={account} note={memo} />,
     },
     {
       title: text.costCenterLabel,

@@ -60,7 +60,6 @@ export const messages = {
     voidReasonShownLabel: 'Alasan void',
     trailTitle: 'Jejak Dokumen',
     moreActions: 'Aksi lain',
-    byAt: (at: string, email: string) => `${at} oleh ${email}`,
     submit: 'Ajukan',
     returnToDraft: 'Kembalikan ke Draf',
     post: 'Posting',

@@ -2,10 +2,10 @@ import { getRouteApi } from '@tanstack/react-router';
 
 import { cashMovementArrangement } from '../components/CashMovementDetail';
 import { PrintLink } from '../components/PrintLink';
-import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
+import { SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { CashDisbursement } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { cashDisbursements, isPrintable } from '../lib/sourceDocuments';
+import { cashDisbursements } from '../lib/sourceDocuments';
 
 const text = messages.cashDisbursements;
 const route = getRouteApi('/shell/cash-bank/disbursements/$cashDisbursementId');
@@ -16,25 +16,17 @@ export function CashDisbursementPage() {
     <SourceDocumentPage
       document={cashDisbursements}
       id={cashDisbursementId}
-      arrangement={{
-        ...cashMovementArrangement<CashDisbursement>(text, cashDisbursements.label, {
-          label: text.payeeLabel,
-          of: (disbursement) => disbursement.payee,
-        }),
-        useActions: useDisbursementActions,
-      }}
+      arrangement={cashMovementArrangement<CashDisbursement>(
+        text,
+        cashDisbursements.label,
+        { label: text.payeeLabel, of: (disbursement) => disbursement.payee },
+        (disbursement) => (
+          <PrintLink
+            to="/print/cash-bank/disbursements/$cashDisbursementId"
+            params={{ cashDisbursementId: disbursement.id }}
+          />
+        ),
+      )}
     />
   );
-}
-
-function useDisbursementActions(disbursement: CashDisbursement): DocumentActions {
-  return {
-    more: [],
-    buttons: isPrintable(disbursement) && (
-      <PrintLink
-        to="/print/cash-bank/disbursements/$cashDisbursementId"
-        params={{ cashDisbursementId: disbursement.id }}
-      />
-    ),
-  };
 }

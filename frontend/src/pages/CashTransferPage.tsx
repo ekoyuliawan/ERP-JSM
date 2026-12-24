@@ -1,7 +1,6 @@
 import { getRouteApi } from '@tanstack/react-router';
 
-import { Amount } from '../components/Amount';
-import type { KeyFigure, KeyFigures } from '../components/DocumentSheet';
+import { amountFigure, type KeyFigures } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
 import { closingFacts, SheetHead } from '../components/SheetHead';
 import { SheetFoot } from '../components/SheetLines';
@@ -10,7 +9,6 @@ import { SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { CashTransfer } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
 import { cashTransfers } from '../lib/sourceDocuments';
 
 const text = messages.cashTransfers;
@@ -33,19 +31,10 @@ export function CashTransferPage() {
 
 /** Its Nominal, then what leaves the Rekening asal and what the Rekening tujuan receives. */
 function transferFigures(transfer: CashTransfer): KeyFigures {
-  const figure = (label: string, amount: string): KeyFigure => ({
-    label,
-    value: (
-      <Amount
-        shown={formatAmount(amount, transfer.currency.minor_unit)}
-        struck={transfer.status === 'VOIDED'}
-      />
-    ),
-  });
   return [
-    { ...figure(text.amountLabel, transfer.amount), lead: true },
-    figure(text.outflowLabel, transfer.outflow_amount),
-    figure(text.inflowLabel, transfer.inflow_amount),
+    { ...amountFigure(text.amountLabel, transfer.amount, transfer), lead: true },
+    amountFigure(text.outflowLabel, transfer.outflow_amount, transfer),
+    amountFigure(text.inflowLabel, transfer.inflow_amount, transfer),
   ];
 }
 
@@ -84,7 +73,14 @@ function TransferSheet({ transfer }: { transfer: CashTransfer }) {
         <DocumentTotals
           minorUnit={transfer.currency.minor_unit}
           rows={[
-            { id: 'cash-transfer-amount', label: text.amountLabel, amount: transfer.amount },
+            // What follows from the Nominal is no sum of the rows above it: who bears the fee
+            // decides what leaves and what arrives.
+            {
+              id: 'cash-transfer-amount',
+              label: text.amountLabel,
+              amount: transfer.amount,
+              final: true,
+            },
             ...(transfer.fee_amount === undefined
               ? []
               : [
@@ -98,7 +94,6 @@ function TransferSheet({ transfer }: { transfer: CashTransfer }) {
               id: 'cash-transfer-outflow',
               label: text.outflowLabel,
               amount: transfer.outflow_amount,
-              final: true,
             },
             {
               id: 'cash-transfer-inflow',

@@ -3,7 +3,10 @@ import { type ReactNode, useId } from 'react';
 
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { StickyOffsetContext, useStickyHead } from '../hooks/useStickyHead';
+import type { DocumentStatus } from '../lib/api/client';
+import { formatAmount } from '../lib/money';
 import { frameTheme } from '../theme';
+import { Amount } from './Amount';
 import styles from './DocumentSheet.module.css';
 
 /** One of the figures a document is read for, under its number. */
@@ -14,6 +17,23 @@ export interface KeyFigure {
   note?: ReactNode;
   /** The one the page is read for, written larger. */
   lead?: boolean;
+}
+
+/** A figure of money in the document's currency, struck through once the document is Dibatalkan. */
+export function amountFigure(
+  label: string,
+  amount: string,
+  document: { currency: { minor_unit: number }; status: DocumentStatus },
+): KeyFigure {
+  return {
+    label,
+    value: (
+      <Amount
+        shown={formatAmount(amount, document.currency.minor_unit)}
+        struck={document.status === 'VOIDED'}
+      />
+    ),
+  };
 }
 
 /** At most three (ADR 0018); a place holds undefined where the document's status has none. */

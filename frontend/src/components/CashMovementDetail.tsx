@@ -1,14 +1,16 @@
-import { Table, type TableColumnsType, Typography } from 'antd';
+import { Table, type TableColumnsType } from 'antd';
+import type { ReactNode } from 'react';
 
 import type { CashMovementCashAccount, CashMovementLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
+import { isPrintable } from '../lib/sourceDocuments';
 import { Amount } from './Amount';
-import type { KeyFigures } from './DocumentSheet';
+import { amountFigure, type KeyFigures } from './DocumentSheet';
 import { DocumentTotals } from './DocumentTotals';
 import { closingFacts, SheetHead } from './SheetHead';
-import { LineCode, LineCostCenter, LineName, SheetFoot, SheetLines } from './SheetLines';
+import { LineAccount, LineCode, LineCostCenter, SheetFoot, SheetLines } from './SheetLines';
 import { SheetNotes, SheetParty } from './SheetParty';
 import type { Arrangement, CycleDocument } from './SourceDocumentPage';
 
@@ -35,7 +37,6 @@ export interface CashMovementDetailText {
   notesLabel: string;
   accountLabel: string;
   costCenterLabel: string;
-  descriptionLabel: string;
   sideLabel: string;
   side: Record<CashMovementLine['side'], string>;
   amountLabel: string;
@@ -53,20 +54,13 @@ export function cashMovementArrangement<Movement extends CashMovement>(
   text: CashMovementDetailText,
   documentLabel: string,
   counterparty: Counterparty<Movement>,
+  /** The link to its Bukti Kas, offered once it can be printed. */
+  printLink: (movement: Movement) => ReactNode,
 ): Arrangement<Movement> {
   return {
     party: counterparty.of,
     figures: (movement): KeyFigures => [
-      {
-        label: text.netTotalLabel,
-        lead: true,
-        value: (
-          <Amount
-            shown={formatAmount(movement.net_total, movement.currency.minor_unit)}
-            struck={movement.status === 'VOIDED'}
-          />
-        ),
-      },
+      { ...amountFigure(text.netTotalLabel, movement.net_total, movement), lead: true },
     ],
     sheet: (movement) => (
       <MovementSheet
@@ -76,6 +70,10 @@ export function cashMovementArrangement<Movement extends CashMovement>(
         party={{ label: counterparty.label, name: counterparty.of(movement) }}
       />
     ),
+    useActions: (movement) => ({
+      more: [],
+      buttons: isPrintable(movement) && printLink(movement),
+    }),
   };
 }
 
@@ -141,12 +139,7 @@ function lineColumns(
     {
       title: text.accountLabel,
       key: 'account',
-      render: (_, { account, description }) => (
-        <LineName>
-          <Typography.Text strong>{shared.refLabel(account.code, account.name)}</Typography.Text>
-          {description !== undefined && <div>{description}</div>}
-        </LineName>
-      ),
+      render: (_, { account, description }) => <LineAccount account={account} note={description} />,
     },
     {
       title: text.costCenterLabel,

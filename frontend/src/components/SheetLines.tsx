@@ -1,4 +1,4 @@
-import { ConfigProvider, Table, type TableProps } from 'antd';
+import { ConfigProvider, Table, type TableProps, Typography } from 'antd';
 
 import { useScrollRegion } from '../hooks/useScrollRegion';
 import { useStickyOffset } from '../hooks/useStickyHead';
@@ -9,6 +9,24 @@ import styles from './SheetLines.module.css';
 /** What a line is for. It keeps its room, however many figures stand beside it. */
 export function LineName({ children }: { children: React.ReactNode }) {
   return <div className={styles.name}>{children}</div>;
+}
+
+/** A line's Account, with what the line says about itself under it. */
+export function LineAccount({
+  account,
+  note,
+}: {
+  account: { code: string; name: string };
+  note: string | undefined;
+}) {
+  return (
+    <LineName>
+      <Typography.Text strong>
+        {messages.documentForm.refLabel(account.code, account.name)}
+      </Typography.Text>
+      {note !== undefined && <div>{note}</div>}
+    </LineName>
+  );
 }
 
 /** A cell's code, kept whole. */

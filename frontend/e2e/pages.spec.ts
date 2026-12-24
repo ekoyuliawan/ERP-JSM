@@ -1407,8 +1407,7 @@ test.describe('detail dokumen', () => {
   });
 });
 
-// Penerimaan Pelanggan, Nota Kredit, Pengembalian Dana Pelanggan, and Saldo Awal Piutang, drawn
-// the same way.
+// The other Sales documents, those of Kas & Bank, and Jurnal Umum, drawn the same way.
 test.describe('detail dokumen lain', () => {
   const cycle = messages.sourceDocument('');
   const title = (page: Page) => page.getByRole('heading', { level: 1 });

@@ -121,6 +121,7 @@ describe('Void Jurnal Umum', () => {
       `6101 — Beban Gaji${messages.journalEntry.side.CREDIT}1.500.000,50`,
     );
     expect(screen.getByRole('region', { name: cycle.journalEntryTitle })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: cycle.void })).not.toBeInTheDocument();
     expect(await moreActions(user)).not.toContain(cycle.void);
   });
 
@@ -331,12 +332,14 @@ describe('Void Jurnal Umum', () => {
     server.use(signedInAs(manualJournalReviewer), serveJournal(posted()));
     const { unmount } = renderApp(`/finance/manual-journals/${journalId}`);
     await screen.findByText(messages.documentStatus.POSTED, statusLabel);
+    expect(screen.queryByRole('button', { name: cycle.void })).not.toBeInTheDocument();
     expect(await moreActions(user)).not.toContain(cycle.void);
     unmount();
 
     server.use(signedInAs(admin), serveJournal(voided()));
     renderApp(`/finance/manual-journals/${journalId}`);
     await screen.findByText(messages.documentStatus.VOIDED, statusLabel);
+    expect(screen.queryByRole('button', { name: cycle.void })).not.toBeInTheDocument();
     expect(await moreActions(user)).not.toContain(cycle.void);
   });
 });
