@@ -35,7 +35,7 @@ function serveJournal(current: ManualJournal) {
   );
 }
 
-const statusTag = { selector: '.ant-tag' };
+const statusTag = { selector: '[data-status]' };
 
 /** A button that may have been busy before: AntD under jsdom keeps its "loading" icon label. */
 function settledButton(name: string): Promise<HTMLElement> {

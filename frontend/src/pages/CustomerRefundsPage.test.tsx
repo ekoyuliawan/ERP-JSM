@@ -79,11 +79,11 @@ describe('Daftar Pengembalian Dana Pelanggan', () => {
     expect(first.getByText(refLabel('SINAR', 'PT Sinar Jaya'))).toBeInTheDocument();
     expect(first.getByText(refLabel('BCA', 'Bank BCA Operasional'))).toBeInTheDocument();
     expect(first.getByText(messages.documentStatus.DRAFT)).toBeInTheDocument();
-    expect(first.getByText('500.000,00')).toBeInTheDocument();
+    expect(first.getByRole('cell', { name: '500.000,00' })).toBeInTheDocument();
     // Once numbered, a document is known by its number rather than its draft code.
     const done = within(row('PDP/KAS/2026/12/0001'));
     expect(done.getByText(refLabel('BUDI', 'CV Budi'))).toBeInTheDocument();
-    expect(done.getByText('250.000,50')).toBeInTheDocument();
+    expect(done.getByRole('cell', { name: '250.000,50' })).toBeInTheDocument();
     expect(screen.getByText(text.total(2))).toBeInTheDocument();
   });
 

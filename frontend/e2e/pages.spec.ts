@@ -47,6 +47,14 @@ const me: Schemas['Me'] = {
     'sales_invoice.create',
     'sales_invoice.post',
     'sales_invoice.void',
+    'opening_receivable.read',
+    'customer_payment.read',
+    'credit_note.read',
+    'customer_refund.read',
+    'cash_receipt.read',
+    'cash_disbursement.read',
+    'cash_transfer.read',
+    'manual_journal.read',
     'withholding_certificate.read',
     'withholding_certificate.update',
     'faktur_pajak.update',
@@ -210,7 +218,101 @@ const unreceived: Schemas['UnreceivedWithholdingCertificates'] = {
   totals: aging,
 };
 
+const bankAccount: Schemas['CashMovementCashAccount'] = {
+  id: '0190f1d2-0000-7000-8000-0000000a0001',
+  code: 'BCA',
+  name: 'BCA Operasional',
+  kind: 'BANK',
+  account: account('1102', 'Bank BCA'),
+  allow_overdraft: false,
+  is_active: true,
+};
+
+// One Draf of each document, every text short enough for one line.
+const listed = {
+  id: '0190f1d2-0000-7000-8000-00000000f101',
+  draft_code: 'DRAFT-0101',
+  status: 'DRAFT' as const,
+  currency: idr,
+};
+const openingReceivables: Schemas['OpeningReceivableSummary'][] = [
+  { ...listed, document_date: '2026-01-01', total: '5000000', line_count: 2 },
+];
+const customerPayments: Schemas['CustomerPaymentSummary'][] = [
+  {
+    ...listed,
+    customer,
+    cash_account: bankAccount,
+    document_date: '2026-03-10',
+    cash_received: '5000000',
+    total_settled: '5000000',
+  },
+];
+const creditNotes: Schemas['CreditNoteSummary'][] = [
+  {
+    ...listed,
+    customer,
+    sales_invoice: {
+      id: '0190f1d2-0000-7000-8000-00000000f003',
+      number: 'INV/2026/03/0003',
+      invoice_date: '2026-03-10',
+    },
+    document_date: '2026-03-10',
+    total: '1110000',
+  },
+];
+const customerRefunds: Schemas['CustomerRefundSummary'][] = [
+  {
+    ...listed,
+    customer,
+    cash_account: bankAccount,
+    document_date: '2026-03-10',
+    amount: '1110000',
+  },
+];
+const cashReceipts: Schemas['CashReceiptSummary'][] = [
+  { ...listed, cash_account: bankAccount, document_date: '2026-03-10', net_total: '750000' },
+];
+const cashDisbursements: Schemas['CashDisbursementSummary'][] = [
+  { ...listed, cash_account: bankAccount, document_date: '2026-03-10', net_total: '750000' },
+];
+const cashTransfers: Schemas['CashTransferSummary'][] = [
+  {
+    ...listed,
+    source_cash_account: bankAccount,
+    destination_cash_account: { ...bankAccount, code: 'KAS', name: 'Kas Kecil' },
+    document_date: '2026-03-10',
+    amount: '750000',
+  },
+];
+const manualJournals: Schemas['ManualJournalSummary'][] = [
+  {
+    ...listed,
+    journal_date: '2026-03-10',
+    description: 'Gaji Maret',
+    total_debit: '750000',
+    total_credit: '750000',
+  },
+];
+
+const oneRow = (items: unknown[]) => ({ items, total: items.length });
+const noFilters = { customers: [], cash_accounts: [] };
+
 const responses: Record<string, unknown> = {
+  '/api/v1/opening-receivables': oneRow(openingReceivables),
+  '/api/v1/customer-payments': oneRow(customerPayments),
+  '/api/v1/customer-payments/filter-options': noFilters,
+  '/api/v1/credit-notes': oneRow(creditNotes),
+  '/api/v1/credit-notes/filter-options': noFilters,
+  '/api/v1/customer-refunds': oneRow(customerRefunds),
+  '/api/v1/customer-refunds/filter-options': noFilters,
+  '/api/v1/cash-receipts': oneRow(cashReceipts),
+  '/api/v1/cash-receipts/filter-options': noFilters,
+  '/api/v1/cash-disbursements': oneRow(cashDisbursements),
+  '/api/v1/cash-disbursements/filter-options': noFilters,
+  '/api/v1/cash-transfers': oneRow(cashTransfers),
+  '/api/v1/cash-transfers/filter-options': noFilters,
+  '/api/v1/manual-journals': oneRow(manualJournals),
   '/api/v1/me': me,
   '/api/v1/sales-invoices': { items: summaries, total: summaries.length },
   '/api/v1/sales-invoices/filter-options': { customers: [customer] },
@@ -228,14 +330,14 @@ const responses: Record<string, unknown> = {
  * Fixes the clock, stills the page so nothing is read halfway through a fade, and answers the API;
  * a request without an answer here fails the page loudly.
  */
-async function open(page: Page, path: string) {
+async function open(page: Page, path: string, instead: Record<string, unknown> = {}) {
   await page.clock.setFixedTime(today);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route(
     (url) => url.pathname.startsWith('/api/'),
     async (route: Route) => {
       const url = new URL(route.request().url());
-      const body = responses[url.pathname];
+      const body = instead[url.pathname] ?? responses[url.pathname];
       if (body === undefined) {
         await route.fulfill({ status: 500, body: `no fixture for ${url.pathname}` });
         return;
@@ -332,8 +434,13 @@ function faintPlaceholders(page: Page) {
 }
 
 /** Opens a page and waits until it shows `shown` in its own fonts. */
-async function openAt(page: Page, path: string, shown: Locator) {
-  await open(page, path);
+async function openAt(
+  page: Page,
+  path: string,
+  shown: Locator,
+  instead: Record<string, unknown> = {},
+) {
+  await open(page, path, instead);
   await expect(shown).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
@@ -565,6 +672,171 @@ test.describe('daftar dokumen', () => {
     ).toBeLessThan(1.5);
   });
 
+  /** The controls of every filter of Faktur Penjualan, the list with the most of them. */
+  const filterControls = (page: Page) => {
+    const filters = page.locator('form');
+    const text = messages.salesInvoices;
+    return [
+      filters.getByRole('combobox', { name: text.customerLabel }),
+      filters.getByRole('checkbox', { name: text.taxInvoiceMissingLabel }),
+      filters.getByRole('combobox', { name: messages.statusFilter.label }),
+      filters.getByLabel(text.invoiceDateFromLabel),
+      filters.getByLabel(text.invoiceDateToLabel),
+      filters.getByLabel(text.dueDateFromLabel),
+      filters.getByLabel(text.dueDateToLabel),
+      filters.getByRole('button', { name: messages.documentForm.clearFilters }),
+    ];
+  };
+  const box = async (part: Locator) => {
+    const found = await part.boundingBox();
+    if (found === null) {
+      throw new Error('not on screen');
+    }
+    return found;
+  };
+  /** How many rows the filters stand in: controls of one row share their middle. */
+  async function filterRows(page: Page) {
+    const middles: number[] = [];
+    for (const control of filterControls(page)) {
+      const { y, height } = await box(control);
+      middles.push(y + height / 2);
+    }
+    middles.sort((a, b) => a - b);
+    return middles.filter((middle, i) => i === 0 || middle - (middles[i - 1] ?? 0) > 20).length;
+  }
+
+  for (const [width, most] of [
+    [1440, 1],
+    [1200, 2],
+  ] as const) {
+    test(`filter berada dalam paling banyak ${String(most)} baris pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openList(page, width, filtered);
+
+      expect(await filterRows(page)).toBeLessThanOrEqual(most);
+      expect(await clippedText(page)).toEqual([]);
+    });
+  }
+
+  test('label filter berada di atas isiannya', async ({ page }) => {
+    await openList(page, 1440);
+    const text = messages.salesInvoices;
+    for (const [label, control] of [
+      [text.customerLabel, page.getByRole('combobox', { name: text.customerLabel })],
+      [
+        messages.statusFilter.label,
+        page.getByRole('combobox', { name: messages.statusFilter.label }),
+      ],
+      [text.invoiceDateLabel, page.getByLabel(text.invoiceDateFromLabel)],
+      [text.dueDateLabel, page.getByLabel(text.dueDateFromLabel)],
+    ] as const) {
+      const above = await box(page.locator('form').getByText(label, { exact: true }));
+      expect(above.y + above.height).toBeLessThanOrEqual((await box(control)).y);
+    }
+  });
+
+  for (const [width, margin] of [
+    [1440, 40],
+    [1199, 24],
+  ] as const) {
+    test(`filter dan tabel di atas kertas selebar halaman, berpinggir ${String(margin)}px pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openList(page, width);
+      const content = page.getByRole('main');
+      const head = page.getByRole('columnheader').first();
+
+      await expect(content).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      // The strong rule over the column heads runs from one side of the window to the other.
+      await expect(head).toHaveCSS('border-top', '1px solid rgb(143, 137, 130)');
+      const { x, width: across } = await box(page.getByRole('table'));
+      expect([x, x + across]).toEqual([0, width]);
+      const title = await box(page.getByRole('heading', { level: 1 }));
+      const firstFilter = await box(
+        page.locator('form').getByText(messages.salesInvoices.customerLabel, { exact: true }),
+      );
+      expect([title.x, firstFilter.x]).toEqual([margin, margin]);
+      // The first column's words start where the title does.
+      await expect(head).toHaveText(
+        messages.sourceDocument(messages.salesInvoices.title).codeLabel,
+      );
+      await expect(head).toHaveCSS('padding-left', `${String(margin)}px`);
+      const next = await box(page.getByRole('list').last().getByRole('listitem').last());
+      expect(next.x + next.width).toBeLessThanOrEqual(width - margin + 1);
+    });
+  }
+
+  // The message is longer than one end of a range is wide: it takes the width of the range.
+  test('tanggal yang tidak terbaca dijelaskan selebar rentangnya', async ({ page }) => {
+    await openList(page, 1440);
+    const from = page.getByLabel(messages.salesInvoices.invoiceDateFromLabel);
+    await from.fill('abc');
+    await from.press('Enter');
+
+    const message = page.getByText(messages.date.unreadable);
+    const rows = await message.evaluate(
+      (el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
+    );
+    expect(rows).toBeLessThan(2.5);
+    await expect(from).toHaveAttribute('aria-invalid', 'true');
+    await expect(from).toHaveAccessibleDescription(messages.date.unreadable);
+  });
+
+  const lists = [
+    ['/finance/manual-journals', 'DRAFT-0101'],
+    ['/sales/invoices', 'DRAFT-0002'],
+    ['/sales/opening-receivables', 'DRAFT-0101'],
+    ['/sales/customer-payments', 'DRAFT-0101'],
+    ['/sales/credit-notes', 'DRAFT-0101'],
+    ['/sales/customer-refunds', 'DRAFT-0101'],
+    ['/cash-bank/receipts', 'DRAFT-0101'],
+    ['/cash-bank/disbursements', 'DRAFT-0101'],
+    ['/cash-bank/transfers', 'DRAFT-0101'],
+  ] as const;
+
+  for (const [path, code] of lists) {
+    test(`baris satu baris teks setinggi 44px di ${path}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await openAt(page, path, page.getByRole('link', { name: code }));
+
+      const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: code }) });
+      expect(Math.abs((await box(row)).height - 44)).toBeLessThanOrEqual(1);
+    });
+  }
+
+  test('status berupa ikon dan teks berwarna, dan dokumen Dibatalkan redup', async ({ page }) => {
+    await openList(page, 1440);
+    const muted = 'rgb(95, 89, 82)';
+    const row = (name: string) =>
+      page.getByRole('row').filter({ has: page.getByRole('link', { name }) });
+    const posted = row('INV/2026/03/0003');
+    const voided = row('INV/2026/03/0004');
+
+    const status = posted.getByText(messages.documentStatus.POSTED, { exact: true });
+    await expect(status).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(status).toHaveCSS('border-top-width', '0px');
+    await expect(status).toHaveCSS('color', 'rgb(46, 98, 54)');
+    await expect(status.locator('svg')).toBeVisible();
+
+    await expect(posted.getByRole('link')).toHaveCSS('font-weight', '600');
+    await expect(posted.getByText(',00', { exact: true })).toHaveCSS('color', muted);
+    await expect(voided.getByRole('cell').nth(1)).toHaveCSS('color', muted);
+    await expect(voided.getByRole('deletion')).toHaveCSS('text-decoration-line', 'line-through');
+    await expect(posted.getByRole('deletion')).toHaveCount(0);
+  });
+
+  test('status di detail juga tanpa latar', async ({ page }) => {
+    await openAt(page, `/sales/invoices/${posted.id}`, page.getByRole('heading', { level: 1 }));
+    // The status is the one "Diposting" that carries an icon.
+    const status = page
+      .getByRole('main')
+      .getByText(messages.documentStatus.POSTED, { exact: true })
+      .filter({ has: page.locator('svg') });
+
+    await expect(status).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  });
+
   test('tampil seperti gambar acuan', async ({ page }) => {
     await openList(page, 1200, filtered);
     await expect(page).toHaveScreenshot('daftar.png', { animations: 'disabled' });
@@ -611,6 +883,14 @@ test.describe('kerangka halaman', () => {
         expect(await outside(panel)).toEqual([]);
       }
       expect(await outside(page.getByRole('banner'))).toEqual([]);
+      // The menu and what stands at its right share one row.
+      const middle = async (part: Locator) => {
+        const box = await part.boundingBox();
+        return (box?.y ?? 0) + (box?.height ?? 0) / 2;
+      };
+      const home = await middle(menu(page).getByRole('link', { name: nav.home }));
+      const account = await middle(page.getByRole('button', { name: user.email }));
+      expect(Math.abs(account - home)).toBeLessThan(5);
     });
 
     test(`menu dan remah roti lolos axe WCAG A/AA pada ${String(width)}px`, async ({ page }) => {

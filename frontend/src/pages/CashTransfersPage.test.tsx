@@ -81,10 +81,10 @@ describe('Daftar Transfer Kas/Bank', () => {
     expect(first.getByText('BCA — Bank BCA Operasional')).toBeInTheDocument();
     expect(first.getByText('KAS — Kas Kecil')).toBeInTheDocument();
     expect(first.getByText(messages.documentStatus.DRAFT)).toBeInTheDocument();
-    expect(first.getByText('1.000.000,00')).toBeInTheDocument();
+    expect(first.getByRole('cell', { name: '1.000.000,00' })).toBeInTheDocument();
     // Once numbered, a document is known by its number rather than its draft code.
     const second = within(row('TRF/KAS/2026/12/0001'));
-    expect(second.getByText('250.000,00')).toBeInTheDocument();
+    expect(second.getByRole('cell', { name: '250.000,00' })).toBeInTheDocument();
     expect(screen.getByText(text.total(2))).toBeInTheDocument();
   });
 

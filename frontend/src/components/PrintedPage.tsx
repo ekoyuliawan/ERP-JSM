@@ -1,4 +1,4 @@
-import { PrinterOutlined } from '@ant-design/icons';
+import { PrinterIcon } from '@phosphor-icons/react/dist/csr/Printer';
 import { Button, ConfigProvider, Flex, theme } from 'antd';
 import type { ReactNode } from 'react';
 
@@ -53,7 +53,7 @@ export function PrintedPage({ orientation, children }: PrintedPageProps) {
       >
         <Button
           type="primary"
-          icon={<PrinterOutlined aria-hidden />}
+          icon={<PrinterIcon aria-hidden />}
           onClick={() => {
             window.print();
           }}

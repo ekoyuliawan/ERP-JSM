@@ -448,6 +448,20 @@ describe('Daftar Faktur Penjualan', () => {
     });
   });
 
+  it('mencoret total dokumen yang Dibatalkan, bukan total dokumen lain', async () => {
+    const draft = salesInvoice.draft();
+    serveInvoices([
+      draft,
+      { ...draft, id: sinar.id, draft_code: 'DRAFT-0009', status: 'VOIDED', total: '8325000' },
+    ]);
+    renderApp(page);
+
+    const row = async (code: string) =>
+      within(await screen.findByRole('row', { name: new RegExp(code) }));
+    expect((await row('DRAFT-0009')).getByRole('deletion')).toHaveTextContent('8.325.000,00');
+    expect((await row(draft.draft_code)).queryByRole('deletion')).not.toBeInTheDocument();
+  });
+
   it('menyebut jumlah filter yang aktif dan menghapus semuanya sekaligus', async () => {
     const queries = serveInvoices();
     const user = userEvent.setup();

@@ -5,7 +5,7 @@ import {
   DocumentListPage,
 } from '../components/DocumentListPage';
 import { RefFilterSelect } from '../components/RefFilterSelect';
-import { refColumn } from '../components/listColumns';
+import { amountColumn, refColumn } from '../components/listColumns';
 import {
   fetchCustomerPayments,
   useCustomerPaymentFilterOptions,
@@ -14,7 +14,6 @@ import type { CustomerPaymentSummary } from '../lib/api/client';
 import { type CustomerPaymentSearch, customerPaymentDateRange } from '../lib/customerPaymentSearch';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
 import { customerPayments } from '../lib/sourceDocuments';
 
 const text = messages.customerPayments;
@@ -65,12 +64,7 @@ const customerPaymentList: DocumentListDeclaration<CustomerPaymentSummary, Custo
       refColumn('cash-account', text.cashAccountLabel, ({ cash_account }) => cash_account),
     ],
     amounts: [
-      {
-        title: text.cashReceivedLabel,
-        key: 'cash-received',
-        align: 'right',
-        render: (_, payment) => formatAmount(payment.cash_received, payment.currency.minor_unit),
-      },
+      amountColumn('cash-received', text.cashReceivedLabel, (payment) => payment.cash_received),
     ],
     dateRanges: [
       {

@@ -9,11 +9,23 @@ import { http, server } from '../test/server';
 
 async function logout() {
   const user = userEvent.setup();
-  await user.click(await screen.findByText(admin.email));
+  await user.click(await screen.findByRole('button', { name: admin.email }));
   await user.click(await screen.findByText(messages.auth.logout));
 }
 
 describe('shell aplikasi', () => {
+  it('menandai User dengan inisialnya dan menyebut emailnya di menunya', async () => {
+    server.use(signedIn, healthy);
+    const user = userEvent.setup();
+    renderApp('/');
+
+    const account = await screen.findByRole('button', { name: admin.email });
+    expect(account).toHaveTextContent(/^A$/);
+    await user.click(account);
+
+    expect(await screen.findByText(admin.email)).toBeInTheDocument();
+  });
+
   it('menampilkan User yang login dan kembali ke /login setelah logout', async () => {
     server.use(
       signedIn,

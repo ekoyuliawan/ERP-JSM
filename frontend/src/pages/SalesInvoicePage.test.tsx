@@ -123,7 +123,7 @@ describe('Detail Faktur Penjualan', () => {
     expect(screen.getByText('Tagihan Maret')).toBeInTheDocument();
     expect(screen.getByText(text.currencyValue('IDR', '1'))).toBeInTheDocument();
     expect(
-      screen.getByText(messages.documentStatus.DRAFT, { selector: '.ant-tag' }),
+      screen.getByText(messages.documentStatus.DRAFT, { selector: '[data-status]' }),
     ).toBeInTheDocument();
 
     const service = within(lineRow('Jasa Outsourcing Maret'));
@@ -201,7 +201,7 @@ describe('Detail Faktur Penjualan', () => {
     await user.click(screen.getByRole('button', { name: cycle.submit }));
 
     expect(
-      await screen.findByText(messages.documentStatus.SUBMITTED, { selector: '.ant-tag' }),
+      await screen.findByText(messages.documentStatus.SUBMITTED, { selector: '[data-status]' }),
     ).toBeInTheDocument();
     expect(sent).toEqual([{ id: invoiceId, body: { version: 3 } }]);
     expect(screen.getByText('PT Sinar Jaya')).toBeInTheDocument();
@@ -255,7 +255,7 @@ describe('Detail Faktur Penjualan', () => {
       'tanggal 2026-03-10 tidak berada di Periode Fiskal yang terbuka',
     ]);
     expect(
-      screen.getByText(messages.documentStatus.DRAFT, { selector: '.ant-tag' }),
+      screen.getByText(messages.documentStatus.DRAFT, { selector: '[data-status]' }),
     ).toBeInTheDocument();
   });
 
@@ -282,7 +282,7 @@ describe('Detail Faktur Penjualan', () => {
     await user.click(screen.getByRole('button', { name: cycle.returnToDraft }));
 
     expect(
-      await screen.findByText(messages.documentStatus.DRAFT, { selector: '.ant-tag' }),
+      await screen.findByText(messages.documentStatus.DRAFT, { selector: '[data-status]' }),
     ).toBeInTheDocument();
     expect(sent).toEqual([{ version: 4 }]);
     expect(screen.queryByText('PT Sinar Jaya')).not.toBeInTheDocument();
@@ -338,7 +338,7 @@ describe('Detail Faktur Penjualan', () => {
     ).toBeInTheDocument();
     expect(sent).toEqual([{ version: 4 }]);
     expect(
-      screen.getByText(messages.documentStatus.POSTED, { selector: '.ant-tag' }),
+      screen.getByText(messages.documentStatus.POSTED, { selector: '[data-status]' }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: cycle.post })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: cycle.returnToDraft })).not.toBeInTheDocument();
@@ -391,7 +391,7 @@ describe('Detail Faktur Penjualan', () => {
         .map((item) => item.textContent),
     ).toEqual(['Baris 1: Akun 4101 nonaktif']);
     expect(
-      screen.getByText(messages.documentStatus.SUBMITTED, { selector: '.ant-tag' }),
+      screen.getByText(messages.documentStatus.SUBMITTED, { selector: '[data-status]' }),
     ).toBeInTheDocument();
   });
 
@@ -440,7 +440,7 @@ describe('Detail Faktur Penjualan', () => {
       await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
 
       expect(
-        await screen.findByText(messages.documentStatus.VOIDED, { selector: '.ant-tag' }),
+        await screen.findByText(messages.documentStatus.VOIDED, { selector: '[data-status]' }),
       ).toBeInTheDocument();
       expect(voids).toEqual([{ version: 5, void_date: '2026-04-02', reason: 'Salah harga' }]);
       expect(
@@ -500,7 +500,7 @@ describe('Detail Faktur Penjualan', () => {
         'true',
       );
       expect(
-        screen.getByText(messages.documentStatus.POSTED, { selector: '.ant-tag' }),
+        screen.getByText(messages.documentStatus.POSTED, { selector: '[data-status]' }),
       ).toBeInTheDocument();
     });
 

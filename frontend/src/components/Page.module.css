@@ -1,8 +1,8 @@
 /* The title and actions continue the frame above: they reach back over the padding AppShell
    gives the content. */
 .head {
-  margin: calc(-1 * var(--ant-padding-lg)) calc(-1 * var(--ant-padding-lg)) var(--ant-padding-lg);
-  padding: 0 var(--ant-padding-lg) var(--ant-padding);
+  margin: calc(-1 * var(--ant-padding-lg)) calc(-1 * var(--ant-padding-lg)) var(--ant-padding-md);
+  padding: var(--ant-padding-xs) var(--ant-padding-lg) var(--ant-padding-md);
   background: var(--ant-color-bg-layout);
   color: var(--ant-color-text);
 }

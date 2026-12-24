@@ -113,7 +113,7 @@ function settledButton(name: string): Promise<HTMLElement> {
 }
 
 /** The status shown as a tag, apart from the same word labelling when it was submitted. */
-const statusTag = { selector: '.ant-tag' };
+const statusTag = { selector: '[data-status]' };
 
 function total(label: string): string | null {
   return screen.getByLabelText(label).textContent;

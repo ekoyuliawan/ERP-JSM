@@ -1,4 +1,4 @@
-import { SearchOutlined } from '@ant-design/icons';
+import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
 import { Input, Modal } from 'antd';
 import { type KeyboardEvent, useCallback, useId, useRef, useState } from 'react';
 
@@ -96,7 +96,7 @@ function Finder({
       <Input
         ref={fieldRef}
         size="large"
-        prefix={<SearchOutlined aria-hidden />}
+        prefix={<MagnifyingGlassIcon aria-hidden />}
         role="combobox"
         aria-label={text.title}
         aria-expanded

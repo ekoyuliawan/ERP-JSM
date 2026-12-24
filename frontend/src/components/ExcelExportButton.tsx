@@ -1,4 +1,4 @@
-import { FileExcelOutlined } from '@ant-design/icons';
+import { FileXlsIcon } from '@phosphor-icons/react/dist/csr/FileXls';
 import { Button, Flex, Typography } from 'antd';
 
 import { type ReportFile, useExcelExport } from '../hooks/useReportExports';
@@ -38,7 +38,7 @@ export function ExcelExportButton({ download, disabled }: ExcelExportButtonProps
         </Typography.Text>
       )}
       <Button
-        icon={<FileExcelOutlined aria-hidden />}
+        icon={<FileXlsIcon aria-hidden />}
         loading={exported.isPending}
         disabled={disabled}
         onClick={() => {

@@ -96,8 +96,8 @@ describe('Daftar Faktur Penjualan', () => {
     expect(draft.getByText('10 Mar 2026')).toBeInTheDocument();
     expect(draft.getByText('9 Apr 2026')).toBeInTheDocument();
     expect(draft.getByText(messages.documentStatus.DRAFT)).toBeInTheDocument();
-    expect(draft.getByText('13.320.000,00')).toBeInTheDocument();
-    expect(within(row('DRAFT-0001')).getByText('100.000,50')).toBeInTheDocument();
+    expect(draft.getByRole('cell', { name: '13.320.000,00' })).toBeInTheDocument();
+    expect(within(row('DRAFT-0001')).getByRole('cell', { name: '100.000,50' })).toBeInTheDocument();
     expect(screen.getByText(text.total(2))).toBeInTheDocument();
     expect(lastQuery(queries)).toEqual({ page: '1', page_size: '50' });
   });

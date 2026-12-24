@@ -1,0 +1,34 @@
+.range {
+  position: relative;
+}
+
+/* On the line of the range's label. */
+.presets {
+  position: absolute;
+  inset-block-start: var(--ant-line-width-bold);
+  inset-inline-end: 0;
+}
+
+.range .preset {
+  height: auto;
+  padding: 0;
+  gap: var(--ant-margin-xxs);
+  font-size: var(--ant-font-size-sm);
+  font-weight: inherit;
+}
+
+.range .preset[aria-pressed='true'] {
+  font-weight: var(--ant-font-weight-strong);
+}
+
+.end {
+  width: var(--ant-filter-date-width);
+}
+
+.message {
+  display: block;
+}
+
+.dash {
+  color: var(--ant-color-text-secondary);
+}

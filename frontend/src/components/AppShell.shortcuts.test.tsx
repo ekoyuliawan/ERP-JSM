@@ -55,6 +55,14 @@ describe('daftar pintasan', () => {
     });
   });
 
+  it('juga dibuka dari tombol bantuan di bilah atas', async () => {
+    const { user } = await openShell('/settings/company');
+
+    await user.click(screen.getByRole('button', { name: text.title }));
+
+    expect(shortcutList()).toBeInTheDocument();
+  });
+
   it('juga dibuka dari menu User, lalu fokus kembali ke tombol User', async () => {
     const { user } = await openShell('/settings/company');
     const account = screen.getByRole('button', { name: new RegExp(admin.email) });
@@ -74,7 +82,9 @@ describe('daftar pintasan', () => {
 describe('tombol Cari di bilah atas', () => {
   it('membuka pencarian, lalu Escape mengembalikan fokus ke tombolnya', async () => {
     const { user } = await openShell('/settings/company');
-    const button = screen.getByRole('button', { name: `${messages.search.button} Ctrl K` });
+    const button = screen.getByRole('button', {
+      name: `${messages.search.button} ${messages.search.buttonRest} Ctrl K`,
+    });
 
     await user.click(button);
     await waitFor(() => {

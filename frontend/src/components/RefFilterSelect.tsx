@@ -3,6 +3,7 @@ import { Form, Select } from 'antd';
 import { type DocumentSearch, type TextFilter, filterChange } from '../lib/documentSearch';
 import { messages } from '../lib/messages';
 
+import styles from './DocumentListPage.module.css';
 import type { DocumentFiltersProps } from './DocumentListPage';
 
 /** A filter of a document list that narrows it to one saved record, such as a Pelanggan. */
@@ -28,7 +29,9 @@ export function RefFilterSelect<Search extends DocumentSearch>({
       <Select
         id={filter.id}
         aria-label={filter.label}
-        style={{ minWidth: 240 }}
+        className={styles.ref ?? ''}
+        // The options show a long name whole, which the isian cuts short.
+        popupMatchSelectWidth={false}
         showSearch={{ optionFilterProp: 'label' }}
         // TextFilter says the key holds text, which TypeScript cannot see through the generic.
         value={String(search[filter.field])}

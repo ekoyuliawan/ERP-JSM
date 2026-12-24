@@ -32,6 +32,10 @@ export interface DateInputProps {
   'aria-describedby'?: string;
   placeholder?: string;
   style?: CSSProperties;
+  /** null leaves out the calendar's mark, where one beside it already says a date goes here. */
+  suffixIcon?: null;
+  /** Marks the input as wrong where no Form.Item around it does. */
+  status?: 'error';
 }
 
 interface Typing {

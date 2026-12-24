@@ -1,13 +1,12 @@
 import { getRouteApi } from '@tanstack/react-router';
 
 import { type DocumentListDeclaration, DocumentListPage } from '../components/DocumentListPage';
-import { textColumn } from '../components/listColumns';
+import { amountColumn, textColumn } from '../components/listColumns';
 import { fetchManualJournals } from '../hooks/useManualJournals';
 import type { ManualJournalSummary } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { type ManualJournalSearch, manualJournalDateRange } from '../lib/manualJournalSearch';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
 import { manualJournals } from '../lib/sourceDocuments';
 
 const text = messages.manualJournals;
@@ -27,18 +26,8 @@ const manualJournalList: DocumentListDeclaration<ManualJournalSummary, ManualJou
     textColumn('description', text.descriptionLabel, (journal) => journal.description),
   ],
   amounts: [
-    {
-      title: text.totalDebitLabel,
-      key: 'debit',
-      align: 'right',
-      render: (_, journal) => formatAmount(journal.total_debit, journal.currency.minor_unit),
-    },
-    {
-      title: text.totalCreditLabel,
-      key: 'credit',
-      align: 'right',
-      render: (_, journal) => formatAmount(journal.total_credit, journal.currency.minor_unit),
-    },
+    amountColumn('debit', text.totalDebitLabel, (journal) => journal.total_debit),
+    amountColumn('credit', text.totalCreditLabel, (journal) => journal.total_credit),
   ],
   dateRanges: [
     {

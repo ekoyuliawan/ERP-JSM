@@ -631,7 +631,7 @@ describe.each(cases)(
       expect(submits).toEqual([{ version: 4 }]);
       expect(window.location.pathname).toBe(`${page}/${id}`);
       expect(
-        screen.getByText(messages.documentStatus.SUBMITTED, { selector: '.ant-tag' }),
+        screen.getByText(messages.documentStatus.SUBMITTED, { selector: '[data-status]' }),
       ).toBeInTheDocument();
     });
 
@@ -1219,7 +1219,7 @@ describe('Meninggalkan form dokumen yang sudah diubah', () => {
     server.use(http.post('/api/v1/auth/logout', () => new HttpResponse(null, { status: 204 })));
     const user = await openChanged();
 
-    await user.click(screen.getByText(admin.email));
+    await user.click(screen.getByRole('button', { name: admin.email }));
     await user.click(await screen.findByText(messages.auth.logout));
 
     expect(await screen.findByRole('button', { name: messages.auth.submit })).toBeInTheDocument();

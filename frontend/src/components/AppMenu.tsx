@@ -1,4 +1,6 @@
-import { DownOutlined, MenuOutlined, PlusOutlined } from '@ant-design/icons';
+import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
+import { ListIcon } from '@phosphor-icons/react/dist/csr/List';
+import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { Link } from '@tanstack/react-router';
 import { Button, Drawer } from 'antd';
 import { type KeyboardEvent, type MouseEvent, useId, useState } from 'react';
@@ -95,7 +97,7 @@ function ModulePages({
                     variant="text"
                     color="default"
                     size="small"
-                    icon={<PlusOutlined aria-hidden />}
+                    icon={<PlusIcon aria-hidden />}
                     aria-label={page.create.label}
                     title={page.create.label}
                     onClick={whenFollowedHere(onFollow)}
@@ -152,7 +154,7 @@ export function TopMenu({ modules, current, onFollow }: MenuProps) {
               }}
             >
               {module.label}
-              <DownOutlined aria-hidden />
+              <CaretDownIcon aria-hidden size="1em" className={styles.caret} />
             </button>
             {expanded && (
               // Focusable so a click between its links keeps the focus, and so the panel, here.
@@ -193,7 +195,7 @@ export function DrawerMenu({ modules, current, onFollow }: MenuProps) {
   return (
     <nav className={styles.menu} aria-label={nav.menu}>
       <Button
-        icon={<MenuOutlined aria-hidden />}
+        icon={<ListIcon aria-hidden />}
         aria-haspopup="dialog"
         onClick={() => {
           setFollowedLink(false);
