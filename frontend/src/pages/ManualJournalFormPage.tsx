@@ -11,6 +11,7 @@ import {
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
+import { DocumentTotals } from '../components/DocumentTotals';
 import { TextField } from '../components/TextField';
 import { manualJournalFormApi } from '../hooks/useManualJournals';
 import type {
@@ -30,7 +31,6 @@ import {
   newManualJournalValues,
 } from '../lib/manualJournalForm';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
 import { manualJournals } from '../lib/sourceDocuments';
 
 const text = messages.manualJournals;
@@ -104,7 +104,6 @@ function JournalLine({
 
 /** Total Debit, total Kredit and their difference, recomputed as the User types. */
 function RunningTotals({ form, currency }: PartProps) {
-  const { token } = theme.useToken();
   const lines = useWatch({ control: form.control, name: 'lines' });
   const { debit, credit, difference, heavier } = lineTotals(lines);
   const totals = [
@@ -113,18 +112,7 @@ function RunningTotals({ form, currency }: PartProps) {
     { id: 'manual-journal-difference', label: text.differenceLabel, amount: difference },
   ];
   return (
-    <Flex
-      justify="end"
-      align="center"
-      gap={token.marginLG}
-      style={{ marginBottom: token.marginMD }}
-    >
-      {totals.map(({ id, label, amount }) => (
-        <span key={id} style={{ whiteSpace: 'nowrap' }}>
-          <span id={id}>{label}</span>:{' '}
-          <output aria-labelledby={id}>{formatAmount(amount, currency.minor_unit)}</output>
-        </span>
-      ))}
+    <DocumentTotals rows={totals} minorUnit={currency.minor_unit}>
       {heavier !== null ? (
         <Tag color="warning">{text.heavier(text.side[heavier])}</Tag>
       ) : debit === '0' ? (
@@ -132,7 +120,7 @@ function RunningTotals({ form, currency }: PartProps) {
       ) : (
         <Tag color="success">{text.balanced}</Tag>
       )}
-    </Flex>
+    </DocumentTotals>
   );
 }
 

@@ -61,6 +61,14 @@ const shape = {
   recapWidth: 360,
   lineNoteWidth: 88,
   searchWidth: 270,
+  // Not an AntD token: the column of a line's number in a line grid.
+  lineNumberWidth: 44,
+  // The columns of a document's line grid. An amount's holds 13 digits and the sen.
+  amountColumnWidth: 150,
+  nameColumnWidth: 208,
+  quantityColumnWidth: 88,
+  codeColumnWidth: 92,
+  unitColumnWidth: 64,
   filterRefWidth: 200,
   filterStatusWidth: 120,
   filterDateWidth: 120,
@@ -245,6 +253,16 @@ export const frameTheme: ThemeConfig = {
 /** A document's lines on its sheet: seven columns and more beside a column of 300px. */
 export const sheetLinesTheme: ThemeConfig = {
   components: { Table: { cellPaddingInlineSM: 4 } },
+};
+
+/** A line grid: its isian stand in cells, with nothing kept below them for a message. */
+export const lineGridTheme: ThemeConfig = {
+  token: { controlPaddingHorizontal: 8 },
+  components: {
+    Form: { itemMarginBottom: 0 },
+    Input: { paddingInline: 8 },
+    Select: { paddingSM: 8 },
+  },
 };
 
 /** A row of filters: nothing is kept under an isian for a message it does not have. */

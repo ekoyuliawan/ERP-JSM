@@ -3,10 +3,29 @@ import { Card, Flex, Spin, theme } from 'antd';
 import type { ReactNode } from 'react';
 
 import { LoadFailed, type Retriable } from './LoadFailed';
+import { Page } from './Page';
 
-/** The card of a document's page that has nothing to show yet, under its title. */
-function TitledCard({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * The card of a document's page that has nothing to show yet, under its title; `framed` puts the
+ * title in the frame, as on the page it stands in for.
+ */
+function TitledCard({
+  title,
+  framed = false,
+  children,
+}: {
+  title: string;
+  framed?: boolean;
+  children: ReactNode;
+}) {
   const { token } = theme.useToken();
+  if (framed) {
+    return (
+      <Page title={title} paper={false}>
+        <Card>{children}</Card>
+      </Page>
+    );
+  }
   return (
     <Card title={<h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{title}</h1>}>
       {children}
@@ -14,9 +33,9 @@ function TitledCard({ title, children }: { title: string; children: ReactNode })
   );
 }
 
-export function Loading({ title }: { title: string }) {
+export function Loading({ title, framed = false }: { title: string; framed?: boolean }) {
   return (
-    <TitledCard title={title}>
+    <TitledCard title={title} framed={framed}>
       <Flex justify="center">
         <Spin />
       </Flex>
@@ -29,6 +48,7 @@ interface UnavailableProps<
   TOptions = unknown,
 > {
   title: string;
+  framed?: boolean;
   /** Why the page cannot be shown. */
   message: string;
   /** The queries Coba lagi loads again; none when loading again cannot help. */
@@ -44,13 +64,14 @@ export function Unavailable<TRouter extends RegisteredRouter, TOptions>(
 ): ReactNode;
 export function Unavailable({
   title,
+  framed = false,
   message,
   retry,
   back,
   backLabel,
 }: UnavailableProps): ReactNode {
   return (
-    <TitledCard title={title}>
+    <TitledCard title={title} framed={framed}>
       <LoadFailed message={message} retry={retry}>
         <Link {...back}>{backLabel}</Link>
       </LoadFailed>

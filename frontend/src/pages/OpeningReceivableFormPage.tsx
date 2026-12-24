@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Flex, Typography, theme } from 'antd';
+import { Flex, Typography } from 'antd';
 import { type Control, useWatch } from 'react-hook-form';
 
 import {
@@ -16,6 +16,7 @@ import {
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
+import { DocumentTotals } from '../components/DocumentTotals';
 import { TextField } from '../components/TextField';
 import { openingReceivableFormApi } from '../hooks/useOpeningReceivables';
 import type {
@@ -145,7 +146,6 @@ interface TotalProps {
 
 /** What the rows typed so far add up to; a row not yet a valid amount counts as nothing. */
 function PreviewTotal({ control, minorUnit }: TotalProps) {
-  const { token } = theme.useToken();
   const lines = useWatch({ control, name: 'lines' });
   const total = sumAmounts(
     lines.flatMap((line) => {
@@ -154,12 +154,12 @@ function PreviewTotal({ control, minorUnit }: TotalProps) {
     }),
   );
   return (
-    <Flex vertical align="end" style={{ marginBottom: token.marginMD }}>
-      <span style={{ whiteSpace: 'nowrap' }}>
-        <span id="opening-receivable-total">{text.totalLabel}</span>:{' '}
-        <output aria-labelledby="opening-receivable-total">{formatAmount(total, minorUnit)}</output>
-      </span>
-    </Flex>
+    <DocumentTotals
+      rows={[
+        { id: 'opening-receivable-total', label: text.totalLabel, amount: total, final: true },
+      ]}
+      minorUnit={minorUnit}
+    />
   );
 }
 

@@ -8,6 +8,12 @@ import { decimalPlaces, formatAmount, formatQuantity, isPositive, parseAmount } 
 
 const text = messages.salesInvoices;
 
+/** How the estimate of a withholding Customer's PPh 23 is labelled, on the form and the invoice. */
+export const estimatedPph23Caption = {
+  id: 'sales-invoice-estimated-pph23',
+  label: text.estimatedPph23Label,
+};
+
 /** Quantities and unit prices are Decimal4. */
 const maxDecimals = 4;
 

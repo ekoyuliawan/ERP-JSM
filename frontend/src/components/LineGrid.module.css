@@ -1,0 +1,92 @@
+.grid {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+/* The names of the columns stay at the top of the window while the lines scroll under them. */
+.grid thead :is(th, td) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--ant-padding-xs) var(--ant-padding-xs);
+  border-bottom: var(--ant-line-width) solid var(--ant-color-border);
+  background: var(--ant-color-bg-container);
+  color: var(--ant-color-text-secondary);
+  font-weight: inherit;
+  text-align: start;
+  white-space: nowrap;
+}
+
+.grid td {
+  padding: var(--ant-padding-xxs) 0;
+  border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  vertical-align: top;
+}
+
+.grid [data-align='end'] {
+  text-align: end;
+}
+
+/* The cell stands for its isian, which has no box of its own. */
+.cell:focus-within {
+  box-shadow: inset 0 0 0 var(--ant-line-width-focus) var(--ant-color-primary);
+}
+
+.cell:has([aria-invalid='true']) {
+  box-shadow: inset 0 0 0 var(--ant-line-width-focus) var(--ant-color-error);
+}
+
+/* What does not fit its column ends in an ellipsis until the isian is typed in. */
+.cell input {
+  text-overflow: ellipsis;
+}
+
+.cell[data-muted] output {
+  color: var(--ant-color-text-secondary);
+}
+
+/* A mistake is said under its isian, lined up with what is typed there. */
+.cell [id$='-help'] {
+  display: block;
+  padding-inline: var(--ant-padding-xs);
+}
+
+/* A Form gives every output a block of its own, lower than the isian beside it. */
+.grid td output {
+  display: block;
+  min-height: var(--ant-control-height);
+  padding: 0 var(--ant-padding-xs);
+  line-height: var(--ant-control-height);
+}
+
+/* The number of the line and its Hapus button, level with the isian. */
+.number {
+  padding-inline: var(--ant-padding-xs);
+  color: var(--ant-color-text-secondary);
+  line-height: var(--ant-control-height);
+}
+
+.remove {
+  text-align: end;
+}
+
+/* On the line's baseline the button would push the row taller than its isian. */
+.remove button {
+  vertical-align: top;
+}
+
+.numberColumn {
+  width: var(--ant-line-number-width);
+}
+
+.removeColumn {
+  width: var(--ant-control-height);
+}
+
+@media (min-width: 1200px) {
+  .nameColumn {
+    width: var(--ant-name-column-width);
+  }
+}

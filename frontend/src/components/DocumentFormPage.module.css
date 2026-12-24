@@ -1,0 +1,27 @@
+/* The bar at the foot of a form stands at the foot of the window, on a short form as well. */
+.form {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ant-margin-md);
+}
+
+/* The room a focused isian is scrolled to keep: clear of the column names above and the bar below.
+   On the isian, where the token variables are known, which the page itself does not have. */
+.form :is(input, textarea, table button) {
+  scroll-margin-block: calc(2 * var(--ant-control-height)) calc(3 * var(--ant-control-height));
+}
+
+/* The sums stand under the last column of figures, not under the Hapus buttons. */
+.underLines > div {
+  padding-inline-end: calc(var(--ant-control-height) + var(--ant-padding-xs));
+}
+
+.underLines {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--ant-margin);
+  padding-top: var(--ant-padding-sm);
+}

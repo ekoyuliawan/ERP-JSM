@@ -1,12 +1,22 @@
+import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Alert, Button, Card, Flex, Form, theme } from 'antd';
-import { type ComponentType, useState } from 'react';
+import { Alert, Button, Card, Flex, Form, type FormProps, theme } from 'antd';
+import {
+  type ComponentProps,
+  type ComponentType,
+  type ReactNode,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   type DefaultValues,
   type FieldValues,
   type Path,
   type Resolver,
   type UseFormReturn,
+  get,
   useFieldArray,
   useForm,
 } from 'react-hook-form';
@@ -22,7 +32,7 @@ import {
 } from '../hooks/useSourceDocument';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { Currency } from '../lib/api/client';
-import { PermissionDeniedError } from '../lib/api/errors';
+import { PermissionDeniedError, ServerValidationError } from '../lib/api/errors';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import { today } from '../lib/dates';
 import { type Ref, heldRefs, linesControl } from '../lib/documentForm';
@@ -33,8 +43,13 @@ import { documentFailure } from '../lib/queryState';
 import { placeServerErrors } from '../lib/serverErrors';
 import { type SourceDocumentAdapter, cycleText, documentPermission } from '../lib/sourceDocuments';
 import { HeldRefs } from './DocumentFormFields';
+import styles from './DocumentFormPage.module.css';
 import { FailureMessage } from './FailureMessage';
 import { Forbidden } from './Forbidden';
+import { FormBar } from './FormBar';
+import { type LineColumn, LineGrid } from './LineGrid';
+import { Page } from './Page';
+import { requiredMark } from './RequiredMark';
 import { RequirePermission } from './RequirePermission';
 import { SaveErrors } from './SaveErrors';
 import type { CycleDocument } from './SourceDocumentPage';
@@ -75,10 +90,18 @@ export interface DocumentLineProps<
   index: number;
 }
 
+/** A form drawn as a line grid under its header, with the Total and the buttons at its foot. */
+export interface DocumentGrid<Document, Options, Values extends FieldValues> {
+  /** The columns between a line's number and its Hapus button. */
+  columns: readonly LineColumn<DocumentLineProps<Document, Options, Values>>[];
+  /** The document's Total in the bar, as a TotalFigure. */
+  Total: ComponentType<DocumentPartProps<Document, Options, Values>>;
+}
+
 /**
  * What a document declares about its form; the module does the rest. A document with lines
- * declares `Line` and `emptyLine` and has a `lines` value; one without, such as a Transfer
- * Kas/Bank, declares neither and the form shows no lines.
+ * declares `emptyLine`, a `Line` or a `grid`, and has a `lines` value; one without, such as a
+ * Transfer Kas/Bank, declares none and the form shows no lines.
  */
 export interface DocumentFormDeclaration<
   Document extends CycleDocument,
@@ -109,6 +132,8 @@ export interface DocumentFormDeclaration<
   Header: ComponentType<DocumentPartProps<Document, Options, Values>>;
   /** The fields of one line, between its number and its Hapus button. */
   Line?: ComponentType<DocumentLineProps<Document, Options, Values>>;
+  /** In place of `Line`, for a form laid out as a grid. */
+  grid?: DocumentGrid<Document, Options, Values>;
   /** What the lines add up to, under them; the figures of a document without lines. */
   Totals: ComponentType<DocumentPartProps<Document, Options, Values>>;
 }
@@ -154,6 +179,7 @@ function NewDocument<
   Input,
 >({ form }: { form: DocumentFormDeclaration<Document, Options, Values, Input> }) {
   const cycle = cycleText(form.document);
+  const framed = form.grid !== undefined;
   const options = useDocumentFormOptions(form.document, form.fetchOptions);
   const optionsError = useLoadFailure(options);
   if (options.error instanceof PermissionDeniedError) {
@@ -168,6 +194,7 @@ function NewDocument<
     return (
       <Unavailable
         title={form.text.newTitle}
+        framed={framed}
         message={form.text.optionsFailed}
         retry={[options]}
         back={{ to: form.document.routes.list.to }}
@@ -175,7 +202,7 @@ function NewDocument<
       />
     );
   }
-  return <Loading title={form.text.newTitle} />;
+  return <Loading title={form.text.newTitle} framed={framed} />;
 }
 
 function EditDocument<
@@ -185,6 +212,7 @@ function EditDocument<
   Input,
 >({ form, id }: { form: DocumentFormDeclaration<Document, Options, Values, Input>; id: string }) {
   const cycle = cycleText(form.document);
+  const framed = form.grid !== undefined;
   const current = useSourceDocument(form.document, id);
   const options = useDocumentFormOptions(form.document, form.fetchOptions);
   const currentError = useLoadFailure(current);
@@ -211,6 +239,7 @@ function EditDocument<
     return (
       <Unavailable
         title={title}
+        framed={framed}
         message={form.text.notDraft}
         back={back}
         backLabel={cycle.backToList}
@@ -228,7 +257,7 @@ function EditDocument<
         : undefined;
     const failure = lostDocument ?? lostOptions;
     if (failure === undefined) {
-      return <Loading title={title} />;
+      return <Loading title={title} framed={framed} />;
     }
     // Coba lagi loads what failed, and nothing when the document is gone.
     const retry =
@@ -238,6 +267,7 @@ function EditDocument<
     return (
       <Unavailable
         title={title}
+        framed={framed}
         message={failure.message}
         retry={retry}
         back={back}
@@ -269,7 +299,7 @@ function DocumentForm<
   Input,
 >({ form: declaration, options, current }: DocumentFormProps<Document, Options, Values, Input>) {
   const { token } = theme.useToken();
-  const { document, idPrefix, Header, Line, emptyLine, Totals } = declaration;
+  const { document, idPrefix, Header, Line, grid, emptyLine, Totals } = declaration;
   const cycle = cycleText(document);
   const navigate = useNavigate();
   const me = useMe();
@@ -297,6 +327,8 @@ function DocumentForm<
     shouldFocusError: false,
     defaultValues: declaration.defaults(current, today(), options),
   });
+  // Whether the last save was refused for what is in the form, which the bar then counts.
+  const [refused, setRefused] = useState(false);
   // Saves refused only for the lines as a whole, whose message then takes the focus.
   const [refusedLines, setRefusedLines] = useState(0);
   const linesError = wholeLinesError(form.formState.errors);
@@ -305,7 +337,7 @@ function DocumentForm<
   const lines = useFieldArray({
     control: linesControl(form.control),
     name: 'lines',
-    disabled: Line === undefined,
+    disabled: emptyLine === undefined,
   });
   const title =
     current === undefined
@@ -313,7 +345,33 @@ function DocumentForm<
       : declaration.text.editTitle(current.draft_code);
   usePageSubject(title);
   const fields = declaration.fields(lines.fields.length);
-  const parts = { form, options, saved, currency, idPrefix };
+  // The same object until one of them changes: a grid redraws its rows for a new one.
+  const parts = useMemo(
+    () => ({ form, options, saved, currency, idPrefix }),
+    [form, options, saved, currency, idPrefix],
+  );
+  const held = useMemo(
+    () => heldRefs(saved === undefined ? [] : declaration.held(saved)),
+    [saved, declaration],
+  );
+  const { remove } = lines;
+  const removeLine = useCallback(
+    (index: number) => {
+      remove(index);
+    },
+    [remove],
+  );
+  const addButton = useRef<HTMLButtonElement>(null);
+  const focusAddButton = useCallback(() => {
+    addButton.current?.focus();
+  }, []);
+  const serverError = submit.error ?? save.error;
+  // Live, so the count falls as the User puts the fields right. A server error on no isian is
+  // left out: it is said above the form, and there is nothing here to put right.
+  const errorCount = refused
+    ? fields.filter((name) => get(form.formState.errors, name) !== undefined).length +
+      (linesError === undefined ? 0 : 1)
+    : 0;
   const unsaved = useUnsavedChanges(form.formState.isDirty);
 
   // Saves the Draf and, when asked, submits it too. A Draf the Posting Engine rejects stays
@@ -324,6 +382,7 @@ function DocumentForm<
       // As typed, which the schema may have trimmed: what a later change is measured against.
       const typed = structuredClone(form.getValues());
       submit.reset();
+      setRefused(false);
       try {
         let latest =
           saved === undefined
@@ -342,9 +401,11 @@ function DocumentForm<
         await navigate({ ...document.routes.detail(latest.id), ignoreBlocker: true });
       } catch (error) {
         placeServerErrors(error, fields, form.setError);
+        setRefused(error instanceof ServerValidationError);
       }
     };
     return form.handleSubmit(saveDraft, (errors) => {
+      setRefused(true);
       const focused = focusFirstError(errors, fields, form.setFocus);
       if (!focused && wholeLinesError(errors) !== undefined) {
         setRefusedLines((count) => count + 1);
@@ -352,8 +413,8 @@ function DocumentForm<
     });
   };
 
-  return (
-    <Card title={<h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{title}</h1>}>
+  const messagesAbove = (
+    <>
       <UnsavedChangesDialog changes={unsaved} />
       <FailureMessage failure={changedDocument?.id}>
         {changedDocument !== undefined && (
@@ -373,7 +434,7 @@ function DocumentForm<
       {/* A save refused before the status was seen to change has nothing more to say: opening
           the form again, as its conflict message asks, would offer no form. */}
       <SaveErrors
-        error={changedDocument === undefined ? (submit.error ?? save.error) : null}
+        error={changedDocument === undefined ? serverError : null}
         fields={fields}
         conflictMessage={cycle.conflict}
         failedMessage={submit.error === null ? declaration.text.saveFailed : cycle.submitFailed}
@@ -388,11 +449,115 @@ function DocumentForm<
           />
         )}
       </FailureMessage>
-      <HeldRefs.Provider value={heldRefs(saved === undefined ? [] : declaration.held(saved))}>
-        {/* Saved by its buttons only: Enter in an input would leave a form half filled in. So no
-            submit button and no onFinish, which a browser still reaches by Enter in a form with a
-            single text input. */}
-        <Form layout="vertical" aria-label={title} noValidate>
+    </>
+  );
+  const actions = (
+    <>
+      <Link
+        {...(current === undefined ? document.routes.list : document.routes.detail(current.id))}
+      >
+        {cycle.cancel}
+      </Link>
+      <Button
+        type={canSubmit ? 'default' : 'primary'}
+        loading={save.isPending && !submit.isPending}
+        disabled={busy || changedDocument !== undefined}
+        onClick={() => void persist(false)()}
+      >
+        {text.save}
+      </Button>
+      {canSubmit && (
+        <Button
+          type="primary"
+          loading={busy}
+          disabled={changedDocument !== undefined}
+          onClick={() => void persist(true)()}
+        >
+          {text.saveAndSubmit}
+        </Button>
+      )}
+    </>
+  );
+  const addLine = (
+    empty: () => object,
+    more?: Pick<ComponentProps<typeof Button>, 'type' | 'icon' | 'ref'>,
+  ) => (
+    <Button
+      {...more}
+      onClick={() => {
+        lines.append(empty());
+      }}
+    >
+      {text.addLine}
+    </Button>
+  );
+  // Saved by its buttons only: Enter in an input would leave a form half filled in. So no submit
+  // button and no onFinish, which a browser still reaches by Enter in a form with a single text
+  // input.
+  const shell = (laidOut: Pick<FormProps, 'rootClassName' | 'onFocus'>, children: ReactNode) => (
+    <HeldRefs.Provider value={held}>
+      <Form
+        layout="vertical"
+        aria-label={title}
+        noValidate
+        requiredMark={requiredMark}
+        {...laidOut}
+      >
+        {children}
+      </Form>
+    </HeldRefs.Provider>
+  );
+
+  if (grid !== undefined && emptyLine !== undefined) {
+    const { Total } = grid;
+    return (
+      <Page title={title} paper={false}>
+        {messagesAbove}
+        {shell(
+          // What takes the focus is brought out from under the bar and the column names, which a
+          // browser does not do for what already lies inside the window.
+          {
+            ...(styles.form !== undefined && { rootClassName: styles.form }),
+            onFocus: (event) => {
+              event.target.scrollIntoView({ block: 'nearest' });
+            },
+          },
+          <>
+            <Card>
+              <Header {...parts} />
+            </Card>
+            <Card styles={{ body: { padding: token.paddingSM } }}>
+              <LineGrid
+                columns={grid.columns}
+                shared={parts}
+                ids={lines.fields.map(({ id }) => id)}
+                onRemove={removeLine}
+                onEmptied={focusAddButton}
+              />
+              <div className={styles.underLines}>
+                {addLine(emptyLine, {
+                  type: 'link',
+                  icon: <PlusIcon aria-hidden />,
+                  ref: addButton,
+                })}
+                <Totals {...parts} />
+              </div>
+            </Card>
+            <FormBar errorCount={errorCount} total={<Total {...parts} />}>
+              {actions}
+            </FormBar>
+          </>,
+        )}
+      </Page>
+    );
+  }
+
+  return (
+    <Card title={<h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{title}</h1>}>
+      {messagesAbove}
+      {shell(
+        {},
+        <>
           <Header {...parts} />
           {Line !== undefined && emptyLine !== undefined && (
             <>
@@ -425,46 +590,15 @@ function DocumentForm<
                   </Flex>
                 );
               })}
-              <Button
-                style={{ marginBottom: token.marginMD }}
-                onClick={() => {
-                  lines.append(emptyLine());
-                }}
-              >
-                {text.addLine}
-              </Button>
+              <Flex style={{ marginBottom: token.marginMD }}>{addLine(emptyLine)}</Flex>
             </>
           )}
           <Totals {...parts} />
           <Flex justify="end" gap={token.marginSM}>
-            <Link
-              {...(current === undefined
-                ? document.routes.list
-                : document.routes.detail(current.id))}
-            >
-              {cycle.cancel}
-            </Link>
-            <Button
-              type={canSubmit ? 'default' : 'primary'}
-              loading={save.isPending && !submit.isPending}
-              disabled={busy || changedDocument !== undefined}
-              onClick={() => void persist(false)()}
-            >
-              {text.save}
-            </Button>
-            {canSubmit && (
-              <Button
-                type="primary"
-                loading={busy}
-                disabled={changedDocument !== undefined}
-                onClick={() => void persist(true)()}
-              >
-                {text.saveAndSubmit}
-              </Button>
-            )}
+            {actions}
           </Flex>
-        </Form>
-      </HeldRefs.Provider>
+        </>,
+      )}
     </Card>
   );
 }

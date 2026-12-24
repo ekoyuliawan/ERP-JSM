@@ -1,0 +1,45 @@
+/* At the foot of the window, however far the lines run: the content around it makes no room of its
+   own below (AppShell), and it reaches the sides as the title does (Page). */
+.bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--ant-margin-xs) var(--ant-margin);
+  margin-top: auto;
+  margin-inline: calc(-1 * var(--ant-padding-lg));
+  padding: var(--ant-padding-sm) var(--ant-padding-lg);
+  border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  background: var(--ant-color-bg-container);
+}
+
+.end {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--ant-margin-xs) var(--ant-margin-lg);
+  margin-inline-start: auto;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ant-margin-sm);
+}
+
+/* Batal reads as the way out beside the two buttons, not as a link in passing. */
+.actions a {
+  color: var(--ant-color-text);
+  font-weight: var(--ant-font-weight-strong);
+}
+
+@media (min-width: 1200px) {
+  .bar {
+    margin-inline: calc(-1 * var(--ant-page-padding));
+    padding-inline: var(--ant-page-padding);
+  }
+}

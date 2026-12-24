@@ -24,6 +24,11 @@
   white-space: nowrap;
 }
 
+/* A Form gives every output a block of its own, which drops it below its label. */
+.row .amount {
+  padding-top: 0;
+}
+
 .row[data-final] {
   padding-top: var(--ant-padding-xs);
   border-top: var(--ant-line-width) solid var(--ant-color-border);
@@ -36,4 +41,20 @@
 
 .row[data-final] .amount {
   border-bottom: var(--ant-total-rule-width) double var(--ant-color-text);
+}
+
+/* The Total in a form's bar, its caption on the line of the figure. */
+.figure .row {
+  align-items: baseline;
+  gap: var(--ant-margin-xs);
+  min-width: 0;
+}
+
+.figure .amount {
+  border-bottom: var(--ant-total-rule-width) double var(--ant-color-text);
+  font-family: var(--ant-font-family-heading);
+  font-size: var(--ant-font-size-figure);
+  font-weight: var(--ant-font-weight-page-title);
+  letter-spacing: var(--ant-letter-spacing-title);
+  line-height: var(--ant-line-height-heading-4);
 }

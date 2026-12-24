@@ -25,9 +25,15 @@ interface FormFieldProps<Values extends FieldValues, Name extends FieldPath<Valu
   idPrefix: string;
   label?: string;
   id?: string;
+  /** Marks the label and tells the input it has to be filled in. */
+  required?: boolean;
   children: (
     field: BoundField<Name>,
-    describedBy: { 'aria-invalid': boolean; 'aria-describedby'?: string },
+    describedBy: {
+      'aria-invalid': boolean;
+      'aria-describedby'?: string;
+      'aria-required'?: true;
+    },
   ) => ReactNode;
 }
 
@@ -42,6 +48,7 @@ export function FormField<Values extends FieldValues, Name extends FieldPath<Val
   idPrefix,
   label,
   id,
+  required = false,
   children,
 }: FormFieldProps<Values, Name>) {
   const helpId = `${idPrefix}-${name.replaceAll('.', '-')}-help`;
@@ -55,15 +62,19 @@ export function FormField<Values extends FieldValues, Name extends FieldPath<Val
         return (
           <Form.Item
             {...(label === undefined ? {} : { label })}
+            required={required}
             {...(id === undefined ? {} : { htmlFor: id })}
             validateStatus={help === undefined ? '' : 'error'}
             help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
           >
             {children(
               { name, value, onChange: field.onChange, onBlur: field.onBlur, ref: field.ref },
-              help === undefined
-                ? { 'aria-invalid': false }
-                : { 'aria-invalid': true, 'aria-describedby': helpId },
+              {
+                ...(help === undefined
+                  ? { 'aria-invalid': false }
+                  : { 'aria-invalid': true, 'aria-describedby': helpId }),
+                ...(required ? { 'aria-required': true as const } : {}),
+              },
             )}
           </Form.Item>
         );

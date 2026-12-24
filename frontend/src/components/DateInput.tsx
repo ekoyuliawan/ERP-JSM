@@ -30,6 +30,7 @@ export interface DateInputProps {
   'aria-label'?: string;
   'aria-invalid'?: boolean;
   'aria-describedby'?: string;
+  'aria-required'?: true;
   placeholder?: string;
   style?: CSSProperties;
   /** null leaves out the calendar's mark, where one beside it already says a date goes here. */

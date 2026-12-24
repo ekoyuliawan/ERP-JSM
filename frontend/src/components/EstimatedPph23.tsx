@@ -2,6 +2,7 @@ import { Typography } from 'antd';
 
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
+import { estimatedPph23Caption } from '../lib/salesInvoiceForm';
 
 const text = messages.salesInvoices;
 
@@ -18,8 +19,8 @@ export function EstimatedPph23({ amount, minorUnit }: EstimatedPph23Props) {
   return (
     <>
       <span style={{ whiteSpace: 'nowrap' }}>
-        <span id="sales-invoice-estimated-pph23">{text.estimatedPph23Label}</span>:{' '}
-        <output aria-labelledby="sales-invoice-estimated-pph23">
+        <span id={estimatedPph23Caption.id}>{estimatedPph23Caption.label}</span>:{' '}
+        <output aria-labelledby={estimatedPph23Caption.id}>
           {formatAmount(amount, minorUnit)}
         </output>
       </span>

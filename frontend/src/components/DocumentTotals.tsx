@@ -26,17 +26,32 @@ export function DocumentTotals({
 }) {
   return (
     <div className={styles.totals}>
-      {rows.map(({ id, label, amount, final }) => (
-        <div key={id} className={styles.row} data-final={final}>
-          <span id={id} className={styles.label}>
-            {label}
-          </span>
-          <output aria-labelledby={id} className={styles.amount}>
-            <Amount shown={formatAmount(amount, minorUnit)} />
-          </output>
-        </div>
+      {rows.map((row) => (
+        <TotalRow key={row.id} {...row} minorUnit={minorUnit} />
       ))}
       {children}
+    </div>
+  );
+}
+
+/** The document's Total as a form's bar shows it: large, over a double rule. */
+export function TotalFigure(total: Omit<DocumentTotal, 'final'> & { minorUnit: number }) {
+  return (
+    <div className={styles.figure}>
+      <TotalRow {...total} />
+    </div>
+  );
+}
+
+function TotalRow({ id, label, amount, final, minorUnit }: DocumentTotal & { minorUnit: number }) {
+  return (
+    <div className={styles.row} data-final={final}>
+      <span id={id} className={styles.label}>
+        {label}
+      </span>
+      <output aria-labelledby={id} className={styles.amount}>
+        <Amount shown={formatAmount(amount, minorUnit)} />
+      </output>
     </div>
   );
 }

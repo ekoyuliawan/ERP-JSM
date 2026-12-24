@@ -249,12 +249,102 @@ const worstUnposted: Schemas['SalesInvoice'] = {
   status: 'SUBMITTED',
 };
 
+const costCenterRef = {
+  id: '0190f1d2-0000-7000-8000-0000000e0001',
+  code: 'OPS-JKT',
+  name: 'Operasional Jakarta',
+};
+
+// What a Draf of Faktur Penjualan is edited with: names as long as a real one gets on a line.
+const soldAs = [
+  ['SATPAM', 'Jasa Satuan Pengamanan', 'Jasa pengamanan gudang Cakung, Desember 2026', 'Orang'],
+  ['BERSIH', 'Jasa Kebersihan Gedung', 'Jasa kebersihan kantor dan gudang, Desember 2026', 'Orang'],
+  ['SUPIR', 'Jasa Pengemudi Operasional', 'Pengemudi antar kota, Desember 2026', 'Orang'],
+  ['SERAGAM', 'Seragam Lapangan Lengkap', 'Seragam lapangan petugas baru', 'Set'],
+] as const;
+const priced = [
+  ['12', '5850000', '70200000'],
+  ['8', '4650000', '37200000'],
+  ['7', '6200000', '43400000'],
+  ['25', '385000', '9625000'],
+] as const;
+
+const draftLines: Schemas['SalesInvoiceLine'][] = soldAs.map(
+  ([code, name, description, unit], index) => {
+    const [quantity, unit_price, amount] = priced[index] ?? priced[0];
+    return {
+      ...line,
+      line_no: index + 1,
+      item: { id: `0190f1d2-0000-7000-8000-0000000b000${String(index + 1)}`, code, name },
+      description,
+      unit,
+      quantity,
+      unit_price,
+      amount,
+      cost_center: costCenterRef,
+    };
+  },
+);
+
+const draft: Schemas['SalesInvoice'] = {
+  ...posted,
+  id: '0190f1d2-0000-7000-8000-00000000f011',
+  draft_code: 'DRAFT-0011',
+  number: undefined,
+  status: 'DRAFT',
+  customer_reference: 'PO-SJ/2026/1204',
+  lines: draftLines,
+  settlement: undefined,
+};
+
+/** `draft` with 60 lines. */
+const longDraft: Schemas['SalesInvoice'] = {
+  ...draft,
+  id: '0190f1d2-0000-7000-8000-00000000f012',
+  lines: Array.from({ length: 60 }, (_, index) => ({
+    ...(draftLines[index % draftLines.length] ?? line),
+    line_no: index + 1,
+  })),
+};
+
+/** `longDraft` with names that have no space to turn at and amounts of 13 digits. */
+const worstDraft: Schemas['SalesInvoice'] = {
+  ...longDraft,
+  id: '0190f1d2-0000-7000-8000-00000000f013',
+  customer: { ...customer, name: unbroken },
+  customer_reference: unbroken,
+  notes: unbroken,
+  lines: longDraft.lines.map((each) => ({
+    ...each,
+    item: { ...each.item, name: unbroken },
+    description: unbroken,
+    quantity: '1',
+    unit_price: huge,
+  })),
+};
+
 const formOptions: Schemas['SalesInvoiceFormOptions'] = {
   currency: idr,
-  customers: [],
-  items: [],
-  tax_codes: [],
-  cost_centers: [],
+  customers: [
+    {
+      ...customer,
+      payment_term: { id: '0190f1d2-0000-7000-8000-0000000f1001', name: 'Net 30', net_days: 30 },
+      withholds_pph23: false,
+    },
+  ],
+  items: draftLines.map(({ item, unit }) => ({ ...item, unit })),
+  tax_codes: [
+    {
+      id: '0190f1d2-0000-7000-8000-0000000d0012',
+      code: 'PPN12',
+      name: 'PPN 12%',
+      dpp_numerator: 11,
+      dpp_denominator: 12,
+      ppn_rate: '0.12',
+      pph23_rate: '0.02',
+    },
+  ],
+  cost_centers: [costCenterRef],
 };
 
 const customers: Schemas['CustomerPage'] = {
@@ -629,6 +719,23 @@ const responses: Record<string, unknown> = {
   [`/api/v1/sales-invoices/${worst.id}`]: worst,
   [`/api/v1/sales-invoices/${unposted.id}`]: unposted,
   [`/api/v1/sales-invoices/${worstUnposted.id}`]: worstUnposted,
+  [`/api/v1/sales-invoices/${draft.id}`]: draft,
+  [`/api/v1/sales-invoices/${longDraft.id}`]: longDraft,
+  [`/api/v1/sales-invoices/${worstDraft.id}`]: worstDraft,
+  '/api/v1/manual-journals/form-options': { currency: idr, accounts: [], cost_centers: [] },
+  '/api/v1/cash-disbursements/form-options': {
+    currency: idr,
+    cash_accounts: [],
+    accounts: [],
+    cost_centers: [],
+  },
+  '/api/v1/cash-transfers/form-options': {
+    currency: idr,
+    cash_accounts: [],
+    fee_accounts: [],
+    cost_centers: [],
+  },
+  '/api/v1/opening-receivables/form-options': { currency: idr, customers: [] },
   [`/api/v1/customer-payments/${payment.id}`]: payment,
   ...Object.fromEntries(waiting.map(({ api, body }) => [api, body])),
   [`/api/v1/credit-notes/${note.id}`]: note,
@@ -649,14 +756,14 @@ const responses: Record<string, unknown> = {
  * Fixes the clock, stills the page so nothing is read halfway through a fade, and answers the API;
  * a request without an answer here fails the page loudly.
  */
-async function open(page: Page, path: string) {
+async function open(page: Page, path: string, instead: Record<string, unknown> = {}) {
   await page.clock.setFixedTime(today);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route(
     (url) => url.pathname.startsWith('/api/'),
     async (route: Route) => {
       const url = new URL(route.request().url());
-      const body = responses[url.pathname];
+      const body = instead[url.pathname] ?? responses[url.pathname];
       if (body === undefined) {
         await route.fulfill({ status: 500, body: `no fixture for ${url.pathname}` });
         return;
@@ -753,8 +860,13 @@ function faintPlaceholders(page: Page) {
 }
 
 /** Opens a page and waits until it shows `shown` in its own fonts. */
-async function openAt(page: Page, path: string, shown: Locator) {
-  await open(page, path);
+async function openAt(
+  page: Page,
+  path: string,
+  shown: Locator,
+  instead: Record<string, unknown> = {},
+) {
+  await open(page, path, instead);
   await expect(shown).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
@@ -1824,5 +1936,246 @@ test.describe('pencarian dan daftar pintasan', () => {
 
     await expect(page).toHaveURL(/\/sales\/invoices$/);
     await expect(page.getByRole('main')).toBeFocused();
+  });
+});
+
+// The form of a document with lines, on the grid and bar Faktur Penjualan is first to use.
+test.describe('form dokumen', () => {
+  const text = messages.salesInvoices;
+  const shared = messages.documentForm;
+  const bar = (page: Page) => page.getByRole('group', { name: shared.barLabel });
+  const lines = (page: Page) => page.getByRole('table', { name: shared.linesTitle });
+  const rows = (page: Page) => lines(page).locator('tbody tr');
+  const columnName = (page: Page) =>
+    lines(page).getByRole('columnheader', { name: text.quantityLabel });
+  // Who writes the documents as well as reads them, so each form is offered with both buttons.
+  const writer: Schemas['Me'] = {
+    ...me,
+    permissions: [
+      ...me.permissions,
+      'sales_invoice.submit',
+      'manual_journal.create',
+      'cash_disbursement.create',
+      'cash_transfer.create',
+      'opening_receivable.create',
+    ],
+  };
+  const asWriter = { '/api/v1/me': writer };
+  /** The column names wider than their column, which would run into the next one. */
+  const spilledNames = (page: Page) =>
+    lines(page)
+      .locator('thead th')
+      .evaluateAll((all) =>
+        all.filter((each) => each.scrollWidth > each.clientWidth).map((each) => each.textContent),
+      );
+  /** Where the words of `part` end; its box may be wider than they are. */
+  const rightOfWords = (part: Locator) =>
+    part.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getBoundingClientRect().right;
+    });
+  const openForm = async (page: Page, width: number, id = draft.id) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openAt(page, `/sales/invoices/${id}/edit`, page.getByText(shared.save), asWriter);
+  };
+  /** Whether nothing lies over the middle of `part`, such as the bar or the column names. */
+  const uncovered = (part: Locator) =>
+    part.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return top !== null && (element === top || element.contains(top));
+    });
+
+  for (const width of widths) {
+    test(`lolos axe WCAG A/AA pada ${String(width)}px`, async ({ page }) => {
+      await openForm(page, width);
+
+      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+      await bar(page).getByRole('button', { name: shared.save }).focus();
+      expect(await faintPlaceholders(page)).toEqual([]);
+    });
+
+    test(`setiap baris dokumen satu baris layar pada ${String(width)}px`, async ({ page }) => {
+      await openForm(page, width);
+
+      await expect(rows(page)).toHaveCount(draftLines.length);
+      const heights = await rows(page).evaluateAll((all) =>
+        all.map((row) => row.getBoundingClientRect().height),
+      );
+      // One isian and the line around it: a second isian under it would double this.
+      expect(Math.max(...heights)).toBeLessThanOrEqual(48);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await spilledNames(page)).toEqual([]);
+      // The sums under the grid stand under the Jumlah column.
+      const jumlah = rows(page).first().locator('output').last();
+      expect(await rightOfWords(page.getByLabel(text.subtotalLabel))).toBeCloseTo(
+        await rightOfWords(jumlah),
+        0,
+      );
+      // Below 1200px a long name is cut inside its isian, which says it whole on hover.
+      const cut = (await clippedText(page)).filter(
+        (part) => width >= 1200 || !draftLines.some(({ item }) => item.name === part),
+      );
+      expect(cut).toEqual([]);
+      for (const [index, { item }] of draftLines.entries()) {
+        await expect(rows(page).nth(index).getByTitle(item.name, { exact: true })).not.toHaveCount(
+          0,
+        );
+      }
+    });
+  }
+
+  test('Total dan tombol simpan terlihat, dan kepala kolom tetap, pada 60 baris', async ({
+    page,
+  }) => {
+    await openForm(page, 1200, longDraft.id);
+    await expect(rows(page)).toHaveCount(60);
+    const inBar = [
+      bar(page).getByLabel(text.totalLabel),
+      bar(page).getByRole('button', { name: shared.save }),
+      bar(page).getByRole('button', { name: shared.saveAndSubmit }),
+    ];
+
+    for (const part of inBar) {
+      await expect(part).toBeInViewport({ ratio: 1 });
+    }
+    await rows(page).nth(40).scrollIntoViewIfNeeded();
+    await expect(columnName(page)).toBeInViewport({ ratio: 1 });
+    expect(await uncovered(columnName(page))).toBe(true);
+    for (const part of inBar) {
+      await expect(part).toBeInViewport({ ratio: 1 });
+      expect(await uncovered(part)).toBe(true);
+    }
+  });
+
+  test('simpan yang gagal memfokuskan isian yang tidak tertutup bilah atau kepala kolom', async ({
+    page,
+  }) => {
+    await openForm(page, 1200, longDraft.id);
+    const quantity = page.getByRole('textbox', { name: shared.inLine(text.quantityLabel, 30) });
+    await quantity.fill('');
+    // In the window already, but under the bar: a browser left to itself would not scroll to it.
+    await quantity.evaluate((field) => {
+      window.scrollBy(0, field.getBoundingClientRect().top - (window.innerHeight - 50));
+    });
+    expect(await uncovered(quantity)).toBe(false);
+
+    await bar(page).getByRole('button', { name: shared.save }).click();
+
+    await expect(quantity).toBeFocused();
+    await expect(bar(page).getByRole('alert')).toHaveText(shared.errorCount(1));
+    await expect.poll(() => uncovered(quantity)).toBe(true);
+  });
+
+  test('bilah berada di kaki jendela juga pada form yang pendek', async ({ page }) => {
+    await openForm(page, 1200);
+    // Taller than the form.
+    await page.setViewportSize({ width: 1200, height: 1400 });
+
+    const box = await bar(page).boundingBox();
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeCloseTo(1400, 0);
+  });
+
+  for (const width of widths) {
+    test(`data terburuk tidak melebarkan halaman atau menutupi tombol pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openForm(page, width, worstDraft.id);
+      await expect(rows(page)).toHaveCount(60);
+
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await spilledNames(page)).toEqual([]);
+      const heights = await rows(page).evaluateAll((all) =>
+        all.map((row) => row.getBoundingClientRect().height),
+      );
+      expect(Math.max(...heights)).toBeLessThanOrEqual(48);
+      for (const part of [
+        bar(page).getByLabel(text.totalLabel),
+        bar(page).getByRole('button', { name: shared.save }),
+        bar(page).getByRole('button', { name: shared.saveAndSubmit }),
+      ]) {
+        await expect(part).toBeInViewport({ ratio: 1 });
+      }
+      // A price and a Jumlah of 13 digits are read whole.
+      const cut = await rows(page)
+        .locator('output, input[inputmode="decimal"]')
+        .evaluateAll((all) => all.filter((each) => each.scrollWidth > each.clientWidth).length);
+      expect(cut).toBe(0);
+    });
+  }
+
+  test('form tanpa satu pun pilihan tetap utuh', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await openAt(page, '/sales/invoices/new', page.getByText(shared.save, { exact: true }), {
+      ...asWriter,
+      '/api/v1/sales-invoices/form-options': {
+        currency: idr,
+        customers: [],
+        items: [],
+        tax_codes: [],
+        cost_centers: [],
+      },
+    });
+    await rows(page).getByRole('button').click();
+
+    await expect(rows(page)).toHaveCount(0);
+    await expect(columnName(page)).toBeInViewport({ ratio: 1 });
+    await expect(bar(page).getByLabel(text.totalLabel)).toHaveText('0,00');
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  // A Form drew each output below its label (#230).
+  const totals = [
+    ['Faktur Penjualan', `/sales/invoices/${draft.id}/edit`],
+    ['Jurnal Umum', '/finance/manual-journals/new'],
+    ['Kas Keluar', '/cash-bank/disbursements/new'],
+    ['Transfer Kas/Bank', '/cash-bank/transfers/new'],
+    ['Saldo Awal Piutang', '/sales/opening-receivables/new'],
+  ] as const;
+  for (const [kind, path] of totals) {
+    test(`label dan angka total ${kind} sebaris, angkanya rata kanan`, async ({ page }) => {
+      await page.setViewportSize({ width: 1200, height: 900 });
+      await openAt(page, path, page.getByText(shared.save, { exact: true }), asWriter);
+
+      const measured = await page.locator('form output[aria-labelledby]').evaluateAll((outputs) =>
+        outputs.map((output) => {
+          // Where the words are drawn: a flex row stretches the boxes themselves to one height.
+          const drawn = (element: Element | null) => {
+            const range = document.createRange();
+            if (element !== null) {
+              range.selectNodeContents(element);
+            }
+            return range.getBoundingClientRect();
+          };
+          const amount = drawn(output);
+          const named = drawn(
+            document.getElementById(output.getAttribute('aria-labelledby') ?? ''),
+          );
+          return {
+            apart: Math.abs(named.bottom - amount.bottom),
+            after: named.right <= amount.left,
+            // The bar's Total ends where its buttons begin; the others share one right edge.
+            right:
+              output.closest('[role="group"]') === null
+                ? Math.round(output.getBoundingClientRect().right)
+                : undefined,
+          };
+        }),
+      );
+      expect(measured.length).toBeGreaterThan(0);
+      for (const { apart, after } of measured) {
+        expect(apart).toBeLessThanOrEqual(8);
+        expect(after).toBe(true);
+      }
+      expect(
+        new Set(measured.flatMap(({ right }) => (right === undefined ? [] : [right]))).size,
+      ).toBeLessThanOrEqual(1);
+    });
+  }
+
+  test('tampil seperti gambar acuan', async ({ page }) => {
+    await openForm(page, 1200);
+    await expect(page).toHaveScreenshot('form.png', { animations: 'disabled' });
   });
 });
