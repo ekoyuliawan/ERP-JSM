@@ -183,6 +183,9 @@ export const frameTheme: ThemeConfig = {
   },
 };
 
+/** For a dialog a key opens: it is there at once, and gone at once with the focus given back. */
+export const instantTheme: ThemeConfig = { token: { motion: false } };
+
 /** How the application is set up: the content theme, and the look AntD takes as a prop. */
 export const appearance: ConfigProviderProps = {
   theme: contentTheme,

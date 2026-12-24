@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
+import { HttpResponse, http as anyRequest } from 'msw';
 
 import { messages } from '../lib/messages';
 
@@ -35,3 +36,13 @@ export async function menuEntry(module: string, page: string) {
     name: page,
   });
 }
+
+/** For a test of the shell itself: what a page asks its server for is answered "not found". */
+export const pagesWithoutData = anyRequest.get('*/api/v1/*', ({ request }) =>
+  new URL(request.url).pathname === '/api/v1/me'
+    ? undefined
+    : HttpResponse.json(
+        { type: 'about:blank', title: 'Not Found', status: 404, code: 'NOT_FOUND' },
+        { status: 404 },
+      ),
+);

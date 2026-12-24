@@ -671,3 +671,81 @@ test.describe('kerangka halaman', () => {
     );
   });
 });
+
+// The two dialogs a key opens. Where the focus goes back to is only read here: a closing
+// animation never ends in the page tests.
+test.describe('pencarian dan daftar pintasan', () => {
+  const search = (page: Page) => page.getByRole('combobox', { name: messages.search.title });
+  const list = (page: Page) => page.getByRole('dialog', { name: messages.shortcuts.title });
+  const openList = (page: Page) =>
+    openAt(page, '/sales/customers', page.getByRole('cell', { name: 'SINAR', exact: true }));
+
+  for (const width of widths) {
+    test(`lolos axe WCAG A/AA dan utuh pada ${String(width)}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openList(page);
+      const violations = async () =>
+        (await new AxeBuilder({ page }).include('[role="dialog"]').withTags(wcag).analyze())
+          .violations;
+
+      await page.keyboard.press('Control+k');
+      await expect(search(page)).toBeFocused();
+      expect(await violations()).toEqual([]);
+      expect(await clippedText(page)).toEqual([]);
+      await page.keyboard.press('Escape');
+
+      await page.keyboard.press('?');
+      await expect(list(page)).toBeVisible();
+      expect(await violations()).toEqual([]);
+      expect(await clippedText(page)).toEqual([]);
+    });
+  }
+
+  test('pencarian terbuka di atas dialog, dan fokus kembali ke isian asalnya', async ({ page }) => {
+    await openList(page);
+    await page.getByRole('button', { name: messages.customers.add }).click();
+    const name = page
+      .getByRole('dialog', { name: messages.customers.addTitle })
+      .getByLabel(messages.customers.nameLabel, { exact: true });
+    await name.fill('PT Baru');
+
+    await page.keyboard.press('Control+k');
+    await expect(search(page)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(name).toBeFocused();
+
+    // Leaving the changed dialog asks first; staying gives the field its focus back.
+    await page.keyboard.press('Control+k');
+    await search(page).fill(messages.nav.salesInvoices);
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: messages.unsavedChanges.stay }).click();
+
+    await expect(name).toBeFocused();
+    await expect(name).toHaveValue('PT Baru');
+    await expect(page).toHaveURL(/\/sales\/customers$/);
+  });
+
+  test('daftar pintasan dibuka dari menu User dan fokus kembali ke tombolnya', async ({ page }) => {
+    await openList(page);
+    const account = page.getByRole('button', { name: user.email });
+
+    await account.click();
+    await page.getByRole('menuitem', { name: messages.shortcuts.title }).click();
+    await expect(list(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await expect(list(page)).toBeHidden();
+    await expect(account).toBeFocused();
+  });
+
+  test('halaman yang dipilih terbuka dengan fokus di isinya', async ({ page }) => {
+    await openList(page);
+
+    await page.keyboard.press('Control+k');
+    await search(page).fill(messages.nav.salesInvoices);
+    await page.keyboard.press('Enter');
+
+    await expect(page).toHaveURL(/\/sales\/invoices$/);
+    await expect(page.getByRole('main')).toBeFocused();
+  });
+});

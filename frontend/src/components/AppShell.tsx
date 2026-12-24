@@ -1,16 +1,27 @@
-import { LogoutOutlined, UserOutlined } from '@ant-design/icons';
+import {
+  LogoutOutlined,
+  QuestionCircleOutlined,
+  SearchOutlined,
+  UserOutlined,
+} from '@ant-design/icons';
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
-import { Breadcrumb, Button, ConfigProvider, Dropdown, Flex, Layout, Spin } from 'antd';
-import { useRef } from 'react';
+import { Breadcrumb, Button, ConfigProvider, Dropdown, Flex, Layout, Spin, Typography } from 'antd';
+import { type MouseEvent, useRef, useState } from 'react';
 
 import { useLogout, useMe } from '../hooks/useAuth';
 import { useMediaQuery } from '../hooks/useMediaQuery';
+import { useScreenShortcutLists } from '../hooks/useScreenShortcuts';
+import { useShortcutKeys } from '../hooks/useShortcutKeys';
 import { messages } from '../lib/messages';
 import { findPage, homePage, modulesFor, navModules } from '../lib/navigation';
-import { frameTheme } from '../theme';
+import { ScreenShortcutsContext, isMac } from '../lib/shortcuts';
+import type { Destination } from '../lib/sourceDocuments';
+import { frameTheme, instantTheme } from '../theme';
 import { DrawerMenu, TopMenu } from './AppMenu';
 import styles from './AppShell.module.css';
+import { CommandSearch } from './CommandSearch';
 import { PageTitle } from './PageTitle';
+import { ShortcutsDialog } from './ShortcutsDialog';
 
 /** Below the narrowest width the menu across the top is laid out for (ADR 0018). */
 const narrowScreen = '(max-width: 1023.98px)';
@@ -23,6 +34,18 @@ export function AppShell() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const narrow = useMediaQuery(narrowScreen);
   const content = useRef<HTMLElement>(null);
+  const userButton = useRef<HTMLButtonElement>(null);
+  const [searching, setSearching] = useState(false);
+  const [listing, setListing] = useState(false);
+  const [screenShortcuts, addScreenShortcuts] = useScreenShortcutLists();
+  useShortcutKeys({
+    search: () => {
+      setSearching(true);
+    },
+    list: () => {
+      setListing(true);
+    },
+  });
 
   if (me.data === undefined) {
     return (
@@ -42,6 +65,26 @@ export function AppShell() {
   };
   const focusContent = () => {
     content.current?.focus({ preventScroll: true });
+  };
+  // What held the focus before a dialog may be gone, such as a link of a menu panel since closed.
+  const keepFocusInPage = () => {
+    if (document.activeElement === document.body) {
+      focusContent();
+    }
+  };
+  // The page is opened only once the search is closed, so a question about unsaved input gets the
+  // focus and gives it back to the field it was taken from.
+  const handleSearchClosed = (chosen: Destination | undefined) => {
+    if (chosen === undefined) {
+      keepFocusInPage();
+    } else {
+      void navigate(chosen).then(focusContent);
+    }
+  };
+  const handleSearchClick = (event: MouseEvent<HTMLElement>) => {
+    // Safari does not focus a clicked button, and the search gives the focus back to what had it.
+    event.currentTarget.focus();
+    setSearching(true);
   };
 
   const modules = modulesFor(me.data);
@@ -70,23 +113,46 @@ export function AppShell() {
             <header className={styles.bar}>
               <span className={styles.brand}>{messages.appName}</span>
               <Menu modules={modules} current={here?.page} onFollow={focusContent} />
-              <Dropdown
-                trigger={['click']}
-                menu={{
-                  items: [
-                    {
-                      key: 'logout',
-                      icon: <LogoutOutlined />,
-                      label: messages.auth.logout,
-                      onClick: handleLogout,
-                    },
-                  ],
-                }}
-              >
-                <Button type="text" className={styles.user ?? ''} icon={<UserOutlined />}>
-                  {me.data.email}
+              <Flex align="center" gap="small" className={styles.tools ?? ''}>
+                <Button
+                  type="text"
+                  icon={<SearchOutlined aria-hidden />}
+                  aria-haspopup="dialog"
+                  aria-keyshortcuts={isMac() ? 'Meta+K' : 'Control+K'}
+                  onClick={handleSearchClick}
+                >
+                  {messages.search.button}
+                  <Typography.Text keyboard>{isMac() ? 'Cmd K' : 'Ctrl K'}</Typography.Text>
                 </Button>
-              </Dropdown>
+                <Dropdown
+                  trigger={['click']}
+                  menu={{
+                    items: [
+                      {
+                        key: 'shortcuts',
+                        icon: <QuestionCircleOutlined aria-hidden />,
+                        label: messages.shortcuts.title,
+                        extra: '?',
+                        onClick: () => {
+                          // The item closes with its menu: the focus goes back to the button.
+                          userButton.current?.focus();
+                          setListing(true);
+                        },
+                      },
+                      {
+                        key: 'logout',
+                        icon: <LogoutOutlined />,
+                        label: messages.auth.logout,
+                        onClick: handleLogout,
+                      },
+                    ],
+                  }}
+                >
+                  <Button ref={userButton} type="text" icon={<UserOutlined />}>
+                    {me.data.email}
+                  </Button>
+                </Dropdown>
+              </Flex>
             </header>
             {here?.nested === true && (
               <Breadcrumb
@@ -102,8 +168,28 @@ export function AppShell() {
         </ConfigProvider>
         {/* Focusable so a page can keep the focus here when what held it leaves it. */}
         <Layout.Content ref={content} id={contentId} tabIndex={-1} className={styles.content ?? ''}>
-          <Outlet />
+          <ScreenShortcutsContext value={addScreenShortcuts}>
+            <Outlet />
+          </ScreenShortcutsContext>
         </Layout.Content>
+        <ConfigProvider theme={instantTheme}>
+          <CommandSearch
+            open={searching}
+            modules={modules}
+            onClose={() => {
+              setSearching(false);
+            }}
+            onClosed={handleSearchClosed}
+          />
+          <ShortcutsDialog
+            open={listing}
+            screenLists={screenShortcuts}
+            onClose={() => {
+              setListing(false);
+            }}
+            onClosed={keepFocusInPage}
+          />
+        </ConfigProvider>
       </Layout>
     </PageTitle>
   );
