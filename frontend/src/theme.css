@@ -28,8 +28,9 @@ body {
   letter-spacing: var(--ant-letter-spacing-title);
 }
 
-/* Cut to nothing rather than `animation: none`, so the end events AntD's motion waits for still
-   fire. */
+/* An animation is cut to nothing rather than to `none`, so the end event AntD's motion waits for
+   still fires. A transition gets no time at all: however short, one on every element has a popup
+   measured where it was before, and left outside the window. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -37,7 +38,7 @@ body {
     animation-duration: 0.01ms !important;
     animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
     transition-delay: 0s !important;
   }
 }

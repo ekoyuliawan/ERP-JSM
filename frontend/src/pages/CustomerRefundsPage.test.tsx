@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { CustomerRefundSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
+import { typeDate } from '../test/date';
 import { admin, customerRefundReader, signedInAs, warehouseStaff } from '../test/auth';
 import { bcaRef, budi, idr, kasKecilRef, sinar } from '../test/fixtures';
 import { menuEntry } from '../test/menu';
@@ -93,7 +94,7 @@ describe('Daftar Pengembalian Dana Pelanggan', () => {
 
     await chooseOption(user, document.body, text.customerLabel, refLabel('BUDI', 'CV Budi'));
     await chooseOption(user, document.body, text.cashAccountLabel, refLabel('KAS', 'Kas Kecil'));
-    await user.type(screen.getByLabelText(text.dateFromLabel), '2026-12-01');
+    await typeDate(user, screen.getByLabelText(text.dateFromLabel), '1/12/2026');
 
     await waitFor(() => {
       expect(queries.at(-1)?.get('date_from')).toBe('2026-12-01');

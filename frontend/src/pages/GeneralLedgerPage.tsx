@@ -5,7 +5,6 @@ import {
   Empty,
   Flex,
   Form,
-  Input,
   Select,
   Table,
   Tag,
@@ -14,6 +13,7 @@ import {
   type TableColumnsType,
 } from 'antd';
 
+import { ReportRangeFilter } from '../components/DateFilter';
 import { ExcelExportButton } from '../components/ExcelExportButton';
 import { Forbidden } from '../components/Forbidden';
 import { RequirePermission } from '../components/RequirePermission';
@@ -164,26 +164,7 @@ function GeneralLedgerContent() {
             }}
           />
         </Form.Item>
-        <Form.Item label={text.dateFromLabel} htmlFor="general-ledger-date-from">
-          <Input
-            id="general-ledger-date-from"
-            type="date"
-            value={range.date_from}
-            onChange={(event) => {
-              refine({ date_from: event.target.value });
-            }}
-          />
-        </Form.Item>
-        <Form.Item label={text.dateToLabel} htmlFor="general-ledger-date-to">
-          <Input
-            id="general-ledger-date-to"
-            type="date"
-            value={range.date_to}
-            onChange={(event) => {
-              refine({ date_to: event.target.value });
-            }}
-          />
-        </Form.Item>
+        <ReportRangeFilter idPrefix="general-ledger" range={range} onChange={refine} />
         <Form.Item label={text.costCenterLabel} htmlFor="general-ledger-cost-center">
           <Select
             id="general-ledger-cost-center"

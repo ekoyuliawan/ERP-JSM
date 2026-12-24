@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { requiredDate } from './dates';
 import type { Currency, OpeningReceivable, OpeningReceivableInput } from './api/client';
 import { documentFields, documentLines, documentText } from './documentForm';
 import { messages } from './messages';
@@ -49,8 +50,8 @@ export function openingReceivableSchema(currency: Currency) {
     .object({
       customer_id: z.string().min(1, { error: text.customerRequired }),
       invoice_number: documentText('short', text.invoiceNumberRequired),
-      invoice_date: z.iso.date({ error: text.invoiceDateRequired }),
-      due_date: z.iso.date({ error: text.dueDateRequired }),
+      invoice_date: requiredDate(text.invoiceDateRequired),
+      due_date: requiredDate(text.dueDateRequired),
       outstanding_amount: amountText(currency, {
         required: text.outstandingRequired,
         invalid: text.outstandingInvalid,
@@ -85,7 +86,7 @@ export function openingReceivableSchema(currency: Currency) {
     });
   return z
     .object({
-      document_date: z.iso.date({ error: text.dateRequired }),
+      document_date: requiredDate(text.dateRequired),
       notes: documentText('long'),
       lines: documentLines(line),
     })

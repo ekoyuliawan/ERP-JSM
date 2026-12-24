@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { BankReconciliationSummary, CashAccountRef } from '../lib/api/client';
 import { messages } from '../lib/messages';
+import { typeDate } from '../test/date';
 import { admin, bankReconciliationReader, signedInAs, warehouseStaff } from '../test/auth';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
@@ -134,7 +135,7 @@ describe('Daftar Rekonsiliasi Bank', () => {
     const dialog = await screen.findByRole('dialog', { name: text.startTitle });
     await user.click(within(dialog).getByLabelText(text.cashAccountLabel));
     await user.click(await screen.findByText('KAS - Kas Kecil'));
-    await user.type(within(dialog).getByLabelText(text.statementDateLabel), '2026-04-30');
+    await typeDate(user, within(dialog).getByLabelText(text.statementDateLabel), '30/4/2026');
     await user.type(within(dialog).getByLabelText(text.statementBalanceLabel), '-250,5');
     server.use(
       http.post('/api/v1/bank-reconciliations', async ({ request, response }) => {
@@ -257,7 +258,7 @@ describe('Daftar Rekonsiliasi Bank', () => {
 
     await user.click(within(dialog).getByLabelText(text.cashAccountLabel));
     await user.click(await screen.findByText('KAS - Kas Kecil'));
-    await user.type(within(dialog).getByLabelText(text.statementDateLabel), '2026-03-31');
+    await typeDate(user, within(dialog).getByLabelText(text.statementDateLabel), '31/3/2026');
     await user.type(within(dialog).getByLabelText(text.statementBalanceLabel), '0');
     await user.click(within(dialog).getByRole('button', { name: text.startSubmit }));
 

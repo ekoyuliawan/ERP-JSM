@@ -10,6 +10,7 @@ import type {
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { cashDisbursements, cycleText } from '../lib/sourceDocuments';
+import { typeDate } from '../test/date';
 import { admin, signedInAs } from '../test/auth';
 import { cashDisbursement } from '../test/documents';
 import { bcaRef, bpo, cash, idr, kasKecilRef, rent, salaries } from '../test/fixtures';
@@ -112,8 +113,7 @@ describe('Form Kas Keluar', () => {
 
     await choose(user, text.cashAccountLabel, shared.refLabel('BCA', 'Bank BCA Operasional'));
     const date = screen.getByLabelText(text.dateLabel);
-    await user.clear(date);
-    await user.type(date, '2026-12-10');
+    await typeDate(user, date, '10/12/2026');
     await user.type(screen.getByLabelText(text.payeeLabel), 'PT Graha Sewa');
     await user.type(screen.getByLabelText(text.referenceLabel), 'CEK-001');
     await choose(user, shared.inLine(text.accountLabel, 1), shared.refLabel('6201', 'Beban Sewa'));

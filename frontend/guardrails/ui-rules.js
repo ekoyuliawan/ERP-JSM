@@ -91,6 +91,18 @@ const screenText = rule(
   }),
 );
 
+// The browser's own date inputs write a date as the browser's language does, so 03/04 is read
+// as another day than the one meant.
+const nativeDateType = '/^(date|datetime-local|month|week)$/';
+
+const nativeDate = rule(
+  'Isian tanggal memakai DateInput, DateField, atau DateFilter di src/components, bukan isian bawaan peramban (coding-standards.md §3).',
+  (report) => ({
+    [`JSXAttribute[name.name='type'] Literal[value=${nativeDateType}]`]: report,
+    [`JSXAttribute[name.name='type'] TemplateElement[value.raw=${nativeDateType}]`]: report,
+  }),
+);
+
 // Every other style sheet is one more place a page's look can drift from the rest.
 const styleFile = rule(
   'Berkas gaya hanya CSS Module milik modul bersama di src/components; halaman tidak punya gaya sendiri (coding-standards.md §3).',
@@ -187,6 +199,7 @@ export const uiRules = {
     'token-values': tokenValues,
     'named-button': namedButton,
     'screen-text': screenText,
+    'native-date': nativeDate,
     'style-file': styleFile,
     'style-values': styleValues,
   },

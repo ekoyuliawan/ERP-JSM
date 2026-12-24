@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { requiredDate } from './dates';
 import type { SalesInvoice, SalesInvoiceInput } from './api/client';
 import { documentFields, documentLines, documentText } from './documentForm';
 import { messages } from './messages';
@@ -49,8 +50,8 @@ function decimalText(messagesFor: { required: string; invalid: string }, positiv
 export const salesInvoiceSchema = z
   .object({
     customer_id: z.string().min(1, { error: text.customerRequired }),
-    invoice_date: z.iso.date({ error: text.invoiceDateRequired }),
-    due_date: z.iso.date({ error: text.dueDateRequired }),
+    invoice_date: requiredDate(text.invoiceDateRequired),
+    due_date: requiredDate(text.dueDateRequired),
     customer_reference: documentText('short'),
     notes: documentText('long'),
     lines: documentLines(

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { requiredDate } from './dates';
 import { messages } from './messages';
 
 const text = messages.voidForm;
@@ -9,7 +10,7 @@ const maxReasonLength = 500;
 
 /** A void of a posted document: the date of its Jurnal Pembalik and why. */
 export const voidSchema = z.object({
-  void_date: z.iso.date({ error: text.dateRequired }),
+  void_date: requiredDate(text.dateRequired),
   reason: z
     .string()
     .trim()

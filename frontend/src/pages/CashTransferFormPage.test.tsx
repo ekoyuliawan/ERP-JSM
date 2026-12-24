@@ -10,6 +10,7 @@ import type {
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { cashTransfers, cycleText } from '../lib/sourceDocuments';
+import { typeDate } from '../test/date';
 import { admin, signedInAs } from '../test/auth';
 import { cashTransfer } from '../test/documents';
 import { bankCharges, bcaRef, bpo, idr, kasKecilRef, rent } from '../test/fixtures';
@@ -124,7 +125,7 @@ describe('Form Transfer Kas/Bank', () => {
 
     await choose(user, text.sourceLabel, shared.refLabel('BCA', 'Bank BCA Operasional'));
     await choose(user, text.destinationLabel, shared.refLabel('KAS', 'Kas Kecil'));
-    await typeInto(user, text.dateLabel, '2026-12-10');
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '10/12/2026');
     await typeInto(user, text.amountLabel, '1000000');
     await typeInto(user, text.referenceLabel, 'TRF-001');
     await choose(user, text.feeAccountLabel, shared.refLabel('6301', 'Beban Administrasi Bank'));
@@ -167,7 +168,7 @@ describe('Form Transfer Kas/Bank', () => {
 
     await choose(user, text.sourceLabel, shared.refLabel('KAS', 'Kas Kecil'));
     await choose(user, text.destinationLabel, shared.refLabel('BCA', 'Bank BCA Operasional'));
-    await typeInto(user, text.dateLabel, '2026-12-11');
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '11/12/2026');
     await typeInto(user, text.amountLabel, '250.000,5');
     await user.click(screen.getByRole('button', { name: shared.save }));
 

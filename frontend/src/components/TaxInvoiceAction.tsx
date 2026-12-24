@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Button, Flex, Form, Input, Modal, theme } from 'antd';
+import { Button, Flex, Form, Modal, theme } from 'antd';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
@@ -10,7 +10,7 @@ import { can } from '../lib/permissions';
 import { messages } from '../lib/messages';
 import { placeServerErrors } from '../lib/serverErrors';
 import { type TaxInvoiceValues, taxInvoiceFields, taxInvoiceSchema } from '../lib/taxInvoiceForm';
-import { FormField } from './FormField';
+import { DateField } from './DocumentFormFields';
 import { SaveErrors } from './SaveErrors';
 import { TextField } from './TextField';
 
@@ -106,15 +106,13 @@ function TaxInvoiceDialog({ invoice, onSave, pending, error, onClose }: TaxInvoi
           idPrefix="tax-invoice"
           label={text.taxInvoiceNumberLabel}
         />
-        <FormField
+        <DateField
           control={control}
           name="date"
           idPrefix="tax-invoice"
           label={text.taxInvoiceDateLabel}
           id={dateId}
-        >
-          {(field, describedBy) => <Input id={dateId} type="date" {...field} {...describedBy} />}
-        </FormField>
+        />
         <Flex justify="end" gap={token.marginSM}>
           <Button onClick={onClose}>{text.cancelTaxInvoice}</Button>
           <Button type="primary" htmlType="submit" loading={pending}>

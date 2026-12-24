@@ -14,7 +14,7 @@ export function Layout({ text, token }: Props) {
       <h2>{text.title}</h2>: —
       {/* want: ui/screen-text */}
       <Input placeholder="Cari" />
-      <Input placeholder={text.title} type="date" />
+      <Input placeholder={text.title} type="search" />
       {/* want: ui/table-scroll */}
       <Table dataSource={[]} />
       <Table dataSource={[]} scroll={{ x: 'max-content' }} />

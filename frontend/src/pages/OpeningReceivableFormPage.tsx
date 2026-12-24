@@ -3,7 +3,13 @@ import { getRouteApi } from '@tanstack/react-router';
 import { Flex, Typography, theme } from 'antd';
 import { type Control, useWatch } from 'react-hook-form';
 
-import { DateField, LineText, NumberInput, RefSelect } from '../components/DocumentFormFields';
+import {
+  DateField,
+  LineDate,
+  LineText,
+  NumberInput,
+  RefSelect,
+} from '../components/DocumentFormFields';
 import {
   type DocumentFormDeclaration,
   type DocumentLineProps,
@@ -94,23 +100,21 @@ function DocumentLine({
         line={no}
         width={170}
       />
-      <LineText
+      <LineDate
         control={control}
         idPrefix={idPrefix}
         name={linePath(index, 'invoice_date')}
         label={text.invoiceDateLabel}
         line={no}
         width={160}
-        type="date"
       />
-      <LineText
+      <LineDate
         control={control}
         idPrefix={idPrefix}
         name={linePath(index, 'due_date')}
         label={text.dueDateLabel}
         line={no}
         width={160}
-        type="date"
       />
       <NumberInput
         control={control}

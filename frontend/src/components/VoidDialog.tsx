@@ -1,12 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Button, Flex, Form, Input, Modal, theme } from 'antd';
+import { Button, Flex, Form, Modal, theme } from 'antd';
 import { useForm } from 'react-hook-form';
 
 import { today } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { placeServerErrors } from '../lib/serverErrors';
 import { type VoidValues, voidFields, voidSchema } from '../lib/voidForm';
-import { FormField } from './FormField';
+import { DateField } from './DocumentFormFields';
 import { SaveErrors } from './SaveErrors';
 import { TextField } from './TextField';
 
@@ -67,17 +67,13 @@ export function VoidDialog({
         failedMessage={failedMessage}
       />
       <Form layout="vertical" aria-label={title} onFinish={() => void onSubmit()} noValidate>
-        <FormField
+        <DateField
           control={control}
           name="void_date"
           idPrefix="void"
           label={text.dateLabel}
           id={voidDateId}
-        >
-          {(field, describedBy) => (
-            <Input id={voidDateId} type="date" {...field} {...describedBy} />
-          )}
-        </FormField>
+        />
         <TextField
           control={control}
           name="reason"

@@ -13,6 +13,7 @@ import {
   salesInvoices,
   sourceDocuments,
 } from '../lib/sourceDocuments';
+import { typeDate } from '../test/date';
 import { admin, signedInAs } from '../test/auth';
 import { deferred } from '../test/deferred';
 import {
@@ -179,8 +180,8 @@ describe.each(cases)(
       // A different filter has different pages, so it starts from the first.
       await user.click(screen.getByRole('combobox', { name: cycle.statusLabel }));
       await user.click(await screen.findByTitle(messages.documentStatus.SUBMITTED));
-      await user.type(screen.getByLabelText(range.fromLabel), '2026-12-01');
-      await user.type(screen.getByLabelText(range.toLabel), '2026-12-31');
+      await typeDate(user, screen.getByLabelText(range.fromLabel), '1/12/2026');
+      await typeDate(user, screen.getByLabelText(range.toLabel), '31/12/2026');
 
       const filters = { status: 'SUBMITTED', [range.from]: '2026-12-01', [range.to]: '2026-12-31' };
       await waitFor(() => {

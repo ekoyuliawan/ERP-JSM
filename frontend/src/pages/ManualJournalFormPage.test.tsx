@@ -17,6 +17,7 @@ import {
   manualJournalSubmitter,
   signedInAs,
 } from '../test/auth';
+import { typeDate } from '../test/date';
 import { confirmPosting } from '../test/cycle';
 import { manualJournal } from '../test/documents';
 import { bpo, cash, idr, revenue, salaries } from '../test/fixtures';
@@ -138,8 +139,7 @@ describe('Form Jurnal Umum', () => {
     await screen.findByRole('button', { name: shared.save });
 
     const date = screen.getByLabelText(text.dateLabel);
-    await user.clear(date);
-    await user.type(date, '2026-12-10');
+    await typeDate(user, date, '10/12/2026');
     await user.type(screen.getByLabelText(text.descriptionLabel), 'Gaji Desember');
 
     await choose(

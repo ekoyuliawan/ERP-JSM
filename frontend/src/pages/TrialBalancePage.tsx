@@ -1,6 +1,7 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Card, Flex, Form, Input, Tag, theme } from 'antd';
+import { Alert, Card, Flex, Form, Tag, theme } from 'antd';
 
+import { ReportRangeFilter } from '../components/DateFilter';
 import { ExcelExportButton } from '../components/ExcelExportButton';
 import { Forbidden } from '../components/Forbidden';
 import { PrintLink } from '../components/PrintLink';
@@ -35,8 +36,8 @@ function TrialBalanceContent() {
     return <Forbidden />;
   }
 
-  const setDate = (bound: keyof TrialBalanceSearch, value: string) => {
-    void navigate({ search: (prev) => ({ ...prev, [bound]: value }) });
+  const setRange = (change: Partial<TrialBalanceSearch>) => {
+    void navigate({ search: (prev) => ({ ...prev, ...change }) });
   };
   const data = rangeValid ? report.data : undefined;
 
@@ -59,26 +60,7 @@ function TrialBalanceContent() {
       }
     >
       <Form layout="inline" style={{ marginBottom: token.marginMD }}>
-        <Form.Item label={text.dateFromLabel} htmlFor="trial-balance-date-from">
-          <Input
-            id="trial-balance-date-from"
-            type="date"
-            value={range.date_from}
-            onChange={(event) => {
-              setDate('date_from', event.target.value);
-            }}
-          />
-        </Form.Item>
-        <Form.Item label={text.dateToLabel} htmlFor="trial-balance-date-to">
-          <Input
-            id="trial-balance-date-to"
-            type="date"
-            value={range.date_to}
-            onChange={(event) => {
-              setDate('date_to', event.target.value);
-            }}
-          />
-        </Form.Item>
+        <ReportRangeFilter idPrefix="trial-balance" range={range} onChange={setRange} />
       </Form>
       <Alert
         type="info"

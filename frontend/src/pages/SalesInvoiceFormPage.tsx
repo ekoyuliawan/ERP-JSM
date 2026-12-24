@@ -16,7 +16,7 @@ import { FormTotals } from '../components/FormTotals';
 import { TextField } from '../components/TextField';
 import { salesInvoiceFormApi } from '../hooks/useSalesInvoices';
 import type { SalesInvoice, SalesInvoiceFormOptions, SalesInvoiceInput } from '../lib/api/client';
-import { addDays } from '../lib/dates';
+import { addDays, isDate } from '../lib/dates';
 import { lineAt, linePath } from '../lib/documentForm';
 import { type TaxRule, documentTotals, previewLine, taxRuleOf } from '../lib/lineTax';
 import { messages } from '../lib/messages';
@@ -83,7 +83,7 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
   // The due date follows the Customer's Termin pembayaran from the invoice date, as both change.
   const fillDueDate = (customerId: string, invoiceDate: string) => {
     const term = catalog.termOf.get(customerId);
-    if (term !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(invoiceDate)) {
+    if (term !== undefined && isDate(invoiceDate)) {
       // shouldDirty, here and below: a value filled in counts when telling whether the form
       // differs from what is saved, also when it is filled back to what it was.
       setValue('due_date', addDays(invoiceDate, term), {

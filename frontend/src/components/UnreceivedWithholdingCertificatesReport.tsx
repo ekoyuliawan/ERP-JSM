@@ -1,8 +1,9 @@
-import { Alert, Card, Flex, Form, Input, theme } from 'antd';
+import { Alert, Card, Flex, Form, theme } from 'antd';
 
 import { exportUnreceivedWithholdingCertificates } from '../hooks/useReportExports';
 import { useUnreceivedWithholdingCertificates } from '../hooks/useWithholdingCertificates';
 import { messages } from '../lib/messages';
+import { DateFilter } from './DateFilter';
 import { ExcelExportButton } from './ExcelExportButton';
 import { PrintLink } from './PrintLink';
 import { UnreceivedWithholdingCertificatesTable } from './UnreceivedWithholdingCertificatesTable';
@@ -42,16 +43,7 @@ export function UnreceivedWithholdingCertificatesReport({
     >
       <Flex vertical gap={token.marginSM}>
         <Form layout="inline">
-          <Form.Item label={text.reportAsOfLabel} htmlFor={asOfId}>
-            <Input
-              id={asOfId}
-              type="date"
-              value={asOf}
-              onChange={(event) => {
-                onAsOf(event.target.value);
-              }}
-            />
-          </Form.Item>
+          <DateFilter id={asOfId} label={text.reportAsOfLabel} value={asOf} onChange={onAsOf} />
         </Form>
         <p style={{ color: token.colorTextSecondary, margin: 0 }}>{text.reportHelp}</p>
         {report.isError && <Alert type="error" showIcon title={text.reportLoadFailed} />}

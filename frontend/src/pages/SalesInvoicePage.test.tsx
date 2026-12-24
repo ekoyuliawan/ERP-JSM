@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { Me, SalesInvoice } from '../lib/api/client';
 import { formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
+import { typeDate } from '../test/date';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { confirmPosting } from '../test/cycle';
 import { salesInvoice } from '../test/documents';
@@ -434,8 +435,7 @@ describe('Detail Faktur Penjualan', () => {
       const dialog = await openVoidDialog(user);
 
       const date = within(dialog).getByLabelText(messages.voidForm.dateLabel);
-      await user.clear(date);
-      await user.type(date, '2026-04-02');
+      await typeDate(user, date, '2/4/2026');
       await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah harga');
       await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
 
@@ -486,8 +486,7 @@ describe('Detail Faktur Penjualan', () => {
       const dialog = await openVoidDialog(user);
 
       const date = within(dialog).getByLabelText(messages.voidForm.dateLabel);
-      await user.clear(date);
-      await user.type(date, '2026-03-31');
+      await typeDate(user, date, '31/3/2026');
       await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah harga');
       await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
 

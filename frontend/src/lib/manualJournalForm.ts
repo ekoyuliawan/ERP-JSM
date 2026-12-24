@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { requiredDate } from './dates';
 import type { Currency, JournalSide, ManualJournal, ManualJournalInput } from './api/client';
 import {
   type AmountLineValues,
@@ -30,7 +31,7 @@ export interface ManualJournalValues {
 export function manualJournalSchema(currency: Currency) {
   const amount = positiveAmount(currency, text);
   return z.object({
-    journal_date: z.iso.date({ error: text.dateRequired }),
+    journal_date: requiredDate(text.dateRequired),
     description: documentText('long', text.descriptionRequired),
     external_reference: documentText('short'),
     lines: documentLines(

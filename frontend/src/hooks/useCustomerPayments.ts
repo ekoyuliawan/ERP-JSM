@@ -10,6 +10,7 @@ import {
   type OpenInvoice,
 } from '../lib/api/client';
 import { ServerValidationError, unwrap } from '../lib/api/errors';
+import { isDate } from '../lib/dates';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import type { CustomerPaymentSearch } from '../lib/customerPaymentSearch';
 import { documentListQuery } from '../lib/documentSearch';
@@ -98,7 +99,7 @@ async function fetchOpenInvoices(customerId: string, date: string): Promise<Open
 
 /** The invoices a Pelanggan has open on a date; nothing is asked until both are chosen. */
 export function useOpenInvoices(customerId: string, date: string) {
-  const asked = customerId !== '' && date !== '';
+  const asked = customerId !== '' && isDate(date);
   return useQuery({
     queryKey: queryKeys.customerPayments.openInvoicesOf(customerId, date),
     queryFn: () => fetchOpenInvoices(customerId, date),

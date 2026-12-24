@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +13,7 @@ import {
   warehouseStaff,
   withholdingCertificateReader,
 } from '../test/auth';
+import { typeDate } from '../test/date';
 import { deferred } from '../test/deferred';
 import { captureDownloads, xlsxResponse } from '../test/downloads';
 import { kopLines, linkSearch, pageRule } from '../test/print';
@@ -283,8 +284,7 @@ describe('Bukti Potong', () => {
 
     const dialog = await screen.findByRole('dialog', { name: text.receiveCorrectionTitle });
     await user.type(within(dialog).getByLabelText(text.numberFieldLabel), 'BP-002');
-    await user.clear(within(dialog).getByLabelText(text.receivedDateFieldLabel));
-    await user.type(within(dialog).getByLabelText(text.receivedDateFieldLabel), '2026-04-12');
+    await typeDate(user, within(dialog).getByLabelText(text.receivedDateFieldLabel), '12/4/2026');
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
     await waitFor(() => {
@@ -308,8 +308,8 @@ describe('Bukti Potong', () => {
 
     await chooseOption(user, document.body, text.statusLabel, text.statuses.RECEIVED);
     await chooseOption(user, document.body, text.customerLabel, refLabel('SINAR', 'PT Sinar Jaya'));
-    await user.type(screen.getByLabelText(text.dateFromLabel), '2026-02-01');
-    await user.type(screen.getByLabelText(text.dateToLabel), '2026-03-01');
+    await typeDate(user, screen.getByLabelText(text.dateFromLabel), '1/2/2026');
+    await typeDate(user, screen.getByLabelText(text.dateToLabel), '1/3/2026');
 
     await waitFor(() => {
       const query = served.lists.at(-1);
@@ -320,8 +320,7 @@ describe('Bukti Potong', () => {
     });
 
     const asked = served.lists.length;
-    await user.clear(screen.getByLabelText(text.dateToLabel));
-    await user.type(screen.getByLabelText(text.dateToLabel), '2026-01-01');
+    await typeDate(user, screen.getByLabelText(text.dateToLabel), '1/1/2026');
     expect(await screen.findByText(text.invalidRange)).toBeInTheDocument();
     expect(served.lists.at(-1)?.get('date_to')).not.toBe('2026-01-01');
     expect(served.lists.length).toBeGreaterThanOrEqual(asked);
@@ -345,7 +344,7 @@ describe('Bukti Potong', () => {
     expect(served.received).toEqual([]);
 
     await user.type(within(dialog).getByLabelText(text.numberFieldLabel), '0009876-26');
-    await user.type(within(dialog).getByLabelText(text.receivedDateFieldLabel), '2026-04-10');
+    await typeDate(user, within(dialog).getByLabelText(text.receivedDateFieldLabel), '10/4/2026');
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
     await waitFor(() => {
@@ -458,7 +457,7 @@ describe('Bukti Potong', () => {
 
 describe('Bukti Potong belum diterima', () => {
   it('menampilkan umur per Pelanggan dengan total, dan menghitung ulang untuk tanggal lain', async () => {
-    const { served } = await openAs();
+    const { user, served } = await openAs();
     const heading = await screen.findByRole('heading', { name: text.reportTitle });
     const card = heading.closest<HTMLElement>('.ant-card');
     if (card === null) {
@@ -483,7 +482,7 @@ describe('Bukti Potong belum diterima', () => {
     expect(served.reports.at(-1)?.get('as_of')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
     const asOf = screen.getByLabelText(text.reportAsOfLabel);
-    fireEvent.change(asOf, { target: { value: '2026-04-15' } });
+    await typeDate(user, asOf, '15/4/2026');
     await waitFor(() => {
       expect(served.reports.at(-1)?.get('as_of')).toBe('2026-04-15');
     });

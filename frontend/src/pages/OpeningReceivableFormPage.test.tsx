@@ -10,6 +10,7 @@ import type {
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { cycleText, openingReceivables } from '../lib/sourceDocuments';
+import { typeDate } from '../test/date';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { openingReceivable } from '../test/documents';
 import { budi, idr, sinar } from '../test/fixtures';
@@ -42,12 +43,6 @@ function field(label: string, line: number): HTMLElement {
 
 async function type(user: User, label: string, line: number, value: string) {
   await user.type(field(label, line), value);
-}
-
-async function setDate(user: User, label: string, date: string) {
-  const input = screen.getByLabelText(label);
-  await user.clear(input);
-  await user.type(input, date);
 }
 
 async function choose(user: User, label: string, option: string) {
@@ -90,8 +85,12 @@ async function openNew() {
 async function fillRow(user: User, line: number, customer: string, number: string) {
   await choose(user, shared.inLine(text.customerLabel, line), customer);
   await type(user, text.invoiceNumberLabel, line, number);
-  await user.type(screen.getByLabelText(shared.inLine(text.invoiceDateLabel, line)), '2025-11-20');
-  await user.type(screen.getByLabelText(shared.inLine(text.dueDateLabel, line)), '2025-12-20');
+  await typeDate(
+    user,
+    screen.getByLabelText(shared.inLine(text.invoiceDateLabel, line)),
+    '20/11/2025',
+  );
+  await typeDate(user, screen.getByLabelText(shared.inLine(text.dueDateLabel, line)), '20/12/2025');
 }
 
 describe('Form Saldo Awal Piutang', () => {
@@ -108,7 +107,7 @@ describe('Form Saldo Awal Piutang', () => {
     );
     const user = await openNew();
 
-    await setDate(user, text.dateLabel, '2026-01-01');
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '1/1/2026');
     await fillRow(user, 1, shared.refLabel('SINAR', 'PT Sinar Jaya'), 'INV-2025/0412');
     await type(user, text.outstandingLabel, 1, '13320000');
     await type(user, text.pph23Label, 1, '240000');
@@ -157,10 +156,14 @@ describe('Form Saldo Awal Piutang', () => {
     );
     const user = await openNew();
 
-    await setDate(user, text.dateLabel, '2026-01-01');
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '1/1/2026');
     // Faktur lama bertanggal setelah saldo awal, jatuh tempo sebelum fakturnya.
-    await user.type(screen.getByLabelText(shared.inLine(text.invoiceDateLabel, 1)), '2026-02-01');
-    await user.type(screen.getByLabelText(shared.inLine(text.dueDateLabel, 1)), '2026-01-15');
+    await typeDate(
+      user,
+      screen.getByLabelText(shared.inLine(text.invoiceDateLabel, 1)),
+      '1/2/2026',
+    );
+    await typeDate(user, screen.getByLabelText(shared.inLine(text.dueDateLabel, 1)), '15/1/2026');
     await type(user, text.outstandingLabel, 1, '1000');
     await type(user, text.pph23Label, 1, '1000');
     await user.click(screen.getByRole('button', { name: shared.save }));
@@ -236,7 +239,7 @@ describe('Form Saldo Awal Piutang', () => {
     );
     const user = await openNew();
 
-    await setDate(user, text.dateLabel, '2026-01-01');
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '1/1/2026');
     await fillRow(user, 1, shared.refLabel('SINAR', 'PT Sinar Jaya'), 'INV-1');
     await type(user, text.outstandingLabel, 1, '1000');
     await user.click(screen.getByRole('button', { name: shared.save }));
@@ -270,9 +273,9 @@ describe('Form Saldo Awal Piutang', () => {
     await screen.findByRole('heading', { name: text.editTitle('DRAFT-0001') });
     await screen.findByRole('button', { name: shared.save });
 
-    expect(screen.getByLabelText(text.dateLabel)).toHaveValue('2026-01-01');
+    expect(screen.getByLabelText(text.dateLabel)).toHaveValue('1 Jan 2026');
     expect(field(text.invoiceNumberLabel, 1)).toHaveValue('INV-2025/0412');
-    expect(screen.getByLabelText(shared.inLine(text.dueDateLabel, 2))).toHaveValue('2026-01-04');
+    expect(screen.getByLabelText(shared.inLine(text.dueDateLabel, 2))).toHaveValue('4 Jan 2026');
     expect(field(text.outstandingLabel, 1)).toHaveValue('13.320.000,00');
     expect(field(text.pph23Label, 1)).toHaveValue('240.000,00');
     expect(field(text.pph23Label, 2)).toHaveValue('');

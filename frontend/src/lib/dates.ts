@@ -1,3 +1,7 @@
+import { z } from 'zod';
+
+import { messages } from './messages';
+import { monthNames } from './months';
 import type { ReportRange } from './reportSearch';
 
 /** Splits an API date ("2026-03-01") without going through a time zone. */
@@ -53,6 +57,84 @@ export function formatDateTime(timestamp: string): string {
 /** "12 Desember 2026 09:05", the local moment a report was printed. */
 export function formatPrintedAt(moment: Date): string {
   return `${formatLongDate(today(moment))} ${pad(moment.getHours())}:${pad(moment.getMinutes())}`;
+}
+
+/** Whether `value` is an API date that exists on the calendar. */
+export function isDate(value: string): boolean {
+  return z.iso.date().safeParse(value).success;
+}
+
+/** A date a form requires: `required` while empty, and apart from that what was typed is no date. */
+export function requiredDate(required: string) {
+  return z.iso.date({
+    error: (issue) => (issue.input === '' ? required : messages.date.unreadable),
+  });
+}
+
+/** A date a form may leave empty. */
+// Not a union with '', whose error the form resolver would take from its first member.
+export function optionalDate() {
+  return z.string().refine((value) => value === '' || isDate(value), {
+    error: messages.date.unreadable,
+  });
+}
+
+const englishMonthFormat = new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' });
+
+// Month names as typed, in Indonesian and English; any start of one of three letters or more.
+const typedMonths = monthNames.map((name, month) => [
+  name.toLowerCase(),
+  englishMonthFormat.format(Date.UTC(2000, month, 1)).toLowerCase(),
+]);
+
+function monthOf(typed: string): number | undefined {
+  if (/^\d+$/.test(typed)) {
+    return Number(typed);
+  }
+  // "Agt" is how many Indonesians shorten Agustus, though it does not start it.
+  const word = typed === 'agt' ? 'agu' : typed;
+  const month = typedMonths.findIndex(
+    (names) => word.length >= 3 && names.some((name) => name.startsWith(word)),
+  );
+  return month === -1 ? undefined : month + 1;
+}
+
+// How far from today a date typed without a year is looked for: 29 Februari can be 8 years apart.
+const yearsAround = [-8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8];
+
+/**
+ * The API date a User meant by `typed`, always day, month, year: "1/12", "011226", "22 jan 2026".
+ * A two-digit year is in the 2000s, and without a year it is the one that puts the date nearest
+ * `todayDate`. An API date is read as itself. Undefined when `typed` is no date.
+ */
+export function readDate(typed: string, todayDate: string): string | undefined {
+  const text = typed.trim().toLowerCase();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    return isDate(text) ? text : undefined;
+  }
+  const parts =
+    /^(\d{2})(\d{2})(\d{2}|\d{4})$/.exec(text) ??
+    /^(\d{1,2})[\s/.-]+(\d{1,2}|[a-z]+)(?:[\s/.-]+(\d{2}|\d{4}))?$/.exec(text);
+  if (parts === null) {
+    return undefined;
+  }
+  const [, day = '', middle = '', year] = parts;
+  const month = monthOf(middle);
+  if (month === undefined) {
+    return undefined;
+  }
+  const inYear = (y: number) => {
+    const date = `${String(y)}-${pad(month)}-${day.padStart(2, '0')}`;
+    return isDate(date) ? date : undefined;
+  };
+  if (year !== undefined) {
+    return inYear(year.length === 2 ? 2000 + Number(year) : Number(year));
+  }
+  const thisYear = dateParts(todayDate).year;
+  const distance = (date: string) => Math.abs(Date.parse(date) - Date.parse(todayDate));
+  return yearsAround
+    .flatMap((offset) => inYear(thisYear + offset) ?? [])
+    .sort((a, b) => distance(a) - distance(b))[0];
 }
 
 /** Today in the User's own calendar, as the API writes dates. */

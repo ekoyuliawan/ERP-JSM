@@ -1,7 +1,8 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Card, Checkbox, Form, Input, Flex, theme } from 'antd';
+import { Alert, Card, Checkbox, Form, Flex, theme } from 'antd';
 
 import { AccountMappingsLink } from '../components/AccountMappingsLink';
+import { DateFilter } from '../components/DateFilter';
 import { ExcelExportButton } from '../components/ExcelExportButton';
 import { Forbidden } from '../components/Forbidden';
 import { PrintLink } from '../components/PrintLink';
@@ -76,22 +77,15 @@ function BalanceSheetContent() {
       }
     >
       <Form layout="inline" style={{ marginBottom: token.marginMD, rowGap: token.marginSM }}>
-        <Form.Item
+        <DateFilter
+          id="balance-sheet-as-of"
           label={text.asOfLabel}
-          htmlFor="balance-sheet-as-of"
-          validateStatus={asOfError === undefined ? '' : 'error'}
-          help={asOfError}
-        >
-          <Input
-            id="balance-sheet-as-of"
-            aria-invalid={asOfError !== undefined}
-            type="date"
-            value={query.as_of}
-            onChange={(event) => {
-              refine({ as_of: event.target.value });
-            }}
-          />
-        </Form.Item>
+          value={query.as_of}
+          {...(asOfError === undefined ? {} : { error: asOfError })}
+          onChange={(date) => {
+            refine({ as_of: date });
+          }}
+        />
         <Form.Item>
           <Checkbox
             checked={search.compare}

@@ -399,6 +399,21 @@ test('dialog tetap terbuka dan tertutup saat perangkat meminta kurangi gerak', a
   await expect(dialog).toBeHidden();
 });
 
+// A popup is placed by measuring it, which a transition on every element gets wrong: it then stays
+// far outside the window.
+test('pilihan dan kalender muncul di dalam jendela saat perangkat meminta kurangi gerak', async ({
+  page,
+}) => {
+  await open(page, '/sales/invoices');
+
+  await page.getByRole('combobox', { name: messages.statusFilter.label }).click();
+  await expect(page.locator('.ant-select-dropdown')).toBeInViewport();
+  await page.keyboard.press('Escape');
+
+  await page.getByLabel(messages.salesInvoices.invoiceDateFromLabel).click();
+  await expect(page.locator('.ant-picker-dropdown')).toBeInViewport();
+});
+
 // The text and background pairs of #239, each on a page that shows them. Only contrast is held
 // here: the rest of axe and the layout checks join with the ticket that finishes each kind of page.
 test.describe('kontras teks', () => {

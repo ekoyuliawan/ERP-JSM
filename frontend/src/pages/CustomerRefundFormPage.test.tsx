@@ -12,6 +12,7 @@ import type {
 import { messages } from '../lib/messages';
 import { sumAmounts } from '../lib/money';
 import { customerRefunds, cycleText } from '../lib/sourceDocuments';
+import { typeDate } from '../test/date';
 import { admin, signedInAs } from '../test/auth';
 import { customerRefund } from '../test/documents';
 import { bcaRef, budi, idr, kasKecilRef, sinar } from '../test/fixtures';
@@ -122,7 +123,7 @@ describe('Form Pengembalian Dana Pelanggan', () => {
 
     await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
     await choose(user, text.cashAccountLabel, shared.refLabel('BCA', 'Bank BCA Operasional'));
-    await typeInto(user, text.dateLabel, '2026-12-10');
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '10/12/2026');
     await typeInto(user, text.amountLabel, '250.000,5');
     await typeInto(user, text.referenceLabel, 'TRF-RFD-001');
     await user.click(screen.getByRole('button', { name: shared.save }));
@@ -146,7 +147,7 @@ describe('Form Pengembalian Dana Pelanggan', () => {
     renderApp('/sales/customer-refunds/new');
     await screen.findByRole('heading', { name: text.newTitle });
     await screen.findByRole('button', { name: shared.save });
-    await typeInto(user, text.dateLabel, '2026-12-10');
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '10/12/2026');
 
     // Nothing is asked until a Pelanggan is chosen.
     expect(asked).toEqual([]);
@@ -164,7 +165,7 @@ describe('Form Pengembalian Dana Pelanggan', () => {
     expect(screen.getByText(text.creditExceeds('400.000,00'))).toBeInTheDocument();
 
     // A source dated after the refund is not credit it can draw.
-    await typeInto(user, text.dateLabel, '2026-11-01');
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '1/11/2026');
     await waitFor(() => {
       expect(figure(text.creditAvailableLabel)).toBe('0,00');
     });
@@ -194,7 +195,7 @@ describe('Form Pengembalian Dana Pelanggan', () => {
     await screen.findByRole('button', { name: shared.save });
     await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
     await choose(user, text.cashAccountLabel, shared.refLabel('BCA', 'Bank BCA Operasional'));
-    await typeInto(user, text.dateLabel, '2026-12-10');
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '10/12/2026');
     await typeInto(user, text.amountLabel, '900000');
     await user.click(screen.getByRole('button', { name: shared.save }));
 
@@ -225,7 +226,7 @@ describe('Form Pengembalian Dana Pelanggan', () => {
 
     expect(screen.getByLabelText(text.amountLabel)).toHaveValue('500.000,00');
     expect(screen.getByLabelText(text.referenceLabel)).toHaveValue('TRF-RFD-001');
-    expect(screen.getByLabelText(text.dateLabel)).toHaveValue('2026-12-10');
+    expect(screen.getByLabelText(text.dateLabel)).toHaveValue('10 Des 2026');
   });
 
   it('menolak Pelanggan, rekening, dan nominal yang kosong atau tak lebih dari 0, tanpa memanggil server', async () => {

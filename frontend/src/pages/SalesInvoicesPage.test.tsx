@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { SalesInvoiceSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
+import { typeDate } from '../test/date';
 import { admin, salesInvoiceReader, signedInAs, warehouseStaff } from '../test/auth';
 import { budi, idr, sinar } from '../test/fixtures';
 import { menuEntry } from '../test/menu';
@@ -129,10 +130,10 @@ describe('Daftar Faktur Penjualan', () => {
     await user.click(await screen.findByTitle('SINAR — PT Sinar Jaya'));
     await user.click(screen.getByRole('combobox', { name: cycle.statusLabel }));
     await user.click(await screen.findByTitle(messages.documentStatus.DRAFT));
-    await user.type(screen.getByLabelText(text.invoiceDateFromLabel), '2026-03-01');
-    await user.type(screen.getByLabelText(text.invoiceDateToLabel), '2026-03-31');
-    await user.type(screen.getByLabelText(text.dueDateFromLabel), '2026-04-01');
-    await user.type(screen.getByLabelText(text.dueDateToLabel), '2026-04-30');
+    await typeDate(user, screen.getByLabelText(text.invoiceDateFromLabel), '1/3/2026');
+    await typeDate(user, screen.getByLabelText(text.invoiceDateToLabel), '31/3/2026');
+    await typeDate(user, screen.getByLabelText(text.dueDateFromLabel), '1/4/2026');
+    await typeDate(user, screen.getByLabelText(text.dueDateToLabel), '30/4/2026');
     const filters = {
       customer_id: sinar.id,
       status: 'DRAFT',

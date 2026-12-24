@@ -47,4 +47,5 @@
   6. **Perubahan belum disimpan:** meninggalkan form atau menutup dialog yang sudah diubah meminta konfirmasi; yang belum diubah tidak.
   7. **Memuat, kosong, gagal:** judul halaman tampil di ketiganya; gagal menawarkan Coba lagi dan tidak ikut menampilkan teks kosong; kosong membedakan belum ada data dari tersaring habis.
   8. **Posisi dan fokus:** halaman turunan menandai entri menunya; tombol yang berulang per baris menyebut barisnya; fokus keyboard tidak kembali ke awal halaman saat elemennya hilang atau dialog ditutup.
+- **Isian Tanggal Bersama:** Tanggal diisi lewat `DateInput` (`DateField` dan `LineDate` di form, `DateFilter` di filter), bukan isian tanggal bawaan peramban, yang urutan hari dan bulannya mengikuti bahasa peramban. Ketikan yang tidak terbaca diteruskan apa adanya ke nilai form, jadi skema tanggal memakai `requiredDate` atau `optionalDate`, dan pembaca nilai yang diawasi memeriksa `isDate`. Dijaga ESLint (`ui/native-date`). Tes mengetik tanggal lewat `typeDate` (`src/test/date.ts`).
 - **AntD v6 Pure CSS Variables:** Gunakan token `ConfigProvider` Ant Design v6 berbasis CSS Variables; dilarang mengimpor CSS legacy v4/v5.

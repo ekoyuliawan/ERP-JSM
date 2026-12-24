@@ -7,7 +7,7 @@ import type {
   CreditNoteInvoiceTax,
   Currency,
 } from './api/client';
-import { formatDate } from './dates';
+import { formatDate, isDate, optionalDate, requiredDate } from './dates';
 import { documentFields, documentLines, documentText, positiveAmount } from './documentForm';
 import {
   type DocumentTotals,
@@ -60,10 +60,10 @@ export function creditNoteSchema(currency: Currency) {
   return z
     .object({
       sales_invoice_id: z.string().min(1, { error: text.invoiceRequired }),
-      document_date: z.iso.date({ error: text.dateRequired }),
+      document_date: requiredDate(text.dateRequired),
       reason: documentText('long', text.reasonRequired),
       buyer_note_number: documentText('short'),
-      buyer_note_date: z.union([z.iso.date(), z.literal('')]),
+      buyer_note_date: optionalDate(),
       notes: documentText('long'),
       lines: documentLines(line),
     })
@@ -160,7 +160,7 @@ export function buyerNoteGaps(
   if (tax.tax_invoice_number === undefined) {
     gaps.push(text.taxInvoiceMissing);
   }
-  if (note.buyer_note_number === '' || note.buyer_note_date === '') {
+  if (note.buyer_note_number === '' || !isDate(note.buyer_note_date)) {
     gaps.push(text.buyerNoteMissing);
   } else if (note.buyer_note_date !== note.document_date) {
     gaps.push(text.buyerNoteDateDiffers(formatDate(note.buyer_note_date)));

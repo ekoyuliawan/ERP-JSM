@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { CustomerPaymentSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
+import { typeDate } from '../test/date';
 import { admin, customerPaymentReader, signedInAs, warehouseStaff } from '../test/auth';
 import { bcaRef, budi, idr, kasKecilRef, sinar } from '../test/fixtures';
 import { menuEntry } from '../test/menu';
@@ -95,7 +96,7 @@ describe('Daftar Penerimaan Pelanggan', () => {
 
     await chooseOption(user, document.body, text.customerLabel, refLabel('BUDI', 'CV Budi'));
     await chooseOption(user, document.body, text.cashAccountLabel, refLabel('KAS', 'Kas Kecil'));
-    await user.type(screen.getByLabelText(text.dateFromLabel), '2026-12-01');
+    await typeDate(user, screen.getByLabelText(text.dateFromLabel), '1/12/2026');
 
     await screen.findByText(text.total(2));
     const last = queries.at(-1);
