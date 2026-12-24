@@ -221,12 +221,17 @@ export function salesInvoiceCopy(
       ? []
       : [text.copiedMonth(renamed.join(', '), monthYear(source.invoice_date), monthYear(day))]),
   ];
+  // Named by kind, in the order of the form's columns.
+  const kinds: string[] = [text.itemLabel, text.taxCodeLabel, text.costCenterLabel];
+  const inOrder = [...lost.values()].sort(
+    (a, b) => kinds.indexOf(a.label) - kinds.indexOf(b.label),
+  );
   const named = (ref: Ref) => messages.documentForm.refLabel(ref.code, ref.name);
   const emptied = [
     ...(customer === undefined
       ? [text.copiedEmptiedRef(text.customerLabel, named(source.customer))]
       : []),
-    ...[...lost.values()].map(({ label, ref, lines: at }) =>
+    ...inOrder.map(({ label, ref, lines: at }) =>
       text.copiedEmptiedLines(label, named(ref), at.join(', ')),
     ),
   ];

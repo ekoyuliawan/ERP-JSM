@@ -45,12 +45,14 @@
   gap: var(--ant-margin-md);
 }
 
+/* The fields take what is left over, so the column beside them keeps its width until it goes under
+   them, where it takes the whole line. */
 .head > :first-child {
-  flex: 1 1 calc(2 * var(--ant-side-column-width));
+  flex: 999 1 calc(2 * var(--ant-side-column-width));
   min-width: 0;
 }
 
 .head > :last-child {
   flex: 1 1 var(--ant-side-column-width);
-  max-width: 100%;
+  min-width: 0;
 }

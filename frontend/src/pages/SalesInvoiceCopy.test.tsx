@@ -169,11 +169,14 @@ describe('Salin faktur', () => {
       serveOptions({
         ...formOptions,
         customers: formOptions.customers.filter((customer) => customer.id !== sinar.id),
-        items: formOptions.items.filter((item) => item.id !== jasa.id),
+        items: [],
         tax_codes: [],
         cost_centers: [],
       }),
-      serveInvoice(december),
+      serveInvoice({
+        ...december,
+        lines: december.lines.map((line) => (line.line_no === 2 ? { ...line, item: reimb } : line)),
+      }),
     );
     const user = await openCopy();
 
@@ -189,22 +192,16 @@ describe('Salin faktur', () => {
     expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('5 Jan 2027');
     const said = within(notice());
     expect(said.getByText(text.copiedDueUnset)).toBeVisible();
-    expect(said.getAllByRole('listitem').map((item) => item.textContent)).toEqual(
-      expect.arrayContaining([
-        text.copiedEmptiedRef(text.customerLabel, shared.refLabel(sinar.code, sinar.name)),
-        text.copiedEmptiedLines(text.itemLabel, shared.refLabel(jasa.code, jasa.name), '1, 2, 3'),
-        text.copiedEmptiedLines(
-          text.taxCodeLabel,
-          shared.refLabel(ppn12.code, ppn12.name),
-          '1, 2, 3',
-        ),
-        text.copiedEmptiedLines(
-          text.costCenterLabel,
-          shared.refLabel(bpo.code, bpo.name),
-          '1, 2, 3',
-        ),
-      ]),
-    );
+    // Named by kind, in the order of the form, each with the lines that lose it.
+    const lost = (label: string, ref: { code: string; name: string }, lines: string) =>
+      text.copiedEmptiedLines(label, shared.refLabel(ref.code, ref.name), lines);
+    expect(said.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      text.copiedEmptiedRef(text.customerLabel, shared.refLabel(sinar.code, sinar.name)),
+      lost(text.itemLabel, jasa, '1, 3'),
+      lost(text.itemLabel, reimb, '2'),
+      lost(text.taxCodeLabel, ppn12, '1, 2, 3'),
+      lost(text.costCenterLabel, bpo, '1, 2, 3'),
+    ]);
 
     // A Customer chosen now brings its Termin pembayaran, as on any new invoice.
     await chooseOption(
