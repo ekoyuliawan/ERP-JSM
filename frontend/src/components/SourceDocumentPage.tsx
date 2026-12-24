@@ -74,8 +74,10 @@ export interface Arrangement<Document> {
   /** Under the Document Trail, e.g. an estimate the document carries. */
   afterTrail?: (current: Document) => ReactNode;
   /** A hook, called by the page of the loaded document. */
-  useActions: (current: Document) => DocumentActions;
+  useActions?: (current: Document) => DocumentActions;
 }
+
+const useNoActions = (): DocumentActions => ({ more: [] });
 
 // The arranged detail takes the place of the one in a Card, which the last documents still use
 // until they move over (#273, #274).
@@ -435,7 +437,8 @@ function ArrangedDetail<Document extends CycleDocument>({
   cycleButtons,
   primary,
 }: ArrangedDetailProps<Document>) {
-  const { more, buttons, dialogs } = arrangement.useActions(current);
+  const useActions = arrangement.useActions ?? useNoActions;
+  const { more, buttons, dialogs } = useActions(current);
   const { journal_entry: entry, reversal_journal_entry: reversal } = current.trail;
   const minorUnit = current.currency.minor_unit;
   return (

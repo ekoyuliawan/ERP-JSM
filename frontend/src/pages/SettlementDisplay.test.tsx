@@ -215,7 +215,7 @@ describe('Pelunasan Saldo Awal Piutang', () => {
     );
   });
 
-  it('menulis satu Penerimaan Pelanggan sekali, dengan jumlah yang dilunasinya atas semua faktur lama', async () => {
+  it('menulis satu Penerimaan Pelanggan sekali, dengan jumlahnya dan bagian tiap faktur lama', async () => {
     const paid = (settled: string): Settlement => ({
       ...partial,
       payments: partial.payments.map((payment) => ({ ...payment, settled })),
@@ -224,7 +224,7 @@ describe('Pelunasan Saldo Awal Piutang', () => {
 
     const entries = receipts().getAllByRole('listitem');
     expect(entries.map((entry) => entry.textContent)).toEqual([
-      'PP/BCA/2026/03/000131 Mar 2026150.000,50INV-2025/0412, FP-0099',
+      'PP/BCA/2026/03/000131 Mar 2026150.000,50INV-2025/0412: 100.000,00FP-0099: 50.000,50',
     ]);
   });
 

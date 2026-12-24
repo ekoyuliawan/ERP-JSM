@@ -5,12 +5,15 @@ import { Amount } from '../components/Amount';
 import type { KeyFigures } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
 import { PrintLink } from '../components/PrintLink';
-import { SheetHead } from '../components/SheetHead';
+import { closingFacts, SheetHead } from '../components/SheetHead';
 import { LineName, LineNote, SheetFoot, SheetLines } from '../components/SheetLines';
 import { SheetNotes, SheetParty } from '../components/SheetParty';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { CustomerPayment, CustomerPaymentAllocation } from '../lib/api/client';
-import { customerPaymentAmounts } from '../lib/customerPaymentColumns';
+import {
+  customerPaymentAmountColumns,
+  customerPaymentAmounts,
+} from '../lib/customerPaymentColumns';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive } from '../lib/money';
@@ -75,15 +78,7 @@ function PaymentSheet({ payment }: { payment: CustomerPayment }) {
       value: shared.refLabel(payment.cash_account.code, payment.cash_account.name),
     },
     { label: text.referenceLabel, value: payment.reference },
-    {
-      label: text.currencyLabel,
-      value: text.currencyValue(payment.currency.code, payment.exchange_rate),
-    },
-    // Before Posting the title carries the Kode itself.
-    {
-      label: messages.sourceDocument(customerPayments.label).codeLabel,
-      value: payment.number === undefined ? undefined : payment.draft_code,
-    },
+    ...closingFacts(text, customerPayments.label, payment),
   ];
   return (
     <>
@@ -137,7 +132,9 @@ function SettledInvoice({ invoice }: { invoice: CustomerPaymentAllocation['invoi
 }
 
 function allocationColumns(minorUnit: number): TableColumnsType<CustomerPaymentAllocation> {
-  const amounts = customerPaymentAmounts(text);
+  const amounts = customerPaymentAmountColumns(customerPaymentAmounts(text), (amount) => (
+    <Amount shown={formatAmount(amount, minorUnit)} />
+  ));
   return [
     { title: shared.lineNumberLabel, dataIndex: 'line_no', key: 'no' },
     {
@@ -145,15 +142,9 @@ function allocationColumns(minorUnit: number): TableColumnsType<CustomerPaymentA
       key: 'invoice',
       render: (_, { invoice }) => <SettledInvoice invoice={invoice} />,
     },
-    ...amounts.map(({ key, label, amountOf }) => ({
-      title: label,
-      key,
-      align: 'right' as const,
-      // Dilunasi stays in sight when the columns of deductions scroll.
-      ...(key === 'settled' && { fixed: 'end' as const }),
-      render: (_: unknown, line: CustomerPaymentAllocation) => (
-        <Amount shown={formatAmount(amountOf(line), minorUnit)} />
-      ),
-    })),
+    // Dilunasi stays in sight when the columns of deductions scroll.
+    ...amounts.map((column) =>
+      column.key === 'settled' ? { ...column, fixed: 'end' as const } : column,
+    ),
   ];
 }

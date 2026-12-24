@@ -1477,6 +1477,7 @@ export const messages = {
     noOldInvoicePayments:
       'Belum ada Penerimaan Pelanggan yang diposting untuk faktur di dokumen ini.',
     reducedInvoice: (amount: string) => `mengurangi sisa ${amount}`,
+    paidOf: (invoice: string, amount: string) => `${invoice}: ${amount}`,
   },
   health: {
     title: 'Status Sistem',

@@ -1,5 +1,6 @@
 import type { WalletIcon } from '@phosphor-icons/react/dist/csr/Wallet';
 import { Link } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 
 import type { Destination } from '../lib/sourceDocuments';
 import { Amount } from './Amount';
@@ -16,7 +17,7 @@ export interface RelatedDocument {
   detail: string;
   /** What it amounts to here, as formatAmount writes it. */
   value?: string;
-  note?: string;
+  note?: ReactNode;
 }
 
 function Entry({ icon: Icon, link, number, detail, value, note }: RelatedDocument) {

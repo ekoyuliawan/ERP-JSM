@@ -5,10 +5,10 @@ import { Amount } from '../components/Amount';
 import type { KeyFigure, KeyFigures } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
 import { OldInvoiceReceipts, SettlementStanding } from '../components/Settlement';
-import { SheetHead } from '../components/SheetHead';
+import { closingFacts, SheetHead } from '../components/SheetHead';
 import { LineName, LineNote, SheetFoot, SheetLines } from '../components/SheetLines';
 import { SheetNotes } from '../components/SheetParty';
-import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
+import { SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { OpeningReceivable, OpeningReceivableLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
@@ -33,14 +33,9 @@ export function OpeningReceivablePage() {
           isSettling(document) && (
             <OldInvoiceReceipts lines={document.lines} minorUnit={document.currency.minor_unit} />
           ),
-        useActions: useOpeningReceivableActions,
       }}
     />
   );
-}
-
-function useOpeningReceivableActions(): DocumentActions {
-  return { more: [] };
 }
 
 /** Its old invoices have a sisa and receipts of their own once the document is posted. */
@@ -77,15 +72,7 @@ function OpeningReceivableSheet({ document }: { document: OpeningReceivable }) {
   const minorUnit = document.currency.minor_unit;
   const facts = [
     { label: text.dateLabel, value: formatDate(document.document_date) },
-    {
-      label: text.currencyLabel,
-      value: text.currencyValue(document.currency.code, document.exchange_rate),
-    },
-    // Before Posting the title carries the Kode itself.
-    {
-      label: messages.sourceDocument(openingReceivables.label).codeLabel,
-      value: document.number === undefined ? undefined : document.draft_code,
-    },
+    ...closingFacts(text, openingReceivables.label, document),
   ];
   return (
     <>

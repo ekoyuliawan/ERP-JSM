@@ -107,9 +107,15 @@ export function PaidShare({
   );
 }
 
+/** What one receipt paid of one old invoice. */
+interface OldInvoiceShare {
+  line: OpeningReceivableLine;
+  amount: string;
+}
+
 /**
  * The Penerimaan Pelanggan that settled the old invoices of a posted Saldo Awal Piutang, beside its
- * sheet: each receipt once, with what it paid of this document and which invoices.
+ * sheet: each receipt once, with what it paid of this document and of which invoices.
  */
 export function OldInvoiceReceipts({
   lines,
@@ -118,33 +124,42 @@ export function OldInvoiceReceipts({
   lines: readonly OpeningReceivableLine[];
   minorUnit: number;
 }) {
-  const paid = lines.flatMap((line) =>
-    (line.settlement?.payments ?? []).map((payment) => ({
-      ...payment,
-      invoice: line.invoice_number,
-    })),
+  const receipts = new Map<
+    string,
+    { payment: Settlement['payments'][number]; settled: OldInvoiceShare[] }
+  >();
+  for (const line of lines) {
+    for (const payment of line.settlement?.payments ?? []) {
+      const receipt = receipts.get(payment.customer_payment_id) ?? { payment, settled: [] };
+      receipt.settled.push({ line, amount: payment.settled });
+      receipts.set(payment.customer_payment_id, receipt);
+    }
+  }
+  // Oldest first; the number settles what one day received twice.
+  const oldestFirst = [...receipts.values()].sort((a, b) =>
+    `${a.payment.document_date} ${a.payment.number}`.localeCompare(
+      `${b.payment.document_date} ${b.payment.number}`,
+    ),
   );
-  const receipts = [...new Set(paid.map((payment) => payment.customer_payment_id))]
-    .map((id) => paid.filter((payment) => payment.customer_payment_id === id))
-    .flatMap(([first, ...rest]) => (first === undefined ? [] : [{ first, all: [first, ...rest] }]))
-    // Oldest first; the number settles what one day received twice.
-    .sort((a, b) =>
-      `${a.first.document_date} ${a.first.number}`.localeCompare(
-        `${b.first.document_date} ${b.first.number}`,
-      ),
-    );
   return (
     <RelatedDocuments
       title={messages.customerPayments.title}
       empty={text.noOldInvoicePayments}
-      entries={receipts.map(({ first, all }) => ({
-        id: first.customer_payment_id,
+      entries={oldestFirst.map(({ payment, settled }) => ({
+        id: payment.customer_payment_id,
         icon: WalletIcon,
-        link: customerPayments.routes.detail(first.customer_payment_id),
-        number: first.number,
-        detail: formatDate(first.document_date),
-        value: formatAmount(sumAmounts(all.map((payment) => payment.settled)), minorUnit),
-        note: all.map((payment) => payment.invoice).join(', '),
+        link: customerPayments.routes.detail(payment.customer_payment_id),
+        number: payment.number,
+        detail: formatDate(payment.document_date),
+        value: formatAmount(sumAmounts(settled.map((share) => share.amount)), minorUnit),
+        note:
+          settled.length === 1
+            ? settled[0]?.line.invoice_number
+            : settled.map(({ line, amount }) => (
+                <div key={line.line_no}>
+                  {text.paidOf(line.invoice_number, formatAmount(amount, minorUnit))}
+                </div>
+              )),
       }))}
     />
   );

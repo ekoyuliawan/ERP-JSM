@@ -14,6 +14,7 @@ import type { CreditNote, CreditNoteLine, Me } from '../lib/api/client';
 import { creditNoteAmountColumns } from '../lib/creditNoteColumns';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
+import { formatAmount } from '../lib/money';
 import { spellsRupiah } from '../lib/salesInvoicePrint';
 import { creditNotes } from '../lib/sourceDocuments';
 import { terbilangRupiah } from '../lib/terbilang';
@@ -30,7 +31,7 @@ function lineColumns(minorUnit: number): TableColumnsType<CreditNoteLine> {
       key: 'invoice-line',
       render: (_, line) => `${String(line.invoice_line_no)}. ${line.description}`,
     },
-    ...creditNoteAmountColumns(minorUnit, text),
+    ...creditNoteAmountColumns(text, (amount) => formatAmount(amount, minorUnit)),
   ];
 }
 

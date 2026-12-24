@@ -3,6 +3,7 @@ import { Alert, Button, Flex, Form, Input, Select, Spin, Typography, theme } fro
 import { type Control, Controller, useForm } from 'react-hook-form';
 
 import { Forbidden } from '../components/Forbidden';
+import { LoadFailed } from '../components/LoadFailed';
 import { Page } from '../components/Page';
 import { TextField } from '../components/TextField';
 import { RequirePermission } from '../components/RequirePermission';
@@ -48,7 +49,7 @@ function CompanySettingsContent() {
   if (query.isError) {
     return (
       <Page title={text.title}>
-        <Alert type="error" showIcon title={text.loadFailed} />
+        <LoadFailed message={text.loadFailed} retry={[query]} />
       </Page>
     );
   }

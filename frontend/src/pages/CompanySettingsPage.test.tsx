@@ -46,7 +46,7 @@ describe('Pengaturan Perusahaan', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('berjudul h1 selama dimuat, saat gagal, dan saat tampil', async () => {
+  it('berjudul h1 selama dimuat dan saat gagal, dan Coba lagi memuat formnya', async () => {
     let requests = 0;
     server.use(
       signedInAs(settingsReader),
@@ -66,6 +66,9 @@ describe('Pengaturan Perusahaan', () => {
     ).toBeInTheDocument();
     expect(await screen.findByText(messages.companySettings.loadFailed)).toBeInTheDocument();
     expect(title()).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: messages.retry }));
+    expect(await screen.findByDisplayValue(settings.legal_name)).toBeInTheDocument();
   });
 
   it('berjudul h1 di atas formnya', async () => {

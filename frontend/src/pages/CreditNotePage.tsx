@@ -8,13 +8,13 @@ import type { KeyFigure, KeyFigures } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
 import { PrintLink } from '../components/PrintLink';
 import { RelatedDocuments } from '../components/RelatedDocuments';
-import { SheetHead } from '../components/SheetHead';
+import { closingFacts, SheetHead } from '../components/SheetHead';
 import { LineName, SheetFoot, SheetLines } from '../components/SheetLines';
 import { SheetNotes, SheetParty } from '../components/SheetParty';
 import { SideNote } from '../components/SideSection';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { CreditNote, CreditNoteLine } from '../lib/api/client';
-import { creditNoteAmounts } from '../lib/creditNoteColumns';
+import { creditNoteAmountColumns } from '../lib/creditNoteColumns';
 import { buyerNoteGaps } from '../lib/creditNoteForm';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
@@ -101,15 +101,7 @@ function CreditNoteSheet({ note }: { note: CreditNote }) {
       label: text.buyerNoteDateLabel,
       value: note.buyer_note_date === undefined ? undefined : formatDate(note.buyer_note_date),
     },
-    {
-      label: text.currencyLabel,
-      value: text.currencyValue(note.currency.code, note.exchange_rate),
-    },
-    // Before Posting the title carries the Kode itself.
-    {
-      label: messages.sourceDocument(creditNotes.label).codeLabel,
-      value: note.number === undefined ? undefined : note.draft_code,
-    },
+    ...closingFacts(text, creditNotes.label, note),
   ];
   return (
     <>
@@ -172,11 +164,6 @@ function lineColumns(minorUnit: number): TableColumnsType<CreditNoteLine> {
       align: 'right',
       render: (_, line) => money(line.invoice_line_amount),
     },
-    ...creditNoteAmounts(text).map(({ key, label, amountOf }) => ({
-      title: label,
-      key,
-      align: 'right' as const,
-      render: (_: unknown, line: CreditNoteLine) => money(amountOf(line)),
-    })),
+    ...creditNoteAmountColumns(text, money),
   ];
 }

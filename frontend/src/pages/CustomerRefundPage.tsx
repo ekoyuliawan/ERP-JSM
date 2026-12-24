@@ -6,10 +6,10 @@ import { Amount } from '../components/Amount';
 import type { KeyFigures } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
 import { RelatedDocuments } from '../components/RelatedDocuments';
-import { SheetHead } from '../components/SheetHead';
+import { closingFacts, SheetHead } from '../components/SheetHead';
 import { SheetFoot } from '../components/SheetLines';
 import { SheetNotes, SheetParty } from '../components/SheetParty';
-import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
+import { SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { CustomerRefund, RefundCreditSource } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
@@ -37,14 +37,9 @@ export function CustomerRefundPage() {
         figures: refundFigures,
         sheet: (refund) => <RefundSheet refund={refund} />,
         related: (refund) => <CreditSources refund={refund} />,
-        useActions: useRefundActions,
       }}
     />
   );
-}
-
-function useRefundActions(): DocumentActions {
-  return { more: [] };
 }
 
 function refundFigures(refund: CustomerRefund): KeyFigures {
@@ -71,15 +66,7 @@ function RefundSheet({ refund }: { refund: CustomerRefund }) {
       value: shared.refLabel(refund.cash_account.code, refund.cash_account.name),
     },
     { label: text.referenceLabel, value: refund.reference },
-    {
-      label: text.currencyLabel,
-      value: text.currencyValue(refund.currency.code, refund.exchange_rate),
-    },
-    // Before Posting the title carries the Kode itself.
-    {
-      label: messages.sourceDocument(customerRefunds.label).codeLabel,
-      value: refund.number === undefined ? undefined : refund.draft_code,
-    },
+    ...closingFacts(text, customerRefunds.label, refund),
   ];
   return (
     <>
