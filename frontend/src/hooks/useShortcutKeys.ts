@@ -16,7 +16,8 @@ export function useShortcutKeys({ search, list }: { search: () => void; list: ()
     if (other || event.altKey) {
       return;
     }
-    if (command && event.key.toLowerCase() === 'k') {
+    // With Shift it is another chord, such as the web console of Firefox.
+    if (command && !event.shiftKey && event.key.toLowerCase() === 'k') {
       // The browser's own Ctrl K goes to its address bar.
       event.preventDefault();
       search();

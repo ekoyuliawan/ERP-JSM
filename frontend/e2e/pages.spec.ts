@@ -144,6 +144,14 @@ const posted: Schemas['SalesInvoice'] = {
   },
 };
 
+/** The same Faktur before its Posting, for the confirmation that asks. */
+const submitted: Schemas['SalesInvoice'] = {
+  ...posted,
+  id: '0190f1d2-0000-7000-8000-00000000f002',
+  draft_code: 'DRAFT-0002',
+  status: 'SUBMITTED',
+};
+
 const formOptions: Schemas['SalesInvoiceFormOptions'] = {
   currency: idr,
   customers: [],
@@ -208,6 +216,7 @@ const responses: Record<string, unknown> = {
   '/api/v1/sales-invoices/filter-options': { customers: [customer] },
   '/api/v1/sales-invoices/form-options': formOptions,
   [`/api/v1/sales-invoices/${posted.id}`]: posted,
+  [`/api/v1/sales-invoices/${submitted.id}`]: submitted,
   '/api/v1/customers': customers,
   '/api/v1/customers/form-options': { payment_terms: [] },
   '/api/v1/withholding-certificates': certificates,
@@ -723,6 +732,32 @@ test.describe('pencarian dan daftar pintasan', () => {
     await expect(name).toBeFocused();
     await expect(name).toHaveValue('PT Baru');
     await expect(page).toHaveURL(/\/sales\/customers$/);
+  });
+
+  test('pencarian menutupi konfirmasi Posting yang sedang terbuka', async ({ page }) => {
+    await openAt(page, `/sales/invoices/${submitted.id}`, page.getByRole('heading', { level: 1 }));
+    await page
+      .getByRole('button', {
+        name: messages.sourceDocument(messages.salesInvoices.title).post,
+        exact: true,
+      })
+      .click();
+    const question = page.getByRole('tooltip');
+    await expect(question).toBeVisible();
+    const confirm = question.getByRole('button').last();
+    const covered = () =>
+      confirm.evaluate((button) => {
+        const box = button.getBoundingClientRect();
+        const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return !button.contains(top);
+      });
+    // The popup is placed a frame after it shows.
+    await expect.poll(covered).toBe(false);
+
+    await page.keyboard.press('Control+k');
+    await expect(search(page)).toBeFocused();
+
+    await expect.poll(covered).toBe(true);
   });
 
   test('daftar pintasan dibuka dari menu User dan fokus kembali ke tombolnya', async ({ page }) => {

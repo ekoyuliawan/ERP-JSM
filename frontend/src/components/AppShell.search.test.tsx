@@ -1,34 +1,21 @@
-import { screen, waitFor, within } from '@testing-library/react';
-import userEvent, { type UserEvent } from '@testing-library/user-event';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { admin, salesInvoiceReader, signedInAs, warehouseStaff } from '../test/auth';
-import { idr } from '../test/fixtures';
-import { findMainMenu, openModule, pagesWithoutData } from '../test/menu';
-import { renderApp } from '../test/renderApp';
+import { salesInvoiceReader, warehouseStaff } from '../test/auth';
+import { openModule } from '../test/menu';
 import { http, server } from '../test/server';
+import { asMac, openShell } from '../test/shell';
 import { answer, expectNoQuestion } from '../test/unsavedChanges';
 
 const nav = messages.nav;
 const text = messages.search;
 const journal = messages.manualJournals;
 
-const journalOptions = http.get('/api/v1/manual-journals/form-options', ({ response }) =>
-  response(200).json({ currency: idr, accounts: [], cost_centers: [] }),
-);
-
-async function open(path: string, me: Me = admin) {
-  server.use(signedInAs(me), journalOptions, pagesWithoutData);
-  const app = { ...renderApp(path), user: userEvent.setup() };
-  await findMainMenu();
-  return app;
-}
-
 /** The Jurnal Umum form, ready, with the focus on its Deskripsi. */
 async function openJournalForm() {
-  const app = await open('/finance/manual-journals/new');
+  const app = await openShell('/finance/manual-journals/new');
   // The title shows while the form loads; it is in once it can be saved.
   await screen.findByRole('button', { name: messages.documentForm.save });
   const description = screen.getByLabelText(journal.descriptionLabel);
@@ -74,7 +61,7 @@ describe('pencarian Ctrl K', () => {
   });
 
   it('mengembalikan fokus ke isi bila yang memegangnya tertutup bersama panel menunya', async () => {
-    const { user } = await open('/settings/company');
+    const { user } = await openShell('/settings/company');
     const panel = await openModule(user, nav.sales);
     within(panel).getByRole('link', { name: nav.salesInvoices }).focus();
 
@@ -90,17 +77,17 @@ describe('pencarian Ctrl K', () => {
   });
 
   it('memuat Beranda dan halaman serta Buat yang boleh dipakai saja', async () => {
-    const reader = await open('/', salesInvoiceReader);
+    const reader = await openShell('/', salesInvoiceReader);
     await pressSearch(reader.user);
     expect(offeredNames()).toEqual([nav.home, inSales(nav.salesInvoices)]);
     reader.unmount();
 
-    const staff = await open('/', warehouseStaff);
+    const staff = await openShell('/', warehouseStaff);
     await pressSearch(staff.user);
     expect(offeredNames()).toEqual([nav.home]);
     staff.unmount();
 
-    const all = await open('/');
+    const all = await openShell('/');
     await pressSearch(all.user);
     expect(offeredNames()).toEqual(
       expect.arrayContaining([
@@ -113,7 +100,7 @@ describe('pencarian Ctrl K', () => {
   });
 
   it('menyaring menurut ketikan, dengan nama yang persis paling atas', async () => {
-    const { user } = await open('/');
+    const { user } = await openShell('/');
     await pressSearch(user);
 
     await user.type(searchField(), 'pelanggan');
@@ -125,7 +112,7 @@ describe('pencarian Ctrl K', () => {
   });
 
   it('dipilih dengan panah lalu Enter, dengan fokus di isi halaman yang dibuka', async () => {
-    const { user, router } = await open('/');
+    const { user, router } = await openShell('/');
     await pressSearch(user);
     await user.type(searchField(), 'faktur');
     expect(offeredNames()).toEqual([
@@ -148,7 +135,7 @@ describe('pencarian Ctrl K', () => {
   });
 
   it('menyebut kata yang dicari bila tidak ada hasil, dan Enter tidak membuka apa pun', async () => {
-    const { user, router } = await open('/');
+    const { user, router } = await openShell('/');
     await pressSearch(user);
 
     await user.type(searchField(), 'gudang{Enter}');
@@ -156,6 +143,60 @@ describe('pencarian Ctrl K', () => {
     expect(screen.getByRole('status')).toHaveTextContent(text.none('gudang'));
     expect(offered()).toEqual([]);
     expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('tidak membuka halaman selagi Enter masih menyusun huruf, dan Ctrl Shift K dibiarkan', async () => {
+    const { user, router } = await openShell('/');
+    await user.keyboard('{Control>}{Shift>}k{/Shift}{/Control}');
+    expect(screen.queryByRole('combobox', { name: text.title })).not.toBeInTheDocument();
+
+    await pressSearch(user);
+    fireEvent.keyDown(searchField(), { key: 'Enter', isComposing: true });
+
+    expect(searchField()).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('menutup daftar pintasan yang ada di bawahnya saat halaman dibuka', async () => {
+    const { user } = await openShell('/settings/company');
+    await user.keyboard('?');
+    await pressSearch(user);
+    await user.type(searchField(), 'pelanggan{Enter}');
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('region', { name: messages.shortcuts.anywhere }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  it('tidak merebut fokus kemudian bila pengguna memilih tetap di halaman', async () => {
+    server.use(
+      http.get('/api/v1/customers', ({ response }) => response(200).json({ items: [], total: 0 })),
+      http.get('/api/v1/customers/form-options', ({ response }) =>
+        response(200).json({ payment_terms: [] }),
+      ),
+    );
+    const { user, router } = await openShell('/sales/customers');
+    await user.click(await screen.findByRole('button', { name: messages.customers.add }));
+    await user.type(screen.getByLabelText(messages.customers.nameLabel), 'PT Baru');
+    await pressSearch(user);
+    await user.type(searchField(), 'faktur penjualan{Enter}');
+    await answer(user, 'stay');
+    await user.click(screen.getByRole('button', { name: messages.customers.cancel }));
+    await answer(user, 'discard');
+
+    // The next navigation on the same page: a filter.
+    // By keyboard: the closing dialogs, which jsdom never takes down, still cover the pointer.
+    const inactive = screen.getByRole('radio', { name: messages.statusFilter.inactive });
+    inactive.focus();
+    await user.keyboard(' ');
+
+    await waitFor(() => {
+      expect(router.state.location.search).toMatchObject({ status: 'inactive' });
+    });
+    await new Promise((done) => setTimeout(done, 100));
+    expect(inactive).toHaveFocus();
   });
 
   it('bertanya dulu sebelum meninggalkan form yang sudah diubah', async () => {
@@ -186,10 +227,8 @@ describe('pencarian di Mac', () => {
   });
 
   it('dibuka dengan Cmd K, bukan Ctrl K', async () => {
-    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
-      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
-    );
-    const { user } = await open('/');
+    asMac();
+    const { user } = await openShell('/');
 
     await pressSearch(user);
     expect(screen.queryByRole('combobox', { name: text.title })).not.toBeInTheDocument();

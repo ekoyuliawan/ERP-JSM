@@ -30,8 +30,6 @@ export function CommandSearch({ open, modules, onClose, onClosed }: Props) {
     <Modal
       open={open}
       title={text.title}
-      // The field says what this is; the title stays as the dialog's name.
-      styles={{ header: { display: 'none' } }}
       closable={false}
       footer={null}
       destroyOnHidden
@@ -83,7 +81,7 @@ function Finder({
       if (commands.length > 0) {
         setActive((active + step + commands.length) % commands.length);
       }
-    } else if (event.key === 'Enter') {
+    } else if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
       // The focus is back in a field before the key is done: it must not be typed there too.
       event.preventDefault();
       const command = commands[active];

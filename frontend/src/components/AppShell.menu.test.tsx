@@ -270,6 +270,25 @@ describe('menu di bawah 1024px', () => {
     expect(screen.getByRole('main')).toHaveFocus();
   });
 
+  it('tertutup saat halaman dibuka lewat pencarian di atasnya', async () => {
+    const { user, router } = open('/');
+    await openDrawer(user);
+
+    await user.keyboard('{Control>}k{/Control}');
+    await user.type(
+      screen.getByRole('combobox', { name: messages.search.title }),
+      'pelanggan{Enter}',
+    );
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/sales/customers');
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('main')).toHaveFocus();
+  });
+
   it('bertanya pada form yang sudah diubah, dan pertanyaannya memegang fokus', async () => {
     server.use(
       signedInAs(admin),

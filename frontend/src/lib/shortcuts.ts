@@ -22,12 +22,17 @@ export function isMac(): boolean {
   return /Mac|iPhone|iPad/.test(navigator.userAgent);
 }
 
+/** The chord that opens the search: as printed on the keyboard, and as ARIA writes it. */
+export function searchKeys() {
+  return isMac() ? { label: 'Cmd K', aria: 'Meta+K' } : { label: 'Ctrl K', aria: 'Control+K' };
+}
+
 /** The shortcuts that work on every page of the shell. */
 export function shortcutsAnywhere(): ShortcutList {
   return {
     title: text.anywhere,
     shortcuts: [
-      { keys: [isMac() ? 'Cmd K' : 'Ctrl K'], does: text.search },
+      { keys: [searchKeys().label], does: text.search },
       { keys: ['?'], does: text.list },
       { keys: ['Esc'], does: text.close },
     ],

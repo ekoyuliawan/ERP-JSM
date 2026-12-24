@@ -4,7 +4,7 @@ import {
   SearchOutlined,
   UserOutlined,
 } from '@ant-design/icons';
-import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
+import { Link, Outlet, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { Breadcrumb, Button, ConfigProvider, Dropdown, Flex, Layout, Spin, Typography } from 'antd';
 import { type MouseEvent, useRef, useState } from 'react';
 
@@ -14,7 +14,7 @@ import { useScreenShortcutLists } from '../hooks/useScreenShortcuts';
 import { useShortcutKeys } from '../hooks/useShortcutKeys';
 import { messages } from '../lib/messages';
 import { findPage, homePage, modulesFor, navModules } from '../lib/navigation';
-import { ScreenShortcutsContext, isMac } from '../lib/shortcuts';
+import { ScreenShortcutsContext, searchKeys } from '../lib/shortcuts';
 import type { Destination } from '../lib/sourceDocuments';
 import { frameTheme, instantTheme } from '../theme';
 import { DrawerMenu, TopMenu } from './AppMenu';
@@ -31,6 +31,7 @@ export function AppShell() {
   const me = useMe();
   const logout = useLogout();
   const navigate = useNavigate();
+  const router = useRouter();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const narrow = useMediaQuery(narrowScreen);
   const content = useRef<HTMLElement>(null);
@@ -38,6 +39,8 @@ export function AppShell() {
   const [searching, setSearching] = useState(false);
   const [listing, setListing] = useState(false);
   const [screenShortcuts, addScreenShortcuts] = useScreenShortcutLists();
+  // Counts the pages opened from the search: the menu starts over with each.
+  const [openedBySearch, setOpenedBySearch] = useState(0);
   useShortcutKeys({
     search: () => {
       setSearching(true);
@@ -77,9 +80,20 @@ export function AppShell() {
   const handleSearchClosed = (chosen: Destination | undefined) => {
     if (chosen === undefined) {
       keepFocusInPage();
-    } else {
-      void navigate(chosen).then(focusContent);
+      return;
     }
+    // Neither the list of shortcuts nor the drawer the search was opened over stays on the page.
+    setListing(false);
+    setOpenedBySearch((count) => count + 1);
+    const from = pathname;
+    void navigate(chosen).then(() => {
+      // Told to stay, the router resolves this only at a later navigation, such as a filter or
+      // the one after a save: the focus is moved only for the page chosen.
+      const to = router.state.location.pathname;
+      if (to !== from && to === chosen.to) {
+        focusContent();
+      }
+    });
   };
   const handleSearchClick = (event: MouseEvent<HTMLElement>) => {
     // Safari does not focus a clicked button, and the search gives the focus back to what had it.
@@ -112,17 +126,22 @@ export function AppShell() {
           <Flex vertical rootClassName={styles.frame ?? ''}>
             <header className={styles.bar}>
               <span className={styles.brand}>{messages.appName}</span>
-              <Menu modules={modules} current={here?.page} onFollow={focusContent} />
+              <Menu
+                key={openedBySearch}
+                modules={modules}
+                current={here?.page}
+                onFollow={focusContent}
+              />
               <Flex align="center" gap="small" className={styles.tools ?? ''}>
                 <Button
                   type="text"
                   icon={<SearchOutlined aria-hidden />}
                   aria-haspopup="dialog"
-                  aria-keyshortcuts={isMac() ? 'Meta+K' : 'Control+K'}
+                  aria-keyshortcuts={searchKeys().aria}
                   onClick={handleSearchClick}
                 >
                   {messages.search.button}
-                  <Typography.Text keyboard>{isMac() ? 'Cmd K' : 'Ctrl K'}</Typography.Text>
+                  <Typography.Text keyboard>{searchKeys().label}</Typography.Text>
                 </Button>
                 <Dropdown
                   trigger={['click']}

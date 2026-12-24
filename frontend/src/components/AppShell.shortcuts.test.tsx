@@ -1,28 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent, { type UserEvent } from '@testing-library/user-event';
+import type { UserEvent } from '@testing-library/user-event';
 import idID from 'antd/locale/id_ID';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { messages } from '../lib/messages';
-import { admin, signedInAs } from '../test/auth';
-import { idr } from '../test/fixtures';
-import { findMainMenu, pagesWithoutData } from '../test/menu';
-import { renderApp } from '../test/renderApp';
-import { http, server } from '../test/server';
+import { admin } from '../test/auth';
+import { asMac, openShell } from '../test/shell';
 
 const text = messages.shortcuts;
 const journal = messages.manualJournals;
-
-const journalOptions = http.get('/api/v1/manual-journals/form-options', ({ response }) =>
-  response(200).json({ currency: idr, accounts: [], cost_centers: [] }),
-);
-
-async function open(path: string) {
-  server.use(signedInAs(admin), journalOptions, pagesWithoutData);
-  const app = { ...renderApp(path), user: userEvent.setup() };
-  await findMainMenu();
-  return app;
-}
 
 function shortcutList() {
   return screen.queryByRole('region', { name: text.anywhere });
@@ -40,7 +26,7 @@ async function pressQuestion(user: UserEvent) {
 
 describe('daftar pintasan', () => {
   it('dibuka dengan ? dan memuat pintasan yang berfungsi', async () => {
-    const { user } = await open('/settings/company');
+    const { user } = await openShell('/settings/company');
 
     await pressQuestion(user);
 
@@ -51,7 +37,7 @@ describe('daftar pintasan', () => {
   });
 
   it('tidak dibuka selagi mengetik di isian, lalu Escape mengembalikan fokus', async () => {
-    const { user } = await open('/finance/manual-journals/new');
+    const { user } = await openShell('/finance/manual-journals/new');
     const description = await screen.findByLabelText(journal.descriptionLabel);
 
     await user.type(description, 'Kenapa?');
@@ -70,7 +56,7 @@ describe('daftar pintasan', () => {
   });
 
   it('juga dibuka dari menu User, lalu fokus kembali ke tombol User', async () => {
-    const { user } = await open('/settings/company');
+    const { user } = await openShell('/settings/company');
     const account = screen.getByRole('button', { name: new RegExp(admin.email) });
 
     await user.click(account);
@@ -87,7 +73,7 @@ describe('daftar pintasan', () => {
 
 describe('tombol Cari di bilah atas', () => {
   it('membuka pencarian, lalu Escape mengembalikan fokus ke tombolnya', async () => {
-    const { user } = await open('/settings/company');
+    const { user } = await openShell('/settings/company');
     const button = screen.getByRole('button', { name: `${messages.search.button} Ctrl K` });
 
     await user.click(button);
@@ -108,10 +94,8 @@ describe('daftar pintasan di Mac', () => {
   });
 
   it('menulis Cmd K', async () => {
-    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
-      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
-    );
-    const { user } = await open('/settings/company');
+    asMac();
+    const { user } = await openShell('/settings/company');
 
     await pressQuestion(user);
 
