@@ -47,6 +47,12 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      # The guardrail tests run it on their fixtures.
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
+          working-directory: backend
+          install-only: true
       - run: scripts/verify.sh backend-tests ${{ matrix.part }}
         working-directory: .
 
