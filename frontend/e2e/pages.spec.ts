@@ -48,12 +48,16 @@ const me: Schemas['Me'] = {
     'sales_invoice.post',
     'sales_invoice.void',
     'opening_receivable.read',
+    'opening_receivable.post',
     'opening_receivable.void',
     'customer_payment.read',
+    'customer_payment.post',
     'customer_payment.void',
     'credit_note.read',
+    'credit_note.post',
     'credit_note.void',
     'customer_refund.read',
+    'customer_refund.post',
     'customer_refund.void',
     'cash_receipt.read',
     'cash_disbursement.read',
@@ -473,6 +477,29 @@ const others = [
   { path: `/sales/opening-receivables/${opening.id}`, print: false },
 ];
 
+/** The same four while they wait to be posted, which have the widest buttons. */
+const waiting = [
+  { kind: 'customer-payments', document: payment },
+  { kind: 'credit-notes', document: note },
+  { kind: 'customer-refunds', document: refund },
+  { kind: 'opening-receivables', document: opening },
+].map(({ kind, document }) => {
+  const { created_at, created_by, updated_at, updated_by, submitted_at, submitted_by } =
+    postedTrail;
+  const id = `0190f1d2-0000-7000-8000-00000000b${document.id.slice(-3)}`;
+  return {
+    path: `/sales/${kind}/${id}`,
+    api: `/api/v1/${kind}/${id}`,
+    body: {
+      ...document,
+      id,
+      status: 'SUBMITTED',
+      number: undefined,
+      trail: { created_at, created_by, updated_at, updated_by, submitted_at, submitted_by },
+    },
+  };
+});
+
 const oneRow = (items: unknown[]) => ({ items, total: items.length });
 const noFilters = { customers: [], cash_accounts: [] };
 
@@ -501,6 +528,7 @@ const responses: Record<string, unknown> = {
   [`/api/v1/sales-invoices/${worst.id}`]: worst,
   [`/api/v1/sales-invoices/${unposted.id}`]: unposted,
   [`/api/v1/customer-payments/${payment.id}`]: payment,
+  ...Object.fromEntries(waiting.map(({ api, body }) => [api, body])),
   [`/api/v1/credit-notes/${note.id}`]: note,
   [`/api/v1/customer-refunds/${refund.id}`]: refund,
   [`/api/v1/opening-receivables/${opening.id}`]: opening,
@@ -1331,6 +1359,30 @@ test.describe('detail dokumen Penjualan lain', () => {
               .map((cell) => cell.textContent),
           );
         expect(cut).toEqual([]);
+      });
+    }
+  }
+
+  for (const { path } of waiting) {
+    const kind = path.split('/')[2] ?? path;
+    for (const width of widths) {
+      test(`${kind} Diajukan: judul dan tombolnya terbaca utuh pada ${String(width)}px`, async ({
+        page,
+      }) => {
+        await openOther(page, path, width);
+
+        for (const part of [
+          title(page),
+          page.getByRole('button', { name: cycle.post, exact: true }),
+          page.getByRole('button', { name: cycle.returnToDraft }),
+        ]) {
+          await expect(part).toBeInViewport({ ratio: 1 });
+          expect(await part.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(
+            1,
+          );
+        }
+        expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+        expect(await clippedText(page)).toEqual([]);
       });
     }
   }
