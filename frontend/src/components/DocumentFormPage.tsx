@@ -1,7 +1,15 @@
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Alert, Button, Card, Flex, Form, type FormProps, theme } from 'antd';
-import { type ComponentType, type ReactNode, useCallback, useMemo, useState } from 'react';
+import {
+  type ComponentProps,
+  type ComponentType,
+  type ReactNode,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   type DefaultValues,
   type FieldValues,
@@ -353,14 +361,16 @@ function DocumentForm<
     },
     [remove],
   );
+  const addButton = useRef<HTMLButtonElement>(null);
+  const focusAddButton = useCallback(() => {
+    addButton.current?.focus();
+  }, []);
   const serverError = submit.error ?? save.error;
-  // Live, so the count falls as the User puts the fields right.
+  // Live, so the count falls as the User puts the fields right. A server error on no isian is
+  // left out: it is said above the form, and there is nothing here to put right.
   const errorCount = refused
     ? fields.filter((name) => get(form.formState.errors, name) !== undefined).length +
-      (linesError === undefined ? 0 : 1) +
-      (serverError instanceof ServerValidationError
-        ? serverError.fields.filter(({ field }) => !fields.some((name) => name === field)).length
-        : 0)
+      (linesError === undefined ? 0 : 1)
     : 0;
   const unsaved = useUnsavedChanges(form.formState.isDirty);
 
@@ -468,7 +478,10 @@ function DocumentForm<
       )}
     </>
   );
-  const addLine = (empty: () => object, more?: { type: 'link'; icon: ReactNode }) => (
+  const addLine = (
+    empty: () => object,
+    more?: Pick<ComponentProps<typeof Button>, 'type' | 'icon' | 'ref'>,
+  ) => (
     <Button
       {...more}
       onClick={() => {
@@ -519,9 +532,14 @@ function DocumentForm<
                 shared={parts}
                 ids={lines.fields.map(({ id }) => id)}
                 onRemove={removeLine}
+                onEmptied={focusAddButton}
               />
               <div className={styles.underLines}>
-                {addLine(emptyLine, { type: 'link', icon: <PlusIcon aria-hidden /> })}
+                {addLine(emptyLine, {
+                  type: 'link',
+                  icon: <PlusIcon aria-hidden />,
+                  ref: addButton,
+                })}
                 <Totals {...parts} />
               </div>
             </Card>

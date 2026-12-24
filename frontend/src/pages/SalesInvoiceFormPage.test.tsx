@@ -580,6 +580,40 @@ describe('Kisi baris dan bilah bawah Faktur Penjualan', () => {
     }
   });
 
+  it('mengucapkan seluruh Deskripsi saat ditunjuk, juga bila terpotong di selnya', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+
+    await user.type(field(text.descriptionLabel, 1), 'Jasa pengamanan gudang Cakung');
+
+    expect(field(text.descriptionLabel, 1)).toHaveAttribute(
+      'title',
+      'Jasa pengamanan gudang Cakung',
+    );
+  });
+
+  it('menjaga fokus di kisi sesudah sebuah baris dihapus', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    const remove = (line: number) => screen.getByRole('button', { name: shared.removeLine(line) });
+    const add = screen.getByRole('button', { name: shared.addLine });
+    await user.click(add);
+    await user.click(add);
+    await user.type(field(text.descriptionLabel, 2), 'kedua');
+
+    await user.click(remove(1));
+    // The line that took its place.
+    expect(remove(1)).toHaveFocus();
+    expect(field(text.descriptionLabel, 1)).toHaveValue('kedua');
+
+    await user.click(remove(2));
+    // The last line: the one before it.
+    expect(remove(1)).toHaveFocus();
+
+    await user.click(remove(1));
+    expect(add).toHaveFocus();
+  });
+
   it('menandai isian wajib sejak awal dan membawa aria-required', async () => {
     server.use(signedInAs(admin), serveOptions);
     await openNew();
@@ -654,7 +688,7 @@ describe('Kisi baris dan bilah bawah Faktur Penjualan', () => {
     expect(within(bar()).queryByRole('alert')).toBeEmptyDOMElement();
   });
 
-  it('menghitung galat server yang menunjuk isian dan yang tidak', async () => {
+  it('menghitung hanya galat server yang menunjuk isian', async () => {
     server.use(
       signedInAs(admin),
       serveOptions,
@@ -676,9 +710,11 @@ describe('Kisi baris dan bilah bawah Faktur Penjualan', () => {
     await user.click(screen.getByRole('button', { name: shared.save }));
 
     await waitFor(() => {
-      expect(within(bar()).getByRole('alert')).toHaveTextContent(shared.errorCount(3));
+      expect(within(bar()).getByRole('alert')).toHaveTextContent(shared.errorCount(2));
     });
     expect(screen.getByLabelText(text.customerLabel)).toHaveFocus();
+    // The one without an isian is said above the form, and nothing is there to put right.
+    expect(screen.getByText('mata uang salah')).toBeInTheDocument();
   });
 
   it('menggambar ulang hanya baris yang diketik', async () => {

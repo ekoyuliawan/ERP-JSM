@@ -20,7 +20,7 @@
 }
 
 .grid td {
-  padding-block: var(--ant-padding-xxs);
+  padding: var(--ant-padding-xxs) 0;
   border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
   vertical-align: top;
 }
@@ -36,6 +36,15 @@
 
 .cell:has([aria-invalid='true']) {
   box-shadow: inset 0 0 0 var(--ant-line-width-focus) var(--ant-color-error);
+}
+
+/* What does not fit its column ends in an ellipsis until the isian is typed in. */
+.cell input {
+  text-overflow: ellipsis;
+}
+
+.cell[data-muted] output {
+  color: var(--ant-color-text-secondary);
 }
 
 /* A mistake is said under its isian, lined up with what is typed there. */
@@ -74,4 +83,10 @@
 
 .removeColumn {
   width: var(--ant-control-height);
+}
+
+@media (min-width: 1200px) {
+  .nameColumn {
+    width: var(--ant-name-column-width);
+  }
 }

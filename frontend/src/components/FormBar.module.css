@@ -31,26 +31,10 @@
   gap: var(--ant-margin-sm);
 }
 
-.total {
-  display: flex;
-  align-items: baseline;
-  gap: var(--ant-margin-xs);
-}
-
-.label {
-  color: var(--ant-color-text-secondary);
-}
-
-/* Named under .total to stand over the block a Form gives every output, below its label. */
-.total .figure {
-  padding-top: 0;
-  border-bottom: var(--ant-total-rule-width) double var(--ant-color-text);
-  font-family: var(--ant-font-family-heading);
-  font-size: var(--ant-font-size-figure);
-  font-weight: var(--ant-font-weight-page-title);
-  letter-spacing: var(--ant-letter-spacing-title);
-  line-height: var(--ant-line-height-heading-4);
-  white-space: nowrap;
+/* Batal reads as the way out beside the two buttons, not as a link in passing. */
+.actions a {
+  color: var(--ant-color-text);
+  font-weight: var(--ant-font-weight-strong);
 }
 
 @media (min-width: 1200px) {

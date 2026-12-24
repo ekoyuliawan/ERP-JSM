@@ -1961,6 +1961,20 @@ test.describe('form dokumen', () => {
     ],
   };
   const asWriter = { '/api/v1/me': writer };
+  /** The column names wider than their column, which would run into the next one. */
+  const spilledNames = (page: Page) =>
+    lines(page)
+      .locator('thead th')
+      .evaluateAll((all) =>
+        all.filter((each) => each.scrollWidth > each.clientWidth).map((each) => each.textContent),
+      );
+  /** Where the words of `part` end; its box may be wider than they are. */
+  const rightOfWords = (part: Locator) =>
+    part.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getBoundingClientRect().right;
+    });
   const openForm = async (page: Page, width: number, id = draft.id) => {
     await page.setViewportSize({ width, height: 900 });
     await openAt(page, `/sales/invoices/${id}/edit`, page.getByText(shared.save), asWriter);
@@ -1992,11 +2006,23 @@ test.describe('form dokumen', () => {
       // One isian and the line around it: a second isian under it would double this.
       expect(Math.max(...heights)).toBeLessThanOrEqual(48);
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await spilledNames(page)).toEqual([]);
+      // The sums under the grid stand under the Jumlah column.
+      const jumlah = rows(page).first().locator('output').last();
+      expect(await rightOfWords(page.getByLabel(text.subtotalLabel))).toBeCloseTo(
+        await rightOfWords(jumlah),
+        0,
+      );
       // Below 1200px a long name is cut inside its isian, which says it whole on hover.
       const cut = (await clippedText(page)).filter(
         (part) => width >= 1200 || !draftLines.some(({ item }) => item.name === part),
       );
       expect(cut).toEqual([]);
+      for (const [index, { item }] of draftLines.entries()) {
+        await expect(rows(page).nth(index).getByTitle(item.name, { exact: true })).not.toHaveCount(
+          0,
+        );
+      }
     });
   }
 
@@ -2059,6 +2085,11 @@ test.describe('form dokumen', () => {
       await expect(rows(page)).toHaveCount(60);
 
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await spilledNames(page)).toEqual([]);
+      const heights = await rows(page).evaluateAll((all) =>
+        all.map((row) => row.getBoundingClientRect().height),
+      );
+      expect(Math.max(...heights)).toBeLessThanOrEqual(48);
       for (const part of [
         bar(page).getByLabel(text.totalLabel),
         bar(page).getByRole('button', { name: shared.save }),
@@ -2066,8 +2097,7 @@ test.describe('form dokumen', () => {
       ]) {
         await expect(part).toBeInViewport({ ratio: 1 });
       }
-      // A price of 13 digits is read whole, and a Jumlah turns at its sen rather than over its
-      // neighbours.
+      // A price and a Jumlah of 13 digits are read whole.
       const cut = await rows(page)
         .locator('output, input[inputmode="decimal"]')
         .evaluateAll((all) => all.filter((each) => each.scrollWidth > each.clientWidth).length);

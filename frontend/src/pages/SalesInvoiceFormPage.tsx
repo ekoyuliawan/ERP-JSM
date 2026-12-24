@@ -12,8 +12,7 @@ import {
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
-import { DocumentTotals } from '../components/DocumentTotals';
-import { TotalFigure } from '../components/FormBar';
+import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import type { LineColumn } from '../components/LineGrid';
 import { TextField } from '../components/TextField';
 import { salesInvoiceFormApi } from '../hooks/useSalesInvoices';
@@ -27,6 +26,7 @@ import {
   type SalesInvoiceLineValues,
   type SalesInvoiceValues,
   emptyLine,
+  estimatedPph23Caption,
   newSalesInvoiceValues,
   salesInvoiceFields,
   salesInvoiceInput,
@@ -95,7 +95,7 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
     }
   };
   return (
-    <Row gutter={token.marginLG}>
+    <Row gutter={[token.marginLG, token.marginXS]}>
       <Col span={12}>
         <RefSelect
           control={control}
@@ -289,29 +289,50 @@ function AmountCell({ form, options, saved, currency, index }: LineCellProps) {
 }
 
 const lineColumns: readonly LineColumn<LineCellProps>[] = [
-  { key: 'item', title: text.itemLabel, required: true, width: '19%', Cell: ItemCell },
+  { key: 'item', title: text.itemLabel, required: true, holdsName: true, Cell: ItemCell },
   { key: 'description', title: text.descriptionLabel, required: true, Cell: DescriptionCell },
   {
     key: 'quantity',
     title: text.quantityLabel,
     required: true,
     align: 'end',
-    width: '8%',
+    width: 'var(--ant-quantity-column-width)',
     Cell: QuantityCell,
   },
-  { key: 'unit', title: text.unitLabel, width: '6%', Cell: UnitCell },
+  {
+    key: 'unit',
+    title: text.unitLabel,
+    muted: true,
+    width: 'var(--ant-unit-column-width)',
+    Cell: UnitCell,
+  },
   {
     key: 'price',
     title: text.unitPriceLabel,
     required: true,
     align: 'end',
-    // Holds 13 digits and the sen.
-    width: '150px',
+    width: 'var(--ant-amount-column-width)',
     Cell: PriceCell,
   },
-  { key: 'tax-code', title: text.taxCodeLabel, width: '9%', Cell: TaxCodeCell },
-  { key: 'cost-center', title: text.costCenterLabel, width: '9%', Cell: CostCenterCell },
-  { key: 'amount', title: text.amountLabel, align: 'end', width: '13%', Cell: AmountCell },
+  {
+    key: 'tax-code',
+    title: text.taxCodeLabel,
+    width: 'var(--ant-code-column-width)',
+    Cell: TaxCodeCell,
+  },
+  {
+    key: 'cost-center',
+    title: text.costCenterLabel,
+    width: 'var(--ant-code-column-width)',
+    Cell: CostCenterCell,
+  },
+  {
+    key: 'amount',
+    title: text.amountLabel,
+    align: 'end',
+    width: 'var(--ant-amount-column-width)',
+    Cell: AmountCell,
+  },
 ];
 
 /** The lines of the form as the server will work them out, recomputed as the User types. */
@@ -338,15 +359,8 @@ function InvoiceTotals({ form, options, saved, currency }: PartProps) {
     { id: 'sales-invoice-total-dpp', label: text.totalDppLabel, amount: totals.totalDpp },
     { id: 'sales-invoice-total-ppn', label: text.totalPpnLabel, amount: totals.totalPpn },
   ];
-  // An estimate to read, never one of the amounts the invoice owes.
   const withholding = catalog.withholders.has(customerId)
-    ? [
-        {
-          id: 'sales-invoice-estimated-pph23',
-          label: text.estimatedPph23Label,
-          amount: totals.estimatedPph23,
-        },
-      ]
+    ? [{ ...estimatedPph23Caption, amount: totals.estimatedPph23 }]
     : [];
   return (
     <DocumentTotals rows={[...rows, ...withholding]} minorUnit={currency.minor_unit}>

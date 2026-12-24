@@ -90,7 +90,9 @@ export function RefSelect<Values extends FieldValues, Name extends FieldPath<Val
             shows !== undefined && {
               labelRender: ({ value }) => {
                 const chosen = offered.find((ref) => ref.id === value) ?? held.get(String(value));
-                return chosen?.[shows] ?? '';
+                const shown = chosen?.[shows] ?? '';
+                // The column may cut it; this says it whole.
+                return <span title={shown}>{shown}</span>;
               },
             })}
           allowClear={clearable}
@@ -246,6 +248,7 @@ export function LineText<Values extends FieldValues, Name extends FieldPath<Valu
   width,
   required = false,
 }: DocumentFieldProps<Values, Name>) {
+  const inGrid = useContext(InGrid);
   return (
     <FormField control={control} name={name} idPrefix={idPrefix} required={required}>
       {(field, describedBy) => (
@@ -253,6 +256,8 @@ export function LineText<Values extends FieldValues, Name extends FieldPath<Valu
           ref={field.ref}
           aria-label={nameOf(label, line)}
           placeholder={label}
+          // A line grid's column may cut it; this says it whole.
+          {...(inGrid && { title: field.value })}
           style={{ width }}
           value={field.value}
           onChange={field.onChange}

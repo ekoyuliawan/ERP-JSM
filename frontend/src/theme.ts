@@ -63,6 +63,12 @@ const shape = {
   searchWidth: 270,
   // Not an AntD token: the column of a line's number in a line grid.
   lineNumberWidth: 44,
+  // The columns of a document's line grid. An amount's holds 13 digits and the sen.
+  amountColumnWidth: 150,
+  nameColumnWidth: 208,
+  quantityColumnWidth: 88,
+  codeColumnWidth: 92,
+  unitColumnWidth: 64,
   filterRefWidth: 200,
   filterStatusWidth: 120,
   filterDateWidth: 120,

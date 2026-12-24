@@ -12,6 +12,11 @@
   scroll-margin-block: calc(2 * var(--ant-control-height)) calc(3 * var(--ant-control-height));
 }
 
+/* The sums stand under the last column of figures, not under the Hapus buttons. */
+.underLines > div {
+  padding-inline-end: calc(var(--ant-control-height) + var(--ant-padding-xs));
+}
+
 .underLines {
   display: flex;
   flex-wrap: wrap;
