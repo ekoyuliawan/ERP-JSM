@@ -23,9 +23,15 @@ const effectHook = '/^use(Layout|Insertion)?Effect$/';
 
 // The tests gate (scripts/check-tests.mjs) takes every file under src/test as test support,
 // which needs no test of its own; production code importing it would slip past the gate.
+const useConfirmButton =
+  'Konfirmasi lewat ConfirmButton (src/components), yang menaruh fokus di Batal dan mengembalikannya (coding-standards.md §3).';
 const restrictedImports = {
-  paths: [{ name: 'axios', message: useApiClient }],
+  paths: [
+    { name: 'axios', message: useApiClient },
+    { name: 'antd', importNames: ['Popconfirm'], message: useConfirmButton },
+  ],
   patterns: [
+    { regex: '^antd/(es|lib)/popconfirm(/|$)', message: useConfirmButton },
     {
       regex: '^@ant-design/icons(/|$)',
       message:
@@ -152,6 +158,21 @@ export default defineConfig(
     ignores: ['**/src/test/**', '**/*.test.{ts,tsx}'],
     rules: {
       'no-restricted-imports': ['error', productionImports],
+    },
+  },
+  // The one module that asks with a Popconfirm.
+  {
+    files: ['**/src/components/ConfirmButton.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: productionImports.paths.filter(({ message }) => message !== useConfirmButton),
+          patterns: productionImports.patterns.filter(
+            ({ message }) => message !== useConfirmButton,
+          ),
+        },
+      ],
     },
   },
   {

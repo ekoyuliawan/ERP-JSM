@@ -17,6 +17,7 @@ import {
   salesInvoices,
 } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
+import { approveByKeyboard, askByKeyboard } from '../test/confirm';
 import { confirmPosting } from '../test/cycle';
 import { deferred } from '../test/deferred';
 import {
@@ -605,17 +606,97 @@ describe('Siklus Source Document', () => {
     const user = userEvent.setup();
     renderApp(`${page}/${id}`);
 
-    await confirmPosting(user);
+    await askByKeyboard(user, await screen.findByRole('button', { name: text.post }));
+    await approveByKeyboard(user);
     const busy = await settledButton(text.confirmPost);
     await waitFor(() => {
       expect(busy).toHaveClass('ant-btn-loading');
     });
+    // The focus does not jump back to Batal while the request runs.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(busy).toHaveFocus();
     await user.click(busy);
     answered.resolve();
 
     const { number = '' } = fixtures.posted();
     await expectAnnounced(text.posted(number));
     expect(requests).toBe(1);
+  });
+
+  it('menghapus Draf hanya dengan papan ketik, dan fokus kembali ke Hapus sesudah batal', async () => {
+    const deletes: string[] = [];
+    server.use(
+      signedInAs(admin),
+      serve(api, () => fixtures.draft()),
+      http.delete(`${window.location.origin}${api}/:id`, () => {
+        deletes.push(id);
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.get(`${window.location.origin}${api}`, () => HttpResponse.json({ items: [], total: 0 })),
+    );
+    const user = userEvent.setup();
+    renderApp(`${page}/${id}`);
+    const remove = await screen.findByRole('button', { name: text.delete });
+
+    // Twice: Batal is focused on every opening.
+    for (const cancel of ['{Enter}', '{Escape}']) {
+      await askByKeyboard(user, remove);
+      await user.keyboard(cancel);
+      await waitFor(() => {
+        expect(remove).toHaveFocus();
+      });
+    }
+    expect(deletes).toEqual([]);
+
+    await askByKeyboard(user, remove);
+    await approveByKeyboard(user);
+
+    // The button left with its document: the focus stays in the page, now the list.
+    await waitFor(() => {
+      expect(window.location.pathname).toBe(page);
+      expect(screen.getByRole('main')).toHaveFocus();
+    });
+    expect(deletes).toEqual([id]);
+  });
+
+  it('menahan fokus di halaman bila tombolnya hilang sesudah Hapus Draf ditolak', async () => {
+    // Someone else submits the Draf first: the conflict reloads it as Diajukan, without Hapus.
+    let current: object = fixtures.draft();
+    server.use(
+      signedInAs(admin),
+      serve(api, () => current),
+      http.delete(`${window.location.origin}${api}/:id`, () => {
+        current = fixtures.submitted();
+        return HttpResponse.json(conflict, { status: 409 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`${page}/${id}`);
+
+    await askByKeyboard(user, await screen.findByRole('button', { name: text.delete }));
+    await approveByKeyboard(user);
+
+    expect(await screen.findByRole('button', { name: text.post })).toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveFocus();
+  });
+
+  it('memposting hanya dengan papan ketik', async () => {
+    let current: object = fixtures.submitted();
+    const requests: string[] = [];
+    server.use(
+      signedInAs(admin),
+      serve(api, () => current),
+      accepting(api, 'post', requests, () => (current = fixtures.posted())),
+    );
+    const user = userEvent.setup();
+    renderApp(`${page}/${id}`);
+
+    await askByKeyboard(user, await screen.findByRole('button', { name: text.post }));
+    await approveByKeyboard(user);
+
+    const { number = '' } = fixtures.posted();
+    await expectAnnounced(text.posted(number));
+    expect(requests).toEqual(['post']);
   });
 
   it.each([
@@ -642,6 +723,9 @@ describe('Siklus Source Document', () => {
     await user.click(await screen.findByRole('button', { name: text.confirmDelete }));
 
     expect(await screen.findByText(failure.shown)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: (name) => name.endsWith(text.delete) }),
+    ).toHaveFocus();
     expect(deletes).toEqual(['?version=3']);
     expect(screen.getByRole('heading', { name: text.detailTitle(draft_code) })).toBeInTheDocument();
     await waitFor(() => {

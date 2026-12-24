@@ -1381,6 +1381,7 @@ export const messages = {
     submit: 'Simpan',
     cancel: 'Batal',
     receiveFailed: 'Bukti Potong gagal dicatat. Coba lagi beberapa saat lagi.',
+    cancelled: (count: number) => `Penerimaan ${String(count)} Bukti Potong dibatalkan.`,
     cancelFailed: 'Penerimaan Bukti Potong gagal dibatalkan. Coba lagi beberapa saat lagi.',
     conflict: 'Bukti Potong sudah berubah. Muat ulang daftar lalu coba lagi.',
     reportTitle: 'Bukti Potong belum diterima',
