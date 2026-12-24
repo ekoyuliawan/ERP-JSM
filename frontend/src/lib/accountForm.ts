@@ -9,6 +9,7 @@ import type {
   ReportLineCode,
   UpdateAccountRequest,
 } from './api/client';
+import { documentText } from './documentForm';
 import { messages } from './messages';
 
 const text = messages.accounts;
@@ -23,7 +24,7 @@ export const accountTypes = [
 
 export const accountFormSchema = z.object({
   code: z.string().trim().min(1, { error: text.codeRequired }),
-  name: z.string().trim().min(1, { error: text.nameRequired }),
+  name: documentText('short', text.nameRequired),
   account_type: z.enum(accountTypes, { error: text.typeRequired }),
   is_postable: z.boolean(),
   // '' stands for "no parent": the Account is a root.

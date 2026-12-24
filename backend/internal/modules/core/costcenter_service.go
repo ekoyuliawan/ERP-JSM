@@ -53,6 +53,7 @@ func (s *service) CreateCostCenter(ctx context.Context, by uuid.UUID, in NewCost
 	if in.Name == "" {
 		fields = append(fields, FieldError{Field: "name", Message: "wajib diisi"})
 	}
+	fields = AppendTooLong(fields, "name", in.Name, MaxShortText)
 	if len(fields) > 0 {
 		return CostCenter{}, &ValidationError{Fields: fields}
 	}
@@ -86,6 +87,7 @@ func (s *service) UpdateCostCenter(ctx context.Context, by uuid.UUID, id uuid.UU
 	if change.Name == "" {
 		fields = append(fields, FieldError{Field: "name", Message: "wajib diisi"})
 	}
+	fields = AppendTooLong(fields, "name", change.Name, MaxShortText)
 	fields = append(fields, VersionViolations(change.Version)...)
 	if len(fields) > 0 {
 		return CostCenter{}, &ValidationError{Fields: fields}

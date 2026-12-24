@@ -156,6 +156,7 @@ func cleanCustomerFields(in CustomerFields) (CustomerFields, []core.FieldError) 
 	if out.Name == "" {
 		fields = append(fields, core.FieldError{Field: "name", Message: "wajib diisi"})
 	}
+	fields = core.AppendTooLong(fields, "name", out.Name, core.MaxShortText)
 	if out.NPWP != "" && !npwpPattern.MatchString(out.NPWP) {
 		fields = append(fields, core.FieldError{Field: "npwp", Message: "harus 16 digit angka"})
 	}
@@ -172,6 +173,7 @@ func cleanCustomerFields(in CustomerFields) (CustomerFields, []core.FieldError) 
 	if out.BillingAddress == "" {
 		fields = append(fields, core.FieldError{Field: "billing_address", Message: "wajib diisi"})
 	}
+	fields = core.AppendTooLong(fields, "billing_address", out.BillingAddress, core.MaxLongText)
 	if out.PaymentTermID == uuid.Nil {
 		fields = append(fields, core.FieldError{Field: "payment_term_id", Message: "wajib diisi"})
 	}

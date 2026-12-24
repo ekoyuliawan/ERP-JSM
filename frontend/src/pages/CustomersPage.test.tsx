@@ -480,4 +480,44 @@ describe('Pelanggan', () => {
     await user.click(within(dialog).getByRole('combobox', { name: text.paymentTermLabel }));
     expect(await screen.findAllByTitle('Net 45')).not.toHaveLength(0);
   });
+
+  it('menyebut batas nama dan alamat penagihan di isiannya sebelum dikirim', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.put('/api/v1/customers/{customerId}', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(200).json(sinar);
+      }),
+    );
+    const { user } = await openCustomersAs();
+
+    await user.click(within(row('SJ-JKT')).getByRole('button', { name: text.edit }));
+    const dialog = await screen.findByRole('dialog', { name: text.editTitle('SJ-JKT') });
+    const name = within(dialog).getByLabelText(text.nameLabel);
+    await user.clear(name);
+    await user.paste('n'.repeat(101));
+    await user.tab();
+    await waitFor(() => {
+      expect(name).toHaveAccessibleDescription('Paling banyak 100 karakter');
+    });
+    const address = within(dialog).getByLabelText(text.billingAddressLabel);
+    await user.clear(address);
+    await user.paste('a'.repeat(501));
+    await user.tab();
+    await waitFor(() => {
+      expect(address).toHaveAccessibleDescription('Paling banyak 500 karakter');
+    });
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    await user.clear(name);
+    await user.paste('n'.repeat(100));
+    await user.clear(address);
+    await user.paste('a'.repeat(500));
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    // Only the second save reached the server.
+    expect(sent).toEqual([
+      expect.objectContaining({ name: 'n'.repeat(100), billing_address: 'a'.repeat(500) }),
+    ]);
+  });
 });

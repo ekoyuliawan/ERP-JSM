@@ -237,6 +237,7 @@ func shapeErrors(ctx context.Context, q *store.Queries, shape accountShape, self
 	if shape.name == "" {
 		fields = append(fields, core.FieldError{Field: "name", Message: "wajib diisi"})
 	}
+	fields = core.AppendTooLong(fields, "name", shape.name, core.MaxShortText)
 	validType := isAccountType(shape.typ)
 	if !validType {
 		fields = append(fields, core.FieldError{Field: "account_type", Message: "harus salah satu dari ASSET, LIABILITY, EQUITY, REVENUE, EXPENSE"})

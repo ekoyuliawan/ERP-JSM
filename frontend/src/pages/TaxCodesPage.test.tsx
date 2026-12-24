@@ -227,4 +227,61 @@ describe('Kode Pajak', () => {
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
     expect(sent).toEqual({ name: 'PPN 11% lama', is_active: true, version: 2 });
   });
+
+  it('menyebut batas 100 karakter di isian nama sebelum dikirim', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.post('/api/v1/tax-codes', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(201).json(ppn12);
+      }),
+    );
+    const { user } = await openTaxCodesAs();
+
+    await user.click(screen.getByRole('button', { name: text.add }));
+    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+    await user.type(within(dialog).getByLabelText(text.codeLabel), 'PPN13');
+    await user.type(within(dialog).getByLabelText(text.ppnRateLabel), '12');
+    await user.type(within(dialog).getByLabelText(text.pph23RateLabel), '0');
+    const name = within(dialog).getByLabelText(text.nameLabel);
+    await user.click(name);
+    await user.paste('n'.repeat(101));
+    await user.tab();
+    await waitFor(() => {
+      expect(name).toHaveAccessibleDescription('Paling banyak 100 karakter');
+    });
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    await user.clear(name);
+    await user.paste('n'.repeat(100));
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    // Only the second save reached the server.
+    expect(sent).toEqual([expect.objectContaining({ name: 'n'.repeat(100) })]);
+  });
+
+  it('menampilkan nama lama di atas 100 karakter, dan menahannya baru saat diubah', async () => {
+    let requests = 0;
+    const longName = 'n'.repeat(101);
+    server.use(
+      http.put('/api/v1/tax-codes/{taxCodeId}', ({ response }) => {
+        requests += 1;
+        return response(200).json(ppn11);
+      }),
+    );
+    const { user } = await openTaxCodesAs(admin, [{ ...ppn11, name: longName }]);
+    expect(within(row('PPN11')).getByText(longName)).toBeInTheDocument();
+
+    await user.click(within(row('PPN11')).getByRole('button', { name: text.edit }));
+    const dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN11') });
+    await user.click(within(dialog).getByRole('checkbox', { name: text.activeLabel }));
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    await waitFor(() => {
+      expect(within(dialog).getByLabelText(text.nameLabel)).toHaveAccessibleDescription(
+        'Paling banyak 100 karakter',
+      );
+    });
+    expect(requests).toBe(0);
+  });
 });

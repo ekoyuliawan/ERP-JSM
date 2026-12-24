@@ -5551,6 +5551,7 @@ components:
         code:
           type: string
         name:
+          maxLength: 100
           type: string
         account_type:
           $ref: "#/components/schemas/AccountType"
@@ -5590,6 +5591,7 @@ components:
         code:
           type: string
         name:
+          maxLength: 100
           type: string
         account_type:
           $ref: "#/components/schemas/AccountType"
@@ -5656,6 +5658,7 @@ components:
         code:
           type: string
         name:
+          maxLength: 100
           type: string
     UpdateCostCenterRequest:
       description: Kode tidak dapat diubah; Pusat Biaya tidak pernah dihapus, hanya dinonaktifkan.
@@ -5663,6 +5666,7 @@ components:
       required: [name, is_active, version]
       properties:
         name:
+          maxLength: 100
           type: string
         is_active:
           type: boolean
@@ -5729,6 +5733,7 @@ components:
         code:
           type: string
         name:
+          maxLength: 100
           type: string
         dpp_numerator:
           description: Bilangan bulat ≥ 1
@@ -5752,6 +5757,7 @@ components:
       required: [name, is_active, version]
       properties:
         name:
+          maxLength: 100
           type: string
         is_active:
           type: boolean
@@ -6168,6 +6174,7 @@ components:
       required: [name, billing_address, payment_term_id]
       properties:
         name:
+          maxLength: 100
           type: string
         npwp:
           description: 16 digit angka; kosong atau tidak dikirim bila Pelanggan tanpa NPWP
@@ -6176,6 +6183,7 @@ components:
           description: 22 digit angka diawali NPWP; hanya bila NPWP diisi
           type: string
         billing_address:
+          maxLength: 500
           type: string
         payment_term_id:
           description: Termin pembayaran yang aktif, atau yang sudah dimiliki Pelanggan
@@ -6388,6 +6396,7 @@ components:
       required: [name, unit, revenue_account_id]
       properties:
         name:
+          maxLength: 100
           type: string
         unit:
           type: string

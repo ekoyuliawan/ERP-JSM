@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { CreateTaxCodeRequest, TaxCode, UpdateTaxCodeRequest } from './api/client';
+import { documentText } from './documentForm';
 import { messages } from './messages';
 import { percentOfRate, rateOfPercent } from './taxRate';
 
@@ -19,7 +20,7 @@ const percent = z
 export const newTaxCodeSchema = z
   .object({
     code: z.string().trim().min(1, { error: text.codeRequired }),
-    name: z.string().trim().min(1, { error: text.nameRequired }),
+    name: documentText('short', text.nameRequired),
     dpp_numerator: wholeNumber,
     dpp_denominator: wholeNumber,
     ppn_rate: percent,
@@ -38,7 +39,7 @@ export type TaxCodeValues = z.infer<typeof newTaxCodeSchema>;
 // only checks and sends the name and status.
 export const taxCodeChangeSchema = z.object({
   code: z.string(),
-  name: z.string().trim().min(1, { error: text.nameRequired }),
+  name: documentText('short', text.nameRequired),
   dpp_numerator: z.string(),
   dpp_denominator: z.string(),
   ppn_rate: z.string(),

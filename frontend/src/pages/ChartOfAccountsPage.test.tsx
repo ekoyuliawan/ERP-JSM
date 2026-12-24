@@ -579,4 +579,33 @@ describe('Dialog Tambah Akun yang belum diubah', () => {
     });
     expectNoQuestion();
   });
+
+  it('menyebut batas 100 karakter di isian nama sebelum dikirim', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.put('/api/v1/accounts/{accountId}', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(200).json(cash);
+      }),
+    );
+    const { user } = await openChartAs();
+
+    await user.click(within(row('1101')).getByRole('button', { name: text.edit }));
+    const dialog = await screen.findByRole('dialog', { name: text.editTitle('1101') });
+    const name = within(dialog).getByLabelText(text.nameLabel);
+    await user.clear(name);
+    await user.paste('n'.repeat(101));
+    await user.tab();
+    await waitFor(() => {
+      expect(name).toHaveAccessibleDescription('Paling banyak 100 karakter');
+    });
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    await user.clear(name);
+    await user.paste('n'.repeat(100));
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    // Only the second save reached the server.
+    expect(sent).toEqual([expect.objectContaining({ name: 'n'.repeat(100) })]);
+  });
 });

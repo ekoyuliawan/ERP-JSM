@@ -8,11 +8,13 @@ import (
 )
 
 // The limits every module's documents keep on their texts and lines, so a Sales Invoice
-// holds what a Manual Journal holds.
+// holds what a Manual Journal holds, and the masters keep on their names and addresses, so
+// a long one does not break lists and printed documents.
 const (
 	MaxDocumentLines = 500
-	// MaxLongText bounds descriptions, memos and notes; MaxShortText bounds references
-	// quoted from another party's document, e.g. a Customer's PO number.
+	// MaxLongText bounds descriptions, memos, notes and billing addresses; MaxShortText
+	// bounds master names and references quoted from another party's document, e.g. a
+	// Customer's PO number.
 	MaxLongText  = 500
 	MaxShortText = 100
 )

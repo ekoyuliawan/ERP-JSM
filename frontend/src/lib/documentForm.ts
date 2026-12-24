@@ -75,7 +75,7 @@ export function positiveAmount({ code, minor_unit }: Currency, amountText: Amoun
   });
 }
 
-/** A text of a document, held to the server's limit: long (500) or short (100). */
+/** A text of a document or master, held to the server's limit: long (500) or short (100). */
 export function documentText(length: 'long' | 'short', required?: string) {
   const max = length === 'long' ? documentLimits.longText : documentLimits.shortText;
   const trimmed = z.string().trim();

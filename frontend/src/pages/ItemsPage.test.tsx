@@ -291,4 +291,33 @@ describe('Barang & Jasa', () => {
 
     expect(await within(dialog).findByTitle('4103 - Pendapatan Lama')).toBeInTheDocument();
   });
+
+  it('menyebut batas 100 karakter di isian nama sebelum dikirim', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.put('/api/v1/items/{itemId}', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(200).json(outsourcing);
+      }),
+    );
+    const { user } = await openItemsAs();
+
+    await user.click(within(row('OS-01')).getByRole('button', { name: text.edit }));
+    const dialog = await screen.findByRole('dialog', { name: text.editTitle('OS-01') });
+    const name = within(dialog).getByLabelText(text.nameLabel);
+    await user.clear(name);
+    await user.paste('n'.repeat(101));
+    await user.tab();
+    await waitFor(() => {
+      expect(name).toHaveAccessibleDescription('Paling banyak 100 karakter');
+    });
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    await user.clear(name);
+    await user.paste('n'.repeat(100));
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    // Only the second save reached the server.
+    expect(sent).toEqual([expect.objectContaining({ name: 'n'.repeat(100) })]);
+  });
 });
