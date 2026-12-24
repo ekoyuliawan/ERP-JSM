@@ -13,7 +13,7 @@
 }
 
 /* The sums stand under the last column of figures, not under the Hapus buttons. */
-.underLines > div {
+.underLines > div:last-child {
   padding-inline-end: calc(var(--ant-control-height) + var(--ant-padding-xs));
 }
 

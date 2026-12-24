@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -731,5 +731,204 @@ describe('Kisi baris dan bilah bawah Faktur Penjualan', () => {
 
     expect(total(text.totalLabel)).toBe('60.000,00');
     expect(drawn.get(2)).toBe(before);
+  });
+});
+
+describe('Papan ketik di form Faktur Penjualan', () => {
+  const focused = (): Element => document.activeElement ?? document.body;
+  const list = (label: string, line?: number) =>
+    screen.getByRole('combobox', {
+      name: line === undefined ? label : shared.inLine(label, line),
+    });
+  // rc-select reads the key code, which user-event leaves out. False means the key was taken.
+  const press = (element: Element, key: 'Enter' | 'Tab' | 'ArrowDown', shiftKey = false) =>
+    fireEvent.keyDown(element, {
+      key,
+      shiftKey,
+      keyCode: { Enter: 13, Tab: 9, ArrowDown: 40 }[key],
+    });
+
+  it('menampilkan pintasannya di layar form dan di daftar pintasan', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    const keys = messages.shortcuts.form;
+
+    for (const hint of [keys.next, keys.moveHint, keys.removeHint]) {
+      expect(screen.getByText(hint)).toBeInTheDocument();
+    }
+    const bar = screen.getByRole('group', { name: shared.barLabel });
+    expect(within(bar).getByText(keys.saveHint)).toBeInTheDocument();
+    expect(within(bar).getByText(keys.submitHint)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: messages.shortcuts.title }));
+    const form = await screen.findByRole('region', { name: keys.title });
+    for (const does of [
+      keys.enter,
+      keys.newLineInText,
+      keys.move,
+      keys.remove,
+      keys.undo,
+      keys.save,
+      keys.submit,
+    ]) {
+      expect(within(form).getByText(does)).toBeInTheDocument();
+    }
+  });
+
+  it('tidak menjanjikan Ctrl+Enter kepada yang tidak boleh mengajukan', async () => {
+    const permissions = admin.permissions.filter((p) => p !== 'sales_invoice.submit');
+    server.use(signedInAs({ ...admin, permissions }), serveOptions);
+    await openNew();
+
+    expect(screen.getByText(messages.shortcuts.form.saveHint)).toBeInTheDocument();
+    expect(screen.queryByText(messages.shortcuts.form.submitHint)).toBeNull();
+  });
+
+  it('pindah dari isian kepala ke baris pertama dengan Enter, tanpa membuka daftar', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    await openNew();
+    list(text.customerLabel).focus();
+
+    for (const next of [
+      screen.getByLabelText(text.invoiceDateLabel),
+      screen.getByLabelText(text.dueDateLabel),
+      screen.getByLabelText(text.customerReferenceLabel),
+      screen.getByLabelText(text.notesLabel),
+      list(text.itemLabel, 1),
+      field(text.descriptionLabel, 1),
+    ]) {
+      press(focused(), 'Enter');
+      expect(next).toHaveFocus();
+    }
+    expect(list(text.customerLabel)).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('memilih yang diketik lalu pindah dengan satu tekan Tab', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    const item = list(text.itemLabel, 1);
+    item.focus();
+    await user.keyboard(reimb.name);
+
+    press(item, 'Tab');
+
+    expect(field(text.descriptionLabel, 1)).toHaveFocus();
+    await waitFor(() => {
+      expect(field(text.descriptionLabel, 1)).toHaveValue(reimb.name);
+    });
+  });
+
+  it('tidak memilih apa pun saat daftar yang terbuka hanya dilewati dengan Tab', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    await openNew();
+    const item = list(text.itemLabel, 1);
+    item.focus();
+    press(item, 'ArrowDown');
+    expect(item).toHaveAttribute('aria-expanded', 'true');
+
+    // Left to the browser, which moves the focus.
+    expect(press(item, 'Tab')).toBe(true);
+
+    expect(field(text.descriptionLabel, 1)).toHaveValue('');
+  });
+
+  it('pindah baris di kolom yang sama dengan Alt+↑ dan Alt+↓', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    field(text.quantityLabel, 2).focus();
+
+    await user.keyboard('{Alt>}{ArrowUp}{/Alt}');
+    expect(field(text.quantityLabel, 1)).toHaveFocus();
+    await user.keyboard('{Alt>}{ArrowUp}{ArrowDown}{/Alt}');
+    expect(field(text.quantityLabel, 2)).toHaveFocus();
+
+    const item = list(text.itemLabel, 2);
+    item.focus();
+    fireEvent.keyDown(item, { key: 'ArrowUp', altKey: true, keyCode: 38 });
+    expect(list(text.itemLabel, 1)).toHaveFocus();
+    expect(list(text.itemLabel, 1)).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  async function threeLines(user: User) {
+    for (const [index, value] of ['satu', 'dua', 'tiga'].entries()) {
+      if (index > 0) {
+        await user.click(screen.getByRole('button', { name: shared.addLine }));
+      }
+      await user.type(field(text.descriptionLabel, index + 1), value);
+    }
+  }
+  const descriptions = () =>
+    screen
+      .getAllByRole('textbox', { name: new RegExp(`^${text.descriptionLabel} baris`) })
+      .map((input) => input.getAttribute('value'));
+
+  it('menaruh fokus di isian pertama baris yang baru ditambahkan', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+
+    expect(list(text.itemLabel, 2)).toHaveFocus();
+  });
+
+  it('menghapus baris dengan Alt+Delete dan tetap di kolom yang sama', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await threeLines(user);
+    field(text.descriptionLabel, 2).focus();
+
+    await user.keyboard('{Alt>}{Delete}{/Alt}');
+    expect(descriptions()).toEqual(['satu', 'tiga']);
+    expect(field(text.descriptionLabel, 2)).toHaveFocus();
+
+    // The last line: the one before it.
+    await user.keyboard('{Alt>}{Delete}{/Alt}');
+    expect(field(text.descriptionLabel, 1)).toHaveFocus();
+
+    await user.keyboard('{Alt>}{Delete}{/Alt}');
+    expect(screen.getByRole('button', { name: shared.addLine })).toHaveFocus();
+  });
+
+  it('mengurungkan baris yang dihapus, di tempatnya beserta isinya', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await threeLines(user);
+    await user.click(screen.getByRole('button', { name: shared.removeLine(2) }));
+    expect(screen.getByText(shared.lineRemoved(2))).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: shared.undo }));
+
+    expect(descriptions()).toEqual(['satu', 'dua', 'tiga']);
+    expect(list(text.itemLabel, 2)).toHaveFocus();
+    expect(screen.queryByText(shared.lineRemoved(2))).toBeNull();
+  });
+
+  it('mengurungkan dengan Ctrl+Z selama belum ada ketikan lain', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await threeLines(user);
+    field(text.descriptionLabel, 1).focus();
+    await user.keyboard('{Alt>}{Delete}{Delete}{/Alt}');
+    expect(descriptions()).toEqual(['tiga']);
+
+    await user.keyboard('{Control>}zz{/Control}');
+    expect(descriptions()).toEqual(['satu', 'dua', 'tiga']);
+
+    await user.keyboard('{Alt>}{Delete}{/Alt}');
+    await user.type(field(text.descriptionLabel, 1), 'x');
+    await user.keyboard('{Control>}z{/Control}');
+    expect(descriptions()).toHaveLength(2);
+  });
+
+  it('tidak mengeluarkan tombol Hapus dari urutan Tab yang dilalui isian', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    list(text.costCenterLabel, 1).focus();
+
+    await user.tab();
+
+    expect(list(text.itemLabel, 2)).toHaveFocus();
   });
 });

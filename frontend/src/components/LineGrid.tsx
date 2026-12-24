@@ -1,6 +1,13 @@
 import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash';
 import { Button, ConfigProvider } from 'antd';
-import { type ComponentType, type ReactNode, memo, useCallback, useRef } from 'react';
+import {
+  type ComponentType,
+  type KeyboardEvent,
+  type ReactNode,
+  memo,
+  useCallback,
+  useRef,
+} from 'react';
 import { flushSync } from 'react-dom';
 
 import { messages } from '../lib/messages';
@@ -42,7 +49,8 @@ interface LineGridProps<Shared> {
 
 /**
  * The lines of a document, one row of the table for one line, under column names that stay in
- * sight. A row is drawn again only for what its cells are given, so typing in one leaves the
+ * sight. Alt with ↑ or ↓ moves between lines in the same column, and Alt Delete removes the
+ * line. A row is drawn again only for what its cells are given, so typing in one leaves the
  * others alone.
  */
 export function LineGrid<Shared extends object>({
@@ -69,6 +77,46 @@ export function LineGrid<Shared extends object>({
     },
     [onRemove, onEmptied],
   );
+  // The isian of one column, or its Hapus button, of the line at `index`.
+  const focusCell = (index: number, column: number) => {
+    body.current?.rows[index]?.cells[column]
+      ?.querySelector<HTMLElement>('input, textarea, button')
+      ?.focus();
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLTableElement>) => {
+    const { target, key } = event;
+    if (!event.altKey || event.ctrlKey || event.metaKey || !(target instanceof Element)) {
+      return;
+    }
+    // None for a key from a dropdown, which sits outside the table.
+    const cell = target.closest('td');
+    const row = cell?.parentElement;
+    const step = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0;
+    if (
+      !(row instanceof HTMLTableRowElement) ||
+      cell === null ||
+      (step === 0 && key !== 'Delete')
+    ) {
+      return;
+    }
+    // Ahead of the isian, which would open its list or delete a character.
+    event.preventDefault();
+    event.stopPropagation();
+    const index = row.sectionRowIndex;
+    if (step !== 0) {
+      focusCell(index + step, cell.cellIndex);
+      return;
+    }
+    flushSync(() => {
+      onRemove(index);
+    });
+    const left = body.current?.rows.length ?? 0;
+    if (left === 0) {
+      onEmptied();
+    } else {
+      focusCell(Math.min(index, left - 1), cell.cellIndex);
+    }
+  };
   const cells = useCallback(
     (index: number) =>
       columns.map(({ key, align, muted, Cell }) => (
@@ -81,7 +129,7 @@ export function LineGrid<Shared extends object>({
   return (
     <ConfigProvider theme={lineGridTheme} variant="borderless">
       <InGrid value>
-        <table className={styles.grid} aria-label={text.linesTitle}>
+        <table className={styles.grid} aria-label={text.linesTitle} onKeyDownCapture={onKeyDown}>
           <colgroup>
             <col className={styles.numberColumn} />
             {columns.map(({ key, width, holdsName }) => (
@@ -133,6 +181,9 @@ const Row = memo(function Row({ index, cells, onRemove }: RowProps) {
           type="text"
           icon={<TrashIcon aria-hidden />}
           aria-label={text.removeLine(no)}
+          aria-keyshortcuts="Alt+Delete"
+          // Tab goes from one isian to the next; the keyboard removes a line with Alt Delete.
+          tabIndex={-1}
           data-remove
           onClick={() => {
             onRemove(index);

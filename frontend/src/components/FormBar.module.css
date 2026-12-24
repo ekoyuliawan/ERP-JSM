@@ -16,6 +16,13 @@
   background: var(--ant-color-bg-container);
 }
 
+.start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ant-margin-xs) var(--ant-margin);
+}
+
 .end {
   display: flex;
   flex-wrap: wrap;

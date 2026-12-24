@@ -22,6 +22,20 @@ export function isMac(): boolean {
   return /Mac|iPhone|iPad/.test(navigator.userAgent);
 }
 
+/** Whether the key was pressed with the command key, Cmd on a Mac and Ctrl elsewhere, and no other. */
+export function withCommand(event: {
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+}): boolean {
+  const [command, other] = isMac()
+    ? [event.metaKey, event.ctrlKey]
+    : [event.ctrlKey, event.metaKey];
+  // AltGr arrives as Ctrl with Alt, and types a character; with Shift it is another chord.
+  return command && !other && !event.altKey && !event.shiftKey;
+}
+
 /** The chord that opens the search: as printed on the keyboard, and as ARIA writes it. */
 export function searchKeys() {
   return isMac() ? { label: 'Cmd K', aria: 'Meta+K' } : { label: 'Ctrl K', aria: 'Control+K' };
@@ -35,6 +49,54 @@ export function shortcutsAnywhere(): ShortcutList {
       { keys: [searchKeys().label], does: text.search },
       { keys: ['?'], does: text.list },
       { keys: ['Esc'], does: text.close },
+    ],
+  };
+}
+
+/** Keys named on the screen they work on. */
+export interface KeyHint {
+  keys: string;
+  does: string;
+}
+
+/**
+ * The shortcuts of a document's form: its list, the hints under a line grid, and those beside
+ * the save buttons. `grid` for a form whose lines are a grid, `submit` for a User who may.
+ */
+export function formShortcuts({ grid, submit }: { grid: boolean; submit: boolean }): {
+  list: ShortcutList;
+  lineHints: readonly KeyHint[];
+  saveHints: readonly KeyHint[];
+} {
+  const { form } = text;
+  const command = isMac() ? 'Cmd' : 'Ctrl';
+  const save = `${command} S`;
+  const send = `${command} Enter`;
+  return {
+    list: {
+      title: form.title,
+      shortcuts: [
+        { keys: ['Enter'], does: form.enter },
+        { keys: ['Shift Enter'], does: form.newLineInText },
+        ...(grid
+          ? [
+              { keys: ['Alt ↑', 'Alt ↓'], does: form.move },
+              { keys: ['Alt Delete'], does: form.remove },
+              { keys: [`${command} Z`], does: form.undo },
+            ]
+          : []),
+        { keys: [save], does: form.save },
+        ...(submit ? [{ keys: [send], does: form.submit }] : []),
+      ],
+    },
+    lineHints: [
+      { keys: 'Enter', does: form.next },
+      { keys: 'Alt ↑↓', does: form.moveHint },
+      { keys: 'Alt Delete', does: form.removeHint },
+    ],
+    saveHints: [
+      { keys: save, does: form.saveHint },
+      ...(submit ? [{ keys: send, does: form.submitHint }] : []),
     ],
   };
 }

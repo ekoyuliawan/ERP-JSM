@@ -197,6 +197,8 @@ export function DateField<Values extends FieldValues, Name extends FieldPath<Val
         <DateInput
           ref={field.ref}
           id={id}
+          // Every date of a document has to be filled in.
+          allowClear={false}
           style={{ width: '100%' }}
           value={field.value}
           onChange={(date) => {
@@ -225,6 +227,7 @@ export function LineDate<Values extends FieldValues, Name extends FieldPath<Valu
       {(field, describedBy) => (
         <DateInput
           ref={field.ref}
+          allowClear={false}
           aria-label={nameOf(label, line)}
           placeholder={label}
           style={{ width }}

@@ -1,0 +1,99 @@
+// Filling in a document form from the keyboard: Enter takes what is in an isian and goes on to
+// the next one, and never saves; Tab always moves with one press.
+import type { KeyboardEvent } from 'react';
+
+const isian = 'input:not([type="hidden"]), textarea';
+const reachable = `${isian}, button, a[href]`;
+
+function under(form: Element, selector: string): HTMLElement[] {
+  return [...form.querySelectorAll<HTMLElement>(selector)].filter(
+    (element) => element.tabIndex >= 0 && !element.matches(':disabled'),
+  );
+}
+
+/** The isian of `element`, in the order on screen. */
+export function isianOf(element: Element): HTMLElement[] {
+  return under(element, isian);
+}
+
+function isOpenList(element: Element): boolean {
+  return element.getAttribute('aria-expanded') === 'true';
+}
+
+function isList(element: Element): boolean {
+  return element.getAttribute('role') === 'combobox' && element.closest('.ant-select') !== null;
+}
+
+/** The open list whose highlight the User moved with the arrows, so Tab takes it. */
+const arrowed = new WeakSet<Element>();
+
+function isPlain(event: KeyboardEvent): boolean {
+  return !(event.ctrlKey || event.metaKey || event.altKey || event.nativeEvent.isComposing);
+}
+
+/**
+ * The form's onKeyDownCapture: what has to be said before a list or a text of several lines
+ * reads the key. `atEnd` is called for an Enter on the last isian.
+ */
+export function beforeIsian(event: KeyboardEvent<HTMLElement>, atEnd: () => void): void {
+  const { target, currentTarget: form, key } = event;
+  // A dropdown or calendar sits outside the form, though its keys bubble here.
+  if (!(target instanceof HTMLElement) || !form.contains(target) || !isPlain(event)) {
+    return;
+  }
+  const list = isList(target);
+  if (list && isOpenList(target)) {
+    if (key === 'ArrowDown' || key === 'ArrowUp') {
+      arrowed.add(target);
+    }
+    // An open list takes its highlighted choice on Tab and keeps the focus. Only what the User
+    // typed or moved to is taken; a list merely passed through is left alone.
+    if (key === 'Tab' && !arrowed.has(target) && (target as HTMLInputElement).value === '') {
+      event.stopPropagation();
+    }
+    return;
+  }
+  if (list) {
+    arrowed.delete(target);
+  }
+  const takesEnter = list || (target instanceof HTMLTextAreaElement && !event.shiftKey);
+  if (key === 'Enter' && takesEnter) {
+    event.preventDefault();
+    event.stopPropagation();
+    goOn(form, target, atEnd);
+  }
+}
+
+/** The form's onKeyDown: what follows once the isian has read the key. */
+export function afterIsian(event: KeyboardEvent<HTMLElement>, atEnd: () => void): void {
+  const { target, currentTarget: form, key } = event;
+  if (!(target instanceof HTMLInputElement) || !form.contains(target) || !isPlain(event)) {
+    return;
+  }
+  if (key === 'Enter' && !event.shiftKey) {
+    if (!isList(target)) {
+      goOn(form, target, atEnd);
+      return;
+    }
+    // The list closes only once React has drawn the choice.
+    setTimeout(() => {
+      if (document.activeElement === target && !isOpenList(target)) {
+        goOn(form, target, atEnd);
+      }
+    });
+  } else if (key === 'Tab' && isList(target) && event.defaultPrevented) {
+    // The list took its choice and held the focus back.
+    const all = under(form, reachable);
+    all[all.indexOf(target) + (event.shiftKey ? -1 : 1)]?.focus();
+  }
+}
+
+function goOn(form: Element, from: HTMLElement, atEnd: () => void): void {
+  const all = isianOf(form);
+  const next = all[all.indexOf(from) + 1];
+  if (next === undefined) {
+    atEnd();
+  } else {
+    next.focus();
+  }
+}

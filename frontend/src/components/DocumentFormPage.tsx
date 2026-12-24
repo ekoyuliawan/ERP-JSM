@@ -1,6 +1,6 @@
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Alert, Button, Card, Flex, Form, type FormProps, theme } from 'antd';
+import { Alert, Button, Card, Flex, Form, type FormProps, Typography, theme } from 'antd';
 import {
   type ComponentProps,
   type ComponentType,
@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import {
   type DefaultValues,
   type FieldValues,
@@ -24,6 +25,8 @@ import {
 import { useMe } from '../hooks/useAuth';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { usePageSubject } from '../hooks/usePageSubject';
+import { useSaveKeys } from '../hooks/useSaveKeys';
+import { useScreenShortcuts } from '../hooks/useScreenShortcuts';
 import {
   useDocumentChange,
   useDocumentFormOptions,
@@ -35,18 +38,21 @@ import type { Currency } from '../lib/api/client';
 import { PermissionDeniedError, ServerValidationError } from '../lib/api/errors';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import { today } from '../lib/dates';
-import { type Ref, heldRefs, linesControl } from '../lib/documentForm';
+import { type Ref, heldRefs, lineCopy, linesControl } from '../lib/documentForm';
 import { focusFirstError, wholeLinesError } from '../lib/errorFocus';
+import { afterIsian, beforeIsian, isianOf } from '../lib/formKeys';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
 import { documentFailure } from '../lib/queryState';
 import { placeServerErrors } from '../lib/serverErrors';
+import { formShortcuts, withCommand } from '../lib/shortcuts';
 import { type SourceDocumentAdapter, cycleText, documentPermission } from '../lib/sourceDocuments';
 import { HeldRefs } from './DocumentFormFields';
 import styles from './DocumentFormPage.module.css';
 import { FailureMessage } from './FailureMessage';
 import { Forbidden } from './Forbidden';
 import { FormBar } from './FormBar';
+import { KeyHints } from './KeyHints';
 import { type LineColumn, LineGrid } from './LineGrid';
 import { Page } from './Page';
 import { requiredMark } from './RequiredMark';
@@ -355,11 +361,19 @@ function DocumentForm<
     [saved, declaration],
   );
   const { remove } = lines;
+  // The lines removed from a grid, the last one put back first. `after` is what the form held
+  // without the line: while it still does, nothing else was typed and Ctrl Z is ours.
+  const [removed, setRemoved] = useState<{ index: number; line: object; after: string }[]>([]);
+  const lastRemoved = removed.at(-1);
+  const { getValues } = form;
   const removeLine = useCallback(
     (index: number) => {
+      const line = lineCopy(getValues(), index);
       remove(index);
+      const after = JSON.stringify(getValues());
+      setRemoved((all) => [...all, { index, line, after }]);
     },
-    [remove],
+    [remove, getValues],
   );
   const addButton = useRef<HTMLButtonElement>(null);
   const focusAddButton = useCallback(() => {
@@ -412,6 +426,30 @@ function DocumentForm<
       }
     });
   };
+  // A second save asked for before the first is on its way would create a second Draf.
+  const sending = useRef(false);
+  const send = async (andSubmit: boolean) => {
+    if (sending.current || changedDocument !== undefined) {
+      return;
+    }
+    sending.current = true;
+    try {
+      await persist(andSubmit)();
+    } finally {
+      sending.current = false;
+    }
+  };
+  useSaveKeys({
+    save: () => void send(false),
+    submit: canSubmit ? () => void send(true) : undefined,
+  });
+
+  const hasGrid = grid !== undefined && emptyLine !== undefined;
+  const shortcuts = useMemo(
+    () => formShortcuts({ grid: hasGrid, submit: canSubmit }),
+    [hasGrid, canSubmit],
+  );
+  useScreenShortcuts(shortcuts.list);
 
   const messagesAbove = (
     <>
@@ -462,7 +500,7 @@ function DocumentForm<
         type={canSubmit ? 'default' : 'primary'}
         loading={save.isPending && !submit.isPending}
         disabled={busy || changedDocument !== undefined}
-        onClick={() => void persist(false)()}
+        onClick={() => void send(false)}
       >
         {text.save}
       </Button>
@@ -471,21 +509,45 @@ function DocumentForm<
           type="primary"
           loading={busy}
           disabled={changedDocument !== undefined}
-          onClick={() => void persist(true)()}
+          onClick={() => void send(true)}
         >
           {text.saveAndSubmit}
         </Button>
       )}
     </>
   );
-  const addLine = (
-    empty: () => object,
-    more?: Pick<ComponentProps<typeof Button>, 'type' | 'icon' | 'ref'>,
-  ) => (
+  // A line added or put back takes the focus in its first isian.
+  const addAndFocus = (formElement: Element, add: () => void) => {
+    const before = new Set(isianOf(formElement));
+    flushSync(add);
+    isianOf(formElement)
+      .find((element) => !before.has(element))
+      ?.focus();
+  };
+  const appendLine = (formElement: Element) => {
+    if (emptyLine !== undefined) {
+      addAndFocus(formElement, () => {
+        lines.append(emptyLine(), { shouldFocus: false });
+      });
+    }
+  };
+  const undoRemove = (formElement: Element) => {
+    if (lastRemoved !== undefined) {
+      addAndFocus(formElement, () => {
+        const at = Math.min(lastRemoved.index, lines.fields.length);
+        lines.insert(at, lastRemoved.line, { shouldFocus: false });
+        setRemoved(removed.slice(0, -1));
+      });
+    }
+  };
+  const addLine = (more?: Pick<ComponentProps<typeof Button>, 'type' | 'icon' | 'ref'>) => (
     <Button
       {...more}
-      onClick={() => {
-        lines.append(empty());
+      onClick={(event) => {
+        const formElement = event.currentTarget.closest('form');
+        if (formElement !== null) {
+          appendLine(formElement);
+        }
       }}
     >
       {text.addLine}
@@ -501,6 +563,27 @@ function DocumentForm<
         aria-label={title}
         noValidate
         requiredMark={requiredMark}
+        onKeyDownCapture={(event) => {
+          if (
+            withCommand(event) &&
+            event.key.toLowerCase() === 'z' &&
+            lastRemoved?.after === JSON.stringify(getValues())
+          ) {
+            // Instead of the isian's own undo, which has nothing typed since to take back.
+            event.preventDefault();
+            undoRemove(event.currentTarget);
+            return;
+          }
+          beforeIsian(event, () => {
+            appendLine(event.currentTarget);
+          });
+        }}
+        onKeyDown={(event) => {
+          const formElement = event.currentTarget;
+          afterIsian(event, () => {
+            appendLine(formElement);
+          });
+        }}
         {...laidOut}
       >
         {children}
@@ -534,16 +617,43 @@ function DocumentForm<
                 onRemove={removeLine}
                 onEmptied={focusAddButton}
               />
+              <Flex role="status" align="center">
+                {lastRemoved !== undefined && (
+                  <>
+                    <Typography.Text type="secondary">
+                      {text.lineRemoved(lastRemoved.index + 1)}
+                    </Typography.Text>
+                    <Button
+                      type="link"
+                      onClick={(event) => {
+                        const formElement = event.currentTarget.closest('form');
+                        if (formElement !== null) {
+                          undoRemove(formElement);
+                        }
+                      }}
+                    >
+                      {text.undo}
+                    </Button>
+                  </>
+                )}
+              </Flex>
               <div className={styles.underLines}>
-                {addLine(emptyLine, {
-                  type: 'link',
-                  icon: <PlusIcon aria-hidden />,
-                  ref: addButton,
-                })}
+                <Flex align="center" gap={token.marginSM} wrap>
+                  {addLine({
+                    type: 'link',
+                    icon: <PlusIcon aria-hidden />,
+                    ref: addButton,
+                  })}
+                  <KeyHints hints={shortcuts.lineHints} />
+                </Flex>
                 <Totals {...parts} />
               </div>
             </Card>
-            <FormBar errorCount={errorCount} total={<Total {...parts} />}>
+            <FormBar
+              errorCount={errorCount}
+              total={<Total {...parts} />}
+              hints={<KeyHints hints={shortcuts.saveHints} />}
+            >
               {actions}
             </FormBar>
           </>,
@@ -590,12 +700,15 @@ function DocumentForm<
                   </Flex>
                 );
               })}
-              <Flex style={{ marginBottom: token.marginMD }}>{addLine(emptyLine)}</Flex>
+              <Flex style={{ marginBottom: token.marginMD }}>{addLine()}</Flex>
             </>
           )}
           <Totals {...parts} />
-          <Flex justify="end" gap={token.marginSM}>
-            {actions}
+          <Flex justify="space-between" align="center" gap={token.marginSM} wrap>
+            <KeyHints hints={shortcuts.saveHints} />
+            <Flex align="center" gap={token.marginSM}>
+              {actions}
+            </Flex>
           </Flex>
         </>,
       )}
