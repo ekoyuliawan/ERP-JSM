@@ -1,5 +1,6 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
+import { expect } from 'vitest';
 
 import { messages } from '../lib/messages';
 
@@ -13,6 +14,18 @@ export async function confirmPosting(user: UserEvent) {
   await user.click(await screen.findByRole('button', { name: text.confirmPost }));
 }
 
+/**
+ * Opens a menu and waits until it has the focus. AntD moves it there some frames after opening, so
+ * on a slow machine a dialog opened from the menu earlier loses the focus back to it mid-typing.
+ */
+async function openMenu(user: UserEvent, trigger: HTMLElement) {
+  await user.click(trigger);
+  const menu = await screen.findByRole('menu');
+  await waitFor(() => {
+    expect(menu.contains(document.activeElement)).toBe(true);
+  });
+}
+
 /** Chooses an action of the document on screen, from its own button or from Aksi lain. */
 export async function chooseAction(user: UserEvent, name: string) {
   const button = screen.queryByRole('button', { name });
@@ -20,8 +33,11 @@ export async function chooseAction(user: UserEvent, name: string) {
     await user.click(button);
     return;
   }
-  await user.click(screen.getByRole('button', { name: messages.sourceDocument('').moreActions }));
-  await user.click(await screen.findByRole('menuitem', { name }));
+  await openMenu(
+    user,
+    screen.getByRole('button', { name: messages.sourceDocument('').moreActions }),
+  );
+  await user.click(screen.getByRole('menuitem', { name }));
 }
 
 /** What Aksi lain of the document on screen offers: nothing when it has no such menu. */
@@ -30,6 +46,6 @@ export async function moreActions(user: UserEvent): Promise<string[]> {
   if (trigger === null) {
     return [];
   }
-  await user.click(trigger);
-  return (await screen.findAllByRole('menuitem')).map((item) => item.textContent);
+  await openMenu(user, trigger);
+  return screen.getAllByRole('menuitem').map((item) => item.textContent);
 }
