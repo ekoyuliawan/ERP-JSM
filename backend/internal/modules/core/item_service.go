@@ -116,6 +116,7 @@ func itemFieldErrors(name, unit string) []FieldError {
 	if name == "" {
 		fields = append(fields, FieldError{Field: "name", Message: "wajib diisi"})
 	}
+	fields = AppendTooLong(fields, "name", name, MaxShortText)
 	if unit == "" {
 		fields = append(fields, FieldError{Field: "unit", Message: "wajib diisi"})
 	}

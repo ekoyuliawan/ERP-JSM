@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { CostCenter, CreateCostCenterRequest, UpdateCostCenterRequest } from './api/client';
+import { documentText } from './documentForm';
 import { messages } from './messages';
 
 const text = messages.costCenters;
@@ -8,7 +9,7 @@ const text = messages.costCenters;
 // The code never changes once created: a change shows it and only sends the name and status.
 export const costCenterSchema = z.object({
   code: z.string().trim().min(1, { error: text.codeRequired }),
-  name: z.string().trim().min(1, { error: text.nameRequired }),
+  name: documentText('short', text.nameRequired),
   is_active: z.boolean(),
 });
 

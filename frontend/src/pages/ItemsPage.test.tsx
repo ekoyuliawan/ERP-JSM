@@ -291,4 +291,27 @@ describe('Barang & Jasa', () => {
 
     expect(await within(dialog).findByTitle('4103 - Pendapatan Lama')).toBeInTheDocument();
   });
+
+  it('menyebut batas 100 karakter di isian nama sebelum dikirim', async () => {
+    let requests = 0;
+    server.use(
+      http.post('/api/v1/items', ({ response }) => {
+        requests += 1;
+        return response(201).json(fee);
+      }),
+    );
+    const { user } = await openItemsAs();
+
+    await user.click(screen.getByRole('button', { name: text.add }));
+    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+    const name = within(dialog).getByLabelText(text.nameLabel);
+    await user.click(name);
+    await user.paste('n'.repeat(101));
+    await user.tab();
+    await waitFor(() => {
+      expect(name).toHaveAccessibleDescription('Paling banyak 100 karakter');
+    });
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    expect(requests).toBe(0);
+  });
 });

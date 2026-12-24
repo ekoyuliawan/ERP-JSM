@@ -7,6 +7,7 @@ import type {
   PaymentTermRef,
   UpdateCustomerRequest,
 } from './api/client';
+import { documentText } from './documentForm';
 import { messages } from './messages';
 
 const text = messages.customers;
@@ -17,7 +18,7 @@ const text = messages.customers;
 export const customerSchema = z
   .object({
     code: z.string().trim().min(1, { error: text.codeRequired }),
-    name: z.string().trim().min(1, { error: text.nameRequired }),
+    name: documentText('short', text.nameRequired),
     npwp: z
       .string()
       .trim()
@@ -26,7 +27,7 @@ export const customerSchema = z
       .string()
       .trim()
       .regex(/^(\d{22})?$/, { error: text.nitkuInvalid }),
-    billing_address: z.string().trim().min(1, { error: text.billingAddressRequired }),
+    billing_address: documentText('long', text.billingAddressRequired),
     payment_term_id: z.string().min(1, { error: text.paymentTermRequired }),
     withholds_pph23: z.boolean(),
     is_active: z.boolean(),

@@ -266,4 +266,36 @@ describe('Pusat Biaya', () => {
     expect(await within(dialog).findByText(text.conflict)).toBeInTheDocument();
     expect(sent).toEqual({ name: 'Telekomunikasi', is_active: true, version: 3 });
   });
+
+  it('menyebut batas 100 karakter di isian nama sebelum dikirim', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.post('/api/v1/cost-centers', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(201).json(bpo);
+      }),
+    );
+    const { user } = await openCostCentersAs();
+
+    await user.click(screen.getByRole('button', { name: text.add }));
+    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+    await user.type(within(dialog).getByLabelText(text.codeLabel), 'GA');
+    const name = within(dialog).getByLabelText(text.nameLabel);
+    await user.click(name);
+    // Two UTF-16 units each, so a limit counted in those refuses 100 of them.
+    await user.paste('🏢'.repeat(101));
+    await user.tab();
+    await waitFor(() => {
+      expect(name).toHaveAccessibleDescription('Paling banyak 100 karakter');
+    });
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    expect(sent).toEqual([]);
+
+    await user.clear(name);
+    await user.paste('🏢'.repeat(100));
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent).toEqual([{ code: 'GA', name: '🏢'.repeat(100) }]);
+  });
 });

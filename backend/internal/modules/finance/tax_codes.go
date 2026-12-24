@@ -160,6 +160,7 @@ func (s *service) UpdateTaxCode(ctx context.Context, by uuid.UUID, id uuid.UUID,
 	if change.Name == "" {
 		fields = append(fields, core.FieldError{Field: "name", Message: "wajib diisi"})
 	}
+	fields = core.AppendTooLong(fields, "name", change.Name, core.MaxShortText)
 	fields = append(fields, core.VersionViolations(change.Version)...)
 	for _, field := range change.RuleFieldsSent {
 		fields = append(fields, core.FieldError{Field: field, Message: "tidak dapat diubah; buat Kode Pajak baru untuk aturan pajak baru"})
@@ -249,6 +250,7 @@ func newTaxCodeViolations(in NewTaxCode) []core.FieldError {
 	if in.Name == "" {
 		fields = append(fields, core.FieldError{Field: "name", Message: "wajib diisi"})
 	}
+	fields = core.AppendTooLong(fields, "name", in.Name, core.MaxShortText)
 	if in.DPPNumerator < 1 || in.DPPNumerator > math.MaxInt32 {
 		fields = append(fields, core.FieldError{Field: "dpp_numerator", Message: "harus bilangan bulat 1 atau lebih"})
 	}

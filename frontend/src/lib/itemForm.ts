@@ -8,6 +8,7 @@ import type {
   TaxCodeRef,
   UpdateItemRequest,
 } from './api/client';
+import { documentText } from './documentForm';
 import { messages } from './messages';
 
 const text = messages.items;
@@ -17,7 +18,7 @@ const text = messages.items;
 // revenue_account_id lands on the select the User chose from. '' means nothing chosen.
 export const itemSchema = z.object({
   code: z.string().trim().min(1, { error: text.codeRequired }),
-  name: z.string().trim().min(1, { error: text.nameRequired }),
+  name: documentText('short', text.nameRequired),
   unit: z.string().trim().min(1, { error: text.unitRequired }),
   revenue_account_id: z.string().min(1, { error: text.revenueAccountRequired }),
   default_tax_code_id: z.string(),
