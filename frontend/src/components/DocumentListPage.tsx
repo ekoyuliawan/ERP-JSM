@@ -1,12 +1,24 @@
-import { Link } from '@tanstack/react-router';
-import { Alert, Card, Flex, Form, Select, Spin, Table, theme, type TableColumnsType } from 'antd';
-import type { ComponentType } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import {
+  Alert,
+  Button,
+  Flex,
+  Form,
+  Select,
+  Table,
+  theme,
+  type TableColumnsType,
+  Typography,
+} from 'antd';
+import type { ComponentType, MouseEvent } from 'react';
 
 import { useMe } from '../hooks/useAuth';
 import { useDocumentList } from '../hooks/useSourceDocument';
 import type { DocumentStatus } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
 import {
+  activeFilterCount,
+  clearedFilters,
   type DateRange,
   type DocumentSearch,
   documentPageSize,
@@ -14,16 +26,20 @@ import {
   filterChange,
   isFiltered,
   pageChange,
+  rangeChange,
   rangesValid,
+  type TextFilter,
 } from '../lib/documentSearch';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
 import { type SourceDocumentAdapter, cycleText, documentPermission } from '../lib/sourceDocuments';
 import { ButtonLink } from './ButtonLink';
-import { DateFilter } from './DateFilter';
+import { DateFilter, MonthPresets } from './DateFilter';
+import styles from './DocumentListPage.module.css';
 import { DocumentStatusTag } from './DocumentStatusTag';
 import { Forbidden } from './Forbidden';
 import { ListContent } from './ListContent';
+import { NoData, Page } from './Page';
 import { RequirePermission } from './RequirePermission';
 
 const text = messages.documentForm;
@@ -45,8 +61,9 @@ export interface DocumentListText {
   create: string;
 }
 
-/** A date range the list filters on, with the labels of its two inputs. */
+/** A date range the list filters on: what it is of, and the labels of its two inputs. */
 export interface LabelledRange<Search> extends DateRange<Search> {
+  label: string;
   fromLabel: string;
   toLabel: string;
 }
@@ -101,6 +118,22 @@ const statusOptions = documentStatusFilters.map((status) => ({
   label: status === 'all' ? text.allStatuses : messages.documentStatus[status],
 }));
 
+/**
+ * Whether a click on a row asks to open its document: not one the link or control under it
+ * answers, one asking for another tab, or the end of dragging over text to copy it.
+ */
+type RowClick = Pick<MouseEvent, 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey' | 'target'>;
+
+function opensRow(event: RowClick): boolean {
+  return (
+    !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) &&
+    !(
+      event.target instanceof Element && event.target.closest('a, button, input, label') !== null
+    ) &&
+    (window.getSelection()?.isCollapsed ?? true)
+  );
+}
+
 function DocumentList<Summary extends DocumentSummary, Search extends DocumentSearch>({
   list,
   search,
@@ -110,6 +143,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   const { document, idPrefix, Filters } = list;
   const cycle = cycleText(document);
   const me = useMe();
+  const navigate = useNavigate();
   const valid = rangesValid(search, list.dateRanges);
   const query = useDocumentList(document, search, list.fetchList, valid);
 
@@ -118,9 +152,9 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   }
   if (me.data === undefined) {
     return (
-      <Flex justify="center">
-        <Spin />
-      </Flex>
+      <Page title={list.text.title} loading>
+        {null}
+      </Page>
     );
   }
 
@@ -141,11 +175,12 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
     ...list.amounts,
   ];
   const statusId = `${idPrefix}-status-filter`;
+  const filterCount = activeFilterCount(search, list.dateRanges);
 
   return (
-    <Card
-      title={<h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{list.text.title}</h1>}
-      extra={
+    <Page
+      title={list.text.title}
+      actions={
         can(me.data, documentPermission(document, 'create')) && (
           <ButtonLink primary {...document.routes.create}>
             {list.text.create}
@@ -167,25 +202,49 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
             }}
           />
         </Form.Item>
-        {list.dateRanges.flatMap((range) =>
-          [
-            { name: range.from, label: range.fromLabel },
-            { name: range.to, label: range.toLabel },
-          ].map(({ name, label }) => {
-            const id = `${idPrefix}-${name.replaceAll('_', '-')}`;
-            const value = search[name];
-            return (
-              <DateFilter
-                key={name}
-                id={id}
-                label={label}
-                value={typeof value === 'string' ? value : ''}
-                onChange={(date) => {
-                  onSearch(filterChange<Search>(name, date));
+        {list.dateRanges.map((range) => {
+          const bound = (name: TextFilter<Search>) => String(search[name]);
+          return (
+            // One block, so a range turns to the next line with its Bulan ini and Bulan lalu.
+            <Flex key={range.from} wrap style={{ rowGap: token.marginSM }}>
+              {[
+                { name: range.from, label: range.fromLabel },
+                { name: range.to, label: range.toLabel },
+              ].map(({ name, label }) => (
+                <DateFilter
+                  key={name}
+                  id={`${idPrefix}-${name.replaceAll('_', '-')}`}
+                  label={label}
+                  value={bound(name)}
+                  onChange={(date) => {
+                    onSearch(filterChange<Search>(name, date));
+                  }}
+                />
+              ))}
+              <MonthPresets
+                label={range.label}
+                from={bound(range.from)}
+                to={bound(range.to)}
+                onChange={(from, to) => {
+                  onSearch(rangeChange(range, from, to));
                 }}
               />
-            );
-          }),
+            </Flex>
+          );
+        })}
+        {filterCount > 0 && (
+          <Form.Item>
+            <Flex align="center" gap={token.marginSM}>
+              <Typography.Text type="secondary">{text.activeFilters(filterCount)}</Typography.Text>
+              <Button
+                onClick={() => {
+                  onSearch(clearedFilters(search));
+                }}
+              >
+                {text.clearFilters}
+              </Button>
+            </Flex>
+          </Form.Item>
         )}
       </Form>
       {!valid && (
@@ -202,7 +261,22 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
             {...shown}
             rowKey="id"
             columns={columns}
-            locale={{ emptyText: isFiltered(search) ? list.text.emptyFiltered : list.text.empty }}
+            scroll={{ x: 'max-content' }}
+            rowClassName={styles.row ?? ''}
+            onRow={({ id }) => ({
+              onClick: (event) => {
+                if (opensRow(event)) {
+                  void navigate(document.routes.detail(id));
+                }
+              },
+            })}
+            locale={{
+              emptyText: (
+                <NoData filtered={isFiltered(search)}>
+                  {isFiltered(search) ? list.text.emptyFiltered : list.text.empty}
+                </NoData>
+              ),
+            }}
             pagination={{
               current: search.page,
               pageSize: documentPageSize,
@@ -216,6 +290,6 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
           />
         )}
       </ListContent>
-    </Card>
+    </Page>
   );
 }

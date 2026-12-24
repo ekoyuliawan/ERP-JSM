@@ -14,6 +14,7 @@ import type {
   DocumentListText,
   DocumentSummary,
 } from './DocumentListPage';
+import { refColumn, textColumn } from './listColumns';
 
 const { refLabel } = messages.documentForm;
 
@@ -104,16 +105,8 @@ export function cashMovementList<Summary extends CashMovementSummary>(
         key: 'date',
         render: (_, movement) => formatDate(movement.document_date),
       },
-      {
-        title: text.cashAccountLabel,
-        key: 'cash-account',
-        render: (_, { cash_account }) => refLabel(cash_account.code, cash_account.name),
-      },
-      {
-        title: counterparty.label,
-        key: counterparty.key,
-        render: (_, movement) => counterparty.of(movement),
-      },
+      refColumn('cash-account', text.cashAccountLabel, ({ cash_account }) => cash_account),
+      textColumn(counterparty.key, counterparty.label, counterparty.of),
     ],
     amounts: [
       {
@@ -124,7 +117,12 @@ export function cashMovementList<Summary extends CashMovementSummary>(
       },
     ],
     dateRanges: [
-      { ...cashMovementDateRange, fromLabel: text.dateFromLabel, toLabel: text.dateToLabel },
+      {
+        ...cashMovementDateRange,
+        label: text.dateLabel,
+        fromLabel: text.dateFromLabel,
+        toLabel: text.dateToLabel,
+      },
     ],
     Filters: cashAccountFilter(spec),
   };

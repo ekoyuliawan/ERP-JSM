@@ -6,6 +6,7 @@ import {
   type DocumentListDeclaration,
   DocumentListPage,
 } from '../components/DocumentListPage';
+import { refColumn } from '../components/listColumns';
 import { fetchSalesInvoices, useSalesInvoiceFilterOptions } from '../hooks/useSalesInvoices';
 import type { SalesInvoiceSummary } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
@@ -77,11 +78,7 @@ const salesInvoiceList: DocumentListDeclaration<SalesInvoiceSummary, SalesInvoic
   idPrefix: 'sales-invoice',
   fetchList: fetchSalesInvoices,
   columns: [
-    {
-      title: text.customerLabel,
-      key: 'customer',
-      render: (_, { customer }) => refLabel(customer.code, customer.name),
-    },
+    refColumn('customer', text.customerLabel, ({ customer }) => customer),
     {
       title: text.invoiceDateLabel,
       key: 'invoice-date',
@@ -109,10 +106,16 @@ const salesInvoiceList: DocumentListDeclaration<SalesInvoiceSummary, SalesInvoic
   dateRanges: [
     {
       ...invoiceDateRange,
+      label: text.invoiceDateLabel,
       fromLabel: text.invoiceDateFromLabel,
       toLabel: text.invoiceDateToLabel,
     },
-    { ...dueDateRange, fromLabel: text.dueDateFromLabel, toLabel: text.dueDateToLabel },
+    {
+      ...dueDateRange,
+      label: text.dueDateLabel,
+      fromLabel: text.dueDateFromLabel,
+      toLabel: text.dueDateToLabel,
+    },
   ],
   Filters: SalesInvoiceFilters,
 };

@@ -1,6 +1,7 @@
 import { getRouteApi } from '@tanstack/react-router';
 
 import { type DocumentListDeclaration, DocumentListPage } from '../components/DocumentListPage';
+import { textColumn } from '../components/listColumns';
 import { fetchManualJournals } from '../hooks/useManualJournals';
 import type { ManualJournalSummary } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
@@ -23,7 +24,7 @@ const manualJournalList: DocumentListDeclaration<ManualJournalSummary, ManualJou
       key: 'date',
       render: (_, journal) => formatDate(journal.journal_date),
     },
-    { title: text.descriptionLabel, dataIndex: 'description', key: 'description' },
+    textColumn('description', text.descriptionLabel, (journal) => journal.description),
   ],
   amounts: [
     {
@@ -40,7 +41,12 @@ const manualJournalList: DocumentListDeclaration<ManualJournalSummary, ManualJou
     },
   ],
   dateRanges: [
-    { ...manualJournalDateRange, fromLabel: text.dateFromLabel, toLabel: text.dateToLabel },
+    {
+      ...manualJournalDateRange,
+      label: text.dateLabel,
+      fromLabel: text.dateFromLabel,
+      toLabel: text.dateToLabel,
+    },
   ],
 };
 

@@ -1,0 +1,28 @@
+/* The title and actions continue the frame above: they reach back over the padding AppShell
+   gives the content. */
+.head {
+  margin: calc(-1 * var(--ant-padding-lg)) calc(-1 * var(--ant-padding-lg)) var(--ant-padding-lg);
+  padding: 0 var(--ant-padding-lg) var(--ant-padding);
+  background: var(--ant-color-bg-layout);
+  color: var(--ant-color-text);
+}
+
+.title {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--ant-font-size-heading-4);
+  overflow-wrap: anywhere;
+}
+
+/* The one icon standing for "nothing matches" is drawn as large as the drawing for "nothing yet". */
+.filtered {
+  font-size: var(--ant-font-size-heading-4);
+  color: var(--ant-color-text-secondary);
+}
+
+@media (min-width: 1200px) {
+  .head {
+    margin-inline: calc(-1 * var(--ant-page-padding));
+    padding-inline: var(--ant-page-padding);
+  }
+}

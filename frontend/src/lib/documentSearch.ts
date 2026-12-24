@@ -72,6 +72,21 @@ function activeFilters(search: DocumentSearch): [string, unknown][] {
   );
 }
 
+/** How many filters the search sets; the two ends of a date range are one filter. */
+export function activeFilterCount<Search extends DocumentSearch>(
+  search: Search,
+  ranges: readonly DateRange<Search>[],
+): number {
+  const ends = new Map<string, string>(ranges.map(({ from, to }) => [to, from]));
+  return new Set(activeFilters(search).map(([key]) => ends.get(key) ?? key)).size;
+}
+
+/** The change that lifts every filter and starts from the first page. */
+export function clearedFilters<Search extends DocumentSearch>(search: Search): Partial<Search> {
+  const cleared = activeFilters(search).map(([key]) => [key, key === 'status' ? 'all' : '']);
+  return { ...Object.fromEntries(cleared), page: 1 } as Partial<Search>;
+}
+
 /** Whether the search narrows the list at all, whatever page it shows. */
 export function isFiltered(search: DocumentSearch): boolean {
   return activeFilters(search).length > 0;
@@ -103,6 +118,15 @@ export function filterChange<Search extends DocumentSearch>(
 ): Partial<Search> {
   // A different filter has different pages, so it starts from the first.
   return { [key]: value, page: 1 } as Partial<Search>;
+}
+
+/** A change to both ends of a date range at once. */
+export function rangeChange<Search extends DocumentSearch>(
+  { from, to }: DateRange<Search>,
+  start: string,
+  end: string,
+): Partial<Search> {
+  return { [from]: start, [to]: end, page: 1 } as Partial<Search>;
 }
 
 /** A move to another page of the same search. */

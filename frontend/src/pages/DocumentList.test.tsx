@@ -1,7 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { messages } from '../lib/messages';
 import {
@@ -395,5 +395,111 @@ describe('Daftar Source Document yang sedang atau gagal dimuat ulang', () => {
     expect(screen.queryByText(listText.empty)).not.toBeInTheDocument();
     held.resolve();
     expect(await screen.findByText(listText.empty)).toBeInTheDocument();
+  });
+});
+
+// What the list module does the same for every document, driven once through Faktur Penjualan,
+// the one with two date ranges and filters of its own.
+describe('Daftar Faktur Penjualan', () => {
+  const list = messages.salesInvoices;
+  const page = salesInvoices.routes.list.to;
+  const api = `${window.location.origin}/api/v1/sales-invoices`;
+
+  function serveInvoices(items: object[] = [salesInvoice.draft()]) {
+    const queries: Record<string, string>[] = [];
+    server.use(
+      signedInAs(admin),
+      http.get(api, ({ request }) => {
+        queries.push(Object.fromEntries(new URL(request.url).searchParams.entries()));
+        return HttpResponse.json({ items, total: items.length });
+      }),
+      http.get(`${api}/filter-options`, () => HttpResponse.json({ customers: [sinar] })),
+    );
+    return queries;
+  }
+  const address = () => Object.fromEntries(new URLSearchParams(window.location.search));
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('membuka dokumen dari mana saja di barisnya, dan nomornya tetap tautan', async () => {
+    const draft = salesInvoice.draft();
+    serveInvoices([draft]);
+    server.use(http.get(`${api}/${draft.id}`, () => HttpResponse.json(draft)));
+    const user = userEvent.setup();
+    renderApp(page);
+
+    const link = await screen.findByRole('link', { name: draft.draft_code });
+    expect(link).toHaveAttribute('href', `${page}/${draft.id}`);
+    // Ctrl + klik di luar tautan bukan permintaan membuka di halaman ini.
+    await user.keyboard('{Control>}');
+    await user.click(screen.getByRole('cell', { name: /Sinar/ }));
+    await user.keyboard('{/Control}');
+    expect(window.location.pathname).toBe(page);
+    // Menyeret untuk menyalin teks juga berakhir dengan klik.
+    window.getSelection()?.selectAllChildren(screen.getByRole('cell', { name: /Sinar/ }));
+    fireEvent.click(screen.getByRole('cell', { name: /Sinar/ }));
+    expect(window.location.pathname).toBe(page);
+    window.getSelection()?.removeAllRanges();
+
+    await user.click(screen.getByRole('cell', { name: /Sinar/ }));
+    await waitFor(() => {
+      expect(window.location.pathname).toBe(`${page}/${draft.id}`);
+    });
+  });
+
+  it('menyebut jumlah filter yang aktif dan menghapus semuanya sekaligus', async () => {
+    const queries = serveInvoices();
+    const user = userEvent.setup();
+    renderApp(
+      `${page}?status=POSTED&customer_id=${sinar.id}&due_date_from=2026-12-01&due_date_to=2026-12-31&tax_invoice_recorded=missing`,
+    );
+
+    expect(await screen.findByText(text.activeFilters(4))).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: text.clearFilters }));
+
+    await waitFor(() => {
+      expect(queries.at(-1)).toEqual({ page: '1', page_size: '50' });
+    });
+    expect(address()).toEqual({});
+    expect(screen.getByLabelText(list.dueDateFromLabel)).toHaveValue('');
+    expect(screen.queryByRole('button', { name: text.clearFilters })).not.toBeInTheDocument();
+    expect(screen.queryByText(text.activeFilters(0))).not.toBeInTheDocument();
+  });
+
+  it('mengisi satu rentang dengan Bulan ini atau Bulan lalu, dan menekannya lagi melepasnya', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // Akhir bulan: satu bulan sebelum 31 Maret adalah Februari, bukan 3 Maret.
+    vi.setSystemTime(new Date(2027, 2, 31, 10, 0));
+    const queries = serveInvoices();
+    const user = userEvent.setup();
+    renderApp(page);
+    await screen.findByText(salesInvoice.draft().draft_code);
+    const range = (name: string) => within(screen.getByRole('group', { name }));
+    const invoiceDate = () => range(list.invoiceDateLabel);
+    const button = (name: string) => invoiceDate().getByRole('button', { name, pressed: false });
+
+    await user.click(button(text.thisMonth));
+    const march = { invoice_date_from: '2027-03-01', invoice_date_to: '2027-03-31' };
+    await waitFor(() => {
+      expect(queries.at(-1)).toEqual({ page: '1', page_size: '50', ...march });
+    });
+    expect(screen.getByLabelText(list.invoiceDateFromLabel)).toHaveValue('1 Mar 2027');
+    expect(invoiceDate().getByRole('button', { pressed: true })).toHaveTextContent(text.thisMonth);
+    // Rentang yang lain tidak ikut terisi.
+    expect(
+      range(list.dueDateLabel).queryByRole('button', { pressed: true }),
+    ).not.toBeInTheDocument();
+
+    await user.click(button(text.lastMonth));
+    const february = { invoice_date_from: '2027-02-01', invoice_date_to: '2027-02-28' };
+    await waitFor(() => {
+      expect(address()).toEqual(february);
+    });
+
+    await user.click(invoiceDate().getByRole('button', { name: text.lastMonth, pressed: true }));
+    await waitFor(() => {
+      expect(address()).toEqual({});
+    });
   });
 });

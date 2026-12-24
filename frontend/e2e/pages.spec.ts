@@ -53,6 +53,9 @@ const me: Schemas['Me'] = {
   ],
 };
 
+const longName =
+  'PT Sinar Jaya Abadi Makmur Sentosa Cabang Kawasan Industri Jababeka Tahap Dua Bekasi Timur';
+
 const summaries: Schemas['SalesInvoiceSummary'][] = (
   ['DRAFT', 'SUBMITTED', 'POSTED', 'VOIDED'] as const
 ).map((status, index) => ({
@@ -62,7 +65,8 @@ const summaries: Schemas['SalesInvoiceSummary'][] = (
     ? { number: `INV/2026/03/000${String(index + 1)}` }
     : {}),
   status,
-  customer,
+  // One name as long as they come, which must turn to a second line.
+  customer: index === 0 ? { ...customer, name: longName } : customer,
   invoice_date: '2026-03-10',
   due_date: '2026-04-09',
   currency: idr,
@@ -451,6 +455,87 @@ test.describe('kontras teks', () => {
       expect(await faintPlaceholders(page)).toEqual([]);
     });
   }
+});
+
+// The list of a Source Document: its title and Buat in the frame, then its filters and table on
+// a sheet. Faktur Penjualan stands for all nine, which one module draws.
+test.describe('daftar dokumen', () => {
+  const create = (page: Page) => page.getByRole('link', { name: messages.salesInvoices.create });
+  const title = (page: Page) =>
+    page.getByRole('heading', { level: 1, name: messages.salesInvoices.title });
+  // This month is filtered on, so the pressed Bulan ini and Hapus semua filter are on screen.
+  const filtered = '/sales/invoices?invoice_date_from=2026-04-01&invoice_date_to=2026-04-30';
+  const openList = async (page: Page, width: number, path = '/sales/invoices') => {
+    await page.setViewportSize({ width, height: 800 });
+    await openAt(page, path, page.getByText(longName).first());
+  };
+  const pageOverflow = (page: Page) =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+
+  for (const width of widths) {
+    test(`lolos axe WCAG A/AA pada ${String(width)}px`, async ({ page }) => {
+      await openList(page, width, filtered);
+      await expect(
+        page.getByRole('button', { name: messages.documentForm.clearFilters }),
+      ).toBeVisible();
+
+      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+    });
+
+    test(`judul dan tombol Buat terbaca utuh pada ${String(width)}px, tanpa gulir ke samping`, async ({
+      page,
+    }) => {
+      await openList(page, width, filtered);
+
+      for (const part of [title(page), create(page)]) {
+        await expect(part).toBeInViewport({ ratio: 1 });
+        expect(await part.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      }
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test('tabel yang lebar bergulir di dalam kartunya dengan papan ketik', async ({ page }) => {
+    await openList(page, 800);
+    const link = page.getByRole('link', { name: 'DRAFT-0001' });
+    // How far the box that scrolls around the link has moved, and how far it could.
+    const scrolled = () =>
+      link.evaluate((el) => {
+        let box = el.parentElement;
+        while (box !== null && box.scrollWidth <= box.clientWidth) {
+          box = box.parentElement;
+        }
+        return box === null || box === document.documentElement ? -1 : box.scrollLeft;
+      });
+    expect(await scrolled()).toBe(0);
+
+    await link.focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+
+    await expect.poll(scrolled).toBeGreaterThan(0);
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test('nama yang panjang turun ke baris kedua', async ({ page }) => {
+    await openList(page, 1200);
+    const lines = (text: Locator) =>
+      text.evaluate(
+        (el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
+      );
+
+    expect(await lines(page.getByText(longName))).toBeGreaterThanOrEqual(1.9);
+    expect(
+      await lines(page.getByText('SINAR — PT Sinar Jaya', { exact: true }).first()),
+    ).toBeLessThan(1.5);
+  });
+
+  test('tampil seperti gambar acuan', async ({ page }) => {
+    await openList(page, 1200, filtered);
+    await expect(page).toHaveScreenshot('daftar.png', { animations: 'disabled' });
+  });
 });
 
 // The frame every page behind a Session shares: the menu across the top and the way back up. Seen

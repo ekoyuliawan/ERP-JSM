@@ -144,6 +144,17 @@ export function readDate(typed: string, todayDate: string): string | undefined {
     .sort((a, b) => distance(a) - distance(b))[0];
 }
 
+/** The first and last date of the month `monthsBack` months before the one `date` is in. */
+export function monthRange(date: string, monthsBack: number): { from: string; to: string } {
+  const { year, month } = dateParts(date);
+  // Day 0 of a month is the last day of the month before it.
+  const day = (offset: number, dayOfMonth: number) =>
+    new Date(Date.UTC(year, month - 1 - monthsBack + offset, dayOfMonth))
+      .toISOString()
+      .slice(0, 10);
+  return { from: day(0, 1), to: day(1, 0) };
+}
+
 /** Today in the User's own calendar, as the API writes dates. */
 export function today(now = new Date()): string {
   return `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;

@@ -5,6 +5,7 @@ import {
   DocumentListPage,
 } from '../components/DocumentListPage';
 import { RefFilterSelect } from '../components/RefFilterSelect';
+import { refColumn } from '../components/listColumns';
 import { fetchCustomerRefunds, useCustomerRefundFilterOptions } from '../hooks/useCustomerRefunds';
 import type { CustomerRefundSummary } from '../lib/api/client';
 import { type CustomerRefundSearch, customerRefundDateRange } from '../lib/customerRefundSearch';
@@ -14,7 +15,6 @@ import { formatAmount } from '../lib/money';
 import { customerRefunds } from '../lib/sourceDocuments';
 
 const text = messages.customerRefunds;
-const { refLabel } = messages.documentForm;
 const route = getRouteApi('/shell/sales/customer-refunds');
 
 /** What a Pengembalian Dana list narrows by besides status and dates: Pelanggan and rekening. */
@@ -57,16 +57,8 @@ const customerRefundList: DocumentListDeclaration<CustomerRefundSummary, Custome
       key: 'date',
       render: (_, refund) => formatDate(refund.document_date),
     },
-    {
-      title: text.customerLabel,
-      key: 'customer',
-      render: (_, { customer }) => refLabel(customer.code, customer.name),
-    },
-    {
-      title: text.cashAccountLabel,
-      key: 'cash-account',
-      render: (_, { cash_account }) => refLabel(cash_account.code, cash_account.name),
-    },
+    refColumn('customer', text.customerLabel, ({ customer }) => customer),
+    refColumn('cash-account', text.cashAccountLabel, ({ cash_account }) => cash_account),
   ],
   amounts: [
     {
@@ -77,7 +69,12 @@ const customerRefundList: DocumentListDeclaration<CustomerRefundSummary, Custome
     },
   ],
   dateRanges: [
-    { ...customerRefundDateRange, fromLabel: text.dateFromLabel, toLabel: text.dateToLabel },
+    {
+      ...customerRefundDateRange,
+      label: text.dateLabel,
+      fromLabel: text.dateFromLabel,
+      toLabel: text.dateToLabel,
+    },
   ],
   Filters: CustomerRefundFilters,
 };

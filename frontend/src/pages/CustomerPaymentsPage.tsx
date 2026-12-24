@@ -5,6 +5,7 @@ import {
   DocumentListPage,
 } from '../components/DocumentListPage';
 import { RefFilterSelect } from '../components/RefFilterSelect';
+import { refColumn } from '../components/listColumns';
 import {
   fetchCustomerPayments,
   useCustomerPaymentFilterOptions,
@@ -17,7 +18,6 @@ import { formatAmount } from '../lib/money';
 import { customerPayments } from '../lib/sourceDocuments';
 
 const text = messages.customerPayments;
-const { refLabel } = messages.documentForm;
 const route = getRouteApi('/shell/sales/customer-payments');
 
 /** What a Penerimaan Pelanggan list narrows by besides status and dates: Pelanggan and rekening. */
@@ -61,16 +61,8 @@ const customerPaymentList: DocumentListDeclaration<CustomerPaymentSummary, Custo
         key: 'date',
         render: (_, payment) => formatDate(payment.document_date),
       },
-      {
-        title: text.customerLabel,
-        key: 'customer',
-        render: (_, { customer }) => refLabel(customer.code, customer.name),
-      },
-      {
-        title: text.cashAccountLabel,
-        key: 'cash-account',
-        render: (_, { cash_account }) => refLabel(cash_account.code, cash_account.name),
-      },
+      refColumn('customer', text.customerLabel, ({ customer }) => customer),
+      refColumn('cash-account', text.cashAccountLabel, ({ cash_account }) => cash_account),
     ],
     amounts: [
       {
@@ -81,7 +73,12 @@ const customerPaymentList: DocumentListDeclaration<CustomerPaymentSummary, Custo
       },
     ],
     dateRanges: [
-      { ...customerPaymentDateRange, fromLabel: text.dateFromLabel, toLabel: text.dateToLabel },
+      {
+        ...customerPaymentDateRange,
+        label: text.dateLabel,
+        fromLabel: text.dateFromLabel,
+        toLabel: text.dateToLabel,
+      },
     ],
     Filters: CustomerPaymentFilters,
   };

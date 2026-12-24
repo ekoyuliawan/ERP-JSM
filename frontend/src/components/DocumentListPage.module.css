@@ -1,0 +1,4 @@
+/* A row opens its document from anywhere on it. */
+.row {
+  cursor: pointer;
+}
