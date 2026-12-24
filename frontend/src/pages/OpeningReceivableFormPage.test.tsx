@@ -127,6 +127,20 @@ describe('Form Saldo Awal Piutang', () => {
     expect(field(text.pph23Label, 1)).not.toBeRequired();
   });
 
+  it('menerima tanggal baris yang diketik lewat Enter, dan berpindah baris di kolom tanggal', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    const cell = (label: string, line: number) => screen.getByLabelText(shared.inLine(label, line));
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+
+    await user.type(cell(text.invoiceDateLabel, 1), '201125{Enter}');
+
+    expect(cell(text.invoiceDateLabel, 1)).toHaveValue('20 Nov 2025');
+    expect(cell(text.dueDateLabel, 1)).toHaveFocus();
+    await user.keyboard('{Alt>}{ArrowDown}{/Alt}');
+    expect(cell(text.dueDateLabel, 2)).toHaveFocus();
+  });
+
   it('menyimpan satu baris per faktur lama, dari beberapa Pelanggan, dengan nilai persis', async () => {
     const bodies: OpeningReceivableInput[] = [];
     server.use(

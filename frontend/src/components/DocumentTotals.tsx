@@ -34,8 +34,11 @@ export function DocumentTotals({
   );
 }
 
+/** One amount of a form's bar, labelled by its caption. */
+type Figure = Omit<DocumentTotal, 'final'>;
+
 /** The document's Total as a form's bar shows it: large, over a double rule. */
-export function TotalFigure(total: Omit<DocumentTotal, 'final'> & { minorUnit: number }) {
+export function TotalFigure(total: Figure & { minorUnit: number }) {
   return (
     <div className={styles.figure}>
       <TotalRow {...total} />
@@ -53,8 +56,8 @@ export function BalanceFigures({
   status,
   minorUnit,
 }: {
-  sides: readonly Omit<DocumentTotal, 'final'>[];
-  difference: Omit<DocumentTotal, 'final'>;
+  sides: readonly Figure[];
+  difference: Figure;
   status: React.ReactNode;
   minorUnit: number;
 }) {

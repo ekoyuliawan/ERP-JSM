@@ -103,7 +103,7 @@ export interface DocumentFrame<Document, Options, Values extends FieldValues> {
    * document without lines.
    */
   columns?: readonly LineColumn<DocumentLineProps<Document, Options, Values>>[];
-  /** The document's Total in the bar, as a TotalFigure. */
+  /** The document's Total in the bar, as a TotalFigure or BalanceFigures. */
   Total: ComponentType<DocumentPartProps<Document, Options, Values>>;
 }
 

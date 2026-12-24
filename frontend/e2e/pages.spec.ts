@@ -2339,12 +2339,15 @@ test.describe('form Kas & Bank, Jurnal Umum, dan Saldo Awal Piutang', () => {
     await openAt(page, path, page.getByText(shared.save, { exact: true }), instead);
   };
 
-  const forms = [
+  const gridForms = [
     ['Kas Keluar', `/cash-bank/disbursements/${worstDisbursement.id}/edit`],
-    ['Transfer Kas/Bank', '/cash-bank/transfers/new'],
-    ['Pengembalian Dana', '/sales/customer-refunds/new'],
     ['Jurnal Umum', `/finance/manual-journals/${worstJournal.id}/edit`],
     ['Saldo Awal Piutang', `/sales/opening-receivables/${worstOpening.id}/edit`],
+  ] as const;
+  const forms = [
+    ...gridForms,
+    ['Transfer Kas/Bank', '/cash-bank/transfers/new'],
+    ['Pengembalian Dana', '/sales/customer-refunds/new'],
   ] as const;
 
   for (const width of widths) {
@@ -2363,11 +2366,38 @@ test.describe('form Kas & Bank, Jurnal Umum, dan Saldo Awal Piutang', () => {
     }
   }
 
-  const gridForms = [
-    ['Kas Keluar', `/cash-bank/disbursements/${worstDisbursement.id}/edit`],
-    ['Jurnal Umum', `/finance/manual-journals/${worstJournal.id}/edit`],
-    ['Saldo Awal Piutang', `/sales/opening-receivables/${worstOpening.id}/edit`],
-  ] as const;
+  for (const width of widths) {
+    test(`Jurnal Umum yang belum seimbang terlihat di bilah, dan isian yang difokus tidak tertutup pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      const text = messages.manualJournals;
+      await openForm(page, width, `/finance/manual-journals/${worstJournal.id}/edit`);
+
+      for (const part of [
+        bar(page).getByLabel(text.differenceLabel),
+        bar(page).getByText(text.heavier(text.side.CREDIT)),
+      ]) {
+        await expect(part).toBeInViewport({ ratio: 1 });
+      }
+
+      const amount = page.getByRole('textbox', { name: shared.inLine(text.amountLabel, 30) });
+      // In the window already, but under the bar.
+      await amount.evaluate((field) => {
+        window.scrollBy(0, field.getBoundingClientRect().top - (window.innerHeight - 50));
+      });
+      await amount.focus();
+
+      await expect
+        .poll(() =>
+          amount.evaluate((field) => {
+            const box = field.getBoundingClientRect();
+            const bottom = document.elementFromPoint(box.x + box.width / 2, box.bottom - 2);
+            return bottom !== null && field.contains(bottom);
+          }),
+        )
+        .toBe(true);
+    });
+  }
 
   for (const [kind, path] of gridForms) {
     test(`baris ${kind} tetap satu baris layar pada 1200px, juga untuk data terburuk`, async ({

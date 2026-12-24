@@ -3,7 +3,7 @@ import { getRouteApi } from '@tanstack/react-router';
 import { Col, Tag } from 'antd';
 import { useWatch } from 'react-hook-form';
 
-import { type AmountCellProps, amountLineColumns } from '../components/AmountLineFields';
+import { type AmountCellProps, amountLineColumns } from '../components/AmountLineColumns';
 import { DateField, LineText } from '../components/DocumentFormFields';
 import {
   type DocumentFormDeclaration,
