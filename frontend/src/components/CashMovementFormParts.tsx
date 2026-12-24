@@ -10,7 +10,7 @@ import {
 } from '../lib/cashMovementForm';
 import { linePath, moneyHeaderControl } from '../lib/documentForm';
 import { isPositive } from '../lib/money';
-import { type AmountCellProps, type AmountLineText, amountLineColumns } from './AmountLineFields';
+import { type AmountCellProps, type AmountLineText, amountLineColumns } from './AmountLineColumns';
 import { LineText, RefSelect } from './DocumentFormFields';
 import { DocumentTotals, TotalFigure } from './DocumentTotals';
 import { HeaderFields } from './HeaderFields';

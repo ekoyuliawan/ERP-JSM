@@ -121,6 +121,60 @@ function total(label: string): string | null {
 }
 
 describe('Form Jurnal Umum', () => {
+  it('menaruh baris di kisi berkepala kolom, total di bilah bawah, dan menandai isian wajib', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    renderApp('/finance/manual-journals/new');
+    await screen.findByRole('button', { name: shared.save });
+
+    const grid = screen.getByRole('table', { name: shared.linesTitle });
+    expect(
+      within(grid)
+        .getAllByRole('columnheader')
+        .map((column) => column.textContent),
+    ).toEqual([
+      shared.lineNumberLabel,
+      text.accountLabel,
+      text.sideLabel,
+      text.amountLabel,
+      text.costCenterLabel,
+      text.memoLabel,
+    ]);
+    const bar = screen.getByRole('group', { name: shared.barLabel });
+    for (const label of [text.totalDebitLabel, text.totalCreditLabel, text.differenceLabel]) {
+      expect(within(bar).getByLabelText(label)).toHaveTextContent('0,00');
+    }
+    expect(within(bar).getByText(text.unbalanced)).toBeInTheDocument();
+    for (const required of [
+      screen.getByLabelText(text.dateLabel),
+      screen.getByLabelText(text.descriptionLabel),
+      screen.getByRole('combobox', { name: shared.inLine(text.accountLabel, 1) }),
+      screen.getByRole('combobox', { name: shared.inLine(text.sideLabel, 1) }),
+      field(text.amountLabel, 1),
+    ]) {
+      expect(required).toBeRequired();
+    }
+    expect(screen.getByLabelText(text.referenceLabel)).not.toBeRequired();
+    expect(field(text.memoLabel, 1)).not.toBeRequired();
+  });
+
+  it('berpindah, menghapus, dan mengurungkan baris dengan pintasan kisi', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = userEvent.setup();
+    renderApp('/finance/manual-journals/new');
+    await screen.findByRole('button', { name: shared.save });
+
+    await user.type(field(text.amountLabel, 1), '3');
+    await user.type(field(text.amountLabel, 2), '4');
+    await user.keyboard('{Alt>}{ArrowUp}{/Alt}');
+    expect(field(text.amountLabel, 1)).toHaveFocus();
+
+    await user.keyboard('{Alt>}{Delete}{/Alt}');
+    expect(screen.getByLabelText(text.totalCreditLabel)).toHaveTextContent('4,00');
+    expect(screen.getByLabelText(text.totalDebitLabel)).toHaveTextContent('0,00');
+    await user.keyboard('{Control>}z{/Control}');
+    expect(screen.getByLabelText(text.totalDebitLabel)).toHaveTextContent('3,00');
+  });
+
   it('menyimpan draf yang belum seimbang dengan total berjalan dan nominal persis', async () => {
     const bodies: ManualJournalInput[] = [];
     server.use(
@@ -191,9 +245,10 @@ describe('Form Jurnal Umum', () => {
     await user.type(field(text.amountLabel, 2), '0,35');
     await user.tab();
 
-    // The difference says which side is heavier.
+    // The difference says which side is heavier, in the bar, in sight without scrolling.
+    const bar = screen.getByRole('group', { name: shared.barLabel });
     expect(total(text.differenceLabel)).toBe('0,25');
-    expect(screen.getByText(text.heavier(text.side.CREDIT))).toBeInTheDocument();
+    expect(within(bar).getByText(text.heavier(text.side.CREDIT))).toBeInTheDocument();
 
     await user.clear(field(text.amountLabel, 2));
     await user.type(field(text.amountLabel, 2), '0,1');

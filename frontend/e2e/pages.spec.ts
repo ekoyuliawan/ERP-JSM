@@ -2254,9 +2254,9 @@ test.describe('form dokumen', () => {
   });
 });
 
-// The Kas & Bank forms use the same cards, grid and bar (#278). A Kas Keluar of 60 worst-case
-// lines stands for both documents with lines, which one module declares the columns of.
-test.describe('form Kas & Bank', () => {
+// The other forms use the same cards, grid and bar (#278, #279). A Kas Keluar of 60 worst-case
+// lines stands for Kas Masuk too, which one module declares the columns of.
+test.describe('form Kas & Bank, Jurnal Umum, dan Saldo Awal Piutang', () => {
   const shared = messages.documentForm;
   const bar = (page: Page) => page.getByRole('group', { name: shared.barLabel });
   const creator: Schemas['Me'] = {
@@ -2269,7 +2269,44 @@ test.describe('form Kas & Bank', () => {
       'cash_transfer.submit',
       'customer_refund.create',
       'customer_refund.submit',
+      'manual_journal.create',
+      'manual_journal.submit',
+      'opening_receivable.create',
+      'opening_receivable.submit',
     ],
+  };
+  const worstJournal: Schemas['ManualJournal'] = {
+    ...journal,
+    id: '0190f1d2-0000-7000-8000-00000000a810',
+    status: 'DRAFT',
+    number: undefined,
+    lines: Array.from({ length: 60 }, (_, index) => ({
+      account: account('6201', unbroken),
+      side: index % 2 === 0 ? ('DEBIT' as const) : ('CREDIT' as const),
+      // The sides differ, so the bar says which is heavier.
+      amount: index === 0 ? '1' : huge,
+      memo: unbroken,
+      cost_center: costCenter,
+    })),
+    total_debit: huge,
+    total_credit: huge,
+  };
+  const worstOpening: Schemas['OpeningReceivable'] = {
+    ...opening,
+    id: '0190f1d2-0000-7000-8000-00000000a411',
+    status: 'DRAFT',
+    number: undefined,
+    lines: Array.from({ length: 60 }, (_, index) => ({
+      id: `0190f1d2-0000-7000-8000-0000000b${String(index).padStart(4, '0')}`,
+      line_no: index + 1,
+      customer: { ...customer, name: unbroken },
+      invoice_number: unbroken,
+      invoice_date: '2025-11-20',
+      due_date: '2025-12-20',
+      outstanding_amount: huge,
+      estimated_pph23: huge,
+      settlement,
+    })),
   };
   const worstDisbursement: Schemas['CashDisbursement'] = {
     ...disbursement,
@@ -2289,6 +2326,8 @@ test.describe('form Kas & Bank', () => {
   const instead = {
     '/api/v1/me': creator,
     [`/api/v1/cash-disbursements/${worstDisbursement.id}`]: worstDisbursement,
+    [`/api/v1/manual-journals/${worstJournal.id}`]: worstJournal,
+    [`/api/v1/opening-receivables/${worstOpening.id}`]: worstOpening,
     '/api/v1/customer-refunds/form-options': {
       currency: idr,
       customers: [customer],
@@ -2300,8 +2339,13 @@ test.describe('form Kas & Bank', () => {
     await openAt(page, path, page.getByText(shared.save, { exact: true }), instead);
   };
 
-  const forms = [
+  const gridForms = [
     ['Kas Keluar', `/cash-bank/disbursements/${worstDisbursement.id}/edit`],
+    ['Jurnal Umum', `/finance/manual-journals/${worstJournal.id}/edit`],
+    ['Saldo Awal Piutang', `/sales/opening-receivables/${worstOpening.id}/edit`],
+  ] as const;
+  const forms = [
+    ...gridForms,
     ['Transfer Kas/Bank', '/cash-bank/transfers/new'],
     ['Pengembalian Dana', '/sales/customer-refunds/new'],
   ] as const;
@@ -2322,23 +2366,64 @@ test.describe('form Kas & Bank', () => {
     }
   }
 
-  test('baris Kas Keluar tetap satu baris layar pada 1200px, juga untuk data terburuk', async ({
-    page,
-  }) => {
-    await openForm(page, 1200, `/cash-bank/disbursements/${worstDisbursement.id}/edit`);
-    const rows = page.getByRole('table', { name: shared.linesTitle }).locator('tbody tr');
-    await expect(rows).toHaveCount(60);
+  for (const width of widths) {
+    test(`Jurnal Umum yang belum seimbang terlihat di bilah, dan isian yang difokus tidak tertutup pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      const text = messages.manualJournals;
+      await openForm(page, width, `/finance/manual-journals/${worstJournal.id}/edit`);
 
-    const heights = await rows.evaluateAll((all) =>
-      all.map((row) => row.getBoundingClientRect().height),
-    );
-    expect(Math.max(...heights)).toBeLessThanOrEqual(48);
-    // A Nominal of 13 digits is read whole.
-    const cut = await rows
-      .locator('input[inputmode="decimal"]')
-      .evaluateAll((all) => all.filter((each) => each.scrollWidth > each.clientWidth).length);
-    expect(cut).toBe(0);
-  });
+      for (const part of [
+        bar(page).getByLabel(text.differenceLabel),
+        bar(page).getByText(text.heavier(text.side.CREDIT)),
+      ]) {
+        await expect(part).toBeInViewport({ ratio: 1 });
+      }
+
+      const amount = page.getByRole('textbox', { name: shared.inLine(text.amountLabel, 30) });
+      // In the window already, but under the bar.
+      await amount.evaluate((field) => {
+        window.scrollBy(0, field.getBoundingClientRect().top - (window.innerHeight - 50));
+      });
+      await amount.focus();
+
+      await expect
+        .poll(() =>
+          amount.evaluate((field) => {
+            const box = field.getBoundingClientRect();
+            const bottom = document.elementFromPoint(box.x + box.width / 2, box.bottom - 2);
+            return bottom !== null && field.contains(bottom);
+          }),
+        )
+        .toBe(true);
+    });
+  }
+
+  for (const [kind, path] of gridForms) {
+    test(`baris ${kind} tetap satu baris layar pada 1200px, juga untuk data terburuk`, async ({
+      page,
+    }) => {
+      await openForm(page, 1200, path);
+      const grid = page.getByRole('table', { name: shared.linesTitle });
+      const rows = grid.locator('tbody tr');
+      await expect(rows).toHaveCount(60);
+
+      const heights = await rows.evaluateAll((all) =>
+        all.map((row) => row.getBoundingClientRect().height),
+      );
+      expect(Math.max(...heights)).toBeLessThanOrEqual(48);
+      // A column name wider than its column would run into the next one.
+      const spilled = await grid
+        .locator('thead th')
+        .evaluateAll((all) => all.filter((each) => each.scrollWidth > each.clientWidth).length);
+      expect(spilled).toBe(0);
+      // An amount of 13 digits and a date are read whole.
+      const cut = await rows
+        .locator('input[inputmode="decimal"], .ant-picker input')
+        .evaluateAll((all) => all.filter((each) => each.scrollWidth > each.clientWidth).length);
+      expect(cut).toBe(0);
+    });
+  }
 
   // With the browser's own timers: the fixed clock of the other checks runs a timer late enough to
   // hide a list that has not closed yet.

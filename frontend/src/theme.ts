@@ -69,6 +69,7 @@ const shape = {
   quantityColumnWidth: 88,
   codeColumnWidth: 92,
   unitColumnWidth: 64,
+  dateColumnWidth: 160,
   filterRefWidth: 200,
   filterStatusWidth: 120,
   filterDateWidth: 120,

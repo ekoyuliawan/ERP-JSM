@@ -6,10 +6,11 @@
   gap: var(--ant-margin-md);
 }
 
-/* The room a focused isian is scrolled to keep: clear of the column names above and the bar below.
+/* The room a focused isian is scrolled to keep: clear of the column names above and the bar below,
+   which stands two rows high where the keys or a journal's two sides wrap it.
    On the isian, where the token variables are known, which the page itself does not have. */
 .form :is(input, textarea, table button) {
-  scroll-margin-block: calc(2 * var(--ant-control-height)) calc(3 * var(--ant-control-height));
+  scroll-margin-block: calc(2 * var(--ant-control-height)) calc(4 * var(--ant-control-height));
 }
 
 /* The sums stand under the last column of figures, not under the Hapus buttons. */

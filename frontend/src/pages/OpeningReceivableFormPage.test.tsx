@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -94,6 +94,53 @@ async function fillRow(user: User, line: number, customer: string, number: strin
 }
 
 describe('Form Saldo Awal Piutang', () => {
+  it('menaruh baris di kisi berkepala kolom, Total di bilah bawah, dan menandai isian wajib', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    await openNew();
+
+    const grid = screen.getByRole('table', { name: shared.linesTitle });
+    expect(
+      within(grid)
+        .getAllByRole('columnheader')
+        .map((column) => column.textContent),
+    ).toEqual([
+      shared.lineNumberLabel,
+      text.customerLabel,
+      text.invoiceNumberLabel,
+      text.invoiceDateLabel,
+      text.dueDateLabel,
+      text.outstandingLabel,
+      text.pph23Label,
+    ]);
+    const bar = screen.getByRole('group', { name: shared.barLabel });
+    expect(within(bar).getByLabelText(text.totalLabel)).toHaveTextContent('0,00');
+    for (const required of [
+      screen.getByLabelText(text.dateLabel),
+      screen.getByRole('combobox', { name: shared.inLine(text.customerLabel, 1) }),
+      field(text.invoiceNumberLabel, 1),
+      screen.getByLabelText(shared.inLine(text.invoiceDateLabel, 1)),
+      screen.getByLabelText(shared.inLine(text.dueDateLabel, 1)),
+      field(text.outstandingLabel, 1),
+    ]) {
+      expect(required).toBeRequired();
+    }
+    expect(field(text.pph23Label, 1)).not.toBeRequired();
+  });
+
+  it('menerima tanggal baris yang diketik lewat Enter, dan berpindah baris di kolom tanggal', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    const cell = (label: string, line: number) => screen.getByLabelText(shared.inLine(label, line));
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+
+    await user.type(cell(text.invoiceDateLabel, 1), '201125{Enter}');
+
+    expect(cell(text.invoiceDateLabel, 1)).toHaveValue('20 Nov 2025');
+    expect(cell(text.dueDateLabel, 1)).toHaveFocus();
+    await user.keyboard('{Alt>}{ArrowDown}{/Alt}');
+    expect(cell(text.dueDateLabel, 2)).toHaveFocus();
+  });
+
   it('menyimpan satu baris per faktur lama, dari beberapa Pelanggan, dengan nilai persis', async () => {
     const bodies: OpeningReceivableInput[] = [];
     server.use(

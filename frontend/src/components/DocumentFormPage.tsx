@@ -103,7 +103,7 @@ export interface DocumentFrame<Document, Options, Values extends FieldValues> {
    * document without lines.
    */
   columns?: readonly LineColumn<DocumentLineProps<Document, Options, Values>>[];
-  /** The document's Total in the bar, as a TotalFigure. */
+  /** The document's Total in the bar, as a TotalFigure or BalanceFigures. */
   Total: ComponentType<DocumentPartProps<Document, Options, Values>>;
 }
 
@@ -145,9 +145,9 @@ export interface DocumentFormDeclaration<
   framed?: DocumentFrame<Document, Options, Values>;
   /**
    * Under the lines, what they add up to or what is wrong with it; the figures of a document
-   * without lines.
+   * without lines. None when the bar says it all.
    */
-  Totals: ComponentType<DocumentPartProps<Document, Options, Values>>;
+  Totals?: ComponentType<DocumentPartProps<Document, Options, Values>>;
 }
 
 interface DocumentFormPageProps<
@@ -668,13 +668,15 @@ function DocumentForm<
                     {addLine({ type: 'link', icon: <PlusIcon aria-hidden /> })}
                     <KeyHints hints={shortcuts.lineHints} />
                   </Flex>
-                  <Totals {...parts} />
+                  {Totals !== undefined && <Totals {...parts} />}
                 </div>
               </Card>
             ) : (
-              <Card>
-                <Totals {...parts} />
-              </Card>
+              Totals !== undefined && (
+                <Card>
+                  <Totals {...parts} />
+                </Card>
+              )
             )}
             <FormBar
               errorCount={errorCount}
@@ -734,7 +736,7 @@ function DocumentForm<
               <Flex style={{ marginBottom: token.marginMD }}>{addLine()}</Flex>
             </>
           )}
-          <Totals {...parts} />
+          {Totals !== undefined && <Totals {...parts} />}
           <Flex justify="space-between" align="center" gap={token.marginSM} wrap>
             <KeyHints hints={shortcuts.saveHints} />
             <Flex align="center" gap={token.marginSM}>

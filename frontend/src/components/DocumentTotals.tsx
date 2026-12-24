@@ -34,11 +34,44 @@ export function DocumentTotals({
   );
 }
 
+/** One amount of a form's bar, labelled by its caption. */
+type Figure = Omit<DocumentTotal, 'final'>;
+
 /** The document's Total as a form's bar shows it: large, over a double rule. */
-export function TotalFigure(total: Omit<DocumentTotal, 'final'> & { minorUnit: number }) {
+export function TotalFigure(total: Figure & { minorUnit: number }) {
   return (
     <div className={styles.figure}>
       <TotalRow {...total} />
+    </div>
+  );
+}
+
+/**
+ * The figures in the bar of a document whose two sides have to come out equal: each side, their
+ * difference as large as a Total, and under it whether they balance.
+ */
+export function BalanceFigures({
+  sides,
+  difference,
+  status,
+  minorUnit,
+}: {
+  sides: readonly Figure[];
+  difference: Figure;
+  status: React.ReactNode;
+  minorUnit: number;
+}) {
+  return (
+    <div className={styles.balance}>
+      <div className={styles.sides}>
+        {sides.map((side) => (
+          <TotalRow key={side.id} {...side} minorUnit={minorUnit} />
+        ))}
+      </div>
+      <div className={styles.difference}>
+        <TotalFigure {...difference} minorUnit={minorUnit} />
+        {status}
+      </div>
     </div>
   );
 }

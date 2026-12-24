@@ -1,17 +1,18 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Flex, Tag, theme } from 'antd';
+import { Col, Tag } from 'antd';
 import { useWatch } from 'react-hook-form';
 
-import { AmountLineFields } from '../components/AmountLineFields';
+import { type AmountCellProps, amountLineColumns } from '../components/AmountLineColumns';
 import { DateField, LineText } from '../components/DocumentFormFields';
 import {
   type DocumentFormDeclaration,
-  type DocumentLineProps,
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
-import { DocumentTotals } from '../components/DocumentTotals';
+import { BalanceFigures } from '../components/DocumentTotals';
+import { HeaderFields } from '../components/HeaderFields';
+import type { LineColumn } from '../components/LineGrid';
 import { TextField } from '../components/TextField';
 import { manualJournalFormApi } from '../hooks/useManualJournals';
 import type {
@@ -19,7 +20,7 @@ import type {
   ManualJournalFormOptions,
   ManualJournalInput,
 } from '../lib/api/client';
-import { amountLinesControl, linePath } from '../lib/documentForm';
+import { linePath } from '../lib/documentForm';
 import {
   type ManualJournalValues,
   emptyLine,
@@ -39,88 +40,84 @@ const editRoute = getRouteApi('/shell/finance/manual-journals/$manualJournalId/e
 type PartProps = DocumentPartProps<ManualJournal, ManualJournalFormOptions, ManualJournalValues>;
 
 function JournalHeader({ form, idPrefix }: PartProps) {
-  const { token } = theme.useToken();
   return (
-    <>
-      <Flex gap={token.marginMD} wrap>
+    <HeaderFields>
+      <Col span={6}>
         <DateField
           control={form.control}
           idPrefix={idPrefix}
           name="journal_date"
           label={text.dateLabel}
           id="manual-journal-date"
+          required
         />
-        <Flex vertical flex={1}>
-          <TextField
-            control={form.control}
-            idPrefix={idPrefix}
-            name="external_reference"
-            label={text.referenceLabel}
-          />
-        </Flex>
-      </Flex>
-      <TextField
-        control={form.control}
-        idPrefix={idPrefix}
-        name="description"
-        label={text.descriptionLabel}
-        multiline
-      />
-    </>
+      </Col>
+      <Col span={6}>
+        <TextField
+          control={form.control}
+          idPrefix={idPrefix}
+          name="external_reference"
+          label={text.referenceLabel}
+        />
+      </Col>
+      <Col span={12}>
+        <TextField
+          control={form.control}
+          idPrefix={idPrefix}
+          name="description"
+          label={text.descriptionLabel}
+          multiline
+          required
+        />
+      </Col>
+    </HeaderFields>
   );
 }
 
-function JournalLine({
-  form,
-  options,
-  currency,
-  idPrefix,
-  index,
-}: DocumentLineProps<ManualJournal, ManualJournalFormOptions, ManualJournalValues>) {
-  const no = index + 1;
-  const { control } = form;
-  return (
-    <>
-      <AmountLineFields
-        control={amountLinesControl(control)}
-        idPrefix={idPrefix}
-        index={index}
-        currency={currency}
-        accounts={options.accounts}
-        costCenters={options.cost_centers}
-        text={text}
-      />
+const columns: readonly LineColumn<AmountCellProps<ManualJournalValues>>[] = [
+  ...amountLineColumns<ManualJournalValues>(text),
+  {
+    key: 'memo',
+    title: text.memoLabel,
+    Cell: ({ form, idPrefix, index }) => (
       <LineText
-        control={control}
+        control={form.control}
         idPrefix={idPrefix}
         name={linePath(index, 'memo')}
         label={text.memoLabel}
-        line={no}
-        width={220}
+        line={index + 1}
+        width="100%"
       />
-    </>
-  );
-}
+    ),
+  },
+];
 
-/** Total Debit, total Kredit and their difference, recomputed as the User types. */
-function RunningTotals({ form, currency }: PartProps) {
+/** Total Debit, total Kredit and their difference in the bar, recomputed as the User types. */
+function JournalTotals({ form, currency }: PartProps) {
   const lines = useWatch({ control: form.control, name: 'lines' });
   const { debit, credit, difference, heavier } = lineTotals(lines);
-  const totals = [
-    { id: 'manual-journal-total-debit', label: text.totalDebitLabel, amount: debit },
-    { id: 'manual-journal-total-credit', label: text.totalCreditLabel, amount: credit },
-    { id: 'manual-journal-difference', label: text.differenceLabel, amount: difference },
-  ];
   return (
-    <DocumentTotals rows={totals} minorUnit={currency.minor_unit}>
-      {heavier !== null ? (
-        <Tag color="warning">{text.heavier(text.side[heavier])}</Tag>
-      ) : debit === '0' ? (
-        <Tag color="warning">{text.unbalanced}</Tag>
-      ) : (
-        <Tag color="success">{text.balanced}</Tag>
-      )}
-    </DocumentTotals>
+    <BalanceFigures
+      sides={[
+        { id: 'manual-journal-total-debit', label: text.totalDebitLabel, amount: debit },
+        { id: 'manual-journal-total-credit', label: text.totalCreditLabel, amount: credit },
+      ]}
+      difference={{
+        id: 'manual-journal-difference',
+        label: text.differenceLabel,
+        amount: difference,
+      }}
+      status={
+        heavier !== null ? (
+          <Tag color="warning">{text.heavier(text.side[heavier])}</Tag>
+        ) : debit === '0' ? (
+          <Tag color="warning">{text.unbalanced}</Tag>
+        ) : (
+          <Tag color="success">{text.balanced}</Tag>
+        )
+      }
+      minorUnit={currency.minor_unit}
+    />
   );
 }
 
@@ -144,8 +141,7 @@ const manualJournalForm: DocumentFormDeclaration<
   emptyLine: () => emptyLine(),
   held: (journal) => journal.lines.flatMap((line) => [line.account, line.cost_center]),
   Header: JournalHeader,
-  Line: JournalLine,
-  Totals: RunningTotals,
+  framed: { columns, Total: JournalTotals },
 };
 
 export function NewManualJournalPage() {

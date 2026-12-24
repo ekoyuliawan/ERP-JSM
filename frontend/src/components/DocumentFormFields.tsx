@@ -272,14 +272,18 @@ export function LineDate<Values extends FieldValues, Name extends FieldPath<Valu
   label,
   line,
   width,
+  required = false,
 }: DocumentFieldProps<Values, Name>) {
+  const inGrid = useContext(InGrid);
   return (
-    <FormField control={control} name={name} idPrefix={idPrefix}>
+    <FormField control={control} name={name} idPrefix={idPrefix} required={required}>
       {(field, describedBy) => (
         <DateInput
           ref={field.ref}
           aria-label={nameOf(label, line)}
           placeholder={label}
+          // The column names it, and is too narrow for a mark beside the value.
+          {...(inGrid && { suffixIcon: null })}
           style={{ width }}
           value={field.value}
           onChange={field.onChange}

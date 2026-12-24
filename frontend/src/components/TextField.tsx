@@ -11,6 +11,8 @@ interface TextFieldProps<
   /** Makes the input's id unique on the page, e.g. the form's subject ("company", "account"). */
   idPrefix: string;
   multiline?: boolean;
+  /** Marks the label and tells the input it has to be filled in. */
+  required?: boolean;
 }
 
 /**
@@ -21,7 +23,14 @@ interface TextFieldProps<
 export function TextField<
   Values extends FieldValues,
   Name extends FieldPathByValue<Values, string>,
->({ control, name, label, idPrefix, multiline = false }: TextFieldProps<Values, Name>) {
+>({
+  control,
+  name,
+  label,
+  idPrefix,
+  multiline = false,
+  required = false,
+}: TextFieldProps<Values, Name>) {
   const id = `${idPrefix}-${name}`;
   const helpId = `${id}-help`;
   return (
@@ -35,11 +44,13 @@ export function TextField<
           id,
           'aria-invalid': help !== undefined,
           'aria-describedby': help === undefined ? undefined : helpId,
+          ...(required ? { 'aria-required': true } : {}),
         };
         return (
           <Form.Item
             label={label}
             htmlFor={id}
+            required={required}
             validateStatus={help === undefined ? '' : 'error'}
             help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
           >
