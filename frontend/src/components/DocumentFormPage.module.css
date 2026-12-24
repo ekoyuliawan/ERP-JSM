@@ -17,6 +17,16 @@
   padding-inline-end: calc(var(--ant-control-height) + var(--ant-padding-xs));
 }
 
+/* The keys wrap among themselves beside Tambah baris, so the sums stay level with it. */
+.underLines > div:first-child {
+  flex: 1 1 0;
+  min-width: 50%;
+}
+
+.underLines > div:first-child > div {
+  flex: 1 1 0;
+}
+
 .underLines {
   display: flex;
   flex-wrap: wrap;
