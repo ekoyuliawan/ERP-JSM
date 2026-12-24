@@ -250,6 +250,9 @@ func TestACreditNoteOverAnUnpostedInvoiceIsRefusedWhenTheInvoiceIsVoidedBeforePo
 	if !slices.Equal(problem.fields, []string{"sales_invoice_id "}) {
 		t.Errorf("post refusal fields = %v, want sales_invoice_id: the invoice is no longer POSTED", problem.fields)
 	}
+	if message := creditNotes.transition(t, w.srv.URL, w.admin, "post", draft.ID, submitted.Version).postingMessage(t, "sales_invoice_id"); !strings.Contains(message, "belum diposting atau sudah dibatalkan") {
+		t.Errorf("message = %q, want it to say the invoice was dibatalkan", message)
+	}
 }
 
 func TestAnInvoiceWithAPostedCreditNoteIsNotVoided(t *testing.T) {

@@ -212,6 +212,27 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
     expect(screen.getByRole('main')).toHaveFocus();
   });
 
+  it('berjudul tanpa Coba lagi bila dokumennya tidak ditemukan', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get(`${window.location.origin}${api}/:id`, () =>
+        HttpResponse.json(
+          { type: 'about:blank', title: 'Not Found', status: 404, code: 'NOT_FOUND' },
+          { status: 404 },
+        ),
+      ),
+    );
+    renderApp(`${page}/${id}`);
+
+    expect(
+      await screen.findByText(
+        `${document.label} tidak ditemukan. Bila masih Draf, mungkin sudah dihapus.`,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: document.label })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: messages.retry })).not.toBeInTheDocument();
+  });
+
   it('memulai aksi siklus mana pun menghapus error aksi lain', async () => {
     // Someone else submits the Draf first: the conflict reloads it as Diajukan.
     let current: object = fixtures.draft();
@@ -259,6 +280,7 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
     const { draft_code } = fixtures.draft();
     expect(await screen.findByText(text.postConfirm(draft_code))).toBeInTheDocument();
     expect(screen.getByText(text.postHelp)).toBeInTheDocument();
+    expect(screen.getByText(/hanya bisa dibatalkan lewat Void\.$/)).toBeInTheDocument();
     expect(requests).toEqual(['submit']);
 
     await user.click(screen.getByRole('button', { name: text.confirmPost }));
@@ -304,9 +326,12 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
     await chooseAction(user, text.void);
     const dialog = within(await screen.findByRole('dialog'));
     expect(announcements()).toEqual([]);
+    expect(
+      dialog.getByText(new RegExp(`${document.label} hanya dapat dibatalkan sekali\\.$`)),
+    ).toBeInTheDocument();
     await user.type(dialog.getByLabelText(messages.voidForm.reasonLabel), 'salah catat');
     await user.click(dialog.getByRole('button', { name: text.confirmVoid }));
-    await expectAnnounced(text.voided);
+    await expectAnnounced(`${document.label} sudah dibatalkan.`);
   });
 });
 
@@ -317,23 +342,6 @@ describe('Siklus Source Document', () => {
   }
   const text = messages.sourceDocument(document.label);
   const { id, draft_code } = fixtures.draft();
-
-  it('berjudul tanpa Coba lagi bila dokumennya tidak ditemukan', async () => {
-    server.use(
-      signedInAs(admin),
-      http.get(`${window.location.origin}${api}/:id`, () =>
-        HttpResponse.json(
-          { type: 'about:blank', title: 'Not Found', status: 404, code: 'NOT_FOUND' },
-          { status: 404 },
-        ),
-      ),
-    );
-    renderApp(`${page}/${id}`);
-
-    expect(await screen.findByText(text.notFound)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: document.label })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: messages.retry })).not.toBeInTheDocument();
-  });
 
   it('memuat ulang dokumen yang tadi tidak ditemukan tanpa mengaku gagal dimuat', async () => {
     const held = deferred();
@@ -410,6 +418,30 @@ describe('Siklus Source Document', () => {
     const edit = await screen.findByRole('link', { name: text.edit });
     expect(edit).toHaveAttribute('href', `${page}/${id}/edit`);
     expect(edit).not.toHaveClass('ant-btn-primary');
+  });
+
+  it('menyebut Void yang gagal sebagai pembatalan yang gagal', async () => {
+    server.use(
+      signedInAs(admin),
+      serve(api, () => fixtures.posted()),
+      http.post(
+        `${window.location.origin}${api}/:id/void`,
+        () => new HttpResponse(null, { status: 500 }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`${page}/${id}`);
+
+    const { number = '' } = fixtures.posted();
+    await screen.findByRole('heading', { name: text.detailTitle(number) });
+    await chooseAction(user, text.void);
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByLabelText(messages.voidForm.reasonLabel), 'salah catat');
+    await user.click(dialog.getByRole('button', { name: text.confirmVoid }));
+
+    expect(
+      await screen.findByText(`${document.label} gagal dibatalkan. Coba lagi beberapa saat lagi.`),
+    ).toBeInTheDocument();
   });
 
   it.each([
