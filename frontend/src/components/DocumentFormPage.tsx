@@ -143,7 +143,10 @@ export interface DocumentFormDeclaration<
   Line?: ComponentType<DocumentLineProps<Document, Options, Values>>;
   /** In place of `Line`, for a form laid out in cards. */
   framed?: DocumentFrame<Document, Options, Values>;
-  /** What the lines add up to, under them; the figures of a document without lines. */
+  /**
+   * Under the lines, what they add up to or what is wrong with it; the figures of a document
+   * without lines.
+   */
   Totals: ComponentType<DocumentPartProps<Document, Options, Values>>;
 }
 
@@ -458,7 +461,9 @@ function DocumentForm<
     submit: canSubmit ? () => void send(true) : undefined,
   });
 
-  const hasGrid = framed?.columns !== undefined && emptyLine !== undefined;
+  // The columns of the line grid, on a form that has one.
+  const gridColumns = emptyLine === undefined ? undefined : framed?.columns;
+  const hasGrid = gridColumns !== undefined;
   const shortcuts = useMemo(
     () => formShortcuts({ grid: hasGrid, submit: canSubmit }),
     [hasGrid, canSubmit],
@@ -611,7 +616,7 @@ function DocumentForm<
   );
 
   if (framed !== undefined) {
-    const { columns, Total } = framed;
+    const { Total } = framed;
     return (
       <Page title={title} paper={false}>
         {messagesAbove}
@@ -628,10 +633,10 @@ function DocumentForm<
             <Card>
               <Header {...parts} />
             </Card>
-            {columns !== undefined && emptyLine !== undefined ? (
+            {gridColumns !== undefined ? (
               <Card styles={{ body: { padding: token.paddingSM } }}>
                 <LineGrid
-                  columns={columns}
+                  columns={gridColumns}
                   shared={parts}
                   ids={lines.fields.map(({ id }) => id)}
                   onRemove={removeLine}

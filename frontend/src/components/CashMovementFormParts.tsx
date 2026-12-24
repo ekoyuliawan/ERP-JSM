@@ -129,11 +129,12 @@ export function CashMovementNetTotal<Values extends CashMovementFormValues>({
   currency,
   positiveSide,
 }: CashMovementNetTotalProps<Values>) {
+  const total = useNetTotal(form, positiveSide);
   return (
     <TotalFigure
       id={`${idPrefix}-net-total`}
       label={text.netTotalLabel}
-      amount={useNetTotal(form, positiveSide)}
+      amount={total}
       minorUnit={currency.minor_unit}
     />
   );

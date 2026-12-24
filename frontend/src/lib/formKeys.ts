@@ -92,7 +92,8 @@ export function afterIsian(event: KeyboardEvent<HTMLElement>, atEnd: () => void)
 
 /**
  * Runs `then` once the list has closed, and not at all if it stays open. AntD closes it a task
- * after the key, and React draws that later still, so one timer may run too early.
+ * after the key, and React draws that later still, so one timer may run too early: it looks every
+ * 10 ms and gives up after some 200, well past what closing takes.
  */
 function onceClosed(list: Element, then: () => void, looks = 20): void {
   setTimeout(() => {

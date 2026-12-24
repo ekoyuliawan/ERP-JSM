@@ -10,9 +10,9 @@ import {
   DocumentFormPage,
 } from '../components/DocumentFormPage';
 import { ChoiceSelect, NumberInput, RefSelect } from '../components/DocumentFormFields';
-import { TotalFigure } from '../components/DocumentTotals';
 import { FormSection, HeaderFields } from '../components/HeaderFields';
 import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
+import { NominalTotal } from '../components/NominalTotal';
 import { cashTransferFormApi } from '../hooks/useCashTransfers';
 import type { CashTransfer, CashTransferFormOptions, CashTransferInput } from '../lib/api/client';
 import {
@@ -22,12 +22,13 @@ import {
   cashTransferSchema,
   cashTransferValues,
   feeBearers,
+  hasFee,
   newCashTransferValues,
   transferFlows,
 } from '../lib/cashTransferForm';
-import { moneyHeaderControl } from '../lib/documentForm';
+import { moneyHeaderControl, nominalControl } from '../lib/documentForm';
 import { messages } from '../lib/messages';
-import { formatAmount, parseAmount } from '../lib/money';
+import { formatAmount } from '../lib/money';
 import { cashTransfers } from '../lib/sourceDocuments';
 
 const text = messages.cashTransfers;
@@ -44,6 +45,11 @@ const bearerOptions: { value: string; label: string }[] = feeBearers.map((bearer
 function TransferHeader({ form, options, currency }: PartProps) {
   const { control } = form;
   const format = (amount: string) => formatAmount(amount, currency.minor_unit);
+  const [fee_account_id, fee_amount, fee_cost_center_id, fee_bearer] = useWatch({
+    control,
+    name: ['fee_account_id', 'fee_amount', 'fee_cost_center_id', 'fee_bearer'],
+  });
+  const charged = hasFee({ fee_account_id, fee_amount, fee_cost_center_id, fee_bearer });
   return (
     <>
       <HeaderFields>
@@ -99,6 +105,7 @@ function TransferHeader({ form, options, currency }: PartProps) {
               name="fee_account_id"
               label={text.feeAccountLabel}
               id={`${idPrefix}-fee-account`}
+              required={charged}
               width="100%"
               offered={options.fee_accounts}
               clearable
@@ -111,6 +118,7 @@ function TransferHeader({ form, options, currency }: PartProps) {
               name="fee_amount"
               label={text.feeAmountLabel}
               id={`${idPrefix}-fee-amount`}
+              required={charged}
               width="100%"
               format={format}
             />
@@ -134,6 +142,7 @@ function TransferHeader({ form, options, currency }: PartProps) {
               name="fee_bearer"
               label={text.feeBearerLabel}
               id={`${idPrefix}-fee-bearer`}
+              required={charged}
               width="100%"
               options={bearerOptions}
               clearable
@@ -147,12 +156,11 @@ function TransferHeader({ form, options, currency }: PartProps) {
 
 /** The Nominal as the Total in the bar, as the Transfer's page leads with it. */
 function TransferTotal({ form, currency }: PartProps) {
-  const amount = useWatch({ control: form.control, name: 'amount' });
   return (
-    <TotalFigure
-      id={`${idPrefix}-total`}
+    <NominalTotal
+      control={nominalControl(form.control)}
+      idPrefix={idPrefix}
       label={text.amountLabel}
-      amount={parseAmount(amount) ?? '0'}
       minorUnit={currency.minor_unit}
     />
   );

@@ -9,10 +9,11 @@ import {
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
-import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
+import { DocumentTotals } from '../components/DocumentTotals';
 import { HeaderFields } from '../components/HeaderFields';
 import { LoadFailed } from '../components/LoadFailed';
 import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
+import { NominalTotal } from '../components/NominalTotal';
 import { useCustomerCredit } from '../hooks/useCustomerCredit';
 import { customerRefundFormApi } from '../hooks/useCustomerRefunds';
 import { useLoadFailure } from '../hooks/useLoadFailure';
@@ -29,7 +30,7 @@ import {
   customerRefundValues,
   newCustomerRefundValues,
 } from '../lib/customerRefundForm';
-import { moneyHeaderControl } from '../lib/documentForm';
+import { moneyHeaderControl, nominalControl } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import { compareAmounts, formatAmount, parseAmount, subtractAmounts } from '../lib/money';
 import { customerRefunds } from '../lib/sourceDocuments';
@@ -95,12 +96,11 @@ function RefundHeader({ form, options, currency }: PartProps) {
 
 /** The Nominal as the Total in the bar, as the refund's page leads with it. */
 function RefundTotal({ form, currency }: PartProps) {
-  const amount = useWatch({ control: form.control, name: 'amount' });
   return (
-    <TotalFigure
-      id={`${idPrefix}-total`}
+    <NominalTotal
+      control={nominalControl(form.control)}
+      idPrefix={idPrefix}
       label={text.amountLabel}
-      amount={parseAmount(amount) ?? '0'}
       minorUnit={currency.minor_unit}
     />
   );

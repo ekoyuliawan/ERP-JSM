@@ -69,6 +69,18 @@ export function moneyHeaderControl<Values extends MoneyHeaderValues>(
   return control as unknown as Control<MoneyHeaderValues>;
 }
 
+/** A document whose total is the one Nominal typed, with no lines to add up. */
+export interface NominalValues extends FieldValues {
+  amount: string;
+}
+
+/** The control of such a form, seen as only that field. */
+export function nominalControl<Values extends NominalValues>(
+  control: Control<Values>,
+): Control<NominalValues> {
+  return control as unknown as Control<NominalValues>;
+}
+
 /** The messages a line amount is refused with. */
 export interface AmountText {
   amountRequired: string;

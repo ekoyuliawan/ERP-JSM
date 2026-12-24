@@ -35,7 +35,13 @@ export const feeBearers = [
   'DESTINATION',
 ] as const satisfies readonly CashTransferFeeBearer[];
 
-function hasFee(values: CashTransferValues): boolean {
+/** Whether any of the fee is named, which makes its Akun, Nominal and bearer required. */
+export function hasFee(
+  values: Pick<
+    CashTransferValues,
+    'fee_account_id' | 'fee_amount' | 'fee_cost_center_id' | 'fee_bearer'
+  >,
+): boolean {
   return (
     values.fee_account_id !== '' ||
     values.fee_amount.trim() !== '' ||

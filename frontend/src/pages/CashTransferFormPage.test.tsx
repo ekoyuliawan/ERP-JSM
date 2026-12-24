@@ -98,7 +98,21 @@ describe('Form Transfer Kas/Bank', () => {
       expect(required).toBeRequired();
     }
     // Needed only once there is a fee.
-    expect(screen.getByRole('textbox', { name: text.feeAmountLabel })).not.toBeRequired();
+    const feeNeeds = () => [
+      screen.getByRole('combobox', { name: text.feeAccountLabel }),
+      screen.getByRole('textbox', { name: text.feeAmountLabel }),
+      screen.getByRole('combobox', { name: text.feeBearerLabel }),
+    ];
+    for (const field of feeNeeds()) {
+      expect(field).not.toBeRequired();
+    }
+
+    await typeInto(user, text.feeAmountLabel, '6500');
+
+    for (const field of feeNeeds()) {
+      expect(field).toBeRequired();
+    }
+    expect(screen.getByRole('combobox', { name: text.feeCostCenterLabel })).not.toBeRequired();
   });
 
   it('menghitung ulang yang keluar dan yang diterima setiap nominal, biaya, atau penanggungnya berubah', async () => {
