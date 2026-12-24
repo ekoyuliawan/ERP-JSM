@@ -21,10 +21,10 @@ const useCustomHook =
   'Effect dilarang di pages/components; pindahkan sinkronisasi eksternal ke custom hook di src/hooks (coding-standards.md §3).';
 const effectHook = '/^use(Layout|Insertion)?Effect$/';
 
-// The tests gate (scripts/check-tests.mjs) takes every file under src/test as test support,
-// which needs no test of its own; production code importing it would slip past the gate.
 const useConfirmButton =
   'Konfirmasi lewat ConfirmButton (src/components), yang menaruh fokus di Batal dan mengembalikannya (coding-standards.md §3).';
+// The tests gate (scripts/check-tests.mjs) takes every file under src/test as test support,
+// which needs no test of its own; production code importing it would slip past the gate.
 const restrictedImports = {
   paths: [
     { name: 'axios', message: useApiClient },

@@ -179,7 +179,6 @@ function WithholdingCertificates() {
                   setSelected([]);
                 }}
                 disabled={none}
-                loading={cancel.isPending}
               >
                 {text.cancelReceipt}
               </ConfirmButton>

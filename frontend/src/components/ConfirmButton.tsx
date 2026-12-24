@@ -1,28 +1,28 @@
 import { Button, type ButtonProps, Popconfirm } from 'antd';
-import { type KeyboardEvent, type RefAttributes, useRef } from 'react';
+import { type KeyboardEvent, type RefAttributes, useRef, useState } from 'react';
 
 import { useFocusOnOpen } from '../hooks/useFocusOnOpen';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 
 interface ConfirmButtonProps extends Pick<
   ButtonProps,
-  'children' | 'danger' | 'disabled' | 'loading' | 'size' | 'type'
+  'children' | 'danger' | 'disabled' | 'size' | 'type'
 > {
   /** The question, and what saying yes to it does. */
   title: string;
   description?: string | undefined;
   confirmLabel: string;
   cancelLabel: string;
-  /** Sends the action. The question stays open, its button busy, until this settles. */
+  /** Sends the action. Both buttons of the question stay busy until this settles. */
   onConfirm: () => Promise<unknown>;
 }
 
 /**
  * A button that asks before it acts. Batal takes the focus on every opening, so the keyboard
  * reaches the question and a second Enter does not act. However the question closes, the focus
- * goes back to the button, or to the page's content once the button leaves it; a page that says
- * how the action went moves the focus on to that message. A rejected action is the page's to
- * show.
+ * goes back to the button, unless the User has moved elsewhere, or to the page's content once
+ * the button leaves it; a page that says how the action went moves the focus on to that
+ * message. A rejected action is the page's to show.
  */
 export function ConfirmButton({
   title,
@@ -37,6 +37,8 @@ export function ConfirmButton({
   const trigger = useRef<HTMLButtonElement>(null);
   const keepFocus = useKeepFocusInPage();
   const cancel = useFocusOnOpen();
+  // Kept on the button as well: a question dismissed mid-request must not be asked again.
+  const [sending, setSending] = useState(false);
 
   const focusTrigger = () => {
     trigger.current?.focus();
@@ -51,12 +53,17 @@ export function ConfirmButton({
     onKeyDown: focusTriggerOnEscape,
   };
   const confirm = async () => {
+    const pressed = document.activeElement;
+    setSending(true);
     try {
       await onConfirm();
     } catch {
       // The page shows why.
     }
-    focusTrigger();
+    setSending(false);
+    if (document.activeElement === pressed || document.activeElement === document.body) {
+      focusTrigger();
+    }
   };
 
   return (
@@ -78,7 +85,7 @@ export function ConfirmButton({
         cancelButtonProps={cancelProps}
         okButtonProps={{ danger: danger === true, onKeyDown: focusTriggerOnEscape }}
       >
-        <Button ref={trigger} danger={danger === true} {...button}>
+        <Button ref={trigger} danger={danger === true} loading={sending} {...button}>
           {children}
         </Button>
       </Popconfirm>

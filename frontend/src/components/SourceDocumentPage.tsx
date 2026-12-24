@@ -217,7 +217,6 @@ function DocumentDetail<Document extends CycleDocument>({
               cancelLabel={text.cancel}
               onConfirm={onPost}
               type="primary"
-              loading={post.isPending}
             >
               {text.post}
             </ConfirmButton>

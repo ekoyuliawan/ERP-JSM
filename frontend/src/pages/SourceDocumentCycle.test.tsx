@@ -699,6 +699,59 @@ describe('Siklus Source Document', () => {
     expect(requests).toEqual(['post']);
   });
 
+  it('tidak mengirim Hapus kedua bila konfirmasinya ditutup selagi permintaan berjalan', async () => {
+    let requests = 0;
+    const answered = deferred();
+    server.use(
+      signedInAs(admin),
+      serve(api, () => fixtures.draft()),
+      http.delete(`${window.location.origin}${api}/:id`, async () => {
+        requests += 1;
+        await answered.promise;
+        return HttpResponse.json(conflict, { status: 409 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`${page}/${id}`);
+    const remove = await screen.findByRole('button', { name: text.delete });
+    await askByKeyboard(user, remove);
+    await approveByKeyboard(user);
+
+    await user.keyboard('{Escape}');
+    expect(remove).toHaveFocus();
+    await user.keyboard('{Enter}');
+    // The busy button does not ask again: a second opening would put the focus on Batal.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(remove).toHaveFocus();
+    answered.resolve();
+
+    expect(await screen.findByText(text.conflict)).toBeInTheDocument();
+    expect(requests).toBe(1);
+  });
+
+  it('tidak merebut fokus dari yang dituju User selagi permintaannya berjalan', async () => {
+    const answered = deferred();
+    server.use(
+      signedInAs(admin),
+      serve(api, () => fixtures.submitted()),
+      http.post(`${window.location.origin}${api}/:id/post`, async () => {
+        await answered.promise;
+        return HttpResponse.json(postingRejected, { status: 422 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`${page}/${id}`);
+    await askByKeyboard(user, await screen.findByRole('button', { name: text.post }));
+    await approveByKeyboard(user);
+
+    const elsewhere = screen.getByRole('link', { name: text.backToList });
+    elsewhere.focus();
+    answered.resolve();
+
+    expect(await screen.findByText(text.postRejected)).toBeInTheDocument();
+    expect(elsewhere).toHaveFocus();
+  });
+
   it.each([
     { status: 409, body: conflict, shown: text.conflict },
     {

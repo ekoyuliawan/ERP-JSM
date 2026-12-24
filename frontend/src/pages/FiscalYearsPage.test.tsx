@@ -486,7 +486,11 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     expect(within(dialog).getByLabelText(text.startYearLabel)).toHaveValue('2027');
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
-    expect(await screen.findByText(text.created('TF 2027'))).toBeInTheDocument();
+    // The dialog is gone with its button: the message takes the focus.
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(text.created('TF 2027'));
+      expect(screen.getByRole('status')).toHaveFocus();
+    });
     expect(sent).toEqual({ start_year: 2027 });
   });
 

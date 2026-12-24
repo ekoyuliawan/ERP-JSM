@@ -163,7 +163,7 @@ function FiscalYearsContent() {
             year={year}
             canUpdate={canUpdate}
             changeable={changeable}
-            pending={transition.isPending ? transition.variables.period.id : undefined}
+            pendingPeriodId={transition.isPending ? transition.variables.period.id : undefined}
             onChange={change}
           />
         ))
@@ -268,7 +268,7 @@ interface FiscalYearSectionProps {
   canUpdate: boolean;
   changeable: ChangeablePeriods;
   /** The period whose change is being sent, if one is. */
-  pending: string | undefined;
+  pendingPeriodId: string | undefined;
   onChange: (kind: FiscalPeriodChange, period: FiscalPeriod) => Promise<void>;
 }
 
@@ -276,7 +276,7 @@ function FiscalYearSection({
   year,
   canUpdate,
   changeable,
-  pending,
+  pendingPeriodId,
   onChange,
 }: FiscalYearSectionProps) {
   const { token } = theme.useToken();
@@ -318,8 +318,7 @@ function FiscalYearSection({
             onConfirm={() => onChange(kind, period)}
             size="small"
             // The pressed button stays on, so the focus can go back to it.
-            loading={pending === period.id}
-            disabled={pending !== undefined && pending !== period.id}
+            disabled={pendingPeriodId !== undefined && pendingPeriodId !== period.id}
           >
             {copy.action}
           </ConfirmButton>
