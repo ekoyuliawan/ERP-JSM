@@ -34,7 +34,7 @@ import { Forbidden } from './Forbidden';
 import { JournalEntryList } from './JournalEntryList';
 import { LoadFailed, type Retriable } from './LoadFailed';
 import { type MoreAction, MoreActions } from './MoreActions';
-import { PostingRecap } from './PostingRecap';
+import { PostingRecap, type RecapRow } from './PostingRecap';
 import { RequirePermission } from './RequirePermission';
 import { SuccessMessage } from './SuccessMessage';
 import { TransitionErrors } from './TransitionErrors';
@@ -65,13 +65,19 @@ export interface DocumentActions {
   voidBlock?: VoidBlock | undefined;
 }
 
+/** The party a document is with, and what it calls them. */
+export interface Party<Document> {
+  label: string;
+  of: (current: Document) => string | undefined;
+}
+
 /** What one kind of Source Document puts on the arranged detail page (DocumentSheet). */
 export interface Arrangement<Document> {
   /**
    * Who the document is with, under its number and in the question before its Posting; left out
    * when it is not with one party.
    */
-  party?: { label: string; of: (current: Document) => string | undefined };
+  party?: Party<Document>;
   /** The date it is booked on. */
   date: (current: Document) => string;
   /** The lines to look at before its Posting, for the columns its lines have (DocumentChecks). */
@@ -79,6 +85,11 @@ export interface Arrangement<Document> {
   /** Beside its status, e.g. its Settlement. */
   standing?: (current: Document) => ReactNode;
   figures: (current: Document) => KeyFigures;
+  /**
+   * What the question before its Posting reads back as its Total; the `lead` figure where this is
+   * left out.
+   */
+  totals?: (current: Document) => RecapRow[];
   /** Its header data, lines, and totals. */
   sheet: (current: Document) => ReactNode;
   /** The documents it relates to, beside the sheet. */
@@ -231,13 +242,14 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   const party = arrangement.party?.of(current);
   const date = arrangement.date(current);
   // Before Posting the figure the page is read for is the document's Total.
-  const [total] = arrangement.figures(current);
+  const lead = arrangement.figures(current).find((figure) => figure?.lead === true);
+  const totals = arrangement.totals?.(current) ?? (lead === undefined ? [] : [lead]);
   const recap = [
     ...(arrangement.party === undefined || party === undefined
       ? []
       : [{ label: arrangement.party.label, value: party }]),
     { label: text.recapDateLabel, value: formatDate(date) },
-    ...(total === undefined ? [] : [{ label: total.label, value: total.value }]),
+    ...totals,
   ];
 
   const submitButton = actions.submittable && (

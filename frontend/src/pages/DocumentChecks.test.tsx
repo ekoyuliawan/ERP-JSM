@@ -365,6 +365,8 @@ describe('Konfirmasi Posting membacakan isinya', () => {
         [messages.customerPayments.customerLabel, sinar],
         [date, formatDate(payment.document_date)],
         [messages.customerPayments.cashReceivedLabel, money(payment.cash_received)],
+        // What it settles differs from the cash with a discount, PPh 23, or Kredit used.
+        [messages.customerPayments.settledTotalLabel, money(payment.total_settled)],
       ],
     },
     {

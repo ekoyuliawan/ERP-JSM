@@ -13,6 +13,10 @@ export function lineNumbers<Line>(lines: readonly Line[], odd: (line: Line) => b
   return lines.flatMap((line, index) => (odd(line) ? [index + 1] : []));
 }
 
+export function uncentredLines(lines: readonly { cost_center?: unknown }[]): number[] {
+  return lineNumbers(lines, (line) => line.cost_center === undefined);
+}
+
 const rowId = (no: number) => `document-line-${String(no)}`;
 
 /** What makes the row of line `no` somewhere to be sent to, without a place in the Tab order. */

@@ -232,10 +232,20 @@ const worst: Schemas['SalesInvoice'] = {
   settlement: { ...settlement, outstanding: huge },
 };
 
-/** `long` before its Posting, which the server refuses. */
+/** `long` before its Posting, which the server refuses; line 50 is priced at nothing. */
 const unposted: Schemas['SalesInvoice'] = {
   ...long,
   id: '0190f1d2-0000-7000-8000-00000000f008',
+  status: 'SUBMITTED',
+  lines: long.lines.map((each) =>
+    each.line_no === 50 ? { ...each, unit_price: '0', amount: '0' } : each,
+  ),
+};
+
+/** `worst` before its Posting. */
+const worstUnposted: Schemas['SalesInvoice'] = {
+  ...worst,
+  id: '0190f1d2-0000-7000-8000-00000000f009',
   status: 'SUBMITTED',
 };
 
@@ -618,6 +628,7 @@ const responses: Record<string, unknown> = {
   [`/api/v1/sales-invoices/${long.id}`]: long,
   [`/api/v1/sales-invoices/${worst.id}`]: worst,
   [`/api/v1/sales-invoices/${unposted.id}`]: unposted,
+  [`/api/v1/sales-invoices/${worstUnposted.id}`]: worstUnposted,
   [`/api/v1/customer-payments/${payment.id}`]: payment,
   ...Object.fromEntries(waiting.map(({ api, body }) => [api, body])),
   [`/api/v1/credit-notes/${note.id}`]: note,
@@ -1324,7 +1335,65 @@ test.describe('detail dokumen', () => {
         await page.getByRole('complementary').evaluate((el) => el.scrollWidth - el.clientWidth),
       ).toBeLessThanOrEqual(1);
     });
+
+    const askToPost = async (page: Page) => {
+      await page.getByRole('button', { name: cycle.post, exact: true }).click();
+      const question = page.getByRole('tooltip');
+      await expect(question).toBeVisible();
+      await expect(page.locator('.ant-popover')).not.toHaveClass(/-(appear|enter)/);
+      return question;
+    };
+
+    test(`"Perlu diperiksa" dan konfirmasi Posting lolos axe dan terbaca utuh pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openInvoice(page, unposted, width);
+      await expect(page.getByRole('region', { name: messages.documentChecks.title })).toBeVisible();
+      await onScreen(await askToPost(page));
+
+      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await clippedText(page)).toEqual([]);
+    });
+
+    test(`konfirmasi Posting untuk data terburuk tetap utuh pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openInvoice(page, worstUnposted, width);
+      await onScreen(await askToPost(page));
+
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
   }
+
+  test('nomor di "Perlu diperiksa" membawa ke barisnya, di bawah judul kolom, dan menandainya', async ({
+    page,
+  }) => {
+    await openInvoice(page, unposted, 1200);
+    const row = page
+      .getByRole('row')
+      .filter({ has: page.getByRole('cell', { name: '50', exact: true }) });
+    const background = () =>
+      row
+        .getByRole('cell')
+        .first()
+        .evaluate((cell) => getComputedStyle(cell).backgroundColor);
+    const plain = await background();
+
+    await page.getByRole('button', { name: messages.documentChecks.line(50) }).click();
+
+    await expect(row).toBeFocused();
+    await expect(row).toBeInViewport({ ratio: 1 });
+    // Under the column titles, which stay under the page's head.
+    const column = await page
+      .getByRole('columnheader', { name: messages.salesInvoices.amountLabel, exact: true })
+      .boundingBox();
+    expect((await row.boundingBox())?.y ?? 0).toBeGreaterThanOrEqual(
+      (column?.y ?? 0) + (column?.height ?? 0) - 1,
+    );
+    await expect.poll(background).not.toBe(plain);
+    expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+  });
 
   test('menu Aksi lain lolos axe WCAG A/AA, juga saat Void ditunjuk', async ({ page }) => {
     await openInvoice(page, posted, 1200);

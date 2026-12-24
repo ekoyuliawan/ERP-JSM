@@ -1051,6 +1051,10 @@ export const messages = {
     voidPaidTitle: 'Faktur ini belum bisa dibatalkan',
     voidPaidHelp:
       'Sudah ada Penerimaan Pelanggan yang melunasinya. Void penerimaannya lebih dulu, atau kurangi tagihannya dengan Nota Kredit.',
+    /** When Nota Kredit have cancelled every line, another is no way out. */
+    voidPaidNothingLeftHelp:
+      'Sudah ada Penerimaan Pelanggan yang melunasinya. Void penerimaannya lebih dulu.',
+    voidPaidNotesHelp: 'Sebelum faktur bisa dibatalkan, Void juga Nota Kreditnya.',
     newTitle: 'Faktur Penjualan baru',
     editTitle: (code: string) => `Ubah Faktur Penjualan ${code}`,
     customerLabel: 'Pelanggan',

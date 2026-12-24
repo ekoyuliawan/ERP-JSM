@@ -98,7 +98,7 @@ const {
 
 /**
  * Where else a saved record of an entity is offered for choosing: the form choices and list
- * filters of the documents and records that refer to it. guardrails/offered-in.test.ts checks it
+ * filters of the documents and records that refer to it, and what else is derived from it. guardrails/offered-in.test.ts checks it
  * against the options schemas in api/openapi.yaml.
  */
 const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {

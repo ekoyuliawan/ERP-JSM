@@ -181,6 +181,40 @@ describe('Pelunasan Faktur Penjualan', () => {
     expect(dialog.queryByLabelText(messages.voidForm.reasonLabel)).not.toBeInTheDocument();
   });
 
+  it('tidak menyarankan Nota Kredit bila tidak ada lagi yang bisa dikurangi', async () => {
+    const lines = salesInvoice.draft().lines.map((line) => ({ ...line, cancelled: line.amount }));
+    server.use(serveInvoice(salesInvoice.posted({ settlement: partial, lines })));
+    await chooseVoid();
+
+    const dialog = within(await blocked());
+    expect(dialog.getByText(messages.salesInvoices.voidPaidNothingLeftHelp)).toBeInTheDocument();
+    expect(dialog.queryByText(messages.salesInvoices.voidPaidHelp)).not.toBeInTheDocument();
+  });
+
+  it('menyebut Nota Kreditnya juga harus di-Void bila faktur sudah punya Nota Kredit', async () => {
+    const settlement: Settlement = {
+      ...partial,
+      credit_notes: [
+        {
+          credit_note_id: '0190f1d2-0000-7000-8000-00000000f301',
+          number: 'NK/2026/03/0001',
+          document_date: '2026-03-20',
+          total: '2000',
+          reduction: '2000',
+        },
+      ],
+    };
+    server.use(serveInvoice(salesInvoice.posted({ settlement })));
+    await chooseVoid();
+
+    const dialog = within(await blocked());
+    expect(dialog.getByText(messages.salesInvoices.voidPaidNotesHelp)).toBeInTheDocument();
+    expect(dialog.getByRole('link', { name: 'NK/2026/03/0001' })).toHaveAttribute(
+      'href',
+      '/sales/credit-notes/0190f1d2-0000-7000-8000-00000000f301',
+    );
+  });
+
   it('membuka form Nota Kredit faktur itu dari penjelasannya', async () => {
     server.use(serveInvoice(salesInvoice.posted({ settlement: partial })));
     const user = await chooseVoid();

@@ -1,4 +1,4 @@
-import { Link, getRouteApi } from '@tanstack/react-router';
+import { getRouteApi } from '@tanstack/react-router';
 import { Button, Typography, type TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
@@ -24,11 +24,12 @@ import { type DocumentActions, SourceDocumentPage } from '../components/SourceDo
 import { TaxInvoiceButton, useTaxInvoiceAction } from '../components/TaxInvoiceAction';
 import type { VoidBlock } from '../components/VoidBlockedDialog';
 import type { SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
+import { hasLeftToCancel } from '../lib/creditNoteForm';
 import { daysBetween, formatDate, formatDateTime, today } from '../lib/dates';
-import { lineNumbers } from '../lib/lineChecks';
+import { lineNumbers, uncentredLines } from '../lib/lineChecks';
 import { messages } from '../lib/messages';
 import { formatAmount, formatQuantity, isPositive } from '../lib/money';
-import { customerPayments, isPrintable, salesInvoices } from '../lib/sourceDocuments';
+import { creditNotes, customerPayments, isPrintable, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.salesInvoices;
 const shared = messages.documentForm;
@@ -50,7 +51,7 @@ export function SalesInvoicePage() {
         lineChecks: (invoice) => ({
           zeroPrice: lineNumbers(invoice.lines, (line) => !isPositive(line.unit_price)),
           untaxed: lineNumbers(invoice.lines, (line) => line.tax_code === undefined),
-          uncentred: lineNumbers(invoice.lines, (line) => line.cost_center === undefined),
+          uncentred: uncentredLines(invoice.lines),
         }),
         standing: (invoice) =>
           invoice.settlement !== undefined && (
@@ -113,26 +114,29 @@ function paidVoidBlock(
   invoice: SalesInvoice,
   creditNote: MoreAction | undefined,
 ): VoidBlock | undefined {
-  const payments = invoice.settlement?.payments ?? [];
+  const { payments = [], credit_notes: notes = [] } = invoice.settlement ?? {};
   if (payments.length === 0) {
     return undefined;
   }
   return {
     title: text.voidPaidTitle,
-    content: (
-      <>
-        <p>{text.voidPaidHelp}</p>
-        <ul>
-          {payments.map((payment) => (
-            <li key={payment.customer_payment_id}>
-              <Link {...customerPayments.routes.detail(payment.customer_payment_id)}>
-                {payment.number}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </>
-    ),
+    help: [
+      hasLeftToCancel(invoice.lines) ? text.voidPaidHelp : text.voidPaidNothingLeftHelp,
+      // Its Nota Kredit refuse the void too.
+      ...(notes.length === 0 ? [] : [text.voidPaidNotesHelp]),
+    ],
+    documents: [
+      ...payments.map((payment) => ({
+        id: payment.customer_payment_id,
+        number: payment.number,
+        link: customerPayments.routes.detail(payment.customer_payment_id),
+      })),
+      ...notes.map((note) => ({
+        id: note.credit_note_id,
+        number: note.number,
+        link: creditNotes.routes.detail(note.credit_note_id),
+      })),
+    ],
     action: creditNote !== undefined && (
       <Button type="primary" onClick={creditNote.onSelect}>
         {creditNote.label}
