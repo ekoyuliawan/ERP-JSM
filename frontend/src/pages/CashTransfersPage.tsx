@@ -2,6 +2,7 @@ import { getRouteApi } from '@tanstack/react-router';
 
 import { cashAccountFilter } from '../components/CashMovementList';
 import { DocumentListPage, type DocumentListDeclaration } from '../components/DocumentListPage';
+import { refColumn } from '../components/listColumns';
 import { fetchCashTransfers, useCashTransferFilterOptions } from '../hooks/useCashTransfers';
 import type { CashTransferSummary } from '../lib/api/client';
 import { type CashMovementSearch, cashMovementDateRange } from '../lib/cashMovementSearch';
@@ -11,7 +12,6 @@ import { formatAmount } from '../lib/money';
 import { cashTransfers } from '../lib/sourceDocuments';
 
 const text = messages.cashTransfers;
-const { refLabel } = messages.documentForm;
 const route = getRouteApi('/shell/cash-bank/transfers');
 
 const cashTransferList: DocumentListDeclaration<CashTransferSummary, CashMovementSearch> = {
@@ -25,17 +25,12 @@ const cashTransferList: DocumentListDeclaration<CashTransferSummary, CashMovemen
       key: 'date',
       render: (_, transfer) => formatDate(transfer.document_date),
     },
-    {
-      title: text.sourceLabel,
-      key: 'source',
-      render: (_, { source_cash_account: source }) => refLabel(source.code, source.name),
-    },
-    {
-      title: text.destinationLabel,
-      key: 'destination',
-      render: (_, { destination_cash_account: destination }) =>
-        refLabel(destination.code, destination.name),
-    },
+    refColumn('source', text.sourceLabel, (transfer) => transfer.source_cash_account),
+    refColumn(
+      'destination',
+      text.destinationLabel,
+      (transfer) => transfer.destination_cash_account,
+    ),
   ],
   amounts: [
     {
@@ -46,7 +41,12 @@ const cashTransferList: DocumentListDeclaration<CashTransferSummary, CashMovemen
     },
   ],
   dateRanges: [
-    { ...cashMovementDateRange, fromLabel: text.dateFromLabel, toLabel: text.dateToLabel },
+    {
+      ...cashMovementDateRange,
+      label: text.dateLabel,
+      fromLabel: text.dateFromLabel,
+      toLabel: text.dateToLabel,
+    },
   ],
   Filters: cashAccountFilter({
     text,

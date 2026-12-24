@@ -6,6 +6,7 @@ import {
   DocumentListPage,
 } from '../components/DocumentListPage';
 import { RefFilterSelect } from '../components/RefFilterSelect';
+import { refColumn } from '../components/listColumns';
 import { fetchCreditNotes, useCreditNoteFilterOptions } from '../hooks/useCreditNotes';
 import type { CreditNoteSummary } from '../lib/api/client';
 import { type CreditNoteSearch, creditNoteDateRange } from '../lib/creditNoteSearch';
@@ -15,7 +16,6 @@ import { formatAmount } from '../lib/money';
 import { creditNotes } from '../lib/sourceDocuments';
 
 const text = messages.creditNotes;
-const { refLabel } = messages.documentForm;
 const route = getRouteApi('/shell/sales/credit-notes');
 
 /** What a Nota Kredit list narrows by besides status and dates: Pelanggan. */
@@ -46,11 +46,7 @@ const creditNoteList: DocumentListDeclaration<CreditNoteSummary, CreditNoteSearc
       key: 'date',
       render: (_, note) => formatDate(note.document_date),
     },
-    {
-      title: text.customerLabel,
-      key: 'customer',
-      render: (_, { customer }) => refLabel(customer.code, customer.name),
-    },
+    refColumn('customer', text.customerLabel, ({ customer }) => customer),
     {
       title: text.invoiceLabel,
       key: 'invoice',
@@ -66,7 +62,12 @@ const creditNoteList: DocumentListDeclaration<CreditNoteSummary, CreditNoteSearc
     },
   ],
   dateRanges: [
-    { ...creditNoteDateRange, fromLabel: text.dateFromLabel, toLabel: text.dateToLabel },
+    {
+      ...creditNoteDateRange,
+      label: text.dateLabel,
+      fromLabel: text.dateFromLabel,
+      toLabel: text.dateToLabel,
+    },
   ],
   Filters: CreditNoteFilters,
 };

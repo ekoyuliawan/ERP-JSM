@@ -39,8 +39,11 @@ const shape = {
   borderRadiusLG: 6,
   borderRadiusSM: 3,
   controlHeight: 38,
-  // Not an AntD token: the margin of a page at the widths it is designed for (AppShell).
+  // Not an AntD token: the margin of a page at the widths it is designed for (AppShell, and
+  // Page, which reaches back over it).
   pagePadding: 40,
+  // Not an AntD token: how wide a name or description may run in a list before it wraps.
+  listTextWidth: 260,
   motionDurationFast: '220ms',
   motionDurationMid: '220ms',
   motionDurationSlow: '220ms',

@@ -1,29 +1,46 @@
-import { Link } from '@tanstack/react-router';
-import { Alert, Card, Flex, Form, Select, Spin, Table, theme, type TableColumnsType } from 'antd';
-import type { ComponentType } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import {
+  Alert,
+  Button,
+  Flex,
+  Form,
+  Select,
+  Table,
+  theme,
+  type TableColumnsType,
+  Typography,
+} from 'antd';
+import { type ComponentType, type MouseEvent, useState } from 'react';
 
 import { useMe } from '../hooks/useAuth';
+import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
+import { usePopupAtPointerDown } from '../hooks/usePopupAtPointerDown';
 import { useDocumentList } from '../hooks/useSourceDocument';
 import type { DocumentStatus } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
 import {
+  activeFilterCount,
+  clearedFilters,
   type DateRange,
   type DocumentSearch,
   documentPageSize,
   documentStatusFilters,
   filterChange,
-  isFiltered,
   pageChange,
+  rangeChange,
   rangesValid,
+  type TextFilter,
 } from '../lib/documentSearch';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
 import { type SourceDocumentAdapter, cycleText, documentPermission } from '../lib/sourceDocuments';
 import { ButtonLink } from './ButtonLink';
-import { DateFilter } from './DateFilter';
+import { DateFilter, MonthPresets } from './DateFilter';
+import styles from './DocumentListPage.module.css';
 import { DocumentStatusTag } from './DocumentStatusTag';
 import { Forbidden } from './Forbidden';
 import { ListContent } from './ListContent';
+import { NoData, Page } from './Page';
 import { RequirePermission } from './RequirePermission';
 
 const text = messages.documentForm;
@@ -45,8 +62,9 @@ export interface DocumentListText {
   create: string;
 }
 
-/** A date range the list filters on, with the labels of its two inputs. */
+/** A date range the list filters on: what it is of, and the labels of its two inputs. */
 export interface LabelledRange<Search> extends DateRange<Search> {
+  label: string;
   fromLabel: string;
   toLabel: string;
 }
@@ -82,9 +100,62 @@ interface DocumentListPageProps<Summary extends DocumentSummary, Search extends 
   onSearch: (change: Partial<Search>) => void;
 }
 
+interface RangeFilterProps<Search> {
+  range: LabelledRange<Search>;
+  idPrefix: string;
+  search: Search;
+  onSearch: (change: Partial<Search>) => void;
+  /** Goes up when every filter is lifted. */
+  cleared: number;
+}
+
+/** The two dates of a range and its Bulan ini and Bulan lalu. */
+function RangeFilter<Search extends DocumentSearch>({
+  range,
+  idPrefix,
+  search,
+  onSearch,
+  cleared,
+}: RangeFilterProps<Search>) {
+  const { token } = theme.useToken();
+  // Counts presses of a preset, which replaces whatever the two inputs hold.
+  const [preset, setPreset] = useState(0);
+  const bound = (name: TextFilter<Search>) => String(search[name]);
+  return (
+    // One block, so a range turns to the next line with its Bulan ini and Bulan lalu.
+    <Flex wrap style={{ rowGap: token.marginSM }}>
+      {[
+        { name: range.from, label: range.fromLabel },
+        { name: range.to, label: range.toLabel },
+      ].map(({ name, label }) => (
+        <DateFilter
+          // A new one drops what was typed that is no date, which the value alone does not say.
+          key={`${name}-${String(cleared)}-${String(preset)}`}
+          id={`${idPrefix}-${name.replaceAll('_', '-')}`}
+          label={label}
+          value={bound(name)}
+          onChange={(date) => {
+            onSearch(filterChange<Search>(name, date));
+          }}
+        />
+      ))}
+      <MonthPresets
+        label={range.label}
+        from={bound(range.from)}
+        to={bound(range.to)}
+        onChange={(from, to) => {
+          setPreset((times) => times + 1);
+          onSearch(rangeChange(range, from, to));
+        }}
+      />
+    </Flex>
+  );
+}
+
 /**
- * The list of a Source Document: its status filter, date ranges with a warning when one is
- * inverted, its own filters, and the paged table of its documents.
+ * The list of a Source Document: its own filters, the status filter, date ranges with Bulan ini
+ * and Bulan lalu and a warning when one is inverted, the way to lift every filter, and the paged
+ * table of its documents, each opened from anywhere on its row.
  */
 export function DocumentListPage<Summary extends DocumentSummary, Search extends DocumentSearch>(
   props: DocumentListPageProps<Summary, Search>,
@@ -101,6 +172,22 @@ const statusOptions = documentStatusFilters.map((status) => ({
   label: status === 'all' ? text.allStatuses : messages.documentStatus[status],
 }));
 
+type RowClick = Pick<MouseEvent, 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey' | 'target'>;
+
+/**
+ * Whether a click on a row asks to open its document: not one the link or control under it
+ * answers, one asking for another tab, or the end of dragging over text to copy it.
+ */
+function opensRow(event: RowClick): boolean {
+  return (
+    !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) &&
+    !(
+      event.target instanceof Element && event.target.closest('a, button, input, label') !== null
+    ) &&
+    (window.getSelection()?.isCollapsed ?? true)
+  );
+}
+
 function DocumentList<Summary extends DocumentSummary, Search extends DocumentSearch>({
   list,
   search,
@@ -110,18 +197,20 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   const { document, idPrefix, Filters } = list;
   const cycle = cycleText(document);
   const me = useMe();
+  const navigate = useNavigate();
+  const keepFocus = useKeepFocusInPage();
+  const popupWasOpen = usePopupAtPointerDown();
+  // Counts Hapus semua filter, which also drops what the date inputs hold that is no date.
+  const [cleared, setCleared] = useState(0);
   const valid = rangesValid(search, list.dateRanges);
   const query = useDocumentList(document, search, list.fetchList, valid);
 
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
   }
+  // RequirePermission shows the page only once me has loaded.
   if (me.data === undefined) {
-    return (
-      <Flex justify="center">
-        <Spin />
-      </Flex>
-    );
+    return null;
   }
 
   const columns: TableColumnsType<Summary> = [
@@ -141,11 +230,13 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
     ...list.amounts,
   ];
   const statusId = `${idPrefix}-status-filter`;
+  const filterCount = activeFilterCount(search, list.dateRanges);
+  const filtered = filterCount > 0;
 
   return (
-    <Card
-      title={<h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{list.text.title}</h1>}
-      extra={
+    <Page
+      title={list.text.title}
+      actions={
         can(me.data, documentPermission(document, 'create')) && (
           <ButtonLink primary {...document.routes.create}>
             {list.text.create}
@@ -167,25 +258,35 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
             }}
           />
         </Form.Item>
-        {list.dateRanges.flatMap((range) =>
-          [
-            { name: range.from, label: range.fromLabel },
-            { name: range.to, label: range.toLabel },
-          ].map(({ name, label }) => {
-            const id = `${idPrefix}-${name.replaceAll('_', '-')}`;
-            const value = search[name];
-            return (
-              <DateFilter
-                key={name}
-                id={id}
-                label={label}
-                value={typeof value === 'string' ? value : ''}
-                onChange={(date) => {
-                  onSearch(filterChange<Search>(name, date));
-                }}
-              />
-            );
-          }),
+        {list.dateRanges.map((range) => (
+          <RangeFilter
+            key={range.from}
+            range={range}
+            idPrefix={idPrefix}
+            search={search}
+            onSearch={onSearch}
+            cleared={cleared}
+          />
+        ))}
+        {filtered && (
+          // The button goes once pressed: the focus then stays in the page.
+          <div ref={keepFocus}>
+            <Form.Item>
+              <Flex align="center" gap={token.marginSM}>
+                <Typography.Text type="secondary">
+                  {text.activeFilters(filterCount)}
+                </Typography.Text>
+                <Button
+                  onClick={() => {
+                    setCleared((times) => times + 1);
+                    onSearch(clearedFilters(search));
+                  }}
+                >
+                  {text.clearFilters}
+                </Button>
+              </Flex>
+            </Form.Item>
+          </div>
         )}
       </Form>
       {!valid && (
@@ -202,7 +303,22 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
             {...shown}
             rowKey="id"
             columns={columns}
-            locale={{ emptyText: isFiltered(search) ? list.text.emptyFiltered : list.text.empty }}
+            scroll={{ x: 'max-content' }}
+            rowClassName={styles.row ?? ''}
+            onRow={({ id }) => ({
+              onClick: (event) => {
+                if (!popupWasOpen.current && opensRow(event)) {
+                  void navigate(document.routes.detail(id));
+                }
+              },
+            })}
+            locale={{
+              emptyText: (
+                <NoData filtered={filtered}>
+                  {filtered ? list.text.emptyFiltered : list.text.empty}
+                </NoData>
+              ),
+            }}
             pagination={{
               current: search.page,
               pageSize: documentPageSize,
@@ -216,6 +332,6 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
           />
         )}
       </ListContent>
-    </Card>
+    </Page>
   );
 }

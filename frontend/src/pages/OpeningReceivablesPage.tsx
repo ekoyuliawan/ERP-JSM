@@ -45,7 +45,12 @@ const openingReceivableList: DocumentListDeclaration<
     },
   ],
   dateRanges: [
-    { ...openingReceivableDateRange, fromLabel: text.dateFromLabel, toLabel: text.dateToLabel },
+    {
+      ...openingReceivableDateRange,
+      label: text.dateLabel,
+      fromLabel: text.dateFromLabel,
+      toLabel: text.dateToLabel,
+    },
   ],
 };
 

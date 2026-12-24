@@ -1,7 +1,8 @@
-import { Form } from 'antd';
+import { CheckOutlined } from '@ant-design/icons';
+import { Button, Flex, Form, theme } from 'antd';
 
 import { useDraftOver } from '../hooks/useDraftOver';
-import { isDate } from '../lib/dates';
+import { isDate, monthRange, today } from '../lib/dates';
 import { messages } from '../lib/messages';
 import type { ReportRange } from '../lib/reportSearch';
 import { DateInput } from './DateInput';
@@ -44,6 +45,56 @@ export function DateFilter({ id, label, value, onChange, error }: DateFilterProp
           }
         }}
       />
+    </Form.Item>
+  );
+}
+
+interface MonthPresetsProps {
+  /** What the range is of, e.g. "Jatuh tempo": names the pair of buttons. */
+  label: string;
+  /** The API dates filtered on, or empty. */
+  from: string;
+  to: string;
+  onChange: (from: string, to: string) => void;
+}
+
+const presets = [
+  { name: messages.documentForm.thisMonth, back: 0 },
+  { name: messages.documentForm.lastMonth, back: 1 },
+];
+
+/** Bulan ini and Bulan lalu beside a date range: each fills both ends, and pressed again lifts it. */
+export function MonthPresets({ label, from, to, onChange }: MonthPresetsProps) {
+  const { token } = theme.useToken();
+  return (
+    <Form.Item>
+      <Flex role="group" aria-label={label} gap={token.marginXXS}>
+        {presets.map(({ name, back }) => {
+          const month = monthRange(today(), back);
+          const pressed = from === month.from && to === month.to;
+          return (
+            <Button
+              key={back}
+              aria-pressed={pressed}
+              // Teal and a tick, so it does not rest on colour alone.
+              {...(pressed && {
+                color: 'primary',
+                variant: 'outlined',
+                icon: <CheckOutlined aria-hidden />,
+              })}
+              onClick={() => {
+                if (pressed) {
+                  onChange('', '');
+                } else {
+                  onChange(month.from, month.to);
+                }
+              }}
+            >
+              {name}
+            </Button>
+          );
+        })}
+      </Flex>
     </Form.Item>
   );
 }

@@ -37,6 +37,8 @@ export interface DateInputProps {
 interface Typing {
   /** What the input shows in place of the picker's own text. */
   text: string;
+  /** Whether the calendar is open. */
+  open: boolean;
   type: (text: string) => void;
   /** Takes what is being typed as the value; false when nothing was. */
   accept: () => boolean;
@@ -57,6 +59,7 @@ function TypedInput({ onBlur, onKeyDown, ...props }: ComponentProps<'input'>) {
   return (
     <input
       {...props}
+      data-calendar-open={typing.open}
       value={typing.text}
       onChange={(event) => {
         typing.type(event.target.value);
@@ -100,6 +103,7 @@ export function DateInput({ value, onChange, ...props }: DateInputProps) {
   const day = useMemo(() => (isDate(value) ? dayjs(value) : null), [value]);
   const typing: Typing = {
     text: typed ?? shownAs(value),
+    open,
     type: setTyped,
     accept: () => {
       if (typed === undefined) {

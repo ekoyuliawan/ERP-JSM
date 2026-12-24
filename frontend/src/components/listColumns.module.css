@@ -1,0 +1,6 @@
+.text {
+  display: block;
+  max-width: var(--ant-list-text-width);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

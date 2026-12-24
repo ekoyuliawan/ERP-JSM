@@ -117,6 +117,10 @@ export const messages = {
     openChangedDocument: 'Buka dokumennya',
     allStatuses: 'Semua status',
     invalidRange: 'Tanggal akhir tidak boleh sebelum tanggal awal.',
+    activeFilters: (count: number) => `${String(count)} filter aktif`,
+    clearFilters: 'Hapus semua filter',
+    thisMonth: 'Bulan ini',
+    lastMonth: 'Bulan lalu',
   },
   statusFilter: { label: 'Status', all: 'Semua', active: 'Aktif', inactive: 'Nonaktif' },
   nav: {

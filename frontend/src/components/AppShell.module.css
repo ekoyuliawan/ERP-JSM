@@ -1,4 +1,5 @@
-/* The graphite frame of every page behind a Session: the menu and the way back up. */
+/* The graphite frame of every page behind a Session: the menu and the way back up. A page built
+   on Page continues it with its title, reaching back over the padding of .content. */
 .frame {
   background: var(--ant-color-bg-layout);
   color: var(--ant-color-text);
