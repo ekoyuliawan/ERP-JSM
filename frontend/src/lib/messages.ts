@@ -13,6 +13,14 @@ const creditSourceKind = {
   CREDIT_NOTE: 'Nota Kredit',
 };
 
+/** A document's address that answers nothing: only a Draf can be deleted, so a posted one is never gone. */
+const documentNotFound = (label: string) =>
+  `${label} tidak ditemukan. Bila masih Draf, mungkin sudah dihapus.`;
+
+/** The refusal to print a document that has no official number yet. */
+const documentNotPrintable = (label: string) =>
+  `Hanya ${label} yang sudah diposting atau dibatalkan yang dapat dicetak.`;
+
 export const messages = {
   appName,
   auth: {
@@ -87,7 +95,7 @@ export const messages = {
     voidFailed: `${label} gagal dibatalkan. Coba lagi beberapa saat lagi.`,
     deleteFailed: `${label} gagal dihapus. Coba lagi beberapa saat lagi.`,
     conflict: `${label} ini sudah diubah orang lain. Buka ulang untuk melihat versi terbarunya.`,
-    notFound: `${label} tidak ditemukan. Bila masih Draf, mungkin sudah dihapus.`,
+    notFound: documentNotFound(label),
     loadFailed: `${label} gagal dimuat. Coba lagi beberapa saat lagi.`,
     lineError: (line: number, message: string) => `Baris ${String(line)}: ${message}`,
     voidTitle: (number: string) => `Void ${label} ${number}`,
@@ -943,8 +951,8 @@ export const messages = {
     depositedBy: 'Disetor oleh',
     receivedBy: 'Diterima oleh',
     voided: 'DIBATALKAN',
-    notPrintable: 'Hanya Kas Masuk yang sudah diposting atau dibatalkan yang dapat dicetak.',
-    notFound: 'Kas Masuk tidak ditemukan. Bila masih Draf, mungkin sudah dihapus.',
+    notPrintable: documentNotPrintable('Kas Masuk'),
+    notFound: documentNotFound('Kas Masuk'),
     loadFailed: 'Kas Masuk gagal dimuat. Coba lagi beberapa saat lagi.',
   },
   cashDisbursementPrint: {
@@ -967,8 +975,8 @@ export const messages = {
     approvedBy: 'Disetujui oleh',
     receivedBy: 'Diterima oleh',
     voided: 'DIBATALKAN',
-    notPrintable: 'Hanya Kas Keluar yang sudah diposting atau dibatalkan yang dapat dicetak.',
-    notFound: 'Kas Keluar tidak ditemukan. Bila masih Draf, mungkin sudah dihapus.',
+    notPrintable: documentNotPrintable('Kas Keluar'),
+    notFound: documentNotFound('Kas Keluar'),
     loadFailed: 'Kas Keluar gagal dimuat. Coba lagi beberapa saat lagi.',
   },
   salesInvoicePrint: {
@@ -1001,8 +1009,8 @@ export const messages = {
     paymentInstructionsTitle: 'Instruksi pembayaran',
     regards: 'Hormat kami,',
     voided: 'DIBATALKAN',
-    notPrintable: 'Hanya Faktur Penjualan yang sudah diposting atau dibatalkan yang dapat dicetak.',
-    notFound: 'Faktur Penjualan tidak ditemukan. Bila masih Draf, mungkin sudah dihapus.',
+    notPrintable: documentNotPrintable('Faktur Penjualan'),
+    notFound: documentNotFound('Faktur Penjualan'),
     loadFailed: 'Faktur Penjualan gagal dimuat. Coba lagi beberapa saat lagi.',
   },
   voidForm: {
@@ -1433,9 +1441,8 @@ export const messages = {
     approvedBy: 'Disetujui oleh',
     receivedBy: 'Diterima oleh',
     voided: 'DIBATALKAN',
-    notPrintable:
-      'Hanya Penerimaan Pelanggan yang sudah diposting atau dibatalkan yang dapat dicetak.',
-    notFound: 'Penerimaan Pelanggan tidak ditemukan. Bila masih Draf, mungkin sudah dihapus.',
+    notPrintable: documentNotPrintable('Penerimaan Pelanggan'),
+    notFound: documentNotFound('Penerimaan Pelanggan'),
     loadFailed: 'Penerimaan Pelanggan gagal dimuat. Coba lagi beberapa saat lagi.',
   },
   creditNotePrint: {
@@ -1462,8 +1469,8 @@ export const messages = {
     preparedBy: 'Dibuat oleh',
     approvedBy: 'Disetujui oleh',
     voided: 'DIBATALKAN',
-    notPrintable: 'Hanya Nota Kredit yang sudah diposting atau dibatalkan yang dapat dicetak.',
-    notFound: 'Nota Kredit tidak ditemukan. Bila masih Draf, mungkin sudah dihapus.',
+    notPrintable: documentNotPrintable('Nota Kredit'),
+    notFound: documentNotFound('Nota Kredit'),
     loadFailed: 'Nota Kredit gagal dimuat. Coba lagi beberapa saat lagi.',
   },
   /** What a posted invoice shows of its settlement by Penerimaan Pelanggan. */

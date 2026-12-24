@@ -246,11 +246,11 @@ func TestACreditNoteOverAnUnpostedInvoiceIsRefusedWhenTheInvoiceIsVoidedBeforePo
 	submitted := decodeInto[creditNote](t, creditNotes.mustTransition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version))
 	salesInvoices.mustVoid(t, w.srv.URL, w.admin, invoice.ID, invoice.Version, "2026-03-21", "Salah")
 
-	problem := creditNotes.transition(t, w.srv.URL, w.admin, "post", draft.ID, submitted.Version).postingProblem(t)
-	if !slices.Equal(problem.fields, []string{"sales_invoice_id "}) {
+	res := creditNotes.transition(t, w.srv.URL, w.admin, "post", draft.ID, submitted.Version)
+	if problem := res.postingProblem(t); !slices.Equal(problem.fields, []string{"sales_invoice_id "}) {
 		t.Errorf("post refusal fields = %v, want sales_invoice_id: the invoice is no longer POSTED", problem.fields)
 	}
-	if message := creditNotes.transition(t, w.srv.URL, w.admin, "post", draft.ID, submitted.Version).postingMessage(t, "sales_invoice_id"); !strings.Contains(message, "belum diposting atau sudah dibatalkan") {
+	if message := res.postingMessage(t, "sales_invoice_id"); !strings.Contains(message, "belum diposting atau sudah dibatalkan") {
 		t.Errorf("message = %q, want it to say the invoice was dibatalkan", message)
 	}
 }
