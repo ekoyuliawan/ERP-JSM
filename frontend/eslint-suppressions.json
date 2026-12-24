@@ -9,11 +9,6 @@
       "count": 1
     }
   },
-  "src/components/JournalEntrySection.tsx": {
-    "ui/table-scroll": {
-      "count": 1
-    }
-  },
   "src/components/MasterRecordPage.tsx": {
     "ui/table-scroll": {
       "count": 1
@@ -70,11 +65,6 @@
     }
   },
   "src/pages/GeneralLedgerPage.tsx": {
-    "ui/table-scroll": {
-      "count": 1
-    }
-  },
-  "src/pages/ManualJournalPage.tsx": {
     "ui/table-scroll": {
       "count": 1
     }

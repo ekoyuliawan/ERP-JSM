@@ -1,4 +1,4 @@
-import { ConfigProvider, Table, type TableProps } from 'antd';
+import { ConfigProvider, Table, type TableProps, Typography } from 'antd';
 
 import { useScrollRegion } from '../hooks/useScrollRegion';
 import { useStickyOffset } from '../hooks/useStickyHead';
@@ -11,9 +11,43 @@ export function LineName({ children }: { children: React.ReactNode }) {
   return <div className={styles.name}>{children}</div>;
 }
 
+/** A line's Account, with what the line says about itself under it. */
+export function LineAccount({
+  account,
+  note,
+}: {
+  account: { code: string; name: string };
+  note: string | undefined;
+}) {
+  return (
+    <LineName>
+      <Typography.Text strong>
+        {messages.documentForm.refLabel(account.code, account.name)}
+      </Typography.Text>
+      {note !== undefined && <div>{note}</div>}
+    </LineName>
+  );
+}
+
 /** A cell's code, kept whole. */
 export function LineCode({ children }: { children: React.ReactNode }) {
   return <div className={styles.code}>{children}</div>;
+}
+
+/** A line's Pusat Biaya, its code over its name; nothing while it has none. */
+export function LineCostCenter({
+  costCenter,
+}: {
+  costCenter: { code: string; name: string } | undefined;
+}) {
+  return (
+    costCenter !== undefined && (
+      <>
+        <LineCode>{costCenter.code}</LineCode>
+        <LineNote>{costCenter.name}</LineNote>
+      </>
+    )
+  );
 }
 
 /** What a cell says under its main value, small. A `figure` is never broken over two lines. */

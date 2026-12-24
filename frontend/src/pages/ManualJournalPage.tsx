@@ -1,6 +1,12 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Descriptions, Table, type TableColumnsType } from 'antd';
+import type { TableColumnsType } from 'antd';
 
+import { Amount } from '../components/Amount';
+import { amountFigure, type KeyFigures } from '../components/DocumentSheet';
+import { DocumentTotals } from '../components/DocumentTotals';
+import { closingFacts, SheetHead } from '../components/SheetHead';
+import { LineAccount, LineCostCenter, SheetFoot, SheetLines } from '../components/SheetLines';
+import { SheetParty } from '../components/SheetParty';
 import { SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { ManualJournal, ManualJournalLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
@@ -18,29 +24,20 @@ export function ManualJournalPage() {
     <SourceDocumentPage
       document={manualJournals}
       id={manualJournalId}
-      fields={journalFields}
-      body={journalLines}
+      arrangement={{
+        figures: journalFigures,
+        sheet: (journal) => <JournalSheet journal={journal} />,
+      }}
     />
   );
 }
 
-function journalFields(journal: ManualJournal) {
-  return (
-    <>
-      <Descriptions.Item label={text.dateLabel}>
-        {formatDate(journal.journal_date)}
-      </Descriptions.Item>
-      <Descriptions.Item label={text.currencyLabel}>
-        {text.currencyValue(journal.currency.code, journal.exchange_rate)}
-      </Descriptions.Item>
-      <Descriptions.Item label={text.descriptionLabel}>{journal.description}</Descriptions.Item>
-      {journal.external_reference !== undefined && (
-        <Descriptions.Item label={text.referenceLabel}>
-          {journal.external_reference}
-        </Descriptions.Item>
-      )}
-    </>
-  );
+/** Both totals, which a Draf may still have apart. */
+function journalFigures(journal: ManualJournal): KeyFigures {
+  return [
+    { ...amountFigure(text.totalDebitLabel, journal.total_debit, journal), lead: true },
+    amountFigure(text.totalCreditLabel, journal.total_credit, journal),
+  ];
 }
 
 /** A line with its 1-based place in the journal, which is also its row key. */
@@ -48,53 +45,67 @@ interface NumberedLine extends ManualJournalLine {
   no: number;
 }
 
+/** The journal as a document: what it is for, each line on its side, and both totals. */
+function JournalSheet({ journal }: { journal: ManualJournal }) {
+  const minorUnit = journal.currency.minor_unit;
+  const facts = [
+    { label: text.dateLabel, value: formatDate(journal.journal_date) },
+    { label: text.referenceLabel, value: journal.external_reference },
+    ...closingFacts(text, manualJournals.label, journal),
+  ];
+  return (
+    <>
+      <SheetHead
+        facts={facts}
+        party={<SheetParty label={text.descriptionLabel} lines={[journal.description]} />}
+      />
+      <SheetLines<NumberedLine>
+        rowKey="no"
+        columns={lineColumns(minorUnit)}
+        dataSource={journal.lines.map((line, index) => ({ ...line, no: index + 1 }))}
+      />
+      <SheetFoot>
+        <DocumentTotals
+          minorUnit={minorUnit}
+          rows={[
+            {
+              id: 'manual-journal-total-debit',
+              label: text.totalDebitLabel,
+              amount: journal.total_debit,
+              final: true,
+            },
+            {
+              id: 'manual-journal-total-credit',
+              label: text.totalCreditLabel,
+              amount: journal.total_credit,
+            },
+          ]}
+        />
+      </SheetFoot>
+    </>
+  );
+}
+
 function lineColumns(minorUnit: number): TableColumnsType<NumberedLine> {
-  const amountOn = (line: NumberedLine, side: ManualJournalLine['side']) =>
-    line.side === side ? formatAmount(line.amount, minorUnit) : '';
   return [
     { title: shared.lineNumberLabel, dataIndex: 'no', key: 'no' },
     {
       title: text.accountLabel,
       key: 'account',
-      render: (_, { account }) => shared.refLabel(account.code, account.name),
+      render: (_, { account, memo }) => <LineAccount account={account} note={memo} />,
     },
     {
       title: text.costCenterLabel,
       key: 'cost-center',
-      render: (_, { cost_center }) =>
-        cost_center === undefined ? '' : shared.refLabel(cost_center.code, cost_center.name),
+      render: (_, { cost_center }) => <LineCostCenter costCenter={cost_center} />,
     },
-    { title: text.memoLabel, dataIndex: 'memo', key: 'memo' },
     ...(['DEBIT', 'CREDIT'] as const).map((side) => ({
       title: text.side[side],
       key: side.toLowerCase(),
       align: 'right' as const,
-      render: (_: unknown, line: NumberedLine) => amountOn(line, side),
+      fixed: 'end' as const,
+      render: (_: unknown, line: NumberedLine) =>
+        line.side === side && <Amount shown={formatAmount(line.amount, minorUnit)} />,
     })),
   ];
-}
-
-function journalLines(journal: ManualJournal) {
-  const minorUnit = journal.currency.minor_unit;
-  return (
-    <Table<NumberedLine>
-      rowKey="no"
-      columns={lineColumns(minorUnit)}
-      dataSource={journal.lines.map((line, index) => ({ ...line, no: index + 1 }))}
-      pagination={false}
-      summary={() => (
-        <Table.Summary.Row>
-          <Table.Summary.Cell index={0} colSpan={4}>
-            {text.totalDebitLabel} / {text.totalCreditLabel}
-          </Table.Summary.Cell>
-          <Table.Summary.Cell index={4} align="right">
-            {formatAmount(journal.total_debit, minorUnit)}
-          </Table.Summary.Cell>
-          <Table.Summary.Cell index={5} align="right">
-            {formatAmount(journal.total_credit, minorUnit)}
-          </Table.Summary.Cell>
-        </Table.Summary.Row>
-      )}
-    />
-  );
 }

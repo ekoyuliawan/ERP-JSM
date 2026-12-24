@@ -1,5 +1,5 @@
-import { Link, useNavigate } from '@tanstack/react-router';
-import { Alert, Button, Card, Descriptions, Flex, theme } from 'antd';
+import { useNavigate } from '@tanstack/react-router';
+import { Alert, Button, theme } from 'antd';
 import { type ReactNode, useState } from 'react';
 
 import { useMe } from '../hooks/useAuth';
@@ -14,9 +14,8 @@ import {
 } from '../hooks/useSourceDocument';
 import type { Currency, DocumentStatus, DocumentTrail } from '../lib/api/client';
 import { PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
-import { formatDate, formatDateTime } from '../lib/dates';
+import { formatDate } from '../lib/dates';
 import { documentFailure } from '../lib/queryState';
-import { trailSteps } from '../lib/trail';
 import {
   type CycleActions,
   type SourceDocumentAdapter,
@@ -30,7 +29,7 @@ import { type KeyFigures, DocumentSheet } from './DocumentSheet';
 import { DocumentStatusLabel } from './DocumentStatusLabel';
 import { DocumentTrailSteps } from './DocumentTrailSteps';
 import { Forbidden } from './Forbidden';
-import { JournalEntryList, JournalEntrySection } from './JournalEntrySection';
+import { JournalEntryList } from './JournalEntryList';
 import { LoadFailed, type Retriable } from './LoadFailed';
 import { type MoreAction, MoreActions } from './MoreActions';
 import { RequirePermission } from './RequirePermission';
@@ -63,7 +62,7 @@ export interface DocumentActions {
 /** What one kind of Source Document puts on the arranged detail page (DocumentSheet). */
 export interface Arrangement<Document> {
   /** Who the document is with, under its number; left out when it is not with one party. */
-  party?: (current: Document) => string;
+  party?: (current: Document) => string | undefined;
   /** Beside its status, e.g. its Settlement. */
   standing?: (current: Document) => ReactNode;
   figures: (current: Document) => KeyFigures;
@@ -79,28 +78,16 @@ export interface Arrangement<Document> {
 
 const useNoActions = (): DocumentActions => ({ more: [] });
 
-// The arranged detail takes the place of the one in a Card, which the last documents still use
-// until they move over (#273, #274).
-type Layout<Document> =
-  | {
-      arrangement?: never;
-      /** The document's own header fields, as Descriptions.Item elements. */
-      fields: (current: Document) => ReactNode;
-      /** Its lines and totals, under the header. */
-      body: (current: Document) => ReactNode;
-      /** Links of its own beside the cycle actions, e.g. Cetak. */
-      links?: (current: Document) => ReactNode;
-    }
-  | { arrangement: Arrangement<Document>; fields?: never; body?: never; links?: never };
-
-type SourceDocumentPageProps<Document extends CycleDocument> = {
+interface SourceDocumentPageProps<Document extends CycleDocument> {
   document: SourceDocumentAdapter<Document>;
   id: string;
-} & Layout<Document>;
+  arrangement: Arrangement<Document>;
+}
 
 /**
- * The detail page of a Source Document: its header, Document Trail, Journal Entry and Jurnal
- * Pembalik, and the cycle actions its status and the User's Permissions allow.
+ * The detail page of a Source Document, arranged as DocumentSheet: its head and sheet, Document
+ * Trail, Journal Entry and Jurnal Pembalik, and the cycle actions its status and the User's
+ * Permissions allow.
  */
 export function SourceDocumentPage<Document extends CycleDocument>(
   props: SourceDocumentPageProps<Document>,
@@ -158,7 +145,10 @@ type DocumentDetailProps<Document extends CycleDocument> = SourceDocumentPagePro
 };
 
 function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailProps<Document>) {
-  const { document, current, actions, reloadFailure } = props;
+  const { document, current, actions, reloadFailure, arrangement } = props;
+  const useActions = arrangement.useActions ?? useNoActions;
+  const { more, buttons, dialogs } = useActions(current);
+  const { journal_entry: entry, reversal_journal_entry: reversal } = current.trail;
   const { token } = theme.useToken();
   const text = cycleText(document);
   const navigate = useNavigate();
@@ -323,128 +313,14 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
     />
   );
 
-  if (props.arrangement !== undefined) {
-    return (
-      <>
-        <ArrangedDetail
-          arrangement={props.arrangement}
-          text={text}
-          current={current}
-          title={text.detailTitle(code)}
-          notices={notices}
-          voidAction={
-            actions.voidable
-              ? { key: 'void', label: text.void, danger: true, onSelect: startVoid }
-              : undefined
-          }
-          cycleButtons={
-            <>
-              {editButtons}
-              {returnButton}
-            </>
-          }
-          primary={
-            <>
-              {submitButton}
-              {postButton}
-            </>
-          }
-        />
-        {voidDialog}
-      </>
-    );
-  }
-  const { fields, body, links } = props;
-  return (
-    <Card
-      title={
-        <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.detailTitle(code)}</h1>
-      }
-      extra={
-        <Flex gap={token.marginSM}>
-          <Link {...document.routes.list}>{text.backToList}</Link>
-          {links?.(current)}
-          {submitButton}
-          {postButton}
-          {actions.voidable && (
-            <Button danger onClick={startVoid}>
-              {text.void}
-            </Button>
-          )}
-          {returnButton}
-          {editButtons}
-        </Flex>
-      }
-    >
-      {notices}
-      <Descriptions column={2} style={{ marginBottom: token.marginLG }}>
-        <Descriptions.Item label={text.codeLabel}>{current.draft_code}</Descriptions.Item>
-        {current.number !== undefined && (
-          <Descriptions.Item label={text.numberLabel}>{current.number}</Descriptions.Item>
-        )}
-        <Descriptions.Item label={text.statusLabel}>
-          <DocumentStatusLabel status={current.status} />
-        </Descriptions.Item>
-        {fields(current)}
-        {trailItems(text, current.trail)}
-      </Descriptions>
-      {body(current)}
-      {current.trail.journal_entry !== undefined && (
-        <JournalEntrySection
-          id="journal-entry-title"
-          title={text.journalEntryTitle}
-          help={text.journalEntryHelp}
-          entry={current.trail.journal_entry}
-          minorUnit={minorUnit}
-        />
-      )}
-      {current.trail.reversal_journal_entry !== undefined && (
-        <JournalEntrySection
-          id="reversal-entry-title"
-          title={text.reversalTitle}
-          help={text.reversalHelp(formatDate(current.trail.reversal_journal_entry.entry_date))}
-          entry={current.trail.reversal_journal_entry}
-          minorUnit={minorUnit}
-        />
-      )}
-      {voidDialog}
-    </Card>
-  );
-}
+  const voidAction: MoreAction | undefined = actions.voidable
+    ? { key: 'void', label: text.void, danger: true, onSelect: startVoid }
+    : undefined;
 
-interface ArrangedDetailProps<Document extends CycleDocument> {
-  arrangement: Arrangement<Document>;
-  text: ReturnType<typeof cycleText>;
-  current: Document;
-  title: string;
-  notices: ReactNode;
-  /** Void, which stands under Aksi lain. */
-  voidAction: MoreAction | undefined;
-  /** The cycle's other buttons, before the document's own. */
-  cycleButtons: ReactNode;
-  /** The next step of the cycle, at the end. */
-  primary: ReactNode;
-}
-
-/** The detail page arranged as DocumentSheet, its cycle working as in the Card one. */
-function ArrangedDetail<Document extends CycleDocument>({
-  arrangement,
-  text,
-  current,
-  title,
-  notices,
-  voidAction,
-  cycleButtons,
-  primary,
-}: ArrangedDetailProps<Document>) {
-  const useActions = arrangement.useActions ?? useNoActions;
-  const { more, buttons, dialogs } = useActions(current);
-  const { journal_entry: entry, reversal_journal_entry: reversal } = current.trail;
-  const minorUnit = current.currency.minor_unit;
   return (
     <>
       <DocumentSheet
-        title={title}
+        title={text.detailTitle(code)}
         standing={
           <>
             <DocumentStatusLabel status={current.status} />
@@ -459,9 +335,11 @@ function ArrangedDetail<Document extends CycleDocument>({
               label={text.moreActions}
               actions={voidAction === undefined ? more : [...more, voidAction]}
             />
-            {cycleButtons}
+            {editButtons}
+            {returnButton}
             {buttons}
-            {primary}
+            {submitButton}
+            {postButton}
           </>
         }
         notices={notices}
@@ -492,31 +370,7 @@ function ArrangedDetail<Document extends CycleDocument>({
         {arrangement.sheet(current)}
       </DocumentSheet>
       {dialogs}
-    </>
-  );
-}
-
-/**
- * The Document Trail as rows of the header: who created and last changed the document, who
- * submitted, posted and voided it and when, and the void date and reason. Rows, not a
- * component, because Descriptions only lays out its own items.
- */
-function trailItems(text: ReturnType<typeof cycleText>, trail: DocumentTrail) {
-  return (
-    <>
-      {trailSteps(text, trail).map(({ label, at, by }) => (
-        <Descriptions.Item key={label} label={label}>
-          {text.byAt(formatDateTime(at), by.email)}
-        </Descriptions.Item>
-      ))}
-      {trail.void_date !== undefined && (
-        <Descriptions.Item label={text.voidDateLabel}>
-          {formatDate(trail.void_date)}
-        </Descriptions.Item>
-      )}
-      {trail.void_reason !== undefined && (
-        <Descriptions.Item label={text.voidReasonShownLabel}>{trail.void_reason}</Descriptions.Item>
-      )}
+      {voidDialog}
     </>
   );
 }

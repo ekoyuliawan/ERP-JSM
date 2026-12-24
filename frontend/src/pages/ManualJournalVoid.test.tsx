@@ -8,11 +8,13 @@ import { formatDate, today } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { typeDate } from '../test/date';
 import { admin, manualJournalReviewer, signedInAs } from '../test/auth';
+import { chooseAction, moreActions } from '../test/cycle';
 import { manualJournal } from '../test/documents';
 import { cash, salaries } from '../test/fixtures';
 import { expectFocusedMessage } from '../test/focus';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { trailStep } from '../test/trail';
 import { cycleText, manualJournals } from '../lib/sourceDocuments';
 
 const shared = messages.documentForm;
@@ -44,7 +46,7 @@ function settledButton(name: string): Promise<HTMLElement> {
 
 async function openVoid(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
   await screen.findByText(messages.documentStatus.POSTED, statusLabel);
-  await user.click(screen.getByRole('button', { name: cycle.void }));
+  await chooseAction(user, cycle.void);
   return screen.findByRole('dialog', { name: cycle.voidTitle('JV/2026/12/0001') });
 }
 
@@ -107,25 +109,20 @@ describe('Void Jurnal Umum', () => {
       await screen.findByText(messages.documentStatus.VOIDED, statusLabel),
     ).toBeInTheDocument();
     expect(voids).toEqual([{ version: 5, void_date: '2026-12-15', reason: 'Salah Akun' }]);
-    expect(
-      screen.getByText('Salah Akun', { selector: '.ant-descriptions-item-content' }),
-    ).toBeInTheDocument();
-    expect(screen.getByText('15 Des 2026')).toBeInTheDocument();
+    const step = trailStep(cycle.voidedLabel);
+    expect(step).toHaveTextContent(`${cycle.voidReasonShownLabel}: Salah Akun`);
+    expect(step).toHaveTextContent(`${cycle.voidDateLabel}: 15 Des 2026`);
     const reversal = screen.getByRole('region', { name: cycle.reversalTitle });
     const salaryRow = within(reversal)
       .getByText(shared.refLabel('6101', 'Beban Gaji'))
-      .closest('tr');
-    if (salaryRow === null) {
-      throw new Error('no reversal line for 6101');
-    }
-    // No., Akun, Pusat Biaya, Keterangan, Debit, Kredit: the salary is now on the Kredit side.
-    expect(
-      within(salaryRow)
-        .getAllByRole('cell')
-        .map((cell) => cell.textContent),
-    ).toEqual(['1', '6101 — Beban Gaji', '', '', '', '1.500.000,50']);
+      .closest('li');
+    // Its Account, side, and amount, and nothing else: the salary is now on the Kredit side.
+    expect(salaryRow?.textContent).toBe(
+      `6101 — Beban Gaji${messages.journalEntry.side.CREDIT}1.500.000,50`,
+    );
     expect(screen.getByRole('region', { name: cycle.journalEntryTitle })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: cycle.void })).not.toBeInTheDocument();
+    expect(await moreActions(user)).not.toContain(cycle.void);
   });
 
   it('meminta alasan sebelum mengirim', async () => {
@@ -331,15 +328,18 @@ describe('Void Jurnal Umum', () => {
   });
 
   it('hanya menawarkan Void kepada pemegang manual_journal.void untuk Jurnal Umum yang diposting', async () => {
+    const user = userEvent.setup();
     server.use(signedInAs(manualJournalReviewer), serveJournal(posted()));
     const { unmount } = renderApp(`/finance/manual-journals/${journalId}`);
     await screen.findByText(messages.documentStatus.POSTED, statusLabel);
     expect(screen.queryByRole('button', { name: cycle.void })).not.toBeInTheDocument();
+    expect(await moreActions(user)).not.toContain(cycle.void);
     unmount();
 
     server.use(signedInAs(admin), serveJournal(voided()));
     renderApp(`/finance/manual-journals/${journalId}`);
     await screen.findByText(messages.documentStatus.VOIDED, statusLabel);
     expect(screen.queryByRole('button', { name: cycle.void })).not.toBeInTheDocument();
+    expect(await moreActions(user)).not.toContain(cycle.void);
   });
 });

@@ -1,0 +1,91 @@
+import { screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import type { ManualJournal } from '../lib/api/client';
+import { formatDate } from '../lib/dates';
+import { messages } from '../lib/messages';
+import { cycleText, manualJournals } from '../lib/sourceDocuments';
+import { amountText } from '../test/amount';
+import { admin, signedInAs } from '../test/auth';
+import { manualJournal } from '../test/documents';
+import { bpo, cash, salaries } from '../test/fixtures';
+import { renderApp } from '../test/renderApp';
+import { http, server } from '../test/server';
+import { aside, figure } from '../test/sheet';
+
+const text = messages.manualJournals;
+const shared = messages.documentForm;
+const cycle = cycleText(manualJournals);
+const documentId = manualJournal.draft().id;
+
+async function openDetail(journal: ManualJournal) {
+  server.use(
+    signedInAs(admin),
+    http.get('/api/v1/manual-journals/{manualJournalId}', ({ response }) =>
+      response(200).json(journal),
+    ),
+  );
+  renderApp(`/finance/manual-journals/${documentId}`);
+  await screen.findByRole('heading', {
+    name: cycle.detailTitle(journal.number ?? journal.draft_code),
+  });
+}
+
+function lineRow(account: string): HTMLElement {
+  const tr = screen.getByText(account).closest('tr');
+  if (tr === null) {
+    throw new Error(`no line ${account}`);
+  }
+  return tr;
+}
+
+describe('Detail Jurnal Umum', () => {
+  it('memuat Total Debit dan Total Kredit sebagai angka kunci', async () => {
+    await openDetail(manualJournal.draft({ total_credit: '1000000' }));
+
+    expect(figure(text.totalDebitLabel)).toHaveTextContent('1.500.000,50');
+    expect(figure(text.totalCreditLabel)).toHaveTextContent('1.000.000,00');
+  });
+
+  it('mencoret kedua total dokumen yang Dibatalkan', async () => {
+    await openDetail(manualJournal.voided());
+
+    for (const label of [text.totalDebitLabel, text.totalCreditLabel]) {
+      const total = figure(label);
+      expect(total).not.toBeNull();
+      expect(within(total ?? document.body).getByRole('deletion')).toHaveTextContent(
+        '1.500.000,50',
+      );
+    }
+  });
+
+  it('menampilkan data, setiap baris pada sisinya, dan kedua totalnya', async () => {
+    await openDetail(manualJournal.draft({ external_reference: 'PAYROLL-12' }));
+
+    expect(screen.getByText(formatDate('2026-12-10'))).toBeInTheDocument();
+    expect(screen.getByText('Gaji Desember')).toBeInTheDocument();
+    expect(screen.getByText('PAYROLL-12')).toBeInTheDocument();
+    expect(screen.getByText(text.currencyValue('IDR', '1'))).toBeInTheDocument();
+    const salary = within(lineRow(shared.refLabel(salaries.code, salaries.name)));
+    // The memo reads like the Pusat Biaya's code.
+    expect(salary.getAllByText(bpo.code)).toHaveLength(2);
+    expect(salary.getByText(bpo.name)).toBeInTheDocument();
+    expect(salary.getAllByText(amountText('1.500.000,50'))).toHaveLength(1);
+    const paid = within(lineRow(shared.refLabel(cash.code, cash.name)));
+    expect(paid.getByText(amountText('1.500.000,50'))).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: text.totalDebitLabel })).toHaveTextContent(
+      '1.500.000,50',
+    );
+    expect(screen.getByRole('status', { name: text.totalCreditLabel })).toHaveTextContent(
+      '1.500.000,50',
+    );
+  });
+
+  it('memuat Entri Jurnal dan Jurnal Pembalik di kolom samping', async () => {
+    await openDetail(manualJournal.voided());
+
+    expect(aside().getByRole('region', { name: cycle.journalEntryTitle })).toBeInTheDocument();
+    expect(aside().getByRole('region', { name: cycle.reversalTitle })).toBeInTheDocument();
+    expect(aside().getByRole('region', { name: cycle.trailTitle })).toBeInTheDocument();
+  });
+});

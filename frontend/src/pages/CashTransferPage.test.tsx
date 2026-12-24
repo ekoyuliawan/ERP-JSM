@@ -5,11 +5,12 @@ import { describe, expect, it } from 'vitest';
 import { messages } from '../lib/messages';
 import { cashTransfers, cycleText } from '../lib/sourceDocuments';
 import { admin, cashTransferReader, signedInAs } from '../test/auth';
-import { confirmPosting } from '../test/cycle';
+import { chooseAction, confirmPosting } from '../test/cycle';
 import { cashTransfer } from '../test/documents';
 import { bankBca, bankCharges, cash } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { figure } from '../test/sheet';
 
 const text = messages.cashTransfers;
 const shared = messages.documentForm;
@@ -23,6 +24,28 @@ function serving(current: ReturnType<typeof cashTransfer.draft>) {
 }
 
 describe('Detail Transfer Kas/Bank', () => {
+  it('memuat nominal, yang keluar, dan yang diterima sebagai angka kunci', async () => {
+    server.use(signedInAs(admin), serving(cashTransfer.draft()));
+    renderApp(`/cash-bank/transfers/${documentId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+
+    expect(figure(text.amountLabel)).toHaveTextContent('1.000.000,00');
+    expect(figure(text.outflowLabel)).toHaveTextContent('1.006.500,00');
+    expect(figure(text.inflowLabel)).toHaveTextContent('1.000.000,00');
+  });
+
+  it('mencoret ketiga angka dokumen yang Dibatalkan', async () => {
+    server.use(signedInAs(admin), serving(cashTransfer.voided()));
+    renderApp(`/cash-bank/transfers/${documentId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('TRF/BCA/2026/12/0001') });
+
+    for (const label of [text.amountLabel, text.outflowLabel, text.inflowLabel]) {
+      const total = figure(label);
+      expect(total).not.toBeNull();
+      expect(within(total ?? document.body).getByRole('deletion')).toBeInTheDocument();
+    }
+  });
+
   it('menampilkan kedua rekening, nominal, biaya beserta penanggungnya, dan apa yang keluar dan diterima', async () => {
     server.use(
       signedInAs(admin),
@@ -39,10 +62,12 @@ describe('Detail Transfer Kas/Bank', () => {
     expect(
       screen.getByText(shared.refLabel(bankCharges.code, bankCharges.name)),
     ).toBeInTheDocument();
-    expect(screen.getByText('6.500,00')).toBeInTheDocument();
+    const total = (name: string) => screen.getByRole('status', { name });
+    expect(total(text.amountLabel)).toHaveTextContent('1.000.000,00');
+    expect(total(text.feeAmountLabel)).toHaveTextContent('6.500,00');
     expect(screen.getByText(text.feeBearer.SOURCE)).toBeInTheDocument();
-    expect(screen.getByLabelText(text.outflowLabel)).toHaveTextContent('1.006.500,00');
-    expect(screen.getByLabelText(text.inflowLabel)).toHaveTextContent('1.000.000,00');
+    expect(total(text.outflowLabel)).toHaveTextContent('1.006.500,00');
+    expect(total(text.inflowLabel)).toHaveTextContent('1.000.000,00');
   });
 
   it('memposting lalu menampilkan Entri Jurnal: tujuan didebit, biaya didebit, asal dikredit', async () => {
@@ -65,7 +90,7 @@ describe('Detail Transfer Kas/Bank', () => {
     ).toBeInTheDocument();
     const entry = within(screen.getByRole('region', { name: cycle.journalEntryTitle }));
     const rowOf = (name: string) =>
-      entry.getByRole('link', { name }).closest('tr') ?? document.body;
+      entry.getByRole('link', { name }).closest('li') ?? document.body;
     expect(rowOf(shared.refLabel(cash.code, cash.name))).toHaveTextContent('1.000.000,00');
     expect(rowOf(shared.refLabel(bankCharges.code, bankCharges.name))).toHaveTextContent(
       '6.500,00',
@@ -95,7 +120,7 @@ describe('Detail Transfer Kas/Bank', () => {
     renderApp(`/cash-bank/transfers/${documentId}`);
     await screen.findByRole('heading', { name: cycle.detailTitle('TRF/BCA/2026/12/0001') });
 
-    await user.click(screen.getByRole('button', { name: cycle.void }));
+    await chooseAction(user, cycle.void);
     const dialog = await screen.findByRole('dialog', {
       name: cycle.voidTitle('TRF/BCA/2026/12/0001'),
     });

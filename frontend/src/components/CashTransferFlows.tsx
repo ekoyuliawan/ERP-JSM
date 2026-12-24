@@ -10,17 +10,10 @@ interface CashTransferFlowsProps {
   outflow: string;
   inflow: string;
   minorUnit: number;
-  /** Makes the figures' ids unique on the page, e.g. "cash-transfer". */
-  idPrefix: string;
 }
 
 /** What a Transfer Kas/Bank takes from its Rekening asal and gives its Rekening tujuan. */
-export function CashTransferFlows({
-  outflow,
-  inflow,
-  minorUnit,
-  idPrefix,
-}: CashTransferFlowsProps) {
+export function CashTransferFlows({ outflow, inflow, minorUnit }: CashTransferFlowsProps) {
   const { token } = theme.useToken();
   const figures = [
     { key: 'outflow', label: text.outflowLabel, amount: outflow },
@@ -36,8 +29,10 @@ export function CashTransferFlows({
     >
       {figures.map(({ key, label, amount }) => (
         <span key={key} style={{ whiteSpace: 'nowrap' }}>
-          <span id={`${idPrefix}-${key}`}>{label}</span>:{' '}
-          <output aria-labelledby={`${idPrefix}-${key}`}>{formatAmount(amount, minorUnit)}</output>
+          <span id={`cash-transfer-${key}`}>{label}</span>:{' '}
+          <output aria-labelledby={`cash-transfer-${key}`}>
+            {formatAmount(amount, minorUnit)}
+          </output>
         </span>
       ))}
     </Flex>

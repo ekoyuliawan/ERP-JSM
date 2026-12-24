@@ -1,11 +1,18 @@
-import { Descriptions, Table, type TableColumnsType } from 'antd';
+import { Table, type TableColumnsType } from 'antd';
 import type { ReactNode } from 'react';
 
 import type { CashMovementCashAccount, CashMovementLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
-import type { CycleDocument } from './SourceDocumentPage';
+import { isPrintable } from '../lib/sourceDocuments';
+import { Amount } from './Amount';
+import { amountFigure, type KeyFigures } from './DocumentSheet';
+import { DocumentTotals } from './DocumentTotals';
+import { closingFacts, SheetHead } from './SheetHead';
+import { LineAccount, LineCode, LineCostCenter, SheetFoot, SheetLines } from './SheetLines';
+import { SheetNotes, SheetParty } from './SheetParty';
+import type { Arrangement, CycleDocument } from './SourceDocumentPage';
 
 const shared = messages.documentForm;
 
@@ -30,7 +37,6 @@ export interface CashMovementDetailText {
   notesLabel: string;
   accountLabel: string;
   costCenterLabel: string;
-  descriptionLabel: string;
   sideLabel: string;
   side: Record<CashMovementLine['side'], string>;
   amountLabel: string;
@@ -43,37 +49,116 @@ export interface Counterparty<Movement> {
   of: (movement: Movement) => string | undefined;
 }
 
-/** The header fields of a Kas Keluar or Kas Masuk, as Descriptions.Item elements. */
-export function cashMovementFields<Movement extends CashMovement>(
+/** How a Kas Keluar or Kas Masuk is arranged on its detail page (DocumentSheet). */
+export function cashMovementArrangement<Movement extends CashMovement>(
   text: CashMovementDetailText,
+  documentLabel: string,
   counterparty: Counterparty<Movement>,
-) {
-  return function Fields(movement: Movement): ReactNode {
-    const { cash_account: cashAccount } = movement;
-    const party = counterparty.of(movement);
-    return (
-      <>
-        <Descriptions.Item label={text.cashAccountLabel}>
-          {shared.refLabel(cashAccount.code, cashAccount.name)}
-        </Descriptions.Item>
-        <Descriptions.Item label={text.dateLabel}>
-          {formatDate(movement.document_date)}
-        </Descriptions.Item>
-        <Descriptions.Item label={text.currencyLabel}>
-          {text.currencyValue(movement.currency.code, movement.exchange_rate)}
-        </Descriptions.Item>
-        {party !== undefined && (
-          <Descriptions.Item label={counterparty.label}>{party}</Descriptions.Item>
-        )}
-        {movement.reference !== undefined && (
-          <Descriptions.Item label={text.referenceLabel}>{movement.reference}</Descriptions.Item>
-        )}
-        {movement.notes !== undefined && (
-          <Descriptions.Item label={text.notesLabel}>{movement.notes}</Descriptions.Item>
-        )}
-      </>
-    );
+  /** The link to its Bukti Kas, offered once it can be printed. */
+  printLink: (movement: Movement) => ReactNode,
+): Arrangement<Movement> {
+  return {
+    party: counterparty.of,
+    figures: (movement): KeyFigures => [
+      { ...amountFigure(text.netTotalLabel, movement.net_total, movement), lead: true },
+    ],
+    sheet: (movement) => (
+      <MovementSheet
+        movement={movement}
+        text={text}
+        documentLabel={documentLabel}
+        party={{ label: counterparty.label, name: counterparty.of(movement) }}
+      />
+    ),
+    useActions: (movement) => ({
+      more: [],
+      buttons: isPrintable(movement) && printLink(movement),
+    }),
   };
+}
+
+/** The movement as a document: its account and party, each line, and the net total. */
+function MovementSheet({
+  movement,
+  text,
+  documentLabel,
+  party,
+}: {
+  movement: CashMovement;
+  text: CashMovementDetailText;
+  documentLabel: string;
+  party: { label: string; name: string | undefined };
+}) {
+  const { cash_account: cashAccount } = movement;
+  const minorUnit = movement.currency.minor_unit;
+  const facts = [
+    { label: text.dateLabel, value: formatDate(movement.document_date) },
+    { label: text.cashAccountLabel, value: shared.refLabel(cashAccount.code, cashAccount.name) },
+    { label: text.referenceLabel, value: movement.reference },
+    ...closingFacts(text, documentLabel, movement),
+  ];
+  return (
+    <>
+      <SheetHead
+        facts={facts}
+        party={
+          party.name === undefined ? undefined : (
+            <SheetParty label={party.label} name={party.name} />
+          )
+        }
+      />
+      <SheetLines<CashMovementLine>
+        rowKey="line_no"
+        columns={lineColumns(text, minorUnit)}
+        dataSource={movement.lines}
+      />
+      <SheetFoot>
+        <SheetNotes label={text.notesLabel} notes={movement.notes} />
+        <DocumentTotals
+          minorUnit={minorUnit}
+          rows={[
+            {
+              id: 'cash-movement-net-total',
+              label: text.netTotalLabel,
+              amount: movement.net_total,
+              final: true,
+            },
+          ]}
+        />
+      </SheetFoot>
+    </>
+  );
+}
+
+function lineColumns(
+  text: CashMovementDetailText,
+  minorUnit: number,
+): TableColumnsType<CashMovementLine> {
+  return [
+    { title: shared.lineNumberLabel, dataIndex: 'line_no', key: 'no' },
+    {
+      title: text.accountLabel,
+      key: 'account',
+      render: (_, { account, description }) => <LineAccount account={account} note={description} />,
+    },
+    {
+      title: text.costCenterLabel,
+      key: 'cost-center',
+      render: (_, { cost_center }) => <LineCostCenter costCenter={cost_center} />,
+    },
+    {
+      title: text.sideLabel,
+      key: 'side',
+      render: (_, { side }) => <LineCode>{text.side[side]}</LineCode>,
+    },
+    {
+      title: text.amountLabel,
+      key: 'amount',
+      align: 'right',
+      fixed: 'end',
+      render: (_, { amount }) => <Amount shown={formatAmount(amount, minorUnit)} />,
+    },
+  ];
 }
 
 interface CashMovementLinesTableProps {
@@ -82,7 +167,7 @@ interface CashMovementLinesTableProps {
   netTotalLabel: string;
 }
 
-/** The lines of a Kas Keluar or Kas Masuk, in the columns its page or voucher gives, with the net total under them. */
+/** The lines of a printed Kas Keluar or Kas Masuk, in the columns its voucher gives, with the net total under them. */
 export function CashMovementLinesTable({
   movement,
   columns,
@@ -106,46 +191,4 @@ export function CashMovementLinesTable({
       )}
     />
   );
-}
-
-function lineColumns(
-  text: CashMovementDetailText,
-  minorUnit: number,
-): TableColumnsType<CashMovementLine> {
-  return [
-    { title: shared.lineNumberLabel, dataIndex: 'line_no', key: 'no' },
-    {
-      title: text.accountLabel,
-      key: 'account',
-      render: (_, { account }) => shared.refLabel(account.code, account.name),
-    },
-    {
-      title: text.costCenterLabel,
-      key: 'cost-center',
-      render: (_, { cost_center }) =>
-        cost_center === undefined ? '' : shared.refLabel(cost_center.code, cost_center.name),
-    },
-    { title: text.descriptionLabel, dataIndex: 'description', key: 'description' },
-    { title: text.sideLabel, key: 'side', render: (_, { side }) => text.side[side] },
-    {
-      title: text.amountLabel,
-      key: 'amount',
-      align: 'right',
-      render: (_, { amount }) => formatAmount(amount, minorUnit),
-    },
-  ];
-}
-
-/** The lines of a Kas Keluar or Kas Masuk with the net total under them. */
-export function cashMovementBody(text: CashMovementDetailText) {
-  return function Body(movement: CashMovement): ReactNode {
-    const minorUnit = movement.currency.minor_unit;
-    return (
-      <CashMovementLinesTable
-        movement={movement}
-        columns={lineColumns(text, minorUnit)}
-        netTotalLabel={text.netTotalLabel}
-      />
-    );
-  };
 }

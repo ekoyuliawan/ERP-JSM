@@ -169,14 +169,7 @@ function TransferFlows({ form, currency }: PartProps) {
     fee_amount: feeAmount,
     fee_bearer: feeBearer,
   });
-  return (
-    <CashTransferFlows
-      outflow={outflow}
-      inflow={inflow}
-      minorUnit={currency.minor_unit}
-      idPrefix={idPrefix}
-    />
-  );
+  return <CashTransferFlows outflow={outflow} inflow={inflow} minorUnit={currency.minor_unit} />;
 }
 
 const cashTransferForm: DocumentFormDeclaration<
