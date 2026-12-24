@@ -1,0 +1,271 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HttpResponse } from 'msw';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { SalesInvoice, SalesInvoiceFormOptions, SalesInvoiceInput } from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { cycleText, salesInvoices } from '../lib/sourceDocuments';
+import { admin, signedInAs } from '../test/auth';
+import { chooseAction } from '../test/cycle';
+import { salesInvoice } from '../test/documents';
+import { bpo, budi, idr, jasa, net14, net30, ppn12, reimb, sinar } from '../test/fixtures';
+import { renderApp } from '../test/renderApp';
+import { chooseOption } from '../test/select';
+import { http, server } from '../test/server';
+import { answer, expectNoQuestion, unloadPrevented } from '../test/unsavedChanges';
+
+const text = messages.salesInvoices;
+const shared = messages.documentForm;
+const cycle = cycleText(salesInvoices);
+
+const formOptions: SalesInvoiceFormOptions = {
+  currency: idr,
+  customers: [
+    {
+      ...budi,
+      billing_address: 'Jl. Budi 2, Bandung',
+      payment_term: net14,
+      withholds_pph23: false,
+    },
+    {
+      ...sinar,
+      billing_address: 'Jl. Sinar 1, Jakarta',
+      payment_term: net30,
+      withholds_pph23: false,
+    },
+  ],
+  items: [
+    { ...jasa, unit: 'Orang', default_tax_code_id: ppn12.id },
+    { ...reimb, unit: 'Paket' },
+  ],
+  tax_codes: [
+    { ...ppn12, dpp_numerator: 11, dpp_denominator: 12, ppn_rate: '0.12', pph23_rate: '0.02' },
+  ],
+  cost_centers: [bpo],
+};
+
+const draftLine = salesInvoice.draft().lines[0];
+if (draftLine === undefined) {
+  throw new Error('the fixture has a line');
+}
+
+/** December's invoice, posted: what a monthly bill is copied from. */
+const december = salesInvoice.posted({
+  invoice_date: '2026-12-10',
+  due_date: '2026-12-20',
+  customer_reference: 'PO-NLP/2026/1204',
+  notes: 'Transfer paling lambat akhir bulan',
+  lines: [
+    { ...draftLine, description: 'Jasa pengamanan, Desember 2026 (SPK/07/2026)' },
+    { ...draftLine, line_no: 2, description: 'LEMBUR BULAN DESEMBER' },
+    { ...draftLine, line_no: 3, description: 'Kekurangan Desember 2025' },
+  ],
+});
+
+const serveOptions = (offered: SalesInvoiceFormOptions = formOptions) =>
+  http.get('/api/v1/sales-invoices/form-options', ({ response }) => response(200).json(offered));
+
+function serveInvoice(current: SalesInvoice) {
+  return http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+    response(200).json(current),
+  );
+}
+
+const copyPath = (id: string) => `/sales/invoices/new?copy_of=${id}`;
+
+async function openCopy(source: SalesInvoice = december) {
+  const user = userEvent.setup();
+  renderApp(copyPath(source.id));
+  await screen.findByRole('button', { name: shared.save });
+  return user;
+}
+
+const description = (line: number) =>
+  screen.getByRole('textbox', { name: shared.inLine(text.descriptionLabel, line) });
+const notice = () => screen.getByRole('region', { name: text.copiedFrom(december.number ?? '') });
+
+// Today is in the January after the invoices copied here were made.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2027, 0, 5, 10, 0));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('Salin faktur', () => {
+  it('membuka faktur baru dari halaman faktur, bertanggal hari ini, dan menyimpan hanya saat diminta', async () => {
+    const bodies: SalesInvoiceInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      serveInvoice(december),
+      http.post('/api/v1/sales-invoices', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(salesInvoice.draft());
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/invoices/${december.id}`);
+    await screen.findByRole('heading', { name: new RegExp(december.number ?? '') });
+
+    await chooseAction(user, text.copy);
+
+    await screen.findByRole('heading', { name: text.newTitle });
+    await screen.findByRole('button', { name: shared.save });
+    expect(window.location.pathname + window.location.search).toBe(copyPath(december.id));
+    expect(screen.getByLabelText(text.invoiceDateLabel)).toHaveValue('5 Jan 2027');
+    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('4 Feb 2027');
+    expect(screen.getByLabelText(text.customerReferenceLabel)).toHaveValue('');
+    expect(screen.getByLabelText(text.notesLabel)).toHaveValue(
+      'Transfer paling lambat akhir bulan',
+    );
+    expect(description(1)).toHaveValue('Jasa pengamanan, Januari 2027 (SPK/07/2026)');
+    expect(description(2)).toHaveValue('LEMBUR BULAN JANUARI');
+    expect(description(3)).toHaveValue('Kekurangan Desember 2025');
+    const said = within(notice());
+    for (const change of [
+      text.copiedDate('5 Jan 2027'),
+      text.copiedDueByTerm,
+      text.copiedReferenceCleared('PO-NLP/2026/1204'),
+      text.copiedMonth('1, 2', 'Desember 2026', 'Januari 2027'),
+    ]) {
+      expect(said.getByText(change)).toBeVisible();
+    }
+    expect(said.queryByText(text.copiedEmptied)).not.toBeInTheDocument();
+    expect(bodies).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expectNoQuestion();
+    const line = {
+      item_id: jasa.id,
+      quantity: '1',
+      unit_price: '12000000',
+      tax_code_id: ppn12.id,
+      cost_center_id: bpo.id,
+    };
+    expect(bodies).toEqual([
+      {
+        customer_id: sinar.id,
+        invoice_date: '2027-01-05',
+        due_date: '2027-02-04',
+        notes: 'Transfer paling lambat akhir bulan',
+        lines: [
+          { ...line, description: 'Jasa pengamanan, Januari 2027 (SPK/07/2026)' },
+          { ...line, description: 'LEMBUR BULAN JANUARI' },
+          { ...line, description: 'Kekurangan Desember 2025' },
+        ],
+      },
+    ]);
+  });
+
+  it('mengosongkan yang sudah nonaktif dan menyebutnya', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions({
+        ...formOptions,
+        customers: formOptions.customers.filter((customer) => customer.id !== sinar.id),
+        items: formOptions.items.filter((item) => item.id !== jasa.id),
+        tax_codes: [],
+        cost_centers: [],
+      }),
+      serveInvoice(december),
+    );
+    const user = await openCopy();
+
+    for (const label of [
+      text.customerLabel,
+      shared.inLine(text.itemLabel, 1),
+      shared.inLine(text.taxCodeLabel, 1),
+      shared.inLine(text.costCenterLabel, 1),
+    ]) {
+      const field = screen.getByRole('combobox', { name: label }).closest('.ant-select');
+      expect(field).not.toHaveTextContent(/SINAR|JASA|Jasa Outsourcing|PPN12|BPO/);
+    }
+    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('5 Jan 2027');
+    const said = within(notice());
+    expect(said.getByText(text.copiedDueUnset)).toBeVisible();
+    expect(said.getAllByRole('listitem').map((item) => item.textContent)).toEqual(
+      expect.arrayContaining([
+        text.copiedEmptiedRef(text.customerLabel, shared.refLabel(sinar.code, sinar.name)),
+        text.copiedEmptiedLines(text.itemLabel, shared.refLabel(jasa.code, jasa.name), '1, 2, 3'),
+        text.copiedEmptiedLines(
+          text.taxCodeLabel,
+          shared.refLabel(ppn12.code, ppn12.name),
+          '1, 2, 3',
+        ),
+        text.copiedEmptiedLines(
+          text.costCenterLabel,
+          shared.refLabel(bpo.code, bpo.name),
+          '1, 2, 3',
+        ),
+      ]),
+    );
+
+    // A Customer chosen now brings its Termin pembayaran, as on any new invoice.
+    await chooseOption(
+      user,
+      document.body,
+      text.customerLabel,
+      shared.refLabel(budi.code, budi.name),
+    );
+    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('19 Jan 2027');
+  });
+
+  it('bertanya sebelum salinan yang belum disimpan ditinggalkan', async () => {
+    server.use(signedInAs(admin), serveOptions(), serveInvoice(december));
+    const user = await openCopy();
+    expect(unloadPrevented()).toBe(true);
+
+    await user.click(screen.getByRole('link', { name: cycle.cancel }));
+    await answer(user, 'stay');
+
+    expect(description(1)).toHaveValue('Jasa pengamanan, Januari 2027 (SPK/07/2026)');
+  });
+
+  it('mengatakan bila faktur yang akan disalin tidak ditemukan', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(404).json({
+          type: 'about:blank',
+          title: 'Not Found',
+          status: 404,
+          code: 'NOT_FOUND',
+        }),
+      ),
+    );
+    renderApp(copyPath(december.id));
+
+    expect(await screen.findByText(text.sourceNotFound)).toBeVisible();
+    expect(screen.queryByRole('button', { name: messages.retry })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: cycle.backToList })).toBeVisible();
+  });
+
+  it('mengatakan bila faktur yang akan disalin gagal dimuat, dan memuatnya lagi', async () => {
+    let failing = true;
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        failing
+          ? response.untyped(new HttpResponse(null, { status: 500 }))
+          : response(200).json(december),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(copyPath(december.id));
+    expect(await screen.findByText(text.sourceLoadFailed)).toBeVisible();
+
+    failing = false;
+    await user.click(screen.getByRole('button', { name: messages.retry }));
+
+    await screen.findByRole('button', { name: shared.save });
+    expect(description(1)).toHaveValue('Jasa pengamanan, Januari 2027 (SPK/07/2026)');
+  });
+});

@@ -39,8 +39,18 @@ const cycle = cycleText(salesInvoices);
 const formOptions: SalesInvoiceFormOptions = {
   currency: idr,
   customers: [
-    { ...budi, payment_term: net14, withholds_pph23: false },
-    { ...sinar, payment_term: net30, withholds_pph23: true },
+    {
+      ...budi,
+      billing_address: 'Jl. Budi 2, Bandung',
+      payment_term: net14,
+      withholds_pph23: false,
+    },
+    {
+      ...sinar,
+      billing_address: 'Jl. Sinar 1, Jakarta',
+      payment_term: net30,
+      withholds_pph23: true,
+    },
   ],
   items: [
     { ...jasa, unit: 'Orang', default_tax_code_id: ppn12.id },
@@ -956,5 +966,99 @@ describe('Papan ketik di form Faktur Penjualan', () => {
     await user.tab();
 
     expect(list(text.itemLabel, 2)).toHaveFocus();
+  });
+});
+
+describe('Jatuh tempo dan Termin pembayaran', () => {
+  const dueDate = () => screen.getByLabelText(text.dueDateLabel);
+  const followTerm = () => screen.queryByRole('button', { name: text.useTerm });
+
+  it('berhenti mengikuti Termin sesudah ditulis sendiri, dan kembali dengan satu tekan', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '10/3/2026');
+    await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
+    expect(dueDate()).toHaveAccessibleDescription(text.dueFollowsTerm('Net 30'));
+    expect(followTerm()).not.toBeInTheDocument();
+
+    await typeDate(user, dueDate(), '20/4/2026');
+    expect(dueDate()).toHaveAccessibleDescription(text.dueDiffersFromTerm('Net 30'));
+    await choose(user, text.customerLabel, shared.refLabel('BUDI', 'CV Budi'));
+    await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '20/3/2026');
+    expect(dueDate()).toHaveValue('20 Apr 2026');
+    expect(dueDate()).toHaveAccessibleDescription(text.dueDiffersFromTerm('Net 14'));
+
+    await user.click(screen.getByRole('button', { name: text.useTerm }));
+    expect(dueDate()).toHaveValue('3 Apr 2026');
+    expect(dueDate()).toHaveFocus();
+    expect(dueDate()).toHaveAccessibleDescription(text.dueFollowsTerm('Net 14'));
+    await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '25/3/2026');
+    expect(dueDate()).toHaveValue('8 Apr 2026');
+  });
+
+  it('mengikuti Termin lagi sesudah jatuh tempo yang ditulis sendiri dikosongkan', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
+    await typeDate(user, dueDate(), '20/4/2099');
+    await user.clear(dueDate());
+    await user.tab();
+
+    await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '10/3/2026');
+
+    expect(dueDate()).toHaveValue('9 Apr 2026');
+  });
+
+  it('mempertahankan jatuh tempo Draf yang berbeda dari Termin', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveInvoice(salesInvoice.draft({ due_date: '2026-05-01' })),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/invoices/${invoiceId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+    expect(dueDate()).toHaveAccessibleDescription(text.dueDiffersFromTerm('Net 30'));
+
+    await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '12/3/2026');
+
+    expect(dueDate()).toHaveValue('1 Mei 2026');
+  });
+
+  it('menampilkan Termin pembayaran dan alamat Pelanggan yang dipilih di samping form', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/sales-invoices/form-options', ({ response }) =>
+        response(200).json({
+          ...formOptions,
+          customers: formOptions.customers.map((customer) =>
+            customer.id === budi.id
+              ? {
+                  ...customer,
+                  payment_term: {
+                    ...net14,
+                    name: '2/7 n/14',
+                    discount_percent: '2.5',
+                    discount_days: 7,
+                  },
+                }
+              : customer,
+          ),
+        }),
+      ),
+    );
+    const user = await openNew();
+    const panel = within(screen.getByRole('region', { name: text.termTitle }));
+    expect(panel.getByText(text.termNoCustomer)).toBeVisible();
+
+    await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
+    expect(panel.getByText('Net 30')).toBeVisible();
+    expect(panel.getByText(text.termDue(30))).toBeVisible();
+    expect(panel.getByText('Jl. Sinar 1, Jakarta')).toBeVisible();
+
+    await choose(user, text.customerLabel, shared.refLabel('BUDI', 'CV Budi'));
+    expect(panel.getByText('2/7 n/14')).toBeVisible();
+    expect(panel.getByText(text.termDiscount('2,5', 7))).toBeVisible();
+    expect(panel.getByText('Jl. Budi 2, Bandung')).toBeVisible();
   });
 });

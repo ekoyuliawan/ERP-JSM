@@ -1,5 +1,5 @@
 import { Input, Select } from 'antd';
-import { createContext, useContext } from 'react';
+import { createContext, type ReactNode, useContext } from 'react';
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 
 import { type Ref, refChoices } from '../lib/documentForm';
@@ -225,6 +225,8 @@ interface DateFieldProps<Values extends FieldValues, Name extends FieldPath<Valu
   required?: boolean;
   /** Called with the date typed, after the field takes it. */
   onChanged?: (date: string) => void;
+  /** What is said under the date, which the input is described by, and what can be done about it. */
+  note?: { text: ReactNode; action?: ReactNode } | undefined;
 }
 
 /** A header date of a document, e.g. its tanggal faktur. */
@@ -236,7 +238,9 @@ export function DateField<Values extends FieldValues, Name extends FieldPath<Val
   id,
   required = false,
   onChanged,
+  note,
 }: DateFieldProps<Values, Name>) {
+  const noteId = `${id}-note`;
   return (
     <FormField
       control={control}
@@ -245,6 +249,13 @@ export function DateField<Values extends FieldValues, Name extends FieldPath<Val
       label={label}
       id={id}
       required={required}
+      {...(note !== undefined && {
+        extra: (
+          <>
+            <span id={noteId}>{note.text}</span> {note.action}
+          </>
+        ),
+      })}
     >
       {(field, describedBy) => (
         <DateInput
@@ -258,6 +269,11 @@ export function DateField<Values extends FieldValues, Name extends FieldPath<Val
           }}
           onBlur={field.onBlur}
           {...describedBy}
+          {...(note !== undefined && {
+            'aria-describedby': [describedBy['aria-describedby'], noteId]
+              .filter((part) => part !== undefined)
+              .join(' '),
+          })}
         />
       )}
     </FormField>

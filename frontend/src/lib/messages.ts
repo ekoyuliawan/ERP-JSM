@@ -1076,12 +1076,42 @@ export const messages = {
     voidPaidNothingLeftHelp:
       'Sudah ada Penerimaan Pelanggan yang melunasinya. Void penerimaannya lebih dulu.',
     voidPaidNotesHelp: 'Sebelum faktur bisa dibatalkan, Void juga Nota Kreditnya.',
+    copy: 'Salin faktur',
+    copiedFrom: (number: string) => `Disalin dari Faktur Penjualan ${number}`,
+    copiedUnsaved: 'Belum tersimpan. Periksa isinya, lalu simpan.',
+    copiedDate: (date: string) => `Tanggal faktur menjadi hari ini, ${date}.`,
+    copiedDueByTerm: 'Jatuh tempo mengikuti Termin pembayaran Pelanggan.',
+    copiedDueUnset: 'Jatuh tempo disamakan dengan tanggal faktur sampai Pelanggan dipilih.',
+    copiedReferenceCleared: (reference: string) =>
+      `Referensi Pelanggan (No. PO) ${reference} dikosongkan.`,
+    copiedMonth: (lines: string, from: string, to: string) =>
+      `Deskripsi baris ${lines}: ${from} menjadi ${to}.`,
+    copiedEmptied: 'Dikosongkan karena sudah nonaktif:',
+    copiedEmptiedRef: (label: string, name: string) => `${label} ${name}`,
+    copiedEmptiedLines: (label: string, name: string, lines: string) =>
+      `${label} ${name} (baris ${lines})`,
+    sourceNotFound:
+      'Faktur Penjualan yang akan disalin tidak ditemukan. Bila masih Draf, mungkin sudah dihapus.',
+    sourceLoadFailed:
+      'Faktur Penjualan yang akan disalin gagal dimuat. Coba lagi beberapa saat lagi.',
     newTitle: 'Faktur Penjualan baru',
     editTitle: (code: string) => `Ubah Faktur Penjualan ${code}`,
     customerLabel: 'Pelanggan',
     allCustomers: 'Semua',
     invoiceDateLabel: 'Tanggal faktur',
     dueDateLabel: 'Jatuh tempo',
+    dueFollowsTerm: (term: string) => `Mengikuti Termin ${term}`,
+    dueDiffersFromTerm: (term: string) => `Berbeda dari Termin ${term}`,
+    useTerm: 'Ikuti Termin',
+    termTitle: 'Termin pembayaran',
+    termNoCustomer: 'Pilih Pelanggan untuk melihat Termin pembayarannya.',
+    termInactiveCustomer: 'Pelanggan ini nonaktif, sehingga Termin pembayarannya tidak tampil.',
+    termDue: (days: number) =>
+      days === 0
+        ? 'Jatuh tempo pada tanggal faktur.'
+        : `Jatuh tempo ${String(days)} hari sesudah tanggal faktur.`,
+    termDiscount: (percent: string, days: number) =>
+      `Diskon ${percent}% bila dibayar paling lambat ${String(days)} hari sesudah tanggal faktur.`,
     customerReferenceLabel: 'Referensi Pelanggan (No. PO)',
     notesLabel: 'Catatan',
     currencyLabel: 'Mata uang',

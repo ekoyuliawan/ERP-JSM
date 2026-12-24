@@ -103,6 +103,8 @@ export interface DocumentFrame<Document, Options, Values extends FieldValues> {
    * document without lines.
    */
   columns?: readonly LineColumn<DocumentLineProps<Document, Options, Values>>[];
+  /** Stands beside the fields above the lines, e.g. the Termin pembayaran of the Customer. */
+  Aside?: ComponentType<DocumentPartProps<Document, Options, Values>>;
   /** The document's Total in the bar, as a TotalFigure or BalanceFigures. */
   Total: ComponentType<DocumentPartProps<Document, Options, Values>>;
 }
@@ -137,6 +139,11 @@ export interface DocumentFormDeclaration<
   emptyLine?: () => object;
   /** The master records a Draf refers to, which its form shows even once deactivated. */
   held: (current: Document) => readonly (Ref | undefined)[];
+  /**
+   * A new document filled from another one: leaving it asks first until it is saved, and `notice`
+   * says above the form what was changed on the way.
+   */
+  filled?: { notice: ReactNode };
   /** The fields above the lines. */
   Header: ComponentType<DocumentPartProps<Document, Options, Values>>;
   /** The fields of one line, between its number and its Hapus button. */
@@ -395,7 +402,9 @@ function DocumentForm<
     ? fields.filter((name) => get(form.formState.errors, name) !== undefined).length +
       (linesError === undefined ? 0 : 1)
     : 0;
-  const unsaved = useUnsavedChanges(form.formState.isDirty);
+  // Nothing typed yet, but not saved either: what was filled in would be lost.
+  const filled = saved === undefined ? declaration.filled : undefined;
+  const unsaved = useUnsavedChanges(form.formState.isDirty || filled !== undefined);
 
   // Saves the Draf and, when asked, submits it too. A Draf the Posting Engine rejects stays
   // saved here, each rule it breaks shown on the field or line it names.
@@ -473,6 +482,7 @@ function DocumentForm<
   const messagesAbove = (
     <>
       <UnsavedChangesDialog changes={unsaved} />
+      {filled?.notice}
       <FailureMessage failure={changedDocument?.id}>
         {changedDocument !== undefined && (
           <Alert
@@ -616,7 +626,12 @@ function DocumentForm<
   );
 
   if (framed !== undefined) {
-    const { Total } = framed;
+    const { Total, Aside } = framed;
+    const header = (
+      <Card>
+        <Header {...parts} />
+      </Card>
+    );
     return (
       <Page title={title} paper={false}>
         {messagesAbove}
@@ -630,9 +645,16 @@ function DocumentForm<
             },
           },
           <>
-            <Card>
-              <Header {...parts} />
-            </Card>
+            {Aside === undefined ? (
+              header
+            ) : (
+              <div className={styles.head}>
+                {header}
+                <Card>
+                  <Aside {...parts} />
+                </Card>
+              </div>
+            )}
             {gridColumns !== undefined ? (
               <Card styles={{ body: { padding: token.paddingSM } }}>
                 <LineGrid

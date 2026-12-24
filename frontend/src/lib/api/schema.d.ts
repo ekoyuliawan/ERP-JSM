@@ -3163,6 +3163,8 @@ export interface components {
       id: string;
       code: string;
       name: string;
+      /** @description Alamat penagihan; form menampilkannya di samping Termin pembayaran */
+      billing_address: string;
       /** @description NPWP Pelanggan untuk e-Faktur; tidak ada bila belum dicatat */
       npwp?: string;
       /** @description NITKU Pelanggan untuk e-Faktur; tidak ada bila belum dicatat */

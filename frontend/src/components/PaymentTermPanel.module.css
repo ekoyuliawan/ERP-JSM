@@ -1,0 +1,18 @@
+.name {
+  font-family: var(--ant-font-family-heading);
+  font-size: var(--ant-font-size-heading-4);
+  overflow-wrap: anywhere;
+}
+
+.terms {
+  color: var(--ant-color-text-secondary);
+}
+
+.address {
+  margin-top: var(--ant-margin-sm);
+  padding-top: var(--ant-padding-sm);
+  border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  color: var(--ant-color-text-secondary);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

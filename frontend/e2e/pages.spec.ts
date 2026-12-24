@@ -328,6 +328,7 @@ const formOptions: Schemas['SalesInvoiceFormOptions'] = {
   customers: [
     {
       ...customer,
+      billing_address: 'Jl. Raya Cakung Cilincing Kav. 14, Jakarta Utara 14140',
       payment_term: { id: '0190f1d2-0000-7000-8000-0000000f1001', name: 'Net 30', net_days: 30 },
       withholds_pph23: false,
     },

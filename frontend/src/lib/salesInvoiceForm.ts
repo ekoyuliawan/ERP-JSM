@@ -1,9 +1,10 @@
 import { z } from 'zod';
 
-import { isBefore, requiredDate } from './dates';
-import type { SalesInvoice, SalesInvoiceInput } from './api/client';
-import { documentFields, documentLines, documentText } from './documentForm';
+import { addDays, formatDate, isBefore, requiredDate } from './dates';
+import type { SalesInvoice, SalesInvoiceFormOptions, SalesInvoiceInput } from './api/client';
+import { documentFields, documentLines, documentText, type Ref } from './documentForm';
 import { messages } from './messages';
+import { monthYear, moveMonth } from './months';
 import { decimalPlaces, formatAmount, formatQuantity, isPositive, parseAmount } from './money';
 
 const text = messages.salesInvoices;
@@ -159,5 +160,86 @@ export function salesInvoiceInput(values: SalesInvoiceValues): SalesInvoiceInput
       ...(line.tax_code_id === '' ? {} : { tax_code_id: line.tax_code_id }),
       ...(line.cost_center_id === '' ? {} : { cost_center_id: line.cost_center_id }),
     })),
+  };
+}
+
+/** Whether `ref` can still be chosen: the form offers only what is active. */
+function offers(offered: readonly { id: string }[], ref: Ref): boolean {
+  return offered.some(({ id }) => id === ref.id);
+}
+
+/**
+ * A new Faktur Penjualan of `day` copied from `source`: its Pelanggan, Catatan, and lines, with
+ * the month named in each Deskripsi moved to that of `day`, and what is no longer active left
+ * empty. `changes` and `emptied` say what was changed and left empty on the way.
+ */
+export function salesInvoiceCopy(
+  source: SalesInvoice,
+  options: SalesInvoiceFormOptions,
+  day: string,
+): { values: SalesInvoiceValues; changes: string[]; emptied: string[] } {
+  const customer = options.customers.find(({ id }) => id === source.customer.id);
+  // Each record no longer offered, with the lines that lose it.
+  const lost = new Map<string, { label: string; ref: Ref; lines: number[] }>();
+  const kept = (
+    offered: readonly { id: string }[],
+    label: string,
+    ref: Ref | undefined,
+    line: number,
+  ) => {
+    if (ref === undefined || offers(offered, ref)) {
+      return ref?.id ?? '';
+    }
+    const entry = lost.get(ref.id) ?? { label, ref, lines: [] };
+    entry.lines.push(line);
+    lost.set(ref.id, entry);
+    return '';
+  };
+  const renamed: number[] = [];
+  const values = salesInvoiceValues(source);
+  const lines = source.lines.map((line, index) => {
+    const no = index + 1;
+    const description = moveMonth(line.description, source.invoice_date, day);
+    if (description !== line.description) {
+      renamed.push(no);
+    }
+    return {
+      ...(values.lines[index] ?? emptyLine()),
+      item_id: kept(options.items, text.itemLabel, line.item, no),
+      description,
+      tax_code_id: kept(options.tax_codes, text.taxCodeLabel, line.tax_code, no),
+      cost_center_id: kept(options.cost_centers, text.costCenterLabel, line.cost_center, no),
+    };
+  });
+  const changes = [
+    text.copiedDate(formatDate(day)),
+    customer === undefined ? text.copiedDueUnset : text.copiedDueByTerm,
+    ...(source.customer_reference === undefined
+      ? []
+      : [text.copiedReferenceCleared(source.customer_reference)]),
+    ...(renamed.length === 0
+      ? []
+      : [text.copiedMonth(renamed.join(', '), monthYear(source.invoice_date), monthYear(day))]),
+  ];
+  const named = (ref: Ref) => messages.documentForm.refLabel(ref.code, ref.name);
+  const emptied = [
+    ...(customer === undefined
+      ? [text.copiedEmptiedRef(text.customerLabel, named(source.customer))]
+      : []),
+    ...[...lost.values()].map(({ label, ref, lines: at }) =>
+      text.copiedEmptiedLines(label, named(ref), at.join(', ')),
+    ),
+  ];
+  return {
+    values: {
+      ...values,
+      customer_id: customer?.id ?? '',
+      invoice_date: day,
+      due_date: customer === undefined ? day : addDays(day, customer.payment_term.net_days),
+      customer_reference: '',
+      lines,
+    },
+    changes,
+    emptied,
   };
 }

@@ -518,12 +518,14 @@ func textOf(s *string) string {
 }
 
 // InvoiceCustomer is a Customer a Sales Invoice may still choose, with the Payment Term its due
-// date starts from and the NPWP/NITKU its e-Faktur names (nil when not recorded).
+// date starts from, the address it bills, and the NPWP/NITKU its e-Faktur names (nil when not
+// recorded).
 type InvoiceCustomer struct {
 	CustomerRef
-	NPWP        *string
-	NITKU       *string
-	PaymentTerm PaymentTermRef
+	NPWP           *string
+	NITKU          *string
+	BillingAddress string
+	PaymentTerm    PaymentTermRef
 	// WithholdsPPh23 is whether a form shows the estimated PPh 23 of this Customer's invoice.
 	WithholdsPPh23 bool
 }
@@ -579,6 +581,7 @@ func (s *service) SalesInvoiceFormOptions(ctx context.Context) (SalesInvoiceForm
 			CustomerRef:    CustomerRef{ID: row.ID, Code: row.Code, Name: row.Name},
 			NPWP:           row.Npwp,
 			NITKU:          row.Nitku,
+			BillingAddress: row.BillingAddress,
 			PaymentTerm:    newPaymentTermRef(row.PaymentTermID, row.PaymentTermName, row.PaymentTermNetDays, row.PaymentTermDiscountPercent, row.PaymentTermDiscountDays),
 			WithholdsPPh23: row.WithholdsPph23,
 		})
