@@ -24,6 +24,11 @@
   white-space: nowrap;
 }
 
+/* A Form gives every output a block of its own, which drops it below its label. */
+.row .amount {
+  padding-top: 0;
+}
+
 .row[data-final] {
   padding-top: var(--ant-padding-xs);
   border-top: var(--ant-line-width) solid var(--ant-color-border);

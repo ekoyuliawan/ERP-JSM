@@ -129,6 +129,8 @@ export const messages = {
     refLabel: (code: string, name: string) => `${code} — ${name}`,
     addLine: 'Tambah baris',
     removeLine: (line: number) => `Hapus baris ${String(line)}`,
+    barLabel: 'Total dan simpan',
+    errorCount: (count: number) => `${String(count)} isian perlu diperbaiki`,
     tooLong: (max: number) => `Paling banyak ${String(max)} karakter`,
     tooManyLines: (max: number) => `Paling banyak ${String(max)} baris`,
     save: 'Simpan draf',

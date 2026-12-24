@@ -14,7 +14,13 @@ export function Amount({ shown, struck = false }: AmountProps) {
   const parts = (
     <>
       {whole}
-      {fraction !== '' && <span className={styles.cents}>{fraction}</span>}
+      {/* Where a narrow column has to turn a long amount: at the sen, never inside the figure. */}
+      {fraction !== '' && (
+        <>
+          <wbr />
+          <span className={styles.cents}>{fraction}</span>
+        </>
+      )}
     </>
   );
   return struck ? <del>{parts}</del> : parts;

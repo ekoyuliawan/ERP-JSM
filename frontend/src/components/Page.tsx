@@ -9,6 +9,11 @@ interface PageProps {
   title: string;
   /** The page's buttons, which turn to a second line where they do not fit beside the title. */
   actions?: ReactNode;
+  /**
+   * False for a page that lays cards of its own on the layout's colour, with what stands at the
+   * foot of the window below them, such as a document's form.
+   */
+  paper?: boolean;
   children: ReactNode;
 }
 
@@ -17,7 +22,7 @@ interface PageProps {
  * wide as the page (`data-sheet`, which AppShell paints). The title stays whatever the content shows: a list loading or failed (ListContent), a failed load
  * (LoadFailed), or nothing to show (NoData).
  */
-export function Page({ title, actions, children }: PageProps) {
+export function Page({ title, actions, paper = true, children }: PageProps) {
   return (
     <>
       <ConfigProvider theme={frameTheme}>
@@ -36,7 +41,13 @@ export function Page({ title, actions, children }: PageProps) {
           )}
         </Flex>
       </ConfigProvider>
-      <div data-sheet="">{children}</div>
+      {paper ? (
+        <div data-sheet="">{children}</div>
+      ) : (
+        <div data-stage="" className={styles.stage}>
+          {children}
+        </div>
+      )}
     </>
   );
 }

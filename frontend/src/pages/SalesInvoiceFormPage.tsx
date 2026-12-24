@@ -1,10 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Flex, Typography, theme } from 'antd';
+import { Col, Row, Typography, theme } from 'antd';
 import { useMemo } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 
-import { EstimatedPph23 } from '../components/EstimatedPph23';
+import { Amount } from '../components/Amount';
 import { DateField, LineText, NumberInput, RefSelect } from '../components/DocumentFormFields';
 import {
   type DocumentFormDeclaration,
@@ -13,6 +13,8 @@ import {
   DocumentFormPage,
 } from '../components/DocumentFormPage';
 import { DocumentTotals } from '../components/DocumentTotals';
+import { TotalFigure } from '../components/FormBar';
+import type { LineColumn } from '../components/LineGrid';
 import { TextField } from '../components/TextField';
 import { salesInvoiceFormApi } from '../hooks/useSalesInvoices';
 import type { SalesInvoice, SalesInvoiceFormOptions, SalesInvoiceInput } from '../lib/api/client';
@@ -93,155 +95,277 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
     }
   };
   return (
-    <>
-      <Flex gap={token.marginMD} wrap>
+    <Row gutter={token.marginLG}>
+      <Col span={12}>
         <RefSelect
           control={control}
           idPrefix={idPrefix}
           name="customer_id"
           label={text.customerLabel}
           id="sales-invoice-customer"
-          width={320}
+          required
+          width="100%"
           offered={options.customers}
           onChosen={(customerId) => {
             fillDueDate(customerId, getValues('invoice_date'));
           }}
         />
+      </Col>
+      <Col span={6}>
         <DateField
           control={control}
           idPrefix={idPrefix}
           name="invoice_date"
           label={text.invoiceDateLabel}
           id="sales-invoice-date"
+          required
           onChanged={(invoiceDate) => {
             fillDueDate(getValues('customer_id'), invoiceDate);
           }}
         />
+      </Col>
+      <Col span={6}>
         <DateField
           control={control}
           idPrefix={idPrefix}
           name="due_date"
           label={text.dueDateLabel}
           id="sales-invoice-due-date"
+          required
         />
-        <Flex vertical flex={1}>
-          <TextField
-            control={control}
-            idPrefix={idPrefix}
-            name="customer_reference"
-            label={text.customerReferenceLabel}
-          />
-        </Flex>
-      </Flex>
-      <TextField
-        control={control}
-        idPrefix={idPrefix}
-        name="notes"
-        label={text.notesLabel}
-        multiline
-      />
-    </>
+      </Col>
+      <Col span={12}>
+        <TextField
+          control={control}
+          idPrefix={idPrefix}
+          name="customer_reference"
+          label={text.customerReferenceLabel}
+        />
+      </Col>
+      <Col span={12}>
+        <TextField
+          control={control}
+          idPrefix={idPrefix}
+          name="notes"
+          label={text.notesLabel}
+          multiline
+        />
+      </Col>
+    </Row>
   );
 }
 
-function InvoiceLine({
-  form,
-  options,
-  saved,
-  currency,
-  idPrefix,
-  index,
-}: DocumentLineProps<SalesInvoice, SalesInvoiceFormOptions, SalesInvoiceValues>) {
-  const no = index + 1;
+type LineCellProps = DocumentLineProps<SalesInvoice, SalesInvoiceFormOptions, SalesInvoiceValues>;
+
+function ItemCell({ form, options, saved, idPrefix, index }: LineCellProps) {
   const { control, setValue } = form;
   const catalog = useCatalog(options, saved);
   return (
-    <>
-      <RefSelect
-        control={control}
-        idPrefix={idPrefix}
-        name={linePath(index, 'item_id')}
-        label={text.itemLabel}
-        line={no}
-        width={240}
-        offered={options.items}
-        onChosen={(itemId) => {
-          // A chosen Item fills the line as it sells: its name and Kode Pajak.
-          const item = catalog.items.get(itemId);
-          if (item !== undefined) {
-            setValue(linePath(index, 'description'), item.name, {
-              shouldDirty: true,
-              shouldValidate: true,
-            });
-            setValue(linePath(index, 'tax_code_id'), item.defaultTaxCodeId ?? '', {
-              shouldDirty: true,
-            });
-          }
-        }}
-      />
-      <LineText
-        control={control}
-        idPrefix={idPrefix}
-        name={linePath(index, 'description')}
-        label={text.descriptionLabel}
-        line={no}
-        width={240}
-      />
-      <NumberInput
-        control={control}
-        idPrefix={idPrefix}
-        name={linePath(index, 'quantity')}
-        label={text.quantityLabel}
-        line={no}
-        width={100}
-        format={formatQuantity}
-      />
-      <LineUnit control={control} index={index} catalog={catalog} />
-      <NumberInput
-        control={control}
-        idPrefix={idPrefix}
-        name={linePath(index, 'unit_price')}
-        label={text.unitPriceLabel}
-        line={no}
-        width={160}
-        format={(price) => formatAmount(price, currency.minor_unit)}
-      />
-      <RefSelect
-        control={control}
-        idPrefix={idPrefix}
-        name={linePath(index, 'tax_code_id')}
-        label={text.taxCodeLabel}
-        line={no}
-        placeholder={text.noTax}
-        width={180}
-        offered={options.tax_codes}
-        clearable
-      />
-      <RefSelect
-        control={control}
-        idPrefix={idPrefix}
-        name={linePath(index, 'cost_center_id')}
-        label={text.costCenterLabel}
-        line={no}
-        width={200}
-        offered={options.cost_centers}
-        clearable
-      />
-      <LineAmount
-        control={control}
-        index={index}
-        catalog={catalog}
-        minorUnit={currency.minor_unit}
-      />
-    </>
+    <RefSelect
+      control={control}
+      idPrefix={idPrefix}
+      name={linePath(index, 'item_id')}
+      label={text.itemLabel}
+      line={index + 1}
+      required
+      width="100%"
+      shows="name"
+      offered={options.items}
+      onChosen={(itemId) => {
+        // A chosen Item fills the line as it sells: its name and Kode Pajak.
+        const item = catalog.items.get(itemId);
+        if (item !== undefined) {
+          setValue(linePath(index, 'description'), item.name, {
+            shouldDirty: true,
+            shouldValidate: true,
+          });
+          setValue(linePath(index, 'tax_code_id'), item.defaultTaxCodeId ?? '', {
+            shouldDirty: true,
+          });
+        }
+      }}
+    />
+  );
+}
+
+function DescriptionCell({ form, idPrefix, index }: LineCellProps) {
+  return (
+    <LineText
+      control={form.control}
+      idPrefix={idPrefix}
+      name={linePath(index, 'description')}
+      label={text.descriptionLabel}
+      line={index + 1}
+      required
+      width="100%"
+    />
+  );
+}
+
+function QuantityCell({ form, idPrefix, index }: LineCellProps) {
+  return (
+    <NumberInput
+      control={form.control}
+      idPrefix={idPrefix}
+      name={linePath(index, 'quantity')}
+      label={text.quantityLabel}
+      line={index + 1}
+      required
+      width="100%"
+      format={formatQuantity}
+    />
+  );
+}
+
+/** The unit the chosen Item sells in; saving copies it onto the line. */
+function UnitCell({ form, options, saved, index }: LineCellProps) {
+  const catalog = useCatalog(options, saved);
+  const itemId = useWatch({ control: form.control, name: linePath(index, 'item_id') });
+  return (
+    <output aria-label={inLine(text.unitLabel, index + 1)}>
+      {catalog.items.get(itemId)?.unit ?? ''}
+    </output>
+  );
+}
+
+function PriceCell({ form, currency, idPrefix, index }: LineCellProps) {
+  return (
+    <NumberInput
+      control={form.control}
+      idPrefix={idPrefix}
+      name={linePath(index, 'unit_price')}
+      label={text.unitPriceLabel}
+      line={index + 1}
+      required
+      width="100%"
+      format={(price) => formatAmount(price, currency.minor_unit)}
+    />
+  );
+}
+
+function TaxCodeCell({ form, options, idPrefix, index }: LineCellProps) {
+  return (
+    <RefSelect
+      control={form.control}
+      idPrefix={idPrefix}
+      name={linePath(index, 'tax_code_id')}
+      label={text.taxCodeLabel}
+      line={index + 1}
+      placeholder={text.noTax}
+      width="100%"
+      shows="code"
+      offered={options.tax_codes}
+      clearable
+    />
+  );
+}
+
+function CostCenterCell({ form, options, idPrefix, index }: LineCellProps) {
+  return (
+    <RefSelect
+      control={form.control}
+      idPrefix={idPrefix}
+      name={linePath(index, 'cost_center_id')}
+      label={text.costCenterLabel}
+      line={index + 1}
+      width="100%"
+      shows="code"
+      offered={options.cost_centers}
+      clearable
+    />
+  );
+}
+
+/** Jumlah of one line, recomputed as the User types. */
+function AmountCell({ form, options, saved, currency, index }: LineCellProps) {
+  const catalog = useCatalog(options, saved);
+  const line = useWatch({ control: form.control, name: lineAt(index) });
+  const preview = previewOf(line, catalog, currency.minor_unit);
+  return (
+    <output aria-label={inLine(text.amountLabel, index + 1)}>
+      {preview !== null && <Amount shown={formatAmount(preview.amount, currency.minor_unit)} />}
+    </output>
+  );
+}
+
+const lineColumns: readonly LineColumn<LineCellProps>[] = [
+  { key: 'item', title: text.itemLabel, required: true, width: '19%', Cell: ItemCell },
+  { key: 'description', title: text.descriptionLabel, required: true, Cell: DescriptionCell },
+  {
+    key: 'quantity',
+    title: text.quantityLabel,
+    required: true,
+    align: 'end',
+    width: '8%',
+    Cell: QuantityCell,
+  },
+  { key: 'unit', title: text.unitLabel, width: '6%', Cell: UnitCell },
+  {
+    key: 'price',
+    title: text.unitPriceLabel,
+    required: true,
+    align: 'end',
+    // Holds 13 digits and the sen.
+    width: '150px',
+    Cell: PriceCell,
+  },
+  { key: 'tax-code', title: text.taxCodeLabel, width: '9%', Cell: TaxCodeCell },
+  { key: 'cost-center', title: text.costCenterLabel, width: '9%', Cell: CostCenterCell },
+  { key: 'amount', title: text.amountLabel, align: 'end', width: '13%', Cell: AmountCell },
+];
+
+/** The lines of the form as the server will work them out, recomputed as the User types. */
+function usePreview(control: Control<SalesInvoiceValues>, catalog: Catalog, minorUnit: number) {
+  const lines = useWatch({ control, name: 'lines' });
+  return documentTotals(lines.map((line) => previewOf(line, catalog, minorUnit)));
+}
+
+function previewOf(line: SalesInvoiceLineValues, catalog: Catalog, minorUnit: number) {
+  return previewLine(
+    line.quantity,
+    line.unit_price,
+    catalog.rules.get(line.tax_code_id) ?? null,
+    minorUnit,
   );
 }
 
 function InvoiceTotals({ form, options, saved, currency }: PartProps) {
+  const catalog = useCatalog(options, saved);
+  const customerId = useWatch({ control: form.control, name: 'customer_id' });
+  const totals = usePreview(form.control, catalog, currency.minor_unit);
+  const rows = [
+    { id: 'sales-invoice-subtotal', label: text.subtotalLabel, amount: totals.subtotal },
+    { id: 'sales-invoice-total-dpp', label: text.totalDppLabel, amount: totals.totalDpp },
+    { id: 'sales-invoice-total-ppn', label: text.totalPpnLabel, amount: totals.totalPpn },
+  ];
+  // An estimate to read, never one of the amounts the invoice owes.
+  const withholding = catalog.withholders.has(customerId)
+    ? [
+        {
+          id: 'sales-invoice-estimated-pph23',
+          label: text.estimatedPph23Label,
+          amount: totals.estimatedPph23,
+        },
+      ]
+    : [];
   return (
-    <PreviewTotals
-      control={form.control}
-      catalog={useCatalog(options, saved)}
+    <DocumentTotals rows={[...rows, ...withholding]} minorUnit={currency.minor_unit}>
+      {withholding.length > 0 && (
+        <Typography.Text type="secondary">{text.estimatedPph23Help}</Typography.Text>
+      )}
+      <Typography.Text type="secondary">{text.previewHelp}</Typography.Text>
+    </DocumentTotals>
+  );
+}
+
+/** The invoice's Total, in the bar; the saved invoice shows the server's own number. */
+function InvoiceTotal({ form, options, saved, currency }: PartProps) {
+  const totals = usePreview(form.control, useCatalog(options, saved), currency.minor_unit);
+  return (
+    <TotalFigure
+      id="sales-invoice-total"
+      label={text.totalLabel}
+      amount={totals.total}
       minorUnit={currency.minor_unit}
     />
   );
@@ -270,7 +394,7 @@ const salesInvoiceForm: DocumentFormDeclaration<
     ...invoice.lines.flatMap((line) => [line.item, line.tax_code, line.cost_center]),
   ],
   Header: InvoiceHeader,
-  Line: InvoiceLine,
+  grid: { columns: lineColumns, Total: InvoiceTotal },
   Totals: InvoiceTotals,
 };
 
@@ -281,86 +405,4 @@ export function NewSalesInvoicePage() {
 export function EditSalesInvoicePage() {
   const { salesInvoiceId } = editRoute.useParams();
   return <DocumentFormPage form={salesInvoiceForm} id={salesInvoiceId} />;
-}
-
-interface LineProps {
-  control: Control<SalesInvoiceValues>;
-  index: number;
-  catalog: Catalog;
-}
-
-/** The unit the chosen Item sells in; saving copies it onto the line. */
-function LineUnit({ control, index, catalog }: LineProps) {
-  const { token } = theme.useToken();
-  const itemId = useWatch({ control, name: linePath(index, 'item_id') });
-  return (
-    <output
-      aria-label={inLine(text.unitLabel, index + 1)}
-      style={{ lineHeight: `${String(token.controlHeight)}px`, minWidth: 64 }}
-    >
-      {catalog.items.get(itemId)?.unit ?? ''}
-    </output>
-  );
-}
-
-function previewOf(line: SalesInvoiceLineValues, catalog: Catalog, minorUnit: number) {
-  return previewLine(
-    line.quantity,
-    line.unit_price,
-    catalog.rules.get(line.tax_code_id) ?? null,
-    minorUnit,
-  );
-}
-
-interface LineAmountProps extends LineProps {
-  minorUnit: number;
-}
-
-/** Jumlah of one line, recomputed as the User types. */
-function LineAmount({ control, index, catalog, minorUnit }: LineAmountProps) {
-  const { token } = theme.useToken();
-  const line = useWatch({ control, name: lineAt(index) });
-  const preview = previewOf(line, catalog, minorUnit);
-  return (
-    <output
-      aria-label={inLine(text.amountLabel, index + 1)}
-      style={{
-        lineHeight: `${String(token.controlHeight)}px`,
-        minWidth: 140,
-        textAlign: 'right',
-      }}
-    >
-      {preview === null ? '' : formatAmount(preview.amount, minorUnit)}
-    </output>
-  );
-}
-
-interface PreviewTotalsProps {
-  control: Control<SalesInvoiceValues>;
-  catalog: Catalog;
-  minorUnit: number;
-}
-
-/**
- * Subtotal, Total DPP, Total PPN and Total worked out as the server will (lib/lineTax);
- * the saved invoice shows the server's own numbers.
- */
-function PreviewTotals({ control, catalog, minorUnit }: PreviewTotalsProps) {
-  const lines = useWatch({ control, name: 'lines' });
-  const customerId = useWatch({ control, name: 'customer_id' });
-  const totals = documentTotals(lines.map((line) => previewOf(line, catalog, minorUnit)));
-  const rows = [
-    { id: 'sales-invoice-subtotal', label: text.subtotalLabel, amount: totals.subtotal },
-    { id: 'sales-invoice-total-dpp', label: text.totalDppLabel, amount: totals.totalDpp },
-    { id: 'sales-invoice-total-ppn', label: text.totalPpnLabel, amount: totals.totalPpn },
-    { id: 'sales-invoice-total', label: text.totalLabel, amount: totals.total, final: true },
-  ];
-  return (
-    <DocumentTotals rows={rows} minorUnit={minorUnit}>
-      {catalog.withholders.has(customerId) && (
-        <EstimatedPph23 amount={totals.estimatedPph23} minorUnit={minorUnit} />
-      )}
-      <Typography.Text type="secondary">{text.previewHelp}</Typography.Text>
-    </DocumentTotals>
-  );
 }

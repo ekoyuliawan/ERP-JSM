@@ -14,6 +14,12 @@
   overflow-wrap: anywhere;
 }
 
+.stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
 /* The one icon standing for "nothing matches" is drawn as large as the drawing for "nothing yet". */
 .filtered {
   font-size: var(--ant-font-size-heading-4);

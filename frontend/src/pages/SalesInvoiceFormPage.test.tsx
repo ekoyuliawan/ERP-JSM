@@ -1,6 +1,6 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type {
   ErrorCode,
@@ -19,6 +19,18 @@ import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
 import { unloadPrevented } from '../test/unsavedChanges';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
+
+// How often each line's Deskripsi has been drawn, by line number.
+const drawn = vi.hoisted(() => new Map<number, number>());
+vi.mock(import('../components/DocumentFormFields'), async (importOriginal) => {
+  const actual = await importOriginal();
+  const LineText: typeof actual.LineText = (props) => {
+    const line = props.line ?? 0;
+    drawn.set(line, (drawn.get(line) ?? 0) + 1);
+    return <actual.LineText {...props} />;
+  };
+  return { ...actual, LineText };
+});
 
 const text = messages.salesInvoices;
 const shared = messages.documentForm;
@@ -529,5 +541,159 @@ describe('Form ubah Faktur Penjualan yang Drafnya diubah orang lain', () => {
 
     expect(unit()).toHaveTextContent('Paket');
     expect(screen.getByRole('heading', { name: text.newTitle })).toBeInTheDocument();
+  });
+});
+
+describe('Kisi baris dan bilah bawah Faktur Penjualan', () => {
+  const bar = () => screen.getByRole('group', { name: shared.barLabel });
+
+  it('menaruh setiap baris dokumen pada satu baris tabel di bawah kepala kolom', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    await openNew();
+
+    const table = screen.getByRole('table', { name: shared.linesTitle });
+    const headers = within(table).getAllByRole('columnheader');
+    expect(headers.map((header) => header.textContent)).toEqual([
+      shared.lineNumberLabel,
+      text.itemLabel,
+      text.descriptionLabel,
+      text.quantityLabel,
+      text.unitLabel,
+      text.unitPriceLabel,
+      text.taxCodeLabel,
+      text.costCenterLabel,
+      text.amountLabel,
+    ]);
+    const [, row] = within(table).getAllByRole('row');
+    if (row === undefined) {
+      throw new Error('no line row');
+    }
+    for (const label of [text.itemLabel, text.taxCodeLabel, text.costCenterLabel]) {
+      expect(
+        within(row).getByRole('combobox', { name: shared.inLine(label, 1) }),
+      ).toBeInTheDocument();
+    }
+    for (const label of [text.descriptionLabel, text.quantityLabel, text.unitPriceLabel]) {
+      expect(
+        within(row).getByRole('textbox', { name: shared.inLine(label, 1) }),
+      ).toBeInTheDocument();
+    }
+  });
+
+  it('menandai isian wajib sejak awal dan membawa aria-required', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    await openNew();
+
+    for (const label of [text.invoiceDateLabel, text.dueDateLabel, text.customerLabel]) {
+      expect(screen.getByLabelText(label)).toHaveAttribute('aria-required', 'true');
+    }
+    for (const label of [text.customerReferenceLabel, text.notesLabel]) {
+      expect(screen.getByLabelText(label)).not.toHaveAttribute('aria-required');
+    }
+    expect(
+      screen.getByRole('combobox', { name: shared.inLine(text.itemLabel, 1) }),
+    ).toHaveAttribute('aria-required', 'true');
+    for (const label of [text.descriptionLabel, text.quantityLabel, text.unitPriceLabel]) {
+      expect(field(label, 1)).toHaveAttribute('aria-required', 'true');
+    }
+    for (const label of [text.taxCodeLabel, text.costCenterLabel]) {
+      expect(screen.getByRole('combobox', { name: shared.inLine(label, 1) })).not.toHaveAttribute(
+        'aria-required',
+      );
+    }
+
+    const marked = within(screen.getByRole('table', { name: shared.linesTitle }))
+      .getAllByRole('columnheader')
+      .filter((header) => header.querySelector('[data-required-mark]') !== null);
+    expect(marked.map((header) => header.textContent)).toEqual([
+      text.itemLabel,
+      text.descriptionLabel,
+      text.quantityLabel,
+      text.unitPriceLabel,
+    ]);
+  });
+
+  it('menaruh Total dan tombol simpan bersama di bilah bawah', async () => {
+    server.use(signedInAs(admin), serveOptions, serveInvoice(salesInvoice.draft()));
+    renderApp(`/sales/invoices/${invoiceId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    expect(within(bar()).getByLabelText(text.totalLabel)).toHaveTextContent('13.320.000,00');
+    for (const name of [shared.save, shared.saveAndSubmit]) {
+      expect(within(bar()).getByRole('button', { name })).toBeInTheDocument();
+    }
+    expect(within(bar()).getByRole('link', { name: cycle.cancel })).toBeInTheDocument();
+  });
+
+  it('menyebut jumlah kesalahan sesudah simpan yang gagal, berkurang saat diperbaiki', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    expect(within(bar()).queryByText(shared.errorCount(5))).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    expect(await within(bar()).findByRole('alert')).toHaveTextContent(shared.errorCount(5));
+    await waitFor(() => {
+      expect(screen.getByLabelText(text.customerLabel)).toHaveFocus();
+    });
+
+    await user.type(field(text.quantityLabel, 1), '1');
+    await waitFor(() => {
+      expect(within(bar()).getByRole('alert')).toHaveTextContent(shared.errorCount(4));
+    });
+  });
+
+  it('tidak menghitung isian yang baru ditinggalkan sebelum ada simpan yang gagal', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+
+    await user.click(field(text.quantityLabel, 1));
+    await user.tab();
+
+    await screen.findByText(text.quantityRequired);
+    expect(within(bar()).queryByRole('alert')).toBeEmptyDOMElement();
+  });
+
+  it('menghitung galat server yang menunjuk isian dan yang tidak', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveInvoice(salesInvoice.draft()),
+      http.put('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(422).json(
+          rejected([
+            { field: 'customer_id', code: 'VALIDATION_FAILED', message: 'tidak terdaftar' },
+            { field: 'lines.0.item_id', code: 'VALIDATION_FAILED', message: 'tanpa akun' },
+            { field: 'currency_code', code: 'VALIDATION_FAILED', message: 'mata uang salah' },
+          ]),
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/invoices/${invoiceId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await waitFor(() => {
+      expect(within(bar()).getByRole('alert')).toHaveTextContent(shared.errorCount(3));
+    });
+    expect(screen.getByLabelText(text.customerLabel)).toHaveFocus();
+  });
+
+  it('menggambar ulang hanya baris yang diketik', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    const before = drawn.get(2);
+    expect(before).toBeGreaterThan(0);
+
+    // The first change also turns the form changed, which redraws what reads that.
+    await user.type(field(text.descriptionLabel, 1), 'Jasa');
+    await user.type(field(text.quantityLabel, 1), '12');
+    await user.type(field(text.unitPriceLabel, 1), '5000');
+
+    expect(total(text.totalLabel)).toBe('60.000,00');
+    expect(drawn.get(2)).toBe(before);
   });
 });

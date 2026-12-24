@@ -9,9 +9,10 @@ import {
   cashMovementNetTotal,
 } from '../lib/cashMovementForm';
 import { amountLinesControl, linePath } from '../lib/documentForm';
-import { formatAmount, isPositive } from '../lib/money';
+import { isPositive } from '../lib/money';
 import { type AmountLineText, AmountLineFields } from './AmountLineFields';
 import { DateField, LineText, RefSelect } from './DocumentFormFields';
+import { DocumentTotals } from './DocumentTotals';
 import { TextField } from './TextField';
 
 /** The texts of a cash movement's form; each document's messages hold them under these names. */
@@ -151,23 +152,16 @@ export function CashMovementNetTotal<Values extends CashMovementFormValues>({
   currency,
   positiveSide,
 }: CashMovementNetTotalProps<Values>) {
-  const { token } = theme.useToken();
   const lines = useWatch({ control: cashMovementControl(form.control), name: 'lines' });
   const total = cashMovementNetTotal(lines, positiveSide);
   return (
-    <Flex
-      justify="end"
-      align="center"
-      gap={token.marginLG}
-      style={{ marginBottom: token.marginMD }}
+    <DocumentTotals
+      rows={[
+        { id: `${idPrefix}-net-total`, label: text.netTotalLabel, amount: total, final: true },
+      ]}
+      minorUnit={currency.minor_unit}
     >
-      <span style={{ whiteSpace: 'nowrap' }}>
-        <span id={`${idPrefix}-net-total`}>{text.netTotalLabel}</span>:{' '}
-        <output aria-labelledby={`${idPrefix}-net-total`}>
-          {formatAmount(total, currency.minor_unit)}
-        </output>
-      </span>
       {!isPositive(total) && <Tag color="warning">{text.notPositive}</Tag>}
-    </Flex>
+    </DocumentTotals>
   );
 }

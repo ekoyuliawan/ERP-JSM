@@ -1,0 +1,6 @@
+/* Drawn by CSS, so the name read out stays the isian's own; aria-required says the rest. */
+.mark::after {
+  content: '*';
+  margin-inline-start: var(--ant-margin-xxs);
+  color: var(--ant-color-error);
+}

@@ -215,6 +215,13 @@
   background: var(--ant-color-bg-container);
 }
 
+/* A form's bar stands at the foot of the window (FormBar), so nothing is kept below it. */
+.content:has([data-stage]) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
 @media (min-width: 1200px) {
   .menu .tab {
     padding-inline: var(--ant-padding-sm);

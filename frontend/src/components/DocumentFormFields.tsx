@@ -5,6 +5,7 @@ import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 import { type Ref, refChoices } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import { parseAmount } from '../lib/money';
+import { filterPopupWidth } from '../theme';
 import { DateInput } from './DateInput';
 import { FormField } from './FormField';
 
@@ -15,6 +16,9 @@ function nameOf(label: string, line: number | undefined): string {
 /** The refs the Draf behind the fields holds, by id; none on a new document not yet saved. */
 export const HeldRefs = createContext<Map<string, Ref>>(new Map());
 
+/** Whether the field stands in a line grid, where the column names it. */
+export const InGrid = createContext(false);
+
 interface DocumentFieldProps<Values extends FieldValues, Name extends FieldPath<Values>> {
   control: Control<Values>;
   name: Name;
@@ -23,7 +27,8 @@ interface DocumentFieldProps<Values extends FieldValues, Name extends FieldPath<
   label: string;
   /** The 1-based line the field belongs to, which its accessible name adds: "Akun baris 2". */
   line?: number;
-  width: number;
+  width: number | '100%';
+  required?: boolean;
   /** For a header field: the input's id, which its visible label points to. */
   id?: string;
 }
@@ -37,6 +42,8 @@ interface RefSelectProps<
   placeholder?: string;
   /** Whether the field may be left empty, e.g. a line's Pusat Biaya. */
   clearable?: boolean;
+  /** What the chosen one shows as in a line grid's narrow column; its code and name otherwise. */
+  shows?: 'code' | 'name';
   /** Called with the id chosen, after the field takes it. */
   onChosen?: (id: string) => void;
 }
@@ -56,14 +63,18 @@ export function RefSelect<Values extends FieldValues, Name extends FieldPath<Val
   offered,
   placeholder,
   clearable = false,
+  required = false,
+  shows,
   onChosen,
 }: RefSelectProps<Values, Name>) {
   const held = useContext(HeldRefs);
+  const inGrid = useContext(InGrid);
   return (
     <FormField
       control={control}
       name={name}
       idPrefix={idPrefix}
+      required={required}
       {...(id === undefined ? {} : { id, label })}
     >
       {(field, describedBy) => (
@@ -73,6 +84,15 @@ export function RefSelect<Values extends FieldValues, Name extends FieldPath<Val
           aria-label={nameOf(label, line)}
           placeholder={placeholder ?? label}
           style={{ width }}
+          // The column names it, and is too narrow for a mark beside the value.
+          {...(inGrid && { popupMatchSelectWidth: filterPopupWidth, suffix: null })}
+          {...(inGrid &&
+            shows !== undefined && {
+              labelRender: ({ value }) => {
+                const chosen = offered.find((ref) => ref.id === value) ?? held.get(String(value));
+                return chosen?.[shows] ?? '';
+              },
+            })}
           allowClear={clearable}
           showSearch={{ optionFilterProp: 'label' }}
           options={refChoices(offered, held, field.value)}
@@ -106,6 +126,7 @@ export function NumberInput<Values extends FieldValues, Name extends FieldPath<V
   line,
   width,
   id,
+  required = false,
   format,
 }: NumberInputProps<Values, Name>) {
   return (
@@ -113,6 +134,7 @@ export function NumberInput<Values extends FieldValues, Name extends FieldPath<V
       control={control}
       name={name}
       idPrefix={idPrefix}
+      required={required}
       {...(id === undefined ? {} : { id, label })}
     >
       {(field, describedBy) => (
@@ -145,6 +167,7 @@ interface DateFieldProps<Values extends FieldValues, Name extends FieldPath<Valu
   idPrefix: string;
   label: string;
   id: string;
+  required?: boolean;
   /** Called with the date typed, after the field takes it. */
   onChanged?: (date: string) => void;
 }
@@ -156,10 +179,18 @@ export function DateField<Values extends FieldValues, Name extends FieldPath<Val
   idPrefix,
   label,
   id,
+  required = false,
   onChanged,
 }: DateFieldProps<Values, Name>) {
   return (
-    <FormField control={control} name={name} idPrefix={idPrefix} label={label} id={id}>
+    <FormField
+      control={control}
+      name={name}
+      idPrefix={idPrefix}
+      label={label}
+      id={id}
+      required={required}
+    >
       {(field, describedBy) => (
         <DateInput
           ref={field.ref}
@@ -213,9 +244,10 @@ export function LineText<Values extends FieldValues, Name extends FieldPath<Valu
   label,
   line,
   width,
+  required = false,
 }: DocumentFieldProps<Values, Name>) {
   return (
-    <FormField control={control} name={name} idPrefix={idPrefix}>
+    <FormField control={control} name={name} idPrefix={idPrefix} required={required}>
       {(field, describedBy) => (
         <Input
           ref={field.ref}
