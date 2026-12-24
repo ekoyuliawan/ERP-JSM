@@ -160,7 +160,15 @@ describe('pencarian Ctrl K', () => {
   it('menutup daftar pintasan yang ada di bawahnya saat halaman dibuka', async () => {
     const { user } = await openShell('/settings/company');
     await user.keyboard('?');
+    // The list takes the focus a moment after it opens, and would take it out of the search midword.
+    const list = await screen.findByRole('dialog', { name: messages.shortcuts.title });
+    await waitFor(() => {
+      expect(list).toContainElement(document.querySelector(':focus'));
+    });
     await pressSearch(user);
+    await waitFor(() => {
+      expect(searchField()).toHaveFocus();
+    });
     await user.type(searchField(), 'pelanggan{Enter}');
 
     await waitFor(() => {

@@ -9,7 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  backend:
+  # Each side runs as several jobs at once; as one job each they took 5 to 6 minutes.
+  backend-static:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -28,7 +29,25 @@ jobs:
           version: v2.15.0
           working-directory: backend
           install-only: true
-      - run: scripts/verify.sh backend
+      - run: scripts/verify.sh backend-static
+        working-directory: .
+
+  backend-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [http, rest]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: scripts/verify.sh backend-tests ${{ matrix.part }}
         working-directory: .
 
   frontend-static:
@@ -47,7 +66,6 @@ jobs:
       - run: scripts/verify.sh frontend-static
         working-directory: .
 
-  # The slowest job by far as one run (5 of CI's 6 minutes), so its test files run on three machines.
   frontend-tests:
     strategy:
       fail-fast: false
@@ -68,8 +86,19 @@ jobs:
       - run: scripts/verify.sh frontend-tests ${{ matrix.shard }}
         working-directory: .
 
-  # The one name branch protection requires for the four jobs above. `always()`, because a required
-  # check that is skipped counts as passed: without it a failed shard would let the PR merge.
+  # `backend` and `frontend` are the names branch protection requires, for the jobs above. `always()`,
+  # because a required check that is skipped counts as passed: without it a failed part would let
+  # the PR merge.
+  backend:
+    needs: [backend-static, backend-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "$STATIC $TESTS" = "success success"
+        env:
+          STATIC: ${{ needs.backend-static.result }}
+          TESTS: ${{ needs.backend-tests.result }}
+
   frontend:
     needs: [frontend-static, frontend-tests]
     if: always()

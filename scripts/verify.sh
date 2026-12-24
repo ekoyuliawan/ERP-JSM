@@ -5,8 +5,9 @@
 # together), then, on a tree that was clean before it started, the generated-code check and the
 # gate, which compare commits. The full test suites run in CI on the PR: on this 6 GB machine
 # they took 5 to 11 minutes a ticket, and of 21 runs three crashed and none found broken code.
-# `backend`, `frontend`, `frontend-static`, `frontend-tests [i/n]` (one shard of n), `generated`
-# and `gate` run one part. With no argument everything runs here, for a day without CI: the
+# `backend` and `frontend` run one side, `backend-static`, `backend-tests [http|rest]`,
+# `frontend-static` and `frontend-tests [i/n]` a part of it, as CI's jobs do; `generated` and
+# `gate` run alone too. With no argument everything runs here, for a day without CI: the
 # backend tests before the frontend tests, because side by side the race-enabled ones starve
 # Vitest's page tests. Each stage prints how long it took.
 set -euo pipefail
@@ -71,7 +72,18 @@ stage() {
 }
 
 backend_static() { (cd backend && sqlc generate && golangci-lint run); }
-backend_tests() { (cd backend && go test -race ./...); }
+# backend_tests [http|rest]: every package, or the HTTP API's, which take as long as the others
+# together, or those others. `rest` is all but `http`, so a new package is never left out.
+http_tests=./internal/platform/httpserver
+backend_tests() (
+  cd backend || return
+  case "${1:-}" in
+    http) go test -race "$http_tests" ;;
+    rest) go list ./... | grep -v "${http_tests#.}\$" | xargs go test -race ;;
+    "") go test -race ./... ;;
+    *) echo "backend tests: http or rest, not $1" >&2; return 2 ;;
+  esac
+)
 # The doc drift check (scripts/check-doc-identifiers.mjs) runs with the frontend, whose CI job has Node.
 frontend_static() { node scripts/check-doc-identifiers.mjs && (cd frontend && npm run typecheck && npm run lint); }
 # frontend_tests [i/n]: every test file, or shard i of n.
@@ -99,6 +111,8 @@ static() {
 
 case "${1:-all}" in
   backend) backend; exit ;;
+  backend-static) stage "backend static" backend_static; exit ;;
+  backend-tests) require_docker && stage "backend tests" backend_tests "${2:-}"; exit ;;
   frontend) frontend; exit ;;
   frontend-static) stage "frontend static" frontend_static; exit ;;
   frontend-tests) stage "frontend tests" frontend_tests "${2:-}"; exit ;;
@@ -106,7 +120,7 @@ case "${1:-all}" in
   gate) gate; exit ;;
   static) static; exit ;;
   all) ;;
-  *) echo "usage: scripts/verify.sh [static|backend|frontend|frontend-static|frontend-tests [i/n]|generated|gate]" >&2; exit 2 ;;
+  *) echo "usage: scripts/verify.sh [static|backend|backend-static|backend-tests [http|rest]|frontend|frontend-static|frontend-tests [i/n]|generated|gate]" >&2; exit 2 ;;
 esac
 
 require_docker
