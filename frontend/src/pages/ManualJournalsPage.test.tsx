@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ManualJournalSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
+import { typeDate } from '../test/date';
 import { admin, manualJournalReader, signedInAs, warehouseStaff } from '../test/auth';
 import { idr } from '../test/fixtures';
 import { menuEntry } from '../test/menu';
@@ -139,8 +140,8 @@ describe('Daftar Jurnal Umum', () => {
       expect(lastQuery(queries)).toEqual({ page: '1', page_size: '50', status: 'DRAFT' });
     });
 
-    await user.type(screen.getByLabelText(text.dateFromLabel), '2026-12-01');
-    await user.type(screen.getByLabelText(text.dateToLabel), '2026-12-31');
+    await typeDate(user, screen.getByLabelText(text.dateFromLabel), '1/12/2026');
+    await typeDate(user, screen.getByLabelText(text.dateToLabel), '31/12/2026');
     await waitFor(() => {
       expect(lastQuery(queries)).toEqual({
         page: '1',

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { requiredDate } from './dates';
 import type { CashReceipt, CashReceiptInput, Currency } from './api/client';
 import {
   type CashMovementLineValues,
@@ -28,7 +29,7 @@ export interface CashReceiptValues {
 export function cashReceiptSchema(currency: Currency) {
   return z.object({
     cash_account_id: z.string().min(1, { error: text.cashAccountRequired }),
-    document_date: z.iso.date({ error: text.dateRequired }),
+    document_date: requiredDate(text.dateRequired),
     payer: documentText('short'),
     reference: documentText('short'),
     notes: documentText('long'),

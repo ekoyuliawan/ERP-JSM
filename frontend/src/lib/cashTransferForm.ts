@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { requiredDate } from './dates';
 import type {
   CashTransfer,
   CashTransferFeeBearer,
@@ -50,7 +51,7 @@ export function cashTransferSchema(currency: Currency) {
     .object({
       source_cash_account_id: z.string().min(1, { error: text.sourceRequired }),
       destination_cash_account_id: z.string().min(1, { error: text.destinationRequired }),
-      document_date: z.iso.date({ error: text.dateRequired }),
+      document_date: requiredDate(text.dateRequired),
       amount,
       reference: documentText('short'),
       notes: documentText('long'),

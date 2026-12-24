@@ -1,6 +1,7 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Card, Checkbox, Form, Input, Flex, Select, theme } from 'antd';
+import { Alert, Card, Checkbox, Form, Flex, Select, theme } from 'antd';
 
+import { ReportRangeFilter } from '../components/DateFilter';
 import { ExcelExportButton } from '../components/ExcelExportButton';
 import { Forbidden } from '../components/Forbidden';
 import { PrintLink } from '../components/PrintLink';
@@ -72,26 +73,7 @@ function ProfitAndLossContent() {
       }
     >
       <Form layout="inline" style={{ marginBottom: token.marginMD, rowGap: token.marginSM }}>
-        <Form.Item label={text.dateFromLabel} htmlFor="profit-and-loss-date-from">
-          <Input
-            id="profit-and-loss-date-from"
-            type="date"
-            value={range.date_from}
-            onChange={(event) => {
-              refine({ date_from: event.target.value });
-            }}
-          />
-        </Form.Item>
-        <Form.Item label={text.dateToLabel} htmlFor="profit-and-loss-date-to">
-          <Input
-            id="profit-and-loss-date-to"
-            type="date"
-            value={range.date_to}
-            onChange={(event) => {
-              refine({ date_to: event.target.value });
-            }}
-          />
-        </Form.Item>
+        <ReportRangeFilter idPrefix="profit-and-loss" range={range} onChange={refine} />
         <Form.Item label={text.costCenterLabel} htmlFor="profit-and-loss-cost-center">
           <Select
             id="profit-and-loss-cost-center"

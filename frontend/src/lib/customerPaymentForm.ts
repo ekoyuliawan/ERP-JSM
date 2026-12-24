@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { requiredDate } from './dates';
 import type {
   CustomerPayment,
   CustomerPaymentInput,
@@ -115,7 +116,7 @@ export function customerPaymentSchema(currency: Currency) {
   return z.object({
     customer_id: z.string().min(1, { error: text.customerRequired }),
     cash_account_id: z.string().min(1, { error: text.cashAccountRequired }),
-    document_date: z.iso.date({ error: text.dateRequired }),
+    document_date: requiredDate(text.dateRequired),
     cash_received: typedAmount(currency, {
       required: text.cashReceivedRequired,
       invalid: text.cashReceivedInvalid,

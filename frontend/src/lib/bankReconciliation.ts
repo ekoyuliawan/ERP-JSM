@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { requiredDate } from './dates';
 import type { BankReconciliationLine, CashAccountRef } from './api/client';
 import { messages } from './messages';
 import { parseAmount, subtractAmounts, sumAmounts } from './money';
@@ -33,7 +34,7 @@ export function cashAccountOptions(cashAccounts: readonly CashAccountRef[]) {
 /** The Draf the dialog starts: field names follow the API, so a server error lands on its input. */
 export const startReconciliationSchema = z.object({
   cash_account_id: z.string().min(1, { error: text.cashAccountRequired }),
-  statement_date: z.string().min(1, { error: text.statementDateRequired }),
+  statement_date: requiredDate(text.statementDateRequired),
   statement_balance: z
     .string()
     .refine((typed) => parseSignedAmount(typed) !== null, { error: text.statementBalanceInvalid }),

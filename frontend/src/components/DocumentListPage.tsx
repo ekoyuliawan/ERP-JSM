@@ -1,16 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import {
-  Alert,
-  Card,
-  Flex,
-  Form,
-  Input,
-  Select,
-  Spin,
-  Table,
-  theme,
-  type TableColumnsType,
-} from 'antd';
+import { Alert, Card, Flex, Form, Select, Spin, Table, theme, type TableColumnsType } from 'antd';
 import type { ComponentType } from 'react';
 
 import { useMe } from '../hooks/useAuth';
@@ -31,6 +20,7 @@ import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
 import { type SourceDocumentAdapter, cycleText, documentPermission } from '../lib/sourceDocuments';
 import { ButtonLink } from './ButtonLink';
+import { DateFilter } from './DateFilter';
 import { DocumentStatusTag } from './DocumentStatusTag';
 import { Forbidden } from './Forbidden';
 import { ListContent } from './ListContent';
@@ -185,16 +175,15 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
             const id = `${idPrefix}-${name.replaceAll('_', '-')}`;
             const value = search[name];
             return (
-              <Form.Item key={name} label={label} htmlFor={id}>
-                <Input
-                  id={id}
-                  type="date"
-                  value={typeof value === 'string' ? value : ''}
-                  onChange={(event) => {
-                    onSearch(filterChange<Search>(name, event.target.value));
-                  }}
-                />
-              </Form.Item>
+              <DateFilter
+                key={name}
+                id={id}
+                label={label}
+                value={typeof value === 'string' ? value : ''}
+                onChange={(date) => {
+                  onSearch(filterChange<Search>(name, date));
+                }}
+              />
             );
           }),
         )}

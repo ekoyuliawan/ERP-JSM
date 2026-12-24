@@ -9,6 +9,7 @@ import type {
   SalesInvoiceInput,
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
+import { typeDate } from '../test/date';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { salesInvoice } from '../test/documents';
 import { bpo, budi, idr, jasa, net14, net30, ppn12, reimb, sinar } from '../test/fixtures';
@@ -71,12 +72,6 @@ async function choose(user: User, label: string, option: string) {
   await user.click(target);
 }
 
-async function setDate(user: User, label: string, date: string) {
-  const input = screen.getByLabelText(label);
-  await user.clear(input);
-  await user.type(input, date);
-}
-
 function total(label: string): string | null {
   return screen.getByLabelText(label).textContent;
 }
@@ -114,16 +109,16 @@ describe('Form Faktur Penjualan', () => {
     );
     const user = await openNew();
 
-    await setDate(user, text.invoiceDateLabel, '2026-03-10');
+    await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '10/3/2026');
     await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
-    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('2026-04-09');
+    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('9 Apr 2026');
     // Net 14 from the same date once the Customer changes, and again when the date moves.
     await choose(user, text.customerLabel, shared.refLabel('BUDI', 'CV Budi'));
-    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('2026-03-24');
-    await setDate(user, text.invoiceDateLabel, '2026-03-20');
-    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('2026-04-03');
+    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('24 Mar 2026');
+    await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '20/3/2026');
+    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('3 Apr 2026');
     await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
-    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('2026-04-19');
+    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('19 Apr 2026');
 
     await choose(
       user,
@@ -222,9 +217,9 @@ describe('Form Faktur Penjualan', () => {
     );
     const user = await openNew();
 
-    await setDate(user, text.invoiceDateLabel, '2026-03-10');
+    await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '10/3/2026');
     await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
-    await setDate(user, text.dueDateLabel, '2026-03-01');
+    await typeDate(user, screen.getByLabelText(text.dueDateLabel), '1/3/2026');
     await user.type(field(text.quantityLabel, 1), '0');
     await user.type(field(text.unitPriceLabel, 1), 'seribu');
     await user.click(screen.getByRole('button', { name: shared.save }));
@@ -233,6 +228,38 @@ describe('Form Faktur Penjualan', () => {
     expect(screen.getByText(text.itemRequired)).toBeInTheDocument();
     expect(screen.getByText(text.quantityPositive)).toBeInTheDocument();
     expect(screen.getByText(text.priceInvalid)).toBeInTheDocument();
+    expect(posts).toBe(0);
+  });
+
+  it('menahan simpan atas ketikan yang bukan tanggal, memfokuskannya, dan membiarkannya terlihat', async () => {
+    let posts = 0;
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/sales-invoices', ({ response }) => {
+        posts += 1;
+        return response(201).json(salesInvoice.draft());
+      }),
+    );
+    const user = await openNew();
+    await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '10/3/2026');
+    await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
+
+    const date = screen.getByLabelText(text.invoiceDateLabel);
+    await typeDate(user, date, '31/2/2026');
+
+    // The due date is not moved by it, and the date is not dropped.
+    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('9 Apr 2026');
+    expect(date).toHaveValue('31/2/2026');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await waitFor(() => {
+      expect(date).toHaveFocus();
+    });
+    expect(date).toHaveAccessibleDescription(messages.date.unreadable);
+    expect(date).toHaveValue('31/2/2026');
+    // Nothing to compare the due date with, so it is not called before the invoice date.
+    expect(screen.queryByText(text.dueBeforeInvoice)).not.toBeInTheDocument();
     expect(posts).toBe(0);
   });
 
@@ -259,7 +286,7 @@ describe('Form Faktur Penjualan', () => {
     );
     const user = await openNew();
 
-    await setDate(user, text.invoiceDateLabel, '2026-03-10');
+    await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '10/3/2026');
     await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
     await choose(user, shared.inLine(text.itemLabel, 1), shared.refLabel('REIMB', 'Reimbursement'));
     await user.type(field(text.quantityLabel, 1), '1');
@@ -294,7 +321,7 @@ describe('Form Faktur Penjualan', () => {
     await screen.findByRole('heading', { name: text.editTitle('DRAFT-0001') });
     await screen.findByRole('button', { name: shared.save });
 
-    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('2026-04-09');
+    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('9 Apr 2026');
     expect(field(text.descriptionLabel, 1)).toHaveValue('Jasa Outsourcing Maret');
     expect(field(text.unitPriceLabel, 1)).toHaveValue('12.000.000,00');
     expect(total(text.totalLabel)).toBe('13.320.000,00');
@@ -360,12 +387,12 @@ describe('Form Faktur Penjualan', () => {
     renderApp(`/sales/invoices/${invoiceId}/edit`);
     await screen.findByRole('button', { name: shared.save });
 
-    await setDate(user, text.invoiceDateLabel, '2026-03-12');
-    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('2026-04-11');
+    await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '12/3/2026');
+    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('11 Apr 2026');
     expect(unloadPrevented()).toBe(true);
-    await setDate(user, text.invoiceDateLabel, '2026-03-10');
+    await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '10/3/2026');
 
-    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('2026-04-09');
+    expect(screen.getByLabelText(text.dueDateLabel)).toHaveValue('9 Apr 2026');
     expect(unloadPrevented()).toBe(false);
   });
 
@@ -491,7 +518,7 @@ describe('Form ubah Faktur Penjualan yang Drafnya diubah orang lain', () => {
     const user = userEvent.setup();
     const { queryClient } = renderApp('/sales/invoices/new');
     await screen.findByRole('button', { name: shared.save });
-    await setDate(user, text.invoiceDateLabel, '2026-03-10');
+    await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '10/3/2026');
     await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
     await user.type(field(text.quantityLabel, 1), '1');
     await user.type(field(text.unitPriceLabel, 1), '1000');

@@ -40,7 +40,7 @@ import {
   withheldOf,
   withheldTotal,
 } from '../lib/customerPaymentForm';
-import { formatDate } from '../lib/dates';
+import { formatDate, isDate } from '../lib/dates';
 import { lineAt, linePath } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import {
@@ -73,7 +73,7 @@ function LoadOpenInvoices({ form, currency }: PartProps) {
       helpId="customer-payment-load-help"
       label={text.loadOpenInvoices}
       help={
-        customerId === '' || date === '' ? text.chooseCustomerAndDate : text.loadOpenInvoicesHelp
+        customerId === '' || !isDate(date) ? text.chooseCustomerAndDate : text.loadOpenInvoicesHelp
       }
       query={open}
       failedText={text.openInvoicesFailed}

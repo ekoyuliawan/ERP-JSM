@@ -5,6 +5,7 @@ import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 import { type Ref, refChoices } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import { parseAmount } from '../lib/money';
+import { DateInput } from './DateInput';
 import { FormField } from './FormField';
 
 function nameOf(label: string, line: number | undefined): string {
@@ -160,14 +161,14 @@ export function DateField<Values extends FieldValues, Name extends FieldPath<Val
   return (
     <FormField control={control} name={name} idPrefix={idPrefix} label={label} id={id}>
       {(field, describedBy) => (
-        <Input
+        <DateInput
           ref={field.ref}
           id={id}
-          type="date"
+          style={{ width: '100%' }}
           value={field.value}
-          onChange={(event) => {
-            field.onChange(event);
-            onChanged?.(event.target.value);
+          onChange={(date) => {
+            field.onChange(date);
+            onChanged?.(date);
           }}
           onBlur={field.onBlur}
           {...describedBy}
@@ -177,15 +178,34 @@ export function DateField<Values extends FieldValues, Name extends FieldPath<Val
   );
 }
 
-interface LineTextProps<
-  Values extends FieldValues,
-  Name extends FieldPath<Values>,
-> extends DocumentFieldProps<Values, Name> {
-  /** A line date is typed in a date input; text by default. */
-  type?: 'text' | 'date';
+/** A line's own date, e.g. the tanggal faktur lama. */
+export function LineDate<Values extends FieldValues, Name extends FieldPath<Values>>({
+  control,
+  name,
+  idPrefix,
+  label,
+  line,
+  width,
+}: DocumentFieldProps<Values, Name>) {
+  return (
+    <FormField control={control} name={name} idPrefix={idPrefix}>
+      {(field, describedBy) => (
+        <DateInput
+          ref={field.ref}
+          aria-label={nameOf(label, line)}
+          placeholder={label}
+          style={{ width }}
+          value={field.value}
+          onChange={field.onChange}
+          onBlur={field.onBlur}
+          {...describedBy}
+        />
+      )}
+    </FormField>
+  );
 }
 
-/** A line's own text, e.g. its memo or description, or its date. */
+/** A line's own text, e.g. its memo or description. */
 export function LineText<Values extends FieldValues, Name extends FieldPath<Values>>({
   control,
   name,
@@ -193,14 +213,12 @@ export function LineText<Values extends FieldValues, Name extends FieldPath<Valu
   label,
   line,
   width,
-  type = 'text',
-}: LineTextProps<Values, Name>) {
+}: DocumentFieldProps<Values, Name>) {
   return (
     <FormField control={control} name={name} idPrefix={idPrefix}>
       {(field, describedBy) => (
         <Input
           ref={field.ref}
-          type={type}
           aria-label={nameOf(label, line)}
           placeholder={label}
           style={{ width }}

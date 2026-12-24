@@ -20,6 +20,7 @@ const guardrailRules = new Set([
   'ui/token-values',
   'ui/named-button',
   'ui/screen-text',
+  'ui/native-date',
   'ui/style-file',
   'ui/style-values',
 ]);

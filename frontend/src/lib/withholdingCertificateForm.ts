@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { requiredDate } from './dates';
 import { messages } from './messages';
 
 const text = messages.withholdingCertificates;
@@ -7,7 +8,7 @@ const text = messages.withholdingCertificates;
 // The number of a Bukti Potong is the Pelanggan's own text; the server keeps what is sent, trimmed.
 export const receiveSchema = z.object({
   number: z.string().trim().min(1, { error: text.numberRequired }),
-  received_date: z.iso.date({ error: text.dateRequired }),
+  received_date: requiredDate(text.dateRequired),
 });
 
 export type ReceiveValues = z.infer<typeof receiveSchema>;

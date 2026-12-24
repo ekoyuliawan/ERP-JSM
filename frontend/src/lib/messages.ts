@@ -34,6 +34,9 @@ export const messages = {
     stay: 'Lanjut mengisi',
     discard: 'Buang perubahan',
   },
+  date: {
+    unreadable: 'Bukan tanggal. Ketik hari, bulan, tahun, misalnya 1/12/2026.',
+  },
   documentStatus: {
     DRAFT: 'Draf',
     SUBMITTED: 'Diajukan',

@@ -14,6 +14,7 @@ import type {
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { creditNotes, cycleText } from '../lib/sourceDocuments';
+import { typeDate } from '../test/date';
 import { admin, signedInAs } from '../test/auth';
 import { deferred } from '../test/deferred';
 import { creditNote } from '../test/documents';
@@ -168,12 +169,6 @@ function figure(label: string): string | null {
   return screen.getByLabelText(label).textContent;
 }
 
-async function setDate(user: User, label: string, date: string) {
-  const input = screen.getByLabelText(label);
-  await user.clear(input);
-  await user.type(input, date);
-}
-
 async function openNew() {
   const user = userEvent.setup();
   renderApp('/sales/credit-notes/new');
@@ -187,7 +182,7 @@ async function openNew() {
 async function startNote(user: User) {
   await user.click(screen.getByRole('combobox', { name: text.invoiceLabel }));
   await user.click(await screen.findByTitle(/INV\/2026\/03\/0001/));
-  await setDate(user, text.dateLabel, '2026-03-20');
+  await typeDate(user, screen.getByLabelText(text.dateLabel), '20/3/2026');
   await user.type(screen.getByLabelText(text.reasonLabel), 'Jasa dibatalkan sebagian');
 }
 
@@ -560,17 +555,35 @@ describe('Form Nota Kredit', () => {
     expect(within(warning).getByText(text.buyerNoteMissing)).toBeInTheDocument();
 
     await user.type(screen.getByLabelText(text.buyerNoteNumberLabel), 'NP-0042');
-    await setDate(user, text.buyerNoteDateLabel, '2026-03-21');
+    await typeDate(user, screen.getByLabelText(text.buyerNoteDateLabel), '21/3/2026');
     expect(within(warning).queryByText(text.buyerNoteMissing)).not.toBeInTheDocument();
     expect(
       within(warning).getByText(text.buyerNoteDateDiffers(formatDate('2026-03-21'))),
     ).toBeInTheDocument();
 
-    await setDate(user, text.buyerNoteDateLabel, '2026-03-20');
+    await typeDate(user, screen.getByLabelText(text.buyerNoteDateLabel), '20/3/2026');
     expect(
       within(warning).queryByText(text.buyerNoteDateDiffers(formatDate('2026-03-21'))),
     ).not.toBeInTheDocument();
     expect(within(warning).getByText(text.taxInvoiceMissing)).toBeInTheDocument();
+  });
+
+  it('menganggap nota pembeli belum lengkap selama tanggalnya bukan tanggal', async () => {
+    server.use(signedInAs(admin), serveOptions('13000000', recorded), serveInvoiceLines);
+    const user = await openNew();
+    await startNote(user);
+    await user.type(screen.getByLabelText(text.buyerNoteNumberLabel), 'NP-0042');
+    const date = screen.getByLabelText(text.buyerNoteDateLabel);
+
+    await typeDate(user, date, 'minggu lalu');
+
+    const warning = screen.getByRole('alert', { name: text.buyerNoteIncomplete });
+    expect(within(warning).getByText(text.buyerNoteMissing)).toBeInTheDocument();
+    await user.tab();
+    await waitFor(() => {
+      expect(date).toHaveAccessibleDescription(messages.date.unreadable);
+    });
+    expect(date).toHaveValue('minggu lalu');
   });
 
   it('hanya memperingatkan nota pembeli bila Faktur Pajak faktur sudah tercatat', async () => {

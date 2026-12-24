@@ -13,6 +13,7 @@ import type {
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { cycleText, customerPayments } from '../lib/sourceDocuments';
+import { typeDate } from '../test/date';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { deferred } from '../test/deferred';
 import { customerPayment } from '../test/documents';
@@ -148,12 +149,6 @@ function cashLines(): number {
   return screen.queryAllByRole('textbox', { name: new RegExp(`^${text.cashLabel} baris`) }).length;
 }
 
-async function setDate(user: User, label: string, date: string) {
-  const input = screen.getByLabelText(label);
-  await user.clear(input);
-  await user.type(input, date);
-}
-
 async function choose(user: User, label: string, option: string) {
   await user.click(screen.getByRole('combobox', { name: label }));
   // Earlier dropdowns stay in the DOM, so the option clicked is the one just opened.
@@ -194,7 +189,7 @@ async function openNew() {
 async function startPayment(user: User) {
   await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
   await choose(user, text.cashAccountLabel, shared.refLabel('BCA', 'Bank BCA Operasional'));
-  await setDate(user, text.dateLabel, '2026-12-10');
+  await typeDate(user, screen.getByLabelText(text.dateLabel), '10/12/2026');
 }
 
 describe('Form Penerimaan Pelanggan', () => {
@@ -408,7 +403,7 @@ describe('Form Penerimaan Pelanggan', () => {
     });
     expect(screen.queryByText(text.discountDiffers('20.000,00'))).not.toBeInTheDocument();
 
-    await setDate(user, text.dateLabel, '2026-12-12');
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '12/12/2026');
 
     expect(await screen.findByText(text.discountDiffers('0,00'))).toHaveAttribute('role', 'status');
     expect(discountOf(1)).toHaveValue('20.000,00');
@@ -495,16 +490,44 @@ describe('Form Penerimaan Pelanggan', () => {
     await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
     await choose(user, text.cashAccountLabel, shared.refLabel('BCA', 'Bank BCA Operasional'));
 
-    await setDate(user, text.dateLabel, '2026-11-20');
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '20/11/2026');
     await waitFor(() => {
       expect(figure(text.creditAvailableLabel)).toBe('0,00');
     });
-    await setDate(user, text.dateLabel, '2026-12-10');
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '10/12/2026');
     await waitFor(() => {
       expect(figure(text.creditAvailableLabel)).toBe('400.000,00');
     });
     expect(asked).not.toContain('');
     expect(asked.at(-1)).toBe('2026-12-10');
+  });
+
+  it('tidak meminta faktur terbuka maupun Kredit Pelanggan atas ketikan yang bukan tanggal', async () => {
+    const invoices: OpenInvoiceQuery[] = [];
+    const credits: string[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenInvoices(invoices),
+      serveCredit(sinarCredit, credits),
+    );
+    const user = await openNew();
+    await startPayment(user);
+    await waitFor(() => {
+      expect(credits).toContain('2026-12-10');
+    });
+
+    await typeDate(user, screen.getByLabelText(text.dateLabel), 'besok');
+
+    expect(screen.getByRole('button', { name: text.loadOpenInvoices })).toBeDisabled();
+    expect(screen.getByText(text.chooseCustomerAndDate)).toBeInTheDocument();
+    // A date after it is asked for, so whatever 'besok' would have asked has gone out by then.
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '11/12/2026');
+    await waitFor(() => {
+      expect(credits).toContain('2026-12-11');
+    });
+    expect(invoices.map(({ date }) => date)).not.toContain('besok');
+    expect(credits).not.toContain('besok');
   });
 
   it('menampilkan Kredit Pelanggan tersedia, memakainya di sebuah baris, dan menandai lebih bayar sebelum Ajukan', async () => {
@@ -768,7 +791,7 @@ describe('Form Penerimaan Pelanggan', () => {
       }),
     );
     const user = await openNew();
-    await setDate(user, text.dateLabel, '2026-12-10');
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '10/12/2026');
 
     await user.click(screen.getByRole('button', { name: shared.save }));
 
@@ -868,7 +891,7 @@ describe('Form Penerimaan Pelanggan', () => {
     await screen.findByRole('heading', { name: text.editTitle('DRAFT-0001') });
     await screen.findByRole('button', { name: shared.save });
 
-    expect(screen.getByLabelText(text.dateLabel)).toHaveValue('2026-12-10');
+    expect(screen.getByLabelText(text.dateLabel)).toHaveValue('10 Des 2026');
     expect(screen.getByLabelText(text.cashReceivedLabel)).toHaveValue('1.000.000,00');
     expect(screen.getByLabelText(text.referenceLabel)).toHaveValue('TRF-001');
     expect(cashOf(1)).toHaveValue('600.000,00');
@@ -980,7 +1003,7 @@ describe('Form Penerimaan Pelanggan bila faktur terbuka gagal dimuat', () => {
     const { user, open } = await openDraft();
     await user.clear(cashReceived());
     open.failing = true;
-    await setDate(user, text.dateLabel, '2026-12-11');
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '11/12/2026');
 
     expect(await screen.findByText(text.openInvoicesFailed)).toBeInTheDocument();
     expect(loadButton()).toBeDisabled();

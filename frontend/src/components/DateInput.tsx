@@ -1,0 +1,155 @@
+import 'dayjs/locale/id';
+
+import { DatePicker, type GetRef } from 'antd';
+import dayjs from 'dayjs';
+import {
+  type ComponentProps,
+  createContext,
+  type CSSProperties,
+  type Ref,
+  useContext,
+  useMemo,
+  useState,
+} from 'react';
+
+import { useDraftOver } from '../hooks/useDraftOver';
+import { formatDate, isDate, readDate, today } from '../lib/dates';
+
+export interface DateInputProps {
+  /** An API date, empty, or what was typed that is no date. */
+  value: string;
+  /**
+   * Called when what was typed is left or entered, or a day is picked: with the API date, empty,
+   * or what was typed when it is no date, for the form or filter to say so.
+   */
+  onChange: (value: string) => void;
+  onBlur?: () => void;
+  /** Focuses the input. */
+  ref?: Ref<GetRef<typeof DatePicker>>;
+  id?: string;
+  'aria-label'?: string;
+  'aria-invalid'?: boolean;
+  'aria-describedby'?: string;
+  placeholder?: string;
+  style?: CSSProperties;
+}
+
+interface Typing {
+  /** What the input shows in place of the picker's own text. */
+  text: string;
+  type: (text: string) => void;
+  /** Takes what is being typed as the value; false when nothing was. */
+  accept: () => boolean;
+  /** Closes the calendar; false when it was not open. */
+  close: () => boolean;
+}
+
+const TypingContext = createContext<Typing | null>(null);
+
+// The picker would parse each keystroke and drop what it cannot read. Its input, whose own value
+// and onChange are replaced below, shows what the User types instead, and hands it over only when
+// the field is left or Enter is pressed.
+function TypedInput({ onBlur, onKeyDown, ...props }: ComponentProps<'input'>) {
+  const typing = useContext(TypingContext);
+  if (typing === null) {
+    return null;
+  }
+  return (
+    <input
+      {...props}
+      value={typing.text}
+      onChange={(event) => {
+        typing.type(event.target.value);
+      }}
+      onBlur={(event) => {
+        typing.accept();
+        onBlur?.(event);
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter') {
+          onKeyDown?.(event);
+          return;
+        }
+        // The Enter that accepts a typed date or closes the calendar does nothing else, so it
+        // cannot send a dialog.
+        const accepted = typing.accept();
+        if (typing.close() || accepted) {
+          event.preventDefault();
+        }
+      }}
+    />
+  );
+}
+
+const components = { input: TypedInput };
+
+function shownAs(value: string): string {
+  return isDate(value) ? formatDate(value) : value;
+}
+
+/**
+ * The isian tanggal of the application, in place of the browser's own: it shows "23 Des 2026"
+ * whatever the browser's language, and takes a day picked from its calendar or typed as
+ * readDate reads it.
+ */
+export function DateInput({ value, onChange, ...props }: DateInputProps) {
+  const [open, setOpen] = useState(false);
+  // What is being typed, until it is accepted.
+  const [typed, setTyped] = useDraftOver(value);
+  // The same day has to be the same object, or the picker starts over.
+  const day = useMemo(() => (isDate(value) ? dayjs(value) : null), [value]);
+  const typing: Typing = {
+    text: typed ?? shownAs(value),
+    type: setTyped,
+    accept: () => {
+      if (typed === undefined) {
+        return false;
+      }
+      setTyped(undefined);
+      const text = typed.trim();
+      const next = text === '' ? '' : (readDate(text, today()) ?? text);
+      if (next !== value) {
+        onChange(next);
+      }
+      return true;
+    },
+    close: () => {
+      setOpen(false);
+      return open;
+    },
+  };
+  return (
+    <TypingContext value={typing}>
+      <DatePicker
+        {...props}
+        components={components}
+        open={open}
+        onOpenChange={setOpen}
+        value={day}
+        // The input shows shownAs; a format of its own as a function would make it read-only.
+        format="D MMM YYYY"
+        onChange={(date) => {
+          setTyped(undefined);
+          onChange(date === null ? '' : date.format('YYYY-MM-DD'));
+        }}
+        // The calendar leaves the focus in the input: leaving it would accept what was typed, and
+        // could turn the month under the pointer. Picking the day already selected changes nothing,
+        // yet what was typed is given up: the days are in cells and "Hari ini" is a link.
+        panelRender={(panel) => (
+          <div
+            onMouseDown={(event) => {
+              event.preventDefault();
+            }}
+            onClickCapture={(event) => {
+              if (event.target instanceof Element && event.target.closest('td, a') !== null) {
+                setTyped(undefined);
+              }
+            }}
+          >
+            {panel}
+          </div>
+        )}
+      />
+    </TypingContext>
+  );
+}

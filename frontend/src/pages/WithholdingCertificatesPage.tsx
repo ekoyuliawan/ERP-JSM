@@ -5,7 +5,6 @@ import {
   Card,
   Flex,
   Form,
-  Input,
   Popconfirm,
   Select,
   Table,
@@ -16,6 +15,7 @@ import {
 } from 'antd';
 import { useState } from 'react';
 
+import { DateFilter } from '../components/DateFilter';
 import { Forbidden } from '../components/Forbidden';
 import { ListContent } from '../components/ListContent';
 import { ReceiveWithholdingCertificatesDialog } from '../components/ReceiveWithholdingCertificatesDialog';
@@ -237,16 +237,15 @@ function WithholdingCertificates() {
               ['date_to', text.dateToLabel],
             ] as const
           ).map(([name, label]) => (
-            <Form.Item key={name} label={label} htmlFor={`${idPrefix}-${name}`}>
-              <Input
-                id={`${idPrefix}-${name}`}
-                type="date"
-                value={search[name]}
-                onChange={(event) => {
-                  onFilter({ [name]: event.target.value });
-                }}
-              />
-            </Form.Item>
+            <DateFilter
+              key={name}
+              id={`${idPrefix}-${name}`}
+              label={label}
+              value={search[name]}
+              onChange={(date) => {
+                onFilter({ [name]: date });
+              }}
+            />
           ))}
         </Form>
         {!rangeValid && (

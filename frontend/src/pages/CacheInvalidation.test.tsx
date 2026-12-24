@@ -13,6 +13,7 @@ import type {
   TrialBalance,
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
+import { typeDate } from '../test/date';
 import { admin, signedInAs } from '../test/auth';
 import { confirmPosting } from '../test/cycle';
 import { customerPayment, manualJournal, salesInvoice } from '../test/documents';
@@ -232,8 +233,7 @@ describe('Invalidasi lintas entitas', () => {
       name: invoiceTextCycle.voidTitle('INV/2026/03/0001'),
     });
     const date = within(dialog).getByLabelText(messages.voidForm.dateLabel);
-    await user.clear(date);
-    await user.type(date, '2026-04-02');
+    await typeDate(user, date, '2/4/2026');
     await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah harga');
     await user.click(within(dialog).getByRole('button', { name: invoiceTextCycle.confirmVoid }));
     await screen.findByText(messages.documentStatus.VOIDED, { selector: '.ant-tag' });

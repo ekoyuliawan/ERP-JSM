@@ -159,6 +159,7 @@ export default defineConfig(
       'ui/token-values': 'error',
       'ui/named-button': 'error',
       'ui/screen-text': 'error',
+      'ui/native-date': 'error',
     },
   },
   {

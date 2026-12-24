@@ -1,6 +1,7 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Card, Flex, Form, Input, theme } from 'antd';
+import { Alert, Card, Flex, Form, theme } from 'antd';
 
+import { DateFilter } from '../components/DateFilter';
 import { ExcelExportButton } from '../components/ExcelExportButton';
 import { Forbidden } from '../components/Forbidden';
 import { PrintLink } from '../components/PrintLink';
@@ -61,22 +62,15 @@ function ReceivablesAgingContent() {
       }
     >
       <Form layout="inline" style={{ marginBottom: token.marginMD }}>
-        <Form.Item
+        <DateFilter
+          id="receivables-aging-as-of"
           label={messages.reports.asOfLabel}
-          htmlFor="receivables-aging-as-of"
-          validateStatus={asOfError === undefined ? '' : 'error'}
-          help={asOfError}
-        >
-          <Input
-            id="receivables-aging-as-of"
-            aria-invalid={asOfError !== undefined}
-            type="date"
-            value={query.as_of}
-            onChange={(event) => {
-              refine({ as_of: event.target.value });
-            }}
-          />
-        </Form.Item>
+          value={query.as_of}
+          {...(asOfError === undefined ? {} : { error: asOfError })}
+          onChange={(date) => {
+            refine({ as_of: date });
+          }}
+        />
       </Form>
       <Alert type="info" showIcon style={{ marginBottom: token.marginMD }} title={text.note} />
       {report.isError && asOfError === undefined && (

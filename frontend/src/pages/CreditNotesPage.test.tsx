@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { CreditNoteSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { creditNotes, cycleText } from '../lib/sourceDocuments';
+import { typeDate } from '../test/date';
 import { admin, creditNoteReader, signedInAs, warehouseStaff } from '../test/auth';
 import { budi, idr, sinar } from '../test/fixtures';
 import { menuEntry } from '../test/menu';
@@ -90,8 +91,8 @@ describe('Daftar Nota Kredit', () => {
 
     await chooseOption(user, document.body, text.customerLabel, refLabel('BUDI', 'CV Budi'));
     await chooseOption(user, document.body, cycle.statusLabel, messages.documentStatus.POSTED);
-    await user.type(screen.getByLabelText(text.dateFromLabel), '2026-03-01');
-    await user.type(screen.getByLabelText(text.dateToLabel), '2026-03-31');
+    await typeDate(user, screen.getByLabelText(text.dateFromLabel), '1/3/2026');
+    await typeDate(user, screen.getByLabelText(text.dateToLabel), '31/3/2026');
 
     await screen.findByText(text.total(2));
     const last = queries.at(-1);

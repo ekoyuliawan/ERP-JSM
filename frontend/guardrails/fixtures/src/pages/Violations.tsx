@@ -44,3 +44,17 @@ export async function load(): Promise<unknown> {
   await window.fetch('/api/v1/me');
   return axios;
 }
+
+export function DateInputs({ kind, today }: { kind: boolean; today: string }) {
+  return (
+    <>
+      {/* want: ui/native-date */}
+      <input type="date" />
+      {/* want: ui/native-date */}
+      <input type={kind ? 'datetime-local' : 'text'} />
+      {/* want: ui/native-date */}
+      <input type={`month`} />
+      <input type="text" defaultValue={today} />
+    </>
+  );
+}

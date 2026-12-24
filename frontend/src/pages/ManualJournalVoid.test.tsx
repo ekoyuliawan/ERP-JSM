@@ -4,7 +4,9 @@ import { HttpResponse, http as untypedHttp } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import type { ManualJournal } from '../lib/api/client';
+import { formatDate, today } from '../lib/dates';
 import { messages } from '../lib/messages';
+import { typeDate } from '../test/date';
 import { admin, manualJournalReviewer, signedInAs } from '../test/auth';
 import { manualJournal } from '../test/documents';
 import { cash, salaries } from '../test/fixtures';
@@ -47,6 +49,33 @@ async function openVoid(user: ReturnType<typeof userEvent.setup>): Promise<HTMLE
 }
 
 describe('Void Jurnal Umum', () => {
+  it('menutup kalender dengan Enter tanpa mengirim dialog', async () => {
+    const voids: unknown[] = [];
+    server.use(
+      signedInAs(admin),
+      serveJournal(posted()),
+      http.post('/api/v1/manual-journals/{manualJournalId}/void', async ({ request, response }) => {
+        voids.push(await request.json());
+        return response(200).json(voided());
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/finance/manual-journals/${journalId}`);
+    const dialog = await openVoid(user);
+    const reason = within(dialog).getByLabelText(messages.voidForm.reasonLabel);
+    await user.type(reason, 'Salah');
+
+    await user.click(within(dialog).getByLabelText(messages.voidForm.dateLabel));
+    await screen.findByTitle(today());
+    await user.keyboard('{Enter}');
+    await user.type(reason, ' Akun');
+    await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
+
+    await waitFor(() => {
+      expect(voids).toEqual([{ version: 5, void_date: today(), reason: 'Salah Akun' }]);
+    });
+  });
+
   it('mem-void dengan tanggal dan alasan lalu menampilkan Jurnal Pembalik bersisi tertukar', async () => {
     let current = posted();
     const voids: unknown[] = [];
@@ -67,10 +96,11 @@ describe('Void Jurnal Umum', () => {
     const dialog = await openVoid(user);
     const date = within(dialog).getByLabelText(messages.voidForm.dateLabel);
     // The date starts at today, in the User's own calendar.
-    expect(date).toHaveDisplayValue(/^\d{4}-\d{2}-\d{2}$/);
-    await user.clear(date);
-    await user.type(date, '2026-12-15');
+    expect(date).toHaveDisplayValue(formatDate(today()));
     await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah Akun');
+    // The Enter that accepts the typed date sends nothing, though the reason is already in.
+    await typeDate(user, date, '15/12/2026');
+    expect(voids).toEqual([]);
     await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
 
     expect(await screen.findByText(messages.documentStatus.VOIDED, statusTag)).toBeInTheDocument();

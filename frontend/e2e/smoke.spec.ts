@@ -2,7 +2,7 @@
 // production image. Behaviour details are covered by the Go and Vitest suites.
 import { readFile } from 'node:fs/promises';
 
-import { type Page, expect, test } from '@playwright/test';
+import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages.ts';
 import { monthNames } from '../src/lib/months.ts';
@@ -63,6 +63,14 @@ async function choose(page: Page, label: string, option: string) {
     .getByText(option, { exact: true })
     .filter({ visible: true })
     .click();
+}
+
+// An isian tanggal: typed day, month, year, as a User does, and accepted with Enter.
+async function typeDate(scope: Page | Locator, label: string, date: string) {
+  const [year, month, day] = date.split('-');
+  const input = scope.getByLabel(label, { exact: true });
+  await input.fill(`${day}/${month}/${year}`);
+  await input.press('Enter');
 }
 
 // A searchable Select: type to narrow it to the one option, then take it with Enter. Its
@@ -130,7 +138,7 @@ async function postJournal(
   const textCycle = messages.sourceDocument('Jurnal Umum');
   await visit(page, messages.nav.finance, messages.nav.manualJournals);
   await page.getByRole('link', { name: text.create }).click();
-  await page.getByLabel(text.dateLabel, { exact: true }).fill(today);
+  await typeDate(page, text.dateLabel, today);
   await page.getByLabel(text.descriptionLabel).fill(description);
   for (const [no, line] of [debit, credit].entries()) {
     await search(page, messages.documentForm.inLine(text.accountLabel, no + 1), line.account);
@@ -491,7 +499,7 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
 
   await visit(page, messages.nav.sales, messages.nav.salesInvoices);
   await page.getByRole('link', { name: invoices.create }).click();
-  await page.getByLabel(invoices.invoiceDateLabel, { exact: true }).fill(invoiceDate);
+  await typeDate(page, invoices.invoiceDateLabel, invoiceDate);
   await search(
     page,
     invoices.customerLabel,
@@ -554,7 +562,7 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   await page.goto(invoiceUrl);
   await page.getByRole('button', { name: invoicesCycle.void }).click();
   const voidDialog = page.getByRole('dialog', { name: invoicesCycle.voidTitle(invoiceNumber) });
-  await voidDialog.getByLabel(messages.voidForm.dateLabel, { exact: true }).fill(invoiceDate);
+  await typeDate(voidDialog, messages.voidForm.dateLabel, invoiceDate);
   await voidDialog
     .getByLabel(messages.voidForm.reasonLabel, { exact: true })
     .fill('Smoke: salah harga');
@@ -598,7 +606,7 @@ test('Kas Masuk diposting, lalu dicetak dengan empat penanda tangan sebaris', as
 
   await visit(page, messages.nav.cashAndBank, messages.nav.cashReceipts);
   await page.getByRole('link', { name: receipts.create }).click();
-  await page.getByLabel(receipts.dateLabel, { exact: true }).fill(`${String(year + 1)}-01-20`);
+  await typeDate(page, receipts.dateLabel, `${String(year + 1)}-01-20`);
   await search(
     page,
     receipts.cashAccountLabel,

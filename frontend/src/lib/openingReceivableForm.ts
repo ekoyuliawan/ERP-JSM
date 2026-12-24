@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { isBefore, requiredDate } from './dates';
 import type { Currency, OpeningReceivable, OpeningReceivableInput } from './api/client';
 import { documentFields, documentLines, documentText } from './documentForm';
 import { messages } from './messages';
@@ -49,8 +50,8 @@ export function openingReceivableSchema(currency: Currency) {
     .object({
       customer_id: z.string().min(1, { error: text.customerRequired }),
       invoice_number: documentText('short', text.invoiceNumberRequired),
-      invoice_date: z.iso.date({ error: text.invoiceDateRequired }),
-      due_date: z.iso.date({ error: text.dueDateRequired }),
+      invoice_date: requiredDate(text.invoiceDateRequired),
+      due_date: requiredDate(text.dueDateRequired),
       outstanding_amount: amountText(currency, {
         required: text.outstandingRequired,
         invalid: text.outstandingInvalid,
@@ -58,8 +59,7 @@ export function openingReceivableSchema(currency: Currency) {
       estimated_pph23: amountText(currency, { invalid: text.pph23Invalid }),
     })
     .superRefine((value, ctx) => {
-      // ISO dates compare correctly as text.
-      if (value.due_date < value.invoice_date) {
+      if (isBefore(value.due_date, value.invoice_date)) {
         ctx.addIssue({ code: 'custom', path: ['due_date'], message: text.dueBeforeInvoice });
       }
       const outstanding = parseAmount(value.outstanding_amount);
@@ -85,13 +85,13 @@ export function openingReceivableSchema(currency: Currency) {
     });
   return z
     .object({
-      document_date: z.iso.date({ error: text.dateRequired }),
+      document_date: requiredDate(text.dateRequired),
       notes: documentText('long'),
       lines: documentLines(line),
     })
     .superRefine((values, ctx) => {
       values.lines.forEach((value, index) => {
-        if (value.invoice_date > values.document_date) {
+        if (isBefore(values.document_date, value.invoice_date)) {
           ctx.addIssue({
             code: 'custom',
             path: ['lines', index, 'invoice_date'],

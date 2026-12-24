@@ -6,6 +6,7 @@ import type { SalesInvoice } from '../lib/api/client';
 import { formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
+import { typeDate } from '../test/date';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { salesInvoice } from '../test/documents';
 import { renderApp } from '../test/renderApp';
@@ -59,7 +60,7 @@ describe('Catat Faktur Pajak', () => {
 
     const dialog = await openDialog(user);
     await user.type(within(dialog).getByLabelText(text.taxInvoiceNumberLabel), number);
-    await user.type(within(dialog).getByLabelText(text.taxInvoiceDateLabel), '2026-03-12');
+    await typeDate(user, within(dialog).getByLabelText(text.taxInvoiceDateLabel), '12/3/2026');
     await user.click(within(dialog).getByRole('button', { name: text.saveTaxInvoice }));
 
     expect(await screen.findByText(number)).toBeInTheDocument();
@@ -82,7 +83,7 @@ describe('Catat Faktur Pajak', () => {
     const dialog = await openDialog(user);
 
     expect(within(dialog).getByLabelText(text.taxInvoiceNumberLabel)).toHaveValue(number);
-    expect(within(dialog).getByLabelText(text.taxInvoiceDateLabel)).toHaveValue('2026-03-12');
+    expect(within(dialog).getByLabelText(text.taxInvoiceDateLabel)).toHaveValue('12 Mar 2026');
   });
 
   it('menolak nomor yang bukan 17 angka dan tanggal kosong tanpa memanggil server', async () => {
@@ -136,7 +137,7 @@ describe('Catat Faktur Pajak', () => {
 
     const dialog = await openDialog(user);
     await user.type(within(dialog).getByLabelText(text.taxInvoiceNumberLabel), number);
-    await user.type(within(dialog).getByLabelText(text.taxInvoiceDateLabel), '2026-03-12');
+    await typeDate(user, within(dialog).getByLabelText(text.taxInvoiceDateLabel), '12/3/2026');
     await user.click(within(dialog).getByRole('button', { name: text.saveTaxInvoice }));
 
     expect(

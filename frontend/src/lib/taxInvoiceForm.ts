@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { requiredDate } from './dates';
 import { messages } from './messages';
 
 const text = messages.salesInvoices;
@@ -13,7 +14,7 @@ export const taxInvoiceSchema = z.object({
     .trim()
     .min(1, { error: text.taxInvoiceNumberRequired })
     .regex(taxInvoiceNumberPattern, { error: text.taxInvoiceNumberInvalid }),
-  date: z.iso.date({ error: text.taxInvoiceDateRequired }),
+  date: requiredDate(text.taxInvoiceDateRequired),
 });
 
 export type TaxInvoiceValues = z.infer<typeof taxInvoiceSchema>;
