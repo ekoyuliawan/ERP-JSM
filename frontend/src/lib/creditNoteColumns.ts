@@ -11,29 +11,22 @@ export interface CreditNoteAmountLabels {
 }
 
 /** Nilai dibatalkan, DPP Nilai Lain and PPN of each line, shared by the detail page and its print. */
+export function creditNoteAmounts(labels: CreditNoteAmountLabels) {
+  return [
+    { key: 'amount', label: labels.amountLabel, amountOf: (line: CreditNoteLine) => line.amount },
+    { key: 'dpp', label: labels.dppLabel, amountOf: (line: CreditNoteLine) => line.dpp_amount },
+    { key: 'ppn', label: labels.ppnLabel, amountOf: (line: CreditNoteLine) => line.ppn_amount },
+  ];
+}
+
 export function creditNoteAmountColumns(
   minorUnit: number,
   labels: CreditNoteAmountLabels,
 ): TableColumnsType<CreditNoteLine> {
-  const money = (amount: string) => formatAmount(amount, minorUnit);
-  return [
-    {
-      title: labels.amountLabel,
-      key: 'amount',
-      align: 'right',
-      render: (_, line) => money(line.amount),
-    },
-    {
-      title: labels.dppLabel,
-      key: 'dpp',
-      align: 'right',
-      render: (_, line) => money(line.dpp_amount),
-    },
-    {
-      title: labels.ppnLabel,
-      key: 'ppn',
-      align: 'right',
-      render: (_, line) => money(line.ppn_amount),
-    },
-  ];
+  return creditNoteAmounts(labels).map(({ key, label, amountOf }) => ({
+    title: label,
+    key,
+    align: 'right',
+    render: (_, line) => formatAmount(amountOf(line), minorUnit),
+  }));
 }

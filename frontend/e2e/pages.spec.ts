@@ -48,9 +48,13 @@ const me: Schemas['Me'] = {
     'sales_invoice.post',
     'sales_invoice.void',
     'opening_receivable.read',
+    'opening_receivable.void',
     'customer_payment.read',
+    'customer_payment.void',
     'credit_note.read',
+    'credit_note.void',
     'customer_refund.read',
+    'customer_refund.void',
     'cash_receipt.read',
     'cash_disbursement.read',
     'cash_transfer.read',
@@ -357,6 +361,118 @@ const manualJournals: Schemas['ManualJournalSummary'][] = [
   },
 ];
 
+// One posted document of each of the other four Sales kinds, with the columns that are widest.
+const postedTrail: Schemas['DocumentTrail'] = { ...posted.trail };
+const numbered = (id: string, number: string) => ({
+  id: `0190f1d2-0000-7000-8000-00000000${id}`,
+  draft_code: 'DRAFT-0009',
+  number,
+  status: 'POSTED' as const,
+  currency: idr,
+  exchange_rate: '1',
+  version: 3,
+  trail: postedTrail,
+});
+const paidInvoice = {
+  kind: 'SALES_INVOICE' as const,
+  id: posted.id,
+  number: 'INV/2026/03/0003',
+  invoice_date: '2026-03-10',
+  due_date: '2026-04-09',
+};
+const payment: Schemas['CustomerPayment'] = {
+  ...numbered('a101', 'PP/BCA/2026/03/0001'),
+  customer,
+  cash_account: bankAccount,
+  document_date: '2026-03-20',
+  cash_received: '98071750',
+  reference: 'TRF-001',
+  notes: 'Pelunasan bulan Maret',
+  allocations: [1, 2].map((line_no) => ({
+    line_no,
+    invoice: { ...paidInvoice, number: `INV/2026/03/000${String(line_no)}` },
+    cash: '49710000',
+    discount: '0',
+    pph23_withheld: '0',
+    credit_used: '0',
+    settled: '49710000',
+  })),
+  total_settled: '99420000',
+  overpayment: '71750',
+};
+const note: Schemas['CreditNote'] = {
+  ...numbered('a201', 'NK/2026/03/0001'),
+  customer,
+  sales_invoice: paidInvoice,
+  invoice_tax: { total_ppn: '1320000', tax_invoice_number: '04002600000012345' },
+  document_date: '2026-03-20',
+  reason: 'Jasa dibatalkan sebagian',
+  buyer_note_number: 'NP-0042',
+  buyer_note_date: '2026-03-20',
+  lines: [
+    {
+      line_no: 1,
+      invoice_line_no: 1,
+      item: line.item,
+      description: line.description,
+      invoice_line_amount: '12000000',
+      tax_code: line.tax_code,
+      amount: '5000000',
+      dpp_amount: '4583333.33',
+      ppn_amount: '550000',
+      revenue_account: line.revenue_account,
+    },
+  ],
+  subtotal: '5000000',
+  total_dpp: '4583333.33',
+  total_ppn: '550000',
+  total: '5550000',
+  invoice_reduction: '1000000',
+  credit_amount: '4450000',
+  pph23_correction: '100000',
+};
+const refund: Schemas['CustomerRefund'] = {
+  ...numbered('a301', 'PDP/BCA/2026/03/0001'),
+  customer,
+  cash_account: bankAccount,
+  document_date: '2026-03-21',
+  amount: '4450000',
+  reference: 'TRF-RFD-001',
+  credit_sources: [
+    {
+      kind: 'CREDIT_NOTE',
+      document_id: note.id,
+      number: 'NK/2026/03/0001',
+      amount: '4450000',
+    },
+  ],
+};
+const opening: Schemas['OpeningReceivable'] = {
+  ...numbered('a401', 'SAP/2026/0001'),
+  document_date: '2026-01-01',
+  notes: 'Go-live Januari',
+  lines: [1, 2].map((line_no) => ({
+    id: `0190f1d2-0000-7000-8000-00000000a41${String(line_no)}`,
+    line_no,
+    customer,
+    invoice_number: `INV-2025/041${String(line_no)}`,
+    invoice_date: '2025-11-20',
+    due_date: '2025-12-20',
+    outstanding_amount: '98071750',
+    estimated_pph23: '1961435',
+    settlement,
+  })),
+  total: '196143500',
+};
+
+/** The other Sales documents, each under its own address. */
+const others = [
+  { path: `/sales/customer-payments/${payment.id}`, print: true },
+  { path: `/sales/credit-notes/${note.id}`, print: true },
+  { path: `/sales/customer-refunds/${refund.id}`, print: false },
+  { path: `/sales/opening-receivables/${opening.id}`, print: false },
+];
+
 const oneRow = (items: unknown[]) => ({ items, total: items.length });
 const noFilters = { customers: [], cash_accounts: [] };
 
@@ -384,6 +500,10 @@ const responses: Record<string, unknown> = {
   [`/api/v1/sales-invoices/${long.id}`]: long,
   [`/api/v1/sales-invoices/${worst.id}`]: worst,
   [`/api/v1/sales-invoices/${unposted.id}`]: unposted,
+  [`/api/v1/customer-payments/${payment.id}`]: payment,
+  [`/api/v1/credit-notes/${note.id}`]: note,
+  [`/api/v1/customer-refunds/${refund.id}`]: refund,
+  [`/api/v1/opening-receivables/${opening.id}`]: opening,
   '/api/v1/customers': customers,
   '/api/v1/customers/form-options': { payment_terms: [] },
   '/api/v1/withholding-certificates': certificates,
@@ -1162,6 +1282,82 @@ test.describe('detail dokumen', () => {
   test('tampil seperti gambar acuan', async ({ page }) => {
     await openInvoice(page, posted, 1200);
     await expect(page).toHaveScreenshot('detail.png', { animations: 'disabled', fullPage: true });
+  });
+});
+
+// Penerimaan Pelanggan, Nota Kredit, Pengembalian Dana Pelanggan, and Saldo Awal Piutang, drawn
+// the same way.
+test.describe('detail dokumen Penjualan lain', () => {
+  const cycle = messages.sourceDocument('');
+  const title = (page: Page) => page.getByRole('heading', { level: 1 });
+  const openOther = async (page: Page, path: string, width: number) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openAt(page, path, title(page));
+  };
+
+  for (const { path, print } of others) {
+    const kind = path.split('/')[2] ?? path;
+    for (const width of widths) {
+      test(`${kind} lolos axe WCAG A/AA pada ${String(width)}px`, async ({ page }) => {
+        await openOther(page, path, width);
+
+        expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+      });
+
+      test(`${kind}: nomor dan semua tombol terbaca utuh pada ${String(width)}px`, async ({
+        page,
+      }) => {
+        await openOther(page, path, width);
+
+        const parts = [
+          title(page),
+          page.getByRole('button', { name: cycle.moreActions }),
+          ...(print ? [page.getByRole('link', { name: messages.reports.print })] : []),
+        ];
+        for (const part of parts) {
+          await expect(part).toBeInViewport({ ratio: 1 });
+          expect(await part.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(
+            1,
+          );
+        }
+        expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+        expect(await clippedText(page)).toEqual([]);
+        // A title wider than its column runs under the next one.
+        const cut = await page
+          .locator('th')
+          .evaluateAll((cells) =>
+            cells
+              .filter((cell) => cell.scrollWidth > cell.clientWidth)
+              .map((cell) => cell.textContent),
+          );
+        expect(cut).toEqual([]);
+      });
+    }
+  }
+
+  // #238: a table that scrolls sideways has no link in every row to carry the keyboard into it.
+  test('tabel baris yang lebar bisa difokus dan digulir dengan papan ketik', async ({ page }) => {
+    // A Faktur with the longest names and amounts, whose columns cannot fit.
+    await openOther(page, `/sales/invoices/${worst.id}`, 1200);
+    const lines = page.getByRole('group', { name: messages.documentForm.linesTitle });
+    await expect(lines).toHaveCount(1);
+    const scrolled = () => lines.evaluate((el) => el.scrollLeft);
+    expect(await scrolled()).toBe(0);
+
+    await lines.focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+
+    await expect.poll(scrolled).toBeGreaterThan(0);
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test('tabel baris yang muat tidak menambah perhentian Tab', async ({ page }) => {
+    await openOther(page, `/sales/credit-notes/${note.id}`, 1440);
+
+    await expect(page.getByRole('group', { name: messages.documentForm.linesTitle })).toHaveCount(
+      0,
+    );
   });
 });
 

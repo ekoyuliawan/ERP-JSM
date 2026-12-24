@@ -10,7 +10,7 @@ import { PrintLink } from '../components/PrintLink';
 import { PaidShare, SettlementRelated, SettlementStanding } from '../components/Settlement';
 import { SheetHead } from '../components/SheetHead';
 import { LineCode, LineName, LineNote, SheetFoot, SheetLines } from '../components/SheetLines';
-import { SheetParty } from '../components/SheetParty';
+import { SheetNotes, SheetParty } from '../components/SheetParty';
 import { SideNote } from '../components/SideSection';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
 import { TaxInvoiceButton, useTaxInvoiceAction } from '../components/TaxInvoiceAction';
@@ -204,9 +204,7 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
         dataSource={invoice.lines}
       />
       <SheetFoot>
-        {invoice.notes === undefined ? null : (
-          <SheetParty label={text.notesLabel} lines={[invoice.notes]} />
-        )}
+        <SheetNotes label={text.notesLabel} notes={invoice.notes} />
         <DocumentTotals
           minorUnit={invoice.currency.minor_unit}
           rows={[

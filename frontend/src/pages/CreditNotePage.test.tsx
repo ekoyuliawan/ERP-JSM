@@ -5,11 +5,13 @@ import { describe, expect, it } from 'vitest';
 import { messages } from '../lib/messages';
 import { creditNotes, cycleText } from '../lib/sourceDocuments';
 import { admin, creditNoteReader, signedInAs } from '../test/auth';
-import { confirmPosting } from '../test/cycle';
+import { chooseAction, confirmPosting } from '../test/cycle';
 import { creditNote } from '../test/documents';
+import { amountText } from '../test/amount';
 import { bpo, receivables, ppnOut, revenue } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { aside, figure } from '../test/sheet';
 
 const text = messages.creditNotes;
 const shared = messages.documentForm;
@@ -42,21 +44,27 @@ describe('Detail Nota Kredit', () => {
     await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
 
     expect(screen.getByText('SINAR — PT Sinar Jaya')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'INV/2026/03/0001' })).toBeInTheDocument();
+    expect(
+      within(aside().getByRole('region', { name: text.invoiceLabel })).getByRole('link', {
+        name: 'INV/2026/03/0001',
+      }),
+    ).toHaveAttribute('href', `/sales/invoices/${creditNote.draft().sales_invoice.id}`);
     expect(screen.getByText('20 Mar 2026')).toBeInTheDocument();
     expect(screen.getByText('Jasa dibatalkan sebagian')).toBeInTheDocument();
     expect(screen.getByText('NP-0042')).toBeInTheDocument();
     expect(screen.getByText('19 Mar 2026')).toBeInTheDocument();
     expect(screen.getByText('Disepakati dengan pembeli')).toBeInTheDocument();
     const line = within(lineRow(/1\. Jasa Outsourcing Maret/));
-    expect(line.getByText('12.000.000,00')).toBeInTheDocument();
-    expect(line.getByText('5.000.000,00')).toBeInTheDocument();
-    expect(line.getByText('4.583.333,33')).toBeInTheDocument();
-    expect(line.getByText('550.000,00')).toBeInTheDocument();
-    expect(screen.getByLabelText(text.subtotalLabel)).toHaveTextContent('5.000.000,00');
-    expect(screen.getByLabelText(text.dppLabel)).toHaveTextContent('4.583.333,33');
-    expect(screen.getByLabelText(text.ppnLabel)).toHaveTextContent('550.000,00');
-    expect(screen.getByLabelText(text.totalLabel)).toHaveTextContent('5.550.000,00');
+    expect(line.getByText(amountText('12.000.000,00'))).toBeInTheDocument();
+    expect(line.getByText(amountText('5.000.000,00'))).toBeInTheDocument();
+    expect(line.getByText(amountText('4.583.333,33'))).toBeInTheDocument();
+    expect(line.getByText(amountText('550.000,00'))).toBeInTheDocument();
+    const total = (name: string) => screen.getByRole('status', { name });
+    expect(total(text.subtotalLabel)).toHaveTextContent('5.000.000,00');
+    expect(total(text.dppLabel)).toHaveTextContent('4.583.333,33');
+    expect(total(text.ppnLabel)).toHaveTextContent('550.000,00');
+    expect(total(text.totalLabel)).toHaveTextContent('5.550.000,00');
+    expect(figure(text.totalLabel)).toHaveTextContent('5.550.000,00');
   });
 
   it('memposting lalu menampilkan debit Pendapatan dan PPN Keluaran, dan kredit Piutang Usaha', async () => {
@@ -91,7 +99,7 @@ describe('Detail Nota Kredit', () => {
       entry.getByRole('link', { name: shared.refLabel(receivables.code, receivables.name) }),
     ).toBeInTheDocument();
     expect(entry.getByText(shared.refLabel(bpo.code, bpo.name))).toBeInTheDocument();
-    expect(entry.getAllByText('5.550.000,00').length).toBeGreaterThan(0);
+    expect(entry.getAllByText(amountText('5.550.000,00')).length).toBeGreaterThan(0);
     expect(screen.getByRole('link', { name: messages.reports.print })).toHaveAttribute(
       'href',
       `/print/sales/credit-notes/${documentId}`,
@@ -140,6 +148,21 @@ describe('Detail Nota Kredit', () => {
     expect(screen.getByText(text.creditMadeLabel).nextElementSibling).toHaveTextContent(
       '5.450.000,00',
     );
+  });
+
+  it('mencoret Total Nota Kredit yang Dibatalkan', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) =>
+        response(200).json(creditNote.voided()),
+      ),
+    );
+    renderApp(`/sales/credit-notes/${documentId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('NK/2026/03/0001') });
+
+    expect(
+      within(figure(text.totalLabel) ?? document.body).getByRole('deletion'),
+    ).toHaveTextContent('5.550.000,00');
   });
 
   it('tidak menampilkannya selama Nota Kredit belum diposting, karena sisa fakturnya masih bisa berubah', async () => {
@@ -278,7 +301,7 @@ describe('Detail Nota Kredit', () => {
     renderApp(`/sales/credit-notes/${documentId}`);
     await screen.findByRole('heading', { name: cycle.detailTitle('NK/2026/03/0001') });
 
-    await user.click(screen.getByRole('button', { name: cycle.void }));
+    await chooseAction(user, cycle.void);
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah nilai');
     await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));

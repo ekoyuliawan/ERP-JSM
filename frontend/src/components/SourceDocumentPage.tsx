@@ -62,15 +62,15 @@ export interface DocumentActions {
 
 /** What one kind of Source Document puts on the arranged detail page (DocumentSheet). */
 export interface Arrangement<Document> {
-  /** Who the document is with, under its number. */
-  party: (current: Document) => string;
+  /** Who the document is with, under its number; left out when it is not with one party. */
+  party?: (current: Document) => string;
   /** Beside its status, e.g. its Settlement. */
   standing?: (current: Document) => ReactNode;
   figures: (current: Document) => KeyFigures;
   /** Its header data, lines, and totals. */
   sheet: (current: Document) => ReactNode;
   /** The documents it relates to, beside the sheet. */
-  related: (current: Document) => ReactNode;
+  related?: (current: Document) => ReactNode;
   /** Under the Document Trail, e.g. an estimate the document carries. */
   afterTrail?: (current: Document) => ReactNode;
   /** A hook, called by the page of the loaded document. */
@@ -448,7 +448,7 @@ function ArrangedDetail<Document extends CycleDocument>({
             {arrangement.standing?.(current)}
           </>
         }
-        party={arrangement.party(current)}
+        party={arrangement.party?.(current)}
         figures={arrangement.figures(current)}
         actions={
           <>
@@ -464,7 +464,7 @@ function ArrangedDetail<Document extends CycleDocument>({
         notices={notices}
         aside={
           <>
-            {arrangement.related(current)}
+            {arrangement.related?.(current)}
             <DocumentTrailSteps text={text} trail={current.trail} />
             {arrangement.afterTrail?.(current)}
             {entry !== undefined && (

@@ -1,8 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, Button, Card, Flex, Form, Input, Select, Spin, Typography, theme } from 'antd';
+import { Alert, Button, Flex, Form, Input, Select, Spin, Typography, theme } from 'antd';
 import { type Control, Controller, useForm } from 'react-hook-form';
 
 import { Forbidden } from '../components/Forbidden';
+import { Page } from '../components/Page';
 import { TextField } from '../components/TextField';
 import { RequirePermission } from '../components/RequirePermission';
 import { useMe } from '../hooks/useAuth';
@@ -45,13 +46,19 @@ function CompanySettingsContent() {
     return <Forbidden />;
   }
   if (query.isError) {
-    return <Alert type="error" showIcon title={text.loadFailed} />;
+    return (
+      <Page title={text.title}>
+        <Alert type="error" showIcon title={text.loadFailed} />
+      </Page>
+    );
   }
   if (query.data === undefined || me.data === undefined) {
     return (
-      <Flex justify="center">
-        <Spin />
-      </Flex>
+      <Page title={text.title}>
+        <Flex justify="center">
+          <Spin />
+        </Flex>
+      </Page>
     );
   }
 
@@ -62,7 +69,7 @@ function CompanySettingsContent() {
   const alertStyle = { marginBottom: token.marginMD };
 
   return (
-    <Card title={text.title}>
+    <Page title={text.title}>
       {update.isSuccess && <Alert type="success" showIcon style={alertStyle} title={text.saved} />}
       {update.error instanceof VersionConflictError && (
         <Alert
@@ -97,7 +104,7 @@ function CompanySettingsContent() {
         onSave={update.mutateAsync}
       />
       <Typography.Text type="secondary">{lastChange(query.data)}</Typography.Text>
-    </Card>
+    </Page>
   );
 }
 

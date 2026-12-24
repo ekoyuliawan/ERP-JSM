@@ -2,10 +2,11 @@
   margin-block: var(--ant-margin-lg) var(--ant-margin);
 }
 
+/* A title turns to a second line where its column is narrower than it: AntD sizes the columns
+   with titles that may, so one held on a line would run under the next. */
 .lines .headCell {
   border-top: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border);
   border-bottom-color: var(--ant-color-border);
-  white-space: nowrap;
 }
 
 .lines .cell {

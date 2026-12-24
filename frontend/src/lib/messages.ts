@@ -1329,10 +1329,7 @@ export const messages = {
     creditSourcesTitle: 'Kredit yang dikembalikan',
     creditSourcesHelp:
       'Penerimaan Pelanggan atau Nota Kredit yang kreditnya diambil, dari yang tertua.',
-    creditSourceNumber: 'Asal',
     creditSourceKind,
-    creditKindColumn,
-    creditSourceAmount: 'Diambil',
     customerRequired: 'Pilih Pelanggan',
     cashAccountRequired: 'Pilih Rekening Kas/Bank',
     dateRequired: 'Tanggal pengembalian wajib diisi',
@@ -1474,11 +1471,11 @@ export const messages = {
   /** What a posted invoice shows of its settlement by Penerimaan Pelanggan. */
   settlement: {
     outstandingLabel: 'Sisa faktur',
-    statusLabel: 'Status pelunasan',
     status: { UNPAID: 'Belum lunas', PARTIAL: 'Lunas sebagian', PAID: 'Lunas' },
-    paymentsTitle: 'Penerimaan Pelanggan yang melunasinya',
     noPayments: 'Belum ada Penerimaan Pelanggan yang diposting untuk faktur ini.',
     noCreditNotes: 'Belum ada Nota Kredit yang diposting untuk faktur ini.',
+    noOldInvoicePayments:
+      'Belum ada Penerimaan Pelanggan yang diposting untuk faktur di dokumen ini.',
     reducedInvoice: (amount: string) => `mengurangi sisa ${amount}`,
   },
   health: {

@@ -11,6 +11,7 @@ import { customerRefund } from '../test/documents';
 import { bankBca, receivables } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { aside, figure } from '../test/sheet';
 
 const text = messages.customerRefunds;
 const shared = messages.documentForm;
@@ -48,7 +49,8 @@ describe('Detail Pengembalian Dana Pelanggan', () => {
     expect(screen.getByText(shared.refLabel('SINAR', 'PT Sinar Jaya'))).toBeInTheDocument();
     expect(screen.getByText('BCA — Bank BCA Operasional')).toBeInTheDocument();
     expect(screen.getByText('10 Des 2026')).toBeInTheDocument();
-    expect(screen.getByText('500.000,00')).toBeInTheDocument();
+    expect(figure(text.amountLabel)).toHaveTextContent('500.000,00');
+    expect(screen.getByRole('status', { name: text.amountLabel })).toHaveTextContent('500.000,00');
     expect(screen.getByText('TRF-RFD-001')).toBeInTheDocument();
     expect(screen.getByText('Atas permintaan')).toBeInTheDocument();
     // A Draf has drawn nothing yet.
@@ -79,14 +81,31 @@ describe('Detail Pengembalian Dana Pelanggan', () => {
       '500.000,00',
     );
     expect(rowOf(shared.refLabel(bankBca.code, bankBca.name))).toHaveTextContent('500.000,00');
-    const sources = within(screen.getByRole('region', { name: text.creditSourcesTitle }));
-    const sourceRows = sources.getAllByRole('row');
-    expect(sourceRows[1]).toHaveTextContent('PP/BCA/2026/11/0003');
-    expect(sourceRows[1]).toHaveTextContent('400.000,00');
-    expect(sourceRows[1]).toHaveTextContent(text.creditSourceKind.CUSTOMER_PAYMENT);
-    expect(sourceRows[2]).toHaveTextContent('NK/2026/12/0001');
-    expect(sourceRows[2]).toHaveTextContent(text.creditSourceKind.CREDIT_NOTE);
-    expect(sourceRows[2]).toHaveTextContent('100.000,00');
+    const sources = within(aside().getByRole('region', { name: text.creditSourcesTitle }));
+    expect(sources.getByText(text.creditSourcesHelp)).toBeInTheDocument();
+    // Oldest first, each a link to the document whose Kredit was drawn.
+    expect(sources.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      `PP/BCA/2026/11/0003${text.creditSourceKind.CUSTOMER_PAYMENT}400.000,00`,
+      `NK/2026/12/0001${text.creditSourceKind.CREDIT_NOTE}100.000,00`,
+    ]);
+    expect(sources.getByRole('link', { name: 'PP/BCA/2026/11/0003' })).toHaveAttribute(
+      'href',
+      `/sales/customer-payments/${drawn[0]?.document_id ?? ''}`,
+    );
+    expect(sources.getByRole('link', { name: 'NK/2026/12/0001' })).toHaveAttribute(
+      'href',
+      `/sales/credit-notes/${drawn[1]?.document_id ?? ''}`,
+    );
+  });
+
+  it('mencoret Nominal pengembalian yang Dibatalkan', async () => {
+    server.use(signedInAs(admin), serving(customerRefund.voided()));
+    renderApp(`/sales/customer-refunds/${documentId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('PDP/BCA/2026/12/0001') });
+
+    expect(
+      within(figure(text.amountLabel) ?? document.body).getByRole('deletion'),
+    ).toHaveTextContent('500.000,00');
   });
 
   it('menampilkan penolakan Kredit Pelanggan tidak cukup saat Ajukan sebagai penolakan, bukan konflik versi', async () => {

@@ -9,10 +9,10 @@ export interface SheetFact {
   value: string | undefined;
 }
 
-/** The top of a document's sheet: who it is addressed to, and beside them its facts. */
-export function SheetHead({ party, facts }: { party: ReactNode; facts: readonly SheetFact[] }) {
+/** The top of a document's sheet: who it is addressed to, if anyone, and beside them its facts. */
+export function SheetHead({ party, facts }: { party?: ReactNode; facts: readonly SheetFact[] }) {
   return (
-    <div className={styles.head}>
+    <div className={party === undefined ? styles.factsOnly : styles.head}>
       {party}
       <dl className={styles.facts}>
         {facts.map(

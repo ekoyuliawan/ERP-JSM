@@ -6,10 +6,12 @@ import type { Settlement } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { cycleText, openingReceivables, salesInvoices } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
+import { amountText } from '../test/amount';
 import { chooseAction } from '../test/cycle';
 import { openingReceivable, salesInvoice } from '../test/documents';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { figure } from '../test/sheet';
 
 const text = messages.settlement;
 const invoiceCycle = cycleText(salesInvoices);
@@ -166,20 +168,21 @@ describe('Pelunasan Faktur Penjualan', () => {
 });
 
 describe('Pelunasan Saldo Awal Piutang', () => {
-  it('menampilkan sisa, status, dan penerimaan di setiap faktur lama setelah diposting', async () => {
-    const base = openingReceivable.draft();
-    const [first, second] = base.lines;
-    if (first === undefined || second === undefined) {
-      throw new Error('the fixture has two old invoices');
-    }
+  const base = openingReceivable.draft();
+  const [first, second] = base.lines;
+  if (first === undefined || second === undefined) {
+    throw new Error('the fixture has two old invoices');
+  }
+
+  const openPosted = async (settlements: readonly [Settlement, Settlement]) => {
     server.use(
       signedInAs(admin),
       http.get('/api/v1/opening-receivables/{openingReceivableId}', ({ response }) =>
         response(200).json(
           openingReceivable.posted({
             lines: [
-              { ...first, settlement: { ...partial, outstanding: '13220000' } },
-              { ...second, settlement: { ...unpaid, outstanding: '5000000.5' } },
+              { ...first, settlement: settlements[0] },
+              { ...second, settlement: settlements[1] },
             ],
           }),
         ),
@@ -187,29 +190,66 @@ describe('Pelunasan Saldo Awal Piutang', () => {
     );
     renderApp(`/sales/opening-receivables/${base.id}`);
     await screen.findByRole('heading', { name: openingCycle.detailTitle('SAP/2026/0001') });
+  };
 
-    const paid = screen.getByText('INV-2025/0412').closest('tr');
-    const open = screen.getByText('FP-0099').closest('tr');
-    if (paid === null || open === null) {
-      throw new Error('no old invoice row');
-    }
-    expect(within(paid).getByText('13.220.000,00')).toBeInTheDocument();
-    expect(within(paid).getByText(text.status.PARTIAL)).toBeInTheDocument();
-    expect(within(paid).getByRole('link', { name: 'PP/BCA/2026/03/0001' })).toBeInTheDocument();
-    expect(within(open).getByText(text.status.UNPAID)).toBeInTheDocument();
-    expect(within(open).getByText(text.noPayments)).toBeInTheDocument();
+  const row = (invoiceNumber: string) =>
+    within(screen.getByText(invoiceNumber, { selector: 'strong' }).closest('tr') ?? document.body);
+
+  const receipts = () =>
+    within(screen.getByRole('region', { name: messages.customerPayments.title }));
+
+  it('menampilkan sisa dan status di setiap faktur lama, dan sisa seluruhnya di kepala', async () => {
+    await openPosted([
+      { ...partial, outstanding: '13220000' },
+      { ...unpaid, outstanding: '5000000.5' },
+    ]);
+
+    expect(row('INV-2025/0412').getByText(amountText('13.220.000,00'))).toBeInTheDocument();
+    expect(row('INV-2025/0412').getByText(text.status.PARTIAL)).toBeInTheDocument();
+    expect(row('FP-0099').getByText(text.status.UNPAID)).toBeInTheDocument();
+    expect(figure(text.outstandingLabel)).toHaveTextContent('18.220.000,50');
+    const link = receipts().getByRole('link', { name: 'PP/BCA/2026/03/0001' });
+    expect(link).toHaveAttribute('href', `/sales/customer-payments/${paymentId}`);
+    expect(link.closest('li')).toHaveTextContent(
+      'PP/BCA/2026/03/000131 Mar 2026100.000,00INV-2025/0412',
+    );
   });
 
-  it('tidak menampilkan kolom pelunasan sebelum diposting', async () => {
+  it('menulis satu Penerimaan Pelanggan sekali, dengan jumlah yang dilunasinya atas semua faktur lama', async () => {
+    const paid = (settled: string): Settlement => ({
+      ...partial,
+      payments: partial.payments.map((payment) => ({ ...payment, settled })),
+    });
+    await openPosted([paid('100000'), paid('50000.5')]);
+
+    const entries = receipts().getAllByRole('listitem');
+    expect(entries.map((entry) => entry.textContent)).toEqual([
+      'PP/BCA/2026/03/000131 Mar 2026150.000,50INV-2025/0412, FP-0099',
+    ]);
+  });
+
+  it('menulis bahwa belum ada penerimaan bila tidak satu faktur lama pun dilunasi', async () => {
+    await openPosted([unpaid, unpaid]);
+
+    expect(receipts().getByText(text.noOldInvoicePayments)).toBeInTheDocument();
+  });
+
+  it('tidak menampilkan pelunasan sebelum diposting', async () => {
     server.use(
       signedInAs(admin),
       http.get('/api/v1/opening-receivables/{openingReceivableId}', ({ response }) =>
-        response(200).json(openingReceivable.draft()),
+        response(200).json(base),
       ),
     );
-    renderApp(`/sales/opening-receivables/${openingReceivable.draft().id}`);
+    renderApp(`/sales/opening-receivables/${base.id}`);
     await screen.findByRole('heading', { name: openingCycle.detailTitle('DRAFT-0001') });
 
-    expect(screen.queryByText(text.statusLabel)).not.toBeInTheDocument();
+    expect(screen.queryByText(text.status.UNPAID)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('columnheader', { name: text.outstandingLabel }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: messages.customerPayments.title }),
+    ).not.toBeInTheDocument();
   });
 });

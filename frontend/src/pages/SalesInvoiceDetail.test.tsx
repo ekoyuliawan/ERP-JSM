@@ -11,6 +11,7 @@ import { moreActions } from '../test/cycle';
 import { salesInvoice } from '../test/documents';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { figure, head } from '../test/sheet';
 
 // The arrangement of a detail page (#272): its head, figures, sheet, and the column beside it.
 
@@ -54,17 +55,6 @@ async function openDetail(invoice: SalesInvoice, me: Me = admin) {
   });
   return user;
 }
-
-/** The head of the document: its number, status, figures, and actions. */
-function head() {
-  const header = screen.getByRole('heading', { level: 1 }).closest('header');
-  if (header === null) {
-    throw new Error('the document has no head');
-  }
-  return within(header);
-}
-
-const figure = (label: string) => head().queryByRole('group', { name: label });
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
