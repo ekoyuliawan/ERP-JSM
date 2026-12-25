@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Col, Flex, Select, Typography, theme } from 'antd';
+import { Alert, Col, Flex, Select, Typography, theme } from 'antd';
+import { useState } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 
 import { Amount } from '../components/Amount';
@@ -11,6 +12,7 @@ import {
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
+import { Forbidden } from '../components/Forbidden';
 import { FormField } from '../components/FormField';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { HeaderFields } from '../components/HeaderFields';
@@ -18,9 +20,12 @@ import { type LineColumn, LineFigure } from '../components/LineGrid';
 import { LoadFailed } from '../components/LoadFailed';
 import { LoadLines } from '../components/LoadLines';
 import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
+import { RequirePermission } from '../components/RequirePermission';
+import { Loading, Unavailable } from '../components/Unavailable';
 import { useCustomerCredit } from '../hooks/useCustomerCredit';
 import { customerPaymentFormApi, useOpenInvoices } from '../hooks/useCustomerPayments';
 import { useLoadFailure } from '../hooks/useLoadFailure';
+import { useDocumentFormOptions, useSourceDocument } from '../hooks/useSourceDocument';
 import type {
   CustomerPayment,
   CustomerPaymentFormOptions,
@@ -30,9 +35,11 @@ import {
   type CustomerPaymentValues,
   allocatedCash,
   cashDifference,
+  chosenLine,
   creditUsedOf,
   creditUsedTotal,
   customerPaymentFields,
+  customerPaymentFrom,
   customerPaymentInput,
   customerPaymentSchema,
   customerPaymentValues,
@@ -45,21 +52,28 @@ import {
   withheldOf,
   withheldTotal,
 } from '../lib/customerPaymentForm';
-import { formatDate, isDate } from '../lib/dates';
+import { PermissionDeniedError } from '../lib/api/errors';
+import { formatDate, isDate, today } from '../lib/dates';
 import { lineAt, linePath, moneyHeaderControl } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import {
   compareAmounts,
   formatAmount,
   isPositive,
-  optionalAmount,
   parseAmount,
   subtractAmounts,
 } from '../lib/money';
-import { customerPayments } from '../lib/sourceDocuments';
+import { documentFailure } from '../lib/queryState';
+import {
+  customerPayments,
+  cycleText,
+  documentPermission,
+  salesInvoices,
+} from '../lib/sourceDocuments';
 
 const text = messages.customerPayments;
 const editRoute = getRouteApi('/shell/sales/customer-payments/$customerPaymentId/edit');
+const newRoute = getRouteApi('/shell/sales/customer-payments/new');
 
 type PartProps = DocumentPartProps<
   CustomerPayment,
@@ -223,19 +237,13 @@ function InvoiceCell(props: LineCellProps) {
             onChange={(id: string) => {
               const chosen = open.data?.find((invoice) => invoice.id === id);
               if (chosen !== undefined) {
-                field.onChange(chosen.id);
-                setValue(linePath(index, 'invoice_kind'), chosen.kind);
-                setValue(linePath(index, 'number'), chosen.number);
-                setValue(linePath(index, 'due_date'), chosen.due_date);
-                const { discount, withheld } = expectedDeductions(chosen);
-                setValue(
-                  linePath(index, 'discount'),
-                  optionalAmount(discount, currency.minor_unit),
-                );
-                setValue(
-                  linePath(index, 'pph23_withheld'),
-                  optionalAmount(withheld, currency.minor_unit),
-                );
+                const made = chosenLine(chosen, currency.minor_unit);
+                field.onChange(made.invoice_id);
+                setValue(linePath(index, 'invoice_kind'), made.invoice_kind);
+                setValue(linePath(index, 'number'), made.number);
+                setValue(linePath(index, 'due_date'), made.due_date);
+                setValue(linePath(index, 'discount'), made.discount);
+                setValue(linePath(index, 'pph23_withheld'), made.pph23_withheld);
               }
             }}
             {...describedBy}
@@ -520,8 +528,89 @@ const customerPaymentForm: DocumentFormDeclaration<
   Totals: DocumentSummary,
 };
 
+/** Above the form: why the Faktur Penjualan it was opened from is not among its allocations. */
+function SourceNotice({ message }: { message: string }) {
+  const { token } = theme.useToken();
+  return <Alert type="warning" showIcon style={{ marginBottom: token.marginMD }} title={message} />;
+}
+
+/**
+ * The form of a Penerimaan Pelanggan opened from a Faktur Penjualan: it waits for that invoice, the
+ * choices and the Pelanggan's open invoices as read after this page opened, as the form reads its
+ * values only once.
+ */
+function NewCustomerPaymentFrom({ invoiceId }: { invoiceId: string }) {
+  const source = useSourceDocument(salesInvoices, invoiceId);
+  const options = useDocumentFormOptions(customerPayments, customerPaymentFormApi.fetchOptions);
+  // The day of the receipt, the same for its date and for the invoices asked for.
+  const [day] = useState(today);
+  const open = useOpenInvoices(source.data?.customer.id ?? '', day);
+  const sourceError = useLoadFailure(source);
+  const openError = useLoadFailure(open);
+  // Kept from the moment the form opens: a load that fails or changes afterwards says nothing.
+  const [from, setFrom] = useState<ReturnType<typeof customerPaymentFrom>>();
+  if (from === undefined) {
+    if (source.error instanceof PermissionDeniedError) {
+      return <Forbidden />;
+    }
+    const failure =
+      sourceError !== null
+        ? documentFailure(sourceError, source, {
+            notFound: text.sourceNotFound,
+            loadFailed: text.sourceLoadFailed,
+          })
+        : openError !== null
+          ? { message: text.openInvoicesFailed, retry: [open] }
+          : undefined;
+    if (failure !== undefined) {
+      return (
+        <Unavailable
+          title={text.newTitle}
+          framed
+          message={failure.message}
+          retry={failure.retry}
+          back={{ to: customerPayments.routes.list.to }}
+          backLabel={cycleText(customerPayments).backToList}
+        />
+      );
+    }
+    if (!source.isFetchedAfterMount || !options.isFetchedAfterMount || !open.isFetchedAfterMount) {
+      return <Loading title={text.newTitle} framed />;
+    }
+    if (source.data !== undefined && open.data !== undefined && options.data !== undefined) {
+      setFrom(
+        customerPaymentFrom(
+          source.data,
+          options.data.customers,
+          open.data,
+          day,
+          options.data.currency.minor_unit,
+        ),
+      );
+    }
+  }
+  // Without the choices, the form itself says they failed to load and offers to try again.
+  return (
+    <DocumentFormPage
+      form={{
+        ...customerPaymentForm,
+        ...(from !== undefined && { defaults: () => from.values }),
+        notice: from?.notice !== undefined && <SourceNotice message={from.notice} />,
+      }}
+    />
+  );
+}
+
 export function NewCustomerPaymentPage() {
-  return <DocumentFormPage form={customerPaymentForm} />;
+  const { sales_invoice_id } = newRoute.useSearch();
+  return sales_invoice_id === undefined ? (
+    <DocumentFormPage form={customerPaymentForm} />
+  ) : (
+    // DocumentFormPage asks the same, but only after NewCustomerPaymentFrom has read the invoice.
+    <RequirePermission permission={documentPermission(customerPayments, 'create')}>
+      <NewCustomerPaymentFrom key={sales_invoice_id} invoiceId={sales_invoice_id} />
+    </RequirePermission>
+  );
 }
 
 export function EditCustomerPaymentPage() {

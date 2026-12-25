@@ -26,6 +26,11 @@ export const customerPaymentSearchDefaults: CustomerPaymentSearch = {
   date_to: '',
 };
 
+/** The Faktur Penjualan a new Penerimaan Pelanggan is opened from, if any. */
+export const newCustomerPaymentSearchSchema = z.object({
+  sales_invoice_id: z.uuid().optional().catch(undefined),
+});
+
 export const customerPaymentDateRange: DateRange<CustomerPaymentSearch> = {
   from: 'date_from',
   to: 'date_to',

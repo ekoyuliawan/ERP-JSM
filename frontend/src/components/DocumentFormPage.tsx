@@ -146,11 +146,13 @@ export interface DocumentFormDeclaration<
   emptyLine?: () => object;
   /** The master records a Draf refers to, which its form shows even once deactivated. */
   held: (current: Document) => readonly (Ref | undefined)[];
+  /** A new document filled with work to lose, as a copy is: leaving it asks first until it is saved. */
+  filled?: boolean;
   /**
-   * A new document filled from another one: leaving it asks first until it is saved, and `notice`
-   * says above the form what was changed on the way.
+   * Said above a new document's form until it is saved, about the document it is filled from:
+   * what was changed on the way, or why that one is not on it.
    */
-  filled?: { notice: ReactNode };
+  notice?: ReactNode;
   /** The fields above the lines. */
   Header: ComponentType<DocumentPartProps<Document, Options, Values>>;
   framed: DocumentFrame<Document, Options, Values>;
@@ -408,8 +410,8 @@ function DocumentForm<
       (linesError === undefined ? 0 : 1)
     : 0;
   // Nothing typed yet, but not saved either: what was filled in would be lost.
-  const filled = saved === undefined ? declaration.filled : undefined;
-  const unsaved = useUnsavedChanges(form.formState.isDirty || filled !== undefined);
+  const filled = saved === undefined && declaration.filled === true;
+  const unsaved = useUnsavedChanges(form.formState.isDirty || filled);
 
   // Saves the Draf and, when asked, submits it too. A Draf the Posting Engine rejects stays
   // saved here, each rule it breaks shown on the field or line it names.
@@ -480,7 +482,7 @@ function DocumentForm<
   const messagesAbove = (
     <>
       <UnsavedChangesDialog changes={unsaved} />
-      {filled?.notice}
+      {saved === undefined && declaration.notice}
       <FailureMessage failure={changedDocument?.id}>
         {changedDocument !== undefined && (
           <Alert

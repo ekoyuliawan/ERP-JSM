@@ -548,16 +548,15 @@ function NewSalesInvoiceCopy({ sourceId }: { sourceId: string }) {
       form={{
         ...salesInvoiceForm,
         defaults: (_, __, choices) => salesInvoiceCopy(invoice, choices, day).values,
-        filled: {
-          notice: copy !== undefined && (
-            <InvoiceCopyNotice
-              from={invoice.number ?? invoice.draft_code}
-              changes={copy.changes}
-              emptied={copy.emptied}
-              untaxed={copy.untaxed}
-            />
-          ),
-        },
+        filled: true,
+        notice: copy !== undefined && (
+          <InvoiceCopyNotice
+            from={invoice.number ?? invoice.draft_code}
+            changes={copy.changes}
+            emptied={copy.emptied}
+            untaxed={copy.untaxed}
+          />
+        ),
       }}
     />
   );

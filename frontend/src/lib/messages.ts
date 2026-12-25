@@ -1307,6 +1307,21 @@ export const messages = {
     emptyFiltered: 'Tidak ada Penerimaan Pelanggan yang cocok dengan filter.',
     total: (total: number) => `${String(total)} Penerimaan Pelanggan`,
     create: 'Buat Penerimaan Pelanggan',
+    createFromInvoice: 'Buat Penerimaan',
+    sourceNotFound:
+      'Faktur Penjualan yang akan diterima tidak ditemukan. Bila masih Draf, mungkin sudah dihapus.',
+    sourceLoadFailed:
+      'Faktur Penjualan yang akan diterima gagal dimuat. Coba lagi beberapa saat lagi.',
+    sourcePaid: (number: string) =>
+      `Faktur Penjualan ${number} sudah lunas, jadi tidak diisikan ke alokasi.`,
+    sourceVoided: (number: string) =>
+      `Faktur Penjualan ${number} sudah dibatalkan, jadi tidak diisikan ke alokasi.`,
+    sourceNotPosted: (number: string) =>
+      `Faktur Penjualan ${number} belum diposting, jadi tidak diisikan ke alokasi.`,
+    sourceDatedAhead: (number: string, date: string) =>
+      `Faktur Penjualan ${number} bertanggal ${date}, sesudah hari ini, jadi tidak diisikan ke alokasi. Ganti Tanggal penerimaan, lalu pilih fakturnya.`,
+    sourceInactiveCustomer: (number: string, name: string) =>
+      `Pelanggan ${name} sudah nonaktif, jadi Faktur Penjualan ${number} tidak diisikan ke alokasi. Aktifkan Pelanggan itu lebih dulu.`,
     newTitle: 'Penerimaan Pelanggan baru',
     editTitle: (code: string) => `Ubah Penerimaan Pelanggan ${code}`,
     customerLabel: 'Pelanggan',

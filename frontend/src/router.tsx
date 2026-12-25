@@ -26,6 +26,7 @@ import {
 import {
   customerPaymentSearchDefaults,
   customerPaymentSearchSchema,
+  newCustomerPaymentSearchSchema,
 } from './lib/customerPaymentSearch';
 import {
   customerRefundSearchDefaults,
@@ -299,6 +300,7 @@ const customerPaymentsRoute = createRoute({
 const newCustomerPaymentRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/customer-payments/new',
+  validateSearch: newCustomerPaymentSearchSchema,
   component: NewCustomerPaymentPage,
 });
 
