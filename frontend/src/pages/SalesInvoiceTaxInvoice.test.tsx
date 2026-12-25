@@ -7,8 +7,12 @@ import { formatDate, formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
 import { typeDate } from '../test/date';
+import { deferred } from '../test/deferred';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { chooseAction, moreActions } from '../test/cycle';
+import { pagesWithoutData } from '../test/menu';
+import { expectRequired } from '../test/required';
+import { answer, expectNoQuestion, leave, unsavedQuestion } from '../test/unsavedChanges';
 import { salesInvoice } from '../test/documents';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
@@ -32,11 +36,11 @@ function serve(invoice: SalesInvoice) {
 
 async function openDetail(invoice: SalesInvoice, me = admin) {
   server.use(signedInAs(me), serve(invoice));
-  renderApp(`/sales/invoices/${invoiceId}`);
+  const { router } = renderApp(`/sales/invoices/${invoiceId}`);
   await screen.findByRole('heading', {
     name: cycle.detailTitle(invoice.number ?? invoice.draft_code),
   });
-  return userEvent.setup();
+  return Object.assign(userEvent.setup(), { router });
 }
 
 async function openDialog(user: ReturnType<typeof userEvent.setup>) {
@@ -45,6 +49,68 @@ async function openDialog(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('Catat Faktur Pajak', () => {
+  it('bertanya sebelum nomor yang diketik hilang, saat ditutup dan saat halaman ditinggalkan', async () => {
+    server.use(pagesWithoutData);
+    const user = await openDetail(salesInvoice.posted());
+    const dialog = await openDialog(user);
+    const numberInput = () => within(dialog).getByLabelText(text.taxInvoiceNumberLabel);
+    await user.type(numberInput(), '0400');
+
+    await user.click(within(dialog).getByRole('button', { name: text.cancelTaxInvoice }));
+    await answer(user, 'stay');
+    expect(numberInput()).toHaveValue('0400');
+    leave(user.router, '/sales/customers');
+    await answer(user, 'stay');
+    expect(numberInput()).toHaveValue('0400');
+    expect(window.location.pathname).toBe(`/sales/invoices/${invoiceId}`);
+
+    await user.click(within(dialog).getByRole('button', { name: text.cancelTaxInvoice }));
+    await answer(user, 'discard');
+    await waitFor(() => {
+      expect(dialog).not.toBeInTheDocument();
+    });
+  });
+
+  it('tidak bertanya sesudah Faktur Pajak tersimpan, juga bila perpindahan sempat ditahan', async () => {
+    const held = deferred();
+    server.use(
+      http.put('/api/v1/sales-invoices/{salesInvoiceId}/tax-invoice', async ({ response }) => {
+        await held.promise;
+        return response(200).json(salesInvoice.posted({ tax_invoice: taxInvoice }));
+      }),
+      pagesWithoutData,
+    );
+    const user = await openDetail(salesInvoice.posted());
+    const dialog = await openDialog(user);
+    expectRequired(dialog, [text.taxInvoiceNumberLabel, text.taxInvoiceDateLabel]);
+    await user.type(within(dialog).getByLabelText(text.taxInvoiceNumberLabel), number);
+    await typeDate(user, within(dialog).getByLabelText(text.taxInvoiceDateLabel), '12/3/2026');
+    await user.click(within(dialog).getByRole('button', { name: text.saveTaxInvoice }));
+    leave(user.router, '/sales/customers');
+    await unsavedQuestion();
+
+    held.resolve();
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/sales/customers');
+    });
+    await waitFor(expectNoQuestion);
+  });
+
+  it('tidak bertanya selama Faktur Pajak yang tercatat belum diubah', async () => {
+    const user = await openDetail(salesInvoice.posted({ tax_invoice: taxInvoice }));
+    const dialog = await openDialog(user);
+    await user.click(within(dialog).getByLabelText(text.taxInvoiceDateLabel));
+    await user.tab();
+
+    await user.click(within(dialog).getByRole('button', { name: text.cancelTaxInvoice }));
+
+    expectNoQuestion();
+    await waitFor(() => {
+      expect(dialog).not.toBeInTheDocument();
+    });
+  });
+
   it('mencatat nomor dan tanggal dari dialog lalu menampilkannya beserta pencatatnya di halaman', async () => {
     const sent: { id: string; body: unknown }[] = [];
     server.use(

@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, Button, Flex, Form, Input, Modal, Spin, theme } from 'antd';
+import { Alert, Button, Flex, Form, Input, Spin, theme } from 'antd';
 import { useForm } from 'react-hook-form';
 
 import {
   useBankReconciliationFormOptions,
   useStartBankReconciliation,
 } from '../hooks/useBankReconciliations';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import {
   type StartReconciliationValues,
   cashAccountOptions,
@@ -18,7 +19,9 @@ import { focusFirstError } from '../lib/errorFocus';
 import { messages } from '../lib/messages';
 import { placeServerErrors } from '../lib/serverErrors';
 import { DateField } from './DocumentFormFields';
+import { FormDialog } from './FormDialog';
 import { FormField } from './FormField';
+import { requiredMark } from './RequiredMark';
 import { SaveErrors } from './SaveErrors';
 import { SelectField } from './SelectField';
 
@@ -27,7 +30,11 @@ const idPrefix = 'bank-reconciliation';
 
 interface StartBankReconciliationDialogProps {
   onClose: () => void;
-  /** Called with the id of the Draf that was started. */
+  /**
+   * Called with the id of the Draf that was started, after `onClose`, unless the User chose to
+   * go elsewhere meanwhile. The navigation it makes must pass `ignoreBlocker`: what was typed is
+   * saved.
+   */
   onStarted: (id: string) => void;
 }
 
@@ -47,6 +54,7 @@ export function StartBankReconciliationDialog({
     defaultValues: startReconciliationDefaults,
   });
   const { control, handleSubmit, setError, setFocus } = form;
+  const unsaved = useUnsavedChanges(form.formState.isDirty);
 
   const save = async (values: StartReconciliationValues) => {
     const statementBalance = parseSignedAmount(values.statement_balance);
@@ -59,7 +67,9 @@ export function StartBankReconciliationDialog({
         statement_date: values.statement_date,
         statement_balance: statementBalance,
       });
-      onStarted(started.id);
+      if (!unsaved.saved(onClose)) {
+        onStarted(started.id);
+      }
     } catch (error) {
       placeServerErrors(error, startReconciliationFields, setError);
     }
@@ -88,63 +98,71 @@ export function StartBankReconciliationDialog({
         idPrefix={idPrefix}
         name="cash_account_id"
         label={text.cashAccountLabel}
+        required
         placeholder={text.cashAccountPlaceholder}
         options={cashAccountOptions(options.data.cash_accounts)}
       />
     );
   }
   return (
-    <Modal open title={text.startTitle} onCancel={onClose} footer={null} destroyOnHidden>
-      <SaveErrors
-        error={start.error}
-        fields={startReconciliationFields}
-        conflictMessage={text.conflict}
-        failedMessage={text.startFailed}
-      />
-      <Form
-        layout="vertical"
-        aria-label={text.startTitle}
-        onFinish={() => void onSubmit()}
-        noValidate
-      >
-        {accountField}
-        <DateField
-          control={control}
-          idPrefix={idPrefix}
-          name="statement_date"
-          label={text.statementDateLabel}
-          id={`${idPrefix}-statement-date`}
-        />
-        <FormField
-          control={control}
-          name="statement_balance"
-          idPrefix={idPrefix}
-          label={text.statementBalanceLabel}
-          id={`${idPrefix}-statement-balance`}
-        >
-          {(field, describedBy) => (
-            <Input
-              ref={field.ref}
-              id={`${idPrefix}-statement-balance`}
-              inputMode="decimal"
-              style={{ textAlign: 'right' }}
-              value={field.value}
-              onChange={field.onChange}
-              onBlur={field.onBlur}
-              {...describedBy}
+    <FormDialog title={text.startTitle} unsaved={unsaved} onClose={onClose}>
+      {(close) => (
+        <>
+          <SaveErrors
+            error={start.error}
+            fields={startReconciliationFields}
+            conflictMessage={text.conflict}
+            failedMessage={text.startFailed}
+          />
+          <Form
+            layout="vertical"
+            requiredMark={requiredMark}
+            aria-label={text.startTitle}
+            onFinish={() => void onSubmit()}
+            noValidate
+          >
+            {accountField}
+            <DateField
+              control={control}
+              idPrefix={idPrefix}
+              name="statement_date"
+              label={text.statementDateLabel}
+              required
+              id={`${idPrefix}-statement-date`}
             />
-          )}
-        </FormField>
-        <p style={{ color: token.colorTextSecondary, marginTop: -token.marginXS }}>
-          {text.statementBalanceHelp}
-        </p>
-        <Flex justify="end" gap={token.marginSM}>
-          <Button onClick={onClose}>{text.cancel}</Button>
-          <Button type="primary" htmlType="submit" loading={start.isPending}>
-            {text.startSubmit}
-          </Button>
-        </Flex>
-      </Form>
-    </Modal>
+            <FormField
+              control={control}
+              name="statement_balance"
+              idPrefix={idPrefix}
+              label={text.statementBalanceLabel}
+              required
+              id={`${idPrefix}-statement-balance`}
+            >
+              {(field, describedBy) => (
+                <Input
+                  ref={field.ref}
+                  id={`${idPrefix}-statement-balance`}
+                  inputMode="decimal"
+                  style={{ textAlign: 'right' }}
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  {...describedBy}
+                />
+              )}
+            </FormField>
+            <p style={{ color: token.colorTextSecondary, marginTop: -token.marginXS }}>
+              {text.statementBalanceHelp}
+            </p>
+            <Flex justify="end" gap={token.marginSM}>
+              <Button onClick={close}>{text.cancel}</Button>
+              <Button type="primary" htmlType="submit" loading={start.isPending}>
+                {text.startSubmit}
+              </Button>
+            </Flex>
+          </Form>
+        </>
+      )}
+    </FormDialog>
   );
 }

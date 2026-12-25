@@ -6,10 +6,13 @@ import { describe, expect, it } from 'vitest';
 import type { BankReconciliation, BankReconciliationLine } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, bankReconciliationReader, signedInAs } from '../test/auth';
+import { deferred } from '../test/deferred';
 import { expectFocusedMessage } from '../test/focus';
+import { pagesWithoutData } from '../test/menu';
 import { reconnectAndSettle } from '../test/reconnect';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { answer, expectNoQuestion, leave, unsavedQuestion } from '../test/unsavedChanges';
 
 const text = messages.bankReconciliations;
 
@@ -551,5 +554,140 @@ describe('Rekonsiliasi Bank', () => {
     expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
     expect(tickBox('JV/2026/03/0001', '2.000.000,00')).toBeChecked();
     expect(screen.getByRole('button', { name: messages.retry })).toBeInTheDocument();
+  });
+});
+
+describe('Rekonsiliasi Bank yang belum disimpan', () => {
+  async function open(reconciliation = draft) {
+    server.use(pagesWithoutData);
+    return openReconciliationAs(admin, reconciliation);
+  }
+
+  const balance = () => screen.getByLabelText(text.statementBalanceLabel, { selector: 'input' });
+  const depositBox = () => tickBox('JV/2026/03/0001', '2.000.000,00');
+
+  async function expectLeftWithoutQuestion() {
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/sales/customers');
+    });
+    expectNoQuestion();
+  }
+
+  it('bertanya sebelum centang hilang karena pindah halaman', async () => {
+    const { user, router } = await open();
+    await user.click(depositBox());
+
+    leave(router, '/sales/customers');
+    await answer(user, 'stay');
+    expect(depositBox()).toBeChecked();
+
+    leave(router, '/sales/customers');
+    await answer(user, 'discard');
+    await expectLeftWithoutQuestion();
+  });
+
+  it.each([
+    { typed: '5,00', kind: 'berbeda' },
+    { typed: 'lima juta', kind: 'tidak terbaca sebagai angka' },
+  ])('bertanya sebelum saldo rekening koran yang $kind hilang', async ({ typed }) => {
+    const { user, router } = await open();
+    await user.clear(balance());
+    await user.type(balance(), typed);
+
+    leave(router, '/sales/customers');
+
+    await answer(user, 'stay');
+    expect(balance()).toHaveValue(typed);
+  });
+
+  it('tidak bertanya selama centang dan saldo kembali seperti tersimpan', async () => {
+    const { user, router } = await open();
+    await user.click(depositBox());
+    await user.click(depositBox());
+    await user.clear(balance());
+    await user.type(balance(), '1000000');
+    await user.tab();
+
+    leave(router, '/sales/customers');
+
+    await expectLeftWithoutQuestion();
+  });
+
+  const savedDraft = {
+    ...draft,
+    version: 2,
+    lines: [{ ...deposit, is_ticked: true }, rent, cheque],
+  };
+
+  it('meneruskan perpindahan yang ditahan bila simpanannya lalu berhasil', async () => {
+    const held = deferred();
+    const { user, router } = await open();
+    server.use(
+      http.put('/api/v1/bank-reconciliations/{bankReconciliationId}', async ({ response }) => {
+        await held.promise;
+        return response(200).json(savedDraft);
+      }),
+    );
+    await user.click(depositBox());
+    await user.click(screen.getByRole('button', { name: text.save }));
+    leave(router, '/sales/customers');
+    await unsavedQuestion();
+
+    held.resolve();
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/sales/customers');
+    });
+    await waitFor(expectNoQuestion);
+  });
+
+  it('tidak bertanya sesudah Selesai berhasil', async () => {
+    const { user, router } = await open();
+    server.use(
+      http.put('/api/v1/bank-reconciliations/{bankReconciliationId}', ({ response }) =>
+        response(200).json({ ...draft, version: 2, difference: '0' }),
+      ),
+      http.post('/api/v1/bank-reconciliations/{bankReconciliationId}/complete', ({ response }) =>
+        response(200).json(completed),
+      ),
+    );
+    await user.click(depositBox());
+    await user.click(tickBox('JV/2026/03/0002', '1.000.000,00'));
+    await user.click(screen.getByRole('button', { name: text.complete }));
+    await expectFocusedMessage(text.completed);
+
+    leave(router, '/sales/customers');
+
+    await expectLeftWithoutQuestion();
+  });
+
+  it('tidak bertanya sesudah Buka kembali berhasil', async () => {
+    const { user, router } = await open(completed);
+    server.use(
+      http.post('/api/v1/bank-reconciliations/{bankReconciliationId}/reopen', ({ response }) =>
+        response(200).json({ ...draft, version: 4 }),
+      ),
+    );
+    await user.click(screen.getByRole('button', { name: text.reopen }));
+    await expectFocusedMessage(text.reopened);
+
+    leave(router, '/sales/customers');
+
+    await expectLeftWithoutQuestion();
+  });
+
+  it('tidak bertanya bila centang tersimpan berubah di server tanpa disentuh di sini', async () => {
+    const { router, queryClient } = await open();
+    server.use(
+      http.get('/api/v1/bank-reconciliations/{bankReconciliationId}', ({ response }) =>
+        response(200).json(savedDraft),
+      ),
+    );
+    await reconnectAndSettle(queryClient);
+    expect(depositBox()).toBeChecked();
+
+    leave(router, '/sales/customers');
+
+    await expectLeftWithoutQuestion();
   });
 });

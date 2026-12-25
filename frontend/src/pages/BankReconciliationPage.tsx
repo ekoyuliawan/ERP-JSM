@@ -14,10 +14,12 @@ import { SaveErrors } from '../components/SaveErrors';
 import { SheetLines } from '../components/SheetLines';
 import { SideSection } from '../components/SideSection';
 import { SuccessMessage } from '../components/SuccessMessage';
+import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
 import { Loading, Unavailable } from '../components/Unavailable';
 import { reconciliationLineColumns } from '../components/reconciliationLineColumns';
 import { useChangeBankReconciliation } from '../hooks/useBankReconciliations';
 import { usePageSubject } from '../hooks/usePageSubject';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { BankReconciliation, BankReconciliationLine, Me } from '../lib/api/client';
 import { VersionConflictError } from '../lib/api/errors';
 import {
@@ -95,10 +97,11 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
     formatDate(reconciliation.statement_date),
   );
   usePageSubject(heading);
-  const [ticked, setTicked] = useState(() => tickedIdsOf(reconciliation.lines));
-  const [balanceText, setBalanceText] = useState(() =>
-    formatAmount(reconciliation.statement_balance, minorUnit),
-  );
+  // Held only once touched here: until then the page shows what a reload brings.
+  const [editedTicks, setEditedTicks] = useState<ReadonlySet<string>>();
+  const [editedBalance, setEditedBalance] = useState<string>();
+  const ticked = editedTicks ?? tickedIdsOf(reconciliation.lines);
+  const balanceText = editedBalance ?? formatAmount(reconciliation.statement_balance, minorUnit);
 
   const statementBalance = parseSignedAmount(balanceText);
   const figures =
@@ -117,6 +120,10 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
           statement_balance: statementBalance,
           ticked_line_ids: orderedTicks(reconciliation.lines, ticked),
         };
+  // A balance that cannot be read as a number is typed input too, though it cannot be saved.
+  const unsaved = useUnsavedChanges(editable && (statementBalance === null || dirty), {
+    savedInPlace: change.isSuccess,
+  });
   const balanced = figures?.difference === '0';
   const format = (amount: string) => formatAmount(amount, minorUnit);
   const differenceTone = figures === undefined ? undefined : balanced ? 'success' : 'error';
@@ -133,8 +140,8 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
           checked={ticked.has(id)}
           disabled={!editable || change.isPending}
           onChange={(event) => {
-            setTicked((current) => {
-              const next = new Set(current);
+            setEditedTicks((current) => {
+              const next = new Set(current ?? ticked);
               if (event.target.checked) {
                 next.add(id);
               } else {
@@ -214,6 +221,7 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
 
   const notices = (
     <>
+      <UnsavedChangesDialog changes={unsaved} />
       {reloadFailure !== undefined && (
         <LoadFailed {...reloadFailure} style={{ marginBottom: token.marginMD }} />
       )}
@@ -313,11 +321,11 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
           aria-invalid={statementBalance === null}
           aria-describedby={statementBalance === null ? 'reconciliation-balance-error' : undefined}
           onChange={(event) => {
-            setBalanceText(event.target.value);
+            setEditedBalance(event.target.value);
           }}
           onBlur={() => {
-            if (statementBalance !== null) {
-              setBalanceText(format(statementBalance));
+            if (editedBalance !== undefined && statementBalance !== null) {
+              setEditedBalance(format(statementBalance));
             }
           }}
         />

@@ -39,6 +39,12 @@ export function useUpdateAccountMapping() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: updateAccountMapping,
+    // Written at once: should the reload fail, the page would still show what was replaced.
+    onSuccess: (saved) => {
+      queryClient.setQueryData<AccountMapping[]>(queryKeys.accountMappings.all, (mappings) =>
+        mappings?.map((mapping) => (mapping.code === saved.code ? saved : mapping)),
+      );
+    },
     onSettled: () => invalidateEntity(queryClient, 'accountMappings'),
   });
 }

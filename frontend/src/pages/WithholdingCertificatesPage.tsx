@@ -340,9 +340,8 @@ function WithholdingCertificates() {
           onClose={() => {
             setReceiving(null);
           }}
-          onReceived={() => {
-            setReceiving(null);
-            setSelected([]);
+          onReceived={(recorded) => {
+            setSelected((current) => current.filter((id) => !recorded.includes(id)));
           }}
         />
       )}

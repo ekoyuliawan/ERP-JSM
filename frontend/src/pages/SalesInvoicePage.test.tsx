@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -7,13 +7,17 @@ import { formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { amountText } from '../test/amount';
 import { typeDate } from '../test/date';
+import { deferred } from '../test/deferred';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { chooseAction, confirmPosting, moreActions } from '../test/cycle';
 import { salesInvoice } from '../test/documents';
 import { bpo, jasa, otherRevenue, ppn12, receivables, reimb, revenue } from '../test/fixtures';
+import { pagesWithoutData } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { expectRequired } from '../test/required';
 import { trailStep } from '../test/trail';
+import { answer, expectNoQuestion, leave, unsavedQuestion } from '../test/unsavedChanges';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.salesInvoices;
@@ -425,11 +429,97 @@ describe('Detail Faktur Penjualan', () => {
     );
 
     async function openVoidDialog(user: ReturnType<typeof userEvent.setup>) {
-      renderApp(`/sales/invoices/${invoiceId}`);
+      const { router } = renderApp(`/sales/invoices/${invoiceId}`);
       await screen.findByRole('heading', { name: cycle.detailTitle('INV/2026/03/0001') });
       await chooseAction(user, cycle.void);
-      return screen.findByRole('dialog', { name: cycle.voidTitle('INV/2026/03/0001') });
+      const dialog = await screen.findByRole('dialog', {
+        name: cycle.voidTitle('INV/2026/03/0001'),
+      });
+      return { dialog, router };
     }
+
+    const reasonOf = (dialog: HTMLElement) =>
+      within(dialog).getByLabelText(messages.voidForm.reasonLabel);
+
+    it('bertanya sebelum alasan yang diketik hilang lewat Ctrl K, lalu meneruskannya', async () => {
+      server.use(signedInAs(admin), servePosted, pagesWithoutData);
+      const user = userEvent.setup();
+      const { dialog, router } = await openVoidDialog(user);
+      await user.type(reasonOf(dialog), 'Salah harga');
+
+      await user.keyboard('{Control>}k{/Control}');
+      await user.keyboard(`${messages.nav.customers}{Enter}`);
+      await answer(user, 'stay');
+
+      expect(reasonOf(dialog)).toHaveValue('Salah harga');
+      expect(window.location.pathname).toBe(`/sales/invoices/${invoiceId}`);
+      leave(router, '/sales/customers');
+      await answer(user, 'discard');
+      await waitFor(() => {
+        expect(window.location.pathname).toBe('/sales/customers');
+      });
+    });
+
+    it('bertanya sebelum menutup dialog yang alasannya sudah diketik', async () => {
+      server.use(signedInAs(admin), servePosted);
+      const user = userEvent.setup();
+      const { dialog } = await openVoidDialog(user);
+      await user.type(reasonOf(dialog), 'Salah harga');
+      const cancel = () =>
+        user.click(within(dialog).getByRole('button', { name: messages.voidForm.cancel }));
+
+      await cancel();
+      await answer(user, 'stay');
+      expect(reasonOf(dialog)).toHaveValue('Salah harga');
+
+      await cancel();
+      await answer(user, 'discard');
+      await waitFor(() => {
+        expect(dialog).not.toBeInTheDocument();
+      });
+    });
+
+    it('tidak bertanya selama hanya berisi tanggal hari ini yang diisikan aplikasi', async () => {
+      server.use(signedInAs(admin), servePosted);
+      const user = userEvent.setup();
+      const { dialog } = await openVoidDialog(user);
+      expectRequired(dialog, [messages.voidForm.dateLabel, messages.voidForm.reasonLabel]);
+      await user.click(within(dialog).getByLabelText(messages.voidForm.dateLabel));
+      await user.tab();
+
+      await user.click(within(dialog).getByRole('button', { name: messages.voidForm.cancel }));
+
+      expectNoQuestion();
+      await waitFor(() => {
+        expect(dialog).not.toBeInTheDocument();
+      });
+    });
+
+    it('tidak bertanya sesudah Void berhasil, juga bila perpindahan sempat ditahan', async () => {
+      const held = deferred();
+      server.use(
+        signedInAs(admin),
+        servePosted,
+        http.post('/api/v1/sales-invoices/{salesInvoiceId}/void', async ({ response }) => {
+          await held.promise;
+          return response(200).json(voided);
+        }),
+        pagesWithoutData,
+      );
+      const user = userEvent.setup();
+      const { dialog, router } = await openVoidDialog(user);
+      await user.type(reasonOf(dialog), 'Salah harga');
+      await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
+      leave(router, '/sales/customers');
+      await unsavedQuestion();
+
+      held.resolve();
+
+      await waitFor(() => {
+        expect(window.location.pathname).toBe('/sales/customers');
+      });
+      await waitFor(expectNoQuestion);
+    });
 
     it('mem-void dengan tanggal dan alasan lalu menampilkan Jurnal Pembalik yang menaut ke Buku Besar', async () => {
       const voids: unknown[] = [];
@@ -442,7 +532,7 @@ describe('Detail Faktur Penjualan', () => {
         }),
       );
       const user = userEvent.setup();
-      const dialog = await openVoidDialog(user);
+      const { dialog } = await openVoidDialog(user);
 
       const date = within(dialog).getByLabelText(messages.voidForm.dateLabel);
       await typeDate(user, date, '2/4/2026');
@@ -491,7 +581,7 @@ describe('Detail Faktur Penjualan', () => {
         ),
       );
       const user = userEvent.setup();
-      const dialog = await openVoidDialog(user);
+      const { dialog } = await openVoidDialog(user);
 
       const date = within(dialog).getByLabelText(messages.voidForm.dateLabel);
       await typeDate(user, date, '31/3/2026');

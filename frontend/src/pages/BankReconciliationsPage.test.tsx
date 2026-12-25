@@ -7,9 +7,12 @@ import type { BankReconciliationSummary, CashAccountRef } from '../lib/api/clien
 import { messages } from '../lib/messages';
 import { typeDate } from '../test/date';
 import { admin, bankReconciliationReader, signedInAs, warehouseStaff } from '../test/auth';
-import { menuEntry } from '../test/menu';
+import { deferred } from '../test/deferred';
+import { menuEntry, pagesWithoutData } from '../test/menu';
 import { renderApp } from '../test/renderApp';
+import { expectRequired } from '../test/required';
 import { http, server } from '../test/server';
+import { answer, expectNoQuestion, leave, unsavedQuestion } from '../test/unsavedChanges';
 
 const text = messages.bankReconciliations;
 
@@ -69,9 +72,9 @@ async function openListAs(me = admin, items = [april, march]) {
   server.use(signedInAs(me));
   const queries = serve(items);
   const user = userEvent.setup();
-  renderApp('/cash-bank/reconciliations');
+  const { router, queryClient } = renderApp('/cash-bank/reconciliations');
   await screen.findByRole('heading', { name: text.title });
-  return { user, queries };
+  return { user, queries, router, queryClient };
 }
 
 function row(date: string): HTMLElement {
@@ -292,5 +295,110 @@ describe('Daftar Rekonsiliasi Bank', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: text.startTitle })).toBeInTheDocument();
+  });
+
+  async function openStartDialog() {
+    server.use(pagesWithoutData);
+    const app = await openListAs();
+    await app.user.click(screen.getByRole('button', { name: text.start }));
+    const dialog = await screen.findByRole('dialog', { name: text.startTitle });
+    await within(dialog).findByRole('combobox', { name: text.cashAccountLabel });
+    return { ...app, dialog };
+  }
+
+  it('bertanya sebelum saldo yang diketik hilang, saat ditutup dan saat halaman ditinggalkan', async () => {
+    const { user, router, dialog } = await openStartDialog();
+    const balance = () => within(dialog).getByLabelText(text.statementBalanceLabel);
+    await user.type(balance(), '12');
+
+    await user.click(within(dialog).getByRole('button', { name: text.cancel }));
+    await answer(user, 'stay');
+    expect(balance()).toHaveValue('12');
+    leave(router, '/sales/customers');
+    await answer(user, 'stay');
+    expect(balance()).toHaveValue('12');
+    expect(window.location.pathname).toBe('/cash-bank/reconciliations');
+
+    leave(router, '/sales/customers');
+    await answer(user, 'discard');
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/sales/customers');
+    });
+  });
+
+  it('langsung menutup dialog mulai yang belum diisi', async () => {
+    const { user, dialog } = await openStartDialog();
+    expectRequired(dialog, [
+      text.cashAccountLabel,
+      text.statementDateLabel,
+      text.statementBalanceLabel,
+    ]);
+
+    await user.click(within(dialog).getByRole('button', { name: text.cancel }));
+
+    expectNoQuestion();
+    await waitFor(() => {
+      expect(dialog).not.toBeInTheDocument();
+    });
+  });
+
+  /** Mulai pressed with everything filled in, sent to a server that has yet to answer. */
+  async function startHeld() {
+    const app = await openStartDialog();
+    const { user, dialog } = app;
+    const held = deferred();
+    server.use(
+      http.post('/api/v1/bank-reconciliations', async ({ response }) => {
+        await held.promise;
+        return response(201).json({
+          ...april,
+          cash_account: kas,
+          status: 'DRAFT',
+          book_balance: '0',
+          receipts_in_transit: '0',
+          payments_in_transit: '0',
+          difference: '0',
+          lines: [],
+          currency: { code: 'IDR', minor_unit: 2 },
+          updated_at: '2026-12-01T03:00:00Z',
+          updated_by: { id: admin.id, email: admin.email },
+        });
+      }),
+    );
+    await user.click(within(dialog).getByLabelText(text.cashAccountLabel));
+    await user.click(await screen.findByText('KAS - Kas Kecil'));
+    await typeDate(user, within(dialog).getByLabelText(text.statementDateLabel), '30/4/2026');
+    await user.type(within(dialog).getByLabelText(text.statementBalanceLabel), '0');
+    await user.click(within(dialog).getByRole('button', { name: text.startSubmit }));
+    const finish = async () => {
+      held.resolve();
+      await waitFor(() => {
+        expect(app.queryClient.isMutating()).toBe(0);
+      });
+    };
+    return { ...app, finish };
+  }
+
+  it('mengikuti perpindahan yang ditahan, bukan membuka Draf, bila Draf lalu berhasil dimulai', async () => {
+    const { router, finish } = await startHeld();
+    leave(router, '/sales/customers');
+    await unsavedQuestion();
+
+    await finish();
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/sales/customers');
+    });
+    await waitFor(expectNoQuestion);
+  });
+
+  it('tidak membuka Draf dari dialog yang isiannya sudah dibuang', async () => {
+    const { user, dialog, finish } = await startHeld();
+    await user.click(within(dialog).getByRole('button', { name: text.cancel }));
+    await answer(user, 'discard');
+
+    await finish();
+
+    expect(window.location.pathname).toBe('/cash-bank/reconciliations');
   });
 });

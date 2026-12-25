@@ -12,8 +12,10 @@ import { FailureMessage } from '../components/FailureMessage';
 import { SaveErrors } from '../components/SaveErrors';
 import { StatusLabel } from '../components/StatusLabel';
 import { SuccessMessage } from '../components/SuccessMessage';
+import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
 import { useAccountMappings, useUpdateAccountMapping } from '../hooks/useAccountMappings';
 import { useMe } from '../hooks/useAuth';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { AccountMapping, AccountMappingCode, AccountRef } from '../lib/api/client';
 import { AccountMappingLockedError, PermissionDeniedError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
@@ -35,8 +37,25 @@ function AccountMappingsContent() {
   const me = useMe();
   const query = useAccountMappings();
   const mutation = useUpdateAccountMapping();
+  // What was chosen and not yet saved, of one version of each mapping: newer data starts over.
+  const [choices, setChoices] = useState<ReadonlyMap<string, string>>(new Map());
+  const versionKey = ({ code, version }: AccountMapping) => `${code}@${String(version)}`;
+  const chosenFor = (mapping: AccountMapping) =>
+    choices.get(versionKey(mapping)) ?? mapping.account?.id ?? null;
+  // A refused read takes the page, and what was chosen on it, off the screen.
+  const forbidden = query.error instanceof PermissionDeniedError;
+  const canUpdate = !forbidden && me.data !== undefined && can(me.data, 'account_mapping.update');
+  // A locked mapping can no longer change, so even its editors only see it.
+  const editable = (mapping: AccountMapping) => canUpdate && !mapping.locked;
+  // One question for the page: a blocker per mapping would ask once for each.
+  const unsaved = useUnsavedChanges(
+    (query.data ?? []).some(
+      (mapping) => editable(mapping) && chosenFor(mapping) !== (mapping.account?.id ?? null),
+    ),
+    { savedInPlace: mutation.isSuccess },
+  );
 
-  if (query.error instanceof PermissionDeniedError) {
+  if (forbidden) {
     return <Forbidden />;
   }
   // RequirePermission shows the page only once me has loaded.
@@ -44,9 +63,9 @@ function AccountMappingsContent() {
     return null;
   }
 
-  const canUpdate = can(me.data, 'account_mapping.update');
   return (
     <Page title={text.title}>
+      <UnsavedChangesDialog changes={unsaved} />
       {mutation.isSuccess && <SuccessMessage message={text.saved} />}
       {mutation.error instanceof AccountMappingLockedError ? (
         <FailureMessage failure={mutation.error}>
@@ -69,12 +88,14 @@ function AccountMappingsContent() {
         <LoadedData message={text.loadFailed} query={query}>
           {(mappings) =>
             mappings.map((mapping) =>
-              // A locked mapping can no longer change, so even its editors only see it.
-              canUpdate && !mapping.locked ? (
-                // A new version means newer data: the editor starts over from it.
+              editable(mapping) ? (
                 <MappingEditor
-                  key={`${mapping.code}@${String(mapping.version)}`}
+                  key={versionKey(mapping)}
                   mapping={mapping}
+                  chosen={chosenFor(mapping)}
+                  onChoose={(accountId) => {
+                    setChoices((current) => new Map(current).set(versionKey(mapping), accountId));
+                  }}
                   saving={mutation.isPending}
                   onSave={(accountId) => {
                     mutation.mutate({
@@ -130,13 +151,14 @@ function MappingView({ mapping }: { mapping: AccountMapping }) {
 
 interface MappingEditorProps {
   mapping: AccountMapping;
+  chosen: string | null;
+  onChoose: (accountId: string) => void;
   saving: boolean;
   onSave: (accountId: string) => void;
 }
 
-function MappingEditor({ mapping, saving, onSave }: MappingEditorProps) {
+function MappingEditor({ mapping, chosen, onChoose, saving, onSave }: MappingEditorProps) {
   const { label, hint } = codeText[mapping.code];
-  const [chosen, setChosen] = useState<string | null>(mapping.account?.id ?? null);
   const id = `account-mapping-${mapping.code}`;
   return (
     <Form
@@ -163,7 +185,7 @@ function MappingEditor({ mapping, saving, onSave }: MappingEditorProps) {
             style={{ minWidth: 320 }}
             placeholder={text.placeholder}
             value={chosen}
-            onChange={setChosen}
+            onChange={onChoose}
             notFoundContent={text.noCandidates}
             options={mapping.candidates.map((account) => ({
               value: account.id,

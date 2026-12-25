@@ -12,9 +12,11 @@ import { TextField } from '../components/TextField';
 import { RequirePermission } from '../components/RequirePermission';
 import { SaveErrors } from '../components/SaveErrors';
 import { SuccessMessage } from '../components/SuccessMessage';
+import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
 import { useMe } from '../hooks/useAuth';
 import { useCompanySettings, useUpdateCompanySettings } from '../hooks/useCompanySettings';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { CompanySettings } from '../lib/api/client';
 import { PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
 import {
@@ -121,12 +123,14 @@ interface CompanySettingsFormProps {
 }
 
 function CompanySettingsForm({ settings, editable, saving, onSave }: CompanySettingsFormProps) {
-  const { control, handleSubmit, setError } = useForm<CompanySettingsFormValues>({
+  const { control, handleSubmit, setError, formState } = useForm<CompanySettingsFormValues>({
     resolver: zodResolver(companySettingsFormSchema),
     // Validate as soon as a field is left, then on every keystroke while it is invalid.
     mode: 'onTouched',
     defaultValues: toFormValues(settings),
   });
+  // A save that goes through takes this form away, for one of the new version.
+  const unsaved = useUnsavedChanges(formState.isDirty);
 
   const onSubmit = handleSubmit(async (values) => {
     try {
@@ -138,56 +142,65 @@ function CompanySettingsForm({ settings, editable, saving, onSave }: CompanySett
   });
 
   return (
-    <Form
-      layout="vertical"
-      requiredMark={requiredMark}
-      disabled={!editable}
-      aria-label={text.title}
-      onFinish={() => void onSubmit()}
-      noValidate
-    >
-      <TextField
-        control={control}
-        idPrefix="company"
-        name="legal_name"
-        label={text.legalNameLabel}
-        required
-      />
-      <TextField control={control} idPrefix="company" name="npwp" label={text.npwpLabel} required />
-      <TextField control={control} idPrefix="company" name="nitku" label={text.nitkuLabel} />
-      <TextField
-        control={control}
-        idPrefix="company"
-        name="address"
-        label={text.addressLabel}
-        multiline
-      />
-      <TextField
-        control={control}
-        idPrefix="company"
-        name="payment_instructions"
-        label={text.paymentInstructionsLabel}
-        multiline
-      />
-      <Form.Item
-        label={text.baseCurrencyLabel}
-        htmlFor="company-base-currency"
-        extra={text.baseCurrencyHelp}
+    <>
+      <UnsavedChangesDialog changes={unsaved} />
+      <Form
+        layout="vertical"
+        requiredMark={requiredMark}
+        disabled={!editable}
+        aria-label={text.title}
+        onFinish={() => void onSubmit()}
+        noValidate
       >
-        <Input id="company-base-currency" value={settings.base_currency_code} readOnly disabled />
-      </Form.Item>
-      <FiscalYearStartMonthField
-        control={control}
-        locked={settings.fiscal_year_start_month_locked}
-      />
-      {editable && (
-        <Form.Item>
-          <Button type="primary" htmlType="submit" loading={saving}>
-            {text.submit}
-          </Button>
+        <TextField
+          control={control}
+          idPrefix="company"
+          name="legal_name"
+          label={text.legalNameLabel}
+          required
+        />
+        <TextField
+          control={control}
+          idPrefix="company"
+          name="npwp"
+          label={text.npwpLabel}
+          required
+        />
+        <TextField control={control} idPrefix="company" name="nitku" label={text.nitkuLabel} />
+        <TextField
+          control={control}
+          idPrefix="company"
+          name="address"
+          label={text.addressLabel}
+          multiline
+        />
+        <TextField
+          control={control}
+          idPrefix="company"
+          name="payment_instructions"
+          label={text.paymentInstructionsLabel}
+          multiline
+        />
+        <Form.Item
+          label={text.baseCurrencyLabel}
+          htmlFor="company-base-currency"
+          extra={text.baseCurrencyHelp}
+        >
+          <Input id="company-base-currency" value={settings.base_currency_code} readOnly disabled />
         </Form.Item>
-      )}
-    </Form>
+        <FiscalYearStartMonthField
+          control={control}
+          locked={settings.fiscal_year_start_month_locked}
+        />
+        {editable && (
+          <Form.Item>
+            <Button type="primary" htmlType="submit" loading={saving}>
+              {text.submit}
+            </Button>
+          </Form.Item>
+        )}
+      </Form>
+    </>
   );
 }
 

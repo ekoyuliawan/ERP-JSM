@@ -5,9 +5,18 @@ import { describe, expect, it } from 'vitest';
 import type { CompanySettings } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, settingsReader, signedInAs } from '../test/auth';
+import { deferred } from '../test/deferred';
 import { expectFocusedMessage } from '../test/focus';
+import { pagesWithoutData } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import {
+  answer,
+  expectNoQuestion,
+  leave,
+  unloadPrevented,
+  unsavedQuestion,
+} from '../test/unsavedChanges';
 
 const text = messages.companySettings;
 
@@ -27,14 +36,69 @@ function serving(settings: CompanySettings) {
 }
 
 async function openAsEditor(settings = current) {
-  server.use(signedInAs(admin), serving(settings));
-  renderApp('/settings/company');
+  server.use(signedInAs(admin), serving(settings), pagesWithoutData);
+  const { router } = renderApp('/settings/company');
   const user = userEvent.setup();
   const address = await screen.findByLabelText(text.addressLabel);
-  return { user, address };
+  return { user, address, router };
 }
 
 describe('Pengaturan Perusahaan: mengubah', () => {
+  it('bertanya sebelum isian yang diubah hilang karena pindah halaman atau tab ditutup', async () => {
+    const { user, address, router } = await openAsEditor();
+    await user.type(address, ' Blok B');
+
+    await waitFor(() => {
+      expect(unloadPrevented()).toBe(true);
+    });
+    leave(router, '/sales/customers');
+    await answer(user, 'stay');
+    expect(screen.getByLabelText(text.addressLabel)).toHaveValue(`${current.address} Blok B`);
+    expect(window.location.pathname).toBe('/settings/company');
+
+    leave(router, '/sales/customers');
+    await answer(user, 'discard');
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/sales/customers');
+    });
+  });
+
+  it('tidak bertanya selama isian hanya dimasuki lalu ditinggalkan', async () => {
+    const { user, address, router } = await openAsEditor();
+    await user.click(address);
+    await user.tab();
+
+    leave(router, '/sales/customers');
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/sales/customers');
+    });
+    expectNoQuestion();
+  });
+
+  it('tidak bertanya sesudah simpan berhasil, juga bila perpindahan sempat ditahan', async () => {
+    const held = deferred();
+    server.use(
+      http.put('/api/v1/company-settings', async ({ response }) => {
+        await held.promise;
+        return response(200).json({ ...current, address: 'Jl. Baru', version: 4 });
+      }),
+    );
+    const { user, address, router } = await openAsEditor();
+    await user.clear(address);
+    await user.type(address, 'Jl. Baru');
+    await user.click(screen.getByRole('button', { name: text.submit }));
+    leave(router, '/sales/customers');
+    await unsavedQuestion();
+
+    held.resolve();
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/sales/customers');
+    });
+    await waitFor(expectNoQuestion);
+  });
+
   it('User dengan update menyimpan perubahan dan melihat nilai barunya', async () => {
     const sent: unknown[] = [];
     server.use(
