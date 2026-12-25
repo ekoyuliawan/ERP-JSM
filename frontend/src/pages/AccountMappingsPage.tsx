@@ -1,11 +1,17 @@
-import { LockIcon } from '@phosphor-icons/react/dist/csr/Lock';
-import { Alert, Button, Card, Flex, Form, Select, Spin, Tag, Typography, theme } from 'antd';
+import { LockSimpleIcon } from '@phosphor-icons/react/dist/csr/LockSimple';
+import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
+import { Alert, Button, Flex, Form, Select, Typography, theme } from 'antd';
 import { useState } from 'react';
 
 import { Forbidden } from '../components/Forbidden';
+import { FormColumn } from '../components/FormColumn';
+import { LoadedData } from '../components/LoadedContent';
+import { Page } from '../components/Page';
 import { RequirePermission } from '../components/RequirePermission';
 import { FailureMessage } from '../components/FailureMessage';
 import { SaveErrors } from '../components/SaveErrors';
+import { StatusLabel } from '../components/StatusLabel';
+import { SuccessMessage } from '../components/SuccessMessage';
 import { useAccountMappings, useUpdateAccountMapping } from '../hooks/useAccountMappings';
 import { useMe } from '../hooks/useAuth';
 import type { AccountMapping, AccountMappingCode, AccountRef } from '../lib/api/client';
@@ -33,28 +39,15 @@ function AccountMappingsContent() {
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
   }
-  if (query.isError) {
-    return <Alert type="error" showIcon title={text.loadFailed} />;
-  }
-  if (query.data === undefined || me.data === undefined) {
-    return (
-      <Flex justify="center">
-        <Spin />
-      </Flex>
-    );
+  // RequirePermission shows the page only once me has loaded.
+  if (me.data === undefined) {
+    return null;
   }
 
   const canUpdate = can(me.data, 'account_mapping.update');
   return (
-    <Card title={<h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.title}</h1>}>
-      {mutation.isSuccess && (
-        <Alert
-          type="success"
-          showIcon
-          style={{ marginBottom: token.marginMD }}
-          title={text.saved}
-        />
-      )}
+    <Page title={text.title}>
+      {mutation.isSuccess && <SuccessMessage message={text.saved} />}
       {mutation.error instanceof AccountMappingLockedError ? (
         <FailureMessage failure={mutation.error}>
           <Alert
@@ -72,26 +65,32 @@ function AccountMappingsContent() {
           failedMessage={text.saveFailed}
         />
       )}
-      {query.data.map((mapping) =>
-        // A locked mapping can no longer change, so even its editors only see it.
-        canUpdate && !mapping.locked ? (
-          // A new version means newer data: the editor starts over from it.
-          <MappingEditor
-            key={`${mapping.code}@${String(mapping.version)}`}
-            mapping={mapping}
-            saving={mutation.isPending}
-            onSave={(accountId) => {
-              mutation.mutate({
-                code: mapping.code,
-                body: { account_id: accountId, version: mapping.version },
-              });
-            }}
-          />
-        ) : (
-          <MappingView key={mapping.code} mapping={mapping} />
-        ),
-      )}
-    </Card>
+      <FormColumn>
+        <LoadedData message={text.loadFailed} query={query}>
+          {(mappings) =>
+            mappings.map((mapping) =>
+              // A locked mapping can no longer change, so even its editors only see it.
+              canUpdate && !mapping.locked ? (
+                // A new version means newer data: the editor starts over from it.
+                <MappingEditor
+                  key={`${mapping.code}@${String(mapping.version)}`}
+                  mapping={mapping}
+                  saving={mutation.isPending}
+                  onSave={(accountId) => {
+                    mutation.mutate({
+                      code: mapping.code,
+                      body: { account_id: accountId, version: mapping.version },
+                    });
+                  }}
+                />
+              ) : (
+                <MappingView key={mapping.code} mapping={mapping} />
+              ),
+            )
+          }
+        </LoadedData>
+      </FormColumn>
+    </Page>
   );
 }
 
@@ -99,8 +98,12 @@ function accountLabel({ code, name }: AccountRef): string {
   return `${code} · ${name}`;
 }
 
-function UnmappedTag({ mapping }: { mapping: AccountMapping }) {
-  return mapping.account === null ? <Tag color="warning">{text.unmapped}</Tag> : null;
+function Unmapped({ mapping }: { mapping: AccountMapping }) {
+  return mapping.account === null ? (
+    <StatusLabel Icon={WarningIcon} tone="submitted">
+      {text.unmapped}
+    </StatusLabel>
+  ) : null;
 }
 
 function MappingView({ mapping }: { mapping: AccountMapping }) {
@@ -109,14 +112,14 @@ function MappingView({ mapping }: { mapping: AccountMapping }) {
     <Form layout="vertical" aria-label={label}>
       <Form.Item label={label} extra={mapping.locked ? text.lockedHint : hint}>
         {mapping.account === null ? (
-          <UnmappedTag mapping={mapping} />
+          <Unmapped mapping={mapping} />
         ) : (
           <Flex gap="small" align="center">
             <Typography.Text>{accountLabel(mapping.account)}</Typography.Text>
             {mapping.locked && (
-              <Tag icon={<LockIcon aria-hidden />} color="default">
+              <StatusLabel Icon={LockSimpleIcon} tone="voided">
                 {text.locked}
-              </Tag>
+              </StatusLabel>
             )}
           </Flex>
         )}
@@ -150,7 +153,7 @@ function MappingEditor({ mapping, saving, onSave }: MappingEditorProps) {
         htmlFor={id}
         extra={
           <>
-            <UnmappedTag mapping={mapping} /> {hint}
+            <Unmapped mapping={mapping} /> {hint}
           </>
         }
       >
@@ -167,9 +170,10 @@ function MappingEditor({ mapping, saving, onSave }: MappingEditorProps) {
               label: accountLabel(account),
             }))}
           />
+          {/* One per mapping, so none is the page's primary action. */}
           <Button
-            type="primary"
             htmlType="submit"
+            aria-label={text.submitRow(label)}
             loading={saving}
             disabled={chosen === null || chosen === mapping.account?.id}
           >

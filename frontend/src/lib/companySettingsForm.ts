@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { CompanySettings, FieldError, UpdateCompanySettingsRequest } from './api/client';
+import type { CompanySettings, UpdateCompanySettingsRequest } from './api/client';
 import { messages } from './messages';
 
 const text = messages.companySettings;
@@ -46,15 +46,6 @@ export const editableFields = [
   'payment_instructions',
   'fiscal_year_start_month',
 ] as const;
-
-function isEditableField(field: string): boolean {
-  return editableFields.some((name) => name === field);
-}
-
-/** Server field errors the form has no input for; they are shown above the form instead. */
-export function errorsWithoutField(fields: FieldError[]): FieldError[] {
-  return fields.filter(({ field }) => !isEditableField(field));
-}
 
 export function toFormValues(settings: CompanySettings): CompanySettingsFormValues {
   return {

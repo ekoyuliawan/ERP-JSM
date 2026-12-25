@@ -344,6 +344,7 @@ export const messages = {
     placeholder: 'Pilih Akun',
     noCandidates: 'Belum ada Akun yang memenuhi syarat.',
     submit: 'Simpan',
+    submitRow: (mapping: string) => `Simpan ${mapping}`,
     saved: 'Pemetaan Akun tersimpan.',
     saveFailed: 'Pemetaan Akun gagal disimpan. Coba lagi beberapa saat lagi.',
     conflict:

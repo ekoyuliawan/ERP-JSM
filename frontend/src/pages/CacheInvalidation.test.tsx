@@ -285,7 +285,8 @@ describe('Invalidasi lintas entitas', () => {
     const { router } = renderApp('/finance/account-mappings', neverStale);
     const mappingText = messages.accountMappings;
     const form = () => screen.getByRole('form', { name: mappingText.codes.AR_TRADE.label });
-    await screen.findByRole('heading', { name: mappingText.title });
+    // The title shows at once; the mappings once they have loaded.
+    await screen.findByRole('form', { name: mappingText.codes.AR_TRADE.label });
     expect(within(form()).getByRole('combobox')).toBeInTheDocument();
 
     await router.navigate({ href: `/sales/invoices/${invoiceId}` });

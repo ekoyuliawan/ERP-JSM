@@ -34,9 +34,12 @@ async function openMappingsAs(me = admin, mapping = unmapped) {
   );
   const user = userEvent.setup();
   renderApp('/finance/account-mappings');
-  await screen.findByRole('heading', { name: text.title });
+  await screen.findByRole('form', { name: text.codes[mapping.code].label });
   return { user };
 }
+
+// Every Simpan says which mapping it saves.
+const saveButtons = /^Simpan /;
 
 describe('Pemetaan Akun', () => {
   it('menunjuk Akun Laba Ditahan dari Akun yang sah saja', async () => {
@@ -57,9 +60,10 @@ describe('Pemetaan Akun', () => {
     expect(await screen.findByTitle('3201 · Laba Ditahan')).toBeInTheDocument();
     expect(screen.getAllByRole('option')).toHaveLength(2);
     await user.click(screen.getByTitle('3202 · Laba Ditahan Dicadangkan'));
-    await user.click(within(form).getByRole('button', { name: text.submit }));
+    await user.click(within(form).getByRole('button', { name: 'Simpan Laba Ditahan' }));
 
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveFocus();
     expect(sent).toEqual({ account_id: reserved.id, version: 0 });
   });
 
@@ -81,7 +85,7 @@ describe('Pemetaan Akun', () => {
       within(form).getByRole('combobox', { name: text.codes.RETAINED_EARNINGS.label }),
     );
     await user.click(await screen.findByTitle('3202 · Laba Ditahan Dicadangkan'));
-    await user.click(within(form).getByRole('button', { name: text.submit }));
+    await user.click(within(form).getByRole('button', { name: saveButtons }));
 
     expect(await screen.findByText(text.conflict)).toBeInTheDocument();
   });
@@ -92,7 +96,7 @@ describe('Pemetaan Akun', () => {
     const form = screen.getByRole('form', { name: text.codes.RETAINED_EARNINGS.label });
     expect(within(form).getByText('3201 · Laba Ditahan')).toBeInTheDocument();
     expect(within(form).queryByRole('combobox')).not.toBeInTheDocument();
-    expect(within(form).queryByRole('button', { name: text.submit })).not.toBeInTheDocument();
+    expect(within(form).queryByRole('button', { name: saveButtons })).not.toBeInTheDocument();
   });
 
   it('menunjuk Piutang Usaha dan PPN Keluaran dari kandidat yang disaring server', async () => {
@@ -121,7 +125,7 @@ describe('Pemetaan Akun', () => {
     );
     const user = userEvent.setup();
     renderApp('/finance/account-mappings');
-    await screen.findByRole('heading', { name: text.title });
+    await screen.findByRole('form', { name: text.codes.PPN_OUT.label });
 
     const vat = screen.getByRole('form', { name: text.codes.PPN_OUT.label });
     expect(within(vat).getByText(text.codes.PPN_OUT.hint, { exact: false })).toBeInTheDocument();
@@ -129,7 +133,7 @@ describe('Pemetaan Akun', () => {
     await user.click(within(form).getByRole('combobox', { name: text.codes.AR_TRADE.label }));
     expect(screen.getAllByRole('option')).toHaveLength(1);
     await user.click(await screen.findByTitle('1201 · Piutang Usaha'));
-    await user.click(within(form).getByRole('button', { name: text.submit }));
+    await user.click(within(form).getByRole('button', { name: saveButtons }));
 
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
     expect(sent).toEqual([['AR_TRADE', { account_id: receivables.id, version: 0 }]]);
@@ -157,7 +161,7 @@ describe('Pemetaan Akun', () => {
     );
     const user = userEvent.setup();
     renderApp('/finance/account-mappings');
-    await screen.findByRole('heading', { name: text.title });
+    await screen.findByRole('form', { name: text.codes.OPENING_BALANCE_EQUITY.label });
 
     const form = screen.getByRole('form', { name: text.codes.OPENING_BALANCE_EQUITY.label });
     expect(
@@ -167,7 +171,7 @@ describe('Pemetaan Akun', () => {
       within(form).getByRole('combobox', { name: text.codes.OPENING_BALANCE_EQUITY.label }),
     );
     await user.click(await screen.findByTitle('3901 · Ekuitas Saldo Awal'));
-    await user.click(within(form).getByRole('button', { name: text.submit }));
+    await user.click(within(form).getByRole('button', { name: saveButtons }));
 
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
     expect(sent).toEqual([
@@ -198,7 +202,7 @@ describe('Pemetaan Akun', () => {
     );
     const user = userEvent.setup();
     renderApp('/finance/account-mappings');
-    await screen.findByRole('heading', { name: text.title });
+    await screen.findByRole('form', { name: 'PPh 23 Dibayar Dimuka' });
 
     const form = screen.getByRole('form', { name: 'PPh 23 Dibayar Dimuka' });
     expect(
@@ -206,7 +210,7 @@ describe('Pemetaan Akun', () => {
     ).toBeInTheDocument();
     await user.click(within(form).getByRole('combobox', { name: text.codes.PPH23_PREPAID.label }));
     await user.click(await screen.findByTitle('1301 · PPh 23 Dibayar Dimuka'));
-    await user.click(within(form).getByRole('button', { name: text.submit }));
+    await user.click(within(form).getByRole('button', { name: saveButtons }));
 
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
     expect(sent).toEqual([['PPH23_PREPAID', { account_id: prepaid.id, version: 0 }]]);
@@ -235,7 +239,7 @@ describe('Pemetaan Akun', () => {
     );
     const user = userEvent.setup();
     renderApp('/finance/account-mappings');
-    await screen.findByRole('heading', { name: text.title });
+    await screen.findByRole('form', { name: 'Diskon Penjualan' });
 
     const form = screen.getByRole('form', { name: 'Diskon Penjualan' });
     expect(
@@ -243,7 +247,7 @@ describe('Pemetaan Akun', () => {
     ).toBeInTheDocument();
     await user.click(within(form).getByRole('combobox', { name: text.codes.SALES_DISCOUNT.label }));
     await user.click(await screen.findByTitle('4201 · Diskon Penjualan'));
-    await user.click(within(form).getByRole('button', { name: text.submit }));
+    await user.click(within(form).getByRole('button', { name: saveButtons }));
 
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
     expect(sent).toEqual([['SALES_DISCOUNT', { account_id: discount.id, version: 0 }]]);
@@ -283,7 +287,7 @@ describe('Pemetaan Akun', () => {
       within(form).getByRole('combobox', { name: text.codes.RETAINED_EARNINGS.label }),
     );
     await user.click(await screen.findByTitle('3202 · Laba Ditahan Dicadangkan'));
-    await user.click(within(form).getByRole('button', { name: text.submit }));
+    await user.click(within(form).getByRole('button', { name: saveButtons }));
 
     await expectFocusedMessage(text.lockedError);
   });
@@ -291,6 +295,30 @@ describe('Pemetaan Akun', () => {
   it('muncul di menu Keuangan hanya bagi yang punya izin', async () => {
     await openMappingsAs();
     expect(await menuEntry(messages.nav.finance, messages.nav.accountMappings)).toBeInTheDocument();
+  });
+
+  it('tetap berjudul saat gagal dimuat, dan Coba lagi memuat pemetaannya', async () => {
+    let requests = 0;
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/account-mappings', ({ response }) => {
+        requests += 1;
+        return requests === 1
+          ? response.untyped(new Response(null, { status: 500 }))
+          : response(200).json({ items: [mapped] });
+      }),
+    );
+    renderApp('/finance/account-mappings');
+    const user = userEvent.setup();
+
+    expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: text.title })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: messages.retry }));
+    expect(
+      await screen.findByRole('form', { name: text.codes.RETAINED_EARNINGS.label }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(text.loadFailed)).not.toBeInTheDocument();
   });
 
   it('menolak halaman bagi yang tidak punya izin', async () => {

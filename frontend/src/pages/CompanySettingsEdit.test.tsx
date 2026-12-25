@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { CompanySettings } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, settingsReader, signedInAs } from '../test/auth';
+import { expectFocusedMessage } from '../test/focus';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -55,6 +56,7 @@ describe('Pengaturan Perusahaan: mengubah', () => {
     await user.click(screen.getByRole('button', { name: text.submit }));
 
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveFocus();
     expect(screen.getByLabelText(text.addressLabel)).toHaveValue('Jl. Raya Cikarang No. 1');
     expect(sent).toEqual([
       {
@@ -196,6 +198,111 @@ describe('Pengaturan Perusahaan: mengubah', () => {
     ).toBeInTheDocument();
   });
 
+  it('menandai isian yang wajib', async () => {
+    const { address } = await openAsEditor();
+
+    expect(screen.getByLabelText(text.legalNameLabel)).toBeRequired();
+    expect(screen.getByLabelText(text.npwpLabel)).toBeRequired();
+    expect(address).not.toBeRequired();
+  });
+
+  it('simpan yang ditolak memfokuskan isian salah yang paling atas di layar', async () => {
+    server.use(
+      http.put('/api/v1/company-settings', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          // The server's order is not the screen's.
+          errors: [
+            { field: 'fiscal_year_start_month', message: 'Bulan ditolak' },
+            { field: 'npwp', message: 'NPWP tidak terdaftar di DJP' },
+          ],
+        }),
+      ),
+    );
+    const { user } = await openAsEditor();
+
+    await user.click(screen.getByRole('button', { name: text.submit }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(text.npwpLabel)).toHaveFocus();
+    });
+  });
+
+  it('simpan yang ditolak di bulan awal Tahun Fiskal memfokuskan pilihannya', async () => {
+    server.use(
+      http.put('/api/v1/company-settings', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          errors: [{ field: 'fiscal_year_start_month', message: 'Bulan ditolak' }],
+        }),
+      ),
+    );
+    const { user } = await openAsEditor();
+
+    await user.click(screen.getByRole('button', { name: text.submit }));
+
+    const month = screen.getByRole('combobox', { name: text.fiscalYearStartMonthLabel });
+    await waitFor(() => {
+      expect(month).toHaveFocus();
+    });
+    expect(month).toHaveAccessibleDescription('Bulan ditolak');
+  });
+
+  it.each([
+    {
+      name: 'isian yang tidak ada di form',
+      status: 422,
+      code: 'VALIDATION_FAILED',
+      errors: [{ field: 'version', message: 'wajib diisi dengan version yang sedang diubah' }],
+      message: 'wajib diisi dengan version yang sedang diubah',
+    },
+    {
+      name: 'data yang sudah diubah orang lain',
+      status: 409,
+      code: 'COMPANY_SETTINGS_VERSION_CONFLICT',
+      errors: undefined,
+      message: text.conflict,
+    },
+    {
+      name: 'server yang gagal',
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      errors: undefined,
+      message: text.saveFailed,
+    },
+  ])('simpan yang ditolak karena $name memfokuskan pesannya', async (rejected) => {
+    server.use(
+      http.put('/api/v1/company-settings', ({ response }) =>
+        response.untyped(
+          Response.json(
+            {
+              type: 'about:blank',
+              title: 'Ditolak',
+              status: rejected.status,
+              code: rejected.code,
+              errors: rejected.errors,
+            },
+            { status: rejected.status, headers: { 'Content-Type': 'application/problem+json' } },
+          ),
+        ),
+      ),
+    );
+    const { user, address } = await openAsEditor();
+    await user.clear(address);
+    await user.type(address, 'Perubahan saya');
+
+    await user.click(screen.getByRole('button', { name: text.submit }));
+
+    await expectFocusedMessage(rejected.message);
+    expect(address).toHaveValue('Perubahan saya');
+  });
+
   it('409 menampilkan pesan konflik dan muat ulang mengambil data terbaru', async () => {
     server.use(
       http.put('/api/v1/company-settings', ({ response }) =>
@@ -221,6 +328,8 @@ describe('Pengaturan Perusahaan: mengubah', () => {
       expect(screen.getByLabelText(text.addressLabel)).toHaveValue('Alamat dari rekan kerja');
     });
     expect(screen.queryByText(text.conflict)).not.toBeInTheDocument();
+    // Muat ulang has left the page with the message.
+    expect(screen.getByRole('main')).toHaveFocus();
   });
 
   it('Base Currency tetap read-only saat form dapat diubah', async () => {
