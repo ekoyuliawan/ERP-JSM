@@ -275,8 +275,9 @@ export const messages = {
     trialBalanceEmpty: 'Belum ada saldo maupun mutasi sampai tanggal akhir rentang ini.',
     invalidRange: 'Tanggal akhir tidak boleh sebelum tanggal awal.',
     loadFailed: 'Laporan gagal dimuat. Coba lagi beberapa saat lagi.',
-    cumulativeNote:
-      'Saldo Akun Pendapatan dan Beban terakumulasi sejak Entri Jurnal pertama, karena jurnal penutup tahun belum tersedia.',
+    optionsFailed: 'Pilihan filter gagal dimuat. Coba lagi beberapa saat lagi.',
+    accountPlaceholder: 'Pilih Akun',
+    cumulativeNote: 'Saldo Akun Pendapatan dan Beban terakumulasi sampai Tahun Fiskalnya ditutup.',
     openingGroup: 'Saldo Awal',
     movementGroup: 'Mutasi',
     closingGroup: 'Saldo Akhir',

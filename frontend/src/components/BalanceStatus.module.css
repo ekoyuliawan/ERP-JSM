@@ -1,0 +1,14 @@
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ant-margin-xxs);
+  white-space: nowrap;
+}
+
+.balanced {
+  color: var(--ant-color-success);
+}
+
+.unbalanced {
+  color: var(--ant-color-error);
+}

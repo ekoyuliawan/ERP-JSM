@@ -1,11 +1,14 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Card, Checkbox, Form, Flex, theme } from 'antd';
+import { Alert, theme } from 'antd';
 
 import { AccountMappingsLink } from '../components/AccountMappingsLink';
 import { DateFilter } from '../components/DateFilter';
 import { ExcelExportButton } from '../components/ExcelExportButton';
+import { FilterToggle } from '../components/FilterToggle';
 import { Forbidden } from '../components/Forbidden';
+import { LoadedContent } from '../components/LoadedContent';
 import { PrintLink } from '../components/PrintLink';
+import { ReportPage } from '../components/ReportPage';
 import { RequirePermission } from '../components/RequirePermission';
 import { StatementTable, UnmappedWarning } from '../components/StatementTable';
 import { useMe } from '../hooks/useAuth';
@@ -57,13 +60,45 @@ function BalanceSheetContent() {
       : undefined;
   const ledgerReadable = me.data !== undefined && can(me.data, 'journal_entry.read');
 
-  return (
-    <Card
-      title={
-        <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.balanceSheetTitle}</h1>
+  const table = (
+    <LoadedContent
+      message={(failure) =>
+        failure instanceof ReceivableSubledgerMismatchError
+          ? receivableMismatchMessage(failure.mismatch)
+          : text.loadFailed
       }
-      extra={
-        <Flex align="center" gap="small">
+      query={report}
+    >
+      {(loading) => (
+        <>
+          {data?.has_unmapped === true && (
+            <UnmappedWarning message={text.balanceSheetUnmappedWarning} />
+          )}
+          <StatementTable
+            title={text.balanceSheetTitle}
+            rows={data?.rows ?? []}
+            minorUnit={data?.currency.minor_unit ?? 0}
+            amountTitle={data === undefined ? '' : formatDate(data.as_of)}
+            comparativeTitle={
+              data?.comparative_as_of == null ? undefined : formatDate(data.comparative_as_of)
+            }
+            ledger={
+              data !== undefined && ledgerReadable
+                ? { date_from: data.fiscal_year_start, date_to: data.as_of }
+                : undefined
+            }
+            loading={loading}
+          />
+        </>
+      )}
+    </LoadedContent>
+  );
+
+  return (
+    <ReportPage
+      title={text.balanceSheetTitle}
+      actions={
+        <>
           <ExcelExportButton
             download={() => exportBalanceSheet(query)}
             disabled={data === undefined}
@@ -73,30 +108,29 @@ function BalanceSheetContent() {
             search={search}
             disabled={data === undefined}
           />
-        </Flex>
+        </>
+      }
+      filters={
+        <>
+          <DateFilter
+            id="balance-sheet-as-of"
+            label={text.asOfLabel}
+            value={query.as_of}
+            {...(asOfError === undefined ? {} : { error: asOfError })}
+            onChange={(date) => {
+              refine({ as_of: date });
+            }}
+          />
+          <FilterToggle
+            label={text.compareYearEndLabel}
+            checked={search.compare}
+            onChange={(compare) => {
+              refine({ compare });
+            }}
+          />
+        </>
       }
     >
-      <Form layout="inline" style={{ marginBottom: token.marginMD, rowGap: token.marginSM }}>
-        <DateFilter
-          id="balance-sheet-as-of"
-          label={text.asOfLabel}
-          value={query.as_of}
-          {...(asOfError === undefined ? {} : { error: asOfError })}
-          onChange={(date) => {
-            refine({ as_of: date });
-          }}
-        />
-        <Form.Item>
-          <Checkbox
-            checked={search.compare}
-            onChange={(event) => {
-              refine({ compare: event.target.checked });
-            }}
-          >
-            {text.compareYearEndLabel}
-          </Checkbox>
-        </Form.Item>
-      </Form>
       {report.error instanceof AccountMappingMissingError ? (
         <Alert
           type="warning"
@@ -106,37 +140,9 @@ function BalanceSheetContent() {
           action={<AccountMappingsLink />}
         />
       ) : (
-        report.isError &&
-        asOfError === undefined && (
-          <Alert
-            type="error"
-            showIcon
-            style={{ marginBottom: token.marginMD }}
-            title={
-              report.error instanceof ReceivableSubledgerMismatchError
-                ? receivableMismatchMessage(report.error.mismatch)
-                : text.loadFailed
-            }
-          />
-        )
+        // A refused date is said on its field, and leaves nothing to show.
+        asOfError === undefined && table
       )}
-      {data?.has_unmapped === true && (
-        <UnmappedWarning message={text.balanceSheetUnmappedWarning} />
-      )}
-      <StatementTable
-        rows={data?.rows ?? []}
-        minorUnit={data?.currency.minor_unit ?? 0}
-        amountTitle={data === undefined ? '' : formatDate(data.as_of)}
-        comparativeTitle={
-          data?.comparative_as_of == null ? undefined : formatDate(data.comparative_as_of)
-        }
-        ledger={
-          data !== undefined && ledgerReadable
-            ? { date_from: data.fiscal_year_start, date_to: data.as_of }
-            : undefined
-        }
-        loading={report.isFetching}
-      />
-    </Card>
+    </ReportPage>
   );
 }

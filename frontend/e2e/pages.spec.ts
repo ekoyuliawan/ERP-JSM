@@ -2528,3 +2528,488 @@ test.describe('form Kas & Bank, Jurnal Umum, dan Saldo Awal Piutang', () => {
     await expect(notes).toHaveValue(before);
   });
 });
+
+// The five reports: title, Excel and Cetak in the frame, then their filters and table on a sheet.
+// Figures of 13 digits and names with no space to turn at are what an Akun or a Pelanggan can hold.
+test.describe('laporan', () => {
+  const big = '9999999999999';
+  const names = (count: number, name: (index: number) => string) =>
+    Array.from({ length: count }, (_, index) => ({
+      ...account(String(1101 + index), name(index)),
+      id: `0190f1d2-0000-7000-8000-00000b${String(100000 + index)}`,
+    }));
+  const accounts = names(60, (index) =>
+    index === 0 ? unbroken : `Beban Sewa Gudang dan Kantor Cabang ${String(index + 1)}`,
+  );
+  const statementAccounts = accounts.map((each) => ({
+    account: each,
+    amount: big,
+    comparative_amount: big,
+  }));
+
+  const profitAndLoss: Schemas['ProfitAndLoss'] = {
+    currency: idr,
+    date_from: '2026-01-01',
+    date_to: '2026-04-15',
+    comparative: { date_from: '2025-01-01', date_to: '2025-04-15' },
+    cost_center: null,
+    has_unmapped: false,
+    rows: Array.from({ length: 30 }, (_, index) => ({
+      kind: index % 5 === 4 ? 'SUBTOTAL' : 'REPORT_LINE',
+      code: `POS_${String(index)}`,
+      label: index % 5 === 4 ? 'Laba (Rugi) Usaha' : `Beban umum dan administrasi ${String(index)}`,
+      amount: index % 5 === 4 ? `-${big}` : big,
+      comparative_amount: big,
+      accounts: index === 0 ? statementAccounts : [],
+    })),
+  };
+  const balanceSheet: Schemas['BalanceSheet'] = {
+    currency: idr,
+    as_of: '2026-04-15',
+    fiscal_year_start: '2026-01-01',
+    comparative_as_of: '2025-12-31',
+    has_unmapped: false,
+    rows: Array.from({ length: 30 }, (_, index) => ({
+      kind: index === 29 ? 'TOTAL' : 'REPORT_LINE',
+      code: `POS_${String(index)}`,
+      label: index === 29 ? 'Total Aset' : `Aset tetap dan akumulasi penyusutan ${String(index)}`,
+      amount: big,
+      comparative_amount: big,
+      accounts: index === 0 ? statementAccounts : [],
+    })),
+  };
+  const amounts = {
+    opening_debit: big,
+    opening_credit: big,
+    debit: big,
+    credit: big,
+    closing_debit: big,
+    closing_credit: big,
+  };
+  const trialBalance: Schemas['TrialBalance'] = {
+    currency: idr,
+    date_from: '2026-04-01',
+    date_to: '2026-04-30',
+    rows: accounts.map((each) => ({ account: each, ...amounts })),
+    totals: amounts,
+  };
+  const balance: Schemas['Balance'] = { amount: big, side: 'DEBIT' };
+  const generalLedger: Schemas['GeneralLedger'] = {
+    account: account('1102', 'Bank BCA'),
+    currency: idr,
+    date_from: '2026-04-01',
+    date_to: '2026-04-30',
+    opening_balance: balance,
+    closing_balance: balance,
+    total: 120,
+    items: Array.from({ length: 50 }, (_, index) => ({
+      entry_date: '2026-04-10',
+      source_type: 'MANUAL_JOURNAL',
+      source_id: journal.id,
+      source_number: `JV/2026/04/${String(1000 + index)}`,
+      entry_kind: index === 1 ? 'REVERSAL' : 'ORIGINAL',
+      description: index === 0 ? unbroken : 'Penyesuaian akrual gaji dan tunjangan karyawan',
+      memo: index === 0 ? unbroken : 'Akrual bulan berjalan',
+      cost_center: { ...costCenter, name: index === 0 ? unbroken : costCenter.name },
+      side: 'DEBIT',
+      amount: big,
+      balance,
+    })),
+  };
+  const buckets: Schemas['AgingAmounts'] = {
+    current: big,
+    days_1_30: big,
+    days_31_60: big,
+    days_61_90: big,
+    over_90: big,
+    total: big,
+  };
+  const receivablesAging: Schemas['ReceivablesAging'] = {
+    currency: idr,
+    as_of: '2026-04-15',
+    customers: Array.from({ length: 12 }, (_, index) => ({
+      customer: {
+        id: `0190f1d2-0000-7000-8000-00000c${String(100000 + index)}`,
+        code: `PLG-${String(index + 1)}`,
+        name: index === 0 ? unbroken : longName,
+      },
+      invoices: (['CURRENT', 'DAYS_1_30', 'OVER_90'] as const).map((bucket, at) => ({
+        kind: 'SALES_INVOICE',
+        id: `0190f1d2-0000-7000-8000-00000d${String(100000 + index * 10 + at)}`,
+        number: `INV/2026/03/${String(1000 + index * 10 + at)}`,
+        invoice_date: '2026-03-10',
+        due_date: '2026-04-09',
+        days_overdue: 6,
+        outstanding: big,
+        bucket,
+      })),
+      buckets,
+      credit: big,
+      balance: big,
+    })),
+    totals: { buckets, credit: big, balance: big },
+  };
+
+  const answers = {
+    '/api/v1/me': { ...me, permissions: [...me.permissions, 'journal_entry.read'] },
+    '/api/v1/reports/general-ledger/options': {
+      accounts: [generalLedger.account],
+      cost_centers: [costCenter],
+    },
+    '/api/v1/reports/profit-and-loss': profitAndLoss,
+    '/api/v1/reports/balance-sheet': balanceSheet,
+    '/api/v1/reports/trial-balance': trialBalance,
+    '/api/v1/reports/general-ledger': generalLedger,
+    '/api/v1/reports/receivables-aging': receivablesAging,
+  };
+
+  const text = messages.reports;
+  /** Each report with a figure it shows once loaded, and the text of its last row. */
+  const reports = [
+    {
+      name: 'Laba Rugi',
+      path: '/finance/profit-and-loss?compare=true',
+      title: text.profitAndLossTitle,
+      column: '1 Jan 2026 – 15 Apr 2026',
+      last: 'Laba (Rugi) Usaha',
+      print: true,
+    },
+    {
+      name: 'Neraca',
+      path: '/finance/balance-sheet?compare=true',
+      title: text.balanceSheetTitle,
+      column: '15 Apr 2026',
+      last: 'Total Aset',
+      print: true,
+    },
+    {
+      name: 'Neraca Saldo',
+      path: '/finance/trial-balance',
+      title: text.trialBalanceTitle,
+      column: text.openingGroup,
+      last: text.totalLabel,
+      print: true,
+    },
+    {
+      name: 'Buku Besar',
+      path: `/finance/general-ledger?account_id=${generalLedger.account.id}`,
+      title: text.generalLedgerTitle,
+      column: text.balanceLabel,
+      last: 'JV/2026/04/1049',
+      print: false,
+    },
+    {
+      name: 'Umur Piutang',
+      path: '/sales/receivables-aging',
+      title: messages.receivablesAging.title,
+      column: messages.receivablesAging.customerOrInvoiceLabel,
+      last: text.totalLabel,
+      print: true,
+    },
+  ] as const;
+
+  const reportNamed = (name: (typeof reports)[number]['name']) => {
+    const found = reports.find((each) => each.name === name);
+    if (found === undefined) {
+      throw new Error(`tidak ada laporan ${name}`);
+    }
+    return found;
+  };
+  const openReport = async (
+    page: Page,
+    report: (typeof reports)[number],
+    width: number,
+    instead: Record<string, unknown> = {},
+  ) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openAt(page, report.path, page.getByText(report.last).last(), {
+      ...answers,
+      ...instead,
+    });
+  };
+  const column = (page: Page, name: string) =>
+    page.getByRole('columnheader', { name, exact: true }).first();
+  /** The box that scrolls the table sideways, which the keyboard reaches by its name. */
+  const scroller = (page: Page, title: string) => page.getByRole('group', { name: title });
+  const onScreen = async (part: Locator) => {
+    await expect(part).toBeInViewport({ ratio: 1 });
+    expect(await part.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  };
+  const titleAndActions = (page: Page, report: (typeof reports)[number]) => [
+    page.getByRole('heading', { level: 1, name: report.title }),
+    page.getByRole('button', { name: text.exportExcel }),
+    ...(report.print ? [page.getByRole('link', { name: text.print })] : []),
+  ];
+
+  for (const width of widths) {
+    for (const report of reports) {
+      test(`${report.name} lolos axe WCAG A/AA pada ${String(width)}px`, async ({ page }) => {
+        await openReport(page, report, width);
+
+        expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+      });
+
+      test(`${report.name} tidak menggulir halaman ke samping pada ${String(width)}px`, async ({
+        page,
+      }) => {
+        await openReport(page, report, width);
+
+        for (const part of titleAndActions(page, report)) {
+          await onScreen(part);
+        }
+        expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      });
+
+      test(`${report.name} menjaga kepala kolom di atas saat digulir pada ${String(width)}px`, async ({
+        page,
+      }) => {
+        await openReport(page, report, width);
+        await page.evaluate(() => {
+          window.scrollTo(0, document.documentElement.scrollHeight);
+        });
+
+        const head = column(page, report.column);
+        await expect(head).toBeInViewport({ ratio: 1 });
+        // It stays at the very top of the window, over the rows.
+        expect((await head.boundingBox())?.y).toBeLessThan(2);
+      });
+    }
+  }
+
+  // Columns that do not fit are reached by scrolling inside the card, also with the keyboard. The
+  // Buku Besar fits at 1024px, its long names turning to the next line.
+  for (const [name, width] of [
+    ['Neraca Saldo', 1024],
+    ['Buku Besar', 800],
+    ['Umur Piutang', 1024],
+  ] as const) {
+    test(`${name} digulir ke samping di dalam kartunya dengan papan ketik`, async ({ page }) => {
+      const report = reportNamed(name);
+      await openReport(page, report, width);
+      const box = scroller(page, report.title);
+      await expect(box).toHaveAttribute('tabindex', '0');
+      expect(await box.evaluate((el) => el.scrollLeft)).toBe(0);
+
+      await box.focus();
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowRight');
+
+      await expect.poll(() => box.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test('Buku Besar memperlihatkan semua kolom pada 1024px', async ({ page }) => {
+    await openReport(page, reportNamed('Buku Besar'), 1024);
+
+    for (const head of await page.getByRole('columnheader').all()) {
+      await expect(head).toBeInViewport({ ratio: 1 });
+    }
+  });
+
+  // A statement has few columns: even the worst names leave every figure in view.
+  for (const report of reports.filter(
+    (each) => each.name === 'Laba Rugi' || each.name === 'Neraca',
+  )) {
+    test(`${report.name} dengan Akun terburuk tetap memperlihatkan semua kolom pada 1024px`, async ({
+      page,
+    }) => {
+      await openReport(page, report, 1024);
+      // The Akun of the first Report Line, one of them with no space to turn at.
+      await page.getByRole('button', { name: /0$/ }).first().click();
+      await expect(page.getByRole('link', { name: new RegExp(unbroken) })).toBeVisible();
+
+      for (const figure of await page.getByRole('columnheader').all()) {
+        await expect(figure).toBeInViewport({ ratio: 1 });
+      }
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test('baris Pos yang bisa dibuka setinggi baris lain, 44px', async ({ page }) => {
+    await openReport(page, reportNamed('Laba Rugi'), 1200);
+    const row = page.getByRole('row').filter({
+      has: page.getByRole('button', { name: /administrasi 0$/ }),
+    });
+
+    expect(Math.abs(((await row.boundingBox())?.height ?? 0) - 44)).toBeLessThanOrEqual(1);
+  });
+
+  test('susunan Neraca terbaca: judul kelompok berhuruf judul, barisnya menjorok', async ({
+    page,
+  }) => {
+    const row = (kind: Schemas['BalanceSheetRow']['kind'], code: string, label: string) => ({
+      kind,
+      code,
+      label,
+      amount: kind === 'HEADING' ? null : '1000',
+      comparative_amount: null,
+      accounts: [],
+    });
+    await openReport(page, reportNamed('Neraca'), 1200, {
+      '/api/v1/reports/balance-sheet': {
+        ...balanceSheet,
+        comparative_as_of: null,
+        rows: [
+          row('HEADING', 'CURRENT_ASSETS', 'Aset Lancar'),
+          row('REPORT_LINE', 'CASH', 'Kas dan setara kas'),
+          row('SUBTOTAL', 'TOTAL_CURRENT_ASSETS', 'Jumlah Aset Lancar'),
+          row('TOTAL', 'TOTAL_ASSETS', 'Total Aset'),
+        ],
+      },
+    });
+    const left = async (label: string) =>
+      (await page.getByText(label, { exact: true }).boundingBox())?.x ?? 0;
+
+    expect(await left('Kas dan setara kas')).toBeGreaterThan(await left('Jumlah Aset Lancar'));
+    await expect(page.getByText('Aset Lancar', { exact: true })).toHaveCSS(
+      'font-family',
+      /Source Serif/,
+    );
+  });
+
+  test('Laba (Rugi) Bersih bergaris ganda, sebagai total akhir Laba Rugi', async ({ page }) => {
+    const row = (kind: 'REPORT_LINE' | 'SUBTOTAL', code: string, label: string) => ({
+      kind,
+      code,
+      label,
+      amount: '1000',
+      comparative_amount: null,
+      accounts: [],
+    });
+    await openReport(page, reportNamed('Laba Rugi'), 1200, {
+      '/api/v1/reports/profit-and-loss': {
+        ...profitAndLoss,
+        comparative: null,
+        rows: [
+          row('SUBTOTAL', 'PROFIT_BEFORE_TAX', 'Laba (Rugi) Sebelum Pajak'),
+          row('REPORT_LINE', 'TAX', 'Beban pajak penghasilan'),
+          row('SUBTOTAL', 'NET_PROFIT', 'Laba (Rugi) Usaha'),
+        ],
+      },
+    });
+    const figure = (label: string) =>
+      page.getByRole('row').filter({ hasText: label }).getByRole('cell').last();
+
+    await expect(figure('Laba (Rugi) Usaha')).toHaveCSS('border-bottom-style', 'double');
+    await expect(figure('Sebelum Pajak')).toHaveCSS('border-bottom-style', 'solid');
+  });
+
+  test('Nomor di Buku Besar setebal tautan Kode di daftar', async ({ page }) => {
+    await openReport(page, reportNamed('Buku Besar'), 1200);
+
+    await expect(page.getByRole('link', { name: 'JV/2026/04/1000' })).toHaveCSS(
+      'font-weight',
+      '600',
+    );
+  });
+
+  for (const [name, date] of [
+    ['Umur Piutang', '10 Mar 2026'],
+    ['Buku Besar', '10 Apr 2026'],
+  ] as const) {
+    test(`${name} tidak melipat tanggal pada 1024px`, async ({ page }) => {
+      await openReport(page, reportNamed(name), 1024);
+
+      const lines = await page
+        .getByRole('cell', { name: date, exact: true })
+        .first()
+        .evaluate((cell) => {
+          const range = document.createRange();
+          range.selectNodeContents(cell);
+          return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+        });
+      expect(lines).toBe(1);
+    });
+  }
+
+  test('judul, filter, Excel, dan Cetak berada di tempat yang sama di kelima laporan', async ({
+    page,
+  }) => {
+    const places: { title: number[]; filter: number[]; right: number }[] = [];
+    for (const report of reports) {
+      await openReport(page, report, 1200);
+      const title = page.getByRole('heading', { level: 1, name: report.title });
+      // Buku Besar has no printed view: Excel stands where Cetak does elsewhere.
+      const action = report.print
+        ? page.getByRole('link', { name: text.print })
+        : page.getByRole('button', { name: text.exportExcel });
+      const at = await title.boundingBox();
+      const first = await page.locator('form label').first().boundingBox();
+      const last = await action.boundingBox();
+      places.push({
+        title: [at?.x ?? 0, at?.y ?? 0],
+        filter: [first?.x ?? 0, first?.y ?? 0],
+        right: (last?.x ?? 0) + (last?.width ?? 0),
+      });
+    }
+
+    expect(places).toEqual(Array.from({ length: reports.length }, () => places[0]));
+  });
+
+  for (const report of reports) {
+    test(`${report.name} tanpa data tidak meluap ke samping pada 1024px`, async ({ page }) => {
+      const nothing = {
+        '/api/v1/reports/profit-and-loss': { ...profitAndLoss, rows: [] },
+        '/api/v1/reports/balance-sheet': { ...balanceSheet, rows: [] },
+        '/api/v1/reports/trial-balance': { ...trialBalance, rows: [] },
+        '/api/v1/reports/general-ledger': { ...generalLedger, items: [], total: 0 },
+        '/api/v1/reports/receivables-aging': { ...receivablesAging, customers: [] },
+      };
+      await page.setViewportSize({ width: 1024, height: 800 });
+      await openAt(page, report.path, column(page, report.column), { ...answers, ...nothing });
+
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test('tampil seperti gambar acuan', async ({ page }) => {
+    const rows = names(
+      4,
+      (index) => ['Kas', 'Bank BCA', 'Piutang Usaha', 'Utang Usaha'][index] ?? '',
+    );
+    // Opening balance, movement, and closing balance of each, on the Debit or the Credit side.
+    const side = (debit: boolean, amount: string) => (debit ? [amount, '0'] : ['0', amount]);
+    const each = (
+      debit: boolean,
+      opening: string,
+      moved: [string, string],
+      closing: string,
+    ): Schemas['TrialBalanceAmounts'] => {
+      const [opening_debit = '0', opening_credit = '0'] = side(debit, opening);
+      const [closing_debit = '0', closing_credit = '0'] = side(debit, closing);
+      return {
+        opening_debit,
+        opening_credit,
+        debit: moved[0],
+        credit: moved[1],
+        closing_debit,
+        closing_credit,
+      };
+    };
+    const figures = [
+      each(true, '12500000.5', ['0', '4000000'], '8500000.5'),
+      each(true, '98071750', ['13320000', '10000000'], '101391750'),
+      each(true, '0', ['750000', '0'], '750000'),
+      each(false, '110571750.5', ['4000000', '4070000'], '110641750.5'),
+    ];
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await openAt(page, '/finance/trial-balance', page.getByText(text.balanced, { exact: true }), {
+      ...answers,
+      '/api/v1/reports/trial-balance': {
+        ...trialBalance,
+        rows: rows.map((account, index) => ({ account, ...figures[index] })),
+        totals: {
+          opening_debit: '110571750.5',
+          opening_credit: '110571750.5',
+          debit: '18070000',
+          credit: '18070000',
+          closing_debit: '110641750.5',
+          closing_credit: '110641750.5',
+        },
+      },
+    });
+
+    await expect(page).toHaveScreenshot('laporan.png', { animations: 'disabled' });
+  });
+});

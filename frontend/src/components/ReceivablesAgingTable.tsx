@@ -4,6 +4,8 @@ import type { AgingAmounts, AgingInvoice, ReceivablesAging } from '../lib/api/cl
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatStatementAmount, subtractAmounts } from '../lib/money';
+import { wholeClass } from './pageTable';
+import { ReportName, ReportTable } from './ReportTable';
 
 const text = messages.receivablesAging;
 
@@ -64,6 +66,8 @@ function columns(minorUnit: number): TableColumnsType<AgingRow> {
   // A Customer's heading runs across the table; the other columns of its row give way.
   const cell = (row: AgingRow) => ({ colSpan: row.kind === 'customer' ? 0 : 1 });
   const figure = (render: (row: AgingRow) => string) => (_: unknown, row: AgingRow) => render(row);
+  const date = (render: (invoice: AgingInvoice) => string) => (_: unknown, row: AgingRow) =>
+    row.kind === 'invoice' ? <span className={wholeClass}>{render(row.invoice)}</span> : '';
   return [
     {
       title: text.customerOrInvoiceLabel,
@@ -72,7 +76,11 @@ function columns(minorUnit: number): TableColumnsType<AgingRow> {
       render: (_, row) => {
         switch (row.kind) {
           case 'customer':
-            return <strong>{row.label}</strong>;
+            return (
+              <ReportName>
+                <strong>{row.label}</strong>
+              </ReportName>
+            );
           case 'invoice':
             return row.invoice.number;
           case 'credit':
@@ -86,13 +94,13 @@ function columns(minorUnit: number): TableColumnsType<AgingRow> {
       title: text.invoiceDateLabel,
       key: 'invoice-date',
       onCell: cell,
-      render: figure((row) => (row.kind === 'invoice' ? formatDate(row.invoice.invoice_date) : '')),
+      render: date((invoice) => formatDate(invoice.invoice_date)),
     },
     {
       title: text.dueDateLabel,
       key: 'due-date',
       onCell: cell,
-      render: figure((row) => (row.kind === 'invoice' ? formatDate(row.invoice.due_date) : '')),
+      render: date((invoice) => formatDate(invoice.due_date)),
     },
     {
       title: text.daysOverdueLabel,
@@ -138,25 +146,26 @@ interface ReceivablesAgingTableProps {
   /** Undefined while there is no report to show. */
   data: ReceivablesAging | undefined;
   loading: boolean;
+  printed?: boolean;
 }
 
 /**
  * Umur Piutang: each Customer's open invoices by age, its Kredit Pelanggan as a deduction, and the
  * Customer's total, then the total of every Customer, which is the balance of Piutang Usaha.
  */
-export function ReceivablesAgingTable({ data, loading }: ReceivablesAgingTableProps) {
+export function ReceivablesAgingTable({ data, loading, printed }: ReceivablesAgingTableProps) {
   const minorUnit = data?.currency.minor_unit ?? 0;
   const money = (amount: string) => formatStatementAmount(amount, minorUnit);
   return (
-    <Table<AgingRow>
+    <ReportTable<AgingRow>
+      label={text.title}
+      printed={printed}
       rowKey="key"
-      bordered
-      size="small"
+      paper={{ bordered: true, size: 'small' }}
       columns={columns(minorUnit)}
       dataSource={data === undefined ? undefined : rowsOf(data)}
       loading={loading}
       locale={{ emptyText: text.empty }}
-      pagination={false}
       summary={() => {
         if (data === undefined || data.customers.length === 0) {
           return null;

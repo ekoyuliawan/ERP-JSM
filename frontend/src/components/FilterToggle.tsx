@@ -1,4 +1,6 @@
-import { Checkbox, Form } from 'antd';
+import { Checkbox } from 'antd';
+
+import { UnlabelledField } from './FilterRow';
 
 interface FilterToggleProps {
   label: string;
@@ -9,8 +11,7 @@ interface FilterToggleProps {
 /** A filter that is on or off, standing among the isian of a filter row. */
 export function FilterToggle({ label, checked, onChange }: FilterToggleProps) {
   return (
-    // The blank label keeps the box level with the isian beside it, whose labels are above them.
-    <Form.Item label={'\u00a0'}>
+    <UnlabelledField>
       <Checkbox
         checked={checked}
         onChange={(event) => {
@@ -19,6 +20,6 @@ export function FilterToggle({ label, checked, onChange }: FilterToggleProps) {
       >
         {label}
       </Checkbox>
-    </Form.Item>
+    </UnlabelledField>
   );
 }

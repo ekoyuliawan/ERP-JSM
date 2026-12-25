@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { Alert, Button, Table, theme, type TableColumnsType } from 'antd';
+import { Alert, Button, theme, type TableColumnsType } from 'antd';
 import { useState } from 'react';
 
 import type {
@@ -10,6 +10,8 @@ import type {
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { formatStatementAmount } from '../lib/money';
+import { sectionClass, totalRowClass } from './pageTable';
+import { ReportName, ReportTable } from './ReportTable';
 
 const text = messages.reports;
 
@@ -77,6 +79,8 @@ function tableRows(rows: StatementSourceRow[], opened: ReadonlySet<string>): Tab
 }
 
 interface StatementTableProps {
+  /** The statement's title, which names the box the table scrolls in. */
+  title: string;
   rows: StatementSourceRow[];
   minorUnit: number;
   amountTitle: string;
@@ -94,6 +98,7 @@ interface StatementTableProps {
  * its Buku Besar. Negative figures are in parentheses.
  */
 export function StatementTable({
+  title,
   rows,
   minorUnit,
   amountTitle,
@@ -119,50 +124,73 @@ export function StatementTable({
   const figure = (row: TableRow, amount: string | null) =>
     amount === null ? '' : strong(row, formatStatementAmount(amount, minorUnit));
 
+  const accountName = ({ account, label }: TableRow) =>
+    account === undefined || ledger === undefined ? (
+      label
+    ) : (
+      <Link
+        to="/finance/general-ledger"
+        search={{
+          account_id: account.id,
+          date_from: ledger.date_from,
+          date_to: ledger.date_to,
+          cost_center_id: ledger.cost_center_id ?? '',
+          page: 1,
+        }}
+      >
+        {label}
+      </Link>
+    );
+  const indented = (by: number, content: React.ReactNode) => (
+    <div style={{ paddingLeft: by }}>{content}</div>
+  );
+  // On paper as before: only an Akun is indented, under the Report Line it belongs to.
+  const printedName = (row: TableRow) =>
+    row.account === undefined ? (
+      strong(row, row.label)
+    ) : (
+      <span style={{ paddingLeft: token.marginLG }}>{accountName(row)}</span>
+    );
+  // On screen a section heads its lines, which are indented under it, and their Akun further.
+  const screenName = (row: TableRow) => {
+    if (row.account !== undefined) {
+      return indented(token.marginXL, <ReportName>{accountName(row)}</ReportName>);
+    }
+    if (row.kind === 'HEADING') {
+      return (
+        <ReportName>
+          <span className={sectionClass}>{row.label}</span>
+        </ReportName>
+      );
+    }
+    if (emphasised.has(row.kind)) {
+      return <ReportName>{strong(row, row.label)}</ReportName>;
+    }
+    return indented(
+      token.marginMD,
+      row.openable ? (
+        <Button
+          type="link"
+          // As high as its words, so its row is as high as the others.
+          style={{ padding: 0, height: 'auto' }}
+          aria-expanded={opened.has(row.key)}
+          onClick={() => {
+            toggle(row.key);
+          }}
+        >
+          {row.label}
+        </Button>
+      ) : (
+        <ReportName>{row.label}</ReportName>
+      ),
+    );
+  };
+
   const columns: TableColumnsType<TableRow> = [
     {
       title: text.descriptionLabel,
       key: 'label',
-      render: (_, row) => {
-        if (row.account !== undefined) {
-          // Indented under the Report Line it belongs to.
-          return (
-            <span style={{ paddingLeft: token.marginLG }}>
-              {ledger === undefined ? (
-                row.label
-              ) : (
-                <Link
-                  to="/finance/general-ledger"
-                  search={{
-                    account_id: row.account.id,
-                    date_from: ledger.date_from,
-                    date_to: ledger.date_to,
-                    cost_center_id: ledger.cost_center_id ?? '',
-                    page: 1,
-                  }}
-                >
-                  {row.label}
-                </Link>
-              )}
-            </span>
-          );
-        }
-        if (row.openable && !printed) {
-          return (
-            <Button
-              type="link"
-              style={{ padding: 0 }}
-              aria-expanded={opened.has(row.key)}
-              onClick={() => {
-                toggle(row.key);
-              }}
-            >
-              {row.label}
-            </Button>
-          );
-        }
-        return strong(row, row.label);
-      },
+      render: (_, row) => (printed ? printedName(row) : screenName(row)),
     },
     {
       title: amountTitle,
@@ -181,12 +209,17 @@ export function StatementTable({
   }
 
   return (
-    <Table<TableRow>
+    <ReportTable<TableRow>
+      label={title}
+      printed={printed}
       rowKey="key"
       columns={columns}
       dataSource={tableRows(rows, opened)}
       loading={loading}
-      pagination={false}
+      // Laporan Laba Rugi ends on a subtotal of its own, which is its final total.
+      rowClassName={(row) =>
+        row.kind === 'TOTAL' || row.key === 'NET_PROFIT' ? totalRowClass : ''
+      }
     />
   );
 }

@@ -98,7 +98,14 @@ export function useBalanceSheet(query: BalanceSheetQuery) {
   });
   // Books that disagree take the figures already loaded off the page too.
   const data = report.error instanceof ReceivableSubledgerMismatchError ? undefined : report.data;
-  return { data, error: report.error, isError: report.isError, isFetching: report.isFetching };
+  return {
+    data,
+    error: report.error,
+    errorUpdateCount: report.errorUpdateCount,
+    isPlaceholderData: report.isPlaceholderData,
+    isFetching: report.isFetching,
+    refetch: report.refetch,
+  };
 }
 
 async function fetchReceivablesAging(query: ReceivablesAgingQuery): Promise<ReceivablesAging> {

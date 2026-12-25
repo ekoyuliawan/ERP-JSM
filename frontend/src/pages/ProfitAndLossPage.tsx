@@ -1,10 +1,14 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Card, Checkbox, Form, Flex, Select, theme } from 'antd';
+import { Alert, theme } from 'antd';
 
+import { CostCenterFilter } from '../components/CostCenterFilter';
 import { ReportRangeFilter } from '../components/DateFilter';
 import { ExcelExportButton } from '../components/ExcelExportButton';
+import { FilterToggle } from '../components/FilterToggle';
 import { Forbidden } from '../components/Forbidden';
+import { LoadedContent } from '../components/LoadedContent';
 import { PrintLink } from '../components/PrintLink';
+import { ReportPage } from '../components/ReportPage';
 import { RequirePermission } from '../components/RequirePermission';
 import { StatementTable, UnmappedWarning } from '../components/StatementTable';
 import { useMe } from '../hooks/useAuth';
@@ -54,12 +58,10 @@ function ProfitAndLossContent() {
   const minorUnit = data?.currency.minor_unit ?? 0;
   const ledgerReadable = me.data !== undefined && can(me.data, 'journal_entry.read');
   return (
-    <Card
-      title={
-        <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.profitAndLossTitle}</h1>
-      }
-      extra={
-        <Flex align="center" gap="small">
+    <ReportPage
+      title={text.profitAndLossTitle}
+      actions={
+        <>
           <ExcelExportButton
             download={() => exportProfitAndLoss(query)}
             disabled={data === undefined}
@@ -69,41 +71,53 @@ function ProfitAndLossContent() {
             search={search}
             disabled={data === undefined}
           />
-        </Flex>
+        </>
       }
-    >
-      <Form layout="inline" style={{ marginBottom: token.marginMD, rowGap: token.marginSM }}>
-        <ReportRangeFilter idPrefix="profit-and-loss" range={range} onChange={refine} />
-        <Form.Item label={text.costCenterLabel} htmlFor="profit-and-loss-cost-center">
-          <Select
+      options={options}
+      filters={
+        <>
+          <ReportRangeFilter idPrefix="profit-and-loss" range={range} onChange={refine} />
+          <CostCenterFilter
             id="profit-and-loss-cost-center"
-            aria-label={text.costCenterLabel}
-            style={{ minWidth: 220 }}
-            allowClear
-            placeholder={text.allCostCenters}
+            value={search.cost_center_id}
+            choices={options.data?.cost_centers ?? []}
             loading={options.isPending}
-            value={search.cost_center_id === '' ? null : search.cost_center_id}
-            options={(options.data?.cost_centers ?? []).map((c) => ({
-              value: c.id,
-              label: text.refLabel(c.code, c.name),
-            }))}
-            onChange={(costCenterId: string | null | undefined) => {
-              refine({ cost_center_id: costCenterId ?? '' });
+            onChange={(costCenterId) => {
+              refine({ cost_center_id: costCenterId });
             }}
           />
-        </Form.Item>
-        <Form.Item>
-          <Checkbox
+          <FilterToggle
+            label={text.compareLabel}
             checked={search.compare}
-            onChange={(event) => {
-              refine({ compare: event.target.checked });
+            onChange={(compare) => {
+              refine({ compare });
             }}
-          >
-            {text.compareLabel}
-          </Checkbox>
-        </Form.Item>
-      </Form>
-      {!rangeValid && (
+          />
+        </>
+      }
+    >
+      {rangeValid ? (
+        <LoadedContent message={text.loadFailed} query={report}>
+          {(loading) => (
+            <>
+              {data?.has_unmapped === true && <UnmappedWarning message={text.unmappedWarning} />}
+              <StatementTable
+                title={text.profitAndLossTitle}
+                rows={data?.rows ?? []}
+                minorUnit={minorUnit}
+                amountTitle={data === undefined ? '' : formatRange(data)}
+                comparativeTitle={
+                  data?.comparative == null ? undefined : formatRange(data.comparative)
+                }
+                ledger={
+                  ledgerReadable ? { ...range, cost_center_id: search.cost_center_id } : undefined
+                }
+                loading={loading}
+              />
+            </>
+          )}
+        </LoadedContent>
+      ) : (
         <Alert
           type="warning"
           showIcon
@@ -111,23 +125,6 @@ function ProfitAndLossContent() {
           title={text.invalidRange}
         />
       )}
-      {report.isError && (
-        <Alert
-          type="error"
-          showIcon
-          style={{ marginBottom: token.marginMD }}
-          title={text.loadFailed}
-        />
-      )}
-      {data?.has_unmapped === true && <UnmappedWarning message={text.unmappedWarning} />}
-      <StatementTable
-        rows={data?.rows ?? []}
-        minorUnit={minorUnit}
-        amountTitle={data === undefined ? '' : formatRange(data)}
-        comparativeTitle={data?.comparative == null ? undefined : formatRange(data.comparative)}
-        ledger={ledgerReadable ? { ...range, cost_center_id: search.cost_center_id } : undefined}
-        loading={report.isFetching}
-      />
-    </Card>
+    </ReportPage>
   );
 }

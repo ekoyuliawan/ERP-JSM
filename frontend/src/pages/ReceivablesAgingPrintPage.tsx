@@ -46,7 +46,7 @@ function ReceivablesAgingPrint() {
       orientation="landscape"
     >
       {report.error !== null && <Alert type="error" showIcon title={failure(report.error)} />}
-      <ReceivablesAgingTable data={report.data} loading={report.isFetching} />
+      <ReceivablesAgingTable printed data={report.data} loading={report.isFetching} />
     </PrintedReport>
   );
 }
