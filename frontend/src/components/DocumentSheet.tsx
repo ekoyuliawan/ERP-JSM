@@ -1,4 +1,4 @@
-import { ConfigProvider, Flex } from 'antd';
+import { ConfigProvider, Flex, theme } from 'antd';
 import { type ReactNode, useId } from 'react';
 
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -57,6 +57,8 @@ interface DocumentSheetProps {
   notices?: ReactNode;
   /** Beside the sheet: what the document is related to and its Document Trail. */
   aside: ReactNode;
+  /** Keeps the column under the head while the sheet scrolls, for one that is read with it. */
+  asideStays?: boolean;
   /** The sheet itself: the document's header data, lines, and totals. */
   children: ReactNode;
 }
@@ -76,8 +78,10 @@ export function DocumentSheet({
   actions,
   notices,
   aside,
+  asideStays = false,
   children,
 }: DocumentSheetProps) {
+  const { token } = theme.useToken();
   const [head, height] = useStickyHead(!useMediaQuery(narrow));
   const shown = figures.filter((figure) => figure !== undefined);
   return (
@@ -109,7 +113,13 @@ export function DocumentSheet({
       {notices}
       <div className={styles.body}>
         <div className={styles.sheet}>{children}</div>
-        <aside className={styles.aside}>{aside}</aside>
+        <aside
+          className={`${styles.aside ?? ''} ${asideStays ? (styles.stays ?? '') : ''}`}
+          // Where it stops, under the head; without effect where it does not stay.
+          style={asideStays ? { top: height + token.margin } : undefined}
+        >
+          {aside}
+        </aside>
       </div>
     </StickyOffsetContext>
   );

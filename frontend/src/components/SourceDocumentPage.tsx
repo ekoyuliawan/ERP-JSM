@@ -32,7 +32,7 @@ import { DocumentStatusLabel } from './DocumentStatusLabel';
 import { DocumentTrailSteps } from './DocumentTrailSteps';
 import { Forbidden } from './Forbidden';
 import { JournalEntryList } from './JournalEntryList';
-import { LoadFailed, type Retriable } from './LoadFailed';
+import { LoadFailed, type LoadFailure } from './LoadFailed';
 import { type MoreAction, MoreActions } from './MoreActions';
 import { PostingRecap, type RecapRow } from './PostingRecap';
 import { RequirePermission } from './RequirePermission';
@@ -167,7 +167,7 @@ type DocumentDetailProps<Document extends CycleDocument> = SourceDocumentPagePro
   actions: CycleActions;
   usesCostCenters: boolean;
   /** Why the document on screen could not be loaded again, if it could not. */
-  reloadFailure: { message: string; retry: readonly Retriable[] } | undefined;
+  reloadFailure: LoadFailure | undefined;
 };
 
 function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailProps<Document>) {

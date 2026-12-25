@@ -644,6 +644,19 @@ describe('Bukti Potong belum diterima diekspor dan dicetak', () => {
     expect(pageRule()).toContain('size: A4 landscape');
   });
 
+  it('tidak mengaku kosong saat cetakannya gagal dimuat', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/reports/unreceived-withholding-certificates', ({ response }) =>
+        response.untyped(new HttpResponse(null, { status: 500 })),
+      ),
+    );
+    renderApp('/print/sales/unreceived-withholding-certificates');
+
+    expect(await screen.findByText(text.reportLoadFailed)).toBeInTheDocument();
+    expect(screen.queryByText(text.reportEmpty)).not.toBeInTheDocument();
+  });
+
   it('tidak dapat dicetak tanpa withholding_certificate.read', async () => {
     server.use(signedInAs(warehouseStaff));
     renderApp('/print/sales/unreceived-withholding-certificates?as_of=2026-04-15');

@@ -7,6 +7,12 @@ import { messages } from '../lib/messages';
 
 export type Retriable = Pick<UseQueryResult, 'isFetching' | 'refetch'>;
 
+/** Why a load failed, and what Coba lagi loads. */
+export interface LoadFailure {
+  message: string;
+  retry: readonly Retriable[];
+}
+
 interface LoadFailedProps {
   /** Why nothing, or nothing newer, is shown. */
   message: string;

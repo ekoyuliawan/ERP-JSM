@@ -2,13 +2,14 @@ import { getRouteApi } from '@tanstack/react-router';
 import { Alert, Button, Checkbox, Input, type TableColumnsType, theme } from 'antd';
 import { useState } from 'react';
 
-import { BankReconciliationLoader, type LoadFailure } from '../components/BankReconciliationLoader';
+import { BankReconciliationLoader } from '../components/BankReconciliationLoader';
 import { BankReconciliationStatusLabel } from '../components/BankReconciliationStatusLabel';
 import { DocumentSheet } from '../components/DocumentSheet';
 import { FigureList } from '../components/FigureList';
-import { LoadFailed } from '../components/LoadFailed';
+import { LoadFailed, type LoadFailure } from '../components/LoadFailed';
 import { wholeClass } from '../components/pageTable';
 import { PrintLink } from '../components/PrintLink';
+import { RequiredMark } from '../components/RequiredMark';
 import { SaveErrors } from '../components/SaveErrors';
 import { SheetLines } from '../components/SheetLines';
 import { SideSection } from '../components/SideSection';
@@ -135,10 +136,7 @@ function Workspace({ reconciliation, me, reloadFailure }: WorkspaceProps) {
         />
       ),
     },
-    ...reconciliationLineColumns(format).map((column) =>
-      // A date reads as one word; the print has a column of its own width for it.
-      column.key === 'date' ? { ...column, className: wholeClass } : column,
-    ),
+    ...reconciliationLineColumns(format, wholeClass),
   ];
 
   const complete = () => {
@@ -272,12 +270,18 @@ function Workspace({ reconciliation, me, reloadFailure }: WorkspaceProps) {
       actions={actions}
       notices={notices}
       aside={summary}
+      // What is in transit is read while ticking.
+      asideStays
     >
-      <label htmlFor="reconciliation-statement-balance">{text.statementBalanceLabel}</label>
+      <label htmlFor="reconciliation-statement-balance">
+        {text.statementBalanceLabel}
+        {editable && <RequiredMark />}
+      </label>
       <div style={{ maxWidth: token.controlHeight * 8, marginBottom: token.marginLG }}>
         <Input
           id="reconciliation-statement-balance"
           inputMode="decimal"
+          required={editable}
           style={{ textAlign: 'end' }}
           value={balanceText}
           readOnly={!editable}
@@ -309,6 +313,7 @@ function Workspace({ reconciliation, me, reloadFailure }: WorkspaceProps) {
         </h2>
         <SheetLines<BankReconciliationLine>
           rowKey="id"
+          label={text.linesTitle}
           columns={columns}
           dataSource={reconciliation.lines}
           locale={{ emptyText: text.noLines }}

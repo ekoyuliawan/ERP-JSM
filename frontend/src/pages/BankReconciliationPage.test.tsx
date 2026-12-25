@@ -157,6 +157,13 @@ describe('Rekonsiliasi Bank', () => {
     const { user } = await openReconciliationAs();
 
     const balance = screen.getByRole('textbox', { name: text.statementBalanceLabel });
+    // Selesai cannot run without it, so its label is marked as one that has to be filled in.
+    expect(balance).toBeRequired();
+    expect(
+      screen
+        .getByText(text.statementBalanceLabel, { selector: 'label' })
+        .querySelector('[data-required-mark]'),
+    ).not.toBeNull();
     await user.clear(balance);
     await user.type(balance, '0');
 

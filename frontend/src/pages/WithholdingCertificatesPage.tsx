@@ -169,7 +169,7 @@ function WithholdingCertificates() {
   const allWaiting = chosen.every(({ status }) => status === 'CORRECTION_PENDING');
   const idPrefix = 'withholding-certificate';
 
-  const actions = canUpdate && (
+  const actions = (
     <>
       {!none && <span>{text.selectedCount(selected.length)}</span>}
       <ConfirmButton
@@ -210,7 +210,7 @@ function WithholdingCertificates() {
 
   return (
     <>
-      <Page title={text.title} {...(actions !== false && { actions })}>
+      <Page title={text.title} {...(canUpdate && { actions })}>
         <FilterRow>
           <Form.Item label={text.customerLabel} htmlFor={`${idPrefix}-customer-filter`}>
             <Select

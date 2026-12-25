@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react';
+import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import type { BankReconciliation } from '../lib/api/client';
@@ -86,5 +87,26 @@ describe('Laporan Rekonsiliasi Bank', () => {
     expect(document.title).toBe(
       `${text.heading('KAS', 'Kas Kecil', formatDate(reconciliation.statement_date))} · ${messages.appName}`,
     );
+  });
+
+  it('tidak mencetak angka lama saat muat ulangnya gagal', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/bank-reconciliations/{bankReconciliationId}', ({ response }) =>
+        response(200).json(reconciliation),
+      ),
+    );
+    const { queryClient } = renderApp(`/print/cash-bank/reconciliations/${reconciliation.id}`);
+    await screen.findByRole('heading', { name: text.printTitle });
+
+    server.use(
+      http.get('/api/v1/bank-reconciliations/{bankReconciliationId}', ({ response }) =>
+        response.untyped(new HttpResponse(null, { status: 500 })),
+      ),
+    );
+    await queryClient.invalidateQueries();
+
+    expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: text.printTitle })).not.toBeInTheDocument();
   });
 });

@@ -1100,6 +1100,11 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
         await column.scrollIntoViewIfNeeded();
         // Not 1: the last pixel of a scrolled box is a fraction of one.
         await expect(column).toBeInViewport({ ratio: 0.99 });
+        if (kind === 'Bukti Potong') {
+          const total = page.getByRole('columnheader', { name: certificateText.reportTotal });
+          await total.scrollIntoViewIfNeeded();
+          await expect(total).toBeInViewport({ ratio: 0.99 });
+        }
         expect(await page.evaluate(() => window.scrollX)).toBe(0);
         expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       });
@@ -1139,6 +1144,12 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
         text.bookBalanceLabel,
       ]) {
         await onScreen(page.getByRole('group', { name }));
+      }
+      // Below 1200px the side column stands under the sheet.
+      if (width >= 1200) {
+        await expect(page.getByRole('heading', { name: text.summaryTitle })).toBeInViewport({
+          ratio: 1,
+        });
       }
       const column = page.getByRole('columnheader', { name: text.numberColumn });
       await expect(column).toBeInViewport({ ratio: 1 });

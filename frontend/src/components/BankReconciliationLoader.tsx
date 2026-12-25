@@ -8,16 +8,10 @@ import { PermissionDeniedError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
 import { documentFailure } from '../lib/queryState';
 import { Forbidden } from './Forbidden';
-import type { Retriable } from './LoadFailed';
+import type { LoadFailure } from './LoadFailed';
 import { RequirePermission } from './RequirePermission';
 
 const text = messages.bankReconciliations;
-
-/** Why a reconciliation could not be loaded, and what Coba lagi loads. */
-export interface LoadFailure {
-  message: string;
-  retry: readonly Retriable[];
-}
 
 interface BankReconciliationLoaderProps {
   id: string;
