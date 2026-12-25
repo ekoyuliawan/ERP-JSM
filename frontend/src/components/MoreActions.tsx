@@ -1,5 +1,5 @@
 import { DotsThreeVerticalIcon } from '@phosphor-icons/react/dist/csr/DotsThreeVertical';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
 import { Button, Dropdown } from 'antd';
 import { useRef } from 'react';
 
@@ -26,7 +26,7 @@ export type MoreAction = LinkAction | SelectAction;
 
 /** The actions of a page that are rarely the next step, under one button (Klasik, #263). */
 export function MoreActions({ label, actions }: { label: string; actions: readonly MoreAction[] }) {
-  const navigate = useNavigate();
+  const router = useRouter();
   const trigger = useRef<HTMLButtonElement>(null);
   if (actions.length === 0) {
     return null;
@@ -49,26 +49,20 @@ export function MoreActions({ label, actions }: { label: string; actions: readon
             ),
           danger: action.danger ?? false,
           onClick: ({ domEvent }) => {
-            const onKeyboard = domEvent.type === 'keydown';
-            // With Ctrl, Cmd or Shift the browser opens the focused link elsewhere, as for a click.
-            if (
-              'link' in action &&
-              onKeyboard &&
-              domEvent.target instanceof HTMLAnchorElement &&
-              (domEvent.ctrlKey || domEvent.metaKey || domEvent.shiftKey)
-            ) {
-              return;
-            }
             // The item closes with its menu: a dialog it opens takes the button to give the focus
             // back to (useReturnFocus).
             trigger.current?.focus();
             if ('onSelect' in action) {
               action.onSelect();
-            } else if (onKeyboard) {
+            } else if (domEvent.type === 'keydown') {
               // Enter on the item reaches no link, and Enter on the link would also click it:
-              // both go from here, once.
+              // both go from here, once. With Ctrl, Cmd or Shift, to a tab of its own.
               domEvent.preventDefault();
-              void navigate(action.link);
+              if (domEvent.ctrlKey || domEvent.metaKey || domEvent.shiftKey) {
+                window.open(router.buildLocation(action.link).href, '_blank', 'noopener');
+              } else {
+                void router.navigate(action.link);
+              }
             }
           },
         })),

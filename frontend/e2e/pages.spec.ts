@@ -849,8 +849,8 @@ const responses: Record<string, unknown> = {
 };
 
 /** Answers the API; a request without an answer here fails the page loudly. */
-async function answer(page: Pick<Page, 'route'>, instead: Record<string, unknown>) {
-  await page.route(
+async function answer(target: Pick<Page, 'route'>, instead: Record<string, unknown>) {
+  await target.route(
     (url) => url.pathname.startsWith('/api/'),
     async (route: Route) => {
       const url = new URL(route.request().url());
@@ -1619,6 +1619,11 @@ test.describe('detail dokumen', () => {
     page.getByRole('button', { name: messages.salesInvoices.recordTaxInvoice }),
     page.getByRole('link', { name: messages.reports.print }),
   ];
+  /** Opens Aksi lain by mouse, and waits for the menu to stop moving. */
+  const openMenu = async (page: Page) => {
+    await page.getByRole('button', { name: cycle.moreActions }).click();
+    await expect(page.locator('.ant-dropdown')).not.toHaveClass(/-(appear|enter)/);
+  };
   for (const width of widths) {
     test(`lolos axe WCAG A/AA pada ${String(width)}px`, async ({ page }) => {
       await openInvoice(page, posted, width);
@@ -1735,9 +1740,8 @@ test.describe('detail dokumen', () => {
 
   test('menu Aksi lain lolos axe WCAG A/AA, juga saat Void ditunjuk', async ({ page }) => {
     await openInvoice(page, posted, 1200);
-    await page.getByRole('button', { name: cycle.moreActions }).click();
+    await openMenu(page);
     await expect(page.getByRole('menuitem', { name: cycle.void })).toBeVisible();
-    await expect(page.locator('.ant-dropdown')).not.toHaveClass(/-(appear|enter)/);
 
     const menu = () => new AxeBuilder({ page }).include('.ant-dropdown').withTags(wcag).analyze();
     expect((await menu()).violations).toEqual([]);
@@ -1818,10 +1822,6 @@ test.describe('detail dokumen', () => {
       await page.setViewportSize({ width: 1200, height: 800 });
       await openAt(page, `/sales/invoices/${posted.id}`, title(page), instead);
     };
-    const openMenu = async (page: Page) => {
-      await page.getByRole('button', { name: cycle.moreActions }).click();
-      await expect(page.locator('.ant-dropdown')).not.toHaveClass(/-(appear|enter)/);
-    };
     /** `act` opens `form` in a tab of its own, and this one stays on the invoice. */
     async function opensTab(page: Page, form: (url: URL) => boolean, act: () => Promise<unknown>) {
       const [tab] = await Promise.all([page.context().waitForEvent('page'), act()]);
@@ -1857,6 +1857,21 @@ test.describe('detail dokumen', () => {
       });
     }
 
+    /**
+     * Enter opens `form` here, with the key itself cancelled: no browser then also clicks the link,
+     * or the button the focus goes back to. Chromium hides a second trip to the same address, so
+     * the history alone would not show one.
+     */
+    async function entersOnce(page: Page, form: (url: URL) => boolean) {
+      await page.evaluate(() => {
+        window.addEventListener('keydown', (event) => {
+          document.body.dataset.cancelled = String(event.defaultPrevented);
+        });
+      });
+      await opensHere(page, form, () => page.keyboard.press('Enter'));
+      expect(await page.evaluate(() => document.body.dataset.cancelled)).toBe('true');
+    }
+
     /** Opens the menu by keyboard, which leaves the focus on the first item itself. */
     const openByKeyboard = async (page: Page) => {
       await page.getByRole('button', { name: cycle.moreActions }).press('Enter');
@@ -1869,7 +1884,7 @@ test.describe('detail dokumen', () => {
       await opened(page);
       await openByKeyboard(page);
 
-      await opensHere(page, creditNote.form, () => page.keyboard.press('Enter'));
+      await entersOnce(page, creditNote.form);
     });
 
     test('Enter pada tautan yang dicapai tombol panah membuka form sekali', async ({ page }) => {
@@ -1880,11 +1895,14 @@ test.describe('detail dokumen', () => {
       await expect(link).toBeFocused();
       // The focus ring stays around the whole item, not around the words of its link.
       await expect(link).toHaveCSS('outline-style', 'none');
-      expect(await link.evaluate((el) => getComputedStyle(el, '::after').outlineStyle)).toBe(
-        'solid',
-      );
+      const ring = await link.evaluate((el) => {
+        const { outlineStyle, width } = getComputedStyle(el, '::after');
+        return { outlineStyle, width: parseFloat(width) };
+      });
+      expect(ring.outlineStyle).toBe('solid');
+      expect(ring.width).toBeCloseTo((await item(page, copy.name).boundingBox())?.width ?? 0, 0);
 
-      await opensHere(page, copy.form, () => page.keyboard.press('Enter'));
+      await entersOnce(page, copy.form);
     });
 
     test('Ctrl+Enter pada tautan membuka tab baru', async ({ page }) => {
@@ -1894,6 +1912,16 @@ test.describe('detail dokumen', () => {
       await expect(item(page, copy.name).getByRole('link')).toBeFocused();
 
       await opensTab(page, copy.form, () => page.keyboard.press('ControlOrMeta+Enter'));
+      await expect(page.getByRole('button', { name: cycle.moreActions })).toBeFocused();
+    });
+
+    test('Ctrl+Enter pada butir yang berfokus saat menu dibuka membuka tab baru', async ({
+      page,
+    }) => {
+      await opened(page);
+      await openByKeyboard(page);
+
+      await opensTab(page, creditNote.form, () => page.keyboard.press('ControlOrMeta+Enter'));
     });
 
     test('jalan keluar di dialog Void yang tertahan juga tautan', async ({ page }) => {
@@ -1922,6 +1950,31 @@ test.describe('detail dokumen', () => {
 
     await expect(dialog).toBeHidden();
     await expect(more).toBeFocused();
+  });
+
+  test('fokus kembali ke Aksi lain setelah dialog Faktur Pajak ditutup', async ({ page }) => {
+    const recorded: Schemas['SalesInvoice'] = {
+      ...posted,
+      tax_invoice: {
+        number: '04002600000012345',
+        date: '2026-03-12',
+        recorded_at: '2026-03-12T03:00:00Z',
+        recorded_by: user,
+      },
+    };
+    await openInvoice(page, posted, 1200);
+    await answer(page, { [`/api/v1/sales-invoices/${posted.id}`]: recorded });
+    await page.reload();
+
+    await openMenu(page);
+    await page.getByRole('menuitem', { name: messages.salesInvoices.recordTaxInvoice }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).not.toHaveClass(/ant-zoom-appear/);
+    await expect(dialog.locator(':focus')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('button', { name: cycle.moreActions })).toBeFocused();
   });
 
   test('tampil seperti gambar acuan', async ({ page }) => {
