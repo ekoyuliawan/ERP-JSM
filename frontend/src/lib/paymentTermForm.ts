@@ -6,6 +6,7 @@ import type {
   PaymentTermRef,
   UpdatePaymentTermRequest,
 } from './api/client';
+import { documentText } from './documentForm';
 import { messages } from './messages';
 
 const text = messages.paymentTerms;
@@ -30,7 +31,7 @@ const typedPercent = /^\d{1,2}(,\d{1,4})?$/;
 // lands on the input the User typed it in (see paymentTermApi). '' means no discount.
 export const paymentTermSchema = z
   .object({
-    code: z.string().trim().min(1, { error: text.nameRequired }),
+    code: documentText('short', text.nameRequired),
     net_days: z
       .string()
       .trim()

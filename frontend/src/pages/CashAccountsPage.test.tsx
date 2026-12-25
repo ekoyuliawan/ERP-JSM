@@ -89,9 +89,42 @@ function row(code: string): HTMLElement {
   return tr;
 }
 
+async function chooseKind(
+  user: ReturnType<typeof userEvent.setup>,
+  dialog: HTMLElement,
+  kind: CashAccount['kind'],
+) {
+  await user.click(within(dialog).getByLabelText(text.kindLabel));
+  await user.click(
+    await screen.findByText(text.kind[kind], { selector: '.ant-select-item-option-content' }),
+  );
+}
+
 async function chooseAccount(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement) {
   await user.click(within(dialog).getByLabelText(text.accountLabel));
   await user.click(await screen.findByText('1103 - Bank Mandiri'));
+}
+
+async function replaceText(
+  user: ReturnType<typeof userEvent.setup>,
+  dialog: HTMLElement,
+  label: string,
+  value: string,
+) {
+  await user.clear(within(dialog).getByLabelText(label));
+  await user.paste(value);
+}
+
+/** The requests the server received for a new Cash Account. */
+function serveCreate() {
+  const sent: unknown[] = [];
+  server.use(
+    http.post('/api/v1/cash-accounts', async ({ request, response }) => {
+      sent.push(await request.json());
+      return response(201).json(bca);
+    }),
+  );
+  return sent;
 }
 
 describe('Rekening Kas/Bank', () => {
@@ -155,10 +188,7 @@ describe('Rekening Kas/Bank', () => {
     ).not.toBeInTheDocument();
     await user.type(within(dialog).getByLabelText(text.codeLabel), 'BMRI');
     await user.type(within(dialog).getByLabelText(text.nameLabel), 'Bank Mandiri Gaji');
-    await user.click(within(dialog).getByLabelText(text.kindLabel));
-    await user.click(
-      await screen.findByText(text.kind.BANK, { selector: '.ant-select-item-option-content' }),
-    );
+    await chooseKind(user, dialog, 'BANK');
     await user.type(await within(dialog).findByLabelText(text.bankNameLabel), 'Bank Mandiri');
     await user.type(within(dialog).getByLabelText(text.accountNumberLabel), '9876543210');
     await user.type(within(dialog).getByLabelText(text.accountHolderLabel), 'PT Jasa Mitra');
@@ -191,10 +221,7 @@ describe('Rekening Kas/Bank', () => {
     const dialog = await screen.findByRole('dialog', { name: text.addTitle });
     await user.type(within(dialog).getByLabelText(text.codeLabel), 'X');
     await user.type(within(dialog).getByLabelText(text.nameLabel), 'Salah');
-    await user.click(within(dialog).getByLabelText(text.kindLabel));
-    await user.click(
-      await screen.findByText(text.kind.BANK, { selector: '.ant-select-item-option-content' }),
-    );
+    await chooseKind(user, dialog, 'BANK');
     await user.type(await within(dialog).findByLabelText(text.accountNumberLabel), '12-34');
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
@@ -294,6 +321,105 @@ describe('Rekening Kas/Bank', () => {
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
     expect(await within(dialog).findByText(text.conflict)).toBeInTheDocument();
+  });
+
+  it('menyebut batas kode dan nama di isiannya sebelum dikirim', async () => {
+    const sent = serveCreate();
+    const { user } = await openCashAccountsAs(admin, []);
+
+    await user.click(screen.getByRole('button', { name: text.add }));
+    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+    await replaceText(user, dialog, text.codeLabel, 'k'.repeat(101));
+    await replaceText(user, dialog, text.nameLabel, 'n'.repeat(101));
+    await chooseAccount(user, dialog);
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    await waitFor(() => {
+      expect(within(dialog).getByLabelText(text.codeLabel)).toHaveAccessibleDescription(
+        'Paling banyak 100 karakter',
+      );
+    });
+    expect(within(dialog).getByLabelText(text.nameLabel)).toHaveAccessibleDescription(
+      'Paling banyak 100 karakter',
+    );
+
+    // The outer spaces are not counted.
+    await replaceText(user, dialog, text.codeLabel, ` ${'k'.repeat(100)} `);
+    await replaceText(user, dialog, text.nameLabel, ` ${'n'.repeat(100)} `);
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    // Only the second save reached the server.
+    expect(sent).toEqual([
+      expect.objectContaining({ code: 'k'.repeat(100), name: 'n'.repeat(100) }),
+    ]);
+  });
+
+  it('menyebut batas data bank di isiannya sebelum dikirim', async () => {
+    const sent = serveCreate();
+    const { user } = await openCashAccountsAs(admin, []);
+
+    await user.click(screen.getByRole('button', { name: text.add }));
+    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+    await replaceText(user, dialog, text.codeLabel, 'BMRI');
+    await replaceText(user, dialog, text.nameLabel, 'Bank Mandiri Gaji');
+    await chooseKind(user, dialog, 'BANK');
+    await within(dialog).findByLabelText(text.bankNameLabel);
+    await replaceText(user, dialog, text.bankNameLabel, 'b'.repeat(101));
+    await replaceText(user, dialog, text.accountNumberLabel, '9'.repeat(31));
+    await replaceText(user, dialog, text.accountHolderLabel, 'a'.repeat(101));
+    await chooseAccount(user, dialog);
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    await waitFor(() => {
+      expect(within(dialog).getByLabelText(text.bankNameLabel)).toHaveAccessibleDescription(
+        'Paling banyak 100 karakter',
+      );
+    });
+    expect(within(dialog).getByLabelText(text.accountNumberLabel)).toHaveAccessibleDescription(
+      'Paling banyak 30 karakter',
+    );
+    expect(within(dialog).getByLabelText(text.accountHolderLabel)).toHaveAccessibleDescription(
+      'Paling banyak 100 karakter',
+    );
+
+    await replaceText(user, dialog, text.bankNameLabel, 'b'.repeat(100));
+    await replaceText(user, dialog, text.accountNumberLabel, ` ${'9'.repeat(30)} `);
+    await replaceText(user, dialog, text.accountHolderLabel, 'a'.repeat(100));
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    // Only the second save reached the server.
+    expect(sent).toEqual([
+      expect.objectContaining({
+        bank_name: 'b'.repeat(100),
+        account_number: '9'.repeat(30),
+        account_holder: 'a'.repeat(100),
+      }),
+    ]);
+  });
+
+  it('tidak menahan penyimpanan karena data bank yang tersembunyi sesudah jenisnya Kas', async () => {
+    const sent = serveCreate();
+    const { user } = await openCashAccountsAs(admin, []);
+
+    await user.click(screen.getByRole('button', { name: text.add }));
+    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+    await replaceText(user, dialog, text.codeLabel, 'KAS2');
+    await replaceText(user, dialog, text.nameLabel, 'Kas Kedua');
+    await chooseKind(user, dialog, 'BANK');
+    await within(dialog).findByLabelText(text.bankNameLabel);
+    await replaceText(user, dialog, text.bankNameLabel, 'b'.repeat(101));
+    await replaceText(user, dialog, text.accountNumberLabel, '9'.repeat(31));
+    await replaceText(user, dialog, text.accountHolderLabel, 'a'.repeat(101));
+    await chooseKind(user, dialog, 'CASH');
+    await chooseAccount(user, dialog);
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent).toEqual([
+      { code: 'KAS2', name: 'Kas Kedua', kind: 'CASH', account_id: freeAccounts[0]?.id },
+    ]);
   });
 });
 

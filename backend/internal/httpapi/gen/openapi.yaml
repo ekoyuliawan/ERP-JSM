@@ -5857,18 +5857,23 @@ components:
       required: [code, name, kind, account_id]
       properties:
         code:
+          maxLength: 100
           type: string
         name:
+          maxLength: 100
           type: string
         kind:
           $ref: "#/components/schemas/CashAccountKind"
         bank_name:
+          maxLength: 100
           description: Wajib untuk Bank; ditolak untuk Kas
           type: string
         account_number:
+          maxLength: 30
           description: Wajib untuk Bank, hanya angka, paling banyak 30; ditolak untuk Kas
           type: string
         account_holder:
+          maxLength: 100
           description: Wajib untuk Bank; ditolak untuk Kas
           type: string
         account_id:
@@ -5887,14 +5892,18 @@ components:
           description: Tidak dapat diubah; bila dikirim ditolak 422 pada field ini
           type: string
         name:
+          maxLength: 100
           type: string
         kind:
           $ref: "#/components/schemas/CashAccountKind"
         bank_name:
+          maxLength: 100
           type: string
         account_number:
+          maxLength: 30
           type: string
         account_holder:
+          maxLength: 100
           type: string
         account_id:
           type: string
@@ -6272,6 +6281,7 @@ components:
       required: [name, net_days]
       properties:
         name:
+          maxLength: 100
           type: string
         net_days:
           description: 0 sampai 365 hari

@@ -1,6 +1,7 @@
 package httpserver_test
 
 import (
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -127,6 +128,57 @@ func TestATaxCodeNameIsKeptWithin100Characters(t *testing.T) {
 	wantTooLong(t, "update", updateTaxCode(t, in.srv.URL, admin, made.ID, change), "name", "100")
 	change["name"] = ofLength(100)
 	if res := updateTaxCode(t, in.srv.URL, admin, made.ID, change); res.status != http.StatusOK {
+		t.Errorf("update at the limit: status %d; body %s", res.status, res.body)
+	}
+}
+
+func TestACashAccountsTextsAreKeptWithinTheirLimits(t *testing.T) {
+	w := newWorld(t)
+	url := w.srv.URL + "/api/v1/cash-accounts"
+	atLimit := bca(ofLength(100), w.createBankAsset(t, "1102", "Bank BCA"))
+	atLimit["name"], atLimit["bank_name"], atLimit["account_holder"] = ofLength(100), ofLength(100), ofLength(100)
+	atLimit["account_number"] = strings.Repeat("9", 30)
+	longer := []struct{ field, value, limit string }{
+		{"code", ofLength(101), "100"},
+		{"name", ofLength(101), "100"},
+		{"bank_name", ofLength(101), "100"},
+		{"account_number", strings.Repeat("9", 31), "30"},
+		{"account_holder", ofLength(101), "100"},
+	}
+
+	for _, over := range longer {
+		body := maps.Clone(atLimit)
+		body[over.field] = over.value
+		wantTooLong(t, "create "+over.field, call(t, http.MethodPost, url, body, w.admin), over.field, over.limit)
+	}
+	made := createCashAccount(t, w.served, atLimit)
+
+	change := maps.Clone(atLimit)
+	delete(change, "code")
+	change["allow_overdraft"], change["is_active"], change["version"] = false, true, made.Version
+	// The code never changes, so a change has no limit to hold it to.
+	for _, over := range longer[1:] {
+		body := maps.Clone(change)
+		body[over.field] = over.value
+		wantTooLong(t, "update "+over.field, updateCashAccount(t, w.served, w.admin, made.ID, body), over.field, over.limit)
+	}
+	if res := updateCashAccount(t, w.served, w.admin, made.ID, change); res.status != http.StatusOK {
+		t.Errorf("update at the limits: status %d; body %s", res.status, res.body)
+	}
+}
+
+func TestAPaymentTermNameIsKeptWithin100Characters(t *testing.T) {
+	in := newInstance(t)
+	url := in.srv.URL + "/api/v1/payment-terms"
+
+	wantTooLong(t, "create", call(t, http.MethodPost, url, netTerm(ofLength(101), 30), in.admin), "name", "100")
+	made := createPaymentTerm(t, in, netTerm(ofLength(100), 30))
+
+	change := netTerm(ofLength(101), 30)
+	change["is_active"], change["version"] = true, made.Version
+	wantTooLong(t, "update", updatePaymentTerm(t, in, in.admin, made.ID, change), "name", "100")
+	change["name"] = ofLength(100)
+	if res := updatePaymentTerm(t, in, in.admin, made.ID, change); res.status != http.StatusOK {
 		t.Errorf("update at the limit: status %d; body %s", res.status, res.body)
 	}
 }
