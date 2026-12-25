@@ -597,6 +597,8 @@ export const messages = {
     save: 'Simpan',
     complete: 'Selesai',
     reopen: 'Buka kembali',
+    completed: 'Rekonsiliasi Bank diselesaikan.',
+    reopened: 'Rekonsiliasi Bank dibuka kembali.',
     saveFailed: 'Rekonsiliasi Bank gagal disimpan. Coba lagi beberapa saat lagi.',
     unsaved: 'Ada perubahan yang belum disimpan.',
     completedBy: (email: string, at: string) => `Diselesaikan oleh ${email} pada ${at}.`,
@@ -1481,6 +1483,8 @@ export const messages = {
     receiveCorrection: 'Terima Bukti Potong pembetulan',
     cancelReceipt: 'Batalkan penerimaan',
     selectedCount: (count: number) => `${String(count)} dipilih`,
+    selectRow: (payment: string, invoice: string, customer: string) =>
+      `Pilih Bukti Potong ${payment}, ${invoice}, ${customer}`,
     cancelConfirm: (count: number) =>
       `Mengembalikan ${String(count)} Bukti Potong ke Belum diterima; nomor dan tanggalnya dihapus.`,
     receiveTitle: 'Terima Bukti Potong',

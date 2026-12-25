@@ -256,6 +256,25 @@ describe('Bukti Potong', () => {
     expect(Object.fromEntries(served.lists.at(-1) ?? [])).toEqual({ page: '1', page_size: '50' });
   });
 
+  it('menyebut Bukti Potongnya pada kotak centang tiap baris', async () => {
+    // Two of one Penerimaan from one Pelanggan: only the Faktur tells them apart.
+    await openAs(admin, [first, second]);
+    await screen.findByText(text.total(2));
+
+    expect(
+      within(row('INV/2026/03/0001')).getByRole('checkbox', {
+        name: 'Pilih Bukti Potong PP/BCA/2026/03/0001, INV/2026/03/0001, PT Sinar Jaya',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(row('INV/2026/03/0002')).getByRole('checkbox', {
+        name: 'Pilih Bukti Potong PP/BCA/2026/03/0001, INV/2026/03/0002, PT Sinar Jaya',
+      }),
+    ).toBeInTheDocument();
+    // The box that takes the whole page keeps its own name.
+    expect(screen.getByRole('checkbox', { name: 'Pilih halaman saat ini' })).toBeInTheDocument();
+  });
+
   it('menampilkan Bukti Potong yang Menunggu pembetulan dengan nomor lamanya, dan menyaringnya', async () => {
     const { user, served } = await openAs(admin, [first, waiting]);
     await screen.findByText(text.total(2));

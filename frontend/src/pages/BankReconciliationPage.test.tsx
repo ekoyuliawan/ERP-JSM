@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { BankReconciliation, BankReconciliationLine } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, bankReconciliationReader, signedInAs } from '../test/auth';
+import { expectFocusedMessage } from '../test/focus';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -267,6 +268,86 @@ describe('Rekonsiliasi Bank', () => {
     });
     expect(await screen.findByText(text.status.DRAFT)).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: text.complete })).toBeInTheDocument();
+  });
+
+  it('memindahkan fokus ke pesan berhasil sesudah Selesai', async () => {
+    const { user } = await openReconciliationAs();
+    server.use(
+      http.put('/api/v1/bank-reconciliations/{bankReconciliationId}', ({ response }) =>
+        response(200).json({ ...draft, version: 2, difference: '0' }),
+      ),
+      http.post('/api/v1/bank-reconciliations/{bankReconciliationId}/complete', ({ response }) =>
+        response(200).json(completed),
+      ),
+    );
+
+    await user.click(tickBox('JV/2026/03/0001', '2.000.000,00'));
+    await user.click(tickBox('JV/2026/03/0002', '1.000.000,00'));
+    await user.click(screen.getByRole('button', { name: text.complete }));
+
+    await expectFocusedMessage(text.completed);
+  });
+
+  it('memindahkan fokus ke pesan berhasil sesudah Buka kembali, dengan centang dari server', async () => {
+    const { user } = await openReconciliationAs(admin, completed);
+    server.use(
+      http.post('/api/v1/bank-reconciliations/{bankReconciliationId}/reopen', ({ response }) =>
+        response(200).json({ ...draft, version: 4 }),
+      ),
+    );
+    expect(tickBox('JV/2026/03/0001', '2.000.000,00')).toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: text.reopen }));
+
+    await expectFocusedMessage(text.reopened);
+    expect(tickBox('JV/2026/03/0001', '2.000.000,00')).not.toBeChecked();
+    // What the User does next is not reported any more once another action starts.
+    await user.click(tickBox('JV/2026/03/0001', '2.000.000,00'));
+    server.use(
+      http.put('/api/v1/bank-reconciliations/{bankReconciliationId}', ({ response }) =>
+        response(200).json({
+          ...draft,
+          version: 5,
+          lines: [{ ...deposit, is_ticked: true }, rent, cheque],
+        }),
+      ),
+    );
+    await user.click(screen.getByRole('button', { name: text.save }));
+    await waitFor(() => {
+      expect(screen.queryByText(text.reopened)).not.toBeInTheDocument();
+    });
+  });
+
+  it('tidak memindahkan fokus saat rekonsiliasi yang sudah Selesai dibuka', async () => {
+    await openReconciliationAs(admin, completed);
+
+    expect(screen.getByText(new RegExp(admin.email), { selector: 'div' })).toBeInTheDocument();
+    expect(screen.queryByText(text.completed)).not.toBeInTheDocument();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('tetap menyebut konflik saat muat ulang menunjukkan rekonsiliasinya sudah Selesai', async () => {
+    const { user } = await openReconciliationAs();
+    server.use(
+      http.put('/api/v1/bank-reconciliations/{bankReconciliationId}', ({ response }) =>
+        response(409).json({
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          code: 'VERSION_CONFLICT',
+        }),
+      ),
+      // Someone else completed it: that is what the reload after the failure shows.
+      http.get('/api/v1/bank-reconciliations/{bankReconciliationId}', ({ response }) =>
+        response(200).json(completed),
+      ),
+    );
+
+    await user.click(tickBox('JV/2026/03/0001', '2.000.000,00'));
+    await user.click(screen.getByRole('button', { name: text.save }));
+
+    expect(await screen.findByRole('button', { name: text.reopen })).toBeInTheDocument();
+    expect(screen.getByText(text.conflict)).toBeInTheDocument();
   });
 
   it('hanya menampilkan aksi yang Permission-nya dipegang, dan hanya membaca bagi pemegang .read saja', async () => {
