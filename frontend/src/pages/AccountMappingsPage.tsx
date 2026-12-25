@@ -42,7 +42,9 @@ function AccountMappingsContent() {
   const versionKey = ({ code, version }: AccountMapping) => `${code}@${String(version)}`;
   const chosenFor = (mapping: AccountMapping) =>
     choices.get(versionKey(mapping)) ?? mapping.account?.id ?? null;
-  const canUpdate = me.data !== undefined && can(me.data, 'account_mapping.update');
+  // A refused read takes the page, and what was chosen on it, off the screen.
+  const forbidden = query.error instanceof PermissionDeniedError;
+  const canUpdate = !forbidden && me.data !== undefined && can(me.data, 'account_mapping.update');
   // A locked mapping can no longer change, so even its editors only see it.
   const editable = (mapping: AccountMapping) => canUpdate && !mapping.locked;
   // One question for the page: a blocker per mapping would ask once for each.
@@ -53,7 +55,7 @@ function AccountMappingsContent() {
     { savedInPlace: mutation.isSuccess },
   );
 
-  if (query.error instanceof PermissionDeniedError) {
+  if (forbidden) {
     return <Forbidden />;
   }
   // RequirePermission shows the page only once me has loaded.

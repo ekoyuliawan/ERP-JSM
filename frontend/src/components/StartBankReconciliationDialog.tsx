@@ -21,6 +21,7 @@ import { placeServerErrors } from '../lib/serverErrors';
 import { DateField } from './DocumentFormFields';
 import { FormDialog } from './FormDialog';
 import { FormField } from './FormField';
+import { requiredMark } from './RequiredMark';
 import { SaveErrors } from './SaveErrors';
 import { SelectField } from './SelectField';
 
@@ -97,6 +98,7 @@ export function StartBankReconciliationDialog({
         idPrefix={idPrefix}
         name="cash_account_id"
         label={text.cashAccountLabel}
+        required
         placeholder={text.cashAccountPlaceholder}
         options={cashAccountOptions(options.data.cash_accounts)}
       />
@@ -114,6 +116,7 @@ export function StartBankReconciliationDialog({
           />
           <Form
             layout="vertical"
+            requiredMark={requiredMark}
             aria-label={text.startTitle}
             onFinish={() => void onSubmit()}
             noValidate
@@ -124,6 +127,7 @@ export function StartBankReconciliationDialog({
               idPrefix={idPrefix}
               name="statement_date"
               label={text.statementDateLabel}
+              required
               id={`${idPrefix}-statement-date`}
             />
             <FormField
@@ -131,6 +135,7 @@ export function StartBankReconciliationDialog({
               name="statement_balance"
               idPrefix={idPrefix}
               label={text.statementBalanceLabel}
+              required
               id={`${idPrefix}-statement-balance`}
             >
               {(field, describedBy) => (

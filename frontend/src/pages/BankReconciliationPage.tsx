@@ -97,10 +97,11 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
     formatDate(reconciliation.statement_date),
   );
   usePageSubject(heading);
-  const [ticked, setTicked] = useState(() => tickedIdsOf(reconciliation.lines));
-  const [balanceText, setBalanceText] = useState(() =>
-    formatAmount(reconciliation.statement_balance, minorUnit),
-  );
+  // Held only once touched here: until then the page shows what a reload brings.
+  const [editedTicks, setEditedTicks] = useState<ReadonlySet<string>>();
+  const [editedBalance, setEditedBalance] = useState<string>();
+  const ticked = editedTicks ?? tickedIdsOf(reconciliation.lines);
+  const balanceText = editedBalance ?? formatAmount(reconciliation.statement_balance, minorUnit);
 
   const statementBalance = parseSignedAmount(balanceText);
   const figures =
@@ -139,8 +140,8 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
           checked={ticked.has(id)}
           disabled={!editable || change.isPending}
           onChange={(event) => {
-            setTicked((current) => {
-              const next = new Set(current);
+            setEditedTicks((current) => {
+              const next = new Set(current ?? ticked);
               if (event.target.checked) {
                 next.add(id);
               } else {
@@ -320,11 +321,11 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
           aria-invalid={statementBalance === null}
           aria-describedby={statementBalance === null ? 'reconciliation-balance-error' : undefined}
           onChange={(event) => {
-            setBalanceText(event.target.value);
+            setEditedBalance(event.target.value);
           }}
           onBlur={() => {
-            if (statementBalance !== null) {
-              setBalanceText(format(statementBalance));
+            if (editedBalance !== undefined && statementBalance !== null) {
+              setEditedBalance(format(statementBalance));
             }
           }}
         />

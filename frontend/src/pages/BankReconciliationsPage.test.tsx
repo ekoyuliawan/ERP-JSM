@@ -10,6 +10,7 @@ import { admin, bankReconciliationReader, signedInAs, warehouseStaff } from '../
 import { deferred } from '../test/deferred';
 import { menuEntry, pagesWithoutData } from '../test/menu';
 import { renderApp } from '../test/renderApp';
+import { expectRequired } from '../test/required';
 import { http, server } from '../test/server';
 import { answer, expectNoQuestion, leave, unsavedQuestion } from '../test/unsavedChanges';
 
@@ -327,6 +328,11 @@ describe('Daftar Rekonsiliasi Bank', () => {
 
   it('langsung menutup dialog mulai yang belum diisi', async () => {
     const { user, dialog } = await openStartDialog();
+    expectRequired(dialog, [
+      text.cashAccountLabel,
+      text.statementDateLabel,
+      text.statementBalanceLabel,
+    ]);
 
     await user.click(within(dialog).getByRole('button', { name: text.cancel }));
 

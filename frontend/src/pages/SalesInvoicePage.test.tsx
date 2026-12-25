@@ -15,6 +15,7 @@ import { bpo, jasa, otherRevenue, ppn12, receivables, reimb, revenue } from '../
 import { pagesWithoutData } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { expectRequired } from '../test/required';
 import { trailStep } from '../test/trail';
 import { answer, expectNoQuestion, leave, unsavedQuestion } from '../test/unsavedChanges';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
@@ -482,6 +483,7 @@ describe('Detail Faktur Penjualan', () => {
       server.use(signedInAs(admin), servePosted);
       const user = userEvent.setup();
       const { dialog } = await openVoidDialog(user);
+      expectRequired(dialog, [messages.voidForm.dateLabel, messages.voidForm.reasonLabel]);
       await user.click(within(dialog).getByLabelText(messages.voidForm.dateLabel));
       await user.tab();
 

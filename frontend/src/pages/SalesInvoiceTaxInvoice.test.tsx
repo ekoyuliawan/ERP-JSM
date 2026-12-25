@@ -7,10 +7,12 @@ import { formatDate, formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
 import { typeDate } from '../test/date';
+import { deferred } from '../test/deferred';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { chooseAction, moreActions } from '../test/cycle';
 import { pagesWithoutData } from '../test/menu';
-import { answer, expectNoQuestion, leave } from '../test/unsavedChanges';
+import { expectRequired } from '../test/required';
+import { answer, expectNoQuestion, leave, unsavedQuestion } from '../test/unsavedChanges';
 import { salesInvoice } from '../test/documents';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
@@ -67,6 +69,32 @@ describe('Catat Faktur Pajak', () => {
     await waitFor(() => {
       expect(dialog).not.toBeInTheDocument();
     });
+  });
+
+  it('tidak bertanya sesudah Faktur Pajak tersimpan, juga bila perpindahan sempat ditahan', async () => {
+    const held = deferred();
+    server.use(
+      http.put('/api/v1/sales-invoices/{salesInvoiceId}/tax-invoice', async ({ response }) => {
+        await held.promise;
+        return response(200).json(salesInvoice.posted({ tax_invoice: taxInvoice }));
+      }),
+      pagesWithoutData,
+    );
+    const user = await openDetail(salesInvoice.posted());
+    const dialog = await openDialog(user);
+    expectRequired(dialog, [text.taxInvoiceNumberLabel, text.taxInvoiceDateLabel]);
+    await user.type(within(dialog).getByLabelText(text.taxInvoiceNumberLabel), number);
+    await typeDate(user, within(dialog).getByLabelText(text.taxInvoiceDateLabel), '12/3/2026');
+    await user.click(within(dialog).getByRole('button', { name: text.saveTaxInvoice }));
+    leave(user.router, '/sales/customers');
+    await unsavedQuestion();
+
+    held.resolve();
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/sales/customers');
+    });
+    await waitFor(expectNoQuestion);
   });
 
   it('tidak bertanya selama Faktur Pajak yang tercatat belum diubah', async () => {

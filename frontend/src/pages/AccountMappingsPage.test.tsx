@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
+import { HttpResponse, http as anyRequest } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import type { AccountMapping } from '../lib/api/client';
@@ -466,5 +467,55 @@ describe('Pemetaan Akun yang belum disimpan', () => {
 
     expect(await unsavedQuestion()).toBeInTheDocument();
     expect(window.location.pathname).toBe('/finance/account-mappings');
+  });
+
+  /** Saves the chosen Akun to a server that answers `put`, and refuses every read after it. */
+  async function saveThenFailToReload(put: 200 | 403, get: 403 | 500) {
+    server.use(pagesWithoutData);
+    const { user, router } = await openMappingsAs(admin, mapped);
+    const problem = (status: number) => ({
+      type: 'about:blank',
+      title: 'Gagal',
+      status,
+      code: status === 403 ? 'PERMISSION_DENIED' : 'INTERNAL',
+    });
+    server.use(
+      http.put('/api/v1/account-mappings/{code}', ({ response }) =>
+        put === 200
+          ? response(200).json({ ...mapped, account: reserved, version: 2 })
+          : response(403).json(problem(403)),
+      ),
+      anyRequest.get('*/api/v1/account-mappings', () =>
+        HttpResponse.json(problem(get), { status: get }),
+      ),
+    );
+    await chooseReserved(user);
+    await saveRetained(user);
+    return { router };
+  }
+
+  it('tidak bertanya sesudah simpan berhasil, juga bila muat ulangnya gagal', async () => {
+    const { router } = await saveThenFailToReload(200, 500);
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+
+    leave(router, '/sales/customers');
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/sales/customers');
+    });
+    expectNoQuestion();
+  });
+
+  it('tidak menahan perpindahan bila izinnya dicabut di tengah jalan', async () => {
+    const { router } = await saveThenFailToReload(403, 403);
+    await waitFor(() => {
+      expect(screen.queryByRole('form')).not.toBeInTheDocument();
+    });
+
+    leave(router, '/sales/customers');
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/sales/customers');
+    });
   });
 });

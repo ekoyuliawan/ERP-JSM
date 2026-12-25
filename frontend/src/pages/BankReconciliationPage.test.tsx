@@ -675,4 +675,19 @@ describe('Rekonsiliasi Bank yang belum disimpan', () => {
 
     await expectLeftWithoutQuestion();
   });
+
+  it('tidak bertanya bila centang tersimpan berubah di server tanpa disentuh di sini', async () => {
+    const { router, queryClient } = await open();
+    server.use(
+      http.get('/api/v1/bank-reconciliations/{bankReconciliationId}', ({ response }) =>
+        response(200).json(savedDraft),
+      ),
+    );
+    await reconnectAndSettle(queryClient);
+    expect(depositBox()).toBeChecked();
+
+    leave(router, '/sales/customers');
+
+    await expectLeftWithoutQuestion();
+  });
 });

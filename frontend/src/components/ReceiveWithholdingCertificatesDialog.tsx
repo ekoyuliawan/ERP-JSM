@@ -18,6 +18,7 @@ import {
 } from '../lib/withholdingCertificateForm';
 import { DateField } from './DocumentFormFields';
 import { FormDialog } from './FormDialog';
+import { requiredMark } from './RequiredMark';
 import { SaveErrors } from './SaveErrors';
 import { TextField } from './TextField';
 
@@ -30,8 +31,8 @@ interface ReceiveWithholdingCertificatesDialogProps {
   /** Whether it records the corrected Bukti Potong of those waiting for one, not a first one. */
   correction?: boolean;
   onClose: () => void;
-  /** Called once the server has recorded the Bukti Potong. */
-  onReceived: () => void;
+  /** Called once the server has recorded these Bukti Potong, before the dialog is closed. */
+  onReceived: (certificateIds: readonly string[]) => void;
 }
 
 /**
@@ -58,7 +59,8 @@ export function ReceiveWithholdingCertificatesDialog({
   const onSubmit = handleSubmit(async (values) => {
     try {
       await receive.mutateAsync({ certificate_ids: [...certificateIds], ...values });
-      unsaved.saved(onReceived);
+      onReceived(certificateIds);
+      unsaved.saved(onClose);
     } catch (failure) {
       placeServerErrors(failure, receiveFields, setError);
     }
@@ -78,18 +80,26 @@ export function ReceiveWithholdingCertificatesDialog({
             conflictMessage={text.conflict}
             failedMessage={correction ? text.receiveCorrectionFailed : text.receiveFailed}
           />
-          <Form layout="vertical" aria-label={title} onFinish={() => void onSubmit()} noValidate>
+          <Form
+            layout="vertical"
+            requiredMark={requiredMark}
+            aria-label={title}
+            onFinish={() => void onSubmit()}
+            noValidate
+          >
             <TextField
               control={control}
               name="number"
               idPrefix={idPrefix}
               label={text.numberFieldLabel}
+              required
             />
             <DateField
               control={control}
               idPrefix={idPrefix}
               name="received_date"
               label={text.receivedDateFieldLabel}
+              required
               id={`${idPrefix}-received-date`}
             />
             <Flex justify="end" gap={token.marginSM}>

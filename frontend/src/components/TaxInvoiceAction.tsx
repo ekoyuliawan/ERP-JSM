@@ -14,6 +14,7 @@ import { placeServerErrors } from '../lib/serverErrors';
 import { type TaxInvoiceValues, taxInvoiceFields, taxInvoiceSchema } from '../lib/taxInvoiceForm';
 import { DateField } from './DocumentFormFields';
 import { FormDialog } from './FormDialog';
+import { requiredMark } from './RequiredMark';
 import { SaveErrors } from './SaveErrors';
 import { TextField } from './TextField';
 
@@ -103,6 +104,7 @@ function TaxInvoiceDialog({ invoice, onSave, pending, error, onClose }: TaxInvoi
           />
           <Form
             layout="vertical"
+            requiredMark={requiredMark}
             aria-label={text.recordTaxInvoice}
             onFinish={() => void onSubmit()}
             noValidate
@@ -112,12 +114,14 @@ function TaxInvoiceDialog({ invoice, onSave, pending, error, onClose }: TaxInvoi
               name="number"
               idPrefix="tax-invoice"
               label={text.taxInvoiceNumberLabel}
+              required
             />
             <DateField
               control={control}
               name="date"
               idPrefix="tax-invoice"
               label={text.taxInvoiceDateLabel}
+              required
               id={dateId}
             />
             <Flex justify="end" gap={token.marginSM}>

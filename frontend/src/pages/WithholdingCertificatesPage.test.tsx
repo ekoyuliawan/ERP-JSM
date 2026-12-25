@@ -23,7 +23,8 @@ import { menuEntry, pagesWithoutData } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
-import { answer, expectNoQuestion, leave } from '../test/unsavedChanges';
+import { expectRequired } from '../test/required';
+import { answer, expectNoQuestion, leave, unsavedQuestion } from '../test/unsavedChanges';
 
 const text = messages.withholdingCertificates;
 const { refLabel } = messages.documentForm;
@@ -210,9 +211,9 @@ async function openAs(me = admin, items = [first, second, other, received]) {
   const { served, handlers } = serve(items);
   server.use(signedInAs(me), ...handlers);
   const user = userEvent.setup();
-  const { router } = renderApp('/sales/withholding-certificates');
+  const { router, queryClient } = renderApp('/sales/withholding-certificates');
   await screen.findByRole('heading', { name: text.title });
-  return { user, served, router };
+  return { user, served, router, queryClient };
 }
 
 function row(invoiceNumber: string): HTMLElement {
@@ -457,6 +458,58 @@ describe('Bukti Potong', () => {
     expectNoQuestion();
     await waitFor(() => {
       expect(dialog).not.toBeInTheDocument();
+    });
+  });
+
+  /** Catat pressed with the number filled in, sent to a server that has yet to answer. */
+  async function receiveHeld() {
+    const held = deferred();
+    server.use(pagesWithoutData);
+    const app = await openAs(admin, [first]);
+    await screen.findByText(text.total(1));
+    server.use(
+      http.post('/api/v1/withholding-certificates/receive', async ({ response }) => {
+        await held.promise;
+        return response(200).json({ items: [] });
+      }),
+    );
+    await app.user.click(within(row('INV/2026/03/0001')).getByRole('checkbox'));
+    await app.user.click(screen.getByRole('button', { name: text.receive }));
+    const dialog = await screen.findByRole('dialog', { name: text.receiveTitle });
+    expectRequired(dialog, [text.numberFieldLabel, text.receivedDateFieldLabel]);
+    await app.user.type(within(dialog).getByLabelText(text.numberFieldLabel), '0009876-26');
+    await app.user.click(within(dialog).getByRole('button', { name: text.submit }));
+    const finish = async () => {
+      held.resolve();
+      await waitFor(() => {
+        expect(app.queryClient.isMutating()).toBe(0);
+      });
+    };
+    return { ...app, dialog, finish };
+  }
+
+  it('tidak bertanya sesudah Bukti Potong tercatat, juga bila perpindahan sempat ditahan', async () => {
+    const { router, finish } = await receiveHeld();
+    leave(router, '/sales/customers');
+    await unsavedQuestion();
+
+    await finish();
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/sales/customers');
+    });
+    await waitFor(expectNoQuestion);
+  });
+
+  it('melepas centang yang sudah tercatat juga bila dialognya dibuang selagi menyimpan', async () => {
+    const { user, dialog, finish } = await receiveHeld();
+    await user.click(within(dialog).getByRole('button', { name: text.cancel }));
+    await answer(user, 'discard');
+
+    await finish();
+
+    await waitFor(() => {
+      expect(screen.queryByText(text.selectedCount(1))).not.toBeInTheDocument();
     });
   });
 

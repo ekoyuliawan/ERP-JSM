@@ -9,6 +9,7 @@ import { placeServerErrors } from '../lib/serverErrors';
 import { type VoidValues, voidFields, voidSchema } from '../lib/voidForm';
 import { DateField } from './DocumentFormFields';
 import { FormDialog } from './FormDialog';
+import { requiredMark } from './RequiredMark';
 import { SaveErrors } from './SaveErrors';
 import { TextField } from './TextField';
 
@@ -71,12 +72,19 @@ export function VoidDialog({
             conflictMessage={conflictMessage}
             failedMessage={failedMessage}
           />
-          <Form layout="vertical" aria-label={title} onFinish={() => void onSubmit()} noValidate>
+          <Form
+            layout="vertical"
+            requiredMark={requiredMark}
+            aria-label={title}
+            onFinish={() => void onSubmit()}
+            noValidate
+          >
             <DateField
               control={control}
               name="void_date"
               idPrefix="void"
               label={text.dateLabel}
+              required
               id={voidDateId}
             />
             <TextField
@@ -84,6 +92,7 @@ export function VoidDialog({
               name="reason"
               idPrefix="void"
               label={text.reasonLabel}
+              required
               multiline
             />
             <Flex justify="end" gap={token.marginSM}>
