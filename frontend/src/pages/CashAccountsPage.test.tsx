@@ -89,12 +89,15 @@ function row(code: string): HTMLElement {
   return tr;
 }
 
-async function chooseBank(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement) {
+async function chooseKind(
+  user: ReturnType<typeof userEvent.setup>,
+  dialog: HTMLElement,
+  kind: CashAccount['kind'],
+) {
   await user.click(within(dialog).getByLabelText(text.kindLabel));
   await user.click(
-    await screen.findByText(text.kind.BANK, { selector: '.ant-select-item-option-content' }),
+    await screen.findByText(text.kind[kind], { selector: '.ant-select-item-option-content' }),
   );
-  await within(dialog).findByLabelText(text.bankNameLabel);
 }
 
 async function chooseAccount(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement) {
@@ -185,10 +188,7 @@ describe('Rekening Kas/Bank', () => {
     ).not.toBeInTheDocument();
     await user.type(within(dialog).getByLabelText(text.codeLabel), 'BMRI');
     await user.type(within(dialog).getByLabelText(text.nameLabel), 'Bank Mandiri Gaji');
-    await user.click(within(dialog).getByLabelText(text.kindLabel));
-    await user.click(
-      await screen.findByText(text.kind.BANK, { selector: '.ant-select-item-option-content' }),
-    );
+    await chooseKind(user, dialog, 'BANK');
     await user.type(await within(dialog).findByLabelText(text.bankNameLabel), 'Bank Mandiri');
     await user.type(within(dialog).getByLabelText(text.accountNumberLabel), '9876543210');
     await user.type(within(dialog).getByLabelText(text.accountHolderLabel), 'PT Jasa Mitra');
@@ -221,10 +221,7 @@ describe('Rekening Kas/Bank', () => {
     const dialog = await screen.findByRole('dialog', { name: text.addTitle });
     await user.type(within(dialog).getByLabelText(text.codeLabel), 'X');
     await user.type(within(dialog).getByLabelText(text.nameLabel), 'Salah');
-    await user.click(within(dialog).getByLabelText(text.kindLabel));
-    await user.click(
-      await screen.findByText(text.kind.BANK, { selector: '.ant-select-item-option-content' }),
-    );
+    await chooseKind(user, dialog, 'BANK');
     await user.type(await within(dialog).findByLabelText(text.accountNumberLabel), '12-34');
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
@@ -366,7 +363,8 @@ describe('Rekening Kas/Bank', () => {
     const dialog = await screen.findByRole('dialog', { name: text.addTitle });
     await replaceText(user, dialog, text.codeLabel, 'BMRI');
     await replaceText(user, dialog, text.nameLabel, 'Bank Mandiri Gaji');
-    await chooseBank(user, dialog);
+    await chooseKind(user, dialog, 'BANK');
+    await within(dialog).findByLabelText(text.bankNameLabel);
     await replaceText(user, dialog, text.bankNameLabel, 'b'.repeat(101));
     await replaceText(user, dialog, text.accountNumberLabel, '9'.repeat(31));
     await replaceText(user, dialog, text.accountHolderLabel, 'a'.repeat(101));
@@ -409,14 +407,12 @@ describe('Rekening Kas/Bank', () => {
     const dialog = await screen.findByRole('dialog', { name: text.addTitle });
     await replaceText(user, dialog, text.codeLabel, 'KAS2');
     await replaceText(user, dialog, text.nameLabel, 'Kas Kedua');
-    await chooseBank(user, dialog);
+    await chooseKind(user, dialog, 'BANK');
+    await within(dialog).findByLabelText(text.bankNameLabel);
     await replaceText(user, dialog, text.bankNameLabel, 'b'.repeat(101));
     await replaceText(user, dialog, text.accountNumberLabel, '9'.repeat(31));
     await replaceText(user, dialog, text.accountHolderLabel, 'a'.repeat(101));
-    await user.click(within(dialog).getByLabelText(text.kindLabel));
-    await user.click(
-      await screen.findByText(text.kind.CASH, { selector: '.ant-select-item-option-content' }),
-    );
+    await chooseKind(user, dialog, 'CASH');
     await chooseAccount(user, dialog);
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 

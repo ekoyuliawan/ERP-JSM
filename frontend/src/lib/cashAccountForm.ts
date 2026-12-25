@@ -51,13 +51,13 @@ export const cashAccountSchema = z
     const issue = (path: string, message: string) => {
       context.issues.push({ code: 'custom', input: context.value, path: [path], message });
     };
-    const held = (path: string, value: string, rules: z.ZodType) => {
+    const checkField = (path: string, value: string, rules: z.ZodType) => {
       const [first] = rules.safeParse(value).error?.issues ?? [];
       if (first !== undefined) issue(path, first.message);
     };
-    held('bank_name', bank_name, bankName);
-    held('account_number', account_number, accountNumber);
-    held('account_holder', account_holder, accountHolder);
+    checkField('bank_name', bank_name, bankName);
+    checkField('account_number', account_number, accountNumber);
+    checkField('account_holder', account_holder, accountHolder);
   });
 
 export type CashAccountValues = z.infer<typeof cashAccountSchema>;
