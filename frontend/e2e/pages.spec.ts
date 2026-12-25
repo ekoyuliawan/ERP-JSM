@@ -1608,9 +1608,13 @@ test.describe('daftar dokumen', () => {
 test.describe('detail dokumen', () => {
   const cycle = messages.sourceDocument(messages.salesInvoices.title);
   const title = (page: Page) => page.getByRole('heading', { level: 1 });
+  // Also a cashier, so the head carries Buat Penerimaan: the most it ever holds.
+  const cashier = {
+    '/api/v1/me': { ...me, permissions: [...me.permissions, 'customer_payment.create'] },
+  };
   const openInvoice = async (page: Page, invoice: Schemas['SalesInvoice'], width: number) => {
     await page.setViewportSize({ width, height: 800 });
-    await openAt(page, `/sales/invoices/${invoice.id}`, title(page));
+    await openAt(page, `/sales/invoices/${invoice.id}`, title(page), cashier);
   };
   /** The number and every button of the head: the menu's own entries stand above it. */
   const headParts = (page: Page) => [
@@ -1618,6 +1622,7 @@ test.describe('detail dokumen', () => {
     page.getByRole('button', { name: cycle.moreActions }),
     page.getByRole('button', { name: messages.salesInvoices.recordTaxInvoice }),
     page.getByRole('link', { name: messages.reports.print }),
+    page.getByRole('link', { name: messages.customerPayments.createFromInvoice }),
   ];
   /** Opens Aksi lain by mouse, and waits for the menu to stop moving. */
   const openMenu = async (page: Page) => {

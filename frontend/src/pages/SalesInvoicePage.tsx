@@ -5,6 +5,7 @@ import { Amount } from '../components/Amount';
 import { ButtonLink } from '../components/ButtonLink';
 import { useCopyInvoiceAction } from '../components/CopyInvoiceAction';
 import { useCreditNoteAction } from '../components/CreditNoteAction';
+import { CreateReceiptButton } from '../components/CreateReceiptButton';
 import type { KeyFigure, KeyFigures } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
 import { EstimatedPph23 } from '../components/EstimatedPph23';
@@ -106,6 +107,7 @@ function useInvoiceActions(invoice: SalesInvoice): DocumentActions {
             params={{ salesInvoiceId: invoice.id }}
           />
         )}
+        <CreateReceiptButton invoice={invoice} />
       </>
     ),
     dialogs: taxInvoice.dialog,

@@ -1,12 +1,13 @@
 import { z } from 'zod';
 
-import { requiredDate } from './dates';
+import { formatDate, requiredDate } from './dates';
 import type {
   CustomerPayment,
   CustomerPaymentInput,
   Currency,
   InvoiceKind,
   OpenInvoice,
+  SalesInvoice,
 } from './api/client';
 import { documentFields, documentLines, documentText } from './documentForm';
 import { messages } from './messages';
@@ -162,6 +163,66 @@ export function newCustomerPaymentValues(today: string): CustomerPaymentValues {
   };
 }
 
+/** Whether an invoice has something left to receive: only a posted one carries a settlement. */
+export function stillOwed(invoice: SalesInvoice): boolean {
+  return isPositive(invoice.settlement?.outstanding ?? '0');
+}
+
+/**
+ * What a new Penerimaan Pelanggan opened from the Faktur Penjualan `invoice` starts with: its
+ * Pelanggan, while the form `offered` still has it, and the invoice's line as choosing it makes it,
+ * while it is among the Pelanggan's `open` invoices of `today`. `notice` says what of the invoice
+ * was filled in, or why it is not on it.
+ */
+export function customerPaymentFrom(
+  invoice: SalesInvoice,
+  offered: readonly { id: string }[],
+  open: readonly OpenInvoice[],
+  today: string,
+  minorUnit: number,
+): { values: CustomerPaymentValues; notice: { filled: boolean; message: string } } {
+  const known = offered.some(({ id }) => id === invoice.customer.id);
+  const chosen = known ? open.find(({ id }) => id === invoice.id) : undefined;
+  return {
+    values: {
+      ...newCustomerPaymentValues(today),
+      customer_id: known ? invoice.customer.id : '',
+      lines: chosen === undefined ? [] : [chosenLine(chosen, minorUnit)],
+    },
+    notice:
+      chosen === undefined
+        ? { filled: false, message: whyLeftOut(invoice, known, today) }
+        : {
+            filled: true,
+            message: text.sourceFilled(
+              chosen.number,
+              formatAmount(cashLeft(chosen, expectedDeductions(chosen)), minorUnit),
+            ),
+          },
+  };
+}
+
+/** Why a Faktur Penjualan cannot go on a Penerimaan Pelanggan dated `today`. */
+function whyLeftOut(invoice: SalesInvoice, known: boolean, today: string): string {
+  const number = invoice.number ?? invoice.draft_code;
+  if (invoice.status === 'VOIDED') {
+    return text.sourceVoided(number);
+  }
+  if (invoice.status !== 'POSTED') {
+    return text.sourceNotPosted(number);
+  }
+  if (stillOwed(invoice)) {
+    if (!known) {
+      return text.sourceInactiveCustomer(number, invoice.customer.name);
+    }
+    if (invoice.invoice_date > today) {
+      return text.sourceDatedAhead(number, formatDate(invoice.invoice_date));
+    }
+  }
+  // Also one paid off between the two reads, which still says it is owed.
+  return text.sourcePaid(number);
+}
+
 export function customerPaymentValues(document: CustomerPayment): CustomerPaymentValues {
   const minorUnit = document.currency.minor_unit;
   return {
@@ -229,21 +290,20 @@ export function creditUsedOf(line: Pick<CustomerPaymentLineValues, 'credit_used'
   return amountOf(line.credit_used);
 }
 
-/** The line's own Diskon pelunasan, PPh 23 dipotong and Tunai: the part of the invoice they settle together. */
-function lineOf(
-  invoice: OpenInvoice,
-  cash: string,
-  deductions: Deductions,
-  minorUnit: number,
-): CustomerPaymentLineValues {
+/**
+ * The line of an invoice as choosing it makes it: its expected Diskon pelunasan and PPh 23
+ * dipotong, and no Tunai yet.
+ */
+export function chosenLine(invoice: OpenInvoice, minorUnit: number): CustomerPaymentLineValues {
+  const { discount, withheld } = expectedDeductions(invoice);
   return {
     invoice_kind: invoice.kind,
     invoice_id: invoice.id,
     number: invoice.number,
     due_date: invoice.due_date,
-    cash: formatAmount(cash, minorUnit),
-    discount: optionalAmount(deductions.discount, minorUnit),
-    pph23_withheld: optionalAmount(deductions.withheld, minorUnit),
+    cash: '',
+    discount: optionalAmount(discount, minorUnit),
+    pph23_withheld: optionalAmount(withheld, minorUnit),
     // Credit is drawn on purpose, never offered: it starts at none.
     credit_used: '',
   };
@@ -301,8 +361,8 @@ export function linesForOpenInvoices(
   const typed = parseAmount(cashReceived);
   if (typed === null) {
     return open.map((invoice) => {
-      const deductions = expectedDeductions(invoice);
-      return lineOf(invoice, cashLeft(invoice, deductions), deductions, minorUnit);
+      const cash = cashLeft(invoice, expectedDeductions(invoice));
+      return { ...chosenLine(invoice, minorUnit), cash: formatAmount(cash, minorUnit) };
     });
   }
   let left = typed;
@@ -311,10 +371,9 @@ export function linesForOpenInvoices(
     if (!isPositive(left)) {
       break;
     }
-    const deductions = expectedDeductions(invoice);
-    const fullCash = cashLeft(invoice, deductions);
+    const fullCash = cashLeft(invoice, expectedDeductions(invoice));
     const cash = compareAmounts(fullCash, left) < 0 ? fullCash : left;
-    lines.push(lineOf(invoice, cash, deductions, minorUnit));
+    lines.push({ ...chosenLine(invoice, minorUnit), cash: formatAmount(cash, minorUnit) });
     left = subtractAmounts(left, cash);
   }
   return lines;
