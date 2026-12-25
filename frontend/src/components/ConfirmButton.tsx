@@ -6,7 +6,7 @@ import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 
 interface ConfirmButtonProps extends Pick<
   ButtonProps,
-  'children' | 'danger' | 'disabled' | 'size' | 'type'
+  'children' | 'className' | 'danger' | 'disabled' | 'size' | 'type'
 > {
   /** The question, and what saying yes to it does. */
   title: string;

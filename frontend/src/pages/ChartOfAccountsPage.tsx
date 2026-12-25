@@ -1,16 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
+import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
 import {
   Alert,
   Button,
-  Card,
   Checkbox,
-  Flex,
   Form,
   Radio,
   Select,
-  Spin,
   Table,
-  Tag,
   theme,
   type TableColumnsType,
 } from 'antd';
@@ -24,16 +22,25 @@ import {
   useWatch,
 } from 'react-hook-form';
 
+import { ActiveStatus } from '../components/ActiveStatus';
+import { FilterRow } from '../components/FilterRow';
 import { Forbidden } from '../components/Forbidden';
-import { TextField } from '../components/TextField';
-import { RequirePermission } from '../components/RequirePermission';
+import { textColumn } from '../components/listColumns';
+import { LoadFailed } from '../components/LoadFailed';
 import {
   type MasterFieldsProps,
   type MasterForm,
   MasterRecordDialog,
 } from '../components/MasterRecordDialog';
+import { NoData, Page } from '../components/Page';
+import { codeClass, mutedRowClass, pageTableLook, rowActionClass } from '../components/pageTable';
+import { RequirePermission } from '../components/RequirePermission';
+import { StatusLabel } from '../components/StatusLabel';
+import { TextField } from '../components/TextField';
 import { accountApi, useAccounts, useReportLines } from '../hooks/useAccounts';
 import { useMe } from '../hooks/useAuth';
+import { useLoadFailure } from '../hooks/useLoadFailure';
+import { useScrollRegion } from '../hooks/useScrollRegion';
 import {
   type AccountFormValues,
   accountFormFields,
@@ -58,6 +65,7 @@ import type {
 import { AccountMappedError, PermissionDeniedError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
+import { hasOwnData } from '../lib/queryState';
 
 const text = messages.accounts;
 const route = getRouteApi('/shell/finance/accounts');
@@ -103,6 +111,12 @@ function ChartOfAccountsContent() {
   const chart = useAccounts();
   const listed = useAccounts({ unmapped: search.unmapped });
   const catalog = useReportLines();
+  const scrollRegion = useScrollRegion(text.title);
+  const loads = [
+    { query: listed, failure: useLoadFailure(listed) },
+    { query: chart, failure: useLoadFailure(chart) },
+    { query: catalog, failure: useLoadFailure(catalog) },
+  ];
   const [editor, setEditor] = useState<Editor | null>(null);
   const [saved, setSaved] = useState(false);
   // Headers the User folded. Remembering the folded ones rather than the open ones keeps a
@@ -112,23 +126,17 @@ function ChartOfAccountsContent() {
   if (listed.error instanceof PermissionDeniedError) {
     return <Forbidden />;
   }
-  if (listed.isError || chart.isError || catalog.isError) {
-    return <Alert type="error" showIcon title={text.loadFailed} />;
-  }
-  if (
-    listed.data === undefined ||
-    chart.data === undefined ||
-    catalog.data === undefined ||
-    me.data === undefined
-  ) {
-    return (
-      <Flex justify="center">
-        <Spin />
-      </Flex>
-    );
+  // RequirePermission shows the page only once me has loaded.
+  if (me.data === undefined) {
+    return null;
   }
 
-  const rows = toRows(listed.data);
+  const failed = loads.filter(({ failure }) => failure !== null).map(({ query }) => query);
+  const rows = listed.data === undefined ? undefined : toRows(listed.data);
+  // The dialog places an Account in the whole chart, under a line of the catalog.
+  const editable = chart.data !== undefined && catalog.data !== undefined;
+  // A tree with a part still missing says so; what was loaded before stays beside the message.
+  const complete = editable && hasOwnData(listed);
   const canCreate = can(me.data, 'account.create');
   const canUpdate = can(me.data, 'account.update');
   const open = (next: Editor) => {
@@ -137,8 +145,12 @@ function ChartOfAccountsContent() {
   };
 
   const columns: TableColumnsType<AccountRow> = [
-    { title: text.codeLabel, key: 'code', render: (_, { account }) => account.code },
-    { title: text.nameLabel, key: 'name', render: (_, { account }) => account.name },
+    {
+      title: text.codeLabel,
+      key: 'code',
+      render: (_, { account }) => <span className={codeClass}>{account.code}</span>,
+    },
+    textColumn<AccountRow>('name', text.nameLabel, ({ account }) => account.name),
     {
       title: text.typeLabel,
       key: 'type',
@@ -152,22 +164,27 @@ function ChartOfAccountsContent() {
     {
       title: text.reportLineLabel,
       key: 'report_line',
-      render: (_, { account }) => <ReportLineCell account={account} catalog={catalog.data} />,
+      render: (_, { account }) => <ReportLineCell account={account} catalog={catalog.data ?? []} />,
     },
     {
       title: text.statusLabel,
       key: 'status',
-      render: (_, { account }) =>
-        account.is_active ? <Tag color="success">{text.active}</Tag> : <Tag>{text.inactive}</Tag>,
+      render: (_, { account }) => <ActiveStatus active={account.is_active} text={text} />,
     },
   ];
   if (canUpdate) {
     columns.push({
       title: text.actionsLabel,
       key: 'actions',
+      fixed: 'end',
       render: (_, { account }) => (
         <Button
-          size="small"
+          type="link"
+          className={rowActionClass}
+          aria-label={messages.masterRecords.editRow(
+            messages.documentForm.refLabel(account.code, account.name),
+          )}
+          disabled={!editable}
           onClick={() => {
             open({ mode: 'edit', account });
           }}
@@ -179,12 +196,14 @@ function ChartOfAccountsContent() {
   }
 
   return (
-    <Card
-      title={<h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.title}</h1>}
-      extra={
+    <Page
+      title={text.title}
+      actions={
         canCreate && (
           <Button
             type="primary"
+            icon={<PlusIcon aria-hidden />}
+            disabled={!editable}
             onClick={() => {
               open({ mode: 'create' });
             }}
@@ -202,36 +221,58 @@ function ChartOfAccountsContent() {
           title={text.saved}
         />
       )}
-      <Checkbox
-        style={{ marginBottom: token.marginMD }}
-        checked={search.unmapped}
-        onChange={(event) => {
-          void navigate({ search: { unmapped: event.target.checked } });
-        }}
-      >
-        {text.unmapped}
-      </Checkbox>
-      <Table<AccountRow>
-        columns={columns}
-        dataSource={rows}
-        expandable={{
-          expandedRowKeys: parentKeys(rows).filter((key) => !collapsed.has(key)),
-          onExpand: (expanded, { key }) => {
-            setCollapsed((current) => {
-              const next = new Set(current);
-              if (expanded) {
-                next.delete(key);
-              } else {
-                next.add(key);
-              }
-              return next;
-            });
-          },
-        }}
-        pagination={false}
-        locale={{ emptyText: search.unmapped ? text.emptyUnmapped : text.empty }}
-      />
-      {editor !== null && (
+      <FilterRow>
+        <Checkbox
+          checked={search.unmapped}
+          onChange={(event) => {
+            void navigate({ search: { unmapped: event.target.checked } });
+          }}
+        >
+          {text.unmapped}
+        </Checkbox>
+      </FilterRow>
+      {failed.length > 0 && (
+        <LoadFailed
+          message={text.loadFailed}
+          retry={failed}
+          style={{ marginBottom: token.marginMD }}
+        />
+      )}
+      {(complete || failed.length === 0) && (
+        <div ref={scrollRegion}>
+          <Table<AccountRow>
+            columns={columns}
+            dataSource={complete && rows !== undefined ? rows : []}
+            loading={!complete}
+            scroll={{ x: 'max-content' }}
+            {...pageTableLook}
+            rowClassName={({ account }) => (account.is_active ? '' : mutedRowClass)}
+            expandable={{
+              expandedRowKeys: parentKeys(rows ?? []).filter((key) => !collapsed.has(key)),
+              onExpand: (expanded, { key }) => {
+                setCollapsed((current) => {
+                  const next = new Set(current);
+                  if (expanded) {
+                    next.delete(key);
+                  } else {
+                    next.add(key);
+                  }
+                  return next;
+                });
+              },
+            }}
+            pagination={false}
+            locale={{
+              emptyText: complete && (
+                <NoData filtered={search.unmapped}>
+                  {search.unmapped ? text.emptyUnmapped : text.empty}
+                </NoData>
+              ),
+            }}
+          />
+        </div>
+      )}
+      {editor !== null && catalog.data !== undefined && (
         <MasterRecordDialog
           key={editor.mode === 'edit' ? editor.account.id : 'new'}
           form={accountsMaster(catalog.data)}
@@ -245,7 +286,7 @@ function ChartOfAccountsContent() {
           }}
         />
       )}
-    </Card>
+    </Page>
   );
 }
 
@@ -254,7 +295,13 @@ function ReportLineCell({ account, catalog }: { account: Account; catalog: Repor
     return null;
   }
   const line = findReportLine(catalog, account.report_line);
-  return line === undefined ? <Tag color="warning">{text.unmapped}</Tag> : line.label;
+  return line === undefined ? (
+    <StatusLabel Icon={WarningIcon} tone="submitted">
+      {text.unmapped}
+    </StatusLabel>
+  ) : (
+    line.label
+  );
 }
 
 /**

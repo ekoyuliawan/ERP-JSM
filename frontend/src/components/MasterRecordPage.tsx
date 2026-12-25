@@ -1,6 +1,4 @@
-import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
-import { ProhibitIcon } from '@phosphor-icons/react/dist/csr/Prohibit';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { Alert, Button, Flex, Form, Input, Table, theme, type TableColumnsType } from 'antd';
 import { type ReactNode, useState } from 'react';
@@ -15,6 +13,7 @@ import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
 import { type RecordStatus, recordPageSize } from '../lib/recordSearch';
 import { ActiveFilters } from './ActiveFilters';
+import { ActiveStatus } from './ActiveStatus';
 import { FilterRow } from './FilterRow';
 import filterStyles from './FilterRow.module.css';
 import { Forbidden } from './Forbidden';
@@ -30,7 +29,6 @@ import { NoData, Page } from './Page';
 import { mutedRowClass, pageTableLook, rowActionClass } from './pageTable';
 import { RequirePermission } from './RequirePermission';
 import { StatusFilter } from './StatusFilter';
-import { StatusLabel } from './StatusLabel';
 
 /** The texts of a master's list, from its own messages. */
 export interface MasterListText extends MasterDialogText {
@@ -294,16 +292,7 @@ function columnsOf<Record extends MasterRecord>(
   columns.push(...master.columns, {
     title: text.statusLabel,
     key: 'status',
-    render: (_, { is_active }) =>
-      is_active ? (
-        <StatusLabel Icon={CheckCircleIcon} tone="posted">
-          {text.active}
-        </StatusLabel>
-      ) : (
-        <StatusLabel Icon={ProhibitIcon} tone="voided">
-          {text.inactive}
-        </StatusLabel>
-      ),
+    render: (_, { is_active }) => <ActiveStatus active={is_active} text={text} />,
   });
   if (editable || rowActions !== undefined) {
     columns.push({

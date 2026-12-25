@@ -87,7 +87,11 @@ async function openFiscalYearsAs(me = admin, path = '/finance/fiscal-years', pag
   server.use(signedInAs(me), list.handler);
   const user = userEvent.setup();
   renderApp(path);
-  await screen.findByRole('heading', { name: text.title });
+  // The title shows at once; the Tahun Fiskal once they have loaded.
+  const [newest] = page.items;
+  await (newest === undefined
+    ? screen.findByText(text.empty)
+    : screen.findByRole('heading', { level: 2, name: newest.name }));
   return { user, queries: list.queries };
 }
 
@@ -125,6 +129,29 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     expect(within(row('Januari 2026')).getByText(/oleh admin@jsm\.co\.id/)).toBeInTheDocument();
     expect(within(row('Maret 2026')).getByText(text.open)).toBeInTheDocument();
     expect(lastQuery(queries)).toEqual({ page: '1', page_size: '10' });
+  });
+
+  it('tetap berjudul saat gagal dimuat, dan Coba lagi memuat Tahun Fiskalnya', async () => {
+    let requests = 0;
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/fiscal-years', ({ response }) => {
+        requests += 1;
+        return requests === 1
+          ? response.untyped(new Response(null, { status: 500 }))
+          : response(200).json(bothYears);
+      }),
+    );
+    renderApp('/finance/fiscal-years');
+    const user = userEvent.setup();
+
+    expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: text.title })).toBeInTheDocument();
+    expect(screen.queryByText(text.empty)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: messages.retry }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'TF 2026' })).toBeInTheDocument();
+    expect(screen.queryByText(text.loadFailed)).not.toBeInTheDocument();
   });
 
   it('tidak tampil bagi User tanpa fiscal_period.read, dan rutenya menampilkan 403', async () => {
@@ -405,7 +432,7 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     );
     const user = userEvent.setup();
     renderApp('/finance/fiscal-years');
-    await screen.findByRole('heading', { name: text.title });
+    await screen.findByRole('heading', { level: 2, name: 'TF 2026' });
     expect(screen.queryByText(/^Jurnal Penutup/)).not.toBeInTheDocument();
 
     await user.click(within(row('Desember 2026')).getByRole('button', { name: text.close }));

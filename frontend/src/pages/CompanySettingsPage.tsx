@@ -1,31 +1,31 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, Button, Flex, Form, Input, Select, Spin, Typography, theme } from 'antd';
+import { Alert, Button, Col, Flex, Form, Input, Row, Select, Spin, Typography, theme } from 'antd';
 import { type Control, Controller, useForm } from 'react-hook-form';
 
+import { FailureMessage } from '../components/FailureMessage';
 import { Forbidden } from '../components/Forbidden';
-import { LoadFailed } from '../components/LoadFailed';
+import { LoadedContent } from '../components/LoadedContent';
 import { Page } from '../components/Page';
 import { TextField } from '../components/TextField';
 import { RequirePermission } from '../components/RequirePermission';
+import { SaveErrors } from '../components/SaveErrors';
+import { SuccessMessage } from '../components/SuccessMessage';
 import { useMe } from '../hooks/useAuth';
 import { useCompanySettings, useUpdateCompanySettings } from '../hooks/useCompanySettings';
+import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import type { CompanySettings } from '../lib/api/client';
-import {
-  PermissionDeniedError,
-  ServerValidationError,
-  VersionConflictError,
-} from '../lib/api/errors';
+import { PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
 import {
   type CompanySettingsFormValues,
   companySettingsFormSchema,
   editableFields,
-  errorsWithoutField,
   toFormValues,
 } from '../lib/companySettingsForm';
 import { formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { monthOptions } from '../lib/months';
 import { can } from '../lib/permissions';
+import { placeServerErrors } from '../lib/serverErrors';
 
 const text = messages.companySettings;
 
@@ -42,25 +42,14 @@ function CompanySettingsContent() {
   const me = useMe();
   const query = useCompanySettings();
   const update = useUpdateCompanySettings();
+  const keepFocus = useKeepFocusInPage();
 
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
   }
-  if (query.isError) {
-    return (
-      <Page title={text.title}>
-        <LoadFailed message={text.loadFailed} retry={[query]} />
-      </Page>
-    );
-  }
-  if (query.data === undefined || me.data === undefined) {
-    return (
-      <Page title={text.title}>
-        <Flex justify="center">
-          <Spin />
-        </Flex>
-      </Page>
-    );
+  // RequirePermission shows the page only once me has loaded.
+  if (me.data === undefined) {
+    return null;
   }
 
   const reload = () => {
@@ -71,40 +60,54 @@ function CompanySettingsContent() {
 
   return (
     <Page title={text.title}>
-      {update.isSuccess && <Alert type="success" showIcon style={alertStyle} title={text.saved} />}
-      {update.error instanceof VersionConflictError && (
-        <Alert
-          type="warning"
-          showIcon
-          style={alertStyle}
-          title={text.conflict}
-          action={<Button onClick={reload}>{text.reload}</Button>}
+      {update.isSuccess && <SuccessMessage message={text.saved} />}
+      {update.error instanceof VersionConflictError ? (
+        // Muat ulang takes the message, and its button, off the page.
+        <div ref={keepFocus}>
+          <FailureMessage failure={update.error}>
+            <Alert
+              type="warning"
+              showIcon
+              style={alertStyle}
+              title={text.conflict}
+              action={<Button onClick={reload}>{text.reload}</Button>}
+            />
+          </FailureMessage>
+        </div>
+      ) : (
+        <SaveErrors
+          error={update.error}
+          fields={editableFields}
+          conflictMessage={text.conflict}
+          failedMessage={text.saveFailed}
         />
       )}
-      {update.error instanceof ServerValidationError &&
-        errorsWithoutField(update.error.fields).map(({ field, message }) => (
-          <Alert
-            key={field}
-            type="error"
-            showIcon
-            style={alertStyle}
-            title={`${field}: ${message}`}
-          />
-        ))}
-      {update.isError &&
-        !(update.error instanceof VersionConflictError) &&
-        !(update.error instanceof ServerValidationError) && (
-          <Alert type="error" showIcon style={alertStyle} title={text.saveFailed} />
-        )}
-      {/* A new version (saved or reloaded) remounts the form with that version's values. */}
-      <CompanySettingsForm
-        key={query.data.version}
-        settings={query.data}
-        editable={can(me.data, 'company_settings.update')}
-        saving={update.isPending}
-        onSave={update.mutateAsync}
-      />
-      <Typography.Text type="secondary">{lastChange(query.data)}</Typography.Text>
+      {/* A form as wide as the sheet is hard to scan on a wide screen. */}
+      <Row>
+        <Col xs={24} xl={16}>
+          <LoadedContent message={text.loadFailed} query={query}>
+            {() =>
+              query.data === undefined ? (
+                <Flex justify="center">
+                  <Spin />
+                </Flex>
+              ) : (
+                <>
+                  {/* A new version (saved or reloaded) remounts the form with that version's values. */}
+                  <CompanySettingsForm
+                    key={query.data.version}
+                    settings={query.data}
+                    editable={can(me.data, 'company_settings.update')}
+                    saving={update.isPending}
+                    onSave={update.mutateAsync}
+                  />
+                  <Typography.Text type="secondary">{lastChange(query.data)}</Typography.Text>
+                </>
+              )
+            }
+          </LoadedContent>
+        </Col>
+      </Row>
     </Page>
   );
 }
@@ -137,14 +140,7 @@ function CompanySettingsForm({ settings, editable, saving, onSave }: CompanySett
       await onSave(values);
     } catch (error) {
       // Other failures are shown above the form by the page.
-      if (error instanceof ServerValidationError) {
-        for (const { field, message } of error.fields) {
-          const name = editableFields.find((candidate) => candidate === field);
-          if (name !== undefined) {
-            setError(name, { message });
-          }
-        }
-      }
+      placeServerErrors(error, editableFields, setError);
     }
   });
 
@@ -228,6 +224,7 @@ function FiscalYearStartMonthField({ control, locked }: FiscalYearStartMonthFiel
             extra={locked ? <span id={hintId}>{text.fiscalYearStartMonthLocked}</span> : undefined}
           >
             <Select
+              ref={field.ref}
               id={id}
               value={field.value}
               onChange={field.onChange}

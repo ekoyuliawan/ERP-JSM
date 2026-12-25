@@ -3,15 +3,5 @@
     "ui/table-scroll": {
       "count": 1
     }
-  },
-  "src/pages/ChartOfAccountsPage.tsx": {
-    "ui/table-scroll": {
-      "count": 1
-    }
-  },
-  "src/pages/FiscalYearsPage.tsx": {
-    "ui/table-scroll": {
-      "count": 1
-    }
   }
 }

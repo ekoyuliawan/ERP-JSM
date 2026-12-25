@@ -101,8 +101,19 @@ async function openChartAs(me = admin, items = chart) {
   server.use(signedInAs(me), serveReportLines, serveChart(items));
   const user = userEvent.setup();
   renderApp('/finance/accounts');
-  await screen.findByRole('heading', { name: text.title });
+  // The title shows at once; the tree once it has loaded.
+  const [first] = items;
+  await (first === undefined
+    ? screen.findByText(text.empty)
+    : screen.findByText(first.account.code, { selector: 'td, td *' }));
   return { user };
+}
+
+/** The Ubah of any row, whose name goes on to say which Akun it changes. */
+const editButtons = /^Ubah /;
+
+function editButton(code: string): HTMLElement {
+  return within(row(code)).getByRole('button', { name: editButtons });
 }
 
 // Found by its code text: the tree's expand button sits in the same cell as the code.
@@ -142,6 +153,15 @@ describe('Bagan Akun', () => {
     expect(within(row('6000')).getByText(text.type.EXPENSE)).toBeInTheDocument();
   });
 
+  it('menyebut Akunnya pada tiap tombol Ubah', async () => {
+    await openChartAs();
+
+    expect(within(row('1101')).getByRole('button', { name: 'Ubah 1101 — Kas' })).toHaveTextContent(
+      text.edit,
+    );
+    expect(screen.getByRole('button', { name: 'Ubah 6000 — Beban Usaha' })).toBeInTheDocument();
+  });
+
   it('menyembunyikan dan menampilkan lagi anak Akun Header yang dilipat', async () => {
     const { user } = await openChartAs();
 
@@ -150,6 +170,31 @@ describe('Bagan Akun', () => {
 
     await user.click(within(row('1000')).getByRole('button', { expanded: false }));
     expect(within(row('1101')).getByText('Kas')).toBeInTheDocument();
+  });
+
+  it('tetap berjudul saat gagal dimuat, dan Coba lagi memuat pohonnya', async () => {
+    let requests = 0;
+    server.use(
+      signedInAs(admin),
+      serveReportLines,
+      http.get('/api/v1/accounts', ({ response }) => {
+        requests += 1;
+        // The page asks for the chart once: the filtered list and the whole one share a key.
+        return requests === 1
+          ? response.untyped(new Response(null, { status: 500 }))
+          : response(200).json({ items: chart });
+      }),
+    );
+    renderApp('/finance/accounts');
+    const user = userEvent.setup();
+
+    expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: text.title })).toBeInTheDocument();
+    expect(screen.queryByText(text.empty)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: messages.retry }));
+    expect(await screen.findByText('1101', { selector: 'td, td *' })).toBeInTheDocument();
+    expect(screen.queryByText(text.loadFailed)).not.toBeInTheDocument();
   });
 
   it('tidak tampil bagi User tanpa account.read, dan rutenya menampilkan 403', async () => {
@@ -167,7 +212,7 @@ describe('Bagan Akun', () => {
 
     expect(within(row('1101')).getByText('Kas')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: text.add })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: text.edit })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: editButtons })).not.toBeInTheDocument();
   });
 
   it('menambah Akun Detail di bawah Akun Header lalu menampilkannya di pohon', async () => {
@@ -335,7 +380,7 @@ describe('Bagan Akun', () => {
     );
     const { user } = await openChartAs();
 
-    await user.click(within(row('1101')).getByRole('button', { name: text.edit }));
+    await user.click(editButton('1101'));
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('1101') });
     const name = within(dialog).getByLabelText(text.nameLabel);
     await user.clear(name);
@@ -371,7 +416,7 @@ describe('Bagan Akun', () => {
     );
     const { user } = await openChartAs();
 
-    await user.click(within(row('1101')).getByRole('button', { name: text.edit }));
+    await user.click(editButton('1101'));
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('1101') });
     await user.click(within(dialog).getByRole('checkbox', { name: text.activeLabel }));
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
@@ -393,7 +438,7 @@ describe('Bagan Akun', () => {
     );
     const { user } = await openChartAs();
 
-    await user.click(within(row('1000')).getByRole('button', { name: text.edit }));
+    await user.click(editButton('1000'));
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('1000') });
     const active = within(dialog).getByRole('checkbox', { name: text.activeLabel });
     await user.click(active);
@@ -436,7 +481,7 @@ describe('Bagan Akun', () => {
     );
     const { user } = await openChartAs();
 
-    await user.click(within(row('1101')).getByRole('button', { name: text.edit }));
+    await user.click(editButton('1101'));
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('1101') });
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
@@ -541,7 +586,7 @@ describe('Pos Laporan di Bagan Akun', () => {
     );
     const { user } = await openChartAs(admin, withLegacy);
 
-    await user.click(within(row('1102')).getByRole('button', { name: text.edit }));
+    await user.click(editButton('1102'));
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('1102') });
     const name = within(dialog).getByLabelText(text.nameLabel);
     await user.clear(name);
@@ -605,7 +650,7 @@ describe('Dialog Tambah Akun yang belum diubah', () => {
     );
     const { user } = await openChartAs();
 
-    await user.click(within(row('1101')).getByRole('button', { name: text.edit }));
+    await user.click(editButton('1101'));
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('1101') });
     const name = within(dialog).getByLabelText(text.nameLabel);
     await user.clear(name);

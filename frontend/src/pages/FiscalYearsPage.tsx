@@ -1,9 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { LockSimpleIcon } from '@phosphor-icons/react/dist/csr/LockSimple';
+import { LockSimpleOpenIcon } from '@phosphor-icons/react/dist/csr/LockSimpleOpen';
+import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import {
   Alert,
   Button,
-  Card,
-  Empty,
   Flex,
   Form,
   InputNumber,
@@ -11,7 +12,6 @@ import {
   Pagination,
   Spin,
   Table,
-  Tag,
   Typography,
   theme,
   type TableColumnsType,
@@ -23,8 +23,12 @@ import { Controller, useForm } from 'react-hook-form';
 import { AccountMappingsLink } from '../components/AccountMappingsLink';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { Forbidden } from '../components/Forbidden';
+import { LoadedContent } from '../components/LoadedContent';
+import { NoData, Page } from '../components/Page';
+import { pageTableLook, rowActionClass } from '../components/pageTable';
 import { RequirePermission } from '../components/RequirePermission';
 import { SaveErrors } from '../components/SaveErrors';
+import { StatusLabel } from '../components/StatusLabel';
 import { SuccessMessage } from '../components/SuccessMessage';
 import { useMe } from '../hooks/useAuth';
 import {
@@ -34,6 +38,7 @@ import {
   useFiscalYears,
   useTransitionFiscalPeriod,
 } from '../hooks/useFiscalYears';
+import { useScrollRegion } from '../hooks/useScrollRegion';
 import type { FiscalPeriod, FiscalYear, PendingDocument } from '../lib/api/client';
 import {
   AccountMappingMissingError,
@@ -104,24 +109,12 @@ function FiscalYearsContent() {
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
   }
-  if (query.isError) {
-    return <Alert type="error" showIcon title={text.loadFailed} />;
-  }
-  if (query.data === undefined || me.data === undefined) {
-    return (
-      <Flex justify="center">
-        <Spin />
-      </Flex>
-    );
+  // RequirePermission shows the page only once me has loaded.
+  if (me.data === undefined) {
+    return null;
   }
 
-  const years = query.data.items;
   const canUpdate = can(me.data, 'fiscal_period.update');
-  // The server knows these across every page; this page may hold neither.
-  const changeable: ChangeablePeriods = {
-    close: query.data.closable_period_id,
-    reopen: query.data.reopenable_period_id,
-  };
   const change = async (kind: FiscalPeriodChange, period: FiscalPeriod) => {
     setNotice(null);
     await transition.mutateAsync({ change: kind, period });
@@ -130,12 +123,14 @@ function FiscalYearsContent() {
   const alertStyle = { marginBottom: token.marginMD };
 
   return (
-    <Card
-      title={<h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.title}</h1>}
-      extra={
+    <Page
+      title={text.title}
+      actions={
+        query.data !== undefined &&
         can(me.data, 'fiscal_period.create') && (
           <Button
             type="primary"
+            icon={<PlusIcon aria-hidden />}
             onClick={() => {
               setNotice(null);
               setCreating(true);
@@ -154,33 +149,55 @@ function FiscalYearsContent() {
           style={alertStyle}
         />
       )}
-      {years.length === 0 ? (
-        <Empty description={text.empty} />
-      ) : (
-        years.map((year) => (
-          <FiscalYearSection
-            key={year.id}
-            year={year}
-            canUpdate={canUpdate}
-            changeable={changeable}
-            pendingPeriodId={transition.isPending ? transition.variables.period.id : undefined}
-            onChange={change}
-          />
-        ))
-      )}
-      <Flex justify="end">
-        <Pagination
-          current={search.page}
-          pageSize={fiscalYearPageSize}
-          total={query.data.total}
-          showSizeChanger={false}
-          showTotal={(total) => text.total(total)}
-          onChange={(page) => {
-            void navigate({ search: (prev) => ({ ...prev, page }) });
-          }}
-        />
-      </Flex>
-      {creating && (
+      <LoadedContent message={text.loadFailed} query={query}>
+        {() => {
+          if (query.data === undefined) {
+            return (
+              <Flex justify="center">
+                <Spin />
+              </Flex>
+            );
+          }
+          // The server knows these across every page; this page may hold neither.
+          const changeable: ChangeablePeriods = {
+            close: query.data.closable_period_id,
+            reopen: query.data.reopenable_period_id,
+          };
+          return (
+            <>
+              {query.data.items.length === 0 ? (
+                <NoData filtered={false}>{text.empty}</NoData>
+              ) : (
+                query.data.items.map((year) => (
+                  <FiscalYearSection
+                    key={year.id}
+                    year={year}
+                    canUpdate={canUpdate}
+                    changeable={changeable}
+                    pendingPeriodId={
+                      transition.isPending ? transition.variables.period.id : undefined
+                    }
+                    onChange={change}
+                  />
+                ))
+              )}
+              <Flex justify="end">
+                <Pagination
+                  current={search.page}
+                  pageSize={fiscalYearPageSize}
+                  total={query.data.total}
+                  showSizeChanger={false}
+                  showTotal={(total) => text.total(total)}
+                  onChange={(page) => {
+                    void navigate({ search: (prev) => ({ ...prev, page }) });
+                  }}
+                />
+              </Flex>
+            </>
+          );
+        }}
+      </LoadedContent>
+      {creating && query.data !== undefined && (
         <FiscalYearCreator
           // The first Fiscal Year may start in any year; this one is a sensible start.
           startYear={query.data.next_start_year ?? new Date().getFullYear()}
@@ -193,7 +210,7 @@ function FiscalYearsContent() {
           }}
         />
       )}
-    </Card>
+    </Page>
   );
 }
 
@@ -280,6 +297,7 @@ function FiscalYearSection({
   onChange,
 }: FiscalYearSectionProps) {
   const { token } = theme.useToken();
+  const scrollRegion = useScrollRegion(year.name);
   const columns: TableColumnsType<FiscalPeriod> = [
     { title: text.periodLabel, key: 'period', render: (_, period) => periodName(period) },
     {
@@ -291,7 +309,15 @@ function FiscalYearSection({
       title: text.statusLabel,
       key: 'status',
       render: (_, { status }) =>
-        status === 'OPEN' ? <Tag color="success">{text.open}</Tag> : <Tag>{text.closed}</Tag>,
+        status === 'OPEN' ? (
+          <StatusLabel Icon={LockSimpleOpenIcon} tone="posted">
+            {text.open}
+          </StatusLabel>
+        ) : (
+          <StatusLabel Icon={LockSimpleIcon} tone="voided">
+            {text.closed}
+          </StatusLabel>
+        ),
     },
     {
       title: text.historyLabel,
@@ -303,6 +329,7 @@ function FiscalYearSection({
     columns.push({
       title: text.actionsLabel,
       key: 'actions',
+      fixed: 'end',
       render: (_, period) => {
         const kind = changes.find((k) => changeable[k] === period.id);
         if (kind === undefined) {
@@ -316,7 +343,8 @@ function FiscalYearSection({
             confirmLabel={copy.confirmOk}
             cancelLabel={text.cancel}
             onConfirm={() => onChange(kind, period)}
-            size="small"
+            type="link"
+            className={rowActionClass}
             // The pressed button stays on, so the focus can go back to it.
             disabled={pendingPeriodId !== undefined && pendingPeriodId !== period.id}
           >
@@ -328,7 +356,7 @@ function FiscalYearSection({
   }
   return (
     <section style={{ marginBottom: token.marginLG }}>
-      <Flex align="baseline" gap={token.marginSM}>
+      <Flex wrap align="baseline" gap={token.marginSM}>
         <Typography.Title level={2} style={{ fontSize: token.fontSizeHeading5 }}>
           {year.name}
         </Typography.Title>
@@ -339,13 +367,16 @@ function FiscalYearSection({
           </Typography.Text>
         )}
       </Flex>
-      <Table<FiscalPeriod>
-        rowKey="id"
-        size="small"
-        columns={columns}
-        dataSource={year.periods}
-        pagination={false}
-      />
+      <div ref={scrollRegion}>
+        <Table<FiscalPeriod>
+          rowKey="id"
+          columns={columns}
+          dataSource={year.periods}
+          pagination={false}
+          scroll={{ x: 'max-content' }}
+          {...pageTableLook}
+        />
+      </div>
     </section>
   );
 }
