@@ -550,6 +550,12 @@ describe('Bagan Akun', () => {
     await waitFor(() => {
       expect(within(dialog).getByRole('combobox', { name: text.reportLineLabel })).toHaveFocus();
     });
+    for (const name of [text.parentLabel, text.reportLineLabel]) {
+      expect(within(dialog).getByRole('combobox', { name })).toHaveAttribute(
+        'aria-invalid',
+        'true',
+      );
+    }
   });
 });
 
