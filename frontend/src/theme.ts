@@ -190,6 +190,8 @@ export const contentTheme: ThemeConfig = {
       headerSplitColor: 'transparent',
       headerBorderRadius: 0,
       rowHoverBg: rowTint,
+      // AntD's own is so dark that a status colour on it cannot be read.
+      rowSelectedHoverBg: tealWash,
       // A row of one line of text is 44px, whatever the size of its table.
       cellPaddingBlock: 10,
       cellPaddingInline: 10,

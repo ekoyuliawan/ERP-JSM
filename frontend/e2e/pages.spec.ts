@@ -1086,6 +1086,18 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
     ['Bukti Potong', '/sales/withholding-certificates', certificateText.receivedDateLabel],
   ] as const;
 
+  test('Bukti Potong terpilih tetap terbaca saat ditunjuk', async ({ page }) => {
+    await openPage(page, '/sales/withholding-certificates', 1200);
+    const row = page.getByRole('row').nth(1);
+    await row.getByRole('checkbox').check();
+    await row.hover();
+    // The background of a row changes over a moment, and axe reads what is there now.
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+
+    const results = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
+    expect(results.violations).toEqual([]);
+  });
+
   for (const width of widths) {
     for (const [kind, path, lastColumn] of pages) {
       test(`${kind} lolos axe dan semua kolomnya terjangkau tanpa menggulir halaman pada ${String(width)}px`, async ({
