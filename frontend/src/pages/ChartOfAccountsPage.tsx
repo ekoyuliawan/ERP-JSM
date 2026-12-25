@@ -394,6 +394,7 @@ function AccountFields({
               ref={field.ref}
               id="account-report-line"
               aria-required={!mayStayUnmapped(editing)}
+              aria-invalid={field.invalid}
               value={field.value === '' ? null : field.value}
               onChange={field.onChange}
               showSearch={{ optionFilterProp: 'label' }}
@@ -407,6 +408,7 @@ function AccountFields({
           <Select
             ref={field.ref}
             id="account-parent"
+            aria-invalid={field.invalid}
             value={field.value}
             onChange={field.onChange}
             showSearch={{ optionFilterProp: 'label' }}
@@ -448,6 +450,7 @@ interface FieldProps<Name extends FieldPath<AccountFormValues>> {
     value: AccountFormValues[Name];
     onChange: (value: AccountFormValues[Name]) => void;
     ref: RefCallBack;
+    invalid: boolean;
   }) => ReactNode;
 }
 
@@ -474,7 +477,12 @@ function Field<Name extends FieldPath<AccountFormValues>>({
             validateStatus={help === undefined ? '' : 'error'}
             help={help}
           >
-            {children({ value: field.value, onChange: field.onChange, ref: field.ref })}
+            {children({
+              value: field.value,
+              onChange: field.onChange,
+              ref: field.ref,
+              invalid: help !== undefined,
+            })}
           </Form.Item>
         );
       }}

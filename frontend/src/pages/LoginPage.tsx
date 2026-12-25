@@ -56,7 +56,14 @@ export function LoginPage() {
               validateStatus={fieldState.error ? 'error' : ''}
               help={fieldState.error?.message}
             >
-              <Input {...field} id="login-email" type="email" autoComplete="username" required />
+              <Input
+                {...field}
+                id="login-email"
+                type="email"
+                autoComplete="username"
+                required
+                aria-invalid={fieldState.invalid}
+              />
             </Form.Item>
           )}
         />
@@ -76,6 +83,7 @@ export function LoginPage() {
                 id="login-password"
                 autoComplete="current-password"
                 required
+                aria-invalid={fieldState.invalid}
               />
             </Form.Item>
           )}

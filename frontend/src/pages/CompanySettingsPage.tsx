@@ -239,6 +239,7 @@ function FiscalYearStartMonthField({ control, locked }: FiscalYearStartMonthFiel
               onBlur={field.onBlur}
               options={monthOptions}
               {...(locked ? { disabled: true } : {})}
+              aria-invalid={help !== undefined}
               aria-describedby={describedBy === '' ? undefined : describedBy}
             />
           </Form.Item>
