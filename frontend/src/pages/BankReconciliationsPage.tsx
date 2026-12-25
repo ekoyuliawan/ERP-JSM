@@ -1,19 +1,14 @@
 import { Link, getRouteApi } from '@tanstack/react-router';
-import {
-  Alert,
-  Button,
-  Card,
-  Flex,
-  Select,
-  Spin,
-  Table,
-  type TableColumnsType,
-  Tag,
-  theme,
-} from 'antd';
+import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
+import { Button, Form, Select, Table, type TableColumnsType } from 'antd';
 import { useState } from 'react';
 
+import { BankReconciliationStatusLabel } from '../components/BankReconciliationStatusLabel';
+import { FilterRow } from '../components/FilterRow';
 import { Forbidden } from '../components/Forbidden';
+import { ListContent } from '../components/ListContent';
+import { NoData, Page } from '../components/Page';
+import { codeClass, pageTableLook, wholeClass } from '../components/pageTable';
 import { RequirePermission } from '../components/RequirePermission';
 import { StartBankReconciliationDialog } from '../components/StartBankReconciliationDialog';
 import { useMe } from '../hooks/useAuth';
@@ -42,6 +37,7 @@ function columns(minorUnit: number): TableColumnsType<BankReconciliationSummary>
     {
       title: text.statementDateLabel,
       key: 'date',
+      className: wholeClass,
       render: (_, { statement_date }) => formatDate(statement_date),
     },
     {
@@ -53,9 +49,7 @@ function columns(minorUnit: number): TableColumnsType<BankReconciliationSummary>
     {
       title: text.statusLabel,
       key: 'status',
-      render: (_, { status }) => (
-        <Tag color={status === 'COMPLETED' ? 'success' : 'default'}>{text.status[status]}</Tag>
-      ),
+      render: (_, { status }) => <BankReconciliationStatusLabel status={status} />,
     },
     {
       title: text.completedByLabel,
@@ -67,6 +61,7 @@ function columns(minorUnit: number): TableColumnsType<BankReconciliationSummary>
       key: 'actions',
       render: (_, { id, cash_account, statement_date }) => (
         <Link
+          className={codeClass}
           to="/cash-bank/reconciliations/$bankReconciliationId"
           params={{ bankReconciliationId: id }}
           aria-label={text.openLabel(cash_account.code, formatDate(statement_date))}
@@ -87,7 +82,6 @@ export function BankReconciliationsPage() {
 }
 
 function BankReconciliationList() {
-  const { token } = theme.useToken();
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const me = useMe();
@@ -98,24 +92,20 @@ function BankReconciliationList() {
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
   }
-  if (query.isError) {
-    return <Alert type="error" showIcon title={text.loadFailed} />;
-  }
-  if (query.data === undefined || me.data === undefined) {
-    return (
-      <Flex justify="center">
-        <Spin />
-      </Flex>
-    );
+  // RequirePermission shows the page only once me has loaded.
+  if (me.data === undefined) {
+    return null;
   }
   const filtered = search.cash_account_id !== undefined;
+  const minorUnit = query.data?.currency.minor_unit ?? 0;
   return (
-    <Card
-      title={<h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.title}</h1>}
-      extra={
+    <Page
+      title={text.title}
+      actions={
         can(me.data, 'bank_reconciliation.create') && (
           <Button
             type="primary"
+            icon={<PlusIcon aria-hidden />}
             onClick={() => {
               setStarting(true);
             }}
@@ -125,40 +115,51 @@ function BankReconciliationList() {
         )
       }
     >
-      <Flex align="center" gap={token.marginSM} wrap style={{ marginBottom: token.marginMD }}>
-        <label htmlFor="bank-reconciliation-filter">{text.cashAccountLabel}</label>
-        <Select
-          id="bank-reconciliation-filter"
-          allowClear
-          showSearch={{ optionFilterProp: 'label' }}
-          placeholder={text.allCashAccounts}
-          style={{ minWidth: 280 }}
-          loading={options.isPending}
-          value={search.cash_account_id}
-          options={cashAccountOptions(options.data?.cash_accounts ?? [])}
-          onChange={(cashAccountId?: string) => {
-            // Another account has other pages, so the list starts from the first.
-            void navigate({ search: { page: 1, cash_account_id: cashAccountId } });
-          }}
-        />
-      </Flex>
-      <Table<BankReconciliationSummary>
-        rowKey="id"
-        columns={columns(query.data.currency.minor_unit)}
-        dataSource={query.data.items}
-        loading={query.isFetching}
-        locale={{ emptyText: filtered ? text.emptyFiltered : text.empty }}
-        pagination={{
-          current: search.page,
-          pageSize: bankReconciliationPageSize,
-          total: query.data.total,
-          showSizeChanger: false,
-          showTotal: (total) => text.total(total),
-          onChange: (page) => {
-            void navigate({ search: (prev) => ({ ...prev, page }) });
-          },
-        }}
-      />
+      <FilterRow>
+        <Form.Item label={text.cashAccountLabel} htmlFor="bank-reconciliation-filter">
+          <Select
+            id="bank-reconciliation-filter"
+            aria-label={text.cashAccountLabel}
+            allowClear
+            showSearch={{ optionFilterProp: 'label' }}
+            placeholder={text.allCashAccounts}
+            style={{ minWidth: 280 }}
+            loading={options.isPending}
+            value={search.cash_account_id}
+            options={cashAccountOptions(options.data?.cash_accounts ?? [])}
+            onChange={(cashAccountId?: string) => {
+              // Another account has other pages, so the list starts from the first.
+              void navigate({ search: { page: 1, cash_account_id: cashAccountId } });
+            }}
+          />
+        </Form.Item>
+      </FilterRow>
+      <ListContent message={text.loadFailed} query={query}>
+        {(shown) => (
+          <Table<BankReconciliationSummary>
+            {...shown}
+            rowKey="id"
+            columns={columns(minorUnit)}
+            scroll={{ x: 'max-content' }}
+            {...pageTableLook}
+            locale={{
+              emptyText: (
+                <NoData filtered={filtered}>{filtered ? text.emptyFiltered : text.empty}</NoData>
+              ),
+            }}
+            pagination={{
+              current: search.page,
+              pageSize: bankReconciliationPageSize,
+              total: query.data?.total ?? 0,
+              showSizeChanger: false,
+              showTotal: (total) => text.total(total),
+              onChange: (page) => {
+                void navigate({ search: (prev) => ({ ...prev, page }) });
+              },
+            }}
+          />
+        )}
+      </ListContent>
       {starting && (
         <StartBankReconciliationDialog
           onClose={() => {
@@ -173,6 +174,6 @@ function BankReconciliationList() {
           }}
         />
       )}
-    </Card>
+    </Page>
   );
 }

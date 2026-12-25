@@ -17,6 +17,8 @@ export interface KeyFigure {
   note?: ReactNode;
   /** The one the page is read for, written larger. */
   lead?: boolean;
+  /** Written as wrong, such as a Selisih that is not 0. */
+  wrong?: boolean;
 }
 
 /** A figure of money in the document's currency, struck through once the document is Dibatalkan. */
@@ -113,7 +115,7 @@ export function DocumentSheet({
   );
 }
 
-function Figure({ label, value, note, lead = false }: KeyFigure) {
+function Figure({ label, value, note, lead = false, wrong = false }: KeyFigure) {
   const id = useId();
   return (
     <div role="group" aria-labelledby={id} className={lead ? styles.leadFigure : styles.figure}>
@@ -121,7 +123,9 @@ function Figure({ label, value, note, lead = false }: KeyFigure) {
         {label}
       </div>
       <div className={styles.figureLine}>
-        <span className={styles.figureValue}>{value}</span>
+        <span className={`${styles.figureValue ?? ''} ${wrong ? (styles.wrong ?? '') : ''}`}>
+          {value}
+        </span>
         {note !== undefined && <span className={styles.figureNote}>{note}</span>}
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import type { BankReconciliation, BankReconciliationLine } from '../lib/api/client';
@@ -134,10 +135,28 @@ describe('Rekonsiliasi Bank', () => {
     expect(screen.getByRole('button', { name: text.complete })).toBeDisabled();
   });
 
+  it('membawa Selisih, saldo rekening koran, dan saldo buku di kepala halaman', async () => {
+    const { user } = await openReconciliationAs();
+    const head = (label: string) => screen.getByRole('group', { name: label });
+
+    expect(head(text.differenceLabel)).toHaveTextContent('1.000.000,00');
+    expect(head(text.statementBalanceLabel)).toHaveTextContent('1.000.000,00');
+    expect(head(text.bookBalanceLabel)).toHaveTextContent('499.999,50');
+
+    await user.click(tickBox('JV/2026/03/0001', '2.000.000,00'));
+    expect(head(text.differenceLabel)).toHaveTextContent('-1.000.000,00');
+
+    const balance = screen.getByRole('textbox', { name: text.statementBalanceLabel });
+    await user.clear(balance);
+    await user.type(balance, '2500000');
+    expect(head(text.statementBalanceLabel)).toHaveTextContent('2.500.000,00');
+    expect(head(text.differenceLabel)).toHaveTextContent('500.000,00');
+  });
+
   it('menghitung ulang selisih saat saldo rekening koran diubah', async () => {
     const { user } = await openReconciliationAs();
 
-    const balance = screen.getByLabelText(text.statementBalanceLabel);
+    const balance = screen.getByRole('textbox', { name: text.statementBalanceLabel });
     await user.clear(balance);
     await user.type(balance, '0');
 
@@ -269,7 +288,7 @@ describe('Rekonsiliasi Bank', () => {
         }),
       ),
     );
-    const balance = screen.getByLabelText(text.statementBalanceLabel);
+    const balance = screen.getByRole('textbox', { name: text.statementBalanceLabel });
     await user.clear(balance);
     await user.type(balance, '0');
 
@@ -310,5 +329,58 @@ describe('Rekonsiliasi Bank', () => {
 
     expect(await screen.findByText(text.notFound)).toBeInTheDocument();
     expect(within(document.body).queryByRole('checkbox')).not.toBeInTheDocument();
+    // Loading again cannot bring it back: the way on is the list.
+    expect(screen.getByRole('heading', { level: 1, name: text.title })).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: messages.sourceDocument('').backToList }),
+    ).toHaveAttribute('href', '/cash-bank/reconciliations');
+    expect(screen.queryByRole('button', { name: messages.retry })).not.toBeInTheDocument();
+  });
+
+  it('tetap berjudul saat gagal dimuat, dan Coba lagi menampilkan rekonsiliasinya', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/bank-reconciliations/{bankReconciliationId}', ({ response }) =>
+        response.untyped(new HttpResponse(null, { status: 500 })),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/cash-bank/reconciliations/${draft.id}`);
+
+    expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: text.title })).toBeInTheDocument();
+
+    server.use(
+      http.get('/api/v1/bank-reconciliations/{bankReconciliationId}', ({ response }) =>
+        response(200).json(draft),
+      ),
+    );
+    await user.click(screen.getByRole('button', { name: messages.retry }));
+
+    expect(
+      await screen.findByRole('heading', {
+        name: text.heading('KAS', 'Kas Kecil', '31 Mar 2026'),
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('mempertahankan centang saat simpan gagal lalu muat ulangnya juga gagal', async () => {
+    const { user } = await openReconciliationAs();
+    server.use(
+      http.put('/api/v1/bank-reconciliations/{bankReconciliationId}', ({ response }) =>
+        response.untyped(new HttpResponse(null, { status: 500 })),
+      ),
+      http.get('/api/v1/bank-reconciliations/{bankReconciliationId}', ({ response }) =>
+        response.untyped(new HttpResponse(null, { status: 500 })),
+      ),
+    );
+
+    await user.click(tickBox('JV/2026/03/0001', '2.000.000,00'));
+    await user.click(screen.getByRole('button', { name: text.save }));
+
+    expect(await screen.findByText(text.saveFailed)).toBeInTheDocument();
+    expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
+    expect(tickBox('JV/2026/03/0001', '2.000.000,00')).toBeChecked();
+    expect(screen.getByRole('button', { name: messages.retry })).toBeInTheDocument();
   });
 });

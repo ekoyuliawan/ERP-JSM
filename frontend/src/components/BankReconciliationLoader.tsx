@@ -1,51 +1,55 @@
-import { Alert, Flex, Spin } from 'antd';
 import type { ReactNode } from 'react';
 
 import { useMe } from '../hooks/useAuth';
 import { useBankReconciliation } from '../hooks/useBankReconciliations';
+import { useLoadFailure } from '../hooks/useLoadFailure';
 import type { BankReconciliation, Me } from '../lib/api/client';
-import { NotFoundError, PermissionDeniedError } from '../lib/api/errors';
+import { PermissionDeniedError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
+import { documentFailure } from '../lib/queryState';
 import { Forbidden } from './Forbidden';
+import type { Retriable } from './LoadFailed';
 import { RequirePermission } from './RequirePermission';
 
 const text = messages.bankReconciliations;
 
+/** Why a reconciliation could not be loaded, and what Coba lagi loads. */
+export interface LoadFailure {
+  message: string;
+  retry: readonly Retriable[];
+}
+
 interface BankReconciliationLoaderProps {
   id: string;
-  children: (reconciliation: BankReconciliation, me: Me) => ReactNode;
+  /** What stands while there is nothing to show: it is loading, or `failure` says why it cannot be. */
+  fallback: (failure: LoadFailure | undefined) => ReactNode;
+  /** The loaded reconciliation, with why it could not be loaded again, if it could not. */
+  children: (
+    reconciliation: BankReconciliation,
+    me: Me,
+    reloadFailure: LoadFailure | undefined,
+  ) => ReactNode;
 }
 
 /** Reads a reconciliation for whoever may read them, and shows why when it cannot be shown. */
-export function BankReconciliationLoader({ id, children }: BankReconciliationLoaderProps) {
+export function BankReconciliationLoader(props: BankReconciliationLoaderProps) {
   return (
     <RequirePermission permission="bank_reconciliation.read">
-      <Loaded id={id}>{children}</Loaded>
+      <Loaded {...props} />
     </RequirePermission>
   );
 }
 
-function Loaded({ id, children }: BankReconciliationLoaderProps) {
+function Loaded({ id, fallback, children }: BankReconciliationLoaderProps) {
   const query = useBankReconciliation(id);
   const me = useMe();
+  const error = useLoadFailure(query);
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
   }
-  if (query.isError) {
-    return (
-      <Alert
-        type="error"
-        showIcon
-        title={query.error instanceof NotFoundError ? text.notFound : text.loadFailed}
-      />
-    );
-  }
+  const failure = error === null ? undefined : documentFailure(error, query, text);
   if (query.data === undefined || me.data === undefined) {
-    return (
-      <Flex justify="center">
-        <Spin />
-      </Flex>
-    );
+    return fallback(failure);
   }
-  return children(query.data, me.data);
+  return children(query.data, me.data, failure);
 }

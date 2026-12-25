@@ -518,12 +518,7 @@ describe('Bukti Potong', () => {
 describe('Bukti Potong belum diterima', () => {
   it('menampilkan umur per Pelanggan dengan total, dan menghitung ulang untuk tanggal lain', async () => {
     const { user, served } = await openAs();
-    const heading = await screen.findByRole('heading', { name: text.reportTitle });
-    const card = heading.closest<HTMLElement>('.ant-card');
-    if (card === null) {
-      throw new Error('the report has no card');
-    }
-    const section = within(card);
+    const section = within(await screen.findByRole('region', { name: text.reportTitle }));
     const customerCell = await section.findByText(refLabel('SINAR', 'PT Sinar Jaya'));
     const customerRow = customerCell.closest<HTMLElement>('tr');
     if (customerRow === null) {
@@ -535,7 +530,7 @@ describe('Bukti Potong belum diterima', () => {
     expect(sinarRow.getByText('35.000,50')).toBeInTheDocument();
     expect(sinarRow.getByText('235.000,50')).toBeInTheDocument();
     for (const label of Object.values(text.reportBuckets)) {
-      expect(section.getByText(label)).toBeInTheDocument();
+      expect(section.getByRole('columnheader', { name: label })).toBeInTheDocument();
     }
     expect(section.getByText(text.reportTotals)).toBeInTheDocument();
     expect(section.getByText('295.000,50')).toBeInTheDocument();
@@ -546,6 +541,28 @@ describe('Bukti Potong belum diterima', () => {
     await waitFor(() => {
       expect(served.reports.at(-1)?.get('as_of')).toBe('2026-04-15');
     });
+  });
+});
+
+describe('Laporan Bukti Potong belum diterima yang gagal dimuat', () => {
+  const broken = http.get('/api/v1/reports/unreceived-withholding-certificates', ({ response }) =>
+    response.untyped(new HttpResponse(null, { status: 500 })),
+  );
+
+  it('menawarkan Coba lagi tanpa mengaku kosong, lalu menampilkan laporannya', async () => {
+    const { handlers } = serve([first]);
+    server.use(signedInAs(admin), broken, ...handlers);
+    const user = userEvent.setup();
+    renderApp('/sales/withholding-certificates');
+
+    expect(await screen.findByText(text.reportLoadFailed)).toBeInTheDocument();
+    expect(screen.queryByText(text.reportEmpty)).not.toBeInTheDocument();
+
+    server.use(...handlers);
+    await user.click(screen.getByRole('button', { name: messages.retry }));
+
+    expect(await screen.findByText(text.reportTotals)).toBeInTheDocument();
+    expect(screen.queryByText(text.reportLoadFailed)).not.toBeInTheDocument();
   });
 });
 

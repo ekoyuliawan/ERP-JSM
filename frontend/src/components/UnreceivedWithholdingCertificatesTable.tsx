@@ -6,6 +6,7 @@ import type {
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
+import { ReportName, ReportTable } from './ReportTable';
 
 const text = messages.withholdingCertificates;
 const { refLabel } = messages.documentForm;
@@ -20,7 +21,9 @@ function columns(minorUnit: number): TableColumnsType<Row> {
     {
       title: text.reportCustomer,
       key: 'customer',
-      render: (_, { customer }) => refLabel(customer.code, customer.name),
+      render: (_, { customer }) => (
+        <ReportName>{refLabel(customer.code, customer.name)}</ReportName>
+      ),
     },
     {
       title: text.reportCount,
@@ -75,21 +78,25 @@ interface UnreceivedWithholdingCertificatesTableProps {
   /** Undefined while there is no report to show. */
   data: UnreceivedWithholdingCertificates | undefined;
   loading: boolean;
+  /** On paper. */
+  printed?: boolean;
 }
 
 /** Bukti Potong not yet handed over, a row per Pelanggan by the age of the money, then the total. */
 export function UnreceivedWithholdingCertificatesTable({
   data,
   loading,
+  printed,
 }: UnreceivedWithholdingCertificatesTableProps) {
   const minorUnit = data?.currency.minor_unit ?? 0;
   return (
-    <Table<Row>
+    <ReportTable<Row>
+      label={text.reportTitle}
+      printed={printed}
       rowKey={(row) => row.customer.id}
       columns={columns(minorUnit)}
       dataSource={data?.rows}
       loading={loading}
-      pagination={false}
       locale={{ emptyText: text.reportEmpty }}
       summary={() =>
         data === undefined || data.rows.length === 0 ? null : (

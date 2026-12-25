@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Table, theme } from 'antd';
+import { Alert, Flex, Spin, Table, theme } from 'antd';
 
 import { BankReconciliationLoader } from '../components/BankReconciliationLoader';
 import { FigureList } from '../components/FigureList';
@@ -17,7 +17,19 @@ const route = getRouteApi('/print/cash-bank/reconciliations/$bankReconciliationI
 export function BankReconciliationPrintPage() {
   const { bankReconciliationId } = route.useParams();
   return (
-    <BankReconciliationLoader id={bankReconciliationId}>
+    <BankReconciliationLoader
+      id={bankReconciliationId}
+      // The print stands alone without the shell, so it has no title to keep.
+      fallback={(failure) =>
+        failure === undefined ? (
+          <Flex justify="center">
+            <Spin />
+          </Flex>
+        ) : (
+          <Alert type="error" showIcon title={failure.message} />
+        )
+      }
+    >
       {(reconciliation, me) => (
         <PrintedReconciliation reconciliation={reconciliation} company={me.company} />
       )}

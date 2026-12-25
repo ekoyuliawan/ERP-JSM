@@ -1,10 +1,13 @@
-import { Alert, Card, Flex, Form, theme } from 'antd';
+import { Flex, theme, Typography } from 'antd';
+import { useId } from 'react';
 
 import { exportUnreceivedWithholdingCertificates } from '../hooks/useReportExports';
 import { useUnreceivedWithholdingCertificates } from '../hooks/useWithholdingCertificates';
 import { messages } from '../lib/messages';
 import { DateFilter } from './DateFilter';
 import { ExcelExportButton } from './ExcelExportButton';
+import { FilterRow } from './FilterRow';
+import { LoadedContent } from './LoadedContent';
 import { PrintLink } from './PrintLink';
 import { UnreceivedWithholdingCertificatesTable } from './UnreceivedWithholdingCertificatesTable';
 
@@ -17,18 +20,31 @@ interface UnreceivedWithholdingCertificatesReportProps {
   onAsOf: (asOf: string) => void;
 }
 
-/** Bukti Potong not yet handed over, per Pelanggan, with the age of the money they came with. */
+/**
+ * Bukti Potong not yet handed over, per Pelanggan, with the age of the money they came with: the
+ * second part of the page's sheet, under a rule, with its own Excel and Cetak.
+ */
 export function UnreceivedWithholdingCertificatesReport({
   asOf,
   onAsOf,
 }: UnreceivedWithholdingCertificatesReportProps) {
   const { token } = theme.useToken();
+  const headingId = useId();
   const report = useUnreceivedWithholdingCertificates(asOf);
   return (
-    <Card
-      title={<h2 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.reportTitle}</h2>}
-      extra={
-        <Flex align="center" gap="small">
+    <section
+      aria-labelledby={headingId}
+      style={{
+        marginTop: token.marginXL,
+        paddingTop: token.paddingLG,
+        borderTop: `${String(token.lineWidth)}px solid ${token.colorBorderSecondary}`,
+      }}
+    >
+      <Flex wrap justify="space-between" align="center" gap="middle">
+        <h2 id={headingId} style={{ fontSize: token.fontSizeHeading5, margin: 0 }}>
+          {text.reportTitle}
+        </h2>
+        <Flex wrap gap="small">
           <ExcelExportButton
             download={() => exportUnreceivedWithholdingCertificates({ as_of: asOf })}
             disabled={report.data === undefined}
@@ -39,16 +55,16 @@ export function UnreceivedWithholdingCertificatesReport({
             disabled={report.data === undefined}
           />
         </Flex>
-      }
-    >
-      <Flex vertical gap={token.marginSM}>
-        <Form layout="inline">
-          <DateFilter id={asOfId} label={text.reportAsOfLabel} value={asOf} onChange={onAsOf} />
-        </Form>
-        <p style={{ color: token.colorTextSecondary, margin: 0 }}>{text.reportHelp}</p>
-        {report.isError && <Alert type="error" showIcon title={text.reportLoadFailed} />}
-        <UnreceivedWithholdingCertificatesTable data={report.data} loading={report.isFetching} />
       </Flex>
-    </Card>
+      <Typography.Paragraph type="secondary">{text.reportHelp}</Typography.Paragraph>
+      <FilterRow>
+        <DateFilter id={asOfId} label={text.reportAsOfLabel} value={asOf} onChange={onAsOf} />
+      </FilterRow>
+      <LoadedContent message={text.reportLoadFailed} query={report}>
+        {(loading) => (
+          <UnreceivedWithholdingCertificatesTable data={report.data} loading={loading} />
+        )}
+      </LoadedContent>
+    </section>
   );
 }

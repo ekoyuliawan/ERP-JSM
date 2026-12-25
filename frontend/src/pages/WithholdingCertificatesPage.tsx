@@ -1,26 +1,21 @@
+import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
+import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
+import { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock';
 import { getRouteApi } from '@tanstack/react-router';
-import {
-  Alert,
-  Button,
-  Card,
-  Flex,
-  Form,
-  Select,
-  Table,
-  Tag,
-  Typography,
-  theme,
-  type TableColumnsType,
-} from 'antd';
+import { Alert, Button, Form, Select, Table, Typography, theme, type TableColumnsType } from 'antd';
 import { useState } from 'react';
 
 import { ConfirmButton } from '../components/ConfirmButton';
 import { DateFilter } from '../components/DateFilter';
+import { FilterRow } from '../components/FilterRow';
 import { Forbidden } from '../components/Forbidden';
 import { ListContent } from '../components/ListContent';
+import { NoData, Page } from '../components/Page';
+import { nameClass, pageTableLook, wholeClass } from '../components/pageTable';
 import { ReceiveWithholdingCertificatesDialog } from '../components/ReceiveWithholdingCertificatesDialog';
 import { RequirePermission } from '../components/RequirePermission';
 import { SaveErrors } from '../components/SaveErrors';
+import { StatusLabel } from '../components/StatusLabel';
 import { SuccessMessage } from '../components/SuccessMessage';
 import { UnreceivedWithholdingCertificatesReport } from '../components/UnreceivedWithholdingCertificatesReport';
 import { useMe } from '../hooks/useAuth';
@@ -29,6 +24,7 @@ import {
   useWithholdingCertificateFilterOptions,
   useWithholdingCertificates,
 } from '../hooks/useWithholdingCertificates';
+import { useScrollRegion } from '../hooks/useScrollRegion';
 import type { WithholdingCertificate } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
 import { formatDate } from '../lib/dates';
@@ -53,23 +49,27 @@ const statusOptions = withholdingCertificateStatusFilters.map((status) => ({
   label: status === 'all' ? text.allStatuses : text.statuses[status],
 }));
 
-const statusColors: Record<WithholdingCertificate['status'], string> = {
-  PENDING: 'warning',
-  RECEIVED: 'success',
-  CORRECTION_PENDING: 'processing',
-};
+const statusLooks = {
+  PENDING: { Icon: ClockIcon, tone: 'submitted' },
+  RECEIVED: { Icon: CheckCircleIcon, tone: 'posted' },
+  CORRECTION_PENDING: { Icon: ArrowCounterClockwiseIcon, tone: 'info' },
+} as const satisfies Record<WithholdingCertificate['status'], object>;
 
 function columns(minorUnit: number): TableColumnsType<WithholdingCertificate> {
   return [
     {
       title: text.withheldDateLabel,
       key: 'withheld-date',
-      render: (_, { withheld_date }) => formatDate(withheld_date),
+      render: (_, { withheld_date }) => (
+        <span className={wholeClass}>{formatDate(withheld_date)}</span>
+      ),
     },
     {
       title: text.customerLabel,
       key: 'customer',
-      render: (_, { customer }) => refLabel(customer.code, customer.name),
+      render: (_, { customer }) => (
+        <div className={nameClass}>{refLabel(customer.code, customer.name)}</div>
+      ),
     },
     {
       title: text.paymentLabel,
@@ -86,14 +86,18 @@ function columns(minorUnit: number): TableColumnsType<WithholdingCertificate> {
     {
       title: text.statusLabel,
       key: 'status',
-      render: (_, { status }) => <Tag color={statusColors[status]}>{text.statuses[status]}</Tag>,
+      render: (_, { status }) => (
+        <StatusLabel {...statusLooks[status]} status={status}>
+          {text.statuses[status]}
+        </StatusLabel>
+      ),
     },
     {
       title: text.numberLabel,
       key: 'number',
       render: (_, { number, previous_numbers }) => (
         <>
-          {number ?? ''}
+          <span className={wholeClass}>{number ?? ''}</span>
           {previous_numbers.map((previous) => (
             <div key={`${previous.number}-${previous.received_date}`}>
               <Typography.Text type="secondary">
@@ -107,7 +111,11 @@ function columns(minorUnit: number): TableColumnsType<WithholdingCertificate> {
     {
       title: text.receivedDateLabel,
       key: 'received-date',
-      render: (_, { received_date }) => (received_date === null ? '' : formatDate(received_date)),
+      render: (_, { received_date }) => (
+        <span className={wholeClass}>
+          {received_date === null ? '' : formatDate(received_date)}
+        </span>
+      ),
     },
   ];
 }
@@ -131,6 +139,7 @@ function WithholdingCertificates() {
   const query = useWithholdingCertificates(search, rangeValid);
   const options = useWithholdingCertificateFilterOptions();
   const cancel = useCancelWithholdingReceipt();
+  const scrollRegion = useScrollRegion(text.title);
 
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
@@ -160,52 +169,49 @@ function WithholdingCertificates() {
   const allWaiting = chosen.every(({ status }) => status === 'CORRECTION_PENDING');
   const idPrefix = 'withholding-certificate';
 
-  return (
-    <Flex vertical gap={token.marginMD}>
-      <Card
-        title={<h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.title}</h1>}
-        extra={
-          canUpdate && (
-            <Flex align="center" gap="small">
-              {!none && <span>{text.selectedCount(selected.length)}</span>}
-              <ConfirmButton
-                title={text.cancelReceipt}
-                description={text.cancelConfirm(selected.length)}
-                confirmLabel={text.cancelReceipt}
-                cancelLabel={text.cancel}
-                onConfirm={async () => {
-                  forgetCancelled();
-                  await cancel.mutateAsync(selected);
-                  setSelected([]);
-                }}
-                disabled={none}
-              >
-                {text.cancelReceipt}
-              </ConfirmButton>
-              <Button
-                disabled={none || !allWaiting}
-                onClick={() => {
-                  forgetCancelled();
-                  setReceiving('correction');
-                }}
-              >
-                {text.receiveCorrection}
-              </Button>
-              <Button
-                type="primary"
-                disabled={none || anyWaiting}
-                onClick={() => {
-                  forgetCancelled();
-                  setReceiving('receipt');
-                }}
-              >
-                {text.receive}
-              </Button>
-            </Flex>
-          )
-        }
+  const actions = canUpdate && (
+    <>
+      {!none && <span>{text.selectedCount(selected.length)}</span>}
+      <ConfirmButton
+        title={text.cancelReceipt}
+        description={text.cancelConfirm(selected.length)}
+        confirmLabel={text.cancelReceipt}
+        cancelLabel={text.cancel}
+        onConfirm={async () => {
+          forgetCancelled();
+          await cancel.mutateAsync(selected);
+          setSelected([]);
+        }}
+        disabled={none}
       >
-        <Form layout="inline" style={{ marginBottom: token.marginMD, rowGap: token.marginSM }}>
+        {text.cancelReceipt}
+      </ConfirmButton>
+      <Button
+        disabled={none || !allWaiting}
+        onClick={() => {
+          forgetCancelled();
+          setReceiving('correction');
+        }}
+      >
+        {text.receiveCorrection}
+      </Button>
+      <Button
+        type="primary"
+        disabled={none || anyWaiting}
+        onClick={() => {
+          forgetCancelled();
+          setReceiving('receipt');
+        }}
+      >
+        {text.receive}
+      </Button>
+    </>
+  );
+
+  return (
+    <>
+      <Page title={text.title} {...(actions !== false && { actions })}>
+        <FilterRow>
           <Form.Item label={text.customerLabel} htmlFor={`${idPrefix}-customer-filter`}>
             <Select
               id={`${idPrefix}-customer-filter`}
@@ -229,7 +235,7 @@ function WithholdingCertificates() {
             <Select
               id={`${idPrefix}-status-filter`}
               aria-label={text.statusLabel}
-              style={{ minWidth: 160 }}
+              style={{ minWidth: 200 }}
               value={search.status}
               options={statusOptions}
               onChange={(status: WithholdingCertificateSearch['status']) => {
@@ -253,7 +259,7 @@ function WithholdingCertificates() {
               }}
             />
           ))}
-        </Form>
+        </FilterRow>
         {!rangeValid && (
           <Alert
             type="warning"
@@ -271,36 +277,49 @@ function WithholdingCertificates() {
         />
         <ListContent message={text.loadFailed} query={query} asked={rangeValid}>
           {(shown) => (
-            <Table<WithholdingCertificate>
-              {...shown}
-              rowKey="id"
-              columns={columns(query.data?.currency.minor_unit ?? 0)}
-              {...(canUpdate && {
-                rowSelection: {
-                  selectedRowKeys: selected,
-                  preserveSelectedRowKeys: true,
-                  onChange: (keys: React.Key[]) => {
-                    setSelected(keys.map(String));
+            <div ref={scrollRegion}>
+              <Table<WithholdingCertificate>
+                {...shown}
+                rowKey="id"
+                columns={columns(query.data?.currency.minor_unit ?? 0)}
+                // Its eight columns turn their heads to a second line before the table scrolls.
+                scroll={{ x: true }}
+                {...pageTableLook}
+                {...(canUpdate && {
+                  rowSelection: {
+                    selectedRowKeys: selected,
+                    preserveSelectedRowKeys: true,
+                    onChange: (keys: React.Key[]) => {
+                      setSelected(keys.map(String));
+                    },
                   },
-                },
-              })}
-              locale={{
-                emptyText: isWithholdingFiltered(search) ? text.emptyFiltered : text.empty,
-              }}
-              pagination={{
-                current: search.page,
-                pageSize: withholdingCertificatePageSize,
-                total: rangeValid ? (query.data?.total ?? 0) : 0,
-                showSizeChanger: false,
-                showTotal: (total) => text.total(total),
-                onChange: (page) => {
-                  onSearch({ page });
-                },
-              }}
-            />
+                })}
+                locale={{
+                  emptyText: (
+                    <NoData filtered={isWithholdingFiltered(search)}>
+                      {isWithholdingFiltered(search) ? text.emptyFiltered : text.empty}
+                    </NoData>
+                  ),
+                }}
+                pagination={{
+                  current: search.page,
+                  pageSize: withholdingCertificatePageSize,
+                  total: rangeValid ? (query.data?.total ?? 0) : 0,
+                  showSizeChanger: false,
+                  showTotal: (total) => text.total(total),
+                  onChange: (page) => {
+                    onSearch({ page });
+                  },
+                }}
+              />
+            </div>
           )}
         </ListContent>
-      </Card>
+        <UnreceivedWithholdingCertificatesReport
+          asOf={reportAsOf(search, new Date())}
+          onAsOf={(asOf) => void navigate({ search: (prev) => ({ ...prev, as_of: asOf }) })}
+        />
+      </Page>
       {receiving !== null && (
         <ReceiveWithholdingCertificatesDialog
           certificateIds={selected}
@@ -314,10 +333,6 @@ function WithholdingCertificates() {
           }}
         />
       )}
-      <UnreceivedWithholdingCertificatesReport
-        asOf={reportAsOf(search, new Date())}
-        onAsOf={(asOf) => void navigate({ search: (prev) => ({ ...prev, as_of: asOf }) })}
-      />
-    </Flex>
+    </>
   );
 }

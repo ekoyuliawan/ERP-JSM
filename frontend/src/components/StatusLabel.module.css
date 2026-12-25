@@ -28,3 +28,7 @@
   flex: none;
   color: var(--ant-color-status-icon);
 }
+
+.info {
+  color: var(--ant-color-info);
+}

@@ -35,7 +35,7 @@ export function Page({ title, actions, paper = true, children }: PageProps) {
         >
           <h1 className={styles.title}>{title}</h1>
           {actions !== undefined && (
-            <Flex wrap gap="small">
+            <Flex wrap align="center" gap="small">
               {actions}
             </Flex>
           )}

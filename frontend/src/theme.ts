@@ -109,6 +109,8 @@ const frameSizes = { signInWidth: 380 };
 // Not an AntD token: what marks the page open now, the brand and the User. darkAlgorithm dims
 // colorLink, a seed, so it cannot say this.
 const frameAccent = { colorFrameAccent: brass };
+// Not an AntD token either: a figure that is wrong, such as a Selisih that is not 0.
+const frameAlert = { colorFrameError: frameError };
 
 /** How wide the options of a list's filter open: the isian cuts a long name short. */
 export const filterPopupWidth = 320;
@@ -231,6 +233,7 @@ export const frameTheme: ThemeConfig = {
     ...frameSizes,
     ...frameStatusColors,
     ...frameAccent,
+    ...frameAlert,
   },
   components: {
     // darkAlgorithm dims colorPrimary, so the primary button states it again.

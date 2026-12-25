@@ -75,6 +75,10 @@
   letter-spacing: var(--ant-letter-spacing-title);
 }
 
+.figureValue.wrong {
+  color: var(--ant-color-frame-error);
+}
+
 .figureNote {
   color: var(--ant-color-text-secondary);
 }

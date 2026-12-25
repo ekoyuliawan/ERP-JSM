@@ -1,22 +1,18 @@
 import { getRouteApi } from '@tanstack/react-router';
-import {
-  Alert,
-  Button,
-  Card,
-  Checkbox,
-  Flex,
-  Input,
-  Table,
-  type TableColumnsType,
-  Tag,
-  theme,
-} from 'antd';
+import { Alert, Button, Checkbox, Input, type TableColumnsType, theme } from 'antd';
 import { useState } from 'react';
 
-import { BankReconciliationLoader } from '../components/BankReconciliationLoader';
+import { BankReconciliationLoader, type LoadFailure } from '../components/BankReconciliationLoader';
+import { BankReconciliationStatusLabel } from '../components/BankReconciliationStatusLabel';
+import { DocumentSheet } from '../components/DocumentSheet';
 import { FigureList } from '../components/FigureList';
+import { LoadFailed } from '../components/LoadFailed';
+import { wholeClass } from '../components/pageTable';
 import { PrintLink } from '../components/PrintLink';
 import { SaveErrors } from '../components/SaveErrors';
+import { SheetLines } from '../components/SheetLines';
+import { SideSection } from '../components/SideSection';
+import { Loading, Unavailable } from '../components/Unavailable';
 import { reconciliationLineColumns } from '../components/reconciliationLineColumns';
 import { useChangeBankReconciliation } from '../hooks/useBankReconciliations';
 import { usePageSubject } from '../hooks/usePageSubject';
@@ -41,12 +37,28 @@ export function BankReconciliationPage() {
   // Keyed by status, not version: what the User ticked survives a save, which only brings the
   // page's data up to it, and starts again when the reconciliation is completed or reopened.
   return (
-    <BankReconciliationLoader id={bankReconciliationId}>
-      {(reconciliation, me) => (
+    <BankReconciliationLoader
+      id={bankReconciliationId}
+      fallback={(failure) =>
+        failure === undefined ? (
+          <Loading title={text.title} framed />
+        ) : (
+          <Unavailable
+            title={text.title}
+            framed
+            {...failure}
+            back={{ to: '/cash-bank/reconciliations' }}
+            backLabel={messages.sourceDocument(text.title).backToList}
+          />
+        )
+      }
+    >
+      {(reconciliation, me, reloadFailure) => (
         <Workspace
           key={`${reconciliation.id}-${reconciliation.status}`}
           reconciliation={reconciliation}
           me={me}
+          reloadFailure={reloadFailure}
         />
       )}
     </BankReconciliationLoader>
@@ -56,9 +68,11 @@ export function BankReconciliationPage() {
 interface WorkspaceProps {
   reconciliation: BankReconciliation;
   me: Me;
+  /** Why it could not be loaded again, if it could not. */
+  reloadFailure: LoadFailure | undefined;
 }
 
-function Workspace({ reconciliation, me }: WorkspaceProps) {
+function Workspace({ reconciliation, me, reloadFailure }: WorkspaceProps) {
   const { token } = theme.useToken();
   const change = useChangeBankReconciliation();
   const minorUnit = reconciliation.currency.minor_unit;
@@ -95,6 +109,7 @@ function Workspace({ reconciliation, me }: WorkspaceProps) {
   const balanced = figures?.difference === '0';
   const format = (amount: string) => formatAmount(amount, minorUnit);
   const differenceTone = figures === undefined ? undefined : balanced ? 'success' : 'error';
+  const difference = figures === undefined ? '' : format(figures.difference);
 
   const columns: TableColumnsType<BankReconciliationLine> = [
     {
@@ -120,7 +135,10 @@ function Workspace({ reconciliation, me }: WorkspaceProps) {
         />
       ),
     },
-    ...reconciliationLineColumns(format),
+    ...reconciliationLineColumns(format).map((column) =>
+      // A date reads as one word; the print has a column of its own width for it.
+      column.key === 'date' ? { ...column, className: wholeClass } : column,
+    ),
   ];
 
   const complete = () => {
@@ -131,56 +149,53 @@ function Workspace({ reconciliation, me }: WorkspaceProps) {
     });
   };
 
-  return (
-    <Card
-      title={
-        <Flex align="center" gap={token.marginSM} wrap>
-          <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{heading}</h1>
-          <Tag color={isDraft ? 'default' : 'success'}>{text.status[reconciliation.status]}</Tag>
-        </Flex>
-      }
-      extra={
-        <Flex gap={token.marginSM} wrap>
-          <PrintLink
-            to="/print/cash-bank/reconciliations/$bankReconciliationId"
-            params={{ bankReconciliationId: reconciliation.id }}
-          />
-          {editable && (
-            <Button
-              disabled={!dirty}
-              loading={change.isPending && change.variables.action === 'save'}
-              onClick={() => {
-                if (changes !== undefined) {
-                  change.mutate({ action: 'save', current: reconciliation, body: changes });
-                }
-              }}
-            >
-              {text.save}
-            </Button>
-          )}
-          {isDraft && can(me, 'bank_reconciliation.post') && (
-            <Button
-              type="primary"
-              disabled={!balanced || change.isPending}
-              loading={change.isPending && change.variables.action === 'complete'}
-              onClick={complete}
-            >
-              {text.complete}
-            </Button>
-          )}
-          {!isDraft && can(me, 'bank_reconciliation.void') && (
-            <Button
-              loading={change.isPending}
-              onClick={() => {
-                change.mutate({ action: 'reopen', current: reconciliation });
-              }}
-            >
-              {text.reopen}
-            </Button>
-          )}
-        </Flex>
-      }
-    >
+  const actions = (
+    <>
+      <PrintLink
+        to="/print/cash-bank/reconciliations/$bankReconciliationId"
+        params={{ bankReconciliationId: reconciliation.id }}
+      />
+      {editable && (
+        <Button
+          disabled={!dirty}
+          loading={change.isPending && change.variables.action === 'save'}
+          onClick={() => {
+            if (changes !== undefined) {
+              change.mutate({ action: 'save', current: reconciliation, body: changes });
+            }
+          }}
+        >
+          {text.save}
+        </Button>
+      )}
+      {isDraft && can(me, 'bank_reconciliation.post') && (
+        <Button
+          type="primary"
+          disabled={!balanced || change.isPending}
+          loading={change.isPending && change.variables.action === 'complete'}
+          onClick={complete}
+        >
+          {text.complete}
+        </Button>
+      )}
+      {!isDraft && can(me, 'bank_reconciliation.void') && (
+        <Button
+          loading={change.isPending}
+          onClick={() => {
+            change.mutate({ action: 'reopen', current: reconciliation });
+          }}
+        >
+          {text.reopen}
+        </Button>
+      )}
+    </>
+  );
+
+  const notices = (
+    <>
+      {reloadFailure !== undefined && (
+        <LoadFailed {...reloadFailure} style={{ marginBottom: token.marginMD }} />
+      )}
       <SaveErrors
         error={change.error}
         fields={[]}
@@ -201,93 +216,104 @@ function Workspace({ reconciliation, me }: WorkspaceProps) {
       {dirty && (
         <Alert type="info" showIcon style={{ marginBottom: token.marginMD }} title={text.unsaved} />
       )}
-      <Flex gap={token.marginLG} wrap align="start">
-        <section aria-labelledby="reconciliation-lines" style={{ flex: '1 1 520px', minWidth: 0 }}>
-          <h2 id="reconciliation-lines" style={{ fontSize: token.fontSizeLG, marginTop: 0 }}>
-            {text.linesTitle}
-          </h2>
-          <Table<BankReconciliationLine>
-            rowKey="id"
-            size="small"
-            columns={columns}
-            dataSource={reconciliation.lines}
-            pagination={false}
-            locale={{ emptyText: text.noLines }}
-          />
-        </section>
-        <aside
-          aria-labelledby="reconciliation-summary"
-          style={{ flex: '0 1 340px', minWidth: 280, position: 'sticky', top: token.marginMD }}
-        >
-          <h2 id="reconciliation-summary" style={{ fontSize: token.fontSizeLG, marginTop: 0 }}>
-            {text.summaryTitle}
-          </h2>
-          <label htmlFor="reconciliation-statement-balance">{text.statementBalanceLabel}</label>
-          <Input
-            id="reconciliation-statement-balance"
-            inputMode="decimal"
-            style={{ textAlign: 'end', marginBottom: token.marginMD }}
-            value={balanceText}
-            readOnly={!editable}
-            status={statementBalance === null ? 'error' : ''}
-            aria-invalid={statementBalance === null}
-            aria-describedby={
-              statementBalance === null ? 'reconciliation-balance-error' : undefined
+    </>
+  );
+
+  const summary = (
+    <SideSection title={text.summaryTitle}>
+      <FigureList
+        figures={[
+          { label: text.bookBalanceLabel, value: format(reconciliation.book_balance) },
+          {
+            label: text.receiptsInTransitLabel,
+            value: figures === undefined ? '' : format(figures.receiptsInTransit),
+          },
+          {
+            label: text.paymentsInTransitLabel,
+            value: figures === undefined ? '' : format(figures.paymentsInTransit),
+          },
+          {
+            label: text.statementPerBooksLabel,
+            value: figures === undefined ? '' : format(figures.statementPerBooks),
+          },
+          {
+            label: text.differenceLabel,
+            value: difference,
+            strong: true,
+            ...(differenceTone === undefined ? {} : { tone: differenceTone }),
+          },
+        ]}
+      />
+      {isDraft && (
+        <p style={{ color: token.colorTextSecondary, marginBottom: 0, marginTop: token.marginSM }}>
+          {text.differenceHelp}
+        </p>
+      )}
+    </SideSection>
+  );
+
+  return (
+    <DocumentSheet
+      title={heading}
+      standing={<BankReconciliationStatusLabel status={reconciliation.status} />}
+      figures={[
+        {
+          label: text.differenceLabel,
+          value: difference,
+          lead: true,
+          wrong: figures !== undefined && !balanced,
+        },
+        {
+          label: text.statementBalanceLabel,
+          value: statementBalance === null ? '' : format(statementBalance),
+        },
+        { label: text.bookBalanceLabel, value: format(reconciliation.book_balance) },
+      ]}
+      actions={actions}
+      notices={notices}
+      aside={summary}
+    >
+      <label htmlFor="reconciliation-statement-balance">{text.statementBalanceLabel}</label>
+      <div style={{ maxWidth: token.controlHeight * 8, marginBottom: token.marginLG }}>
+        <Input
+          id="reconciliation-statement-balance"
+          inputMode="decimal"
+          style={{ textAlign: 'end' }}
+          value={balanceText}
+          readOnly={!editable}
+          status={statementBalance === null ? 'error' : ''}
+          aria-invalid={statementBalance === null}
+          aria-describedby={statementBalance === null ? 'reconciliation-balance-error' : undefined}
+          onChange={(event) => {
+            setBalanceText(event.target.value);
+          }}
+          onBlur={() => {
+            if (statementBalance !== null) {
+              setBalanceText(format(statementBalance));
             }
-            onChange={(event) => {
-              setBalanceText(event.target.value);
-            }}
-            onBlur={() => {
-              if (statementBalance !== null) {
-                setBalanceText(format(statementBalance));
-              }
-            }}
-          />
-          {statementBalance === null && (
-            <div
-              id="reconciliation-balance-error"
-              role="alert"
-              style={{ color: token.colorErrorText }}
-            >
-              {text.statementBalanceInvalid}
-            </div>
-          )}
-          <FigureList
-            figures={[
-              { label: text.bookBalanceLabel, value: format(reconciliation.book_balance) },
-              {
-                label: text.receiptsInTransitLabel,
-                value: figures === undefined ? '' : format(figures.receiptsInTransit),
-              },
-              {
-                label: text.paymentsInTransitLabel,
-                value: figures === undefined ? '' : format(figures.paymentsInTransit),
-              },
-              {
-                label: text.statementPerBooksLabel,
-                value: figures === undefined ? '' : format(figures.statementPerBooks),
-              },
-              {
-                label: text.differenceLabel,
-                value: figures === undefined ? '' : format(figures.difference),
-                strong: true,
-                ...(differenceTone === undefined ? {} : { tone: differenceTone }),
-              },
-            ]}
-          />
-          {isDraft && (
-            <p
-              style={{
-                color: token.colorTextSecondary,
-                marginBottom: 0,
-                marginTop: token.marginSM,
-              }}
-            >
-              {text.differenceHelp}
-            </p>
-          )}
-        </aside>
-      </Flex>
-    </Card>
+          }}
+        />
+        {statementBalance === null && (
+          <div
+            id="reconciliation-balance-error"
+            role="alert"
+            style={{ color: token.colorErrorText }}
+          >
+            {text.statementBalanceInvalid}
+          </div>
+        )}
+      </div>
+      <section aria-labelledby="reconciliation-lines">
+        <h2 id="reconciliation-lines" style={{ fontSize: token.fontSizeHeading5, marginTop: 0 }}>
+          {text.linesTitle}
+        </h2>
+        <SheetLines<BankReconciliationLine>
+          rowKey="id"
+          columns={columns}
+          dataSource={reconciliation.lines}
+          locale={{ emptyText: text.noLines }}
+        />
+      </section>
+    </DocumentSheet>
   );
 }

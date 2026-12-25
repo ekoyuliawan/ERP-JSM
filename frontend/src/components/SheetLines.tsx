@@ -69,7 +69,8 @@ export function SheetLines<Row extends object>({
   rowKey,
   columns,
   dataSource,
-}: Pick<TableProps<Row>, 'rowKey' | 'columns' | 'dataSource'>) {
+  locale,
+}: Pick<TableProps<Row>, 'rowKey' | 'columns' | 'dataSource' | 'locale'>) {
   const offsetHeader = useStickyOffset();
   const scrollRegion = useScrollRegion(messages.documentForm.linesTitle);
   return (
@@ -80,6 +81,7 @@ export function SheetLines<Row extends object>({
           {...(rowKey !== undefined && { rowKey })}
           {...(columns !== undefined && { columns })}
           {...(dataSource !== undefined && { dataSource })}
+          {...(locale !== undefined && { locale })}
           size="small"
           pagination={false}
           // Its rows are in the order of the line numbers.
