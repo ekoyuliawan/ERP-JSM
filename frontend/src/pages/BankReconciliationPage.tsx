@@ -13,11 +13,13 @@ import { RequiredMark } from '../components/RequiredMark';
 import { SaveErrors } from '../components/SaveErrors';
 import { SheetLines } from '../components/SheetLines';
 import { SideSection } from '../components/SideSection';
+import { SuccessMessage } from '../components/SuccessMessage';
 import { Loading, Unavailable } from '../components/Unavailable';
 import { reconciliationLineColumns } from '../components/reconciliationLineColumns';
 import { useChangeBankReconciliation } from '../hooks/useBankReconciliations';
 import { usePageSubject } from '../hooks/usePageSubject';
 import type { BankReconciliation, BankReconciliationLine, Me } from '../lib/api/client';
+import { VersionConflictError } from '../lib/api/errors';
 import {
   figuresOf,
   orderedTicks,
@@ -35,11 +37,18 @@ const route = getRouteApi('/shell/cash-bank/reconciliations/$bankReconciliationI
 
 export function BankReconciliationPage() {
   const { bankReconciliationId } = route.useParams();
+  // Keyed by id, so what was said about one reconciliation does not follow to another.
+  return <KeyedReconciliation key={bankReconciliationId} id={bankReconciliationId} />;
+}
+
+function KeyedReconciliation({ id }: { id: string }) {
+  // Held above the Workspace, which starts again on a new status and would forget what did that.
+  const change = useChangeBankReconciliation();
   // Keyed by status, not version: what the User ticked survives a save, which only brings the
   // page's data up to it, and starts again when the reconciliation is completed or reopened.
   return (
     <BankReconciliationLoader
-      id={bankReconciliationId}
+      id={id}
       fallback={(failure) =>
         failure === undefined ? (
           <Loading title={text.title} framed />
@@ -60,6 +69,7 @@ export function BankReconciliationPage() {
           reconciliation={reconciliation}
           me={me}
           reloadFailure={reloadFailure}
+          change={change}
         />
       )}
     </BankReconciliationLoader>
@@ -71,11 +81,11 @@ interface WorkspaceProps {
   me: Me;
   /** Why it could not be loaded again, if it could not. */
   reloadFailure: LoadFailure | undefined;
+  change: ReturnType<typeof useChangeBankReconciliation>;
 }
 
-function Workspace({ reconciliation, me, reloadFailure }: WorkspaceProps) {
+function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps) {
   const { token } = theme.useToken();
-  const change = useChangeBankReconciliation();
   const minorUnit = reconciliation.currency.minor_unit;
   const isDraft = reconciliation.status === 'DRAFT';
   const editable = isDraft && can(me, 'bank_reconciliation.create');
@@ -139,6 +149,19 @@ function Workspace({ reconciliation, me, reloadFailure }: WorkspaceProps) {
     ...reconciliationLineColumns(format, wholeClass),
   ];
 
+  // Selesai or Buka kembali went through, and the page still shows what it made of it.
+  const transitioned =
+    change.isSuccess &&
+    change.variables.action !== 'save' &&
+    change.data.version === reconciliation.version;
+  // A failure is news of the reconciliation as it was acted on. Once a reload shows another status,
+  // only a conflict still explains it: "failed, try again" would contradict the page.
+  const failure =
+    change.error instanceof VersionConflictError ||
+    change.variables?.current.status === reconciliation.status
+      ? change.error
+      : null;
+
   const complete = () => {
     change.mutate({
       action: 'complete',
@@ -178,7 +201,7 @@ function Workspace({ reconciliation, me, reloadFailure }: WorkspaceProps) {
       )}
       {!isDraft && can(me, 'bank_reconciliation.void') && (
         <Button
-          loading={change.isPending}
+          loading={change.isPending && change.variables.action === 'reopen'}
           onClick={() => {
             change.mutate({ action: 'reopen', current: reconciliation });
           }}
@@ -195,14 +218,15 @@ function Workspace({ reconciliation, me, reloadFailure }: WorkspaceProps) {
         <LoadFailed {...reloadFailure} style={{ marginBottom: token.marginMD }} />
       )}
       <SaveErrors
-        error={change.error}
+        error={failure}
         fields={[]}
         conflictMessage={text.conflict}
         failedMessage={text.saveFailed}
       />
+      {transitioned && <SuccessMessage message={isDraft ? text.reopened : text.completed} />}
       {reconciliation.completed_by !== undefined && reconciliation.completed_at !== undefined && (
         <Alert
-          type="success"
+          type="info"
           showIcon
           style={{ marginBottom: token.marginMD }}
           title={text.completedBy(

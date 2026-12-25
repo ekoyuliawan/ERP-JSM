@@ -22,6 +22,7 @@ import {
   useWatch,
 } from 'react-hook-form';
 
+import { AccountExpandIcon } from '../components/AccountExpandIcon';
 import { ActiveStatus } from '../components/ActiveStatus';
 import { FilterRow } from '../components/FilterRow';
 import { Forbidden } from '../components/Forbidden';
@@ -246,6 +247,7 @@ function ChartOfAccountsContent() {
             loading={!complete}
             scroll={{ x: 'max-content' }}
             {...pageTableLook}
+            components={{ ExpandIcon: AccountExpandIcon }}
             rowClassName={({ account }) => (account.is_active ? '' : mutedRowClass)}
             expandable={{
               expandedRowKeys: parentKeys(rows ?? []).filter((key) => !collapsed.has(key)),

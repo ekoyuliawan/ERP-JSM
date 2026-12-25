@@ -292,6 +292,18 @@ function WithholdingCertificates() {
                     onChange: (keys: React.Key[]) => {
                       setSelected(keys.map(String));
                     },
+                    // AntD's own name is the same on every row.
+                    getCheckboxProps: ({
+                      customer,
+                      customer_payment,
+                      invoice,
+                    }: WithholdingCertificate) => ({
+                      'aria-label': text.selectRow(
+                        customer_payment.number,
+                        invoice.number,
+                        customer.name,
+                      ),
+                    }),
                   },
                 })}
                 locale={{

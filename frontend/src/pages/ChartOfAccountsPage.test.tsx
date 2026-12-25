@@ -162,6 +162,57 @@ describe('Bagan Akun', () => {
     expect(screen.getByRole('button', { name: 'Ubah 6000 — Beban Usaha' })).toBeInTheDocument();
   });
 
+  it('menyebut Akunnya pada tiap tombol buka-tutup pohon', async () => {
+    const salaries = account({
+      id: '0190f1d2-0000-7000-8000-000000006101',
+      code: '6101',
+      name: 'Beban Gaji',
+      account_type: 'EXPENSE',
+      parent_id: expenses.id,
+      report_line: 'GENERAL_AND_ADMINISTRATIVE_EXPENSES',
+    });
+    const { user } = await openChartAs(admin, [
+      node(assets, [node(cash)]),
+      node(expenses, [node(salaries)]),
+    ]);
+    const other = screen.getByRole('button', { name: 'Perkecil 6000 — Beban Usaha' });
+    const toggle = screen.getByRole('button', { name: 'Perkecil 1000 — Aset' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(toggle);
+    expect(screen.getByRole('button', { name: 'Perluas 1000 — Aset' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(other).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(toggle);
+    expect(screen.getByRole('button', { name: 'Perkecil 1000 — Aset' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  });
+
+  it('membuka dan menutup cabang dengan Enter dan Spasi, fokus tetap di tombolnya', async () => {
+    const { user } = await openChartAs();
+    screen.getByRole('button', { name: 'Perkecil 1000 — Aset' }).focus();
+
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Perluas 1000 — Aset' })).toHaveFocus();
+
+    await user.keyboard(' ');
+    expect(screen.getByRole('button', { name: 'Perkecil 1000 — Aset' })).toHaveFocus();
+  });
+
+  it('tidak memberi tombol buka-tutup pada Akun tanpa anak', async () => {
+    await openChartAs();
+
+    // A detail Account and a header without children: the only button is Ubah.
+    for (const code of ['1101', '6000']) {
+      expect(within(row(code)).getAllByRole('button')).toEqual([editButton(code)]);
+    }
+  });
+
   it('menyembunyikan dan menampilkan lagi anak Akun Header yang dilipat', async () => {
     const { user } = await openChartAs();
 
