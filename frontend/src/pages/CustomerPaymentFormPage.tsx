@@ -190,15 +190,22 @@ function DocumentLine({
   const format = (amount: string) => formatAmount(amount, currency.minor_unit);
   // An invoice already on another line is not offered here.
   const taken = new Set(getValues('lines').map(({ invoice_id }) => invoice_id));
-  const remaining = remainingAfter(line.outstanding, line.cash, [
-    discountOf(line),
-    withheldOf(line),
-    creditUsedOf(line),
-  ]);
-  const estimated = line.estimated_pph23;
-  const differs = estimated !== '' && compareAmounts(withheldOf(line), estimated) !== 0;
-  // What loading the invoice on this date would fill in; unknown while it is not among the open ones.
+  // Read from the list as it is shown, never held by the row: what the row holds is what is saved.
+  // Unknown while the invoice is not among the open ones on this date, or the list is not in.
   const openInvoice = open.data?.find(({ id }) => id === line.invoice_id);
+  const remaining =
+    openInvoice === undefined
+      ? null
+      : remainingAfter(openInvoice.outstanding, line.cash, [
+          discountOf(line),
+          withheldOf(line),
+          creditUsedOf(line),
+        ]);
+  const estimated =
+    openInvoice !== undefined && compareAmounts(withheldOf(line), openInvoice.estimated_pph23) !== 0
+      ? openInvoice.estimated_pph23
+      : null;
+  // What loading the invoice on this date would fill in.
   const termDiscount = openInvoice === undefined ? null : expectedDeductions(openInvoice).discount;
   return (
     <>
@@ -228,8 +235,6 @@ function DocumentLine({
                   setValue(linePath(index, 'invoice_kind'), chosen.kind);
                   setValue(linePath(index, 'number'), chosen.number);
                   setValue(linePath(index, 'due_date'), chosen.due_date);
-                  setValue(linePath(index, 'outstanding'), chosen.outstanding);
-                  setValue(linePath(index, 'estimated_pph23'), chosen.estimated_pph23);
                   const { discount, withheld } = expectedDeductions(chosen);
                   setValue(
                     linePath(index, 'discount'),
@@ -253,9 +258,9 @@ function DocumentLine({
             >
               {text.invoiceLabel} {line.number} ({text.invoiceKind[line.invoice_kind]})
               {line.due_date === '' ? '' : `, ${text.dueDateLabel} ${formatDate(line.due_date)}`}
-              {line.outstanding === ''
+              {openInvoice === undefined
                 ? ''
-                : `, ${text.outstandingLabel} ${format(line.outstanding)}`}
+                : `, ${text.outstandingLabel} ${format(openInvoice.outstanding)}`}
             </span>
           )
         }
@@ -299,7 +304,7 @@ function DocumentLine({
       {termDiscount !== null && compareAmounts(discountOf(line), termDiscount) !== 0 && (
         <LineWarning>{text.discountDiffers(format(termDiscount))}</LineWarning>
       )}
-      {differs && <LineWarning>{text.pph23Differs(format(estimated))}</LineWarning>}
+      {estimated !== null && <LineWarning>{text.pph23Differs(format(estimated))}</LineWarning>}
       {remaining !== null && (
         <span
           style={{ lineHeight: '32px', minWidth: 190, whiteSpace: 'nowrap' }}
@@ -317,15 +322,9 @@ function DocumentLine({
   );
 }
 
-/** What is left of the invoice once this row's Tunai and deductions settle their part; null before an invoice is chosen. */
-function remainingAfter(
-  outstanding: string,
-  cash: string,
-  deductions: readonly string[],
-): string | null {
-  return outstanding === ''
-    ? null
-    : deductions.reduce(subtractAmounts, subtractAmounts(outstanding, parseAmount(cash) ?? '0'));
+/** What is left of the invoice once this row's Tunai and deductions settle their part. */
+function remainingAfter(outstanding: string, cash: string, deductions: readonly string[]): string {
+  return deductions.reduce(subtractAmounts, subtractAmounts(outstanding, parseAmount(cash) ?? '0'));
 }
 
 interface TotalProps {

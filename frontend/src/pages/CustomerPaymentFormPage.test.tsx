@@ -21,7 +21,12 @@ import { bcaRef, budi, idr, kasKecilRef, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { retryButton } from '../test/retryButton';
 import { http, server } from '../test/server';
-import { unloadPrevented, visitAmounts } from '../test/unsavedChanges';
+import {
+  expectNoQuestion,
+  unloadPrevented,
+  unsavedQuestion,
+  visitAmounts,
+} from '../test/unsavedChanges';
 
 const text = messages.customerPayments;
 const shared = messages.documentForm;
@@ -143,6 +148,15 @@ function serveCredit(credit: CustomerCredit = sinarCredit, asked: string[] = [])
     const available = sources.reduce((sum, source) => sum + Number(source.available), 0);
     return response(200).json({ ...credit, available: String(available), sources });
   });
+}
+
+/** The text of the row that holds an invoice already chosen. */
+function invoiceTextOf(number: string): HTMLElement {
+  return screen.getByText((_, element) =>
+    element?.tagName === 'SPAN' && element.hasAttribute('tabindex')
+      ? element.textContent.includes(number)
+      : false,
+  );
 }
 
 function cashLines(): number {
@@ -867,6 +881,83 @@ describe('Form Penerimaan Pelanggan', () => {
     expect(screen.queryByText(text.discountDiffers('0,00'))).not.toBeInTheDocument();
   });
 
+  it('menampilkan sisa faktur, sisa sesudah penerimaan, dan peringatan PPh 23 di baris Draf tersimpan, kecuali yang fakturnya tidak ada di daftar', async () => {
+    // Faktur lama Draf tidak ada di daftar tanggal itu.
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenInvoices([], [{ ...salesInvoice, estimated_pph23: '20000' }]),
+      serveDocument(customerPayment.draft()),
+    );
+    renderApp(`/sales/customer-payments/${documentId}/edit`);
+
+    expect(await screen.findByText(text.pph23Differs('20.000,00'))).toHaveAttribute(
+      'role',
+      'status',
+    );
+    expect(invoiceTextOf('INV/2026/12/0001')).toHaveTextContent(
+      `${text.outstandingLabel} 1.000.000,00`,
+    );
+    expect(screen.getByLabelText(shared.inLine(text.remainingAfterLabel, 1))).toHaveTextContent(
+      '400.000,00',
+    );
+    expect(invoiceTextOf('INV-2025/0412')).toHaveTextContent(`${text.dueDateLabel} 20 Des 2025`);
+    expect(invoiceTextOf('INV-2025/0412')).not.toHaveTextContent(text.outstandingLabel);
+    expect(
+      screen.queryByLabelText(shared.inLine(text.remainingAfterLabel, 2)),
+    ).not.toBeInTheDocument();
+  });
+
+  it('mengambil sisa faktur dan peringatan PPh 23 dari daftar tanggal yang sedang diisi, dan menyembunyikannya selama daftarnya belum atau gagal dimuat', async () => {
+    const held = deferred();
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.get('/api/v1/customer-payments/open-invoices', async ({ request, response }) => {
+        const date = new URL(request.url).searchParams.get('date');
+        if (date === '2026-12-12') {
+          return response.untyped(new HttpResponse(null, { status: 500 }));
+        }
+        if (date === '2026-12-11') {
+          await held.promise;
+          return response(200).json({
+            items: [{ ...salesInvoice, outstanding: '900000', estimated_pph23: '18000' }],
+          });
+        }
+        return response(200).json({ items: [{ ...salesInvoice, estimated_pph23: '20000' }] });
+      }),
+    );
+    const user = await openNew();
+    await startPayment(user);
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+    await waitFor(() => {
+      expect(cashLines()).toBe(1);
+    });
+    await user.clear(pph23Of(1));
+    expect(screen.getByText(text.pph23Differs('20.000,00'))).toBeInTheDocument();
+    const expectNoFigures = () => {
+      expect(invoiceTextOf('INV/2026/12/0001')).not.toHaveTextContent(text.outstandingLabel);
+      expect(
+        screen.queryByLabelText(shared.inLine(text.remainingAfterLabel, 1)),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByText(/PPh 23 berbeda/)).not.toBeInTheDocument();
+    };
+
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '11/12/2026');
+    expectNoFigures();
+    held.resolve();
+
+    expect(await screen.findByText(text.pph23Differs('18.000,00'))).toBeInTheDocument();
+    expect(invoiceTextOf('INV/2026/12/0001')).toHaveTextContent(
+      `${text.outstandingLabel} 900.000,00`,
+    );
+
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '12/12/2026');
+
+    expect(await screen.findByText(text.openInvoicesFailed)).toBeInTheDocument();
+    expectNoFigures();
+  });
+
   it('mengubah Draf dari versi yang dibuka, dengan faktur yang sudah dipilih', async () => {
     const updates: { body: CustomerPaymentInput; id: string }[] = [];
     let current = customerPayment.draft();
@@ -969,6 +1060,67 @@ describe('Form Penerimaan Pelanggan', () => {
 
     expect(unloadPrevented()).toBe(false);
   });
+
+  /** A saved Draf opened to be changed, once its open invoices are in. */
+  async function openSavedDraft(
+    draft: CustomerPayment,
+    invoices: readonly OpenInvoice[] = [oldInvoice, salesInvoice],
+  ) {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveCredit(),
+      serveOpenInvoices([], invoices),
+      serveDocument(draft),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/customer-payments/${documentId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: text.loadOpenInvoices })).toBeEnabled();
+    });
+    return user;
+  }
+
+  it('tidak bertanya saat meninggalkan Draf tersimpan sesudah Muat faktur terbuka menghasilkan alokasi yang sama', async () => {
+    // Baris Draf dalam urutan daftar faktur terbuka: jatuh tempo terlama dahulu.
+    const allocations = customerPayment.draft().allocations.toReversed();
+    const user = await openSavedDraft(customerPayment.draft({ allocations }));
+    await user.clear(cashOf(1));
+    await user.type(cashOf(1), '1');
+    expect(unloadPrevented()).toBe(true);
+
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+
+    expect(cashOf(1)).toHaveValue('400.000,00');
+    expect(cashOf(2)).toHaveValue('600.000,00');
+    expect(unloadPrevented()).toBe(false);
+    await user.click(screen.getByRole('link', { name: cycle.cancel }));
+    expect(
+      await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') }),
+    ).toBeInTheDocument();
+    expectNoQuestion();
+  });
+
+  it.each([
+    { changed: 'urutan baris', reversed: false, outstanding: '400000' },
+    { changed: 'nominal', reversed: true, outstanding: '300000' },
+  ])(
+    'tetap bertanya bila Muat faktur terbuka mengubah $changed Draf tersimpan',
+    async ({ reversed, outstanding }) => {
+      const saved = customerPayment.draft().allocations;
+      const user = await openSavedDraft(
+        customerPayment.draft({ allocations: reversed ? saved.toReversed() : saved }),
+        [{ ...oldInvoice, outstanding }, salesInvoice],
+      );
+
+      await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+
+      expect(unloadPrevented()).toBe(true);
+      await user.click(screen.getByRole('link', { name: cycle.cancel }));
+      expect(await unsavedQuestion()).toBeInTheDocument();
+    },
+  );
 });
 
 describe('Form Penerimaan Pelanggan bila faktur terbuka gagal dimuat', () => {

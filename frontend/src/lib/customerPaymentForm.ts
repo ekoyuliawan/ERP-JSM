@@ -24,8 +24,9 @@ import {
 const text = messages.customerPayments;
 
 /**
- * An allocation as the form holds it: the invoice it settles (its number and what is left of it
- * shown beside it, as read when the line was made) and the Tunai typed, in id-ID form.
+ * An allocation as the form holds it: the invoice it settles (its number and due date shown beside
+ * it) and the amounts typed, in id-ID form. Only what is saved is held here: a figure that is only
+ * shown, such as what is left of the invoice, would make a saved Draf count as changed.
  */
 export interface CustomerPaymentLineValues {
   invoice_kind: InvoiceKind;
@@ -33,10 +34,6 @@ export interface CustomerPaymentLineValues {
   invoice_id: string;
   number: string;
   due_date: string;
-  /** What was left of the invoice when the line was made; "" for a saved allocation. */
-  outstanding: string;
-  /** What was left of its Estimated PPh 23 when the line was made; "" for a saved allocation. */
-  estimated_pph23: string;
   cash: string;
   /** Diskon pelunasan typed, in id-ID form; "" is none. */
   discount: string;
@@ -82,8 +79,6 @@ export function customerPaymentSchema(currency: Currency) {
       invoice_id: z.string().min(1, { error: text.invoiceRequired }),
       number: z.string(),
       due_date: z.string(),
-      outstanding: z.string(),
-      estimated_pph23: z.string(),
       cash: typedAmount(currency, { required: text.cashRequired, invalid: text.cashInvalid }),
       discount: z.union([
         z.literal(''),
@@ -148,8 +143,6 @@ export function emptyLine(): CustomerPaymentLineValues {
     invoice_id: '',
     number: '',
     due_date: '',
-    outstanding: '',
-    estimated_pph23: '',
     cash: '',
     discount: '',
     pph23_withheld: '',
@@ -183,8 +176,6 @@ export function customerPaymentValues(document: CustomerPayment): CustomerPaymen
       invoice_id: invoice.id,
       number: invoice.number,
       due_date: invoice.due_date,
-      outstanding: '',
-      estimated_pph23: '',
       cash: formatAmount(cash, minorUnit),
       discount: optionalAmount(discount, minorUnit),
       pph23_withheld: optionalAmount(pph23_withheld, minorUnit),
@@ -250,8 +241,6 @@ function lineOf(
     invoice_id: invoice.id,
     number: invoice.number,
     due_date: invoice.due_date,
-    outstanding: invoice.outstanding,
-    estimated_pph23: invoice.estimated_pph23,
     cash: formatAmount(cash, minorUnit),
     discount: optionalAmount(deductions.discount, minorUnit),
     pph23_withheld: optionalAmount(deductions.withheld, minorUnit),
