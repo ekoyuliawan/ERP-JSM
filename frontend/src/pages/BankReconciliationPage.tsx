@@ -19,6 +19,7 @@ import { reconciliationLineColumns } from '../components/reconciliationLineColum
 import { useChangeBankReconciliation } from '../hooks/useBankReconciliations';
 import { usePageSubject } from '../hooks/usePageSubject';
 import type { BankReconciliation, BankReconciliationLine, Me } from '../lib/api/client';
+import { VersionConflictError } from '../lib/api/errors';
 import {
   figuresOf,
   orderedTicks,
@@ -37,10 +38,10 @@ const route = getRouteApi('/shell/cash-bank/reconciliations/$bankReconciliationI
 export function BankReconciliationPage() {
   const { bankReconciliationId } = route.useParams();
   // Keyed by id, so what was said about one reconciliation does not follow to another.
-  return <Reconciliation key={bankReconciliationId} id={bankReconciliationId} />;
+  return <KeyedReconciliation key={bankReconciliationId} id={bankReconciliationId} />;
 }
 
-function Reconciliation({ id }: { id: string }) {
+function KeyedReconciliation({ id }: { id: string }) {
   // Held above the Workspace, which starts again on a new status and would forget what did that.
   const change = useChangeBankReconciliation();
   // Keyed by status, not version: what the User ticked survives a save, which only brings the
@@ -152,7 +153,14 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
   const transitioned =
     change.isSuccess &&
     change.variables.action !== 'save' &&
-    change.data.status === reconciliation.status;
+    change.data.version === reconciliation.version;
+  // A failure is news of the reconciliation as it was acted on. Once a reload shows another status,
+  // only a conflict still explains it: "failed, try again" would contradict the page.
+  const failure =
+    change.error instanceof VersionConflictError ||
+    change.variables?.current.status === reconciliation.status
+      ? change.error
+      : null;
 
   const complete = () => {
     change.mutate({
@@ -210,7 +218,7 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
         <LoadFailed {...reloadFailure} style={{ marginBottom: token.marginMD }} />
       )}
       <SaveErrors
-        error={change.error}
+        error={failure}
         fields={[]}
         conflictMessage={text.conflict}
         failedMessage={text.saveFailed}
