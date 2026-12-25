@@ -13,7 +13,7 @@ export interface SelectOption {
 
 /** Where options that come from the server come from. */
 export interface OptionsSource {
-  query: FailableQuery & { isFetching: boolean };
+  query: FailableQuery;
   /**
    * Written under the input with Coba lagi when the load fails; none when another field of the
    * same query writes it.
@@ -114,6 +114,10 @@ export function SelectField<
               options={options}
               loading={source?.query.isFetching ?? false}
               aria-busy={source?.query.isFetching ?? false}
+              // Choices that have not arrived are not an empty list.
+              {...(source !== undefined && source.query.data === undefined
+                ? { notFoundContent: null }
+                : {})}
               value={field.value === '' ? undefined : field.value}
               onChange={(value?: string) => {
                 field.onChange(value ?? '');

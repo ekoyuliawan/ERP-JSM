@@ -9,6 +9,7 @@ import type {
   UpdateItemRequest,
 } from './api/client';
 import { documentText } from './documentForm';
+import { withHeld } from './masterRecords';
 import { messages } from './messages';
 
 const text = messages.items;
@@ -85,18 +86,11 @@ export function refLabel({ code, name }: AccountRef | TaxCodeRef): string {
   return `${code} - ${name}`;
 }
 
-/**
- * What the form may choose, plus what the Item already has even if it is no longer active or the
- * choices have not loaded, so an edit shows the current choice instead of a bare id.
- */
+/** What the form may choose, plus what the Item holds. */
 export function itemChoices(options: ItemFormOptions | undefined, item?: Item) {
-  const withCurrent = <Ref extends AccountRef | TaxCodeRef>(refs: Ref[], current?: Ref) =>
-    current === undefined || refs.some(({ id }) => id === current.id) ? refs : [...refs, current];
   const toOption = (ref: AccountRef | TaxCodeRef) => ({ value: ref.id, label: refLabel(ref) });
   return {
-    revenueAccounts: withCurrent(options?.revenue_accounts ?? [], item?.revenue_account).map(
-      toOption,
-    ),
-    taxCodes: withCurrent(options?.tax_codes ?? [], item?.default_tax_code).map(toOption),
+    revenueAccounts: withHeld(options?.revenue_accounts, item?.revenue_account).map(toOption),
+    taxCodes: withHeld(options?.tax_codes, item?.default_tax_code).map(toOption),
   };
 }

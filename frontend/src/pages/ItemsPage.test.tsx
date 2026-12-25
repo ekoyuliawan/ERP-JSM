@@ -376,6 +376,8 @@ describe('Barang & Jasa saat pilihan Akun Pendapatan dan Kode Pajak gagal dimuat
     await waitFor(() => {
       expect(within(dialog).queryByText(text.optionsFailed)).not.toBeInTheDocument();
     });
+    // The focus stays beside where Coba lagi was: the choice just above it.
+    expect(within(dialog).getByRole('combobox', { name: text.defaultTaxCodeLabel })).toHaveFocus();
     await choose(user, dialog, text.revenueAccountLabel, '4102 - Pendapatan Fee');
     expect(within(dialog).getByTitle('4102 - Pendapatan Fee')).toBeInTheDocument();
   });

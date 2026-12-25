@@ -370,6 +370,7 @@ describe('Rekening Kas/Bank saat pilihan Akun gagal dimuat', () => {
     await waitFor(() => {
       expect(within(dialog).queryByText(text.optionsFailed)).not.toBeInTheDocument();
     });
+    expect(within(dialog).getByRole('combobox', { name: text.accountLabel })).toHaveFocus();
     expect(within(dialog).getByLabelText(text.nameLabel)).toHaveValue('Bank BCA Operasional Utama');
     await chooseAccount(user, dialog);
     expect(within(dialog).getByTitle('1103 - Bank Mandiri')).toBeInTheDocument();

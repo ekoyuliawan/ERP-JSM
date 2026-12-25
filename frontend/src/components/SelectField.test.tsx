@@ -11,8 +11,15 @@ import { SelectField, type SelectOption } from './SelectField';
 const held: SelectOption = { value: 'b', label: 'Net 30' };
 const failedMessage = 'Pilihan Termin gagal dimuat.';
 
-function Harness({ load, message }: { load: () => Promise<SelectOption[]>; message?: string }) {
-  const { control } = useForm({ defaultValues: { term_id: held.value } });
+interface HarnessProps {
+  load: () => Promise<SelectOption[]>;
+  message?: string | undefined;
+  /** None on a form that adds a record. */
+  holds: SelectOption | undefined;
+}
+
+function Harness({ load, message, holds }: HarnessProps) {
+  const { control } = useForm({ defaultValues: { term_id: holds?.value ?? '' } });
   const query = useQuery({ queryKey: ['options'], queryFn: load, retry: false });
   return (
     <SelectField
@@ -20,16 +27,16 @@ function Harness({ load, message }: { load: () => Promise<SelectOption[]>; messa
       idPrefix="harness"
       name="term_id"
       label="Termin"
-      options={query.data ?? [held]}
+      options={query.data ?? (holds === undefined ? [] : [holds])}
       source={{ query, ...(message === undefined ? {} : { failedMessage: message }) }}
     />
   );
 }
 
-function renderField(load: () => Promise<SelectOption[]>, message?: string) {
+function renderField(props: Omit<HarnessProps, 'holds'>, holds: SelectOption | null = held) {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <Harness load={load} {...(message === undefined ? {} : { message })} />
+      <Harness {...props} holds={holds ?? undefined} />
     </QueryClientProvider>,
   );
   return userEvent.setup();
@@ -43,9 +50,11 @@ const expectBusy = (busy: boolean) => {
 describe('SelectField', () => {
   it('terpasang dengan nilai yang dipegang dan sibuk selama pilihannya dimuat', async () => {
     const answer = deferred();
-    renderField(async () => {
-      await answer.promise;
-      return [held];
+    renderField({
+      load: async () => {
+        await answer.promise;
+        return [held];
+      },
     });
 
     expect(field()).toBeInTheDocument();
@@ -62,14 +71,17 @@ describe('SelectField', () => {
   it('menulis pesan gagal dengan Coba lagi di bawah isian yang tetap terpasang, lalu memfokuskan isiannya sesudah berhasil', async () => {
     const answer = deferred();
     let calls = 0;
-    const user = renderField(async () => {
-      calls += 1;
-      if (calls === 1) {
-        throw new Error('gagal');
-      }
-      await answer.promise;
-      return [held];
-    }, failedMessage);
+    const user = renderField({
+      load: async () => {
+        calls += 1;
+        if (calls === 1) {
+          throw new Error('gagal');
+        }
+        await answer.promise;
+        return [held];
+      },
+      message: failedMessage,
+    });
 
     expect(await screen.findByText(failedMessage)).toBeInTheDocument();
     expect(field()).toBeInTheDocument();
@@ -80,6 +92,7 @@ describe('SelectField', () => {
     // TanStack Query drops the error while it loads again; the button stays, busy.
     expect(screen.getByText(failedMessage)).toBeInTheDocument();
     expect(retryButton()).toHaveFocus();
+    expect(retryButton()).toHaveAccessibleName(/^loading/);
 
     answer.resolve();
 
@@ -89,8 +102,23 @@ describe('SelectField', () => {
     expect(field()).toHaveFocus();
   });
 
+  // Choices that have not arrived are not an empty list.
+  it.each([
+    { state: 'dimuat', load: () => new Promise<SelectOption[]>(() => undefined), busy: true },
+    { state: 'gagal', load: () => Promise.reject(new Error('gagal')), busy: false },
+  ])('tidak menyebut pilihannya kosong selama $state', async ({ load, busy }) => {
+    const user = renderField({ load }, null);
+    await waitFor(() => {
+      expectBusy(busy);
+    });
+
+    await user.click(field());
+
+    expect(screen.queryByText('No data')).not.toBeInTheDocument();
+  });
+
   it('tidak menulis pesan gagal bila isian lain dari query yang sama yang menulisnya', async () => {
-    renderField(() => Promise.reject(new Error('gagal')));
+    renderField({ load: () => Promise.reject(new Error('gagal')) });
 
     await waitFor(() => {
       expectBusy(false);
