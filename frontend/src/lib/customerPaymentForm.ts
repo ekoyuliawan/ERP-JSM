@@ -163,11 +163,16 @@ export function newCustomerPaymentValues(today: string): CustomerPaymentValues {
   };
 }
 
+/** Whether an invoice has something left to receive: only a posted one carries a settlement. */
+export function stillOwed(invoice: SalesInvoice): boolean {
+  return isPositive(invoice.settlement?.outstanding ?? '0');
+}
+
 /**
  * What a new Penerimaan Pelanggan opened from the Faktur Penjualan `invoice` starts with: its
  * Pelanggan, while the form `offered` still has it, and the invoice's line as choosing it makes it,
- * while it is among the Pelanggan's `open` invoices of `today`. `notice` says why the invoice is
- * not on it.
+ * while it is among the Pelanggan's `open` invoices of `today`. `notice` says what of the invoice
+ * was filled in, or why it is not on it.
  */
 export function customerPaymentFrom(
   invoice: SalesInvoice,
@@ -175,7 +180,7 @@ export function customerPaymentFrom(
   open: readonly OpenInvoice[],
   today: string,
   minorUnit: number,
-): { values: CustomerPaymentValues; notice: string | undefined } {
+): { values: CustomerPaymentValues; notice: { filled: boolean; message: string } } {
   const known = offered.some(({ id }) => id === invoice.customer.id);
   const chosen = known ? open.find(({ id }) => id === invoice.id) : undefined;
   return {
@@ -184,7 +189,16 @@ export function customerPaymentFrom(
       customer_id: known ? invoice.customer.id : '',
       lines: chosen === undefined ? [] : [chosenLine(chosen, minorUnit)],
     },
-    notice: chosen === undefined ? whyLeftOut(invoice, known, today) : undefined,
+    notice:
+      chosen === undefined
+        ? { filled: false, message: whyLeftOut(invoice, known, today) }
+        : {
+            filled: true,
+            message: text.sourceFilled(
+              chosen.number,
+              formatAmount(cashLeft(chosen, expectedDeductions(chosen)), minorUnit),
+            ),
+          },
   };
 }
 
@@ -197,7 +211,7 @@ function whyLeftOut(invoice: SalesInvoice, known: boolean, today: string): strin
   if (invoice.status !== 'POSTED') {
     return text.sourceNotPosted(number);
   }
-  if (isPositive(invoice.settlement?.outstanding ?? '0')) {
+  if (stillOwed(invoice)) {
     if (!known) {
       return text.sourceInactiveCustomer(number, invoice.customer.name);
     }

@@ -1,7 +1,7 @@
 import { useMe } from '../hooks/useAuth';
 import type { SalesInvoice } from '../lib/api/client';
+import { stillOwed } from '../lib/customerPaymentForm';
 import { messages } from '../lib/messages';
-import { isPositive } from '../lib/money';
 import { can } from '../lib/permissions';
 import { ButtonLink } from './ButtonLink';
 
@@ -11,12 +11,7 @@ import { ButtonLink } from './ButtonLink';
  */
 export function CreateReceiptButton({ invoice }: { invoice: SalesInvoice }) {
   const me = useMe();
-  if (
-    me.data === undefined ||
-    !can(me.data, 'customer_payment.create') ||
-    invoice.status !== 'POSTED' ||
-    !isPositive(invoice.settlement?.outstanding ?? '0')
-  ) {
+  if (me.data === undefined || !can(me.data, 'customer_payment.create') || !stillOwed(invoice)) {
     return null;
   }
   return (

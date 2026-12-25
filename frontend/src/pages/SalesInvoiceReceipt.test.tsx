@@ -14,7 +14,9 @@ import { messages } from '../lib/messages';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { customerPayment, salesInvoice } from '../test/documents';
+import { deferred } from '../test/deferred';
 import { bcaRef, idr, sinar } from '../test/fixtures';
+import { reconnectAndSettle } from '../test/reconnect';
 import { renderApp } from '../test/renderApp';
 import { retryButton } from '../test/retryButton';
 import { http, server } from '../test/server';
@@ -137,6 +139,10 @@ function lineField(label: string, line: number): HTMLElement {
   return screen.getByRole('textbox', { name: shared.inLine(label, line) });
 }
 
+function sourceLink(): HTMLElement {
+  return screen.getByRole('link', { name: text.openSource });
+}
+
 function invoiceOf(line: number): HTMLElement {
   return screen.getByLabelText(shared.inLine(text.invoiceLabel, line));
 }
@@ -156,6 +162,9 @@ describe('Form Penerimaan Pelanggan yang dibuka dari Faktur Penjualan', () => {
       ),
     );
 
+    // 13.320.000 less the PPh 23 of 240.000 and the discount of 100.000.
+    expect(screen.getByText(text.sourceFilled(source.number, '12.980.000,00'))).toBeInTheDocument();
+    expect(sourceLink()).toHaveAttribute('href', `/sales/invoices/${invoiceId}`);
     expect(screen.getByTitle(shared.refLabel(sinar.code, sinar.name))).toBeInTheDocument();
     expect(invoiceOf(1)).toHaveTextContent(source.number);
     expect(lineField(text.discountLabel, 1)).toHaveValue('100.000,00');
@@ -207,6 +216,7 @@ describe('Form Penerimaan Pelanggan yang dibuka dari Faktur Penjualan', () => {
     await openFromInvoice(invoice, [other]);
 
     expect(screen.getByText(explanation)).toBeInTheDocument();
+    expect(sourceLink()).toHaveAttribute('href', `/sales/invoices/${invoiceId}`);
     expect(screen.getByTitle(shared.refLabel(sinar.code, sinar.name))).toBeInTheDocument();
     expect(
       screen.queryByRole('textbox', { name: shared.inLine(text.cashLabel, 1) }),
@@ -271,5 +281,54 @@ describe('Form Penerimaan Pelanggan yang dibuka dari Faktur Penjualan', () => {
 
     expect(await screen.findByRole('form', { name: text.newTitle })).toBeInTheDocument();
     expect(invoiceOf(1)).toHaveTextContent(source.number);
+  });
+
+  it('tidak menawarkan Coba lagi untuk faktur yang tidak ditemukan', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(404).json({
+          type: 'about:blank',
+          title: 'Not Found',
+          status: 404,
+          code: 'NOT_FOUND',
+        }),
+      ),
+      ...serveReceiptForm(),
+    );
+    renderApp(`/sales/customer-payments/new?sales_invoice_id=${invoiceId}`);
+
+    expect(await screen.findByText(text.sourceNotFound)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: messages.retry })).not.toBeInTheDocument();
+  });
+
+  it('tidak menyebut gagal dimuat untuk kegagalan sebelum form dibuka yang sedang dimuat ulang', async () => {
+    const posted = salesInvoice.posted({ settlement: unpaid });
+    server.use(signedInAs(admin), serveInvoice(posted), ...serveReceiptForm());
+    const user = userEvent.setup();
+    const { queryClient } = renderApp(`/sales/invoices/${invoiceId}`);
+    await screen.findByRole('link', { name: text.createFromInvoice });
+    server.use(
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response.untyped(new HttpResponse(null, { status: 500 })),
+      ),
+    );
+    await reconnectAndSettle(queryClient);
+    const again = deferred();
+    server.use(
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', async ({ response }) => {
+        await again.promise;
+        return response(200).json(posted);
+      }),
+    );
+
+    await user.click(screen.getByRole('link', { name: text.createFromInvoice }));
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/sales/customer-payments/new');
+    });
+    expect(screen.queryByText(text.sourceLoadFailed)).not.toBeInTheDocument();
+    again.resolve();
+    expect(await screen.findByRole('form', { name: text.newTitle })).toBeInTheDocument();
   });
 });

@@ -1308,6 +1308,9 @@ export const messages = {
     total: (total: number) => `${String(total)} Penerimaan Pelanggan`,
     create: 'Buat Penerimaan Pelanggan',
     createFromInvoice: 'Buat Penerimaan',
+    sourceFilled: (number: string, amount: string) =>
+      `Dibuka dari Faktur Penjualan ${number}: yang harus diterima sesudah potongan ${amount}. Ketik Tunai yang diterima.`,
+    openSource: 'Lihat Faktur Penjualan',
     sourceNotFound:
       'Faktur Penjualan yang akan diterima tidak ditemukan. Bila masih Draf, mungkin sudah dihapus.',
     sourceLoadFailed:

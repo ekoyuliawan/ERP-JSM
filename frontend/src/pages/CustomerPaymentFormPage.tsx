@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { getRouteApi } from '@tanstack/react-router';
+import { Link, getRouteApi } from '@tanstack/react-router';
 import { Alert, Col, Flex, Select, Typography, theme } from 'antd';
 import { useState } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
@@ -528,10 +528,29 @@ const customerPaymentForm: DocumentFormDeclaration<
   Totals: DocumentSummary,
 };
 
-/** Above the form: why the Faktur Penjualan it was opened from is not among its allocations. */
-function SourceNotice({ message }: { message: string }) {
+/**
+ * Above the form: the Faktur Penjualan it was opened from, what of it was filled in or why none,
+ * and the way back to it.
+ */
+function SourceNotice({
+  invoiceId,
+  filled,
+  message,
+}: {
+  invoiceId: string;
+  filled: boolean;
+  message: string;
+}) {
   const { token } = theme.useToken();
-  return <Alert type="warning" showIcon style={{ marginBottom: token.marginMD }} title={message} />;
+  return (
+    <Alert
+      type={filled ? 'info' : 'warning'}
+      showIcon
+      style={{ marginBottom: token.marginMD }}
+      title={message}
+      action={<Link {...salesInvoices.routes.detail(invoiceId)}>{text.openSource}</Link>}
+    />
+  );
 }
 
 /**
@@ -548,18 +567,21 @@ function NewCustomerPaymentFrom({ invoiceId }: { invoiceId: string }) {
   const sourceError = useLoadFailure(source);
   const openError = useLoadFailure(open);
   // Kept from the moment the form opens: a load that fails or changes afterwards says nothing.
-  const [from, setFrom] = useState<ReturnType<typeof customerPaymentFrom>>();
-  if (from === undefined) {
+  const [prefill, setPrefill] = useState<ReturnType<typeof customerPaymentFrom>>();
+  if (prefill === undefined) {
     if (source.error instanceof PermissionDeniedError) {
       return <Forbidden />;
     }
+    // A query with data keeps an earlier failure while it loads again for this page.
+    const lost = source.data !== undefined && !source.isFetchedAfterMount ? null : sourceError;
+    const unlisted = open.data !== undefined && !open.isFetchedAfterMount ? null : openError;
     const failure =
-      sourceError !== null
-        ? documentFailure(sourceError, source, {
+      lost !== null
+        ? documentFailure(lost, source, {
             notFound: text.sourceNotFound,
             loadFailed: text.sourceLoadFailed,
           })
-        : openError !== null
+        : unlisted !== null
           ? { message: text.openInvoicesFailed, retry: [open] }
           : undefined;
     if (failure !== undefined) {
@@ -578,7 +600,7 @@ function NewCustomerPaymentFrom({ invoiceId }: { invoiceId: string }) {
       return <Loading title={text.newTitle} framed />;
     }
     if (source.data !== undefined && open.data !== undefined && options.data !== undefined) {
-      setFrom(
+      setPrefill(
         customerPaymentFrom(
           source.data,
           options.data.customers,
@@ -594,8 +616,8 @@ function NewCustomerPaymentFrom({ invoiceId }: { invoiceId: string }) {
     <DocumentFormPage
       form={{
         ...customerPaymentForm,
-        ...(from !== undefined && { defaults: () => from.values }),
-        notice: from?.notice !== undefined && <SourceNotice message={from.notice} />,
+        ...(prefill !== undefined && { defaults: () => prefill.values }),
+        notice: prefill !== undefined && <SourceNotice invoiceId={invoiceId} {...prefill.notice} />,
       }}
     />
   );
