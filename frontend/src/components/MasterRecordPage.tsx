@@ -1,6 +1,6 @@
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { Alert, Button, Flex, Form, Input, Table, theme, type TableColumnsType } from 'antd';
+import { Button, Flex, Form, Input, Table, theme, type TableColumnsType } from 'antd';
 import { type ReactNode, useState } from 'react';
 
 import { useMe } from '../hooks/useAuth';
@@ -29,6 +29,7 @@ import { NoData, Page } from './Page';
 import { mutedRowClass, pageTableLook, rowActionClass } from './pageTable';
 import { RequirePermission } from './RequirePermission';
 import { StatusFilter } from './StatusFilter';
+import { SuccessAnnouncement } from './SuccessMessage';
 
 /** The texts of a master's list, from its own messages. */
 export interface MasterListText extends MasterDialogText {
@@ -119,7 +120,6 @@ function MasterRecordList<
   Create,
   Update,
 >({ master, search, onSearch, query }: MasterRecordPageProps<Record, Values, Create, Update>) {
-  const { token } = theme.useToken();
   const { text, idPrefix } = master;
   const me = useMe();
   const scrollRegion = useScrollRegion(text.title);
@@ -160,14 +160,7 @@ function MasterRecordList<
         )
       }
     >
-      {saved && (
-        <Alert
-          type="success"
-          showIcon
-          style={{ marginBottom: token.marginMD }}
-          title={text.saved}
-        />
-      )}
+      <SuccessAnnouncement message={saved ? text.saved : undefined} />
       <FilterRow>
         {master.searchable && (
           <Form.Item label={text.searchLabel} htmlFor={searchId}>

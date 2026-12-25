@@ -7,6 +7,7 @@ import { messages } from '../lib/messages';
 import { admin, fiscalPeriodReader, signedInAs, warehouseStaff } from '../test/auth';
 import { approveByKeyboard, askByKeyboard } from '../test/confirm';
 import { deferred } from '../test/deferred';
+import { expectFocusedMessage } from '../test/focus';
 import { menuEntry, pagesWithoutData } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
@@ -278,21 +279,52 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     },
   );
 
-  it('mengembalikan fokus ke tombolnya sesudah server menolak penutupan', async () => {
+  it.each([
+    { change: 'close', button: text.close, period: 'Maret 2026', shown: text.closeOutOfOrder },
+    {
+      change: 'reopen',
+      button: text.reopen,
+      period: 'Februari 2026',
+      shown: text.reopenOutOfOrder,
+    },
+  ] as const)(
+    'memindahkan fokus ke pesan gagal sesudah $change ditolak, juga saat ditolak lagi',
+    async ({ change, button, period, shown }) => {
+      server.use(
+        http.post(`/api/v1/fiscal-periods/{fiscalPeriodId}/${change}`, ({ response }) =>
+          response(409).json(outOfOrder),
+        ),
+      );
+      const { user } = await openFiscalYearsAs();
+      const trigger = () =>
+        within(row(period)).getByRole('button', { name: (name) => name.endsWith(button) });
+
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await askByKeyboard(user, trigger());
+        await approveByKeyboard(user);
+        await expectFocusedMessage(shown);
+      }
+    },
+  );
+
+  it('tidak merebut fokus dari yang dituju User selagi penutupannya berjalan', async () => {
+    const answered = deferred();
     server.use(
-      http.post('/api/v1/fiscal-periods/{fiscalPeriodId}/close', ({ response }) =>
-        response(409).json(outOfOrder),
-      ),
+      http.post('/api/v1/fiscal-periods/{fiscalPeriodId}/close', async ({ response }) => {
+        await answered.promise;
+        return response(409).json(outOfOrder);
+      }),
     );
     const { user } = await openFiscalYearsAs();
-
     await askByKeyboard(user, within(row('Maret 2026')).getByRole('button', { name: text.close }));
     await approveByKeyboard(user);
 
+    const elsewhere = screen.getByRole('button', { name: text.create });
+    elsewhere.focus();
+    answered.resolve();
+
     expect(await screen.findByText(text.closeOutOfOrder)).toBeInTheDocument();
-    expect(
-      within(row('Maret 2026')).getByRole('button', { name: (name) => name.endsWith(text.close) }),
-    ).toHaveFocus();
+    expect(elsewhere).toHaveFocus();
   });
 
   it('menolak menutup Periode Fiskal yang masih memuat dokumen Diajukan, menyebut jumlah per jenis, dan menautkan daftarnya', async () => {

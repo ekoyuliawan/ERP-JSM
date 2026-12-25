@@ -37,6 +37,7 @@ import { NoData, Page } from '../components/Page';
 import { codeClass, mutedRowClass, pageTableLook, rowActionClass } from '../components/pageTable';
 import { RequirePermission } from '../components/RequirePermission';
 import { StatusLabel } from '../components/StatusLabel';
+import { SuccessAnnouncement } from '../components/SuccessMessage';
 import { TextField } from '../components/TextField';
 import { accountApi, useAccounts, useReportLines } from '../hooks/useAccounts';
 import { useMe } from '../hooks/useAuth';
@@ -214,14 +215,7 @@ function ChartOfAccountsContent() {
         )
       }
     >
-      {saved && (
-        <Alert
-          type="success"
-          showIcon
-          style={{ marginBottom: token.marginMD }}
-          title={text.saved}
-        />
-      )}
+      <SuccessAnnouncement message={saved ? text.saved : undefined} />
       <FilterRow>
         <Checkbox
           checked={search.unmapped}

@@ -20,6 +20,7 @@ import { Controller, useForm } from 'react-hook-form';
 
 import { AccountMappingsLink } from '../components/AccountMappingsLink';
 import { ConfirmButton } from '../components/ConfirmButton';
+import { FailureMessage } from '../components/FailureMessage';
 import { Forbidden } from '../components/Forbidden';
 import { FormDialog } from '../components/FormDialog';
 import { LoadedData } from '../components/LoadedContent';
@@ -30,6 +31,7 @@ import { RequirePermission } from '../components/RequirePermission';
 import { SaveErrors } from '../components/SaveErrors';
 import { StatusLabel } from '../components/StatusLabel';
 import { SuccessMessage } from '../components/SuccessMessage';
+import { useActionFocus } from '../hooks/useActionFocus';
 import { useMe } from '../hooks/useAuth';
 import {
   type FiscalPeriodChange,
@@ -106,6 +108,7 @@ function FiscalYearsContent() {
   const transition = useTransitionFiscalPeriod();
   const [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const { sentFrom, mayFocus } = useActionFocus();
 
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
@@ -116,7 +119,12 @@ function FiscalYearsContent() {
   }
 
   const canUpdate = can(me.data, 'fiscal_period.update');
-  const change = async (kind: FiscalPeriodChange, period: FiscalPeriod) => {
+  const change = async (
+    kind: FiscalPeriodChange,
+    period: FiscalPeriod,
+    button: HTMLElement | null,
+  ) => {
+    sentFrom(button);
     setNotice(null);
     await transition.mutateAsync({ change: kind, period });
     setNotice(changeText[kind].done(periodName(period)));
@@ -143,13 +151,15 @@ function FiscalYearsContent() {
       }
     >
       {notice !== null && <SuccessMessage message={notice} />}
-      {transition.isError && (
-        <TransitionFailure
-          error={transition.error}
-          transition={transition.variables}
-          style={alertStyle}
-        />
-      )}
+      <FailureMessage failure={transition.error ?? undefined} mayFocus={mayFocus}>
+        {transition.isError && (
+          <TransitionFailure
+            error={transition.error}
+            transition={transition.variables}
+            style={alertStyle}
+          />
+        )}
+      </FailureMessage>
       <LoadedData message={text.loadFailed} query={query}>
         {(years) => {
           // The server knows these across every page; this page may hold neither.
@@ -279,7 +289,11 @@ interface FiscalYearSectionProps {
   changeable: ChangeablePeriods;
   /** The period whose change is being sent, if one is. */
   pendingPeriodId: string | undefined;
-  onChange: (kind: FiscalPeriodChange, period: FiscalPeriod) => Promise<void>;
+  onChange: (
+    kind: FiscalPeriodChange,
+    period: FiscalPeriod,
+    button: HTMLElement | null,
+  ) => Promise<void>;
 }
 
 function FiscalYearSection({
@@ -335,7 +349,7 @@ function FiscalYearSection({
             description={copy.confirmHelp}
             confirmLabel={copy.confirmOk}
             cancelLabel={text.cancel}
-            onConfirm={() => onChange(kind, period)}
+            onConfirm={(button) => onChange(kind, period, button)}
             type="link"
             className={rowActionClass}
             // The pressed button stays on, so the focus can go back to it.

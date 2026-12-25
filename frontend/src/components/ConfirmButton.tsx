@@ -13,8 +13,11 @@ interface ConfirmButtonProps extends Pick<
   description?: ReactNode;
   confirmLabel: string;
   cancelLabel: string;
-  /** Sends the action. Both buttons of the question stay busy until this settles. */
-  onConfirm: () => Promise<unknown>;
+  /**
+   * Sends the action, told the button that asked. Both buttons of the question stay busy until
+   * this settles.
+   */
+  onConfirm: (button: HTMLButtonElement | null) => Promise<unknown>;
 }
 
 /**
@@ -22,7 +25,7 @@ interface ConfirmButtonProps extends Pick<
  * reaches the question and a second Enter does not act. However the question closes, the focus
  * goes back to the button, unless the User has moved elsewhere, or to the page's content once
  * the button leaves it; a page that says how the action went moves the focus on to that
- * message. A rejected action is the page's to show.
+ * message, which keeps it. A rejected action is the page's to show.
  */
 export function ConfirmButton({
   title,
@@ -56,7 +59,7 @@ export function ConfirmButton({
     const pressed = document.activeElement;
     setSending(true);
     try {
-      await onConfirm();
+      await onConfirm(trigger.current);
     } catch {
       // The page shows why.
     }

@@ -164,9 +164,14 @@ describe('Void Jurnal Umum', () => {
     const dialog = await openVoid(user);
     await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah Akun');
 
-    await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
-
-    await expectFocusedMessage(cycle.conflict);
+    // By keyboard, and refused twice: each time the message takes the focus again.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      within(dialog)
+        .getByRole('button', { name: (name) => name.endsWith(cycle.confirmVoid) })
+        .focus();
+      await user.keyboard('{Enter}');
+      await expectFocusedMessage(cycle.conflict);
+    }
   });
 
   it('menempatkan penolakan tanggal void dari server pada field-nya', async () => {
