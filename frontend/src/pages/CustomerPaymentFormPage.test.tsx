@@ -150,7 +150,7 @@ function serveCredit(credit: CustomerCredit = sinarCredit, asked: string[] = [])
   });
 }
 
-/** The text of the row that holds an invoice already chosen. */
+/** What a row says of the invoice chosen on it. */
 function invoiceTextOf(number: string): HTMLElement {
   return screen.getByText((_, element) =>
     element?.tagName === 'SPAN' && element.hasAttribute('tabindex')
@@ -376,8 +376,12 @@ describe('Form Penerimaan Pelanggan', () => {
     ]);
   });
 
-  it('mengisi Diskon pelunasan juga saat faktur dipilih sendiri di sebuah baris', async () => {
-    const discounted: OpenInvoice = { ...salesInvoice, discount: '20000' };
+  it('mengisi Diskon pelunasan dan PPh 23 dipotong juga saat faktur dipilih sendiri di sebuah baris', async () => {
+    const discounted: OpenInvoice = {
+      ...salesInvoice,
+      estimated_pph23: '18000',
+      discount: '20000',
+    };
     server.use(signedInAs(admin), serveOptions, serveOpenInvoices([], [oldInvoice, discounted]));
     const user = await openNew();
     await startPayment(user);
@@ -390,6 +394,10 @@ describe('Form Penerimaan Pelanggan', () => {
     );
 
     expect(discountOf(1)).toHaveValue('20.000,00');
+    expect(pph23Of(1)).toHaveValue('18.000,00');
+    expect(invoiceTextOf('INV/2026/12/0001')).toHaveTextContent(
+      `${text.outstandingLabel} 1.000.000,00`,
+    );
   });
 
   it('tidak memperingatkan Diskon pelunasan yang terisi otomatis, dan memperingatkan diskon termin 0 begitu Tanggal penerimaan diganti ke sesudah batas harinya', async () => {
@@ -940,7 +948,7 @@ describe('Form Penerimaan Pelanggan', () => {
       expect(
         screen.queryByLabelText(shared.inLine(text.remainingAfterLabel, 1)),
       ).not.toBeInTheDocument();
-      expect(screen.queryByText(/PPh 23 berbeda/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/PPh 23 dipotong berbeda/)).not.toBeInTheDocument();
     };
 
     await typeDate(user, screen.getByLabelText(text.dateLabel), '11/12/2026');
@@ -1103,15 +1111,24 @@ describe('Form Penerimaan Pelanggan', () => {
   });
 
   it.each([
-    { changed: 'urutan baris', reversed: false, outstanding: '400000' },
-    { changed: 'nominal', reversed: true, outstanding: '300000' },
+    { changed: 'urutan baris', inListOrder: false, invoices: [oldInvoice, salesInvoice] },
+    {
+      changed: 'nominal',
+      inListOrder: true,
+      invoices: [{ ...oldInvoice, outstanding: '300000' }, salesInvoice],
+    },
+    {
+      changed: 'faktur',
+      inListOrder: true,
+      invoices: [oldInvoice, { ...salesInvoice, id: '0190f1d2-0000-7000-8000-00000000a002' }],
+    },
   ])(
     'tetap bertanya bila Muat faktur terbuka mengubah $changed Draf tersimpan',
-    async ({ reversed, outstanding }) => {
+    async ({ inListOrder, invoices }) => {
       const saved = customerPayment.draft().allocations;
       const user = await openSavedDraft(
-        customerPayment.draft({ allocations: reversed ? saved.toReversed() : saved }),
-        [{ ...oldInvoice, outstanding }, salesInvoice],
+        customerPayment.draft({ allocations: inListOrder ? saved.toReversed() : saved }),
+        invoices,
       );
 
       await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
@@ -1199,6 +1216,9 @@ describe('Form Penerimaan Pelanggan bila faktur terbuka gagal dimuat', () => {
 
     expect(await screen.findByText(text.openInvoicesFailed)).toBeInTheDocument();
     expect(retryButton()).toBeInTheDocument();
+    expect(invoiceTextOf('INV/2026/12/0001')).toHaveTextContent(
+      `${text.outstandingLabel} 1.000.000,00`,
+    );
     await user.click(loadButton());
     expect(cashOf(1)).toHaveValue('400.000,00');
     expect(cashOf(2)).toHaveValue('600.000,00');

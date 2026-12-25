@@ -25,8 +25,8 @@ const text = messages.customerPayments;
 
 /**
  * An allocation as the form holds it: the invoice it settles (its number and due date shown beside
- * it) and the amounts typed, in id-ID form. Only what is saved is held here: a figure that is only
- * shown, such as what is left of the invoice, would make a saved Draf count as changed.
+ * it) and the amounts typed, in id-ID form. No figure read from the open invoices is held here,
+ * such as what is left of the invoice: loading them would make a saved Draf count as changed.
  */
 export interface CustomerPaymentLineValues {
   invoice_kind: InvoiceKind;

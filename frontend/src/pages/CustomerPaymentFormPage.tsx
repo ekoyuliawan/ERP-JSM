@@ -201,7 +201,7 @@ function DocumentLine({
           withheldOf(line),
           creditUsedOf(line),
         ]);
-  const estimated =
+  const differingEstimate =
     openInvoice !== undefined && compareAmounts(withheldOf(line), openInvoice.estimated_pph23) !== 0
       ? openInvoice.estimated_pph23
       : null;
@@ -304,7 +304,9 @@ function DocumentLine({
       {termDiscount !== null && compareAmounts(discountOf(line), termDiscount) !== 0 && (
         <LineWarning>{text.discountDiffers(format(termDiscount))}</LineWarning>
       )}
-      {estimated !== null && <LineWarning>{text.pph23Differs(format(estimated))}</LineWarning>}
+      {differingEstimate !== null && (
+        <LineWarning>{text.pph23Differs(format(differingEstimate))}</LineWarning>
+      )}
       {remaining !== null && (
         <span
           style={{ lineHeight: '32px', minWidth: 190, whiteSpace: 'nowrap' }}
