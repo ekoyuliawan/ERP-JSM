@@ -1,0 +1,10 @@
+/* The focus ring of the item that holds the link, drawn around the whole item as for any other. */
+.link:focus-visible {
+  outline: none;
+}
+
+.link:focus-visible::after {
+  border-radius: var(--ant-border-radius-sm);
+  outline: var(--ant-line-width-focus) solid var(--ant-color-primary-border);
+  outline-offset: var(--ant-line-width);
+}
