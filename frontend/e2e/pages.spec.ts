@@ -3704,3 +3704,300 @@ test.describe('Beranda', () => {
     await expect(page).toHaveScreenshot('beranda.png', { animations: 'disabled', fullPage: true });
   });
 });
+
+// The six masters (#283): the list arrangement of the documents, and their dialogs.
+test.describe('master', () => {
+  const audit = { version: 1, updated_at: '2026-04-01T02:00:00Z', updated_by: user };
+  const id = (kind: string, index: number) =>
+    `0190f1d2-0000-7000-8000-0000${kind}${String(index).padStart(4, '0')}`;
+  const term = { id: id('0d00', 30), name: 'Net 30', net_days: 30 };
+  const revenue = account('4101', 'Pendapatan Jasa');
+  const taxRef = { id: id('0d00', 12), code: 'PPN12', name: 'PPN 12%', is_active: true };
+
+  /** The list of each master, holding the records `named` gives, the second one Nonaktif. */
+  const lists = (named: (index: number, name: string) => { code: string; name: string }) => {
+    const of = <Extra>(kind: string, names: string[], extra: (index: number) => Extra) =>
+      names.map((name, index) => ({
+        ...audit,
+        ...named(index, name),
+        ...extra(index),
+        id: id(kind, index),
+        is_active: index !== 1,
+      }));
+    const page = <Item>(items: Item[]) => ({ items, total: items.length });
+    const customers: Schemas['CustomerPage'] = page(
+      of(
+        '0c00',
+        ['PT Sinar Jaya', 'CV Lama Abadi', 'PT Perkebunan Agro Sejahtera Kalimantan Tengah'],
+        () => ({
+          billing_address: 'Jl. Gatot Subroto 1, Jakarta',
+          npwp: '0012345678901000',
+          payment_term: term,
+          withholds_pph23: false,
+        }),
+      ),
+    );
+    const items: Schemas['ItemPage'] = page(
+      of(
+        '0b00',
+        ['Jasa Satuan Pengamanan', 'Jasa Kebersihan Gedung', 'Jasa Pengemudi Operasional'],
+        () => ({
+          item_type: 'SERVICE' as const,
+          unit: 'Orang',
+          revenue_account: revenue,
+          default_tax_code: taxRef,
+        }),
+      ),
+    );
+    const terms: Schemas['PaymentTermPage'] = page(
+      of('0d00', ['Net 30', '2/10 Net 30', 'Tunai'], (index) => ({
+        net_days: index === 2 ? 0 : 30,
+        ...(index === 1 ? { discount_percent: '2.000000', discount_days: 10 } : {}),
+      })),
+    );
+    const costCenters: Schemas['CostCenterPage'] = page(
+      of('0e00', ['Operasional Jakarta', 'Gudang Cakung', 'Kantor Pusat'], () => ({})),
+    );
+    const taxCodes: Schemas['TaxCodePage'] = page(
+      of('0a00', ['PPN 12% DPP 11/12', 'PPN 11%', 'PPN 12% dan PPh 23'], () => ({
+        dpp_numerator: 11,
+        dpp_denominator: 12,
+        ppn_rate: '0.120000',
+        pph23_rate: '0.020000',
+      })),
+    );
+    return { customers, items, terms, costCenters, taxCodes };
+  };
+
+  const short = lists((index, name) => ({ code: ['SINAR', 'LAMA', 'AGRO'][index] ?? name, name }));
+  // A code and a name with no space to turn at, on every row.
+  const worst = lists((index) => ({
+    code: `${unbroken.slice(0, 40)}${String(index)}`,
+    name: unbroken,
+  }));
+  // A Termin pembayaran is named by its name alone.
+  const worstTerms = lists((index) => ({
+    code: unbroken.slice(index),
+    name: unbroken.slice(index),
+  })).terms;
+
+  const accounts = (balance: string, name?: string): Schemas['CashAccountPage'] =>
+    cashAccounts(
+      ['BCA Operasional', 'Mandiri Penampungan Gaji', 'Kas Kecil Cabang Surabaya'].map(
+        (each, index) => ({
+          ...holding(String(index + 1), name ?? each, balance, index !== 1),
+          bank_name: name ?? 'BCA',
+          account_number: '1234567890',
+          account_holder: name ?? 'PT JSM',
+        }),
+      ),
+    );
+
+  const credit: Schemas['CustomerCredit'] = {
+    currency: idr,
+    available: '9998715459998.5',
+    sources: [
+      {
+        kind: 'CREDIT_NOTE',
+        document_id: note.id,
+        number: 'NK/2026/03/0001',
+        document_date: '2026-03-20',
+        amount: '450000',
+        used: '0',
+        available: '450000',
+        uses: [],
+      },
+      {
+        kind: 'CUSTOMER_PAYMENT',
+        document_id: id('0f00', 1),
+        number: 'BKM/2026/03/0001',
+        document_date: '2026-03-25',
+        amount: huge,
+        used: '1284990000.5',
+        available: '9998715009998.5',
+        uses: [
+          {
+            kind: 'CUSTOMER_PAYMENT',
+            document_id: id('0f00', 2),
+            number: 'BKM/2026/04/0002',
+            amount: '1284990000.5',
+          },
+        ],
+      },
+    ],
+  };
+  const answers = (from: typeof short, terms = from.terms, cash = accounts('1284990000.5')) => ({
+    '/api/v1/me': {
+      ...me,
+      permissions: [
+        ...me.permissions,
+        'cash_account.create',
+        'cash_account.update',
+        'item.read',
+        'item.create',
+        'item.update',
+        'payment_term.read',
+        'payment_term.create',
+        'payment_term.update',
+        'cost_center.read',
+        'cost_center.create',
+        'cost_center.update',
+        'tax_code.read',
+        'tax_code.create',
+        'tax_code.update',
+      ],
+    },
+    '/api/v1/customers': from.customers,
+    '/api/v1/items': from.items,
+    '/api/v1/items/form-options': { revenue_accounts: [revenue], tax_codes: [taxRef] },
+    '/api/v1/payment-terms': terms,
+    '/api/v1/cost-centers': from.costCenters,
+    '/api/v1/tax-codes': from.taxCodes,
+    '/api/v1/cash-accounts': cash,
+    '/api/v1/cash-accounts/form-options': { accounts: [account('1103', 'Bank Mandiri')] },
+    ...Object.fromEntries(
+      from.customers.items.map((each) => [`/api/v1/customers/${each.id}/credit`, credit]),
+    ),
+  });
+
+  const masters = [
+    { path: '/sales/customers', text: messages.customers },
+    { path: '/sales/items', text: messages.items },
+    { path: '/sales/payment-terms', text: messages.paymentTerms },
+    { path: '/finance/cost-centers', text: messages.costCenters },
+    { path: '/finance/tax-codes', text: messages.taxCodes },
+    { path: '/cash-bank/accounts', text: messages.cashAccounts },
+  ];
+  const title = (page: Page) => page.getByRole('heading', { level: 1 });
+  const rowsIn = (page: Page) => page.locator('tbody tr.ant-table-row');
+  const openMaster = async (
+    page: Page,
+    path: string,
+    width: number,
+    instead: Record<string, unknown>,
+  ) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openAt(page, path, title(page), instead);
+    await expect(page.locator('.ant-spin-spinning')).toHaveCount(0);
+  };
+  const violations = async (page: Page) =>
+    (await new AxeBuilder({ page }).withTags(wcag).analyze()).violations;
+
+  for (const width of widths) {
+    for (const { path, text } of masters) {
+      test(`${text.title} lolos axe dan Aksinya terlihat pada ${String(width)}px, juga untuk data terburuk`, async ({
+        page,
+      }) => {
+        await openMaster(page, path, width, answers(worst, worstTerms, accounts(huge, unbroken)));
+        await expect(rowsIn(page)).toHaveCount(3);
+
+        expect(await violations(page)).toEqual([]);
+        expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+        await onScreen(title(page));
+        await onScreen(page.getByRole('button', { name: text.add }));
+        // The last column stays at the end of the table, so no row has to be scrolled to.
+        const edit = page.getByRole('button', {
+          name: messages.masterRecords.editRow(''),
+          exact: false,
+        });
+        await expect(edit).toHaveCount(3);
+        for (const button of await edit.all()) {
+          await expect(button).toBeInViewport({ ratio: 1 });
+        }
+      });
+
+      test(`dialog tambah ${text.title} lolos axe dan berfokus di isian pertama pada ${String(width)}px`, async ({
+        page,
+      }) => {
+        await openMaster(page, path, width, answers(short));
+        await page.getByRole('button', { name: text.add }).click();
+        const dialog = page.getByRole('dialog', { name: text.addTitle });
+
+        await expect(dialog.getByRole('textbox').first()).toBeFocused();
+        expect(await violations(page)).toEqual([]);
+        expect(await clippedText(page)).toEqual([]);
+
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+        await expect(page.getByRole('button', { name: text.add })).toBeFocused();
+      });
+    }
+
+    test(`Kredit Pelanggan lolos axe pada ${String(width)}px`, async ({ page }) => {
+      await openMaster(page, '/sales/customers', width, answers(short));
+      const opener = page.getByRole('button', {
+        name: messages.customers.creditTitle('PT Sinar Jaya'),
+      });
+      await opener.click();
+      await expect(page.getByRole('cell', { name: 'NK/2026/03/0001' })).toBeVisible();
+
+      expect(await violations(page)).toEqual([]);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      // What is left of each source is why the dialog is opened: no column waits off to the side.
+      const hidden = await page
+        .getByRole('dialog')
+        .locator('.ant-table-content')
+        .evaluate((box) => box.scrollWidth - box.clientWidth);
+      expect(hidden).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test('tanpa hak ubah, tabel yang lebar bergulir juga dengan papan ketik pada 1024px', async ({
+    page,
+  }) => {
+    // No Aksi column: nothing in the table itself can take the focus.
+    await openMaster(page, '/sales/items', 1024, {
+      ...answers(worst),
+      '/api/v1/me': { ...me, permissions: [...me.permissions, 'item.read'] },
+    });
+
+    await expect(page.getByRole('group', { name: messages.items.title })).toHaveAttribute(
+      'tabindex',
+      '0',
+    );
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test('baris Nonaktif mundur selangkah, seperti dokumen Dibatalkan', async ({ page }) => {
+    await openMaster(page, '/sales/customers', 1200, answers(short));
+    const colorOf = (name: string) =>
+      page
+        .getByRole('cell', { name, exact: true })
+        .evaluate((cell) => getComputedStyle(cell).color);
+
+    expect(await colorOf('CV Lama Abadi')).not.toBe(await colorOf('PT Sinar Jaya'));
+  });
+
+  test('tanpa data, keenamnya tidak meluap ke samping pada 1024px', async ({ page }) => {
+    const nothing = { items: [], total: 0 };
+    const empty = {
+      ...answers(short),
+      '/api/v1/customers': nothing,
+      '/api/v1/items': nothing,
+      '/api/v1/payment-terms': nothing,
+      '/api/v1/cost-centers': nothing,
+      '/api/v1/tax-codes': nothing,
+      '/api/v1/cash-accounts': cashAccounts([]),
+    };
+    for (const { path, text } of masters) {
+      await openMaster(page, path, 1024, empty);
+      await expect(page.getByText(text.empty)).toBeVisible();
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await violations(page)).toEqual([]);
+    }
+  });
+
+  for (const { path, text } of masters) {
+    test(`baris ${text.title} setinggi 44px`, async ({ page }) => {
+      await openMaster(page, path, 1440, answers(short));
+      const box = await rowsIn(page).first().boundingBox();
+      expect(Math.round(box?.height ?? 0)).toBe(44);
+    });
+  }
+
+  test('tampil seperti gambar acuan', async ({ page }) => {
+    await openMaster(page, '/sales/customers', 1200, answers(short));
+    await expect(rowsIn(page)).toHaveCount(3);
+    await expect(page).toHaveScreenshot('master.png', { animations: 'disabled' });
+  });
+});

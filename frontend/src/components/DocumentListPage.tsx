@@ -1,20 +1,9 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
-import {
-  Alert,
-  Button,
-  Form,
-  Select,
-  Flex,
-  Table,
-  theme,
-  type TableColumnsType,
-  Typography,
-} from 'antd';
+import { Alert, Form, Select, Table, theme, type TableColumnsType } from 'antd';
 import { type ComponentType, type MouseEvent, useState } from 'react';
 
 import { useMe } from '../hooks/useAuth';
-import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { usePopupAtPointerDown } from '../hooks/usePopupAtPointerDown';
 import { useDocumentList } from '../hooks/useSourceDocument';
 import type { DocumentStatus } from '../lib/api/client';
@@ -35,16 +24,17 @@ import {
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
 import { type SourceDocumentAdapter, cycleText, documentPermission } from '../lib/sourceDocuments';
+import { ActiveFilters } from './ActiveFilters';
 import { ButtonLink } from './ButtonLink';
 import { DateRangeFilter } from './DateFilter';
 import styles from './DocumentListPage.module.css';
 import filterStyles from './FilterRow.module.css';
 import { DocumentStatusLabel } from './DocumentStatusLabel';
-import { FilterRow, UnlabelledField } from './FilterRow';
+import { FilterRow } from './FilterRow';
 import { Forbidden } from './Forbidden';
 import { ListContent } from './ListContent';
 import { NoData, Page } from './Page';
-import { codeClass, pageTableLook } from './pageTable';
+import { codeClass, mutedRowClass, pageTableLook } from './pageTable';
 import { RequirePermission } from './RequirePermission';
 
 const text = messages.documentForm;
@@ -196,7 +186,6 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   const cycle = cycleText(document);
   const me = useMe();
   const navigate = useNavigate();
-  const keepFocus = useKeepFocusInPage();
   const popupWasOpen = usePopupAtPointerDown();
   // Counts Hapus semua filter, which also drops what the date inputs hold that is no date.
   const [cleared, setCleared] = useState(0);
@@ -269,29 +258,13 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
           />
         ))}
         {LastFilters !== undefined && <LastFilters search={search} onSearch={onSearch} />}
-        {filtered && (
-          // The button goes once pressed: the focus then stays in the page.
-          <div ref={keepFocus}>
-            <UnlabelledField>
-              <Flex align="center" gap={token.marginXXS}>
-                <Typography.Text type="secondary">
-                  {text.activeFilters(filterCount)}
-                </Typography.Text>
-                <span aria-hidden>·</span>
-                <Button
-                  type="link"
-                  className={filterStyles.clear ?? ''}
-                  onClick={() => {
-                    setCleared((times) => times + 1);
-                    onSearch(clearedFilters(search));
-                  }}
-                >
-                  {text.clearFilters}
-                </Button>
-              </Flex>
-            </UnlabelledField>
-          </div>
-        )}
+        <ActiveFilters
+          count={filterCount}
+          onClear={() => {
+            setCleared((times) => times + 1);
+            onSearch(clearedFilters(search));
+          }}
+        />
       </FilterRow>
       {!valid && (
         <Alert
@@ -310,7 +283,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
             scroll={{ x: 'max-content' }}
             {...pageTableLook}
             rowClassName={({ status }) =>
-              `${styles.row ?? ''} ${status === 'VOIDED' ? (styles.voided ?? '') : ''}`
+              `${styles.row ?? ''} ${status === 'VOIDED' ? mutedRowClass : ''}`
             }
             onRow={({ id }) => ({
               onClick: (event) => {

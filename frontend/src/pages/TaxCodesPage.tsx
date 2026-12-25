@@ -27,7 +27,7 @@ const route = getRouteApi('/shell/finance/tax-codes');
 function TaxCodeFields({ form: { control }, record }: MasterFieldsProps<TaxCode, TaxCodeValues>) {
   const { token } = theme.useToken();
   const name = (
-    <TextField control={control} idPrefix="tax-code" name="name" label={text.nameLabel} />
+    <TextField control={control} idPrefix="tax-code" name="name" label={text.nameLabel} required />
   );
   if (record !== undefined) {
     return (
@@ -57,12 +57,14 @@ function TaxCodeFields({ form: { control }, record }: MasterFieldsProps<TaxCode,
           idPrefix="tax-code"
           name="dpp_numerator"
           label={text.dppNumeratorLabel}
+          required
         />
         <TextField
           control={control}
           idPrefix="tax-code"
           name="dpp_denominator"
           label={text.dppDenominatorLabel}
+          required
         />
       </Flex>
       <p style={{ color: token.colorTextSecondary, marginTop: 0 }}>{text.dppHelp}</p>
@@ -72,14 +74,17 @@ function TaxCodeFields({ form: { control }, record }: MasterFieldsProps<TaxCode,
           idPrefix="tax-code"
           name="ppn_rate"
           label={text.ppnRateLabel}
+          required
         />
         <TextField
           control={control}
           idPrefix="tax-code"
           name="pph23_rate"
           label={text.pph23RateLabel}
+          required
         />
       </Flex>
+      <p style={{ color: token.colorTextSecondary, marginTop: 0 }}>{text.ruleLater}</p>
     </>
   );
 }
@@ -98,8 +103,6 @@ const taxCodes: MasterRecordDeclaration<
   searchable: false,
   codeLocked: true,
   columns: [
-    { title: text.codeLabel, dataIndex: 'code', key: 'code' },
-    { title: text.nameLabel, dataIndex: 'name', key: 'name' },
     { title: text.dppLabel, key: 'dpp', render: (_, taxCode) => dppOf(taxCode) },
     {
       title: text.ppnColumn,

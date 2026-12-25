@@ -27,3 +27,9 @@ export const wholeClass = styles.whole ?? '';
 
 /** A row of a final total, under whose figures stands a double rule. */
 export const totalRowClass = styles.total ?? '';
+
+/** A button in a row, which keeps the row as high as its line of text. */
+export const rowActionClass = styles.action ?? '';
+
+/** A row that no longer counts for new work: a Dibatalkan document, a Nonaktif record. */
+export const mutedRowClass = styles.muted ?? '';

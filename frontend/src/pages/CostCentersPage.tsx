@@ -25,7 +25,13 @@ const route = getRouteApi('/shell/finance/cost-centers');
 
 function CostCenterFields({ form }: MasterFieldsProps<CostCenter, CostCenterValues>) {
   return (
-    <TextField control={form.control} idPrefix="cost-center" name="name" label={text.nameLabel} />
+    <TextField
+      control={form.control}
+      idPrefix="cost-center"
+      name="name"
+      label={text.nameLabel}
+      required
+    />
   );
 }
 
@@ -42,10 +48,7 @@ const costCenters: MasterRecordDeclaration<
   idPrefix: 'cost-center',
   searchable: false,
   codeLocked: true,
-  columns: [
-    { title: text.codeLabel, dataIndex: 'code', key: 'code' },
-    { title: text.nameLabel, dataIndex: 'name', key: 'name' },
-  ],
+  columns: [],
   resolver: () => zodResolver(costCenterSchema),
   defaults: costCenterDefaults,
   fields: costCenterFields,

@@ -37,7 +37,7 @@ function serveList(items: TaxCode[]) {
 }
 
 function row(code: string): HTMLElement {
-  const tr = screen.getByText(code, { selector: 'td' }).closest('tr');
+  const tr = screen.getByText(code, { selector: 'td > span' }).closest('tr');
   if (tr === null) {
     throw new Error(`no row for ${code}`);
   }
@@ -67,9 +67,13 @@ describe('Master record', () => {
     );
     const user = userEvent.setup();
     renderApp('/finance/tax-codes');
-    await screen.findByText('PPN12', { selector: 'td' });
+    await screen.findByText('PPN12', { selector: 'td > span' });
 
-    await user.click(within(row('PPN12')).getByRole('button', { name: text.edit }));
+    await user.click(
+      within(row('PPN12')).getByRole('button', {
+        name: messages.masterRecords.editRow(ppn12.name),
+      }),
+    );
     let dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN12') });
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
     expect(await within(dialog).findByText(text.conflict)).toBeInTheDocument();
@@ -79,7 +83,11 @@ describe('Master record', () => {
     await waitFor(() => {
       expect(within(row('PPN12')).getByText('PPN 12% baru')).toBeInTheDocument();
     });
-    await user.click(within(row('PPN12')).getByRole('button', { name: text.edit }));
+    await user.click(
+      within(row('PPN12')).getByRole('button', {
+        name: messages.masterRecords.editRow(changedElsewhere.name),
+      }),
+    );
     dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN12') });
     expect(within(dialog).getByLabelText(text.nameLabel)).toHaveValue('PPN 12% baru');
     expect(within(dialog).getByRole('checkbox', { name: 'Aktif' })).not.toBeChecked();
@@ -91,6 +99,124 @@ describe('Master record', () => {
   });
 });
 
+describe('Fokus dialog master', () => {
+  const add = () => screen.getByRole('button', { name: text.add });
+  const edit = () =>
+    within(row('PPN12')).getByRole('button', { name: messages.masterRecords.editRow(ppn12.name) });
+
+  async function openList(...handlers: Parameters<typeof server.use>) {
+    // The first handler wins, so a test's own comes before the list of one.
+    server.use(...handlers, signedInAs(admin), serveList([ppn12]));
+    const user = userEvent.setup();
+    renderApp('/finance/tax-codes');
+    await screen.findByText('PPN12', { selector: 'td > span' });
+    return user;
+  }
+
+  it('menulis Ubah di tombol baris yang namanya menyebut barisnya', async () => {
+    await openList();
+
+    expect(edit()).toHaveTextContent(text.edit);
+  });
+
+  it('memfokuskan isian pertama saat Tambah dibuka', async () => {
+    const user = await openList();
+
+    await user.click(add());
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(text.codeLabel)).toHaveFocus();
+    });
+  });
+
+  it('memfokuskan isian pertama yang bisa diisi saat Ubah dibuka, bukan Kode yang terkunci', async () => {
+    const user = await openList();
+
+    await user.click(edit());
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(text.nameLabel)).toHaveFocus();
+    });
+  });
+
+  const closings = [
+    {
+      way: 'Escape',
+      close: (user: ReturnType<typeof userEvent.setup>) => user.keyboard('{Escape}'),
+    },
+    {
+      way: 'Batal',
+      close: (user: ReturnType<typeof userEvent.setup>) =>
+        user.click(screen.getByRole('button', { name: text.cancel })),
+    },
+  ];
+
+  it.each(closings)(
+    'mengembalikan fokus ke tombol Tambah saat ditutup dengan $way',
+    async ({ close }) => {
+      const user = await openList();
+      await user.click(add());
+      await screen.findByLabelText(text.codeLabel);
+
+      await close(user);
+
+      await waitFor(() => {
+        expect(add()).toHaveFocus();
+      });
+    },
+  );
+
+  it('mengembalikan fokus ke tombol Ubah barisnya sesudah disimpan', async () => {
+    const user = await openList(
+      http.put('/api/v1/tax-codes/{taxCodeId}', ({ response }) =>
+        response(200).json({ ...ppn12, version: 4 }),
+      ),
+    );
+    await user.click(edit());
+    const dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN12') });
+
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    await screen.findByText(text.saved);
+    expect(edit()).toHaveFocus();
+  });
+
+  it('mengembalikan fokus ke tombol Tambah sesudah perubahan dibuang', async () => {
+    const user = await openList();
+    await user.click(add());
+    await user.type(await screen.findByLabelText(text.nameLabel), 'PPN baru');
+    await user.keyboard('{Escape}');
+
+    await answer(user, 'discard');
+
+    await waitFor(() => {
+      expect(add()).toHaveFocus();
+    });
+  });
+
+  it('memindahkan fokus ke isi halaman bila baris yang diubah keluar dari daftar', async () => {
+    let listed = [ppn12];
+    const user = await openList(
+      http.get('/api/v1/tax-codes', ({ response }) =>
+        response(200).json({ items: listed, total: listed.length }),
+      ),
+      http.put('/api/v1/tax-codes/{taxCodeId}', ({ response }) => {
+        listed = [];
+        return response(200).json({ ...ppn12, is_active: false, version: 4 });
+      }),
+    );
+    await user.click(edit());
+    const dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN12') });
+
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.empty)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('main')).toHaveFocus();
+    });
+  });
+});
+
 describe('Halaman master yang sedang atau gagal dimuat', () => {
   const broken = http.get('/api/v1/tax-codes', ({ response }) =>
     response.untyped(new HttpResponse(null, { status: 500 })),
@@ -99,9 +225,7 @@ describe('Halaman master yang sedang atau gagal dimuat', () => {
   function expectHeader() {
     expect(screen.getByRole('heading', { name: text.title })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: text.add })).toBeInTheDocument();
-    expect(
-      screen.getByRole('radiogroup', { name: messages.statusFilter.label }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: messages.statusFilter.label })).toBeInTheDocument();
   }
 
   it('tetap berjudul dan tidak mengaku kosong selama muat pertama', async () => {
@@ -154,7 +278,7 @@ describe('Halaman master yang sedang atau gagal dimuat', () => {
     server.use(serveList([ppn12]));
     await user.click(screen.getByRole('button', { name: messages.retry }));
 
-    expect(await screen.findByText('PPN12', { selector: 'td' })).toBeInTheDocument();
+    expect(await screen.findByText('PPN12', { selector: 'td > span' })).toBeInTheDocument();
     expect(screen.queryByText(text.loadFailed)).not.toBeInTheDocument();
   });
 
@@ -169,9 +293,13 @@ describe('Halaman master yang sedang atau gagal dimuat', () => {
     );
     const user = userEvent.setup();
     renderApp('/finance/tax-codes');
-    await screen.findByText('PPN12', { selector: 'td' });
+    await screen.findByText('PPN12', { selector: 'td > span' });
 
-    await user.click(within(row('PPN12')).getByRole('button', { name: text.edit }));
+    await user.click(
+      within(row('PPN12')).getByRole('button', {
+        name: messages.masterRecords.editRow(ppn12.name),
+      }),
+    );
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN12') });
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
@@ -197,9 +325,13 @@ describe('Halaman master yang sedang atau gagal dimuat', () => {
     );
     const user = userEvent.setup();
     renderApp('/finance/tax-codes');
-    await screen.findByText('PPN12', { selector: 'td' });
+    await screen.findByText('PPN12', { selector: 'td > span' });
 
-    await user.click(within(row('PPN12')).getByRole('button', { name: text.edit }));
+    await user.click(
+      within(row('PPN12')).getByRole('button', {
+        name: messages.masterRecords.editRow(ppn12.name),
+      }),
+    );
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN12') });
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
@@ -221,7 +353,7 @@ describe('Dialog master yang sudah diubah', () => {
     server.use(signedInAs(admin), serveList([ppn12]));
     const user = userEvent.setup();
     renderApp('/finance/tax-codes');
-    await screen.findByText('PPN12', { selector: 'td' });
+    await screen.findByText('PPN12', { selector: 'td > span' });
     await user.click(screen.getByRole('button', { name: text.add }));
     await screen.findByLabelText(text.nameLabel);
     return user;
@@ -280,8 +412,12 @@ describe('Dialog master yang sudah diubah', () => {
     server.use(signedInAs(admin), serveList([ppn12]));
     const user = userEvent.setup();
     renderApp('/finance/tax-codes');
-    await screen.findByText('PPN12', { selector: 'td' });
-    await user.click(within(row('PPN12')).getByRole('button', { name: text.edit }));
+    await screen.findByText('PPN12', { selector: 'td > span' });
+    await user.click(
+      within(row('PPN12')).getByRole('button', {
+        name: messages.masterRecords.editRow(ppn12.name),
+      }),
+    );
     await screen.findByLabelText(text.nameLabel);
     await user.click(name());
     await user.tab();
@@ -313,8 +449,12 @@ describe('Dialog master yang sudah diubah', () => {
     if (from !== '/finance/tax-codes') {
       await visit(user, messages.nav.finance, messages.nav.taxCodes);
     }
-    await screen.findByText('PPN12', { selector: 'td' });
-    await user.click(within(row('PPN12')).getByRole('button', { name: text.edit }));
+    await screen.findByText('PPN12', { selector: 'td > span' });
+    await user.click(
+      within(row('PPN12')).getByRole('button', {
+        name: messages.masterRecords.editRow(ppn12.name),
+      }),
+    );
     await user.type(await screen.findByLabelText(text.nameLabel), ' baru');
     await user.click(screen.getByRole('button', { name: text.submit }));
     const finish = async () => {

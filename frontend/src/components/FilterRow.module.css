@@ -14,7 +14,8 @@
   width: var(--ant-filter-status-width);
 }
 
-.filters .account {
+.filters .account,
+.filters .search {
   width: var(--ant-filter-account-width);
 }
 

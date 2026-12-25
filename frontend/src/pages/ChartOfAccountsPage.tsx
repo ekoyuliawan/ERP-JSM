@@ -38,6 +38,7 @@ import {
   type AccountFormValues,
   accountFormFields,
   accountFormSchemaFor,
+  mayStayUnmapped,
   accountTypes,
   accountValues,
   findReportLine,
@@ -301,11 +302,13 @@ function AccountFields({
   const [accountType, isPostable] = useWatch({ control, name: ['account_type', 'is_postable'] });
   return (
     <>
-      <TextField control={control} idPrefix="account" name="name" label={text.nameLabel} />
-      <Field control={control} name="account_type" label={text.typeLabel}>
+      <TextField control={control} idPrefix="account" name="name" label={text.nameLabel} required />
+      <Field control={control} name="account_type" label={text.typeLabel} required>
         {(field) => (
           <Radio.Group
             ref={choiceOf(field.ref)}
+            aria-label={text.typeLabel}
+            aria-required
             value={field.value}
             onChange={(event) => {
               // Radio values are untyped; map back to the option the User picked.
@@ -341,11 +344,13 @@ function AccountFields({
           name="report_line"
           label={text.reportLineLabel}
           htmlFor="account-report-line"
+          required={!mayStayUnmapped(editing)}
         >
           {(field) => (
             <Select
               ref={field.ref}
               id="account-report-line"
+              aria-required={!mayStayUnmapped(editing)}
               value={field.value === '' ? null : field.value}
               onChange={field.onChange}
               showSearch={{ optionFilterProp: 'label' }}
@@ -395,6 +400,7 @@ interface FieldProps<Name extends FieldPath<AccountFormValues>> {
   name: Name;
   label?: string;
   htmlFor?: string;
+  required?: boolean;
   children: (field: {
     value: AccountFormValues[Name];
     onChange: (value: AccountFormValues[Name]) => void;
@@ -408,6 +414,7 @@ function Field<Name extends FieldPath<AccountFormValues>>({
   name,
   label,
   htmlFor,
+  required = false,
   children,
 }: FieldProps<Name>) {
   return (
@@ -419,6 +426,7 @@ function Field<Name extends FieldPath<AccountFormValues>>({
         return (
           <Form.Item
             label={label}
+            required={required}
             {...(htmlFor === undefined ? {} : { htmlFor })}
             validateStatus={help === undefined ? '' : 'error'}
             help={help}
