@@ -4,7 +4,7 @@ import { type DocumentSearch, type TextFilter, filterChange } from '../lib/docum
 import { messages } from '../lib/messages';
 import { filterPopupWidth } from '../theme';
 
-import styles from './DocumentListPage.module.css';
+import styles from './FilterRow.module.css';
 import type { DocumentFiltersProps } from './DocumentListPage';
 
 /** A filter of a document list that narrows it to one saved record, such as a Pelanggan. */

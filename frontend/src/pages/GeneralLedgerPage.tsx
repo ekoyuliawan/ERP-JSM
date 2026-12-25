@@ -1,21 +1,14 @@
 import { Link, getRouteApi } from '@tanstack/react-router';
-import {
-  Alert,
-  Card,
-  Empty,
-  Flex,
-  Form,
-  Select,
-  Table,
-  Tag,
-  Typography,
-  theme,
-  type TableColumnsType,
-} from 'antd';
+import { Alert, Empty, Flex, Tag, Typography, theme, type TableColumnsType } from 'antd';
 
+import { AccountFilter } from '../components/AccountFilter';
+import { CostCenterFilter } from '../components/CostCenterFilter';
 import { ReportRangeFilter } from '../components/DateFilter';
 import { ExcelExportButton } from '../components/ExcelExportButton';
 import { Forbidden } from '../components/Forbidden';
+import { LoadedContent } from '../components/LoadedContent';
+import { ReportPage } from '../components/ReportPage';
+import { ReportName, ReportTable } from '../components/ReportTable';
 import { RequirePermission } from '../components/RequirePermission';
 import { useGeneralLedger, useGeneralLedgerOptions } from '../hooks/useReports';
 import { exportGeneralLedger } from '../hooks/useReportExports';
@@ -25,6 +18,7 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { sourceDocumentOf } from '../lib/sourceDocuments';
 import { formatAmount } from '../lib/money';
+import { hasOwnData } from '../lib/queryState';
 import {
   type GeneralLedgerSearch,
   generalLedgerFilter,
@@ -77,19 +71,25 @@ function lineColumns(minorUnit: number): TableColumnsType<NumberedLine> {
       title: text.descriptionLabel,
       key: 'description',
       render: (_, line) => (
-        <Flex vertical>
-          <span>{line.description}</span>
-          {line.memo !== undefined && (
-            <Typography.Text type="secondary">{line.memo}</Typography.Text>
-          )}
-        </Flex>
+        <ReportName>
+          <Flex vertical>
+            <span>{line.description}</span>
+            {line.memo !== undefined && (
+              <Typography.Text type="secondary">{line.memo}</Typography.Text>
+            )}
+          </Flex>
+        </ReportName>
       ),
     },
     {
       title: text.costCenterLabel,
       key: 'cost-center',
       render: (_, { cost_center }) =>
-        cost_center === undefined ? '' : text.refLabel(cost_center.code, cost_center.name),
+        cost_center === undefined ? (
+          ''
+        ) : (
+          <ReportName>{text.refLabel(cost_center.code, cost_center.name)}</ReportName>
+        ),
     },
     {
       title: text.debit,
@@ -135,61 +135,40 @@ function GeneralLedgerContent() {
   };
 
   return (
-    <Card
-      title={
-        <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.generalLedgerTitle}</h1>
-      }
-      extra={
+    <ReportPage
+      title={text.generalLedgerTitle}
+      actions={
         <ExcelExportButton
           download={() => exportGeneralLedger(generalLedgerFilter(search, range))}
           disabled={!chosen || !rangeValid}
         />
       }
-    >
-      <Form layout="inline" style={{ marginBottom: token.marginMD, rowGap: token.marginSM }}>
-        <Form.Item label={text.accountLabel} htmlFor="general-ledger-account">
-          <Select
+      options={options}
+      filters={
+        <>
+          <AccountFilter
             id="general-ledger-account"
-            aria-label={text.accountLabel}
-            style={{ minWidth: 260 }}
-            showSearch={{ optionFilterProp: 'label' }}
+            value={search.account_id}
+            choices={options.data?.accounts ?? []}
             loading={options.isPending}
-            value={chosen ? search.account_id : null}
-            options={(options.data?.accounts ?? []).map((a) => ({
-              value: a.id,
-              label: text.refLabel(a.code, a.name),
-            }))}
-            onChange={(accountId: string) => {
+            onChange={(accountId) => {
               refine({ account_id: accountId });
             }}
           />
-        </Form.Item>
-        <ReportRangeFilter idPrefix="general-ledger" range={range} onChange={refine} />
-        <Form.Item label={text.costCenterLabel} htmlFor="general-ledger-cost-center">
-          <Select
+          <ReportRangeFilter idPrefix="general-ledger" range={range} onChange={refine} />
+          <CostCenterFilter
             id="general-ledger-cost-center"
-            aria-label={text.costCenterLabel}
-            style={{ minWidth: 220 }}
-            allowClear
-            placeholder={text.allCostCenters}
+            value={search.cost_center_id}
+            choices={options.data?.cost_centers ?? []}
             loading={options.isPending}
-            value={search.cost_center_id === '' ? null : search.cost_center_id}
-            options={(options.data?.cost_centers ?? []).map((c) => ({
-              value: c.id,
-              label: text.refLabel(c.code, c.name),
-            }))}
-            onChange={(costCenterId: string | null | undefined) => {
-              refine({ cost_center_id: costCenterId ?? '' });
+            onChange={(costCenterId) => {
+              refine({ cost_center_id: costCenterId });
             }}
           />
-        </Form.Item>
-      </Form>
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: token.marginMD }}
-        title={text.cumulativeNote}
-      />
+        </>
+      }
+      note={text.cumulativeNote}
+    >
       {!rangeValid && (
         <Alert
           type="warning"
@@ -198,29 +177,22 @@ function GeneralLedgerContent() {
           title={text.invalidRange}
         />
       )}
-      {ledger.isError && (
-        <Alert
-          type="error"
-          showIcon
-          style={{ marginBottom: token.marginMD }}
-          title={text.loadFailed}
-        />
-      )}
-      {!chosen ? (
-        <Empty description={text.chooseAccount} />
-      ) : (
-        rangeValid && (
-          <LedgerTable
-            ledger={ledger.data}
-            loading={ledger.isFetching}
-            page={search.page}
-            onPage={(page) => {
-              void navigate({ search: (prev) => ({ ...prev, page }) });
-            }}
-          />
-        )
-      )}
-    </Card>
+      {!chosen
+        ? // Not while the Accounts could not be loaded, where there is none to choose.
+          options.data !== undefined && <Empty description={text.chooseAccount} />
+        : rangeValid && (
+            <LoadedContent message={text.loadFailed} query={ledger}>
+              <LedgerTable
+                ledger={ledger.data}
+                loading={ledger.isFetching || !hasOwnData(ledger)}
+                page={search.page}
+                onPage={(page) => {
+                  void navigate({ search: (prev) => ({ ...prev, page }) });
+                }}
+              />
+            </LoadedContent>
+          )}
+    </ReportPage>
   );
 }
 
@@ -253,7 +225,8 @@ function LedgerTable({ ledger, loading, page, onPage }: LedgerTableProps) {
           </Typography.Text>
         </Flex>
       )}
-      <Table<NumberedLine>
+      <ReportTable<NumberedLine>
+        label={text.generalLedgerTitle}
         rowKey="no"
         columns={lineColumns(minorUnit)}
         dataSource={ledger?.items.map((line, index) => ({ ...line, no: first + index + 1 }))}

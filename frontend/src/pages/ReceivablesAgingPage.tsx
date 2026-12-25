@@ -1,10 +1,11 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Card, Flex, Form, theme } from 'antd';
 
 import { DateFilter } from '../components/DateFilter';
 import { ExcelExportButton } from '../components/ExcelExportButton';
 import { Forbidden } from '../components/Forbidden';
+import { LoadedContent } from '../components/LoadedContent';
 import { PrintLink } from '../components/PrintLink';
+import { ReportPage } from '../components/ReportPage';
 import { ReceivablesAgingTable } from '../components/ReceivablesAgingTable';
 import { RequirePermission } from '../components/RequirePermission';
 import { exportReceivablesAging } from '../hooks/useReportExports';
@@ -12,6 +13,7 @@ import { useReceivablesAging } from '../hooks/useReports';
 import { PermissionDeniedError, ServerValidationError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
 import { receivablesAgingPermissions } from '../lib/permissions';
+import { hasOwnData } from '../lib/queryState';
 import { type ReceivablesAgingSearch, receivablesAgingQuery } from '../lib/reportSearch';
 
 const text = messages.receivablesAging;
@@ -26,7 +28,6 @@ export function ReceivablesAgingPage() {
 }
 
 function ReceivablesAgingContent() {
-  const { token } = theme.useToken();
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const query = receivablesAgingQuery(search, new Date());
@@ -45,10 +46,10 @@ function ReceivablesAgingContent() {
       : undefined;
 
   return (
-    <Card
-      title={<h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.title}</h1>}
-      extra={
-        <Flex align="center" gap="small">
+    <ReportPage
+      title={text.title}
+      actions={
+        <>
           <ExcelExportButton
             download={() => exportReceivablesAging(query)}
             disabled={report.data === undefined}
@@ -58,10 +59,9 @@ function ReceivablesAgingContent() {
             search={search}
             disabled={report.data === undefined}
           />
-        </Flex>
+        </>
       }
-    >
-      <Form layout="inline" style={{ marginBottom: token.marginMD }}>
+      filters={
         <DateFilter
           id="receivables-aging-as-of"
           label={messages.reports.asOfLabel}
@@ -71,17 +71,18 @@ function ReceivablesAgingContent() {
             refine({ as_of: date });
           }}
         />
-      </Form>
-      <Alert type="info" showIcon style={{ marginBottom: token.marginMD }} title={text.note} />
-      {report.isError && asOfError === undefined && (
-        <Alert
-          type="error"
-          showIcon
-          style={{ marginBottom: token.marginMD }}
-          title={messages.reports.loadFailed}
-        />
+      }
+      note={text.note}
+    >
+      {/* A refused date is said on its field, and leaves nothing to show. */}
+      {asOfError === undefined && (
+        <LoadedContent message={messages.reports.loadFailed} query={report}>
+          <ReceivablesAgingTable
+            data={report.data}
+            loading={report.isFetching || !hasOwnData(report)}
+          />
+        </LoadedContent>
       )}
-      <ReceivablesAgingTable data={report.data} loading={report.isFetching} />
-    </Card>
+    </ReportPage>
   );
 }

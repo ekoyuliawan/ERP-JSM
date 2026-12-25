@@ -3,6 +3,7 @@ import { Table, type TableColumnsType } from 'antd';
 import type { TrialBalance, TrialBalanceRow } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive, subtractAmounts } from '../lib/money';
+import { ReportName, ReportTable } from './ReportTable';
 
 const text = messages.reports;
 
@@ -32,7 +33,9 @@ function columns(minorUnit: number): TableColumnsType<TrialBalanceRow> {
     {
       title: text.accountLabel,
       key: 'account',
-      render: (_, { account }) => text.refLabel(account.code, account.name),
+      render: (_, { account }) => (
+        <ReportName>{text.refLabel(account.code, account.name)}</ReportName>
+      ),
     },
     ...columnPairs.map(({ title, debit, credit }) => ({
       title,
@@ -49,20 +52,22 @@ interface TrialBalanceTableProps {
   /** Undefined while there is no report to show. */
   data: TrialBalance | undefined;
   loading: boolean;
+  printed?: boolean;
 }
 
 /** The Neraca Saldo: each Account's opening balance, movement, and closing balance, and their Total. */
-export function TrialBalanceTable({ data, loading }: TrialBalanceTableProps) {
+export function TrialBalanceTable({ data, loading, printed }: TrialBalanceTableProps) {
   const minorUnit = data?.currency.minor_unit ?? 0;
   return (
-    <Table<TrialBalanceRow>
+    <ReportTable<TrialBalanceRow>
+      label={text.trialBalanceTitle}
+      printed={printed}
       rowKey={(row) => row.account.id}
       bordered
       columns={columns(minorUnit)}
       dataSource={data?.rows}
       loading={loading}
       locale={{ emptyText: text.trialBalanceEmpty }}
-      pagination={false}
       summary={() =>
         data !== undefined && (
           <Table.Summary.Row aria-label={text.totalLabel}>

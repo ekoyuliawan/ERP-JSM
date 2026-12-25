@@ -14,21 +14,6 @@
       "count": 1
     }
   },
-  "src/components/ReceivablesAgingTable.tsx": {
-    "ui/table-scroll": {
-      "count": 1
-    }
-  },
-  "src/components/StatementTable.tsx": {
-    "ui/table-scroll": {
-      "count": 1
-    }
-  },
-  "src/components/TrialBalanceTable.tsx": {
-    "ui/table-scroll": {
-      "count": 1
-    }
-  },
   "src/components/UnreceivedWithholdingCertificatesTable.tsx": {
     "ui/table-scroll": {
       "count": 1
@@ -60,11 +45,6 @@
     }
   },
   "src/pages/FiscalYearsPage.tsx": {
-    "ui/table-scroll": {
-      "count": 1
-    }
-  },
-  "src/pages/GeneralLedgerPage.tsx": {
     "ui/table-scroll": {
       "count": 1
     }

@@ -59,6 +59,7 @@ function BalanceSheetPrint() {
     >
       {report.error !== null && <Alert type="error" showIcon title={failure(report.error)} />}
       <StatementTable
+        title={text.balanceSheetTitle}
         printed
         rows={data?.rows ?? []}
         minorUnit={data?.currency.minor_unit ?? 0}

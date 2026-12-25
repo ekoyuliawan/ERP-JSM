@@ -1,0 +1,24 @@
+/* The filters stand in one row where they fit, their labels above them. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ant-margin-sm) var(--ant-margin);
+}
+
+.filters .ref {
+  width: var(--ant-filter-ref-width);
+}
+
+.filters .status {
+  width: var(--ant-filter-status-width);
+}
+
+.filters .account {
+  width: var(--ant-filter-account-width);
+}
+
+/* In line with the isian beside it, not set in by a button's padding. */
+.filters .clear {
+  padding-inline: 0;
+}

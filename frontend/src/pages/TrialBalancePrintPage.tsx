@@ -39,7 +39,11 @@ function TrialBalancePrint() {
     >
       {!rangeValid && <Alert type="warning" showIcon title={text.invalidRange} />}
       {report.isError && <Alert type="error" showIcon title={text.loadFailed} />}
-      <TrialBalanceTable data={rangeValid ? report.data : undefined} loading={report.isFetching} />
+      <TrialBalanceTable
+        printed
+        data={rangeValid ? report.data : undefined}
+        loading={report.isFetching}
+      />
     </PrintedReport>
   );
 }

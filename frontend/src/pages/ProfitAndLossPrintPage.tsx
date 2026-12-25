@@ -48,6 +48,7 @@ function ProfitAndLossPrint() {
       {!rangeValid && <Alert type="warning" showIcon title={text.invalidRange} />}
       {report.isError && <Alert type="error" showIcon title={text.loadFailed} />}
       <StatementTable
+        title={text.profitAndLossTitle}
         printed
         rows={data?.rows ?? []}
         minorUnit={data?.currency.minor_unit ?? 0}

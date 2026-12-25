@@ -3,7 +3,6 @@ import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import {
   Alert,
   Button,
-  ConfigProvider,
   Form,
   Select,
   Flex,
@@ -36,14 +35,16 @@ import {
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
 import { type SourceDocumentAdapter, cycleText, documentPermission } from '../lib/sourceDocuments';
-import { filterTheme } from '../theme';
 import { ButtonLink } from './ButtonLink';
 import { DateRangeFilter } from './DateFilter';
 import styles from './DocumentListPage.module.css';
+import filterStyles from './FilterRow.module.css';
 import { DocumentStatusLabel } from './DocumentStatusLabel';
+import { FilterRow } from './FilterRow';
 import { Forbidden } from './Forbidden';
 import { ListContent } from './ListContent';
 import { NoData, Page } from './Page';
+import { pageTableLook } from './pageTable';
 import { RequirePermission } from './RequirePermission';
 
 const text = messages.documentForm;
@@ -243,58 +244,56 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
         )
       }
     >
-      <ConfigProvider theme={filterTheme}>
-        <Form layout="vertical" className={styles.filters} style={{ marginBottom: token.marginMD }}>
-          {Filters !== undefined && <Filters search={search} onSearch={onSearch} />}
-          <Form.Item label={cycle.statusLabel} htmlFor={statusId}>
-            <Select
-              id={statusId}
-              aria-label={cycle.statusLabel}
-              className={styles.status ?? ''}
-              value={search.status}
-              options={statusOptions}
-              onChange={(status: string) => {
-                onSearch(filterChange<Search>('status', status));
-              }}
-            />
-          </Form.Item>
-          {list.dateRanges.map((range) => (
-            <RangeFilter
-              key={range.from}
-              range={range}
-              idPrefix={idPrefix}
-              search={search}
-              onSearch={onSearch}
-              cleared={cleared}
-            />
-          ))}
-          {LastFilters !== undefined && <LastFilters search={search} onSearch={onSearch} />}
-          {filtered && (
-            // The button goes once pressed: the focus then stays in the page.
-            <div ref={keepFocus}>
-              {/* A label of one space keeps it in line with the isian beside it. */}
-              <Form.Item label={'\u00a0'}>
-                <Flex align="center" gap={token.marginXXS}>
-                  <Typography.Text type="secondary">
-                    {text.activeFilters(filterCount)}
-                  </Typography.Text>
-                  <span aria-hidden>·</span>
-                  <Button
-                    type="link"
-                    className={styles.clear ?? ''}
-                    onClick={() => {
-                      setCleared((times) => times + 1);
-                      onSearch(clearedFilters(search));
-                    }}
-                  >
-                    {text.clearFilters}
-                  </Button>
-                </Flex>
-              </Form.Item>
-            </div>
-          )}
-        </Form>
-      </ConfigProvider>
+      <FilterRow>
+        {Filters !== undefined && <Filters search={search} onSearch={onSearch} />}
+        <Form.Item label={cycle.statusLabel} htmlFor={statusId}>
+          <Select
+            id={statusId}
+            aria-label={cycle.statusLabel}
+            className={filterStyles.status ?? ''}
+            value={search.status}
+            options={statusOptions}
+            onChange={(status: string) => {
+              onSearch(filterChange<Search>('status', status));
+            }}
+          />
+        </Form.Item>
+        {list.dateRanges.map((range) => (
+          <RangeFilter
+            key={range.from}
+            range={range}
+            idPrefix={idPrefix}
+            search={search}
+            onSearch={onSearch}
+            cleared={cleared}
+          />
+        ))}
+        {LastFilters !== undefined && <LastFilters search={search} onSearch={onSearch} />}
+        {filtered && (
+          // The button goes once pressed: the focus then stays in the page.
+          <div ref={keepFocus}>
+            {/* A label of one space keeps it in line with the isian beside it. */}
+            <Form.Item label={'\u00a0'}>
+              <Flex align="center" gap={token.marginXXS}>
+                <Typography.Text type="secondary">
+                  {text.activeFilters(filterCount)}
+                </Typography.Text>
+                <span aria-hidden>·</span>
+                <Button
+                  type="link"
+                  className={filterStyles.clear ?? ''}
+                  onClick={() => {
+                    setCleared((times) => times + 1);
+                    onSearch(clearedFilters(search));
+                  }}
+                >
+                  {text.clearFilters}
+                </Button>
+              </Flex>
+            </Form.Item>
+          </div>
+        )}
+      </FilterRow>
       {!valid && (
         <Alert
           type="warning"
@@ -310,12 +309,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
             rowKey="id"
             columns={columns}
             scroll={{ x: 'max-content' }}
-            className={styles.table ?? ''}
-            classNames={{
-              header: { cell: styles.headCell ?? '' },
-              body: { cell: styles.cell ?? '' },
-              pagination: { root: styles.pager ?? '' },
-            }}
+            {...pageTableLook}
             rowClassName={({ status }) =>
               `${styles.row ?? ''} ${status === 'VOIDED' ? (styles.voided ?? '') : ''}`
             }

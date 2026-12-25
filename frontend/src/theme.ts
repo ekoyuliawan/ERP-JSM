@@ -71,6 +71,7 @@ const shape = {
   unitColumnWidth: 64,
   dateColumnWidth: 160,
   filterRefWidth: 200,
+  filterAccountWidth: 280,
   filterStatusWidth: 120,
   filterDateWidth: 120,
   motionDurationFast: '220ms',

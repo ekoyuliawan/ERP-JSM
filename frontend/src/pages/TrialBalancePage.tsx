@@ -1,16 +1,20 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Card, Flex, Form, Tag, theme } from 'antd';
+import { Alert, theme } from 'antd';
 
+import { BalanceStatus } from '../components/BalanceStatus';
 import { ReportRangeFilter } from '../components/DateFilter';
 import { ExcelExportButton } from '../components/ExcelExportButton';
 import { Forbidden } from '../components/Forbidden';
+import { LoadedContent } from '../components/LoadedContent';
 import { PrintLink } from '../components/PrintLink';
+import { ReportPage } from '../components/ReportPage';
 import { RequirePermission } from '../components/RequirePermission';
 import { isBalanced, TrialBalanceTable } from '../components/TrialBalanceTable';
 import { useTrialBalance } from '../hooks/useReports';
 import { exportTrialBalance } from '../hooks/useReportExports';
 import { PermissionDeniedError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
+import { hasOwnData } from '../lib/queryState';
 import { type TrialBalanceSearch, isRangeValid, reportRange } from '../lib/reportSearch';
 
 const text = messages.reports;
@@ -42,33 +46,27 @@ function TrialBalanceContent() {
   const data = rangeValid ? report.data : undefined;
 
   return (
-    <Card
-      title={
-        <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.trialBalanceTitle}</h1>
-      }
-      extra={
-        <Flex align="center" gap="small">
-          {data !== undefined &&
-            (isBalanced(data.totals) ? (
-              <Tag color="success">{text.balanced}</Tag>
-            ) : (
-              <Tag color="error">{text.unbalanced}</Tag>
-            ))}
+    <ReportPage
+      title={text.trialBalanceTitle}
+      actions={
+        <>
           <ExcelExportButton download={() => exportTrialBalance(range)} disabled={!rangeValid} />
           <PrintLink to="/print/finance/trial-balance" search={search} disabled={!rangeValid} />
-        </Flex>
+        </>
       }
+      filters={
+        <>
+          <ReportRangeFilter idPrefix="trial-balance" range={range} onChange={setRange} />
+          {data !== undefined && <BalanceStatus balanced={isBalanced(data.totals)} />}
+        </>
+      }
+      note={text.cumulativeNote}
     >
-      <Form layout="inline" style={{ marginBottom: token.marginMD }}>
-        <ReportRangeFilter idPrefix="trial-balance" range={range} onChange={setRange} />
-      </Form>
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: token.marginMD }}
-        title={text.cumulativeNote}
-      />
-      {!rangeValid && (
+      {rangeValid ? (
+        <LoadedContent message={text.loadFailed} query={report}>
+          <TrialBalanceTable data={data} loading={report.isFetching || !hasOwnData(report)} />
+        </LoadedContent>
+      ) : (
         <Alert
           type="warning"
           showIcon
@@ -76,15 +74,6 @@ function TrialBalanceContent() {
           title={text.invalidRange}
         />
       )}
-      {report.isError && (
-        <Alert
-          type="error"
-          showIcon
-          style={{ marginBottom: token.marginMD }}
-          title={text.loadFailed}
-        />
-      )}
-      <TrialBalanceTable data={data} loading={report.isFetching} />
-    </Card>
+    </ReportPage>
   );
 }
