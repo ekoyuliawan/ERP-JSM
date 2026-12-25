@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Checkbox, Flex, Form, Spin, theme } from 'antd';
+import { Checkbox, Flex, Form, theme } from 'antd';
 import { Controller } from 'react-hook-form';
 
 import { CustomerCreditButton } from '../components/CustomerCreditButton';
@@ -31,28 +31,6 @@ function CustomerFields({
 }: MasterFieldsProps<Customer, CustomerValues>) {
   const { token } = theme.useToken();
   const options = useCustomerFormOptions();
-  let choice;
-  if (options.isError) {
-    choice = <Alert type="error" showIcon title={text.optionsFailed} />;
-  } else if (options.data === undefined) {
-    choice = (
-      <Flex justify="center">
-        <Spin />
-      </Flex>
-    );
-  } else {
-    choice = (
-      <SelectField
-        control={control}
-        idPrefix="customer"
-        name="payment_term_id"
-        label={text.paymentTermLabel}
-        placeholder={text.paymentTermPlaceholder}
-        extra={text.paymentTermHelp}
-        options={paymentTermChoices(options.data, record)}
-      />
-    );
-  }
   return (
     <>
       <TextField control={control} idPrefix="customer" name="name" label={text.nameLabel} />
@@ -70,7 +48,16 @@ function CustomerFields({
         label={text.billingAddressLabel}
         multiline
       />
-      {choice}
+      <SelectField
+        control={control}
+        idPrefix="customer"
+        name="payment_term_id"
+        label={text.paymentTermLabel}
+        placeholder={text.paymentTermPlaceholder}
+        extra={text.paymentTermHelp}
+        options={paymentTermChoices(options.data, record)}
+        source={{ query: options, failedMessage: text.optionsFailed }}
+      />
       <Controller
         name="withholds_pph23"
         control={control}

@@ -7,6 +7,7 @@ import { messages } from '../lib/messages';
 import { admin, cashAccountReader, signedInAs, warehouseStaff } from '../test/auth';
 import { findMainMenu, menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
+import { retryButton } from '../test/retryButton';
 import { http, server } from '../test/server';
 
 const text = messages.cashAccounts;
@@ -293,5 +294,111 @@ describe('Rekening Kas/Bank', () => {
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
     expect(await within(dialog).findByText(text.conflict)).toBeInTheDocument();
+  });
+});
+
+describe('Rekening Kas/Bank saat pilihan Akun gagal dimuat', () => {
+  const failingOptions = () =>
+    http.get('/api/v1/cash-accounts/form-options', ({ response }) =>
+      response.untyped(new Response(null, { status: 500 })),
+    );
+
+  async function openEditDialog(code: string) {
+    const page = await openCashAccountsAs();
+    server.use(failingOptions());
+    await page.user.click(within(row(code)).getByRole('button', { name: text.edit }));
+    const dialog = await screen.findByRole('dialog', { name: text.editTitle(code) });
+    await within(dialog).findByText(text.optionsFailed);
+    return { ...page, dialog };
+  }
+
+  it('menampilkan penolakan server atas Akun di isiannya dan memfokuskannya', async () => {
+    server.use(
+      http.put('/api/v1/cash-accounts/{cashAccountId}', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          errors: [{ field: 'account_id', message: 'sudah dipetakan di Pemetaan Akun' }],
+        }),
+      ),
+    );
+    const { user, dialog } = await openEditDialog('BCA');
+
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    const account = within(dialog).getByRole('combobox', { name: text.accountLabel });
+    await waitFor(() => {
+      expect(account).toHaveAccessibleDescription('sudah dipetakan di Pemetaan Akun');
+    });
+    expect(account).toHaveFocus();
+  });
+
+  it('tetap menampilkan Akun yang dipegang dan mengirimnya tanpa perubahan', async () => {
+    let sent: unknown;
+    server.use(
+      http.put('/api/v1/cash-accounts/{cashAccountId}', async ({ request, response }) => {
+        sent = await request.json();
+        return response(200).json({ ...bca, version: 4 });
+      }),
+    );
+    const { user, dialog } = await openEditDialog('BCA');
+
+    expect(within(dialog).getByTitle('1102 - Bank BCA')).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText(text.nameLabel), ' Utama');
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent).toMatchObject({
+      name: 'Bank BCA Operasional Utama',
+      account_id: bca.account.id,
+    });
+  });
+
+  it('memuat pilihannya lagi di dialog yang sama tanpa membuang isian', async () => {
+    const { user, dialog } = await openEditDialog('BCA');
+    await user.type(within(dialog).getByLabelText(text.nameLabel), ' Utama');
+    server.use(
+      http.get('/api/v1/cash-accounts/form-options', ({ response }) =>
+        response(200).json({ accounts: freeAccounts }),
+      ),
+    );
+
+    await user.click(retryButton());
+
+    await waitFor(() => {
+      expect(within(dialog).queryByText(text.optionsFailed)).not.toBeInTheDocument();
+    });
+    expect(within(dialog).getByRole('combobox', { name: text.accountLabel })).toHaveFocus();
+    expect(within(dialog).getByLabelText(text.nameLabel)).toHaveValue('Bank BCA Operasional Utama');
+    await chooseAccount(user, dialog);
+    expect(within(dialog).getByTitle('1103 - Bank Mandiri')).toBeInTheDocument();
+  });
+
+  it('meminta Akun pada dialog tambah dan memfokuskannya, tanpa mengirim request', async () => {
+    let requests = 0;
+    server.use(
+      http.post('/api/v1/cash-accounts', ({ response }) => {
+        requests += 1;
+        return response(201).json(kasKecil);
+      }),
+    );
+    const { user } = await openCashAccountsAs(admin, []);
+    server.use(failingOptions());
+
+    await user.click(screen.getByRole('button', { name: text.add }));
+    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+    await within(dialog).findByText(text.optionsFailed);
+    await user.type(within(dialog).getByLabelText(text.codeLabel), 'KAS2');
+    await user.type(within(dialog).getByLabelText(text.nameLabel), 'Kas Kedua');
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    const account = within(dialog).getByRole('combobox', { name: text.accountLabel });
+    await waitFor(() => {
+      expect(account).toHaveAccessibleDescription(text.accountRequired);
+    });
+    expect(account).toHaveFocus();
+    expect(requests).toBe(0);
   });
 });

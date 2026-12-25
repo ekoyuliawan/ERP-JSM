@@ -16,3 +16,15 @@ export function codeAndStatusControl<Values extends MasterValues>(
 ): Control<MasterValues> {
   return control as unknown as Control<MasterValues>;
 }
+
+/**
+ * What a form offers, plus what the record holds when the offer lacks it: deactivated since, or
+ * not loaded yet. An edit then shows its current choice instead of a bare id.
+ */
+export function withHeld<Ref extends { id: string }>(
+  offered: readonly Ref[] | undefined,
+  held: Ref | undefined,
+): Ref[] {
+  const refs = offered ?? [];
+  return held === undefined || refs.some(({ id }) => id === held.id) ? [...refs] : [...refs, held];
+}

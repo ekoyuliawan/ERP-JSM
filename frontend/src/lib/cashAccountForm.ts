@@ -8,6 +8,7 @@ import type {
   UpdateCashAccountRequest,
 } from './api/client';
 import { refLabel } from './itemForm';
+import { withHeld } from './masterRecords';
 import { messages } from './messages';
 
 const text = messages.cashAccounts;
@@ -122,17 +123,12 @@ export function updateCashAccountRequest(
   };
 }
 
-/**
- * The Accounts the form may choose, plus the one the Cash Account has even if it is no longer on
- * offer, so an edit shows the current choice instead of a bare id.
- */
-export function accountChoices(options: CashAccountFormOptions, account?: CashAccount) {
-  const current = account?.account;
-  const accounts =
-    current === undefined || options.accounts.some(({ id }) => id === current.id)
-      ? options.accounts
-      : [...options.accounts, current];
-  return accounts.map((a) => ({ value: a.id, label: refLabel(a) }));
+/** The Accounts the form may choose, plus the one the Cash Account holds. */
+export function accountChoices(options: CashAccountFormOptions | undefined, account?: CashAccount) {
+  return withHeld(options?.accounts, account?.account).map((a) => ({
+    value: a.id,
+    label: refLabel(a),
+  }));
 }
 
 export function bankLineOf({ bank_name, account_number, account_holder }: CashAccount): string {

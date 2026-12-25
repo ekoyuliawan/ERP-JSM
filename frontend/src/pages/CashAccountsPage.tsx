@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, getRouteApi } from '@tanstack/react-router';
-import { Alert, Checkbox, Flex, Form, Spin } from 'antd';
+import { Checkbox, Form } from 'antd';
 import { Controller, useWatch } from 'react-hook-form';
 
 import type { MasterFieldsProps } from '../components/MasterRecordDialog';
@@ -44,28 +44,6 @@ function CashAccountFields({
 }: MasterFieldsProps<CashAccount, CashAccountValues>) {
   const kind = useWatch({ control, name: 'kind' });
   const options = useCashAccountFormOptions();
-  let account;
-  if (options.isError) {
-    account = <Alert type="error" showIcon title={text.optionsFailed} />;
-  } else if (options.data === undefined) {
-    account = (
-      <Flex justify="center">
-        <Spin />
-      </Flex>
-    );
-  } else {
-    account = (
-      <SelectField
-        control={control}
-        idPrefix="cash-account"
-        name="account_id"
-        label={text.accountLabel}
-        placeholder={text.accountPlaceholder}
-        extra={text.accountHelp}
-        options={accountChoices(options.data, record)}
-      />
-    );
-  }
   return (
     <>
       <TextField control={control} idPrefix="cash-account" name="name" label={text.nameLabel} />
@@ -98,7 +76,16 @@ function CashAccountFields({
           />
         </>
       )}
-      {account}
+      <SelectField
+        control={control}
+        idPrefix="cash-account"
+        name="account_id"
+        label={text.accountLabel}
+        placeholder={text.accountPlaceholder}
+        extra={text.accountHelp}
+        options={accountChoices(options.data, record)}
+        source={{ query: options, failedMessage: text.optionsFailed }}
+      />
       {record !== undefined && (
         <Controller
           name="allow_overdraft"

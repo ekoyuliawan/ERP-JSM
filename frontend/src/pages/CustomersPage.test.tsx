@@ -521,3 +521,37 @@ describe('Pelanggan', () => {
     ]);
   });
 });
+
+describe('Pelanggan saat pilihan Termin pembayaran gagal dimuat', () => {
+  it('tetap menampilkan Terminnya, lalu memfokuskan penolakan server atasnya di isiannya', async () => {
+    server.use(
+      http.put('/api/v1/customers/{customerId}', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          errors: [{ field: 'payment_term_id', message: 'sudah dinonaktifkan' }],
+        }),
+      ),
+    );
+    const { user } = await openCustomersAs();
+    server.use(
+      http.get('/api/v1/customers/form-options', ({ response }) =>
+        response.untyped(new Response(null, { status: 500 })),
+      ),
+    );
+    await user.click(within(row('SJ-JKT')).getByRole('button', { name: text.edit }));
+    const dialog = await screen.findByRole('dialog', { name: text.editTitle('SJ-JKT') });
+    await within(dialog).findByText(text.optionsFailed);
+    expect(within(dialog).getByTitle(net30.name)).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    const term = within(dialog).getByRole('combobox', { name: text.paymentTermLabel });
+    await waitFor(() => {
+      expect(term).toHaveAccessibleDescription('sudah dinonaktifkan');
+    });
+    expect(term).toHaveFocus();
+  });
+});

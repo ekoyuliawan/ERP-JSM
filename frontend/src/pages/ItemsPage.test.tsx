@@ -8,6 +8,7 @@ import { admin, itemReader, signedInAs, warehouseStaff } from '../test/auth';
 import { account, ppn12, revenue } from '../test/fixtures';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
+import { retryButton } from '../test/retryButton';
 import { http, server } from '../test/server';
 
 const text = messages.items;
@@ -319,5 +320,65 @@ describe('Barang & Jasa', () => {
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
     // Only the second save reached the server.
     expect(sent).toEqual([expect.objectContaining({ name: 'n'.repeat(100) })]);
+  });
+});
+
+describe('Barang & Jasa saat pilihan Akun Pendapatan dan Kode Pajak gagal dimuat', () => {
+  async function openEditDialog() {
+    const page = await openItemsAs();
+    server.use(
+      http.get('/api/v1/items/form-options', ({ response }) =>
+        response.untyped(new Response(null, { status: 500 })),
+      ),
+    );
+    await page.user.click(within(row('OS-01')).getByRole('button', { name: text.edit }));
+    const dialog = await screen.findByRole('dialog', { name: text.editTitle('OS-01') });
+    await within(dialog).findByText(text.optionsFailed);
+    return { ...page, dialog };
+  }
+
+  it.each([
+    { field: 'revenue_account_id', label: text.revenueAccountLabel },
+    { field: 'default_tax_code_id', label: text.defaultTaxCodeLabel },
+  ])('menampilkan penolakan server atas $label di isiannya dan memfokuskannya', async (refusal) => {
+    server.use(
+      http.put('/api/v1/items/{itemId}', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          errors: [{ field: refusal.field, message: 'sudah dinonaktifkan' }],
+        }),
+      ),
+    );
+    const { user, dialog } = await openEditDialog();
+
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    const input = within(dialog).getByRole('combobox', { name: refusal.label });
+    await waitFor(() => {
+      expect(input).toHaveAccessibleDescription('sudah dinonaktifkan');
+    });
+    expect(input).toHaveFocus();
+  });
+
+  it('menampilkan keduanya dengan satu pesan gagal, dan Coba lagi memuat keduanya', async () => {
+    const { user, dialog } = await openEditDialog();
+    expect(within(dialog).getByTitle('4101 - Pendapatan Jasa')).toBeInTheDocument();
+    expect(within(dialog).getByTitle(`${ppn12.code} - ${ppn12.name}`)).toBeInTheDocument();
+    server.use(
+      http.get('/api/v1/items/form-options', ({ response }) => response(200).json(formOptions)),
+    );
+
+    await user.click(retryButton());
+
+    await waitFor(() => {
+      expect(within(dialog).queryByText(text.optionsFailed)).not.toBeInTheDocument();
+    });
+    // The focus stays beside where Coba lagi was: the choice just above it.
+    expect(within(dialog).getByRole('combobox', { name: text.defaultTaxCodeLabel })).toHaveFocus();
+    await choose(user, dialog, text.revenueAccountLabel, '4102 - Pendapatan Fee');
+    expect(within(dialog).getByTitle('4102 - Pendapatan Fee')).toBeInTheDocument();
   });
 });

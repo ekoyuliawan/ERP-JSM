@@ -8,6 +8,7 @@ import type {
   UpdateCustomerRequest,
 } from './api/client';
 import { documentText } from './documentForm';
+import { withHeld } from './masterRecords';
 import { messages } from './messages';
 
 const text = messages.customers;
@@ -105,12 +106,9 @@ export function updateCustomerRequest(
   return { ...fieldsOf(values), is_active: values.is_active };
 }
 
-/** What the form may choose: the active Payment Terms, plus the one the Customer holds even if it was deactivated since. */
-export function paymentTermChoices(options: CustomerFormOptions, customer?: Customer) {
-  const held = customer?.payment_term;
-  const terms: PaymentTermRef[] =
-    held === undefined || options.payment_terms.some(({ id }) => id === held.id)
-      ? options.payment_terms
-      : [...options.payment_terms, held];
-  return terms.map(({ id, name }) => ({ value: id, label: name }));
+/** What the form may choose: the active Payment Terms, plus the one the Customer holds. */
+export function paymentTermChoices(options: CustomerFormOptions | undefined, customer?: Customer) {
+  return withHeld<PaymentTermRef>(options?.payment_terms, customer?.payment_term).map(
+    ({ id, name }) => ({ value: id, label: name }),
+  );
 }

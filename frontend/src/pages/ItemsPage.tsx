@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Flex, Spin } from 'antd';
 
 import type { MasterFieldsProps } from '../components/MasterRecordDialog';
 import { type MasterRecordDeclaration, MasterRecordPage } from '../components/MasterRecordPage';
@@ -23,49 +22,36 @@ import { messages } from '../lib/messages';
 const text = messages.items;
 const route = getRouteApi('/shell/sales/items');
 
-/** The name and unit, then the Revenue Account and default Tax Code once their choices load. */
+/** The name and unit, then the Revenue Account and default Tax Code, chosen once they load. */
 function ItemFields({ form: { control }, record }: MasterFieldsProps<Item, ItemValues>) {
   const options = useItemFormOptions();
-  let choices;
-  if (options.isError) {
-    choices = <Alert type="error" showIcon title={text.optionsFailed} />;
-  } else if (options.data === undefined) {
-    choices = (
-      <Flex justify="center">
-        <Spin />
-      </Flex>
-    );
-  } else {
-    const { revenueAccounts, taxCodes } = itemChoices(options.data, record);
-    choices = (
-      <>
-        <SelectField
-          control={control}
-          idPrefix="item"
-          name="revenue_account_id"
-          label={text.revenueAccountLabel}
-          placeholder={text.revenueAccountPlaceholder}
-          extra={text.revenueAccountHelp}
-          options={revenueAccounts}
-        />
-        <SelectField
-          control={control}
-          idPrefix="item"
-          name="default_tax_code_id"
-          label={text.defaultTaxCodeLabel}
-          placeholder={text.defaultTaxCodePlaceholder}
-          extra={text.defaultTaxCodeHelp}
-          options={taxCodes}
-          allowClear
-        />
-      </>
-    );
-  }
+  const { revenueAccounts, taxCodes } = itemChoices(options.data, record);
   return (
     <>
       <TextField control={control} idPrefix="item" name="name" label={text.nameLabel} />
       <TextField control={control} idPrefix="item" name="unit" label={text.unitLabel} />
-      {choices}
+      <SelectField
+        control={control}
+        idPrefix="item"
+        name="revenue_account_id"
+        label={text.revenueAccountLabel}
+        placeholder={text.revenueAccountPlaceholder}
+        extra={text.revenueAccountHelp}
+        options={revenueAccounts}
+        source={{ query: options }}
+      />
+      {/* One load feeds both choices, so one message says it failed, after the pair. */}
+      <SelectField
+        control={control}
+        idPrefix="item"
+        name="default_tax_code_id"
+        label={text.defaultTaxCodeLabel}
+        placeholder={text.defaultTaxCodePlaceholder}
+        extra={text.defaultTaxCodeHelp}
+        options={taxCodes}
+        source={{ query: options, failedMessage: text.optionsFailed }}
+        allowClear
+      />
     </>
   );
 }

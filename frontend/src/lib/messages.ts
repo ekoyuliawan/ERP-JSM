@@ -514,7 +514,7 @@ export const messages = {
     accountPlaceholder: 'Pilih Akun Detail Aset',
     accountHelp:
       'Hanya Akun Detail Aset aktif yang belum dimiliki rekening lain dan tidak dipetakan di Pemetaan Akun.',
-    optionsFailed: 'Pilihan Akun gagal dimuat. Tutup lalu buka kembali formulir ini.',
+    optionsFailed: 'Pilihan Akun gagal dimuat. Coba lagi beberapa saat lagi.',
     allowOverdraftLabel: 'Boleh cerukan',
     allowOverdraftHelp: 'Dokumen kas boleh membuat saldo rekening ini negatif.',
     bankColumn: 'Rekening bank',
