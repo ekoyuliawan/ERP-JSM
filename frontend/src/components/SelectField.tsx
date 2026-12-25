@@ -1,9 +1,24 @@
-import { Form, Select } from 'antd';
+import { Form, Select, theme } from 'antd';
 import { type Control, Controller, type FieldPathByValue, type FieldValues } from 'react-hook-form';
+
+import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
+import { useLoadFailure } from '../hooks/useLoadFailure';
+import { LoadFailed } from './LoadFailed';
+import type { FailableQuery } from './LoadedContent';
 
 export interface SelectOption {
   value: string;
   label: string;
+}
+
+/** Where options that come from the server come from. */
+export interface OptionsSource {
+  query: FailableQuery & { isFetching: boolean };
+  /**
+   * Written under the input with Coba lagi when the load fails; none when another field of the
+   * same query writes it.
+   */
+  failedMessage?: string;
 }
 
 interface SelectFieldProps<
@@ -20,6 +35,30 @@ interface SelectFieldProps<
   /** Lets the User clear the choice, which the form holds as ''. */
   allowClear?: boolean;
   extra?: string;
+  /** The input stays while the options load or after they fail, showing what it holds. */
+  source?: OptionsSource;
+}
+
+function OptionsFailed({
+  query,
+  message,
+  inputId,
+}: {
+  query: FailableQuery;
+  message: string;
+  inputId: string;
+}) {
+  const { token } = theme.useToken();
+  const failed = useLoadFailure(query) !== null;
+  // Coba lagi leaves with the message once it succeeds: the User goes on to choose.
+  const returnToInput = useKeepFocusInPage(inputId);
+  return (
+    failed && (
+      <div ref={returnToInput}>
+        <LoadFailed message={message} retry={[query]} style={{ marginTop: token.marginXS }} />
+      </div>
+    )
+  );
 }
 
 /**
@@ -39,6 +78,7 @@ export function SelectField<
   placeholder,
   allowClear = false,
   extra,
+  source,
 }: SelectFieldProps<Values, Name>) {
   const id = `${idPrefix}-${name}`;
   const helpId = `${id}-help`;
@@ -52,7 +92,16 @@ export function SelectField<
           <Form.Item
             label={label}
             htmlFor={id}
-            extra={extra}
+            extra={
+              source?.failedMessage === undefined ? (
+                extra
+              ) : (
+                <>
+                  {extra}
+                  <OptionsFailed query={source.query} message={source.failedMessage} inputId={id} />
+                </>
+              )
+            }
             validateStatus={help === undefined ? '' : 'error'}
             help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
           >
@@ -63,6 +112,8 @@ export function SelectField<
               allowClear={allowClear}
               showSearch={{ optionFilterProp: 'label' }}
               options={options}
+              loading={source?.query.isFetching ?? false}
+              aria-busy={source?.query.isFetching ?? false}
               value={field.value === '' ? undefined : field.value}
               onChange={(value?: string) => {
                 field.onChange(value ?? '');

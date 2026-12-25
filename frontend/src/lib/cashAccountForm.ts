@@ -124,14 +124,15 @@ export function updateCashAccountRequest(
 
 /**
  * The Accounts the form may choose, plus the one the Cash Account has even if it is no longer on
- * offer, so an edit shows the current choice instead of a bare id.
+ * offer or the offer has not loaded, so an edit shows the current choice instead of a bare id.
  */
-export function accountChoices(options: CashAccountFormOptions, account?: CashAccount) {
+export function accountChoices(options: CashAccountFormOptions | undefined, account?: CashAccount) {
+  const offered = options?.accounts ?? [];
   const current = account?.account;
   const accounts =
-    current === undefined || options.accounts.some(({ id }) => id === current.id)
-      ? options.accounts
-      : [...options.accounts, current];
+    current === undefined || offered.some(({ id }) => id === current.id)
+      ? offered
+      : [...offered, current];
   return accounts.map((a) => ({ value: a.id, label: refLabel(a) }));
 }
 

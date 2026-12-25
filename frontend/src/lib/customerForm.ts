@@ -105,12 +105,14 @@ export function updateCustomerRequest(
   return { ...fieldsOf(values), is_active: values.is_active };
 }
 
-/** What the form may choose: the active Payment Terms, plus the one the Customer holds even if it was deactivated since. */
-export function paymentTermChoices(options: CustomerFormOptions, customer?: Customer) {
+/**
+ * What the form may choose: the active Payment Terms, plus the one the Customer holds even if it
+ * was deactivated since, or the choices have not loaded.
+ */
+export function paymentTermChoices(options: CustomerFormOptions | undefined, customer?: Customer) {
+  const offered = options?.payment_terms ?? [];
   const held = customer?.payment_term;
   const terms: PaymentTermRef[] =
-    held === undefined || options.payment_terms.some(({ id }) => id === held.id)
-      ? options.payment_terms
-      : [...options.payment_terms, held];
+    held === undefined || offered.some(({ id }) => id === held.id) ? offered : [...offered, held];
   return terms.map(({ id, name }) => ({ value: id, label: name }));
 }
