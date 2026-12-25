@@ -2752,6 +2752,184 @@ test.describe('form Kas & Bank, Jurnal Umum, dan Saldo Awal Piutang', () => {
   });
 });
 
+// The two forms whose lines come from invoices (#280): many columns of figures, the Faktur they
+// settle or cancel beside them, and what differs from expected said under the line.
+test.describe('form Penerimaan Pelanggan dan Nota Kredit', () => {
+  const shared = messages.documentForm;
+  const bar = (page: Page) => page.getByRole('group', { name: shared.barLabel });
+  const lines = (page: Page) => page.getByRole('table', { name: shared.linesTitle });
+  // The rows of the lines, not the notes under them.
+  const rows = (page: Page) => lines(page).locator('tbody tr[data-line]');
+  const creator: Schemas['Me'] = {
+    ...me,
+    permissions: [
+      ...me.permissions,
+      'customer_payment.create',
+      'customer_payment.submit',
+      'credit_note.create',
+      'credit_note.submit',
+    ],
+  };
+  const invoiceId = (index: number) => `0190f1d2-0000-7000-8000-00000c${String(100000 + index)}`;
+  // Amounts of 13 digits, and a deduction of the most its narrower column holds.
+  const big = '9999999999999';
+  const deduction = '999999999';
+  const open: Schemas['OpenInvoice'][] = Array.from({ length: 60 }, (_, index) => ({
+    kind: index % 2 === 0 ? 'SALES_INVOICE' : 'OPENING_RECEIVABLE',
+    id: invoiceId(index),
+    number: `INV/2026/12/${String(1000 + index)}`,
+    invoice_date: '2026-03-01',
+    due_date: '2026-03-31',
+    total: big,
+    outstanding: big,
+    estimated_pph23: '0',
+    discount: '0',
+  }));
+  const worstPayment: Schemas['CustomerPayment'] = {
+    ...payment,
+    id: '0190f1d2-0000-7000-8000-00000000a110',
+    status: 'DRAFT',
+    number: undefined,
+    cash_received: big,
+    // Every line's PPh 23 and discount differ from what is expected, so each says so under it.
+    allocations: open.map((invoice, index) => ({
+      line_no: index + 1,
+      invoice: {
+        kind: invoice.kind,
+        id: invoice.id,
+        number: invoice.number,
+        invoice_date: invoice.invoice_date,
+        due_date: invoice.due_date,
+      },
+      cash: big,
+      discount: deduction,
+      pph23_withheld: deduction,
+      credit_used: deduction,
+      settled: big,
+    })),
+    total_settled: big,
+    overpayment: '0',
+  };
+  const taxRule: Schemas['InvoiceTaxCode'] = {
+    id: '0190f1d2-0000-7000-8000-0000000d0012',
+    code: 'PPN12',
+    name: 'PPN 12%',
+    dpp_numerator: 11,
+    dpp_denominator: 12,
+    ppn_rate: '0.12',
+    pph23_rate: '0.02',
+  };
+  const invoiceLines: Schemas['CancellableLine'][] = Array.from({ length: 60 }, (_, index) => ({
+    invoice_line_no: index + 1,
+    item: line.item,
+    description: unbroken,
+    tax_code: taxRule,
+    amount: big,
+    cancelled: '0',
+    revenue_account: line.revenue_account,
+  }));
+  const worstNote: Schemas['CreditNote'] = {
+    ...note,
+    id: '0190f1d2-0000-7000-8000-00000000a210',
+    status: 'DRAFT',
+    number: undefined,
+    reason: unbroken,
+    lines: invoiceLines.map((each, index) => ({
+      line_no: index + 1,
+      invoice_line_no: each.invoice_line_no,
+      item: each.item,
+      description: each.description,
+      invoice_line_amount: each.amount,
+      tax_code: line.tax_code,
+      amount: big,
+      dpp_amount: big,
+      ppn_amount: big,
+      revenue_account: each.revenue_account,
+    })),
+  };
+  const instead = {
+    '/api/v1/me': creator,
+    '/api/v1/customer-payments/form-options': {
+      currency: idr,
+      customers: [customer],
+      cash_accounts: [bankAccount],
+    },
+    '/api/v1/customer-payments/open-invoices': { items: open },
+    [`/api/v1/customer-payments/${worstPayment.id}`]: worstPayment,
+    [`/api/v1/customers/${customer.id}/credit`]: { currency: idr, available: big, sources: [] },
+    '/api/v1/credit-notes/form-options': {
+      currency: idr,
+      invoices: [
+        {
+          id: note.sales_invoice.id,
+          number: note.sales_invoice.number,
+          invoice_date: note.sales_invoice.invoice_date,
+          customer,
+          total: big,
+          outstanding: big,
+          pph23_withheld_left: '0',
+          tax: note.invoice_tax,
+        },
+      ],
+    },
+    '/api/v1/credit-notes/invoice-lines': { items: invoiceLines },
+    [`/api/v1/credit-notes/${worstNote.id}`]: worstNote,
+  };
+  const openForm = async (page: Page, width: number, path: string) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openAt(page, path, page.getByText(shared.save, { exact: true }), instead);
+    await expect(rows(page)).toHaveCount(60);
+  };
+
+  const forms = [
+    ['Penerimaan Pelanggan', `/sales/customer-payments/${worstPayment.id}/edit`],
+    ['Nota Kredit', `/sales/credit-notes/${worstNote.id}/edit`],
+  ] as const;
+
+  for (const [kind, path] of forms) {
+    for (const width of widths) {
+      test(`${kind} lolos axe, tidak bergulir ke samping, dan bilahnya terlihat pada ${String(width)}px`, async ({
+        page,
+      }) => {
+        await openForm(page, width, path);
+
+        expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+        expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+        for (const name of [shared.save, shared.saveAndSubmit]) {
+          await expect(bar(page).getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+        }
+      });
+    }
+
+    test(`baris ${kind} tetap satu baris layar pada 1200px, juga untuk data terburuk`, async ({
+      page,
+    }) => {
+      await openForm(page, 1200, path);
+
+      const heights = await rows(page).evaluateAll((all) =>
+        all.map((row) => row.getBoundingClientRect().height),
+      );
+      expect(Math.max(...heights)).toBeLessThanOrEqual(48);
+      // A column name takes a second line rather than running into the next one.
+      const spilled = await lines(page)
+        .locator('thead th')
+        .evaluateAll((all) => all.filter((each) => each.scrollWidth > each.clientWidth).length);
+      expect(spilled).toBe(0);
+      // Every amount, and the number of the invoice, is read whole.
+      const cut = await rows(page)
+        .locator('input[inputmode="decimal"], output')
+        .evaluateAll((all) =>
+          all
+            .filter((each) => each.scrollWidth > each.clientWidth)
+            // A description as long as they come ends in an ellipsis, said whole on hover.
+            .filter((each) => !each.getAttribute('title')?.includes('Sinarjaya'))
+            .map((each) => each.getAttribute('title')),
+        );
+      expect(cut).toEqual([]);
+    });
+  }
+});
+
 // The five reports: title, Excel and Cetak in the frame, then their filters and table on a sheet.
 // Figures of 13 digits and names with no space to turn at are what an Akun or a Pelanggan can hold.
 test.describe('laporan', () => {

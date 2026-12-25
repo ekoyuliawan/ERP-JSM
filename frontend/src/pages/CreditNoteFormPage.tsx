@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Flex, Select, Typography, theme } from 'antd';
+import { Col, Select, Typography } from 'antd';
 import { useWatch } from 'react-hook-form';
 
 import { DateField, NumberInput } from '../components/DocumentFormFields';
@@ -12,7 +12,9 @@ import {
 } from '../components/DocumentFormPage';
 import { BuyerNoteWarning } from '../components/BuyerNoteWarning';
 import { FormField } from '../components/FormField';
-import { DocumentTotals } from '../components/DocumentTotals';
+import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
+import { HeaderFields } from '../components/HeaderFields';
+import { type LineColumn, LineFigure } from '../components/LineGrid';
 import { LoadLines } from '../components/LoadLines';
 import { RequirePermission } from '../components/RequirePermission';
 import { TextField } from '../components/TextField';
@@ -71,7 +73,7 @@ function offeredInvoices({ options, saved, currency }: PartProps) {
 }
 
 /** Fills the lines with all that is left of each line of the chosen Faktur Penjualan. */
-function LoadInvoiceLines({ form, currency }: PartProps) {
+function LoadInvoiceLines({ form, currency, onLinesReplaced }: PartProps) {
   const { control, setValue } = form;
   const invoiceId = useWatch({ control, name: 'sales_invoice_id' });
   const invoiceLines = useInvoiceLines(invoiceId);
@@ -87,6 +89,7 @@ function LoadInvoiceLines({ form, currency }: PartProps) {
         setValue('lines', linesForInvoiceLines(loaded, currency.minor_unit), {
           shouldDirty: true,
         });
+        onLinesReplaced();
       }}
     />
   );
@@ -111,188 +114,298 @@ function BuyerNoteGaps({ form, options, saved }: PartProps) {
 }
 
 function DocumentHeader(props: PartProps) {
-  const { form, idPrefix } = props;
+  const { form, idPrefix, onLinesReplaced } = props;
   const { control, setValue } = form;
-  const { token } = theme.useToken();
   const options = offeredInvoices(props);
   return (
     <>
-      <Flex gap={token.marginMD} wrap>
-        <FormField
-          control={control}
-          name="sales_invoice_id"
-          idPrefix={idPrefix}
-          label={text.invoiceLabel}
-          id="credit-note-invoice"
-        >
-          {(field, describedBy) => (
-            <Select
-              ref={field.ref}
-              id="credit-note-invoice"
-              placeholder={text.chooseInvoice}
-              style={{ width: 420 }}
-              showSearch={{ optionFilterProp: 'label' }}
-              options={options}
-              value={field.value === '' ? null : field.value}
-              onChange={(id: string) => {
-                field.onChange(id);
-                // Another invoice's lines are no use here: the lines start over.
-                setValue('lines', [], { shouldDirty: true });
-              }}
-              onBlur={field.onBlur}
-              {...describedBy}
-            />
-          )}
-        </FormField>
-        <DateField
-          control={control}
-          idPrefix={idPrefix}
-          name="document_date"
-          label={text.dateLabel}
-          id="credit-note-date"
-        />
-      </Flex>
-      <TextField
-        control={control}
-        idPrefix={idPrefix}
-        name="reason"
-        label={text.reasonLabel}
-        multiline
-      />
-      <Flex gap={token.marginMD} wrap>
-        <Flex vertical flex={1}>
+      <HeaderFields>
+        <Col span={18}>
+          <FormField
+            control={control}
+            name="sales_invoice_id"
+            idPrefix={idPrefix}
+            label={text.invoiceLabel}
+            id="credit-note-invoice"
+            required
+          >
+            {(field, describedBy) => (
+              <Select
+                ref={field.ref}
+                id="credit-note-invoice"
+                placeholder={text.chooseInvoice}
+                style={{ width: '100%' }}
+                showSearch={{ optionFilterProp: 'label' }}
+                options={options}
+                value={field.value === '' ? null : field.value}
+                onChange={(id: string) => {
+                  field.onChange(id);
+                  // Another invoice's lines are no use here: the lines start over.
+                  setValue('lines', [], { shouldDirty: true });
+                  onLinesReplaced();
+                }}
+                onBlur={field.onBlur}
+                {...describedBy}
+              />
+            )}
+          </FormField>
+        </Col>
+        <Col span={6}>
+          <DateField
+            control={control}
+            idPrefix={idPrefix}
+            name="document_date"
+            label={text.dateLabel}
+            id="credit-note-date"
+            required
+          />
+        </Col>
+        <Col span={24}>
+          <TextField
+            control={control}
+            idPrefix={idPrefix}
+            name="reason"
+            label={text.reasonLabel}
+            multiline
+            required
+          />
+        </Col>
+        <Col span={12}>
           <TextField
             control={control}
             idPrefix={idPrefix}
             name="buyer_note_number"
             label={text.buyerNoteNumberLabel}
           />
-        </Flex>
-        <DateField
-          control={control}
-          idPrefix={idPrefix}
-          name="buyer_note_date"
-          label={text.buyerNoteDateLabel}
-          id="credit-note-buyer-note-date"
-        />
-      </Flex>
-      <BuyerNoteGaps {...props} />
-      <TextField
-        control={control}
-        idPrefix={idPrefix}
-        name="notes"
-        label={text.notesLabel}
-        multiline
-      />
+        </Col>
+        <Col span={6}>
+          <DateField
+            control={control}
+            idPrefix={idPrefix}
+            name="buyer_note_date"
+            label={text.buyerNoteDateLabel}
+            id="credit-note-buyer-note-date"
+          />
+        </Col>
+        <Col span={24}>
+          <BuyerNoteGaps {...props} />
+        </Col>
+        <Col span={24}>
+          <TextField
+            control={control}
+            idPrefix={idPrefix}
+            name="notes"
+            label={text.notesLabel}
+            multiline
+          />
+        </Col>
+      </HeaderFields>
       <Typography.Paragraph type="secondary">{text.linesHelp}</Typography.Paragraph>
       <LoadInvoiceLines {...props} />
     </>
   );
 }
 
-function DocumentLine({
-  form,
-  currency,
-  idPrefix,
-  index,
-}: DocumentLineProps<CreditNote, CreditNoteFormOptions, CreditNoteValues>) {
-  const no = index + 1;
-  const { control, getValues, setValue } = form;
+type LineCellProps = DocumentLineProps<CreditNote, CreditNoteFormOptions, CreditNoteValues>;
+
+/** A line beside the invoice line it cancels, unknown while the invoice's lines are not in. */
+function useCancelledLine({ form, currency, index }: LineCellProps) {
+  const { control } = form;
   const invoiceId = useWatch({ control, name: 'sales_invoice_id' });
   const invoiceLines = useInvoiceLines(invoiceId).data ?? [];
   const line = useWatch({ control, name: lineAt(index) });
-  const format = (amount: string) => formatAmount(amount, currency.minor_unit);
-  // An invoice line already on another line is not offered here.
-  const taken = new Set(getValues('lines').map(({ invoice_line_no }) => invoice_line_no));
   const chosen = invoiceLineOf(invoiceLines, line);
-  const left = chosen === undefined ? null : leftOf(chosen);
-  const priced = pricedLine(chosen, line, currency.minor_unit);
-  const amount = parseAmount(line.amount);
+  return { line, invoiceLines, chosen, priced: pricedLine(chosen, line, currency.minor_unit) };
+}
+
+/** The invoice line of a line: chosen among those with something left, then shown. */
+function InvoiceLineCell(props: LineCellProps) {
+  const { form, currency, idPrefix, index } = props;
+  const { control, setValue } = form;
+  const { line, invoiceLines, chosen } = useCancelledLine(props);
+  const format = (amount: string) => formatAmount(amount, currency.minor_unit);
+  const label = messages.documentForm.inLine(text.invoiceLineLabel, index + 1);
+  const shown =
+    chosen === undefined
+      ? `${text.invoiceLineLabel} ${line.invoice_line_no}`
+      : text.invoiceLineText(chosen.invoice_line_no, chosen.description);
+  // An invoice line already on another line is not offered here.
+  const taken = new Set(
+    useWatch({
+      control,
+      name: 'lines',
+      compute: (lines: CreditNoteValues['lines']) =>
+        lines.map(({ invoice_line_no }) => invoice_line_no),
+    }),
+  );
   return (
-    <>
-      <FormField control={control} name={linePath(index, 'invoice_line_no')} idPrefix={idPrefix}>
-        {(field, describedBy) =>
-          line.invoice_line_no === '' ? (
-            <Select
-              ref={field.ref}
-              aria-label={messages.documentForm.inLine(text.invoiceLineLabel, no)}
-              placeholder={text.chooseInvoiceLine}
-              style={{ width: 360 }}
-              showSearch={{ optionFilterProp: 'label' }}
-              options={invoiceLines
-                .filter(
-                  (candidate) =>
-                    !taken.has(String(candidate.invoice_line_no)) && isPositive(leftOf(candidate)),
-                )
-                .map((candidate) => ({
-                  value: String(candidate.invoice_line_no),
-                  label: text.invoiceLineOption(
-                    candidate.invoice_line_no,
-                    candidate.description,
-                    format(leftOf(candidate)),
-                  ),
-                }))}
-              onChange={(value: string) => {
-                field.onChange(value);
-                const picked = invoiceLineNo(invoiceLines, value);
-                if (picked !== undefined) {
-                  setValue(linePath(index, 'amount'), format(leftOf(picked)), {
-                    shouldDirty: true,
-                  });
-                }
-              }}
-              {...describedBy}
-            />
-          ) : (
-            // Focusable, so an error the server puts on the chosen line can focus it.
-            <span
-              ref={field.ref}
-              tabIndex={-1}
-              {...describedBy}
-              style={{ display: 'inline-block', minWidth: 360, lineHeight: '32px' }}
-            >
-              {chosen === undefined
-                ? `${text.invoiceLineLabel} ${line.invoice_line_no}`
-                : text.invoiceLineText(
-                    chosen.invoice_line_no,
-                    chosen.description,
-                    format(leftOf(chosen)),
-                  )}
-            </span>
-          )
-        }
-      </FormField>
-      <NumberInput
-        control={control}
-        idPrefix={idPrefix}
-        name={linePath(index, 'amount')}
-        label={text.amountLabel}
-        line={no}
-        width={170}
-        format={format}
-      />
-      {priced !== null && (
-        <span
-          style={{ lineHeight: '32px', minWidth: 190, whiteSpace: 'nowrap' }}
-          aria-label={messages.documentForm.inLine(text.ppnLabel, no)}
-        >
-          {text.dppLabel} {format(priced.dpp)}, {text.ppnLabel} {format(priced.ppn)}
-        </span>
-      )}
-      {left !== null && amount !== null && compareAmounts(amount, left) > 0 && (
-        <Typography.Text type="danger" role="status" style={{ lineHeight: '32px' }}>
-          {text.exceedsLine(format(left))}
-        </Typography.Text>
-      )}
-    </>
+    <FormField
+      control={control}
+      name={linePath(index, 'invoice_line_no')}
+      idPrefix={idPrefix}
+      required
+    >
+      {(field, describedBy) =>
+        line.invoice_line_no === '' ? (
+          <Select
+            ref={field.ref}
+            aria-label={label}
+            placeholder={text.chooseInvoiceLine}
+            style={{ width: '100%' }}
+            popupMatchSelectWidth={false}
+            suffix={null}
+            showSearch={{ optionFilterProp: 'label' }}
+            options={invoiceLines
+              .filter(
+                (candidate) =>
+                  !taken.has(String(candidate.invoice_line_no)) && isPositive(leftOf(candidate)),
+              )
+              .map((candidate) => ({
+                value: String(candidate.invoice_line_no),
+                label: text.invoiceLineOption(
+                  candidate.invoice_line_no,
+                  candidate.description,
+                  format(leftOf(candidate)),
+                ),
+              }))}
+            onChange={(value: string) => {
+              field.onChange(value);
+              const picked = invoiceLineNo(invoiceLines, value);
+              if (picked !== undefined) {
+                setValue(linePath(index, 'amount'), format(leftOf(picked)), {
+                  shouldDirty: true,
+                });
+              }
+            }}
+            {...describedBy}
+          />
+        ) : (
+          // Focusable, so an error the server puts on the chosen line can focus it.
+          <output
+            ref={field.ref}
+            tabIndex={-1}
+            aria-label={label}
+            title={shown}
+            aria-invalid={describedBy['aria-invalid']}
+            aria-describedby={describedBy['aria-describedby']}
+          >
+            {shown}
+          </output>
+        )
+      }
+    </FormField>
   );
 }
 
-function PreviewTotals({ form, options, currency }: PartProps) {
+function LeftCell(props: LineCellProps) {
+  const { chosen } = useCancelledLine(props);
+  return chosen === undefined ? null : (
+    <LineFigure
+      label={messages.documentForm.inLine(text.lineLeftLabel, props.index + 1)}
+      shown={formatAmount(leftOf(chosen), props.currency.minor_unit)}
+    />
+  );
+}
+
+function AmountCell({ form, currency, idPrefix, index }: LineCellProps) {
+  return (
+    <NumberInput
+      control={form.control}
+      idPrefix={idPrefix}
+      name={linePath(index, 'amount')}
+      label={text.amountLabel}
+      line={index + 1}
+      required
+      width="100%"
+      format={(amount) => formatAmount(amount, currency.minor_unit)}
+    />
+  );
+}
+
+function DppCell(props: LineCellProps) {
+  const { priced } = useCancelledLine(props);
+  return priced === null ? null : (
+    <LineFigure
+      label={messages.documentForm.inLine(text.dppLabel, props.index + 1)}
+      shown={formatAmount(priced.dpp, props.currency.minor_unit)}
+    />
+  );
+}
+
+function PpnCell(props: LineCellProps) {
+  const { priced } = useCancelledLine(props);
+  return priced === null ? null : (
+    <LineFigure
+      label={messages.documentForm.inLine(text.ppnLabel, props.index + 1)}
+      shown={formatAmount(priced.ppn, props.currency.minor_unit)}
+    />
+  );
+}
+
+/** A Nilai dibatalkan above what is left of its invoice line: told before the server refuses it. */
+function LineWarnings(props: LineCellProps) {
+  const { line, chosen } = useCancelledLine(props);
+  const amount = parseAmount(line.amount);
+  if (chosen === undefined || amount === null || compareAmounts(amount, leftOf(chosen)) <= 0) {
+    return null;
+  }
+  return (
+    <Typography.Text type="danger" role="status">
+      {text.exceedsLine(formatAmount(leftOf(chosen), props.currency.minor_unit))}
+    </Typography.Text>
+  );
+}
+
+const lineColumns: readonly LineColumn<LineCellProps>[] = [
+  { key: 'invoice-line', title: text.invoiceLineLabel, required: true, Cell: InvoiceLineCell },
+  { key: 'left', title: text.lineLeftLabel, align: 'end', holdsFigure: true, Cell: LeftCell },
+  {
+    key: 'amount',
+    title: text.amountLabel,
+    required: true,
+    align: 'end',
+    holdsFigure: true,
+    Cell: AmountCell,
+  },
+  { key: 'dpp', title: text.dppLabel, align: 'end', holdsFigure: true, Cell: DppCell },
+  { key: 'ppn', title: text.ppnLabel, align: 'end', holdsFigure: true, Cell: PpnCell },
+];
+
+/** The totals of the lines typed so far; unknown while the chosen invoice's lines are not in. */
+function usePreviewTotals({ form, currency }: PartProps) {
   const { control } = form;
   const invoiceId = useWatch({ control, name: 'sales_invoice_id' });
   const lines = useWatch({ control, name: 'lines' });
   const { data } = useInvoiceLines(invoiceId);
+  // Every figure is worked from the invoice's lines: without them it would be a wrong one.
+  if (invoiceId !== '' && data === undefined) {
+    return undefined;
+  }
+  const invoiceLines = data ?? [];
+  return {
+    lines,
+    invoiceLines,
+    totals: creditNoteTotals(invoiceLines, lines, currency.minor_unit),
+  };
+}
+
+/** The Nota Kredit's Total, in the bar. */
+function NoteTotal(props: PartProps) {
+  const preview = usePreviewTotals(props);
+  return preview === undefined ? null : (
+    <TotalFigure
+      id="credit-note-total"
+      label={text.totalLabel}
+      amount={preview.totals.total}
+      minorUnit={props.currency.minor_unit}
+    />
+  );
+}
+
+function PreviewSummary(props: PartProps) {
+  const { form, options, currency } = props;
+  const preview = usePreviewTotals(props);
+  const invoiceId = useWatch({ control: form.control, name: 'sales_invoice_id' });
   const invoice = options.invoices.find(({ id }) => id === invoiceId);
   const outstandingRows =
     invoice === undefined
@@ -304,12 +417,10 @@ function PreviewTotals({ form, options, currency }: PartProps) {
             amount: invoice.outstanding,
           },
         ];
-  // Every other figure is worked from the invoice's lines: without them it would be a wrong one.
-  if (invoiceId !== '' && data === undefined) {
+  if (preview === undefined) {
     return <DocumentTotals rows={outstandingRows} minorUnit={currency.minor_unit} />;
   }
-  const invoiceLines = data ?? [];
-  const totals = creditNoteTotals(invoiceLines, lines, currency.minor_unit);
+  const { lines, invoiceLines, totals } = preview;
   // What reaches the receivable is the Total less the PPh 23 the Customer withheld above what the services that stay
   // are estimated at.
   const correction =
@@ -327,7 +438,6 @@ function PreviewTotals({ form, options, currency }: PartProps) {
     { id: 'credit-note-subtotal', label: text.subtotalLabel, amount: totals.subtotal },
     { id: 'credit-note-dpp', label: text.dppLabel, amount: totals.totalDpp },
     { id: 'credit-note-ppn', label: text.ppnLabel, amount: totals.totalPpn },
-    { id: 'credit-note-total', label: text.totalLabel, amount: totals.total, final: true },
     ...(isPositive(correction)
       ? [{ id: 'credit-note-pph23', label: text.pph23CorrectionLabel, amount: correction }]
       : []),
@@ -362,8 +472,8 @@ const creditNoteForm: DocumentFormDeclaration<
   emptyLine,
   held: (document) => [document.customer],
   Header: DocumentHeader,
-  Line: DocumentLine,
-  Totals: PreviewTotals,
+  framed: { columns: lineColumns, Note: LineWarnings, Total: NoteTotal },
+  Totals: PreviewSummary,
 };
 
 /**
@@ -376,7 +486,7 @@ function NewCreditNoteFrom({ invoiceId }: { invoiceId: string }) {
   const invoiceLines = useInvoiceLines(invoiceId);
   const options = useDocumentFormOptions(creditNotes, creditNoteFormApi.fetchOptions);
   if (!invoiceLines.isFetchedAfterMount || !options.isFetchedAfterMount) {
-    return <Loading title={text.newTitle} />;
+    return <Loading title={text.newTitle} framed />;
   }
   return (
     <DocumentFormPage

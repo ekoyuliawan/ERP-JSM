@@ -80,9 +80,14 @@ export function afterIsian(event: KeyboardEvent<HTMLElement>, atEnd: () => void)
       goOn(form, target, atEnd);
       return;
     }
+    // Choosing may put the value chosen in the list's place, so what follows is noted first.
+    const all = isianOf(form);
+    const next = all[all.indexOf(target) + 1];
     onceClosed(target, () => {
       if (document.activeElement === target) {
         goOn(form, target, atEnd);
+      } else if (!target.isConnected && document.activeElement === document.body) {
+        next?.focus();
       }
     });
   } else if (key === 'Tab') {
@@ -97,7 +102,7 @@ export function afterIsian(event: KeyboardEvent<HTMLElement>, atEnd: () => void)
  */
 function onceClosed(list: Element, then: () => void, looks = 20): void {
   setTimeout(() => {
-    if (!isOpenList(list)) {
+    if (!list.isConnected || !isOpenList(list)) {
       then();
     } else if (looks > 1) {
       onceClosed(list, then, looks - 1);

@@ -1268,8 +1268,8 @@ export const messages = {
     invoiceLineLabel: 'Baris faktur',
     invoiceLineOption: (no: number, description: string, left: string) =>
       `${String(no)}. ${description}, sisa ${left}`,
-    invoiceLineText: (no: number, description: string, left: string) =>
-      `Baris ${String(no)}: ${description}, sisa ${left}`,
+    invoiceLineText: (no: number, description: string) => `${String(no)}. ${description}`,
+    lineLeftLabel: 'Sisa baris faktur',
     amountLabel: cancelledValueLabel,
     dppLabel: 'DPP Nilai Lain',
     ppnLabel: 'PPN',

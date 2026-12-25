@@ -4,11 +4,6 @@
       "count": 1
     }
   },
-  "src/components/CustomerCreditButton.tsx": {
-    "ui/token-values": {
-      "count": 1
-    }
-  },
   "src/components/MasterRecordPage.tsx": {
     "ui/table-scroll": {
       "count": 1
@@ -17,16 +12,6 @@
   "src/pages/ChartOfAccountsPage.tsx": {
     "ui/table-scroll": {
       "count": 1
-    }
-  },
-  "src/pages/CreditNoteFormPage.tsx": {
-    "ui/token-values": {
-      "count": 3
-    }
-  },
-  "src/pages/CustomerPaymentFormPage.tsx": {
-    "ui/token-values": {
-      "count": 3
     }
   },
   "src/pages/FiscalYearsPage.tsx": {

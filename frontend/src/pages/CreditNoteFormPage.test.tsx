@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -32,6 +32,7 @@ const shared = messages.documentForm;
 const cycle = cycleText(creditNotes);
 const documentId = creditNote.draft().id;
 const invoiceId = creditNote.draft().sales_invoice.id;
+const otherInvoiceId = '0190f1d2-0000-7000-8000-00000000f002';
 
 /** The invoice's tax as the form options give it: PPN 1.440.000 with its Faktur Pajak recorded, or not yet. */
 const recorded: CreditNoteInvoiceTax = {
@@ -284,9 +285,137 @@ describe('Form Nota Kredit', () => {
     expect(figure(text.dppLabel)).toBe('4.583.333,33');
     expect(figure(text.ppnLabel)).toBe('550.000,00');
     expect(figure(text.totalLabel)).toBe('5.550.000,00');
-    expect(screen.getByLabelText(shared.inLine(text.ppnLabel, 1))).toHaveTextContent(
-      `${text.dppLabel} 4.583.333,33, ${text.ppnLabel} 550.000,00`,
+    expect(figure(shared.inLine(text.dppLabel, 1))).toBe('4.583.333,33');
+    expect(figure(shared.inLine(text.ppnLabel, 1))).toBe('550.000,00');
+    expect(figure(shared.inLine(text.lineLeftLabel, 1))).toBe('10.000.000,00');
+  });
+
+  it('menaruh baris di kisi berkepala kolom dengan sisa baris di selnya sendiri, dan Total di bilah', async () => {
+    server.use(signedInAs(admin), serveOptions(), serveInvoiceLines);
+    const user = await openNew();
+    await startNote(user);
+    await user.click(screen.getByRole('button', { name: text.loadInvoiceLines }));
+    await waitFor(() => {
+      expect(amountOf(2)).toHaveValue('1.000.000,00');
+    });
+
+    const grid = screen.getByRole('table', { name: shared.linesTitle });
+    expect(
+      within(grid)
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent),
+    ).toEqual([
+      shared.lineNumberLabel,
+      text.invoiceLineLabel,
+      text.lineLeftLabel,
+      text.amountLabel,
+      text.dppLabel,
+      text.ppnLabel,
+    ]);
+    const chosen = screen.getByLabelText(shared.inLine(text.invoiceLineLabel, 1));
+    expect(chosen).toHaveTextContent(text.invoiceLineText(1, 'Jasa Outsourcing Maret'));
+    expect(chosen).toHaveAttribute('title', text.invoiceLineText(1, 'Jasa Outsourcing Maret'));
+    const bar = screen.getByRole('group', { name: shared.barLabel });
+    expect(within(bar).getByLabelText(text.totalLabel)).toHaveTextContent('12.100.000,00');
+
+    await user.click(amountOf(1));
+    await user.keyboard('{Alt>}{ArrowDown}{/Alt}');
+    expect(amountOf(2)).toHaveFocus();
+    await user.clear(amountOf(2));
+    await user.type(amountOf(2), '1500000');
+    expect(within(grid).getByText(text.exceedsLine('1.000.000,00'))).toHaveAttribute(
+      'role',
+      'status',
     );
+  });
+
+  it('tidak menawarkan baris faktur yang baru dipilih di baris kosong lain', async () => {
+    server.use(signedInAs(admin), serveOptions(), serveInvoiceLines);
+    const user = await openNew();
+    await startNote(user);
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    const chosen = text.invoiceLineOption(1, 'Jasa Outsourcing Maret', '10.000.000,00');
+    await chooseOption(user, document.body, shared.inLine(text.invoiceLineLabel, 1), chosen);
+
+    await user.click(
+      screen.getByRole('combobox', { name: shared.inLine(text.invoiceLineLabel, 2) }),
+    );
+    const listbox = (await screen.findAllByRole('listbox')).at(-1);
+    const offered = Array.from(
+      listbox?.parentElement?.querySelectorAll('.ant-select-item-option') ?? [],
+    ).map((option) => option.getAttribute('title'));
+
+    expect(offered).toHaveLength(1);
+    expect(offered).not.toContain(chosen);
+  });
+
+  it('memilih baris faktur dengan Enter lalu pindah ke Nilai dibatalkan', async () => {
+    server.use(signedInAs(admin), serveOptions(), serveInvoiceLines);
+    const user = await openNew();
+    await startNote(user);
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+
+    const list = screen.getByRole('combobox', { name: shared.inLine(text.invoiceLineLabel, 1) });
+    list.focus();
+    // Typing opens the list, with the first match highlighted.
+    await user.keyboard('Outsourcing');
+    await screen.findAllByTitle(
+      text.invoiceLineOption(1, 'Jasa Outsourcing Maret', '10.000.000,00'),
+    );
+    // AntD reads keyCode, which user-event does not send.
+    fireEvent.keyDown(list, { key: 'Enter', keyCode: 13 });
+    await waitFor(() => {
+      expect(screen.getByLabelText(shared.inLine(text.invoiceLineLabel, 1))).toHaveAttribute(
+        'title',
+      );
+    });
+
+    await waitFor(() => {
+      expect(amountOf(1)).toHaveFocus();
+    });
+  });
+
+  it('tidak lagi menawarkan Urungkan sesudah baris diganti oleh Muat atau faktur diganti', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/credit-notes/form-options', ({ response }) => {
+        const offered = optionsOf('13000000', recorded);
+        const [first] = offered.invoices;
+        return response(200).json({
+          ...offered,
+          invoices: [
+            ...offered.invoices,
+            ...(first === undefined
+              ? []
+              : [{ ...first, id: otherInvoiceId, number: 'INV/2026/03/0009' }]),
+          ],
+        });
+      }),
+      serveInvoiceLines,
+    );
+    const user = await openNew();
+    await startNote(user);
+    const load = async () => {
+      await user.click(screen.getByRole('button', { name: text.loadInvoiceLines }));
+      await waitFor(() => {
+        expect(amountOf(2)).toHaveValue('1.000.000,00');
+      });
+    };
+    const removeFirst = () =>
+      user.click(screen.getByRole('button', { name: shared.removeLine(1) }));
+    const offer = () => screen.queryByRole('button', { name: shared.undo });
+    await load();
+    await removeFirst();
+    expect(offer()).toBeInTheDocument();
+
+    await load();
+    expect(offer()).not.toBeInTheDocument();
+
+    await removeFirst();
+    await user.click(screen.getByRole('combobox', { name: text.invoiceLabel }));
+    await user.click(await screen.findByTitle(/INV\/2026\/03\/0009/));
+    expect(offer()).not.toBeInTheDocument();
   });
 
   it('memperingatkan Nilai dibatalkan yang melebihi sisa baris, dan menunjukkan Total yang melebihi sisa faktur sebagai Kredit Pelanggan', async () => {

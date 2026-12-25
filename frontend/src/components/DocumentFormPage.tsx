@@ -1,9 +1,9 @@
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Alert, Button, Card, Flex, Form, type FormProps, Typography, theme } from 'antd';
+import { Alert, Button, Card, Flex, Form, Typography, theme } from 'antd';
 import {
-  type ComponentProps,
   type ComponentType,
+  type FunctionComponent,
   type ReactNode,
   useCallback,
   useMemo,
@@ -85,6 +85,11 @@ export interface DocumentPartProps<Document, Options, Values extends FieldValues
   currency: Currency;
   /** Makes the inputs' ids unique on the page, e.g. "sales-invoice". */
   idPrefix: string;
+  /**
+   * Said by whoever fills the lines anew, such as another Pelanggan's: a line removed from the
+   * old ones is then no longer offered back.
+   */
+  onLinesReplaced: () => void;
 }
 
 export interface DocumentLineProps<
@@ -103,6 +108,8 @@ export interface DocumentFrame<Document, Options, Values extends FieldValues> {
    * document without lines.
    */
   columns?: readonly LineColumn<DocumentLineProps<Document, Options, Values>>[];
+  /** What is said under a line of the grid, across its columns; nothing for most lines. */
+  Note?: FunctionComponent<DocumentLineProps<Document, Options, Values>>;
   /** Stands beside the fields above the lines, e.g. the Termin pembayaran of the Customer. */
   Aside?: ComponentType<DocumentPartProps<Document, Options, Values>>;
   /** The document's Total in the bar, as a TotalFigure or BalanceFigures. */
@@ -111,8 +118,8 @@ export interface DocumentFrame<Document, Options, Values extends FieldValues> {
 
 /**
  * What a document declares about its form; the module does the rest. A document with lines
- * declares `emptyLine`, a `Line` or `framed.columns`, and has a `lines` value; one without, such as a
- * Transfer Kas/Bank, declares none and the form shows no lines.
+ * declares `emptyLine` and `framed.columns`, and has a `lines` value; one without, such as a
+ * Transfer Kas/Bank, declares neither and the form shows no lines.
  */
 export interface DocumentFormDeclaration<
   Document extends CycleDocument,
@@ -146,10 +153,7 @@ export interface DocumentFormDeclaration<
   filled?: { notice: ReactNode };
   /** The fields above the lines. */
   Header: ComponentType<DocumentPartProps<Document, Options, Values>>;
-  /** The fields of one line, between its number and its Hapus button. */
-  Line?: ComponentType<DocumentLineProps<Document, Options, Values>>;
-  /** In place of `Line`, for a form laid out in cards. */
-  framed?: DocumentFrame<Document, Options, Values>;
+  framed: DocumentFrame<Document, Options, Values>;
   /**
    * Under the lines, what they add up to or what is wrong with it; the figures of a document
    * without lines. None when the bar says it all.
@@ -198,7 +202,6 @@ function NewDocument<
   Input,
 >({ form }: { form: DocumentFormDeclaration<Document, Options, Values, Input> }) {
   const cycle = cycleText(form.document);
-  const framed = form.framed !== undefined;
   const options = useDocumentFormOptions(form.document, form.fetchOptions);
   const optionsError = useLoadFailure(options);
   if (options.error instanceof PermissionDeniedError) {
@@ -213,7 +216,7 @@ function NewDocument<
     return (
       <Unavailable
         title={form.text.newTitle}
-        framed={framed}
+        framed
         message={form.text.optionsFailed}
         retry={[options]}
         back={{ to: form.document.routes.list.to }}
@@ -221,7 +224,7 @@ function NewDocument<
       />
     );
   }
-  return <Loading title={form.text.newTitle} framed={framed} />;
+  return <Loading title={form.text.newTitle} framed />;
 }
 
 function EditDocument<
@@ -231,7 +234,6 @@ function EditDocument<
   Input,
 >({ form, id }: { form: DocumentFormDeclaration<Document, Options, Values, Input>; id: string }) {
   const cycle = cycleText(form.document);
-  const framed = form.framed !== undefined;
   const current = useSourceDocument(form.document, id);
   const options = useDocumentFormOptions(form.document, form.fetchOptions);
   const currentError = useLoadFailure(current);
@@ -258,7 +260,7 @@ function EditDocument<
     return (
       <Unavailable
         title={title}
-        framed={framed}
+        framed
         message={form.text.notDraft}
         back={back}
         backLabel={cycle.backToList}
@@ -276,7 +278,7 @@ function EditDocument<
         : undefined;
     const failure = lostDocument ?? lostOptions;
     if (failure === undefined) {
-      return <Loading title={title} framed={framed} />;
+      return <Loading title={title} framed />;
     }
     // Coba lagi loads what failed, and nothing when the document is gone.
     const retry =
@@ -286,7 +288,7 @@ function EditDocument<
     return (
       <Unavailable
         title={title}
-        framed={framed}
+        framed
         message={failure.message}
         retry={retry}
         back={back}
@@ -318,7 +320,7 @@ function DocumentForm<
   Input,
 >({ form: declaration, options, current }: DocumentFormProps<Document, Options, Values, Input>) {
   const { token } = theme.useToken();
-  const { document, idPrefix, Header, Line, framed, emptyLine, Totals } = declaration;
+  const { document, idPrefix, Header, framed, emptyLine, Totals } = declaration;
   const cycle = cycleText(document);
   const navigate = useNavigate();
   const me = useMe();
@@ -364,19 +366,24 @@ function DocumentForm<
       : declaration.text.editTitle(current.draft_code);
   usePageSubject(title);
   const fields = declaration.fields(lines.fields.length);
+  // The lines removed from a grid, the last one put back first. `after` is what the form held
+  // without the line: while it still does, nothing else was typed and Ctrl Z is ours.
+  const [removed, setRemoved] = useState<{ index: number; line: object; after: string }[]>([]);
+  const forgetRemoved = useCallback(() => {
+    setRemoved([]);
+  }, [setRemoved]);
   // The same object until one of them changes: a grid redraws its rows for a new one.
   const parts = useMemo(
-    () => ({ form, options, saved, currency, idPrefix }),
-    [form, options, saved, currency, idPrefix],
+    () => ({ form, options, saved, currency, idPrefix, onLinesReplaced: forgetRemoved }),
+    [form, options, saved, currency, idPrefix, forgetRemoved],
   );
   const held = useMemo(
     () => heldRefs(saved === undefined ? [] : declaration.held(saved)),
     [saved, declaration],
   );
   const { remove } = lines;
-  // The lines removed from a grid, the last one put back first. `after` is what the form held
-  // without the line: while it still does, nothing else was typed and Ctrl Z is ours.
-  const [removed, setRemoved] = useState<{ index: number; line: object; after: string }[]>([]);
+  // Whether something was typed since the last removal, also what its isian has not taken yet.
+  const typed = useRef(false);
   const lastRemoved = removed.at(-1);
   const { getValues } = form;
   const removeLine = useCallback(
@@ -387,11 +394,9 @@ function DocumentForm<
       typed.current = false;
       setRemoved((all) => [...all, { index, line, after }]);
     },
-    [remove, getValues],
+    [remove, getValues, setRemoved],
   );
   const addButton = useRef<HTMLButtonElement>(null);
-  // Whether something was typed since the last removal, also what its isian has not taken yet.
-  const typed = useRef(false);
   const focusAddButton = useCallback(() => {
     addButton.current?.focus();
   }, []);
@@ -444,14 +449,6 @@ function DocumentForm<
       }
     });
   };
-  // The button pressed goes with its line: the focus moves to that of the line in its place.
-  const removeFlexLine = (formElement: Element, index: number) => {
-    flushSync(() => {
-      lines.remove(index);
-    });
-    const left = [...formElement.querySelectorAll<HTMLElement>('[data-remove]')];
-    (left[index] ?? left.at(-1) ?? addButton.current)?.focus();
-  };
   // A second save asked for before the first is on its way would create a second Draf.
   const sending = useRef(false);
   const send = async (andSubmit: boolean) => {
@@ -471,7 +468,8 @@ function DocumentForm<
   });
 
   // The columns of the line grid, on a form that has one.
-  const gridColumns = emptyLine === undefined ? undefined : framed?.columns;
+  const gridColumns = emptyLine === undefined ? undefined : framed.columns;
+  const { Total, Aside, Note } = framed;
   const hasGrid = gridColumns !== undefined;
   const shortcuts = useMemo(
     () => formShortcuts({ grid: hasGrid, submit: canSubmit }),
@@ -569,204 +567,132 @@ function DocumentForm<
       });
     }
   };
-  const addLine = (more?: Pick<ComponentProps<typeof Button>, 'type' | 'icon'>) => (
-    <Button
-      ref={addButton}
-      {...more}
-      onClick={(event) => {
-        const formElement = event.currentTarget.closest('form');
-        if (formElement !== null) {
-          appendLine(formElement);
-        }
-      }}
-    >
-      {text.addLine}
-    </Button>
+  const header = (
+    <Card>
+      <Header {...parts} />
+    </Card>
   );
-  // Saved by its buttons only: Enter in an input would leave a form half filled in. So no submit
-  // button and no onFinish, which a browser still reaches by Enter in a form with a single text
-  // input.
-  const shell = (laidOut: Pick<FormProps, 'rootClassName' | 'onFocus'>, children: ReactNode) => (
-    <HeldRefs.Provider value={held}>
-      <Form
-        layout="vertical"
-        aria-label={title}
-        noValidate
-        requiredMark={requiredMark}
-        onKeyDownCapture={(event) => {
-          if (
-            withCommand(event) &&
-            event.key.toLowerCase() === 'z' &&
-            !typed.current &&
-            lastRemoved?.after === JSON.stringify(getValues())
-          ) {
-            // Instead of the isian's own undo, which has nothing typed since to take back.
-            event.preventDefault();
-            undoRemove(event.currentTarget);
-            return;
-          }
-          beforeIsian(event, () => {
-            appendLine(event.currentTarget);
-          });
-        }}
-        onInputCapture={() => {
-          typed.current = true;
-        }}
-        onKeyDown={(event) => {
-          const formElement = event.currentTarget;
-          afterIsian(event, () => {
-            appendLine(formElement);
-          });
-        }}
-        {...laidOut}
-      >
-        {children}
-      </Form>
-    </HeldRefs.Provider>
-  );
-
-  if (framed !== undefined) {
-    const { Total, Aside } = framed;
-    const header = (
-      <Card>
-        <Header {...parts} />
-      </Card>
-    );
-    return (
-      <Page title={title} paper={false}>
-        {messagesAbove}
-        {shell(
+  return (
+    <Page title={title} paper={false}>
+      {messagesAbove}
+      {/* Saved by its buttons only: Enter in an input would leave a form half filled in. So no
+          submit button and no onFinish, which a browser still reaches by Enter in a form with a
+          single text input. */}
+      <HeldRefs.Provider value={held}>
+        <Form
+          layout="vertical"
+          aria-label={title}
+          noValidate
+          requiredMark={requiredMark}
+          onKeyDownCapture={(event) => {
+            if (
+              withCommand(event) &&
+              event.key.toLowerCase() === 'z' &&
+              !typed.current &&
+              lastRemoved?.after === JSON.stringify(getValues())
+            ) {
+              // Instead of the isian's own undo, which has nothing typed since to take back.
+              event.preventDefault();
+              undoRemove(event.currentTarget);
+              return;
+            }
+            beforeIsian(event, () => {
+              appendLine(event.currentTarget);
+            });
+          }}
+          onInputCapture={() => {
+            typed.current = true;
+          }}
+          onKeyDown={(event) => {
+            const formElement = event.currentTarget;
+            afterIsian(event, () => {
+              appendLine(formElement);
+            });
+          }}
           // What takes the focus is brought out from under the bar and the column names, which a
           // browser does not do for what already lies inside the window.
-          {
-            ...(styles.form !== undefined && { rootClassName: styles.form }),
-            onFocus: (event) => {
-              event.target.scrollIntoView({ block: 'nearest' });
-            },
-          },
-          <>
-            {Aside === undefined ? (
-              header
-            ) : (
-              <div className={styles.head}>
-                {header}
-                <Card>
-                  <Aside {...parts} />
-                </Card>
-              </div>
-            )}
-            {gridColumns !== undefined ? (
-              <Card styles={{ body: { padding: token.paddingSM } }}>
-                <LineGrid
-                  columns={gridColumns}
-                  shared={parts}
-                  ids={lines.fields.map(({ id }) => id)}
-                  onRemove={removeLine}
-                  onEmptied={focusAddButton}
-                />
-                <Flex role="status" align="center">
-                  {lastRemoved !== undefined && (
-                    <>
-                      <Typography.Text type="secondary">
-                        {text.lineRemoved(lastRemoved.index + 1)}
-                      </Typography.Text>
-                      <Button
-                        type="link"
-                        onClick={(event) => {
-                          const formElement = event.currentTarget.closest('form');
-                          if (formElement !== null) {
-                            undoRemove(formElement);
-                          }
-                        }}
-                      >
-                        {text.undo}
-                      </Button>
-                      <Typography.Text keyboard>{shortcuts.undoKeys}</Typography.Text>
-                    </>
-                  )}
-                </Flex>
-                <div className={styles.underLines}>
-                  <Flex align="center" gap={token.marginSM} wrap>
-                    {addLine({ type: 'link', icon: <PlusIcon aria-hidden /> })}
-                    <KeyHints hints={shortcuts.lineHints} />
-                  </Flex>
-                  {Totals !== undefined && <Totals {...parts} />}
-                </div>
+          {...(styles.form !== undefined && { rootClassName: styles.form })}
+          onFocus={(event) => {
+            event.target.scrollIntoView({ block: 'nearest' });
+          }}
+        >
+          {Aside === undefined ? (
+            header
+          ) : (
+            <div className={styles.head}>
+              {header}
+              <Card>
+                <Aside {...parts} />
               </Card>
-            ) : (
-              Totals !== undefined && (
-                <Card>
-                  <Totals {...parts} />
-                </Card>
-              )
-            )}
-            <FormBar
-              errorCount={errorCount}
-              total={<Total {...parts} />}
-              hints={<KeyHints hints={shortcuts.saveHints} />}
-            >
-              {actions}
-            </FormBar>
-          </>,
-        )}
-      </Page>
-    );
-  }
-
-  return (
-    <Card title={<h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{title}</h1>}>
-      {messagesAbove}
-      {shell(
-        {},
-        <>
-          <Header {...parts} />
-          {Line !== undefined && emptyLine !== undefined && (
-            <>
-              <h2 style={{ fontSize: token.fontSizeHeading5 }}>{text.linesTitle}</h2>
-              {lines.fields.map((line, index) => {
-                const no = index + 1;
-                return (
-                  <Flex
-                    key={line.id}
-                    gap={token.marginSM}
-                    align="start"
-                    wrap
-                    style={{
-                      borderBottom: `1px solid ${token.colorBorderSecondary}`,
-                      marginBottom: token.marginSM,
-                    }}
-                  >
-                    <span style={{ lineHeight: `${String(token.controlHeight)}px`, minWidth: 24 }}>
-                      {no}.
-                    </span>
-                    <Line {...parts} index={index} />
+            </div>
+          )}
+          {gridColumns !== undefined ? (
+            <Card styles={{ body: { padding: token.paddingSM } }}>
+              <LineGrid
+                columns={gridColumns}
+                shared={parts}
+                ids={lines.fields.map(({ id }) => id)}
+                onRemove={removeLine}
+                onEmptied={focusAddButton}
+                Note={Note}
+              />
+              <Flex role="status" align="center">
+                {lastRemoved !== undefined && (
+                  <>
+                    <Typography.Text type="secondary">
+                      {text.lineRemoved(lastRemoved.index + 1)}
+                    </Typography.Text>
                     <Button
-                      aria-label={text.removeLine(no)}
-                      data-remove
+                      type="link"
                       onClick={(event) => {
                         const formElement = event.currentTarget.closest('form');
                         if (formElement !== null) {
-                          removeFlexLine(formElement, index);
+                          undoRemove(formElement);
                         }
                       }}
                     >
-                      ✕
+                      {text.undo}
                     </Button>
-                  </Flex>
-                );
-              })}
-              <Flex style={{ marginBottom: token.marginMD }}>{addLine()}</Flex>
-            </>
+                    <Typography.Text keyboard>{shortcuts.undoKeys}</Typography.Text>
+                  </>
+                )}
+              </Flex>
+              <div className={styles.underLines}>
+                <Flex align="center" gap={token.marginSM} wrap>
+                  <Button
+                    ref={addButton}
+                    type="link"
+                    icon={<PlusIcon aria-hidden />}
+                    onClick={(event) => {
+                      const formElement = event.currentTarget.closest('form');
+                      if (formElement !== null) {
+                        appendLine(formElement);
+                      }
+                    }}
+                  >
+                    {text.addLine}
+                  </Button>
+                  <KeyHints hints={shortcuts.lineHints} />
+                </Flex>
+                {Totals !== undefined && <Totals {...parts} />}
+              </div>
+            </Card>
+          ) : (
+            Totals !== undefined && (
+              <Card>
+                <Totals {...parts} />
+              </Card>
+            )
           )}
-          {Totals !== undefined && <Totals {...parts} />}
-          <Flex justify="space-between" align="center" gap={token.marginSM} wrap>
-            <KeyHints hints={shortcuts.saveHints} />
-            <Flex align="center" gap={token.marginSM}>
-              {actions}
-            </Flex>
-          </Flex>
-        </>,
-      )}
-    </Card>
+          <FormBar
+            errorCount={errorCount}
+            total={<Total {...parts} />}
+            hints={<KeyHints hints={shortcuts.saveHints} />}
+          >
+            {actions}
+          </FormBar>
+        </Form>
+      </HeldRefs.Provider>
+    </Page>
   );
 }
