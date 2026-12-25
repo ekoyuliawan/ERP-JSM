@@ -1,6 +1,7 @@
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { Link } from '@tanstack/react-router';
-import { Spin, Typography } from 'antd';
+import { Spin, Typography, theme } from 'antd';
+import { Fragment, useId } from 'react';
 
 import { usePendingWork } from '../hooks/usePendingWork';
 import type { Me } from '../lib/api/client';
@@ -11,10 +12,16 @@ import { HomeSection } from './HomeSection';
 import { LoadFailed } from './LoadFailed';
 
 const text = messages.home;
+const groups = [
+  { group: 'posting', heading: text.awaitingPost },
+  { group: 'tax', heading: text.tax },
+] as const;
 
 /** What waits to be done, one line for each kind that has any. */
 export function PendingWork({ me }: { me: Me }) {
   const work = usePendingWork(me);
+  const { token } = theme.useToken();
+  const id = useId();
   // Also while loading again after a failure, so Coba lagi stays on screen.
   const failed = work.filter(
     ({ query }) => query.isError || (query.errorUpdateCount > 0 && query.data === undefined),
@@ -24,29 +31,44 @@ export function PendingWork({ me }: { me: Me }) {
   return (
     <HomeSection title={text.todo}>
       {failed.length > 0 && (
-        <LoadFailed message={text.todoLoadFailed} retry={failed.map(({ query }) => query)} />
+        <LoadFailed
+          message={text.todoLoadFailed(failed.map(({ name }) => name).join(', '))}
+          retry={failed.map(({ query }) => query)}
+          style={{ marginBottom: token.marginMD }}
+        />
       )}
-      {waiting.length > 0 && (
-        <ul className={styles.work}>
-          {waiting.map(({ title, note, to, query }) => (
-            <li key={title}>
-              <Link {...to} className={styles.task}>
-                <span className={styles.count}>{formatQuantity(String(query.data))}</span>
-                <span className={styles.what}>
-                  <span className={styles.taskTitle}>{title}</span>
-                  {note !== undefined && (
-                    <>
-                      {' '}
-                      <span className={styles.note}>{note}</span>
-                    </>
-                  )}
-                </span>
-                <CaretRightIcon aria-hidden />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      {groups.map(({ group, heading }) => {
+        const rows = waiting.filter((each) => each.group === group);
+        if (rows.length === 0) {
+          return null;
+        }
+        return (
+          <Fragment key={group}>
+            <h3 id={`${id}-${group}`} className={styles.workGroup}>
+              {heading}
+            </h3>
+            <ul aria-labelledby={`${id}-${group}`} className={styles.work}>
+              {rows.map(({ title, note, to, query }) => (
+                <li key={title}>
+                  <Link {...to} className={styles.task}>
+                    <span className={styles.count}>{formatQuantity(String(query.data))}</span>
+                    <span className={styles.what}>
+                      <span className={styles.taskTitle}>{title}</span>
+                      {note !== undefined && (
+                        <>
+                          {' '}
+                          <span className={styles.note}>{note}</span>
+                        </>
+                      )}
+                    </span>
+                    <CaretRightIcon aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Fragment>
+        );
+      })}
       {loading && <Spin />}
       {!loading && failed.length === 0 && waiting.length === 0 && (
         <Typography.Paragraph type="secondary">{text.nothingToDo}</Typography.Paragraph>

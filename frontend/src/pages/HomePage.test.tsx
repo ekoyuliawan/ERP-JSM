@@ -100,6 +100,19 @@ describe('Beranda: Posisi kas', () => {
     ]);
   });
 
+  it('tidak menyebut belum ada rekening bila semuanya nonaktif tanpa saldo', async () => {
+    server.use(
+      signedInAs(holding('cash_account.read')),
+      serveCash([cashAccount({ code: '01', name: 'BNI Ditutup', is_active: false })]),
+    );
+
+    renderApp('/');
+
+    const cash = await section(text.cash);
+    expect(await within(cash).findByText(text.noHeldAccounts)).toBeInTheDocument();
+    expect(within(cash).queryByText(text.noCashAccounts)).not.toBeInTheDocument();
+  });
+
   it('membuka Buku Besar Akun rekening itu bagi yang boleh membacanya', async () => {
     server.use(
       signedInAs(holding('cash_account.read', 'journal_entry.read')),
@@ -159,7 +172,7 @@ describe('Beranda: Umur Piutang', () => {
         .map((row) => row.textContent),
     ).toEqual([
       `${aged.current}1.000.000,00`,
-      text.overdue,
+      `${text.overdue}875.000,50`,
       `${aged.days1To30}500.000,00`,
       `${aged.days31To60}250.000,00`,
       `${aged.days61To90}0,00`,
@@ -212,17 +225,15 @@ describe('Beranda: Perlu ditindaklanjuti', () => {
     renderApp('/');
 
     const todo = await section(text.todo);
-    const invoices = await within(todo).findByRole('link', {
-      name: new RegExp(`2.*${text.waitingPost('Faktur Penjualan')}`),
-    });
+    const posting = await within(todo).findByRole('list', { name: text.awaitingPost });
+    const invoices = await within(posting).findByRole('link', { name: /2.*Faktur Penjualan/ });
     expect(invoices).toHaveAttribute('href', '/sales/invoices?status=SUBMITTED');
-    expect(
-      within(todo).getByRole('link', {
-        name: new RegExp(`1[.]284.*${text.waitingPost('Jurnal Umum')}`),
-      }),
-    ).toHaveAttribute('href', '/finance/manual-journals?status=SUBMITTED');
+    expect(within(posting).getByRole('link', { name: /1[.]284.*Jurnal Umum/ })).toHaveAttribute(
+      'href',
+      '/finance/manual-journals?status=SUBMITTED',
+    );
     // Nothing waits there, so it is not written.
-    expect(within(todo).queryByText(text.waitingPost('Kas Masuk'))).not.toBeInTheDocument();
+    expect(within(todo).queryByText('Kas Masuk')).not.toBeInTheDocument();
   });
 
   it('menghitung Faktur Penjualan tanpa Faktur Pajak dan Bukti Potong belum diterima', async () => {
@@ -248,7 +259,10 @@ describe('Beranda: Perlu ditindaklanjuti', () => {
       await within(todo).findByRole('link', {
         name: new RegExp(`3.*${text.unreceivedCertificates}`),
       }),
-    ).toHaveAttribute('href', '/sales/withholding-certificates');
+    ).toHaveAttribute('href', '/sales/withholding-certificates#belum-diterima');
+    expect(
+      within(within(todo).getByRole('list', { name: text.tax })).getAllByRole('link'),
+    ).toHaveLength(2);
     // Only the count is asked for.
     expect(asked.map((query) => query.get('page_size'))).toEqual(['1', '1']);
   });
@@ -265,6 +279,9 @@ describe('Beranda: Perlu ditindaklanjuti', () => {
     const todo = await section(text.todo);
     expect(await within(todo).findByText(text.nothingToDo)).toBeInTheDocument();
     expect(within(todo).queryByRole('link')).not.toBeInTheDocument();
+    // Nor a heading with nothing under it.
+    expect(within(todo).queryByText(text.awaitingPost)).not.toBeInTheDocument();
+    expect(within(todo).queryByText(text.tax)).not.toBeInTheDocument();
   });
 });
 
@@ -391,18 +408,17 @@ describe('Beranda saat sebagian gagal dimuat', () => {
     renderApp('/');
 
     const todo = await section(text.todo);
-    expect(await within(todo).findByText(text.todoLoadFailed)).toBeInTheDocument();
-    expect(await within(todo).findByText(text.waitingPost('Kas Masuk'))).toBeInTheDocument();
+    const failure = text.todoLoadFailed(text.waitingPost('Transfer Kas/Bank'));
+    expect(await within(todo).findByText(failure)).toBeInTheDocument();
+    expect(await within(todo).findByText('Kas Masuk')).toBeInTheDocument();
     expect(within(todo).queryByText(text.nothingToDo)).not.toBeInTheDocument();
 
     failing = false;
     asked.length = 0;
     await user.click(within(todo).getByRole('button', { name: messages.retry }));
 
-    expect(
-      await within(todo).findByText(text.waitingPost('Transfer Kas/Bank')),
-    ).toBeInTheDocument();
-    expect(within(todo).queryByText(text.todoLoadFailed)).not.toBeInTheDocument();
+    expect(await within(todo).findByText('Transfer Kas/Bank')).toBeInTheDocument();
+    expect(within(todo).queryByRole('alert')).not.toBeInTheDocument();
     expect(asked).toEqual(['transfers']);
   });
 });
@@ -456,7 +472,7 @@ describe('Beranda setelah Posting dan Void', () => {
       await within(cash).findByRole('link', { name: balance });
       const todo = await section(text.todo);
       if (waiting) {
-        await within(todo).findByText(text.waitingPost('Kas Masuk'));
+        await within(todo).findByText('Kas Masuk');
       } else {
         await within(todo).findByText(text.nothingToDo);
       }

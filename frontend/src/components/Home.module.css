@@ -22,7 +22,8 @@
   border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
 }
 
-.cashTitle {
+/* A label of a figure, as a document's head has them, not a heading: theme.css would say otherwise. */
+section.cash h2.cashTitle {
   margin: 0;
   color: var(--ant-color-text-secondary);
   font-family: var(--ant-font-family);
@@ -30,12 +31,11 @@
   font-weight: inherit;
 }
 
-/* The sum at the start, the accounts at the end, or below where they do not fit. */
+/* The sum at the start, the accounts beside it, or below where they do not fit. */
 .holdings {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: var(--ant-margin) var(--ant-margin-xl);
 }
 
@@ -69,10 +69,20 @@
   color: var(--ant-color-text);
 }
 
+.cash a:hover,
+.cash a:focus-visible,
+.total a:hover,
+.total a:focus-visible {
+  text-decoration: underline;
+}
+
+/* Columns of one width, so that balances line up to be compared however many there are. */
 .accounts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ant-margin) var(--ant-margin-xl);
+  display: grid;
+  flex: 1 1 var(--ant-recap-width);
+  grid-template-columns: repeat(auto-fill, minmax(var(--ant-line-name-width), 1fr));
+  align-items: start;
+  gap: var(--ant-margin);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -80,7 +90,6 @@
 
 .holding {
   min-width: 0;
-  max-width: var(--ant-list-text-width);
 }
 
 .account {
@@ -117,6 +126,17 @@
   font-weight: inherit;
 }
 
+/* The age groups of what is late, set in under their heading. */
+.ages .late tr + tr th {
+  padding-inline-start: var(--ant-padding);
+}
+
+/* Kredit Pelanggan is not an age group: a darker rule sets it apart. */
+.ages .credit th,
+.ages .credit td {
+  border-top: var(--ant-line-width) solid var(--ant-color-border);
+}
+
 .overdue {
   color: var(--ant-color-warning);
   font-weight: var(--ant-font-weight-strong);
@@ -140,6 +160,12 @@
   background: var(--ant-color-primary);
 }
 
+.workGroup {
+  margin: var(--ant-margin-sm) 0 0;
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size);
+}
+
 .work {
   margin: 0;
   padding: 0;
@@ -154,7 +180,7 @@
   display: flex;
   align-items: center;
   gap: var(--ant-margin);
-  padding: var(--ant-padding-sm) 0;
+  padding: var(--ant-padding-xs) 0;
 }
 
 .count {

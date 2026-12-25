@@ -3326,6 +3326,26 @@ test.describe('Beranda', () => {
     expect(await problems(page)).toEqual(none);
   });
 
+  // The report it counts sits below a page of the list, which must not hide it.
+  test('tautan Bukti Potong membuka laporan yang dihitungnya', async ({ page }) => {
+    await openHome(page, {
+      '/api/v1/withholding-certificates': {
+        ...certificates,
+        items: Array.from({ length: 50 }, (_, index) => ({
+          ...certificates.items[0],
+          id: `0190f1d2-0000-7000-8000-${String(index).padStart(12, '0')}`,
+        })),
+        total: 50,
+      },
+    });
+    await page.getByRole('link', { name: text.unreceivedCertificates }).click();
+    await expect(page.getByRole('row')).not.toHaveCount(0);
+    await expect(page.locator('.ant-spin-spinning')).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { name: messages.withholdingCertificates.reportTitle }),
+    ).toBeInViewport();
+  });
+
   test('tampil seperti gambar acuan', async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 800 });
     await openHome(page);

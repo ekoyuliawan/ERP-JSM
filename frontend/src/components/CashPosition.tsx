@@ -40,7 +40,9 @@ export function CashPosition({ ledger }: { ledger: boolean }) {
           const accounts = items.filter(counts);
           if (accounts.length === 0) {
             return (
-              <Typography.Paragraph type="secondary">{text.noCashAccounts}</Typography.Paragraph>
+              <Typography.Paragraph type="secondary">
+                {items.length === 0 ? text.noCashAccounts : text.noHeldAccounts}
+              </Typography.Paragraph>
             );
           }
           const amount = (value: string) => (

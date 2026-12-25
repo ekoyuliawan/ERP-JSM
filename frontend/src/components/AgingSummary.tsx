@@ -2,16 +2,11 @@ import { Link } from '@tanstack/react-router';
 import { Spin, Typography } from 'antd';
 
 import { useReceivablesAging } from '../hooks/useReports';
+import { ageGroups, creditDeduction } from '../lib/aging';
 import type { ReceivablesAging } from '../lib/api/client';
 import { formatDate, today } from '../lib/dates';
 import { messages } from '../lib/messages';
-import {
-  formatStatementAmount,
-  isPositive,
-  subtractAmounts,
-  sumAmounts,
-  wholePercentOf,
-} from '../lib/money';
+import { formatStatementAmount, isPositive, sumAmounts, wholePercentOf } from '../lib/money';
 import { Amount } from './Amount';
 import styles from './Home.module.css';
 import { HomeSection } from './HomeSection';
@@ -36,30 +31,35 @@ export function AgingSummary() {
 
 function Figures({ report: { as_of, currency, totals } }: { report: ReceivablesAging }) {
   const { buckets, credit, balance } = totals;
-  const late = [
-    { label: aged.days1To30, amount: buckets.days_1_30 },
-    { label: aged.days31To60, amount: buckets.days_31_60 },
-    { label: aged.days61To90, amount: buckets.days_61_90 },
-    { label: aged.over90, amount: buckets.over_90 },
-  ];
-  const all = sumAmounts([buckets.current, ...late.map(({ amount }) => amount)]);
-  if (!isPositive(all) && credit === '0') {
+  const [current, ...late] = ageGroups.map(({ key, title }) => ({
+    key,
+    label: title,
+    value: buckets[key],
+  }));
+  const deduction = creditDeduction(credit);
+  if (!isPositive(buckets.total) && deduction === null) {
     return <Typography.Paragraph type="secondary">{text.noReceivables}</Typography.Paragraph>;
   }
-  const amount = (value: string) => (
-    <Amount shown={formatStatementAmount(value, currency.minor_unit)} />
+  const figure = (value: string) => (
+    <td className={styles.number}>
+      <Link to={report}>
+        <Amount shown={formatStatementAmount(value, currency.minor_unit)} />
+      </Link>
+    </td>
   );
-  const row = ({ label, value, part }: { label: string; value: string; part?: string }) => (
+  // The bar is the group's share of what the open invoices add up to.
+  const row = ({ label, value, bar }: { label: string; value: string; bar: boolean }) => (
     <tr key={label}>
       <th scope="row" className={styles.group}>
         {label}
       </th>
-      <td className={styles.number}>
-        <Link to={report}>{amount(value)}</Link>
-      </td>
+      {figure(value)}
       <td className={styles.meter} aria-hidden>
-        {part !== undefined && isPositive(part) && (
-          <span className={styles.bar} style={{ width: `${String(wholePercentOf(part, all))}%` }} />
+        {bar && isPositive(value) && (
+          <span
+            className={styles.bar}
+            style={{ width: `${String(wholePercentOf(value, buckets.total))}%` }}
+          />
         )}
       </td>
     </tr>
@@ -69,20 +69,26 @@ function Figures({ report: { as_of, currency, totals } }: { report: ReceivablesA
       <p className={styles.total}>
         <span className={styles.totalLabel}>{text.agingAsOf(formatDate(as_of))}</span>
         <Link to={report} className={styles.figure}>
-          {amount(balance)}
+          <Amount shown={formatStatementAmount(balance, currency.minor_unit)} />
         </Link>
       </p>
       <table className={styles.ages} aria-label={text.aging}>
-        <tbody>
-          {row({ label: aged.current, value: buckets.current, part: buckets.current })}
+        <tbody>{current !== undefined && row({ ...current, bar: true })}</tbody>
+        <tbody className={styles.late}>
           <tr>
-            <th scope="colgroup" colSpan={3} className={styles.overdue}>
+            <th scope="row" className={styles.overdue}>
               {text.overdue}
             </th>
+            {figure(sumAmounts(late.map(({ value }) => value)))}
+            <td className={styles.meter} />
           </tr>
-          {late.map(({ label, amount: value }) => row({ label, value, part: value }))}
-          {credit !== '0' && row({ label: aged.creditLabel, value: subtractAmounts('0', credit) })}
+          {late.map(({ label, value }) => row({ label, value, bar: true }))}
         </tbody>
+        {deduction !== null && (
+          <tbody className={styles.credit}>
+            {row({ label: aged.creditLabel, value: deduction, bar: false })}
+          </tbody>
+        )}
       </table>
     </>
   );

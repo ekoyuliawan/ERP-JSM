@@ -10,7 +10,9 @@ import {
   documentPermission,
   salesInvoices,
   sourceDocuments,
+  type SourceDocumentType,
 } from '../lib/sourceDocuments';
+import { unreceivedReportAnchor } from '../lib/withholdingCertificateSearch';
 import { countSalesInvoicesWithoutTaxInvoice } from './useSalesInvoices';
 import { countUnreceivedWithholdingCertificates } from './useWithholdingCertificates';
 
@@ -18,6 +20,11 @@ const text = messages.home;
 
 /** One kind of work that waits, with where it is done. */
 interface Work {
+  /** Which heading it is listed under. */
+  group: 'posting' | 'tax';
+  /** The kind, said in full, as where it is named on its own. */
+  name: string;
+  /** What its row says under the heading. */
   title: string;
   /** What the title does not already say. */
   note?: string;
@@ -26,31 +33,40 @@ interface Work {
   queryFn: () => Promise<number>;
 }
 
-// The documents of Penjualan first, then Kas & Bank and the Jurnal Umum, as the menu has them.
-const waitingDocuments = [
-  sourceDocuments.SALES_INVOICE,
-  sourceDocuments.CUSTOMER_PAYMENT,
-  sourceDocuments.CREDIT_NOTE,
-  sourceDocuments.CUSTOMER_REFUND,
-  sourceDocuments.OPENING_RECEIVABLE,
-  sourceDocuments.CASH_RECEIPT,
-  sourceDocuments.CASH_DISBURSEMENT,
-  sourceDocuments.CASH_TRANSFER,
-  sourceDocuments.MANUAL_JOURNAL,
-];
+// The documents of Penjualan first, then Kas & Bank and the Jurnal Umum, as the menu has them. A
+// new kind of document does not compile until it has a place here.
+const menuPlace: Record<SourceDocumentType, number> = {
+  SALES_INVOICE: 1,
+  CUSTOMER_PAYMENT: 2,
+  CREDIT_NOTE: 3,
+  CUSTOMER_REFUND: 4,
+  OPENING_RECEIVABLE: 5,
+  CASH_RECEIPT: 6,
+  CASH_DISBURSEMENT: 7,
+  CASH_TRANSFER: 8,
+  MANUAL_JOURNAL: 9,
+};
+
+const waitingDocuments = Object.values(sourceDocuments).sort(
+  (a, b) => menuPlace[a.type] - menuPlace[b.type],
+);
 
 /** The kinds of work me may read. Their keys sit under each entity's, so a change reloads them. */
 function workFor(me: Me): Work[] {
   const work: Work[] = waitingDocuments
     .filter((document) => can(me, documentPermission(document, 'read')))
     .map((document) => ({
-      title: text.waitingPost(document.label),
+      group: 'posting',
+      name: text.waitingPost(document.label),
+      title: document.label,
       to: document.routes.submittedBetween('', ''),
       queryKey: queryKeys[document.entity].list('waiting'),
       queryFn: () => document.api.countSubmitted(),
     }));
   if (can(me, 'sales_invoice.read')) {
     work.push({
+      group: 'tax',
+      name: text.missingTaxInvoice,
       title: text.missingTaxInvoice,
       note: text.missingTaxInvoiceNote,
       to: {
@@ -64,9 +80,12 @@ function workFor(me: Me): Work[] {
   if (can(me, 'withholding_certificate.read')) {
     const asOf = today();
     work.push({
+      group: 'tax',
+      name: text.unreceivedCertificates,
       title: text.unreceivedCertificates,
       note: text.unreceivedCertificatesNote,
-      to: { to: '/sales/withholding-certificates' },
+      // Its count is the report's, which spans two statuses the list cannot be filtered to.
+      to: { to: '/sales/withholding-certificates', hash: unreceivedReportAnchor },
       queryKey: queryKeys.withholdingCertificates.list(`unreceived-count-${asOf}`),
       queryFn: () => countUnreceivedWithholdingCertificates(asOf),
     });

@@ -317,6 +317,7 @@ function WithholdingCertificates() {
         </ListContent>
         <UnreceivedWithholdingCertificatesReport
           asOf={reportAsOf(search, new Date())}
+          aboveLoaded={!query.isPending}
           onAsOf={(asOf) => void navigate({ search: (prev) => ({ ...prev, as_of: asOf }) })}
         />
       </Page>

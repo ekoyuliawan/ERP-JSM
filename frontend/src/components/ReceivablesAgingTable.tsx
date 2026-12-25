@@ -1,26 +1,14 @@
 import { Table, type TableColumnsType } from 'antd';
 
+import { ageGroups, creditDeduction } from '../lib/aging';
 import type { AgingAmounts, AgingInvoice, ReceivablesAging } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { formatStatementAmount, subtractAmounts } from '../lib/money';
+import { formatStatementAmount } from '../lib/money';
 import { wholeClass } from './pageTable';
 import { ReportName, ReportTable } from './ReportTable';
 
 const text = messages.receivablesAging;
-
-/** The age groups in the order of their columns. */
-const bucketColumns: {
-  key: keyof Omit<AgingAmounts, 'total'>;
-  bucket: AgingInvoice['bucket'];
-  title: string;
-}[] = [
-  { key: 'current', bucket: 'CURRENT', title: text.current },
-  { key: 'days_1_30', bucket: 'DAYS_1_30', title: text.days1To30 },
-  { key: 'days_31_60', bucket: 'DAYS_31_60', title: text.days31To60 },
-  { key: 'days_61_90', bucket: 'DAYS_61_90', title: text.days61To90 },
-  { key: 'over_90', bucket: 'OVER_90', title: text.over90 },
-];
 
 /** One line of the table: a Customer's heading, an open invoice, a credit deduction, or a Customer's total. */
 type AgingRow =
@@ -31,7 +19,8 @@ type AgingRow =
 
 /** The Kredit Pelanggan row shows what is deducted, so it reads as a negative amount. */
 function creditRow(key: string, credit: string): AgingRow[] {
-  return credit === '0' ? [] : [{ key, kind: 'credit', amount: subtractAmounts('0', credit) }];
+  const amount = creditDeduction(credit);
+  return amount === null ? [] : [{ key, kind: 'credit', amount }];
 }
 
 function rowsOf(report: ReceivablesAging): AgingRow[] {
@@ -59,7 +48,7 @@ function rowsOf(report: ReceivablesAging): AgingRow[] {
   );
 }
 
-const columnCount = bucketColumns.length + 5;
+const columnCount = ageGroups.length + 5;
 
 function columns(minorUnit: number): TableColumnsType<AgingRow> {
   const money = (amount: string) => formatStatementAmount(amount, minorUnit);
@@ -109,7 +98,7 @@ function columns(minorUnit: number): TableColumnsType<AgingRow> {
       onCell: cell,
       render: figure((row) => (row.kind === 'invoice' ? String(row.invoice.days_overdue) : '')),
     },
-    ...bucketColumns.map(({ key, bucket, title }) => ({
+    ...ageGroups.map(({ key, bucket, title }) => ({
       title,
       key,
       align: 'right' as const,
@@ -171,6 +160,7 @@ export function ReceivablesAgingTable({ data, loading, printed }: ReceivablesAgi
           return null;
         }
         const { buckets, credit, balance } = data.totals;
+        const deduction = creditDeduction(credit);
         // Every column has a cell of its own, as in the rows above.
         const blanks = (from: number, count: number) =>
           Array.from({ length: count }, (_, i) => (
@@ -178,12 +168,12 @@ export function ReceivablesAgingTable({ data, loading, printed }: ReceivablesAgi
           ));
         return (
           <>
-            {credit !== '0' && (
+            {deduction !== null && (
               <Table.Summary.Row>
                 <Table.Summary.Cell index={0}>{text.creditLabel}</Table.Summary.Cell>
                 {blanks(1, columnCount - 2)}
                 <Table.Summary.Cell index={columnCount - 1} align="right">
-                  {money(subtractAmounts('0', credit))}
+                  {money(deduction)}
                 </Table.Summary.Cell>
               </Table.Summary.Row>
             )}
@@ -192,7 +182,7 @@ export function ReceivablesAgingTable({ data, loading, printed }: ReceivablesAgi
                 <strong>{messages.reports.totalLabel}</strong>
               </Table.Summary.Cell>
               {blanks(1, 3)}
-              {bucketColumns.map(({ key }, i) => (
+              {ageGroups.map(({ key }, i) => (
                 <Table.Summary.Cell key={key} index={i + 4} align="right">
                   <strong>{money(buckets[key])}</strong>
                 </Table.Summary.Cell>

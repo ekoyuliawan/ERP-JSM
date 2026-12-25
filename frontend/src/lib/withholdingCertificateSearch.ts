@@ -96,3 +96,6 @@ export type UnreceivedWithholdingCertificatesQuery =
 export function reportAsOf(search: Pick<WithholdingCertificateSearch, 'as_of'>, now: Date): string {
   return search.as_of === '' ? today(now) : search.as_of;
 }
+
+/** Where the Bukti Potong belum diterima report starts on its page, for a link to open it there. */
+export const unreceivedReportAnchor = 'belum-diterima';
