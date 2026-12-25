@@ -23,7 +23,7 @@ import {
 export interface NavPage {
   label: string;
   to: Destination;
-  /** Any one of them opens the page. */
+  /** Any one of them opens the page; a page with none is open to every signed-in User. */
   permissions: readonly Permission[];
   /** A document or report people work with, or the records those are made of. */
   kind: 'document' | 'master';
@@ -180,6 +180,7 @@ export const navModules: readonly NavModule[] = [
         linkOptions({ to: '/settings/company' }),
         'company_settings.read',
       ),
+      page('master', nav.health, linkOptions({ to: '/settings/health' })),
     ],
   },
 ];
@@ -188,7 +189,7 @@ export const navModules: readonly NavModule[] = [
 export function modulesFor(me: Me): NavModule[] {
   return navModules.flatMap((module) => {
     const pages = module.pages
-      .filter((entry) => canAny(me, entry.permissions))
+      .filter((entry) => entry.permissions.length === 0 || canAny(me, entry.permissions))
       .map(({ create, ...entry }) =>
         create !== undefined && can(me, create.permission) ? { ...entry, create } : entry,
       );

@@ -61,6 +61,11 @@ async function fetchUnreceived(asOf: string): Promise<UnreceivedWithholdingCerti
   );
 }
 
+/** How many Bukti Potong the report of those not received holds as of a date. */
+export async function countUnreceivedWithholdingCertificates(asOf: string): Promise<number> {
+  return (await fetchUnreceived(asOf)).totals.count;
+}
+
 export function useUnreceivedWithholdingCertificates(asOf: string) {
   return useQuery({
     queryKey: queryKeys.withholdingCertificates.unreceivedAsOf(asOf),

@@ -731,6 +731,63 @@ const waiting = [
 const oneRow = (items: unknown[]) => ({ items, total: items.length });
 const noFilters = { customers: [], cash_accounts: [] };
 
+// Beranda: what the company holds, what it is owed by age, and a Penerimaan that waits.
+const holding = (
+  code: string,
+  name: string,
+  balance: string,
+  is_active = true,
+): Schemas['CashAccount'] => ({
+  id: `0190f1d2-0000-7000-8000-0000000cb${code.padStart(3, '0')}`,
+  code,
+  name,
+  kind: 'BANK',
+  account: account('1102', 'Bank BCA'),
+  allow_overdraft: false,
+  is_active,
+  balance,
+  version: 1,
+  updated_at: '2026-04-01T02:00:00Z',
+  updated_by: user,
+});
+const cashAccounts = (items: Schemas['CashAccount'][]): Schemas['CashAccountPage'] => ({
+  items,
+  total: items.length,
+  currency: idr,
+});
+const owed = (
+  [current, days_1_30, days_31_60, days_61_90, over_90, total]: readonly [
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+  ],
+  credit: string,
+  balance: string,
+): Schemas['ReceivablesAging'] => ({
+  as_of: '2026-04-15',
+  currency: idr,
+  customers: [],
+  totals: {
+    buckets: { current, days_1_30, days_31_60, days_61_90, over_90, total },
+    credit,
+    balance,
+  },
+});
+const homeCash = cashAccounts([
+  holding('1', 'BCA Operasional', '1284990000.5'),
+  holding('2', 'Mandiri Penampungan Gaji', '412365000'),
+  holding('3', 'Kas Kecil Cabang Surabaya', '7500000'),
+  holding('4', 'BNI Lama', '250000', false),
+]);
+const homeAging = owed(
+  ['398490000', '178071750', '58830000', '0', '27750000', '663141750'],
+  '8880000',
+  '654261750',
+);
+
 const responses: Record<string, unknown> = {
   '/api/v1/opening-receivables': oneRow(openingReceivables),
   '/api/v1/customer-payments': oneRow(customerPayments),
@@ -787,6 +844,8 @@ const responses: Record<string, unknown> = {
   '/api/v1/withholding-certificates': certificates,
   '/api/v1/withholding-certificates/filter-options': { customers: [customer] },
   '/api/v1/reports/unreceived-withholding-certificates': unreceived,
+  '/api/v1/cash-accounts': homeCash,
+  '/api/v1/reports/receivables-aging': homeAging,
 };
 
 /** Answers the API; a request without an answer here fails the page loudly. */
@@ -3175,5 +3234,97 @@ test.describe('laporan', () => {
     });
 
     await expect(page).toHaveScreenshot('laporan.png', { animations: 'disabled' });
+  });
+});
+
+test.describe('Beranda', () => {
+  const text = messages.home;
+  const cash = (page: Page) => page.getByRole('region', { name: text.cash });
+  /** Beranda with every part loaded: the last line of each is on screen. */
+  async function openHome(page: Page, instead: Record<string, unknown> = {}) {
+    await openAt(page, '/', page.getByRole('heading', { level: 1 }), instead);
+    await expect(page.locator('.ant-spin-spinning')).toHaveCount(0);
+  }
+  const problems = async (page: Page) => ({
+    overflow: await pageOverflow(page),
+    clipped: await clippedText(page),
+    violations: (await new AxeBuilder({ page }).withTags(wcag).analyze()).violations,
+  });
+  const none = { overflow: 0, clipped: [], violations: [] };
+
+  for (const width of widths) {
+    test(`lolos axe WCAG A/AA dan utuh pada ${String(width)}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openHome(page);
+      await expect(cash(page).getByRole('listitem')).toHaveCount(4);
+      expect(await problems(page)).toEqual(none);
+    });
+
+    test(`data terburuk tetap utuh pada ${String(width)}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openHome(page, {
+        '/api/v1/cash-accounts': cashAccounts(
+          Array.from({ length: 20 }, (_, index) =>
+            holding(String(index + 1), unbroken, huge, index % 2 === 0),
+          ),
+        ),
+        '/api/v1/reports/receivables-aging': owed([huge, huge, huge, huge, huge, huge], huge, huge),
+        '/api/v1/sales-invoices': { items: [], total: 1_000_000 },
+      });
+      await expect(cash(page).getByRole('listitem')).toHaveCount(20);
+      expect(await problems(page)).toEqual(none);
+    });
+  }
+
+  test('tanpa rekening, pekerjaan, dan piutang menyebutnya', async ({ page }) => {
+    const empty = { items: [], total: 0 };
+    await openHome(page, {
+      '/api/v1/cash-accounts': cashAccounts([]),
+      '/api/v1/reports/receivables-aging': owed(['0', '0', '0', '0', '0', '0'], '0', '0'),
+      ...Object.fromEntries(
+        [
+          'sales-invoices',
+          'customer-payments',
+          'credit-notes',
+          'customer-refunds',
+          'opening-receivables',
+          'cash-receipts',
+          'cash-disbursements',
+          'cash-transfers',
+          'manual-journals',
+        ].map((list) => [`/api/v1/${list}`, empty]),
+      ),
+      '/api/v1/reports/unreceived-withholding-certificates': {
+        ...unreceived,
+        rows: [],
+        totals: { ...aging, count: 0 },
+      },
+    });
+
+    await expect(page.getByText(text.noCashAccounts)).toBeVisible();
+    await expect(page.getByText(text.nothingToDo)).toBeVisible();
+    await expect(page.getByText(text.noReceivables)).toBeVisible();
+    expect(await problems(page)).toEqual(none);
+  });
+
+  test('bagian yang gagal di bingkai dan di lembar tetap terbaca', async ({ page }) => {
+    await openHome(page);
+    // The route registered last answers, so these two fail from the reload on.
+    for (const path of ['cash-accounts', 'reports/receivables-aging']) {
+      await page.route(
+        (url) => url.pathname === `/api/v1/${path}`,
+        (route) => route.fulfill({ status: 500 }),
+      );
+    }
+    await page.reload();
+    await expect(page.getByRole('button', { name: messages.retry })).toHaveCount(2);
+    expect(await problems(page)).toEqual(none);
+  });
+
+  test('tampil seperti gambar acuan', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await openHome(page);
+    await expect(cash(page).getByRole('listitem')).toHaveCount(4);
+    await expect(page).toHaveScreenshot('beranda.png', { animations: 'disabled', fullPage: true });
   });
 });

@@ -30,6 +30,40 @@ export function useCashAccounts(search: StatusSearch) {
   });
 }
 
+// The largest page the API serves, so the few accounts of a company come in one request.
+const allPageSize = 200;
+
+async function fetchEveryCashAccount(): Promise<CashAccountPage> {
+  const page = async (number: number) =>
+    unwrap(
+      await api.GET('/api/v1/cash-accounts', {
+        params: { query: { page: number, page_size: allPageSize } },
+      }),
+      'daftar Rekening Kas/Bank',
+    );
+  const first = await page(1);
+  const items = [...first.items];
+  for (let number = 2; items.length < first.total; number += 1) {
+    const next = await page(number);
+    // Accounts added or removed between two requests would otherwise keep this going.
+    if (next.items.length === 0) {
+      break;
+    }
+    items.push(...next.items);
+  }
+  return { ...first, items };
+}
+
+/** Every Rekening Kas/Bank, active or not, with its balance today. */
+export function useEveryCashAccount() {
+  return useQuery({
+    // Under the lists, so a Posting or Void reloads it (lib/queryKeys).
+    queryKey: queryKeys.cashAccounts.list('every'),
+    queryFn: fetchEveryCashAccount,
+    retry: false,
+  });
+}
+
 async function fetchCashAccountFormOptions(): Promise<CashAccountFormOptions> {
   return unwrap(
     await api.GET('/api/v1/cash-accounts/form-options'),

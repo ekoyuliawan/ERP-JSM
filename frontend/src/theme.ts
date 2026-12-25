@@ -251,6 +251,8 @@ export const frameTheme: ThemeConfig = {
       defaultActiveColor: cream,
       defaultActiveBorderColor: cream,
     },
+    // darkAlgorithm dims colorPrimary below what shows on the frame.
+    Spin: { colorPrimary: brass },
     // The User's initial in the bar.
     Avatar: { containerSize: 32 },
     // The same for a dangerous item of a menu, such as Void under Aksi lain: darkAlgorithm dims

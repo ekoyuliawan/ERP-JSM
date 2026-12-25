@@ -2,7 +2,8 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { messages } from '../lib/messages';
-import { signedIn } from '../test/auth';
+import { healthy, signedIn, signedInAs, warehouseStaff } from '../test/auth';
+import { menuEntry } from '../test/menu';
 import { http, server } from '../test/server';
 import { renderApp } from '../test/renderApp';
 
@@ -13,7 +14,7 @@ describe('halaman status sistem', () => {
       http.get('/healthz', ({ response }) => response(200).json({ status: 'ok', database: 'ok' })),
     );
 
-    renderApp('/');
+    renderApp('/settings/health');
 
     expect(await screen.findByText(messages.health.healthy)).toBeInTheDocument();
     expect(screen.getByTestId('health-database')).toHaveTextContent(messages.health.statusLabel.ok);
@@ -27,7 +28,7 @@ describe('halaman status sistem', () => {
       ),
     );
 
-    renderApp('/');
+    renderApp('/settings/health');
 
     expect(await screen.findByText(messages.health.unhealthy)).toBeInTheDocument();
     expect(screen.getByTestId('health-database')).toHaveTextContent(
@@ -44,8 +45,19 @@ describe('halaman status sistem', () => {
       http.get('/healthz', () => Response.error()),
     );
 
-    renderApp('/');
+    renderApp('/settings/health');
 
     expect(await screen.findByText(messages.health.unreachable)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: messages.health.title })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: messages.retry })).toBeInTheDocument();
+  });
+
+  it('ada di menu Pengaturan bagi User tanpa izin apa pun', async () => {
+    server.use(signedInAs(warehouseStaff), healthy);
+    renderApp('/settings/health');
+
+    const entry = await menuEntry(messages.nav.settings, messages.nav.health);
+    expect(entry).toHaveAttribute('href', '/settings/health');
+    expect(await screen.findByText(messages.health.healthy)).toBeInTheDocument();
   });
 });

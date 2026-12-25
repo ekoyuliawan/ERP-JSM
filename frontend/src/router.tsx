@@ -80,6 +80,7 @@ import { TaxCodesPage } from './pages/TaxCodesPage';
 import { FiscalYearsPage } from './pages/FiscalYearsPage';
 import { GeneralLedgerPage } from './pages/GeneralLedgerPage';
 import { HealthPage } from './pages/HealthPage';
+import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { EditManualJournalPage, NewManualJournalPage } from './pages/ManualJournalFormPage';
 import { ManualJournalPage } from './pages/ManualJournalPage';
@@ -152,6 +153,12 @@ const shellRoute = createRoute({
 const indexRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/',
+  component: HomePage,
+});
+
+const healthRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/settings/health',
   component: HealthPage,
 });
 
@@ -630,6 +637,7 @@ const routeTree = rootRoute.addChildren([
   shellRoute.addChildren([
     indexRoute,
     companySettingsRoute,
+    healthRoute,
     chartOfAccountsRoute,
     costCentersRoute,
     taxCodesRoute,
