@@ -318,7 +318,19 @@ export function LineDate<Values extends FieldValues, Name extends FieldPath<Valu
   );
 }
 
-/** A line's own text, e.g. its memo or description. */
+/** Turns the line breaks a paste brought into spaces, where they are: the caret stays put. */
+function joinLines(input: HTMLTextAreaElement): void {
+  if (/[\r\n]/.test(input.value)) {
+    const { selectionStart, selectionEnd } = input;
+    input.value = input.value.replace(/[\r\n]/g, ' ');
+    input.setSelectionRange(selectionStart, selectionEnd);
+  }
+}
+
+/**
+ * A line's own text, e.g. its memo or description. It turns to a further line instead of being
+ * cut off, and is still one line of text: Enter goes on to the next isian.
+ */
 export function LineText<Values extends FieldValues, Name extends FieldPath<Values>>({
   control,
   name,
@@ -328,19 +340,29 @@ export function LineText<Values extends FieldValues, Name extends FieldPath<Valu
   width,
   required = false,
 }: DocumentFieldProps<Values, Name>) {
-  const inGrid = useContext(InGrid);
   return (
     <FormField control={control} name={name} idPrefix={idPrefix} required={required}>
       {(field, describedBy) => (
-        <Input
+        <Input.TextArea
           ref={field.ref}
           aria-label={nameOf(label, line)}
           placeholder={label}
-          // A line grid's column may cut it; this says it whole.
-          {...(inGrid && { title: field.value })}
+          autoSize
+          rows={1}
           style={{ width }}
           value={field.value}
+          // Ahead of onChange, which AntD hands a copy of the textarea: a change there would not
+          // reach the one on screen.
+          onInput={(event) => {
+            joinLines(event.currentTarget);
+          }}
           onChange={field.onChange}
+          // Also Shift+Enter, which the form leaves to a text of several lines.
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+            }
+          }}
           onBlur={field.onBlur}
           {...describedBy}
         />

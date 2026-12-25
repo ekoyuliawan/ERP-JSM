@@ -14,6 +14,7 @@ import { typeDate } from '../test/date';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { openingReceivable } from '../test/documents';
 import { budi, idr, sinar } from '../test/fixtures';
+import { expectOneLineCell } from '../test/lineText';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 import { unloadPrevented, visitAmounts } from '../test/unsavedChanges';
@@ -125,6 +126,17 @@ describe('Form Saldo Awal Piutang', () => {
       expect(required).toBeRequired();
     }
     expect(field(text.pph23Label, 1)).not.toBeRequired();
+  });
+
+  it('menjadikan nomor faktur lama satu isian yang bisa turun baris', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+
+    await expectOneLineCell(
+      user,
+      (line) => field(text.invoiceNumberLabel, line),
+      () => screen.getByLabelText(shared.inLine(text.invoiceDateLabel, 1)),
+    );
   });
 
   it('menerima tanggal baris yang diketik lewat Enter, dan berpindah baris di kolom tanggal', async () => {

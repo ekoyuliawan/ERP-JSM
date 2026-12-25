@@ -904,6 +904,32 @@ function clippedText(page: Page) {
   });
 }
 
+/**
+ * How much taller each row is than the text in it needs: one isian and the line around it. A row
+ * grows for a text that turns to a further line, never for a second isian under the first.
+ */
+function rowSlack(rows: Locator) {
+  return rows.evaluateAll((all) =>
+    all.map((row) => {
+      const text = row.querySelector('textarea')?.getBoundingClientRect().height;
+      return row.getBoundingClientRect().height - (text ?? 38);
+    }),
+  );
+}
+
+/** The text areas of `rows` that hold more than they show. */
+function cutTexts(rows: Locator) {
+  return rows
+    .locator('textarea')
+    .evaluateAll((all) =>
+      all
+        .filter(
+          (each) => each.scrollHeight > each.clientHeight || each.scrollWidth > each.clientWidth,
+        )
+        .map((each) => each.textContent),
+    );
+}
+
 /** Elements that still move: an animation that repeats or lasts, or a transition that lasts. */
 function moving(page: Page) {
   return page.evaluate(() => {
@@ -2405,15 +2431,14 @@ test.describe('form dokumen', () => {
       expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
     });
 
-    test(`setiap baris dokumen satu baris layar pada ${String(width)}px`, async ({ page }) => {
+    test(`setiap baris dokumen setinggi teksnya, tanpa yang terpotong, pada ${String(width)}px`, async ({
+      page,
+    }) => {
       await openForm(page, width);
 
       await expect(rows(page)).toHaveCount(draftLines.length);
-      const heights = await rows(page).evaluateAll((all) =>
-        all.map((row) => row.getBoundingClientRect().height),
-      );
-      // One isian and the line around it: a second isian under it would double this.
-      expect(Math.max(...heights)).toBeLessThanOrEqual(48);
+      expect(Math.max(...(await rowSlack(rows(page))))).toBeLessThanOrEqual(10);
+      expect(await cutTexts(rows(page))).toEqual([]);
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       expect(await spilledNames(page)).toEqual([]);
       // The sums under the grid stand under the Jumlah column.
@@ -2434,6 +2459,45 @@ test.describe('form dokumen', () => {
       }
     });
   }
+
+  for (const width of [1440, ...widths]) {
+    test(`Deskripsi panjang turun baris di selnya, sejajar baris pertama, pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openForm(page, width);
+      const description = page.getByRole('textbox', {
+        name: shared.inLine(text.descriptionLabel, 1),
+      });
+      const quantity = page.getByRole('textbox', { name: shared.inLine(text.quantityLabel, 1) });
+      const height = async () => (await description.boundingBox())?.height ?? 0;
+
+      // A short one is a single line, as tall as the isian beside it.
+      await description.fill('Jasa');
+      const single = await height();
+      expect(single).toBe((await quantity.boundingBox())?.height);
+      // It grows while it is typed in.
+      await description.pressSequentially(' pengamanan gudang Desember 2026');
+      await expect(description).toHaveValue('Jasa pengamanan gudang Desember 2026');
+      expect(await cutTexts(rows(page))).toEqual([]);
+      expect((await quantity.boundingBox())?.y).toBe((await description.boundingBox())?.y);
+      // A new line typed or pasted stays out, and the caret where it was.
+      await description.press('Shift+Enter');
+      await description.press('ArrowLeft');
+      await page.keyboard.insertText('\n');
+      await page.keyboard.type('.');
+      await expect(description).toHaveValue('Jasa pengamanan gudang Desember 202 .6');
+      await description.fill('Jasa');
+      await expect.poll(height).toBe(single);
+    });
+  }
+
+  test('Deskripsi diukur ulang saat jendela menyempit', async ({ page }) => {
+    await openForm(page, 1440);
+    await page.setViewportSize({ width: 1024, height: 900 });
+
+    await expect.poll(() => cutTexts(rows(page))).toEqual([]);
+    expect(Math.max(...(await rowSlack(rows(page))))).toBeLessThanOrEqual(10);
+  });
 
   test('Total dan tombol simpan terlihat, dan kepala kolom tetap, pada 60 baris', async ({
     page,
@@ -2495,10 +2559,14 @@ test.describe('form dokumen', () => {
 
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       expect(await spilledNames(page)).toEqual([]);
-      const heights = await rows(page).evaluateAll((all) =>
-        all.map((row) => row.getBoundingClientRect().height),
-      );
-      expect(Math.max(...heights)).toBeLessThanOrEqual(48);
+      expect(Math.max(...(await rowSlack(rows(page))))).toBeLessThanOrEqual(10);
+      // A Deskripsi of 100 characters without a space is read whole, and widens nothing.
+      expect(await cutTexts(rows(page))).toEqual([]);
+      expect(
+        await lines(page).evaluate(
+          (table) => table.scrollWidth - (table.parentElement?.clientWidth ?? 0),
+        ),
+      ).toBeLessThanOrEqual(0);
       for (const part of [
         bar(page).getByLabel(text.totalLabel),
         bar(page).getByRole('button', { name: shared.save }),
@@ -2863,7 +2931,7 @@ test.describe('form Kas & Bank, Jurnal Umum, dan Saldo Awal Piutang', () => {
   }
 
   for (const [kind, path] of gridForms) {
-    test(`baris ${kind} tetap satu baris layar pada 1200px, juga untuk data terburuk`, async ({
+    test(`baris ${kind} setinggi teksnya pada 1200px, juga untuk data terburuk`, async ({
       page,
     }) => {
       await openForm(page, 1200, path);
@@ -2871,10 +2939,8 @@ test.describe('form Kas & Bank, Jurnal Umum, dan Saldo Awal Piutang', () => {
       const rows = grid.locator('tbody tr');
       await expect(rows).toHaveCount(60);
 
-      const heights = await rows.evaluateAll((all) =>
-        all.map((row) => row.getBoundingClientRect().height),
-      );
-      expect(Math.max(...heights)).toBeLessThanOrEqual(48);
+      expect(Math.max(...(await rowSlack(rows)))).toBeLessThanOrEqual(10);
+      expect(await cutTexts(rows)).toEqual([]);
       // A column name wider than its column would run into the next one.
       const spilled = await grid
         .locator('thead th')
