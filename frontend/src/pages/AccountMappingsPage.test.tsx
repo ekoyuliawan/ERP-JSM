@@ -473,20 +473,22 @@ describe('Pemetaan Akun yang belum disimpan', () => {
   async function saveThenFailToReload(put: 200 | 403, get: 403 | 500) {
     server.use(pagesWithoutData);
     const { user, router } = await openMappingsAs(admin, mapped);
-    const problem = (status: number) => ({
+    const problem = <Code extends string>(status: number, code: Code) => ({
       type: 'about:blank',
       title: 'Gagal',
       status,
-      code: status === 403 ? 'PERMISSION_DENIED' : 'INTERNAL',
+      code,
     });
     server.use(
       http.put('/api/v1/account-mappings/{code}', ({ response }) =>
         put === 200
           ? response(200).json({ ...mapped, account: reserved, version: 2 })
-          : response(403).json(problem(403)),
+          : response(403).json(problem(403, 'PERMISSION_DENIED')),
       ),
       anyRequest.get('*/api/v1/account-mappings', () =>
-        HttpResponse.json(problem(get), { status: get }),
+        HttpResponse.json(problem(get, get === 403 ? 'PERMISSION_DENIED' : 'INTERNAL_ERROR'), {
+          status: get,
+        }),
       ),
     );
     await chooseReserved(user);
