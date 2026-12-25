@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -327,6 +327,53 @@ describe('Form Nota Kredit', () => {
       'role',
       'status',
     );
+  });
+
+  it('tidak menawarkan baris faktur yang baru dipilih di baris kosong lain', async () => {
+    server.use(signedInAs(admin), serveOptions(), serveInvoiceLines);
+    const user = await openNew();
+    await startNote(user);
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    const chosen = text.invoiceLineOption(1, 'Jasa Outsourcing Maret', '10.000.000,00');
+    await chooseOption(user, document.body, shared.inLine(text.invoiceLineLabel, 1), chosen);
+
+    await user.click(
+      screen.getByRole('combobox', { name: shared.inLine(text.invoiceLineLabel, 2) }),
+    );
+    const listbox = (await screen.findAllByRole('listbox')).at(-1);
+    const offered = Array.from(
+      listbox?.parentElement?.querySelectorAll('.ant-select-item-option') ?? [],
+    ).map((option) => option.getAttribute('title'));
+
+    expect(offered).toHaveLength(1);
+    expect(offered).not.toContain(chosen);
+  });
+
+  it('memilih baris faktur dengan Enter lalu pindah ke Nilai dibatalkan', async () => {
+    server.use(signedInAs(admin), serveOptions(), serveInvoiceLines);
+    const user = await openNew();
+    await startNote(user);
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+
+    const list = screen.getByRole('combobox', { name: shared.inLine(text.invoiceLineLabel, 1) });
+    list.focus();
+    // Typing opens the list, with the first match highlighted.
+    await user.keyboard('Outsourcing');
+    await screen.findAllByTitle(
+      text.invoiceLineOption(1, 'Jasa Outsourcing Maret', '10.000.000,00'),
+    );
+    // AntD reads keyCode, which user-event does not send.
+    fireEvent.keyDown(list, { key: 'Enter', keyCode: 13 });
+    await waitFor(() => {
+      expect(screen.getByLabelText(shared.inLine(text.invoiceLineLabel, 1))).toHaveAttribute(
+        'title',
+      );
+    });
+
+    await waitFor(() => {
+      expect(amountOf(1)).toHaveFocus();
+    });
   });
 
   it('tidak lagi menawarkan Urungkan sesudah baris diganti oleh Muat atau faktur diganti', async () => {

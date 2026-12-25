@@ -14,7 +14,7 @@ import {
 import { FormField } from '../components/FormField';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { HeaderFields } from '../components/HeaderFields';
-import type { LineColumn } from '../components/LineGrid';
+import { type LineColumn, LineFigure } from '../components/LineGrid';
 import { LoadFailed } from '../components/LoadFailed';
 import { LoadLines } from '../components/LoadLines';
 import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
@@ -184,14 +184,20 @@ function useLineInvoice({ form, index }: LineCellProps) {
 /** The invoice of a line: chosen among those still open, then shown by its number. */
 function InvoiceCell(props: LineCellProps) {
   const { form, currency, idPrefix, index } = props;
-  const { control, getValues, setValue } = form;
+  const { control, setValue } = form;
   const { line, open } = useLineInvoice(props);
   const label = messages.documentForm.inLine(text.invoiceLabel, index + 1);
   const detailsId = `${idPrefix}-invoice-${String(index)}-details`;
   const due = line.due_date === '' ? '' : `, ${text.dueDateLabel} ${formatDate(line.due_date)}`;
   const details = `${text.invoiceKind[line.invoice_kind]}${due}`;
   // An invoice already on another line is not offered here.
-  const taken = new Set(getValues('lines').map(({ invoice_id }) => invoice_id));
+  const taken = new Set(
+    useWatch({
+      control,
+      name: 'lines',
+      compute: (lines: CustomerPaymentValues['lines']) => lines.map(({ invoice_id }) => invoice_id),
+    }),
+  );
   return (
     <FormField control={control} name={linePath(index, 'invoice_id')} idPrefix={idPrefix} required>
       {(field, describedBy) =>
@@ -256,15 +262,6 @@ function InvoiceCell(props: LineCellProps) {
         )
       }
     </FormField>
-  );
-}
-
-/** An amount a line only shows. */
-function LineFigure({ label, shown }: { label: string; shown: string }) {
-  return (
-    <output aria-label={label} title={shown}>
-      <Amount shown={shown} />
-    </output>
   );
 }
 

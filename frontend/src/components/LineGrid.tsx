@@ -12,6 +12,7 @@ import { flushSync } from 'react-dom';
 
 import { messages } from '../lib/messages';
 import { lineGridTheme } from '../theme';
+import { Amount } from './Amount';
 import { InGrid } from './DocumentFormFields';
 import styles from './LineGrid.module.css';
 import { RequiredMark } from './RequiredMark';
@@ -90,7 +91,8 @@ export function LineGrid<Shared extends object>({
   // The isian of one column, or its Hapus button, of the line at `index`.
   const focusCell = (index: number, column: number) => {
     const cell = lineRows()[index]?.cells[column];
-    cell?.querySelector<HTMLElement>('input, textarea, button')?.focus();
+    // An output is a choice already made, such as the invoice of a line.
+    cell?.querySelector<HTMLElement>('input, textarea, button, output[tabindex]')?.focus();
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTableElement>) => {
     const { target, key } = event;
@@ -234,3 +236,12 @@ const Row = memo(function Row({ index, cells, note, noteSpan, onRemove }: RowPro
     </>
   );
 });
+
+/** An amount a line only shows. */
+export function LineFigure({ label, shown }: { label: string; shown: string }) {
+  return (
+    <output aria-label={label} title={shown}>
+      <Amount shown={shown} />
+    </output>
+  );
+}

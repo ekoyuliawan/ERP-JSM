@@ -3,7 +3,6 @@ import { getRouteApi } from '@tanstack/react-router';
 import { Col, Select, Typography } from 'antd';
 import { useWatch } from 'react-hook-form';
 
-import { Amount } from '../components/Amount';
 import { DateField, NumberInput } from '../components/DocumentFormFields';
 import {
   type DocumentFormDeclaration,
@@ -15,7 +14,7 @@ import { BuyerNoteWarning } from '../components/BuyerNoteWarning';
 import { FormField } from '../components/FormField';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { HeaderFields } from '../components/HeaderFields';
-import type { LineColumn } from '../components/LineGrid';
+import { type LineColumn, LineFigure } from '../components/LineGrid';
 import { LoadLines } from '../components/LoadLines';
 import { RequirePermission } from '../components/RequirePermission';
 import { TextField } from '../components/TextField';
@@ -222,7 +221,7 @@ function useCancelledLine({ form, currency, index }: LineCellProps) {
 /** The invoice line of a line: chosen among those with something left, then shown. */
 function InvoiceLineCell(props: LineCellProps) {
   const { form, currency, idPrefix, index } = props;
-  const { control, getValues, setValue } = form;
+  const { control, setValue } = form;
   const { line, invoiceLines, chosen } = useCancelledLine(props);
   const format = (amount: string) => formatAmount(amount, currency.minor_unit);
   const label = messages.documentForm.inLine(text.invoiceLineLabel, index + 1);
@@ -231,7 +230,14 @@ function InvoiceLineCell(props: LineCellProps) {
       ? `${text.invoiceLineLabel} ${line.invoice_line_no}`
       : text.invoiceLineText(chosen.invoice_line_no, chosen.description);
   // An invoice line already on another line is not offered here.
-  const taken = new Set(getValues('lines').map(({ invoice_line_no }) => invoice_line_no));
+  const taken = new Set(
+    useWatch({
+      control,
+      name: 'lines',
+      compute: (lines: CreditNoteValues['lines']) =>
+        lines.map(({ invoice_line_no }) => invoice_line_no),
+    }),
+  );
   return (
     <FormField
       control={control}
@@ -288,15 +294,6 @@ function InvoiceLineCell(props: LineCellProps) {
         )
       }
     </FormField>
-  );
-}
-
-/** An amount a line only shows. */
-function LineFigure({ label, shown }: { label: string; shown: string }) {
-  return (
-    <output aria-label={label} title={shown}>
-      <Amount shown={shown} />
-    </output>
   );
 }
 
@@ -386,7 +383,6 @@ function usePreviewTotals({ form, currency }: PartProps) {
   }
   const invoiceLines = data ?? [];
   return {
-    invoiceId,
     lines,
     invoiceLines,
     totals: creditNoteTotals(invoiceLines, lines, currency.minor_unit),

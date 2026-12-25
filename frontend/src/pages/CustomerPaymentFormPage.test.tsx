@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -1169,6 +1169,59 @@ describe('Form Penerimaan Pelanggan', () => {
 
     await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
     expect(bodies).toHaveLength(1);
+  });
+
+  it('tidak menawarkan faktur yang baru dipilih di baris kosong lain', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices());
+    const user = await openNew();
+    await startPayment(user);
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    const chosen = text.openInvoiceOption(
+      'INV/2026/12/0001',
+      text.invoiceKind.SALES_INVOICE,
+      '1.000.000,00',
+    );
+    await choose(user, shared.inLine(text.invoiceLabel, 1), chosen);
+
+    await user.click(screen.getByRole('combobox', { name: shared.inLine(text.invoiceLabel, 2) }));
+    const listbox = (await screen.findAllByRole('listbox')).at(-1);
+    const offered = Array.from(
+      listbox?.parentElement?.querySelectorAll('.ant-select-item-option') ?? [],
+    ).map((option) => option.getAttribute('title'));
+
+    expect(offered).toEqual([
+      text.openInvoiceOption('INV-2025/0412', text.invoiceKind.OPENING_RECEIVABLE, '400.000,00'),
+    ]);
+  });
+
+  it('memilih faktur dengan Enter lalu pindah ke Tunai, dan Alt+Delete kembali ke faktur terpilih', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices());
+    const user = await openNew();
+    await startPayment(user);
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+
+    const list = screen.getByRole('combobox', { name: shared.inLine(text.invoiceLabel, 1) });
+    list.focus();
+    // Typing opens the list, with the first match highlighted.
+    await user.keyboard('INV/2026/12/0001');
+    await screen.findAllByTitle(
+      text.openInvoiceOption('INV/2026/12/0001', text.invoiceKind.SALES_INVOICE, '1.000.000,00'),
+    );
+    // AntD reads keyCode, which user-event does not send.
+    fireEvent.keyDown(list, { key: 'Enter', keyCode: 13 });
+    await waitFor(() => {
+      expect(invoiceOf(1)).toHaveTextContent('INV');
+    });
+    await waitFor(() => {
+      expect(cashOf(1)).toHaveFocus();
+    });
+
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    screen.getByRole('combobox', { name: shared.inLine(text.invoiceLabel, 2) }).focus();
+    await user.keyboard('{Alt>}{Delete}{/Alt}');
+
+    expect(invoiceOf(1)).toHaveFocus();
   });
 
   it('menawarkan Coba lagi saat Kredit Pelanggan gagal dimuat, tanpa menghilangkan isian (#252)', async () => {
