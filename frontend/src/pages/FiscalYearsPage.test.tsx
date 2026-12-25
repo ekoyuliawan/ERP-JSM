@@ -494,7 +494,7 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     expect(sent).toEqual({ start_year: 2027 });
   });
 
-  it('menampilkan penolakan tahun mulai dari server di field-nya', async () => {
+  it('menampilkan penolakan tahun mulai dari server di field-nya dan memfokuskannya', async () => {
     server.use(
       http.post('/api/v1/fiscal-years', ({ response }) =>
         response(422).json({
@@ -520,6 +520,7 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
         'harus 2027 agar menyambung TF 2026',
       );
     });
+    expect(within(dialog).getByLabelText(text.startYearLabel)).toHaveFocus();
   });
 
   it('menyimpan halaman di URL', async () => {
