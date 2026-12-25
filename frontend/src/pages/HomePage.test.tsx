@@ -206,7 +206,7 @@ describe('Beranda: Perlu ditindaklanjuti', () => {
   it('menghitung dokumen yang menunggu Posting per jenis dan membuka daftarnya yang disaring', async () => {
     server.use(
       signedInAs(holding('sales_invoice.read', 'cash_receipt.read', 'manual_journal.read')),
-      serveWaiting({ '/api/v1/sales-invoices': 2, '/api/v1/manual-journals': 13 }),
+      serveWaiting({ '/api/v1/sales-invoices': 2, '/api/v1/manual-journals': 1284 }),
     );
 
     renderApp('/');
@@ -218,7 +218,7 @@ describe('Beranda: Perlu ditindaklanjuti', () => {
     expect(invoices).toHaveAttribute('href', '/sales/invoices?status=SUBMITTED');
     expect(
       within(todo).getByRole('link', {
-        name: new RegExp(`13.*${text.waitingPost('Jurnal Umum')}`),
+        name: new RegExp(`1[.]284.*${text.waitingPost('Jurnal Umum')}`),
       }),
     ).toHaveAttribute('href', '/finance/manual-journals?status=SUBMITTED');
     // Nothing waits there, so it is not written.

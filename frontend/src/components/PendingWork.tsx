@@ -5,6 +5,7 @@ import { Spin, Typography } from 'antd';
 import { usePendingWork } from '../hooks/usePendingWork';
 import type { Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
+import { formatQuantity } from '../lib/money';
 import styles from './Home.module.css';
 import { HomeSection } from './HomeSection';
 import { LoadFailed } from './LoadFailed';
@@ -30,7 +31,7 @@ export function PendingWork({ me }: { me: Me }) {
           {waiting.map(({ title, note, to, query }) => (
             <li key={title}>
               <Link {...to} className={styles.task}>
-                <span className={styles.count}>{query.data}</span>
+                <span className={styles.count}>{formatQuantity(String(query.data))}</span>
                 <span className={styles.what}>
                   <span className={styles.taskTitle}>{title}</span>
                   {note !== undefined && (

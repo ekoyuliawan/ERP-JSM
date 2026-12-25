@@ -3264,14 +3264,19 @@ test.describe('Beranda', () => {
       await page.setViewportSize({ width, height: 900 });
       await openHome(page, {
         '/api/v1/cash-accounts': cashAccounts(
-          Array.from({ length: 20 }, (_, index) =>
-            holding(String(index + 1), unbroken, huge, index % 2 === 0),
+          Array.from({ length: 60 }, (_, index) =>
+            // The second account is overdrawn.
+            holding(String(index + 1), unbroken, index === 1 ? `-${huge}` : huge, index % 2 === 0),
           ),
         ),
-        '/api/v1/reports/receivables-aging': owed([huge, huge, huge, huge, huge, huge], huge, huge),
+        '/api/v1/reports/receivables-aging': owed(
+          [huge, huge, huge, huge, huge, huge],
+          huge,
+          `-${huge}`,
+        ),
         '/api/v1/sales-invoices': { items: [], total: 1_000_000 },
       });
-      await expect(cash(page).getByRole('listitem')).toHaveCount(20);
+      await expect(cash(page).getByRole('listitem')).toHaveCount(60);
       expect(await problems(page)).toEqual(none);
     });
   }
