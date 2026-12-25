@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Button, Flex, Form, theme } from 'antd';
 import { useForm } from 'react-hook-form';
 
+import { useActionFocus } from '../hooks/useActionFocus';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { today } from '../lib/dates';
 import { messages } from '../lib/messages';
@@ -51,8 +52,10 @@ export function VoidDialog({
     defaultValues: { void_date: today(), reason: '' },
   });
   const unsaved = useUnsavedChanges(formState.isDirty);
+  const { sentFrom, mayFocus } = useActionFocus();
 
   const onSubmit = handleSubmit(async (values) => {
+    sentFrom();
     try {
       await onVoid(values);
       unsaved.saved(onClose);
@@ -71,6 +74,7 @@ export function VoidDialog({
             fields={voidFields}
             conflictMessage={conflictMessage}
             failedMessage={failedMessage}
+            mayFocus={mayFocus}
           />
           <Form
             layout="vertical"

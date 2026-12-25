@@ -12,13 +12,21 @@ interface SaveErrorsProps {
   fields: readonly string[];
   conflictMessage: string;
   failedMessage: string;
+  /** Given for an action, which the User may have walked away from (useActionFocus). */
+  mayFocus?: (() => boolean) | undefined;
 }
 
 /**
  * Why a save failed, shown above the form it belongs to. It takes the focus, unless the error
  * names a field of the form, which takes it instead (placeServerErrors).
  */
-export function SaveErrors({ error, fields, conflictMessage, failedMessage }: SaveErrorsProps) {
+export function SaveErrors({
+  error,
+  fields,
+  conflictMessage,
+  failedMessage,
+  mayFocus,
+}: SaveErrorsProps) {
   const { token } = theme.useToken();
   const style = { marginBottom: token.marginMD };
   const namesField = () =>
@@ -53,5 +61,9 @@ export function SaveErrors({ error, fields, conflictMessage, failedMessage }: Sa
       ));
   }
   alerts ??= <Alert type="error" showIcon style={style} title={failedMessage} />;
-  return <FailureMessage failure={judged.onForm ? undefined : error}>{alerts}</FailureMessage>;
+  return (
+    <FailureMessage failure={judged.onForm ? undefined : error} mayFocus={mayFocus}>
+      {alerts}
+    </FailureMessage>
+  );
 }

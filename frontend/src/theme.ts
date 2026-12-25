@@ -2,6 +2,8 @@
 // Components read these through `theme.useToken()`, style sheets through `var(--ant-…)`.
 import { type ConfigProviderProps, type ThemeConfig, theme } from 'antd';
 
+import invalidFocus from './components/InvalidFocus.module.css';
+
 // The palette (#263). Content is ink on paper; the frame is the reverse, with brass for accent.
 const ink = '#211e1c';
 const muted = '#5f5952';
@@ -291,10 +293,19 @@ export const filterTheme: ThemeConfig = {
  */
 export const instantTheme: ThemeConfig = { token: { motion: false, zIndexPopupBase: 1100 } };
 
+/** Marks a focused isian that is wrong, which the underlined look leaves alike (#324). */
+const invalidFocusConfig = { classNames: { root: invalidFocus.field ?? '' } };
+
 /** How the application is set up: the content theme, and the look AntD takes as a prop. */
 export const appearance: ConfigProviderProps = {
   theme: contentTheme,
   variant: 'underlined',
+  input: invalidFocusConfig,
+  textArea: invalidFocusConfig,
+  inputNumber: invalidFocusConfig,
+  inputPassword: invalidFocusConfig,
+  select: invalidFocusConfig,
+  datePicker: invalidFocusConfig,
   // A page title in the larger serif turns to a second line instead of being cut off.
   card: { styles: { title: { whiteSpace: 'normal' } } },
 };

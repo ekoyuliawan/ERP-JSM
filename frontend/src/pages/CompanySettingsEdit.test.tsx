@@ -316,6 +316,7 @@ describe('Pengaturan Perusahaan: mengubah', () => {
       expect(month).toHaveFocus();
     });
     expect(month).toHaveAccessibleDescription('Bulan ditolak');
+    expect(month).toHaveAttribute('aria-invalid', 'true');
   });
 
   it.each([

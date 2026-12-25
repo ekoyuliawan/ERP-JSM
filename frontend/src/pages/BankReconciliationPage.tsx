@@ -17,6 +17,7 @@ import { SuccessMessage } from '../components/SuccessMessage';
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
 import { Loading, Unavailable } from '../components/Unavailable';
 import { reconciliationLineColumns } from '../components/reconciliationLineColumns';
+import { useActionFocus } from '../hooks/useActionFocus';
 import { useChangeBankReconciliation } from '../hooks/useBankReconciliations';
 import { usePageSubject } from '../hooks/usePageSubject';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
@@ -97,6 +98,7 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
     formatDate(reconciliation.statement_date),
   );
   usePageSubject(heading);
+  const { sentFrom, mayFocus } = useActionFocus();
   // Held only once touched here: until then the page shows what a reload brings.
   const [editedTicks, setEditedTicks] = useState<ReadonlySet<string>>();
   const [editedBalance, setEditedBalance] = useState<string>();
@@ -170,6 +172,7 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
       : null;
 
   const complete = () => {
+    sentFrom();
     change.mutate({
       action: 'complete',
       current: reconciliation,
@@ -210,6 +213,7 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
         <Button
           loading={change.isPending && change.variables.action === 'reopen'}
           onClick={() => {
+            sentFrom();
             change.mutate({ action: 'reopen', current: reconciliation });
           }}
         >
@@ -230,6 +234,8 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
         fields={[]}
         conflictMessage={text.conflict}
         failedMessage={text.saveFailed}
+        // A save that fails keeps the focus it always took; only an action is walked away from.
+        mayFocus={change.variables?.action === 'save' ? undefined : mayFocus}
       />
       {transitioned && <SuccessMessage message={isDraft ? text.reopened : text.completed} />}
       {reconciliation.completed_by !== undefined && reconciliation.completed_at !== undefined && (

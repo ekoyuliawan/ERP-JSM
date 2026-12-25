@@ -398,7 +398,7 @@ describe('Detail Faktur Penjualan', () => {
     const alert = await screen.findByRole('alert');
     expect(within(alert).getByText(cycle.postRejected)).toBeInTheDocument();
     // The head stays on screen while the page is scrolled, so the page scrolls to the reason.
-    expect(scrolled).toHaveBeenCalledWith(alert.parentElement);
+    expect(scrolled).toHaveBeenCalledWith(alert.closest('[tabindex="-1"]')?.parentElement);
     expect(
       within(alert)
         .getAllByRole('listitem')

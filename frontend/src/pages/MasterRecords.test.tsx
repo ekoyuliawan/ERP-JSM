@@ -166,19 +166,26 @@ describe('Fokus dialog master', () => {
     },
   );
 
-  it('mengembalikan fokus ke tombol Ubah barisnya sesudah disimpan', async () => {
+  it('membacakan pesan berhasil sesudah disimpan, dan fokus kembali ke tombol Ubah barisnya', async () => {
     const user = await openList(
       http.put('/api/v1/tax-codes/{taxCodeId}', ({ response }) =>
         response(200).json({ ...ppn12, version: 4 }),
       ),
     );
+    // On the page before the save: a region that arrives with its words is not read out.
+    const announcement = screen.getByRole('status');
+    expect(announcement).toBeEmptyDOMElement();
     await user.click(edit());
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN12') });
 
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
-    await screen.findByText(text.saved);
-    expect(edit()).toHaveFocus();
+    await waitFor(() => {
+      expect(announcement).toHaveTextContent(text.saved);
+    });
+    await waitFor(() => {
+      expect(edit()).toHaveFocus();
+    });
   });
 
   it('mengembalikan fokus ke tombol Tambah sesudah perubahan dibuang', async () => {

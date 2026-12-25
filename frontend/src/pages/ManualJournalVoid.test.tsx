@@ -11,6 +11,7 @@ import { admin, manualJournalReviewer, signedInAs } from '../test/auth';
 import { chooseAction, moreActions } from '../test/cycle';
 import { manualJournal } from '../test/documents';
 import { cash, salaries } from '../test/fixtures';
+import { deferred } from '../test/deferred';
 import { expectFocusedMessage } from '../test/focus';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
@@ -164,9 +165,45 @@ describe('Void Jurnal Umum', () => {
     const dialog = await openVoid(user);
     await user.type(within(dialog).getByLabelText(messages.voidForm.reasonLabel), 'Salah Akun');
 
-    await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
+    // By keyboard, and refused twice: each time the message takes the focus again.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      within(dialog)
+        .getByRole('button', { name: (name) => name.endsWith(cycle.confirmVoid) })
+        .focus();
+      await user.keyboard('{Enter}');
+      await expectFocusedMessage(cycle.conflict);
+    }
+  });
 
-    await expectFocusedMessage(cycle.conflict);
+  it('tidak merebut fokus dari yang dituju User selagi Void berjalan', async () => {
+    const answered = deferred();
+    server.use(
+      signedInAs(admin),
+      serveJournal(posted()),
+      http.post('/api/v1/manual-journals/{manualJournalId}/void', async ({ response }) => {
+        await answered.promise;
+        return response(409).json({
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          code: 'VERSION_CONFLICT',
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/finance/manual-journals/${journalId}`);
+    const dialog = await openVoid(user);
+    const reason = within(dialog).getByLabelText(messages.voidForm.reasonLabel);
+    await user.type(reason, 'Salah Akun');
+    within(dialog).getByRole('button', { name: cycle.confirmVoid }).focus();
+    await user.keyboard('{Enter}');
+
+    const elsewhere = within(dialog).getByRole('button', { name: cycle.cancel });
+    elsewhere.focus();
+    answered.resolve();
+
+    expect(await within(dialog).findByText(cycle.conflict)).toBeInTheDocument();
+    expect(elsewhere).toHaveFocus();
   });
 
   it('menempatkan penolakan tanggal void dari server pada field-nya', async () => {

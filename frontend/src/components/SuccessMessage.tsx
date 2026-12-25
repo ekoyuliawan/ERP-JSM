@@ -15,3 +15,25 @@ export function SuccessMessage({ message }: { message: string }) {
     </div>
   );
 }
+
+/**
+ * Says that a dialog's save went through, to screen readers too, while the focus stays on what
+ * opened the dialog. Its region is on the page from the start: one that arrives with its words
+ * is not read out.
+ */
+export function SuccessAnnouncement({ message }: { message: string | undefined }) {
+  const { token } = theme.useToken();
+  return (
+    <div role="status">
+      {message !== undefined && (
+        <Alert
+          type="success"
+          showIcon
+          role="none"
+          style={{ marginBottom: token.marginMD }}
+          title={message}
+        />
+      )}
+    </div>
+  );
+}

@@ -485,6 +485,60 @@ describe('Rekonsiliasi Bank', () => {
     expect(await screen.findByText(text.conflict)).toBeInTheDocument();
   });
 
+  const refused = {
+    type: 'about:blank',
+    title: 'Internal',
+    status: 500,
+    code: 'INTERNAL_ERROR',
+  };
+
+  it.each([
+    // Its lines ticked: nothing is left to save, so Selesai sends only itself.
+    {
+      action: 'complete',
+      reconciliation: { ...draft, lines: completed.lines },
+      button: text.complete,
+    },
+    { action: 'reopen', reconciliation: completed, button: text.reopen },
+  ] as const)(
+    'memindahkan fokus ke pesan gagal sesudah $action ditolak, juga saat ditolak lagi, kecuali User sudah pindah',
+    async ({ action, reconciliation, button }) => {
+      let answered = Promise.resolve();
+      const { user } = await openReconciliationAs(admin, reconciliation);
+      server.use(
+        http.post(
+          `/api/v1/bank-reconciliations/{bankReconciliationId}/${action}`,
+          async ({ response }) => {
+            await answered;
+            return response.untyped(HttpResponse.json(refused, { status: 500 }));
+          },
+        ),
+      );
+      const press = async () => {
+        screen.getByRole('button', { name: (name) => name.endsWith(button) }).focus();
+        await user.keyboard('{Enter}');
+      };
+
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await press();
+        await expectFocusedMessage(text.saveFailed);
+      }
+
+      const held = deferred();
+      answered = held.promise;
+      await press();
+      await waitFor(() => {
+        expect(screen.queryByText(text.saveFailed)).not.toBeInTheDocument();
+      });
+      const elsewhere = screen.getByRole('link', { name: messages.reports.print });
+      elsewhere.focus();
+      held.resolve();
+
+      expect(await screen.findByText(text.saveFailed)).toBeInTheDocument();
+      expect(elsewhere).toHaveFocus();
+    },
+  );
+
   it('menampilkan Rekonsiliasi yang tidak ditemukan sebagai tidak ditemukan', async () => {
     server.use(
       signedInAs(admin),

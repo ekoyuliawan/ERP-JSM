@@ -37,6 +37,7 @@ import { NoData, Page } from '../components/Page';
 import { codeClass, mutedRowClass, pageTableLook, rowActionClass } from '../components/pageTable';
 import { RequirePermission } from '../components/RequirePermission';
 import { StatusLabel } from '../components/StatusLabel';
+import { SuccessAnnouncement } from '../components/SuccessMessage';
 import { TextField } from '../components/TextField';
 import { accountApi, useAccounts, useReportLines } from '../hooks/useAccounts';
 import { useMe } from '../hooks/useAuth';
@@ -214,14 +215,7 @@ function ChartOfAccountsContent() {
         )
       }
     >
-      {saved && (
-        <Alert
-          type="success"
-          showIcon
-          style={{ marginBottom: token.marginMD }}
-          title={text.saved}
-        />
-      )}
+      <SuccessAnnouncement message={saved ? text.saved : undefined} />
       <FilterRow>
         <Checkbox
           checked={search.unmapped}
@@ -358,6 +352,7 @@ function AccountFields({
             ref={choiceOf(field.ref)}
             aria-label={text.typeLabel}
             aria-required
+            aria-invalid={field.invalid}
             value={field.value}
             onChange={(event) => {
               // Radio values are untyped; map back to the option the User picked.
@@ -376,6 +371,7 @@ function AccountFields({
         {(field) => (
           <Radio.Group
             ref={choiceOf(field.ref)}
+            aria-invalid={field.invalid}
             value={field.value}
             onChange={(event) => {
               field.onChange(event.target.value === true);
@@ -400,6 +396,7 @@ function AccountFields({
               ref={field.ref}
               id="account-report-line"
               aria-required={!mayStayUnmapped(editing)}
+              aria-invalid={field.invalid}
               value={field.value === '' ? null : field.value}
               onChange={field.onChange}
               showSearch={{ optionFilterProp: 'label' }}
@@ -413,6 +410,7 @@ function AccountFields({
           <Select
             ref={field.ref}
             id="account-parent"
+            aria-invalid={field.invalid}
             value={field.value}
             onChange={field.onChange}
             showSearch={{ optionFilterProp: 'label' }}
@@ -454,6 +452,7 @@ interface FieldProps<Name extends FieldPath<AccountFormValues>> {
     value: AccountFormValues[Name];
     onChange: (value: AccountFormValues[Name]) => void;
     ref: RefCallBack;
+    invalid: boolean;
   }) => ReactNode;
 }
 
@@ -480,7 +479,12 @@ function Field<Name extends FieldPath<AccountFormValues>>({
             validateStatus={help === undefined ? '' : 'error'}
             help={help}
           >
-            {children({ value: field.value, onChange: field.onChange, ref: field.ref })}
+            {children({
+              value: field.value,
+              onChange: field.onChange,
+              ref: field.ref,
+              invalid: help !== undefined,
+            })}
           </Form.Item>
         );
       }}

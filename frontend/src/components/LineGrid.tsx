@@ -145,7 +145,13 @@ export function LineGrid<Shared extends object>({
   return (
     <ConfigProvider theme={lineGridTheme} variant="borderless">
       <InGrid value>
-        <table className={styles.grid} aria-label={text.linesTitle} onKeyDownCapture={onKeyDown}>
+        <table
+          className={styles.grid}
+          aria-label={text.linesTitle}
+          onKeyDownCapture={onKeyDown}
+          // Its cells draw their own box around a wrong isian (InvalidFocus.module.css).
+          data-marks-invalid
+        >
           <colgroup>
             <col className={styles.numberColumn} />
             {columns.map(({ key, width, holdsName, holdsFigure }) => (

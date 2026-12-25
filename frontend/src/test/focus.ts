@@ -7,6 +7,7 @@ import { expect } from 'vitest';
  */
 export async function expectFocusedMessage(message: string) {
   await waitFor(() => {
-    expect(screen.getByText(message).closest('[tabindex="-1"]')).toHaveFocus();
+    // The page's content takes the focus too, when a button leaves it: it is not the message.
+    expect(screen.getByText(message).closest('[tabindex="-1"]:not(main)')).toHaveFocus();
   });
 }

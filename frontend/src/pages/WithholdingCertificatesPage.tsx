@@ -24,6 +24,7 @@ import {
   useWithholdingCertificateFilterOptions,
   useWithholdingCertificates,
 } from '../hooks/useWithholdingCertificates';
+import { useActionFocus } from '../hooks/useActionFocus';
 import { useScrollRegion } from '../hooks/useScrollRegion';
 import type { WithholdingCertificate } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
@@ -139,6 +140,7 @@ function WithholdingCertificates() {
   const query = useWithholdingCertificates(search, rangeValid);
   const options = useWithholdingCertificateFilterOptions();
   const cancel = useCancelWithholdingReceipt();
+  const { sentFrom, mayFocus } = useActionFocus();
   const scrollRegion = useScrollRegion(text.title);
 
   if (query.error instanceof PermissionDeniedError) {
@@ -177,7 +179,8 @@ function WithholdingCertificates() {
         description={text.cancelConfirm(selected.length)}
         confirmLabel={text.cancelReceipt}
         cancelLabel={text.cancel}
-        onConfirm={async () => {
+        onConfirm={async (button) => {
+          sentFrom(button);
           forgetCancelled();
           await cancel.mutateAsync(selected);
           setSelected([]);
@@ -274,6 +277,7 @@ function WithholdingCertificates() {
           fields={[]}
           conflictMessage={text.conflict}
           failedMessage={text.cancelFailed}
+          mayFocus={mayFocus}
         />
         <ListContent message={text.loadFailed} query={query} asked={rangeValid}>
           {(shown) => (

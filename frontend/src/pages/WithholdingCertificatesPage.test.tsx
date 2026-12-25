@@ -604,6 +604,29 @@ describe('Bukti Potong', () => {
     });
   });
 
+  it('tidak merebut fokus dari yang dituju User selagi pembatalannya berjalan', async () => {
+    const answered = deferred();
+    const { user } = await openAs(admin, [first, received]);
+    server.use(
+      http.post('/api/v1/withholding-certificates/cancel-receipt', async () => {
+        await answered.promise;
+        return undefined;
+      }),
+      refusal('cancel', 'semua Bukti Potong harus Diterima'),
+    );
+    await screen.findByText(text.total(2));
+    await user.click(within(row('INV/2026/03/0001')).getByRole('checkbox'));
+    await askByKeyboard(user, screen.getByRole('button', { name: text.cancelReceipt }));
+    await approveByKeyboard(user);
+
+    const elsewhere = within(row('INV/2026/03/0001')).getByRole('checkbox');
+    elsewhere.focus();
+    answered.resolve();
+
+    expect(await screen.findByText('semua Bukti Potong harus Diterima')).toBeInTheDocument();
+    expect(elsewhere).toHaveFocus();
+  });
+
   it('menampilkan alasan server bila penerimaan yang dibatalkan ditolak', async () => {
     const { user } = await openAs(admin, [first, received]);
     server.use(refusal('cancel', 'semua Bukti Potong harus Diterima'));

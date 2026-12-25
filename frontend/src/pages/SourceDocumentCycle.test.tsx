@@ -20,6 +20,7 @@ import { admin, signedInAs } from '../test/auth';
 import { approveByKeyboard, askByKeyboard } from '../test/confirm';
 import { chooseAction, confirmPosting } from '../test/cycle';
 import { deferred } from '../test/deferred';
+import { expectFocusedMessage } from '../test/focus';
 import {
   cashDisbursement,
   cashReceipt,
@@ -565,10 +566,9 @@ describe('Siklus Source Document', () => {
       },
     },
     {
-      way: 'penolakan server',
+      way: 'Batal',
       close: async (user: UserEvent) => {
-        await user.click(screen.getByRole('button', { name: text.confirmPost }));
-        await screen.findByText(text.postRejected);
+        await user.click(screen.getByRole('button', { name: text.cancel }));
       },
     },
   ])(
@@ -577,7 +577,6 @@ describe('Siklus Source Document', () => {
       server.use(
         signedInAs(admin),
         serve(api, () => fixtures.submitted()),
-        answer(api, 'post', 422, postingRejected),
       );
       const user = userEvent.setup();
       renderApp(`${page}/${id}`);
@@ -587,9 +586,7 @@ describe('Siklus Source Document', () => {
       await close(user);
 
       await waitFor(() => {
-        expect(
-          screen.getByRole('button', { name: (name) => name.endsWith(text.post) }),
-        ).toHaveFocus();
+        expect(screen.getByRole('button', { name: text.post })).toHaveFocus();
       });
     },
   );
@@ -691,7 +688,7 @@ describe('Siklus Source Document', () => {
     expect(deletes).toEqual([id]);
   });
 
-  it('menahan fokus di halaman bila tombolnya hilang sesudah Hapus Draf ditolak', async () => {
+  it('memindahkan fokus ke pesan gagal bila tombolnya hilang sesudah Hapus Draf ditolak', async () => {
     // Someone else submits the Draf first: the conflict reloads it as Diajukan, without Hapus.
     let current: object = fixtures.draft();
     server.use(
@@ -709,7 +706,7 @@ describe('Siklus Source Document', () => {
     await approveByKeyboard(user);
 
     expect(await screen.findByRole('button', { name: text.post })).toBeInTheDocument();
-    expect(screen.getByRole('main')).toHaveFocus();
+    await expectFocusedMessage(text.conflict);
   });
 
   it('memposting hanya dengan papan ketik', async () => {
@@ -761,31 +758,6 @@ describe('Siklus Source Document', () => {
     expect(requests).toBe(1);
   });
 
-  it('tidak merebut fokus dari yang dituju User selagi permintaannya berjalan', async () => {
-    const answered = deferred();
-    server.use(
-      signedInAs(admin),
-      serve(api, () => fixtures.submitted()),
-      http.post(`${window.location.origin}${api}/:id/post`, async () => {
-        await answered.promise;
-        return HttpResponse.json(postingRejected, { status: 422 });
-      }),
-    );
-    const user = userEvent.setup();
-    renderApp(`${page}/${id}`);
-    await askByKeyboard(user, await screen.findByRole('button', { name: text.post }));
-    await approveByKeyboard(user);
-
-    const elsewhere = within(
-      screen.getByRole('navigation', { name: messages.nav.breadcrumb }),
-    ).getByRole('link');
-    elsewhere.focus();
-    answered.resolve();
-
-    expect(await screen.findByText(text.postRejected)).toBeInTheDocument();
-    expect(elsewhere).toHaveFocus();
-  });
-
   it.each([
     { status: 409, body: conflict, shown: text.conflict },
     {
@@ -810,13 +782,147 @@ describe('Siklus Source Document', () => {
     await user.click(await screen.findByRole('button', { name: text.confirmDelete }));
 
     expect(await screen.findByText(failure.shown)).toBeInTheDocument();
+    await expectFocusedMessage(failure.shown);
     expect(
       screen.getByRole('button', { name: (name) => name.endsWith(text.delete) }),
-    ).toHaveFocus();
+    ).toBeInTheDocument();
     expect(deletes).toEqual(['?version=3']);
     expect(screen.getByRole('heading', { name: text.detailTitle(draft_code) })).toBeInTheDocument();
     await waitFor(() => {
       expect(window.location.pathname).toBe(`${page}/${id}`);
     });
+  });
+});
+
+// Every Source Document shares one detail page, so what a refusal does with the focus is held on one.
+describe('Aksi dokumen yang ditolak', () => {
+  const api = '/api/v1/sales-invoices';
+  const page = '/sales/invoices';
+  const text = messages.sourceDocument(salesInvoices.label);
+  const { id } = salesInvoice.draft();
+
+  const failed = {
+    type: 'about:blank',
+    title: 'Internal',
+    status: 500,
+    code: 'INTERNAL_ERROR',
+  };
+
+  /** Presses a button by keyboard: it asks first for the two that cannot be taken back. */
+  async function press(user: UserEvent, label: string, asks: boolean) {
+    const button = await settledButton(label);
+    if (asks) {
+      await askByKeyboard(user, button);
+      await approveByKeyboard(user);
+      return;
+    }
+    button.focus();
+    await user.keyboard('{Enter}');
+  }
+
+  const refusals = [
+    {
+      action: 'Ajukan',
+      current: () => salesInvoice.draft(),
+      handler: answer(api, 'submit', 422, postingRejected),
+      label: text.submit,
+      asks: false,
+      shown: text.submitRejected,
+    },
+    {
+      action: 'Kembalikan ke Draf',
+      current: () => salesInvoice.submitted(),
+      handler: answer(api, 'return-to-draft', 422, postingRejected),
+      label: text.returnToDraft,
+      asks: false,
+      shown: text.returnRejected,
+    },
+    {
+      action: 'Posting',
+      current: () => salesInvoice.submitted(),
+      handler: answer(api, 'post', 422, postingRejected),
+      label: text.post,
+      asks: true,
+      shown: text.postRejected,
+    },
+    {
+      action: 'Hapus Draf',
+      current: () => salesInvoice.draft(),
+      handler: http.delete(`${window.location.origin}${api}/:id`, () =>
+        HttpResponse.json(failed, { status: 500 }),
+      ),
+      label: text.delete,
+      asks: true,
+      shown: text.deleteFailed,
+    },
+  ];
+
+  it.each(refusals)(
+    'memindahkan fokus ke pesan gagal sesudah $action ditolak, juga saat ditolak lagi',
+    async ({ current, handler, label, asks, shown }) => {
+      server.use(signedInAs(admin), serve(api, current), handler);
+      const user = userEvent.setup();
+      renderApp(`${page}/${id}`);
+
+      await press(user, label, asks);
+      await expectFocusedMessage(shown);
+
+      // The same refusal again, after the User went back to the button.
+      await press(user, label, asks);
+      await expectFocusedMessage(shown);
+    },
+  );
+
+  it.each(refusals)(
+    'tidak merebut fokus dari yang dituju User selagi $action berjalan',
+    async ({ current, handler, label, asks, shown }) => {
+      const answered = deferred();
+      server.use(
+        signedInAs(admin),
+        serve(api, current),
+        // Held until the User has moved on, then answered by the handler after it.
+        http.all(`${window.location.origin}${api}/:id/:action`, async () => {
+          await answered.promise;
+          return undefined;
+        }),
+        http.delete(`${window.location.origin}${api}/:id`, async () => {
+          await answered.promise;
+          return undefined;
+        }),
+        handler,
+      );
+      const user = userEvent.setup();
+      renderApp(`${page}/${id}`);
+      await press(user, label, asks);
+
+      const elsewhere = within(
+        screen.getByRole('navigation', { name: messages.nav.breadcrumb }),
+      ).getByRole('link');
+      elsewhere.focus();
+      answered.resolve();
+
+      expect(await screen.findByText(shown)).toBeInTheDocument();
+      expect(elsewhere).toHaveFocus();
+    },
+  );
+
+  it('tetap ke pesan gagal bila User pindah ke Batal selagi Posting berjalan', async () => {
+    const answered = deferred();
+    server.use(
+      signedInAs(admin),
+      serve(api, () => salesInvoice.submitted()),
+      http.post(`${window.location.origin}${api}/:id/post`, async () => {
+        await answered.promise;
+        return HttpResponse.json(postingRejected, { status: 422 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`${page}/${id}`);
+    await press(user, text.post, true);
+
+    screen.getByRole('button', { name: text.cancel }).focus();
+    answered.resolve();
+
+    await expectFocusedMessage(text.postRejected);
   });
 });

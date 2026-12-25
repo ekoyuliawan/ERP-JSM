@@ -4213,3 +4213,175 @@ test.describe('halaman berpola sendiri', () => {
     expect(await left('6101')).toBeGreaterThan(await left('6100'));
   });
 });
+
+// An underlined isian that is wrong draws the same red line with and without the focus (#324).
+test.describe('isian salah yang berfokus', () => {
+  /** The red of a wrong isian drawn again, 2px lower: the line thickened. */
+  const thickened = 'thickened';
+  /** The shadow under the line of the isian holding `input`: on the input, or on what boxes it. */
+  const mark = (input: Locator) =>
+    input.evaluate((element, name) => {
+      let lined: Element = element;
+      while (getComputedStyle(lined).borderBottomWidth === '0px' && lined.parentElement !== null) {
+        lined = lined.parentElement;
+      }
+      const { borderBottomColor, boxShadow } = getComputedStyle(lined);
+      return boxShadow === `${borderBottomColor} 0px 2px 0px 0px` ? name : boxShadow;
+    }, thickened);
+  /** Focused, a wrong isian is marked and stays where it was; left, the mark goes with it. */
+  const expectMarkedOnFocus = async (input: Locator) => {
+    await expect(input).toHaveAttribute('aria-invalid', 'true');
+    await input.blur();
+    await expect.poll(() => mark(input)).not.toBe(thickened);
+    const before = await input.boundingBox();
+    await input.focus();
+    await expect.poll(() => mark(input)).toBe(thickened);
+    expect(await input.boundingBox()).toEqual(before);
+  };
+
+  test('di form: pilihan dan tanggal, dan sel kisi tetap', async ({ page }) => {
+    const text = messages.salesInvoices;
+    const shared = messages.documentForm;
+    const writer = { ...me, permissions: [...me.permissions, 'sales_invoice.create' as const] };
+    await openAt(page, '/sales/invoices/new', page.getByText(shared.save, { exact: true }), {
+      '/api/v1/me': writer,
+    });
+    const customerField = page.getByRole('combobox', { name: text.customerLabel });
+    const date = page.getByLabel(text.invoiceDateLabel);
+    await date.fill('');
+    await date.press('Tab');
+
+    await page.getByRole('button', { name: shared.save }).click();
+
+    // The first wrong isian holds the focus, and is told from the other.
+    await expect(customerField).toBeFocused();
+    await expect(date).toHaveAttribute('aria-invalid', 'true');
+    await expect.poll(() => mark(customerField)).toBe(thickened);
+    expect(await mark(date)).not.toBe(thickened);
+    await expectMarkedOnFocus(customerField);
+    await expectMarkedOnFocus(date);
+
+    const quantity = page.getByRole('textbox', { name: shared.inLine(text.quantityLabel, 1) });
+    await expect(quantity).toHaveAttribute('aria-invalid', 'true');
+    await quantity.focus();
+    expect(
+      await quantity.evaluate((element) => {
+        const shadows: string[] = [];
+        let part: Element | null = element;
+        while (part !== null && part.tagName !== 'TD') {
+          shadows.push(getComputedStyle(part).boxShadow);
+          part = part.parentElement;
+        }
+        return shadows.filter((shadow) => shadow !== 'none');
+      }),
+    ).toEqual([]);
+  });
+
+  test('di dialog: teks', async ({ page }) => {
+    const text = messages.taxCodes;
+    await openAt(page, '/finance/tax-codes', page.getByRole('button', { name: text.add }), {
+      '/api/v1/me': {
+        ...me,
+        permissions: [...me.permissions, 'tax_code.read', 'tax_code.create'],
+      },
+      '/api/v1/tax-codes': { items: [], total: 0 },
+    });
+    await page.getByRole('button', { name: text.add }).click();
+    const dialog = page.getByRole('dialog');
+
+    await dialog.getByRole('button', { name: text.submit }).click();
+
+    await expectMarkedOnFocus(dialog.getByRole('textbox', { name: text.codeLabel }));
+  });
+
+  test('di dialog: tanggal dan teks panjang', async ({ page }) => {
+    const cycle = messages.sourceDocument(messages.manualJournals.title);
+    await openAt(
+      page,
+      `/finance/manual-journals/${journal.id}`,
+      page.getByRole('heading', { level: 1 }),
+    );
+    await page.getByRole('button', { name: cycle.moreActions }).click();
+    await page.getByRole('menuitem', { name: cycle.void }).click();
+    const dialog = page.getByRole('dialog');
+    const date = dialog.getByLabel(messages.voidForm.dateLabel);
+    await date.fill('');
+    await date.press('Tab');
+
+    await dialog.getByRole('button', { name: cycle.confirmVoid }).click();
+
+    await expectMarkedOnFocus(date);
+    await expectMarkedOnFocus(dialog.getByLabel(messages.voidForm.reasonLabel));
+  });
+
+  test('di dialog: angka', async ({ page }) => {
+    const text = messages.fiscalPeriods;
+    await openAt(page, '/finance/fiscal-years', page.getByRole('button', { name: text.create }), {
+      '/api/v1/me': {
+        ...me,
+        permissions: [...me.permissions, 'fiscal_period.read', 'fiscal_period.create'],
+      },
+      '/api/v1/fiscal-years': { items: [], total: 0 },
+    });
+    await page.getByRole('button', { name: text.create }).click();
+    const year = page.getByRole('dialog').getByLabel(text.startYearLabel);
+    await year.fill('');
+
+    await page.getByRole('dialog').getByRole('button', { name: text.submit }).click();
+
+    await expectMarkedOnFocus(year);
+  });
+
+  test('di dialog Akun: pilihan', async ({ page }) => {
+    const text = messages.accounts;
+    await openAt(page, '/finance/accounts', page.getByRole('button', { name: text.add }), {
+      '/api/v1/me': { ...me, permissions: [...me.permissions, 'account.create'] },
+      '/api/v1/accounts': { items: [] },
+      '/api/v1/report-lines': { items: [] },
+    });
+    await page.getByRole('button', { name: text.add }).click();
+    const dialog = page.getByRole('dialog');
+    // The Pos Laporan is asked for only once the rest of the Akun is filled in.
+    await dialog.getByRole('textbox', { name: text.codeLabel }).fill('6104');
+    await dialog.getByRole('textbox', { name: text.nameLabel }).fill('Beban Rapat');
+    await dialog.getByRole('radio', { name: text.type.EXPENSE }).check();
+    await dialog.getByRole('radio', { name: text.kind.detail }).check();
+
+    await dialog.getByRole('button', { name: text.submit }).click();
+
+    await expectMarkedOnFocus(dialog.getByRole('combobox', { name: text.reportLineLabel }));
+  });
+
+  test('di halaman masuk, pada bingkai gelap', async ({ page }) => {
+    await page.route('**/api/v1/me', (route) =>
+      route.fulfill({
+        status: 401,
+        json: {
+          type: 'about:blank',
+          title: 'Unauthorized',
+          status: 401,
+          code: 'UNAUTHENTICATED',
+        },
+      }),
+    );
+    await page.goto('/login');
+
+    await page.getByRole('button', { name: messages.auth.submit }).click();
+
+    await expectMarkedOnFocus(page.getByLabel(messages.auth.emailLabel));
+    await expectMarkedOnFocus(page.locator('input[type="password"]'));
+  });
+
+  test('di rentang tanggal filter, yang garisnya satu', async ({ page }) => {
+    await openAt(page, '/sales/invoices', page.getByRole('link', { name: 'DRAFT-0002' }));
+    const from = page.getByLabel(messages.salesInvoices.invoiceDateFromLabel);
+    await from.fill('abc');
+    await from.press('Enter');
+
+    await from.focus();
+
+    await expect.poll(() => mark(from)).toBe(thickened);
+    await from.blur();
+    await expect.poll(() => mark(from)).toBe('none');
+  });
+});

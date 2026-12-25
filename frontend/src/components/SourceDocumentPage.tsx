@@ -2,6 +2,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { Alert, Button, theme } from 'antd';
 import { type ReactNode, useState } from 'react';
 
+import { useActionFocus } from '../hooks/useActionFocus';
 import { useMe } from '../hooks/useAuth';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { usePageSubject } from '../hooks/usePageSubject';
@@ -30,6 +31,7 @@ import { DocumentChecks } from './DocumentChecks';
 import { type KeyFigures, DocumentSheet } from './DocumentSheet';
 import { DocumentStatusLabel } from './DocumentStatusLabel';
 import { DocumentTrailSteps } from './DocumentTrailSteps';
+import { FailureMessage } from './FailureMessage';
 import { Forbidden } from './Forbidden';
 import { JournalEntryList } from './JournalEntryList';
 import { LoadFailed, type LoadFailure } from './LoadFailed';
@@ -184,6 +186,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   const voidDocument = useVoidDocument(document);
   const remove = useDeleteDocument(document);
   const [voiding, setVoiding] = useState(false);
+  const { sentFrom, mayFocus } = useActionFocus();
   const version = { id: current.id, version: current.version };
   const minorUnit = current.currency.minor_unit;
   const code = current.number ?? current.draft_code;
@@ -216,19 +219,20 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
 
   // Starting a cycle action clears what the last one ended with, so a success message and a
   // failure never show together.
-  const start = () => {
+  const start = (button?: HTMLElement | null) => {
+    sentFrom(button);
     for (const action of [...outcomes.map(({ mutation }) => mutation), remove]) {
       action.reset();
     }
   };
 
-  const onPost = async () => {
-    start();
+  const onPost = async (button: HTMLElement | null) => {
+    start(button);
     await post.mutateAsync(version);
   };
 
-  const onDelete = async () => {
-    start();
+  const onDelete = async (button: HTMLElement | null) => {
+    start(button);
     await remove.mutateAsync(version);
     // Not awaited: the confirmation gives the focus back to the button first, and the page
     // then keeps it as the document leaves.
@@ -315,25 +319,27 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
       {reloadFailure !== undefined && (
         <LoadFailed {...reloadFailure} style={{ marginBottom: token.marginMD }} />
       )}
-      {remove.error !== null && (
-        <Alert
-          type={remove.error instanceof VersionConflictError ? 'warning' : 'error'}
-          showIcon
-          style={{ marginBottom: token.marginMD }}
-          title={remove.error instanceof VersionConflictError ? text.conflict : text.deleteFailed}
-        />
-      )}
       {done !== undefined && <SuccessMessage message={done} />}
-      {transitions.map(({ mutation, rejected, failed }) => (
-        <TransitionErrors
-          key={rejected}
-          error={mutation.error}
-          rejectedMessage={rejected}
-          failedMessage={failed}
-          conflictMessage={text.conflict}
-          lineError={text.lineError}
-        />
-      ))}
+      <FailureMessage failure={refusal ?? undefined} mayFocus={mayFocus}>
+        {remove.error !== null && (
+          <Alert
+            type={remove.error instanceof VersionConflictError ? 'warning' : 'error'}
+            showIcon
+            style={{ marginBottom: token.marginMD }}
+            title={remove.error instanceof VersionConflictError ? text.conflict : text.deleteFailed}
+          />
+        )}
+        {transitions.map(({ mutation, rejected, failed }) => (
+          <TransitionErrors
+            key={rejected}
+            error={mutation.error}
+            rejectedMessage={rejected}
+            failedMessage={failed}
+            conflictMessage={text.conflict}
+            lineError={text.lineError}
+          />
+        ))}
+      </FailureMessage>
     </Notices>
   );
   const closeVoid = () => {

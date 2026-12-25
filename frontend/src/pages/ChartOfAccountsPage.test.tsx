@@ -282,6 +282,8 @@ describe('Bagan Akun', () => {
       }),
     );
     const { user } = await openChartAs();
+    const announcement = screen.getByRole('status');
+    expect(announcement).toBeEmptyDOMElement();
 
     await user.click(screen.getByRole('button', { name: text.add }));
     const dialog = await screen.findByRole('dialog', { name: text.addTitle });
@@ -296,7 +298,12 @@ describe('Bagan Akun', () => {
     await user.click(within(dialog).getByRole('checkbox', { name: text.costCenterRequiredLabel }));
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
-    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(announcement).toHaveTextContent(text.saved);
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: text.add })).toHaveFocus();
+    });
     expect(sent).toEqual({
       code: '1102',
       name: 'Bank',
@@ -513,6 +520,10 @@ describe('Bagan Akun', () => {
     await waitFor(() => {
       expect(within(dialog).getByRole('radio', { name: text.type.ASSET })).toHaveFocus();
     });
+    expect(within(dialog).getByRole('radiogroup', { name: text.typeLabel })).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
   });
 
   it('memfokuskan isian yang paling atas di layar dari dua yang ditolak server', async () => {
@@ -539,6 +550,12 @@ describe('Bagan Akun', () => {
     await waitFor(() => {
       expect(within(dialog).getByRole('combobox', { name: text.reportLineLabel })).toHaveFocus();
     });
+    for (const name of [text.parentLabel, text.reportLineLabel]) {
+      expect(within(dialog).getByRole('combobox', { name })).toHaveAttribute(
+        'aria-invalid',
+        'true',
+      );
+    }
   });
 });
 
