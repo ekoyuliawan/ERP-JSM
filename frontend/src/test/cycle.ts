@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { expect } from 'vitest';
 
@@ -37,7 +37,9 @@ export async function chooseAction(user: UserEvent, name: string) {
     user,
     screen.getByRole('button', { name: messages.sourceDocument('').moreActions }),
   );
-  await user.click(screen.getByRole('menuitem', { name }));
+  // An action that goes to a page is its link, which in a browser covers the whole item.
+  const item = screen.getByRole('menuitem', { name });
+  await user.click(within(item).queryByRole('link') ?? item);
 }
 
 /** What Aksi lain of the document on screen offers: nothing when it has no such menu. */

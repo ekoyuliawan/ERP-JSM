@@ -193,6 +193,22 @@ describe('Aksi detail Faktur Penjualan', () => {
     },
   );
 
+  it('memberi aksi yang membuka halaman lain tautan ke form tujuannya', async () => {
+    const user = await openDetail(salesInvoice.posted({ settlement: unpaid }));
+    await moreActions(user);
+    const item = (name: string) => within(screen.getByRole('menuitem', { name }));
+
+    expect(item(messages.creditNotes.create).getByRole('link')).toHaveAttribute(
+      'href',
+      `/sales/credit-notes/new?sales_invoice_id=${invoiceId}`,
+    );
+    expect(item(text.copy).getByRole('link')).toHaveAttribute(
+      'href',
+      `/sales/invoices/new?copy_of=${invoiceId}`,
+    );
+    expect(item(cycle.void).queryByRole('link')).not.toBeInTheDocument();
+  });
+
   it('menampilkan Catat Faktur Pajak sebagai tombol selama belum dicatat', async () => {
     await openDetail(salesInvoice.posted({ settlement: unpaid }));
 

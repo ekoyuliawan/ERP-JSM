@@ -849,7 +849,7 @@ const responses: Record<string, unknown> = {
 };
 
 /** Answers the API; a request without an answer here fails the page loudly. */
-async function answer(page: Page, instead: Record<string, unknown>) {
+async function answer(page: Pick<Page, 'route'>, instead: Record<string, unknown>) {
   await page.route(
     (url) => url.pathname.startsWith('/api/'),
     async (route: Route) => {
@@ -1791,6 +1791,121 @@ test.describe('detail dokumen', () => {
       return scroller ? scroller.scrollWidth - scroller.clientWidth : undefined;
     });
     expect(hidden).toBe(0);
+  });
+
+  // jsdom opens no tab and draws no edge, so how these links behave is held here (#315).
+  test.describe('aksi yang membuka halaman lain', () => {
+    const at = (path: string) => (url: URL) => url.pathname + url.search === path;
+    const invoicePage = at(`/sales/invoices/${posted.id}`);
+    const creditNote = {
+      name: messages.creditNotes.create,
+      form: at(`/sales/credit-notes/new?sales_invoice_id=${posted.id}`),
+    };
+    const copy = {
+      name: messages.salesInvoices.copy,
+      form: at(`/sales/invoices/new?copy_of=${posted.id}`),
+    };
+    const entries = (page: Page) => page.evaluate(() => history.length);
+    const item = (page: Page, name: string) => page.getByRole('menuitem', { name });
+    const creator = { ...me, permissions: [...me.permissions, 'credit_note.create'] };
+    const opened = async (page: Page) => {
+      const instead = {
+        '/api/v1/me': creator,
+        [`/api/v1/sales-invoices/${posted.id}`]: posted,
+      };
+      // A new tab asks the API too, and a page route answers only its own tab.
+      await answer(page.context(), instead);
+      await page.setViewportSize({ width: 1200, height: 800 });
+      await openAt(page, `/sales/invoices/${posted.id}`, title(page), instead);
+    };
+    const openMenu = async (page: Page) => {
+      await page.getByRole('button', { name: cycle.moreActions }).click();
+      await expect(page.locator('.ant-dropdown')).not.toHaveClass(/-(appear|enter)/);
+    };
+    /** `act` opens `form` in a tab of its own, and this one stays on the invoice. */
+    async function opensTab(page: Page, form: (url: URL) => boolean, act: () => Promise<unknown>) {
+      const [tab] = await Promise.all([page.context().waitForEvent('page'), act()]);
+      await expect(tab).toHaveURL(form);
+      expect(invoicePage(new URL(page.url()))).toBe(true);
+      await tab.close();
+    }
+    /** `act` opens `form` here, one history entry further, and no menu is left open. */
+    async function opensHere(page: Page, form: (url: URL) => boolean, act: () => Promise<unknown>) {
+      const before = await entries(page);
+      await act();
+      await expect(page).toHaveURL(form);
+      await expect(page.getByRole('menu')).toBeHidden();
+      expect(await entries(page)).toBe(before + 1);
+    }
+
+    for (const { name, form } of [creditNote, copy]) {
+      test(`${name}: klik di tepi butirnya membuka form di tab yang sama`, async ({ page }) => {
+        await opened(page);
+        await openMenu(page);
+
+        await opensHere(page, form, () => item(page, name).click({ position: { x: 2, y: 2 } }));
+      });
+
+      test(`${name}: Ctrl+klik dan klik tengah membuka tab baru`, async ({ page }) => {
+        await opened(page);
+
+        await openMenu(page);
+        await opensTab(page, form, () => item(page, name).click({ modifiers: ['ControlOrMeta'] }));
+        await page.keyboard.press('Escape');
+        await openMenu(page);
+        await opensTab(page, form, () => item(page, name).click({ button: 'middle' }));
+      });
+    }
+
+    /** Opens the menu by keyboard, which leaves the focus on the first item itself. */
+    const openByKeyboard = async (page: Page) => {
+      await page.getByRole('button', { name: cycle.moreActions }).press('Enter');
+      await expect(item(page, creditNote.name)).toBeFocused();
+    };
+
+    test('Enter pada butir yang berfokus saat menu dibuka membuka form sekali', async ({
+      page,
+    }) => {
+      await opened(page);
+      await openByKeyboard(page);
+
+      await opensHere(page, creditNote.form, () => page.keyboard.press('Enter'));
+    });
+
+    test('Enter pada tautan yang dicapai tombol panah membuka form sekali', async ({ page }) => {
+      await opened(page);
+      await openByKeyboard(page);
+      await page.keyboard.press('ArrowDown');
+      const link = item(page, copy.name).getByRole('link');
+      await expect(link).toBeFocused();
+      // The focus ring stays around the whole item, not around the words of its link.
+      await expect(link).toHaveCSS('outline-style', 'none');
+      expect(await link.evaluate((el) => getComputedStyle(el, '::after').outlineStyle)).toBe(
+        'solid',
+      );
+
+      await opensHere(page, copy.form, () => page.keyboard.press('Enter'));
+    });
+
+    test('Ctrl+Enter pada tautan membuka tab baru', async ({ page }) => {
+      await opened(page);
+      await openByKeyboard(page);
+      await page.keyboard.press('ArrowDown');
+      await expect(item(page, copy.name).getByRole('link')).toBeFocused();
+
+      await opensTab(page, copy.form, () => page.keyboard.press('ControlOrMeta+Enter'));
+    });
+
+    test('jalan keluar di dialog Void yang tertahan juga tautan', async ({ page }) => {
+      await opened(page);
+      await openMenu(page);
+      await item(page, cycle.void).click();
+      const way = page.getByRole('dialog').getByRole('link', { name: creditNote.name });
+
+      await opensTab(page, creditNote.form, () => way.click({ modifiers: ['ControlOrMeta'] }));
+      await opensTab(page, creditNote.form, () => way.click({ button: 'middle' }));
+      await opensHere(page, creditNote.form, () => way.click());
+    });
   });
 
   test('fokus kembali ke Aksi lain setelah dialog Void ditutup', async ({ page }) => {

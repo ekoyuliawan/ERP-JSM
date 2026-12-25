@@ -219,9 +219,12 @@ describe('Pelunasan Faktur Penjualan', () => {
     server.use(serveInvoice(salesInvoice.posted({ settlement: partial })));
     const user = await chooseVoid();
 
-    await user.click(
-      within(await blocked()).getByRole('button', { name: messages.creditNotes.create }),
+    const way = within(await blocked()).getByRole('link', { name: messages.creditNotes.create });
+    expect(way).toHaveAttribute(
+      'href',
+      `/sales/credit-notes/new?sales_invoice_id=${salesInvoice.draft().id}`,
     );
+    await user.click(way);
 
     await waitFor(() => {
       expect(window.location.pathname).toBe('/sales/credit-notes/new');
@@ -237,7 +240,7 @@ describe('Pelunasan Faktur Penjualan', () => {
     });
 
     expect(
-      within(await blocked()).queryByRole('button', { name: messages.creditNotes.create }),
+      within(await blocked()).queryByRole('link', { name: messages.creditNotes.create }),
     ).not.toBeInTheDocument();
   });
 

@@ -1,13 +1,14 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Button, Typography, type TableColumnsType } from 'antd';
+import { Typography, type TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
+import { ButtonLink } from '../components/ButtonLink';
 import { useCopyInvoiceAction } from '../components/CopyInvoiceAction';
 import { useCreditNoteAction } from '../components/CreditNoteAction';
 import type { KeyFigure, KeyFigures } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
 import { EstimatedPph23 } from '../components/EstimatedPph23';
-import type { MoreAction } from '../components/MoreActions';
+import type { LinkAction } from '../components/MoreActions';
 import { PrintLink } from '../components/PrintLink';
 import { PaidShare, SettlementRelated, SettlementStanding } from '../components/Settlement';
 import { closingFacts, SheetHead } from '../components/SheetHead';
@@ -115,7 +116,7 @@ function useInvoiceActions(invoice: SalesInvoice): DocumentActions {
 /** A settled invoice is not voided: its receipts are voided first, or a Nota Kredit cancels it. */
 function paidVoidBlock(
   invoice: SalesInvoice,
-  creditNote: MoreAction | undefined,
+  creditNote: LinkAction | undefined,
 ): VoidBlock | undefined {
   const { payments = [], credit_notes: notes = [] } = invoice.settlement ?? {};
   if (payments.length === 0) {
@@ -141,9 +142,9 @@ function paidVoidBlock(
       })),
     ],
     action: creditNote !== undefined && (
-      <Button type="primary" onClick={creditNote.onSelect}>
+      <ButtonLink {...creditNote.link} primary>
         {creditNote.label}
-      </Button>
+      </ButtonLink>
     ),
   };
 }
