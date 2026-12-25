@@ -102,6 +102,15 @@ describe('Pelanggan', () => {
     );
   });
 
+  it('mengatakan di dialog Tambah bahwa Kode tidak dapat diubah nanti', async () => {
+    const { user } = await openCustomersAs();
+
+    await user.click(screen.getByRole('button', { name: text.add }));
+    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+
+    expect(within(dialog).getByText(messages.masterRecords.codeLater)).toBeInTheDocument();
+  });
+
   it('menampilkan NPWP dan termin pembayaran di menu Penjualan', async () => {
     const { queries } = await openCustomersAs();
 
@@ -518,6 +527,7 @@ describe('Pelanggan', () => {
     const opener = within(row('SJ-JKT')).getByRole('button', {
       name: text.creditTitle('PT Sinar Jaya'),
     });
+    expect(opener).toHaveTextContent(text.creditAction);
     await user.click(opener);
     const dialog = await screen.findByRole('dialog', { name: text.creditTitle('PT Sinar Jaya') });
     expect(await within(dialog).findByText(text.creditFailed)).toBeInTheDocument();

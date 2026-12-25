@@ -6,6 +6,7 @@ import { Alert, Button, Flex, Form, Input, Table, theme, type TableColumnsType }
 import { type ReactNode, useState } from 'react';
 
 import { useMe } from '../hooks/useAuth';
+import { useScrollRegion } from '../hooks/useScrollRegion';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import type { Me, Permission } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
@@ -26,7 +27,7 @@ import {
   MasterRecordDialog,
 } from './MasterRecordDialog';
 import { NoData, Page } from './Page';
-import { pageTableLook, rowActionClass } from './pageTable';
+import { mutedRowClass, pageTableLook, rowActionClass } from './pageTable';
 import { RequirePermission } from './RequirePermission';
 import { StatusFilter } from './StatusFilter';
 import { StatusLabel } from './StatusLabel';
@@ -123,6 +124,7 @@ function MasterRecordList<
   const { token } = theme.useToken();
   const { text, idPrefix } = master;
   const me = useMe();
+  const scrollRegion = useScrollRegion(text.title);
   const [dialog, setDialog] = useState<Dialog<Record> | null>(null);
   const [saved, setSaved] = useState(false);
 
@@ -202,30 +204,33 @@ function MasterRecordList<
       </FilterRow>
       <ListContent message={text.loadFailed} query={query}>
         {(shown) => (
-          <Table<Record>
-            {...shown}
-            rowKey="id"
-            columns={columnsOf(master, may(me.data, master, 'update'), (record) => {
-              open({ mode: 'edit', record });
-            })}
-            scroll={{ x: 'max-content' }}
-            {...pageTableLook}
-            locale={{
-              emptyText: (
-                <NoData filtered={filtered}>{filtered ? text.emptyFiltered : text.empty}</NoData>
-              ),
-            }}
-            pagination={{
-              current: search.page,
-              pageSize: recordPageSize,
-              total: query.data?.total ?? 0,
-              showSizeChanger: false,
-              showTotal: (total) => text.total(total),
-              onChange: (page) => {
-                onSearch({ page });
-              },
-            }}
-          />
+          <div ref={scrollRegion}>
+            <Table<Record>
+              {...shown}
+              rowKey="id"
+              columns={columnsOf(master, may(me.data, master, 'update'), (record) => {
+                open({ mode: 'edit', record });
+              })}
+              scroll={{ x: 'max-content' }}
+              {...pageTableLook}
+              rowClassName={({ is_active }) => (is_active ? '' : mutedRowClass)}
+              locale={{
+                emptyText: (
+                  <NoData filtered={filtered}>{filtered ? text.emptyFiltered : text.empty}</NoData>
+                ),
+              }}
+              pagination={{
+                current: search.page,
+                pageSize: recordPageSize,
+                total: query.data?.total ?? 0,
+                showSizeChanger: false,
+                showTotal: (total) => text.total(total),
+                onChange: (page) => {
+                  onSearch({ page });
+                },
+              }}
+            />
+          </div>
         )}
       </ListContent>
       {dialog !== null && (

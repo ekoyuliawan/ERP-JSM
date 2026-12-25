@@ -20,8 +20,9 @@ import type { CreditSource, Customer, CustomerCredit } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
+import { textColumn } from './listColumns';
 import { LoadFailed } from './LoadFailed';
-import { rowActionClass } from './pageTable';
+import { rowActionClass, wholeClass } from './pageTable';
 
 const text = messages.customers;
 
@@ -39,7 +40,9 @@ function sourceColumns(minorUnit: number): TableColumnsType<CreditSource> {
     {
       title: text.creditDateColumn,
       key: 'date',
-      render: (_, { document_date }) => formatDate(document_date),
+      render: (_, { document_date }) => (
+        <span className={wholeClass}>{formatDate(document_date)}</span>
+      ),
     },
     {
       title: text.creditAmountColumn,
@@ -59,14 +62,11 @@ function sourceColumns(minorUnit: number): TableColumnsType<CreditSource> {
       align: 'right',
       render: (_, { available }) => money(available),
     },
-    {
-      title: text.creditUsedByColumn,
-      key: 'uses',
-      render: (_, { uses }) =>
-        uses.length === 0
-          ? text.creditNotUsed
-          : uses.map(({ number, amount }) => `${number} (${money(amount)})`).join(', '),
-    },
+    textColumn('uses', text.creditUsedByColumn, ({ uses }) =>
+      uses.length === 0
+        ? text.creditNotUsed
+        : uses.map(({ number, amount }) => `${number} (${money(amount)})`).join(', '),
+    ),
   ];
 }
 
@@ -92,7 +92,8 @@ function CreditBody({ credit }: { credit: CustomerCredit }) {
           columns={sourceColumns(minorUnit)}
           dataSource={credit.sources}
           pagination={false}
-          scroll={{ x: 'max-content' }}
+          // Words turn to a second line before the table asks to be scrolled.
+          scroll={{ x: true }}
           size="small"
         />
       </div>
@@ -125,7 +126,7 @@ function CreditDialog({ customer, onClose }: { customer: CreditCustomer; onClose
   return (
     <Modal
       open
-      width={760}
+      width={1040}
       title={text.creditTitle(customer.name)}
       closable={false}
       onCancel={onClose}

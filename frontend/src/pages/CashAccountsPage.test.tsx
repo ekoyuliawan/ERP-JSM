@@ -156,6 +156,9 @@ describe('Rekening Kas/Bank', () => {
     expect(bank.getByText(text.inactive)).toBeInTheDocument();
     expect(
       bank.getByRole('link', { name: text.ledgerLink('Bank BCA Operasional') }),
+    ).toHaveTextContent(text.ledgerColumn);
+    expect(
+      bank.getByRole('link', { name: text.ledgerLink('Bank BCA Operasional') }),
     ).toHaveAttribute(
       'href',
       '/finance/general-ledger?account_id=0190f1d2-0000-7000-8000-0000000a1102',

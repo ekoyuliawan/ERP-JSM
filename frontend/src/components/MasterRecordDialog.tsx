@@ -21,6 +21,7 @@ import { type MasterValues, codeAndStatusControl } from '../lib/masterRecords';
 import type { Entity } from '../lib/queryKeys';
 import { placeServerErrors } from '../lib/serverErrors';
 import { FailureMessage } from './FailureMessage';
+import { messages } from '../lib/messages';
 import { requiredMark } from './RequiredMark';
 import { SaveErrors } from './SaveErrors';
 import { TextField } from './TextField';
@@ -125,7 +126,10 @@ export function MasterRecordDialog<
   const shared = codeAndStatusControl(control);
   useReturnFocus();
   // A locked code cannot be typed in, so a change starts at the field after it.
-  const firstField = master.fields[record !== undefined && master.codeLocked ? 1 : 0];
+  const firstField =
+    record !== undefined && master.codeLocked
+      ? master.fields.find((field) => field !== 'code')
+      : master.fields[0];
   const focusFirstField = useCallback(
     (element: HTMLElement | null) => {
       if (element !== null && firstField !== undefined) {
@@ -196,6 +200,7 @@ export function MasterRecordDialog<
                 name="code"
                 label={text.codeLabel}
                 required
+                extra={master.codeLocked ? messages.masterRecords.codeLater : undefined}
               />
             )}
             <Fields form={form} record={record} />

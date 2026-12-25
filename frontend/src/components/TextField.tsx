@@ -13,6 +13,8 @@ interface TextFieldProps<
   multiline?: boolean;
   /** Marks the label and tells the input it has to be filled in. */
   required?: boolean;
+  /** Said under the input, whether or not it has an error. */
+  extra?: string | undefined;
 }
 
 /**
@@ -30,6 +32,7 @@ export function TextField<
   idPrefix,
   multiline = false,
   required = false,
+  extra,
 }: TextFieldProps<Values, Name>) {
   const id = `${idPrefix}-${name}`;
   const helpId = `${id}-help`;
@@ -51,6 +54,7 @@ export function TextField<
             label={label}
             htmlFor={id}
             required={required}
+            extra={extra}
             validateStatus={help === undefined ? '' : 'error'}
             help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
           >

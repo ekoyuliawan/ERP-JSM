@@ -113,6 +113,12 @@ describe('Fokus dialog master', () => {
     return user;
   }
 
+  it('menulis Ubah di tombol baris yang namanya menyebut barisnya', async () => {
+    await openList();
+
+    expect(edit()).toHaveTextContent(text.edit);
+  });
+
   it('memfokuskan isian pertama saat Tambah dibuka', async () => {
     const user = await openList();
 

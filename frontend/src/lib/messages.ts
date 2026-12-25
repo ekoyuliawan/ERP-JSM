@@ -153,6 +153,7 @@ export const messages = {
   masterRecords: {
     // Names the row for a screen reader; the button reads Ubah.
     editRow: (name: string) => `Ubah ${name}`,
+    codeLater: 'Kode tidak dapat diubah setelah disimpan.',
   },
   search: {
     title: 'Cari halaman',
@@ -477,6 +478,7 @@ export const messages = {
     ppnColumn: 'Tarif PPN',
     pph23Column: 'Tarif PPh 23',
     percent: (percent: string) => `${percent}%`,
+    ruleLater: 'Rasio DPP dan tarif tidak dapat diubah setelah disimpan.',
     ruleFixed:
       'Rasio DPP dan tarif tidak dapat diubah. Buat Kode Pajak baru bila aturan pajak berubah.',
     activeLabel: 'Aktif',
@@ -639,7 +641,7 @@ export const messages = {
     creditAvailableLabel: 'Kredit Pelanggan tersedia',
     creditEmpty: 'Pelanggan ini belum punya Kredit Pelanggan.',
     creditFailed: 'Kredit Pelanggan gagal dimuat. Coba lagi beberapa saat lagi.',
-    creditSourceColumn: 'Asal (Penerimaan Pelanggan atau Nota Kredit)',
+    creditSourceColumn: 'Asal',
     creditSourceKind,
     creditKindColumn,
     creditDateColumn: 'Tanggal dokumen',

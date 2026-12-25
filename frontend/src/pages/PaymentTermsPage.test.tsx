@@ -95,6 +95,8 @@ describe('Termin pembayaran', () => {
       [text.codeLabel, text.netDaysLabel],
       [text.discountPercentLabel, text.discountDaysLabel],
     );
+    // The name of a Termin pembayaran may be changed later.
+    expect(within(dialog).queryByText(messages.masterRecords.codeLater)).not.toBeInTheDocument();
   });
 
   it('menampilkan Net dan diskon pelunasan di menu Penjualan', async () => {

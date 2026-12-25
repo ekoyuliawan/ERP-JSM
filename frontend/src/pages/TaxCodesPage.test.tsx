@@ -89,6 +89,15 @@ describe('Kode Pajak', () => {
     ]);
   });
 
+  it('mengatakan di dialog Tambah bahwa rasio DPP dan tarif tidak dapat diubah nanti', async () => {
+    const { user } = await openTaxCodesAs();
+
+    await user.click(screen.getByRole('button', { name: text.add }));
+    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+
+    expect(within(dialog).getByText(text.ruleLater)).toBeInTheDocument();
+  });
+
   it('menampilkan rasio DPP dan tarif sebagai persen di menu Keuangan', async () => {
     const { queries } = await openTaxCodesAs();
 

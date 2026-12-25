@@ -122,6 +122,9 @@ describe('Bagan Akun', () => {
     const dialog = await screen.findByRole('dialog', { name: text.addTitle });
 
     expectRequired(dialog, [text.codeLabel, text.nameLabel]);
+    expect(within(dialog).getByRole('radiogroup', { name: text.typeLabel })).toBeRequired();
+    const typeLabel = within(dialog).getByText(text.typeLabel, { selector: 'label' });
+    expect(typeLabel.querySelector('[data-required-mark]')).not.toBeNull();
     await user.click(within(dialog).getByRole('radio', { name: text.kind.detail }));
     expectRequired(dialog, [text.reportLineLabel]);
   });

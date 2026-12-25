@@ -303,10 +303,12 @@ function AccountFields({
   return (
     <>
       <TextField control={control} idPrefix="account" name="name" label={text.nameLabel} required />
-      <Field control={control} name="account_type" label={text.typeLabel}>
+      <Field control={control} name="account_type" label={text.typeLabel} required>
         {(field) => (
           <Radio.Group
             ref={choiceOf(field.ref)}
+            aria-label={text.typeLabel}
+            aria-required
             value={field.value}
             onChange={(event) => {
               // Radio values are untyped; map back to the option the User picked.

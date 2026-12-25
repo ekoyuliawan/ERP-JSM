@@ -3795,7 +3795,7 @@ test.describe('master', () => {
 
   const credit: Schemas['CustomerCredit'] = {
     currency: idr,
-    available: '450000',
+    available: '9998715459998.5',
     sources: [
       {
         kind: 'CREDIT_NOTE',
@@ -3806,6 +3806,23 @@ test.describe('master', () => {
         used: '0',
         available: '450000',
         uses: [],
+      },
+      {
+        kind: 'CUSTOMER_PAYMENT',
+        document_id: id('0f00', 1),
+        number: 'BKM/2026/03/0001',
+        document_date: '2026-03-25',
+        amount: huge,
+        used: '1284990000.5',
+        available: '9998715009998.5',
+        uses: [
+          {
+            kind: 'CUSTOMER_PAYMENT',
+            document_id: id('0f00', 2),
+            number: 'BKM/2026/04/0002',
+            amount: '1284990000.5',
+          },
+        ],
       },
     ],
   };
@@ -3916,8 +3933,40 @@ test.describe('master', () => {
 
       expect(await violations(page)).toEqual([]);
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      // What is left of each source is why the dialog is opened: no column waits off to the side.
+      const hidden = await page
+        .getByRole('dialog')
+        .locator('.ant-table-content')
+        .evaluate((box) => box.scrollWidth - box.clientWidth);
+      expect(hidden).toBeLessThanOrEqual(0);
     });
   }
+
+  test('tanpa hak ubah, tabel yang lebar bergulir juga dengan papan ketik pada 1024px', async ({
+    page,
+  }) => {
+    // No Aksi column: nothing in the table itself can take the focus.
+    await openMaster(page, '/sales/items', 1024, {
+      ...answers(worst),
+      '/api/v1/me': { ...me, permissions: [...me.permissions, 'item.read'] },
+    });
+
+    await expect(page.getByRole('group', { name: messages.items.title })).toHaveAttribute(
+      'tabindex',
+      '0',
+    );
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test('baris Nonaktif mundur selangkah, seperti dokumen Dibatalkan', async ({ page }) => {
+    await openMaster(page, '/sales/customers', 1200, answers(short));
+    const colorOf = (name: string) =>
+      page
+        .getByRole('cell', { name, exact: true })
+        .evaluate((cell) => getComputedStyle(cell).color);
+
+    expect(await colorOf('CV Lama Abadi')).not.toBe(await colorOf('PT Sinar Jaya'));
+  });
 
   test('tanpa data, keenamnya tidak meluap ke samping pada 1024px', async ({ page }) => {
     const nothing = { items: [], total: 0 };

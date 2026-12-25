@@ -90,3 +90,9 @@
     padding-inline: var(--ant-page-padding);
   }
 }
+
+/* A row that steps back, a Dibatalkan document or a Nonaktif record; its links stay links. */
+.muted,
+.muted > td {
+  color: var(--ant-color-text-secondary);
+}

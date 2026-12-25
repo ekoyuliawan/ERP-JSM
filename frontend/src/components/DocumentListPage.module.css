@@ -2,9 +2,3 @@
 .row {
   cursor: pointer;
 }
-
-/* A Dibatalkan document steps back; its number stays a link. */
-.voided,
-.voided > td {
-  color: var(--ant-color-text-secondary);
-}

@@ -84,6 +84,7 @@ function TaxCodeFields({ form: { control }, record }: MasterFieldsProps<TaxCode,
           required
         />
       </Flex>
+      <p style={{ color: token.colorTextSecondary, marginTop: 0 }}>{text.ruleLater}</p>
     </>
   );
 }

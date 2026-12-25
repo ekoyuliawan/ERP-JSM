@@ -34,7 +34,7 @@ import { FilterRow } from './FilterRow';
 import { Forbidden } from './Forbidden';
 import { ListContent } from './ListContent';
 import { NoData, Page } from './Page';
-import { codeClass, pageTableLook } from './pageTable';
+import { codeClass, mutedRowClass, pageTableLook } from './pageTable';
 import { RequirePermission } from './RequirePermission';
 
 const text = messages.documentForm;
@@ -283,7 +283,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
             scroll={{ x: 'max-content' }}
             {...pageTableLook}
             rowClassName={({ status }) =>
-              `${styles.row ?? ''} ${status === 'VOIDED' ? (styles.voided ?? '') : ''}`
+              `${styles.row ?? ''} ${status === 'VOIDED' ? mutedRowClass : ''}`
             }
             onRow={({ id }) => ({
               onClick: (event) => {
