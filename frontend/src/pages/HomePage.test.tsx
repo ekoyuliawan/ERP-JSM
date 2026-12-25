@@ -96,7 +96,7 @@ describe('Beranda: Posisi kas', () => {
     expect(rows.map((row) => row.textContent)).toEqual([
       'BCA Operasional98.071.750,50',
       'Kas Kecil1.500.000,25',
-      `Mandiri Lama${text.inactive}250.000,00`,
+      `Mandiri Lama ${text.inactive}250.000,00`,
     ]);
   });
 
