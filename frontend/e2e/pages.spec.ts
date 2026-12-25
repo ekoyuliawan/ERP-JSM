@@ -905,8 +905,9 @@ function clippedText(page: Page) {
 }
 
 /**
- * How much taller each row is than the text in it needs: one isian and the line around it. A row
- * grows for a text that turns to a further line, never for a second isian under the first.
+ * How much taller each row is than its text area, or than one isian where it has none: the room
+ * of the line around it. More is something else making the row taller, such as a second isian
+ * under a first.
  */
 function rowSlack(rows: Locator) {
   return rows.evaluateAll((all) =>
@@ -2491,6 +2492,28 @@ test.describe('form dokumen', () => {
     });
   }
 
+  test('tempelan berbaris-baris masuk sebagai satu baris dan bisa diurungkan dengan Ctrl+Z', async ({
+    context,
+    page,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await openForm(page, 1200);
+    const description = page.getByRole('textbox', {
+      name: shared.inLine(text.descriptionLabel, 1),
+    });
+    await description.fill('');
+    await description.pressSequentially('ac');
+    await description.press('ArrowLeft');
+    // As a cell copied from a spreadsheet: a line break inside it and one after it.
+    await page.evaluate(() => navigator.clipboard.writeText('b\r\nb\r\n'));
+
+    await page.keyboard.press('Control+V');
+
+    await expect(description).toHaveValue('ab b c');
+    await page.keyboard.press('Control+Z');
+    await expect(description).toHaveValue('ac');
+  });
+
   test('Deskripsi diukur ulang saat jendela menyempit', async ({ page }) => {
     await openForm(page, 1440);
     await page.setViewportSize({ width: 1024, height: 900 });
@@ -2954,6 +2977,34 @@ test.describe('form Kas & Bank, Jurnal Umum, dan Saldo Awal Piutang', () => {
     });
   }
 
+  // A text area is as tall as its placeholder needs while it is empty.
+  for (const width of widths) {
+    for (const [kind, path] of [
+      ['Faktur Penjualan', '/sales/invoices/new'],
+      ['Kas Keluar', '/cash-bank/disbursements/new'],
+      ['Jurnal Umum', '/finance/manual-journals/new'],
+      ['Saldo Awal Piutang', '/sales/opening-receivables/new'],
+    ] as const) {
+      test(`baris ${kind} yang kosong setinggi satu isian pada ${String(width)}px`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await openAt(page, path, page.getByText(shared.save, { exact: true }), {
+          ...instead,
+          '/api/v1/me': {
+            ...creator,
+            permissions: [...creator.permissions, 'sales_invoice.create'],
+          },
+        });
+        const texts = page.getByRole('table', { name: shared.linesTitle }).locator('textarea');
+
+        await expect(texts.first()).toBeVisible();
+        const heights = await texts.evaluateAll((all) => all.map((each) => each.clientHeight));
+        expect(new Set(heights)).toEqual(new Set([38]));
+      });
+    }
+  }
+
   // With the browser's own timers: the fixed clock of the other checks runs a timer late enough to
   // hide a list that has not closed yet.
   test('Enter yang memilih di pilihan pindah ke isian berikutnya', async ({ page }) => {
@@ -3145,10 +3196,7 @@ test.describe('form Penerimaan Pelanggan dan Nota Kredit', () => {
     const number = rows(page).first().locator('output').first();
     await expect(number).toHaveText('INV/2026/12/1000');
     expect(await number.evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
-    const heights = await rows(page).evaluateAll((all) =>
-      all.map((row) => row.getBoundingClientRect().height),
-    );
-    expect(Math.max(...heights)).toBeLessThanOrEqual(48);
+    expect(Math.max(...(await rowSlack(rows(page))))).toBeLessThanOrEqual(10);
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
   });
 

@@ -602,6 +602,22 @@ describe('Kisi baris dan bilah bawah Faktur Penjualan', () => {
     );
   });
 
+  it('menampilkan Deskripsi dari server yang berbaris-baris sebagai satu baris', async () => {
+    const draft = salesInvoice.draft();
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveInvoice({
+        ...draft,
+        lines: draft.lines.map((line) => ({ ...line, description: 'Jasa\r\nDesember\n2026' })),
+      }),
+    );
+    renderApp(`/sales/invoices/${invoiceId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    expect(field(text.descriptionLabel, 1)).toHaveValue('Jasa Desember 2026');
+  });
+
   it('menyimpan Deskripsi yang ditempel berbaris-baris sebagai satu baris, kursor tetap di tempatnya', async () => {
     const bodies: SalesInvoiceInput[] = [];
     server.use(

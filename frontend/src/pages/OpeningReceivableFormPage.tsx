@@ -168,7 +168,7 @@ const lineColumns: readonly LineColumn<LineCellProps>[] = [
     key: 'customer',
     title: text.customerLabel,
     required: true,
-    holdsName: true,
+    holds: 'name',
     Cell: CustomerCell,
   },
   {

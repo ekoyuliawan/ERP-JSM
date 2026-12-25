@@ -1,5 +1,5 @@
 import { Input, Select } from 'antd';
-import { createContext, type ReactNode, useContext } from 'react';
+import { type ClipboardEvent, createContext, type ReactNode, useContext } from 'react';
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 
 import { type Ref, refChoices } from '../lib/documentForm';
@@ -318,7 +318,21 @@ export function LineDate<Values extends FieldValues, Name extends FieldPath<Valu
   );
 }
 
-/** Turns the line breaks a paste brought into spaces, where they are: the caret stays put. */
+/**
+ * A paste of several lines goes in as one, through the browser's own editing command: Ctrl Z takes
+ * that back, while a value set from script empties what it can undo.
+ */
+function pasteAsOneLine(event: ClipboardEvent<HTMLTextAreaElement>): void {
+  const pasted = event.clipboardData.getData('text/plain');
+  // Where there is no such command, the paste goes its own way and joinLines mends it.
+  if (/[\r\n]/.test(pasted) && 'execCommand' in document) {
+    event.preventDefault();
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- nothing else keeps the undo
+    document.execCommand('insertText', false, pasted.replace(/[\r\n]+/g, ' '));
+  }
+}
+
+/** Turns the line breaks a drop brought into spaces, where they are: the caret stays put. */
 function joinLines(input: HTMLTextAreaElement): void {
   if (/[\r\n]/.test(input.value)) {
     const { selectionStart, selectionEnd } = input;
@@ -350,7 +364,9 @@ export function LineText<Values extends FieldValues, Name extends FieldPath<Valu
           autoSize
           rows={1}
           style={{ width }}
-          value={field.value}
+          // One the server holds with line breaks in it shows as one line too.
+          value={field.value.replace(/[\r\n]+/g, ' ')}
+          onPaste={pasteAsOneLine}
           // Ahead of onChange, which AntD hands a copy of the textarea: a change there would not
           // reach the one on screen.
           onInput={(event) => {
