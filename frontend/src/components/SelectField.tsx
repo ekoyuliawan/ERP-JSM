@@ -55,7 +55,7 @@ function OptionsFailed({
   return (
     failed && (
       <div ref={returnToInput}>
-        <LoadFailed message={message} retry={[query]} style={{ marginTop: token.marginXS }} />
+        <LoadFailed message={message} retry={[query]} style={{ marginBlock: token.marginXS }} />
       </div>
     )
   );
