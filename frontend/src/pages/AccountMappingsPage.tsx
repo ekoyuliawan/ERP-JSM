@@ -1,10 +1,11 @@
 import { LockSimpleIcon } from '@phosphor-icons/react/dist/csr/LockSimple';
 import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
-import { Alert, Button, Col, Flex, Form, Row, Select, Spin, Typography, theme } from 'antd';
+import { Alert, Button, Flex, Form, Select, Typography, theme } from 'antd';
 import { useState } from 'react';
 
 import { Forbidden } from '../components/Forbidden';
-import { LoadedContent } from '../components/LoadedContent';
+import { FormColumn } from '../components/FormColumn';
+import { LoadedData } from '../components/LoadedContent';
 import { Page } from '../components/Page';
 import { RequirePermission } from '../components/RequirePermission';
 import { FailureMessage } from '../components/FailureMessage';
@@ -64,40 +65,31 @@ function AccountMappingsContent() {
           failedMessage={text.saveFailed}
         />
       )}
-      {/* A form as wide as the sheet is hard to scan on a wide screen. */}
-      <Row>
-        <Col xs={24} xl={16}>
-          <LoadedContent message={text.loadFailed} query={query}>
-            {() =>
-              query.data === undefined ? (
-                <Flex justify="center">
-                  <Spin />
-                </Flex>
+      <FormColumn>
+        <LoadedData message={text.loadFailed} query={query}>
+          {(mappings) =>
+            mappings.map((mapping) =>
+              // A locked mapping can no longer change, so even its editors only see it.
+              canUpdate && !mapping.locked ? (
+                // A new version means newer data: the editor starts over from it.
+                <MappingEditor
+                  key={`${mapping.code}@${String(mapping.version)}`}
+                  mapping={mapping}
+                  saving={mutation.isPending}
+                  onSave={(accountId) => {
+                    mutation.mutate({
+                      code: mapping.code,
+                      body: { account_id: accountId, version: mapping.version },
+                    });
+                  }}
+                />
               ) : (
-                query.data.map((mapping) =>
-                  // A locked mapping can no longer change, so even its editors only see it.
-                  canUpdate && !mapping.locked ? (
-                    // A new version means newer data: the editor starts over from it.
-                    <MappingEditor
-                      key={`${mapping.code}@${String(mapping.version)}`}
-                      mapping={mapping}
-                      saving={mutation.isPending}
-                      onSave={(accountId) => {
-                        mutation.mutate({
-                          code: mapping.code,
-                          body: { account_id: accountId, version: mapping.version },
-                        });
-                      }}
-                    />
-                  ) : (
-                    <MappingView key={mapping.code} mapping={mapping} />
-                  ),
-                )
-              )
-            }
-          </LoadedContent>
-        </Col>
-      </Row>
+                <MappingView key={mapping.code} mapping={mapping} />
+              ),
+            )
+          }
+        </LoadedData>
+      </FormColumn>
     </Page>
   );
 }
@@ -181,7 +173,7 @@ function MappingEditor({ mapping, saving, onSave }: MappingEditorProps) {
           {/* One per mapping, so none is the page's primary action. */}
           <Button
             htmlType="submit"
-            aria-label={`${text.submit} ${label}`}
+            aria-label={text.submitRow(label)}
             loading={saving}
             disabled={chosen === null || chosen === mapping.account?.id}
           >

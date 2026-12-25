@@ -1,4 +1,4 @@
-import { theme } from 'antd';
+import { Flex, Spin, theme } from 'antd';
 import type { ReactNode } from 'react';
 
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
@@ -39,5 +39,30 @@ export function LoadedContent({ message, query, children }: LoadedContentProps) 
       {/* A table with nothing loaded would claim there is nothing to show. */}
       {(failure === null || hasOwnData(query)) && <div ref={keepFocus}>{children(loading)}</div>}
     </>
+  );
+}
+
+/** The same, for what is drawn only once it has arrived, with a spinner until then. */
+export function LoadedData<Data>({
+  message,
+  query,
+  children,
+}: {
+  message: LoadedContentProps['message'];
+  query: LoadedContentProps['query'] & { data: Data | undefined };
+  children: (data: Data) => ReactNode;
+}) {
+  return (
+    <LoadedContent message={message} query={query}>
+      {() =>
+        query.data === undefined ? (
+          <Flex justify="center">
+            <Spin />
+          </Flex>
+        ) : (
+          children(query.data)
+        )
+      }
+    </LoadedContent>
   );
 }

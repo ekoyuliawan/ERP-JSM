@@ -1,10 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, Button, Col, Flex, Form, Input, Row, Select, Spin, Typography, theme } from 'antd';
+import { Alert, Button, Form, Input, Select, Typography, theme } from 'antd';
 import { type Control, Controller, useForm } from 'react-hook-form';
 
 import { FailureMessage } from '../components/FailureMessage';
 import { Forbidden } from '../components/Forbidden';
-import { LoadedContent } from '../components/LoadedContent';
+import { FormColumn } from '../components/FormColumn';
+import { LoadedData } from '../components/LoadedContent';
+import { requiredMark } from '../components/RequiredMark';
 import { Page } from '../components/Page';
 import { TextField } from '../components/TextField';
 import { RequirePermission } from '../components/RequirePermission';
@@ -82,32 +84,23 @@ function CompanySettingsContent() {
           failedMessage={text.saveFailed}
         />
       )}
-      {/* A form as wide as the sheet is hard to scan on a wide screen. */}
-      <Row>
-        <Col xs={24} xl={16}>
-          <LoadedContent message={text.loadFailed} query={query}>
-            {() =>
-              query.data === undefined ? (
-                <Flex justify="center">
-                  <Spin />
-                </Flex>
-              ) : (
-                <>
-                  {/* A new version (saved or reloaded) remounts the form with that version's values. */}
-                  <CompanySettingsForm
-                    key={query.data.version}
-                    settings={query.data}
-                    editable={can(me.data, 'company_settings.update')}
-                    saving={update.isPending}
-                    onSave={update.mutateAsync}
-                  />
-                  <Typography.Text type="secondary">{lastChange(query.data)}</Typography.Text>
-                </>
-              )
-            }
-          </LoadedContent>
-        </Col>
-      </Row>
+      <FormColumn>
+        <LoadedData message={text.loadFailed} query={query}>
+          {(settings) => (
+            <>
+              {/* A new version (saved or reloaded) remounts the form with that version's values. */}
+              <CompanySettingsForm
+                key={settings.version}
+                settings={settings}
+                editable={can(me.data, 'company_settings.update')}
+                saving={update.isPending}
+                onSave={update.mutateAsync}
+              />
+              <Typography.Text type="secondary">{lastChange(settings)}</Typography.Text>
+            </>
+          )}
+        </LoadedData>
+      </FormColumn>
     </Page>
   );
 }
@@ -147,6 +140,7 @@ function CompanySettingsForm({ settings, editable, saving, onSave }: CompanySett
   return (
     <Form
       layout="vertical"
+      requiredMark={requiredMark}
       disabled={!editable}
       aria-label={text.title}
       onFinish={() => void onSubmit()}
@@ -157,8 +151,9 @@ function CompanySettingsForm({ settings, editable, saving, onSave }: CompanySett
         idPrefix="company"
         name="legal_name"
         label={text.legalNameLabel}
+        required
       />
-      <TextField control={control} idPrefix="company" name="npwp" label={text.npwpLabel} />
+      <TextField control={control} idPrefix="company" name="npwp" label={text.npwpLabel} required />
       <TextField control={control} idPrefix="company" name="nitku" label={text.nitkuLabel} />
       <TextField
         control={control}

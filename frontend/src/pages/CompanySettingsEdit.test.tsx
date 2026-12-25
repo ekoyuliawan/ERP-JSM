@@ -198,6 +198,14 @@ describe('Pengaturan Perusahaan: mengubah', () => {
     ).toBeInTheDocument();
   });
 
+  it('menandai isian yang wajib', async () => {
+    const { address } = await openAsEditor();
+
+    expect(screen.getByLabelText(text.legalNameLabel)).toBeRequired();
+    expect(screen.getByLabelText(text.npwpLabel)).toBeRequired();
+    expect(address).not.toBeRequired();
+  });
+
   it('simpan yang ditolak memfokuskan isian salah yang paling atas di layar', async () => {
     server.use(
       http.put('/api/v1/company-settings', ({ response }) =>

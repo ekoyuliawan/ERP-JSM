@@ -496,6 +496,7 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     await userEvent.click(screen.getByRole('button', { name: text.create }));
     const dialog = await screen.findByRole('dialog', { name: text.createTitle });
     expect(within(dialog).getByLabelText(text.startYearLabel)).toHaveValue('2027');
+    expect(within(dialog).getByLabelText(text.startYearLabel)).toBeRequired();
   });
 
   it('membuat Tahun Fiskal yang menyambung tahun terakhir', async () => {

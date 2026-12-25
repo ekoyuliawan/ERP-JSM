@@ -10,7 +10,6 @@ import {
   InputNumber,
   Modal,
   Pagination,
-  Spin,
   Table,
   Typography,
   theme,
@@ -23,7 +22,8 @@ import { Controller, useForm } from 'react-hook-form';
 import { AccountMappingsLink } from '../components/AccountMappingsLink';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { Forbidden } from '../components/Forbidden';
-import { LoadedContent } from '../components/LoadedContent';
+import { LoadedData } from '../components/LoadedContent';
+import { requiredMark } from '../components/RequiredMark';
 import { NoData, Page } from '../components/Page';
 import { pageTableLook, rowActionClass } from '../components/pageTable';
 import { RequirePermission } from '../components/RequirePermission';
@@ -149,26 +149,19 @@ function FiscalYearsContent() {
           style={alertStyle}
         />
       )}
-      <LoadedContent message={text.loadFailed} query={query}>
-        {() => {
-          if (query.data === undefined) {
-            return (
-              <Flex justify="center">
-                <Spin />
-              </Flex>
-            );
-          }
+      <LoadedData message={text.loadFailed} query={query}>
+        {(years) => {
           // The server knows these across every page; this page may hold neither.
           const changeable: ChangeablePeriods = {
-            close: query.data.closable_period_id,
-            reopen: query.data.reopenable_period_id,
+            close: years.closable_period_id,
+            reopen: years.reopenable_period_id,
           };
           return (
             <>
-              {query.data.items.length === 0 ? (
+              {years.items.length === 0 ? (
                 <NoData filtered={false}>{text.empty}</NoData>
               ) : (
-                query.data.items.map((year) => (
+                years.items.map((year) => (
                   <FiscalYearSection
                     key={year.id}
                     year={year}
@@ -185,7 +178,7 @@ function FiscalYearsContent() {
                 <Pagination
                   current={search.page}
                   pageSize={fiscalYearPageSize}
-                  total={query.data.total}
+                  total={years.total}
                   showSizeChanger={false}
                   showTotal={(total) => text.total(total)}
                   onChange={(page) => {
@@ -196,7 +189,7 @@ function FiscalYearsContent() {
             </>
           );
         }}
-      </LoadedContent>
+      </LoadedData>
       {creating && query.data !== undefined && (
         <FiscalYearCreator
           // The first Fiscal Year may start in any year; this one is a sensible start.
@@ -438,6 +431,7 @@ function FiscalYearCreator({ startYear, onClose, onCreated }: FiscalYearCreatorP
       />
       <Form
         layout="vertical"
+        requiredMark={requiredMark}
         aria-label={text.createTitle}
         onFinish={() => void onSubmit()}
         noValidate
@@ -451,6 +445,7 @@ function FiscalYearCreator({ startYear, onClose, onCreated }: FiscalYearCreatorP
               <Form.Item
                 label={text.startYearLabel}
                 htmlFor={id}
+                required
                 extra={text.startYearHelp}
                 validateStatus={help === undefined ? '' : 'error'}
                 help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
@@ -466,6 +461,7 @@ function FiscalYearCreator({ startYear, onClose, onCreated }: FiscalYearCreatorP
                   onBlur={field.onBlur}
                   precision={0}
                   controls={false}
+                  aria-required
                   aria-invalid={help !== undefined}
                   aria-describedby={help === undefined ? undefined : helpId}
                 />
