@@ -7,6 +7,8 @@ import type {
   CreateCashAccountRequest,
   UpdateCashAccountRequest,
 } from './api/client';
+import { documentText } from './documentForm';
+import { documentLimits } from './documentLimits';
 import { refLabel } from './itemForm';
 import { withHeld } from './masterRecords';
 import { messages } from './messages';
@@ -15,12 +17,24 @@ const text = messages.cashAccounts;
 
 export const cashAccountKinds = ['CASH', 'BANK'] as const satisfies readonly CashAccountKind[];
 
+// The bank details are held to their rules by the check below, not as fields of the form's
+// schema: on a Cash they are hidden, and must not hold back a save.
+const bankName = documentText('short', text.bankNameRequired);
+const accountNumber = z
+  .string()
+  .min(1, { error: text.accountNumberRequired })
+  .regex(/^\d+$/, { error: text.accountNumberDigits })
+  .max(documentLimits.accountNumber, {
+    error: messages.documentForm.tooLong(documentLimits.accountNumber),
+  });
+const accountHolder = documentText('short', text.accountHolderRequired);
+
 // Field names follow the API, so a server error on account_id lands on the select the User chose
 // from. The bank details are asked of a Bank only; '' means nothing typed or chosen.
 export const cashAccountSchema = z
   .object({
-    code: z.string().trim().min(1, { error: text.codeRequired }),
-    name: z.string().trim().min(1, { error: text.nameRequired }),
+    code: documentText('short', text.codeRequired),
+    name: documentText('short', text.nameRequired),
     kind: z.enum(cashAccountKinds),
     bank_name: z.string().trim(),
     account_number: z.string().trim(),
@@ -37,13 +51,13 @@ export const cashAccountSchema = z
     const issue = (path: string, message: string) => {
       context.issues.push({ code: 'custom', input: context.value, path: [path], message });
     };
-    if (bank_name === '') issue('bank_name', text.bankNameRequired);
-    if (account_number === '') {
-      issue('account_number', text.accountNumberRequired);
-    } else if (!/^\d+$/.test(account_number)) {
-      issue('account_number', text.accountNumberDigits);
-    }
-    if (account_holder === '') issue('account_holder', text.accountHolderRequired);
+    const held = (path: string, value: string, rules: z.ZodType) => {
+      const [first] = rules.safeParse(value).error?.issues ?? [];
+      if (first !== undefined) issue(path, first.message);
+    };
+    held('bank_name', bank_name, bankName);
+    held('account_number', account_number, accountNumber);
+    held('account_holder', account_holder, accountHolder);
   });
 
 export type CashAccountValues = z.infer<typeof cashAccountSchema>;

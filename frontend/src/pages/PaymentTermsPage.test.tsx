@@ -313,4 +313,36 @@ describe('Termin pembayaran', () => {
       );
     });
   });
+
+  it('menyebut batas nama di isiannya sebelum dikirim', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.post('/api/v1/payment-terms', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(201).json(net30);
+      }),
+    );
+    const { user } = await openPaymentTermsAs(admin, []);
+
+    await user.click(screen.getByRole('button', { name: text.add }));
+    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+    const name = within(dialog).getByLabelText(text.codeLabel);
+    await user.click(name);
+    await user.paste('n'.repeat(101));
+    await user.type(within(dialog).getByLabelText(text.netDaysLabel), '30');
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    await waitFor(() => {
+      expect(name).toHaveAccessibleDescription('Paling banyak 100 karakter');
+    });
+
+    // The outer spaces are not counted.
+    await user.clear(name);
+    await user.paste(` ${'n'.repeat(100)} `);
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    // Only the second save reached the server.
+    expect(sent).toEqual([{ name: 'n'.repeat(100), net_days: 30 }]);
+  });
 });
