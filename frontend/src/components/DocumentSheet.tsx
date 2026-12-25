@@ -1,4 +1,4 @@
-import { ConfigProvider, Flex } from 'antd';
+import { ConfigProvider, Flex, theme } from 'antd';
 import { type ReactNode, useId } from 'react';
 
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -17,6 +17,8 @@ export interface KeyFigure {
   note?: ReactNode;
   /** The one the page is read for, written larger. */
   lead?: boolean;
+  /** Written as wrong, such as a Selisih that is not 0. */
+  wrong?: boolean;
 }
 
 /** A figure of money in the document's currency, struck through once the document is Dibatalkan. */
@@ -55,6 +57,8 @@ interface DocumentSheetProps {
   notices?: ReactNode;
   /** Beside the sheet: what the document is related to and its Document Trail. */
   aside: ReactNode;
+  /** Keeps the column under the head while the sheet scrolls, for one that is read with it. */
+  asideStays?: boolean;
   /** The sheet itself: the document's header data, lines, and totals. */
   children: ReactNode;
 }
@@ -74,8 +78,10 @@ export function DocumentSheet({
   actions,
   notices,
   aside,
+  asideStays = false,
   children,
 }: DocumentSheetProps) {
+  const { token } = theme.useToken();
   const [head, height] = useStickyHead(!useMediaQuery(narrow));
   const shown = figures.filter((figure) => figure !== undefined);
   return (
@@ -107,13 +113,19 @@ export function DocumentSheet({
       {notices}
       <div className={styles.body}>
         <div className={styles.sheet}>{children}</div>
-        <aside className={styles.aside}>{aside}</aside>
+        <aside
+          className={`${styles.aside ?? ''} ${asideStays ? (styles.stays ?? '') : ''}`}
+          // Where it stops, under the head; without effect where it does not stay.
+          style={asideStays ? { top: height + token.margin } : undefined}
+        >
+          {aside}
+        </aside>
       </div>
     </StickyOffsetContext>
   );
 }
 
-function Figure({ label, value, note, lead = false }: KeyFigure) {
+function Figure({ label, value, note, lead = false, wrong = false }: KeyFigure) {
   const id = useId();
   return (
     <div role="group" aria-labelledby={id} className={lead ? styles.leadFigure : styles.figure}>
@@ -121,7 +133,9 @@ function Figure({ label, value, note, lead = false }: KeyFigure) {
         {label}
       </div>
       <div className={styles.figureLine}>
-        <span className={styles.figureValue}>{value}</span>
+        <span className={`${styles.figureValue ?? ''} ${wrong ? (styles.wrong ?? '') : ''}`}>
+          {value}
+        </span>
         {note !== undefined && <span className={styles.figureNote}>{note}</span>}
       </div>
     </div>

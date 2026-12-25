@@ -5,22 +5,20 @@ import { ProhibitIcon } from '@phosphor-icons/react/dist/csr/Prohibit';
 
 import type { DocumentStatus } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import styles from './DocumentStatusLabel.module.css';
+import { StatusLabel } from './StatusLabel';
 
 const looks = {
-  DRAFT: { Icon: CircleDashedIcon, tone: styles.draft },
-  SUBMITTED: { Icon: ArrowCircleUpIcon, tone: styles.submitted },
-  POSTED: { Icon: CheckCircleIcon, tone: styles.posted },
-  VOIDED: { Icon: ProhibitIcon, tone: styles.voided },
-} satisfies Record<DocumentStatus, object>;
+  DRAFT: { Icon: CircleDashedIcon, tone: 'draft' },
+  SUBMITTED: { Icon: ArrowCircleUpIcon, tone: 'submitted' },
+  POSTED: { Icon: CheckCircleIcon, tone: 'posted' },
+  VOIDED: { Icon: ProhibitIcon, tone: 'voided' },
+} as const satisfies Record<DocumentStatus, object>;
 
 /** A document's Document Status: an icon and its name, the same for every kind of document. */
 export function DocumentStatusLabel({ status }: { status: DocumentStatus }) {
-  const { Icon, tone } = looks[status];
   return (
-    <span className={`${styles.status ?? ''} ${tone ?? ''}`} data-status={status}>
-      <Icon aria-hidden className={styles.icon} />
+    <StatusLabel {...looks[status]} status={status}>
       {messages.documentStatus[status]}
-    </span>
+    </StatusLabel>
   );
 }

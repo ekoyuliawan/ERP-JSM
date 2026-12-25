@@ -9,9 +9,16 @@ const text = messages.bankReconciliations;
 /** The columns of a reconciliation's lines that every view of them shows. */
 export function reconciliationLineColumns(
   format: (amount: string) => string,
+  /** For the column of dates, e.g. to keep each date whole. */
+  dateClassName = '',
 ): TableColumnsType<BankReconciliationLine> {
   return [
-    { title: text.dateColumn, key: 'date', render: (_, { entry_date }) => formatDate(entry_date) },
+    {
+      title: text.dateColumn,
+      key: 'date',
+      className: dateClassName,
+      render: (_, { entry_date }) => formatDate(entry_date),
+    },
     { title: text.numberColumn, dataIndex: 'source_number', key: 'number' },
     {
       title: text.descriptionColumn,

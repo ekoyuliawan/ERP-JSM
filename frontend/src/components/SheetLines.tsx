@@ -61,6 +61,14 @@ export function SheetFoot({ children }: { children: React.ReactNode }) {
   return <div className={styles.foot}>{children}</div>;
 }
 
+interface SheetLinesProps<Row> extends Pick<
+  TableProps<Row>,
+  'rowKey' | 'columns' | 'dataSource' | 'locale'
+> {
+  /** Names, to the keyboard, the box the table scrolls sideways in. */
+  label?: string;
+}
+
 /**
  * A document's lines on its sheet: ruled above and below their column heads, which stay under the
  * page's head however many lines there are. Columns that do not fit scroll, also by keyboard.
@@ -69,9 +77,11 @@ export function SheetLines<Row extends object>({
   rowKey,
   columns,
   dataSource,
-}: Pick<TableProps<Row>, 'rowKey' | 'columns' | 'dataSource'>) {
+  locale,
+  label = messages.documentForm.linesTitle,
+}: SheetLinesProps<Row>) {
   const offsetHeader = useStickyOffset();
-  const scrollRegion = useScrollRegion(messages.documentForm.linesTitle);
+  const scrollRegion = useScrollRegion(label);
   return (
     <ConfigProvider theme={sheetLinesTheme}>
       <div ref={scrollRegion}>
@@ -80,6 +90,7 @@ export function SheetLines<Row extends object>({
           {...(rowKey !== undefined && { rowKey })}
           {...(columns !== undefined && { columns })}
           {...(dataSource !== undefined && { dataSource })}
+          {...(locale !== undefined && { locale })}
           size="small"
           pagination={false}
           // Its rows are in the order of the line numbers.

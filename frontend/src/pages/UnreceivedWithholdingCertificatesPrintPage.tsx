@@ -37,7 +37,14 @@ function UnreceivedWithholdingCertificatesPrint() {
       orientation="landscape"
     >
       {report.isError && <Alert type="error" showIcon title={text.reportLoadFailed} />}
-      <UnreceivedWithholdingCertificatesTable data={report.data} loading={report.isFetching} />
+      {/* A table with nothing loaded would claim there is nothing to show. */}
+      {(report.data !== undefined || !report.isError) && (
+        <UnreceivedWithholdingCertificatesTable
+          data={report.data}
+          loading={report.isFetching}
+          printed
+        />
+      )}
     </PrintedReport>
   );
 }

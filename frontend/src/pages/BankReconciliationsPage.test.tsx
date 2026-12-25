@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import type { BankReconciliationSummary, CashAccountRef } from '../lib/api/client';
@@ -100,6 +101,29 @@ describe('Daftar Rekonsiliasi Bank', () => {
     const draft = within(row('30 Apr 2026'));
     expect(draft.getByText('-250,50')).toBeInTheDocument();
     expect(draft.getByText(text.status.DRAFT)).toBeInTheDocument();
+  });
+
+  it('tetap berjudul saat gagal dimuat, menawarkan Coba lagi, dan tidak mengaku kosong', async () => {
+    server.use(signedInAs(admin));
+    serve([april]);
+    const user = userEvent.setup();
+    server.use(
+      http.get('/api/v1/bank-reconciliations', ({ response }) =>
+        response.untyped(new HttpResponse(null, { status: 500 })),
+      ),
+    );
+    renderApp('/cash-bank/reconciliations');
+
+    expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: text.title })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: text.start })).toBeInTheDocument();
+    expect(screen.queryByText(text.empty)).not.toBeInTheDocument();
+
+    serve([april]);
+    await user.click(screen.getByRole('button', { name: messages.retry }));
+
+    expect(await screen.findByText(text.total(1))).toBeInTheDocument();
+    expect(screen.queryByText(text.loadFailed)).not.toBeInTheDocument();
   });
 
   it('menyaring menurut rekening dengan cash_account_id', async () => {

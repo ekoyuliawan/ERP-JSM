@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Table, theme } from 'antd';
+import { Alert, Flex, Spin, Table, theme } from 'antd';
 
 import { BankReconciliationLoader } from '../components/BankReconciliationLoader';
 import { FigureList } from '../components/FigureList';
@@ -16,11 +16,29 @@ const route = getRouteApi('/print/cash-bank/reconciliations/$bankReconciliationI
 
 export function BankReconciliationPrintPage() {
   const { bankReconciliationId } = route.useParams();
+  const failed = (message: string) => <Alert type="error" showIcon title={message} />;
   return (
-    <BankReconciliationLoader id={bankReconciliationId}>
-      {(reconciliation, me) => (
-        <PrintedReconciliation reconciliation={reconciliation} company={me.company} />
-      )}
+    <BankReconciliationLoader
+      id={bankReconciliationId}
+      // The print stands alone without the shell, so it has no title to keep.
+      fallback={(failure) =>
+        failure === undefined ? (
+          <Flex justify="center">
+            <Spin />
+          </Flex>
+        ) : (
+          failed(failure.message)
+        )
+      }
+    >
+      {(reconciliation, me, reloadFailure) =>
+        // A print carries no word of its age, so what could not be read again is not printed.
+        reloadFailure === undefined ? (
+          <PrintedReconciliation reconciliation={reconciliation} company={me.company} />
+        ) : (
+          failed(reloadFailure.message)
+        )
+      }
     </BankReconciliationLoader>
   );
 }

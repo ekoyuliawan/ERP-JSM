@@ -75,6 +75,10 @@
   letter-spacing: var(--ant-letter-spacing-title);
 }
 
+.figureValue.wrong {
+  color: var(--ant-color-frame-error);
+}
+
 .figureNote {
   color: var(--ant-color-text-secondary);
 }
@@ -117,5 +121,9 @@
 
   .body {
     grid-template-columns: minmax(0, 1fr) var(--ant-side-column-width);
+  }
+
+  .aside.stays {
+    position: sticky;
   }
 }

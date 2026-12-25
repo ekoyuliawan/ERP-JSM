@@ -8,9 +8,9 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { compareAmounts, formatAmount, isPositive, sumAmounts, wholePercentOf } from '../lib/money';
 import { creditNotes, customerPayments } from '../lib/sourceDocuments';
-import statusStyles from './DocumentStatusLabel.module.css';
 import { RelatedDocuments } from './RelatedDocuments';
 import styles from './Settlement.module.css';
+import { StatusLabel } from './StatusLabel';
 
 const text = messages.settlement;
 
@@ -22,13 +22,7 @@ const icons = {
 
 /** Where a posted invoice stands: an icon and its name, without a background (Klasik). */
 export function SettlementStanding({ status }: { status: SettlementStatus }) {
-  const Icon = icons[status];
-  return (
-    <span className={statusStyles.status}>
-      <Icon aria-hidden className={statusStyles.icon} />
-      {text.status[status]}
-    </span>
-  );
+  return <StatusLabel Icon={icons[status]}>{text.status[status]}</StatusLabel>;
 }
 
 /**

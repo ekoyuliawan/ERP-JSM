@@ -14,21 +14,6 @@
       "count": 1
     }
   },
-  "src/components/UnreceivedWithholdingCertificatesTable.tsx": {
-    "ui/table-scroll": {
-      "count": 1
-    }
-  },
-  "src/pages/BankReconciliationPage.tsx": {
-    "ui/table-scroll": {
-      "count": 1
-    }
-  },
-  "src/pages/BankReconciliationsPage.tsx": {
-    "ui/table-scroll": {
-      "count": 1
-    }
-  },
   "src/pages/ChartOfAccountsPage.tsx": {
     "ui/table-scroll": {
       "count": 1
@@ -45,11 +30,6 @@
     }
   },
   "src/pages/FiscalYearsPage.tsx": {
-    "ui/table-scroll": {
-      "count": 1
-    }
-  },
-  "src/pages/WithholdingCertificatesPage.tsx": {
     "ui/table-scroll": {
       "count": 1
     }

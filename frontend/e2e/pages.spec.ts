@@ -408,6 +408,42 @@ const bankAccount: Schemas['CashMovementCashAccount'] = {
   is_active: true,
 };
 
+const reconciliationSummary: Schemas['BankReconciliationSummary'] = {
+  id: '0190f1d2-0000-7000-8000-0000000d0001',
+  cash_account: bankAccount,
+  statement_date: '2026-03-31',
+  statement_balance: '1284990000.5',
+  status: 'DRAFT',
+  version: 1,
+};
+
+/** A Draf with 60 lines, more than a window holds. */
+const reconciliation: Schemas['BankReconciliation'] = {
+  id: reconciliationSummary.id,
+  cash_account: bankAccount,
+  statement_date: '2026-03-31',
+  statement_balance: reconciliationSummary.statement_balance,
+  status: 'DRAFT',
+  book_balance: '1201500000',
+  receipts_in_transit: '0',
+  payments_in_transit: '0',
+  difference: '83490000.5',
+  lines: Array.from({ length: 60 }, (_, index) => ({
+    id: `0190f1d2-0000-7000-8000-000000c${String(index + 1).padStart(5, '0')}`,
+    entry_date: '2026-03-20',
+    source_type: 'MANUAL_JOURNAL',
+    source_number: `JV/2026/03/${String(index + 1).padStart(4, '0')}`,
+    description: 'Pembayaran jasa keamanan gudang Cakung bulan Maret 2026',
+    side: index % 2 === 0 ? 'DEBIT' : 'CREDIT',
+    amount: '12500000',
+    is_ticked: false,
+  })),
+  currency: idr,
+  version: 1,
+  updated_at: '2026-04-01T02:00:00Z',
+  updated_by: user,
+};
+
 // One Draf of each document, every text short enough for one line.
 const listed = {
   id: '0190f1d2-0000-7000-8000-00000000f101',
@@ -862,6 +898,12 @@ function faintPlaceholders(page: Page) {
   });
 }
 
+/** A part of a head that is read whole: inside the window, and not cut by its box. */
+async function onScreen(part: Locator) {
+  await expect(part).toBeInViewport({ ratio: 1 });
+  expect(await part.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+}
+
 /** Opens a page and waits until it shows `shown` in its own fonts. */
 async function openAt(
   page: Page,
@@ -1002,6 +1044,133 @@ test.describe('kontras teks', () => {
       const results = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
       expect(results.violations).toEqual([]);
       expect(await faintPlaceholders(page)).toEqual([]);
+    });
+  }
+});
+
+// Rekonsiliasi Bank and Bukti Potong (#286), on the shared page components.
+test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
+  const text = messages.bankReconciliations;
+  const certificateText = messages.withholdingCertificates;
+  const instead = {
+    '/api/v1/me': {
+      ...me,
+      permissions: [
+        ...me.permissions,
+        'bank_reconciliation.read',
+        'bank_reconciliation.create',
+        'bank_reconciliation.post',
+        'bank_reconciliation.void',
+      ],
+    },
+    '/api/v1/bank-reconciliations': {
+      items: [reconciliationSummary],
+      total: 1,
+      currency: idr,
+    },
+    '/api/v1/bank-reconciliations/form-options': { cash_accounts: [bankAccount] },
+    [`/api/v1/bank-reconciliations/${reconciliation.id}`]: reconciliation,
+  };
+  const openPage = async (page: Page, path: string, width: number) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openAt(page, path, page.getByRole('heading', { level: 1 }), instead);
+  };
+  // Each with the heading of its last column, which has to be reachable.
+  const pages = [
+    ['daftar Rekonsiliasi Bank', '/cash-bank/reconciliations', text.actionsLabel],
+    [
+      'detail Rekonsiliasi Bank',
+      `/cash-bank/reconciliations/${reconciliation.id}`,
+      text.paymentColumn,
+    ],
+    ['Bukti Potong', '/sales/withholding-certificates', certificateText.receivedDateLabel],
+  ] as const;
+
+  test('Bukti Potong terpilih tetap terbaca saat ditunjuk', async ({ page }) => {
+    await openPage(page, '/sales/withholding-certificates', 1200);
+    const row = page.getByRole('row').nth(1);
+    await row.getByRole('checkbox').check();
+    await row.hover();
+    // The background of a row changes over a moment, and axe reads what is there now.
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+
+    const results = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
+    expect(results.violations).toEqual([]);
+  });
+
+  for (const width of widths) {
+    for (const [kind, path, lastColumn] of pages) {
+      test(`${kind} lolos axe dan semua kolomnya terjangkau tanpa menggulir halaman pada ${String(width)}px`, async ({
+        page,
+      }) => {
+        await openPage(page, path, width);
+        await expect(page.getByRole('row').nth(1)).toBeVisible();
+
+        expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+        // A table wider than its sheet scrolls in itself, never the page.
+        const column = page.getByRole('columnheader', { name: lastColumn, exact: true }).first();
+        await column.scrollIntoViewIfNeeded();
+        // Not 1: the last pixel of a scrolled box is a fraction of one.
+        await expect(column).toBeInViewport({ ratio: 0.99 });
+        if (kind === 'Bukti Potong') {
+          const total = page.getByRole('columnheader', { name: certificateText.reportTotal });
+          await total.scrollIntoViewIfNeeded();
+          await expect(total).toBeInViewport({ ratio: 0.99 });
+        }
+        expect(await page.evaluate(() => window.scrollX)).toBe(0);
+        expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      });
+    }
+
+    test(`judul Bukti Potong dan tombolnya utuh saat baris dipilih pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openPage(page, '/sales/withholding-certificates', width);
+      await page.locator('thead').getByRole('checkbox').check();
+      await expect(page.getByText(certificateText.selectedCount(2))).toBeVisible();
+
+      await onScreen(page.getByRole('heading', { level: 1, name: certificateText.title }));
+      for (const name of [
+        certificateText.cancelReceipt,
+        certificateText.receiveCorrection,
+        certificateText.receive,
+      ]) {
+        await onScreen(page.getByRole('button', { name, exact: true }));
+      }
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+
+    test(`Selisih dan kedua saldo tetap terlihat saat baris terbawah dicentang pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openPage(page, `/cash-bank/reconciliations/${reconciliation.id}`, width);
+      const last = page.getByRole('checkbox').last();
+      await last.check();
+
+      // The page is scrolled to the last line, and the head has not left it.
+      await expect(last).toBeInViewport();
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+      for (const name of [
+        text.differenceLabel,
+        text.statementBalanceLabel,
+        text.bookBalanceLabel,
+      ]) {
+        await onScreen(page.getByRole('group', { name }));
+      }
+      // Below 1200px the side column stands under the sheet.
+      if (width >= 1200) {
+        await expect(page.getByRole('heading', { name: text.summaryTitle })).toBeInViewport({
+          ratio: 1,
+        });
+      }
+      const column = page.getByRole('columnheader', { name: text.numberColumn });
+      await expect(column).toBeInViewport({ ratio: 1 });
+      const head = await page
+        .getByRole('heading', { level: 1 })
+        .locator('xpath=ancestor::header')
+        .boundingBox();
+      const below = await column.boundingBox();
+      expect(below?.y ?? 0).toBeGreaterThanOrEqual((head?.y ?? 0) + (head?.height ?? 0) - 1);
     });
   }
 });
@@ -1391,11 +1560,6 @@ test.describe('detail dokumen', () => {
     page.getByRole('button', { name: messages.salesInvoices.recordTaxInvoice }),
     page.getByRole('link', { name: messages.reports.print }),
   ];
-  const onScreen = async (part: Locator) => {
-    await expect(part).toBeInViewport({ ratio: 1 });
-    expect(await part.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-  };
-
   for (const width of widths) {
     test(`lolos axe WCAG A/AA pada ${String(width)}px`, async ({ page }) => {
       await openInvoice(page, posted, width);
