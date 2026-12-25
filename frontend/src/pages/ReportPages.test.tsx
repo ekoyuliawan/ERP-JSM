@@ -2,7 +2,7 @@
 // and no table claiming there is nothing where nothing was asked.
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { RequestHandler } from 'msw';
+import { delay, type RequestHandler } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import type { ProfitAndLossRow } from '../lib/api/client';
@@ -217,6 +217,46 @@ describe('laporan', () => {
 
     expect(await screen.findByText(text.chooseAccount)).toBeInTheDocument();
     expect(screen.queryByText(text.optionsFailed)).not.toBeInTheDocument();
+  });
+
+  it('meminta memilih Akun Buku Besar selagi pilihannya masih dimuat', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/reports/general-ledger/options', async ({ response }) => {
+        await delay('infinite');
+        return response.untyped(serverError());
+      }),
+    );
+    renderApp('/finance/general-ledger');
+
+    expect(await screen.findByText(text.chooseAccount)).toBeInTheDocument();
+  });
+
+  it('tidak menyebut Neraca Saldo tanpa baris seimbang', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/reports/trial-balance', ({ response }) =>
+        response(200).json({
+          currency: idr,
+          date_from: '2026-03-01',
+          date_to: '2026-03-31',
+          rows: [],
+          totals: {
+            opening_debit: '0',
+            opening_credit: '0',
+            debit: '0',
+            credit: '0',
+            closing_debit: '0',
+            closing_credit: '0',
+          },
+        }),
+      ),
+    );
+    renderApp('/finance/trial-balance?date_from=2026-03-01&date_to=2026-03-31');
+
+    await screen.findByText(text.trialBalanceEmpty);
+    expect(screen.queryByText(text.balanced)).not.toBeInTheDocument();
+    expect(screen.queryByText(text.unbalanced)).not.toBeInTheDocument();
   });
 
   it.each([

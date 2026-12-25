@@ -14,7 +14,6 @@ import { useTrialBalance } from '../hooks/useReports';
 import { exportTrialBalance } from '../hooks/useReportExports';
 import { PermissionDeniedError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
-import { hasOwnData } from '../lib/queryState';
 import { type TrialBalanceSearch, isRangeValid, reportRange } from '../lib/reportSearch';
 
 const text = messages.reports;
@@ -57,14 +56,16 @@ function TrialBalanceContent() {
       filters={
         <>
           <ReportRangeFilter idPrefix="trial-balance" range={range} onChange={setRange} />
-          {data !== undefined && <BalanceStatus balanced={isBalanced(data.totals)} />}
+          {data !== undefined && data.rows.length > 0 && (
+            <BalanceStatus balanced={isBalanced(data.totals)} />
+          )}
         </>
       }
       note={text.cumulativeNote}
     >
       {rangeValid ? (
         <LoadedContent message={text.loadFailed} query={report}>
-          <TrialBalanceTable data={data} loading={report.isFetching || !hasOwnData(report)} />
+          {(loading) => <TrialBalanceTable data={data} loading={loading} />}
         </LoadedContent>
       ) : (
         <Alert

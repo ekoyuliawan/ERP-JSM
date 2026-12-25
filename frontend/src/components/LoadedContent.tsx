@@ -6,11 +6,15 @@ import { useLoadFailure } from '../hooks/useLoadFailure';
 import { hasOwnData } from '../lib/queryState';
 import { LoadFailed, type Retriable } from './LoadFailed';
 
+/** A query that can fail and be asked again. */
+export type FailableQuery = Parameters<typeof useLoadFailure>[0] & Retriable;
+
 interface LoadedContentProps {
   /** What is said when it cannot be loaded, which may depend on why. */
   message: string | ((failure: Error) => string);
-  query: Parameters<typeof useLoadFailure>[0] & Retriable;
-  children: ReactNode;
+  query: FailableQuery & { isFetching: boolean };
+  /** What it holds, told whether that is still being loaded. */
+  children: (loading: boolean) => ReactNode;
 }
 
 /**
@@ -21,6 +25,8 @@ export function LoadedContent({ message, query, children }: LoadedContentProps) 
   const { token } = theme.useToken();
   const failure = useLoadFailure(query);
   const keepFocus = useKeepFocusInPage();
+  // Also while paused offline: a table that is not loading says it is empty.
+  const loading = query.isFetching || !hasOwnData(query);
   return (
     <>
       {failure !== null && (
@@ -31,7 +37,7 @@ export function LoadedContent({ message, query, children }: LoadedContentProps) 
         />
       )}
       {/* A table with nothing loaded would claim there is nothing to show. */}
-      {(failure === null || hasOwnData(query)) && <div ref={keepFocus}>{children}</div>}
+      {(failure === null || hasOwnData(query)) && <div ref={keepFocus}>{children(loading)}</div>}
     </>
   );
 }

@@ -19,3 +19,9 @@ export function FilterRow({ children }: { children: ReactNode }) {
     </ConfigProvider>
   );
 }
+
+/** A filter with no label of its own, level with the isian beside it, whose labels are above them. */
+export function UnlabelledField({ children }: { children: ReactNode }) {
+  // A label of one space keeps its place.
+  return <Form.Item label={'\u00a0'}>{children}</Form.Item>;
+}

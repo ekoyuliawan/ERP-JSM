@@ -1,11 +1,17 @@
 import { Table, type TableProps } from 'antd';
 
 import { useScrollRegion } from '../hooks/useScrollRegion';
-import { nameClass, pageTableLook } from './pageTable';
+import { nameClass, pageTableLook, shortNameClass } from './pageTable';
 
 /** The name of an Account or a Pelanggan, or a description, in a report's table. */
-export function ReportName({ children }: { children: React.ReactNode }) {
-  return <div className={nameClass}>{children}</div>;
+export function ReportName({
+  short = false,
+  children,
+}: {
+  short?: boolean;
+  children: React.ReactNode;
+}) {
+  return <div className={short ? `${nameClass} ${shortNameClass}` : nameClass}>{children}</div>;
 }
 
 export interface ReportTableProps<Row> extends Pick<
@@ -17,14 +23,14 @@ export interface ReportTableProps<Row> extends Pick<
   | 'locale'
   | 'pagination'
   | 'summary'
-  | 'bordered'
-  | 'size'
   | 'rowClassName'
 > {
   /** Names, to the keyboard, the box the table scrolls sideways in. */
   label: string;
   /** On paper: nothing scrolls or stays, and the table keeps the ruling of the document. */
   printed?: boolean | undefined;
+  /** The ruling and density of the printed document. */
+  paper?: Pick<TableProps<Row>, 'bordered' | 'size'>;
 }
 
 /**
@@ -34,8 +40,7 @@ export interface ReportTableProps<Row> extends Pick<
 export function ReportTable<Row extends object>({
   label,
   printed = false,
-  bordered = false,
-  size,
+  paper,
   rowClassName,
   pagination = false,
   ...props
@@ -46,11 +51,10 @@ export function ReportTable<Row extends object>({
       <Table<Row>
         {...props}
         pagination={pagination}
-        bordered={printed && bordered}
         scroll={printed ? {} : { x: true }}
         sticky={!printed}
         // AntD takes each of these only when it has one.
-        {...(printed && size !== undefined && { size })}
+        {...(printed && paper)}
         {...(!printed && pageTableLook)}
         {...(!printed && rowClassName !== undefined && { rowClassName })}
       />

@@ -18,7 +18,6 @@ import { PermissionDeniedError } from '../lib/api/errors';
 import { formatRange } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
-import { hasOwnData } from '../lib/queryState';
 import {
   type ProfitAndLossSearch,
   fiscalYearToDate,
@@ -99,18 +98,24 @@ function ProfitAndLossContent() {
     >
       {rangeValid ? (
         <LoadedContent message={text.loadFailed} query={report}>
-          {data?.has_unmapped === true && <UnmappedWarning message={text.unmappedWarning} />}
-          <StatementTable
-            title={text.profitAndLossTitle}
-            rows={data?.rows ?? []}
-            minorUnit={minorUnit}
-            amountTitle={data === undefined ? '' : formatRange(data)}
-            comparativeTitle={data?.comparative == null ? undefined : formatRange(data.comparative)}
-            ledger={
-              ledgerReadable ? { ...range, cost_center_id: search.cost_center_id } : undefined
-            }
-            loading={report.isFetching || !hasOwnData(report)}
-          />
+          {(loading) => (
+            <>
+              {data?.has_unmapped === true && <UnmappedWarning message={text.unmappedWarning} />}
+              <StatementTable
+                title={text.profitAndLossTitle}
+                rows={data?.rows ?? []}
+                minorUnit={minorUnit}
+                amountTitle={data === undefined ? '' : formatRange(data)}
+                comparativeTitle={
+                  data?.comparative == null ? undefined : formatRange(data.comparative)
+                }
+                ledger={
+                  ledgerReadable ? { ...range, cost_center_id: search.cost_center_id } : undefined
+                }
+                loading={loading}
+              />
+            </>
+          )}
         </LoadedContent>
       ) : (
         <Alert

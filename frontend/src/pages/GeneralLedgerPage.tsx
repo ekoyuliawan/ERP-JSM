@@ -1,5 +1,5 @@
 import { Link, getRouteApi } from '@tanstack/react-router';
-import { Alert, Empty, Flex, Tag, Typography, theme, type TableColumnsType } from 'antd';
+import { Alert, Flex, Tag, Typography, theme, type TableColumnsType } from 'antd';
 
 import { AccountFilter } from '../components/AccountFilter';
 import { CostCenterFilter } from '../components/CostCenterFilter';
@@ -7,6 +7,8 @@ import { ReportRangeFilter } from '../components/DateFilter';
 import { ExcelExportButton } from '../components/ExcelExportButton';
 import { Forbidden } from '../components/Forbidden';
 import { LoadedContent } from '../components/LoadedContent';
+import { NoData } from '../components/Page';
+import { codeClass, wholeClass } from '../components/pageTable';
 import { ReportPage } from '../components/ReportPage';
 import { ReportName, ReportTable } from '../components/ReportTable';
 import { RequirePermission } from '../components/RequirePermission';
@@ -18,7 +20,6 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { sourceDocumentOf } from '../lib/sourceDocuments';
 import { formatAmount } from '../lib/money';
-import { hasOwnData } from '../lib/queryState';
 import {
   type GeneralLedgerSearch,
   generalLedgerFilter,
@@ -54,7 +55,11 @@ function lineColumns(minorUnit: number): TableColumnsType<NumberedLine> {
   const amountOn = (line: NumberedLine, side: GeneralLedgerLine['side']) =>
     line.side === side ? formatAmount(line.amount, minorUnit) : '';
   return [
-    { title: text.dateLabel, key: 'date', render: (_, line) => formatDate(line.entry_date) },
+    {
+      title: text.dateLabel,
+      key: 'date',
+      render: (_, line) => <span className={wholeClass}>{formatDate(line.entry_date)}</span>,
+    },
     {
       title: text.sourceNumberLabel,
       key: 'source',
@@ -88,7 +93,7 @@ function lineColumns(minorUnit: number): TableColumnsType<NumberedLine> {
         cost_center === undefined ? (
           ''
         ) : (
-          <ReportName>{text.refLabel(cost_center.code, cost_center.name)}</ReportName>
+          <ReportName short>{text.refLabel(cost_center.code, cost_center.name)}</ReportName>
         ),
     },
     {
@@ -178,18 +183,22 @@ function GeneralLedgerContent() {
         />
       )}
       {!chosen
-        ? // Not while the Accounts could not be loaded, where there is none to choose.
-          options.data !== undefined && <Empty description={text.chooseAccount} />
+        ? // Not once the Accounts could not be loaded, where there is none to choose.
+          (options.data !== undefined || options.errorUpdateCount === 0) && (
+            <NoData filtered={false}>{text.chooseAccount}</NoData>
+          )
         : rangeValid && (
             <LoadedContent message={text.loadFailed} query={ledger}>
-              <LedgerTable
-                ledger={ledger.data}
-                loading={ledger.isFetching || !hasOwnData(ledger)}
-                page={search.page}
-                onPage={(page) => {
-                  void navigate({ search: (prev) => ({ ...prev, page }) });
-                }}
-              />
+              {(loading) => (
+                <LedgerTable
+                  ledger={ledger.data}
+                  loading={loading}
+                  page={search.page}
+                  onPage={(page) => {
+                    void navigate({ search: (prev) => ({ ...prev, page }) });
+                  }}
+                />
+              )}
             </LoadedContent>
           )}
     </ReportPage>
@@ -251,6 +260,8 @@ function SourceLink({ line }: { line: GeneralLedgerLine }) {
   return source === undefined ? (
     line.source_number
   ) : (
-    <Link {...source.routes.detail(line.source_id)}>{line.source_number}</Link>
+    <Link {...source.routes.detail(line.source_id)} className={codeClass}>
+      {line.source_number}
+    </Link>
   );
 }

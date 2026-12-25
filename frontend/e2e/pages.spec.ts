@@ -2708,6 +2708,13 @@ test.describe('laporan', () => {
     },
   ] as const;
 
+  const reportNamed = (name: (typeof reports)[number]['name']) => {
+    const found = reports.find((each) => each.name === name);
+    if (found === undefined) {
+      throw new Error(`tidak ada laporan ${name}`);
+    }
+    return found;
+  };
   const openReport = async (
     page: Page,
     report: (typeof reports)[number],
@@ -2777,7 +2784,7 @@ test.describe('laporan', () => {
     ['Umur Piutang', 1024],
   ] as const) {
     test(`${name} digulir ke samping di dalam kartunya dengan papan ketik`, async ({ page }) => {
-      const report = reports.find((each) => each.name === name) ?? reports[0];
+      const report = reportNamed(name);
       await openReport(page, report, width);
       const box = scroller(page, report.title);
       await expect(box).toHaveAttribute('tabindex', '0');
@@ -2793,7 +2800,7 @@ test.describe('laporan', () => {
   }
 
   test('Buku Besar memperlihatkan semua kolom pada 1024px', async ({ page }) => {
-    await openReport(page, reports[3], 1024);
+    await openReport(page, reportNamed('Buku Besar'), 1024);
 
     for (const head of await page.getByRole('columnheader').all()) {
       await expect(head).toBeInViewport({ ratio: 1 });
@@ -2820,13 +2827,101 @@ test.describe('laporan', () => {
   }
 
   test('baris Pos yang bisa dibuka setinggi baris lain, 44px', async ({ page }) => {
-    await openReport(page, reports[0], 1200);
+    await openReport(page, reportNamed('Laba Rugi'), 1200);
     const row = page.getByRole('row').filter({
       has: page.getByRole('button', { name: /administrasi 0$/ }),
     });
 
     expect(Math.abs(((await row.boundingBox())?.height ?? 0) - 44)).toBeLessThanOrEqual(1);
   });
+
+  test('susunan Neraca terbaca: judul kelompok berhuruf judul, barisnya menjorok', async ({
+    page,
+  }) => {
+    const row = (kind: Schemas['BalanceSheetRow']['kind'], code: string, label: string) => ({
+      kind,
+      code,
+      label,
+      amount: kind === 'HEADING' ? null : '1000',
+      comparative_amount: null,
+      accounts: [],
+    });
+    await openReport(page, reportNamed('Neraca'), 1200, {
+      '/api/v1/reports/balance-sheet': {
+        ...balanceSheet,
+        comparative_as_of: null,
+        rows: [
+          row('HEADING', 'CURRENT_ASSETS', 'Aset Lancar'),
+          row('REPORT_LINE', 'CASH', 'Kas dan setara kas'),
+          row('SUBTOTAL', 'TOTAL_CURRENT_ASSETS', 'Jumlah Aset Lancar'),
+          row('TOTAL', 'TOTAL_ASSETS', 'Total Aset'),
+        ],
+      },
+    });
+    const left = async (label: string) =>
+      (await page.getByText(label, { exact: true }).boundingBox())?.x ?? 0;
+
+    expect(await left('Kas dan setara kas')).toBeGreaterThan(await left('Jumlah Aset Lancar'));
+    await expect(page.getByText('Aset Lancar', { exact: true })).toHaveCSS(
+      'font-family',
+      /Source Serif/,
+    );
+  });
+
+  test('Laba (Rugi) Bersih bergaris ganda, sebagai total akhir Laba Rugi', async ({ page }) => {
+    const row = (kind: 'REPORT_LINE' | 'SUBTOTAL', code: string, label: string) => ({
+      kind,
+      code,
+      label,
+      amount: '1000',
+      comparative_amount: null,
+      accounts: [],
+    });
+    await openReport(page, reportNamed('Laba Rugi'), 1200, {
+      '/api/v1/reports/profit-and-loss': {
+        ...profitAndLoss,
+        comparative: null,
+        rows: [
+          row('SUBTOTAL', 'PROFIT_BEFORE_TAX', 'Laba (Rugi) Sebelum Pajak'),
+          row('REPORT_LINE', 'TAX', 'Beban pajak penghasilan'),
+          row('SUBTOTAL', 'NET_PROFIT', 'Laba (Rugi) Usaha'),
+        ],
+      },
+    });
+    const figure = (label: string) =>
+      page.getByRole('row').filter({ hasText: label }).getByRole('cell').last();
+
+    await expect(figure('Laba (Rugi) Usaha')).toHaveCSS('border-bottom-style', 'double');
+    await expect(figure('Sebelum Pajak')).toHaveCSS('border-bottom-style', 'solid');
+  });
+
+  test('Nomor di Buku Besar setebal tautan Kode di daftar', async ({ page }) => {
+    await openReport(page, reportNamed('Buku Besar'), 1200);
+
+    await expect(page.getByRole('link', { name: 'JV/2026/04/1000' })).toHaveCSS(
+      'font-weight',
+      '600',
+    );
+  });
+
+  for (const [name, date] of [
+    ['Umur Piutang', '10 Mar 2026'],
+    ['Buku Besar', '10 Apr 2026'],
+  ] as const) {
+    test(`${name} tidak melipat tanggal pada 1024px`, async ({ page }) => {
+      await openReport(page, reportNamed(name), 1024);
+
+      const lines = await page
+        .getByRole('cell', { name: date, exact: true })
+        .first()
+        .evaluate((cell) => {
+          const range = document.createRange();
+          range.selectNodeContents(cell);
+          return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+        });
+      expect(lines).toBe(1);
+    });
+  }
 
   test('judul, filter, Excel, dan Cetak berada di tempat yang sama di kelima laporan', async ({
     page,

@@ -40,11 +40,11 @@ import { DateRangeFilter } from './DateFilter';
 import styles from './DocumentListPage.module.css';
 import filterStyles from './FilterRow.module.css';
 import { DocumentStatusLabel } from './DocumentStatusLabel';
-import { FilterRow } from './FilterRow';
+import { FilterRow, UnlabelledField } from './FilterRow';
 import { Forbidden } from './Forbidden';
 import { ListContent } from './ListContent';
 import { NoData, Page } from './Page';
-import { pageTableLook } from './pageTable';
+import { codeClass, pageTableLook } from './pageTable';
 import { RequirePermission } from './RequirePermission';
 
 const text = messages.documentForm;
@@ -216,7 +216,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
       title: cycle.codeLabel,
       key: 'code',
       render: (_, summary) => (
-        <Link {...document.routes.detail(summary.id)} className={styles.code}>
+        <Link {...document.routes.detail(summary.id)} className={codeClass}>
           {summary.number ?? summary.draft_code}
         </Link>
       ),
@@ -272,8 +272,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
         {filtered && (
           // The button goes once pressed: the focus then stays in the page.
           <div ref={keepFocus}>
-            {/* A label of one space keeps it in line with the isian beside it. */}
-            <Form.Item label={'\u00a0'}>
+            <UnlabelledField>
               <Flex align="center" gap={token.marginXXS}>
                 <Typography.Text type="secondary">
                   {text.activeFilters(filterCount)}
@@ -290,7 +289,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
                   {text.clearFilters}
                 </Button>
               </Flex>
-            </Form.Item>
+            </UnlabelledField>
           </div>
         )}
       </FilterRow>

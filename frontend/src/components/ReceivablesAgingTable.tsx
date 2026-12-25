@@ -4,6 +4,7 @@ import type { AgingAmounts, AgingInvoice, ReceivablesAging } from '../lib/api/cl
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatStatementAmount, subtractAmounts } from '../lib/money';
+import { wholeClass } from './pageTable';
 import { ReportName, ReportTable } from './ReportTable';
 
 const text = messages.receivablesAging;
@@ -65,6 +66,8 @@ function columns(minorUnit: number): TableColumnsType<AgingRow> {
   // A Customer's heading runs across the table; the other columns of its row give way.
   const cell = (row: AgingRow) => ({ colSpan: row.kind === 'customer' ? 0 : 1 });
   const figure = (render: (row: AgingRow) => string) => (_: unknown, row: AgingRow) => render(row);
+  const date = (render: (invoice: AgingInvoice) => string) => (_: unknown, row: AgingRow) =>
+    row.kind === 'invoice' ? <span className={wholeClass}>{render(row.invoice)}</span> : '';
   return [
     {
       title: text.customerOrInvoiceLabel,
@@ -91,13 +94,13 @@ function columns(minorUnit: number): TableColumnsType<AgingRow> {
       title: text.invoiceDateLabel,
       key: 'invoice-date',
       onCell: cell,
-      render: figure((row) => (row.kind === 'invoice' ? formatDate(row.invoice.invoice_date) : '')),
+      render: date((invoice) => formatDate(invoice.invoice_date)),
     },
     {
       title: text.dueDateLabel,
       key: 'due-date',
       onCell: cell,
-      render: figure((row) => (row.kind === 'invoice' ? formatDate(row.invoice.due_date) : '')),
+      render: date((invoice) => formatDate(invoice.due_date)),
     },
     {
       title: text.daysOverdueLabel,
@@ -158,8 +161,7 @@ export function ReceivablesAgingTable({ data, loading, printed }: ReceivablesAgi
       label={text.title}
       printed={printed}
       rowKey="key"
-      bordered
-      size="small"
+      paper={{ bordered: true, size: 'small' }}
       columns={columns(minorUnit)}
       dataSource={data === undefined ? undefined : rowsOf(data)}
       loading={loading}

@@ -13,7 +13,6 @@ import { useReceivablesAging } from '../hooks/useReports';
 import { PermissionDeniedError, ServerValidationError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
 import { receivablesAgingPermissions } from '../lib/permissions';
-import { hasOwnData } from '../lib/queryState';
 import { type ReceivablesAgingSearch, receivablesAgingQuery } from '../lib/reportSearch';
 
 const text = messages.receivablesAging;
@@ -77,10 +76,7 @@ function ReceivablesAgingContent() {
       {/* A refused date is said on its field, and leaves nothing to show. */}
       {asOfError === undefined && (
         <LoadedContent message={messages.reports.loadFailed} query={report}>
-          <ReceivablesAgingTable
-            data={report.data}
-            loading={report.isFetching || !hasOwnData(report)}
-          />
+          {(loading) => <ReceivablesAgingTable data={report.data} loading={loading} />}
         </LoadedContent>
       )}
     </ReportPage>

@@ -1,7 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-import { hasOwnData, listRows } from '../lib/queryState';
+import { listRows } from '../lib/queryState';
 import { LoadedContent } from './LoadedContent';
 
 interface ListContentProps<Item> {
@@ -23,11 +23,9 @@ export function ListContent<Item>({
 }: ListContentProps<Item>) {
   return (
     <LoadedContent message={message} query={query}>
-      {children({
-        dataSource: asked ? listRows(query) : [],
-        // Also while paused offline: a table that is not loading says it is empty.
-        loading: asked && (query.isFetching || !hasOwnData(query)),
-      })}
+      {(loading) =>
+        children({ dataSource: asked ? listRows(query) : [], loading: asked && loading })
+      }
     </LoadedContent>
   );
 }

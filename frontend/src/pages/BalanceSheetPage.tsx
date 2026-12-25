@@ -23,7 +23,6 @@ import {
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
-import { hasOwnData } from '../lib/queryState';
 import { receivableMismatchMessage } from '../lib/receivableMismatch';
 import { type BalanceSheetSearch, balanceSheetQuery } from '../lib/reportSearch';
 
@@ -70,24 +69,28 @@ function BalanceSheetContent() {
       }
       query={report}
     >
-      {data?.has_unmapped === true && (
-        <UnmappedWarning message={text.balanceSheetUnmappedWarning} />
+      {(loading) => (
+        <>
+          {data?.has_unmapped === true && (
+            <UnmappedWarning message={text.balanceSheetUnmappedWarning} />
+          )}
+          <StatementTable
+            title={text.balanceSheetTitle}
+            rows={data?.rows ?? []}
+            minorUnit={data?.currency.minor_unit ?? 0}
+            amountTitle={data === undefined ? '' : formatDate(data.as_of)}
+            comparativeTitle={
+              data?.comparative_as_of == null ? undefined : formatDate(data.comparative_as_of)
+            }
+            ledger={
+              data !== undefined && ledgerReadable
+                ? { date_from: data.fiscal_year_start, date_to: data.as_of }
+                : undefined
+            }
+            loading={loading}
+          />
+        </>
       )}
-      <StatementTable
-        title={text.balanceSheetTitle}
-        rows={data?.rows ?? []}
-        minorUnit={data?.currency.minor_unit ?? 0}
-        amountTitle={data === undefined ? '' : formatDate(data.as_of)}
-        comparativeTitle={
-          data?.comparative_as_of == null ? undefined : formatDate(data.comparative_as_of)
-        }
-        ledger={
-          data !== undefined && ledgerReadable
-            ? { date_from: data.fiscal_year_start, date_to: data.as_of }
-            : undefined
-        }
-        loading={report.isFetching || !hasOwnData(report)}
-      />
     </LoadedContent>
   );
 

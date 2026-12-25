@@ -13,5 +13,17 @@ export const pageTableLook = {
 /** A name or description, which keeps its room and turns to the next line wherever it must. */
 export const nameClass = styles.name ?? '';
 
+/** The heading of a section of a statement. */
+export const sectionClass = styles.section ?? '';
+
+/** The Kode or Nomor that opens a record, heavier than the words beside it. */
+export const codeClass = styles.code ?? '';
+
+/** A name that stands beside another in its row and asks for less room. */
+export const shortNameClass = styles.shortName ?? '';
+
+/** A date, never broken over two lines. */
+export const wholeClass = styles.whole ?? '';
+
 /** A row of a final total, under whose figures stands a double rule. */
 export const totalRowClass = styles.total ?? '';

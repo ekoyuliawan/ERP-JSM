@@ -63,7 +63,7 @@ export function TrialBalanceTable({ data, loading, printed }: TrialBalanceTableP
       label={text.trialBalanceTitle}
       printed={printed}
       rowKey={(row) => row.account.id}
-      bordered
+      paper={{ bordered: true }}
       columns={columns(minorUnit)}
       dataSource={data?.rows}
       loading={loading}

@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { messages } from '../lib/messages';
 import { FilterRow } from './FilterRow';
-import { LoadFailed, type Retriable } from './LoadFailed';
+import { LoadFailed } from './LoadFailed';
+import type { FailableQuery } from './LoadedContent';
 import { Page } from './Page';
 
 interface ReportPageProps {
@@ -13,7 +14,7 @@ interface ReportPageProps {
   actions: ReactNode;
   filters: ReactNode;
   /** The choices of the filters, when they come from the server. */
-  options?: (Parameters<typeof useLoadFailure>[0] & Retriable) | undefined;
+  options?: FailableQuery | undefined;
   /** What the figures need to be read with. */
   note?: string;
   /** Its warnings and its table. */

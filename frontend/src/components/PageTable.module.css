@@ -33,6 +33,28 @@
   overflow-wrap: anywhere;
 }
 
+/* A section of a statement, in the serif of a part's title (Klasik); its line keeps the row's height. */
+.table .section {
+  font-family: var(--ant-font-family-heading);
+  font-size: var(--ant-font-size-heading-5);
+  font-weight: var(--ant-font-weight-section-title);
+  line-height: var(--ant-line-height-heading-4);
+}
+
+/* The Kode or Nomor that opens a row's record. */
+.code {
+  font-weight: var(--ant-font-weight-strong);
+}
+
+.table .shortName {
+  min-width: var(--ant-short-name-width);
+}
+
+/* A date reads as one word. */
+.whole {
+  white-space: nowrap;
+}
+
 /* The double rule under the figures of a final total. */
 .table tfoot tr:last-child > td:not(:first-child),
 .table tr.total > td:not(:first-child) {
