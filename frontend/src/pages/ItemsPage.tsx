@@ -3,6 +3,7 @@ import { getRouteApi } from '@tanstack/react-router';
 
 import type { MasterFieldsProps } from '../components/MasterRecordDialog';
 import { type MasterRecordDeclaration, MasterRecordPage } from '../components/MasterRecordPage';
+import { textColumn } from '../components/listColumns';
 import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
 import { itemApi, useItemFormOptions, useItems } from '../hooks/useItems';
@@ -28,8 +29,8 @@ function ItemFields({ form: { control }, record }: MasterFieldsProps<Item, ItemV
   const { revenueAccounts, taxCodes } = itemChoices(options.data, record);
   return (
     <>
-      <TextField control={control} idPrefix="item" name="name" label={text.nameLabel} />
-      <TextField control={control} idPrefix="item" name="unit" label={text.unitLabel} />
+      <TextField control={control} idPrefix="item" name="name" label={text.nameLabel} required />
+      <TextField control={control} idPrefix="item" name="unit" label={text.unitLabel} required />
       <SelectField
         control={control}
         idPrefix="item"
@@ -39,6 +40,7 @@ function ItemFields({ form: { control }, record }: MasterFieldsProps<Item, ItemV
         extra={text.revenueAccountHelp}
         options={revenueAccounts}
         source={{ query: options }}
+        required
       />
       {/* One load feeds both choices, so one message says it failed, after the pair. */}
       <SelectField
@@ -70,16 +72,11 @@ const items: MasterRecordDeclaration<
   searchable: true,
   codeLocked: true,
   columns: [
-    { title: text.codeLabel, dataIndex: 'code', key: 'code' },
-    { title: text.nameLabel, dataIndex: 'name', key: 'name' },
     { title: text.typeLabel, key: 'type', render: (_, { item_type }) => text.type[item_type] },
-    { title: text.unitLabel, dataIndex: 'unit', key: 'unit' },
-    {
-      title: text.revenueAccountLabel,
-      key: 'revenue_account',
-      render: (_, { revenue_account }) =>
-        revenue_account === undefined ? text.noRevenueAccount : refLabel(revenue_account),
-    },
+    textColumn<Item>('unit', text.unitLabel, (item) => item.unit),
+    textColumn<Item>('revenue_account', text.revenueAccountLabel, ({ revenue_account }) =>
+      revenue_account === undefined ? text.noRevenueAccount : refLabel(revenue_account),
+    ),
     {
       title: text.defaultTaxCodeLabel,
       key: 'default_tax_code',

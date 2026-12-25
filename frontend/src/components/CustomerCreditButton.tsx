@@ -9,13 +9,19 @@ import {
   type TableColumnsType,
   theme,
 } from 'antd';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 import { useCustomerCredit } from '../hooks/useCustomerCredit';
+import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
+import { useLoadFailure } from '../hooks/useLoadFailure';
+import { useReturnFocus } from '../hooks/useReturnFocus';
+import { useScrollRegion } from '../hooks/useScrollRegion';
 import type { CreditSource, Customer, CustomerCredit } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
+import { LoadFailed } from './LoadFailed';
+import { rowActionClass } from './pageTable';
 
 const text = messages.customers;
 
@@ -66,6 +72,7 @@ function sourceColumns(minorUnit: number): TableColumnsType<CreditSource> {
 
 function CreditBody({ credit }: { credit: CustomerCredit }) {
   const { token } = theme.useToken();
+  const scrollRegion = useScrollRegion(text.creditAction);
   const minorUnit = credit.currency.minor_unit;
   if (credit.sources.length === 0) {
     return <Alert type="info" showIcon title={text.creditEmpty} />;
@@ -79,14 +86,16 @@ function CreditBody({ credit }: { credit: CustomerCredit }) {
           </output>
         </Descriptions.Item>
       </Descriptions>
-      <Table<CreditSource>
-        rowKey="document_id"
-        columns={sourceColumns(minorUnit)}
-        dataSource={credit.sources}
-        pagination={false}
-        scroll={{ x: 'max-content' }}
-        size="small"
-      />
+      <div ref={scrollRegion}>
+        <Table<CreditSource>
+          rowKey="document_id"
+          columns={sourceColumns(minorUnit)}
+          dataSource={credit.sources}
+          pagination={false}
+          scroll={{ x: 'max-content' }}
+          size="small"
+        />
+      </div>
     </Flex>
   );
 }
@@ -94,13 +103,22 @@ function CreditBody({ credit }: { credit: CustomerCredit }) {
 /** Reads the credit once its dialog is open, so a list of Pelanggan asks for none of them. */
 function CreditDialog({ customer, onClose }: { customer: CreditCustomer; onClose: () => void }) {
   const credit = useCustomerCredit(customer.id);
+  const failure = useLoadFailure(credit);
+  useReturnFocus();
+  const closeId = useId();
+  // Coba lagi leaves with the message once it succeeds: the focus stays in the dialog.
+  const keepFocus = useKeepFocusInPage(closeId);
   let body = (
     <Flex justify="center">
       <Spin />
     </Flex>
   );
-  if (credit.isError) {
-    body = <Alert type="error" showIcon title={text.creditFailed} />;
+  if (failure !== null) {
+    body = (
+      <div ref={keepFocus}>
+        <LoadFailed message={text.creditFailed} retry={[credit]} />
+      </div>
+    );
   } else if (credit.data !== undefined) {
     body = <CreditBody credit={credit.data} />;
   }
@@ -111,7 +129,11 @@ function CreditDialog({ customer, onClose }: { customer: CreditCustomer; onClose
       title={text.creditTitle(customer.name)}
       closable={false}
       onCancel={onClose}
-      footer={<Button onClick={onClose}>{text.creditClose}</Button>}
+      footer={
+        <Button id={closeId} onClick={onClose}>
+          {text.creditClose}
+        </Button>
+      }
     >
       {body}
     </Modal>
@@ -125,6 +147,8 @@ export function CustomerCreditButton({ customer }: { customer: CreditCustomer })
     <>
       <Button
         type="link"
+        className={rowActionClass}
+        aria-label={text.creditTitle(customer.name)}
         onClick={() => {
           setOpen(true);
         }}

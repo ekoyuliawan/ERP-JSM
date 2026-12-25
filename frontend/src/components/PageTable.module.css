@@ -50,6 +50,14 @@
   min-width: var(--ant-short-name-width);
 }
 
+/* As high as a line of text, so a row with buttons is no higher than one without. */
+.table .action {
+  height: auto;
+  padding: 0;
+  border: 0;
+  font-weight: inherit;
+}
+
 /* A date reads as one word. */
 .whole {
   white-space: nowrap;

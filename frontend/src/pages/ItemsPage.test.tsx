@@ -9,6 +9,7 @@ import { account, ppn12, revenue } from '../test/fixtures';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { retryButton } from '../test/retryButton';
+import { expectRequired } from '../test/required';
 import { http, server } from '../test/server';
 
 const text = messages.items;
@@ -76,7 +77,7 @@ async function openItemsAs(me = admin, items = [fee, outsourcing]) {
 }
 
 function row(code: string): HTMLElement {
-  const tr = screen.getByText(code, { selector: 'td' }).closest('tr');
+  const tr = screen.getByText(code, { selector: 'td > span' }).closest('tr');
   if (tr === null) {
     throw new Error(`no row for ${code}`);
   }
@@ -101,6 +102,19 @@ async function choose(
 }
 
 describe('Barang & Jasa', () => {
+  it('menandai isian wajib di dialog Tambah', async () => {
+    const { user } = await openItemsAs();
+
+    await user.click(screen.getByRole('button', { name: text.add }));
+    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+
+    expectRequired(
+      dialog,
+      [text.codeLabel, text.nameLabel, text.unitLabel, text.revenueAccountLabel],
+      [text.defaultTaxCodeLabel],
+    );
+  });
+
   it('menampilkan satuan, Akun Pendapatan, dan Kode Pajak default di menu Penjualan', async () => {
     const { queries } = await openItemsAs();
 
@@ -147,7 +161,7 @@ describe('Barang & Jasa', () => {
 
     expect(within(row('OS-01')).getByText('Orang')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: text.add })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: text.edit })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Ubah / })).not.toBeInTheDocument();
   });
 
   it('menambah Barang/Jasa beserta Akun Pendapatan dan Kode Pajak default dalam satu form', async () => {
@@ -252,7 +266,7 @@ describe('Barang & Jasa', () => {
     );
     const { user } = await openItemsAs();
 
-    await user.click(within(row('OS-01')).getByRole('button', { name: text.edit }));
+    await user.click(within(row('OS-01')).getByRole('button', { name: /^Ubah / }));
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('OS-01') });
     expect(await within(dialog).findByLabelText(text.codeLabel)).toBeDisabled();
     const unit = within(dialog).getByLabelText(text.unitLabel);
@@ -287,7 +301,7 @@ describe('Barang & Jasa', () => {
   it('tetap menampilkan Akun Pendapatan nonaktif yang sudah dipilih', async () => {
     const { user } = await openItemsAs();
 
-    await user.click(within(row('FEE')).getByRole('button', { name: text.edit }));
+    await user.click(within(row('FEE')).getByRole('button', { name: /^Ubah / }));
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('FEE') });
 
     expect(await within(dialog).findByTitle('4103 - Pendapatan Lama')).toBeInTheDocument();
@@ -303,7 +317,7 @@ describe('Barang & Jasa', () => {
     );
     const { user } = await openItemsAs();
 
-    await user.click(within(row('OS-01')).getByRole('button', { name: text.edit }));
+    await user.click(within(row('OS-01')).getByRole('button', { name: /^Ubah / }));
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('OS-01') });
     const name = within(dialog).getByLabelText(text.nameLabel);
     await user.clear(name);
@@ -331,7 +345,7 @@ describe('Barang & Jasa saat pilihan Akun Pendapatan dan Kode Pajak gagal dimuat
         response.untyped(new Response(null, { status: 500 })),
       ),
     );
-    await page.user.click(within(row('OS-01')).getByRole('button', { name: text.edit }));
+    await page.user.click(within(row('OS-01')).getByRole('button', { name: /^Ubah / }));
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('OS-01') });
     await within(dialog).findByText(text.optionsFailed);
     return { ...page, dialog };

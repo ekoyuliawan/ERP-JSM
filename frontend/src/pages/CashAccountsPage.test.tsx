@@ -8,6 +8,7 @@ import { admin, cashAccountReader, signedInAs, warehouseStaff } from '../test/au
 import { findMainMenu, menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { retryButton } from '../test/retryButton';
+import { expectRequired } from '../test/required';
 import { http, server } from '../test/server';
 
 const text = messages.cashAccounts;
@@ -82,7 +83,7 @@ async function openCashAccountsAs(me = admin, items = [bca, kasKecil]) {
 }
 
 function row(code: string): HTMLElement {
-  const tr = screen.getByText(code, { selector: 'td' }).closest('tr');
+  const tr = screen.getByText(code, { selector: 'td > span' }).closest('tr');
   if (tr === null) {
     throw new Error(`no row for ${code}`);
   }
@@ -128,6 +129,17 @@ function serveCreate() {
 }
 
 describe('Rekening Kas/Bank', () => {
+  it('menandai isian wajib di dialog Tambah', async () => {
+    const { user } = await openCashAccountsAs();
+
+    await user.click(screen.getByRole('button', { name: text.add }));
+    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+
+    expectRequired(dialog, [text.codeLabel, text.nameLabel, text.kindLabel, text.accountLabel]);
+    await chooseKind(user, dialog, 'BANK');
+    expectRequired(dialog, [text.bankNameLabel, text.accountNumberLabel, text.accountHolderLabel]);
+  });
+
   it('menampilkan jenis, rekening bank, saldo hari ini, dan tautan Buku Besar di grup Kas & Bank', async () => {
     const { queries } = await openCashAccountsAs();
 
@@ -142,7 +154,9 @@ describe('Rekening Kas/Bank', () => {
     expect(bank.getByText('Bank Central Asia 1234567890 a.n. PT Jasa Mitra')).toBeInTheDocument();
     expect(bank.getByText('-250,00')).toBeInTheDocument();
     expect(bank.getByText(text.inactive)).toBeInTheDocument();
-    expect(bank.getByRole('link', { name: text.ledgerLink('1102') })).toHaveAttribute(
+    expect(
+      bank.getByRole('link', { name: text.ledgerLink('Bank BCA Operasional') }),
+    ).toHaveAttribute(
       'href',
       '/finance/general-ledger?account_id=0190f1d2-0000-7000-8000-0000000a1102',
     );
@@ -167,7 +181,7 @@ describe('Rekening Kas/Bank', () => {
 
     expect(within(row('KAS')).getByText(text.kind.CASH)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: text.add })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: text.edit })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Ubah / })).not.toBeInTheDocument();
   });
 
   it('menambah rekening Bank dengan nama bank, nomor, dan atas nama; rekening Kas tidak memintanya', async () => {
@@ -280,7 +294,7 @@ describe('Rekening Kas/Bank', () => {
     );
     const { user } = await openCashAccountsAs();
 
-    await user.click(within(row('BCA')).getByRole('button', { name: text.edit }));
+    await user.click(within(row('BCA')).getByRole('button', { name: /^Ubah / }));
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('BCA') });
     expect(within(dialog).getByLabelText(text.codeLabel)).toBeDisabled();
     expect(within(dialog).getByRole('checkbox', { name: text.allowOverdraftLabel })).toBeChecked();
@@ -316,7 +330,7 @@ describe('Rekening Kas/Bank', () => {
     );
     const { user } = await openCashAccountsAs();
 
-    await user.click(within(row('KAS')).getByRole('button', { name: text.edit }));
+    await user.click(within(row('KAS')).getByRole('button', { name: /^Ubah / }));
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('KAS') });
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
@@ -432,7 +446,7 @@ describe('Rekening Kas/Bank saat pilihan Akun gagal dimuat', () => {
   async function openEditDialog(code: string) {
     const page = await openCashAccountsAs();
     server.use(failingOptions());
-    await page.user.click(within(row(code)).getByRole('button', { name: text.edit }));
+    await page.user.click(within(row(code)).getByRole('button', { name: /^Ubah / }));
     const dialog = await screen.findByRole('dialog', { name: text.editTitle(code) });
     await within(dialog).findByText(text.optionsFailed);
     return { ...page, dialog };

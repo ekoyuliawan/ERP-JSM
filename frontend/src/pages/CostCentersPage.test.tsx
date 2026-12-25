@@ -7,6 +7,8 @@ import { messages } from '../lib/messages';
 import { admin, costCenterReader, signedInAs, warehouseStaff } from '../test/auth';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
+import { chooseOption, chosenIn } from '../test/select';
+import { expectRequired } from '../test/required';
 import { http, server } from '../test/server';
 
 const text = messages.costCenters;
@@ -63,20 +65,11 @@ async function openCostCentersAs(
 }
 
 function row(code: string): HTMLElement {
-  const tr = screen.getByText(code, { selector: 'td' }).closest('tr');
+  const tr = screen.getByText(code, { selector: 'td > span' }).closest('tr');
   if (tr === null) {
     throw new Error(`no row for ${code}`);
   }
   return tr;
-}
-
-// The filter is a button-style radio: Users click its label, the input itself is hidden.
-function filterButton(name: string): HTMLElement {
-  const label = screen.getByRole('radio', { name }).closest('label');
-  if (label === null) {
-    throw new Error(`no filter button ${name}`);
-  }
-  return label;
 }
 
 function lastQuery(queries: URLSearchParams[]): Record<string, string> {
@@ -88,6 +81,15 @@ function lastQuery(queries: URLSearchParams[]): Record<string, string> {
 }
 
 describe('Pusat Biaya', () => {
+  it('menandai isian wajib di dialog Tambah', async () => {
+    const { user } = await openCostCentersAs();
+
+    await user.click(screen.getByRole('button', { name: text.add }));
+    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+
+    expectRequired(dialog, [text.codeLabel, text.nameLabel]);
+  });
+
   it('menampilkan daftar Pusat Biaya beserta statusnya di menu Keuangan', async () => {
     const { queries } = await openCostCentersAs();
 
@@ -112,7 +114,7 @@ describe('Pusat Biaya', () => {
 
     expect(within(row('BPO')).getByText('Business Process Outsourcing')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: text.add })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: text.edit })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Ubah / })).not.toBeInTheDocument();
   });
 
   it('menyimpan halaman dan filter status di URL', async () => {
@@ -126,7 +128,12 @@ describe('Pusat Biaya', () => {
     expect(new URLSearchParams(window.location.search).get('page')).toBe('2');
 
     // Changing the filter starts again from the first page.
-    await user.click(filterButton(messages.statusFilter.inactive));
+    await chooseOption(
+      user,
+      document.body,
+      messages.statusFilter.label,
+      messages.statusFilter.inactive,
+    );
     await waitFor(() => {
       expect(lastQuery(queries)).toEqual({ page: '1', page_size: '50', is_active: 'false' });
     });
@@ -147,7 +154,7 @@ describe('Pusat Biaya', () => {
     await waitFor(() => {
       expect(lastQuery(queries)).toEqual({ page: '3', page_size: '50', is_active: 'true' });
     });
-    expect(screen.getByRole('radio', { name: messages.statusFilter.active })).toBeChecked();
+    expect(chosenIn(messages.statusFilter.label)).toHaveTextContent(messages.statusFilter.active);
   });
 
   it('memakai halaman pertama dan semua status bila search params di URL tidak sah', async () => {
@@ -157,7 +164,7 @@ describe('Pusat Biaya', () => {
     );
 
     expect(lastQuery(queries)).toEqual({ page: '1', page_size: '50' });
-    expect(screen.getByRole('radio', { name: messages.statusFilter.all })).toBeChecked();
+    expect(chosenIn(messages.statusFilter.label)).toHaveTextContent(messages.statusFilter.all);
   });
 
   it('menambah Pusat Biaya lalu menampilkannya di daftar', async () => {
@@ -254,7 +261,7 @@ describe('Pusat Biaya', () => {
     );
     const { user } = await openCostCentersAs();
 
-    await user.click(within(row('TEL')).getByRole('button', { name: text.edit }));
+    await user.click(within(row('TEL')).getByRole('button', { name: /^Ubah / }));
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('TEL') });
     expect(within(dialog).getByLabelText(text.codeLabel)).toBeDisabled();
     const name = within(dialog).getByLabelText(text.nameLabel);

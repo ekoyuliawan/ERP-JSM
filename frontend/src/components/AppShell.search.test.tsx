@@ -196,16 +196,18 @@ describe('pencarian Ctrl K', () => {
     await answer(user, 'discard');
 
     // The next navigation on the same page: a filter.
-    // By keyboard: the closing dialogs, which jsdom never takes down, still cover the pointer.
-    const inactive = screen.getByRole('radio', { name: messages.statusFilter.inactive });
-    inactive.focus();
-    await user.keyboard(' ');
+    // By bare events: the closing dialogs, which jsdom never takes down, still cover the pointer,
+    // and the Select reads key codes that user-event does not send.
+    const status = screen.getByRole('combobox', { name: messages.statusFilter.label });
+    status.focus();
+    fireEvent.mouseDown(status);
+    fireEvent.click(await screen.findByTitle(messages.statusFilter.inactive));
 
     await waitFor(() => {
       expect(router.state.location.search).toMatchObject({ status: 'inactive' });
     });
     await new Promise((done) => setTimeout(done, 100));
-    expect(inactive).toHaveFocus();
+    expect(status).toHaveFocus();
   });
 
   it('bertanya dulu sebelum meninggalkan form yang sudah diubah', async () => {

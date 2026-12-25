@@ -1,35 +1,32 @@
-import { Radio } from 'antd';
-import { useId } from 'react';
+import { Form, Select } from 'antd';
 
 import { messages } from '../lib/messages';
 import { type RecordStatus, recordStatuses } from '../lib/recordSearch';
+import styles from './FilterRow.module.css';
 
 const text = messages.statusFilter;
 
+const options = recordStatuses.map((status) => ({ value: status, label: text[status] }));
+
 interface StatusFilterProps {
+  id: string;
   value: RecordStatus;
   /** Called with the status the User chose. */
   onChange: (status: RecordStatus) => void;
 }
 
 /** The Semua / Aktif / Nonaktif filter of a master list, labelled "Status". */
-export function StatusFilter({ value, onChange }: StatusFilterProps) {
-  const labelId = useId();
+export function StatusFilter({ id, value, onChange }: StatusFilterProps) {
   return (
-    <>
-      <span id={labelId}>{text.label}</span>
-      <Radio.Group
-        aria-labelledby={labelId}
-        optionType="button"
+    <Form.Item label={text.label} htmlFor={id}>
+      <Select<RecordStatus>
+        id={id}
+        aria-label={text.label}
+        className={styles.status ?? ''}
         value={value}
-        onChange={(event) => {
-          const status = recordStatuses.find((candidate) => candidate === event.target.value);
-          if (status !== undefined) {
-            onChange(status);
-          }
-        }}
-        options={recordStatuses.map((status) => ({ value: status, label: text[status] }))}
+        options={options}
+        onChange={onChange}
       />
-    </>
+    </Form.Item>
   );
 }

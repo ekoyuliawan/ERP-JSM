@@ -5,6 +5,7 @@ import { Controller, useWatch } from 'react-hook-form';
 
 import type { MasterFieldsProps } from '../components/MasterRecordDialog';
 import { type MasterRecordDeclaration, MasterRecordPage } from '../components/MasterRecordPage';
+import { textColumn } from '../components/listColumns';
 import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
 import {
@@ -46,13 +47,20 @@ function CashAccountFields({
   const options = useCashAccountFormOptions();
   return (
     <>
-      <TextField control={control} idPrefix="cash-account" name="name" label={text.nameLabel} />
+      <TextField
+        control={control}
+        idPrefix="cash-account"
+        name="name"
+        label={text.nameLabel}
+        required
+      />
       <SelectField
         control={control}
         idPrefix="cash-account"
         name="kind"
         label={text.kindLabel}
         options={kindOptions}
+        required
       />
       {kind === 'BANK' && (
         <>
@@ -61,18 +69,21 @@ function CashAccountFields({
             idPrefix="cash-account"
             name="bank_name"
             label={text.bankNameLabel}
+            required
           />
           <TextField
             control={control}
             idPrefix="cash-account"
             name="account_number"
             label={text.accountNumberLabel}
+            required
           />
           <TextField
             control={control}
             idPrefix="cash-account"
             name="account_holder"
             label={text.accountHolderLabel}
+            required
           />
         </>
       )}
@@ -85,6 +96,7 @@ function CashAccountFields({
         extra={text.accountHelp}
         options={accountChoices(options.data, record)}
         source={{ query: options, failedMessage: text.optionsFailed }}
+        required
       />
       {record !== undefined && (
         <Controller
@@ -126,35 +138,25 @@ function cashAccounts(
     searchable: false,
     codeLocked: true,
     columns: [
-      { title: text.codeLabel, dataIndex: 'code', key: 'code' },
-      { title: text.nameLabel, dataIndex: 'name', key: 'name' },
       { title: text.kindLabel, key: 'kind', render: (_, { kind }) => text.kind[kind] },
-      { title: text.bankColumn, key: 'bank', render: (_, account) => bankLineOf(account) },
-      {
-        title: text.accountLabel,
-        key: 'account',
-        render: (_, { account }) => refLabel(account),
-      },
+      textColumn<CashAccount>('bank', text.bankColumn, bankLineOf),
+      textColumn<CashAccount>('account', text.accountLabel, ({ account }) => refLabel(account)),
       {
         title: text.balanceColumn,
         key: 'balance',
         align: 'end',
         render: (_, { balance }) => formatAmount(balance, minorUnit),
       },
-      {
-        title: text.ledgerColumn,
-        key: 'ledger',
-        render: (_, { account }) => (
-          <Link
-            to="/finance/general-ledger"
-            search={{ account_id: account.id }}
-            aria-label={text.ledgerLink(account.code)}
-          >
-            {text.ledgerColumn}
-          </Link>
-        ),
-      },
     ],
+    rowActions: ({ name, account }) => (
+      <Link
+        to="/finance/general-ledger"
+        search={{ account_id: account.id }}
+        aria-label={text.ledgerLink(name)}
+      >
+        {text.ledgerColumn}
+      </Link>
+    ),
     resolver: () => zodResolver(cashAccountSchema),
     defaults: cashAccountDefaults,
     fields: cashAccountFields,

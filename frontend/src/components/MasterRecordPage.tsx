@@ -1,34 +1,35 @@
+import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
+import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
+import { ProhibitIcon } from '@phosphor-icons/react/dist/csr/Prohibit';
 import type { UseQueryResult } from '@tanstack/react-query';
-import {
-  Alert,
-  Button,
-  Card,
-  Flex,
-  Input,
-  Spin,
-  Table,
-  Tag,
-  theme,
-  type TableColumnsType,
-} from 'antd';
+import { Alert, Button, Flex, Form, Input, Table, theme, type TableColumnsType } from 'antd';
 import { type ReactNode, useState } from 'react';
 
 import { useMe } from '../hooks/useAuth';
+import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import type { Me, Permission } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
 import type { MasterValues } from '../lib/masterRecords';
+import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
 import { type RecordStatus, recordPageSize } from '../lib/recordSearch';
+import { ActiveFilters } from './ActiveFilters';
+import { FilterRow } from './FilterRow';
+import filterStyles from './FilterRow.module.css';
 import { Forbidden } from './Forbidden';
 import { ListContent } from './ListContent';
+import { codeColumn, textColumn } from './listColumns';
 import {
   type MasterDialogText,
   type MasterForm,
   type MasterRecord,
   MasterRecordDialog,
 } from './MasterRecordDialog';
+import { NoData, Page } from './Page';
+import { pageTableLook, rowActionClass } from './pageTable';
 import { RequirePermission } from './RequirePermission';
 import { StatusFilter } from './StatusFilter';
+import { StatusLabel } from './StatusLabel';
 
 /** The texts of a master's list, from its own messages. */
 export interface MasterListText extends MasterDialogText {
@@ -41,6 +42,8 @@ export interface MasterListText extends MasterDialogText {
   saved: string;
   statusLabel: string;
   actionsLabel: string;
+  /** The heading of the Nama column; a master whose code is its name has none. */
+  nameLabel?: string;
   active: string;
   inactive: string;
   total: (total: number) => string;
@@ -72,8 +75,10 @@ export interface MasterRecordDeclaration<
   text: MasterListText;
   /** The resource of its Permissions: `<resource>.read`, `.create`, `.update`. */
   permissions: PermissionResource<Permission>;
-  /** Its own columns, between which the module adds the status and the edit action. */
+  /** Its own columns, between the Kode and Nama and the status. */
   columns: TableColumnsType<Record>;
+  /** What else can be done to a row, beside Ubah in the last column. */
+  rowActions?: (record: Record) => ReactNode;
   /** Whether the list offers a text search beside the status filter. */
   searchable: boolean;
 }
@@ -116,7 +121,7 @@ function MasterRecordList<
   Update,
 >({ master, search, onSearch, query }: MasterRecordPageProps<Record, Values, Create, Update>) {
   const { token } = theme.useToken();
-  const { text } = master;
+  const { text, idPrefix } = master;
   const me = useMe();
   const [dialog, setDialog] = useState<Dialog<Record> | null>(null);
   const [saved, setSaved] = useState(false);
@@ -124,27 +129,28 @@ function MasterRecordList<
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
   }
+  // RequirePermission shows the page only once me has loaded.
   if (me.data === undefined) {
-    return (
-      <Flex justify="center">
-        <Spin />
-      </Flex>
-    );
+    return null;
   }
 
   const open = (next: Dialog<Record>) => {
     setSaved(false);
     setDialog(next);
   };
-  const filtered = search.status !== 'all' || (search.q ?? '') !== '';
+  const q = search.q ?? '';
+  const filterCount = Number(search.status !== 'all') + Number(q !== '');
+  const filtered = filterCount > 0;
+  const searchId = `${idPrefix}-search`;
 
   return (
-    <Card
-      title={<h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.title}</h1>}
-      extra={
+    <Page
+      title={text.title}
+      actions={
         may(me.data, master, 'create') && (
           <Button
             type="primary"
+            icon={<PlusIcon aria-hidden />}
             onClick={() => {
               open({ mode: 'create' });
             }}
@@ -162,29 +168,38 @@ function MasterRecordList<
           title={text.saved}
         />
       )}
-      <Flex align="center" gap={token.marginSM} wrap style={{ marginBottom: token.marginMD }}>
+      <FilterRow>
         {master.searchable && (
-          <Input.Search
-            // A new URL, such as the browser's back button, resets what is typed to it.
-            key={search.q}
-            aria-label={text.searchLabel}
-            placeholder={text.searchPlaceholder}
-            defaultValue={search.q}
-            allowClear
-            style={{ maxWidth: 320 }}
-            onSearch={(typed) => {
-              // A different search has different pages, so it starts from the first.
-              onSearch({ q: typed.trim(), page: 1 });
-            }}
-          />
+          <Form.Item label={text.searchLabel} htmlFor={searchId}>
+            <Input.Search
+              // A new URL, such as the browser's back button, resets what is typed to it.
+              key={q}
+              id={searchId}
+              placeholder={text.searchPlaceholder}
+              defaultValue={q}
+              allowClear
+              className={filterStyles.search ?? ''}
+              onSearch={(typed) => {
+                // A different search has different pages, so it starts from the first.
+                onSearch({ q: typed.trim(), page: 1 });
+              }}
+            />
+          </Form.Item>
         )}
         <StatusFilter
+          id={`${idPrefix}-status-filter`}
           value={search.status}
           onChange={(status) => {
             onSearch({ status, page: 1 });
           }}
         />
-      </Flex>
+        <ActiveFilters
+          count={filterCount}
+          onClear={() => {
+            onSearch({ status: 'all', page: 1, ...(master.searchable ? { q: '' } : {}) });
+          }}
+        />
+      </FilterRow>
       <ListContent message={text.loadFailed} query={query}>
         {(shown) => (
           <Table<Record>
@@ -193,7 +208,13 @@ function MasterRecordList<
             columns={columnsOf(master, may(me.data, master, 'update'), (record) => {
               open({ mode: 'edit', record });
             })}
-            locale={{ emptyText: filtered ? text.emptyFiltered : text.empty }}
+            scroll={{ x: 'max-content' }}
+            {...pageTableLook}
+            locale={{
+              emptyText: (
+                <NoData filtered={filtered}>{filtered ? text.emptyFiltered : text.empty}</NoData>
+              ),
+            }}
             pagination={{
               current: search.page,
               pageSize: recordPageSize,
@@ -223,7 +244,18 @@ function MasterRecordList<
           }}
         />
       )}
-    </Card>
+    </Page>
+  );
+}
+
+/** The buttons of one row. A save can take the row off the list while one of them has the focus. */
+function RowActions({ children }: { children: ReactNode }) {
+  const { token } = theme.useToken();
+  const keepFocus = useKeepFocusInPage();
+  return (
+    <Flex ref={keepFocus} align="center" gap={token.margin}>
+      {children}
+    </Flex>
   );
 }
 
@@ -235,32 +267,62 @@ function may(
   return can(me, `${master.permissions}.${action}`);
 }
 
-/** The master's own columns, then its status, then, for whoever may change it, Ubah. */
+/**
+ * The Kode and Nama, the master's own columns, the status, and in the last column, which stays at
+ * the end of a table wider than its page, Ubah for whoever may change the row and what else it
+ * can do.
+ */
 function columnsOf<Record extends MasterRecord>(
-  master: { columns: TableColumnsType<Record>; text: MasterListText },
+  master: {
+    columns: TableColumnsType<Record>;
+    text: MasterListText;
+    rowActions?: (record: Record) => ReactNode;
+  },
   editable: boolean,
   edit: (record: Record) => void,
 ): TableColumnsType<Record> {
-  const { text } = master;
-  const status: TableColumnsType<Record>[number] = {
+  const { text, rowActions } = master;
+  const columns: TableColumnsType<Record> = [codeColumn(text.codeLabel)];
+  if (text.nameLabel !== undefined) {
+    columns.push(textColumn<Record>('name', text.nameLabel, (record) => record.name));
+  }
+  columns.push(...master.columns, {
     title: text.statusLabel,
     key: 'status',
-    render: (_, { is_active }): ReactNode =>
-      is_active ? <Tag color="success">{text.active}</Tag> : <Tag>{text.inactive}</Tag>,
-  };
-  const action: TableColumnsType<Record>[number] = {
-    title: text.actionsLabel,
-    key: 'actions',
-    render: (_, record) => (
-      <Button
-        size="small"
-        onClick={() => {
-          edit(record);
-        }}
-      >
-        {text.edit}
-      </Button>
-    ),
-  };
-  return editable ? [...master.columns, status, action] : [...master.columns, status];
+    render: (_, { is_active }) =>
+      is_active ? (
+        <StatusLabel Icon={CheckCircleIcon} tone="posted">
+          {text.active}
+        </StatusLabel>
+      ) : (
+        <StatusLabel Icon={ProhibitIcon} tone="voided">
+          {text.inactive}
+        </StatusLabel>
+      ),
+  });
+  if (editable || rowActions !== undefined) {
+    columns.push({
+      title: text.actionsLabel,
+      key: 'actions',
+      fixed: 'end',
+      render: (_, record) => (
+        <RowActions>
+          {editable && (
+            <Button
+              type="link"
+              className={rowActionClass}
+              aria-label={messages.masterRecords.editRow(record.name)}
+              onClick={() => {
+                edit(record);
+              }}
+            >
+              {text.edit}
+            </Button>
+          )}
+          {rowActions?.(record)}
+        </RowActions>
+      ),
+    });
+  }
+  return columns;
 }

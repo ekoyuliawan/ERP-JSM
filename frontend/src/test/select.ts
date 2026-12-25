@@ -19,3 +19,12 @@ export async function chooseOption(
   }
   await user.click(target);
 }
+
+/** What the select named `label` shows as chosen. */
+export function chosenIn(label: string): HTMLElement {
+  const select = screen.getByRole('combobox', { name: label }).closest<HTMLElement>('.ant-select');
+  if (select === null) {
+    throw new Error(`no select ${label}`);
+  }
+  return select;
+}

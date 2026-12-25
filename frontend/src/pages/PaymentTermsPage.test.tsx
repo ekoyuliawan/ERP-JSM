@@ -7,6 +7,8 @@ import { messages } from '../lib/messages';
 import { admin, paymentTermReader, signedInAs, warehouseStaff } from '../test/auth';
 import { findMainMenu, menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
+import { chooseOption } from '../test/select';
+import { expectRequired } from '../test/required';
 import { http, server } from '../test/server';
 
 const text = messages.paymentTerms;
@@ -63,16 +65,8 @@ async function openPaymentTermsAs(me = admin, items = [net30, cash, early]) {
   return { user, queries: list.queries };
 }
 
-function filterButton(name: string): HTMLElement {
-  const label = screen.getByRole('radio', { name }).closest('label');
-  if (label === null) {
-    throw new Error(`no filter button ${name}`);
-  }
-  return label;
-}
-
 function row(name: string): HTMLElement {
-  const tr = screen.getByText(name, { selector: 'td' }).closest('tr');
+  const tr = screen.getByText(name, { selector: 'td > span' }).closest('tr');
   if (tr === null) {
     throw new Error(`no row for ${name}`);
   }
@@ -90,6 +84,19 @@ function validationError(field: string, message: string) {
 }
 
 describe('Termin pembayaran', () => {
+  it('menandai isian wajib di dialog Tambah', async () => {
+    const { user } = await openPaymentTermsAs();
+
+    await user.click(screen.getByRole('button', { name: text.add }));
+    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+
+    expectRequired(
+      dialog,
+      [text.codeLabel, text.netDaysLabel],
+      [text.discountPercentLabel, text.discountDaysLabel],
+    );
+  });
+
   it('menampilkan Net dan diskon pelunasan di menu Penjualan', async () => {
     const { queries } = await openPaymentTermsAs();
 
@@ -111,7 +118,12 @@ describe('Termin pembayaran', () => {
   it('menyaring menurut status dari halaman pertama', async () => {
     const { user, queries } = await openPaymentTermsAs();
 
-    await user.click(filterButton(messages.statusFilter.inactive));
+    await chooseOption(
+      user,
+      document.body,
+      messages.statusFilter.label,
+      messages.statusFilter.inactive,
+    );
 
     await waitFor(() => {
       expect(Object.fromEntries(queries.at(-1) ?? [])).toEqual({
@@ -135,7 +147,7 @@ describe('Termin pembayaran', () => {
 
     expect(within(row('Net 30')).getByText(text.net(30))).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: text.add })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: text.edit })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Ubah / })).not.toBeInTheDocument();
   });
 
   it('menambah Termin Net N tanpa diskon, yang dikirim tanpa field diskon', async () => {
@@ -269,7 +281,7 @@ describe('Termin pembayaran', () => {
     );
     const { user } = await openPaymentTermsAs();
 
-    await user.click(within(row('2/10 Net 30')).getByRole('button', { name: text.edit }));
+    await user.click(within(row('2/10 Net 30')).getByRole('button', { name: /^Ubah / }));
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('2/10 Net 30') });
     expect(within(dialog).getByLabelText(text.netDaysLabel)).toHaveValue('30');
     expect(within(dialog).getByLabelText(text.discountPercentLabel)).toHaveValue('2,5');
@@ -300,7 +312,7 @@ describe('Termin pembayaran', () => {
     );
     const { user } = await openPaymentTermsAs();
 
-    await user.click(within(row('Net 30')).getByRole('button', { name: text.edit }));
+    await user.click(within(row('Net 30')).getByRole('button', { name: /^Ubah / }));
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('Net 30') });
     const net = within(dialog).getByLabelText(text.netDaysLabel);
     await user.clear(net);

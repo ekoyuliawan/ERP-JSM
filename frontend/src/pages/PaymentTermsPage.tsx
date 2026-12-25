@@ -36,6 +36,7 @@ function PaymentTermFieldsView({
         idPrefix="payment-term"
         name="net_days"
         label={text.netDaysLabel}
+        required
       />
       <p style={{ color: token.colorTextSecondary, marginTop: 0 }}>{text.netDaysHelp}</p>
       <Flex gap={token.marginSM}>
@@ -75,7 +76,6 @@ const paymentTerms: MasterRecordDeclaration<
   // The name is the code and may be corrected; the server keeps it unique.
   codeLocked: false,
   columns: [
-    { title: text.codeLabel, dataIndex: 'code', key: 'code' },
     { title: text.netColumn, key: 'net', render: (_, term) => netText(term) },
     { title: text.discountColumn, key: 'discount', render: (_, term) => discountText(term) },
   ],

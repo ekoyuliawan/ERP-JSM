@@ -35,6 +35,8 @@ interface SelectFieldProps<
   /** Lets the User clear the choice, which the form holds as ''. */
   allowClear?: boolean;
   extra?: string;
+  /** Marks the label and tells the input it has to be filled in. */
+  required?: boolean;
   /** The input stays while the options load or after they fail, showing what it holds. */
   source?: OptionsSource;
 }
@@ -78,6 +80,7 @@ export function SelectField<
   placeholder,
   allowClear = false,
   extra,
+  required = false,
   source,
 }: SelectFieldProps<Values, Name>) {
   const id = `${idPrefix}-${name}`;
@@ -92,6 +95,7 @@ export function SelectField<
           <Form.Item
             label={label}
             htmlFor={id}
+            required={required}
             extra={
               source?.failedMessage === undefined ? (
                 extra
@@ -125,6 +129,7 @@ export function SelectField<
               onBlur={field.onBlur}
               aria-invalid={help !== undefined}
               aria-describedby={help === undefined ? undefined : helpId}
+              {...(required ? { 'aria-required': true } : {})}
             />
           </Form.Item>
         );

@@ -1,5 +1,5 @@
 import { Button, Checkbox, Flex, Form, Input, Modal, theme } from 'antd';
-import type { ComponentType, ReactNode } from 'react';
+import { type ComponentType, type ReactNode, useCallback } from 'react';
 import {
   Controller,
   type DefaultValues,
@@ -14,12 +14,14 @@ import {
   type Versioned,
   useSaveMasterRecord,
 } from '../hooks/useMasterRecords';
+import { useReturnFocus } from '../hooks/useReturnFocus';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { focusFirstError } from '../lib/errorFocus';
 import { type MasterValues, codeAndStatusControl } from '../lib/masterRecords';
 import type { Entity } from '../lib/queryKeys';
 import { placeServerErrors } from '../lib/serverErrors';
 import { FailureMessage } from './FailureMessage';
+import { requiredMark } from './RequiredMark';
 import { SaveErrors } from './SaveErrors';
 import { TextField } from './TextField';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
@@ -27,6 +29,8 @@ import { UnsavedChangesDialog } from './UnsavedChangesDialog';
 /** What every master record has: a code that names it and whether it is still in use. */
 export interface MasterRecord extends Versioned {
   code: string;
+  /** What a row's buttons call it. */
+  name: string;
   is_active: boolean;
 }
 
@@ -119,6 +123,20 @@ export function MasterRecordDialog<
   });
   const { control, handleSubmit, setError, setFocus } = form;
   const shared = codeAndStatusControl(control);
+  useReturnFocus();
+  // A locked code cannot be typed in, so a change starts at the field after it.
+  const firstField = master.fields[record !== undefined && master.codeLocked ? 1 : 0];
+  const focusFirstField = useCallback(
+    (element: HTMLElement | null) => {
+      if (element !== null && firstField !== undefined) {
+        // The dialog is not yet in the document while React commits it.
+        setTimeout(() => {
+          setFocus(firstField);
+        });
+      }
+    },
+    [firstField, setFocus],
+  );
   const unsaved = useUnsavedChanges(form.formState.isDirty);
   // Escape, a click outside, the close button and Batal all ask before the input is lost.
   const close = () => {
@@ -159,51 +177,65 @@ export function MasterRecordDialog<
         ) : (
           <FailureMessage failure={saving.error}>{explained}</FailureMessage>
         )}
-        <Form layout="vertical" aria-label={title} onFinish={() => void onSubmit()} noValidate>
-          {record !== undefined && master.codeLocked ? (
-            <Form.Item label={text.codeLabel} htmlFor={codeId} extra={text.codeFixed}>
-              <Input id={codeId} value={record.code} disabled />
-            </Form.Item>
-          ) : (
-            <TextField control={shared} idPrefix={idPrefix} name="code" label={text.codeLabel} />
-          )}
-          <Fields form={form} record={record} />
-          {record !== undefined && (
-            <Controller
-              name="is_active"
-              control={shared}
-              render={({ field, fieldState }) => {
-                // Only the server refuses a status, e.g. an Akun Header with active children.
-                const help = fieldState.error?.message;
-                const helpId = `${idPrefix}-is_active-help`;
-                return (
-                  <Form.Item
-                    validateStatus={help === undefined ? '' : 'error'}
-                    help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
-                  >
-                    <Checkbox
-                      ref={field.ref}
-                      checked={field.value}
-                      onChange={(event) => {
-                        field.onChange(event.target.checked);
-                      }}
-                      aria-invalid={help !== undefined}
-                      aria-describedby={help === undefined ? undefined : helpId}
+        <div ref={focusFirstField}>
+          <Form
+            layout="vertical"
+            requiredMark={requiredMark}
+            aria-label={title}
+            onFinish={() => void onSubmit()}
+            noValidate
+          >
+            {record !== undefined && master.codeLocked ? (
+              <Form.Item label={text.codeLabel} htmlFor={codeId} extra={text.codeFixed}>
+                <Input id={codeId} value={record.code} disabled />
+              </Form.Item>
+            ) : (
+              <TextField
+                control={shared}
+                idPrefix={idPrefix}
+                name="code"
+                label={text.codeLabel}
+                required
+              />
+            )}
+            <Fields form={form} record={record} />
+            {record !== undefined && (
+              <Controller
+                name="is_active"
+                control={shared}
+                render={({ field, fieldState }) => {
+                  // Only the server refuses a status, e.g. an Akun Header with active children.
+                  const help = fieldState.error?.message;
+                  const helpId = `${idPrefix}-is_active-help`;
+                  return (
+                    <Form.Item
+                      validateStatus={help === undefined ? '' : 'error'}
+                      help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
                     >
-                      {text.activeLabel}
-                    </Checkbox>
-                  </Form.Item>
-                );
-              }}
-            />
-          )}
-          <Flex justify="end" gap={token.marginSM}>
-            <Button onClick={close}>{text.cancel}</Button>
-            <Button type="primary" htmlType="submit" loading={saving.isPending}>
-              {text.submit}
-            </Button>
-          </Flex>
-        </Form>
+                      <Checkbox
+                        ref={field.ref}
+                        checked={field.value}
+                        onChange={(event) => {
+                          field.onChange(event.target.checked);
+                        }}
+                        aria-invalid={help !== undefined}
+                        aria-describedby={help === undefined ? undefined : helpId}
+                      >
+                        {text.activeLabel}
+                      </Checkbox>
+                    </Form.Item>
+                  );
+                }}
+              />
+            )}
+            <Flex justify="end" gap={token.marginSM}>
+              <Button onClick={close}>{text.cancel}</Button>
+              <Button type="primary" htmlType="submit" loading={saving.isPending}>
+                {text.submit}
+              </Button>
+            </Flex>
+          </Form>
+        </div>
       </Modal>
     </>
   );

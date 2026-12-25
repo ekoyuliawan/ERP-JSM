@@ -7,6 +7,7 @@ import { messages } from '../lib/messages';
 import { admin, signedInAs, taxCodeReader, warehouseStaff } from '../test/auth';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
+import { expectRequired } from '../test/required';
 import { http, server } from '../test/server';
 
 const text = messages.taxCodes;
@@ -64,7 +65,7 @@ async function openTaxCodesAs(me = admin, items = [ppn11, ppn12]) {
 }
 
 function row(code: string): HTMLElement {
-  const tr = screen.getByText(code, { selector: 'td' }).closest('tr');
+  const tr = screen.getByText(code, { selector: 'td > span' }).closest('tr');
   if (tr === null) {
     throw new Error(`no row for ${code}`);
   }
@@ -72,6 +73,22 @@ function row(code: string): HTMLElement {
 }
 
 describe('Kode Pajak', () => {
+  it('menandai isian wajib di dialog Tambah', async () => {
+    const { user } = await openTaxCodesAs();
+
+    await user.click(screen.getByRole('button', { name: text.add }));
+    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+
+    expectRequired(dialog, [
+      text.codeLabel,
+      text.nameLabel,
+      text.dppNumeratorLabel,
+      text.dppDenominatorLabel,
+      text.ppnRateLabel,
+      text.pph23RateLabel,
+    ]);
+  });
+
   it('menampilkan rasio DPP dan tarif sebagai persen di menu Keuangan', async () => {
     const { queries } = await openTaxCodesAs();
 
@@ -98,7 +115,7 @@ describe('Kode Pajak', () => {
 
     expect(within(row('PPN12')).getByText('11/12')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: text.add })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: text.edit })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Ubah / })).not.toBeInTheDocument();
   });
 
   it('menambah Kode Pajak dengan persen yang dikirim sebagai pecahan desimal', async () => {
@@ -210,7 +227,7 @@ describe('Kode Pajak', () => {
     );
     const { user } = await openTaxCodesAs();
 
-    await user.click(within(row('PPN11')).getByRole('button', { name: text.edit }));
+    await user.click(within(row('PPN11')).getByRole('button', { name: /^Ubah / }));
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN11') });
     expect(within(dialog).getByLabelText(text.codeLabel)).toBeDisabled();
     expect(within(dialog).getByLabelText(text.dppLabel)).toHaveValue('1/1');
@@ -272,7 +289,7 @@ describe('Kode Pajak', () => {
     const { user } = await openTaxCodesAs(admin, [{ ...ppn11, name: longName }]);
     expect(within(row('PPN11')).getByText(longName)).toBeInTheDocument();
 
-    await user.click(within(row('PPN11')).getByRole('button', { name: text.edit }));
+    await user.click(within(row('PPN11')).getByRole('button', { name: /^Ubah / }));
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN11') });
     await user.click(within(dialog).getByRole('checkbox', { name: text.activeLabel }));
     await user.click(within(dialog).getByRole('button', { name: text.submit }));

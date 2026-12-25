@@ -6,6 +6,7 @@ import { Controller } from 'react-hook-form';
 import { CustomerCreditButton } from '../components/CustomerCreditButton';
 import type { MasterFieldsProps } from '../components/MasterRecordDialog';
 import { type MasterRecordDeclaration, MasterRecordPage } from '../components/MasterRecordPage';
+import { textColumn } from '../components/listColumns';
 import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
 import { customerApi, useCustomerFormOptions, useCustomers } from '../hooks/useCustomers';
@@ -33,7 +34,13 @@ function CustomerFields({
   const options = useCustomerFormOptions();
   return (
     <>
-      <TextField control={control} idPrefix="customer" name="name" label={text.nameLabel} />
+      <TextField
+        control={control}
+        idPrefix="customer"
+        name="name"
+        label={text.nameLabel}
+        required
+      />
       <Flex gap={token.marginSM}>
         <TextField control={control} idPrefix="customer" name="npwp" label={text.npwpLabel} />
         <TextField control={control} idPrefix="customer" name="nitku" label={text.nitkuLabel} />
@@ -47,6 +54,7 @@ function CustomerFields({
         name="billing_address"
         label={text.billingAddressLabel}
         multiline
+        required
       />
       <SelectField
         control={control}
@@ -57,6 +65,7 @@ function CustomerFields({
         extra={text.paymentTermHelp}
         options={paymentTermChoices(options.data, record)}
         source={{ query: options, failedMessage: text.optionsFailed }}
+        required
       />
       <Controller
         name="withholds_pph23"
@@ -92,26 +101,16 @@ const customers: MasterRecordDeclaration<
   searchable: true,
   codeLocked: true,
   columns: [
-    { title: text.codeLabel, dataIndex: 'code', key: 'code' },
-    { title: text.nameLabel, dataIndex: 'name', key: 'name' },
     { title: text.npwpLabel, key: 'npwp', render: (_, { npwp }) => npwp ?? text.noNpwp },
-    {
-      title: text.paymentTermColumn,
-      key: 'payment_term',
-      render: (_, { payment_term }) => payment_term.name,
-    },
+    textColumn<Customer>('payment_term', text.paymentTermColumn, (c) => c.payment_term.name),
     {
       title: text.withholdsPph23Label,
       key: 'withholds_pph23',
       render: (_, { withholds_pph23 }) =>
         withholds_pph23 ? text.withholdsPph23Yes : text.withholdsPph23No,
     },
-    {
-      title: text.creditAction,
-      key: 'credit',
-      render: (_, customer) => <CustomerCreditButton customer={customer} />,
-    },
   ],
+  rowActions: (customer) => <CustomerCreditButton customer={customer} />,
   resolver: () => zodResolver(customerSchema),
   defaults: customerDefaults,
   fields: customerFields,

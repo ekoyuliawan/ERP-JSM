@@ -4,11 +4,6 @@
       "count": 1
     }
   },
-  "src/components/MasterRecordPage.tsx": {
-    "ui/table-scroll": {
-      "count": 1
-    }
-  },
   "src/pages/ChartOfAccountsPage.tsx": {
     "ui/table-scroll": {
       "count": 1

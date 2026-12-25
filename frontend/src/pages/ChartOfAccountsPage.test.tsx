@@ -8,6 +8,7 @@ import { accountReader, admin, signedInAs, warehouseStaff } from '../test/auth';
 import { expectFocusedMessage } from '../test/focus';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
+import { expectRequired } from '../test/required';
 import { http, server } from '../test/server';
 import { expectNoQuestion, unloadPrevented } from '../test/unsavedChanges';
 
@@ -114,6 +115,17 @@ function row(code: string): HTMLElement {
 }
 
 describe('Bagan Akun', () => {
+  it('menandai isian wajib di dialog Tambah', async () => {
+    const { user } = await openChartAs();
+
+    await user.click(screen.getByRole('button', { name: text.add }));
+    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+
+    expectRequired(dialog, [text.codeLabel, text.nameLabel]);
+    await user.click(within(dialog).getByRole('radio', { name: text.kind.detail }));
+    expectRequired(dialog, [text.reportLineLabel]);
+  });
+
   it('menampilkan seluruh Bagan Akun sebagai pohon di menu Keuangan', async () => {
     await openChartAs();
 

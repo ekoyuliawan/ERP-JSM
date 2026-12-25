@@ -8,7 +8,8 @@ import { admin, customerReader, signedInAs, warehouseStaff } from '../test/auth'
 import { idr, net30, net45 } from '../test/fixtures';
 import { findMainMenu, menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
-import { chooseOption } from '../test/select';
+import { chooseOption, chosenIn } from '../test/select';
+import { expectRequired } from '../test/required';
 import { http, server } from '../test/server';
 import { answer } from '../test/unsavedChanges';
 
@@ -79,17 +80,8 @@ async function openCustomersAs(me = admin, items = [sinar, cash]) {
   return { user, queries: list.queries };
 }
 
-// The filter is a button-style radio: Users click its label, the input itself is hidden.
-function filterButton(name: string): HTMLElement {
-  const label = screen.getByRole('radio', { name }).closest('label');
-  if (label === null) {
-    throw new Error(`no filter button ${name}`);
-  }
-  return label;
-}
-
 function row(code: string): HTMLElement {
-  const tr = screen.getByText(code, { selector: 'td' }).closest('tr');
+  const tr = screen.getByText(code, { selector: 'td > span' }).closest('tr');
   if (tr === null) {
     throw new Error(`no row for ${code}`);
   }
@@ -97,6 +89,19 @@ function row(code: string): HTMLElement {
 }
 
 describe('Pelanggan', () => {
+  it('menandai isian wajib di dialog Tambah', async () => {
+    const { user } = await openCustomersAs();
+
+    await user.click(screen.getByRole('button', { name: text.add }));
+    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+
+    expectRequired(
+      dialog,
+      [text.codeLabel, text.nameLabel, text.billingAddressLabel, text.paymentTermLabel],
+      [text.npwpLabel, text.nitkuLabel],
+    );
+  });
+
   it('menampilkan NPWP dan termin pembayaran di menu Penjualan', async () => {
     const { queries } = await openCustomersAs();
 
@@ -118,7 +123,12 @@ describe('Pelanggan', () => {
   it('mencari dan menyaring dari halaman pertama', async () => {
     const { user, queries } = await openCustomersAs();
 
-    await user.click(filterButton(messages.statusFilter.active));
+    await chooseOption(
+      user,
+      document.body,
+      messages.statusFilter.label,
+      messages.statusFilter.active,
+    );
     await user.type(screen.getByRole('searchbox', { name: text.searchLabel }), ' sinar {Enter}');
 
     await waitFor(() => {
@@ -129,6 +139,31 @@ describe('Pelanggan', () => {
         search: 'sinar',
       });
     });
+  });
+
+  it('menghapus pencarian dan filter status sekaligus', async () => {
+    const { user, queries } = await openCustomersAs();
+    const search = () => screen.getByRole('searchbox', { name: text.searchLabel });
+    await chooseOption(
+      user,
+      document.body,
+      messages.statusFilter.label,
+      messages.statusFilter.active,
+    );
+    await user.type(search(), 'sinar{Enter}');
+
+    const clear = await screen.findByRole('button', { name: messages.documentForm.clearFilters });
+    expect(screen.getByText(messages.documentForm.activeFilters(2))).toBeInTheDocument();
+    await user.click(clear);
+
+    await waitFor(() => {
+      expect(Object.fromEntries(queries.at(-1) ?? [])).toEqual({ page: '1', page_size: '50' });
+    });
+    expect(search()).toHaveValue('');
+    expect(chosenIn(messages.statusFilter.label)).toHaveTextContent(messages.statusFilter.all);
+    expect(
+      screen.queryByRole('button', { name: messages.documentForm.clearFilters }),
+    ).not.toBeInTheDocument();
   });
 
   it('tidak tampil bagi User tanpa customer.read, dan rutenya menampilkan 403', async () => {
@@ -147,7 +182,7 @@ describe('Pelanggan', () => {
 
     expect(within(row('SJ-JKT')).getByText(sinarNpwp)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: text.add })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: text.edit })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Ubah / })).not.toBeInTheDocument();
   });
 
   it('menambah Pelanggan dengan Termin pembayaran yang dipilih dari yang aktif', async () => {
@@ -232,7 +267,7 @@ describe('Pelanggan', () => {
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
 
-    await user.click(within(row('SJ-JKT')).getByRole('button', { name: text.edit }));
+    await user.click(within(row('SJ-JKT')).getByRole('button', { name: /^Ubah / }));
     dialog = await screen.findByRole('dialog', { name: text.editTitle('SJ-JKT') });
     const mark = within(dialog).getByRole('checkbox', { name: text.withholdsPph23Label });
     expect(mark).toBeChecked();
@@ -358,7 +393,7 @@ describe('Pelanggan', () => {
     );
     const { user } = await openCustomersAs();
 
-    await user.click(within(row('SJ-JKT')).getByRole('button', { name: text.edit }));
+    await user.click(within(row('SJ-JKT')).getByRole('button', { name: /^Ubah / }));
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('SJ-JKT') });
     expect(within(dialog).getByLabelText(text.codeLabel)).toBeDisabled();
     expect(within(dialog).getByTitle('Net 30')).toBeInTheDocument();
@@ -430,7 +465,9 @@ describe('Pelanggan', () => {
     );
     const { user } = await openCustomersAs(customerReader);
 
-    await user.click(within(row('SJ-JKT')).getByRole('button', { name: text.creditAction }));
+    await user.click(
+      within(row('SJ-JKT')).getByRole('button', { name: text.creditTitle('PT Sinar Jaya') }),
+    );
     const dialog = await screen.findByRole('dialog', { name: text.creditTitle('PT Sinar Jaya') });
 
     expect(await within(dialog).findByLabelText(text.creditAvailableLabel)).toHaveTextContent(
@@ -466,14 +503,47 @@ describe('Pelanggan', () => {
     ).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: text.creditClose }));
-    await user.click(within(row('TUNAI')).getByRole('button', { name: text.creditAction }));
+    await user.click(
+      within(row('TUNAI')).getByRole('button', { name: text.creditTitle('Pembeli Tunai') }),
+    );
     expect(await screen.findByText(text.creditEmpty)).toBeInTheDocument();
+  });
+
+  it('menawarkan Coba lagi saat Kredit Pelanggan gagal dimuat, lalu kembali ke tombol barisnya', async () => {
+    const credit = '/api/v1/customers/{customerId}/credit';
+    server.use(
+      http.get(credit, ({ response }) => response.untyped(new Response(null, { status: 500 }))),
+    );
+    const { user } = await openCustomersAs(customerReader);
+    const opener = within(row('SJ-JKT')).getByRole('button', {
+      name: text.creditTitle('PT Sinar Jaya'),
+    });
+    await user.click(opener);
+    const dialog = await screen.findByRole('dialog', { name: text.creditTitle('PT Sinar Jaya') });
+    expect(await within(dialog).findByText(text.creditFailed)).toBeInTheDocument();
+
+    server.use(
+      http.get(credit, ({ response }) =>
+        response(200).json({ currency: idr, available: '0', sources: [] }),
+      ),
+    );
+    await user.click(within(dialog).getByRole('button', { name: messages.retry }));
+
+    expect(await within(dialog).findByText(text.creditEmpty)).toBeInTheDocument();
+    expect(within(dialog).queryByText(text.creditFailed)).not.toBeInTheDocument();
+    const close = within(dialog).getByRole('button', { name: text.creditClose });
+    // Coba lagi has left with the message: the focus stays in the dialog.
+    expect(close).toHaveFocus();
+    await user.click(close);
+    await waitFor(() => {
+      expect(opener).toHaveFocus();
+    });
   });
 
   it('menunjukkan Termin yang sudah dinonaktifkan tetapi masih dipegang Pelanggan', async () => {
     const { user } = await openCustomersAs();
 
-    await user.click(within(row('TUNAI')).getByRole('button', { name: text.edit }));
+    await user.click(within(row('TUNAI')).getByRole('button', { name: /^Ubah / }));
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('TUNAI') });
 
     expect(within(dialog).getByTitle('Tunai')).toBeInTheDocument();
@@ -491,7 +561,7 @@ describe('Pelanggan', () => {
     );
     const { user } = await openCustomersAs();
 
-    await user.click(within(row('SJ-JKT')).getByRole('button', { name: text.edit }));
+    await user.click(within(row('SJ-JKT')).getByRole('button', { name: /^Ubah / }));
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('SJ-JKT') });
     const name = within(dialog).getByLabelText(text.nameLabel);
     await user.clear(name);
@@ -541,7 +611,7 @@ describe('Pelanggan saat pilihan Termin pembayaran gagal dimuat', () => {
         response.untyped(new Response(null, { status: 500 })),
       ),
     );
-    await user.click(within(row('SJ-JKT')).getByRole('button', { name: text.edit }));
+    await user.click(within(row('SJ-JKT')).getByRole('button', { name: /^Ubah / }));
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('SJ-JKT') });
     await within(dialog).findByText(text.optionsFailed);
     expect(within(dialog).getByTitle(net30.name)).toBeInTheDocument();

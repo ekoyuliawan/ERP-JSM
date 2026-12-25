@@ -38,7 +38,7 @@ export const accountFormSchema = z.object({
 export type AccountFormValues = z.infer<typeof accountFormSchema>;
 
 /** An Akun Detail from before Report Lines existed may be saved still unmapped. */
-function mayStayUnmapped(editing: Account | undefined): boolean {
+export function mayStayUnmapped(editing: Account | undefined): boolean {
   return editing !== undefined && editing.is_postable && editing.report_line === undefined;
 }
 

@@ -150,6 +150,10 @@ export const messages = {
     lastMonth: 'Bulan lalu',
   },
   statusFilter: { label: 'Status', all: 'Semua', active: 'Aktif', inactive: 'Nonaktif' },
+  masterRecords: {
+    // Names the row for a screen reader; the button reads Ubah.
+    editRow: (name: string) => `Ubah ${name}`,
+  },
   search: {
     title: 'Cari halaman',
     button: 'Cari',
@@ -521,7 +525,7 @@ export const messages = {
     bankLine: (bank: string, number: string, holder: string) => `${bank} ${number} a.n. ${holder}`,
     balanceColumn: 'Saldo hari ini',
     ledgerColumn: 'Buku Besar',
-    ledgerLink: (code: string) => `Buku Besar ${code}`,
+    ledgerLink: (name: string) => `Buku Besar ${name}`,
     activeLabel: 'Aktif',
     statusLabel: 'Status',
     actionsLabel: 'Aksi',
