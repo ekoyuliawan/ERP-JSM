@@ -36,6 +36,8 @@ export interface LineColumn<Props> {
   holdsName?: boolean;
   /** A column of amounts that is narrower below 1200px, on a grid with many of them. */
   holdsFigure?: boolean;
+  /** A column of a deduction from such an amount, narrower still and wider from 1440px. */
+  holdsDeduction?: boolean;
   /** A function, so a column made for fewer props than a document gives still fits. */
   Cell: FunctionComponent<Props>;
 }
@@ -154,7 +156,7 @@ export function LineGrid<Shared extends object>({
         >
           <colgroup>
             <col className={styles.numberColumn} />
-            {columns.map(({ key, width, holdsName, holdsFigure }) => (
+            {columns.map(({ key, width, holdsName, holdsFigure, holdsDeduction }) => (
               <col
                 key={key}
                 className={
@@ -162,7 +164,9 @@ export function LineGrid<Shared extends object>({
                     ? styles.nameColumn
                     : holdsFigure === true
                       ? styles.figureColumn
-                      : undefined
+                      : holdsDeduction === true
+                        ? styles.deductionColumn
+                        : undefined
                 }
                 style={width === undefined ? {} : { width }}
               />

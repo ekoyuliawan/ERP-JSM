@@ -3125,6 +3125,46 @@ test.describe('form Penerimaan Pelanggan dan Nota Kredit', () => {
     ['Nota Kredit', `/sales/credit-notes/${worstNote.id}/edit`],
   ] as const;
 
+  const deductionLabels = [
+    messages.customerPayments.discountLabel,
+    messages.customerPayments.pph23Label,
+    messages.customerPayments.creditUsedLabel,
+  ];
+  const deductionInput = (page: Page, label: string) =>
+    page.getByRole('textbox', { name: shared.inLine(label, 1), exact: true });
+
+  test('potongan 9.999.999.999,99 dan nomor faktur terbaca utuh pada 1440px', async ({ page }) => {
+    await openForm(page, 1440, forms[0][1]);
+    for (const label of deductionLabels) {
+      const input = deductionInput(page, label);
+      await input.fill('9999999999,99');
+      await input.blur();
+      await expect(input).toHaveValue('9.999.999.999,99');
+      expect(await input.evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
+    }
+    const number = rows(page).first().locator('output').first();
+    await expect(number).toHaveText('INV/2026/12/1000');
+    expect(await number.evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
+    const heights = await rows(page).evaluateAll((all) =>
+      all.map((row) => row.getBoundingClientRect().height),
+    );
+    expect(Math.max(...heights)).toBeLessThanOrEqual(48);
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  for (const width of [1439, ...widths]) {
+    test(`kolom potongan tetap selebar sebelumnya pada ${String(width)}px`, async ({ page }) => {
+      await openForm(page, width, forms[0][1]);
+
+      for (const label of deductionLabels) {
+        const cell = lines(page)
+          .locator('tbody td')
+          .filter({ has: deductionInput(page, label) });
+        expect((await cell.boundingBox())?.width).toBeCloseTo(112, 0);
+      }
+    });
+  }
+
   for (const [kind, path] of forms) {
     for (const width of widths) {
       test(`${kind} lolos axe, tidak bergulir ke samping, dan bilahnya terlihat pada ${String(width)}px`, async ({

@@ -107,6 +107,10 @@
   width: var(--ant-figure-column-width);
 }
 
+.deductionColumn {
+  width: var(--ant-deduction-column-width);
+}
+
 @media (min-width: 1200px) {
   .nameColumn {
     width: var(--ant-name-column-width);
@@ -114,5 +118,11 @@
 
   .figureColumn {
     width: var(--ant-amount-column-width);
+  }
+}
+
+@media (min-width: 1440px) {
+  .deductionColumn {
+    width: var(--ant-wide-deduction-column-width);
   }
 }
