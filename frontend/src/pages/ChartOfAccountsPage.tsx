@@ -11,9 +11,10 @@ import {
   Table,
   theme,
   type TableColumnsType,
+  type TableProps,
 } from 'antd';
 import { getRouteApi } from '@tanstack/react-router';
-import { type ReactNode, useState } from 'react';
+import { type ComponentProps, type ReactNode, useState } from 'react';
 import {
   type Control,
   Controller,
@@ -101,6 +102,33 @@ function parentKeys(rows: AccountRow[]): string[] {
     row.children === undefined ? [] : [row.key, ...parentKeys(row.children)],
   );
 }
+
+type ExpandIcon = NonNullable<NonNullable<TableProps<AccountRow>['components']>['ExpandIcon']>;
+
+/**
+ * The button that folds and unfolds a header, naming its Account: AntD's own gives every row the
+ * same name. It keeps AntD's classes, so it looks and lines up as before.
+ */
+function AccountExpandIcon(props: ComponentProps<ExpandIcon>) {
+  const icon = `${props.prefixCls}-row-expand-icon`;
+  // A row without children only keeps the room of the button. The table has no expand-all one.
+  if (props.type !== 'row' || !props.expandable) {
+    return <span className={`${icon} ${icon}-spaced`} />;
+  }
+  const { record, expanded, onClick } = props;
+  const name = messages.documentForm.refLabel(record.account.code, record.account.name);
+  return (
+    <button
+      type="button"
+      className={`${icon} ${icon}-${expanded ? 'expanded' : 'collapsed'}`}
+      aria-label={expanded ? text.collapseRow(name) : text.expandRow(name)}
+      aria-expanded={expanded}
+      onClick={onClick}
+    />
+  );
+}
+
+const tableComponents = { ExpandIcon: AccountExpandIcon };
 
 function ChartOfAccountsContent() {
   const { token } = theme.useToken();
@@ -246,6 +274,7 @@ function ChartOfAccountsContent() {
             loading={!complete}
             scroll={{ x: 'max-content' }}
             {...pageTableLook}
+            components={tableComponents}
             rowClassName={({ account }) => (account.is_active ? '' : mutedRowClass)}
             expandable={{
               expandedRowKeys: parentKeys(rows ?? []).filter((key) => !collapsed.has(key)),

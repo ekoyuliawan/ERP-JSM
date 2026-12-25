@@ -387,6 +387,8 @@ export const messages = {
     empty: 'Belum ada Akun. Tambahkan Akun Header pertama untuk mulai menyusun Bagan Akun.',
     add: 'Tambah Akun',
     edit: 'Ubah',
+    expandRow: (name: string) => `Perluas ${name}`,
+    collapseRow: (name: string) => `Perkecil ${name}`,
     editTitle: (code: string) => `Ubah Akun ${code}`,
     addTitle: 'Tambah Akun',
     submit: 'Simpan',
