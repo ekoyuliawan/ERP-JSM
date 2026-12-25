@@ -19,10 +19,11 @@ import { deferred } from '../test/deferred';
 import { captureDownloads, xlsxResponse } from '../test/downloads';
 import { expectFocusedMessage } from '../test/focus';
 import { kopLines, linkSearch, pageRule } from '../test/print';
-import { menuEntry } from '../test/menu';
+import { menuEntry, pagesWithoutData } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
+import { answer, expectNoQuestion, leave } from '../test/unsavedChanges';
 
 const text = messages.withholdingCertificates;
 const { refLabel } = messages.documentForm;
@@ -209,9 +210,9 @@ async function openAs(me = admin, items = [first, second, other, received]) {
   const { served, handlers } = serve(items);
   server.use(signedInAs(me), ...handlers);
   const user = userEvent.setup();
-  renderApp('/sales/withholding-certificates');
+  const { router } = renderApp('/sales/withholding-certificates');
   await screen.findByRole('heading', { name: text.title });
-  return { user, served };
+  return { user, served, router };
 }
 
 function row(invoiceNumber: string): HTMLElement {
@@ -406,6 +407,57 @@ describe('Bukti Potong', () => {
       await within(dialog).findByText('semua Bukti Potong harus dipotong oleh satu Pelanggan'),
     ).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: text.receiveTitle })).toBeInTheDocument();
+  });
+
+  it.each([
+    { kind: 'pertama', item: first, button: text.receive, title: text.receiveTitle },
+    {
+      kind: 'pembetulan',
+      item: waiting,
+      button: text.receiveCorrection,
+      title: text.receiveCorrectionTitle,
+    },
+  ])(
+    'bertanya sebelum nomor Bukti Potong $kind yang diketik hilang',
+    async ({ item, button, title }) => {
+      server.use(pagesWithoutData);
+      const { user, router } = await openAs(admin, [item]);
+      await screen.findByText(text.total(1));
+      await user.click(within(row(item.invoice.number)).getByRole('checkbox'));
+      await user.click(screen.getByRole('button', { name: button }));
+      const dialog = await screen.findByRole('dialog', { name: title });
+      const numberInput = () => within(dialog).getByLabelText(text.numberFieldLabel);
+      await user.type(numberInput(), 'BP-9');
+
+      await user.click(within(dialog).getByRole('button', { name: text.cancel }));
+      await answer(user, 'stay');
+      expect(numberInput()).toHaveValue('BP-9');
+      leave(router, '/sales/customers');
+      await answer(user, 'stay');
+      expect(numberInput()).toHaveValue('BP-9');
+      expect(window.location.pathname).toBe('/sales/withholding-certificates');
+
+      leave(router, '/sales/customers');
+      await answer(user, 'discard');
+      await waitFor(() => {
+        expect(window.location.pathname).toBe('/sales/customers');
+      });
+    },
+  );
+
+  it('langsung menutup dialog terima yang hanya berisi tanggal hari ini', async () => {
+    const { user } = await openAs(admin, [first]);
+    await screen.findByText(text.total(1));
+    await user.click(within(row('INV/2026/03/0001')).getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: text.receive }));
+    const dialog = await screen.findByRole('dialog', { name: text.receiveTitle });
+
+    await user.click(within(dialog).getByRole('button', { name: text.cancel }));
+
+    expectNoQuestion();
+    await waitFor(() => {
+      expect(dialog).not.toBeInTheDocument();
+    });
   });
 
   it('memfokuskan tanggal terima bila hanya itu yang kosong', async () => {

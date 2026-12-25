@@ -1,18 +1,19 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Button, Flex, Form, Modal, theme } from 'antd';
+import { Button, Flex, Form, theme } from 'antd';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { useMe } from '../hooks/useAuth';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
-import { useReturnFocus } from '../hooks/useReturnFocus';
 import { useRecordTaxInvoice } from '../hooks/useSalesInvoices';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { SalesInvoice } from '../lib/api/client';
 import { can } from '../lib/permissions';
 import { messages } from '../lib/messages';
 import { placeServerErrors } from '../lib/serverErrors';
 import { type TaxInvoiceValues, taxInvoiceFields, taxInvoiceSchema } from '../lib/taxInvoiceForm';
 import { DateField } from './DocumentFormFields';
+import { FormDialog } from './FormDialog';
 import { SaveErrors } from './SaveErrors';
 import { TextField } from './TextField';
 
@@ -69,9 +70,8 @@ interface TaxInvoiceDialogProps {
 }
 
 function TaxInvoiceDialog({ invoice, onSave, pending, error, onClose }: TaxInvoiceDialogProps) {
-  useReturnFocus();
   const { token } = theme.useToken();
-  const { control, handleSubmit, setError } = useForm<TaxInvoiceValues>({
+  const { control, handleSubmit, setError, formState } = useForm<TaxInvoiceValues>({
     resolver: zodResolver(taxInvoiceSchema),
     mode: 'onTouched',
     defaultValues: {
@@ -79,51 +79,56 @@ function TaxInvoiceDialog({ invoice, onSave, pending, error, onClose }: TaxInvoi
       date: invoice.tax_invoice?.date ?? '',
     },
   });
+  const unsaved = useUnsavedChanges(formState.isDirty);
 
   const onSubmit = handleSubmit(async (values) => {
     try {
       await onSave(values);
-      onClose();
+      unsaved.saved(onClose);
     } catch (failure) {
       placeServerErrors(failure, taxInvoiceFields, setError);
     }
   });
 
   return (
-    <Modal open title={text.recordTaxInvoice} onCancel={onClose} footer={null} destroyOnHidden>
-      <p style={{ color: token.colorTextSecondary }}>{text.taxInvoiceHelp}</p>
-      <SaveErrors
-        error={error}
-        fields={taxInvoiceFields}
-        conflictMessage={text.taxInvoiceConflict}
-        failedMessage={text.taxInvoiceFailed}
-      />
-      <Form
-        layout="vertical"
-        aria-label={text.recordTaxInvoice}
-        onFinish={() => void onSubmit()}
-        noValidate
-      >
-        <TextField
-          control={control}
-          name="number"
-          idPrefix="tax-invoice"
-          label={text.taxInvoiceNumberLabel}
-        />
-        <DateField
-          control={control}
-          name="date"
-          idPrefix="tax-invoice"
-          label={text.taxInvoiceDateLabel}
-          id={dateId}
-        />
-        <Flex justify="end" gap={token.marginSM}>
-          <Button onClick={onClose}>{text.cancelTaxInvoice}</Button>
-          <Button type="primary" htmlType="submit" loading={pending}>
-            {text.saveTaxInvoice}
-          </Button>
-        </Flex>
-      </Form>
-    </Modal>
+    <FormDialog title={text.recordTaxInvoice} unsaved={unsaved} onClose={onClose}>
+      {(close) => (
+        <>
+          <p style={{ color: token.colorTextSecondary }}>{text.taxInvoiceHelp}</p>
+          <SaveErrors
+            error={error}
+            fields={taxInvoiceFields}
+            conflictMessage={text.taxInvoiceConflict}
+            failedMessage={text.taxInvoiceFailed}
+          />
+          <Form
+            layout="vertical"
+            aria-label={text.recordTaxInvoice}
+            onFinish={() => void onSubmit()}
+            noValidate
+          >
+            <TextField
+              control={control}
+              name="number"
+              idPrefix="tax-invoice"
+              label={text.taxInvoiceNumberLabel}
+            />
+            <DateField
+              control={control}
+              name="date"
+              idPrefix="tax-invoice"
+              label={text.taxInvoiceDateLabel}
+              id={dateId}
+            />
+            <Flex justify="end" gap={token.marginSM}>
+              <Button onClick={close}>{text.cancelTaxInvoice}</Button>
+              <Button type="primary" htmlType="submit" loading={pending}>
+                {text.saveTaxInvoice}
+              </Button>
+            </Flex>
+          </Form>
+        </>
+      )}
+    </FormDialog>
   );
 }

@@ -14,11 +14,14 @@ import { useUnsavedChanges } from './useUnsavedChanges';
 
 const onClose = vi.fn();
 const onSaved = vi.fn<(leavingOrGone: boolean) => void>();
+// A save asked for while the input was on the screen, answered whenever a test says.
+let finishSave: () => void = () => undefined;
 
 /** A page holding input that a checkbox marks as changed, with something to close. */
 function Holder({ onRemove }: { onRemove: () => void }) {
   const [changed, setChanged] = useState(false);
-  const { asking, stay, discard, guard, saved } = useUnsavedChanges(changed);
+  const [savedInPlace, setSavedInPlace] = useState(false);
+  const { asking, stay, discard, guard, saved } = useUnsavedChanges(changed, { savedInPlace });
   return (
     <>
       <input
@@ -47,6 +50,25 @@ function Holder({ onRemove }: { onRemove: () => void }) {
         }}
       >
         tersimpan
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          finishSave = () => {
+            onSaved(saved(onClose));
+          };
+        }}
+      >
+        mulai simpan
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          setSavedInPlace(true);
+          setChanged(false);
+        }}
+      >
+        tersimpan di tempat
       </button>
       {asking && (
         <>
@@ -212,5 +234,41 @@ describe('useUnsavedChanges', () => {
     await user.click(screen.getByRole('button', { name: 'tersimpan' }));
 
     expect(onSaved).toHaveBeenCalledWith(false);
+  });
+
+  it('menutup yang diminta bila isiannya tersimpan selagi masih di layar', async () => {
+    const { user } = await openHolder();
+    await user.click(screen.getByRole('button', { name: 'mulai simpan' }));
+
+    act(() => {
+      finishSave();
+    });
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onSaved).toHaveBeenCalledWith(false);
+  });
+
+  it('tidak menutup apa pun bila pemegang isiannya sudah hilang saat tersimpan', async () => {
+    const { user } = await openHolder();
+    await user.click(screen.getByRole('button', { name: 'mulai simpan' }));
+    await user.click(screen.getByRole('button', { name: 'hilang' }));
+
+    act(() => {
+      finishSave();
+    });
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onSaved).toHaveBeenCalledWith(true);
+  });
+
+  it('meneruskan perpindahan yang ditahan begitu isiannya tersimpan di tempat', async () => {
+    const { user, leave } = await openHolder();
+    await user.click(screen.getByRole('checkbox'));
+    leave();
+    await screen.findByRole('button', { name: 'buang' });
+
+    await user.click(screen.getByRole('button', { name: 'tersimpan di tempat' }));
+
+    expect(await screen.findByText('halaman lain')).toBeInTheDocument();
   });
 });

@@ -1,13 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Button, Flex, Form, Modal, theme } from 'antd';
+import { Button, Flex, Form, theme } from 'antd';
 import { useForm } from 'react-hook-form';
 
-import { useReturnFocus } from '../hooks/useReturnFocus';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { today } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { placeServerErrors } from '../lib/serverErrors';
 import { type VoidValues, voidFields, voidSchema } from '../lib/voidForm';
 import { DateField } from './DocumentFormFields';
+import { FormDialog } from './FormDialog';
 import { SaveErrors } from './SaveErrors';
 import { TextField } from './TextField';
 
@@ -42,54 +43,58 @@ export function VoidDialog({
   error,
   onClose,
 }: VoidDialogProps) {
-  useReturnFocus();
   const { token } = theme.useToken();
-  const { control, handleSubmit, setError } = useForm<VoidValues>({
+  const { control, handleSubmit, setError, formState } = useForm<VoidValues>({
     resolver: zodResolver(voidSchema),
     mode: 'onTouched',
     defaultValues: { void_date: today(), reason: '' },
   });
+  const unsaved = useUnsavedChanges(formState.isDirty);
 
   const onSubmit = handleSubmit(async (values) => {
     try {
       await onVoid(values);
-      onClose();
+      unsaved.saved(onClose);
     } catch (failure) {
       placeServerErrors(failure, voidFields, setError);
     }
   });
 
   return (
-    <Modal open title={title} onCancel={onClose} footer={null} destroyOnHidden>
-      <p style={{ color: token.colorTextSecondary }}>{help}</p>
-      <SaveErrors
-        error={error}
-        fields={voidFields}
-        conflictMessage={conflictMessage}
-        failedMessage={failedMessage}
-      />
-      <Form layout="vertical" aria-label={title} onFinish={() => void onSubmit()} noValidate>
-        <DateField
-          control={control}
-          name="void_date"
-          idPrefix="void"
-          label={text.dateLabel}
-          id={voidDateId}
-        />
-        <TextField
-          control={control}
-          name="reason"
-          idPrefix="void"
-          label={text.reasonLabel}
-          multiline
-        />
-        <Flex justify="end" gap={token.marginSM}>
-          <Button onClick={onClose}>{text.cancel}</Button>
-          <Button type="primary" danger htmlType="submit" loading={pending}>
-            {confirmLabel}
-          </Button>
-        </Flex>
-      </Form>
-    </Modal>
+    <FormDialog title={title} unsaved={unsaved} onClose={onClose}>
+      {(close) => (
+        <>
+          <p style={{ color: token.colorTextSecondary }}>{help}</p>
+          <SaveErrors
+            error={error}
+            fields={voidFields}
+            conflictMessage={conflictMessage}
+            failedMessage={failedMessage}
+          />
+          <Form layout="vertical" aria-label={title} onFinish={() => void onSubmit()} noValidate>
+            <DateField
+              control={control}
+              name="void_date"
+              idPrefix="void"
+              label={text.dateLabel}
+              id={voidDateId}
+            />
+            <TextField
+              control={control}
+              name="reason"
+              idPrefix="void"
+              label={text.reasonLabel}
+              multiline
+            />
+            <Flex justify="end" gap={token.marginSM}>
+              <Button onClick={close}>{text.cancel}</Button>
+              <Button type="primary" danger htmlType="submit" loading={pending}>
+                {confirmLabel}
+              </Button>
+            </Flex>
+          </Form>
+        </>
+      )}
+    </FormDialog>
   );
 }

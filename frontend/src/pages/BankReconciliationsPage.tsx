@@ -166,10 +166,10 @@ function BankReconciliationList() {
             setStarting(false);
           }}
           onStarted={(id) => {
-            setStarting(false);
             void navigate({
               to: '/cash-bank/reconciliations/$bankReconciliationId',
               params: { bankReconciliationId: id },
+              ignoreBlocker: true,
             });
           }}
         />

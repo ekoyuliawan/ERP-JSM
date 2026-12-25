@@ -1,15 +1,17 @@
-import { screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type { AccountMapping } from '../lib/api/client';
 import { messages } from '../lib/messages';
+import { deferred } from '../test/deferred';
 import { accountMappingReader, admin, signedInAs, warehouseStaff } from '../test/auth';
 import { account, openingEquity, ppnOut, receivables, retained } from '../test/fixtures';
 import { expectFocusedMessage } from '../test/focus';
-import { menuEntry } from '../test/menu';
+import { menuEntry, pagesWithoutData } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { answer, expectNoQuestion, leave, unsavedQuestion } from '../test/unsavedChanges';
 
 const text = messages.accountMappings;
 
@@ -33,9 +35,9 @@ async function openMappingsAs(me = admin, mapping = unmapped) {
     ),
   );
   const user = userEvent.setup();
-  renderApp('/finance/account-mappings');
+  const { router } = renderApp('/finance/account-mappings');
   await screen.findByRole('form', { name: text.codes[mapping.code].label });
-  return { user };
+  return { user, router };
 }
 
 // Every Simpan says which mapping it saves.
@@ -329,5 +331,140 @@ describe('Pemetaan Akun', () => {
     expect(
       await menuEntry(messages.nav.finance, messages.nav.accountMappings),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('Pemetaan Akun yang belum disimpan', () => {
+  const retainedForm = () => screen.getByRole('form', { name: text.codes.RETAINED_EARNINGS.label });
+
+  async function choose(user: UserEvent, form: HTMLElement, option: string) {
+    await user.click(within(form).getByRole('combobox'));
+    // The closed list of an earlier choice stays in the page, so the last one is the open one.
+    const found = await screen.findAllByTitle(option);
+    const last = found.at(-1);
+    if (last === undefined) {
+      throw new Error(`no option ${option}`);
+    }
+    await user.click(last);
+  }
+
+  const chooseReserved = (user: UserEvent) =>
+    choose(user, retainedForm(), '3202 · Laba Ditahan Dicadangkan');
+
+  it('bertanya sebelum pilihan Akun hilang karena pindah halaman', async () => {
+    server.use(pagesWithoutData);
+    const { user, router } = await openMappingsAs(admin, mapped);
+    await chooseReserved(user);
+
+    leave(router, '/sales/customers');
+    await answer(user, 'stay');
+    expect(within(retainedForm()).getByRole('button', { name: saveButtons })).toBeEnabled();
+    expect(window.location.pathname).toBe('/finance/account-mappings');
+
+    leave(router, '/sales/customers');
+    await answer(user, 'discard');
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/sales/customers');
+    });
+  });
+
+  it('tidak bertanya bila pilihannya dikembalikan ke Akun yang tersimpan', async () => {
+    server.use(pagesWithoutData);
+    const { user, router } = await openMappingsAs(admin, mapped);
+    await chooseReserved(user);
+    await choose(user, retainedForm(), '3201 · Laba Ditahan');
+
+    leave(router, '/sales/customers');
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/sales/customers');
+    });
+    expectNoQuestion();
+  });
+
+  /** Retained earnings and Piutang Usaha, both mapped, with a save the server has yet to answer. */
+  async function saveHeld(status: 200 | 409) {
+    const held = deferred();
+    const piutang: AccountMapping = {
+      ...mapped,
+      code: 'AR_TRADE',
+      candidates: [receivables, openingEquity],
+      account: receivables,
+    };
+    let items = [mapped, piutang];
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/account-mappings', ({ response }) => response(200).json({ items })),
+      http.put('/api/v1/account-mappings/{code}', async ({ response }) => {
+        await held.promise;
+        if (status === 409) {
+          return response(409).json({
+            type: 'about:blank',
+            title: 'Conflict',
+            status: 409,
+            code: 'VERSION_CONFLICT',
+          });
+        }
+        const saved = { ...mapped, account: reserved, version: 2 };
+        items = [saved, piutang];
+        return response(200).json(saved);
+      }),
+      pagesWithoutData,
+    );
+    const user = userEvent.setup();
+    const { router, queryClient } = renderApp('/finance/account-mappings');
+    await screen.findByRole('form', { name: text.codes.AR_TRADE.label });
+    await chooseReserved(user);
+    const piutangForm = () => screen.getByRole('form', { name: text.codes.AR_TRADE.label });
+    const finish = async () => {
+      held.resolve();
+      await waitFor(() => {
+        expect(queryClient.isMutating()).toBe(0);
+      });
+    };
+    return { user, router, piutangForm, finish };
+  }
+
+  const saveRetained = (user: UserEvent) =>
+    user.click(within(retainedForm()).getByRole('button', { name: saveButtons }));
+
+  it('meneruskan perpindahan yang ditahan bila simpanannya lalu berhasil', async () => {
+    const { user, router, finish } = await saveHeld(200);
+    await saveRetained(user);
+    leave(router, '/sales/customers');
+    await unsavedQuestion();
+
+    await finish();
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/sales/customers');
+    });
+    await waitFor(expectNoQuestion);
+  });
+
+  it('tetap bertanya sesudah satu pemetaan tersimpan selama pemetaan lain belum', async () => {
+    const { user, router, piutangForm, finish } = await saveHeld(200);
+    await choose(user, piutangForm(), `${openingEquity.code} · ${openingEquity.name}`);
+    await saveRetained(user);
+    leave(router, '/sales/customers');
+    await unsavedQuestion();
+
+    await finish();
+
+    await answer(user, 'stay');
+    expect(window.location.pathname).toBe('/finance/account-mappings');
+    expect(within(piutangForm()).getByRole('button', { name: saveButtons })).toBeEnabled();
+  });
+
+  it('tetap bertanya bila simpanan yang ditunggu ditolak', async () => {
+    const { user, router, finish } = await saveHeld(409);
+    await saveRetained(user);
+    leave(router, '/sales/customers');
+    await unsavedQuestion();
+
+    await finish();
+
+    expect(await unsavedQuestion()).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/finance/account-mappings');
   });
 });

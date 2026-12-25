@@ -8,7 +8,6 @@ import {
   Flex,
   Form,
   InputNumber,
-  Modal,
   Pagination,
   Table,
   Typography,
@@ -22,6 +21,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { AccountMappingsLink } from '../components/AccountMappingsLink';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { Forbidden } from '../components/Forbidden';
+import { FormDialog } from '../components/FormDialog';
 import { LoadedData } from '../components/LoadedContent';
 import { requiredMark } from '../components/RequiredMark';
 import { NoData, Page } from '../components/Page';
@@ -39,6 +39,7 @@ import {
   useTransitionFiscalPeriod,
 } from '../hooks/useFiscalYears';
 import { useScrollRegion } from '../hooks/useScrollRegion';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { FiscalPeriod, FiscalYear, PendingDocument } from '../lib/api/client';
 import {
   AccountMappingMissingError,
@@ -198,7 +199,6 @@ function FiscalYearsContent() {
             setCreating(false);
           }}
           onCreated={(created) => {
-            setCreating(false);
             setNotice(text.created(created.name));
           }}
         />
@@ -397,6 +397,7 @@ function History({ period }: { period: FiscalPeriod }) {
 interface FiscalYearCreatorProps {
   startYear: number;
   onClose: () => void;
+  /** Called once the server has created the year, before the dialog is closed. */
   onCreated: (year: FiscalYear) => void;
 }
 
@@ -405,15 +406,17 @@ const newFiscalYearFields = ['start_year'] as const;
 function FiscalYearCreator({ startYear, onClose, onCreated }: FiscalYearCreatorProps) {
   const { token } = theme.useToken();
   const create = useCreateFiscalYear();
-  const { control, handleSubmit, setError } = useForm<NewFiscalYearValues>({
+  const { control, handleSubmit, setError, formState } = useForm<NewFiscalYearValues>({
     resolver: zodResolver(newFiscalYearSchema),
     mode: 'onTouched',
     defaultValues: { start_year: startYear },
   });
+  const unsaved = useUnsavedChanges(formState.isDirty);
 
   const onSubmit = handleSubmit(async (values) => {
     try {
       onCreated(await create.mutateAsync(values));
+      unsaved.saved(onClose);
     } catch (error) {
       placeServerErrors(error, newFiscalYearFields, setError);
     }
@@ -422,60 +425,64 @@ function FiscalYearCreator({ startYear, onClose, onCreated }: FiscalYearCreatorP
   const id = 'fiscal-year-start-year';
   const helpId = `${id}-help`;
   return (
-    <Modal open title={text.createTitle} onCancel={onClose} footer={null} destroyOnHidden>
-      <SaveErrors
-        error={create.error}
-        fields={newFiscalYearFields}
-        conflictMessage={text.createFailed}
-        failedMessage={text.createFailed}
-      />
-      <Form
-        layout="vertical"
-        requiredMark={requiredMark}
-        aria-label={text.createTitle}
-        onFinish={() => void onSubmit()}
-        noValidate
-      >
-        <Controller
-          name="start_year"
-          control={control}
-          render={({ field, fieldState }) => {
-            const help = fieldState.error?.message;
-            return (
-              <Form.Item
-                label={text.startYearLabel}
-                htmlFor={id}
-                required
-                extra={text.startYearHelp}
-                validateStatus={help === undefined ? '' : 'error'}
-                help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
-              >
-                <InputNumber
-                  ref={field.ref}
-                  id={id}
-                  // An emptied input is held as NaN, so the schema rejects it, but shows empty.
-                  value={Number.isNaN(field.value) ? null : field.value}
-                  onChange={(value) => {
-                    field.onChange(value ?? Number.NaN);
-                  }}
-                  onBlur={field.onBlur}
-                  precision={0}
-                  controls={false}
-                  aria-required
-                  aria-invalid={help !== undefined}
-                  aria-describedby={help === undefined ? undefined : helpId}
-                />
-              </Form.Item>
-            );
-          }}
-        />
-        <Flex justify="end" gap={token.marginSM}>
-          <Button onClick={onClose}>{text.cancel}</Button>
-          <Button type="primary" htmlType="submit" loading={create.isPending}>
-            {text.submit}
-          </Button>
-        </Flex>
-      </Form>
-    </Modal>
+    <FormDialog title={text.createTitle} unsaved={unsaved} onClose={onClose}>
+      {(close) => (
+        <>
+          <SaveErrors
+            error={create.error}
+            fields={newFiscalYearFields}
+            conflictMessage={text.createFailed}
+            failedMessage={text.createFailed}
+          />
+          <Form
+            layout="vertical"
+            requiredMark={requiredMark}
+            aria-label={text.createTitle}
+            onFinish={() => void onSubmit()}
+            noValidate
+          >
+            <Controller
+              name="start_year"
+              control={control}
+              render={({ field, fieldState }) => {
+                const help = fieldState.error?.message;
+                return (
+                  <Form.Item
+                    label={text.startYearLabel}
+                    htmlFor={id}
+                    required
+                    extra={text.startYearHelp}
+                    validateStatus={help === undefined ? '' : 'error'}
+                    help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
+                  >
+                    <InputNumber
+                      ref={field.ref}
+                      id={id}
+                      // An emptied input is held as NaN, so the schema rejects it, but shows empty.
+                      value={Number.isNaN(field.value) ? null : field.value}
+                      onChange={(value) => {
+                        field.onChange(value ?? Number.NaN);
+                      }}
+                      onBlur={field.onBlur}
+                      precision={0}
+                      controls={false}
+                      aria-required
+                      aria-invalid={help !== undefined}
+                      aria-describedby={help === undefined ? undefined : helpId}
+                    />
+                  </Form.Item>
+                );
+              }}
+            />
+            <Flex justify="end" gap={token.marginSM}>
+              <Button onClick={close}>{text.cancel}</Button>
+              <Button type="primary" htmlType="submit" loading={create.isPending}>
+                {text.submit}
+              </Button>
+            </Flex>
+          </Form>
+        </>
+      )}
+    </FormDialog>
   );
 }

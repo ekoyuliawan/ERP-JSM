@@ -9,6 +9,8 @@ import { cycleText, salesInvoices } from '../lib/sourceDocuments';
 import { typeDate } from '../test/date';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { chooseAction, moreActions } from '../test/cycle';
+import { pagesWithoutData } from '../test/menu';
+import { answer, expectNoQuestion, leave } from '../test/unsavedChanges';
 import { salesInvoice } from '../test/documents';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
@@ -32,11 +34,11 @@ function serve(invoice: SalesInvoice) {
 
 async function openDetail(invoice: SalesInvoice, me = admin) {
   server.use(signedInAs(me), serve(invoice));
-  renderApp(`/sales/invoices/${invoiceId}`);
+  const { router } = renderApp(`/sales/invoices/${invoiceId}`);
   await screen.findByRole('heading', {
     name: cycle.detailTitle(invoice.number ?? invoice.draft_code),
   });
-  return userEvent.setup();
+  return Object.assign(userEvent.setup(), { router });
 }
 
 async function openDialog(user: ReturnType<typeof userEvent.setup>) {
@@ -45,6 +47,42 @@ async function openDialog(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('Catat Faktur Pajak', () => {
+  it('bertanya sebelum nomor yang diketik hilang, saat ditutup dan saat halaman ditinggalkan', async () => {
+    server.use(pagesWithoutData);
+    const user = await openDetail(salesInvoice.posted());
+    const dialog = await openDialog(user);
+    const numberInput = () => within(dialog).getByLabelText(text.taxInvoiceNumberLabel);
+    await user.type(numberInput(), '0400');
+
+    await user.click(within(dialog).getByRole('button', { name: text.cancelTaxInvoice }));
+    await answer(user, 'stay');
+    expect(numberInput()).toHaveValue('0400');
+    leave(user.router, '/sales/customers');
+    await answer(user, 'stay');
+    expect(numberInput()).toHaveValue('0400');
+    expect(window.location.pathname).toBe(`/sales/invoices/${invoiceId}`);
+
+    await user.click(within(dialog).getByRole('button', { name: text.cancelTaxInvoice }));
+    await answer(user, 'discard');
+    await waitFor(() => {
+      expect(dialog).not.toBeInTheDocument();
+    });
+  });
+
+  it('tidak bertanya selama Faktur Pajak yang tercatat belum diubah', async () => {
+    const user = await openDetail(salesInvoice.posted({ tax_invoice: taxInvoice }));
+    const dialog = await openDialog(user);
+    await user.click(within(dialog).getByLabelText(text.taxInvoiceDateLabel));
+    await user.tab();
+
+    await user.click(within(dialog).getByRole('button', { name: text.cancelTaxInvoice }));
+
+    expectNoQuestion();
+    await waitFor(() => {
+      expect(dialog).not.toBeInTheDocument();
+    });
+  });
+
   it('mencatat nomor dan tanggal dari dialog lalu menampilkannya beserta pencatatnya di halaman', async () => {
     const sent: { id: string; body: unknown }[] = [];
     server.use(

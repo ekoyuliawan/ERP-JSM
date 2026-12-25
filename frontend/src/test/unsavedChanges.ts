@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import type { RouterHistory } from '@tanstack/react-router';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { expect } from 'vitest';
 
@@ -30,6 +31,13 @@ export function expectNoQuestion() {
 
 export async function answer(user: UserEvent, choice: 'stay' | 'discard') {
   await user.click(within(await unsavedQuestion()).getByRole('button', { name: text[choice] }));
+}
+
+/** Asks for another page, as a link, Ctrl K, or the browser's back button does. */
+export function leave({ history }: { history: RouterHistory }, path: string) {
+  act(() => {
+    history.push(path);
+  });
 }
 
 /** Focuses and leaves every amount and quantity input, which formats what it holds anew. */

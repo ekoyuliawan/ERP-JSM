@@ -14,10 +14,12 @@ import { SaveErrors } from '../components/SaveErrors';
 import { SheetLines } from '../components/SheetLines';
 import { SideSection } from '../components/SideSection';
 import { SuccessMessage } from '../components/SuccessMessage';
+import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
 import { Loading, Unavailable } from '../components/Unavailable';
 import { reconciliationLineColumns } from '../components/reconciliationLineColumns';
 import { useChangeBankReconciliation } from '../hooks/useBankReconciliations';
 import { usePageSubject } from '../hooks/usePageSubject';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { BankReconciliation, BankReconciliationLine, Me } from '../lib/api/client';
 import { VersionConflictError } from '../lib/api/errors';
 import {
@@ -117,6 +119,10 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
           statement_balance: statementBalance,
           ticked_line_ids: orderedTicks(reconciliation.lines, ticked),
         };
+  // A balance that cannot be read as a number is typed input too, though it cannot be saved.
+  const unsaved = useUnsavedChanges(editable && (statementBalance === null || dirty), {
+    savedInPlace: change.isSuccess,
+  });
   const balanced = figures?.difference === '0';
   const format = (amount: string) => formatAmount(amount, minorUnit);
   const differenceTone = figures === undefined ? undefined : balanced ? 'success' : 'error';
@@ -214,6 +220,7 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
 
   const notices = (
     <>
+      <UnsavedChangesDialog changes={unsaved} />
       {reloadFailure !== undefined && (
         <LoadFailed {...reloadFailure} style={{ marginBottom: token.marginMD }} />
       )}

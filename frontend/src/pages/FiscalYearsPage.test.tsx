@@ -6,9 +6,10 @@ import type { FiscalPeriod, FiscalYear, FiscalYearPage } from '../lib/api/client
 import { messages } from '../lib/messages';
 import { admin, fiscalPeriodReader, signedInAs, warehouseStaff } from '../test/auth';
 import { approveByKeyboard, askByKeyboard } from '../test/confirm';
-import { menuEntry } from '../test/menu';
+import { menuEntry, pagesWithoutData } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { answer, expectNoQuestion, leave } from '../test/unsavedChanges';
 
 const text = messages.fiscalPeriods;
 
@@ -86,13 +87,13 @@ async function openFiscalYearsAs(me = admin, path = '/finance/fiscal-years', pag
   const list = serveYears(page);
   server.use(signedInAs(me), list.handler);
   const user = userEvent.setup();
-  renderApp(path);
+  const { router } = renderApp(path);
   // The title shows at once; the Tahun Fiskal once they have loaded.
   const [newest] = page.items;
   await (newest === undefined
     ? screen.findByText(text.empty)
     : screen.findByRole('heading', { level: 2, name: newest.name }));
-  return { user, queries: list.queries };
+  return { user, queries: list.queries, router };
 }
 
 function row(period: string): HTMLElement {
@@ -497,6 +498,48 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     const dialog = await screen.findByRole('dialog', { name: text.createTitle });
     expect(within(dialog).getByLabelText(text.startYearLabel)).toHaveValue('2027');
     expect(within(dialog).getByLabelText(text.startYearLabel)).toBeRequired();
+  });
+
+  async function openCreateDialog() {
+    server.use(pagesWithoutData);
+    const app = await openFiscalYearsAs();
+    await app.user.click(screen.getByRole('button', { name: text.create }));
+    const dialog = await screen.findByRole('dialog', { name: text.createTitle });
+    return { ...app, dialog };
+  }
+
+  it('bertanya sebelum tahun yang diubah hilang, saat ditutup dan saat halaman ditinggalkan', async () => {
+    const { user, router, dialog } = await openCreateDialog();
+    const year = () => within(dialog).getByLabelText(text.startYearLabel);
+    await user.clear(year());
+    await user.type(year(), '2030');
+
+    await user.click(within(dialog).getByRole('button', { name: text.cancel }));
+    await answer(user, 'stay');
+    expect(year()).toHaveValue('2030');
+    leave(router, '/sales/customers');
+    await answer(user, 'stay');
+    expect(year()).toHaveValue('2030');
+    expect(window.location.pathname).toBe('/finance/fiscal-years');
+
+    leave(router, '/sales/customers');
+    await answer(user, 'discard');
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/sales/customers');
+    });
+  });
+
+  it('langsung menutup dialog Tahun Fiskal yang tahunnya belum diubah', async () => {
+    const { user, dialog } = await openCreateDialog();
+    await user.click(within(dialog).getByLabelText(text.startYearLabel));
+    await user.tab();
+
+    await user.click(within(dialog).getByRole('button', { name: text.cancel }));
+
+    expectNoQuestion();
+    await waitFor(() => {
+      expect(dialog).not.toBeInTheDocument();
+    });
   });
 
   it('membuat Tahun Fiskal yang menyambung tahun terakhir', async () => {

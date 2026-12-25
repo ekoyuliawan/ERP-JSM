@@ -1,0 +1,35 @@
+import { Modal } from 'antd';
+import type { ReactNode } from 'react';
+
+import { useReturnFocus } from '../hooks/useReturnFocus';
+import type { UnsavedChanges } from '../hooks/useUnsavedChanges';
+import { UnsavedChangesDialog } from './UnsavedChangesDialog';
+
+interface FormDialogProps {
+  title: string;
+  /** From useUnsavedChanges, told whether the input has changed. */
+  unsaved: UnsavedChanges;
+  onClose: () => void;
+  /** `close` is what Batal does: like Escape and the close button, it asks before input is lost. */
+  children: (close: () => void) => ReactNode;
+}
+
+/**
+ * A dialog holding input, taken away by whoever opened it: however it is closed, and on leaving
+ * the page under it, changed input is asked about first.
+ */
+export function FormDialog({ title, unsaved, onClose, children }: FormDialogProps) {
+  useReturnFocus();
+  const close = () => {
+    unsaved.guard(onClose);
+  };
+  return (
+    <>
+      {/* Beside the dialog, not inside it: its Escape would reach the dialog's too. */}
+      <UnsavedChangesDialog changes={unsaved} />
+      <Modal open title={title} onCancel={close} footer={null} destroyOnHidden>
+        {children(close)}
+      </Modal>
+    </>
+  );
+}
