@@ -8,6 +8,7 @@ import { messages } from '../lib/messages';
 import type { ReportRange } from '../lib/reportSearch';
 import { DateInput } from './DateInput';
 import styles from './DateFilter.module.css';
+import invalidFocus from './InvalidFocus.module.css';
 
 interface DateFilterProps {
   id: string;
@@ -108,9 +109,9 @@ function RangeInputs({ label, from, to }: Pick<DateRangeFilterProps, 'label' | '
       <Flex
         align="center"
         gap="small"
-        className={styles.ends ?? ''}
+        className={`${styles.ends ?? ''} ${invalidFocus.range ?? ''}`}
         data-invalid={invalid}
-        // The range draws the one line under both inputs (InvalidFocus.module.css).
+        // The range draws the one line under both inputs, so it is marked and they are not.
         data-marks-invalid
       >
         {inputs.map(({ id, label: name, placeholder, text, message, change }, index) => (

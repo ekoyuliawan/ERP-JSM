@@ -192,7 +192,6 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
           loading={change.isPending && change.variables.action === 'save'}
           onClick={() => {
             if (changes !== undefined) {
-              sentFrom();
               change.mutate({ action: 'save', current: reconciliation, body: changes });
             }
           }}
@@ -235,7 +234,8 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
         fields={[]}
         conflictMessage={text.conflict}
         failedMessage={text.saveFailed}
-        mayFocus={mayFocus}
+        // A save that fails keeps the focus it always took; only an action is walked away from.
+        mayFocus={change.variables?.action === 'save' ? undefined : mayFocus}
       />
       {transitioned && <SuccessMessage message={isDraft ? text.reopened : text.completed} />}
       {reconciliation.completed_by !== undefined && reconciliation.completed_at !== undefined && (

@@ -64,7 +64,12 @@ export function ConfirmButton({
       // The page shows why.
     }
     setSending(false);
-    if (document.activeElement === pressed || document.activeElement === document.body) {
+    // Anywhere in the question counts, such as on Batal: it closes under the focus.
+    const question = pressed?.closest('[role="tooltip"]') ?? pressed;
+    if (
+      document.activeElement === document.body ||
+      question?.contains(document.activeElement) === true
+    ) {
       focusTrigger();
     }
   };

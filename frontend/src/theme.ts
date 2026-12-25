@@ -294,18 +294,18 @@ export const filterTheme: ThemeConfig = {
 export const instantTheme: ThemeConfig = { token: { motion: false, zIndexPopupBase: 1100 } };
 
 /** Marks a focused isian that is wrong, which the underlined look leaves alike (#324). */
-const wrongAndFocused = { classNames: { root: invalidFocus.field ?? '' } };
+const invalidFocusConfig = { classNames: { root: invalidFocus.field ?? '' } };
 
 /** How the application is set up: the content theme, and the look AntD takes as a prop. */
 export const appearance: ConfigProviderProps = {
   theme: contentTheme,
   variant: 'underlined',
-  input: wrongAndFocused,
-  textArea: wrongAndFocused,
-  inputNumber: wrongAndFocused,
-  inputPassword: wrongAndFocused,
-  select: wrongAndFocused,
-  datePicker: wrongAndFocused,
+  input: invalidFocusConfig,
+  textArea: invalidFocusConfig,
+  inputNumber: invalidFocusConfig,
+  inputPassword: invalidFocusConfig,
+  select: invalidFocusConfig,
+  datePicker: invalidFocusConfig,
   // A page title in the larger serif turns to a second line instead of being cut off.
   card: { styles: { title: { whiteSpace: 'normal' } } },
 };

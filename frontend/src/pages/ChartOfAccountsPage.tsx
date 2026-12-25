@@ -352,6 +352,7 @@ function AccountFields({
             ref={choiceOf(field.ref)}
             aria-label={text.typeLabel}
             aria-required
+            aria-invalid={field.invalid}
             value={field.value}
             onChange={(event) => {
               // Radio values are untyped; map back to the option the User picked.
@@ -370,6 +371,7 @@ function AccountFields({
         {(field) => (
           <Radio.Group
             ref={choiceOf(field.ref)}
+            aria-invalid={field.invalid}
             value={field.value}
             onChange={(event) => {
               field.onChange(event.target.value === true);

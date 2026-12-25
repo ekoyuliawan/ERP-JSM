@@ -39,10 +39,6 @@
   border-bottom-color: var(--ant-color-error);
 }
 
-.ends[data-invalid='true']:focus-within {
-  box-shadow: 0 var(--ant-line-width-bold) 0 0 var(--ant-color-error);
-}
-
 .end {
   width: var(--ant-filter-date-width);
 }

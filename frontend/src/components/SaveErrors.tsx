@@ -13,7 +13,7 @@ interface SaveErrorsProps {
   conflictMessage: string;
   failedMessage: string;
   /** Given for an action, which the User may have walked away from (useActionFocus). */
-  mayFocus?: () => boolean;
+  mayFocus?: (() => boolean) | undefined;
 }
 
 /**

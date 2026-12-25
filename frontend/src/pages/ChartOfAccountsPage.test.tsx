@@ -520,6 +520,10 @@ describe('Bagan Akun', () => {
     await waitFor(() => {
       expect(within(dialog).getByRole('radio', { name: text.type.ASSET })).toHaveFocus();
     });
+    expect(within(dialog).getByRole('radiogroup', { name: text.typeLabel })).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
   });
 
   it('memfokuskan isian yang paling atas di layar dari dua yang ditolak server', async () => {

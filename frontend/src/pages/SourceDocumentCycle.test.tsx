@@ -905,4 +905,24 @@ describe('Aksi dokumen yang ditolak', () => {
       expect(elsewhere).toHaveFocus();
     },
   );
+
+  it('tetap ke pesan gagal bila User pindah ke Batal selagi Posting berjalan', async () => {
+    const answered = deferred();
+    server.use(
+      signedInAs(admin),
+      serve(api, () => salesInvoice.submitted()),
+      http.post(`${window.location.origin}${api}/:id/post`, async () => {
+        await answered.promise;
+        return HttpResponse.json(postingRejected, { status: 422 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`${page}/${id}`);
+    await press(user, text.post, true);
+
+    screen.getByRole('button', { name: text.cancel }).focus();
+    answered.resolve();
+
+    await expectFocusedMessage(text.postRejected);
+  });
 });

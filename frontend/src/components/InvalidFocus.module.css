@@ -3,6 +3,7 @@
    says so with data-marks-invalid. !important: a focused Select sets a clear shadow of its own,
    by a selector no class of ours outweighs. */
 .field[aria-invalid='true']:focus:not([data-marks-invalid] *),
-.field:has([aria-invalid='true']:focus):not([data-marks-invalid] *) {
+.field:has([aria-invalid='true']:focus):not([data-marks-invalid] *),
+.range[data-invalid='true']:focus-within {
   box-shadow: 0 var(--ant-line-width-bold) 0 0 var(--ant-color-error) !important;
 }
