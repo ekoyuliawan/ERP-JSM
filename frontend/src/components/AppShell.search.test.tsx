@@ -79,12 +79,13 @@ describe('pencarian Ctrl K', () => {
   it('memuat Beranda dan halaman serta Buat yang boleh dipakai saja', async () => {
     const reader = await openShell('/', salesInvoiceReader);
     await pressSearch(reader.user);
-    expect(offeredNames()).toEqual([nav.home, inSales(nav.salesInvoices)]);
+    const health = `${nav.health} ${nav.settings}`;
+    expect(offeredNames()).toEqual([nav.home, inSales(nav.salesInvoices), health]);
     reader.unmount();
 
     const staff = await openShell('/', warehouseStaff);
     await pressSearch(staff.user);
-    expect(offeredNames()).toEqual([nav.home]);
+    expect(offeredNames()).toEqual([nav.home, health]);
     staff.unmount();
 
     const all = await openShell('/');

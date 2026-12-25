@@ -44,7 +44,10 @@ export type Transition = 'submit' | 'return-to-draft' | 'post';
 // bodies, which the typed client cannot express for a collection chosen at run time. The
 // document each answers with is still the one the contract gives for that collection.
 interface CycleClient {
-  GET(url: string): Promise<ApiResult<unknown>>;
+  GET(
+    url: string,
+    init?: { params: { query: { status: 'SUBMITTED'; page_size: number } } },
+  ): Promise<ApiResult<unknown>>;
   POST(url: string, init: { body: object }): Promise<ApiResult<unknown>>;
   DELETE(
     url: string,
@@ -63,6 +66,8 @@ export interface SourceDocumentApi<Document> {
   transition(transition: Transition, current: DocumentVersion): Promise<Document>;
   void(change: DocumentVoid): Promise<Document>;
   remove(current: DocumentVersion): Promise<void>;
+  /** How many documents are Diajukan, waiting to be posted. */
+  countSubmitted(): Promise<number>;
 }
 
 /** The cycle endpoints of the collection at base; `subject` names it in unexpected failures. */
@@ -94,6 +99,14 @@ export function sourceDocumentApi<Base extends SourceDocumentPath>(
         await cycleClient.DELETE(itemUrl(base, id), { params: { query: { version } } }),
         `hapus ${subject}`,
       );
+    },
+    async countSubmitted(): Promise<number> {
+      const page = unwrap(
+        // One row is enough: the answer carries the count of all of them.
+        await cycleClient.GET(base, { params: { query: { status: 'SUBMITTED', page_size: 1 } } }),
+        `daftar ${subject}`,
+      ) as { total: number };
+      return page.total;
     },
   };
 }

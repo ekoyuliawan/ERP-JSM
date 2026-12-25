@@ -14,6 +14,8 @@ interface PageProps {
    * foot of the window below them, such as a document's form.
    */
   paper?: boolean;
+  /** The figures a page leads with, which continue the frame under the title. */
+  band?: ReactNode;
   children: ReactNode;
 }
 
@@ -22,7 +24,7 @@ interface PageProps {
  * wide as the page (`data-sheet`, which AppShell paints). The title stays whatever the content shows: a list loading or failed (ListContent), a failed load
  * (LoadFailed), or nothing to show (NoData).
  */
-export function Page({ title, actions, paper = true, children }: PageProps) {
+export function Page({ title, actions, paper = true, band, children }: PageProps) {
   return (
     <>
       <ConfigProvider theme={frameTheme}>
@@ -40,6 +42,12 @@ export function Page({ title, actions, paper = true, children }: PageProps) {
             </Flex>
           )}
         </Flex>
+        {/* A component of its own, so what is in it reads the frame's variables. */}
+        {band !== undefined && (
+          <Flex vertical rootClassName={styles.band ?? ''}>
+            {band}
+          </Flex>
+        )}
       </ConfigProvider>
       {paper ? (
         <div data-sheet="">{children}</div>

@@ -71,16 +71,19 @@ describe('menu atas', () => {
     const { user } = open('/', customerReader);
 
     const menu = await findMainMenu();
-    expect(moduleButtons(menu)).toEqual([nav.sales]);
+    // Pengaturan holds Kesehatan Sistem, which every signed-in User may open.
+    expect(moduleButtons(menu)).toEqual([nav.sales, nav.settings]);
     expect(links(await openModule(user, nav.sales))).toEqual([nav.customers]);
+    expect(links(await openModule(user, nav.settings))).toEqual([nav.health]);
   });
 
-  it('hanya memuat Beranda bagi User tanpa izin apa pun', async () => {
-    open('/', warehouseStaff);
+  it('hanya memuat Beranda dan Pengaturan bagi User tanpa izin apa pun', async () => {
+    const { user } = open('/', warehouseStaff);
 
     const menu = await findMainMenu();
     expect(within(menu).getByRole('link', { name: nav.home })).toBeInTheDocument();
-    expect(within(menu).queryByRole('button')).not.toBeInTheDocument();
+    expect(moduleButtons(menu)).toEqual([nav.settings]);
+    expect(links(await openModule(user, nav.settings))).toEqual([nav.health]);
   });
 
   it('tidak menawarkan Buat tanpa izin membuatnya', async () => {

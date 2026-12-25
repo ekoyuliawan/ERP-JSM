@@ -36,6 +36,17 @@ export async function fetchSalesInvoices(search: SalesInvoiceSearch): Promise<Sa
   );
 }
 
+/** How many posted invoices with PPN still have no Faktur Pajak recorded. */
+export async function countSalesInvoicesWithoutTaxInvoice(): Promise<number> {
+  const page = unwrap(
+    await api.GET('/api/v1/sales-invoices', {
+      params: { query: { tax_invoice_recorded: false, page_size: 1 } },
+    }),
+    'daftar Faktur Penjualan',
+  );
+  return page.total;
+}
+
 async function fetchFilterOptions(): Promise<SalesInvoiceFilterOptions> {
   return unwrap(
     await api.GET('/api/v1/sales-invoices/filter-options'),

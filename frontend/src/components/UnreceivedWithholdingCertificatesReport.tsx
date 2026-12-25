@@ -1,9 +1,11 @@
 import { Flex, theme, Typography } from 'antd';
 import { useId } from 'react';
 
+import { useOpenAt } from '../hooks/useOpenAt';
 import { exportUnreceivedWithholdingCertificates } from '../hooks/useReportExports';
 import { useUnreceivedWithholdingCertificates } from '../hooks/useWithholdingCertificates';
 import { messages } from '../lib/messages';
+import { unreceivedReportAnchor } from '../lib/withholdingCertificateSearch';
 import { DateFilter } from './DateFilter';
 import { ExcelExportButton } from './ExcelExportButton';
 import { FilterRow } from './FilterRow';
@@ -18,6 +20,8 @@ interface UnreceivedWithholdingCertificatesReportProps {
   /** The date the ages are counted to, as an ISO date. */
   asOf: string;
   onAsOf: (asOf: string) => void;
+  /** Whether what stands above the report on its page has loaded. */
+  aboveLoaded: boolean;
 }
 
 /**
@@ -27,12 +31,16 @@ interface UnreceivedWithholdingCertificatesReportProps {
 export function UnreceivedWithholdingCertificatesReport({
   asOf,
   onAsOf,
+  aboveLoaded,
 }: UnreceivedWithholdingCertificatesReportProps) {
   const { token } = theme.useToken();
   const headingId = useId();
   const report = useUnreceivedWithholdingCertificates(asOf);
+  const open = useOpenAt(unreceivedReportAnchor, aboveLoaded && report.data !== undefined);
   return (
     <section
+      ref={open}
+      id={unreceivedReportAnchor}
       aria-labelledby={headingId}
       style={{
         marginTop: token.marginXL,

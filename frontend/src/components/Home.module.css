@@ -1,0 +1,231 @@
+.section {
+  min-width: 0;
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--ant-margin-xs) var(--ant-margin);
+  margin-bottom: var(--ant-margin-sm);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--ant-font-size-heading-5);
+}
+
+/* The frame's figures, under a rule as a document's head has them. */
+.cash {
+  padding-top: var(--ant-padding-sm);
+  border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
+}
+
+/* A label of a figure, as a document's head has them, not a heading: theme.css would say otherwise. */
+section.cash h2.cashTitle {
+  margin: 0;
+  color: var(--ant-color-text-secondary);
+  font-family: var(--ant-font-family);
+  font-size: var(--ant-font-size);
+  font-weight: inherit;
+}
+
+/* The sum at the start, the accounts beside it, or below where they do not fit. */
+.holdings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ant-margin) var(--ant-margin-xl);
+}
+
+.lead {
+  max-width: 100%;
+  margin: 0;
+}
+
+.total {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 0 0 var(--ant-margin);
+}
+
+.totalLabel {
+  color: var(--ant-color-text-secondary);
+}
+
+.figure {
+  font-family: var(--ant-font-family-heading);
+  font-size: var(--ant-font-size-figure);
+  font-weight: var(--ant-font-weight-page-title);
+  letter-spacing: var(--ant-letter-spacing-title);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.cash a,
+.total a {
+  color: var(--ant-color-text);
+}
+
+.cash a:hover,
+.cash a:focus-visible,
+.total a:hover,
+.total a:focus-visible {
+  text-decoration: underline;
+}
+
+/* Columns of one width, so that balances line up to be compared however many there are. */
+.accounts {
+  display: grid;
+  flex: 1 1 var(--ant-recap-width);
+  grid-template-columns: repeat(auto-fill, minmax(var(--ant-line-name-width), 1fr));
+  align-items: start;
+  gap: var(--ant-margin);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.holding {
+  min-width: 0;
+}
+
+.account {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ant-margin-xxs);
+}
+
+.accountName {
+  overflow-wrap: anywhere;
+  color: var(--ant-color-text-secondary);
+}
+
+.accountBalance {
+  font-family: var(--ant-font-family-heading);
+  font-size: var(--ant-font-size-figure-minor);
+  font-weight: var(--ant-font-weight-figure-minor);
+  font-variant-numeric: tabular-nums;
+}
+
+.ages {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ages th,
+.ages td {
+  padding: var(--ant-padding-xs) 0;
+  border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  text-align: start;
+}
+
+.group {
+  font-weight: inherit;
+}
+
+/* The age groups of what is late, set in under their heading. */
+.ages .late tr + tr th {
+  padding-inline-start: var(--ant-padding);
+}
+
+/* Kredit Pelanggan is not an age group: a darker rule sets it apart. */
+.ages .credit th,
+.ages .credit td {
+  border-top: var(--ant-line-width) solid var(--ant-color-border);
+}
+
+.overdue {
+  color: var(--ant-color-warning);
+  font-weight: var(--ant-font-weight-strong);
+}
+
+.ages td.number {
+  padding-inline-start: var(--ant-padding);
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ages td.meter {
+  width: 30%;
+  padding-inline-start: var(--ant-padding);
+}
+
+.bar {
+  display: block;
+  height: var(--ant-meter-height);
+  background: var(--ant-color-primary);
+}
+
+.workGroup {
+  margin: var(--ant-margin-sm) 0 0;
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size);
+}
+
+.work {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work li {
+  border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
+}
+
+.task {
+  display: flex;
+  align-items: center;
+  gap: var(--ant-margin);
+  padding: var(--ant-padding-xs) 0;
+}
+
+.count {
+  min-width: var(--ant-line-number-width);
+  color: var(--ant-color-text);
+  font-size: var(--ant-font-size-figure-minor);
+  font-weight: var(--ant-font-weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.what {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.taskTitle {
+  color: var(--ant-color-text);
+}
+
+.note {
+  color: var(--ant-color-text-secondary);
+}
+
+/* The parts beside one another, or under one another where there is no room for two. */
+.parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--ant-totals-width), 1fr));
+  align-items: start;
+  gap: var(--ant-margin-xl);
+}
+
+.module {
+  margin: var(--ant-margin) 0 var(--ant-margin-xxs);
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size);
+}
+
+.links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.links li {
+  padding: var(--ant-padding-xxs) 0;
+}
