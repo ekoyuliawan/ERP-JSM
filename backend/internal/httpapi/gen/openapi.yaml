@@ -6571,7 +6571,7 @@ components:
     InvoiceCustomer:
       type: object
       additionalProperties: false
-      required: [id, code, name, payment_term, withholds_pph23]
+      required: [id, code, name, billing_address, payment_term, withholds_pph23]
       properties:
         id:
           type: string
@@ -6579,6 +6579,9 @@ components:
         code:
           type: string
         name:
+          type: string
+        billing_address:
+          description: Alamat penagihan; form menampilkannya di samping Termin pembayaran
           type: string
         npwp:
           description: NPWP Pelanggan untuk e-Faktur; tidak ada bila belum dicatat

@@ -27,6 +27,8 @@ interface FormFieldProps<Values extends FieldValues, Name extends FieldPath<Valu
   id?: string;
   /** Marks the label and tells the input it has to be filled in. */
   required?: boolean;
+  /** What is said under the input beside its error. */
+  extra?: ReactNode;
   children: (
     field: BoundField<Name>,
     describedBy: {
@@ -49,6 +51,7 @@ export function FormField<Values extends FieldValues, Name extends FieldPath<Val
   label,
   id,
   required = false,
+  extra,
   children,
 }: FormFieldProps<Values, Name>) {
   const helpId = `${idPrefix}-${name.replaceAll('.', '-')}-help`;
@@ -66,6 +69,7 @@ export function FormField<Values extends FieldValues, Name extends FieldPath<Val
             {...(id === undefined ? {} : { htmlFor: id })}
             validateStatus={help === undefined ? '' : 'error'}
             help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
+            extra={extra}
           >
             {children(
               { name, value, onChange: field.onChange, onBlur: field.onBlur, ref: field.ref },

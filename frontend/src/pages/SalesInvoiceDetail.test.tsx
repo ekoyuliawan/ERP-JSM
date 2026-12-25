@@ -158,21 +158,26 @@ describe('Aksi detail Faktur Penjualan', () => {
   };
 
   it.each([
-    { name: 'Draf', invoice: salesInvoice.draft(), primary: [cycle.submit], more: [] },
-    { name: 'Diajukan', invoice: salesInvoice.submitted(), primary: [cycle.post], more: [] },
+    { name: 'Draf', invoice: salesInvoice.draft(), primary: [cycle.submit], more: [text.copy] },
+    {
+      name: 'Diajukan',
+      invoice: salesInvoice.submitted(),
+      primary: [cycle.post],
+      more: [text.copy],
+    },
     {
       name: 'Diposting tanpa Faktur Pajak',
       invoice: salesInvoice.posted({ settlement: unpaid }),
       primary: [],
-      more: [messages.creditNotes.create, cycle.void],
+      more: [messages.creditNotes.create, text.copy, cycle.void],
     },
     {
       name: 'Diposting dengan Faktur Pajak',
       invoice: salesInvoice.posted({ settlement: unpaid, tax_invoice: taxInvoice }),
       primary: [],
-      more: [text.recordTaxInvoice, messages.creditNotes.create, cycle.void],
+      more: [text.recordTaxInvoice, messages.creditNotes.create, text.copy, cycle.void],
     },
-    { name: 'Dibatalkan', invoice: salesInvoice.voided(), primary: [], more: [] },
+    { name: 'Dibatalkan', invoice: salesInvoice.voided(), primary: [], more: [text.copy] },
   ])(
     'menampilkan paling banyak satu tombol utama dan sisanya di Aksi lain: $name',
     async ({ invoice, primary, more }) => {

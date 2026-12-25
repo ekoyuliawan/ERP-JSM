@@ -36,3 +36,23 @@
   gap: var(--ant-margin);
   padding-top: var(--ant-padding-sm);
 }
+
+/* What stands beside the fields above the lines takes a column of its own, and goes under them
+   where the fields would get less than twice its width. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ant-margin-md);
+}
+
+/* The fields take what is left over, so the column beside them keeps its width until it goes under
+   them, where it takes the whole line. */
+.head > :first-child {
+  flex: 999 1 calc(2 * var(--ant-side-column-width));
+  min-width: 0;
+}
+
+.head > :last-child {
+  flex: 1 1 var(--ant-side-column-width);
+  min-width: 0;
+}

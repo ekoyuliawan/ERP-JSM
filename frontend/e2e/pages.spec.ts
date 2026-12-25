@@ -328,6 +328,7 @@ const formOptions: Schemas['SalesInvoiceFormOptions'] = {
   customers: [
     {
       ...customer,
+      billing_address: 'Jl. Raya Cakung Cilincing Kav. 14, Jakarta Utara 14140',
       payment_term: { id: '0190f1d2-0000-7000-8000-0000000f1001', name: 'Net 30', net_days: 30 },
       withholds_pph23: false,
     },
@@ -2001,6 +2002,11 @@ test.describe('form dokumen', () => {
       expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
       await bar(page).getByRole('button', { name: shared.save }).focus();
       expect(await faintPlaceholders(page)).toEqual([]);
+      // The due date marked as differing from the Termin pembayaran is read as well.
+      await page.getByLabel(text.dueDateLabel).fill('1/6/2026');
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('button', { name: text.useTerm })).toBeVisible();
+      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
     });
 
     test(`setiap baris dokumen satu baris layar pada ${String(width)}px`, async ({ page }) => {
@@ -2109,6 +2115,67 @@ test.describe('form dokumen', () => {
         .locator('output, input[inputmode="decimal"]')
         .evaluateAll((all) => all.filter((each) => each.scrollWidth > each.clientWidth).length);
       expect(cut).toBe(0);
+    });
+  }
+
+  for (const width of widths) {
+    test(`Termin dan alamat tanpa spasi tidak melebarkan halaman pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const [offered] = formOptions.customers;
+      await openAt(
+        page,
+        `/sales/invoices/${worstDraft.id}/edit`,
+        page.getByText(shared.save, { exact: true }),
+        {
+          ...asWriter,
+          '/api/v1/sales-invoices/form-options': {
+            ...formOptions,
+            customers: [
+              {
+                ...offered,
+                billing_address: unbroken.repeat(3),
+                payment_term: { ...offered.payment_term, name: unbroken },
+              },
+            ],
+          },
+        },
+      );
+      const panel = page.getByRole('region', { name: text.termTitle });
+      await expect(panel).toContainText(unbroken);
+
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(
+        await panel.evaluate((element) => element.scrollWidth - element.clientWidth),
+      ).toBeLessThanOrEqual(0);
+    });
+
+    test(`salinan dengan yang nonaktif bernama tanpa spasi tetap utuh pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openAt(
+        page,
+        `/sales/invoices/new?copy_of=${worstDraft.id}`,
+        page.getByText(shared.save, { exact: true }),
+        {
+          ...asWriter,
+          '/api/v1/sales-invoices/form-options': {
+            currency: idr,
+            customers: [],
+            items: [],
+            tax_codes: [],
+            cost_centers: [],
+          },
+        },
+      );
+      await expect(
+        page.getByRole('region', { name: text.copiedFrom(worstDraft.draft_code) }),
+      ).toBeVisible();
+
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
     });
   }
 

@@ -1,7 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
 import { getRouteApi } from '@tanstack/react-router';
-import { Col, Typography } from 'antd';
-import { useMemo } from 'react';
+import { Button, Col, Typography } from 'antd';
+import { useMemo, useState } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 
 import { Amount } from '../components/Amount';
@@ -12,40 +13,56 @@ import {
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
+import { Forbidden } from '../components/Forbidden';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { HeaderFields } from '../components/HeaderFields';
+import { InvoiceCopyNotice } from '../components/InvoiceCopyNotice';
 import type { LineColumn } from '../components/LineGrid';
+import { PaymentTermPanel } from '../components/PaymentTermPanel';
+import { RequirePermission } from '../components/RequirePermission';
 import { TextField } from '../components/TextField';
+import { Loading, Unavailable } from '../components/Unavailable';
+import { useLoadFailure } from '../hooks/useLoadFailure';
 import { salesInvoiceFormApi } from '../hooks/useSalesInvoices';
-import type { SalesInvoice, SalesInvoiceFormOptions, SalesInvoiceInput } from '../lib/api/client';
-import { addDays, isDate } from '../lib/dates';
+import { useDocumentFormOptions, useSourceDocument } from '../hooks/useSourceDocument';
+import type {
+  InvoiceCustomer,
+  SalesInvoice,
+  SalesInvoiceFormOptions,
+  SalesInvoiceInput,
+} from '../lib/api/client';
+import { PermissionDeniedError } from '../lib/api/errors';
+import { today } from '../lib/dates';
 import { lineAt, linePath } from '../lib/documentForm';
 import { type TaxRule, documentTotals, previewLine, taxRuleOf } from '../lib/lineTax';
 import { messages } from '../lib/messages';
 import { formatAmount, formatQuantity } from '../lib/money';
+import { documentFailure } from '../lib/queryState';
 import {
   type SalesInvoiceLineValues,
   type SalesInvoiceValues,
+  dueByTerm,
   emptyLine,
   estimatedPph23Caption,
   newSalesInvoiceValues,
+  salesInvoiceCopy,
   salesInvoiceFields,
   salesInvoiceInput,
   salesInvoiceSchema,
   salesInvoiceValues,
 } from '../lib/salesInvoiceForm';
-import { salesInvoices } from '../lib/sourceDocuments';
+import { cycleText, documentPermission, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.salesInvoices;
 const { inLine } = messages.documentForm;
 const editRoute = getRouteApi('/shell/sales/invoices/$salesInvoiceId/edit');
+const newRoute = getRouteApi('/shell/sales/invoices/new');
 
 type PartProps = DocumentPartProps<SalesInvoice, SalesInvoiceFormOptions, SalesInvoiceValues>;
 
 /** What the form knows of the choices, for looking one up by id. */
 interface Catalog {
-  /** Days from invoice date to due date, per Customer on offer. */
-  termOf: Map<string, number>;
+  customers: Map<string, InvoiceCustomer>;
   items: Map<string, { name: string; unit: string; defaultTaxCodeId?: string }>;
   rules: Map<string, TaxRule>;
   /** Ids of the Customers on offer that withhold PPh 23. */
@@ -67,7 +84,7 @@ function catalogOf(options: SalesInvoiceFormOptions, invoice?: SalesInvoice): Ca
     });
   }
   return {
-    termOf: new Map(options.customers.map((c) => [c.id, c.payment_term.net_days])),
+    customers: new Map(options.customers.map((c) => [c.id, c])),
     items,
     rules: new Map(options.tax_codes.map((t) => [t.id, taxRuleOf(t)])),
     withholders: new Set(options.customers.filter((c) => c.withholds_pph23).map((c) => c.id)),
@@ -80,20 +97,61 @@ function useCatalog(options: SalesInvoiceFormOptions, saved: SalesInvoice | unde
 }
 
 function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
-  const { control, setValue, getValues } = form;
+  const { control, setValue, getValues, setFocus } = form;
   const catalog = useCatalog(options, saved);
-  // The due date follows the Customer's Termin pembayaran from the invoice date, as both change.
-  const fillDueDate = (customerId: string, invoiceDate: string) => {
-    const term = catalog.termOf.get(customerId);
-    if (term !== undefined && isDate(invoiceDate)) {
+  const [customerId, invoiceDate, dueDate] = useWatch({
+    control,
+    name: ['customer_id', 'invoice_date', 'due_date'],
+  });
+  const byTerm = (customer: string, date: string) =>
+    dueByTerm(catalog.customers.get(customer), date);
+  // Whether the User wrote the due date, which then stays theirs. A Draf that does not fall due
+  // as the Termin pembayaran says was written so, as far as can be told: what it holds is kept.
+  const [written, setWritten] = useState(
+    () => saved !== undefined && byTerm(saved.customer.id, saved.invoice_date) !== saved.due_date,
+  );
+  const following = byTerm(customerId, invoiceDate);
+  // A date that equals what the Termin pembayaran says follows it, however it got there.
+  const follows = !written || dueDate === following;
+  const fillDueDate = (customer: string, date: string) => {
+    setWritten(false);
+    const due = byTerm(customer, date);
+    if (due !== undefined) {
       // shouldDirty, here and below: a value filled in counts when telling whether the form
       // differs from what is saved, also when it is filled back to what it was.
-      setValue('due_date', addDays(invoiceDate, term), {
-        shouldDirty: true,
-        shouldValidate: true,
-      });
+      setValue('due_date', due, { shouldDirty: true, shouldValidate: true });
     }
   };
+  const term = catalog.customers.get(customerId)?.payment_term;
+  const dueNote =
+    term === undefined || following === undefined
+      ? undefined
+      : dueDate === following
+        ? {
+            text: (
+              <Typography.Text type="secondary">{text.dueFollowsTerm(term.name)}</Typography.Text>
+            ),
+          }
+        : {
+            text: (
+              <Typography.Text type="warning">
+                <WarningIcon aria-hidden /> {text.dueDiffersFromTerm(term.name)}
+              </Typography.Text>
+            ),
+            action: (
+              <Button
+                type="link"
+                size="small"
+                onClick={() => {
+                  fillDueDate(customerId, invoiceDate);
+                  // The button goes with the difference it ends.
+                  setFocus('due_date');
+                }}
+              >
+                {text.useTerm}
+              </Button>
+            ),
+          };
   return (
     <HeaderFields>
       <Col span={12}>
@@ -106,8 +164,10 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
           required
           width="100%"
           offered={options.customers}
-          onChosen={(customerId) => {
-            fillDueDate(customerId, getValues('invoice_date'));
+          onChosen={(customer) => {
+            if (follows) {
+              fillDueDate(customer, getValues('invoice_date'));
+            }
           }}
         />
       </Col>
@@ -119,8 +179,10 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
           label={text.invoiceDateLabel}
           id="sales-invoice-date"
           required
-          onChanged={(invoiceDate) => {
-            fillDueDate(getValues('customer_id'), invoiceDate);
+          onChanged={(date) => {
+            if (follows) {
+              fillDueDate(getValues('customer_id'), date);
+            }
           }}
         />
       </Col>
@@ -132,6 +194,17 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
           label={text.dueDateLabel}
           id="sales-invoice-due-date"
           required
+          note={dueNote}
+          onChanged={(date) => {
+            // Left empty, or written as the Termin pembayaran says, it follows it again.
+            const customer = getValues('customer_id');
+            const invoiced = getValues('invoice_date');
+            if (date === '') {
+              fillDueDate(customer, invoiced);
+            } else {
+              setWritten(date !== byTerm(customer, invoiced));
+            }
+          }}
         />
       </Col>
       <Col span={12}>
@@ -152,6 +225,18 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
         />
       </Col>
     </HeaderFields>
+  );
+}
+
+/** The Termin pembayaran of the Customer chosen, beside the fields. */
+function InvoiceAside({ form, options, saved }: PartProps) {
+  const catalog = useCatalog(options, saved);
+  const customerId = useWatch({ control: form.control, name: 'customer_id' });
+  return (
+    <PaymentTermPanel
+      customer={catalog.customers.get(customerId)}
+      missing={customerId === '' ? text.termNoCustomer : text.termInactiveCustomer}
+    />
   );
 }
 
@@ -408,12 +493,86 @@ const salesInvoiceForm: DocumentFormDeclaration<
     ...invoice.lines.flatMap((line) => [line.item, line.tax_code, line.cost_center]),
   ],
   Header: InvoiceHeader,
-  framed: { columns: lineColumns, Total: InvoiceTotal },
+  framed: { columns: lineColumns, Aside: InvoiceAside, Total: InvoiceTotal },
   Totals: InvoiceTotals,
 };
 
+/**
+ * The form of a Faktur Penjualan copied from another. It waits for that invoice and the choices as
+ * read after this page opened, as the form reads its values only once.
+ */
+function NewSalesInvoiceCopy({ sourceId }: { sourceId: string }) {
+  const source = useSourceDocument(salesInvoices, sourceId);
+  const options = useDocumentFormOptions(salesInvoices, salesInvoiceFormApi.fetchOptions);
+  const sourceError = useLoadFailure(source);
+  // The day of the copy, the same for the fields and for what is said about them.
+  const [day] = useState(today);
+  const [opened, setOpened] = useState(false);
+  if (source.error instanceof PermissionDeniedError) {
+    return <Forbidden />;
+  }
+  const invoice = source.data;
+  // A cached invoice may be gone since: the form opens only once the load made for it succeeds.
+  const lost =
+    invoice === undefined
+      ? sourceError
+      : opened || !source.isFetchedAfterMount
+        ? null
+        : source.error;
+  if (lost !== null) {
+    const failure = documentFailure(lost, source, {
+      notFound: text.sourceNotFound,
+      loadFailed: text.sourceLoadFailed,
+    });
+    return (
+      <Unavailable
+        title={text.newTitle}
+        framed
+        message={failure.message}
+        retry={failure.retry}
+        back={{ to: salesInvoices.routes.list.to }}
+        backLabel={cycleText(salesInvoices).backToList}
+      />
+    );
+  }
+  if (invoice === undefined || !source.isFetchedAfterMount || !options.isFetchedAfterMount) {
+    return <Loading title={text.newTitle} framed />;
+  }
+  if (!opened) {
+    setOpened(true);
+  }
+  const copy =
+    options.data === undefined ? undefined : salesInvoiceCopy(invoice, options.data, day);
+  return (
+    <DocumentFormPage
+      form={{
+        ...salesInvoiceForm,
+        defaults: (_, __, choices) => salesInvoiceCopy(invoice, choices, day).values,
+        filled: {
+          notice: copy !== undefined && (
+            <InvoiceCopyNotice
+              from={invoice.number ?? invoice.draft_code}
+              changes={copy.changes}
+              emptied={copy.emptied}
+              untaxed={copy.untaxed}
+            />
+          ),
+        },
+      }}
+    />
+  );
+}
+
 export function NewSalesInvoicePage() {
-  return <DocumentFormPage form={salesInvoiceForm} />;
+  const { copy_of } = newRoute.useSearch();
+  return copy_of === undefined ? (
+    <DocumentFormPage form={salesInvoiceForm} />
+  ) : (
+    // DocumentFormPage asks the same, but only after NewSalesInvoiceCopy has read the invoice.
+    <RequirePermission permission={documentPermission(salesInvoices, 'create')}>
+      <NewSalesInvoiceCopy key={copy_of} sourceId={copy_of} />
+    </RequirePermission>
+  );
 }
 
 export function EditSalesInvoicePage() {

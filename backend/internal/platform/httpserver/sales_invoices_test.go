@@ -270,6 +270,7 @@ type invoiceFormOptions struct {
 		PaymentTerm    paymentTermRef `json:"payment_term"`
 		NPWP           *string        `json:"npwp"`
 		NITKU          *string        `json:"nitku"`
+		BillingAddress string         `json:"billing_address"`
 		WithholdsPPh23 bool           `json:"withholds_pph23"`
 	} `json:"customers"`
 	Items []struct {
@@ -326,6 +327,9 @@ func TestTheInvoiceFormOffersOnlyActiveCustomersItemsTaxCodesAndCostCenters(t *t
 		t.Errorf("customers = %+v, want only SINAR with Net 30, not withholding PPh 23", got.Customers)
 	} else if c := got.Customers[0]; c.NPWP == nil || *c.NPWP != sinarNPWP || c.NITKU == nil || *c.NITKU != sinarHeadOffice {
 		t.Errorf("SINAR npwp/nitku = %v/%v, want %s/%s for e-Faktur", c.NPWP, c.NITKU, sinarNPWP, sinarHeadOffice)
+	}
+	if len(got.Customers) == 1 && got.Customers[0].BillingAddress != "Jl. Gatot Subroto 1, Jakarta" {
+		t.Errorf("SINAR billing address = %q, want the one its form shows beside the Payment Term", got.Customers[0].BillingAddress)
 	}
 	if len(got.Items) != 1 || got.Items[0].Code != "JASA" || got.Items[0].Unit != "Orang" ||
 		got.Items[0].DefaultTaxCodeID == nil || *got.Items[0].DefaultTaxCodeID != w.ppn.ID {

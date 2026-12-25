@@ -56,7 +56,7 @@ WHERE id = @id AND version = @version;
 SELECT c.id, c.code, c.name, c.npwp, c.nitku, c.payment_term_id,
        t.name AS payment_term_name, t.net_days AS payment_term_net_days,
        t.discount_percent AS payment_term_discount_percent, t.discount_days AS payment_term_discount_days,
-       c.withholds_pph23
+       c.withholds_pph23, c.billing_address
 FROM sls_customers c
 JOIN sls_payment_terms t ON t.id = c.payment_term_id
 WHERE c.is_active

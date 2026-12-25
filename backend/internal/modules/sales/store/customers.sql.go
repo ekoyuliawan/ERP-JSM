@@ -130,7 +130,7 @@ const listActiveCustomerRefs = `-- name: ListActiveCustomerRefs :many
 SELECT c.id, c.code, c.name, c.npwp, c.nitku, c.payment_term_id,
        t.name AS payment_term_name, t.net_days AS payment_term_net_days,
        t.discount_percent AS payment_term_discount_percent, t.discount_days AS payment_term_discount_days,
-       c.withholds_pph23
+       c.withholds_pph23, c.billing_address
 FROM sls_customers c
 JOIN sls_payment_terms t ON t.id = c.payment_term_id
 WHERE c.is_active
@@ -149,6 +149,7 @@ type ListActiveCustomerRefsRow struct {
 	PaymentTermDiscountPercent decimal.NullDecimal
 	PaymentTermDiscountDays    pgtype.Int4
 	WithholdsPph23             bool
+	BillingAddress             string
 }
 
 func (q *Queries) ListActiveCustomerRefs(ctx context.Context) ([]ListActiveCustomerRefsRow, error) {
@@ -172,6 +173,7 @@ func (q *Queries) ListActiveCustomerRefs(ctx context.Context) ([]ListActiveCusto
 			&i.PaymentTermDiscountPercent,
 			&i.PaymentTermDiscountDays,
 			&i.WithholdsPph23,
+			&i.BillingAddress,
 		); err != nil {
 			return nil, err
 		}

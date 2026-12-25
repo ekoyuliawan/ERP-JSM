@@ -42,7 +42,11 @@ import {
   unreceivedReportSearchDefaults,
   unreceivedReportSearchSchema,
 } from './lib/withholdingCertificateSearch';
-import { salesInvoiceSearchDefaults, salesInvoiceSearchSchema } from './lib/salesInvoiceSearch';
+import {
+  newSalesInvoiceSearchSchema,
+  salesInvoiceSearchDefaults,
+  salesInvoiceSearchSchema,
+} from './lib/salesInvoiceSearch';
 import { bankReconciliationSearchSchema } from './lib/bankReconciliation';
 import { loginSearchSchema } from './lib/redirect';
 import {
@@ -235,6 +239,7 @@ const salesInvoicesRoute = createRoute({
 const newSalesInvoiceRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/invoices/new',
+  validateSearch: newSalesInvoiceSearchSchema,
   component: NewSalesInvoicePage,
 });
 

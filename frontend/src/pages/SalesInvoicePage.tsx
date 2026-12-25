@@ -2,6 +2,7 @@ import { getRouteApi } from '@tanstack/react-router';
 import { Button, Typography, type TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
+import { useCopyInvoiceAction } from '../components/CopyInvoiceAction';
 import { useCreditNoteAction } from '../components/CreditNoteAction';
 import type { KeyFigure, KeyFigures } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
@@ -84,6 +85,7 @@ export function SalesInvoicePage() {
 function useInvoiceActions(invoice: SalesInvoice): DocumentActions {
   const taxInvoice = useTaxInvoiceAction(invoice);
   const creditNote = useCreditNoteAction(invoice);
+  const copy = useCopyInvoiceAction(invoice);
   // Recording it is the tax staff's own next step; replacing it is rare.
   const unrecorded = invoice.tax_invoice === undefined;
   return {
@@ -92,6 +94,7 @@ function useInvoiceActions(invoice: SalesInvoice): DocumentActions {
         ? [{ key: 'tax-invoice', label: text.recordTaxInvoice, onSelect: taxInvoice.ask }]
         : []),
       ...(creditNote === undefined ? [] : [creditNote]),
+      ...(copy === undefined ? [] : [copy]),
     ],
     buttons: (
       <>

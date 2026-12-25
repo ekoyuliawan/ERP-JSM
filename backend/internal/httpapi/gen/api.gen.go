@@ -2709,9 +2709,11 @@ type HealthStatus string
 
 // InvoiceCustomer defines model for InvoiceCustomer.
 type InvoiceCustomer struct {
-	Code string             `json:"code"`
-	Id   openapi_types.UUID `json:"id"`
-	Name string             `json:"name"`
+	// BillingAddress Alamat penagihan; form menampilkannya di samping Termin pembayaran
+	BillingAddress string             `json:"billing_address"`
+	Code           string             `json:"code"`
+	Id             openapi_types.UUID `json:"id"`
+	Name           string             `json:"name"`
 
 	// Nitku NITKU Pelanggan untuk e-Faktur; tidak ada bila belum dicatat
 	Nitku *string `json:"nitku,omitempty"`

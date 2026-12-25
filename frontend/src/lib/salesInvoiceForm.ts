@@ -1,9 +1,15 @@
 import { z } from 'zod';
 
-import { isBefore, requiredDate } from './dates';
-import type { SalesInvoice, SalesInvoiceInput } from './api/client';
-import { documentFields, documentLines, documentText } from './documentForm';
+import { addDays, formatDate, isBefore, isDate, requiredDate } from './dates';
+import type {
+  InvoiceCustomer,
+  SalesInvoice,
+  SalesInvoiceFormOptions,
+  SalesInvoiceInput,
+} from './api/client';
+import { documentFields, documentLines, documentText, type Ref } from './documentForm';
 import { messages } from './messages';
+import { monthYear, moveMonth } from './months';
 import { decimalPlaces, formatAmount, formatQuantity, isPositive, parseAmount } from './money';
 
 const text = messages.salesInvoices;
@@ -159,5 +165,109 @@ export function salesInvoiceInput(values: SalesInvoiceValues): SalesInvoiceInput
       ...(line.tax_code_id === '' ? {} : { tax_code_id: line.tax_code_id }),
       ...(line.cost_center_id === '' ? {} : { cost_center_id: line.cost_center_id }),
     })),
+  };
+}
+
+/** When the Customer's Termin pembayaran makes an invoice of this date fall due, if both are known. */
+export function dueByTerm(customer: InvoiceCustomer | undefined, invoiceDate: string) {
+  return customer === undefined || !isDate(invoiceDate)
+    ? undefined
+    : addDays(invoiceDate, customer.payment_term.net_days);
+}
+
+/** Whether `ref` can still be chosen: the form offers only what is active. */
+function offers(offered: readonly { id: string }[], ref: Ref): boolean {
+  return offered.some(({ id }) => id === ref.id);
+}
+
+/**
+ * A new Faktur Penjualan of `day` copied from `source`: its Pelanggan, Catatan, and lines, with
+ * the month named in each Deskripsi moved to that of `day`, and what is no longer active left
+ * empty. `changes` and `emptied` say what was changed and left empty on the way, `untaxed` which
+ * lines that leaves without PPN.
+ */
+export function salesInvoiceCopy(
+  source: SalesInvoice,
+  options: SalesInvoiceFormOptions,
+  day: string,
+): {
+  values: SalesInvoiceValues;
+  changes: string[];
+  emptied: string[];
+  untaxed: string | undefined;
+} {
+  const customer = options.customers.find(({ id }) => id === source.customer.id);
+  // Each record no longer offered, with the lines that lose it.
+  const lost = new Map<string, { label: string; ref: Ref; lines: number[] }>();
+  const idIfOffered = (
+    offered: readonly { id: string }[],
+    label: string,
+    ref: Ref | undefined,
+    line: number,
+  ) => {
+    if (ref === undefined || offers(offered, ref)) {
+      return ref?.id ?? '';
+    }
+    const entry = lost.get(ref.id) ?? { label, ref, lines: [] };
+    entry.lines.push(line);
+    lost.set(ref.id, entry);
+    return '';
+  };
+  const renamed: number[] = [];
+  const values = salesInvoiceValues(source);
+  const lines = source.lines.map((line, index) => {
+    const no = index + 1;
+    const description = moveMonth(line.description, source.invoice_date, day);
+    if (description !== line.description) {
+      renamed.push(no);
+    }
+    return {
+      ...(values.lines[index] ?? emptyLine()),
+      item_id: idIfOffered(options.items, text.itemLabel, line.item, no),
+      description,
+      tax_code_id: idIfOffered(options.tax_codes, text.taxCodeLabel, line.tax_code, no),
+      cost_center_id: idIfOffered(options.cost_centers, text.costCenterLabel, line.cost_center, no),
+    };
+  });
+  const changes = [
+    text.copiedDate(formatDate(day)),
+    customer === undefined ? text.copiedDueUnset : text.copiedDueByTerm,
+    ...(source.customer_reference === undefined
+      ? []
+      : [text.copiedReferenceCleared(source.customer_reference)]),
+    ...(renamed.length === 0
+      ? []
+      : [text.copiedMonth(renamed.join(', '), monthYear(source.invoice_date), monthYear(day))]),
+  ];
+  // Named by kind, in the order of the form's columns.
+  const kinds: string[] = [text.itemLabel, text.taxCodeLabel, text.costCenterLabel];
+  const inOrder = [...lost.values()].sort(
+    (a, b) => kinds.indexOf(a.label) - kinds.indexOf(b.label),
+  );
+  const named = (ref: Ref) => messages.documentForm.refLabel(ref.code, ref.name);
+  const emptied = [
+    ...(customer === undefined
+      ? [text.copiedEmptiedRef(text.customerLabel, named(source.customer))]
+      : []),
+    ...inOrder.map(({ label, ref, lines: at }) =>
+      text.copiedEmptiedLines(label, named(ref), at.join(', ')),
+    ),
+  ];
+  const untaxed = inOrder
+    .filter(({ label }) => label === text.taxCodeLabel)
+    .flatMap(({ lines: at }) => at)
+    .sort((a, b) => a - b);
+  return {
+    values: {
+      ...values,
+      customer_id: customer?.id ?? '',
+      invoice_date: day,
+      due_date: dueByTerm(customer, day) ?? day,
+      customer_reference: '',
+      lines,
+    },
+    changes,
+    emptied,
+    untaxed: untaxed.length === 0 ? undefined : text.copiedUntaxed(untaxed.join(', ')),
   };
 }

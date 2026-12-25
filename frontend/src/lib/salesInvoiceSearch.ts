@@ -39,3 +39,11 @@ export const dueDateRange: DateRange<SalesInvoiceSearch> = {
   from: 'due_date_from',
   to: 'due_date_to',
 };
+
+/**
+ * What the form of a new Faktur Penjualan may be opened with: the invoice it copies, as that one's
+ * page links to it. A value that is no id is left out, so the form opens empty instead of failing.
+ */
+export const newSalesInvoiceSearchSchema = z.object({
+  copy_of: z.uuid().optional().catch(undefined),
+});
