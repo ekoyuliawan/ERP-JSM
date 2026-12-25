@@ -16,7 +16,8 @@
   color: var(--ant-color-text-secondary);
   font-weight: inherit;
   text-align: start;
-  white-space: nowrap;
+  /* A name longer than its column takes a second line, above the others' first. */
+  vertical-align: bottom;
 }
 
 .grid td {
@@ -56,9 +57,26 @@
 /* A Form gives every output a block of its own, lower than the isian beside it. */
 .grid td output {
   display: block;
+  overflow: hidden;
   min-height: var(--ant-control-height);
   padding: 0 var(--ant-padding-xs);
   line-height: var(--ant-control-height);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What is said under a line, such as a warning about a figure; a line with nothing to say has no
+   second row, and one that speaks shares the line's rule below. */
+.grid .note > td {
+  padding: 0 var(--ant-padding-xs) var(--ant-padding-xxs);
+}
+
+.note:has(> td:last-child:empty) {
+  display: none;
+}
+
+.grid tr:has(+ .note > td:last-child:not(:empty)) > td {
+  border-bottom: none;
 }
 
 /* The number of the line and its Hapus button, level with the isian. */
@@ -85,8 +103,16 @@
   width: var(--ant-control-height);
 }
 
+.figureColumn {
+  width: var(--ant-figure-column-width);
+}
+
 @media (min-width: 1200px) {
   .nameColumn {
     width: var(--ant-name-column-width);
+  }
+
+  .figureColumn {
+    width: var(--ant-amount-column-width);
   }
 }

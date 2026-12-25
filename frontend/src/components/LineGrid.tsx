@@ -33,6 +33,8 @@ export interface LineColumn<Props> {
    * other column without a width; below that the two share alike.
    */
   holdsName?: boolean;
+  /** A column of amounts that is narrower below 1200px, on a grid with many of them. */
+  holdsFigure?: boolean;
   /** A function, so a column made for fewer props than a document gives still fits. */
   Cell: FunctionComponent<Props>;
 }
@@ -46,6 +48,8 @@ interface LineGridProps<Shared> {
   onRemove: (index: number) => void;
   /** Called once the last line is removed, to put the focus somewhere. */
   onEmptied: () => void;
+  /** What is said under a line, across its columns; a line with nothing to say gets no room. */
+  Note?: FunctionComponent<Shared & { index: number }> | undefined;
 }
 
 /**
@@ -60,8 +64,13 @@ export function LineGrid<Shared extends object>({
   ids,
   onRemove,
   onEmptied,
+  Note,
 }: LineGridProps<Shared>) {
   const body = useRef<HTMLTableSectionElement>(null);
+  // The rows of the lines, not the notes under them.
+  const lineRows = () => [
+    ...(body.current?.querySelectorAll<HTMLTableRowElement>(':scope > tr[data-line]') ?? []),
+  ];
   // The button pressed goes with its line: the focus moves to that of the line in its place.
   const remove = useCallback(
     (index: number) => {
@@ -80,9 +89,8 @@ export function LineGrid<Shared extends object>({
   );
   // The isian of one column, or its Hapus button, of the line at `index`.
   const focusCell = (index: number, column: number) => {
-    body.current?.rows[index]?.cells[column]
-      ?.querySelector<HTMLElement>('input, textarea, button')
-      ?.focus();
+    const cell = lineRows()[index]?.cells[column];
+    cell?.querySelector<HTMLElement>('input, textarea, button')?.focus();
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTableElement>) => {
     const { target, key } = event;
@@ -95,6 +103,7 @@ export function LineGrid<Shared extends object>({
     const step = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0;
     if (
       !(row instanceof HTMLTableRowElement) ||
+      row.dataset.line === undefined ||
       cell === null ||
       (step === 0 && key !== 'Delete')
     ) {
@@ -103,7 +112,7 @@ export function LineGrid<Shared extends object>({
     // Ahead of the isian, which would open its list or delete a character.
     event.preventDefault();
     event.stopPropagation();
-    const index = row.sectionRowIndex;
+    const index = Number(row.dataset.line);
     if (step !== 0) {
       focusCell(index + step, cell.cellIndex);
       return;
@@ -111,7 +120,7 @@ export function LineGrid<Shared extends object>({
     flushSync(() => {
       onRemove(index);
     });
-    const left = body.current?.rows.length ?? 0;
+    const left = lineRows().length;
     if (left === 0) {
       onEmptied();
     } else {
@@ -127,16 +136,26 @@ export function LineGrid<Shared extends object>({
       )),
     [columns, shared],
   );
+  const note = useCallback(
+    (index: number) => (Note === undefined ? null : <Note {...shared} index={index} />),
+    [Note, shared],
+  );
   return (
     <ConfigProvider theme={lineGridTheme} variant="borderless">
       <InGrid value>
         <table className={styles.grid} aria-label={text.linesTitle} onKeyDownCapture={onKeyDown}>
           <colgroup>
             <col className={styles.numberColumn} />
-            {columns.map(({ key, width, holdsName }) => (
+            {columns.map(({ key, width, holdsName, holdsFigure }) => (
               <col
                 key={key}
-                className={holdsName === true ? styles.nameColumn : undefined}
+                className={
+                  holdsName === true
+                    ? styles.nameColumn
+                    : holdsFigure === true
+                      ? styles.figureColumn
+                      : undefined
+                }
                 style={width === undefined ? {} : { width }}
               />
             ))}
@@ -156,7 +175,14 @@ export function LineGrid<Shared extends object>({
           </thead>
           <tbody ref={body}>
             {ids.map((id, index) => (
-              <Row key={id} index={index} cells={cells} onRemove={remove} />
+              <Row
+                key={id}
+                index={index}
+                cells={cells}
+                note={Note === undefined ? undefined : note}
+                noteSpan={columns.length + 1}
+                onRemove={remove}
+              />
             ))}
           </tbody>
         </table>
@@ -168,13 +194,16 @@ export function LineGrid<Shared extends object>({
 interface RowProps {
   index: number;
   cells: (index: number) => ReactNode;
+  note: ((index: number) => ReactNode) | undefined;
+  /** How many columns a note runs across. */
+  noteSpan: number;
   onRemove: (index: number) => void;
 }
 
-const Row = memo(function Row({ index, cells, onRemove }: RowProps) {
+const Row = memo(function Row({ index, cells, note, noteSpan, onRemove }: RowProps) {
   const no = index + 1;
-  return (
-    <tr>
+  const row = (
+    <tr data-line={index}>
       <td className={styles.number}>{no}</td>
       {cells(index)}
       <td className={styles.remove}>
@@ -192,5 +221,16 @@ const Row = memo(function Row({ index, cells, onRemove }: RowProps) {
         />
       </td>
     </tr>
+  );
+  return note === undefined ? (
+    row
+  ) : (
+    <>
+      {row}
+      <tr className={styles.note}>
+        <td />
+        <td colSpan={noteSpan}>{note(index)}</td>
+      </tr>
+    </>
   );
 });

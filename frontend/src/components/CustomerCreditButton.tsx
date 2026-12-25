@@ -1,4 +1,14 @@
-import { Alert, Button, Descriptions, Flex, Modal, Spin, Table, type TableColumnsType } from 'antd';
+import {
+  Alert,
+  Button,
+  Descriptions,
+  Flex,
+  Modal,
+  Spin,
+  Table,
+  type TableColumnsType,
+  theme,
+} from 'antd';
 import { useState } from 'react';
 
 import { useCustomerCredit } from '../hooks/useCustomerCredit';
@@ -55,12 +65,13 @@ function sourceColumns(minorUnit: number): TableColumnsType<CreditSource> {
 }
 
 function CreditBody({ credit }: { credit: CustomerCredit }) {
+  const { token } = theme.useToken();
   const minorUnit = credit.currency.minor_unit;
   if (credit.sources.length === 0) {
     return <Alert type="info" showIcon title={text.creditEmpty} />;
   }
   return (
-    <Flex vertical gap={16}>
+    <Flex vertical gap={token.margin}>
       <Descriptions column={1} size="small">
         <Descriptions.Item label={text.creditAvailableLabel}>
           <output aria-label={text.creditAvailableLabel}>

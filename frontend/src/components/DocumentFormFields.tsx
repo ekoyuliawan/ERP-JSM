@@ -170,6 +170,8 @@ interface NumberInputProps<
 > extends DocumentFieldProps<Values, Name> {
   /** How a typed number shows once the field is left, e.g. formatAmount at the minor unit. */
   format: (decimal: string) => string;
+  /** Shows in the input while it is empty; the label when left out. */
+  placeholder?: string;
 }
 
 /** A number typed in id-ID form and shown back formatted once left: "1500000,5" → "1.500.000,50". */
@@ -183,7 +185,9 @@ export function NumberInput<Values extends FieldValues, Name extends FieldPath<V
   id,
   required = false,
   format,
+  placeholder,
 }: NumberInputProps<Values, Name>) {
+  const inGrid = useContext(InGrid);
   return (
     <FormField
       control={control}
@@ -197,7 +201,9 @@ export function NumberInput<Values extends FieldValues, Name extends FieldPath<V
           ref={field.ref}
           {...(id === undefined ? {} : { id })}
           aria-label={nameOf(label, line)}
-          placeholder={label}
+          placeholder={placeholder ?? label}
+          // A line grid's column may cut it; this says it whole.
+          {...(inGrid && { title: field.value })}
           style={{ width, textAlign: 'right' }}
           inputMode="decimal"
           value={field.value}

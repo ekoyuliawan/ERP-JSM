@@ -70,6 +70,10 @@ const shape = {
   nameColumnWidth: 208,
   quantityColumnWidth: 88,
   codeColumnWidth: 92,
+  // On a grid with many amounts, such as a Penerimaan's: an amount's column below 1200px, and the
+  // column of a deduction, which holds an amount under 1.000.000.000 whole.
+  figureColumnWidth: 130,
+  deductionColumnWidth: 112,
   unitColumnWidth: 64,
   dateColumnWidth: 160,
   filterRefWidth: 200,

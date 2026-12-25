@@ -150,13 +150,28 @@ function serveCredit(credit: CustomerCredit = sinarCredit, asked: string[] = [])
   });
 }
 
-/** What a row says of the invoice chosen on it. */
-function invoiceTextOf(number: string): HTMLElement {
-  return screen.getByText((_, element) =>
-    element?.tagName === 'SPAN' && element.hasAttribute('tabindex')
-      ? element.textContent.includes(number)
-      : false,
+/** The cell of the invoice chosen on a row: its number, the rest said on hover and to a reader. */
+function invoiceOf(line: number): HTMLElement {
+  return screen.getByLabelText(shared.inLine(text.invoiceLabel, line));
+}
+
+function outstandingOf(line: number): HTMLElement | null {
+  return screen.queryByLabelText(shared.inLine(text.outstandingLabel, line));
+}
+
+function expectInvoice(line: number, number: string, kind: string, due: string): void {
+  expect(invoiceOf(line)).toHaveTextContent(number);
+  const details = `${kind}, ${text.dueDateLabel} ${due}`;
+  expect(invoiceOf(line)).toHaveAccessibleDescription(details);
+  expect(invoiceOf(line)).toHaveAttribute(
+    'title',
+    `${number} (${kind})${details.slice(kind.length)}`,
   );
+}
+
+/** The Tunai diterima field; the bar's figure carries the same caption. */
+function cashReceivedField(): HTMLElement {
+  return screen.getByRole('textbox', { name: text.cashReceivedLabel });
 }
 
 function cashLines(): number {
@@ -231,8 +246,8 @@ describe('Form Penerimaan Pelanggan', () => {
     expect(asked.at(-1)).toEqual({ customer_id: sinar.id, date: '2026-12-10' });
     expect(cashOf(1)).toHaveValue('400.000,00');
     expect(cashOf(2)).toHaveValue('1.000.000,00');
-    expect(screen.getByText(/INV-2025\/0412 \(Saldo Awal Piutang\)/)).toBeInTheDocument();
-    expect(screen.getByLabelText(text.cashReceivedLabel)).toHaveValue('1.400.000,00');
+    expectInvoice(1, 'INV-2025/0412', text.invoiceKind.OPENING_RECEIVABLE, '20 Des 2025');
+    expect(cashReceivedField()).toHaveValue('1.400.000,00');
     expect(figure(text.allocatedLabel)).toBe('1.400.000,00');
     expect(figure(text.differenceLabel)).toBe('0,00');
 
@@ -284,7 +299,7 @@ describe('Form Penerimaan Pelanggan', () => {
     expect(cashOf(1)).toHaveValue('392.000,00');
     expect(pph23Of(2)).toHaveValue('20.000,00');
     expect(cashOf(2)).toHaveValue('980.000,00');
-    expect(screen.getByLabelText(text.cashReceivedLabel)).toHaveValue('1.372.000,00');
+    expect(cashReceivedField()).toHaveValue('1.372.000,00');
     expect(figure(text.pph23TotalLabel)).toBe('28.000,00');
     expect(figure(text.differenceLabel)).toBe('0,00');
     expect(screen.queryByText(text.pph23Differs('20.000,00'))).not.toBeInTheDocument();
@@ -349,7 +364,7 @@ describe('Form Penerimaan Pelanggan', () => {
     expect(pph23Of(2)).toHaveValue('20.000,00');
     // The discount and the PPh 23 settle part of the invoice, so the Tunai is what is left of it.
     expect(cashOf(2)).toHaveValue('960.000,00');
-    expect(screen.getByLabelText(text.cashReceivedLabel)).toHaveValue('1.360.000,00');
+    expect(cashReceivedField()).toHaveValue('1.360.000,00');
     expect(figure(text.discountTotalLabel)).toBe('20.000,00');
     expect(figure(text.differenceLabel)).toBe('0,00');
 
@@ -395,9 +410,8 @@ describe('Form Penerimaan Pelanggan', () => {
 
     expect(discountOf(1)).toHaveValue('20.000,00');
     expect(pph23Of(1)).toHaveValue('18.000,00');
-    expect(invoiceTextOf('INV/2026/12/0001')).toHaveTextContent(
-      `${text.outstandingLabel} 1.000.000,00`,
-    );
+    expectInvoice(1, 'INV/2026/12/0001', text.invoiceKind.SALES_INVOICE, '31 Des 2026');
+    expect(outstandingOf(1)).toHaveTextContent('1.000.000,00');
   });
 
   it('tidak memperingatkan Diskon pelunasan yang terisi otomatis, dan memperingatkan diskon termin 0 begitu Tanggal penerimaan diganti ke sesudah batas harinya', async () => {
@@ -620,8 +634,8 @@ describe('Form Penerimaan Pelanggan', () => {
       expect(cashLines()).toBe(2);
     });
 
-    await user.clear(screen.getByLabelText(text.cashReceivedLabel));
-    await user.type(screen.getByLabelText(text.cashReceivedLabel), '1000000');
+    await user.clear(cashReceivedField());
+    await user.type(cashReceivedField(), '1000000');
 
     expect(figure(text.differenceLabel)).toBe('-400.000,00');
     expect(figure(text.overpaymentLabel)).toBe('0,00');
@@ -644,7 +658,7 @@ describe('Form Penerimaan Pelanggan', () => {
     );
     const user = await openNew();
     await startPayment(user);
-    await user.type(screen.getByLabelText(text.cashReceivedLabel), '0');
+    await user.type(cashReceivedField(), '0');
     await user.click(screen.getByRole('button', { name: shared.addLine }));
     await choose(
       user,
@@ -699,7 +713,7 @@ describe('Form Penerimaan Pelanggan', () => {
     server.use(signedInAs(admin), serveOptions, serveOpenInvoices());
     const user = await openNew();
     await startPayment(user);
-    await user.type(screen.getByLabelText(text.cashReceivedLabel), '650000');
+    await user.type(cashReceivedField(), '650000');
 
     await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
 
@@ -715,7 +729,7 @@ describe('Form Penerimaan Pelanggan', () => {
     server.use(signedInAs(admin), serveOptions, serveOpenInvoices());
     const user = await openNew();
     await startPayment(user);
-    await user.type(screen.getByLabelText(text.cashReceivedLabel), '100000');
+    await user.type(cashReceivedField(), '100000');
 
     await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
 
@@ -737,9 +751,9 @@ describe('Form Penerimaan Pelanggan', () => {
       text.openInvoiceOption('INV/2026/12/0001', text.invoiceKind.SALES_INVOICE, '1.000.000,00'),
     );
     await user.type(cashOf(1), '300000');
-    await user.type(screen.getByLabelText(text.cashReceivedLabel), '500000');
+    await user.type(cashReceivedField(), '500000');
 
-    expect(screen.getByText(/INV\/2026\/12\/0001 \(Faktur Penjualan\)/)).toBeInTheDocument();
+    expectInvoice(1, 'INV/2026/12/0001', text.invoiceKind.SALES_INVOICE, '31 Des 2026');
     expect(figure(text.allocatedLabel)).toBe('300.000,00');
     // The Tunai diterima that no row settles yet shows as what is left.
     expect(figure(text.differenceLabel)).toBe('200.000,00');
@@ -823,7 +837,7 @@ describe('Form Penerimaan Pelanggan', () => {
 
     await startPayment(user);
     await user.click(screen.getByRole('button', { name: shared.addLine }));
-    await user.type(screen.getByLabelText(text.cashReceivedLabel), '0');
+    await user.type(cashReceivedField(), '0');
     await user.click(screen.getByRole('button', { name: shared.save }));
 
     expect(await screen.findByText(text.invoiceRequired)).toBeInTheDocument();
@@ -903,14 +917,12 @@ describe('Form Penerimaan Pelanggan', () => {
       'role',
       'status',
     );
-    expect(invoiceTextOf('INV/2026/12/0001')).toHaveTextContent(
-      `${text.outstandingLabel} 1.000.000,00`,
-    );
+    expect(outstandingOf(1)).toHaveTextContent('1.000.000,00');
     expect(screen.getByLabelText(shared.inLine(text.remainingAfterLabel, 1))).toHaveTextContent(
       '400.000,00',
     );
-    expect(invoiceTextOf('INV-2025/0412')).toHaveTextContent(`${text.dueDateLabel} 20 Des 2025`);
-    expect(invoiceTextOf('INV-2025/0412')).not.toHaveTextContent(text.outstandingLabel);
+    expectInvoice(2, 'INV-2025/0412', text.invoiceKind.OPENING_RECEIVABLE, '20 Des 2025');
+    expect(outstandingOf(2)).not.toBeInTheDocument();
     expect(
       screen.queryByLabelText(shared.inLine(text.remainingAfterLabel, 2)),
     ).not.toBeInTheDocument();
@@ -944,7 +956,7 @@ describe('Form Penerimaan Pelanggan', () => {
     await user.clear(pph23Of(1));
     expect(screen.getByText(text.pph23Differs('20.000,00'))).toBeInTheDocument();
     const expectNoFigures = () => {
-      expect(invoiceTextOf('INV/2026/12/0001')).not.toHaveTextContent(text.outstandingLabel);
+      expect(outstandingOf(1)).not.toBeInTheDocument();
       expect(
         screen.queryByLabelText(shared.inLine(text.remainingAfterLabel, 1)),
       ).not.toBeInTheDocument();
@@ -956,9 +968,7 @@ describe('Form Penerimaan Pelanggan', () => {
     held.resolve();
 
     expect(await screen.findByText(text.pph23Differs('18.000,00'))).toBeInTheDocument();
-    expect(invoiceTextOf('INV/2026/12/0001')).toHaveTextContent(
-      `${text.outstandingLabel} 900.000,00`,
-    );
+    expect(outstandingOf(1)).toHaveTextContent('900.000,00');
 
     await typeDate(user, screen.getByLabelText(text.dateLabel), '12/12/2026');
 
@@ -991,16 +1001,16 @@ describe('Form Penerimaan Pelanggan', () => {
     await screen.findByRole('button', { name: shared.save });
 
     expect(screen.getByLabelText(text.dateLabel)).toHaveValue('10 Des 2026');
-    expect(screen.getByLabelText(text.cashReceivedLabel)).toHaveValue('1.000.000,00');
+    expect(cashReceivedField()).toHaveValue('1.000.000,00');
     expect(screen.getByLabelText(text.referenceLabel)).toHaveValue('TRF-001');
     expect(cashOf(1)).toHaveValue('600.000,00');
     expect(cashOf(2)).toHaveValue('400.000,00');
-    expect(screen.getByText(/INV\/2026\/12\/0001 \(Faktur Penjualan\)/)).toBeInTheDocument();
+    expectInvoice(1, 'INV/2026/12/0001', text.invoiceKind.SALES_INVOICE, '31 Des 2026');
     await user.clear(cashOf(1));
     await user.type(cashOf(1), '500000');
     expect(figure(text.differenceLabel)).toBe('100.000,00');
-    await user.clear(screen.getByLabelText(text.cashReceivedLabel));
-    await user.type(screen.getByLabelText(text.cashReceivedLabel), '900000');
+    await user.clear(cashReceivedField());
+    await user.type(cashReceivedField(), '900000');
     await user.click(screen.getByRole('button', { name: shared.save }));
 
     await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
@@ -1090,6 +1100,130 @@ describe('Form Penerimaan Pelanggan', () => {
     return user;
   }
 
+  it('menaruh baris di kisi berkepala kolom dengan sisa faktur di selnya sendiri, peringatan di bawah barisnya, dan Tunai diterima di bilah', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenInvoices([], [{ ...salesInvoice, discount: '20000' }]),
+    );
+    const user = await openNew();
+    await startPayment(user);
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+    await waitFor(() => {
+      expect(cashLines()).toBe(1);
+    });
+
+    const grid = screen.getByRole('table', { name: shared.linesTitle });
+    expect(
+      within(grid)
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent),
+    ).toEqual([
+      shared.lineNumberLabel,
+      text.invoiceLabel,
+      text.outstandingLabel,
+      text.cashLabel,
+      text.discountLabel,
+      text.pph23Label,
+      text.creditUsedLabel,
+      text.remainingAfterLabel,
+    ]);
+    expect(outstandingOf(1)).toHaveTextContent('1.000.000,00');
+    // An empty potongan counts as none, and its column is too narrow to repeat its name.
+    expect(discountOf(1)).toHaveAttribute('placeholder', '0');
+    const bar = screen.getByRole('group', { name: shared.barLabel });
+    expect(within(bar).getByLabelText(text.cashReceivedLabel)).toHaveTextContent('980.000,00');
+
+    await user.clear(discountOf(1));
+    expect(within(grid).getByText(text.discountDiffers('20.000,00'))).toHaveAttribute(
+      'role',
+      'status',
+    );
+  });
+
+  it('mengisi baris dengan papan ketik: Enter ke isian berikutnya, Alt+panah antarbaris, Ctrl+S menyimpan', async () => {
+    const bodies: CustomerPaymentInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenInvoices(),
+      http.post('/api/v1/customer-payments', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(customerPayment.draft());
+      }),
+      serveDocument(customerPayment.draft()),
+    );
+    const user = await openNew();
+    await startPayment(user);
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+    await waitFor(() => {
+      expect(cashLines()).toBe(2);
+    });
+
+    await user.click(cashOf(1));
+    await user.keyboard('{Alt>}{ArrowDown}{/Alt}');
+    expect(cashOf(2)).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(discountOf(2)).toHaveFocus();
+    await user.keyboard('{Control>}s{/Control}');
+
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expect(bodies).toHaveLength(1);
+  });
+
+  it('menawarkan Coba lagi saat Kredit Pelanggan gagal dimuat, tanpa menghilangkan isian (#252)', async () => {
+    const credit = { failing: true };
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenInvoices(),
+      http.get('/api/v1/customers/{customerId}/credit', ({ response }) =>
+        credit.failing
+          ? response.untyped(new HttpResponse(null, { status: 500 }))
+          : response(200).json(sinarCredit),
+      ),
+    );
+    const user = await openNew();
+    await startPayment(user);
+    await user.type(screen.getByLabelText(text.referenceLabel), 'TRF-009');
+    expect(await screen.findByText(text.creditFailed)).toBeInTheDocument();
+
+    credit.failing = false;
+    await user.click(retryButton());
+
+    await waitFor(() => {
+      expect(figure(text.creditAvailableLabel)).toBe('400.000,00');
+    });
+    expect(screen.queryByText(text.creditFailed)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(text.referenceLabel)).toHaveValue('TRF-009');
+  });
+
+  it('tidak lagi menawarkan Urungkan sesudah baris diganti oleh Muat atau Pelanggan diganti', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices());
+    const user = await openNew();
+    await startPayment(user);
+    const load = async () => {
+      await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+      await waitFor(() => {
+        expect(cashLines()).toBe(2);
+      });
+    };
+    const removeFirst = () =>
+      user.click(screen.getByRole('button', { name: shared.removeLine(1) }));
+    const offer = () => screen.queryByRole('button', { name: shared.undo });
+    await load();
+    await removeFirst();
+    expect(offer()).toBeInTheDocument();
+
+    // Loading fills the lines again, the removed one included: putting it back would repeat it.
+    await load();
+    expect(offer()).not.toBeInTheDocument();
+
+    await removeFirst();
+    await choose(user, text.customerLabel, shared.refLabel('BUDI', 'CV Budi'));
+    expect(offer()).not.toBeInTheDocument();
+  });
+
   it('tidak bertanya saat meninggalkan Draf tersimpan sesudah Muat faktur terbuka menghasilkan alokasi yang sama', async () => {
     // Baris Draf dalam urutan daftar faktur terbuka: jatuh tempo terlama dahulu.
     const allocations = customerPayment.draft().allocations.toReversed();
@@ -1142,7 +1276,7 @@ describe('Form Penerimaan Pelanggan', () => {
 
 describe('Form Penerimaan Pelanggan bila faktur terbuka gagal dimuat', () => {
   const loadButton = () => screen.getByRole('button', { name: text.loadOpenInvoices });
-  const cashReceived = () => screen.getByLabelText(text.cashReceivedLabel);
+  const cashReceived = cashReceivedField;
 
   /** A Draf whose open invoices answer 500 while `failing`, once `held` lets the answer go. */
   async function openDraft() {
@@ -1216,9 +1350,7 @@ describe('Form Penerimaan Pelanggan bila faktur terbuka gagal dimuat', () => {
 
     expect(await screen.findByText(text.openInvoicesFailed)).toBeInTheDocument();
     expect(retryButton()).toBeInTheDocument();
-    expect(invoiceTextOf('INV/2026/12/0001')).toHaveTextContent(
-      `${text.outstandingLabel} 1.000.000,00`,
-    );
+    expect(outstandingOf(1)).toHaveTextContent('1.000.000,00');
     await user.click(loadButton());
     expect(cashOf(1)).toHaveValue('400.000,00');
     expect(cashOf(2)).toHaveValue('600.000,00');
