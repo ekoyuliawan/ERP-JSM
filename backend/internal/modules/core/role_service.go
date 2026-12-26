@@ -137,7 +137,7 @@ func (s *service) DeleteRole(ctx context.Context, id uuid.UUID, version int) err
 }
 
 // lockChangeableRole locks the Role, refusing the system one and a stale version.
-func lockChangeableRole(ctx context.Context, q *store.Queries, id uuid.UUID, version int, done string) error {
+func lockChangeableRole(ctx context.Context, q *store.Queries, id uuid.UUID, version int, verb string) error {
 	role, err := q.LockRole(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrRoleNotFound
@@ -146,7 +146,7 @@ func lockChangeableRole(ctx context.Context, q *store.Queries, id uuid.UUID, ver
 		return fmt.Errorf("lock role: %w", err)
 	}
 	if role.IsSystem {
-		return &ValidationError{Fields: []FieldError{{Field: roleField, Message: "Role Administrator tidak bisa " + done + "."}}}
+		return &ValidationError{Fields: []FieldError{{Field: roleField, Message: "Role Administrator tidak bisa " + verb + "."}}}
 	}
 	// A change that sends no version is told so by the field, not as a conflict.
 	if fields := VersionViolations(version); len(fields) > 0 {
@@ -177,6 +177,9 @@ func checkRole(
 	catalog := make([]Permission, 0, len(codes))
 	for _, code := range codes {
 		catalog = append(catalog, Permission(code))
+	}
+	if permissions == nil {
+		fields = append(fields, FieldError{Field: "permissions", Message: "wajib diisi"})
 	}
 	wanted := slices.Clone(permissions)
 	slices.Sort(wanted)

@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Alert, Button, Card, Form, Typography, theme } from 'antd';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 
 import { useSaveRole } from '../hooks/useRoles';
@@ -31,10 +31,12 @@ interface RoleFormProps {
   /** Loads the Role again and starts the form over, after someone else saved it first. */
   onReload?: (() => void) | undefined;
   reloading?: boolean;
+  /** What else acts on the Role, given it as the form shows it, so both act on one version. */
+  children?: ((shown: RoleDetail) => ReactNode) | undefined;
 }
 
 /** The name and Permissions of a Role, with its way of saving in sight at the foot of the window. */
-export function RoleForm({ role, onReload, reloading = false }: RoleFormProps) {
+export function RoleForm({ role, onReload, reloading = false, children }: RoleFormProps) {
   const save = useSaveRole();
   const { token } = theme.useToken();
   const navigate = useNavigate();
@@ -127,6 +129,8 @@ export function RoleForm({ role, onReload, reloading = false }: RoleFormProps) {
               <div
                 ref={field.ref}
                 tabIndex={-1}
+                role="group"
+                aria-label={text.permissionsTitle}
                 aria-describedby={fieldState.error === undefined ? undefined : permissionsErrorId}
               >
                 {fieldState.error !== undefined && (
@@ -159,6 +163,7 @@ export function RoleForm({ role, onReload, reloading = false }: RoleFormProps) {
           </Button>
         </FormBar>
       </Form>
+      {start !== undefined && children?.(start)}
     </>
   );
 }

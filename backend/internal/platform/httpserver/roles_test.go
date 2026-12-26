@@ -30,10 +30,18 @@ func (r response) role(t *testing.T) role {
 	return got
 }
 
+// listed is permissions as the API wants them: a list, empty when there are none.
+func listed(permissions []string) []string {
+	if permissions == nil {
+		return []string{}
+	}
+	return permissions
+}
+
 func createRole(t *testing.T, baseURL string, cookie *http.Cookie, name string, permissions ...string) role {
 	t.Helper()
 	res := call(t, http.MethodPost, baseURL+"/api/v1/roles",
-		map[string]any{"name": name, "permissions": permissions}, cookie)
+		map[string]any{"name": name, "permissions": listed(permissions)}, cookie)
 	if res.status != http.StatusCreated {
 		t.Fatalf("create role %s: status %d, want 201; body %s", name, res.status, res.body)
 	}
@@ -78,7 +86,7 @@ func readRole(t *testing.T, baseURL string, cookie *http.Cookie, id string) role
 func updateRole(t *testing.T, baseURL string, cookie *http.Cookie, id, name string, version int, permissions ...string) response {
 	t.Helper()
 	return call(t, http.MethodPut, baseURL+"/api/v1/roles/"+id,
-		map[string]any{"name": name, "version": version, "permissions": permissions}, cookie)
+		map[string]any{"name": name, "version": version, "permissions": listed(permissions)}, cookie)
 }
 
 func deleteRole(t *testing.T, baseURL string, cookie *http.Cookie, id string, version int) response {
@@ -169,6 +177,7 @@ func TestARoleNeedsAUniqueNameAndPermissionsItMayHold(t *testing.T) {
 		{"over users", map[string]any{"name": "C", "permissions": []string{"user.read"}}, []string{"permissions"}, "Administrator"},
 		{"over roles", map[string]any{"name": "D", "permissions": []string{"role.read", "role.update"}}, []string{"permissions"}, "Administrator"},
 		{"outside the catalog", map[string]any{"name": "E", "permissions": []string{"gudang.read"}}, []string{"permissions"}, "tidak dikenal"},
+		{"without permissions", map[string]any{"name": "F"}, []string{"permissions"}, "wajib diisi"},
 		{"every mistake at once", map[string]any{"name": "", "permissions": []string{"item.update"}}, []string{"name", "permissions"}, "item.read"},
 	}
 	for _, tc := range cases {
@@ -201,6 +210,12 @@ func TestARefusedChangeLeavesTheRoleAsItWas(t *testing.T) {
 	unreadable := updateRole(t, url, admin, kasir.ID, "Kasir", 1, "cash_receipt.create")
 	if got := unreadable.invalidFields(t); !slices.Equal(got, []string{"permissions"}) {
 		t.Errorf("create without read: fields %v, want permissions", got)
+	}
+
+	// A change that leaves the list out must not take every Permission away.
+	without := call(t, http.MethodPut, url+"/api/v1/roles/"+kasir.ID, map[string]any{"name": "Kasir", "version": 1}, admin)
+	if got := without.invalidFields(t); !slices.Equal(got, []string{"permissions"}) {
+		t.Errorf("without permissions: fields %v, want permissions; body %s", got, without.body)
 	}
 
 	after := readRole(t, url, admin, kasir.ID)

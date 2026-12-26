@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { HttpResponse, http as anyRequest } from 'msw';
+import { HttpResponse, http as anyRequest, delay } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import type { CreateRoleRequest, Role, RoleDetail, UpdateRoleRequest } from '../lib/api/client';
@@ -202,6 +202,49 @@ describe('Role form', () => {
     expect(box(invoices, 'read')).toBeChecked();
   });
 
+  it('names the rows that lack Lihat on a Role written without the screen', async () => {
+    let sent = false;
+    server.use(
+      anyRequest.put('*/api/v1/roles/*', () => {
+        sent = true;
+        return problem(500, 'INTERNAL');
+      }),
+    );
+    server.use(
+      signedInAs(admin),
+      detailHandler({
+        ...kasirDetail,
+        permissions: ['cash_receipt.create', 'faktur_pajak.update'],
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/settings/roles/${kasir.id}`);
+    await screen.findByRole('heading', { name: text.editTitle('Kasir') });
+
+    await user.click(screen.getByRole('button', { name: text.save }));
+
+    const rows = `${invoices}, ${messages.nav.cashReceipts}`;
+    expect(await screen.findByText(text.missingRead(rows))).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: text.permissionsTitle })).toHaveFocus();
+    expect(sent).toBe(false);
+    await user.click(box(invoices, 'read'));
+    await user.click(box(messages.nav.cashReceipts, 'read'));
+    await waitFor(() => {
+      expect(screen.queryByText(text.missingRead(rows))).not.toBeInTheDocument();
+    });
+  });
+
+  it('says a Role removed by someone else is gone when it is saved', async () => {
+    server.use(anyRequest.put('*/api/v1/roles/*', () => problem(404, 'NOT_FOUND')));
+    const { user } = await openKasir();
+    await user.type(screen.getByLabelText(text.nameFieldLabel), ' Utama');
+    server.use(anyRequest.get('*/api/v1/roles/:roleId', () => problem(404, 'NOT_FOUND')));
+
+    await user.click(screen.getByRole('button', { name: text.save }));
+
+    expect(await screen.findByText(text.notFound)).toBeInTheDocument();
+  });
+
   it('sends the version the edit started from', async () => {
     let sent: UpdateRoleRequest | undefined;
     server.use(
@@ -269,15 +312,26 @@ describe('Role form', () => {
 });
 
 describe('Hapus Role', () => {
-  async function askToDelete() {
-    const opened = await openKasir();
-    await opened.user.click(screen.getByRole('button', { name: text.moreActions }));
-    await opened.user.click(await screen.findByRole('menuitem', { name: text.delete }));
+  /** Through the menu to the dialog, as a person goes. */
+  async function openDeleteDialog(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole('button', { name: text.moreActions }));
+    const item = await screen.findByRole('menuitem', { name: text.delete });
+    // The menu takes the focus a frame after it opens; a click before that would let it take the
+    // focus back from the dialog, faster than a person can.
+    await waitFor(() => {
+      expect(item).toHaveFocus();
+    });
+    await user.click(item);
     const dialog = await screen.findByRole('dialog');
     await waitFor(() => {
       expect(within(dialog).getByRole('button', { name: text.cancel })).toHaveFocus();
     });
-    return { ...opened, dialog };
+    return dialog;
+  }
+
+  async function askToDelete() {
+    const opened = await openKasir();
+    return { ...opened, dialog: await openDeleteDialog(opened.user) };
   }
 
   it('asks first, then removes the version on screen and says so on the list', async () => {
@@ -295,6 +349,65 @@ describe('Hapus Role', () => {
 
     expect(await screen.findByText(text.deleted('Kasir'))).toBeInTheDocument();
     expect(version).toBe('3');
+  });
+
+  it('removes nothing after someone else saved, until theirs has been loaded', async () => {
+    const versions: (string | null)[] = [];
+    server.use(
+      anyRequest.delete('*/api/v1/roles/*', ({ request }) => {
+        versions.push(new URL(request.url).searchParams.get('version'));
+        return problem(409, 'VERSION_CONFLICT');
+      }),
+    );
+    const { user, dialog } = await askToDelete();
+    server.use(detailHandler({ ...kasirDetail, name: 'Kasir Pusat', version: 4 }));
+
+    await user.click(within(dialog).getByRole('button', { name: text.delete }));
+
+    expect(await within(dialog).findByText(text.conflict)).toBeInTheDocument();
+    // The name may still carry the spinner leaving, which jsdom never finishes.
+    expect(within(dialog).getByRole('button', { name: new RegExp(text.delete) })).toBeDisabled();
+    await user.click(within(dialog).getByRole('button', { name: messages.reload }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(screen.getByLabelText(text.nameFieldLabel)).toHaveValue('Kasir Pusat');
+    expect(versions).toEqual(['3']);
+  });
+
+  it('removes the version the form shows, not a newer one it has not taken', async () => {
+    let version: string | null | undefined;
+    server.use(
+      anyRequest.delete('*/api/v1/roles/*', ({ request }) => {
+        version = new URL(request.url).searchParams.get('version');
+        return problem(409, 'VERSION_CONFLICT');
+      }),
+    );
+    const { user, queryClient } = await openKasir();
+    await user.type(screen.getByLabelText(text.nameFieldLabel), ' Utama');
+    server.use(detailHandler({ ...kasirDetail, version: 4 }));
+    await queryClient.refetchQueries();
+    const dialog = await openDeleteDialog(user);
+
+    await user.click(within(dialog).getByRole('button', { name: text.delete }));
+
+    await waitFor(() => {
+      expect(version).toBe('3');
+    });
+  });
+
+  it('does not show a removed Role again on the way back', async () => {
+    server.use(http.delete('/api/v1/roles/{roleId}', ({ response }) => response(204).empty()));
+    const { user, dialog, router } = await askToDelete();
+    await user.click(within(dialog).getByRole('button', { name: text.delete }));
+    await screen.findByText(text.deleted('Kasir'));
+    // Held back, so what shows meanwhile can only come from what was kept of the Role.
+    server.use(anyRequest.get('*/api/v1/roles/:roleId', () => delay('infinite')));
+
+    router.history.back();
+
+    expect(await screen.findByRole('heading', { name: text.editPageTitle })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.save })).not.toBeInTheDocument();
   });
 
   it('says how many Users still hold the Role', async () => {

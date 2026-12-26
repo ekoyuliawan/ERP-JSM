@@ -74,3 +74,11 @@ export function useDeleteRole() {
       error instanceof PermissionDeniedError ? undefined : invalidateEntity(queryClient, 'roles'),
   });
 }
+
+/** Drops a removed Role's own query, once its page is left: going back to it loads it anew. */
+export function useForgetRole() {
+  const queryClient = useQueryClient();
+  return (id: string) => {
+    queryClient.removeQueries({ queryKey: queryKeys.roles.detail(id) });
+  };
+}

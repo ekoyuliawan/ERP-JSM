@@ -61,6 +61,7 @@ import * as invoiceForms from './fixtures/invoiceForms.ts';
 import * as ownPages from './fixtures/ownPages.ts';
 import * as masterData from './fixtures/masters.ts';
 import * as reportData from './fixtures/reports.ts';
+import * as roleData from './fixtures/roles.ts';
 import { reconciliationAnswers } from './fixtures/reconciliation.ts';
 
 const widths = [1200, 1024];
@@ -305,6 +306,21 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
       expect(below?.y ?? 0).toBeGreaterThanOrEqual((head?.y ?? 0) + (head?.height ?? 0) - 1);
     });
   }
+});
+
+// The table of a Role is longer than the window, so its column headings stay in sight (#393).
+test('kepala kolom tabel izin tetap terlihat saat baris terbawah dicentang', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await openAt(page, '/settings/roles/new', page.getByRole('heading', { level: 1 }), {
+    '/api/v1/me': roleData.manager,
+  });
+  const last = page.getByRole('checkbox').last();
+  await last.check();
+
+  await expect(last).toBeInViewport();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+  const column = page.getByRole('columnheader', { name: messages.roles.actions.void, exact: true });
+  await expect(column).toBeInViewport({ ratio: 1 });
 });
 
 // The list of a Source Document: its title and Buat in the frame, then its filters and table on

@@ -104,7 +104,12 @@ func toRoleDetail(r core.RoleDetail) gen.RoleDetail {
 	}
 }
 
+// fromPermissions keeps a list the request left out apart from an empty one, which core refuses:
+// a change without it must not take every Permission away.
 func fromPermissions(codes []gen.Permission) []core.Permission {
+	if codes == nil {
+		return nil
+	}
 	permissions := make([]core.Permission, 0, len(codes))
 	for _, code := range codes {
 		permissions = append(permissions, core.Permission(code))

@@ -422,7 +422,7 @@ export const messages = {
     deleteTitle: (name: string) => `Hapus Role ${name}?`,
     deleteHelp: 'Role ini dihapus permanen.',
     deleteFailed: 'Role gagal dihapus. Coba lagi beberapa saat lagi.',
-    deleteConflict: 'Role sudah diubah orang lain. Tutup, periksa isinya, lalu coba lagi.',
+    missingRead: (rows: string) => `Ada izin yang membutuhkan Lihat. Centang Lihat pada: ${rows}.`,
   },
   accountMappings: {
     title: 'Pemetaan Akun',

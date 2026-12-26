@@ -17,6 +17,19 @@ import (
 
 const beforeRoles = 45
 
+func migrateToBeforeRoles(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+	sqlDB := stdlib.OpenDBFromPool(pool)
+	t.Cleanup(func() { _ = sqlDB.Close() })
+	provider, err := goose.NewProvider(goose.DialectPostgres, sqlDB, migrations.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.UpTo(context.Background(), beforeRoles); err != nil {
+		t.Fatalf("migrate to before Roles were managed: %v", err)
+	}
+}
+
 func rolePermissions(t *testing.T, pool *pgxpool.Pool, name string) []string {
 	t.Helper()
 	var codes []string
@@ -33,15 +46,7 @@ func rolePermissions(t *testing.T, pool *pgxpool.Pool, name string) []string {
 func TestMigratingAddsTheStartingRolesAndLeavesATakenNameAlone(t *testing.T) {
 	pool := testdb.NewEmpty(t)
 	ctx := context.Background()
-	sqlDB := stdlib.OpenDBFromPool(pool)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	provider, err := goose.NewProvider(goose.DialectPostgres, sqlDB, migrations.FS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := provider.UpTo(ctx, beforeRoles); err != nil {
-		t.Fatalf("migrate to before Roles were managed: %v", err)
-	}
+	migrateToBeforeRoles(t, pool)
 	// Roles made by hand under starting Roles' names, one in another case.
 	if _, err := pool.Exec(ctx, `WITH own AS (INSERT INTO core_roles (name) VALUES ('akuntan'), ('Pimpinan') RETURNING id)
 		INSERT INTO core_role_permissions (role_id, permission_code) SELECT id, 'company_settings.read' FROM own`); err != nil {
@@ -62,6 +67,41 @@ func TestMigratingAddsTheStartingRolesAndLeavesATakenNameAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	if want := []string{"akuntan", "Pimpinan", "Staf Kas & Bank", "Staf Penjualan"}; !slices.Equal(names, want) {
+		t.Errorf("roles = %v, want %v", names, want)
+	}
+}
+
+// What the old constraint allowed and the new one does not must not stop an upgrade.
+func TestMigratingNumbersRoleNamesThatWouldClash(t *testing.T) {
+	pool := testdb.NewEmpty(t)
+	ctx := context.Background()
+	migrateToBeforeRoles(t, pool)
+	long := strings.Repeat("é", 100)
+	// One at a time, so the ids follow the order of the list.
+	for _, name := range []string{"Kasir", "kasir", "Kasir ", "Kasir (2)", long + "a", long + "b", "Administrator"} {
+		if _, err := pool.Exec(ctx, "INSERT INTO core_roles (name) VALUES ($1)", name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := pool.Exec(ctx, "INSERT INTO core_roles (name, is_system) VALUES ('ADMINISTRATOR', true)"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := runMigrate(ctx, pool, []string{"up"}, io.Discard); err != nil {
+		t.Fatalf("migrate up: %v", err)
+	}
+
+	var names []string
+	err := pool.QueryRow(ctx, `SELECT array_agg(name ORDER BY id) FROM core_roles
+		WHERE name NOT IN ('Staf Penjualan', 'Staf Kas & Bank', 'Akuntan', 'Pimpinan')`).Scan(&names)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"Kasir", "kasir (3)", "Kasir (4)", "Kasir (2)",
+		long, strings.Repeat("é", 96) + " (2)", "Administrator (2)", "ADMINISTRATOR",
+	}
+	if !slices.Equal(names, want) {
 		t.Errorf("roles = %v, want %v", names, want)
 	}
 }

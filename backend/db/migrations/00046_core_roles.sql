@@ -19,16 +19,48 @@ CROSS JOIN (VALUES ('role.create'), ('role.read'), ('role.update'),
                    ('user.create'), ('user.read'), ('user.update')) AS p (code)
 WHERE r.is_system AND r.name = 'ADMINISTRATOR';
 
--- Roles made by hand before there was a screen for them are cut to what a name may be.
+-- Roles made by hand before there was a screen for them are made to fit the new rule without
+-- stopping the upgrade: a name is cut to what it may be, and of two names that then differ only
+-- by case, the later one is numbered. The system Role keeps its name.
+ALTER TABLE core_roles
+    DROP CONSTRAINT core_roles_name_key,
+    DROP CONSTRAINT core_roles_name_check;
+
 UPDATE core_roles SET name = btrim(left(btrim(name), 100));
+
+-- +goose StatementBegin
+DO $$
+DECLARE
+    clash     record;
+    suffix    text;
+    candidate text;
+    n         integer;
+BEGIN
+    FOR clash IN
+        SELECT id, name FROM (
+            SELECT id, name, row_number() OVER (PARTITION BY lower(name) ORDER BY is_system DESC, id) AS place
+            FROM core_roles
+        ) AS ranked
+        WHERE place > 1
+        ORDER BY id
+    LOOP
+        n := 1;
+        LOOP
+            n := n + 1;
+            suffix := ' (' || n || ')';
+            candidate := btrim(left(clash.name, 100 - char_length(suffix))) || suffix;
+            EXIT WHEN NOT EXISTS (SELECT 1 FROM core_roles WHERE lower(name) = lower(candidate));
+        END LOOP;
+        UPDATE core_roles SET name = candidate WHERE id = clash.id;
+    END LOOP;
+END $$;
+-- +goose StatementEnd
 
 ALTER TABLE core_roles
     ADD COLUMN version            INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
     ADD COLUMN updated_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
     -- NULL means Provisioning or a migration wrote the Role, not a User.
     ADD COLUMN updated_by_user_id UUID REFERENCES core_users (id),
-    DROP CONSTRAINT core_roles_name_key,
-    DROP CONSTRAINT core_roles_name_check,
     ADD CONSTRAINT core_roles_name_check CHECK (name = btrim(name) AND name <> '' AND char_length(name) <= 100);
 
 CREATE UNIQUE INDEX core_roles_name_key ON core_roles (lower(name));

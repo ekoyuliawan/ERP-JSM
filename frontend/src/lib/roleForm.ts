@@ -3,12 +3,22 @@ import { z } from 'zod';
 import type { CreateRoleRequest, Permission, RoleDetail } from './api/client';
 import { documentText } from './documentForm';
 import { messages } from './messages';
+import { rowsMissingRead } from './permissionTable';
 
 const text = messages.roles;
 
 export const roleSchema = z.object({
   name: documentText('short', text.nameRequired),
-  permissions: z.array(z.custom<Permission>((value) => typeof value === 'string')),
+  // The table ticks each Lihat with the box that needs it, so only a Role written without the
+  // screen lacks one. It is said here in the table's names, before the server says it in codes.
+  permissions: z
+    .array(z.custom<Permission>((value) => typeof value === 'string'))
+    .superRefine((held, context) => {
+      const rows = rowsMissingRead(held);
+      if (rows.length > 0) {
+        context.addIssue({ code: 'custom', message: text.missingRead(rows.join(', ')) });
+      }
+    }),
 }) satisfies z.ZodType<CreateRoleRequest>;
 
 export type RoleValues = z.infer<typeof roleSchema>;

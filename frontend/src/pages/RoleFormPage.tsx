@@ -12,7 +12,7 @@ import { Loading, Unavailable } from '../components/Unavailable';
 import { useMe } from '../hooks/useAuth';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { usePageSubject } from '../hooks/usePageSubject';
-import { useRole } from '../hooks/useRoles';
+import { useForgetRole, useRole } from '../hooks/useRoles';
 import type { RoleDetail } from '../lib/api/client';
 import { NotFoundError, PermissionDeniedError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
@@ -48,8 +48,9 @@ function RoleContent({ id }: { id: string }) {
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
   }
-  if (query.data === undefined && failure !== null) {
-    const gone = failure instanceof NotFoundError;
+  // A Role removed by someone else is gone, whatever was loaded of it before.
+  const gone = query.error instanceof NotFoundError;
+  if (gone || (query.data === undefined && failure !== null)) {
     return (
       <Unavailable
         title={text.editPageTitle}
@@ -101,6 +102,7 @@ interface RoleEditorProps {
 
 function RoleEditor({ role, editable, reloading, refetch }: RoleEditorProps) {
   const navigate = useNavigate();
+  const forgetRole = useForgetRole();
   const [deleting, setDeleting] = useState(false);
   // Counts the Muat ulang that went through: each starts the form over from what it loaded.
   const [reloads, setReloads] = useState(0);
@@ -110,6 +112,7 @@ function RoleEditor({ role, editable, reloading, refetch }: RoleEditorProps) {
   const reload = async () => {
     // A load that fails keeps what was typed, and the message with its button.
     if (await refetch()) {
+      setDeleting(false);
       setReloads((count) => count + 1);
     }
   };
@@ -138,23 +141,30 @@ function RoleEditor({ role, editable, reloading, refetch }: RoleEditorProps) {
         />
       }
     >
-      <RoleForm key={reloads} role={role} reloading={reloading} onReload={() => void reload()} />
-      {deleting && (
-        <DeleteRoleDialog
-          role={role}
-          onClose={() => {
-            setDeleting(false);
-          }}
-          onDeleted={() => {
-            // What was typed goes with the Role, so nothing is asked about it.
-            void navigate({
-              ...back,
-              ignoreBlocker: true,
-              state: { notice: text.deleted(role.name) },
-            });
-          }}
-        />
-      )}
+      <RoleForm key={reloads} role={role} reloading={reloading} onReload={() => void reload()}>
+        {(shown) =>
+          deleting && (
+            <DeleteRoleDialog
+              role={shown}
+              reloading={reloading}
+              onReload={() => void reload()}
+              onClose={() => {
+                setDeleting(false);
+              }}
+              onDeleted={() => {
+                // What was typed goes with the Role, so nothing is asked about it.
+                void navigate({
+                  ...back,
+                  ignoreBlocker: true,
+                  state: { notice: text.deleted(shown.name) },
+                }).then(() => {
+                  forgetRole(shown.id);
+                });
+              }}
+            />
+          )
+        }
+      </RoleForm>
     </Page>
   );
 }

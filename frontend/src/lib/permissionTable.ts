@@ -28,7 +28,7 @@ function row<const P extends Permission>(
   return { label, permissions, ...extra };
 }
 
-const document = { note: text.documentNote };
+const sourceDocument = { note: text.documentNote };
 
 export const permissionGroups = [
   {
@@ -43,7 +43,7 @@ export const permissionGroups = [
           'sales_invoice.post',
           'sales_invoice.void',
         ],
-        document,
+        sourceDocument,
       ),
       row(text.taxInvoiceNumber, ['faktur_pajak.update'], { nested: true }),
       row(
@@ -55,7 +55,7 @@ export const permissionGroups = [
           'customer_payment.post',
           'customer_payment.void',
         ],
-        document,
+        sourceDocument,
       ),
       row(
         nav.creditNotes,
@@ -66,7 +66,7 @@ export const permissionGroups = [
           'credit_note.post',
           'credit_note.void',
         ],
-        document,
+        sourceDocument,
       ),
       row(
         nav.customerRefunds,
@@ -77,7 +77,7 @@ export const permissionGroups = [
           'customer_refund.post',
           'customer_refund.void',
         ],
-        document,
+        sourceDocument,
       ),
       row(
         nav.withholdingCertificates,
@@ -93,7 +93,7 @@ export const permissionGroups = [
           'opening_receivable.post',
           'opening_receivable.void',
         ],
-        document,
+        sourceDocument,
       ),
       row(nav.customers, ['customer.read', 'customer.create', 'customer.update']),
       row(nav.paymentTerms, ['payment_term.read', 'payment_term.create', 'payment_term.update']),
@@ -112,7 +112,7 @@ export const permissionGroups = [
           'cash_receipt.post',
           'cash_receipt.void',
         ],
-        document,
+        sourceDocument,
       ),
       row(
         nav.cashDisbursements,
@@ -123,7 +123,7 @@ export const permissionGroups = [
           'cash_disbursement.post',
           'cash_disbursement.void',
         ],
-        document,
+        sourceDocument,
       ),
       row(
         nav.cashTransfers,
@@ -134,7 +134,7 @@ export const permissionGroups = [
           'cash_transfer.post',
           'cash_transfer.void',
         ],
-        document,
+        sourceDocument,
       ),
       row(
         nav.bankReconciliations,
@@ -161,7 +161,7 @@ export const permissionGroups = [
           'manual_journal.post',
           'manual_journal.void',
         ],
-        document,
+        sourceDocument,
       ),
       row(nav.chartOfAccounts, ['account.read', 'account.create', 'account.update']),
       row(nav.costCenters, ['cost_center.read', 'cost_center.create', 'cost_center.update']),
@@ -207,7 +207,7 @@ function neededBy(permission: Permission): Permission {
 
 /**
  * The Permissions after `permission` is ticked, which ticks the read it needs, or cleared, which
- * clears whatever needs it. Kept sorted, so ticking and clearing leaves nothing to save.
+ * clears whatever needs it. The list stays sorted, the order the form compares it in.
  */
 export function withPermission(
   held: readonly Permission[],
@@ -218,4 +218,16 @@ export function withPermission(
     return [...new Set([...held, permission, neededBy(permission)])].sort();
   }
   return held.filter((other) => other !== permission && neededBy(other) !== permission);
+}
+
+/** The rows whose Lihat `held` needs and lacks, as the table names them. */
+export function rowsMissingRead(held: readonly Permission[]): string[] {
+  const missing = new Set(held.map(neededBy).filter((read) => !held.includes(read)));
+  return permissionGroups.flatMap((group) =>
+    group.rows.flatMap((each) =>
+      each.permissions.some((permission: Permission) => missing.has(permission))
+        ? [each.label]
+        : [],
+    ),
+  );
 }
