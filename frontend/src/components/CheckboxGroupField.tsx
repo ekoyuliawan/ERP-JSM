@@ -86,7 +86,7 @@ export function CheckboxGroupField<
               {options.map((option, index) => (
                 <Checkbox
                   key={option.value}
-                  className={styles.option}
+                  className={styles.option ?? ''}
                   // A failed save focuses the first choice.
                   {...(index === 0 ? { ref: field.ref } : {})}
                   checked={chosen.includes(option.value)}
