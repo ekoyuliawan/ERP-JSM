@@ -1247,7 +1247,8 @@ test.describe('kerangka halaman', () => {
   });
 
   test('tautan lewati ke isi muncul saat difokus dan menuju isi', async ({ page }) => {
-    await openDetail(page);
+    // A list opens with nothing in focus; a document's page starts from its title.
+    await openAt(page, '/sales/invoices', page.getByRole('table'));
     const skip = page.getByRole('link', { name: nav.skip });
     await expect(skip).not.toBeInViewport();
 

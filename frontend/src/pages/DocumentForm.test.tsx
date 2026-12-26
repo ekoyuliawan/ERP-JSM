@@ -1025,14 +1025,16 @@ describe.each(cases)(
         renderApp(`${page}/new`);
         await screen.findByRole('button', { name: text.save });
         const input = field();
+        // The form opened with the focus on an isian, which typing elsewhere leaves behind.
+        const opened = window.document.activeElement;
 
         await user.type(input, '{Enter}');
         // Validation is asynchronous: one that Enter started gets time to show.
         await new Promise((resolve) => setTimeout(resolve, 50));
 
-        // The isian left behind may say what it needs, as after Tab; no other one does.
+        // An isian left behind may say what it needs, as after Tab; no other one does.
         const flagged = [...window.document.querySelectorAll('[aria-invalid="true"]')];
-        expect(flagged.filter((element) => element !== input)).toEqual([]);
+        expect(flagged.filter((element) => element !== input && element !== opened)).toEqual([]);
         expect(window.location.pathname).toBe(`${page}/new`);
       });
 

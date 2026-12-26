@@ -472,6 +472,7 @@ const creditNoteForm: DocumentFormDeclaration<
   toInput: creditNoteInput,
   emptyLine,
   held: (document) => [document.customer],
+  focusFirstEmpty: ['sales_invoice_id', 'document_date', 'reason'],
   Header: DocumentHeader,
   framed: { columns: lineColumns, Note: LineWarnings, Total: NoteTotal },
   Totals: PreviewSummary,

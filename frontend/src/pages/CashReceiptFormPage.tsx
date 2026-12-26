@@ -83,6 +83,7 @@ const cashReceiptForm: DocumentFormDeclaration<
     current.cash_account,
     ...current.lines.flatMap((line) => [line.account, line.cost_center]),
   ],
+  focusFirstEmpty: ['cash_account_id', 'document_date'],
   Header: ReceiptHeader,
   framed: { columns, Total: NetTotal },
   Totals: NotPositive,

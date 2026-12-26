@@ -15,7 +15,7 @@ import { salesInvoice } from '../test/documents';
 import { bpo, budi, idr, jasa, net14, net30, ppn12, reimb, sinar } from '../test/fixtures';
 import { expectSilentOutputs } from '../test/readValues';
 import { reconnectAndSettle } from '../test/reconnect';
-import { renderApp } from '../test/renderApp';
+import { reloadApp, renderApp } from '../test/renderApp';
 import { expectOneLineCell } from '../test/lineText';
 import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
@@ -1174,5 +1174,89 @@ describe('Jatuh tempo dan Termin pembayaran', () => {
     expect(panel.getByText('2/7 n/14')).toBeVisible();
     expect(panel.getByText(text.termDiscount('2,5', 7))).toBeVisible();
     expect(panel.getByText('Jl. Budi 2, Bandung')).toBeVisible();
+  });
+});
+
+describe('Hasil simpan di halaman Faktur Penjualan', () => {
+  const draft = salesInvoice.draft();
+  const saved = cycle.draftSaved;
+
+  /** The messages of actions on screen; the totals, `output` elements, share their role. */
+  const announcements = () =>
+    screen.queryAllByRole('status').filter((element) => element.tagName !== 'OUTPUT');
+
+  /** The server saves the Draf as it is, and submits it. */
+  function serve() {
+    let current: SalesInvoice = draft;
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(200).json(current),
+      ),
+      http.put('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(200).json(current),
+      ),
+      http.post('/api/v1/sales-invoices/{salesInvoiceId}/submit', ({ response }) => {
+        current = salesInvoice.submitted();
+        return response(200).json(current);
+      }),
+    );
+  }
+
+  async function saveWith(button: string) {
+    serve();
+    const user = userEvent.setup();
+    const app = renderApp(`/sales/invoices/${invoiceId}/edit`);
+    await user.click(await screen.findByRole('button', { name: button }));
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    return { user, ...app };
+  }
+
+  async function expectAnnounced(message: string) {
+    await waitFor(() => {
+      expect(announcements().map((element) => element.textContent)).toEqual([message]);
+      expect(announcements()[0]).toHaveFocus();
+    });
+  }
+
+  it.each([
+    ['Simpan', shared.save, saved],
+    ['Simpan & ajukan', shared.saveAndSubmit, cycle.submitted],
+  ])('memfokuskan pesan berhasil sesudah %s, sekali saja', async (_, button, message) => {
+    const { unmount } = await saveWith(button);
+
+    await expectAnnounced(message);
+
+    // Back to the form and forward to the page again: said once only.
+    window.history.back();
+    await screen.findByRole('heading', { name: text.editTitle('DRAFT-0001') });
+    window.history.forward();
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+
+    unmount();
+    reloadApp();
+    const heading = await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    await waitFor(() => {
+      expect(heading).toHaveFocus();
+    });
+    expect(announcements()).toEqual([]);
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+  });
+
+  it('menghapus pesan simpan saat aksi berikutnya dijalankan, juga yang gagal', async () => {
+    const { user } = await saveWith(shared.save);
+    await expectAnnounced(saved);
+    server.use(
+      http.post('/api/v1/sales-invoices/{salesInvoiceId}/submit', ({ response }) =>
+        response(422).json(rejected([])),
+      ),
+    );
+
+    await user.click(screen.getByRole('button', { name: cycle.submit }));
+
+    expect(await screen.findByText(cycle.submitRejected)).toBeInTheDocument();
+    expect(screen.queryByText(saved)).not.toBeInTheDocument();
   });
 });

@@ -218,9 +218,10 @@ const findInvoice: Task = {
     await expect(found).toBeVisible();
     await expect(page.getByRole('link', { name: 'DRAFT-0001' })).toHaveCount(0);
     listener.heard(await listener.tabTo(found), submitted.draft_code);
-    await listener.press('Enter');
+    const opened = await listener.press('Enter');
 
     await expect(page.getByRole('heading', { level: 1 })).toContainText(submitted.draft_code);
+    listener.heard(opened, submitted.draft_code);
     await listener.reportFocus();
   },
 };
@@ -231,11 +232,11 @@ const createInvoice: Task = {
   ready: (page) => page.getByText(form.save, { exact: true }),
   run: async (page, listener, writes) => {
     const field = (label: string, line: number) => form.inLine(label, line);
-    // The page opens with nothing in focus. Arriving at the first isian by Tab also takes NVDA to
-    // focus mode, where letters are typed.
-    await listener.reportFocus();
+    // The page opens with the focus on its first isian, which takes NVDA to focus mode, where
+    // letters are typed.
     const buyer = page.getByRole('combobox', { name: invoices.customerLabel });
-    listener.heard(await listener.tabTo(buyer), invoices.customerLabel);
+    await expect(buyer).toBeFocused();
+    listener.heard(await listener.reportFocus(), invoices.customerLabel);
     await listener.type(customer.name);
     listener.heard(await listener.press('Enter'), invoices.invoiceDateLabel);
     listener.heard(await listener.press('Enter'), invoices.customerReferenceLabel);
@@ -270,10 +271,12 @@ const createInvoice: Task = {
     listener.heard(refused, form.errorCount(1));
 
     await listener.type('3');
-    await listener.press('Control+Enter');
+    const saved = await listener.press('Control+Enter');
 
     await expect(page).toHaveURL(new RegExp(`/sales/invoices/${draft.id}$`));
     await expect(page.getByRole('heading', { level: 1 })).toContainText(draft.draft_code);
+    await expect(page.getByRole('status').filter({ hasText: cycle.submitted })).toBeVisible();
+    listener.heard(saved, cycle.submitted);
     expect(writes).toEqual(['POST sales-invoices', `POST sales-invoices/${draft.id}/submit`]);
     await listener.reportFocus();
   },

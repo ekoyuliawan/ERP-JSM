@@ -20,6 +20,8 @@
 }
 
 .title {
+  /* Takes the focus to be read out, without a ring, as the page's content does. */
+  outline: none;
   margin: 0;
   min-width: 0;
   font-size: var(--ant-font-size-heading-4);
