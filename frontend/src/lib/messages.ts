@@ -40,6 +40,12 @@ export const messages = {
     current: 'Password lama',
     new: 'Password baru',
     repeat: 'Ulangi password baru',
+    // Each field as its eye button names it.
+    currentToggle: 'password lama',
+    newToggle: 'password baru',
+    repeatToggle: 'ulangan password baru',
+    show: (field: string) => `Tampilkan ${field}`,
+    hide: (field: string) => `Sembunyikan ${field}`,
     requirements:
       '12–128 karakter, berbeda dari password lama, bukan password yang umum dipakai, dan bukan email atau nama Anda.',
     currentRequired: 'Password lama wajib diisi',
