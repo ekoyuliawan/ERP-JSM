@@ -35,7 +35,15 @@ for (const variant of ['sekarang', 'role-none']) {
     await key('Control+a');
     const before = (await nvda.spokenPhraseLog()).length;
     await nvda.type('999999999');
-    await page.waitForTimeout(6000);
+    await nvda.capture(
+      async () => {
+        await page.keyboard.press('Backspace');
+        await page.waitForTimeout(5000);
+      },
+      { capture: true },
+    );
+    const shown = await table.getByRole('status').filter({ hasText: 'Melebihi' }).allTextContents();
+    out.push(`di layar: ${shown.join()}`);
     out.push(`ketik: ${(await nvda.spokenPhraseLog()).slice(before).join(' / ')}`);
     const path = testInfo.outputPath('transkrip.md');
     await writeFile(path, out.join('\n'));
