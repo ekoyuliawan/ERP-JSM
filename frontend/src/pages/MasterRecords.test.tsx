@@ -618,7 +618,7 @@ describe('Izin yang dicabut selagi halaman terbuka', () => {
 
     // Longer than the wait before a retry.
     expect(
-      await screen.findByText(messages.sessionLoadFailed, undefined, { timeout: 3000 }),
+      await screen.findByText(messages.noPermission, undefined, { timeout: 3000 }),
     ).toBeInTheDocument();
     expect(me.reads()).toBe(1);
   });

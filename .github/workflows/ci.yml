@@ -182,6 +182,10 @@ jobs:
       # fonts. The four CJK and Unicode font packages it adds came from a slow mirror for 11 minutes once.
       - run: npx playwright install --only-shell chromium
         working-directory: frontend
+      # Nothing else runs `npm run shoot`, so one page is shot, without a backend, to see it still works.
+      - if: matrix.shard == 1
+        run: npm run shoot -- /sales/invoices
+        working-directory: frontend
       - run: docker compose --profile app build app
       - run: docker compose up -d --wait db
       - run: docker compose --profile app run --rm app migrate up
