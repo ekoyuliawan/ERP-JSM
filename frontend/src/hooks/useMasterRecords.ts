@@ -34,16 +34,17 @@ export function useSaveMasterRecord<Record, Create, Update, Added = Record>(
   api: MasterRecordApi<Record, Create, Update, Added>,
 ) {
   const queryClient = useQueryClient();
-  const onSettled = (_saved: unknown, error: Error | null) =>
+  const reload = (error: Error | null) =>
     error instanceof PermissionDeniedError ? undefined : invalidateEntity(queryClient, entity);
+  const onSettled = (_saved: unknown, error: Error | null) => reload(error);
   const create = useMutation({
     mutationFn: (body: Create) => api.create(body),
     ...(api.createAnswersSecret
       ? {
           gcTime: 0,
           // Not waited for: a secret is shown as it arrives, however long the reload takes.
-          onSettled: (saved: unknown, error: Error | null) => {
-            void onSettled(saved, error);
+          onSettled: (_saved: Added | undefined, error: Error | null) => {
+            void reload(error);
           },
         }
       : { onSettled }),
