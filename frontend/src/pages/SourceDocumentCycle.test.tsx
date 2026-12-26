@@ -413,13 +413,12 @@ describe('Siklus Source Document', () => {
 
   /** The list with the one Draf on it, and that Draf, held back until `held` when given. */
   function serveListAndDraft(held?: Promise<void>) {
-    const { trail, lines, ...summary } = manualJournal.draft();
+    const listed = { ...manualJournal.draft(), total_debit: '0' };
+    const url = `${window.location.origin}/api/v1/manual-journals`;
     server.use(
       signedInAs(admin),
-      http.get(`${window.location.origin}${api}`, () =>
-        HttpResponse.json({ items: [summary], total: 1 }),
-      ),
-      http.get(`${window.location.origin}${api}/:id`, async () => {
+      http.get(url, () => HttpResponse.json({ items: [listed], total: 1 })),
+      http.get(`${url}/:id`, async () => {
         await held;
         return HttpResponse.json(manualJournal.draft());
       }),
