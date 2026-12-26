@@ -1,5 +1,5 @@
-import { Select } from 'antd';
-import { type ComponentProps, useId } from 'react';
+import { type GetRef, Select } from 'antd';
+import { type ComponentProps, type Ref, useId, useImperativeHandle, useRef } from 'react';
 
 import { messages } from '../lib/messages';
 
@@ -8,10 +8,22 @@ export interface SelectChoice<Value> {
   label: string;
 }
 
+/** What a caller's ref holds. It outlives the Select, and does nothing once that has gone. */
+export interface SelectHandle {
+  focus: (options?: FocusOptions) => void;
+  blur: () => void;
+  readonly nativeElement: HTMLElement | undefined;
+}
+
 interface SelectInputProps<Value> extends Omit<
   ComponentProps<typeof Select<Value>>,
-  'defaultValue' | 'mode' | 'onChange' | 'options' | 'placeholder' | 'value'
+  'defaultValue' | 'mode' | 'onChange' | 'options' | 'placeholder' | 'ref' | 'value'
 > {
+  /**
+   * react-hook-form focuses through a timer, so it may call this after the form is gone, where
+   * the Select's own ref throws.
+   */
+  ref?: Ref<SelectHandle> | undefined;
   /** Always given, so what is said follows what is shown; null or undefined while none is chosen. */
   value: Value | null | undefined;
   options: SelectChoice<Value>[];
@@ -36,10 +48,23 @@ interface SelectInputProps<Value> extends Omit<
 export function SelectInput<Value extends string | number = string>({
   'aria-describedby': describedBy,
   labelRender,
+  ref,
   ...props
 }: SelectInputProps<Value>) {
   const { value, options, placeholder } = props;
   const valueId = useId();
+  const select = useRef<GetRef<typeof Select>>(null);
+  useImperativeHandle(
+    ref,
+    () => ({
+      focus: (focusOptions) => select.current?.focus(focusOptions),
+      blur: () => select.current?.blur(),
+      get nativeElement() {
+        return select.current?.nativeElement;
+      },
+    }),
+    [],
+  );
   // A placeholder that only repeats the name, such as "Akun" in "Akun baris 1", would be heard as
   // a choice already made.
   const repeated = placeholder !== undefined && props['aria-label']?.startsWith(placeholder);
@@ -53,6 +78,7 @@ export function SelectInput<Value extends string | number = string>({
     <>
       <Select<Value>
         {...props}
+        ref={select}
         // Null, not undefined, which would leave AntD to hold the choice itself.
         value={value ?? null}
         aria-describedby={ids === '' ? undefined : ids}

@@ -237,9 +237,13 @@ const Row = memo(function Row({ index, cells, note, noteSpan, onRemove }: RowPro
   ) : (
     <>
       {row}
-      <tr className={styles.note}>
-        <td />
-        <td colSpan={noteSpan}>{note(index)}</td>
+      {/* Not a row to a screen reader, or table navigation stops on an empty one after every
+          line. Whether or not it speaks: the region has to stay where it is. */}
+      <tr className={styles.note} role="none">
+        <td role="none" />
+        <td role="none" colSpan={noteSpan}>
+          {note(index)}
+        </td>
       </tr>
     </>
   );

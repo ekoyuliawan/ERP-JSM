@@ -1,8 +1,9 @@
 import { render, screen } from '@testing-library/react';
+import { createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { messages } from '../lib/messages';
-import { SelectInput } from './SelectInput';
+import { type SelectHandle, SelectInput } from './SelectInput';
 
 const options = [
   { value: 'DRAFT', label: 'Draf' },
@@ -79,5 +80,23 @@ describe('SelectInput', () => {
     expect(screen.getByTitle('PT Sinar Jaya')).toBeInTheDocument();
     expect(container).not.toHaveTextContent(messages.unknownChoice);
     expect(combobox()).toHaveAccessibleDescription('PT Sinar Jaya');
+  });
+
+  // react-hook-form focuses through a timer, which may fire once the form is gone.
+  it('tidak melempar bila pemanggil memfokuskannya sesudah dilepas', () => {
+    const ref = createRef<SelectHandle>();
+    const { unmount } = render(
+      <SelectInput ref={ref} aria-label="Status" value={null} options={options} />,
+    );
+    const handle = ref.current;
+    handle?.focus();
+    expect(combobox()).toHaveFocus();
+    handle?.blur();
+    expect(combobox()).not.toHaveFocus();
+
+    unmount();
+
+    expect(() => handle?.focus()).not.toThrow();
+    expect(() => handle?.blur()).not.toThrow();
   });
 });
