@@ -23,7 +23,7 @@ export function FormBar({ errorCount, submitCount, total, hints, children }: For
   // While the User puts the fields right, a lower count waits for the typing to stop.
   const counted = useSettled(errorCount > 0 ? errorCount : null, {
     firstAtOnce: true,
-    atOnceOn: submitCount,
+    atOnceOnChangeOf: submitCount,
   });
   return (
     <div role="group" aria-label={text.barLabel} className={styles.bar}>

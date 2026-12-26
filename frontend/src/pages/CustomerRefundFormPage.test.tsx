@@ -13,7 +13,7 @@ import type {
 import { messages } from '../lib/messages';
 import { sumAmounts } from '../lib/money';
 import { customerRefunds, cycleText } from '../lib/sourceDocuments';
-import { listenToRegions } from '../test/announced';
+import { listenToRegions, pastTypingPause } from '../test/announced';
 import { typeDate } from '../test/date';
 import { admin, signedInAs } from '../test/auth';
 import { customerRefund } from '../test/documents';
@@ -219,6 +219,7 @@ describe('Form Pengembalian Dana Pelanggan', () => {
 
     await typeInto(user, text.amountLabel, '300000');
     expect(figure(text.creditLeftLabel)).toBe('100.000,00');
+    await pastTypingPause();
     expect(screen.queryByText(text.creditExceeds('400.000,00'))).not.toBeInTheDocument();
 
     const said = listenToRegions();

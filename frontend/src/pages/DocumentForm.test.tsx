@@ -1285,6 +1285,22 @@ describe('Fokus form dokumen yang selesai dimuat', () => {
     expect(firstEmpty()).toHaveFocus();
   });
 
+  it('memulai di isian kosong pertama juga bila fokus masih di tombol yang memegangnya saat pindah halaman', async () => {
+    const choices = serveHeld();
+    const { router } = renderApp('/finance/manual-journals');
+    await findMainMenu();
+    // A button of the frame stays on the page, as it does under the browser's back button.
+    const search = screen.getByRole('button', { name: new RegExp(messages.search.button) });
+    search.focus();
+    await act(() => router.navigate({ to: '/finance/manual-journals/new' }));
+    await screen.findByRole('heading', { name: journal.newTitle });
+    expect(search).toHaveFocus();
+
+    await arrive(choices);
+
+    expect(firstEmpty()).toHaveFocus();
+  });
+
   it('memulai di isian kosong pertama pada form yang dibuka lewat Cari', async () => {
     const choices = serveHeld();
     const user = userEvent.setup();

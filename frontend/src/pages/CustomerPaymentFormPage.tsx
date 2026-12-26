@@ -391,13 +391,13 @@ function LineWarnings(props: LineCellProps) {
   const { token } = theme.useToken();
   const format = (amount: string) => formatAmount(amount, props.currency.minor_unit);
   // What loading the invoice on this date would fill in.
-  const termDiscount = invoice === undefined ? '0' : expectedDeductions(invoice).discount;
+  const termDiscount = invoice && expectedDeductions(invoice).discount;
   return (
     <Flex gap={token.marginMD} wrap>
       <SettledWarning
         type="warning"
         message={
-          invoice === undefined || compareAmounts(discountOf(line), termDiscount) === 0
+          termDiscount === undefined || compareAmounts(discountOf(line), termDiscount) === 0
             ? null
             : text.discountDiffers(format(termDiscount))
         }

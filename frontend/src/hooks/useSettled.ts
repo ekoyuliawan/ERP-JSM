@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 
-const pause = 1000;
+/** How long nothing may be typed before a new value is said. */
+export const typingPause = 1000;
 
 interface SettledOptions {
   /** A first value takes its place at once; only the ones that follow it wait. */
   firstAtOnce?: boolean;
   /** When this changes, the value takes its place at once, as after a save refused again. */
-  atOnceOn?: number;
+  atOnceOnChangeOf?: number;
 }
 
 /**
@@ -15,15 +16,16 @@ interface SettledOptions {
  */
 export function useSettled<Value extends string | number>(
   value: Value | null,
-  { firstAtOnce = false, atOnceOn = 0 }: SettledOptions = {},
+  { firstAtOnce = false, atOnceOnChangeOf = 0 }: SettledOptions = {},
 ): Value | null {
   const [held, setHeld] = useState<{ value: Value | null; on: number }>({
     value: null,
-    on: atOnceOn,
+    on: atOnceOnChangeOf,
   });
-  const atOnce = value === null || atOnceOn !== held.on || (firstAtOnce && held.value === null);
-  if (atOnce && (held.value !== value || held.on !== atOnceOn)) {
-    setHeld({ value, on: atOnceOn });
+  const atOnce =
+    value === null || atOnceOnChangeOf !== held.on || (firstAtOnce && held.value === null);
+  if (atOnce && (held.value !== value || held.on !== atOnceOnChangeOf)) {
+    setHeld({ value, on: atOnceOnChangeOf });
   }
   const waiting = !atOnce && value !== held.value;
   useEffect(() => {
@@ -31,12 +33,12 @@ export function useSettled<Value extends string | number>(
       return undefined;
     }
     const settle = () => {
-      setHeld({ value, on: atOnceOn });
+      setHeld({ value, on: atOnceOnChangeOf });
     };
-    let timer = setTimeout(settle, pause);
+    let timer = setTimeout(settle, typingPause);
     const startOver = () => {
       clearTimeout(timer);
-      timer = setTimeout(settle, pause);
+      timer = setTimeout(settle, typingPause);
     };
     // Any typing on the page: the sentence would otherwise cut in on the echo of the keys.
     document.addEventListener('input', startOver, true);
@@ -44,6 +46,6 @@ export function useSettled<Value extends string | number>(
       clearTimeout(timer);
       document.removeEventListener('input', startOver, true);
     };
-  }, [waiting, value, atOnceOn]);
+  }, [waiting, value, atOnceOnChangeOf]);
   return atOnce ? value : held.value;
 }

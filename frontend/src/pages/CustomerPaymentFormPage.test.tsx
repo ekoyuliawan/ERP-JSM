@@ -13,7 +13,7 @@ import type {
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { cycleText, customerPayments } from '../lib/sourceDocuments';
-import { listenToRegions } from '../test/announced';
+import { listenToRegions, pastTypingPause } from '../test/announced';
 import { typeDate } from '../test/date';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { deferred } from '../test/deferred';
@@ -305,6 +305,7 @@ describe('Form Penerimaan Pelanggan', () => {
     expect(cashReceivedField()).toHaveValue('1.372.000,00');
     expect(figure(text.pph23TotalLabel)).toBe('28.000,00');
     expect(figure(text.differenceLabel)).toBe('0,00');
+    await pastTypingPause();
     expect(screen.queryByText(text.pph23Differs('20.000,00'))).not.toBeInTheDocument();
 
     await user.clear(pph23Of(2));
@@ -442,6 +443,7 @@ describe('Form Penerimaan Pelanggan', () => {
     await waitFor(() => {
       expect(discountOf(1)).toHaveValue('20.000,00');
     });
+    await pastTypingPause();
     expect(screen.queryByText(text.discountDiffers('20.000,00'))).not.toBeInTheDocument();
 
     await typeDate(user, screen.getByLabelText(text.dateLabel), '12/12/2026');
@@ -491,6 +493,7 @@ describe('Form Penerimaan Pelanggan', () => {
     await waitFor(() => {
       expect(cashLines()).toBe(2);
     });
+    await pastTypingPause();
     expect(screen.queryByText(text.discountDiffers('0,00'))).not.toBeInTheDocument();
 
     // Baris 1 faktur lama (Saldo Awal Piutang), baris 2 Faktur Penjualan tanpa diskon termin.
@@ -514,6 +517,7 @@ describe('Form Penerimaan Pelanggan', () => {
       expect(cashLines()).toBe(1);
     });
     expect(discountOf(1)).toHaveValue('');
+    await pastTypingPause();
     expect(screen.queryByText(text.discountDiffers('20.000,00'))).not.toBeInTheDocument();
 
     await user.type(discountOf(1), '5000');
@@ -592,6 +596,7 @@ describe('Form Penerimaan Pelanggan', () => {
     await waitFor(() => {
       expect(figure(text.creditAvailableLabel)).toBe('400.000,00');
     });
+    await pastTypingPause();
     expect(screen.queryByText(/melebihi Total Tunai alokasi/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
     await waitFor(() => {
@@ -961,6 +966,7 @@ describe('Form Penerimaan Pelanggan', () => {
 
     await user.type(discountOf(2), '5000');
 
+    await pastTypingPause();
     expect(screen.queryByText(text.discountDiffers('0,00'))).not.toBeInTheDocument();
   });
 
