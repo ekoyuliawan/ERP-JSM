@@ -76,7 +76,6 @@ function Opener({ lockedFirst = false }: { lockedFirst?: boolean }) {
 
 function renderPage(page: () => ReactNode) {
   window.history.replaceState({}, '', '/');
-  window.history.replaceState({}, '', '/');
   const rootRoute = createRootRoute({ component: Outlet });
   const router = createRouter({
     routeTree: rootRoute.addChildren([
