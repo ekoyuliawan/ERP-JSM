@@ -296,6 +296,7 @@ describe('Halaman master yang sedang atau gagal dimuat', () => {
 
       expect(await screen.findByRole('heading', { name: text.title })).toBeInTheDocument();
       expect(screen.queryByText(text.empty)).not.toBeInTheDocument();
+      expect(resultAnnouncement()).toBeEmptyDOMElement();
     } finally {
       window.dispatchEvent(new Event('online'));
     }

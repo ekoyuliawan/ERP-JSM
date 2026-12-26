@@ -224,6 +224,8 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   const statusId = `${idPrefix}-status-filter`;
   const filterCount = activeFilterCount(search, list.dateRanges);
   const filtered = filterCount > 0;
+  // What the empty table shows, and what is said of no result.
+  const emptyText = filtered ? list.text.emptyFiltered : list.text.empty;
 
   return (
     <Page
@@ -280,12 +282,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
       <ListContent message={cycle.loadFailed} query={query} asked={valid}>
         {(shown) => (
           <Table<Summary>
-            {...tableContent(
-              shown,
-              <NoData filtered={filtered}>
-                {filtered ? list.text.emptyFiltered : list.text.empty}
-              </NoData>,
-            )}
+            {...tableContent(shown, <NoData filtered={filtered}>{emptyText}</NoData>)}
             rowKey="id"
             columns={columns}
             scroll={{ x: 'max-content' }}
@@ -313,11 +310,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
           />
         )}
       </ListContent>
-      <ResultAnnouncement
-        query={query}
-        total={list.text.total}
-        empty={filtered ? list.text.emptyFiltered : list.text.empty}
-      />
+      <ResultAnnouncement query={query} total={list.text.total} empty={emptyText} />
     </Page>
   );
 }

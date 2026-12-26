@@ -5,12 +5,9 @@ import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { LoadFailed } from './LoadFailed';
 import type { FailableQuery } from './LoadedContent';
-import { SelectInput } from './SelectInput';
+import { type SelectChoice, SelectInput } from './SelectInput';
 
-export interface SelectOption {
-  value: string;
-  label: string;
-}
+export type SelectOption = SelectChoice<string>;
 
 /** Where options that come from the server come from. */
 export interface OptionsSource {
