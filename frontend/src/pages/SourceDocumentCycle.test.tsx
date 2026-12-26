@@ -787,7 +787,9 @@ describe('Siklus Source Document', () => {
 
     await askByKeyboard(user, await screen.findByRole('button', { name: text.post }));
     await approveByKeyboard(user);
-    const busy = await screen.findByRole('button', { name: `memproses ${text.confirmPost}` });
+    const busy = await screen.findByRole('button', {
+      name: `${messages.busy} ${text.confirmPost}`,
+    });
     expect(busy).toHaveClass('ant-btn-loading');
     // The focus does not jump back to Batal while the request runs.
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -815,13 +817,15 @@ describe('Siklus Source Document', () => {
 
     await user.click(await screen.findByRole('button', { name: text.submit }));
     expect(
-      await screen.findByRole('button', { name: `memproses ${text.submit}` }),
+      await screen.findByRole('button', { name: `${messages.busy} ${text.submit}` }),
     ).toBeInTheDocument();
     answered.resolve();
 
     await screen.findByText(text.submitFailed);
     expect(screen.getByRole('button', { name: text.submit })).toBeInTheDocument();
-    expect(screen.queryByRole('img', { name: /memproses|loading/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('img', { name: new RegExp(`${messages.busy}|loading`) }),
+    ).not.toBeInTheDocument();
   });
 
   it('menghapus Draf hanya dengan papan ketik, dan fokus kembali ke Hapus sesudah batal', async () => {
