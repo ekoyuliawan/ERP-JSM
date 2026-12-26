@@ -147,7 +147,8 @@ export interface DocumentFormDeclaration<
    * of them with an error. Server errors on any other field are shown above the form.
    */
   fields: (lineCount: number) => readonly Path<Values>[];
-  toInput: (values: Values) => Input;
+  /** `known` is what the parts of the form are drawn from, for a value worked out rather than typed. */
+  toInput: (values: Values, known: { options: Options; saved: Document | undefined }) => Input;
   /** A line as the Tambah baris button adds it. */
   emptyLine?: () => object;
   /** The master records a Draf refers to, which its form shows even once deactivated. */
@@ -434,7 +435,7 @@ function DocumentForm<
   // saved here, each rule it breaks shown on the field or line it names.
   const persist = (andSubmit: boolean) => {
     const saveDraft = async (values: Values) => {
-      const body = declaration.toInput(values);
+      const body = declaration.toInput(values, { options, saved });
       // As typed, which the schema may have trimmed: what a later change is measured against.
       const typed = structuredClone(form.getValues());
       submit.reset();

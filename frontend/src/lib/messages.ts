@@ -1093,7 +1093,7 @@ export const messages = {
     copiedUnsaved: 'Belum tersimpan. Periksa isinya, lalu simpan.',
     copiedDate: (date: string) => `Tanggal faktur menjadi hari ini, ${date}.`,
     copiedDueByTerm: 'Jatuh tempo mengikuti Termin pembayaran Pelanggan.',
-    copiedDueUnset: 'Jatuh tempo disamakan dengan tanggal faktur sampai Pelanggan dipilih.',
+    copiedDueUnset: 'Jatuh tempo terisi sesudah Pelanggan dipilih.',
     copiedReferenceCleared: (reference: string) =>
       `Referensi Pelanggan (No. PO) ${reference} dikosongkan.`,
     copiedMonth: (lines: string, from: string, to: string) =>
@@ -1115,9 +1115,6 @@ export const messages = {
     invoiceDateLabel: 'Tanggal faktur',
     dueDateLabel: 'Jatuh tempo',
     dueFollowsTerm: (term: string) => `Mengikuti Termin ${term}`,
-    // Ajukan sets the due date by the Termin whatever a Draf holds (GLOSSARY: Sales Invoice).
-    dueDiffersFromTerm: (term: string) => `Berbeda dari Termin ${term}. Diganti saat diajukan.`,
-    useTerm: 'Ikuti Termin',
     termTitle: 'Termin pembayaran',
     termNoCustomer: 'Pilih Pelanggan untuk melihat Termin pembayarannya.',
     termInactiveCustomer: 'Pelanggan ini nonaktif, sehingga Termin pembayarannya tidak tampil.',
@@ -1165,8 +1162,6 @@ export const messages = {
     estimatedPph23Help: 'Informasi saja; tidak mengurangi Total dan tidak dijurnal.',
     customerRequired: 'Pilih Pelanggan',
     invoiceDateRequired: 'Tanggal faktur wajib diisi',
-    dueDateRequired: 'Jatuh tempo wajib diisi',
-    dueBeforeInvoice: 'Jatuh tempo tidak boleh lebih awal dari tanggal faktur',
     itemRequired: 'Pilih Barang/Jasa',
     descriptionRequired: 'Deskripsi wajib diisi',
     quantityRequired: 'Kuantitas wajib diisi',

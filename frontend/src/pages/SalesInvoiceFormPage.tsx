@@ -1,12 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
 import { getRouteApi } from '@tanstack/react-router';
-import { Button, Col, Typography } from 'antd';
+import { Col, Typography } from 'antd';
 import { useMemo, useState } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 
 import { Amount } from '../components/Amount';
-import { DateField, LineText, NumberInput, RefSelect } from '../components/DocumentFormFields';
+import {
+  DateField,
+  LineText,
+  NumberInput,
+  ReadField,
+  RefSelect,
+} from '../components/DocumentFormFields';
 import {
   type DocumentFormDeclaration,
   type DocumentLineProps,
@@ -32,7 +37,7 @@ import type {
   SalesInvoiceInput,
 } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
-import { today } from '../lib/dates';
+import { formatDate, today } from '../lib/dates';
 import { lineAt, linePath } from '../lib/documentForm';
 import { type TaxRule, documentTotals, previewLine, taxRuleOf } from '../lib/lineTax';
 import { messages } from '../lib/messages';
@@ -41,9 +46,9 @@ import { documentFailure } from '../lib/queryState';
 import {
   type SalesInvoiceLineValues,
   type SalesInvoiceValues,
-  dueByTerm,
   emptyLine,
   estimatedPph23Caption,
+  invoiceDueDate,
   newSalesInvoiceValues,
   salesInvoiceCopy,
   salesInvoiceFields,
@@ -97,61 +102,15 @@ function useCatalog(options: SalesInvoiceFormOptions, saved: SalesInvoice | unde
 }
 
 function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
-  const { control, setValue, getValues, setFocus } = form;
+  const { control } = form;
   const catalog = useCatalog(options, saved);
-  const [customerId, invoiceDate, dueDate] = useWatch({
-    control,
-    name: ['customer_id', 'invoice_date', 'due_date'],
-  });
-  const byTerm = (customer: string, date: string) =>
-    dueByTerm(catalog.customers.get(customer), date);
-  // Whether the User wrote the due date, which then stays theirs. A Draf that does not fall due
-  // as the Termin pembayaran says was written so, as far as can be told: what it holds is kept.
-  const [written, setWritten] = useState(
-    () => saved !== undefined && byTerm(saved.customer.id, saved.invoice_date) !== saved.due_date,
+  const [customerId, invoiceDate] = useWatch({ control, name: ['customer_id', 'invoice_date'] });
+  const customer = catalog.customers.get(customerId);
+  const due = invoiceDueDate(
+    { customer_id: customerId, invoice_date: invoiceDate },
+    customer,
+    saved,
   );
-  const following = byTerm(customerId, invoiceDate);
-  // A date that equals what the Termin pembayaran says follows it, however it got there.
-  const follows = !written || dueDate === following;
-  const fillDueDate = (customer: string, date: string) => {
-    setWritten(false);
-    const due = byTerm(customer, date);
-    if (due !== undefined) {
-      // shouldDirty, here and below: a value filled in counts when telling whether the form
-      // differs from what is saved, also when it is filled back to what it was.
-      setValue('due_date', due, { shouldDirty: true, shouldValidate: true });
-    }
-  };
-  const term = catalog.customers.get(customerId)?.payment_term;
-  const dueNote =
-    term === undefined || following === undefined
-      ? undefined
-      : dueDate === following
-        ? {
-            text: (
-              <Typography.Text type="secondary">{text.dueFollowsTerm(term.name)}</Typography.Text>
-            ),
-          }
-        : {
-            text: (
-              <Typography.Text type="warning">
-                <WarningIcon aria-hidden /> {text.dueDiffersFromTerm(term.name)}
-              </Typography.Text>
-            ),
-            action: (
-              <Button
-                type="link"
-                size="small"
-                onClick={() => {
-                  fillDueDate(customerId, invoiceDate);
-                  // The button goes with the difference it ends.
-                  setFocus('due_date');
-                }}
-              >
-                {text.useTerm}
-              </Button>
-            ),
-          };
   return (
     <HeaderFields>
       <Col span={12}>
@@ -164,11 +123,6 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
           required
           width="100%"
           offered={options.customers}
-          onChosen={(customer) => {
-            if (follows) {
-              fillDueDate(customer, getValues('invoice_date'));
-            }
-          }}
         />
       </Col>
       <Col span={6}>
@@ -179,33 +133,20 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
           label={text.invoiceDateLabel}
           id="sales-invoice-date"
           required
-          onChanged={(date) => {
-            if (follows) {
-              fillDueDate(getValues('customer_id'), date);
-            }
-          }}
         />
       </Col>
       <Col span={6}>
-        <DateField
-          control={control}
-          idPrefix={idPrefix}
-          name="due_date"
-          label={text.dueDateLabel}
+        <ReadField
           id="sales-invoice-due-date"
-          required
-          note={dueNote}
-          onChanged={(date) => {
-            // Left empty, or written as the Termin pembayaran says, it follows it again.
-            const customer = getValues('customer_id');
-            const invoiced = getValues('invoice_date');
-            if (date === '') {
-              fillDueDate(customer, invoiced);
-            } else {
-              setWritten(date !== byTerm(customer, invoiced));
-            }
-          }}
-        />
+          label={text.dueDateLabel}
+          note={
+            due === undefined || customer === undefined
+              ? undefined
+              : text.dueFollowsTerm(customer.payment_term.name)
+          }
+        >
+          {due !== undefined && formatDate(due)}
+        </ReadField>
       </Col>
       <Col span={12}>
         <TextField
