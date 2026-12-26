@@ -1,0 +1,411 @@
+/// <reference lib="dom" />
+// The reports and Beranda.
+// What these checks are for, and what answers them: browser.ts.
+import AxeBuilder from '@axe-core/playwright';
+import { type Locator, type Page, expect, test } from '@playwright/test';
+
+import { messages } from '../src/lib/messages.ts';
+import { clippedText, openAt, pageOverflow, busy, widths, wcag } from './browser.ts';
+import { type Schemas, huge, unbroken } from './fixtures.ts';
+import { aging, certificates, unreceived } from './fixtures/records.ts';
+import { cashAccounts, holding, owed } from './fixtures/responses.ts';
+import * as reportData from './fixtures/reports.ts';
+
+// The five reports: title, Excel and Cetak in the frame, then their filters and table on a sheet.
+// Figures of 13 digits and names with no space to turn at are what an Akun or a Pelanggan can hold.
+test.describe('laporan', () => {
+  const {
+    answers,
+    balanceSheet,
+    generalLedger,
+    profitAndLoss,
+    receivablesAging,
+    reports,
+    trialBalance,
+  } = reportData;
+
+  const text = messages.reports;
+
+  const reportNamed = (name: (typeof reports)[number]['name']) => {
+    const found = reports.find((each) => each.name === name);
+    if (found === undefined) {
+      throw new Error(`tidak ada laporan ${name}`);
+    }
+    return found;
+  };
+  const openReport = async (
+    page: Page,
+    report: (typeof reports)[number],
+    width: number,
+    instead: Record<string, unknown> = {},
+  ) => {
+    await page.setViewportSize({ width, height: 800 });
+    // The cell, not the text: "Total" is a column heading of Umur Piutang too, there before its rows.
+    const last = page.getByRole('cell').filter({ hasText: report.last }).last();
+    await openAt(page, report.path, last, {
+      ...answers,
+      ...instead,
+    });
+  };
+  const column = (page: Page, name: string) =>
+    page.getByRole('columnheader', { name, exact: true }).first();
+  /** The box that scrolls the table sideways, which the keyboard reaches by its name. */
+  const scroller = (page: Page, title: string) => page.getByRole('group', { name: title });
+  const onScreen = async (part: Locator) => {
+    await expect(part).toBeInViewport({ ratio: 1 });
+    expect(await part.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  };
+  const titleAndActions = (page: Page, report: (typeof reports)[number]) => [
+    page.getByRole('heading', { level: 1, name: report.title }),
+    page.getByRole('button', { name: text.exportExcel }),
+    ...(report.print ? [page.getByRole('link', { name: text.print })] : []),
+  ];
+
+  for (const width of widths) {
+    for (const report of reports) {
+      test(`${report.name} lolos axe WCAG A/AA pada ${String(width)}px`, async ({ page }) => {
+        await openReport(page, report, width);
+
+        expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+      });
+
+      test(`${report.name} tidak menggulir halaman ke samping pada ${String(width)}px`, async ({
+        page,
+      }) => {
+        await openReport(page, report, width);
+
+        for (const part of titleAndActions(page, report)) {
+          await onScreen(part);
+        }
+        expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      });
+
+      test(`${report.name} menjaga kepala kolom di atas saat digulir pada ${String(width)}px`, async ({
+        page,
+      }) => {
+        await openReport(page, report, width);
+        await page.evaluate(() => {
+          window.scrollTo(0, document.documentElement.scrollHeight);
+        });
+
+        const head = column(page, report.column);
+        await expect(head).toBeInViewport({ ratio: 1 });
+        // It stays at the very top of the window, over the rows.
+        expect((await head.boundingBox())?.y).toBeLessThan(2);
+      });
+    }
+  }
+
+  // Columns that do not fit are reached by scrolling inside the card, also with the keyboard. The
+  // Buku Besar fits at 1024px, its long names turning to the next line.
+  for (const [name, width] of [
+    ['Neraca Saldo', 1024],
+    ['Buku Besar', 800],
+    ['Umur Piutang', 1024],
+  ] as const) {
+    test(`${name} digulir ke samping di dalam kartunya dengan papan ketik`, async ({ page }) => {
+      const report = reportNamed(name);
+      await openReport(page, report, width);
+      const box = scroller(page, report.title);
+      await expect(box).toHaveAttribute('tabindex', '0');
+      expect(await box.evaluate((el) => el.scrollLeft)).toBe(0);
+
+      await box.focus();
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowRight');
+
+      await expect.poll(() => box.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test('Buku Besar memperlihatkan semua kolom pada 1024px', async ({ page }) => {
+    await openReport(page, reportNamed('Buku Besar'), 1024);
+
+    for (const head of await page.getByRole('columnheader').all()) {
+      await expect(head).toBeInViewport({ ratio: 1 });
+    }
+  });
+
+  // A statement has few columns: even the worst names leave every figure in view.
+  for (const report of reports.filter(
+    (each) => each.name === 'Laba Rugi' || each.name === 'Neraca',
+  )) {
+    test(`${report.name} dengan Akun terburuk tetap memperlihatkan semua kolom pada 1024px`, async ({
+      page,
+    }) => {
+      await openReport(page, report, 1024);
+      // The Akun of the first Report Line, one of them with no space to turn at.
+      await page.getByRole('button', { name: /0$/ }).first().click();
+      await expect(page.getByRole('link', { name: new RegExp(unbroken) })).toBeVisible();
+
+      for (const figure of await page.getByRole('columnheader').all()) {
+        await expect(figure).toBeInViewport({ ratio: 1 });
+      }
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test('baris Pos yang bisa dibuka setinggi baris lain, 44px', async ({ page }) => {
+    await openReport(page, reportNamed('Laba Rugi'), 1200);
+    const row = page.getByRole('row').filter({
+      has: page.getByRole('button', { name: /administrasi 0$/ }),
+    });
+
+    expect(Math.abs(((await row.boundingBox())?.height ?? 0) - 44)).toBeLessThanOrEqual(1);
+  });
+
+  test('susunan Neraca terbaca: judul kelompok berhuruf judul, barisnya menjorok', async ({
+    page,
+  }) => {
+    const row = (kind: Schemas['BalanceSheetRow']['kind'], code: string, label: string) => ({
+      kind,
+      code,
+      label,
+      amount: kind === 'HEADING' ? null : '1000',
+      comparative_amount: null,
+      accounts: [],
+    });
+    await openReport(page, reportNamed('Neraca'), 1200, {
+      '/api/v1/reports/balance-sheet': {
+        ...balanceSheet,
+        comparative_as_of: null,
+        rows: [
+          row('HEADING', 'CURRENT_ASSETS', 'Aset Lancar'),
+          row('REPORT_LINE', 'CASH', 'Kas dan setara kas'),
+          row('SUBTOTAL', 'TOTAL_CURRENT_ASSETS', 'Jumlah Aset Lancar'),
+          row('TOTAL', 'TOTAL_ASSETS', 'Total Aset'),
+        ],
+      },
+    });
+    const left = async (label: string) =>
+      (await page.getByText(label, { exact: true }).boundingBox())?.x ?? 0;
+
+    expect(await left('Kas dan setara kas')).toBeGreaterThan(await left('Jumlah Aset Lancar'));
+    await expect(page.getByText('Aset Lancar', { exact: true })).toHaveCSS(
+      'font-family',
+      /Source Serif/,
+    );
+  });
+
+  test('Laba (Rugi) Bersih bergaris ganda, sebagai total akhir Laba Rugi', async ({ page }) => {
+    const row = (kind: 'REPORT_LINE' | 'SUBTOTAL', code: string, label: string) => ({
+      kind,
+      code,
+      label,
+      amount: '1000',
+      comparative_amount: null,
+      accounts: [],
+    });
+    await openReport(page, reportNamed('Laba Rugi'), 1200, {
+      '/api/v1/reports/profit-and-loss': {
+        ...profitAndLoss,
+        comparative: null,
+        rows: [
+          row('SUBTOTAL', 'PROFIT_BEFORE_TAX', 'Laba (Rugi) Sebelum Pajak'),
+          row('REPORT_LINE', 'TAX', 'Beban pajak penghasilan'),
+          row('SUBTOTAL', 'NET_PROFIT', 'Laba (Rugi) Usaha'),
+        ],
+      },
+    });
+    const figure = (label: string) =>
+      page.getByRole('row').filter({ hasText: label }).getByRole('cell').last();
+
+    await expect(figure('Laba (Rugi) Usaha')).toHaveCSS('border-bottom-style', 'double');
+    await expect(figure('Sebelum Pajak')).toHaveCSS('border-bottom-style', 'solid');
+  });
+
+  test('Nomor di Buku Besar setebal tautan Kode di daftar', async ({ page }) => {
+    await openReport(page, reportNamed('Buku Besar'), 1200);
+
+    await expect(page.getByRole('link', { name: 'JV/2026/04/1000' })).toHaveCSS(
+      'font-weight',
+      '600',
+    );
+  });
+
+  for (const [name, date] of [
+    ['Umur Piutang', '10 Mar 2026'],
+    ['Buku Besar', '10 Apr 2026'],
+  ] as const) {
+    test(`${name} tidak melipat tanggal pada 1024px`, async ({ page }) => {
+      await openReport(page, reportNamed(name), 1024);
+
+      const lines = await page
+        .getByRole('cell', { name: date, exact: true })
+        .first()
+        .evaluate((cell) => {
+          const range = document.createRange();
+          range.selectNodeContents(cell);
+          return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+        });
+      expect(lines).toBe(1);
+    });
+  }
+
+  test('judul, filter, Excel, dan Cetak berada di tempat yang sama di kelima laporan', async ({
+    page,
+  }) => {
+    const places: { title: number[]; filter: number[]; right: number }[] = [];
+    for (const report of reports) {
+      await openReport(page, report, 1200);
+      const title = page.getByRole('heading', { level: 1, name: report.title });
+      // Buku Besar has no printed view: Excel stands where Cetak does elsewhere.
+      const action = report.print
+        ? page.getByRole('link', { name: text.print })
+        : page.getByRole('button', { name: text.exportExcel });
+      const at = await title.boundingBox();
+      const first = await page.locator('form label').first().boundingBox();
+      const last = await action.boundingBox();
+      places.push({
+        title: [at?.x ?? 0, at?.y ?? 0],
+        filter: [first?.x ?? 0, first?.y ?? 0],
+        right: (last?.x ?? 0) + (last?.width ?? 0),
+      });
+    }
+
+    expect(places).toEqual(Array.from({ length: reports.length }, () => places[0]));
+  });
+
+  for (const report of reports) {
+    test(`${report.name} tanpa data tidak meluap ke samping pada 1024px`, async ({ page }) => {
+      const nothing = {
+        '/api/v1/reports/profit-and-loss': { ...profitAndLoss, rows: [] },
+        '/api/v1/reports/balance-sheet': { ...balanceSheet, rows: [] },
+        '/api/v1/reports/trial-balance': { ...trialBalance, rows: [] },
+        '/api/v1/reports/general-ledger': { ...generalLedger, items: [], total: 0 },
+        '/api/v1/reports/receivables-aging': { ...receivablesAging, customers: [] },
+      };
+      await page.setViewportSize({ width: 1024, height: 800 });
+      await openAt(page, report.path, column(page, report.column), { ...answers, ...nothing });
+
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test('tampil seperti gambar acuan', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await openAt(page, '/finance/trial-balance', page.getByText(text.balanced, { exact: true }), {
+      ...answers,
+      '/api/v1/reports/trial-balance': reportData.shownTrialBalance,
+    });
+    await expect(page).toHaveScreenshot('laporan.png', { animations: 'disabled' });
+  });
+});
+
+test.describe('Beranda', () => {
+  const text = messages.home;
+  const cash = (page: Page) => page.getByRole('region', { name: text.cash });
+  /** Beranda with every part loaded: the last line of each is on screen. */
+  async function openHome(page: Page, instead: Record<string, unknown> = {}) {
+    await openAt(page, '/', page.getByRole('heading', { level: 1 }), instead);
+    await expect(page.locator(busy)).toHaveCount(0);
+  }
+  const problems = async (page: Page) => ({
+    overflow: await pageOverflow(page),
+    clipped: await clippedText(page),
+    violations: (await new AxeBuilder({ page }).withTags(wcag).analyze()).violations,
+  });
+  const none = { overflow: 0, clipped: [], violations: [] };
+
+  for (const width of widths) {
+    test(`lolos axe WCAG A/AA dan utuh pada ${String(width)}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openHome(page);
+      await expect(cash(page).getByRole('listitem')).toHaveCount(4);
+      expect(await problems(page)).toEqual(none);
+    });
+
+    test(`data terburuk tetap utuh pada ${String(width)}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openHome(page, {
+        '/api/v1/cash-accounts': cashAccounts(
+          Array.from({ length: 60 }, (_, index) =>
+            // The second account is overdrawn.
+            holding(String(index + 1), unbroken, index === 1 ? `-${huge}` : huge, index % 2 === 0),
+          ),
+        ),
+        '/api/v1/reports/receivables-aging': owed(
+          [huge, huge, huge, huge, huge, huge],
+          huge,
+          `-${huge}`,
+        ),
+        '/api/v1/sales-invoices': { items: [], total: 1_000_000 },
+      });
+      await expect(cash(page).getByRole('listitem')).toHaveCount(60);
+      expect(await problems(page)).toEqual(none);
+    });
+  }
+
+  test('tanpa rekening, pekerjaan, dan piutang menyebutnya', async ({ page }) => {
+    const empty = { items: [], total: 0 };
+    await openHome(page, {
+      '/api/v1/cash-accounts': cashAccounts([]),
+      '/api/v1/reports/receivables-aging': owed(['0', '0', '0', '0', '0', '0'], '0', '0'),
+      ...Object.fromEntries(
+        [
+          'sales-invoices',
+          'customer-payments',
+          'credit-notes',
+          'customer-refunds',
+          'opening-receivables',
+          'cash-receipts',
+          'cash-disbursements',
+          'cash-transfers',
+          'manual-journals',
+        ].map((list) => [`/api/v1/${list}`, empty]),
+      ),
+      '/api/v1/reports/unreceived-withholding-certificates': {
+        ...unreceived,
+        rows: [],
+        totals: { ...aging, count: 0 },
+      },
+    });
+
+    await expect(page.getByText(text.noCashAccounts)).toBeVisible();
+    await expect(page.getByText(text.nothingToDo)).toBeVisible();
+    await expect(page.getByText(text.noReceivables)).toBeVisible();
+    expect(await problems(page)).toEqual(none);
+  });
+
+  test('bagian yang gagal di bingkai dan di lembar tetap terbaca', async ({ page }) => {
+    await openHome(page);
+    // The route registered last answers, so these two fail from the reload on.
+    for (const path of ['cash-accounts', 'reports/receivables-aging']) {
+      await page.route(
+        (url) => url.pathname === `/api/v1/${path}`,
+        (route) => route.fulfill({ status: 500 }),
+      );
+    }
+    await page.reload();
+    await expect(page.getByRole('button', { name: messages.retry })).toHaveCount(2);
+    expect(await problems(page)).toEqual(none);
+  });
+
+  // The report it counts sits below a page of the list, which must not hide it.
+  test('tautan Bukti Potong membuka laporan yang dihitungnya', async ({ page }) => {
+    await openHome(page, {
+      '/api/v1/withholding-certificates': {
+        ...certificates,
+        items: Array.from({ length: 50 }, (_, index) => ({
+          ...certificates.items[0],
+          id: `0190f1d2-0000-7000-8000-${String(index).padStart(12, '0')}`,
+        })),
+        total: 50,
+      },
+    });
+    await page.getByRole('link', { name: text.unreceivedCertificates }).click();
+    await expect(page.getByRole('row')).not.toHaveCount(0);
+    await expect(page.locator(busy)).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { name: messages.withholdingCertificates.reportTitle }),
+    ).toBeInViewport();
+  });
+
+  test('tampil seperti gambar acuan', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await openHome(page);
+    await expect(cash(page).getByRole('listitem')).toHaveCount(4);
+    await expect(page).toHaveScreenshot('beranda.png', { animations: 'disabled', fullPage: true });
+  });
+});

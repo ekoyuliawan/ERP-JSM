@@ -1,10 +1,18 @@
 /// <reference lib="dom" />
-// How the browser checks open a page and what they measure on it, shared by pages.spec.ts and
-// `npm run shoot` (shoot.ts).
+// How the browser checks open a page and what they measure on it, shared by the page checks
+// (pages-*.spec.ts) and `npm run shoot` (shoot.ts). The page checks hold what only a real browser
+// can see (spec #262, Testing Decisions): contrast, layout at the two desktop widths, motion, fonts,
+// and the look of each kind of page. The API is answered with fixed data, so a run never depends on
+// what the Instance holds or on today's date.
 import { type Locator, type Page, type Route, expect } from '@playwright/test';
 
 import { healthy, huge, today, unbroken } from './fixtures.ts';
 import { responses } from './fixtures/responses.ts';
+
+/** The two desktop widths every page is held at. */
+export const widths = [1200, 1024];
+
+export const wcag = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 /** What a page shows while something is still on its way: a spinner, or rows in outline. */
 export const busy = '.ant-spin-spinning, .ant-skeleton';

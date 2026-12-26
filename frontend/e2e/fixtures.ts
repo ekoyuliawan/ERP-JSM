@@ -1,4 +1,4 @@
-// Fixed data of the browser checks that the whole of e2e/ builds on: pages.spec.ts, the page opener
+// Fixed data of the browser checks that the whole of e2e/ builds on: the page checks, the page opener
 // of `npm run shoot`, and the NVDA tasks (e2e/nvda). The rest of the data is in e2e/fixtures/.
 import type { components } from '../src/lib/api/schema.d.ts';
 
