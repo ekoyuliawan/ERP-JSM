@@ -16,6 +16,7 @@ import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { HeaderFields } from '../components/HeaderFields';
 import { type LineColumn, LineFigure } from '../components/LineGrid';
 import { LoadLines } from '../components/LoadLines';
+import { ReadValue } from '../components/ReadValue';
 import { RequirePermission } from '../components/RequirePermission';
 import { TextField } from '../components/TextField';
 import { Loading } from '../components/Unavailable';
@@ -281,7 +282,7 @@ function InvoiceLineCell(props: LineCellProps) {
           />
         ) : (
           // Focusable, so an error the server puts on the chosen line can focus it.
-          <output
+          <ReadValue
             ref={field.ref}
             tabIndex={-1}
             aria-label={label}
@@ -290,7 +291,7 @@ function InvoiceLineCell(props: LineCellProps) {
             aria-describedby={describedBy['aria-describedby']}
           >
             {shown}
-          </output>
+          </ReadValue>
         )
       }
     </FormField>

@@ -15,6 +15,7 @@ import { lineGridTheme } from '../theme';
 import { Amount } from './Amount';
 import { InGrid } from './DocumentFormFields';
 import styles from './LineGrid.module.css';
+import { ReadValue } from './ReadValue';
 import { RequiredMark } from './RequiredMark';
 
 const text = messages.documentForm;
@@ -247,8 +248,8 @@ const Row = memo(function Row({ index, cells, note, noteSpan, onRemove }: RowPro
 /** An amount a line only shows. */
 export function LineFigure({ label, shown }: { label: string; shown: string }) {
   return (
-    <output aria-label={label} title={shown}>
+    <ReadValue aria-label={label} title={shown}>
       <Amount shown={shown} />
-    </output>
+    </ReadValue>
   );
 }

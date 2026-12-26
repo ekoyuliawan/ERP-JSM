@@ -21,6 +21,13 @@ const useCustomHook =
   'Effect dilarang di pages/components; pindahkan sinkronisasi eksternal ke custom hook di src/hooks (coding-standards.md §3).';
 const effectHook = '/^use(Layout|Insertion)?Effect$/';
 
+const useReadValue =
+  'Nilai yang hanya dibaca memakai ReadValue (src/components): <output> bawaannya live region, jadi angka hitungan dibacakan selagi diketik (coding-standards.md §3).';
+const noOutputElement = {
+  selector: "JSXOpeningElement[name.name='output']",
+  message: useReadValue,
+};
+
 const useConfirmButton =
   'Konfirmasi lewat ConfirmButton (src/components), yang menaruh fokus di Batal dan mengembalikannya (coding-standards.md §3).';
 // The tests gate (scripts/check-tests.mjs) takes every file under src/test as test support,
@@ -118,6 +125,7 @@ const uiOnlySyntax = [
     selector: `MemberExpression[object.name='React'][property.name=${effectHook}]`,
     message: useCustomHook,
   },
+  noOutputElement,
 ];
 
 export default defineConfig(
@@ -179,6 +187,17 @@ export default defineConfig(
     files: uiFiles,
     rules: {
       'no-restricted-syntax': ['error', noFetchViaGlobalObject, ...uiOnlySyntax],
+    },
+  },
+  // The one module that draws an output.
+  {
+    files: ['**/src/components/ReadValue.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        noFetchViaGlobalObject,
+        ...uiOnlySyntax.filter((rule) => rule !== noOutputElement),
+      ],
     },
   },
   {

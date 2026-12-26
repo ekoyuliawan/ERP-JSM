@@ -24,6 +24,7 @@ import { HeaderFields } from '../components/HeaderFields';
 import { InvoiceCopyNotice } from '../components/InvoiceCopyNotice';
 import type { LineColumn } from '../components/LineGrid';
 import { PaymentTermPanel } from '../components/PaymentTermPanel';
+import { ReadValue } from '../components/ReadValue';
 import { RequirePermission } from '../components/RequirePermission';
 import { TextField } from '../components/TextField';
 import { Loading, Unavailable } from '../components/Unavailable';
@@ -250,7 +251,7 @@ function UnitCell({ form, options, saved, index }: LineCellProps) {
   const catalog = useCatalog(options, saved);
   const itemId = useWatch({ control: form.control, name: linePath(index, 'item_id') });
   const unit = useLastFound(itemId, catalog.items.get(itemId)?.unit);
-  return <output aria-label={inLine(text.unitLabel, index + 1)}>{unit ?? ''}</output>;
+  return <ReadValue aria-label={inLine(text.unitLabel, index + 1)}>{unit ?? ''}</ReadValue>;
 }
 
 function PriceCell({ form, currency, idPrefix, index }: LineCellProps) {
@@ -307,9 +308,9 @@ function AmountCell({ form, options, saved, currency, index }: LineCellProps) {
   const line = useWatch({ control: form.control, name: lineAt(index) });
   const preview = previewOf(line, catalog, currency.minor_unit);
   return (
-    <output aria-label={inLine(text.amountLabel, index + 1)}>
+    <ReadValue aria-label={inLine(text.amountLabel, index + 1)}>
       {preview !== null && <Amount shown={formatAmount(preview.amount, currency.minor_unit)} />}
-    </output>
+    </ReadValue>
   );
 }
 

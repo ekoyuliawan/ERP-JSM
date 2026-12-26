@@ -1,6 +1,7 @@
 import { formatAmount } from '../lib/money';
 import { Amount } from './Amount';
 import styles from './DocumentTotals.module.css';
+import { ReadValue } from './ReadValue';
 
 export interface DocumentTotal {
   /** Element id the amount is labelled by, so a test or a reader finds it by its label. */
@@ -82,9 +83,9 @@ function TotalRow({ id, label, amount, final, minorUnit }: DocumentTotal & { min
       <span id={id} className={styles.label}>
         {label}
       </span>
-      <output aria-labelledby={id} className={styles.amount}>
+      <ReadValue aria-labelledby={id} className={styles.amount}>
         <Amount shown={formatAmount(amount, minorUnit)} />
-      </output>
+      </ReadValue>
     </div>
   );
 }

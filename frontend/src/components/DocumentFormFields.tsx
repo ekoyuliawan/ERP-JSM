@@ -10,6 +10,7 @@ import { filterPopupWidth } from '../theme';
 import { DateInput } from './DateInput';
 import styles from './DocumentFormFields.module.css';
 import { FormField } from './FormField';
+import { ReadValue } from './ReadValue';
 
 function nameOf(label: string, line: number | undefined): string {
   return line === undefined ? label : messages.documentForm.inLine(label, line);
@@ -305,13 +306,13 @@ export function ReadField({ id, label, note, children }: ReadFieldProps) {
         ),
       })}
     >
-      <output
+      <ReadValue
         id={id}
         {...(styles.read !== undefined && { className: styles.read })}
         {...(note !== undefined && { 'aria-describedby': noteId })}
       >
         {children}
-      </output>
+      </ReadValue>
     </Form.Item>
   );
 }
