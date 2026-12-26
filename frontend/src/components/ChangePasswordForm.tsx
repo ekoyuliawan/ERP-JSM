@@ -1,6 +1,6 @@
 import { Button, ConfigProvider, Flex, Form, Input, theme } from 'antd';
 import idID from 'antd/locale/id_ID';
-import { type ReactNode, useCallback } from 'react';
+import type { ReactNode } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 
 import { useChangePassword } from '../hooks/useAuth';
@@ -59,18 +59,6 @@ export function ChangePasswordForm({ form, onChanged, secondaryAction }: ChangeP
   const { token } = theme.useToken();
   const change = useChangePassword();
   const { control, handleSubmit, setError, setFocus, getFieldState, trigger, formState } = form;
-  const focusFirstField = useCallback(
-    (element: HTMLElement | null) => {
-      if (element !== null) {
-        // A dialog is not yet in the document while React commits it.
-        setTimeout(() => {
-          setFocus('current_password');
-        });
-      }
-    },
-    [setFocus],
-  );
-
   const save = async (values: ChangePasswordValues) => {
     try {
       await change.mutateAsync(changePasswordRequest(values));
@@ -91,65 +79,63 @@ export function ChangePasswordForm({ form, onChanged, secondaryAction }: ChangeP
         conflictMessage={text.failed}
         failedMessage={text.failed}
       />
-      <div ref={focusFirstField}>
-        <Form
-          layout="vertical"
-          requiredMark={requiredMark}
-          aria-label={text.title}
-          onFinish={() => void onSubmit()}
-          noValidate
-        >
-          {inputs.map(({ name, label, autoComplete, locale }) => {
-            const id = `${idPrefix}-${name}`;
-            const described = name === 'new_password';
-            return (
-              <FormField
-                key={name}
-                control={control}
-                name={name}
-                idPrefix={idPrefix}
-                id={id}
-                label={label}
-                required
-                extra={described ? <span id={requirementsId}>{text.requirements}</span> : undefined}
-              >
-                {(field, describedBy) => (
-                  <ConfigProvider locale={locale}>
-                    <Input.Password
-                      {...field}
-                      {...describedBy}
-                      aria-describedby={
-                        [described && requirementsId, describedBy['aria-describedby']]
-                          .filter(Boolean)
-                          .join(' ') || undefined
-                      }
-                      id={id}
-                      autoComplete={autoComplete}
-                      onChange={(event) => {
-                        field.onChange(event);
-                        // The repeat is judged against this: its complaint goes once it is met.
-                        if (described && getFieldState('repeat_password').invalid) {
-                          void trigger('repeat_password');
-                        }
-                      }}
-                    />
-                  </ConfigProvider>
-                )}
-              </FormField>
-            );
-          })}
-          <Flex justify="end" gap={token.marginSM}>
-            {secondaryAction}
-            <Button
-              type="primary"
-              htmlType="submit"
-              loading={change.isPending || formState.isSubmitting}
+      <Form
+        layout="vertical"
+        requiredMark={requiredMark}
+        aria-label={text.title}
+        onFinish={() => void onSubmit()}
+        noValidate
+      >
+        {inputs.map(({ name, label, autoComplete, locale }) => {
+          const id = `${idPrefix}-${name}`;
+          const described = name === 'new_password';
+          return (
+            <FormField
+              key={name}
+              control={control}
+              name={name}
+              idPrefix={idPrefix}
+              id={id}
+              label={label}
+              required
+              extra={described ? <span id={requirementsId}>{text.requirements}</span> : undefined}
             >
-              {text.submit}
-            </Button>
-          </Flex>
-        </Form>
-      </div>
+              {(field, describedBy) => (
+                <ConfigProvider locale={locale}>
+                  <Input.Password
+                    {...field}
+                    {...describedBy}
+                    aria-describedby={
+                      [described && requirementsId, describedBy['aria-describedby']]
+                        .filter(Boolean)
+                        .join(' ') || undefined
+                    }
+                    id={id}
+                    autoComplete={autoComplete}
+                    onChange={(event) => {
+                      field.onChange(event);
+                      // The repeat is judged against this: its complaint goes once it is met.
+                      if (described && getFieldState('repeat_password').invalid) {
+                        void trigger('repeat_password');
+                      }
+                    }}
+                  />
+                </ConfigProvider>
+              )}
+            </FormField>
+          );
+        })}
+        <Flex justify="end" gap={token.marginSM}>
+          {secondaryAction}
+          <Button
+            type="primary"
+            htmlType="submit"
+            loading={change.isPending || formState.isSubmitting}
+          >
+            {text.submit}
+          </Button>
+        </Flex>
+      </Form>
     </>
   );
 }

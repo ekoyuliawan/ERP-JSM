@@ -47,6 +47,18 @@ async function openVoid(user: ReturnType<typeof userEvent.setup>): Promise<HTMLE
 }
 
 describe('Void Jurnal Umum', () => {
+  it('membuka dialog dengan fokus di Tanggal void', async () => {
+    server.use(signedInAs(admin), serveJournal(posted()));
+    const user = userEvent.setup();
+    renderApp(`/finance/manual-journals/${journalId}`);
+
+    const dialog = await openVoid(user);
+
+    await waitFor(() => {
+      expect(within(dialog).getByLabelText(messages.voidForm.dateLabel)).toHaveFocus();
+    });
+  });
+
   it('menutup kalender dengan Enter tanpa mengirim dialog', async () => {
     const voids: unknown[] = [];
     server.use(

@@ -1,6 +1,6 @@
 import { useBlocker } from '@tanstack/react-router';
 import { Button, Checkbox, Flex, Form, Input, theme } from 'antd';
-import { type ComponentType, type ReactNode, useCallback } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import {
   Controller,
   type DefaultValues,
@@ -155,22 +155,6 @@ export function MasterRecordDialog<
   });
   const { control, handleSubmit, setError, setFocus } = form;
   const shared = codeAndStatusControl(control);
-  // A locked code cannot be typed in, so a change starts at the field after it.
-  const firstField =
-    record !== undefined && master.codeLocked
-      ? master.fields.find((field) => field !== 'code')
-      : master.fields[0];
-  const focusFirstField = useCallback(
-    (element: HTMLElement | null) => {
-      if (element !== null && firstField !== undefined) {
-        // The dialog is not yet in the document while React commits it.
-        setTimeout(() => {
-          setFocus(firstField);
-        });
-      }
-    },
-    [firstField, setFocus],
-  );
   const busy = master.AfterSave !== undefined && saving.isPending;
   const active = useWatch({ control: shared, name: 'is_active' });
   const deactivation =
@@ -217,93 +201,89 @@ export function MasterRecordDialog<
           ) : (
             <FailureMessage failure={saving.error}>{explained}</FailureMessage>
           )}
-          <div ref={focusFirstField}>
-            <Form
-              layout="vertical"
-              requiredMark={requiredMark}
-              aria-label={title}
-              // Enter in a field does not go around the question.
-              onFinish={() => {
-                if (deactivation === undefined) {
-                  void onSubmit();
-                }
-              }}
-              noValidate
-            >
-              {text.codeLabel === undefined ? null : record !== undefined && master.codeLocked ? (
-                <Form.Item label={text.codeLabel} htmlFor={codeId} extra={text.codeFixed}>
-                  <Input id={codeId} value={record.code} disabled />
-                </Form.Item>
-              ) : (
-                <TextField
-                  control={shared}
-                  idPrefix={idPrefix}
-                  name="code"
-                  label={text.codeLabel}
-                  required
-                  extra={master.codeLocked ? messages.masterRecords.codeLater : undefined}
-                />
-              )}
-              <Fields form={form} record={record} />
-              {record !== undefined && (
-                <Controller
-                  name="is_active"
-                  control={shared}
-                  render={({ field, fieldState }) => {
-                    // Only the server refuses a status, e.g. an Akun Header with active children.
-                    const help = fieldState.error?.message;
-                    const helpId = `${idPrefix}-is_active-help`;
-                    const noteId = `${idPrefix}-is_active-note`;
-                    const describedBy = [
-                      note === undefined ? undefined : noteId,
-                      help === undefined ? undefined : helpId,
-                    ].filter((id) => id !== undefined);
-                    return (
-                      <Form.Item
-                        validateStatus={help === undefined ? '' : 'error'}
-                        help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
-                        extra={
-                          note === undefined ? undefined : <span id={noteId}>{note.text}</span>
-                        }
+          <Form
+            layout="vertical"
+            requiredMark={requiredMark}
+            aria-label={title}
+            // Enter in a field does not go around the question.
+            onFinish={() => {
+              if (deactivation === undefined) {
+                void onSubmit();
+              }
+            }}
+            noValidate
+          >
+            {text.codeLabel === undefined ? null : record !== undefined && master.codeLocked ? (
+              <Form.Item label={text.codeLabel} htmlFor={codeId} extra={text.codeFixed}>
+                <Input id={codeId} value={record.code} disabled />
+              </Form.Item>
+            ) : (
+              <TextField
+                control={shared}
+                idPrefix={idPrefix}
+                name="code"
+                label={text.codeLabel}
+                required
+                extra={master.codeLocked ? messages.masterRecords.codeLater : undefined}
+              />
+            )}
+            <Fields form={form} record={record} />
+            {record !== undefined && (
+              <Controller
+                name="is_active"
+                control={shared}
+                render={({ field, fieldState }) => {
+                  // Only the server refuses a status, e.g. an Akun Header with active children.
+                  const help = fieldState.error?.message;
+                  const helpId = `${idPrefix}-is_active-help`;
+                  const noteId = `${idPrefix}-is_active-note`;
+                  const describedBy = [
+                    note === undefined ? undefined : noteId,
+                    help === undefined ? undefined : helpId,
+                  ].filter((id) => id !== undefined);
+                  return (
+                    <Form.Item
+                      validateStatus={help === undefined ? '' : 'error'}
+                      help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
+                      extra={note === undefined ? undefined : <span id={noteId}>{note.text}</span>}
+                    >
+                      <Checkbox
+                        ref={field.ref}
+                        checked={field.value}
+                        onChange={(event) => {
+                          field.onChange(event.target.checked);
+                        }}
+                        disabled={note?.locked === true}
+                        aria-invalid={help !== undefined}
+                        aria-describedby={describedBy.join(' ') || undefined}
                       >
-                        <Checkbox
-                          ref={field.ref}
-                          checked={field.value}
-                          onChange={(event) => {
-                            field.onChange(event.target.checked);
-                          }}
-                          disabled={note?.locked === true}
-                          aria-invalid={help !== undefined}
-                          aria-describedby={describedBy.join(' ') || undefined}
-                        >
-                          {text.activeLabel}
-                        </Checkbox>
-                      </Form.Item>
-                    );
-                  }}
-                />
-              )}
-              <Flex justify="end" gap={token.marginSM}>
-                <Button onClick={close} disabled={busy}>
-                  {text.cancel}
+                        {text.activeLabel}
+                      </Checkbox>
+                    </Form.Item>
+                  );
+                }}
+              />
+            )}
+            <Flex justify="end" gap={token.marginSM}>
+              <Button onClick={close} disabled={busy}>
+                {text.cancel}
+              </Button>
+              {deactivation === undefined ? (
+                <Button type="primary" htmlType="submit" loading={saving.isPending}>
+                  {text.submit}
                 </Button>
-                {deactivation === undefined ? (
-                  <Button type="primary" htmlType="submit" loading={saving.isPending}>
-                    {text.submit}
-                  </Button>
-                ) : (
-                  <ConfirmButton
-                    type="primary"
-                    {...deactivation}
-                    cancelLabel={text.cancel}
-                    onConfirm={() => onSubmit()}
-                  >
-                    {text.submit}
-                  </ConfirmButton>
-                )}
-              </Flex>
-            </Form>
-          </div>
+              ) : (
+                <ConfirmButton
+                  type="primary"
+                  {...deactivation}
+                  cancelLabel={text.cancel}
+                  onConfirm={() => onSubmit()}
+                >
+                  {text.submit}
+                </ConfirmButton>
+              )}
+            </Flex>
+          </Form>
         </>
       )}
     </FormDialog>
