@@ -106,6 +106,8 @@ func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
 		WriteProblem(w, http.StatusBadRequest, gen.ErrorCodeInvalidRequest, errMissingBody.Error())
 	case errors.Is(err, errPermissionDenied):
 		WriteProblem(w, http.StatusForbidden, gen.ErrorCodePermissionDenied, "")
+	case errors.Is(err, errPasswordChangeRequired):
+		WriteProblem(w, http.StatusForbidden, gen.ErrorCodePasswordChangeRequired, errPasswordChangeRequired.Error())
 	case errors.Is(err, core.ErrCompanySettingsVersionConflict):
 		WriteProblem(w, http.StatusConflict, gen.ErrorCodeCompanySettingsVersionConflict, core.ErrCompanySettingsVersionConflict.Error())
 	case errors.Is(err, core.ErrVersionConflict):

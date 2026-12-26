@@ -19,7 +19,7 @@ RETURNING id;
 INSERT INTO core_user_roles (user_id, role_id) VALUES (@user_id, @role_id);
 
 -- name: LockUserForLogin :one
-SELECT id, email, name, password_hash, is_active, locked_until FROM core_users
+SELECT id, email, name, password_hash, is_active, locked_until, must_change_password FROM core_users
 WHERE lower(email) = lower(@email)
 FOR UPDATE;
 
@@ -43,7 +43,8 @@ WHERE id = @id
 FOR UPDATE;
 
 -- name: SetUserPassword :exec
-UPDATE core_users SET password_hash = @password_hash
+-- The password a User chose themselves ends the Temporary Password, if they had one.
+UPDATE core_users SET password_hash = @password_hash, must_change_password = false
 WHERE id = @id;
 
 -- name: IsSessionLive :one
@@ -67,7 +68,7 @@ WHERE u.id = s.user_id
   AND s.expires_at > @now
   AND s.last_activity_at >= @idle_cutoff::timestamptz
   AND u.is_active
-RETURNING u.id, u.email, u.name;
+RETURNING u.id, u.email, u.name, u.must_change_password;
 
 -- name: DeactivateUser :execrows
 UPDATE core_users SET is_active = false WHERE id = @id;
@@ -329,3 +330,59 @@ DELETE FROM core_role_permissions WHERE role_id = @role_id;
 
 -- name: DeleteRole :exec
 DELETE FROM core_roles WHERE id = @id;
+
+-- name: ListUsers :many
+SELECT u.id, u.email, u.name, u.is_active, u.version, u.updated_at,
+       editor.id AS updated_by_id, editor.email AS updated_by_email, editor.name AS updated_by_name,
+       latest.created_at AS last_login_at
+FROM core_users u
+LEFT JOIN core_users editor ON editor.id = u.updated_by_user_id
+LEFT JOIN core_sessions latest ON latest.token_hash = (
+    SELECT s.token_hash FROM core_sessions s WHERE s.user_id = u.id ORDER BY s.created_at DESC LIMIT 1
+)
+WHERE (sqlc.narg(is_active)::boolean IS NULL OR u.is_active = sqlc.narg(is_active))
+  -- strpos, not LIKE: what is searched for is text, not a pattern.
+  AND (strpos(lower(u.name), lower(@search::text)) > 0 OR strpos(lower(u.email), lower(@search::text)) > 0)
+ORDER BY lower(u.name), lower(u.email)
+LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
+
+-- name: CountUsers :one
+SELECT count(*)
+FROM core_users
+WHERE (sqlc.narg(is_active)::boolean IS NULL OR is_active = sqlc.narg(is_active))
+  AND (strpos(lower(name), lower(@search::text)) > 0 OR strpos(lower(email), lower(@search::text)) > 0);
+
+-- name: GetUser :one
+SELECT u.id, u.email, u.name, u.is_active, u.version, u.updated_at,
+       editor.id AS updated_by_id, editor.email AS updated_by_email, editor.name AS updated_by_name,
+       latest.created_at AS last_login_at
+FROM core_users u
+LEFT JOIN core_users editor ON editor.id = u.updated_by_user_id
+LEFT JOIN core_sessions latest ON latest.token_hash = (
+    SELECT s.token_hash FROM core_sessions s WHERE s.user_id = u.id ORDER BY s.created_at DESC LIMIT 1
+)
+WHERE u.id = @id;
+
+-- name: ListRolesOfUsers :many
+SELECT ur.user_id, r.id, r.name, r.is_system
+FROM core_user_roles ur
+JOIN core_roles r ON r.id = ur.role_id
+WHERE ur.user_id = ANY(@user_ids::uuid[])
+ORDER BY lower(r.name), r.id;
+
+-- name: LockRolesToAssign :many
+-- FOR KEY SHARE, as the foreign key of an assignment takes: a Role being deleted is waited for
+-- and then missing, instead of failing the insert.
+SELECT id FROM core_roles
+WHERE id = ANY(@ids::uuid[])
+FOR KEY SHARE;
+
+-- name: AssignRoles :exec
+INSERT INTO core_user_roles (user_id, role_id)
+SELECT @user_id, unnest(@role_ids::uuid[]);
+
+-- name: InsertNewUser :one
+-- A User added in the application starts with a Temporary Password.
+INSERT INTO core_users (email, name, password_hash, created_at, must_change_password, updated_at, updated_by_user_id)
+VALUES (@email, @name, @password_hash, @now, true, @now, @by::uuid)
+RETURNING id;

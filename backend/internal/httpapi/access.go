@@ -24,7 +24,10 @@ const (
 
 var permissionPattern = regexp.MustCompile(`^[a-z][a-z_]*\.(create|read|update|submit|approve|post|void)$`)
 
-var errPermissionDenied = errors.New("permission denied")
+var (
+	errPermissionDenied       = errors.New("permission denied")
+	errPasswordChangeRequired = errors.New("password sementara belum diganti")
+)
 
 type accessKind int
 
@@ -199,8 +202,8 @@ func requireAccess(rules map[string]accessRule, authenticator core.Service) gen.
 				return
 			}
 			user, token, err := authenticate(r, authenticator)
-			if err == nil && rule.kind == accessPermission && !rule.allows(user) {
-				err = errPermissionDenied
+			if err == nil && rule.kind == accessPermission {
+				err = permit(rule, user)
 			}
 			if err != nil {
 				writeErrorProblem(w, r, err)
@@ -210,6 +213,18 @@ func requireAccess(rules map[string]accessRule, authenticator core.Service) gen.
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+// permit decides an operation guarded by a Permission. A Temporary Password is known to whoever
+// handed it over, so nothing runs under it until its User has replaced it (ADR 0020).
+func permit(rule accessRule, user core.User) error {
+	if user.MustChangePassword {
+		return errPasswordChangeRequired
+	}
+	if !rule.allows(user) {
+		return errPermissionDenied
+	}
+	return nil
 }
 
 func authenticate(r *http.Request, authenticator core.Service) (core.User, core.SessionToken, error) {

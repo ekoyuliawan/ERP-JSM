@@ -25,6 +25,12 @@ type Service interface {
 	// the one they chose it from. A wrong current password counts towards the lock of Login.
 	// A refusal is a *ValidationError on current_password or new_password.
 	ChangePassword(ctx context.Context, change PasswordChange) error
+	// Users lists the Users matching filter, ordered by name, one page at a time.
+	Users(ctx context.Context, filter UserFilter, page Page) (UserPage, error)
+	// CreateUser adds an active User on behalf of the User by, with a Temporary Password that is
+	// returned here and nowhere else. A missing name, email or Role, a taken email and a Role
+	// that does not exist are a *ValidationError.
+	CreateUser(ctx context.Context, by uuid.UUID, in NewUser) (CreatedUser, error)
 	// DeactivateUser blocks a User from logging in and ends every Session they hold, at once.
 	DeactivateUser(ctx context.Context, userID uuid.UUID) error
 	// Roles lists every Role, the system one included, ordered by name.
@@ -172,12 +178,59 @@ type User struct {
 	ID    uuid.UUID
 	Email string
 	Name  string
+	// MustChangePassword is set while the User still has a Temporary Password.
+	MustChangePassword bool
 	// Permissions are the effective Permissions: the union over all of the User's Roles.
 	Permissions []Permission
 }
 
 func (u User) Can(p Permission) bool {
 	return slices.Contains(u.Permissions, p)
+}
+
+// UserRole is a Role as a User holds it.
+type UserRole struct {
+	ID       uuid.UUID
+	Name     string
+	IsSystem bool
+}
+
+// UserAccount is a User as the Administrator manages them.
+type UserAccount struct {
+	ID       uuid.UUID
+	Email    string
+	Name     string
+	Roles    []UserRole
+	IsActive bool
+	// LastLoginAt is when their latest Session began; nil if they never logged in.
+	LastLoginAt *time.Time
+	Version     int32
+	UpdatedAt   time.Time
+	// UpdatedBy is nil while the User is as Provisioning or a migration wrote them.
+	UpdatedBy *UserRef
+}
+
+// UserFilter narrows the list of Users. Search matches a part of the name or the email.
+type UserFilter struct {
+	IsActive *bool
+	Search   string
+}
+
+type UserPage struct {
+	Items []UserAccount
+	Total int64
+}
+
+type NewUser struct {
+	Name    string
+	Email   string
+	RoleIDs []uuid.UUID
+}
+
+// CreatedUser is a new User with the only copy of their Temporary Password.
+type CreatedUser struct {
+	UserAccount
+	TemporaryPassword string
 }
 
 // UserRef identifies a User without their access rights, e.g. who last changed a record.

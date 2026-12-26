@@ -235,7 +235,10 @@ func (s *service) attemptLogin(ctx context.Context, q *store.Queries, email, pas
 	return LoginResult{
 		Token:     token,
 		ExpiresAt: expiresAt,
-		User:      User{ID: user.ID, Email: user.Email, Name: user.Name, Permissions: permissions},
+		User: User{
+			ID: user.ID, Email: user.Email, Name: user.Name,
+			MustChangePassword: user.MustChangePassword, Permissions: permissions,
+		},
 	}, false, nil
 }
 
@@ -362,7 +365,10 @@ func (s *service) Authenticate(ctx context.Context, token SessionToken) (User, e
 	if err != nil {
 		return User{}, err
 	}
-	return User{ID: row.ID, Email: row.Email, Name: row.Name, Permissions: permissions}, nil
+	return User{
+		ID: row.ID, Email: row.Email, Name: row.Name,
+		MustChangePassword: row.MustChangePassword, Permissions: permissions,
+	}, nil
 }
 
 func effectivePermissions(ctx context.Context, q *store.Queries, userID uuid.UUID) ([]Permission, error) {

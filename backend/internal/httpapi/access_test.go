@@ -1,14 +1,19 @@
 package httpapi
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/go-chi/chi/v5"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 )
 
 func loadSpec(t *testing.T, path string) *openapi3.T {
@@ -75,5 +80,57 @@ func TestTheServerGuardsWithTheContractInApi(t *testing.T) {
 	}
 	if !slices.Equal(permissionCatalog(embedded), permissionCatalog(source)) {
 		t.Fatal("embedded contract defines another Permission catalog than api/openapi.yaml")
+	}
+}
+
+// pendingUser is a User who holds every Permission and still has their Temporary Password.
+type pendingUser struct{ core.Service }
+
+func (pendingUser) Authenticate(context.Context, core.SessionToken) (core.User, error) {
+	catalog, err := PermissionCatalog()
+	if err != nil {
+		return core.User{}, err
+	}
+	user := core.User{MustChangePassword: true}
+	for _, code := range catalog {
+		user.Permissions = append(user.Permissions, core.Permission(code))
+	}
+	return user, nil
+}
+
+func TestATemporaryPasswordClosesEveryOperationGuardedByAPermission(t *testing.T) {
+	rules, err := accessRules(loadSpec(t, "../../../api/openapi.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	guarded := requireAccess(rules, pendingUser{})(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+
+	closed := 0
+	for key, rule := range rules {
+		method, pattern, _ := strings.Cut(key, " ")
+		route := chi.NewRouteContext()
+		route.RoutePatterns = []string{pattern}
+		req := httptest.NewRequestWithContext(context.WithValue(t.Context(), chi.RouteCtxKey, route), method, "/", nil)
+		req.AddCookie(&http.Cookie{Name: SessionCookieName, Value: "token"})
+		res := httptest.NewRecorder()
+
+		guarded.ServeHTTP(res, req)
+
+		want := http.StatusNoContent
+		if rule.kind == accessPermission {
+			want = http.StatusForbidden
+			closed++
+			if !strings.Contains(res.Body.String(), "PASSWORD_CHANGE_REQUIRED") {
+				t.Errorf("%s: body %s, want PASSWORD_CHANGE_REQUIRED", key, res.Body)
+			}
+		}
+		if res.Code != want {
+			t.Errorf("%s: status %d, want %d", key, res.Code, want)
+		}
+	}
+	if closed == 0 {
+		t.Fatal("the contract guards no operation by a Permission")
 	}
 }

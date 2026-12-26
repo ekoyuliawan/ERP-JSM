@@ -319,6 +319,73 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/users:
+    get:
+      operationId: listUsers
+      summary: Daftar User berhalaman, diurutkan menurut nama
+      x-required-permission: user.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: is_active
+          in: query
+          description: Hanya User aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
+          schema:
+            type: boolean
+        - name: q
+          in: query
+          description: Bagian dari nama atau email, tanpa membedakan huruf besar/kecil
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Satu halaman User beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createUser
+      summary: Menambah User dengan Password sementara
+      description: >
+        Server membuat Password sementara dan hanya menjawabkannya di sini; yang disimpan hanya
+        hash-nya. User baru wajib menggantinya sebelum bisa memakai aplikasi (ADR 0020).
+      x-required-permission: user.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserRequest"
+      responses:
+        "201":
+          description: User yang baru dibuat beserta Password sementaranya
+          headers:
+            Cache-Control:
+              required: true
+              description: Selalu `no-store`, agar Password sementara tidak disimpan di mana pun
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserWithTemporaryPassword"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/roles:
     get:
       operationId: listRoles
@@ -5889,6 +5956,112 @@ components:
             $ref: "#/components/schemas/Permission"
         version:
           type: integer
+    User:
+      type: object
+      additionalProperties: false
+      required: [id, email, name, roles, is_active, version, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        name:
+          type: string
+        roles:
+          description: Role yang dipegang, diurutkan menurut nama
+          type: array
+          items:
+            $ref: "#/components/schemas/UserRole"
+        is_active:
+          type: boolean
+        last_login_at:
+          description: Waktu Session terbaru; tidak ada bila belum pernah login
+          type: string
+          format: date-time
+        version:
+          description: Penanda optimistic locking
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          description: Tidak ada bila terakhir ditulis Provisioning, migrasi, atau perintah di server
+          allOf:
+            - $ref: "#/components/schemas/UserRef"
+    UserRole:
+      type: object
+      additionalProperties: false
+      required: [id, name, is_system]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        is_system:
+          type: boolean
+    UserPage:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/User"
+        total:
+          description: Jumlah seluruh User yang cocok dengan filter, di semua halaman
+          type: integer
+    CreateUserRequest:
+      type: object
+      additionalProperties: false
+      required: [name, email, role_ids]
+      properties:
+        name:
+          description: Paling banyak 100 karakter
+          type: string
+        email:
+          description: Unik tanpa membedakan huruf besar/kecil, juga terhadap User nonaktif
+          type: string
+        role_ids:
+          description: Paling sedikit satu Role
+          type: array
+          items:
+            type: string
+            format: uuid
+    UserWithTemporaryPassword:
+      type: object
+      additionalProperties: false
+      required: [id, email, name, roles, is_active, version, updated_at, temporary_password]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        name:
+          type: string
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserRole"
+        is_active:
+          type: boolean
+        last_login_at:
+          type: string
+          format: date-time
+        version:
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          allOf:
+            - $ref: "#/components/schemas/UserRef"
+        temporary_password:
+          description: Ditampilkan sekali, tidak bisa dibaca lagi
+          type: string
     CostCenter:
       type: object
       additionalProperties: false
@@ -9350,7 +9523,15 @@ components:
     Me:
       type: object
       additionalProperties: false
-      required: [id, email, name, permissions, fiscal_year_start_month, company, uses_cost_centers]
+      required:
+        - id
+        - email
+        - name
+        - permissions
+        - fiscal_year_start_month
+        - company
+        - uses_cost_centers
+        - must_change_password
       properties:
         id:
           type: string
@@ -9373,6 +9554,11 @@ components:
           maximum: 12
         company:
           $ref: "#/components/schemas/CompanyHeading"
+        must_change_password:
+          description: >
+            Benar selama Password sementara belum diganti; setiap operation berizin ditolak
+            `PASSWORD_CHANGE_REQUIRED` selama itu
+          type: boolean
         uses_cost_centers:
           description: >
             Apakah perusahaan punya Pusat Biaya aktif, agar pemeriksa tanpa `cost_center.read`
@@ -10137,6 +10323,7 @@ components:
         - WITHHOLDING_CERTIFICATE_CORRECTED
         - WITHHOLDING_CORRECTION_RECEIVED
         - RECEIVABLE_SUBLEDGER_MISMATCH
+        - PASSWORD_CHANGE_REQUIRED
       x-enum-varnames:
         - ErrorCodeInvalidRequest
         - ErrorCodeValidationFailed
@@ -10171,6 +10358,7 @@ components:
         - ErrorCodeWithholdingCertificateCorrected
         - ErrorCodeWithholdingCorrectionReceived
         - ErrorCodeReceivableSubledgerMismatch
+        - ErrorCodePasswordChangeRequired
     FieldError:
       type: object
       additionalProperties: false
@@ -10355,7 +10543,7 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
     PermissionDenied:
-      description: "`PERMISSION_DENIED`: User tidak memiliki Permission yang disyaratkan"
+      description: "`PERMISSION_DENIED`: User tidak memiliki Permission yang disyaratkan; `PASSWORD_CHANGE_REQUIRED` selama Password sementaranya belum diganti"
       content:
         application/problem+json:
           schema:
