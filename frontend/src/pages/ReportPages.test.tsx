@@ -219,6 +219,23 @@ describe('laporan', () => {
     expect(screen.queryByText(text.optionsFailed)).not.toBeInTheDocument();
   });
 
+  it('menyebut izin yang kurang tanpa Coba lagi bila pilihan filter ditolak', async () => {
+    server.use(
+      signedInAs(admin),
+      ...reports.slice(0, 1).map(({ loads }) => loads),
+      http.get('/api/v1/reports/general-ledger/options', ({ response }) =>
+        response.untyped(new Response(null, { status: 403 })),
+      ),
+    );
+    // Laba Rugi stays on screen without the choices; Buku Besar is refused as a whole page.
+    renderApp('/finance/profit-and-loss');
+
+    expect(await screen.findByText(messages.noPermission)).toBeInTheDocument();
+    expect(await screen.findByText(statementRow.label)).toBeInTheDocument();
+    expect(screen.queryByText(text.optionsFailed)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: messages.retry })).not.toBeInTheDocument();
+  });
+
   it('meminta memilih Akun Buku Besar selagi pilihannya masih dimuat', async () => {
     server.use(
       signedInAs(admin),

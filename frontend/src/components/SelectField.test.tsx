@@ -1,9 +1,11 @@
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useForm } from 'react-hook-form';
 import { describe, expect, it } from 'vitest';
 
+import { PermissionDeniedError } from '../lib/api/errors';
+import { messages } from '../lib/messages';
 import { deferred } from '../test/deferred';
 import { retryButton } from '../test/retryButton';
 import { SelectField, type SelectOption } from './SelectField';
@@ -100,6 +102,56 @@ describe('SelectField', () => {
       expect(screen.queryByText(failedMessage)).not.toBeInTheDocument();
     });
     expect(field()).toHaveFocus();
+  });
+
+  it('menyebut izin yang kurang tanpa Coba lagi bila ditolak, juga selagi dimuat ulang', async () => {
+    const answer = deferred();
+    let calls = 0;
+    renderField({
+      load: async () => {
+        calls += 1;
+        if (calls > 1) {
+          await answer.promise;
+        }
+        throw new PermissionDeniedError();
+      },
+      message: failedMessage,
+    });
+
+    expect(await screen.findByText(messages.noPermission)).toBeInTheDocument();
+    expect(screen.queryByText(failedMessage)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.getByTitle(held.label)).toBeInTheDocument();
+
+    // TanStack Query loads it again on its own when the window is focused.
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await waitFor(() => {
+      expectBusy(true);
+    });
+
+    expect(screen.getByText(messages.noPermission)).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    answer.resolve();
+    focusManager.setFocused(undefined);
+  });
+
+  it('memindahkan fokus ke pesannya bila Coba lagi yang ditekan ternyata ditolak', async () => {
+    let calls = 0;
+    const user = renderField({
+      load: () => {
+        calls += 1;
+        return Promise.reject(calls === 1 ? new Error('gagal') : new PermissionDeniedError());
+      },
+      message: failedMessage,
+    });
+    await screen.findByText(failedMessage);
+
+    await user.click(retryButton());
+
+    expect(await screen.findByText(messages.noPermission)).toBeInTheDocument();
+    // The button left with the focus on it; the message that replaced it takes the focus.
+    expect(screen.getByRole('alert').parentElement).toHaveFocus();
   });
 
   // Choices that have not arrived are not an empty list.

@@ -248,6 +248,34 @@ describe('Bagan Akun', () => {
     expect(screen.queryByText(text.loadFailed)).not.toBeInTheDocument();
   });
 
+  it('memuat ulang lewat Coba lagi hanya yang tidak ditolak', async () => {
+    let accounts = 0;
+    let reportLines = 0;
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/report-lines', ({ response }) => {
+        reportLines += 1;
+        return response.untyped(new Response(null, { status: 403 }));
+      }),
+      http.get('/api/v1/accounts', ({ response }) => {
+        accounts += 1;
+        return accounts === 1
+          ? response.untyped(new Response(null, { status: 500 }))
+          : response(200).json({ items: chart });
+      }),
+    );
+    renderApp('/finance/accounts');
+    const user = userEvent.setup();
+
+    // The two fail apart: the button is there while any of them can still be asked again.
+    expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: messages.retry }));
+
+    expect(await screen.findByText(messages.noPermission)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: messages.retry })).not.toBeInTheDocument();
+    expect(reportLines).toBe(1);
+  });
+
   it('tidak tampil bagi User tanpa account.read, dan rutenya menampilkan 403', async () => {
     server.use(signedInAs(warehouseStaff));
     renderApp('/finance/accounts');
