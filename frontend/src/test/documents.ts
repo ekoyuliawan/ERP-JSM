@@ -249,8 +249,15 @@ export const manualJournal = documentFixtures<ManualJournal>({
     total_debit: '1500000.5',
     total_credit: '1500000.5',
     lines: [
-      { account: salaries, side: 'DEBIT', amount: '1500000.5', cost_center: bpo, memo: 'BPO' },
-      { account: cash, side: 'CREDIT', amount: '1500000.5' },
+      {
+        account: salaries,
+        account_type: 'EXPENSE',
+        side: 'DEBIT',
+        amount: '1500000.5',
+        cost_center: bpo,
+        memo: 'BPO',
+      },
+      { account: cash, account_type: 'ASSET', side: 'CREDIT', amount: '1500000.5' },
     ],
     version: 3,
     trail: draftTrail('2026-12-10'),
@@ -265,7 +272,13 @@ export const manualJournal = documentFixtures<ManualJournal>({
   entryOf: (journal) => ({
     entry_date: journal.journal_date,
     description: journal.description,
-    lines: journal.lines,
+    lines: journal.lines.map(({ account, side, amount, cost_center, memo }) => ({
+      account,
+      side,
+      amount,
+      ...(cost_center === undefined ? {} : { cost_center }),
+      ...(memo === undefined ? {} : { memo }),
+    })),
   }),
 });
 
@@ -439,6 +452,7 @@ export const cashDisbursement = documentFixtures<CashDisbursement>({
       {
         line_no: 1,
         account: rent,
+        account_type: 'EXPENSE',
         description: 'Sewa Desember',
         side: 'DEBIT',
         amount: '1500000.5',
@@ -447,6 +461,7 @@ export const cashDisbursement = documentFixtures<CashDisbursement>({
       {
         line_no: 2,
         account: rent,
+        account_type: 'EXPENSE',
         description: 'Potongan sewa',
         side: 'CREDIT',
         amount: '500000',
@@ -498,6 +513,7 @@ export const cashReceipt = documentFixtures<CashReceipt>({
       {
         line_no: 1,
         account: revenue,
+        account_type: 'REVENUE',
         description: 'Jasa giro Desember',
         side: 'CREDIT',
         amount: '250000',
@@ -506,6 +522,7 @@ export const cashReceipt = documentFixtures<CashReceipt>({
       {
         line_no: 2,
         account: salaries,
+        account_type: 'EXPENSE',
         description: 'Pajak jasa giro',
         side: 'DEBIT',
         amount: '50000',

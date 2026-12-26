@@ -479,7 +479,9 @@ func (q *Queries) ListSalesInvoiceLines(ctx context.Context, salesInvoiceID uuid
 
 const listSalesInvoices = `-- name: ListSalesInvoices :many
 SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer_code, c.name AS customer_name,
-       i.invoice_date, i.due_date, i.currency_code, i.total, i.tax_invoice_number
+       i.invoice_date, i.due_date, i.currency_code, i.total, i.tax_invoice_number,
+       -- The same rule as tax_invoice_recorded = false below.
+       (i.tax_invoice_number IS NULL AND i.status = 'POSTED' AND i.total_ppn > 0)::boolean AS awaiting_tax_invoice
 FROM sls_sales_invoices i
 JOIN sls_customers c ON c.id = i.customer_id
 WHERE ($1::uuid IS NULL OR i.customer_id = $1::uuid)
@@ -511,18 +513,19 @@ type ListSalesInvoicesParams struct {
 }
 
 type ListSalesInvoicesRow struct {
-	ID               uuid.UUID
-	DraftCode        string
-	Number           *string
-	Status           string
-	CustomerID       uuid.UUID
-	CustomerCode     string
-	CustomerName     string
-	InvoiceDate      time.Time
-	DueDate          time.Time
-	CurrencyCode     string
-	Total            decimal.Decimal
-	TaxInvoiceNumber *string
+	ID                 uuid.UUID
+	DraftCode          string
+	Number             *string
+	Status             string
+	CustomerID         uuid.UUID
+	CustomerCode       string
+	CustomerName       string
+	InvoiceDate        time.Time
+	DueDate            time.Time
+	CurrencyCode       string
+	Total              decimal.Decimal
+	TaxInvoiceNumber   *string
+	AwaitingTaxInvoice bool
 }
 
 func (q *Queries) ListSalesInvoices(ctx context.Context, arg ListSalesInvoicesParams) ([]ListSalesInvoicesRow, error) {
@@ -557,6 +560,7 @@ func (q *Queries) ListSalesInvoices(ctx context.Context, arg ListSalesInvoicesPa
 			&i.CurrencyCode,
 			&i.Total,
 			&i.TaxInvoiceNumber,
+			&i.AwaitingTaxInvoice,
 		); err != nil {
 			return nil, err
 		}

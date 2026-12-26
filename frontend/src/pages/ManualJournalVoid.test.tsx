@@ -24,8 +24,8 @@ const journalId = manualJournal.draft().id;
 /** Lines without a Cost Center or memo, so a reversal row shows only its Account and side. */
 const plain: Partial<ManualJournal> = {
   lines: [
-    { account: salaries, side: 'DEBIT', amount: '1500000.5' },
-    { account: cash, side: 'CREDIT', amount: '1500000.5' },
+    { account: salaries, account_type: 'EXPENSE', side: 'DEBIT', amount: '1500000.5' },
+    { account: cash, account_type: 'ASSET', side: 'CREDIT', amount: '1500000.5' },
   ],
 };
 const posted = () => manualJournal.posted(plain);

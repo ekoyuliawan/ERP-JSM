@@ -1,11 +1,15 @@
+import type { ManualJournalLine } from './api/client';
+
 /**
- * The lines of a document that are odd before its Posting, by their number. A document declares a
+ * What of a document's lines is odd before its Posting, by their number. A document declares a
  * list only for a column its lines have.
  */
 export interface LineChecks {
   zeroPrice?: number[];
   untaxed?: number[];
   uncentred?: number[];
+  /** A Transfer fee without its Pusat Biaya; the fee is a field, not a numbered line. */
+  uncentredFee?: boolean;
 }
 
 /** The numbers of the lines `odd` picks, as the document numbers them, from 1. */
@@ -15,6 +19,20 @@ export function lineNumbers<Line>(lines: readonly Line[], odd: (line: Line) => b
 
 export function uncentredLines(lines: readonly { cost_center?: unknown }[]): number[] {
   return lineNumbers(lines, (line) => line.cost_center === undefined);
+}
+
+/**
+ * uncentredLines for a document whose lines may name any Account: only Pendapatan and Beban are
+ * reported per Pusat Biaya, so a balance sheet line without one is as expected.
+ */
+export function uncentredResultLines(
+  lines: readonly Pick<ManualJournalLine, 'account_type' | 'cost_center'>[],
+): number[] {
+  return lineNumbers(
+    lines,
+    ({ account_type, cost_center }) =>
+      cost_center === undefined && (account_type === 'REVENUE' || account_type === 'EXPENSE'),
+  );
 }
 
 const rowId = (no: number) => `document-line-${String(no)}`;

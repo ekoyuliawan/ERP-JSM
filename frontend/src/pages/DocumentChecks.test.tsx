@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Me, SalesInvoice } from '../lib/api/client';
+import type { AccountRef, ManualJournalLine, Me, SalesInvoice } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
@@ -33,6 +33,7 @@ import {
   openingReceivable,
   salesInvoice,
 } from '../test/documents';
+import { bankCharges, bpo, cash, openingEquity, ppnOut, revenue, salaries } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 
@@ -223,40 +224,114 @@ describe('Pemeriksaan baris tiap dokumen', () => {
     todayIs('2027-01-05');
   });
 
-  const journal = manualJournal.submitted({
-    lines: manualJournal.draft().lines.map((each) => withoutCostCenter(each)),
+  /** One line on each type of Account, the last with the Pusat Biaya the others lack. */
+  const perType: [AccountRef, ManualJournalLine['account_type'], boolean][] = [
+    [cash, 'ASSET', false],
+    [ppnOut, 'LIABILITY', false],
+    [openingEquity, 'EQUITY', false],
+    [revenue, 'REVENUE', false],
+    [salaries, 'EXPENSE', false],
+    [bankCharges, 'EXPENSE', true],
+  ];
+  const sheetLines = (types: typeof perType) =>
+    types.map(([account, account_type, centred], index) => ({
+      line_no: index + 1,
+      account,
+      account_type,
+      side: 'DEBIT' as const,
+      amount: '1000',
+      ...(centred ? { cost_center: bpo } : {}),
+    }));
+  const journalLines = (types: typeof perType) =>
+    sheetLines(types).map(({ account, account_type, side, amount, cost_center }) => ({
+      account,
+      account_type,
+      side,
+      amount,
+      ...(cost_center === undefined ? {} : { cost_center }),
+    }));
+
+  const sheets = (types: typeof perType) => {
+    const journal = manualJournal.submitted({ lines: journalLines(types) });
+    const disbursement = cashDisbursement.submitted({ lines: sheetLines(types) });
+    const receipt = cashReceipt.submitted({ lines: sheetLines(types) });
+    return [
+      {
+        name: 'Jurnal Umum',
+        shown: { document: manualJournals, body: journal },
+        date: journal.journal_date,
+      },
+      {
+        name: 'Kas Keluar',
+        shown: { document: cashDisbursements, body: disbursement },
+        date: disbursement.document_date,
+      },
+      {
+        name: 'Kas Masuk',
+        shown: { document: cashReceipts, body: receipt },
+        date: receipt.document_date,
+      },
+    ];
+  };
+
+  it.each(sheets(perType))(
+    '$name hanya menyebut baris pendapatan dan beban tanpa Pusat Biaya',
+    async ({ shown, date }) => {
+      await open(shown);
+
+      expect(doubts()).toEqual([text.oddDate(formatDate(date)), lineList(text.uncentred, 4, 5)]);
+    },
+  );
+
+  it.each(sheets(perType.slice(0, 3)))(
+    '$name diam soal baris akun neraca tanpa Pusat Biaya',
+    async ({ shown, date }) => {
+      await open(shown);
+
+      expect(doubts()).toEqual([text.oddDate(formatDate(date))]);
+    },
+  );
+
+  const uncentredFee = cashTransfer.submitted();
+
+  it('Transfer Kas/Bank menyebut biaya transfer tanpa Pusat Biaya', async () => {
+    await open({ document: cashTransfers, body: uncentredFee });
+
+    expect(doubts()).toEqual([
+      text.oddDate(formatDate(uncentredFee.document_date)),
+      text.uncentredFee,
+    ]);
   });
-  const disbursement = cashDisbursement.submitted({
-    lines: cashDisbursement.draft().lines.map((each) => withoutCostCenter(each)),
+
+  it('menampilkan daftarnya hanya karena biaya transfernya', async () => {
+    todayIs('2026-12-20');
+    await open({ document: cashTransfers, body: uncentredFee });
+
+    expect(doubts()).toEqual([text.uncentredFee]);
   });
-  const receipt = cashReceipt.submitted({
-    lines: cashReceipt.draft().lines.map((each) => withoutCostCenter(each)),
-  });
-  const numbers = (lines: readonly unknown[]) => lines.map((_, index) => index + 1);
+
+  const noFee = cashTransfer.submitted();
+  delete noFee.fee_account;
+  delete noFee.fee_amount;
+  delete noFee.fee_bearer;
 
   it.each([
+    { name: 'tanpa biaya', body: noFee, me: admin },
     {
-      name: 'Jurnal Umum',
-      shown: { document: manualJournals, body: journal },
-      date: journal.journal_date,
-      lines: numbers(journal.lines),
+      name: 'dengan biaya ber-Pusat Biaya',
+      body: cashTransfer.submitted({ fee_cost_center: bpo }),
+      me: admin,
     },
     {
-      name: 'Kas Keluar',
-      shown: { document: cashDisbursements, body: disbursement },
-      date: disbursement.document_date,
-      lines: numbers(disbursement.lines),
+      name: 'di perusahaan tanpa Pusat Biaya',
+      body: uncentredFee,
+      me: { ...admin, uses_cost_centers: false },
     },
-    {
-      name: 'Kas Masuk',
-      shown: { document: cashReceipts, body: receipt },
-      date: receipt.document_date,
-      lines: numbers(receipt.lines),
-    },
-  ])('$name memeriksa Pusat Biaya barisnya', async ({ shown, date, lines }) => {
-    await open(shown);
+  ])('Transfer Kas/Bank $name tidak menyebut Pusat Biaya', async ({ body, me }) => {
+    todayIs('2026-12-20');
+    await open({ document: cashTransfers, body }, me);
 
-    expect(doubts()).toEqual([text.oddDate(formatDate(date)), lineList(text.uncentred, ...lines)]);
+    expect(list()).not.toBeInTheDocument();
   });
 
   it.each([
@@ -264,11 +339,6 @@ describe('Pemeriksaan baris tiap dokumen', () => {
       name: 'Saldo Awal Piutang',
       shown: { document: openingReceivables, body: openingReceivable.submitted() },
       date: openingReceivable.draft().document_date,
-    },
-    {
-      name: 'Transfer Kas/Bank',
-      shown: { document: cashTransfers, body: cashTransfer.submitted() },
-      date: cashTransfer.draft().document_date,
     },
     {
       name: 'Penerimaan Pelanggan',

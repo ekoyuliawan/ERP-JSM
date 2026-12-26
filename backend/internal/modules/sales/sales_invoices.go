@@ -643,6 +643,8 @@ type SalesInvoiceSummary struct {
 	Currency         finance.Currency
 	Total            decimal.Decimal
 	TaxInvoiceNumber *string
+	// AwaitingTaxInvoice marks the rows the filter TaxInvoiceRecorded = false keeps.
+	AwaitingTaxInvoice bool
 }
 
 // Total counts every match of the filter, not just this page.
@@ -707,16 +709,17 @@ func (s *service) SalesInvoices(ctx context.Context, filter SalesInvoiceFilter, 
 			return SalesInvoicePage{}, err
 		}
 		items = append(items, SalesInvoiceSummary{
-			ID:               row.ID,
-			DraftCode:        row.DraftCode,
-			Number:           row.Number,
-			Status:           finance.DocumentStatus(row.Status),
-			Customer:         CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
-			InvoiceDate:      row.InvoiceDate,
-			DueDate:          row.DueDate,
-			Currency:         currency,
-			Total:            row.Total,
-			TaxInvoiceNumber: row.TaxInvoiceNumber,
+			ID:                 row.ID,
+			DraftCode:          row.DraftCode,
+			Number:             row.Number,
+			Status:             finance.DocumentStatus(row.Status),
+			Customer:           CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
+			InvoiceDate:        row.InvoiceDate,
+			DueDate:            row.DueDate,
+			Currency:           currency,
+			Total:              row.Total,
+			TaxInvoiceNumber:   row.TaxInvoiceNumber,
+			AwaitingTaxInvoice: row.AwaitingTaxInvoice,
 		})
 	}
 	return SalesInvoicePage{Items: items, Total: total}, nil

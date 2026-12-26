@@ -1511,6 +1511,9 @@ type CashMovementFormOptions struct {
 type CashMovementLine struct {
 	Account AccountRef `json:"account"`
 
+	// AccountType Tipe Akun baris ini
+	AccountType AccountType `json:"account_type"`
+
 	// Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
 	//
 	//
@@ -2953,6 +2956,9 @@ type ManualJournalInput struct {
 type ManualJournalLine struct {
 	Account AccountRef `json:"account"`
 
+	// AccountType Tipe Akun baris ini
+	AccountType AccountType `json:"account_type"`
+
 	// Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
 	//
 	//
@@ -3629,12 +3635,14 @@ type SalesInvoicePage struct {
 
 // SalesInvoiceSummary defines model for SalesInvoiceSummary.
 type SalesInvoiceSummary struct {
-	Currency    Currency           `json:"currency"`
-	Customer    CustomerRef        `json:"customer"`
-	DraftCode   string             `json:"draft_code"`
-	DueDate     openapi_types.Date `json:"due_date"`
-	Id          openapi_types.UUID `json:"id"`
-	InvoiceDate openapi_types.Date `json:"invoice_date"`
+	// AwaitingTaxInvoice `true` bila faktur menunggu Faktur Pajak: POSTED, ber-PPN, dan belum dicatat; aturan yang sama dengan filter `tax_invoice_recorded=false`
+	AwaitingTaxInvoice bool               `json:"awaiting_tax_invoice"`
+	Currency           Currency           `json:"currency"`
+	Customer           CustomerRef        `json:"customer"`
+	DraftCode          string             `json:"draft_code"`
+	DueDate            openapi_types.Date `json:"due_date"`
+	Id                 openapi_types.UUID `json:"id"`
+	InvoiceDate        openapi_types.Date `json:"invoice_date"`
 
 	// Number Nomor resmi; baru ada setelah POSTED
 	Number *string `json:"number,omitempty"`

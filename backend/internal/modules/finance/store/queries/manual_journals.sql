@@ -33,7 +33,7 @@ FROM fin_manual_journals
 WHERE id = @id;
 
 -- name: ListManualJournalLines :many
-SELECT l.account_id, a.code AS account_code, a.name AS account_name, l.side,
+SELECT l.account_id, a.code AS account_code, a.name AS account_name, a.account_type, l.side,
        l.amount_tx AS amount, l.cost_center_id, l.memo
 FROM fin_manual_journal_lines l
 JOIN fin_accounts a ON a.id = l.account_id

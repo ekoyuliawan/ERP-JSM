@@ -312,8 +312,9 @@ func toCashMovementCashAccount(c finance.CashAccountRef) gen.CashMovementCashAcc
 
 func toCashMovementLine(i int, l finance.CashMovementLine) gen.CashMovementLine {
 	line := gen.CashMovementLine{
-		LineNo: i + 1, Account: toAccountRef(l.Account), Description: optionalString(l.Description),
-		Side: gen.JournalSide(l.Side), Amount: l.Amount,
+		LineNo: i + 1, Account: toAccountRef(l.Account), AccountType: gen.AccountType(l.AccountType),
+		Description: optionalString(l.Description),
+		Side:        gen.JournalSide(l.Side), Amount: l.Amount,
 	}
 	if l.CostCenter != nil {
 		ref := toCostCenterRef(*l.CostCenter)

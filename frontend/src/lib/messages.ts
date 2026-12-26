@@ -119,6 +119,7 @@ export const messages = {
     zeroPrice: 'Harga satuan 0',
     untaxed: 'Tanpa Kode Pajak',
     uncentred: 'Tanpa Pusat Biaya',
+    uncentredFee: 'Tanpa Pusat Biaya: biaya transfer',
     lines: 'baris',
     line: (no: number) => `Baris ${String(no)}`,
     others: (count: number) => `dan ${String(count)} lainnya`,
