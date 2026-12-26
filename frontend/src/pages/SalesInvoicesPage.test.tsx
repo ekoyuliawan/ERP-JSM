@@ -25,6 +25,7 @@ function summary(
     due_date: '2026-04-09',
     currency: idr,
     total: '13320000',
+    awaiting_tax_invoice: false,
     ...fields,
   };
 }
@@ -174,6 +175,27 @@ describe('Daftar Faktur Penjualan', () => {
     expect(await screen.findByText(messages.documentForm.invalidRange)).toBeInTheDocument();
     expect(screen.queryByText('DRAFT-0002')).not.toBeInTheDocument();
     expect(list.queries).toHaveLength(0);
+  });
+
+  it('menulis Belum dicatat hanya pada faktur yang menurut server menunggu Faktur Pajak', async () => {
+    const posted = (id: string, number: string, awaiting: boolean) =>
+      summary({
+        id,
+        draft_code: number,
+        number,
+        status: 'POSTED',
+        awaiting_tax_invoice: awaiting,
+      });
+    // Both are POSTED without a number: only the server knows which one bears PPN.
+    await openListAs(admin, '/sales/invoices', [
+      posted('0190f1d2-0000-7000-8000-00000000f004', 'INV/2026/03/0004', true),
+      posted('0190f1d2-0000-7000-8000-00000000f005', 'INV/2026/03/0005', false),
+    ]);
+
+    expect(within(row('INV/2026/03/0004')).getByText(text.taxInvoiceMissing)).toBeInTheDocument();
+    expect(
+      within(row('INV/2026/03/0005')).queryByText(text.taxInvoiceMissing),
+    ).not.toBeInTheDocument();
   });
 
   it('menampilkan nomor Faktur Pajak dan menyaring faktur yang Faktur Pajaknya belum dicatat', async () => {

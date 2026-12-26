@@ -167,6 +167,7 @@ type CashMovement struct {
 
 type CashMovementLine struct {
 	Account     AccountRef
+	AccountType AccountType
 	Side        JournalSide
 	Amount      decimal.Decimal
 	Description string
@@ -461,8 +462,8 @@ func (m cashMovements) build(ctx context.Context, tx pgx.Tx, row store.GetCashMo
 	}
 	for _, l := range rows {
 		line := CashMovementLine{
-			Account: AccountRef{ID: l.AccountID, Code: l.AccountCode, Name: l.AccountName},
-			Side:    JournalSide(l.Side), Amount: l.Amount, Description: textOf(l.Description),
+			Account: AccountRef{ID: l.AccountID, Code: l.AccountCode, Name: l.AccountName}, AccountType: AccountType(l.AccountType),
+			Side: JournalSide(l.Side), Amount: l.Amount, Description: textOf(l.Description),
 		}
 		if l.CostCenterID != nil {
 			ref := costCenters[*l.CostCenterID]

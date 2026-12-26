@@ -3224,6 +3224,8 @@ export interface components {
       total: components['schemas']['Decimal4'];
       /** @description Nomor Faktur Pajak yang tercatat; tidak ada bila belum dicatat */
       tax_invoice_number?: string;
+      /** @description `true` bila faktur menunggu Faktur Pajak: POSTED, ber-PPN, dan belum dicatat; aturan yang sama dengan filter `tax_invoice_recorded=false` */
+      awaiting_tax_invoice: boolean;
     };
     SalesInvoicePage: {
       items: components['schemas']['SalesInvoiceSummary'][];
@@ -3960,6 +3962,8 @@ export interface components {
     CashMovementLine: {
       line_no: number;
       account: components['schemas']['AccountRef'];
+      /** @description Tipe Akun baris ini */
+      account_type: components['schemas']['AccountType'];
       description?: string;
       side: components['schemas']['JournalSide'];
       amount: components['schemas']['Decimal4'];
@@ -4611,6 +4615,8 @@ export interface components {
     };
     ManualJournalLine: {
       account: components['schemas']['AccountRef'];
+      /** @description Tipe Akun baris ini */
+      account_type: components['schemas']['AccountType'];
       side: components['schemas']['JournalSide'];
       amount: components['schemas']['Decimal4'];
       cost_center?: components['schemas']['CostCenterRef'];

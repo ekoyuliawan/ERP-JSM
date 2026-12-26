@@ -454,11 +454,12 @@ type JournalEntryLine struct {
 }
 
 type ManualJournalLine struct {
-	Account    AccountRef
-	Side       JournalSide
-	Amount     decimal.Decimal
-	CostCenter *core.CostCenterRef
-	Memo       string
+	Account     AccountRef
+	AccountType AccountType
+	Side        JournalSide
+	Amount      decimal.Decimal
+	CostCenter  *core.CostCenterRef
+	Memo        string
 }
 
 // ManualJournalSummary is a Manual Journal as a list shows it, without its lines.

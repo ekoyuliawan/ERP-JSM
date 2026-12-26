@@ -20,11 +20,12 @@ type currency struct {
 }
 
 type manualJournalLine struct {
-	Account    ref    `json:"account"`
-	Side       string `json:"side"`
-	Amount     string `json:"amount"`
-	CostCenter *ref   `json:"cost_center"`
-	Memo       string `json:"memo"`
+	Account     ref    `json:"account"`
+	AccountType string `json:"account_type"`
+	Side        string `json:"side"`
+	Amount      string `json:"amount"`
+	CostCenter  *ref   `json:"cost_center"`
+	Memo        string `json:"memo"`
 }
 
 type manualJournal struct {
@@ -109,6 +110,26 @@ func TestAnUnbalancedDraftIsSavedInTheBaseCurrencyWithATemporaryCode(t *testing.
 	}
 	if second := decodeInto[manualJournal](t, manualJournals.mustCreate(t, srv.URL, admin, journalBody("2026-04-01", "Kosong"))); second.DraftCode != "DRAFT-0002" {
 		t.Errorf("second draft code = %s, want DRAFT-0002", second.DraftCode)
+	}
+}
+
+// "Perlu diperiksa" names only the lines on Pendapatan and Beban, so each line says its Account's type.
+func TestEachJournalLineNamesTheTypeOfItsAccount(t *testing.T) {
+	w := newWorld(t)
+	var lines []map[string]any
+	for _, a := range []account{w.cash, w.outputVAT, w.openingEquity, w.revenue, w.salaries} {
+		lines = append(lines, line(a, "DEBIT", "1"))
+	}
+	created := decodeInto[manualJournal](t, manualJournals.mustCreate(t, w.srv.URL, w.admin, journalBody("2026-03-31", "Tipe", lines...)))
+
+	got := decodeInto[manualJournal](t, manualJournals.get(t, w.srv.URL, w.admin, created.ID))
+
+	var types []string
+	for _, l := range got.Lines {
+		types = append(types, l.AccountType)
+	}
+	if want := []string{"ASSET", "LIABILITY", "EQUITY", "REVENUE", "EXPENSE"}; !slices.Equal(types, want) {
+		t.Errorf("account types = %v, want %v", types, want)
 	}
 }
 

@@ -170,10 +170,11 @@ func toManualJournal(j finance.ManualJournal) gen.ManualJournal {
 	lines := make([]gen.ManualJournalLine, 0, len(j.Lines))
 	for _, l := range j.Lines {
 		line := gen.ManualJournalLine{
-			Account: toAccountRef(l.Account),
-			Side:    gen.JournalSide(l.Side),
-			Amount:  l.Amount,
-			Memo:    optionalString(l.Memo),
+			Account:     toAccountRef(l.Account),
+			AccountType: gen.AccountType(l.AccountType),
+			Side:        gen.JournalSide(l.Side),
+			Amount:      l.Amount,
+			Memo:        optionalString(l.Memo),
 		}
 		if l.CostCenter != nil {
 			ref := toCostCenterRef(*l.CostCenter)

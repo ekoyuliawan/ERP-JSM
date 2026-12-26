@@ -43,8 +43,15 @@ const journalId = manualJournal.draft().id;
 const unbalanced: Partial<ManualJournal> = {
   total_credit: '1000000',
   lines: [
-    { account: salaries, side: 'DEBIT', amount: '1500000.5', cost_center: bpo, memo: 'BPO' },
-    { account: cash, side: 'CREDIT', amount: '1000000' },
+    {
+      account: salaries,
+      account_type: 'EXPENSE',
+      side: 'DEBIT',
+      amount: '1500000.5',
+      cost_center: bpo,
+      memo: 'BPO',
+    },
+    { account: cash, account_type: 'ASSET', side: 'CREDIT', amount: '1000000' },
   ],
 };
 
