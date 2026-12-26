@@ -14,7 +14,7 @@
 2. **Before the review**, shoot the running page at 1440 × 900 and at 1200px, and compare it with the picture part by part: frame, filters, table, status, totals, spacing. **Done when every difference is fixed or listed in the PR under "Selisih dari Klasik" with its reason.**
 3. **A ticket that adds or redraws the reference image of a page type** (list, detail, form, master, report, Beranda, login) also gets both of these. A ticket that repeats a finished pattern stops at step 2.
    - **Worst-case data**, with the `break-ui` skill, through the fixtures of `frontend/e2e/pages.spec.ts` instead of its toggle: a 100-character name without spaces, 13-digit amounts, 60 lines, nothing at all. Each real break is fixed and becomes a check in that file, so the tickets after it are held without the skill.
-   - **A third reviewer, Tampilan**, started in the same message as the two of `/code-review`. Its prompt is below. One round: a fresh reviewer always finds something else (three rounds on F2 went 29, 29, 31 of 40).
+   - **A Tampilan review**, with the prompt below. It is the PR's one reviewer (**Code review** in `docs/agents/implement.md`) when only the look changes; when the change needs that reviewer for its behaviour or risk, the thread answers the prompt itself. One round: a fresh reviewer always finds something else (three rounds on F2 went 29, 29, 31 of 40).
 4. **Reference images**, below, before the PR.
 
 ### Prompt of the Tampilan reviewer
