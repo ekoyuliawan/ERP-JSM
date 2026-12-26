@@ -9,6 +9,7 @@ import { typeDate } from '../test/date';
 import { admin, bankReconciliationReader, signedInAs, warehouseStaff } from '../test/auth';
 import { deferred } from '../test/deferred';
 import { menuEntry, pagesWithoutData } from '../test/menu';
+import { reconnectAndSettle } from '../test/reconnect';
 import { renderApp } from '../test/renderApp';
 import { expectRequired } from '../test/required';
 import { http, server } from '../test/server';
@@ -236,7 +237,7 @@ describe('Daftar Rekonsiliasi Bank', () => {
     });
   });
 
-  it('memfokuskan isian kosong yang sudah ada saat pilihan rekening belum dimuat', async () => {
+  it('memfokuskan rekening juga selama pilihannya belum dimuat', async () => {
     server.use(signedInAs(admin));
     serve([april]);
     server.use(
@@ -253,7 +254,79 @@ describe('Daftar Rekonsiliasi Bank', () => {
     await user.click(within(dialog).getByRole('button', { name: text.startSubmit }));
 
     await waitFor(() => {
-      expect(within(dialog).getByLabelText(text.statementDateLabel)).toHaveFocus();
+      expect(within(dialog).getByRole('combobox', { name: text.cashAccountLabel })).toHaveFocus();
+    });
+  });
+
+  it('pilihan rekening yang gagal dimuat: isiannya tetap ada bersama Coba lagi, yang tidak membuang isian lain', async () => {
+    server.use(signedInAs(admin), pagesWithoutData);
+    serve([april]);
+    let failing = true;
+    let posted = 0;
+    server.use(
+      http.get('/api/v1/bank-reconciliations/form-options', ({ response }) =>
+        failing
+          ? response.untyped(new Response(null, { status: 500 }))
+          : response(200).json({ cash_accounts: [bca, kas] }),
+      ),
+      http.post('/api/v1/bank-reconciliations', ({ response }) => {
+        posted += 1;
+        return response.untyped(new Response(null, { status: 500 }));
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/cash-bank/reconciliations');
+    await user.click(await screen.findByRole('button', { name: text.start }));
+    const dialog = await screen.findByRole('dialog', { name: text.startTitle });
+    expect(await within(dialog).findByText(text.optionsFailed)).toBeInTheDocument();
+    const account = () => within(dialog).getByRole('combobox', { name: text.cashAccountLabel });
+    await typeDate(user, within(dialog).getByLabelText(text.statementDateLabel), '30/4/2026');
+    await user.type(within(dialog).getByLabelText(text.statementBalanceLabel), '-250,5');
+
+    await user.click(within(dialog).getByRole('button', { name: text.startSubmit }));
+    await waitFor(() => {
+      expect(account()).toHaveFocus();
+    });
+    expect(within(dialog).getByText(text.cashAccountRequired)).toBeInTheDocument();
+    expect(posted).toBe(0);
+
+    failing = false;
+    await user.click(within(dialog).getByRole('button', { name: messages.retry }));
+
+    await waitFor(() => {
+      expect(within(dialog).queryByText(text.optionsFailed)).not.toBeInTheDocument();
+    });
+    expect(account()).toHaveFocus();
+    await user.click(account());
+    expect(await screen.findByText('KAS - Kas Kecil')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(text.statementDateLabel)).toHaveValue('30 Apr 2026');
+    expect(within(dialog).getByLabelText(text.statementBalanceLabel)).toHaveValue('-250,5');
+  });
+
+  it('rekening yang sudah dipilih tetap terlihat dan bisa dikirim bila pilihannya gagal dimuat ulang', async () => {
+    const { user, dialog, queryClient } = await openStartDialog();
+    await user.click(within(dialog).getByLabelText(text.cashAccountLabel));
+    await user.click(await screen.findByText('KAS - Kas Kecil'));
+    await typeDate(user, within(dialog).getByLabelText(text.statementDateLabel), '30/4/2026');
+    await user.type(within(dialog).getByLabelText(text.statementBalanceLabel), '0');
+    let sent: unknown;
+    server.use(
+      http.get('/api/v1/bank-reconciliations/form-options', ({ response }) =>
+        response.untyped(new Response(null, { status: 500 })),
+      ),
+      http.post('/api/v1/bank-reconciliations', async ({ request, response }) => {
+        sent = await request.json();
+        return response.untyped(new Response(null, { status: 500 }));
+      }),
+    );
+
+    await reconnectAndSettle(queryClient);
+
+    expect(within(dialog).getByText(text.optionsFailed)).toBeInTheDocument();
+    expect(within(dialog).getByTitle('KAS - Kas Kecil')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: text.startSubmit }));
+    await waitFor(() => {
+      expect(sent).toEqual(expect.objectContaining({ cash_account_id: kas.id }));
     });
   });
 

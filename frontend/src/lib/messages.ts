@@ -558,7 +558,7 @@ export const messages = {
     startFailed: 'Rekonsiliasi Bank gagal dimulai. Coba lagi beberapa saat lagi.',
     conflict:
       'Rekonsiliasi Bank sudah diubah orang lain. Muat ulang halaman untuk melihat versi terbaru.',
-    optionsFailed: 'Pilihan Rekening Kas/Bank gagal dimuat. Tutup lalu buka kembali formulir ini.',
+    optionsFailed: 'Pilihan Rekening Kas/Bank gagal dimuat. Coba lagi beberapa saat lagi.',
     cashAccountLabel: 'Rekening Kas/Bank',
     cashAccountPlaceholder: 'Pilih Rekening Kas/Bank',
     allCashAccounts: 'Semua rekening',

@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, Button, Flex, Form, Input, Spin, theme } from 'antd';
+import { Button, Flex, Form, Input, theme } from 'antd';
 import { useForm } from 'react-hook-form';
 
 import {
@@ -15,7 +15,6 @@ import {
   startReconciliationFields,
   startReconciliationSchema,
 } from '../lib/bankReconciliation';
-import { focusFirstError } from '../lib/errorFocus';
 import { messages } from '../lib/messages';
 import { placeServerErrors } from '../lib/serverErrors';
 import { DateField } from './DocumentFormFields';
@@ -49,11 +48,9 @@ export function StartBankReconciliationDialog({
   const form = useForm<StartReconciliationValues>({
     resolver: zodResolver(startReconciliationSchema),
     mode: 'onTouched',
-    // The account's input mounts once its options load, maybe after the two below it.
-    shouldFocusError: false,
     defaultValues: startReconciliationDefaults,
   });
-  const { control, handleSubmit, setError, setFocus } = form;
+  const { control, handleSubmit, setError } = form;
   const unsaved = useUnsavedChanges(form.formState.isDirty);
 
   const save = async (values: StartReconciliationValues) => {
@@ -74,36 +71,8 @@ export function StartBankReconciliationDialog({
       placeServerErrors(error, startReconciliationFields, setError);
     }
   };
-  const onSubmit = handleSubmit(save, (errors) => {
-    // Until its options load there is no account input to focus, so the next one takes it.
-    const shown = startReconciliationFields.filter(
-      (name) => name !== 'cash_account_id' || options.data !== undefined,
-    );
-    focusFirstError(errors, shown, setFocus);
-  });
+  const onSubmit = handleSubmit(save);
 
-  let accountField;
-  if (options.isError) {
-    accountField = <Alert type="error" showIcon title={text.optionsFailed} />;
-  } else if (options.data === undefined) {
-    accountField = (
-      <Flex justify="center">
-        <Spin />
-      </Flex>
-    );
-  } else {
-    accountField = (
-      <SelectField
-        control={control}
-        idPrefix={idPrefix}
-        name="cash_account_id"
-        label={text.cashAccountLabel}
-        required
-        placeholder={text.cashAccountPlaceholder}
-        options={cashAccountOptions(options.data.cash_accounts)}
-      />
-    );
-  }
   return (
     <FormDialog title={text.startTitle} unsaved={unsaved} onClose={onClose}>
       {(close) => (
@@ -121,7 +90,16 @@ export function StartBankReconciliationDialog({
             onFinish={() => void onSubmit()}
             noValidate
           >
-            {accountField}
+            <SelectField
+              control={control}
+              idPrefix={idPrefix}
+              name="cash_account_id"
+              label={text.cashAccountLabel}
+              required
+              placeholder={text.cashAccountPlaceholder}
+              options={cashAccountOptions(options.data?.cash_accounts ?? [])}
+              source={{ query: options, failedMessage: text.optionsFailed }}
+            />
             <DateField
               control={control}
               idPrefix={idPrefix}
