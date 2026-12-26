@@ -11,6 +11,7 @@ import {
   DocumentFormPage,
 } from '../components/DocumentFormPage';
 import { BuyerNoteWarning } from '../components/BuyerNoteWarning';
+import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { FormField } from '../components/FormField';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { HeaderFields } from '../components/HeaderFields';
@@ -20,9 +21,7 @@ import { ReadValue } from '../components/ReadValue';
 import { RequirePermission } from '../components/RequirePermission';
 import { SettledWarning } from '../components/SettledWarning';
 import { TextField } from '../components/TextField';
-import { Loading } from '../components/Unavailable';
 import { creditNoteFormApi, useInvoiceLines } from '../hooks/useCreditNotes';
-import { useDocumentFormOptions } from '../hooks/useSourceDocument';
 import type { CreditNote, CreditNoteFormOptions, CreditNoteInput } from '../lib/api/client';
 import {
   type CreditNoteValues,
@@ -484,32 +483,20 @@ const creditNoteForm: DocumentFormDeclaration<
 };
 
 /**
- * The form of a Nota Kredit opened from a Faktur Penjualan: it waits for the invoice's lines and the
- * invoices still offered, as read after this page opened, so the form starts with what is left now
- * and not with what a visit before it cached (the form reads its values only once). If the lines
- * cannot be read, the invoice is chosen and its lines are left to the Muat baris faktur button.
+ * The form of a Nota Kredit opened from a Faktur Penjualan: it starts with what is left of the
+ * invoice's lines now. If the lines cannot be read, the invoice is chosen and its lines are left to
+ * the Muat baris faktur button.
  */
 function NewCreditNoteFrom({ invoiceId }: { invoiceId: string }) {
   const invoiceLines = useInvoiceLines(invoiceId);
-  const options = useDocumentFormOptions(creditNotes, creditNoteFormApi.fetchOptions);
-  if (!invoiceLines.isFetchedAfterMount || !options.isFetchedAfterMount) {
-    return <Loading title={text.newTitle} framed />;
-  }
   return (
-    <DocumentFormPage
-      form={{
-        ...creditNoteForm,
-        defaults: (document, day, options) =>
-          document === undefined
-            ? newCreditNoteValuesFor(
-                day,
-                invoiceId,
-                options.invoices,
-                invoiceLines.data ?? [],
-                options.currency.minor_unit,
-              )
-            : creditNoteValues(document),
-      }}
+    <FilledDocumentForm
+      form={creditNoteForm}
+      waitFor={invoiceLines}
+      fill={() => invoiceLines.data ?? []}
+      values={(lines, options, day) =>
+        newCreditNoteValuesFor(day, invoiceId, options.invoices, lines, options.currency.minor_unit)
+      }
     />
   );
 }

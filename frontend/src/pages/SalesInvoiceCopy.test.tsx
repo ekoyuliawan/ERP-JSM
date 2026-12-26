@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SalesInvoice, SalesInvoiceFormOptions, SalesInvoiceInput } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
-import { admin, signedInAs } from '../test/auth';
+import { admin, permissionDenied, signedInAs } from '../test/auth';
 import { chooseAction } from '../test/cycle';
 import { salesInvoice } from '../test/documents';
 import { bpo, budi, idr, jasa, net14, net30, ppn12, reimb, sinar } from '../test/fixtures';
@@ -76,9 +76,9 @@ const copyPath = (id: string) => `/sales/invoices/new?copy_of=${id}`;
 
 async function openCopy(source: SalesInvoice = december) {
   const user = userEvent.setup();
-  renderApp(copyPath(source.id));
+  const { queryClient } = renderApp(copyPath(source.id));
   await screen.findByRole('button', { name: shared.save });
-  return user;
+  return Object.assign(user, { queryClient });
 }
 
 const description = (line: number) =>
@@ -326,5 +326,73 @@ describe('Salin faktur', () => {
 
     await screen.findByRole('button', { name: shared.save });
     expect(description(1)).toHaveValue('Jasa pengamanan, Januari 2027 (SPK/07/2026)');
+  });
+
+  it('mengisi salinan sesudah pilihan form yang gagal dimuat dicoba lagi', async () => {
+    let failing = true;
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/sales-invoices/form-options', ({ response }) =>
+        failing
+          ? response.untyped(new HttpResponse(null, { status: 500 }))
+          : response(200).json(formOptions),
+      ),
+      serveInvoice(december),
+    );
+    const user = userEvent.setup();
+    renderApp(copyPath(december.id));
+    expect(await screen.findByText(text.optionsFailed)).toBeVisible();
+
+    failing = false;
+    await user.click(screen.getByRole('button', { name: messages.retry }));
+
+    await screen.findByRole('button', { name: shared.save });
+    expect(description(1)).toHaveValue('Jasa pengamanan, Januari 2027 (SPK/07/2026)');
+    expect(notice()).toBeVisible();
+  });
+
+  it('menampilkan 403 bila faktur yang akan disalin tidak boleh dibaca', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response.untyped(HttpResponse.json(permissionDenied, { status: 403 })),
+      ),
+    );
+    renderApp(copyPath(december.id));
+
+    expect(await screen.findByText(messages.forbidden.description)).toBeVisible();
+  });
+
+  it('tidak membuang isian bila faktur asalnya gagal dimuat ulang sesudah simpan ditolak', async () => {
+    let failing = false;
+    let reloads = 0;
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) => {
+        if (!failing) {
+          return response(200).json(december);
+        }
+        reloads += 1;
+        return response.untyped(new HttpResponse(null, { status: 500 }));
+      }),
+      http.post('/api/v1/sales-invoices', ({ response }) =>
+        response.untyped(new HttpResponse(null, { status: 500 })),
+      ),
+    );
+    const user = await openCopy();
+    await user.type(screen.getByLabelText(text.customerReferenceLabel), 'PO-BARU');
+
+    failing = true;
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    expect(await screen.findByText(text.saveFailed)).toBeVisible();
+    await waitFor(() => {
+      expect(reloads).toBe(1);
+      expect(user.queryClient.isFetching()).toBe(0);
+    });
+    expect(screen.queryByText(text.sourceLoadFailed)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(text.customerReferenceLabel)).toHaveValue('PO-BARU');
   });
 });

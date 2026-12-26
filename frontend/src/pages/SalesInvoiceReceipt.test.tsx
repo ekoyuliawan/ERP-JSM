@@ -478,6 +478,31 @@ describe('Form Penerimaan Pelanggan yang dibuka dari Faktur Penjualan', () => {
     expect(invoiceOf(1)).toHaveTextContent(source.number);
   });
 
+  it('menawarkan jalan kembali ke fakturnya bila pilihan form gagal dimuat, dan mengisi form sesudah Coba lagi', async () => {
+    let failing = true;
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/customer-payments/form-options', ({ response }) =>
+        failing ? response.untyped(new HttpResponse(null, { status: 500 })) : undefined,
+      ),
+      serveInvoice(salesInvoice.posted({ settlement: unpaid })),
+      ...serveReceiptForm(),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/customer-payments/new?sales_invoice_id=${invoiceId}`);
+    expect(await screen.findByText(text.optionsFailed)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: text.backToSource })).toHaveAttribute(
+      'href',
+      `/sales/invoices/${invoiceId}`,
+    );
+
+    failing = false;
+    await user.click(retryButton());
+
+    expect(await screen.findByRole('form', { name: text.newTitle })).toBeInTheDocument();
+    expect(invoiceOf(1)).toHaveTextContent(source.number);
+  });
+
   it('tidak menawarkan Coba lagi untuk faktur yang tidak ditemukan', async () => {
     server.use(
       signedInAs(admin),
