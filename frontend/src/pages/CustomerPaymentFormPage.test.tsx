@@ -13,6 +13,7 @@ import type {
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { cycleText, customerPayments } from '../lib/sourceDocuments';
+import { listenToRegions, pastTypingPause } from '../test/announced';
 import { typeDate } from '../test/date';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { deferred } from '../test/deferred';
@@ -304,12 +305,15 @@ describe('Form Penerimaan Pelanggan', () => {
     expect(cashReceivedField()).toHaveValue('1.372.000,00');
     expect(figure(text.pph23TotalLabel)).toBe('28.000,00');
     expect(figure(text.differenceLabel)).toBe('0,00');
+    await pastTypingPause();
     expect(screen.queryByText(text.pph23Differs('20.000,00'))).not.toBeInTheDocument();
 
     await user.clear(pph23Of(2));
     await user.type(pph23Of(2), '15000');
 
-    expect(screen.getByText(text.pph23Differs('20.000,00'))).toBeInTheDocument();
+    expect(await screen.findByText(text.pph23Differs('20.000,00'))).toBeInTheDocument();
+    // None on the first line, whose figure is as estimated.
+    expect(screen.getAllByText(/PPh 23 dipotong berbeda/)).toHaveLength(1);
     expect(screen.getByLabelText(shared.inLine(text.remainingAfterLabel, 2))).toHaveTextContent(
       '5.000,00',
     );
@@ -439,6 +443,7 @@ describe('Form Penerimaan Pelanggan', () => {
     await waitFor(() => {
       expect(discountOf(1)).toHaveValue('20.000,00');
     });
+    await pastTypingPause();
     expect(screen.queryByText(text.discountDiffers('20.000,00'))).not.toBeInTheDocument();
 
     await typeDate(user, screen.getByLabelText(text.dateLabel), '12/12/2026');
@@ -472,7 +477,7 @@ describe('Form Penerimaan Pelanggan', () => {
     await user.clear(discountOf(1));
     await user.type(discountOf(1), '10000');
 
-    expect(screen.getByText(text.discountDiffers('20.000,00'))).toBeInTheDocument();
+    expect(await screen.findByText(text.discountDiffers('20.000,00'))).toBeInTheDocument();
 
     await user.clear(discountOf(1));
     await user.type(discountOf(1), '20000');
@@ -488,14 +493,17 @@ describe('Form Penerimaan Pelanggan', () => {
     await waitFor(() => {
       expect(cashLines()).toBe(2);
     });
+    await pastTypingPause();
     expect(screen.queryByText(text.discountDiffers('0,00'))).not.toBeInTheDocument();
 
     // Baris 1 faktur lama (Saldo Awal Piutang), baris 2 Faktur Penjualan tanpa diskon termin.
     await user.type(discountOf(1), '5000');
-    expect(screen.getAllByText(text.discountDiffers('0,00'))).toHaveLength(1);
+    expect(await screen.findAllByText(text.discountDiffers('0,00'))).toHaveLength(1);
 
     await user.type(discountOf(2), '5000');
-    expect(screen.getAllByText(text.discountDiffers('0,00'))).toHaveLength(2);
+    await waitFor(() => {
+      expect(screen.getAllByText(text.discountDiffers('0,00'))).toHaveLength(2);
+    });
   });
 
   it('membandingkan Diskon pelunasan dengan isi otomatisnya: 0 bila diskon termin akan menghabiskan sisa sesudah PPh 23', async () => {
@@ -509,11 +517,12 @@ describe('Form Penerimaan Pelanggan', () => {
       expect(cashLines()).toBe(1);
     });
     expect(discountOf(1)).toHaveValue('');
+    await pastTypingPause();
     expect(screen.queryByText(text.discountDiffers('20.000,00'))).not.toBeInTheDocument();
 
     await user.type(discountOf(1), '5000');
 
-    expect(screen.getByText(text.discountDiffers('0,00'))).toBeInTheDocument();
+    expect(await screen.findByText(text.discountDiffers('0,00'))).toBeInTheDocument();
   });
 
   it('meminta Kredit Pelanggan pada tanggal penerimaan: sumber bertanggal sesudahnya tidak ikut tersedia', async () => {
@@ -587,6 +596,7 @@ describe('Form Penerimaan Pelanggan', () => {
     await waitFor(() => {
       expect(figure(text.creditAvailableLabel)).toBe('400.000,00');
     });
+    await pastTypingPause();
     expect(screen.queryByText(/melebihi Total Tunai alokasi/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
     await waitFor(() => {
@@ -604,12 +614,12 @@ describe('Form Penerimaan Pelanggan', () => {
     expect(figure(text.creditUsedTotalLabel)).toBe('300.000,00');
     expect(figure(text.differenceLabel)).toBe('300.000,00');
     expect(figure(text.overpaymentLabel)).toBe('300.000,00');
-    expect(screen.getByText(text.overpaymentWarning('300.000,00'))).toBeInTheDocument();
+    expect(await screen.findByText(text.overpaymentWarning('300.000,00'))).toBeInTheDocument();
     expect(screen.queryByText(text.creditExceeds('400.000,00'))).not.toBeInTheDocument();
 
     await user.clear(creditOf(2));
     await user.type(creditOf(2), '500000');
-    expect(screen.getByText(text.creditExceeds('400.000,00'))).toBeInTheDocument();
+    expect(await screen.findByText(text.creditExceeds('400.000,00'))).toBeInTheDocument();
     await user.clear(creditOf(2));
     await user.type(creditOf(2), '300000');
 
@@ -641,8 +651,32 @@ describe('Form Penerimaan Pelanggan', () => {
 
     expect(figure(text.differenceLabel)).toBe('-400.000,00');
     expect(figure(text.overpaymentLabel)).toBe('0,00');
-    expect(screen.getByText(text.cashShort('400.000,00'))).toBeInTheDocument();
+    expect(await screen.findByText(text.cashShort('400.000,00'))).toBeInTheDocument();
     expect(screen.queryByText(/melebihi Total Tunai alokasi/)).not.toBeInTheDocument();
+  });
+
+  it('membacakan peringatan angka sekali sesudah ketikan berhenti, dan menghapusnya seketika saat angkanya benar', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices(), serveCredit());
+    const user = await openNew();
+    await startPayment(user);
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+    await waitFor(() => {
+      expect(cashLines()).toBe(2);
+    });
+    const said = listenToRegions();
+
+    await user.clear(cashReceivedField());
+    await user.type(cashReceivedField(), '1000000');
+
+    expect(said()).toEqual([]);
+    await screen.findByText(text.cashShort('400.000,00'));
+    expect(said()).toEqual([text.cashShort('400.000,00')]);
+
+    // 10.000.000 is more than the rows take: the old warning goes at once, the new one waits.
+    await user.type(cashReceivedField(), '0');
+    expect(screen.queryByText(text.cashShort('400.000,00'))).not.toBeInTheDocument();
+    await screen.findByText(text.overpaymentWarning('8.600.000,00'));
+    expect(said()).toEqual([text.cashShort('400.000,00'), text.overpaymentWarning('8.600.000,00')]);
   });
 
   it('mengizinkan Tunai diterima 0 bila baris dilunasi dengan Kredit dipakai', async () => {
@@ -932,6 +966,7 @@ describe('Form Penerimaan Pelanggan', () => {
 
     await user.type(discountOf(2), '5000');
 
+    await pastTypingPause();
     expect(screen.queryByText(text.discountDiffers('0,00'))).not.toBeInTheDocument();
   });
 
@@ -986,7 +1021,7 @@ describe('Form Penerimaan Pelanggan', () => {
       expect(cashLines()).toBe(1);
     });
     await user.clear(pph23Of(1));
-    expect(screen.getByText(text.pph23Differs('20.000,00'))).toBeInTheDocument();
+    expect(await screen.findByText(text.pph23Differs('20.000,00'))).toBeInTheDocument();
     const expectNoFigures = () => {
       expect(outstandingOf(1)).not.toBeInTheDocument();
       expect(
@@ -1167,7 +1202,7 @@ describe('Form Penerimaan Pelanggan', () => {
     expect(within(bar).getByLabelText(text.cashReceivedLabel)).toHaveTextContent('980.000,00');
 
     await user.clear(discountOf(1));
-    expect(within(grid).getByText(text.discountDiffers('20.000,00'))).toHaveAttribute(
+    expect(await within(grid).findByText(text.discountDiffers('20.000,00'))).toHaveAttribute(
       'role',
       'status',
     );

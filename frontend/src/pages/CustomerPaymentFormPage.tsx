@@ -23,6 +23,7 @@ import { LoadLines } from '../components/LoadLines';
 import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
 import { ReadValue } from '../components/ReadValue';
 import { RequirePermission } from '../components/RequirePermission';
+import { SettledWarning } from '../components/SettledWarning';
 import { Loading, Unavailable } from '../components/Unavailable';
 import { useCustomerCredit } from '../hooks/useCustomerCredit';
 import { customerPaymentFormApi, useOpenInvoices } from '../hooks/useCustomerPayments';
@@ -388,27 +389,27 @@ function RemainingCell(props: LineCellProps) {
 function LineWarnings(props: LineCellProps) {
   const { line, invoice } = useLineInvoice(props);
   const { token } = theme.useToken();
-  if (invoice === undefined) {
-    return null;
-  }
   const format = (amount: string) => formatAmount(amount, props.currency.minor_unit);
   // What loading the invoice on this date would fill in.
-  const termDiscount = expectedDeductions(invoice).discount;
-  const warnings = [
-    ...(compareAmounts(discountOf(line), termDiscount) === 0
-      ? []
-      : [text.discountDiffers(format(termDiscount))]),
-    ...(compareAmounts(withheldOf(line), invoice.estimated_pph23) === 0
-      ? []
-      : [text.pph23Differs(format(invoice.estimated_pph23))]),
-  ];
-  return warnings.length === 0 ? null : (
+  const termDiscount = invoice && expectedDeductions(invoice).discount;
+  return (
     <Flex gap={token.marginMD} wrap>
-      {warnings.map((warning) => (
-        <Typography.Text key={warning} type="warning" role="status">
-          {warning}
-        </Typography.Text>
-      ))}
+      <SettledWarning
+        type="warning"
+        message={
+          termDiscount === undefined || compareAmounts(discountOf(line), termDiscount) === 0
+            ? null
+            : text.discountDiffers(format(termDiscount))
+        }
+      />
+      <SettledWarning
+        type="warning"
+        message={
+          invoice === undefined || compareAmounts(withheldOf(line), invoice.estimated_pph23) === 0
+            ? null
+            : text.pph23Differs(format(invoice.estimated_pph23))
+        }
+      />
     </Flex>
   );
 }
@@ -509,21 +510,26 @@ function PreviewTotals({ control, minorUnit }: TotalProps) {
   return (
     <DocumentTotals rows={rows} minorUnit={minorUnit}>
       {creditFailure !== null && <LoadFailed message={text.creditFailed} retry={[credit]} />}
-      {isPositive(overpayment) && (
-        <Typography.Text type="warning" role="status">
-          {text.overpaymentWarning(format(overpayment))}
-        </Typography.Text>
-      )}
-      {compareAmounts(difference, '0') < 0 && (
-        <Typography.Text type="danger" role="status">
-          {text.cashShort(format(subtractAmounts('0', difference)))}
-        </Typography.Text>
-      )}
-      {available !== undefined && compareAmounts(creditUsed, available) > 0 && (
-        <Typography.Text type="danger" role="status">
-          {text.creditExceeds(format(available))}
-        </Typography.Text>
-      )}
+      <SettledWarning
+        type="warning"
+        message={isPositive(overpayment) ? text.overpaymentWarning(format(overpayment)) : null}
+      />
+      <SettledWarning
+        type="danger"
+        message={
+          compareAmounts(difference, '0') < 0
+            ? text.cashShort(format(subtractAmounts('0', difference)))
+            : null
+        }
+      />
+      <SettledWarning
+        type="danger"
+        message={
+          available !== undefined && compareAmounts(creditUsed, available) > 0
+            ? text.creditExceeds(format(available))
+            : null
+        }
+      />
     </DocumentTotals>
   );
 }

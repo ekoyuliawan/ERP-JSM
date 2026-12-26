@@ -13,6 +13,7 @@ import type {
 import { messages } from '../lib/messages';
 import { sumAmounts } from '../lib/money';
 import { customerRefunds, cycleText } from '../lib/sourceDocuments';
+import { listenToRegions, pastTypingPause } from '../test/announced';
 import { typeDate } from '../test/date';
 import { admin, signedInAs } from '../test/auth';
 import { customerRefund } from '../test/documents';
@@ -218,10 +219,18 @@ describe('Form Pengembalian Dana Pelanggan', () => {
 
     await typeInto(user, text.amountLabel, '300000');
     expect(figure(text.creditLeftLabel)).toBe('100.000,00');
+    await pastTypingPause();
     expect(screen.queryByText(text.creditExceeds('400.000,00'))).not.toBeInTheDocument();
 
+    const said = listenToRegions();
     await typeInto(user, text.amountLabel, '400001');
-    expect(screen.getByText(text.creditExceeds('400.000,00'))).toBeInTheDocument();
+    expect(said()).toEqual([]);
+    expect(await screen.findByText(text.creditExceeds('400.000,00'))).toBeInTheDocument();
+    expect(said()).toEqual([text.creditExceeds('400.000,00')]);
+
+    await typeInto(user, text.amountLabel, '300000');
+    expect(screen.queryByText(text.creditExceeds('400.000,00'))).not.toBeInTheDocument();
+    await typeInto(user, text.amountLabel, '400001');
 
     // A source dated after the refund is not credit it can draw.
     await typeDate(user, screen.getByLabelText(text.dateLabel), '1/11/2026');

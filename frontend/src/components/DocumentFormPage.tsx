@@ -712,6 +712,7 @@ function DocumentForm<
           )}
           <FormBar
             errorCount={errorCount}
+            submitCount={form.formState.submitCount}
             total={<Total {...parts} />}
             hints={<KeyHints hints={shortcuts.saveHints} />}
           >

@@ -38,7 +38,7 @@ import {
 } from '../test/fixtures';
 import { expectFocusedMessage } from '../test/focus';
 import { reconnect } from '../test/reconnect';
-import { visit } from '../test/menu';
+import { findMainMenu, visit } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 import {
@@ -1226,6 +1226,93 @@ describe.each(cases)(
     });
   },
 );
+
+describe('Fokus form dokumen yang selesai dimuat', () => {
+  const nav = messages.nav;
+  const journal = messages.manualJournals;
+  // The first isian of a new Jurnal Umum with nothing in it: its date starts filled.
+  const firstEmpty = () => screen.getByLabelText(journal.descriptionLabel);
+
+  /** A new Jurnal Umum whose choices are held back until `resolve`. */
+  function serveHeld() {
+    const choices = deferred();
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/manual-journals', () => HttpResponse.json({ items: [], total: 0 })),
+      http.get('/api/v1/manual-journals/form-options', async () => {
+        await choices.promise;
+        return HttpResponse.json(journalOptions);
+      }),
+    );
+    return choices;
+  }
+
+  async function arrive(choices: ReturnType<typeof deferred>) {
+    choices.resolve();
+    await screen.findByRole('button', { name: text.save });
+  }
+
+  async function followCreateLink(user: ReturnType<typeof userEvent.setup>) {
+    renderApp('/finance/manual-journals');
+    (await screen.findByRole('link', { name: journal.create })).focus();
+    await user.keyboard('{Enter}');
+    await screen.findByRole('heading', { name: journal.newTitle });
+  }
+
+  it('tidak mengambil fokus dari User yang selagi menunggu sudah pindah ke menu', async () => {
+    const choices = serveHeld();
+    const user = userEvent.setup();
+    await followCreateLink(user);
+    const module = within(await findMainMenu()).getByRole('button', { name: nav.finance });
+    module.focus();
+
+    await arrive(choices);
+
+    expect(module).toHaveFocus();
+  });
+
+  it('memulai di isian kosong pertama pada form yang dibuka lewat tautan dengan Enter', async () => {
+    const choices = serveHeld();
+    await followCreateLink(userEvent.setup());
+
+    await arrive(choices);
+
+    expect(firstEmpty()).toHaveFocus();
+  });
+
+  it('memulai di isian kosong pertama juga bila fokus masih di tombol yang memegangnya saat pindah halaman', async () => {
+    const choices = serveHeld();
+    const { router } = renderApp('/finance/manual-journals');
+    await findMainMenu();
+    // A button of the frame stays on the page, as it does under the browser's back button.
+    const search = screen.getByRole('button', { name: new RegExp(messages.search.button) });
+    search.focus();
+    await act(() => router.navigate({ to: '/finance/manual-journals/new' }));
+    await screen.findByRole('heading', { name: journal.newTitle });
+    expect(search).toHaveFocus();
+
+    await arrive(choices);
+
+    expect(firstEmpty()).toHaveFocus();
+  });
+
+  it('memulai di isian kosong pertama pada form yang dibuka lewat Cari', async () => {
+    const choices = serveHeld();
+    const user = userEvent.setup();
+    renderApp('/finance/manual-journals');
+    await findMainMenu();
+    await user.keyboard('{Control>}k{/Control}');
+    await user.type(
+      screen.getByRole('combobox', { name: messages.search.title }),
+      `${journal.create}{Enter}`,
+    );
+    await screen.findByRole('heading', { name: journal.newTitle });
+
+    await arrive(choices);
+
+    expect(firstEmpty()).toHaveFocus();
+  });
+});
 
 describe('Meninggalkan form dokumen yang sudah diubah', () => {
   const list = '/finance/manual-journals';

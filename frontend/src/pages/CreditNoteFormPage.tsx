@@ -18,6 +18,7 @@ import { type LineColumn, LineFigure } from '../components/LineGrid';
 import { LoadLines } from '../components/LoadLines';
 import { ReadValue } from '../components/ReadValue';
 import { RequirePermission } from '../components/RequirePermission';
+import { SettledWarning } from '../components/SettledWarning';
 import { TextField } from '../components/TextField';
 import { Loading } from '../components/Unavailable';
 import { creditNoteFormApi, useInvoiceLines } from '../hooks/useCreditNotes';
@@ -349,13 +350,15 @@ function PpnCell(props: LineCellProps) {
 function LineWarnings(props: LineCellProps) {
   const { line, chosen } = useCancelledLine(props);
   const amount = parseAmount(line.amount);
-  if (chosen === undefined || amount === null || compareAmounts(amount, leftOf(chosen)) <= 0) {
-    return null;
-  }
   return (
-    <Typography.Text type="danger" role="status">
-      {text.exceedsLine(formatAmount(leftOf(chosen), props.currency.minor_unit))}
-    </Typography.Text>
+    <SettledWarning
+      type="danger"
+      message={
+        chosen === undefined || amount === null || compareAmounts(amount, leftOf(chosen)) <= 0
+          ? null
+          : text.exceedsLine(formatAmount(leftOf(chosen), props.currency.minor_unit))
+      }
+    />
   );
 }
 

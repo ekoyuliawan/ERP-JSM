@@ -9,6 +9,7 @@ import type {
   SalesInvoiceInput,
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
+import { listenToRegions } from '../test/announced';
 import { typeDate } from '../test/date';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { salesInvoice } from '../test/documents';
@@ -767,6 +768,49 @@ describe('Kisi baris dan bilah bawah Faktur Penjualan', () => {
     await waitFor(() => {
       expect(within(bar()).getByRole('alert')).toHaveTextContent(shared.errorCount(4));
     });
+  });
+
+  it('mengganti jumlah kesalahan sesudah ketikan berhenti, kecuali saat simpan ditolak lagi', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await user.click(screen.getByRole('button', { name: shared.save }));
+    await within(bar()).findByText(shared.errorCount(5));
+    const said = listenToRegions();
+
+    // The keys come further apart than the field is put right, and for longer than the pause.
+    const typist = userEvent.setup({ delay: 300 });
+    await typist.type(field(text.quantityLabel, 1), '12345');
+
+    expect(said()).not.toContain(shared.errorCount(4));
+    expect(within(bar()).getByRole('alert')).toHaveTextContent(shared.errorCount(5));
+    await waitFor(() => {
+      expect(within(bar()).getByRole('alert')).toHaveTextContent(shared.errorCount(4));
+    });
+    expect(said().filter((sentence) => sentence === shared.errorCount(4))).toHaveLength(1);
+
+    // A save refused again says its count without waiting.
+    await user.type(field(text.unitPriceLabel, 1), '1');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+    await waitFor(
+      () => {
+        expect(within(bar()).getByRole('alert')).toHaveTextContent(shared.errorCount(3));
+      },
+      { timeout: 500 },
+    );
+  });
+
+  it('menghapus jumlah kesalahan seketika saat tidak ada lagi yang salah', async () => {
+    server.use(signedInAs(admin), serveOptions, serveInvoice(salesInvoice.draft()));
+    const user = userEvent.setup();
+    renderApp(`/sales/invoices/${invoiceId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+    await user.clear(field(text.quantityLabel, 1));
+    await user.click(screen.getByRole('button', { name: shared.save }));
+    await within(bar()).findByText(shared.errorCount(1));
+
+    await user.type(field(text.quantityLabel, 1), '2');
+
+    expect(within(bar()).getByRole('alert')).toBeEmptyDOMElement();
   });
 
   it('tidak menghitung isian yang baru ditinggalkan sebelum ada simpan yang gagal', async () => {
