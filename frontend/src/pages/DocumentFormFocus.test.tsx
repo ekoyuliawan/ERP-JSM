@@ -15,7 +15,7 @@ import {
   openingReceivable,
   salesInvoice,
 } from '../test/documents';
-import { idr } from '../test/fixtures';
+import { budi, idr } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 
@@ -153,5 +153,25 @@ describe('Fokus awal salinan Faktur Penjualan', () => {
 
     await screen.findByRole('button', { name: messages.documentForm.save });
     await expectFocusedField(messages.salesInvoices.customerLabel);
+  });
+});
+
+describe('Fokus awal Nota Kredit dari Faktur Penjualan', () => {
+  it('melewati Faktur dan Tanggal yang sudah terisi, lalu menaruh fokus pada Alasan', async () => {
+    const invoiceId = salesInvoice.draft().id;
+    const offered = { id: invoiceId, number: 'INV/1', customer: budi, outstanding: '1000' };
+    serve('credit-notes', creditNote.draft());
+    server.use(
+      http.get(`${window.location.origin}/api/v1/credit-notes/form-options`, () =>
+        HttpResponse.json({ ...options, invoices: [offered] }),
+      ),
+      http.get(`${window.location.origin}/api/v1/credit-notes/invoice-lines`, () =>
+        HttpResponse.json([]),
+      ),
+    );
+    renderApp(`/sales/credit-notes/new?sales_invoice_id=${invoiceId}`);
+
+    await screen.findByRole('button', { name: messages.documentForm.save });
+    await expectFocusedField(messages.creditNotes.reasonLabel);
   });
 });

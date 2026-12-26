@@ -788,7 +788,11 @@ function clippedText(page: Page) {
       const hasText = [...element.childNodes].some(
         (node) => node instanceof Text && node.data.trim() !== '',
       );
-      if (!hasText || !element.checkVisibility({ visibilityProperty: true })) {
+      // Nor what is not seen at all, such as the value a focused list repeats for screen readers.
+      if (
+        !hasText ||
+        !element.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+      ) {
         continue;
       }
       const hides = getComputedStyle(element).overflowX !== 'visible';
@@ -2119,7 +2123,8 @@ test.describe('kerangka halaman', () => {
   });
 
   test('tautan lewati ke isi muncul saat difokus dan menuju isi', async ({ page }) => {
-    await openDetail(page);
+    // A list opens with nothing in focus; a document's page starts from its title.
+    await openAt(page, '/sales/invoices', page.getByRole('table'));
     const skip = page.getByRole('link', { name: nav.skip });
     await expect(skip).not.toBeInViewport();
 

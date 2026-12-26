@@ -1228,6 +1228,13 @@ describe('Hasil simpan di halaman Faktur Penjualan', () => {
 
     await expectAnnounced(message);
 
+    // Back to the form and forward to the page again: said once only.
+    window.history.back();
+    await screen.findByRole('heading', { name: text.editTitle('DRAFT-0001') });
+    window.history.forward();
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+
     unmount();
     reloadApp();
     const heading = await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
