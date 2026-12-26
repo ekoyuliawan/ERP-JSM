@@ -11,15 +11,17 @@ import type {
   Settlement,
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { cycleText, salesInvoices } from '../lib/sourceDocuments';
+import { cycleText, customerPayments, salesInvoices } from '../lib/sourceDocuments';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { customerPayment, salesInvoice } from '../test/documents';
+import { typeDate } from '../test/date';
 import { deferred } from '../test/deferred';
 import { bcaRef, idr, sinar } from '../test/fixtures';
 import { reconnectAndSettle } from '../test/reconnect';
 import { renderApp } from '../test/renderApp';
 import { retryButton } from '../test/retryButton';
 import { http, server } from '../test/server';
+import { expectNoQuestion } from '../test/unsavedChanges';
 
 const text = messages.customerPayments;
 const shared = messages.documentForm;
@@ -139,6 +141,14 @@ function lineField(label: string, line: number): HTMLElement {
   return screen.getByRole('textbox', { name: shared.inLine(label, line) });
 }
 
+function receivedField(): HTMLElement {
+  return screen.getByRole('textbox', { name: text.cashReceivedLabel });
+}
+
+function figure(label: string): string | null {
+  return screen.getByLabelText(label).textContent;
+}
+
 function sourceLink(): HTMLElement {
   return screen.getByRole('link', { name: text.openSource });
 }
@@ -196,6 +206,191 @@ describe('Form Penerimaan Pelanggan yang dibuka dari Faktur Penjualan', () => {
         },
       ],
     });
+  });
+
+  it.each([
+    ['kurang dari sisa', '5000000', '5.000.000,00', '0,00'],
+    ['sama dengan sisa', '12980000', '12.980.000,00', '0,00'],
+    ['lebih dari sisa', '13000000', '12.980.000,00', '20.000,00'],
+  ])('mengisi Tunai baris dari Tunai diterima yang %s', async (_, received, cash, overpayment) => {
+    const user = await openFromInvoice(salesInvoice.posted({ settlement: unpaid }));
+
+    await user.type(receivedField(), received);
+
+    expect(lineField(text.cashLabel, 1)).toHaveValue(cash);
+    expect(figure(text.overpaymentLabel)).toBe(overpayment);
+  });
+
+  it('menghitung ulang Tunai baris saat Diskon pelunasan, PPh 23, dan Kredit dipakai diubah', async () => {
+    const user = await openFromInvoice(salesInvoice.posted({ settlement: unpaid }));
+    await user.type(receivedField(), '13320000');
+
+    await user.clear(lineField(text.discountLabel, 1));
+    expect(lineField(text.cashLabel, 1)).toHaveValue('13.080.000,00');
+    await user.clear(lineField(text.pph23Label, 1));
+    expect(lineField(text.cashLabel, 1)).toHaveValue('13.320.000,00');
+    await user.type(lineField(text.creditUsedLabel, 1), '1000000');
+    expect(lineField(text.cashLabel, 1)).toHaveValue('12.320.000,00');
+    // Potongan that pass the sisa faktur leave no Tunai, not a negative one.
+    await user.type(lineField(text.creditUsedLabel, 1), '00');
+    expect(lineField(text.cashLabel, 1)).toHaveValue('0,00');
+    await user.clear(receivedField());
+    expect(lineField(text.cashLabel, 1)).toHaveValue('');
+  });
+
+  it('tidak menimpa Tunai baris yang diketik sendiri', async () => {
+    const user = await openFromInvoice(salesInvoice.posted({ settlement: unpaid }));
+    await user.type(receivedField(), '5000000');
+
+    await user.clear(lineField(text.cashLabel, 1));
+    await user.type(lineField(text.cashLabel, 1), '4000000');
+    await user.clear(receivedField());
+    await user.type(receivedField(), '6000000');
+    await user.clear(lineField(text.discountLabel, 1));
+
+    expect(lineField(text.cashLabel, 1)).toHaveValue('4.000.000,00');
+  });
+
+  it('berhenti mengisi Tunai baris begitu baris lain ditambah, juga sesudah baris itu dihapus', async () => {
+    const user = await openFromInvoice(salesInvoice.posted({ settlement: unpaid }));
+    await user.type(receivedField(), '5000000');
+
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await user.click(screen.getByRole('button', { name: shared.removeLine(2) }));
+    await user.clear(receivedField());
+    await user.type(receivedField(), '6000000');
+
+    expect(lineField(text.cashLabel, 1)).toHaveValue('5.000.000,00');
+  });
+
+  it('memuat faktur terbuka tetap menurut jatuh tempo, tanpa Tunai baris yang diubah sesudahnya', async () => {
+    const user = await openFromInvoice(salesInvoice.posted({ settlement: unpaid }));
+    await user.type(receivedField(), '500000');
+
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+
+    expect(invoiceOf(1)).toHaveTextContent(other.number);
+    expect(lineField(text.cashLabel, 1)).toHaveValue('400.000,00');
+    expect(lineField(text.cashLabel, 2)).toHaveValue('100.000,00');
+    await user.clear(receivedField());
+    await user.type(receivedField(), '6000000');
+    expect(lineField(text.cashLabel, 1)).toHaveValue('400.000,00');
+    expect(lineField(text.cashLabel, 2)).toHaveValue('100.000,00');
+  });
+
+  it('tidak mengubah Tunai baris ketika sisa faktur dimuat ulang sesudah Ajukan ditolak', async () => {
+    const user = await openFromInvoice(salesInvoice.posted({ settlement: unpaid }));
+    await user.click(screen.getByRole('combobox', { name: text.cashAccountLabel }));
+    await user.click(await screen.findByTitle(shared.refLabel(bcaRef.code, bcaRef.name)));
+    await user.type(receivedField(), '12980000');
+    const draft = customerPayment.draft();
+    server.use(
+      http.post('/api/v1/customer-payments', ({ response }) => response(201).json(draft)),
+      http.post('/api/v1/customer-payments/{customerPaymentId}/submit', ({ response }) => {
+        // Someone else's receipt took part of the invoice meanwhile.
+        server.use(...serveReceiptForm([{ ...source, outstanding: '10000000' }]));
+        return response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          errors: [
+            { field: 'allocations.0.cash', code: 'VALIDATION_FAILED', message: 'Melebihi sisa' },
+          ],
+        });
+      }),
+    );
+
+    await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(shared.inLine(text.outstandingLabel, 1))).toHaveTextContent(
+        '10.000.000,00',
+      );
+    });
+    expect(lineField(text.cashLabel, 1)).toHaveValue('12.980.000,00');
+    expect(screen.getByText('Melebihi sisa')).toBeInTheDocument();
+  });
+
+  it('menghitung ulang Tunai baris menurut sisa faktur pada Tanggal penerimaan yang diganti', async () => {
+    const user = await openFromInvoice(salesInvoice.posted({ settlement: unpaid }));
+    await user.type(receivedField(), '12980000');
+    server.use(...serveReceiptForm([{ ...source, outstanding: '10000000' }]));
+
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '01/07/2026');
+
+    await waitFor(() => {
+      // 10.000.000 less the PPh 23 of 240.000 and the discount of 100.000.
+      expect(lineField(text.cashLabel, 1)).toHaveValue('9.660.000,00');
+    });
+  });
+
+  it('mengisi lagi Tunai baris faktur asal yang dihapus lalu dipilih ulang', async () => {
+    const user = await openFromInvoice(salesInvoice.posted({ settlement: unpaid }));
+    await user.type(receivedField(), '5000000');
+
+    await user.click(screen.getByRole('button', { name: shared.removeLine(1) }));
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await user.click(screen.getByRole('combobox', { name: shared.inLine(text.invoiceLabel, 1) }));
+    await user.click(
+      await screen.findByTitle(
+        text.openInvoiceOption(source.number, text.invoiceKind[source.kind], '13.320.000,00'),
+      ),
+    );
+
+    await waitFor(() => {
+      expect(lineField(text.cashLabel, 1)).toHaveValue('5.000.000,00');
+    });
+  });
+
+  it('menghapus galat Tunai baris yang kosong begitu Tunai diterima mengisinya', async () => {
+    const user = await openFromInvoice(salesInvoice.posted({ settlement: unpaid }));
+    await user.click(screen.getByRole('button', { name: shared.save }));
+    expect(await screen.findByText(text.cashRequired)).toBeInTheDocument();
+
+    await user.type(receivedField(), '5000000');
+
+    await waitFor(() => {
+      expect(screen.queryByText(text.cashRequired)).not.toBeInTheDocument();
+    });
+  });
+
+  it('membuka form dengan fokus di Rekening Kas/Bank, isian wajib pertama yang masih kosong', async () => {
+    await openFromInvoice(salesInvoice.posted({ settlement: unpaid }));
+
+    expect(screen.getByRole('combobox', { name: text.cashAccountLabel })).toHaveFocus();
+  });
+
+  it('kembali ke faktur asal lewat Batal, tanpa bertanya bila belum ada yang diketik', async () => {
+    const user = await openFromInvoice(salesInvoice.posted({ settlement: unpaid }));
+    const cancel = screen.getByRole('link', { name: cycleText(customerPayments).cancel });
+    expect(cancel).toHaveAttribute('href', `/sales/invoices/${invoiceId}`);
+
+    await user.click(cancel);
+
+    expect(
+      await screen.findByRole('heading', { name: invoiceCycle.detailTitle('INV/2026/03/0001') }),
+    ).toBeInTheDocument();
+    expectNoQuestion();
+  });
+
+  it.each([
+    ['fakturnya', '/api/v1/sales-invoices/{salesInvoiceId}'],
+    ['daftar faktur terbukanya', '/api/v1/customer-payments/open-invoices'],
+    ['pilihan formnya', '/api/v1/customer-payments/form-options'],
+  ] as const)('menaut kembali ke faktur asal bila %s gagal dimuat', async (_, path) => {
+    server.use(
+      signedInAs(admin),
+      http.get(path, ({ response }) => response.untyped(new HttpResponse(null, { status: 500 }))),
+      serveInvoice(salesInvoice.posted({ settlement: unpaid })),
+      ...serveReceiptForm(),
+    );
+    renderApp(`/sales/customer-payments/new?sales_invoice_id=${invoiceId}`);
+
+    expect(await screen.findByRole('link', { name: text.backToSource })).toHaveAttribute(
+      'href',
+      `/sales/invoices/${invoiceId}`,
+    );
   });
 
   it.each([
@@ -300,6 +495,11 @@ describe('Form Penerimaan Pelanggan yang dibuka dari Faktur Penjualan', () => {
 
     expect(await screen.findByText(text.sourceNotFound)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: messages.retry })).not.toBeInTheDocument();
+    // A link back to an invoice that is not there would be a dead end.
+    expect(
+      screen.getByRole('link', { name: cycleText(customerPayments).backToList }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: text.backToSource })).not.toBeInTheDocument();
   });
 
   it('tidak menyebut gagal dimuat untuk kegagalan sebelum form dibuka yang sedang dimuat ulang', async () => {

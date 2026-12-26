@@ -23,6 +23,7 @@ import {
 } from 'react-hook-form';
 
 import { useMe } from '../hooks/useAuth';
+import { useFocusFirstEmpty } from '../hooks/useFocusFirstEmpty';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { usePageSubject } from '../hooks/usePageSubject';
 import { useSaveKeys } from '../hooks/useSaveKeys';
@@ -46,7 +47,12 @@ import { can } from '../lib/permissions';
 import { documentFailure } from '../lib/queryState';
 import { placeServerErrors } from '../lib/serverErrors';
 import { formShortcuts, withCommand } from '../lib/shortcuts';
-import { type SourceDocumentAdapter, cycleText, documentPermission } from '../lib/sourceDocuments';
+import {
+  type Destination,
+  type SourceDocumentAdapter,
+  cycleText,
+  documentPermission,
+} from '../lib/sourceDocuments';
 import { HeldRefs } from './DocumentFormFields';
 import styles from './DocumentFormPage.module.css';
 import { FailureMessage } from './FailureMessage';
@@ -153,6 +159,16 @@ export interface DocumentFormDeclaration<
    * what was changed on the way, or why that one is not on it.
    */
   notice?: ReactNode;
+  /**
+   * The page a new document was opened from: Batal, and the way back when the form cannot be
+   * loaded, lead there instead of to the list.
+   */
+  openedFrom?: { to: Destination; backLabel: string };
+  /**
+   * The header fields that have to be filled in, in order on screen: a new document opens with the
+   * focus on the first that is empty.
+   */
+  focusFirstEmpty?: readonly Path<Values>[];
   /** The fields above the lines. */
   Header: ComponentType<DocumentPartProps<Document, Options, Values>>;
   framed: DocumentFrame<Document, Options, Values>;
@@ -221,8 +237,8 @@ function NewDocument<
         framed
         message={form.text.optionsFailed}
         retry={[options]}
-        back={{ to: form.document.routes.list.to }}
-        backLabel={cycle.backToList}
+        back={form.openedFrom?.to ?? { to: form.document.routes.list.to }}
+        backLabel={form.openedFrom?.backLabel ?? cycle.backToList}
       />
     );
   }
@@ -350,6 +366,7 @@ function DocumentForm<
     shouldFocusError: false,
     defaultValues: declaration.defaults(current, today(), options),
   });
+  useFocusFirstEmpty(form, current === undefined ? declaration.focusFirstEmpty : undefined);
   // Whether the last save was refused for what is in the form, which the bar then counts.
   const [refused, setRefused] = useState(false);
   // Saves refused only for the lines as a whole, whose message then takes the focus.
@@ -521,7 +538,9 @@ function DocumentForm<
   const actions = (
     <>
       <Link
-        {...(current === undefined ? document.routes.list : document.routes.detail(current.id))}
+        {...(current === undefined
+          ? (declaration.openedFrom?.to ?? document.routes.list)
+          : document.routes.detail(current.id))}
       >
         {cycle.cancel}
       </Link>

@@ -172,6 +172,8 @@ interface NumberInputProps<
   format: (decimal: string) => string;
   /** Shows in the input while it is empty; the label when left out. */
   placeholder?: string;
+  /** Called when the User changes what it holds, not when the form fills it in. */
+  onTyped?: () => void;
 }
 
 /** A number typed in id-ID form and shown back formatted once left: "1500000,5" → "1.500.000,50". */
@@ -186,6 +188,7 @@ export function NumberInput<Values extends FieldValues, Name extends FieldPath<V
   required = false,
   format,
   placeholder,
+  onTyped,
 }: NumberInputProps<Values, Name>) {
   const inGrid = useContext(InGrid);
   return (
@@ -207,7 +210,10 @@ export function NumberInput<Values extends FieldValues, Name extends FieldPath<V
           style={{ width, textAlign: 'right' }}
           inputMode="decimal"
           value={field.value}
-          onChange={field.onChange}
+          onChange={(event) => {
+            field.onChange(event);
+            onTyped?.();
+          }}
           onBlur={() => {
             const number = parseAmount(field.value);
             if (number !== null) {

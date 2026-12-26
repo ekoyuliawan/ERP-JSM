@@ -309,6 +309,33 @@ export function chosenLine(invoice: OpenInvoice, minorUnit: number): CustomerPay
   };
 }
 
+/** What the line's potongan and Kredit dipakai leave of `outstanding`; less than 0 when they exceed it. */
+export function leftAfterDeductions(outstanding: string, line: CustomerPaymentLineValues): string {
+  return [discountOf(line), withheldOf(line), creditUsedOf(line)].reduce(
+    subtractAmounts,
+    outstanding,
+  );
+}
+
+/**
+ * The Tunai of a line that follows the Tunai diterima: all of it, up to what the line's potongan
+ * and Kredit dipakai leave of the invoice, the rest staying Lebih bayar. "" while none is typed.
+ */
+export function followingCash(
+  outstanding: string,
+  line: CustomerPaymentLineValues,
+  cashReceived: string,
+  minorUnit: number,
+): string {
+  const received = parseAmount(cashReceived);
+  if (received === null) {
+    return '';
+  }
+  const left = leftAfterDeductions(outstanding, line);
+  const most = isPositive(left) ? left : '0';
+  return formatAmount(compareAmounts(received, most) < 0 ? received : most, minorUnit);
+}
+
 /** What an invoice is settled with besides Tunai when its line is made. */
 export interface Deductions {
   discount: string;
