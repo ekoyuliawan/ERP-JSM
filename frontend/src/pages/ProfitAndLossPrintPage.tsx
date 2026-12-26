@@ -2,6 +2,7 @@ import { getRouteApi } from '@tanstack/react-router';
 import { Alert } from 'antd';
 
 import { Forbidden } from '../components/Forbidden';
+import { LoadedContent } from '../components/LoadedContent';
 import { PrintedReport } from '../components/PrintedReport';
 import { RequirePermission } from '../components/RequirePermission';
 import { StatementTable } from '../components/StatementTable';
@@ -46,16 +47,33 @@ function ProfitAndLossPrint() {
       orientation="portrait"
     >
       {!rangeValid && <Alert type="warning" showIcon title={text.invalidRange} />}
-      {report.isError && <Alert type="error" showIcon title={text.loadFailed} />}
-      <StatementTable
-        title={text.profitAndLossTitle}
-        printed
-        rows={data?.rows ?? []}
-        minorUnit={data?.currency.minor_unit ?? 0}
-        amountTitle={data === undefined ? '' : formatRange(data)}
-        comparativeTitle={data?.comparative == null ? undefined : formatRange(data.comparative)}
-        loading={report.isFetching}
-      />
+      {rangeValid ? (
+        <LoadedContent message={text.loadFailed} query={report}>
+          {(loading) => (
+            <StatementTable
+              title={text.profitAndLossTitle}
+              printed
+              rows={data?.rows ?? []}
+              minorUnit={data?.currency.minor_unit ?? 0}
+              amountTitle={data === undefined ? '' : formatRange(data)}
+              comparativeTitle={
+                data?.comparative == null ? undefined : formatRange(data.comparative)
+              }
+              loading={loading}
+            />
+          )}
+        </LoadedContent>
+      ) : (
+        <StatementTable
+          title={text.profitAndLossTitle}
+          printed
+          rows={data?.rows ?? []}
+          minorUnit={data?.currency.minor_unit ?? 0}
+          amountTitle={data === undefined ? '' : formatRange(data)}
+          comparativeTitle={data?.comparative == null ? undefined : formatRange(data.comparative)}
+          loading={report.isFetching}
+        />
+      )}
     </PrintedReport>
   );
 }

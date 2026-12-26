@@ -2,6 +2,7 @@ import { getRouteApi } from '@tanstack/react-router';
 import { Alert } from 'antd';
 
 import { Forbidden } from '../components/Forbidden';
+import { LoadedContent } from '../components/LoadedContent';
 import { PrintedReport } from '../components/PrintedReport';
 import { RequirePermission } from '../components/RequirePermission';
 import { TrialBalanceTable } from '../components/TrialBalanceTable';
@@ -38,12 +39,13 @@ function TrialBalancePrint() {
       orientation="landscape"
     >
       {!rangeValid && <Alert type="warning" showIcon title={text.invalidRange} />}
-      {report.isError && <Alert type="error" showIcon title={text.loadFailed} />}
-      <TrialBalanceTable
-        printed
-        data={rangeValid ? report.data : undefined}
-        loading={report.isFetching}
-      />
+      {rangeValid ? (
+        <LoadedContent message={text.loadFailed} query={report}>
+          {(loading) => <TrialBalanceTable printed data={report.data} loading={loading} />}
+        </LoadedContent>
+      ) : (
+        <TrialBalanceTable printed data={undefined} loading={report.isFetching} />
+      )}
     </PrintedReport>
   );
 }

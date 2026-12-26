@@ -36,6 +36,7 @@ export const messages = {
   },
   rejected: 'Ditolak server',
   retry: 'Coba lagi',
+  printLoadFailed: 'Halaman cetak gagal dimuat. Coba lagi beberapa saat lagi.',
   reload: 'Muat ulang',
   unsavedChanges: {
     title: 'Perubahan belum disimpan',
@@ -738,7 +739,6 @@ export const messages = {
     typeLabel: 'Tipe',
     type: { SERVICE: 'Jasa' },
     unitLabel: 'Satuan',
-    unitPlaceholder: 'Misal Bulan, Orang, Paket',
     revenueAccountLabel: 'Akun Pendapatan',
     revenueAccountPlaceholder: 'Pilih Akun Detail Pendapatan',
     revenueAccountHelp: 'Dipakai setiap baris Faktur Penjualan berisi Barang/Jasa ini.',

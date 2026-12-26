@@ -1,7 +1,7 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert } from 'antd';
 
 import { Forbidden } from '../components/Forbidden';
+import { LoadedContent } from '../components/LoadedContent';
 import { PrintedReport } from '../components/PrintedReport';
 import { ReceivablesAgingTable } from '../components/ReceivablesAgingTable';
 import { RequirePermission } from '../components/RequirePermission';
@@ -45,8 +45,9 @@ function ReceivablesAgingPrint() {
       currencyCode={report.data?.currency.code}
       orientation="landscape"
     >
-      {report.error !== null && <Alert type="error" showIcon title={failure(report.error)} />}
-      <ReceivablesAgingTable printed data={report.data} loading={report.isFetching} />
+      <LoadedContent message={failure} query={report}>
+        {(loading) => <ReceivablesAgingTable printed data={report.data} loading={loading} />}
+      </LoadedContent>
     </PrintedReport>
   );
 }

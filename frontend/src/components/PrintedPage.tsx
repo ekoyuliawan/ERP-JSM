@@ -3,6 +3,7 @@ import { Button, ConfigProvider, Flex, theme } from 'antd';
 import type { ReactNode } from 'react';
 
 import { messages } from '../lib/messages';
+import { contentTheme } from '../theme';
 
 const text = messages.reports;
 
@@ -51,20 +52,34 @@ export function PrintedPage({ orientation, children }: PrintedPageProps) {
         justify="end"
         style={{ marginBottom: token.marginMD }}
       >
-        <Button
-          type="primary"
-          icon={<PrinterIcon aria-hidden />}
-          onClick={() => {
-            window.print();
-          }}
-        >
-          {text.print}
-        </Button>
+        {/* Not on paper, so it wears the application's look, whose text is readable. */}
+        <ConfigProvider theme={contentTheme}>
+          <Button
+            type="primary"
+            icon={<PrinterIcon aria-hidden />}
+            onClick={() => {
+              window.print();
+            }}
+          >
+            {text.print}
+          </Button>
+        </ConfigProvider>
       </Flex>
       {/* Paper holds more of a page when its tables sit tight. */}
       <ConfigProvider componentSize="small" theme={{ token: { fontSize: token.fontSizeSM } }}>
         {children}
       </ConfigProvider>
+    </div>
+  );
+}
+
+/** What stands for a print that cannot be shown: its heading, then why. */
+export function PrintedNotice({ title, children }: { title: string; children: ReactNode }) {
+  const { token } = theme.useToken();
+  return (
+    <div style={{ padding: token.paddingLG }}>
+      <h1 style={{ fontSize: token.fontSizeHeading4, marginTop: 0 }}>{title}</h1>
+      {children}
     </div>
   );
 }

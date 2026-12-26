@@ -107,6 +107,9 @@ describe('Laporan Rekonsiliasi Bank', () => {
     await queryClient.invalidateQueries();
 
     expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: text.printTitle })).not.toBeInTheDocument();
+    // The heading stays (#252), with no figure under it.
+    expect(screen.getByRole('heading', { name: text.printTitle })).toBeInTheDocument();
+    expect(screen.queryByText(text.statementBalanceLabel)).not.toBeInTheDocument();
+    expect(screen.queryByRole('table', { name: text.inTransitTitle })).not.toBeInTheDocument();
   });
 });
