@@ -97,30 +97,24 @@ type PaymentTermChange struct {
 
 func (s *service) PaymentTerms(ctx context.Context, filter PaymentTermFilter, page core.Page) (PaymentTermPage, error) {
 	search := db.SearchPattern(filter.Search)
-	var rows []store.GetPaymentTermRow
-	var total int64
-	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
-		q := s.q.WithTx(tx)
-		listed, err := q.ListPaymentTerms(ctx, store.ListPaymentTermsParams{
-			IsActive:   filter.IsActive,
-			Search:     search,
-			PageOffset: page.Offset(),
-			PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+	listed, total, err := db.ReadPage(ctx, s.pool,
+		func(tx pgx.Tx) ([]store.ListPaymentTermsRow, error) {
+			return s.q.WithTx(tx).ListPaymentTerms(ctx, store.ListPaymentTermsParams{
+				IsActive:   filter.IsActive,
+				Search:     search,
+				PageOffset: page.Offset(),
+				PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+			})
+		},
+		func(tx pgx.Tx) (int64, error) {
+			return s.q.WithTx(tx).CountPaymentTerms(ctx, store.CountPaymentTermsParams{IsActive: filter.IsActive, Search: search})
 		})
-		if err != nil {
-			return fmt.Errorf("list payment terms: %w", err)
-		}
-		for _, row := range listed {
-			rows = append(rows, store.GetPaymentTermRow(row))
-		}
-		total, err = q.CountPaymentTerms(ctx, store.CountPaymentTermsParams{IsActive: filter.IsActive, Search: search})
-		if err != nil {
-			return fmt.Errorf("count payment terms: %w", err)
-		}
-		return nil
-	})
 	if err != nil {
 		return PaymentTermPage{}, fmt.Errorf("read payment term page: %w", err)
+	}
+	rows := make([]store.GetPaymentTermRow, len(listed))
+	for i, row := range listed {
+		rows[i] = store.GetPaymentTermRow(row)
 	}
 	items, err := s.toPaymentTerms(ctx, rows)
 	if err != nil {

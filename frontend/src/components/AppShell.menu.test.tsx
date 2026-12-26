@@ -64,7 +64,7 @@ describe('menu atas', () => {
     ]);
     expect(within(sales).getByRole('list', { name: nav.documents })).toBeInTheDocument();
     expect(within(sales).getByRole('list', { name: nav.masters })).toBeInTheDocument();
-    // Termin pembayaran is finance's: a Vendor will name one too (ADR 0021).
+    // Termin pembayaran is finance's: a Vendor will name one too (spec #436).
     expect(links(await openModule(user, nav.finance))).toContain(nav.paymentTerms);
   });
 

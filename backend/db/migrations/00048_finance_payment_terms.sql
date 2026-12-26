@@ -1,6 +1,6 @@
 -- +goose Up
 -- The Payment Term master moves from sales to finance, so a Vendor can name one without
--- procurement depending on sales (ADR 0021, spec #436). The terms stay as they are. The tables
+-- procurement depending on sales (spec #436). The terms stay as they are. The tables
 -- that name a term belong to other modules, which hold its id without a foreign key into finance
 -- (ADR 0014); finance asks them whether a term is in use (ADR 0012).
 ALTER TABLE sls_customers DROP CONSTRAINT sls_customers_payment_term_id_fkey;

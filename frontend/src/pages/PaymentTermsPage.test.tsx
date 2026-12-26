@@ -311,7 +311,12 @@ describe('Termin pembayaran', () => {
   it('menampilkan penolakan server atas angka yang terkunci di field-nya', async () => {
     server.use(
       http.put('/api/v1/payment-terms/{paymentTermId}', ({ response }) =>
-        response(422).json(validationError('net_days', 'tidak dapat diubah: dipakai Pelanggan')),
+        response(422).json(
+          validationError(
+            'net_days',
+            'tidak dapat diubah: sudah dipakai, buat Termin pembayaran baru',
+          ),
+        ),
       ),
     );
     const { user } = await openPaymentTermsAs();
@@ -325,7 +330,7 @@ describe('Termin pembayaran', () => {
 
     await waitFor(() => {
       expect(within(dialog).getByLabelText(text.netDaysLabel)).toHaveAccessibleDescription(
-        'tidak dapat diubah: dipakai Pelanggan',
+        'tidak dapat diubah: sudah dipakai, buat Termin pembayaran baru',
       );
     });
   });
