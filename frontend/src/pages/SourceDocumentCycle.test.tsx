@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -954,6 +954,62 @@ describe('Siklus Source Document', () => {
     const { number = '' } = fixtures.posted();
     await expectAnnounced(text.posted(number));
     expect(requests).toEqual(['post']);
+  });
+
+  /** Sends Hapus Draf from the Draft's page and holds its answer until `answer` is resolved. */
+  const deleteHeld = async () => {
+    const answered = deferred();
+    server.use(
+      signedInAs(admin),
+      serve(api, () => fixtures.draft()),
+      http.delete(`${window.location.origin}${api}/:id`, async () => {
+        await answered.promise;
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.get(`${window.location.origin}${api}`, () => HttpResponse.json({ items: [], total: 0 })),
+      http.get(`${window.location.origin}/api/v1/customers`, () =>
+        HttpResponse.json({ items: [], total: 0 }),
+      ),
+    );
+    const user = userEvent.setup();
+    const app = renderApp(`${page}/${id}`);
+    await user.click(await screen.findByRole('button', { name: text.delete }));
+    await user.click(await screen.findByRole('button', { name: text.confirmDelete }));
+
+    const answer = async () => {
+      answered.resolve();
+      await waitFor(() => {
+        expect(app.queryClient.isMutating()).toBe(0);
+      });
+    };
+    return { ...app, answer };
+  };
+
+  it('tidak menarik User yang sudah pindah halaman saat Hapus Draf selesai', async () => {
+    const { router, answer } = await deleteHeld();
+    await act(() => router.navigate({ to: '/sales/customers' }));
+    const chosen = await screen.findByRole('button', { name: /^Cari/ });
+    chosen.focus();
+
+    await answer();
+
+    expect(router.state.location.pathname).toBe('/sales/customers');
+    expect(chosen).toHaveFocus();
+    expect(screen.queryByText(/sudah dihapus/)).not.toBeInTheDocument();
+  });
+
+  it('tetap membawa User yang pergi lalu kembali ke dokumennya ke daftar', async () => {
+    const { router, answer } = await deleteHeld();
+    await act(() => router.navigate({ to: '/sales/customers' }));
+    act(() => {
+      router.history.back();
+    });
+    await screen.findByRole('heading', { name: text.detailTitle(draft_code) });
+
+    await answer();
+
+    expect(await screen.findByText(/sudah dihapus/)).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(page);
   });
 
   it('tidak mengirim Hapus kedua bila konfirmasinya ditutup selagi permintaan berjalan', async () => {

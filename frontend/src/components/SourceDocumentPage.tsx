@@ -1,4 +1,4 @@
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 import { Alert, Button, theme } from 'antd';
 import { type ReactNode, useState } from 'react';
 
@@ -183,6 +183,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   const { token } = theme.useToken();
   const text = cycleText(document);
   const navigate = useNavigate();
+  const router = useRouter();
   const submit = useDocumentTransition(document, 'submit');
   const returnToDraft = useDocumentTransition(document, 'return-to-draft');
   const post = useDocumentTransition(document, 'post');
@@ -244,7 +245,13 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
 
   const onDelete = async (button: HTMLElement | null) => {
     start(button);
+    const { pathname } = router.state.location;
     await remove.mutateAsync(version);
+    // A User who has left the document while it was deleted stays where they chose. The address
+    // is compared, not the page: one who has left and come back is on a document that is gone.
+    if (router.state.location.pathname !== pathname) {
+      return;
+    }
     // Not awaited: the confirmation gives the focus back to the button first, and the page
     // then keeps it as the document leaves.
     void navigate({ ...document.routes.list, state: { notice: text.deleted(current.draft_code) } });
