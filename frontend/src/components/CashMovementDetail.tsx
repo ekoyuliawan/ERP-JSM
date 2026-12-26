@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 import type { CashMovementCashAccount, CashMovementLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
-import { uncentredLines } from '../lib/lineChecks';
+import { uncentredResultLines } from '../lib/lineChecks';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { isPrintable } from '../lib/sourceDocuments';
@@ -59,7 +59,7 @@ export function cashMovementArrangement<Movement extends CashMovement>(
     party: counterparty,
     date: (movement) => movement.document_date,
     lineChecks: (movement) => ({
-      uncentred: uncentredLines(movement.lines),
+      uncentred: uncentredResultLines(movement.lines),
     }),
     figures: (movement): KeyFigures => [
       { ...amountFigure(text.netTotalLabel, movement.net_total, movement), lead: true },

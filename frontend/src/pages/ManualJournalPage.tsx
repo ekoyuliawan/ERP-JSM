@@ -10,7 +10,7 @@ import { SheetParty } from '../components/SheetParty';
 import { SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { ManualJournal, ManualJournalLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
-import { uncentredLines } from '../lib/lineChecks';
+import { uncentredResultLines } from '../lib/lineChecks';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { manualJournals } from '../lib/sourceDocuments';
@@ -28,7 +28,7 @@ export function ManualJournalPage() {
       arrangement={{
         date: (journal) => journal.journal_date,
         lineChecks: (journal) => ({
-          uncentred: uncentredLines(journal.lines),
+          uncentred: uncentredResultLines(journal.lines),
         }),
         figures: journalFigures,
         sheet: (journal) => <JournalSheet journal={journal} />,

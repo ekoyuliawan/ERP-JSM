@@ -254,7 +254,7 @@ func (q *Queries) ListAccountRefs(ctx context.Context, ids []uuid.UUID) ([]ListA
 }
 
 const listManualJournalLines = `-- name: ListManualJournalLines :many
-SELECT l.account_id, a.code AS account_code, a.name AS account_name, l.side,
+SELECT l.account_id, a.code AS account_code, a.name AS account_name, a.account_type, l.side,
        l.amount_tx AS amount, l.cost_center_id, l.memo
 FROM fin_manual_journal_lines l
 JOIN fin_accounts a ON a.id = l.account_id
@@ -266,6 +266,7 @@ type ListManualJournalLinesRow struct {
 	AccountID    uuid.UUID
 	AccountCode  string
 	AccountName  string
+	AccountType  string
 	Side         string
 	Amount       decimal.Decimal
 	CostCenterID *uuid.UUID
@@ -285,6 +286,7 @@ func (q *Queries) ListManualJournalLines(ctx context.Context, manualJournalID uu
 			&i.AccountID,
 			&i.AccountCode,
 			&i.AccountName,
+			&i.AccountType,
 			&i.Side,
 			&i.Amount,
 			&i.CostCenterID,

@@ -23,6 +23,10 @@ export function CashTransferPage() {
       id={cashTransferId}
       arrangement={{
         date: (transfer) => transfer.document_date,
+        lineChecks: (transfer) => ({
+          uncentredFee:
+            transfer.fee_account !== undefined && transfer.fee_cost_center === undefined,
+        }),
         figures: transferFigures,
         sheet: (transfer) => <TransferSheet transfer={transfer} />,
       }}

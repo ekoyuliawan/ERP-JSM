@@ -3960,6 +3960,8 @@ export interface components {
     CashMovementLine: {
       line_no: number;
       account: components['schemas']['AccountRef'];
+      /** @description Tipe Akun baris ini */
+      account_type: components['schemas']['AccountType'];
       description?: string;
       side: components['schemas']['JournalSide'];
       amount: components['schemas']['Decimal4'];
@@ -4611,6 +4613,8 @@ export interface components {
     };
     ManualJournalLine: {
       account: components['schemas']['AccountRef'];
+      /** @description Tipe Akun baris ini */
+      account_type: components['schemas']['AccountType'];
       side: components['schemas']['JournalSide'];
       amount: components['schemas']['Decimal4'];
       cost_center?: components['schemas']['CostCenterRef'];

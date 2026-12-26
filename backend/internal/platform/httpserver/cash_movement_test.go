@@ -125,6 +125,7 @@ func cashLine(a account, side, amount, description string) map[string]any {
 type cashMovementLine struct {
 	LineNo      int         `json:"line_no"`
 	Account     ref         `json:"account"`
+	AccountType string      `json:"account_type"`
 	Description string      `json:"description"`
 	Side        string      `json:"side"`
 	Amount      string      `json:"amount"`
@@ -183,6 +184,29 @@ func TestAKasMasukAndAKasKeluarOnTheSameCashAccountAreNumberedApart(t *testing.T
 		t.Errorf("numbers = %s and %s, want BKK/BCA/2026/03/0001 beside BKM/BCA/2026/03/0001",
 			valueOf(paidOut.Number), valueOf(paidIn.Number))
 	}
+}
+
+// "Perlu diperiksa" names only the lines on Pendapatan and Beban, so each line says its Account's type.
+func TestEachCashMovementLineNamesTheTypeOfItsAccount(t *testing.T) {
+	forEachCashKind(t, func(t *testing.T, k cashKind) {
+		w := newWorld(t)
+		bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+		var lines []map[string]any
+		for _, a := range []account{w.receivables, w.outputVAT, w.openingEquity, w.revenue, w.salaries} {
+			lines = append(lines, k.line(a, "1", "Tipe"))
+		}
+		created := decodeInto[cashMovement](t, k.client.mustCreate(t, w.srv.URL, w.admin, k.body(bank, "2026-03-10", "", lines...)))
+
+		got := decodeInto[cashMovement](t, k.client.get(t, w.srv.URL, w.admin, created.ID))
+
+		var types []string
+		for _, l := range got.Lines {
+			types = append(types, l.AccountType)
+		}
+		if want := []string{"ASSET", "LIABILITY", "EQUITY", "REVENUE", "EXPENSE"}; !slices.Equal(types, want) {
+			t.Errorf("account types = %v, want %v", types, want)
+		}
+	})
 }
 
 // One kind's document is no document of the other kind, though both are kept in one table.

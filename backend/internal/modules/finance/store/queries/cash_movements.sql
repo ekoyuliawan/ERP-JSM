@@ -34,7 +34,7 @@ FROM fin_cash_movements
 WHERE kind = @kind AND id = @id;
 
 -- name: ListCashMovementLines :many
-SELECT l.account_id, a.code AS account_code, a.name AS account_name, l.description, l.side,
+SELECT l.account_id, a.code AS account_code, a.name AS account_name, a.account_type, l.description, l.side,
        l.amount, l.cost_center_id
 FROM fin_cash_movement_lines l
 JOIN fin_accounts a ON a.id = l.account_id

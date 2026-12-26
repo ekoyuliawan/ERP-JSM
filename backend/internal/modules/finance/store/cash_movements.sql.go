@@ -327,7 +327,7 @@ func (q *Queries) InsertCashMovementLine(ctx context.Context, arg InsertCashMove
 }
 
 const listCashMovementLines = `-- name: ListCashMovementLines :many
-SELECT l.account_id, a.code AS account_code, a.name AS account_name, l.description, l.side,
+SELECT l.account_id, a.code AS account_code, a.name AS account_name, a.account_type, l.description, l.side,
        l.amount, l.cost_center_id
 FROM fin_cash_movement_lines l
 JOIN fin_accounts a ON a.id = l.account_id
@@ -339,6 +339,7 @@ type ListCashMovementLinesRow struct {
 	AccountID    uuid.UUID
 	AccountCode  string
 	AccountName  string
+	AccountType  string
 	Description  *string
 	Side         string
 	Amount       decimal.Decimal
@@ -358,6 +359,7 @@ func (q *Queries) ListCashMovementLines(ctx context.Context, cashMovementID uuid
 			&i.AccountID,
 			&i.AccountCode,
 			&i.AccountName,
+			&i.AccountType,
 			&i.Description,
 			&i.Side,
 			&i.Amount,
