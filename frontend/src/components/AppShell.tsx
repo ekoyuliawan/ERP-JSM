@@ -55,19 +55,19 @@ export function AppShell() {
   const [openedBySearch, setOpenedBySearch] = useState(0);
   const failure = useLoadFailure(me);
   // Without the User there is nothing to search or list: a key pressed then must not open a
-  // dialog once the Session is read after all.
-  const failed = me.data === undefined && failure !== null;
+  // dialog over the failure, nor once the Session is read after all.
+  const signedIn = me.data !== undefined;
   useShortcutKeys({
     search: () => {
-      setSearching(!failed);
+      setSearching(signedIn);
     },
     list: () => {
-      setListing(!failed);
+      setListing(signedIn);
     },
   });
 
   // A lost Session is not a failure to show: the User is on the way to /login.
-  if (me.data === undefined && (!failed || failure instanceof UnauthenticatedError)) {
+  if (me.data === undefined && (failure === null || failure instanceof UnauthenticatedError)) {
     return (
       <Flex justify="center" align="center" style={{ minHeight: '100vh' }}>
         <Spin />

@@ -34,6 +34,8 @@ describe('sesi yang gagal dibaca', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(messages.sessionLoadFailed);
     expect(await findRetry()).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: customers })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(document.title).toBe(`${customers} · ${messages.appName}`);
     expect(router.state.location.pathname).toBe('/sales/customers');
   });
@@ -110,13 +112,29 @@ describe('sesi yang gagal dibaca', () => {
     expect(shown).toBe(false);
   });
 
-  it('tidak membuka pencarian yang diminta sebelum sesinya terbaca', async () => {
-    server.use(sessionUnreadable);
+  it.each([
+    ['Ctrl K', '{Control>}k{/Control}'],
+    ['?', '?'],
+  ])('tidak membuka dialog karena %s ditekan sebelum sesinya terbaca', async (_name, keys) => {
+    const held = deferred();
+    server.use(
+      http.get('/api/v1/me', async ({ response }) => {
+        await held.promise;
+        return response.untyped(new HttpResponse(null, { status: 500 }));
+      }),
+    );
     const user = userEvent.setup();
     renderApp('/sales/customers');
-    const retry = await findRetry();
 
-    await user.keyboard('{Control>}k{/Control}');
+    // While it loads, then while it has failed.
+    await waitFor(() => {
+      expect(document.querySelector('.ant-spin')).toBeInTheDocument();
+    });
+    await user.keyboard(keys);
+    held.resolve();
+    const retry = await findRetry();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.keyboard(keys);
     server.use(signedIn, pagesWithoutData);
     await user.click(retry);
 
