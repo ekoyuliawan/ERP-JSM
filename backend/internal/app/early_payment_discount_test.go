@@ -8,6 +8,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app/apptest"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
 )
 
@@ -18,8 +19,8 @@ func TestTheEarlyPaymentDiscountOfAnOpenInvoiceRoundsHalfUpAndEndsOnTheLastDisco
 	ctx := context.Background()
 	onePercent := decimal.NewFromInt(1)
 	days := 5
-	term, err := in.Sales.CreatePaymentTerm(ctx, in.By(), sales.NewPaymentTerm{
-		PaymentTermFields: sales.PaymentTermFields{Name: "1/5 Net 30", NetDays: 30, DiscountPercent: &onePercent, DiscountDays: &days},
+	term, err := in.Finance.CreatePaymentTerm(ctx, in.By(), finance.NewPaymentTerm{
+		PaymentTermFields: finance.PaymentTermFields{Name: "1/5 Net 30", NetDays: 30, DiscountPercent: &onePercent, DiscountDays: &days},
 	})
 	if err != nil {
 		t.Fatalf("create payment term: %v", err)

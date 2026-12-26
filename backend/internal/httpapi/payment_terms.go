@@ -6,6 +6,7 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
 )
 
@@ -14,7 +15,7 @@ func (s *Server) ListPaymentTerms(ctx context.Context, request gen.ListPaymentTe
 	if err != nil {
 		return nil, err
 	}
-	page, err := s.sales.PaymentTerms(ctx, sales.PaymentTermFilter{
+	page, err := s.finance.PaymentTerms(ctx, finance.PaymentTermFilter{
 		IsActive: request.Params.IsActive,
 		Search:   valueOr(request.Params.Search),
 	}, window)
@@ -36,7 +37,7 @@ func (s *Server) CreatePaymentTerm(ctx context.Context, request gen.CreatePaymen
 	if request.Body == nil {
 		return nil, errMissingBody
 	}
-	created, err := s.sales.CreatePaymentTerm(ctx, user.ID, sales.NewPaymentTerm{
+	created, err := s.finance.CreatePaymentTerm(ctx, user.ID, finance.NewPaymentTerm{
 		PaymentTermFields: paymentTermFieldsOf(*request.Body),
 	})
 	if err != nil {
@@ -54,7 +55,7 @@ func (s *Server) UpdatePaymentTerm(ctx context.Context, request gen.UpdatePaymen
 		return nil, errMissingBody
 	}
 	body := request.Body
-	updated, err := s.sales.UpdatePaymentTerm(ctx, user.ID, request.PaymentTermId, sales.PaymentTermChange{
+	updated, err := s.finance.UpdatePaymentTerm(ctx, user.ID, request.PaymentTermId, finance.PaymentTermChange{
 		PaymentTermFields: paymentTermFieldsOf(gen.PaymentTermFields{
 			Name: body.Name, NetDays: body.NetDays, DiscountPercent: body.DiscountPercent, DiscountDays: body.DiscountDays,
 		}),
@@ -67,20 +68,8 @@ func (s *Server) UpdatePaymentTerm(ctx context.Context, request gen.UpdatePaymen
 	return gen.UpdatePaymentTerm200JSONResponse(toPaymentTerm(updated)), nil
 }
 
-func (s *Server) GetCustomerFormOptions(ctx context.Context, _ gen.GetCustomerFormOptionsRequestObject) (gen.GetCustomerFormOptionsResponseObject, error) {
-	options, err := s.sales.CustomerFormOptions(ctx)
-	if err != nil {
-		return nil, err
-	}
-	terms := make([]gen.PaymentTermRef, 0, len(options.PaymentTerms))
-	for _, term := range options.PaymentTerms {
-		terms = append(terms, toPaymentTermRef(term))
-	}
-	return gen.GetCustomerFormOptions200JSONResponse{PaymentTerms: terms}, nil
-}
-
-func paymentTermFieldsOf(body gen.PaymentTermFields) sales.PaymentTermFields {
-	return sales.PaymentTermFields{
+func paymentTermFieldsOf(body gen.PaymentTermFields) finance.PaymentTermFields {
+	return finance.PaymentTermFields{
 		Name:            body.Name,
 		NetDays:         body.NetDays,
 		DiscountPercent: body.DiscountPercent,
@@ -88,7 +77,7 @@ func paymentTermFieldsOf(body gen.PaymentTermFields) sales.PaymentTermFields {
 	}
 }
 
-func toPaymentTerm(t sales.PaymentTerm) gen.PaymentTerm {
+func toPaymentTerm(t finance.PaymentTerm) gen.PaymentTerm {
 	ref := toPaymentTermRef(t.PaymentTermRef)
 	return gen.PaymentTerm{
 		Id:              t.ID,
@@ -103,7 +92,7 @@ func toPaymentTerm(t sales.PaymentTerm) gen.PaymentTerm {
 	}
 }
 
-func toPaymentTermRef(t sales.PaymentTermRef) gen.PaymentTermRef {
+func toPaymentTermRef(t finance.PaymentTermRef) gen.PaymentTermRef {
 	ref := gen.PaymentTermRef{Id: t.ID, Name: t.Name, NetDays: int(t.NetDays)}
 	if t.Discount != nil {
 		days := int(t.Discount.Days)

@@ -455,7 +455,7 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   // The Customer takes its Payment Term from the master: a Net 30 with 2% off within 10 days.
   const terms = messages.paymentTerms;
   const term = { name: '2/10 Net 30 Smoke', net: '30', percent: '2', days: '10' };
-  await visit(page, messages.nav.sales, messages.nav.paymentTerms);
+  await visit(page, messages.nav.finance, messages.nav.paymentTerms);
   await page.getByRole('button', { name: terms.add }).click();
   const termDialog = page.getByRole('dialog', { name: terms.addTitle });
   for (const [label, value] of [
@@ -696,9 +696,14 @@ test('tambah User ber-Role Staf Penjualan, yang mengganti Password sementara lal
 
   const menu = page.getByRole('navigation', { name: messages.nav.menu });
   await expect(menu.getByRole('button', { name: messages.nav.sales, exact: true })).toBeVisible();
-  for (const hidden of [messages.nav.cashAndBank, messages.nav.finance]) {
-    await expect(menu.getByRole('button', { name: hidden, exact: true })).toHaveCount(0);
-  }
+  await expect(
+    menu.getByRole('button', { name: messages.nav.cashAndBank, exact: true }),
+  ).toHaveCount(0);
+  // Their Role reads Termin pembayaran, which sits in Keuangan, and nothing else there.
+  await menu.getByRole('button', { name: messages.nav.finance, exact: true }).click();
+  await expect(
+    menu.getByRole('group', { name: messages.nav.finance }).getByRole('link'),
+  ).toHaveText([messages.nav.paymentTerms]);
   await menu.getByRole('button', { name: messages.nav.settings, exact: true }).click();
   const settings = menu.getByRole('group', { name: messages.nav.settings });
   await expect(settings.getByRole('link', { name: messages.nav.health })).toBeVisible();

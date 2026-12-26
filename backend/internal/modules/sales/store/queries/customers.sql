@@ -1,10 +1,7 @@
 -- name: ListCustomers :many
 SELECT c.id, c.code, c.name, c.npwp, c.nitku, c.billing_address, c.payment_term_id,
-       t.name AS payment_term_name, t.net_days AS payment_term_net_days,
-       t.discount_percent AS payment_term_discount_percent, t.discount_days AS payment_term_discount_days,
        c.withholds_pph23, c.is_active, c.version, c.updated_at, c.updated_by_user_id
 FROM sls_customers c
-JOIN sls_payment_terms t ON t.id = c.payment_term_id
 WHERE (sqlc.narg(is_active)::boolean IS NULL OR c.is_active = sqlc.narg(is_active))
   AND (sqlc.narg(search)::text IS NULL
        OR c.code ILIKE '%' || sqlc.narg(search) || '%'
@@ -25,11 +22,8 @@ WHERE (sqlc.narg(is_active)::boolean IS NULL OR is_active = sqlc.narg(is_active)
 
 -- name: GetCustomer :one
 SELECT c.id, c.code, c.name, c.npwp, c.nitku, c.billing_address, c.payment_term_id,
-       t.name AS payment_term_name, t.net_days AS payment_term_net_days,
-       t.discount_percent AS payment_term_discount_percent, t.discount_days AS payment_term_discount_days,
        c.withholds_pph23, c.is_active, c.version, c.updated_at, c.updated_by_user_id
 FROM sls_customers c
-JOIN sls_payment_terms t ON t.id = c.payment_term_id
 WHERE c.id = @id;
 
 -- name: InsertCustomer :one
@@ -54,11 +48,8 @@ WHERE id = @id AND version = @version;
 
 -- name: ListActiveCustomerRefs :many
 SELECT c.id, c.code, c.name, c.npwp, c.nitku, c.payment_term_id,
-       t.name AS payment_term_name, t.net_days AS payment_term_net_days,
-       t.discount_percent AS payment_term_discount_percent, t.discount_days AS payment_term_discount_days,
        c.withholds_pph23, c.billing_address
 FROM sls_customers c
-JOIN sls_payment_terms t ON t.id = c.payment_term_id
 WHERE c.is_active
 ORDER BY lower(c.code);
 
@@ -76,12 +67,9 @@ WHERE id = @id
 FOR SHARE;
 
 -- name: LockCustomerToBill :one
--- The Customer and Payment Term as a submitted invoice freezes them, held until the submit ends
--- so neither can be deactivated, changed, or given another term meanwhile.
-SELECT c.name, c.npwp, c.nitku, c.billing_address, c.is_active,
-       t.id AS term_id, t.net_days AS term_net_days, t.discount_percent AS term_discount_percent,
-       t.discount_days AS term_discount_days
-FROM sls_customers c
-JOIN sls_payment_terms t ON t.id = c.payment_term_id
-WHERE c.id = @id
-FOR SHARE OF c, t;
+-- The Customer as a submitted invoice freezes it, held until the submit ends so it can neither be
+-- deactivated nor given another term meanwhile.
+SELECT name, npwp, nitku, billing_address, is_active, payment_term_id
+FROM sls_customers
+WHERE id = @id
+FOR SHARE;

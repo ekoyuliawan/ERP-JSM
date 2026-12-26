@@ -1,5 +1,5 @@
 // Package finance is the module for the General Ledger: Chart of Accounts, Fiscal Periods,
-// Manual Journals and the Posting Engine. Other modules may import only this root package;
+// Manual Journals, the Posting Engine and Payment Terms. Other modules may import only this root package;
 // its sub-packages (store) are private to the module.
 package finance
 
@@ -52,6 +52,22 @@ type Service interface {
 	LockTaxCodeRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]TaxCodeRef, error)
 	// ActiveTaxCodes lists the Tax Codes a new line may still choose, ordered by code.
 	ActiveTaxCodes(ctx context.Context) ([]TaxCodeRef, error)
+	// PaymentTerms lists the Payment Terms matching filter, ordered by name, one page at a time.
+	PaymentTerms(ctx context.Context, filter PaymentTermFilter, page core.Page) (PaymentTermPage, error)
+	// CreatePaymentTerm adds an active Payment Term on behalf of the User by.
+	CreatePaymentTerm(ctx context.Context, by uuid.UUID, in NewPaymentTerm) (PaymentTerm, error)
+	// UpdatePaymentTerm replaces a Payment Term, provided change.Version is still current;
+	// otherwise it fails with ErrVersionConflict. Its Net N and discount change only while nothing
+	// refers to it.
+	UpdatePaymentTerm(ctx context.Context, by uuid.UUID, id uuid.UUID, change PaymentTermChange) (PaymentTerm, error)
+	// PaymentTermRefs resolves Payment Term ids, active or not. Ids of no Payment Term are absent
+	// from the result.
+	PaymentTermRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]PaymentTermRef, error)
+	// LockPaymentTermRefs is PaymentTermRefs inside the caller's tx, keeping each Payment Term as it
+	// is (FOR SHARE) until tx ends, so a record choosing one cannot have it changed meanwhile.
+	LockPaymentTermRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]PaymentTermRef, error)
+	// ActivePaymentTerms lists the Payment Terms a record may still choose, ordered by name.
+	ActivePaymentTerms(ctx context.Context) ([]PaymentTermRef, error)
 	// CashAccounts lists the Cash Accounts matching filter, ordered by code, one page at a time,
 	// each with its Account's balance today.
 	CashAccounts(ctx context.Context, filter CashAccountFilter, page core.Page) (CashAccountPage, error)

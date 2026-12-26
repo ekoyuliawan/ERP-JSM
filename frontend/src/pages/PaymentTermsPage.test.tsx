@@ -99,12 +99,12 @@ describe('Termin pembayaran', () => {
     expect(within(dialog).queryByText(messages.masterRecords.codeLater)).not.toBeInTheDocument();
   });
 
-  it('menampilkan Net dan diskon pelunasan di menu Penjualan', async () => {
+  it('menampilkan Net dan diskon pelunasan di menu Keuangan', async () => {
     const { queries } = await openPaymentTermsAs();
 
-    expect(await menuEntry(messages.nav.sales, messages.nav.paymentTerms)).toBeInTheDocument();
+    expect(await menuEntry(messages.nav.finance, messages.nav.paymentTerms)).toBeInTheDocument();
     expect(
-      within(await findMainMenu()).getByRole('button', { name: messages.nav.sales }),
+      within(await findMainMenu()).getByRole('button', { name: messages.nav.finance }),
     ).toBeInTheDocument();
     const thirty = within(row('Net 30'));
     expect(thirty.getByText(text.net(30))).toBeInTheDocument();
@@ -141,7 +141,9 @@ describe('Termin pembayaran', () => {
     renderApp('/sales/payment-terms');
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
-    expect(await menuEntry(messages.nav.sales, messages.nav.paymentTerms)).not.toBeInTheDocument();
+    expect(
+      await menuEntry(messages.nav.finance, messages.nav.paymentTerms),
+    ).not.toBeInTheDocument();
   });
 
   it('hanya menampilkan tombol tambah dan ubah kepada pemegang Permission-nya', async () => {
@@ -309,7 +311,12 @@ describe('Termin pembayaran', () => {
   it('menampilkan penolakan server atas angka yang terkunci di field-nya', async () => {
     server.use(
       http.put('/api/v1/payment-terms/{paymentTermId}', ({ response }) =>
-        response(422).json(validationError('net_days', 'tidak dapat diubah: dipakai Pelanggan')),
+        response(422).json(
+          validationError(
+            'net_days',
+            'tidak dapat diubah: sudah dipakai, buat Termin pembayaran baru',
+          ),
+        ),
       ),
     );
     const { user } = await openPaymentTermsAs();
@@ -323,7 +330,7 @@ describe('Termin pembayaran', () => {
 
     await waitFor(() => {
       expect(within(dialog).getByLabelText(text.netDaysLabel)).toHaveAccessibleDescription(
-        'tidak dapat diubah: dipakai Pelanggan',
+        'tidak dapat diubah: sudah dipakai, buat Termin pembayaran baru',
       );
     });
   });

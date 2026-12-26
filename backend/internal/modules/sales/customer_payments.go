@@ -592,6 +592,8 @@ func (s *service) OpenInvoices(ctx context.Context, customerID uuid.UUID, asOf t
 	return invoices, nil
 }
 
+var hundred = decimal.NewFromInt(100)
+
 // earlyPaymentDiscount is the discount the frozen term of invoice gives for a payment dated asOf: the
 // term's percent of what is left of the invoice, rounded half up to the minor unit, while asOf is no
 // later than the invoice date plus the discount days.

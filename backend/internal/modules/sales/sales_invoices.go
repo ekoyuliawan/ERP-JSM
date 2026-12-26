@@ -525,7 +525,7 @@ type InvoiceCustomer struct {
 	NPWP           *string
 	NITKU          *string
 	BillingAddress string
-	PaymentTerm    PaymentTermRef
+	PaymentTerm    finance.PaymentTermRef
 	// WithholdsPPh23 is whether a form shows the estimated PPh 23 of this Customer's invoice.
 	WithholdsPPh23 bool
 }
@@ -575,6 +575,14 @@ func (s *service) SalesInvoiceFormOptions(ctx context.Context) (SalesInvoiceForm
 	if err != nil {
 		return SalesInvoiceFormOptions{}, fmt.Errorf("list active cost centers: %w", err)
 	}
+	termIDs := make([]uuid.UUID, 0, len(customers))
+	for _, row := range customers {
+		termIDs = append(termIDs, row.PaymentTermID)
+	}
+	terms, err := s.paymentTermsOf(ctx, termIDs)
+	if err != nil {
+		return SalesInvoiceFormOptions{}, err
+	}
 	options := SalesInvoiceFormOptions{Currency: currency, Items: items, TaxCodes: taxCodes, CostCenters: costCenters}
 	for _, row := range customers {
 		options.Customers = append(options.Customers, InvoiceCustomer{
@@ -582,7 +590,7 @@ func (s *service) SalesInvoiceFormOptions(ctx context.Context) (SalesInvoiceForm
 			NPWP:           row.Npwp,
 			NITKU:          row.Nitku,
 			BillingAddress: row.BillingAddress,
-			PaymentTerm:    newPaymentTermRef(row.PaymentTermID, row.PaymentTermName, row.PaymentTermNetDays, row.PaymentTermDiscountPercent, row.PaymentTermDiscountDays),
+			PaymentTerm:    terms[row.PaymentTermID],
 			WithholdsPPh23: row.WithholdsPph23,
 		})
 	}
@@ -743,9 +751,10 @@ func invoiceTermOf(row store.GetSalesInvoiceRow) *InvoiceTerm {
 		return nil
 	}
 	term := &InvoiceTerm{NetDays: row.TermNetDays.Int32}
-	if discount := discountOf(row.TermDiscountPercent, row.TermDiscountDays); discount != nil {
+	if row.TermDiscountPercent.Valid && row.TermDiscountDays.Valid {
+		days := row.TermDiscountDays.Int32
 		term.Discount = &InvoiceDiscount{
-			Percent: discount.Percent, Days: discount.Days, Deadline: row.InvoiceDate.AddDate(0, 0, int(discount.Days)),
+			Percent: row.TermDiscountPercent.Decimal, Days: days, Deadline: row.InvoiceDate.AddDate(0, 0, int(days)),
 		}
 	}
 	return term

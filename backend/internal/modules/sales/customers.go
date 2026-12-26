@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales/store"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
@@ -53,7 +54,7 @@ func (s *service) CreateCustomer(ctx context.Context, by uuid.UUID, in NewCustom
 	var row store.GetCustomerRow
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		if err := requireActivePaymentTerm(ctx, q, fields.PaymentTermID); err != nil {
+		if err := s.requireActivePaymentTerm(ctx, tx, fields.PaymentTermID); err != nil {
 			return err
 		}
 		now := s.now()
@@ -107,7 +108,7 @@ func (s *service) UpdateCustomer(ctx context.Context, by uuid.UUID, id uuid.UUID
 		}
 		// A Customer may keep a term that has since been deactivated; it may only move to an active one.
 		if fields.PaymentTermID != current.PaymentTermID {
-			if err := requireActivePaymentTerm(ctx, q, fields.PaymentTermID); err != nil {
+			if err := s.requireActivePaymentTerm(ctx, tx, fields.PaymentTermID); err != nil {
 				return err
 			}
 		}
@@ -181,30 +182,42 @@ func cleanCustomerFields(in CustomerFields) (CustomerFields, []core.FieldError) 
 }
 
 // requireActivePaymentTerm fails with a validation error on payment_term_id unless the term exists
-// and is active, and keeps it so until the transaction ends.
-func requireActivePaymentTerm(ctx context.Context, q *store.Queries, id uuid.UUID) error {
-	active, err := q.LockPaymentTermToAssign(ctx, id)
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		return &core.ValidationError{Fields: []core.FieldError{{Field: "payment_term_id", Message: "harus Termin pembayaran yang terdaftar"}}}
-	case err != nil:
+// and is active, and keeps it so until tx ends.
+func (s *service) requireActivePaymentTerm(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
+	refs, err := s.finance.LockPaymentTermRefs(ctx, tx, []uuid.UUID{id})
+	if err != nil {
 		return fmt.Errorf("lock payment term: %w", err)
-	case !active:
+	}
+	term, found := refs[id]
+	switch {
+	case !found:
+		return &core.ValidationError{Fields: []core.FieldError{{Field: "payment_term_id", Message: "harus Termin pembayaran yang terdaftar"}}}
+	case !term.IsActive:
 		return &core.ValidationError{Fields: []core.FieldError{{Field: "payment_term_id", Message: "harus Termin pembayaran yang aktif"}}}
 	}
 	return nil
 }
 
 func (s *service) CustomerFormOptions(ctx context.Context) (CustomerFormOptions, error) {
-	rows, err := s.q.ListActivePaymentTermRefs(ctx)
+	terms, err := s.finance.ActivePaymentTerms(ctx)
 	if err != nil {
 		return CustomerFormOptions{}, fmt.Errorf("list active payment terms: %w", err)
 	}
-	options := CustomerFormOptions{PaymentTerms: make([]PaymentTermRef, 0, len(rows))}
-	for _, row := range rows {
-		options.PaymentTerms = append(options.PaymentTerms, newPaymentTermRef(row.ID, row.Name, row.NetDays, row.DiscountPercent, row.DiscountDays))
+	return CustomerFormOptions{PaymentTerms: terms}, nil
+}
+
+// paymentTermsOf resolves the Payment Term of each of ids through finance, in one call.
+func (s *service) paymentTermsOf(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]finance.PaymentTermRef, error) {
+	terms, err := s.finance.PaymentTermRefs(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("resolve payment terms: %w", err)
 	}
-	return options, nil
+	for _, id := range ids {
+		if _, ok := terms[id]; !ok {
+			return nil, fmt.Errorf("payment term %s of a customer is not one finance holds", id)
+		}
+	}
+	return terms, nil
 }
 
 func optional(s string) *string {
@@ -225,12 +238,18 @@ func (s *service) toCustomer(ctx context.Context, row store.GetCustomerRow) (Cus
 // toCustomers resolves who last changed each Customer through core, in one call.
 func (s *service) toCustomers(ctx context.Context, rows []store.GetCustomerRow) ([]Customer, error) {
 	ids := make([]uuid.UUID, 0, len(rows))
+	termIDs := make([]uuid.UUID, 0, len(rows))
 	for _, row := range rows {
 		ids = append(ids, row.UpdatedByUserID)
+		termIDs = append(termIDs, row.PaymentTermID)
 	}
 	refs, err := s.core.UserRefs(ctx, ids)
 	if err != nil {
 		return nil, fmt.Errorf("resolve customer editors: %w", err)
+	}
+	terms, err := s.paymentTermsOf(ctx, termIDs)
+	if err != nil {
+		return nil, err
 	}
 	customers := make([]Customer, 0, len(rows))
 	for _, row := range rows {
@@ -245,10 +264,7 @@ func (s *service) toCustomers(ctx context.Context, rows []store.GetCustomerRow) 
 			NPWP:           row.Npwp,
 			NITKU:          row.Nitku,
 			BillingAddress: row.BillingAddress,
-			PaymentTerm: newPaymentTermRef(
-				row.PaymentTermID, row.PaymentTermName, row.PaymentTermNetDays,
-				row.PaymentTermDiscountPercent, row.PaymentTermDiscountDays,
-			),
+			PaymentTerm:    terms[row.PaymentTermID],
 			WithholdsPPh23: row.WithholdsPph23,
 			IsActive:       row.IsActive,
 			Version:        row.Version,

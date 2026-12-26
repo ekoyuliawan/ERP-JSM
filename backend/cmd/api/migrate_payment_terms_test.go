@@ -94,12 +94,12 @@ func TestMigratingToPaymentTermsKeepsEveryCustomersDaysAndEveryInvoicesDueDate(t
 	}
 
 	customers := rowsOf(t, pool, `SELECT c.code, t.name, t.net_days, COALESCE(t.discount_percent::text, '-'), COALESCE(t.discount_days::text, '-'), t.is_active
-		FROM sls_customers c JOIN sls_payment_terms t ON t.id = c.payment_term_id ORDER BY c.code`)
+		FROM sls_customers c JOIN fin_payment_terms t ON t.id = c.payment_term_id ORDER BY c.code`)
 	wantCustomers := []string{"A Net 30 30 - - true", "B Net 30 30 - - true", "C Net 14 14 - - true", "D Net 0 0 - - true"}
 	if !slices.Equal(customers, wantCustomers) {
 		t.Errorf("customers' terms = %q, want %q", customers, wantCustomers)
 	}
-	if terms := rowsOf(t, pool, `SELECT count(*) FROM sls_payment_terms`); !slices.Equal(terms, []string{"3"}) {
+	if terms := rowsOf(t, pool, `SELECT count(*) FROM fin_payment_terms`); !slices.Equal(terms, []string{"3"}) {
 		t.Errorf("payment terms = %v, want one per distinct number of days: 3", terms)
 	}
 	invoices := rowsOf(t, pool, `SELECT status, COALESCE(term_net_days::text, '-'), COALESCE(term_discount_percent::text, '-'), COALESCE(term_discount_days::text, '-')

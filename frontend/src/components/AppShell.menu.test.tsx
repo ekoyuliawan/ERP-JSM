@@ -60,11 +60,12 @@ describe('menu atas', () => {
       nav.openingReceivables,
       messages.openingReceivables.create,
       nav.customers,
-      nav.paymentTerms,
       nav.items,
     ]);
     expect(within(sales).getByRole('list', { name: nav.documents })).toBeInTheDocument();
     expect(within(sales).getByRole('list', { name: nav.masters })).toBeInTheDocument();
+    // Termin pembayaran is finance's: a Vendor will name one too (spec #436).
+    expect(links(await openModule(user, nav.finance))).toContain(nav.paymentTerms);
   });
 
   it('tidak memuat modul dan halaman yang tidak boleh dibuka', async () => {
@@ -135,6 +136,8 @@ describe('menu atas', () => {
     ['/sales/receivables-aging', nav.reports, nav.receivablesAging],
     ['/finance/profit-and-loss', nav.reports, nav.profitAndLoss],
     ['/finance/accounts', nav.finance, nav.chartOfAccounts],
+    // The page moved to Keuangan; its address did not.
+    ['/sales/payment-terms', nav.finance, nav.paymentTerms],
     [`/cash-bank/reconciliations/${documentId}`, nav.cashAndBank, nav.bankReconciliations],
     ['/settings/company', nav.settings, nav.companySettings],
   ])('menandai %s di modulnya', async (path, module, page) => {

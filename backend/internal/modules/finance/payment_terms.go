@@ -1,4 +1,4 @@
-package sales
+package finance
 
 import (
 	"context"
@@ -13,12 +13,18 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
-	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/store"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
+// PaymentTermReferenced says whether a record of another module holds the Payment Term id, which
+// then keeps its numbers. finance cannot read those records (ADR 0012), so the composition root
+// injects the answer. It reads inside tx, which holds the term FOR UPDATE: whoever chooses a term
+// holds it FOR SHARE (LockPaymentTermRefs) until the choice is committed.
+type PaymentTermReferenced func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (bool, error)
+
 const (
-	paymentTermNameKey = "sls_payment_terms_name_key"
+	paymentTermNameKey = "fin_payment_terms_name_key"
 	maxPaymentTermDays = 365
 )
 
@@ -40,13 +46,15 @@ type PaymentTermRef struct {
 	NetDays int32
 	// Discount is nil for a plain Net N.
 	Discount *EarlyPaymentDiscount
+	// IsActive is whether a record may still choose this Payment Term.
+	IsActive bool
 }
 
 // PaymentTerm is a Payment Term master (GLOSSARY: Payment Term). It is never deleted, only
-// deactivated, and its numbers do not change once a Customer refers to it.
+// deactivated, and its numbers do not change while another record refers to it (see
+// PaymentTermReferenced).
 type PaymentTerm struct {
 	PaymentTermRef
-	IsActive  bool
 	Version   int32
 	UpdatedAt time.Time
 	UpdatedBy core.UserRef
@@ -79,8 +87,8 @@ type NewPaymentTerm struct {
 	PaymentTermFields
 }
 
-// PaymentTermChange replaces what may change on a Payment Term. Its numbers only while no
-// Customer refers to it.
+// PaymentTermChange replaces what may change on a Payment Term. Its numbers only while nothing
+// refers to it.
 type PaymentTermChange struct {
 	PaymentTermFields
 	IsActive bool
@@ -88,22 +96,31 @@ type PaymentTermChange struct {
 }
 
 func (s *service) PaymentTerms(ctx context.Context, filter PaymentTermFilter, page core.Page) (PaymentTermPage, error) {
-	items, total, err := s.paymentTermListing().read(ctx, s, filter.IsActive, filter.Search, page)
-	return PaymentTermPage{Items: items, Total: total}, err
-}
-
-func (s *service) paymentTermListing() listing[store.ListPaymentTermsRow, store.GetPaymentTermRow, PaymentTerm] {
-	return listing[store.ListPaymentTermsRow, store.GetPaymentTermRow, PaymentTerm]{
-		what: "payment terms",
-		list: func(ctx context.Context, q *store.Queries, p listParams) ([]store.ListPaymentTermsRow, error) {
-			return q.ListPaymentTerms(ctx, store.ListPaymentTermsParams(p))
+	search := db.SearchPattern(filter.Search)
+	listed, total, err := db.ReadPage(ctx, s.pool,
+		func(tx pgx.Tx) ([]store.ListPaymentTermsRow, error) {
+			return s.q.WithTx(tx).ListPaymentTerms(ctx, store.ListPaymentTermsParams{
+				IsActive:   filter.IsActive,
+				Search:     search,
+				PageOffset: page.Offset(),
+				PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+			})
 		},
-		count: func(ctx context.Context, q *store.Queries, f listFilter) (int64, error) {
-			return q.CountPaymentTerms(ctx, store.CountPaymentTermsParams(f))
-		},
-		asRow:   func(row store.ListPaymentTermsRow) store.GetPaymentTermRow { return store.GetPaymentTermRow(row) },
-		toItems: s.toPaymentTerms,
+		func(tx pgx.Tx) (int64, error) {
+			return s.q.WithTx(tx).CountPaymentTerms(ctx, store.CountPaymentTermsParams{IsActive: filter.IsActive, Search: search})
+		})
+	if err != nil {
+		return PaymentTermPage{}, fmt.Errorf("read payment term page: %w", err)
 	}
+	rows := make([]store.GetPaymentTermRow, len(listed))
+	for i, row := range listed {
+		rows[i] = store.GetPaymentTermRow(row)
+	}
+	items, err := s.toPaymentTerms(ctx, rows)
+	if err != nil {
+		return PaymentTermPage{}, err
+	}
+	return PaymentTermPage{Items: items, Total: total}, nil
 }
 
 func (s *service) CreatePaymentTerm(ctx context.Context, by uuid.UUID, in NewPaymentTerm) (PaymentTerm, error) {
@@ -155,7 +172,9 @@ func (s *service) UpdatePaymentTerm(ctx context.Context, by uuid.UUID, id uuid.U
 			return ErrVersionConflict
 		}
 		if rulesDiffer(current, fields) {
-			used, err := q.PaymentTermInUse(ctx, id)
+			// A statement of its own, so under READ COMMITTED it sees what was committed
+			// while this transaction waited for the lock.
+			used, err := s.termReferenced(ctx, tx, id)
 			if err != nil {
 				return fmt.Errorf("check payment term use: %w", err)
 			}
@@ -246,9 +265,9 @@ func rulesDiffer(current store.LockPaymentTermRow, fields PaymentTermFields) boo
 }
 
 // changedRuleFields names each number of the rule that fields would change, as an error for a term
-// that a Customer refers to.
+// in use.
 func changedRuleFields(current store.LockPaymentTermRow, fields PaymentTermFields) []core.FieldError {
-	const message = "tidak dapat diubah: sudah dipakai Pelanggan, buat Termin pembayaran baru"
+	const message = "tidak dapat diubah: sudah dipakai, buat Termin pembayaran baru"
 	var changed []core.FieldError
 	if int32(fields.NetDays) != current.NetDays { //nolint:gosec // cleanPaymentTermFields bounds it to 0..365.
 		changed = append(changed, core.FieldError{Field: "net_days", Message: message})
@@ -298,24 +317,64 @@ func (s *service) toPaymentTerms(ctx context.Context, rows []store.GetPaymentTer
 			return nil, fmt.Errorf("payment term %s: editor %s is not a User", row.ID, row.UpdatedByUserID)
 		}
 		terms = append(terms, PaymentTerm{
-			PaymentTermRef: newPaymentTermRef(row.ID, row.Name, row.NetDays, row.DiscountPercent, row.DiscountDays),
-			IsActive:       row.IsActive,
-			Version:        row.Version,
-			UpdatedAt:      row.UpdatedAt,
-			UpdatedBy:      by,
+			PaymentTermRef: toPaymentTermRef(store.ListPaymentTermRefsRow{
+				ID: row.ID, Name: row.Name, NetDays: row.NetDays, DiscountPercent: row.DiscountPercent,
+				DiscountDays: row.DiscountDays, IsActive: row.IsActive,
+			}),
+			Version:   row.Version,
+			UpdatedAt: row.UpdatedAt,
+			UpdatedBy: by,
 		})
 	}
 	return terms, nil
 }
 
-func newPaymentTermRef(id uuid.UUID, name string, netDays int32, percent decimal.NullDecimal, days pgtype.Int4) PaymentTermRef {
-	return PaymentTermRef{ID: id, Name: name, NetDays: netDays, Discount: discountOf(percent, days)}
+func (s *service) PaymentTermRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]PaymentTermRef, error) {
+	refs := map[uuid.UUID]PaymentTermRef{}
+	if len(ids) == 0 {
+		return refs, nil
+	}
+	rows, err := s.q.ListPaymentTermRefs(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("resolve payment terms: %w", err)
+	}
+	for _, row := range rows {
+		refs[row.ID] = toPaymentTermRef(row)
+	}
+	return refs, nil
 }
 
-// discountOf is the discount stored as a percent and days, nil when there is none.
-func discountOf(percent decimal.NullDecimal, days pgtype.Int4) *EarlyPaymentDiscount {
-	if !percent.Valid || !days.Valid {
-		return nil
+func (s *service) LockPaymentTermRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]PaymentTermRef, error) {
+	refs := map[uuid.UUID]PaymentTermRef{}
+	if len(ids) == 0 {
+		return refs, nil
 	}
-	return &EarlyPaymentDiscount{Percent: percent.Decimal, Days: days.Int32}
+	rows, err := s.q.WithTx(tx).LockPaymentTermRefs(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("lock payment terms: %w", err)
+	}
+	for _, row := range rows {
+		refs[row.ID] = toPaymentTermRef(store.ListPaymentTermRefsRow(row))
+	}
+	return refs, nil
+}
+
+func (s *service) ActivePaymentTerms(ctx context.Context) ([]PaymentTermRef, error) {
+	rows, err := s.q.ListActivePaymentTermRefs(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list active payment terms: %w", err)
+	}
+	refs := make([]PaymentTermRef, 0, len(rows))
+	for _, row := range rows {
+		refs = append(refs, toPaymentTermRef(store.ListPaymentTermRefsRow(row)))
+	}
+	return refs, nil
+}
+
+func toPaymentTermRef(row store.ListPaymentTermRefsRow) PaymentTermRef {
+	ref := PaymentTermRef{ID: row.ID, Name: row.Name, NetDays: row.NetDays, IsActive: row.IsActive}
+	if row.DiscountPercent.Valid && row.DiscountDays.Valid {
+		ref.Discount = &EarlyPaymentDiscount{Percent: row.DiscountPercent.Decimal, Days: row.DiscountDays.Int32}
+	}
+	return ref
 }

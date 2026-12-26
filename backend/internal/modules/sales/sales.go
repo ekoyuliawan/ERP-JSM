@@ -20,14 +20,6 @@ type Service interface {
 	// UpdateCustomer replaces everything but the code of a Customer, provided change.Version
 	// is still current; otherwise it fails with ErrVersionConflict.
 	UpdateCustomer(ctx context.Context, by uuid.UUID, id uuid.UUID, change CustomerChange) (Customer, error)
-	// PaymentTerms lists the Payment Terms matching filter, ordered by name, one page at a time.
-	PaymentTerms(ctx context.Context, filter PaymentTermFilter, page core.Page) (PaymentTermPage, error)
-	// CreatePaymentTerm adds an active Payment Term on behalf of the User by.
-	CreatePaymentTerm(ctx context.Context, by uuid.UUID, in NewPaymentTerm) (PaymentTerm, error)
-	// UpdatePaymentTerm replaces a Payment Term, provided change.Version is still current;
-	// otherwise it fails with ErrVersionConflict. Its Net N and discount change only while no
-	// Customer refers to it.
-	UpdatePaymentTerm(ctx context.Context, by uuid.UUID, id uuid.UUID, change PaymentTermChange) (PaymentTerm, error)
 	// CustomerFormOptions lists what a Customer form may choose: the active Payment Terms.
 	CustomerFormOptions(ctx context.Context) (CustomerFormOptions, error)
 	// Items lists the Items matching filter, ordered by code, one page at a time, each with
@@ -241,7 +233,7 @@ type Customer struct {
 	NITKU          *string
 	BillingAddress string
 	// PaymentTerm is how the Customer's invoices fall due and what they discount for early payment.
-	PaymentTerm    PaymentTermRef
+	PaymentTerm    finance.PaymentTermRef
 	WithholdsPPh23 bool
 	IsActive       bool
 	Version        int32
@@ -275,7 +267,7 @@ type CustomerFields struct {
 
 // CustomerFormOptions is what a Customer form may choose.
 type CustomerFormOptions struct {
-	PaymentTerms []PaymentTermRef
+	PaymentTerms []finance.PaymentTermRef
 }
 
 type NewCustomer struct {

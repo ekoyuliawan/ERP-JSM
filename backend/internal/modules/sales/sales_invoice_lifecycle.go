@@ -7,7 +7,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
@@ -131,6 +133,14 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	if err != nil {
 		return finance.DocumentCheck{}, fmt.Errorf("lock customer: %w", err)
 	}
+	terms, err := c.finance.LockPaymentTermRefs(ctx, tx, []uuid.UUID{customer.PaymentTermID})
+	if err != nil {
+		return finance.DocumentCheck{}, fmt.Errorf("lock payment term: %w", err)
+	}
+	term, ok := terms[customer.PaymentTermID]
+	if !ok {
+		return finance.DocumentCheck{}, fmt.Errorf("payment term %s of the customer is not one finance holds", customer.PaymentTermID)
+	}
 	lines, err := q.ListSalesInvoiceLines(ctx, id)
 	if err != nil {
 		return finance.DocumentCheck{}, fmt.Errorf("read sales invoice lines: %w", err)
@@ -150,8 +160,8 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 		}
 		if err := q.FreezeBilledCustomer(ctx, store.FreezeBilledCustomerParams{
 			CustomerName: customer.Name, CustomerNpwp: customer.Npwp, CustomerNitku: customer.Nitku,
-			CustomerAddress: customer.BillingAddress, TermID: customer.TermID, TermNetDays: customer.TermNetDays,
-			TermDiscountPercent: customer.TermDiscountPercent, TermDiscountDays: customer.TermDiscountDays, ID: id,
+			CustomerAddress: customer.BillingAddress, TermID: term.ID, TermNetDays: term.NetDays,
+			TermDiscountPercent: discountPercentOf(term), TermDiscountDays: discountDaysOf(term), ID: id,
 		}); err != nil {
 			return finance.DocumentCheck{}, fmt.Errorf("freeze billed customer: %w", err)
 		}
@@ -286,4 +296,20 @@ func invoiceJournal(header store.GetSalesInvoiceRow, lines []store.ListSalesInvo
 		j.Lines = append(j.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingPPNOut, Side: finance.JournalSideCredit, AmountTx: totals.TotalPPN})
 	}
 	return j
+}
+
+// discountPercentOf and discountDaysOf are the discount of term as an invoice freezes it, null for
+// a plain Net N.
+func discountPercentOf(term finance.PaymentTermRef) decimal.NullDecimal {
+	if term.Discount == nil {
+		return decimal.NullDecimal{}
+	}
+	return decimal.NullDecimal{Decimal: term.Discount.Percent, Valid: true}
+}
+
+func discountDaysOf(term finance.PaymentTermRef) pgtype.Int4 {
+	if term.Discount == nil {
+		return pgtype.Int4{}
+	}
+	return pgtype.Int4{Int32: term.Discount.Days, Valid: true}
 }

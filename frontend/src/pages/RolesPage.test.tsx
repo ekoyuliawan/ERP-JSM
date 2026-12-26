@@ -117,6 +117,16 @@ describe('Table of Permissions', () => {
     expect(screen.getAllByRole('checkbox')).toHaveLength(placed.length);
   });
 
+  it('puts Termin pembayaran under Keuangan, as the menu does', async () => {
+    await openNewRole();
+
+    const rows = screen.getAllByRole('row').map((each) => each.textContent);
+    const at = (label: string) => rows.findIndex((each) => each === label);
+    const term = rows.findIndex((each) => each.startsWith(messages.nav.paymentTerms));
+    expect(term).toBeGreaterThan(at(messages.nav.finance));
+    expect(term).toBeLessThan(at(messages.nav.reports));
+  });
+
   it('ticks the Lihat an action needs, and clears with Lihat what needs it', async () => {
     const { user } = await openNewRole();
 
