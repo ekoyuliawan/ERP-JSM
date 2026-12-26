@@ -220,16 +220,17 @@ func (s *Server) ListSalesInvoices(ctx context.Context, request gen.ListSalesInv
 	items := make([]gen.SalesInvoiceSummary, 0, len(page.Items))
 	for _, i := range page.Items {
 		items = append(items, gen.SalesInvoiceSummary{
-			Id:               i.ID,
-			DraftCode:        i.DraftCode,
-			Number:           i.Number,
-			Status:           gen.DocumentStatus(i.Status),
-			Customer:         gen.CustomerRef{Id: i.Customer.ID, Code: i.Customer.Code, Name: i.Customer.Name},
-			InvoiceDate:      openapi_types.Date{Time: i.InvoiceDate},
-			DueDate:          openapi_types.Date{Time: i.DueDate},
-			Currency:         toCurrency(i.Currency),
-			Total:            i.Total,
-			TaxInvoiceNumber: i.TaxInvoiceNumber,
+			Id:                 i.ID,
+			DraftCode:          i.DraftCode,
+			Number:             i.Number,
+			Status:             gen.DocumentStatus(i.Status),
+			Customer:           gen.CustomerRef{Id: i.Customer.ID, Code: i.Customer.Code, Name: i.Customer.Name},
+			InvoiceDate:        openapi_types.Date{Time: i.InvoiceDate},
+			DueDate:            openapi_types.Date{Time: i.DueDate},
+			Currency:           toCurrency(i.Currency),
+			Total:              i.Total,
+			TaxInvoiceNumber:   i.TaxInvoiceNumber,
+			AwaitingTaxInvoice: i.AwaitingTaxInvoice,
 		})
 	}
 	return gen.ListSalesInvoices200JSONResponse{Items: items, Total: int(page.Total)}, nil

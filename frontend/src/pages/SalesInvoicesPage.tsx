@@ -1,4 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
+import { Typography } from 'antd';
 
 import {
   type DocumentFiltersProps,
@@ -70,7 +71,12 @@ const salesInvoiceList: DocumentListDeclaration<SalesInvoiceSummary, SalesInvoic
     {
       title: text.taxInvoiceColumn,
       key: 'tax-invoice',
-      render: (_, invoice) => invoice.tax_invoice_number ?? '',
+      render: (_, invoice) =>
+        invoice.awaiting_tax_invoice ? (
+          <Typography.Text type="secondary">{text.taxInvoiceMissing}</Typography.Text>
+        ) : (
+          (invoice.tax_invoice_number ?? '')
+        ),
     },
   ],
   amounts: [amountColumn('total', text.totalLabel, (invoice) => invoice.total)],

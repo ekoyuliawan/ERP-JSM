@@ -107,6 +107,7 @@ const summaries: Schemas['SalesInvoiceSummary'][] = (
   due_date: '2026-04-09',
   currency: idr,
   total: '13320000',
+  awaiting_tax_invoice: status === 'POSTED',
 }));
 
 const line: Schemas['SalesInvoiceLine'] = {

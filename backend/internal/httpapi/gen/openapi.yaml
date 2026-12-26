@@ -6675,7 +6675,7 @@ components:
     SalesInvoiceSummary:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, customer, invoice_date, due_date, currency, total]
+      required: [id, draft_code, status, customer, invoice_date, due_date, currency, total, awaiting_tax_invoice]
       properties:
         id:
           type: string
@@ -6702,6 +6702,11 @@ components:
         tax_invoice_number:
           description: Nomor Faktur Pajak yang tercatat; tidak ada bila belum dicatat
           type: string
+        awaiting_tax_invoice:
+          description: >-
+            `true` bila faktur menunggu Faktur Pajak: POSTED, ber-PPN, dan belum dicatat; aturan yang sama
+            dengan filter `tax_invoice_recorded=false`
+          type: boolean
     SalesInvoicePage:
       type: object
       additionalProperties: false
