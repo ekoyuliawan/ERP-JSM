@@ -8,6 +8,7 @@ import { admin, settingsReader, signedInAs } from '../test/auth';
 import { deferred } from '../test/deferred';
 import { expectFocusedMessage } from '../test/focus';
 import { pagesWithoutData } from '../test/menu';
+import { reconnectAndSettle } from '../test/reconnect';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 import {
@@ -37,10 +38,10 @@ function serving(settings: CompanySettings) {
 
 async function openAsEditor(settings = current) {
   server.use(signedInAs(admin), serving(settings), pagesWithoutData);
-  const { router } = renderApp('/settings/company');
+  const { router, queryClient } = renderApp('/settings/company');
   const user = userEvent.setup();
   const address = await screen.findByLabelText(text.addressLabel);
-  return { user, address, router };
+  return { user, address, router, queryClient };
 }
 
 describe('Pengaturan Perusahaan: mengubah', () => {
@@ -387,7 +388,7 @@ describe('Pengaturan Perusahaan: mengubah', () => {
     expect(await screen.findByText(text.conflict)).toBeInTheDocument();
 
     server.use(serving({ ...current, address: 'Alamat dari rekan kerja', version: 4 }));
-    await user.click(screen.getByRole('button', { name: text.reload }));
+    await user.click(screen.getByRole('button', { name: messages.reload }));
 
     await waitFor(() => {
       expect(screen.getByLabelText(text.addressLabel)).toHaveValue('Alamat dari rekan kerja');
@@ -395,6 +396,157 @@ describe('Pengaturan Perusahaan: mengubah', () => {
     expect(screen.queryByText(text.conflict)).not.toBeInTheDocument();
     // Muat ulang has left the page with the message.
     expect(screen.getByRole('main')).toHaveFocus();
+  });
+
+  /** Someone else saves version 4, and every save of ours is refused as a conflict. */
+  function savedByAnother() {
+    const sent: unknown[] = [];
+    server.use(
+      serving({ ...current, address: 'Alamat dari rekan kerja', version: 4 }),
+      http.put('/api/v1/company-settings', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(409).json({
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          code: 'COMPANY_SETTINGS_VERSION_CONFLICT',
+        });
+      }),
+    );
+    return sent;
+  }
+
+  it('isian yang diubah bertahan saat versi baru datang, dan Simpan mengirim versi awalnya', async () => {
+    const { user, address, router, queryClient } = await openAsEditor();
+    await user.clear(address);
+    await user.type(address, 'Perubahan saya');
+    const sent = savedByAnother();
+
+    await reconnectAndSettle(queryClient);
+    expect(screen.getByLabelText(text.addressLabel)).toHaveValue('Perubahan saya');
+
+    await user.click(screen.getByRole('button', { name: text.submit }));
+
+    await expectFocusedMessage(text.conflict);
+    expect(sent).toEqual([expect.objectContaining({ version: current.version })]);
+    expect(screen.getByLabelText(text.addressLabel)).toHaveValue('Perubahan saya');
+    expect(screen.getByRole('button', { name: messages.reload })).toBeInTheDocument();
+    leave(router, '/sales/customers');
+    await unsavedQuestion();
+  });
+
+  it('Muat ulang membuang isian yang bentrok, dan Simpan sesudahnya mengirim versi terbaru', async () => {
+    const { user, address, router } = await openAsEditor();
+    await user.clear(address);
+    await user.type(address, 'Perubahan saya');
+    const sent = savedByAnother();
+    await user.click(screen.getByRole('button', { name: text.submit }));
+    await expectFocusedMessage(text.conflict);
+
+    await user.click(screen.getByRole('button', { name: messages.reload }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(text.addressLabel)).toHaveValue('Alamat dari rekan kerja');
+    });
+    expect(screen.queryByText(text.conflict)).not.toBeInTheDocument();
+    leave(router, '/sales/customers');
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/sales/customers');
+    });
+    expectNoQuestion();
+    leave(router, '/settings/company');
+    await user.click(await screen.findByRole('button', { name: text.submit }));
+    await waitFor(() => {
+      expect(sent).toHaveLength(2);
+    });
+    expect(sent[1]).toEqual(expect.objectContaining({ version: 4 }));
+  });
+
+  it('Muat ulang yang gagal membiarkan isiannya dan pesannya', async () => {
+    const { user, address } = await openAsEditor();
+    await user.clear(address);
+    await user.type(address, 'Perubahan saya');
+    savedByAnother();
+    await user.click(screen.getByRole('button', { name: text.submit }));
+    await expectFocusedMessage(text.conflict);
+    server.use(
+      http.get('/api/v1/company-settings', ({ response }) =>
+        response.untyped(new Response(null, { status: 500 })),
+      ),
+    );
+
+    await user.click(screen.getByRole('button', { name: messages.reload }));
+
+    expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
+    expect(screen.getByLabelText(text.addressLabel)).toHaveValue('Perubahan saya');
+    expect(screen.getByText(text.conflict)).toBeInTheDocument();
+  });
+
+  it('tanpa isian yang belum disimpan, data terbaru langsung tampil dan versinya yang dikirim', async () => {
+    const { user, address, queryClient } = await openAsEditor();
+    await user.type(address, 'x');
+    await user.type(address, '{Backspace}');
+    const sent = savedByAnother();
+
+    await reconnectAndSettle(queryClient);
+
+    expect(screen.getByLabelText(text.addressLabel)).toHaveValue('Alamat dari rekan kerja');
+    await user.click(screen.getByRole('button', { name: text.submit }));
+    await waitFor(() => {
+      expect(sent).toEqual([expect.objectContaining({ version: 4 })]);
+    });
+  });
+
+  it('yang diketik selama menyimpan tetap ada dan berangkat dari versi hasil simpan itu', async () => {
+    const held = deferred();
+    const sent: unknown[] = [];
+    server.use(
+      http.put('/api/v1/company-settings', async ({ request, response }) => {
+        const body = await request.json();
+        sent.push(body);
+        await held.promise;
+        return response(200).json({ ...current, address: body.address, version: 4 });
+      }),
+    );
+    const { user, address, router } = await openAsEditor();
+    await user.clear(address);
+    await user.type(address, 'Jl. Baru');
+    await user.click(screen.getByRole('button', { name: text.submit }));
+    await user.type(address, ' Blok C');
+
+    held.resolve();
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+
+    expect(screen.getByLabelText(text.addressLabel)).toHaveValue('Jl. Baru Blok C');
+    leave(router, '/sales/customers');
+    await answer(user, 'stay');
+    // The spinner of the first save never finishes leaving in jsdom, so it stays in the name.
+    await user.click(await screen.findByRole('button', { name: new RegExp(`${text.submit}$`) }));
+    await waitFor(() => {
+      expect(sent).toHaveLength(2);
+    });
+    expect(sent[1]).toEqual(expect.objectContaining({ address: 'Jl. Baru Blok C', version: 4 }));
+  });
+
+  it('spasi di ujung isian yang tersimpan tidak dianggap belum disimpan', async () => {
+    server.use(
+      http.put('/api/v1/company-settings', async ({ request, response }) => {
+        const body = await request.json();
+        return response(200).json({ ...current, address: body.address, version: 4 });
+      }),
+    );
+    const { user, address, router } = await openAsEditor();
+    await user.clear(address);
+    await user.type(address, 'Jl. Baru   ');
+    await user.click(screen.getByRole('button', { name: text.submit }));
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+
+    expect(screen.getByLabelText(text.addressLabel)).toHaveValue('Jl. Baru');
+    leave(router, '/sales/customers');
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/sales/customers');
+    });
+    expectNoQuestion();
   });
 
   it('Base Currency tetap read-only saat form dapat diubah', async () => {

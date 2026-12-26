@@ -10,6 +10,7 @@ import { accountMappingReader, admin, signedInAs, warehouseStaff } from '../test
 import { account, openingEquity, ppnOut, receivables, retained } from '../test/fixtures';
 import { expectFocusedMessage } from '../test/focus';
 import { menuEntry, pagesWithoutData } from '../test/menu';
+import { reconnectAndSettle } from '../test/reconnect';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 import { answer, expectNoQuestion, leave, unsavedQuestion } from '../test/unsavedChanges';
@@ -519,5 +520,249 @@ describe('Pemetaan Akun yang belum disimpan', () => {
     await waitFor(() => {
       expect(window.location.pathname).toBe('/sales/customers');
     });
+  });
+
+  const cadangan = account('3203', 'Laba Ditahan Lain');
+  const current: AccountMapping = { ...mapped, candidates: [retained, reserved, cadangan] };
+  const piutang: AccountMapping = {
+    ...mapped,
+    code: 'AR_TRADE',
+    candidates: [receivables, openingEquity],
+    account: receivables,
+  };
+  const theirs: AccountMapping = { ...current, account: cadangan, version: 2 };
+  const reservedLabel = '3202 · Laba Ditahan Dicadangkan';
+  const theirLabel = '3203 · Laba Ditahan Lain';
+  const piutangForm = () => screen.getByRole('form', { name: text.codes.AR_TRADE.label });
+
+  async function openBoth() {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/account-mappings', ({ response }) =>
+        response(200).json({ items: [current, piutang] }),
+      ),
+      pagesWithoutData,
+    );
+    const user = userEvent.setup();
+    const { router, queryClient } = renderApp('/finance/account-mappings');
+    await screen.findByRole('form', { name: text.codes.AR_TRADE.label });
+    return { user, router, queryClient };
+  }
+
+  /** Someone else maps retained earnings anew, and every save of ours is refused as a conflict. */
+  function changedByAnother() {
+    const sent: unknown[] = [];
+    server.use(
+      http.get('/api/v1/account-mappings', ({ response }) =>
+        response(200).json({ items: [theirs, piutang] }),
+      ),
+      http.put('/api/v1/account-mappings/{code}', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(409).json({
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          code: 'VERSION_CONFLICT',
+        });
+      }),
+    );
+    return sent;
+  }
+
+  it('pilihan bertahan saat versi baru datang, dan setiap Simpan mengirim versi awalnya', async () => {
+    const { user, router, queryClient } = await openBoth();
+    await chooseReserved(user);
+    const sent = changedByAnother();
+
+    await reconnectAndSettle(queryClient);
+    expect(within(retainedForm()).getByTitle(reservedLabel)).toBeInTheDocument();
+
+    await saveRetained(user);
+    await expectFocusedMessage(text.conflict);
+    expect(within(retainedForm()).getByTitle(reservedLabel)).toBeInTheDocument();
+
+    await saveRetained(user);
+    await waitFor(() => {
+      expect(sent).toHaveLength(2);
+    });
+    expect(sent).toEqual([
+      { account_id: reserved.id, version: 1 },
+      { account_id: reserved.id, version: 1 },
+    ]);
+    leave(router, '/sales/customers');
+    await unsavedQuestion();
+  });
+
+  it('Muat ulang membuang hanya pilihan yang bentrok, dan Simpan sesudahnya mengirim versi terbaru', async () => {
+    const { user } = await openBoth();
+    await chooseReserved(user);
+    await choose(user, piutangForm(), `${openingEquity.code} · ${openingEquity.name}`);
+    const sent = changedByAnother();
+    await saveRetained(user);
+    await expectFocusedMessage(text.conflict);
+
+    await user.click(screen.getByRole('button', { name: messages.reload }));
+
+    await waitFor(() => {
+      expect(within(retainedForm()).getByTitle(theirLabel)).toBeInTheDocument();
+    });
+    expect(screen.queryByText(text.conflict)).not.toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveFocus();
+    expect(
+      within(piutangForm()).getByTitle(`${openingEquity.code} · ${openingEquity.name}`),
+    ).toBeInTheDocument();
+
+    await chooseReserved(user);
+    await saveRetained(user);
+    await waitFor(() => {
+      expect(sent).toHaveLength(2);
+    });
+    expect(sent[1]).toEqual({ account_id: reserved.id, version: 2 });
+  });
+
+  it('Muat ulang yang gagal membiarkan pilihannya dan pesannya', async () => {
+    const { user } = await openBoth();
+    await chooseReserved(user);
+    changedByAnother();
+    await saveRetained(user);
+    await expectFocusedMessage(text.conflict);
+    server.use(
+      anyRequest.get('*/api/v1/account-mappings', () => new HttpResponse(null, { status: 500 })),
+    );
+
+    await user.click(screen.getByRole('button', { name: messages.reload }));
+
+    expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
+    expect(within(retainedForm()).getByTitle(reservedLabel)).toBeInTheDocument();
+    expect(screen.getByText(text.conflict)).toBeInTheDocument();
+  });
+
+  it('tanpa pilihan yang belum disimpan, data terbaru langsung tampil dan versinya yang dikirim', async () => {
+    const { user, router, queryClient } = await openBoth();
+    await chooseReserved(user);
+    await choose(user, retainedForm(), '3201 · Laba Ditahan');
+    const sent = changedByAnother();
+
+    await reconnectAndSettle(queryClient);
+
+    expect(within(retainedForm()).getByTitle(theirLabel)).toBeInTheDocument();
+    leave(router, '/sales/customers');
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/sales/customers');
+    });
+    expectNoQuestion();
+    leave(router, '/finance/account-mappings');
+    await screen.findByRole('form', { name: text.codes.AR_TRADE.label });
+    await chooseReserved(user);
+    await saveRetained(user);
+    await waitFor(() => {
+      expect(sent).toEqual([{ account_id: reserved.id, version: 2 }]);
+    });
+  });
+
+  it('pilihan yang dibuat selama menyimpan berangkat dari versi hasil simpan itu', async () => {
+    const { user } = await openBoth();
+    const held = deferred();
+    const sent: unknown[] = [];
+    server.use(
+      http.get('/api/v1/account-mappings', ({ response }) =>
+        response(200).json({ items: [{ ...current, account: reserved, version: 2 }, piutang] }),
+      ),
+      http.put('/api/v1/account-mappings/{code}', async ({ request, response }) => {
+        sent.push(await request.json());
+        await held.promise;
+        return response(200).json({ ...current, account: reserved, version: 2 });
+      }),
+    );
+    await chooseReserved(user);
+    await saveRetained(user);
+    await choose(user, retainedForm(), theirLabel);
+
+    held.resolve();
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    await saveRetained(user);
+
+    await waitFor(() => {
+      expect(sent).toHaveLength(2);
+    });
+    expect(sent[1]).toEqual({ account_id: cadangan.id, version: 2 });
+  });
+
+  it('pilihan kembali ke Akun lama selama menyimpan tidak hilang', async () => {
+    const { user } = await openBoth();
+    const held = deferred();
+    const saved = { ...current, account: reserved, version: 2 };
+    server.use(
+      http.get('/api/v1/account-mappings', ({ response }) =>
+        response(200).json({ items: [saved, piutang] }),
+      ),
+      http.put('/api/v1/account-mappings/{code}', async ({ response }) => {
+        await held.promise;
+        return response(200).json(saved);
+      }),
+    );
+    await chooseReserved(user);
+    await saveRetained(user);
+    await choose(user, retainedForm(), '3201 · Laba Ditahan');
+
+    held.resolve();
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+
+    expect(within(retainedForm()).getByTitle('3201 · Laba Ditahan')).toBeInTheDocument();
+    expect(within(retainedForm()).getByRole('button', { name: saveButtons })).toBeEnabled();
+  });
+
+  it('Muat ulang yang lambat tidak menelan hasil simpan pemetaan lain', async () => {
+    const { user } = await openBoth();
+    await chooseReserved(user);
+    await choose(user, piutangForm(), `${openingEquity.code} · ${openingEquity.name}`);
+    changedByAnother();
+    await saveRetained(user);
+    await expectFocusedMessage(text.conflict);
+    const held = deferred();
+    server.use(
+      http.get('/api/v1/account-mappings', async ({ response }) => {
+        await held.promise;
+        return response(200).json({ items: [theirs, piutang] });
+      }),
+      http.put('/api/v1/account-mappings/{code}', ({ response }) =>
+        response.untyped(new Response(null, { status: 500 })),
+      ),
+    );
+
+    await user.click(screen.getByRole('button', { name: messages.reload }));
+    await user.click(within(piutangForm()).getByRole('button', { name: saveButtons }));
+    held.resolve();
+
+    expect(await screen.findByText(text.saveFailed)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(within(retainedForm()).getByTitle(theirLabel)).toBeInTheDocument();
+    });
+  });
+
+  it('sesudah tersimpan, data yang lebih baru tampil menggantikannya', async () => {
+    const { user, router, queryClient } = await openBoth();
+    let items = [current, piutang];
+    server.use(
+      http.get('/api/v1/account-mappings', ({ response }) => response(200).json({ items })),
+      http.put('/api/v1/account-mappings/{code}', ({ response }) => {
+        const saved = { ...current, account: reserved, version: 2 };
+        items = [saved, piutang];
+        return response(200).json(saved);
+      }),
+    );
+    await chooseReserved(user);
+    await saveRetained(user);
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+
+    items = [{ ...theirs, version: 3 }, piutang];
+    await reconnectAndSettle(queryClient);
+
+    expect(within(retainedForm()).getByTitle(theirLabel)).toBeInTheDocument();
+    leave(router, '/sales/customers');
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/sales/customers');
+    });
+    expectNoQuestion();
   });
 });

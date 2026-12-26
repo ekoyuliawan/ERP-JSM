@@ -1,21 +1,21 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, Button, Form, Input, Select, Typography, theme } from 'antd';
+import { Button, Form, Input, Select, Typography } from 'antd';
+import { useState } from 'react';
 import { type Control, Controller, useForm } from 'react-hook-form';
 
-import { FailureMessage } from '../components/FailureMessage';
 import { Forbidden } from '../components/Forbidden';
 import { FormColumn } from '../components/FormColumn';
 import { LoadedData } from '../components/LoadedContent';
 import { requiredMark } from '../components/RequiredMark';
 import { Page } from '../components/Page';
 import { TextField } from '../components/TextField';
+import { ReloadableConflict } from '../components/ReloadableConflict';
 import { RequirePermission } from '../components/RequirePermission';
 import { SaveErrors } from '../components/SaveErrors';
 import { SuccessMessage } from '../components/SuccessMessage';
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
 import { useMe } from '../hooks/useAuth';
 import { useCompanySettings, useUpdateCompanySettings } from '../hooks/useCompanySettings';
-import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { CompanySettings } from '../lib/api/client';
 import { PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
@@ -42,11 +42,12 @@ export function CompanySettingsPage() {
 }
 
 function CompanySettingsContent() {
-  const { token } = theme.useToken();
   const me = useMe();
   const query = useCompanySettings();
   const update = useUpdateCompanySettings();
-  const keepFocus = useKeepFocusInPage();
+
+  // Counts the Muat ulang that went through: each starts the form over from what it loaded.
+  const [reloads, setReloads] = useState(0);
 
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
@@ -56,28 +57,25 @@ function CompanySettingsContent() {
     return null;
   }
 
-  const reload = () => {
-    update.reset();
-    void query.refetch();
+  const reload = async () => {
+    // A load that fails keeps what was typed, and the message with its button.
+    const { isSuccess } = await query.refetch();
+    if (isSuccess) {
+      update.reset();
+      setReloads((count) => count + 1);
+    }
   };
-  const alertStyle = { marginBottom: token.marginMD };
 
   return (
     <Page title={text.title}>
       {update.isSuccess && <SuccessMessage message={text.saved} />}
       {update.error instanceof VersionConflictError ? (
-        // Muat ulang takes the message, and its button, off the page.
-        <div ref={keepFocus}>
-          <FailureMessage failure={update.error}>
-            <Alert
-              type="warning"
-              showIcon
-              style={alertStyle}
-              title={text.conflict}
-              action={<Button onClick={reload}>{text.reload}</Button>}
-            />
-          </FailureMessage>
-        </div>
+        <ReloadableConflict
+          failure={update.error}
+          message={text.conflict}
+          reloading={query.isFetching}
+          onReload={() => void reload()}
+        />
       ) : (
         <SaveErrors
           error={update.error}
@@ -90,12 +88,12 @@ function CompanySettingsContent() {
         <LoadedData message={text.loadFailed} query={query}>
           {(settings) => (
             <>
-              {/* A new version (saved or reloaded) remounts the form with that version's values. */}
               <CompanySettingsForm
-                key={settings.version}
+                key={reloads}
                 settings={settings}
                 editable={can(me.data, 'company_settings.update')}
                 saving={update.isPending}
+                savedInPlace={update.isSuccess}
                 onSave={update.mutateAsync}
               />
               <Typography.Text type="secondary">{lastChange(settings)}</Typography.Text>
@@ -119,22 +117,44 @@ interface CompanySettingsFormProps {
   // Without company_settings.update the form stays read-only and has no save button.
   editable: boolean;
   saving: boolean;
+  savedInPlace: boolean;
   onSave: (values: CompanySettingsFormValues) => Promise<CompanySettings>;
 }
 
-function CompanySettingsForm({ settings, editable, saving, onSave }: CompanySettingsFormProps) {
-  const { control, handleSubmit, setError, formState } = useForm<CompanySettingsFormValues>({
-    resolver: zodResolver(companySettingsFormSchema),
-    // Validate as soon as a field is left, then on every keystroke while it is invalid.
-    mode: 'onTouched',
-    defaultValues: toFormValues(settings),
-  });
-  // A save that goes through takes this form away, for one of the new version.
-  const unsaved = useUnsavedChanges(formState.isDirty);
+function CompanySettingsForm({
+  settings,
+  editable,
+  saving,
+  savedInPlace,
+  onSave,
+}: CompanySettingsFormProps) {
+  // What the input on screen started from, its version included. Newer data takes its place only
+  // while nothing is unsaved: a save then sends the version the edit started from, so what someone
+  // else saved meanwhile is reported as a conflict instead of being overwritten.
+  const [start, setStart] = useState(settings);
+  const { control, handleSubmit, setError, formState, getValues, reset } =
+    useForm<CompanySettingsFormValues>({
+      resolver: zodResolver(companySettingsFormSchema),
+      // Validate as soon as a field is left, then on every keystroke while it is invalid.
+      mode: 'onTouched',
+      values: toFormValues(start),
+      // What was typed while a save ran stays, over the values it saved.
+      resetOptions: { keepDirtyValues: true },
+    });
+  if (!formState.isDirty && start.version !== settings.version) {
+    setStart(settings);
+  }
+  const unsaved = useUnsavedChanges(formState.isDirty, { savedInPlace });
 
   const onSubmit = handleSubmit(async (values) => {
+    const sent = JSON.stringify(getValues());
     try {
-      await onSave(values);
+      const saved = await onSave(values);
+      // Nothing typed meanwhile: the form shows what was saved, as the server trimmed it.
+      if (JSON.stringify(getValues()) === sent) {
+        reset(toFormValues(saved), { keepDirtyValues: false });
+      }
+      setStart(saved);
     } catch (error) {
       // Other failures are shown above the form by the page.
       placeServerErrors(error, editableFields, setError);

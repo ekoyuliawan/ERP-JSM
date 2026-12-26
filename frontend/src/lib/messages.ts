@@ -36,6 +36,7 @@ export const messages = {
   },
   rejected: 'Ditolak server',
   retry: 'Coba lagi',
+  reload: 'Muat ulang',
   unsavedChanges: {
     title: 'Perubahan belum disimpan',
     body: 'Isian yang sudah diketik akan hilang.',
@@ -330,7 +331,6 @@ export const messages = {
     saved: 'Perubahan tersimpan.',
     saveFailed: 'Perubahan gagal disimpan. Coba lagi beberapa saat lagi.',
     conflict: 'Data sudah diubah orang lain. Muat ulang untuk melihat versi terbaru.',
-    reload: 'Muat ulang',
     legalNameRequired: 'Nama legal wajib diisi',
     npwpInvalid: 'NPWP harus 16 digit angka',
     nitkuInvalid: 'NITKU harus 22 digit angka atau dikosongkan',
@@ -347,8 +347,7 @@ export const messages = {
     submitRow: (mapping: string) => `Simpan ${mapping}`,
     saved: 'Pemetaan Akun tersimpan.',
     saveFailed: 'Pemetaan Akun gagal disimpan. Coba lagi beberapa saat lagi.',
-    conflict:
-      'Pemetaan Akun sudah diubah orang lain. Muat ulang halaman untuk melihat versi terbaru.',
+    conflict: 'Pemetaan Akun sudah diubah orang lain. Muat ulang untuk melihat versi terbaru.',
     locked: 'Terkunci',
     lockedHint:
       'Akun ini sudah memiliki transaksi piutang, sehingga Piutang Usaha tidak dapat dipindah ke Akun lain.',
@@ -559,7 +558,7 @@ export const messages = {
     startFailed: 'Rekonsiliasi Bank gagal dimulai. Coba lagi beberapa saat lagi.',
     conflict:
       'Rekonsiliasi Bank sudah diubah orang lain. Muat ulang halaman untuk melihat versi terbaru.',
-    optionsFailed: 'Pilihan Rekening Kas/Bank gagal dimuat. Tutup lalu buka kembali formulir ini.',
+    optionsFailed: 'Pilihan Rekening Kas/Bank gagal dimuat. Coba lagi beberapa saat lagi.',
     cashAccountLabel: 'Rekening Kas/Bank',
     cashAccountPlaceholder: 'Pilih Rekening Kas/Bank',
     allCashAccounts: 'Semua rekening',
