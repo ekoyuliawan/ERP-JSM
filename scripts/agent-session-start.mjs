@@ -46,7 +46,10 @@ try {
   if (behind > 0 && ahead === 0 && branch === 'main') {
     lines.push(`main tertinggal ${behind} commit dari origin/main dan tidak bisa dimajukan otomatis (ada perubahan belum di-commit?). Setelah bersih: git merge --ff-only origin/main`);
   } else if (behind > 0 && ahead === 0) {
-    lines.push(`HEAD tertinggal ${behind} commit dari origin/main. Cabang tiket baru, di worktree sendiri: git worktree add ../ERP-JSM-<N> -b <cabang> origin/main`);
+    const branchOff = process.env.CLAUDE_CODE_REMOTE === 'true'
+      ? 'Cabang tiket baru: git checkout -b <cabang> origin/main'
+      : 'Cabang tiket baru, di worktree sendiri: git worktree add ../ERP-JSM-<N> -b <cabang> origin/main';
+    lines.push(`HEAD tertinggal ${behind} commit dari origin/main. ${branchOff}`);
   } else if (behind > 0) {
     lines.push(`Cabang ini ${ahead} commit di depan dan ${behind} commit di belakang origin/main.`);
   }

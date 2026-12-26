@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The deterministic verification. CI runs every part of it through this script, so the commands
 # live here only.
-# `static` is what a ticket runs on the laptop: the static checks of both sides (a minute
-# together), then, on a tree that was clean before it started, the generated-code check and the
+# `static` is what a ticket runs before its PR, in a cloud thread or on the laptop: the static
+# checks of both sides (a minute together), then, on a tree that was clean before it started, the generated-code check and the
 # gate, which compare commits. The full test suites run in CI on the PR: on this 6 GB machine
 # they took 5 to 11 minutes a ticket, and of 21 runs three crashed and none found broken code.
 # `backend` and `frontend` run one side, `backend-static`, `backend-tests [http|rest]`,
@@ -57,7 +57,7 @@ fi
 # The backend tests start Postgres in Docker (testcontainers); without it every one of them fails
 # in 0.00s with "failed to create Docker provider", which reads like a broken test.
 require_docker() {
-  docker info >/dev/null 2>&1 || { echo "Docker is not running: start Docker Desktop, the backend tests need it." >&2; return 1; }
+  docker info >/dev/null 2>&1 || { echo "Docker is not running and the backend tests need it: start Docker Desktop, or in a cloud container run scripts/cloud-setup.sh." >&2; return 1; }
 }
 
 # stage NAME COMMAND...: the command under a heading, with how long it took. It returns the
