@@ -5,6 +5,7 @@ import { App as AntdApp, ConfigProvider } from 'antd';
 import idID from 'antd/locale/id_ID';
 
 import type { AppRuntime } from './appRuntime';
+import { alertIcons } from './components/noticeIcons';
 import { appearance, iconDefaults } from './theme';
 
 interface AppProps {
@@ -13,7 +14,7 @@ interface AppProps {
 
 export function App({ runtime }: AppProps) {
   return (
-    <ConfigProvider {...appearance} locale={idID}>
+    <ConfigProvider {...appearance} alert={alertIcons} locale={idID}>
       <IconContext value={iconDefaults}>
         <AntdApp className="app-theme">
           <QueryClientProvider client={runtime.queryClient}>

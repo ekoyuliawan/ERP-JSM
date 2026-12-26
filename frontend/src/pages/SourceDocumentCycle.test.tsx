@@ -203,6 +203,8 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
     expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: document.label })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: text.backToList })).toBeInTheDocument();
+    // The failure's own icon says nothing either.
+    expect(within(screen.getByRole('main')).queryAllByRole('img')).toEqual([]);
 
     await user.click(screen.getByRole('button', { name: messages.retry }));
 
@@ -318,6 +320,26 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
     await expectAnnounced(text.posted(number));
     window.document.removeEventListener('focusin', hear);
     expect(heard).toEqual([text.posted(number)]);
+  });
+
+  it('tidak membacakan ikon pada konfirmasi Posting dan pesan berhasilnya', async () => {
+    let current: object = fixtures.submitted();
+    server.use(
+      signedInAs(admin),
+      serve(api, () => current),
+      accepting(api, 'post', [], () => (current = fixtures.posted())),
+    );
+    const user = userEvent.setup();
+    renderApp(`${page}/${id}`);
+
+    await user.click(await screen.findByRole('button', { name: text.post }));
+    const question = await screen.findByRole('tooltip');
+    expect(within(question).queryAllByRole('img')).toEqual([]);
+    await user.click(within(question).getByRole('button', { name: text.confirmPost }));
+
+    const { number = '' } = fixtures.posted();
+    await expectAnnounced(text.posted(number));
+    expect(within(announcements()[0] ?? window.document.body).queryAllByRole('img')).toEqual([]);
   });
 
   it('mengumumkan setiap aksi yang berhasil dan memindahkan fokus ke pesannya', async () => {
