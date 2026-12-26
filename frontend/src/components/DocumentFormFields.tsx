@@ -1,7 +1,8 @@
 import { Form, Input, Select, Typography } from 'antd';
 import { type ClipboardEvent, createContext, type ReactNode, useContext } from 'react';
-import type { Control, FieldPath, FieldValues } from 'react-hook-form';
+import { type Control, type FieldPath, type FieldValues, useWatch } from 'react-hook-form';
 
+import { useLastFound } from '../hooks/useLastFound';
 import { type Ref, refChoices } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import { parseAmount } from '../lib/money';
@@ -50,8 +51,8 @@ interface RefSelectProps<
 }
 
 /**
- * A choice of master record by id. The ref the Draf already holds stays shown after it is
- * deactivated, without being offered to any other field.
+ * A choice of master record by id. The ref the Draf already holds, or the one chosen and not yet
+ * saved, stays shown after it is deactivated, without being offered to any other field.
  */
 export function RefSelect<Values extends FieldValues, Name extends FieldPath<Values>>({
   control,
@@ -68,8 +69,11 @@ export function RefSelect<Values extends FieldValues, Name extends FieldPath<Val
   shows,
   onChosen,
 }: RefSelectProps<Values, Name>) {
-  const held = useContext(HeldRefs);
+  const saved = useContext(HeldRefs);
   const inGrid = useContext(InGrid);
+  const value = String(useWatch({ control, name }));
+  const chosen = useLastFound(value, offered.find((ref) => ref.id === value) ?? saved.get(value));
+  const held = chosen === undefined ? saved : new Map(saved).set(chosen.id, chosen);
   return (
     <FormField
       control={control}
@@ -90,8 +94,8 @@ export function RefSelect<Values extends FieldValues, Name extends FieldPath<Val
           {...(inGrid &&
             shows !== undefined && {
               labelRender: ({ value }) => {
-                const chosen = offered.find((ref) => ref.id === value) ?? held.get(String(value));
-                const shown = chosen?.[shows] ?? '';
+                const labelled = offered.find((ref) => ref.id === value) ?? held.get(String(value));
+                const shown = labelled?.[shows] ?? '';
                 // The column may cut it; this says it whole.
                 return <span title={shown}>{shown}</span>;
               },

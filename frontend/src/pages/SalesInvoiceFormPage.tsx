@@ -27,6 +27,7 @@ import { PaymentTermPanel } from '../components/PaymentTermPanel';
 import { RequirePermission } from '../components/RequirePermission';
 import { TextField } from '../components/TextField';
 import { Loading, Unavailable } from '../components/Unavailable';
+import { useLastFound } from '../hooks/useLastFound';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { salesInvoiceFormApi } from '../hooks/useSalesInvoices';
 import { useDocumentFormOptions, useSourceDocument } from '../hooks/useSourceDocument';
@@ -247,11 +248,8 @@ function QuantityCell({ form, idPrefix, index }: LineCellProps) {
 function UnitCell({ form, options, saved, index }: LineCellProps) {
   const catalog = useCatalog(options, saved);
   const itemId = useWatch({ control: form.control, name: linePath(index, 'item_id') });
-  return (
-    <output aria-label={inLine(text.unitLabel, index + 1)}>
-      {catalog.items.get(itemId)?.unit ?? ''}
-    </output>
-  );
+  const unit = useLastFound(itemId, catalog.items.get(itemId)?.unit);
+  return <output aria-label={inLine(text.unitLabel, index + 1)}>{unit ?? ''}</output>;
 }
 
 function PriceCell({ form, currency, idPrefix, index }: LineCellProps) {

@@ -3,6 +3,7 @@ import { App, ConfigProvider } from 'antd';
 
 import { useMe } from '../hooks/useAuth';
 import { useLoadFailure } from '../hooks/useLoadFailure';
+import { UnauthenticatedError } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { findPage, navModules } from '../lib/navigation';
 import { LoadFailed } from './LoadFailed';
@@ -22,7 +23,9 @@ export function PrintSurface() {
   const title = label ?? messages.reports.print;
   // Every print reads the Session first, and shows nothing without it.
   const me = useMe();
-  const failed = useLoadFailure(me) !== null;
+  const failure = useLoadFailure(me);
+  // A lost Session is not a failure to show: the User is on the way to /login.
+  const failed = failure !== null && !(failure instanceof UnauthenticatedError);
   const waiting = failed ? (
     <PrintedNotice title={title}>
       <LoadFailed message={messages.printLoadFailed} retry={[me]} />

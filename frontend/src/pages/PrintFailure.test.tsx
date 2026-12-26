@@ -4,7 +4,7 @@ import { delay, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import { messages } from '../lib/messages';
-import { admin, signedInAs } from '../test/auth';
+import { admin, signedInAs, signedOut } from '../test/auth';
 import { salesInvoice } from '../test/documents';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
@@ -137,6 +137,20 @@ describe('Halaman cetak yang gagal dimuat', () => {
     renderApp(page.path);
 
     expect(await screen.findByRole('heading', { level: 1, name: page.title })).toBeInTheDocument();
+  });
+
+  it('tidak sempat menampilkan pesan gagal bila sesinya sudah berakhir', async () => {
+    server.use(signedOut);
+    let shown = false;
+    const watcher = new MutationObserver(() => {
+      shown ||= screen.queryByText(messages.printLoadFailed) !== null;
+    });
+    watcher.observe(document.body, { childList: true, subtree: true });
+    renderApp('/print/finance/trial-balance');
+
+    expect(await screen.findByLabelText(messages.auth.emailLabel)).toBeInTheDocument();
+    watcher.disconnect();
+    expect(shown).toBe(false);
   });
 
   it('berjudul selagi sesi dibaca', async () => {
