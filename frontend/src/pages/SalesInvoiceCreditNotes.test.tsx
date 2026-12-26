@@ -292,6 +292,36 @@ describe('Form Nota Kredit yang dibuka dari Faktur Penjualan', () => {
     });
   });
 
+  it('memuat baris faktur yang baru bila alamatnya berpindah ke faktur lain', async () => {
+    const otherId = '0190f1d2-0000-7000-8000-00000000f002';
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/credit-notes/form-options', ({ response }) =>
+        response(200).json({
+          ...options,
+          invoices: options.invoices.flatMap((offered) => [offered, { ...offered, id: otherId }]),
+        }),
+      ),
+      http.get('/api/v1/credit-notes/invoice-lines', ({ request, response }) => {
+        const asked = new URL(request.url).searchParams.get('sales_invoice_id');
+        return response(200).json({ items: asked === otherId ? [plainLine] : [taxedLine] });
+      }),
+    );
+    const { router } = renderApp(`/sales/credit-notes/new?sales_invoice_id=${invoiceId}`);
+    await waitFor(() => {
+      expect(amountOf(1)).toHaveValue('10.000.000,00');
+    });
+
+    await router.navigate({
+      to: '/sales/credit-notes/new',
+      search: { sales_invoice_id: otherId },
+    });
+
+    await waitFor(() => {
+      expect(amountOf(1)).toHaveValue('1.000.000,00');
+    });
+  });
+
   it('dibuka kosong bila yang diberikan bukan id faktur', async () => {
     server.use(signedInAs(admin), ...serveForm(options));
     renderApp('/sales/credit-notes/new?sales_invoice_id=bukan-id');

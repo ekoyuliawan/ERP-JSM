@@ -18,7 +18,7 @@ import {
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
-import { Forbidden } from '../components/Forbidden';
+import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { HeaderFields } from '../components/HeaderFields';
 import { InvoiceCopyNotice } from '../components/InvoiceCopyNotice';
@@ -27,11 +27,9 @@ import { PaymentTermPanel } from '../components/PaymentTermPanel';
 import { ReadValue } from '../components/ReadValue';
 import { RequirePermission } from '../components/RequirePermission';
 import { TextField } from '../components/TextField';
-import { Loading, Unavailable } from '../components/Unavailable';
 import { useLastFound } from '../hooks/useLastFound';
-import { useLoadFailure } from '../hooks/useLoadFailure';
 import { salesInvoiceFormApi } from '../hooks/useSalesInvoices';
-import { useDocumentFormOptions, useSourceDocument } from '../hooks/useSourceDocument';
+import { useSourceDocument } from '../hooks/useSourceDocument';
 import type {
   InvoiceCustomer,
   SalesInvoice,
@@ -39,13 +37,11 @@ import type {
   SalesInvoiceInput,
   Currency,
 } from '../lib/api/client';
-import { PermissionDeniedError } from '../lib/api/errors';
 import { formatDate, today } from '../lib/dates';
 import { lineAt, linePath } from '../lib/documentForm';
 import { type TaxRule, documentTotals, previewLine, taxRuleOf } from '../lib/lineTax';
 import { messages } from '../lib/messages';
 import { formatAmount, formatQuantity } from '../lib/money';
-import { documentFailure } from '../lib/queryState';
 import {
   type SalesInvoiceLineValues,
   type SalesInvoiceValues,
@@ -59,7 +55,7 @@ import {
   salesInvoiceSchema,
   salesInvoiceValues,
 } from '../lib/salesInvoiceForm';
-import { cycleText, documentPermission, salesInvoices } from '../lib/sourceDocuments';
+import { documentPermission, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.salesInvoices;
 const { inLine } = messages.documentForm;
@@ -440,66 +436,28 @@ const salesInvoiceForm: DocumentFormDeclaration<
   Totals: InvoiceTotals,
 };
 
-/**
- * The form of a Faktur Penjualan copied from another. It waits for that invoice and the choices as
- * read after this page opened, as the form reads its values only once.
- */
+/** The form of a Faktur Penjualan copied from another. */
 function NewSalesInvoiceCopy({ sourceId }: { sourceId: string }) {
   const source = useSourceDocument(salesInvoices, sourceId);
-  const options = useDocumentFormOptions(salesInvoices, salesInvoiceFormApi.fetchOptions);
-  const sourceError = useLoadFailure(source);
   // The day of the copy, the same for the fields and for what is said about them.
   const [day] = useState(today);
-  const [opened, setOpened] = useState(false);
-  if (source.error instanceof PermissionDeniedError) {
-    return <Forbidden />;
-  }
-  const invoice = source.data;
-  // A cached invoice may be gone since: the form opens only once the load made for it succeeds.
-  const lost =
-    invoice === undefined
-      ? sourceError
-      : opened || !source.isFetchedAfterMount
-        ? null
-        : source.error;
-  if (lost !== null) {
-    const failure = documentFailure(lost, source, {
-      notFound: text.sourceNotFound,
-      loadFailed: text.sourceLoadFailed,
-    });
-    return (
-      <Unavailable
-        title={text.newTitle}
-        framed
-        message={failure.message}
-        retry={failure.retry}
-        back={{ to: salesInvoices.routes.list.to }}
-        backLabel={cycleText(salesInvoices).backToList}
-      />
-    );
-  }
-  if (invoice === undefined || !source.isFetchedAfterMount || !options.isFetchedAfterMount) {
-    return <Loading title={text.newTitle} framed />;
-  }
-  if (!opened) {
-    setOpened(true);
-  }
-  const copy =
-    options.data === undefined ? undefined : salesInvoiceCopy(invoice, options.data, day);
   return (
-    <DocumentFormPage
-      form={{
-        ...salesInvoiceForm,
-        defaults: (_, __, choices) => salesInvoiceCopy(invoice, choices, day).values,
-        filled: true,
-        notice: copy !== undefined && (
+    <FilledDocumentForm
+      form={salesInvoiceForm}
+      source={{ query: source, notFound: text.sourceNotFound, loadFailed: text.sourceLoadFailed }}
+      fill={() => source.data}
+      values={(invoice, options) => salesInvoiceCopy(invoice, options, day).values}
+      filled
+      notice={(invoice, options) => {
+        const { changes, emptied, untaxed } = salesInvoiceCopy(invoice, options, day);
+        return (
           <InvoiceCopyNotice
             from={invoice.number ?? invoice.draft_code}
-            changes={copy.changes}
-            emptied={copy.emptied}
-            untaxed={copy.untaxed}
+            changes={changes}
+            emptied={emptied}
+            untaxed={untaxed}
           />
-        ),
+        );
       }}
     />
   );
