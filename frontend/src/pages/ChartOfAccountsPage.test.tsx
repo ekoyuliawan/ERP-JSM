@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { Account, AccountTreeNode, ReportLine } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { accountReader, admin, signedInAs, warehouseStaff } from '../test/auth';
+import { deferred } from '../test/deferred';
 import { expectFocusedMessage } from '../test/focus';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
@@ -246,6 +247,49 @@ describe('Bagan Akun', () => {
     await user.click(screen.getByRole('button', { name: messages.retry }));
     expect(await screen.findByText('1101', { selector: 'td, td *' })).toBeInTheDocument();
     expect(screen.queryByText(text.loadFailed)).not.toBeInTheDocument();
+  });
+
+  it('mengumumkan lagi kegagalan dua muatan hanya sesudah Coba lagi selesai', async () => {
+    const held = deferred();
+    let accounts = 0;
+    let reportLines = 0;
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/accounts', ({ response }) => {
+        accounts += 1;
+        return accounts === 1
+          ? response.untyped(new Response(null, { status: 500 }))
+          : response(200).json({ items: chart });
+      }),
+      http.get('/api/v1/report-lines', async ({ response }) => {
+        reportLines += 1;
+        if (reportLines > 1) {
+          await held.promise;
+        }
+        return response.untyped(new Response(null, { status: 500 }));
+      }),
+    );
+    const { queryClient } = renderApp('/finance/accounts');
+    const user = userEvent.setup();
+    const retry = await screen.findByRole('button', { name: messages.retry });
+    await waitFor(() => {
+      expect(queryClient.isFetching()).toBe(0);
+    });
+    const said = screen.getByRole('alert');
+
+    await user.click(retry);
+
+    // One of the two has loaded and left the failure; nothing has failed anew.
+    await waitFor(() => {
+      expect(queryClient.isFetching()).toBe(1);
+    });
+    expect(screen.getByRole('alert')).toBe(said);
+
+    held.resolve();
+    await waitFor(() => {
+      expect(said).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(text.loadFailed);
   });
 
   it('memuat ulang lewat Coba lagi hanya yang tidak ditolak', async () => {

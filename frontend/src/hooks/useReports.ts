@@ -102,6 +102,7 @@ export function useBalanceSheet(query: BalanceSheetQuery) {
     data,
     error: report.error,
     errorUpdateCount: report.errorUpdateCount,
+    errorUpdatedAt: report.errorUpdatedAt,
     isPlaceholderData: report.isPlaceholderData,
     isFetching: report.isFetching,
     refetch: report.refetch,

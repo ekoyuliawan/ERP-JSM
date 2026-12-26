@@ -6,7 +6,7 @@ import { useKeepFocusInPage, useKeepFocusOnMessage } from '../hooks/useKeepFocus
 import { PermissionDeniedError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
 
-export type Retriable = Pick<UseQueryResult, 'error' | 'isFetching' | 'refetch'>;
+export type Retriable = Pick<UseQueryResult, 'error' | 'errorUpdatedAt' | 'isFetching' | 'refetch'>;
 
 /** Why a load failed, and what Coba lagi loads. */
 export interface LoadFailure {
@@ -36,13 +36,15 @@ export function LoadFailed({ message, retry = [], children, style }: LoadFailedP
   const denied = useDenied(retry);
   const retriable = retry.filter((query) => !denied.has(query.refetch));
   const allDenied = retry.length > 0 && retriable.length === 0;
+  const busy = retriable.some(({ isFetching }) => isFetching);
+  const lastFailure = useSettledFailure(retry, busy);
   const actions = (retriable.length > 0 || children !== undefined) && (
     <Flex wrap align="center" gap={token.marginSM}>
       {retriable.length > 0 && (
         <span ref={keepOnMessage}>
           <Button
             size="small"
-            loading={retriable.some(({ isFetching }) => isFetching)}
+            loading={busy}
             onClick={() => {
               for (const query of retriable) {
                 void query.refetch();
@@ -59,16 +61,35 @@ export function LoadFailed({ message, retry = [], children, style }: LoadFailedP
   return (
     <div ref={keepFocus} style={style} tabIndex={-1} data-load-failed>
       {/* A live region is read out whole, so only the sentence is one: a busy Coba lagi beside it
-          would have all of it said again. */}
+          would have all of it said again. A new failure makes a new one, so that the same sentence
+          is said again. */}
       <Alert
         type="error"
         showIcon
         role="none"
-        title={<span role="alert">{allDenied ? messages.noPermission : message}</span>}
+        title={
+          <span key={lastFailure} role="alert">
+            {allDenied ? messages.noPermission : message}
+          </span>
+        }
         action={actions}
       />
     </div>
   );
+}
+
+/**
+ * When the last failure to be said happened. It moves on once nothing is loading, so the sentence
+ * is left alone while Coba lagi is busy, and only forward: a query that loads and leaves `retry`
+ * is no new failure.
+ */
+function useSettledFailure(queries: readonly Retriable[], busy: boolean): number {
+  const latest = Math.max(0, ...queries.map(({ errorUpdatedAt }) => errorUpdatedAt));
+  const [said, setSaid] = useState(latest);
+  if (!busy && latest > said) {
+    setSaid(latest);
+  }
+  return said;
 }
 
 /**
