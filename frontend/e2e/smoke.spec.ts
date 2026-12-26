@@ -681,7 +681,8 @@ test('tambah User ber-Role Staf Penjualan, yang mengganti Password sementara lal
   await secret.getByRole('button', { name: messages.temporaryPassword.done }).click();
   await expect(page.getByRole('cell', { name: email })).toBeVisible();
 
-  await page.getByRole('button', { name: adminEmail }).click();
+  // Exact: the administrator's row of the list is named in its Ubah button too.
+  await page.getByRole('button', { name: adminEmail, exact: true }).click();
   await page.getByText(messages.auth.logout, { exact: true }).click();
   await page.getByLabel(messages.auth.emailLabel).fill(email);
   await page.getByLabel(messages.auth.passwordLabel, { exact: true }).fill(temporary.trim());
