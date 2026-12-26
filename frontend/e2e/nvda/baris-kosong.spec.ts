@@ -59,7 +59,8 @@ test('Menjelajah baris Penerimaan Pelanggan', async ({ page, nvda }, testInfo) =
         break;
       }
     }
-    await press('NVDA+Space');
+    await nvda.perform(nvda.keyboardCommands.toggleBetweenBrowseAndFocusMode);
+    said.push(`| NVDA+Spasi | ${await nvda.lastSpokenPhrase()} |`);
     for (let step = 0; step < 8; step += 1) {
       await press('Control+Alt+ArrowDown');
     }
