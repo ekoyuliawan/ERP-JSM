@@ -21,7 +21,7 @@
 
 Give it the paths of your screenshots (both widths, and the loading, empty and failed states), of the Klasik picture and of the ticket, then:
 
-> You are the TAMPILAN reviewer of a screen of a B2B ERP. Read-only: edit nothing, start no agents. Read `~/.claude/skills/impeccable/reference/operate.md` and `~/.claude/skills/impeccable/reference/critique-rubric.md`, and look at every picture. Report (a) each visible difference from the Klasik picture, with what it costs the user; (b) what slows down or misleads the person doing this screen's daily work. Name the picture and the place for each finding and rate it P0 (blocks the work), P1 (serious) or P2. The Klasik look, the labels of `GLOSSARY.md` and Ant Design tokens are decided: propose fixes inside them. Under 500 words.
+> You are the TAMPILAN reviewer of a screen of a B2B ERP. Read-only: edit nothing, start no agents. Read `.claude/skills/impeccable/reference/operate.md` and `.claude/skills/impeccable/reference/critique-rubric.md`, and look at every picture. Report (a) each visible difference from the Klasik picture, with what it costs the user; (b) what slows down or misleads the person doing this screen's daily work. Name the picture and the place for each finding and rate it P0 (blocks the work), P1 (serious) or P2. The Klasik look, the labels of `GLOSSARY.md` and Ant Design tokens are decided: propose fixes inside them. Under 500 words.
 
 P0 and P1 are fixed on the branch; P2 follows **Findings** in `docs/agents/implement.md`.
 
