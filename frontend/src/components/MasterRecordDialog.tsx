@@ -1,3 +1,4 @@
+import { useBlocker } from '@tanstack/react-router';
 import { Button, Checkbox, Flex, Form, Input, theme } from 'antd';
 import { type ComponentType, type ReactNode, useCallback } from 'react';
 import {
@@ -26,9 +27,9 @@ import { requiredMark } from './RequiredMark';
 import { SaveErrors } from './SaveErrors';
 import { TextField } from './TextField';
 
-/** What every master record has: a code that names it and whether it is still in use. */
+/** What every master record has: whether it is still in use, and for most a code that names it. */
 export interface MasterRecord extends Versioned {
-  code: string;
+  code?: string;
   /** What a row's buttons call it. */
   name: string;
   is_active: boolean;
@@ -42,9 +43,17 @@ export interface MasterDialogText {
   cancel: string;
   saveFailed: string;
   conflict: string;
-  codeLabel: string;
+  /** None for a master without a code, such as User. */
+  codeLabel?: string;
   codeFixed?: string;
   activeLabel: string;
+}
+
+export interface AfterCreateProps<Added> {
+  added: Added;
+  /** The button that added it, for the focus to go back to. */
+  opener: HTMLElement;
+  onClose: () => void;
 }
 
 export interface MasterFieldsProps<Record, Values extends MasterValues> {
@@ -59,9 +68,10 @@ export interface MasterForm<
   Values extends MasterValues,
   Create,
   Update,
+  Added extends Record = Record,
 > {
   entity: Entity;
-  api: MasterRecordApi<Record, Create, Update>;
+  api: MasterRecordApi<Record, Create, Update, Added>;
   text: MasterDialogText;
   /** Makes the inputs' ids unique on the page, e.g. "cost-center". */
   idPrefix: string;
@@ -73,12 +83,17 @@ export interface MasterForm<
    */
   fields: readonly Path<Values>[];
   toCreate: (values: Values) => Create;
-  /** The change without its version, which the module adds. */
-  toUpdate: (values: Values, record: Record) => Update;
+  /** The change without its version, which the module adds; none for a master that cannot change. */
+  toUpdate?: (values: Values, record: Record) => Update;
   /** The master's own fields, between the code and the status. */
   Fields: ComponentType<MasterFieldsProps<Record, Values>>;
   /** Whether a change shows the code without letting it change; Bagan Akun lets it change. */
   codeLocked: boolean;
+  /**
+   * Shown once a record is added, with what the server answered only then, such as a Temporary
+   * Password. The dialog then stays while it saves, so that answer is not lost.
+   */
+  AfterCreate?: ComponentType<AfterCreateProps<Added>>;
   /** An error the master explains in its own way, in place of the save errors. */
   explain?: (error: Error) => ReactNode;
 }
@@ -88,11 +103,13 @@ interface MasterRecordDialogProps<
   Values extends MasterValues,
   Create,
   Update,
+  Added extends Record,
 > {
-  form: MasterForm<Record, Values, Create, Update>;
+  form: MasterForm<Record, Values, Create, Update, Added>;
   record: Record | undefined;
   onClose: () => void;
-  onSaved: () => void;
+  /** Told what was added, for a new record. */
+  onSaved: (added?: Added) => void;
 }
 
 /**
@@ -105,12 +122,13 @@ export function MasterRecordDialog<
   Values extends MasterValues,
   Create,
   Update,
+  Added extends Record,
 >({
   form: master,
   record,
   onClose,
   onSaved,
-}: MasterRecordDialogProps<Record, Values, Create, Update>) {
+}: MasterRecordDialogProps<Record, Values, Create, Update, Added>) {
   const { token } = theme.useToken();
   const { text, idPrefix, Fields } = master;
   const { create, update } = useSaveMasterRecord(master.entity, master.api);
@@ -139,17 +157,21 @@ export function MasterRecordDialog<
     },
     [firstField, setFocus],
   );
-  const unsaved = useUnsavedChanges(form.formState.isDirty);
-  const title = record === undefined ? text.addTitle : text.editTitle(record.code);
+  const busy = master.AfterCreate !== undefined && create.isPending;
+  const unsaved = useUnsavedChanges(form.formState.isDirty && !busy);
+  // Nor is the page left under it then, by Back or by closing the tab: there is nothing to discard
+  // while the server may already have saved.
+  useBlocker({ shouldBlockFn: () => busy, enableBeforeUnload: busy });
+  const title = record === undefined ? text.addTitle : text.editTitle(record.code ?? record.name);
 
   const save = async (values: Values) => {
     try {
       if (record === undefined) {
-        await create.mutateAsync(master.toCreate(values));
-      } else {
+        onSaved(await create.mutateAsync(master.toCreate(values)));
+      } else if (master.toUpdate !== undefined) {
         await update.mutateAsync({ record, body: master.toUpdate(values, record) });
+        onSaved();
       }
-      onSaved();
     } catch (error) {
       placeServerErrors(error, master.fields, setError);
     }
@@ -161,7 +183,7 @@ export function MasterRecordDialog<
   const explained = saving.error === null ? null : (master.explain?.(saving.error) ?? null);
   const codeId = `${idPrefix}-code`;
   return (
-    <FormDialog title={title} unsaved={unsaved} onClose={onClose}>
+    <FormDialog title={title} unsaved={unsaved} busy={busy} onClose={onClose}>
       {(close) => (
         <>
           {explained === null ? (
@@ -182,7 +204,7 @@ export function MasterRecordDialog<
               onFinish={() => void onSubmit()}
               noValidate
             >
-              {record !== undefined && master.codeLocked ? (
+              {text.codeLabel === undefined ? null : record !== undefined && master.codeLocked ? (
                 <Form.Item label={text.codeLabel} htmlFor={codeId} extra={text.codeFixed}>
                   <Input id={codeId} value={record.code} disabled />
                 </Form.Item>
@@ -227,7 +249,9 @@ export function MasterRecordDialog<
                 />
               )}
               <Flex justify="end" gap={token.marginSM}>
-                <Button onClick={close}>{text.cancel}</Button>
+                <Button onClick={close} disabled={busy}>
+                  {text.cancel}
+                </Button>
                 <Button type="primary" htmlType="submit" loading={saving.isPending}>
                   {text.submit}
                 </Button>

@@ -180,6 +180,7 @@ export const navModules: readonly NavModule[] = [
         linkOptions({ to: '/settings/company' }),
         'company_settings.read',
       ),
+      page('master', nav.users, linkOptions({ to: '/settings/users' }), 'user.read'),
       page('master', nav.roles, linkOptions({ to: '/settings/roles' }), 'role.read'),
       page('master', nav.health, linkOptions({ to: '/settings/health' })),
     ],

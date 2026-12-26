@@ -37,6 +37,7 @@ export const queryKeys = {
   items: entityKeys('items'),
   fiscalYears: entityKeys('fiscal-years'),
   roles: entityKeys('roles'),
+  users: entityKeys('users'),
   manualJournals: entityKeys('manual-journals'),
   salesInvoices: entityKeys('sales-invoices'),
   openingReceivables: entityKeys('opening-receivables'),
@@ -95,6 +96,7 @@ const {
   receivablesAging,
   fiscalYears,
   withholdingCertificates,
+  roles,
 } = queryKeys;
 
 /**
@@ -160,6 +162,8 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
   // shows the Net days.
   paymentTerms: [customers.formOptions, customers.all, salesInvoices.formOptions],
   items: [salesInvoices.formOptions],
+  // A Role counts the Users who hold it.
+  users: [roles.all],
   // A Faktur Penjualan saved, posted or voided changes which invoices a Nota Kredit may cancel.
   salesInvoices: [creditNotes.formOptions, creditNotes.invoiceLines],
 };

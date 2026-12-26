@@ -193,6 +193,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/users': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar User berhalaman, diurutkan menurut nama */
+    get: operations['listUsers'];
+    put?: never;
+    /**
+     * Menambah User dengan Password sementara
+     * @description Server membuat Password sementara dan hanya menjawabkannya di sini; yang disimpan hanya hash-nya. User baru wajib menggantinya sebelum bisa memakai aplikasi (ADR 0020).
+     */
+    post: operations['createUser'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/roles': {
     parameters: {
       query?: never;
@@ -2764,6 +2785,61 @@ export interface components {
       permissions: components['schemas']['Permission'][];
       version: number;
     };
+    User: {
+      /** Format: uuid */
+      id: string;
+      email: string;
+      name: string;
+      /** @description Role yang dipegang, diurutkan menurut nama */
+      roles: components['schemas']['UserRole'][];
+      is_active: boolean;
+      /**
+       * Format: date-time
+       * @description Waktu Session terbaru; tidak ada bila belum pernah login
+       */
+      last_login_at?: string;
+      /** @description Penanda optimistic locking */
+      version: number;
+      /** Format: date-time */
+      updated_at: string;
+      /** @description Tidak ada bila terakhir ditulis Provisioning, migrasi, atau perintah di server */
+      updated_by?: components['schemas']['UserRef'];
+    };
+    UserRole: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      is_system: boolean;
+    };
+    UserPage: {
+      items: components['schemas']['User'][];
+      /** @description Jumlah seluruh User yang cocok dengan filter, di semua halaman */
+      total: number;
+    };
+    CreateUserRequest: {
+      /** @description Paling banyak 100 karakter */
+      name: string;
+      /** @description Unik tanpa membedakan huruf besar/kecil, juga terhadap User nonaktif */
+      email: string;
+      /** @description Paling sedikit satu Role */
+      role_ids: string[];
+    };
+    UserWithTemporaryPassword: {
+      /** Format: uuid */
+      id: string;
+      email: string;
+      name: string;
+      roles: components['schemas']['UserRole'][];
+      is_active: boolean;
+      /** Format: date-time */
+      last_login_at?: string;
+      version: number;
+      /** Format: date-time */
+      updated_at: string;
+      updated_by?: components['schemas']['UserRef'];
+      /** @description Ditampilkan sekali, tidak bisa dibaca lagi */
+      temporary_password: string;
+    };
     CostCenter: {
       /** Format: uuid */
       id: string;
@@ -4630,6 +4706,8 @@ export interface components {
       /** @description Bulan pertama Tahun Fiskal perusahaan (1-12), agar laporan dapat memulai rentang bawaannya dari awal Tahun Fiskal berjalan tanpa izin Pengaturan Perusahaan */
       fiscal_year_start_month: number;
       company: components['schemas']['CompanyHeading'];
+      /** @description Benar selama Password sementara belum diganti; setiap operation berizin ditolak `PASSWORD_CHANGE_REQUIRED` selama itu */
+      must_change_password: boolean;
       /** @description Apakah perusahaan punya Pusat Biaya aktif, agar pemeriksa tanpa `cost_center.read` tetap diingatkan atas baris tanpa Pusat Biaya */
       uses_cost_centers: boolean;
     };
@@ -5036,7 +5114,8 @@ export interface components {
       | 'CREDIT_NOTE_TAX_INCOMPLETE'
       | 'WITHHOLDING_CERTIFICATE_CORRECTED'
       | 'WITHHOLDING_CORRECTION_RECEIVED'
-      | 'RECEIVABLE_SUBLEDGER_MISMATCH';
+      | 'RECEIVABLE_SUBLEDGER_MISMATCH'
+      | 'PASSWORD_CHANGE_REQUIRED';
     FieldError: {
       /** @description Nama field yang tidak valid, misal `npwp`; baris memakai indeksnya, misal `lines.2.account_id`, dan `lines` untuk seluruh baris. */
       field: string;
@@ -5164,7 +5243,7 @@ export interface components {
         'application/problem+json': components['schemas']['Problem'];
       };
     };
-    /** @description `PERMISSION_DENIED`: User tidak memiliki Permission yang disyaratkan */
+    /** @description `PERMISSION_DENIED`: User tidak memiliki Permission yang disyaratkan; `PASSWORD_CHANGE_REQUIRED` selama Password sementaranya belum diganti */
     PermissionDenied: {
       headers: {
         [name: string]: unknown;
@@ -5582,6 +5661,69 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  listUsers: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya User aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim */
+        is_active?: boolean;
+        /** @description Bagian dari nama atau email, tanpa membedakan huruf besar/kecil */
+        q?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman User beserta jumlah seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UserPage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  createUser: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateUserRequest'];
+      };
+    };
+    responses: {
+      /** @description User yang baru dibuat beserta Password sementaranya */
+      201: {
+        headers: {
+          /** @description Selalu `no-store`, agar Password sementara tidak disimpan di mana pun */
+          'Cache-Control': string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UserWithTemporaryPassword'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
       422: components['responses']['ValidationFailed'];
     };
   };

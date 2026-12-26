@@ -97,6 +97,30 @@ func verifyPassword(password, encoded string) (bool, error) {
 	return subtle.ConstantTimeCompare(got, want) == 1, nil
 }
 
+// A Temporary Password is read out or copied, so it leaves out the characters that pass for one
+// another (0 and o, 1 and l) and stands in groups. 32 characters make each byte's choice even.
+const (
+	temporaryAlphabet  = "abcdefghijkmnpqrstuvwxyz23456789"
+	temporaryGroups    = 4
+	temporaryGroupSize = 4
+)
+
+// newTemporaryPassword is 16 random characters of temporaryAlphabet: 80 bits.
+func newTemporaryPassword() (string, error) {
+	random := make([]byte, temporaryGroups*temporaryGroupSize)
+	if _, err := rand.Read(random); err != nil {
+		return "", fmt.Errorf("generate temporary password: %w", err)
+	}
+	var password strings.Builder
+	for i, b := range random {
+		if i > 0 && i%temporaryGroupSize == 0 {
+			password.WriteByte('-')
+		}
+		password.WriteByte(temporaryAlphabet[int(b)%len(temporaryAlphabet)])
+	}
+	return password.String(), nil
+}
+
 // dummyHash is verified against when the email is unknown, so an unknown email costs the
 // same time as a wrong password and response timing does not reveal registered emails.
 var dummyHash = sync.OnceValues(func() (string, error) {

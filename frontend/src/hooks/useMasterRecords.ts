@@ -10,9 +10,12 @@ export interface Versioned {
 }
 
 /** How a master record is saved: its create and update requests, the update carrying a version. */
-export interface MasterRecordApi<Record, Create, Update> {
-  create(body: Create): Promise<Record>;
-  update(id: string, body: Update & { version: number }): Promise<Record>;
+export interface MasterRecordApi<Record, Create, Update, Added = Record> {
+  create(body: Create): Promise<Added>;
+  /** Absent for a master that cannot change its records. */
+  update?(id: string, body: Update & { version: number }): Promise<Record>;
+  /** The answer to a create holds a secret, so nothing of it is kept once its dialog is gone. */
+  createAnswersSecret?: true;
 }
 
 /** A change to a record, sent with the version the dialog was opened on. */
@@ -26,17 +29,33 @@ export interface MasterRecordChange<Update> {
 // after a version conflict the list must show the newer data, or reopening the dialog would send
 // the same stale version again. A save refused for lack of a Permission changed nothing, and /me is
 // already being read again (createAppQueryClient), which a reload would do a second time.
-export function useSaveMasterRecord<Record, Create, Update>(
+export function useSaveMasterRecord<Record, Create, Update, Added = Record>(
   entity: Entity,
-  api: MasterRecordApi<Record, Create, Update>,
+  api: MasterRecordApi<Record, Create, Update, Added>,
 ) {
   const queryClient = useQueryClient();
-  const onSettled = (_saved: unknown, error: Error | null) =>
+  const reload = (error: Error | null) =>
     error instanceof PermissionDeniedError ? undefined : invalidateEntity(queryClient, entity);
-  const create = useMutation({ mutationFn: (body: Create) => api.create(body), onSettled });
+  const onSettled = (_saved: unknown, error: Error | null) => reload(error);
+  const create = useMutation({
+    mutationFn: (body: Create) => api.create(body),
+    ...(api.createAnswersSecret
+      ? {
+          gcTime: 0,
+          // Not waited for: a secret is shown as it arrives, however long the reload takes.
+          onSettled: (_saved: Added | undefined, error: Error | null) => {
+            void reload(error);
+          },
+        }
+      : { onSettled }),
+  });
   const update = useMutation({
-    mutationFn: ({ record, body }: MasterRecordChange<Update>) =>
-      api.update(record.id, { ...body, version: record.version }),
+    mutationFn: ({ record, body }: MasterRecordChange<Update>) => {
+      if (api.update === undefined) {
+        throw new Error('this master cannot change its records');
+      }
+      return api.update(record.id, { ...body, version: record.version });
+    },
     onSettled,
   });
   return { create, update };

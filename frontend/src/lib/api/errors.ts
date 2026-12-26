@@ -140,6 +140,8 @@ export const errorOfCode: Readonly<Record<ErrorCode, ErrorOfProblem>> = {
   INVALID_CREDENTIALS: unexpected,
   PERMISSION_DENIED: () => new PermissionDeniedError(),
   ORIGIN_REJECTED: () => new PermissionDeniedError(),
+  // Reading /me again, as for any refusal, is what brings up the forced change of password.
+  PASSWORD_CHANGE_REQUIRED: () => new PermissionDeniedError(),
   COMPANY_SETTINGS_VERSION_CONFLICT: () => new VersionConflictError(),
   VERSION_CONFLICT: () => new VersionConflictError(),
   FISCAL_PERIOD_OUT_OF_ORDER: () => new FiscalPeriodOutOfOrderError(),

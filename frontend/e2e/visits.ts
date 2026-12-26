@@ -32,6 +32,7 @@ import { bankAccount, reconciliation, unreceived } from './fixtures/records.ts';
 import { reconciliationAnswers } from './fixtures/reconciliation.ts';
 import * as reportData from './fixtures/reports.ts';
 import * as roleData from './fixtures/roles.ts';
+import * as userData from './fixtures/users.ts';
 import { responses } from './fixtures/responses.ts';
 
 type Schemas = components['schemas'];
@@ -324,6 +325,13 @@ export const visits: Visit[] = [
     path: '/',
     instead: { '/api/v1/me': everything },
     worst: worstOf({ ...responses, '/api/v1/me': everything }),
+    checkedWorst: true,
+  },
+  {
+    route: '/settings/users',
+    path: '/settings/users',
+    instead: { '/api/v1/me': userData.manager, '/api/v1/users': userData.list },
+    worst: { '/api/v1/me': userData.manager, '/api/v1/users': userData.worstList },
     checkedWorst: true,
   },
   {

@@ -1,7 +1,7 @@
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { Button, Flex, Form, Input, Table, theme, type TableColumnsType } from 'antd';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 
 import { useMe } from '../hooks/useAuth';
 import { useScrollRegion } from '../hooks/useScrollRegion';
@@ -73,7 +73,8 @@ export interface MasterRecordDeclaration<
   Values extends MasterValues,
   Create,
   Update,
-> extends MasterForm<Record, Values, Create, Update> {
+  Added extends Record = Record,
+> extends MasterForm<Record, Values, Create, Update, Added> {
   text: MasterListText;
   /** The resource of its Permissions: `<resource>.read`, `.create`, `.update`. */
   permissions: PermissionResource<Permission>;
@@ -90,8 +91,9 @@ interface MasterRecordPageProps<
   Values extends MasterValues,
   Create,
   Update,
+  Added extends Record,
 > {
-  master: MasterRecordDeclaration<Record, Values, Create, Update>;
+  master: MasterRecordDeclaration<Record, Values, Create, Update, Added>;
   search: MasterSearch;
   /** Moves the list to another page or filter, kept in the URL. */
   onSearch: (change: Partial<MasterSearch>) => void;
@@ -104,7 +106,8 @@ export function MasterRecordPage<
   Values extends MasterValues,
   Create,
   Update,
->(props: MasterRecordPageProps<Record, Values, Create, Update>) {
+  Added extends Record = Record,
+>(props: MasterRecordPageProps<Record, Values, Create, Update, Added>) {
   const read = `${props.master.permissions}.read` as const;
   return (
     <RequirePermission permission={read}>
@@ -116,17 +119,32 @@ export function MasterRecordPage<
 /** Which record the dialog is open for: a new one, or an existing one. */
 type Dialog<Record> = { mode: 'create' } | { mode: 'edit'; record: Record };
 
+/** What was just added and is still being shown, with the button that added it. */
+interface JustAdded<Added> {
+  record: Added;
+  opener: HTMLElement;
+}
+
 function MasterRecordList<
   Record extends MasterRecord,
   Values extends MasterValues,
   Create,
   Update,
->({ master, search, onSearch, query }: MasterRecordPageProps<Record, Values, Create, Update>) {
+  Added extends Record,
+>({
+  master,
+  search,
+  onSearch,
+  query,
+}: MasterRecordPageProps<Record, Values, Create, Update, Added>) {
   const { text, idPrefix } = master;
   const me = useMe();
   const scrollRegion = useScrollRegion(text.title);
   const [dialog, setDialog] = useState<Dialog<Record> | null>(null);
   const [saved, setSaved] = useState(false);
+  const [added, setAdded] = useState<JustAdded<Added> | null>(null);
+  // Where the focus goes back once what was added has been shown.
+  const addedFrom = useRef<HTMLElement | null>(null);
 
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
@@ -140,6 +158,7 @@ function MasterRecordList<
     setSaved(false);
     setDialog(next);
   };
+  const editable = master.toUpdate !== undefined && may(me.data, master, 'update');
   const q = search.q ?? '';
   const filterCount = Number(search.status !== 'all') + Number(q !== '');
   const filtered = filterCount > 0;
@@ -155,7 +174,8 @@ function MasterRecordList<
           <Button
             type="primary"
             icon={<PlusIcon aria-hidden />}
-            onClick={() => {
+            onClick={(event) => {
+              addedFrom.current = event.currentTarget;
               open({ mode: 'create' });
             }}
           >
@@ -203,7 +223,7 @@ function MasterRecordList<
             <Table<Record>
               {...tableContent(shown, <NoData filtered={filtered}>{emptyText}</NoData>)}
               rowKey="id"
-              columns={columnsOf(master, may(me.data, master, 'update'), (record) => {
+              columns={columnsOf(master, editable, (record) => {
                 open({ mode: 'edit', record });
               })}
               scroll={{ x: 'max-content' }}
@@ -232,10 +252,28 @@ function MasterRecordList<
           onClose={() => {
             setDialog(null);
           }}
-          onSaved={() => {
+          onSaved={(record) => {
             // Only the dialog that saved: one discarded while it saved may have been followed
             // by another, with input of its own.
             setDialog((current) => (current === dialog ? null : current));
+            if (
+              master.AfterCreate !== undefined &&
+              record !== undefined &&
+              addedFrom.current !== null
+            ) {
+              setAdded({ record, opener: addedFrom.current });
+            } else {
+              setSaved(true);
+            }
+          }}
+        />
+      )}
+      {added !== null && master.AfterCreate !== undefined && (
+        <master.AfterCreate
+          added={added.record}
+          opener={added.opener}
+          onClose={() => {
+            setAdded(null);
             setSaved(true);
           }}
         />
@@ -278,7 +316,8 @@ function columnsOf<Record extends MasterRecord>(
   edit: (record: Record) => void,
 ): TableColumnsType<Record> {
   const { text, rowActions } = master;
-  const columns: TableColumnsType<Record> = [codeColumn(text.codeLabel)];
+  const columns: TableColumnsType<Record> =
+    text.codeLabel === undefined ? [] : [codeColumn(text.codeLabel)];
   if (text.nameLabel !== undefined) {
     columns.push(textColumn<Record>('name', text.nameLabel, (record) => record.name));
   }

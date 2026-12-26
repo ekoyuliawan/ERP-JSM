@@ -658,3 +658,48 @@ test('Kas Masuk diposting, lalu dicetak dengan empat penanda tangan sebaris', as
     expect(box.height).toBe(boxes[0]?.height);
   }
 });
+
+// A new staff member starts working without anyone touching the database (#394): the
+// Administrator adds them, and they replace the Temporary Password before anything else.
+test('tambah User ber-Role Staf Penjualan, yang mengganti Password sementara lalu melihat menunya', async ({
+  page,
+}) => {
+  const email = `staf.${String(Date.now())}@e2e.test`;
+  const password = 'kalimat sandi staf penjualan';
+  await login(page);
+  await visit(page, messages.nav.settings, messages.nav.users);
+  await page.getByRole('button', { name: messages.users.add }).click();
+  const adding = page.getByRole('dialog', { name: messages.users.addTitle });
+  await adding.getByLabel(messages.users.nameLabel).fill('Staf Baru');
+  await adding.getByLabel(messages.users.emailLabel).fill(email);
+  await adding.getByRole('checkbox', { name: 'Staf Penjualan' }).check();
+  await adding.getByRole('button', { name: messages.users.submit }).click();
+  const secret = page.getByRole('dialog', { name: messages.temporaryPassword.title });
+  const temporary = await secret
+    .getByLabel(messages.temporaryPassword.passwordLabel, { exact: true })
+    .innerText();
+  await secret.getByRole('button', { name: messages.temporaryPassword.done }).click();
+  await expect(page.getByRole('cell', { name: email })).toBeVisible();
+
+  await page.getByRole('button', { name: adminEmail }).click();
+  await page.getByText(messages.auth.logout, { exact: true }).click();
+  await page.getByLabel(messages.auth.emailLabel).fill(email);
+  await page.getByLabel(messages.auth.passwordLabel, { exact: true }).fill(temporary.trim());
+  await page.getByRole('button', { name: messages.auth.submit }).click();
+
+  await expect(page.getByText(messages.password.temporaryHelp)).toBeVisible();
+  await page.getByLabel(messages.password.current, { exact: true }).fill(temporary.trim());
+  await page.getByLabel(messages.password.new, { exact: true }).fill(password);
+  await page.getByLabel(messages.password.repeat, { exact: true }).fill(password);
+  await page.getByRole('button', { name: messages.password.submit }).click();
+
+  const menu = page.getByRole('navigation', { name: messages.nav.menu });
+  await expect(menu.getByRole('button', { name: messages.nav.sales, exact: true })).toBeVisible();
+  for (const hidden of [messages.nav.cashAndBank, messages.nav.finance]) {
+    await expect(menu.getByRole('button', { name: hidden, exact: true })).toHaveCount(0);
+  }
+  await menu.getByRole('button', { name: messages.nav.settings, exact: true }).click();
+  const settings = menu.getByRole('group', { name: messages.nav.settings });
+  await expect(settings.getByRole('link', { name: messages.nav.health })).toBeVisible();
+  await expect(settings.getByRole('link', { name: messages.nav.users })).toHaveCount(0);
+});

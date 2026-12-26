@@ -26,6 +26,21 @@ func (q *Queries) AssignRole(ctx context.Context, arg AssignRoleParams) error {
 	return err
 }
 
+const assignRoles = `-- name: AssignRoles :exec
+INSERT INTO core_user_roles (user_id, role_id)
+SELECT $1, unnest($2::uuid[])
+`
+
+type AssignRolesParams struct {
+	UserID  uuid.UUID
+	RoleIds []uuid.UUID
+}
+
+func (q *Queries) AssignRoles(ctx context.Context, arg AssignRolesParams) error {
+	_, err := q.db.Exec(ctx, assignRoles, arg.UserID, arg.RoleIds)
+	return err
+}
+
 const countCostCenters = `-- name: CountCostCenters :one
 SELECT count(*)
 FROM core_cost_centers
@@ -55,6 +70,25 @@ type CountItemsParams struct {
 
 func (q *Queries) CountItems(ctx context.Context, arg CountItemsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countItems, arg.IsActive, arg.Search)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countUsers = `-- name: CountUsers :one
+SELECT count(*)
+FROM core_users
+WHERE ($1::boolean IS NULL OR is_active = $1)
+  AND (strpos(lower(name), lower($2::text)) > 0 OR strpos(lower(email), lower($2::text)) > 0)
+`
+
+type CountUsersParams struct {
+	IsActive *bool
+	Search   string
+}
+
+func (q *Queries) CountUsers(ctx context.Context, arg CountUsersParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countUsers, arg.IsActive, arg.Search)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -290,6 +324,43 @@ func (q *Queries) GetRole(ctx context.Context, id uuid.UUID) (GetRoleRow, error)
 	return i, err
 }
 
+const getUser = `-- name: GetUser :one
+SELECT u.id, u.email, u.name, u.is_active, u.version, u.updated_at,
+       editor.id AS updated_by_id, editor.email AS updated_by_email, editor.name AS updated_by_name
+FROM core_users u
+LEFT JOIN core_users editor ON editor.id = u.updated_by_user_id
+WHERE u.id = $1
+`
+
+type GetUserRow struct {
+	ID             uuid.UUID
+	Email          string
+	Name           string
+	IsActive       bool
+	Version        int32
+	UpdatedAt      time.Time
+	UpdatedByID    *uuid.UUID
+	UpdatedByEmail *string
+	UpdatedByName  *string
+}
+
+func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (GetUserRow, error) {
+	row := q.db.QueryRow(ctx, getUser, id)
+	var i GetUserRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.IsActive,
+		&i.Version,
+		&i.UpdatedAt,
+		&i.UpdatedByID,
+		&i.UpdatedByEmail,
+		&i.UpdatedByName,
+	)
+	return i, err
+}
+
 const grantEntireCatalog = `-- name: GrantEntireCatalog :exec
 INSERT INTO core_role_permissions (role_id, permission_code)
 SELECT $1, code FROM core_permissions
@@ -385,6 +456,34 @@ func (q *Queries) InsertItem(ctx context.Context, arg InsertItemParams) (uuid.UU
 		arg.Name,
 		arg.ItemType,
 		arg.Unit,
+		arg.Now,
+		arg.By,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const insertNewUser = `-- name: InsertNewUser :one
+INSERT INTO core_users (email, name, password_hash, created_at, must_change_password, updated_at, updated_by_user_id)
+VALUES ($1, $2, $3, $4, true, $4, $5::uuid)
+RETURNING id
+`
+
+type InsertNewUserParams struct {
+	Email        string
+	Name         string
+	PasswordHash string
+	Now          time.Time
+	By           uuid.UUID
+}
+
+// A User added in the application starts with a Temporary Password.
+func (q *Queries) InsertNewUser(ctx context.Context, arg InsertNewUserParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, insertNewUser,
+		arg.Email,
+		arg.Name,
+		arg.PasswordHash,
 		arg.Now,
 		arg.By,
 	)
@@ -842,6 +941,39 @@ func (q *Queries) ListItems(ctx context.Context, arg ListItemsParams) ([]ListIte
 	return items, nil
 }
 
+const listLastLogins = `-- name: ListLastLogins :many
+SELECT user_id, max(created_at)::timestamptz AS last_login_at
+FROM core_sessions
+WHERE user_id = ANY($1::uuid[])
+GROUP BY user_id
+`
+
+type ListLastLoginsRow struct {
+	UserID      uuid.UUID
+	LastLoginAt time.Time
+}
+
+// When each of the Users last logged in; none for one who never did.
+func (q *Queries) ListLastLogins(ctx context.Context, userIds []uuid.UUID) ([]ListLastLoginsRow, error) {
+	rows, err := q.db.Query(ctx, listLastLogins, userIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListLastLoginsRow
+	for rows.Next() {
+		var i ListLastLoginsRow
+		if err := rows.Scan(&i.UserID, &i.LastLoginAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPermissionCodes = `-- name: ListPermissionCodes :many
 SELECT code FROM core_permissions
 `
@@ -944,6 +1076,46 @@ func (q *Queries) ListRoles(ctx context.Context) ([]ListRolesRow, error) {
 	return items, nil
 }
 
+const listRolesOfUsers = `-- name: ListRolesOfUsers :many
+SELECT ur.user_id, r.id, r.name, r.is_system
+FROM core_user_roles ur
+JOIN core_roles r ON r.id = ur.role_id
+WHERE ur.user_id = ANY($1::uuid[])
+ORDER BY lower(r.name), r.id
+`
+
+type ListRolesOfUsersRow struct {
+	UserID   uuid.UUID
+	ID       uuid.UUID
+	Name     string
+	IsSystem bool
+}
+
+func (q *Queries) ListRolesOfUsers(ctx context.Context, userIds []uuid.UUID) ([]ListRolesOfUsersRow, error) {
+	rows, err := q.db.Query(ctx, listRolesOfUsers, userIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRolesOfUsersRow
+	for rows.Next() {
+		var i ListRolesOfUsersRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.ID,
+			&i.Name,
+			&i.IsSystem,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUserRefs = `-- name: ListUserRefs :many
 SELECT id, email, name
 FROM core_users
@@ -966,6 +1138,72 @@ func (q *Queries) ListUserRefs(ctx context.Context, ids []uuid.UUID) ([]ListUser
 	for rows.Next() {
 		var i ListUserRefsRow
 		if err := rows.Scan(&i.ID, &i.Email, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUsers = `-- name: ListUsers :many
+SELECT u.id, u.email, u.name, u.is_active, u.version, u.updated_at,
+       editor.id AS updated_by_id, editor.email AS updated_by_email, editor.name AS updated_by_name
+FROM core_users u
+LEFT JOIN core_users editor ON editor.id = u.updated_by_user_id
+WHERE ($1::boolean IS NULL OR u.is_active = $1)
+  -- strpos, not LIKE: what is searched for is text, not a pattern.
+  AND (strpos(lower(u.name), lower($2::text)) > 0 OR strpos(lower(u.email), lower($2::text)) > 0)
+ORDER BY lower(u.name), lower(u.email)
+LIMIT $4::integer OFFSET $3::bigint
+`
+
+type ListUsersParams struct {
+	IsActive   *bool
+	Search     string
+	PageOffset int64
+	PageSize   int32
+}
+
+type ListUsersRow struct {
+	ID             uuid.UUID
+	Email          string
+	Name           string
+	IsActive       bool
+	Version        int32
+	UpdatedAt      time.Time
+	UpdatedByID    *uuid.UUID
+	UpdatedByEmail *string
+	UpdatedByName  *string
+}
+
+func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error) {
+	rows, err := q.db.Query(ctx, listUsers,
+		arg.IsActive,
+		arg.Search,
+		arg.PageOffset,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUsersRow
+	for rows.Next() {
+		var i ListUsersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.Name,
+			&i.IsActive,
+			&i.Version,
+			&i.UpdatedAt,
+			&i.UpdatedByID,
+			&i.UpdatedByEmail,
+			&i.UpdatedByName,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1164,19 +1402,48 @@ func (q *Queries) LockRole(ctx context.Context, id uuid.UUID) (LockRoleRow, erro
 	return i, err
 }
 
+const lockRolesToAssign = `-- name: LockRolesToAssign :many
+SELECT id FROM core_roles
+WHERE id = ANY($1::uuid[])
+FOR KEY SHARE
+`
+
+// FOR KEY SHARE, as the foreign key of an assignment takes: a Role being deleted is waited for
+// and then missing, instead of failing the insert.
+func (q *Queries) LockRolesToAssign(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockRolesToAssign, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockUserForLogin = `-- name: LockUserForLogin :one
-SELECT id, email, name, password_hash, is_active, locked_until FROM core_users
+SELECT id, email, name, password_hash, is_active, locked_until, must_change_password FROM core_users
 WHERE lower(email) = lower($1)
 FOR UPDATE
 `
 
 type LockUserForLoginRow struct {
-	ID           uuid.UUID
-	Email        string
-	Name         string
-	PasswordHash string
-	IsActive     bool
-	LockedUntil  *time.Time
+	ID                 uuid.UUID
+	Email              string
+	Name               string
+	PasswordHash       string
+	IsActive           bool
+	LockedUntil        *time.Time
+	MustChangePassword bool
 }
 
 func (q *Queries) LockUserForLogin(ctx context.Context, email string) (LockUserForLoginRow, error) {
@@ -1189,6 +1456,7 @@ func (q *Queries) LockUserForLogin(ctx context.Context, email string) (LockUserF
 		&i.PasswordHash,
 		&i.IsActive,
 		&i.LockedUntil,
+		&i.MustChangePassword,
 	)
 	return i, err
 }
@@ -1329,7 +1597,7 @@ func (q *Queries) RevokeSession(ctx context.Context, arg RevokeSessionParams) er
 }
 
 const setUserPassword = `-- name: SetUserPassword :exec
-UPDATE core_users SET password_hash = $1
+UPDATE core_users SET password_hash = $1, must_change_password = false
 WHERE id = $2
 `
 
@@ -1338,6 +1606,7 @@ type SetUserPasswordParams struct {
 	ID           uuid.UUID
 }
 
+// The password a User chose themselves ends the Temporary Password, if they had one.
 func (q *Queries) SetUserPassword(ctx context.Context, arg SetUserPasswordParams) error {
 	_, err := q.db.Exec(ctx, setUserPassword, arg.PasswordHash, arg.ID)
 	return err
@@ -1353,7 +1622,7 @@ WHERE u.id = s.user_id
   AND s.expires_at > $1
   AND s.last_activity_at >= $3::timestamptz
   AND u.is_active
-RETURNING u.id, u.email, u.name
+RETURNING u.id, u.email, u.name, u.must_change_password
 `
 
 type TouchSessionParams struct {
@@ -1363,9 +1632,10 @@ type TouchSessionParams struct {
 }
 
 type TouchSessionRow struct {
-	ID    uuid.UUID
-	Email string
-	Name  string
+	ID                 uuid.UUID
+	Email              string
+	Name               string
+	MustChangePassword bool
 }
 
 // Validates a Session and slides its idle limit in one statement: only a Session that is
@@ -1373,7 +1643,12 @@ type TouchSessionRow struct {
 func (q *Queries) TouchSession(ctx context.Context, arg TouchSessionParams) (TouchSessionRow, error) {
 	row := q.db.QueryRow(ctx, touchSession, arg.Now, arg.TokenHash, arg.IdleCutoff)
 	var i TouchSessionRow
-	err := row.Scan(&i.ID, &i.Email, &i.Name)
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.MustChangePassword,
+	)
 	return i, err
 }
 

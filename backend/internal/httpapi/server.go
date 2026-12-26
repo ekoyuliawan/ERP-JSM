@@ -237,6 +237,7 @@ func (s *Server) me(ctx context.Context, user core.User) (gen.Me, error) {
 	}
 	return gen.Me{
 		Id: user.ID, Email: user.Email, Name: user.Name, Permissions: permissions,
+		MustChangePassword:   user.MustChangePassword,
 		UsesCostCenters:      len(costCenters) > 0,
 		FiscalYearStartMonth: int(settings.FiscalYearStartMonth),
 		Company: gen.CompanyHeading{

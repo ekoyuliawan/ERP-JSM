@@ -276,6 +276,7 @@ const (
 	ErrorCodeJournalUnbalanced               ErrorCode = "JOURNAL_UNBALANCED"
 	ErrorCodeNotFound                        ErrorCode = "NOT_FOUND"
 	ErrorCodeOriginRejected                  ErrorCode = "ORIGIN_REJECTED"
+	ErrorCodePasswordChangeRequired          ErrorCode = "PASSWORD_CHANGE_REQUIRED"
 	ErrorCodePermissionDenied                ErrorCode = "PERMISSION_DENIED"
 	ErrorCodeReceivableSubledgerMismatch     ErrorCode = "RECEIVABLE_SUBLEDGER_MISMATCH"
 	ErrorCodeUnauthenticated                 ErrorCode = "UNAUTHENTICATED"
@@ -338,6 +339,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeNotFound:
 		return true
 	case ErrorCodeOriginRejected:
+		return true
+	case ErrorCodePasswordChangeRequired:
 		return true
 	case ErrorCodePermissionDenied:
 		return true
@@ -1969,6 +1972,18 @@ type CreateTaxCodeRequest struct {
 	PpnRate Decimal6 `json:"ppn_rate"`
 }
 
+// CreateUserRequest defines model for CreateUserRequest.
+type CreateUserRequest struct {
+	// Email Unik tanpa membedakan huruf besar/kecil, juga terhadap User nonaktif
+	Email string `json:"email"`
+
+	// Name Paling banyak 100 karakter
+	Name string `json:"name"`
+
+	// RoleIds Paling sedikit satu Role
+	RoleIds []openapi_types.UUID `json:"role_ids"`
+}
+
 // CreditNote defines model for CreditNote.
 type CreditNote struct {
 	BuyerNoteDate   *openapi_types.Date `json:"buyer_note_date,omitempty"`
@@ -3070,7 +3085,10 @@ type Me struct {
 	// FiscalYearStartMonth Bulan pertama Tahun Fiskal perusahaan (1-12), agar laporan dapat memulai rentang bawaannya dari awal Tahun Fiskal berjalan tanpa izin Pengaturan Perusahaan
 	FiscalYearStartMonth int                `json:"fiscal_year_start_month"`
 	Id                   openapi_types.UUID `json:"id"`
-	Name                 string             `json:"name"`
+
+	// MustChangePassword Benar selama Password sementara belum diganti; setiap operation berizin ditolak `PASSWORD_CHANGE_REQUIRED` selama itu
+	MustChangePassword bool   `json:"must_change_password"`
+	Name               string `json:"name"`
 
 	// Permissions Permission efektif, gabungan seluruh Role milik User
 	Permissions []Permission `json:"permissions"`
@@ -4339,6 +4357,35 @@ type UpdateTaxCodeRequest struct {
 	Version int `json:"version"`
 }
 
+// User defines model for User.
+type User struct {
+	Email    string             `json:"email"`
+	Id       openapi_types.UUID `json:"id"`
+	IsActive bool               `json:"is_active"`
+
+	// LastLoginAt Waktu Session terbaru; tidak ada bila belum pernah login
+	LastLoginAt *time.Time `json:"last_login_at,omitempty"`
+	Name        string     `json:"name"`
+
+	// Roles Role yang dipegang, diurutkan menurut nama
+	Roles     []UserRole `json:"roles"`
+	UpdatedAt time.Time  `json:"updated_at"`
+
+	// UpdatedBy Tidak ada bila terakhir ditulis Provisioning, migrasi, atau perintah di server
+	UpdatedBy *UserRef `json:"updated_by,omitempty"`
+
+	// Version Penanda optimistic locking
+	Version int `json:"version"`
+}
+
+// UserPage defines model for UserPage.
+type UserPage struct {
+	Items []User `json:"items"`
+
+	// Total Jumlah seluruh User yang cocok dengan filter, di semua halaman
+	Total int `json:"total"`
+}
+
 // UserRef defines model for UserRef.
 type UserRef struct {
 	Email string             `json:"email"`
@@ -4346,6 +4393,29 @@ type UserRef struct {
 
 	// Name Nama User saat ini, yang tampil di layar, cetakan, dan ekspor
 	Name string `json:"name"`
+}
+
+// UserRole defines model for UserRole.
+type UserRole struct {
+	Id       openapi_types.UUID `json:"id"`
+	IsSystem bool               `json:"is_system"`
+	Name     string             `json:"name"`
+}
+
+// UserWithTemporaryPassword defines model for UserWithTemporaryPassword.
+type UserWithTemporaryPassword struct {
+	Email       string             `json:"email"`
+	Id          openapi_types.UUID `json:"id"`
+	IsActive    bool               `json:"is_active"`
+	LastLoginAt *time.Time         `json:"last_login_at,omitempty"`
+	Name        string             `json:"name"`
+	Roles       []UserRole         `json:"roles"`
+
+	// TemporaryPassword Ditampilkan sekali, tidak bisa dibaca lagi
+	TemporaryPassword string    `json:"temporary_password"`
+	UpdatedAt         time.Time `json:"updated_at"`
+	UpdatedBy         *UserRef  `json:"updated_by,omitempty"`
+	Version           int       `json:"version"`
 }
 
 // WithholdingCertificate PPh 23 yang dipotong Pelanggan atas satu faktur dalam satu Penerimaan Pelanggan
@@ -5005,6 +5075,21 @@ type ListTaxCodesParams struct {
 	IsActive *bool `form:"is_active,omitempty" json:"is_active,omitempty"`
 }
 
+// ListUsersParams defines parameters for ListUsers.
+type ListUsersParams struct {
+	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
+	Page *Page `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// IsActive Hanya User aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
+	IsActive *bool `form:"is_active,omitempty" json:"is_active,omitempty"`
+
+	// Q Bagian dari nama atau email, tanpa membedakan huruf besar/kecil
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+}
+
 // ListWithholdingCertificatesParams defines parameters for ListWithholdingCertificates.
 type ListWithholdingCertificatesParams struct {
 	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
@@ -5271,6 +5356,9 @@ type CreateTaxCodeJSONRequestBody = CreateTaxCodeRequest
 
 // UpdateTaxCodeJSONRequestBody defines body for UpdateTaxCode for application/json ContentType.
 type UpdateTaxCodeJSONRequestBody = UpdateTaxCodeRequest
+
+// CreateUserJSONRequestBody defines body for CreateUser for application/json ContentType.
+type CreateUserJSONRequestBody = CreateUserRequest
 
 // CancelWithholdingCertificateReceiptJSONRequestBody defines body for CancelWithholdingCertificateReceipt for application/json ContentType.
 type CancelWithholdingCertificateReceiptJSONRequestBody = CancelWithholdingCertificateReceiptInput
@@ -5772,6 +5860,12 @@ type ServerInterface interface {
 	// UpdateTaxCode Mengubah nama atau status aktif Kode Pajak, dengan optimistic locking
 	// (PUT /api/v1/tax-codes/{taxCodeId})
 	UpdateTaxCode(w http.ResponseWriter, r *http.Request, taxCodeId openapi_types.UUID)
+	// ListUsers Daftar User berhalaman, diurutkan menurut nama
+	// (GET /api/v1/users)
+	ListUsers(w http.ResponseWriter, r *http.Request, params ListUsersParams)
+	// CreateUser Menambah User dengan Password sementara
+	// (POST /api/v1/users)
+	CreateUser(w http.ResponseWriter, r *http.Request)
 	// ListWithholdingCertificates Daftar Bukti Potong berhalaman, tanggal penerimaan terlama lebih dulu
 	// (GET /api/v1/withholding-certificates)
 	ListWithholdingCertificates(w http.ResponseWriter, r *http.Request, params ListWithholdingCertificatesParams)
@@ -6770,6 +6864,18 @@ func (_ Unimplemented) CreateTaxCode(w http.ResponseWriter, r *http.Request) {
 // UpdateTaxCode Mengubah nama atau status aktif Kode Pajak, dengan optimistic locking
 // (PUT /api/v1/tax-codes/{taxCodeId})
 func (_ Unimplemented) UpdateTaxCode(w http.ResponseWriter, r *http.Request, taxCodeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListUsers Daftar User berhalaman, diurutkan menurut nama
+// (GET /api/v1/users)
+func (_ Unimplemented) ListUsers(w http.ResponseWriter, r *http.Request, params ListUsersParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateUser Menambah User dengan Password sementara
+// (POST /api/v1/users)
+func (_ Unimplemented) CreateUser(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11973,6 +12079,92 @@ func (siw *ServerInterfaceWrapper) UpdateTaxCode(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ListUsers operation middleware
+func (siw *ServerInterfaceWrapper) ListUsers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListUsersParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "is_active" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "is_active", r.URL.Query(), &params.IsActive, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "is_active"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "is_active", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUsers(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateUser operation middleware
+func (siw *ServerInterfaceWrapper) CreateUser(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateUser(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListWithholdingCertificates operation middleware
 func (siw *ServerInterfaceWrapper) ListWithholdingCertificates(w http.ResponseWriter, r *http.Request) {
 
@@ -12293,6 +12485,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/account-mappings/{code}", wrapper.UpdateAccountMapping)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/users", wrapper.ListUsers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/users", wrapper.CreateUser)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/roles", wrapper.ListRoles)
@@ -28108,6 +28306,192 @@ func (response UpdateTaxCode422ApplicationProblemPlusJSONResponse) VisitUpdateTa
 	return err
 }
 
+type ListUsersRequestObject struct {
+	Params ListUsersParams
+}
+
+type ListUsersResponseObject interface {
+	VisitListUsersResponse(w http.ResponseWriter) error
+}
+
+type ListUsers200JSONResponse UserPage
+
+func (response ListUsers200JSONResponse) VisitListUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUsers400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListUsers400ApplicationProblemPlusJSONResponse) VisitListUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUsers401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListUsers401ApplicationProblemPlusJSONResponse) VisitListUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUsers403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ListUsers403ApplicationProblemPlusJSONResponse) VisitListUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUsers422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ListUsers422ApplicationProblemPlusJSONResponse) VisitListUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateUserRequestObject struct {
+	Body *CreateUserJSONRequestBody
+}
+
+type CreateUserResponseObject interface {
+	VisitCreateUserResponse(w http.ResponseWriter) error
+}
+
+type CreateUser201ResponseHeaders struct {
+	CacheControl string
+}
+
+type CreateUser201JSONResponse struct {
+	Body    UserWithTemporaryPassword
+	Headers CreateUser201ResponseHeaders
+}
+
+func (response CreateUser201JSONResponse) VisitCreateUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Cache-Control: %w", err)
+		}
+		w.Header().Set("Cache-Control", v)
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateUser400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateUser400ApplicationProblemPlusJSONResponse) VisitCreateUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateUser401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateUser401ApplicationProblemPlusJSONResponse) VisitCreateUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateUser403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateUser403ApplicationProblemPlusJSONResponse) VisitCreateUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateUser422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateUser422ApplicationProblemPlusJSONResponse) VisitCreateUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListWithholdingCertificatesRequestObject struct {
 	Params ListWithholdingCertificatesParams
 }
@@ -29031,6 +29415,12 @@ type StrictServerInterface interface {
 	// UpdateTaxCode Mengubah nama atau status aktif Kode Pajak, dengan optimistic locking
 	// (PUT /api/v1/tax-codes/{taxCodeId})
 	UpdateTaxCode(ctx context.Context, request UpdateTaxCodeRequestObject) (UpdateTaxCodeResponseObject, error)
+	// ListUsers Daftar User berhalaman, diurutkan menurut nama
+	// (GET /api/v1/users)
+	ListUsers(ctx context.Context, request ListUsersRequestObject) (ListUsersResponseObject, error)
+	// CreateUser Menambah User dengan Password sementara
+	// (POST /api/v1/users)
+	CreateUser(ctx context.Context, request CreateUserRequestObject) (CreateUserResponseObject, error)
 	// ListWithholdingCertificates Daftar Bukti Potong berhalaman, tanggal penerimaan terlama lebih dulu
 	// (GET /api/v1/withholding-certificates)
 	ListWithholdingCertificates(ctx context.Context, request ListWithholdingCertificatesRequestObject) (ListWithholdingCertificatesResponseObject, error)
@@ -33811,6 +34201,63 @@ func (sh *strictHandler) UpdateTaxCode(w http.ResponseWriter, r *http.Request, t
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateTaxCodeResponseObject); ok {
 		if err := validResponse.VisitUpdateTaxCodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListUsers operation middleware
+func (sh *strictHandler) ListUsers(w http.ResponseWriter, r *http.Request, params ListUsersParams) {
+	var request ListUsersRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListUsers(ctx, request.(ListUsersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListUsers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListUsersResponseObject); ok {
+		if err := validResponse.VisitListUsersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateUser operation middleware
+func (sh *strictHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
+	var request CreateUserRequestObject
+
+	var body CreateUserJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateUser(ctx, request.(CreateUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateUserResponseObject); ok {
+		if err := validResponse.VisitCreateUserResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

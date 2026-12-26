@@ -1,0 +1,4 @@
+/* A choice's name is as long as whoever typed it made it. */
+.option {
+  overflow-wrap: anywhere;
+}
