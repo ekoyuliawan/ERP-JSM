@@ -11,15 +11,15 @@
 ## Beside the steps of `/implement`
 
 1. **Before the first test**, open the picture. Something the ticket asks for that the picture has no place for (#271: the month buttons) is a question for the user (**Seams** in `docs/agents/implement.md`), with where you would put it in the picture.
-2. **Before the review**, shoot the running page at 1440 × 900 and at 1200px, and compare it with the picture part by part: frame, filters, table, status, totals, spacing. **Done when every difference is fixed or listed in the PR under "Selisih dari Klasik" with its reason.**
+2. **Before the review**, shoot the page with `npm run shoot -- <route or address>` in `frontend/` (1440 × 900 and 1200px into `.scratch/`, answered with the data of the page checks, without a build or backend; a new route first needs its entry in `frontend/e2e/visits.ts`), and compare it with the picture part by part: frame, filters, table, status, totals, spacing. **Done when every difference is fixed or listed in the PR under "Selisih dari Klasik" with its reason.**
 3. **A ticket that adds or redraws the reference image of a page type** (list, detail, form, master, report, Beranda, login) also gets both of these. A ticket that repeats a finished pattern stops at step 2.
-   - **Worst-case data**, with the `break-ui` skill, through the fixtures of `frontend/e2e/pages.spec.ts` instead of its toggle: a 100-character name without spaces, 13-digit amounts, 60 lines, nothing at all. Each real break is fixed and becomes a check in that file, so the tickets after it are held without the skill.
+   - **Worst-case data**, with the `break-ui` skill, through the fixtures in `frontend/e2e/` instead of its toggle: a 100-character name without spaces, 13-digit amounts, 60 lines (`npm run shoot -- <route> --keadaan terburuk`), nothing at all (`--keadaan kosong`). Each real break is fixed and becomes a check in `frontend/e2e/pages.spec.ts`, so the tickets after it are held without the skill.
    - **A Tampilan review**, with the prompt below. It is the PR's one reviewer (**Code review** in `docs/agents/implement.md`) when only the look changes; when the change needs that reviewer for its behaviour or risk, the thread answers the prompt itself. One round: a fresh reviewer always finds something else (three rounds on F2 went 29, 29, 31 of 40).
 4. **Reference images**, below, before the PR.
 
 ### Prompt of the Tampilan reviewer
 
-Give it the paths of your screenshots (both widths, and the loading, empty and failed states), of the Klasik picture and of the ticket, then:
+Give it the paths of your screenshots (both widths, and the loading, empty and failed states: `--keadaan memuat`, `kosong`, `gagal`), of the Klasik picture and of the ticket, then:
 
 > You are the TAMPILAN reviewer of a screen of a B2B ERP. Read-only: edit nothing, start no agents. Read `.claude/skills/impeccable/reference/operate.md` and `.claude/skills/impeccable/reference/critique-rubric.md`, and look at every picture. Report (a) each visible difference from the Klasik picture, with what it costs the user; (b) what slows down or misleads the person doing this screen's daily work. Name the picture and the place for each finding and rate it P0 (blocks the work), P1 (serious) or P2. The Klasik look, the labels of `GLOSSARY.md` and Ant Design tokens are decided: propose fixes inside them. Under 500 words.
 

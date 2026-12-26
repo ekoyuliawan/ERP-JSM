@@ -1,0 +1,236 @@
+// The five reports: figures of 13 digits and names with no space to turn at are what an Akun or
+// a Pelanggan can hold.
+import { type Schemas, account, idr, longName, me, unbroken } from '../fixtures.ts';
+import { costCenter, journal } from './documents.ts';
+import { messages } from '../../src/lib/messages.ts';
+
+export const big = '9999999999999';
+export const names = (count: number, name: (index: number) => string) =>
+  Array.from({ length: count }, (_, index) => ({
+    ...account(String(1101 + index), name(index)),
+    id: `0190f1d2-0000-7000-8000-00000b${String(100000 + index)}`,
+  }));
+export const accounts = names(60, (index) =>
+  index === 0 ? unbroken : `Beban Sewa Gudang dan Kantor Cabang ${String(index + 1)}`,
+);
+export const statementAccounts = accounts.map((each) => ({
+  account: each,
+  amount: big,
+  comparative_amount: big,
+}));
+
+export const profitAndLoss: Schemas['ProfitAndLoss'] = {
+  currency: idr,
+  date_from: '2026-01-01',
+  date_to: '2026-04-15',
+  comparative: { date_from: '2025-01-01', date_to: '2025-04-15' },
+  cost_center: null,
+  has_unmapped: false,
+  rows: Array.from({ length: 30 }, (_, index) => ({
+    kind: index % 5 === 4 ? 'SUBTOTAL' : 'REPORT_LINE',
+    code: `POS_${String(index)}`,
+    label: index % 5 === 4 ? 'Laba (Rugi) Usaha' : `Beban umum dan administrasi ${String(index)}`,
+    amount: index % 5 === 4 ? `-${big}` : big,
+    comparative_amount: big,
+    accounts: index === 0 ? statementAccounts : [],
+  })),
+};
+export const balanceSheet: Schemas['BalanceSheet'] = {
+  currency: idr,
+  as_of: '2026-04-15',
+  fiscal_year_start: '2026-01-01',
+  comparative_as_of: '2025-12-31',
+  has_unmapped: false,
+  rows: Array.from({ length: 30 }, (_, index) => ({
+    kind: index === 29 ? 'TOTAL' : 'REPORT_LINE',
+    code: `POS_${String(index)}`,
+    label: index === 29 ? 'Total Aset' : `Aset tetap dan akumulasi penyusutan ${String(index)}`,
+    amount: big,
+    comparative_amount: big,
+    accounts: index === 0 ? statementAccounts : [],
+  })),
+};
+export const amounts = {
+  opening_debit: big,
+  opening_credit: big,
+  debit: big,
+  credit: big,
+  closing_debit: big,
+  closing_credit: big,
+};
+export const trialBalance: Schemas['TrialBalance'] = {
+  currency: idr,
+  date_from: '2026-04-01',
+  date_to: '2026-04-30',
+  rows: accounts.map((each) => ({ account: each, ...amounts })),
+  totals: amounts,
+};
+export const balance: Schemas['Balance'] = { amount: big, side: 'DEBIT' };
+export const generalLedger: Schemas['GeneralLedger'] = {
+  account: account('1102', 'Bank BCA'),
+  currency: idr,
+  date_from: '2026-04-01',
+  date_to: '2026-04-30',
+  opening_balance: balance,
+  closing_balance: balance,
+  total: 120,
+  items: Array.from({ length: 50 }, (_, index) => ({
+    entry_date: '2026-04-10',
+    source_type: 'MANUAL_JOURNAL',
+    source_id: journal.id,
+    source_number: `JV/2026/04/${String(1000 + index)}`,
+    entry_kind: index === 1 ? 'REVERSAL' : 'ORIGINAL',
+    description: index === 0 ? unbroken : 'Penyesuaian akrual gaji dan tunjangan karyawan',
+    memo: index === 0 ? unbroken : 'Akrual bulan berjalan',
+    cost_center: { ...costCenter, name: index === 0 ? unbroken : costCenter.name },
+    side: 'DEBIT',
+    amount: big,
+    balance,
+  })),
+};
+export const buckets: Schemas['AgingAmounts'] = {
+  current: big,
+  days_1_30: big,
+  days_31_60: big,
+  days_61_90: big,
+  over_90: big,
+  total: big,
+};
+export const receivablesAging: Schemas['ReceivablesAging'] = {
+  currency: idr,
+  as_of: '2026-04-15',
+  customers: Array.from({ length: 12 }, (_, index) => ({
+    customer: {
+      id: `0190f1d2-0000-7000-8000-00000c${String(100000 + index)}`,
+      code: `PLG-${String(index + 1)}`,
+      name: index === 0 ? unbroken : longName,
+    },
+    invoices: (['CURRENT', 'DAYS_1_30', 'OVER_90'] as const).map((bucket, at) => ({
+      kind: 'SALES_INVOICE',
+      id: `0190f1d2-0000-7000-8000-00000d${String(100000 + index * 10 + at)}`,
+      number: `INV/2026/03/${String(1000 + index * 10 + at)}`,
+      invoice_date: '2026-03-10',
+      due_date: '2026-04-09',
+      days_overdue: 6,
+      outstanding: big,
+      bucket,
+    })),
+    buckets,
+    credit: big,
+    balance: big,
+  })),
+  totals: { buckets, credit: big, balance: big },
+};
+
+/** The number of an old invoice is typed by hand, so it can be as long as a name. */
+export const agingWithOldInvoice: Schemas['ReceivablesAging'] = {
+  ...receivablesAging,
+  customers: receivablesAging.customers.map((each) => ({
+    ...each,
+    invoices: each.invoices.map((invoice, index) =>
+      index === 0 ? { ...invoice, kind: 'OPENING_RECEIVABLE', number: unbroken } : invoice,
+    ),
+  })),
+};
+
+export const answers = {
+  '/api/v1/me': { ...me, permissions: [...me.permissions, 'journal_entry.read'] },
+  '/api/v1/reports/general-ledger/options': {
+    accounts: [generalLedger.account],
+    cost_centers: [costCenter],
+  },
+  '/api/v1/reports/profit-and-loss': profitAndLoss,
+  '/api/v1/reports/balance-sheet': balanceSheet,
+  '/api/v1/reports/trial-balance': trialBalance,
+  '/api/v1/reports/general-ledger': generalLedger,
+  '/api/v1/reports/receivables-aging': receivablesAging,
+};
+
+const text = messages.reports;
+/** Each report with a figure it shows once loaded, and the text of its last row. */
+export const reports = [
+  {
+    name: 'Laba Rugi',
+    path: '/finance/profit-and-loss?compare=true',
+    title: text.profitAndLossTitle,
+    column: '1 Jan 2026 – 15 Apr 2026',
+    last: 'Laba (Rugi) Usaha',
+    print: true,
+  },
+  {
+    name: 'Neraca',
+    path: '/finance/balance-sheet?compare=true',
+    title: text.balanceSheetTitle,
+    column: '15 Apr 2026',
+    last: 'Total Aset',
+    print: true,
+  },
+  {
+    name: 'Neraca Saldo',
+    path: '/finance/trial-balance',
+    title: text.trialBalanceTitle,
+    column: text.openingGroup,
+    last: text.totalLabel,
+    print: true,
+  },
+  {
+    name: 'Buku Besar',
+    path: `/finance/general-ledger?account_id=${generalLedger.account.id}`,
+    title: text.generalLedgerTitle,
+    column: text.balanceLabel,
+    last: 'JV/2026/04/1049',
+    print: false,
+  },
+  {
+    name: 'Umur Piutang',
+    path: '/sales/receivables-aging',
+    title: messages.receivablesAging.title,
+    column: messages.receivablesAging.customerOrInvoiceLabel,
+    last: text.totalLabel,
+    print: true,
+  },
+] as const;
+
+// Paper has one width, so a print is opened with figures and names of an ordinary length.
+export const ordinary = JSON.parse(
+  JSON.stringify(answers).replaceAll(big, '1284990000').replaceAll(unbroken, longName),
+) as Record<string, unknown>;
+
+const rows = names(4, (index) => ['Kas', 'Bank BCA', 'Piutang Usaha', 'Utang Usaha'][index] ?? '');
+// Opening balance, movement, and closing balance of each, on the Debit or the Credit side.
+const side = (debit: boolean, amount: string) => (debit ? [amount, '0'] : ['0', amount]);
+const each = (
+  debit: boolean,
+  opening: string,
+  moved: [string, string],
+  closing: string,
+): Schemas['TrialBalanceAmounts'] => {
+  const [opening_debit = '0', opening_credit = '0'] = side(debit, opening);
+  const [closing_debit = '0', closing_credit = '0'] = side(debit, closing);
+  return {
+    opening_debit,
+    opening_credit,
+    debit: moved[0],
+    credit: moved[1],
+    closing_debit,
+    closing_credit,
+  };
+};
+const figures = [
+  each(true, '12500000.5', ['0', '4000000'], '8500000.5'),
+  each(true, '98071750', ['13320000', '10000000'], '101391750'),
+  each(true, '0', ['750000', '0'], '750000'),
+  each(false, '110571750.5', ['4000000', '4070000'], '110641750.5'),
+];
+export const shownTrialBalance: Schemas['TrialBalance'] = {
+  ...trialBalance,
+  rows: rows.map((account, index) => ({ account, ...figures[index] })),
+  totals: {
+    opening_debit: '110571750.5',
+    opening_credit: '110571750.5',
+    debit: '18070000',
+    credit: '18070000',
+    closing_debit: '110641750.5',
+    closing_credit: '110641750.5',
+  },
+};

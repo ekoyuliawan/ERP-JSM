@@ -1,5 +1,5 @@
-// Fixed data of the browser checks that more than one file answers the API with: pages.spec.ts and
-// the NVDA tasks (e2e/nvda).
+// Fixed data of the browser checks that the whole of e2e/ builds on: pages.spec.ts, the page opener
+// of `npm run shoot`, and the NVDA tasks (e2e/nvda). The rest of the data is in e2e/fixtures/.
 import type { components } from '../src/lib/api/schema.d.ts';
 
 export type Schemas = components['schemas'];
@@ -67,6 +67,12 @@ export const me: Schemas['Me'] = {
     'faktur_pajak.update',
   ],
 };
+
+/** A name of 100 characters with no space to turn at, and a figure of 13 digits. */
+export const unbroken = 'Sinarjayaabadimakmursentosa'.repeat(4).slice(0, 100);
+export const huge = '9999999999999';
+
+export const healthy = { status: 'ok', database: 'ok' };
 
 export const longName =
   'PT Sinar Jaya Abadi Makmur Sentosa Cabang Kawasan Industri Jababeka Tahap Dua Bekasi Timur';
