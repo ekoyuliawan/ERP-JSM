@@ -53,14 +53,24 @@ function AccountMappingsContent() {
         : new Map(current).set(saved.code, { ...choice, version: saved.version });
     });
   });
-  // A choice the server now holds, saved here or elsewhere, is no longer unsaved.
+  // A choice the server now holds, saved here or elsewhere, is no longer unsaved. While its own
+  // mapping is being saved the server's Akun is about to change, so it is not judged yet.
+  const savingCode = mutation.isPending ? mutation.variables.code : undefined;
   const settled = (query.data ?? []).filter((mapping) => {
     const choice = choices.get(mapping.code);
-    return choice !== undefined && choice.accountId === mapping.account?.id;
+    return (
+      mapping.code !== savingCode &&
+      choice !== undefined &&
+      choice.accountId === mapping.account?.id
+    );
   });
   if (settled.length > 0) {
     setChoices((current) => without(current, ...settled.map(({ code }) => code)));
   }
+  // The conflict Muat ulang has answered. The mutation itself is left alone: by the time the
+  // load is in, it may be another mapping's save.
+  const [answered, setAnswered] = useState<Error>();
+  const failure = mutation.error === answered ? null : mutation.error;
   const chosenFor = (mapping: AccountMapping) =>
     choices.get(mapping.code)?.accountId ?? mapping.account?.id ?? null;
   // A refused read takes the page, and what was chosen on it, off the screen.
@@ -84,12 +94,11 @@ function AccountMappingsContent() {
     return null;
   }
 
-  const reload = async () => {
-    const code = mutation.variables?.code;
+  const reload = async (conflict: Error, code: AccountMappingCode) => {
     // A load that fails keeps what was chosen, and the message with its button.
     const { isSuccess } = await query.refetch();
-    if (isSuccess && code !== undefined) {
-      mutation.reset();
+    if (isSuccess) {
+      setAnswered(conflict);
       setChoices((current) => without(current, code));
     }
   };
@@ -98,15 +107,15 @@ function AccountMappingsContent() {
     <Page title={text.title}>
       <UnsavedChangesDialog changes={unsaved} />
       {mutation.isSuccess && <SuccessMessage message={text.saved} />}
-      {mutation.error instanceof VersionConflictError ? (
+      {failure instanceof VersionConflictError && mutation.variables !== undefined ? (
         <ReloadableConflict
-          failure={mutation.error}
+          failure={failure}
           message={text.conflict}
           reloading={query.isFetching}
-          onReload={() => void reload()}
+          onReload={() => void reload(failure, mutation.variables.code)}
         />
-      ) : mutation.error instanceof AccountMappingLockedError ? (
-        <FailureMessage failure={mutation.error}>
+      ) : failure instanceof AccountMappingLockedError ? (
+        <FailureMessage failure={failure}>
           <Alert
             type="error"
             showIcon
@@ -116,7 +125,7 @@ function AccountMappingsContent() {
         </FailureMessage>
       ) : (
         <SaveErrors
-          error={mutation.error}
+          error={failure}
           fields={[]}
           conflictMessage={text.conflict}
           failedMessage={text.saveFailed}

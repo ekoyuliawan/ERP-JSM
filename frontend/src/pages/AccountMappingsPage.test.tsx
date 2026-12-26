@@ -688,6 +688,58 @@ describe('Pemetaan Akun yang belum disimpan', () => {
     expect(sent[1]).toEqual({ account_id: cadangan.id, version: 2 });
   });
 
+  it('pilihan kembali ke Akun lama selama menyimpan tidak hilang', async () => {
+    const { user } = await openBoth();
+    const held = deferred();
+    const saved = { ...current, account: reserved, version: 2 };
+    server.use(
+      http.get('/api/v1/account-mappings', ({ response }) =>
+        response(200).json({ items: [saved, piutang] }),
+      ),
+      http.put('/api/v1/account-mappings/{code}', async ({ response }) => {
+        await held.promise;
+        return response(200).json(saved);
+      }),
+    );
+    await chooseReserved(user);
+    await saveRetained(user);
+    await choose(user, retainedForm(), '3201 · Laba Ditahan');
+
+    held.resolve();
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+
+    expect(within(retainedForm()).getByTitle('3201 · Laba Ditahan')).toBeInTheDocument();
+    expect(within(retainedForm()).getByRole('button', { name: saveButtons })).toBeEnabled();
+  });
+
+  it('Muat ulang yang lambat tidak menelan hasil simpan pemetaan lain', async () => {
+    const { user } = await openBoth();
+    await chooseReserved(user);
+    await choose(user, piutangForm(), `${openingEquity.code} · ${openingEquity.name}`);
+    changedByAnother();
+    await saveRetained(user);
+    await expectFocusedMessage(text.conflict);
+    const held = deferred();
+    server.use(
+      http.get('/api/v1/account-mappings', async ({ response }) => {
+        await held.promise;
+        return response(200).json({ items: [theirs, piutang] });
+      }),
+      http.put('/api/v1/account-mappings/{code}', ({ response }) =>
+        response.untyped(new Response(null, { status: 500 })),
+      ),
+    );
+
+    await user.click(screen.getByRole('button', { name: messages.reload }));
+    await user.click(within(piutangForm()).getByRole('button', { name: saveButtons }));
+    held.resolve();
+
+    expect(await screen.findByText(text.saveFailed)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(within(retainedForm()).getByTitle(theirLabel)).toBeInTheDocument();
+    });
+  });
+
   it('sesudah tersimpan, data yang lebih baru tampil menggantikannya', async () => {
     const { user, router, queryClient } = await openBoth();
     let items = [current, piutang];

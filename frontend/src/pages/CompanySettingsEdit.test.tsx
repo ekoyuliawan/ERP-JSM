@@ -497,6 +497,58 @@ describe('Pengaturan Perusahaan: mengubah', () => {
     });
   });
 
+  it('yang diketik selama menyimpan tetap ada dan berangkat dari versi hasil simpan itu', async () => {
+    const held = deferred();
+    const sent: unknown[] = [];
+    server.use(
+      http.put('/api/v1/company-settings', async ({ request, response }) => {
+        const body = await request.json();
+        sent.push(body);
+        await held.promise;
+        return response(200).json({ ...current, address: body.address, version: 4 });
+      }),
+    );
+    const { user, address, router } = await openAsEditor();
+    await user.clear(address);
+    await user.type(address, 'Jl. Baru');
+    await user.click(screen.getByRole('button', { name: text.submit }));
+    await user.type(address, ' Blok C');
+
+    held.resolve();
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+
+    expect(screen.getByLabelText(text.addressLabel)).toHaveValue('Jl. Baru Blok C');
+    leave(router, '/sales/customers');
+    await answer(user, 'stay');
+    // The spinner of the first save never finishes leaving in jsdom, so it stays in the name.
+    await user.click(await screen.findByRole('button', { name: new RegExp(`${text.submit}$`) }));
+    await waitFor(() => {
+      expect(sent).toHaveLength(2);
+    });
+    expect(sent[1]).toEqual(expect.objectContaining({ address: 'Jl. Baru Blok C', version: 4 }));
+  });
+
+  it('spasi di ujung isian yang tersimpan tidak dianggap belum disimpan', async () => {
+    server.use(
+      http.put('/api/v1/company-settings', async ({ request, response }) => {
+        const body = await request.json();
+        return response(200).json({ ...current, address: body.address, version: 4 });
+      }),
+    );
+    const { user, address, router } = await openAsEditor();
+    await user.clear(address);
+    await user.type(address, 'Jl. Baru   ');
+    await user.click(screen.getByRole('button', { name: text.submit }));
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+
+    expect(screen.getByLabelText(text.addressLabel)).toHaveValue('Jl. Baru');
+    leave(router, '/sales/customers');
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/sales/customers');
+    });
+    expectNoQuestion();
+  });
+
   it('Base Currency tetap read-only saat form dapat diubah', async () => {
     await openAsEditor();
 
