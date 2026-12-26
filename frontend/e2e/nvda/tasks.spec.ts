@@ -31,9 +31,10 @@ function voiceOf(nvda: NVDAPlaywright): Voice {
 
 for (const task of tasks) {
   test(task.name, async ({ page, nvda }, testInfo) => {
-    // NVDA is brought to the browser on an empty page: it clicks the middle of the page it finds,
-    // which on a page of the application could open a document.
-    await page.goto('about:blank');
+    // NVDA is brought to the browser on a page of its own: its helper clicks the middle of the page
+    // it finds, which on a page of the application could open a document. It also presses Tab,
+    // which on a page with nothing to reach leaves the focus on the browser's toolbar.
+    await page.setContent('<title>Mulai</title><button>Mulai</button>');
     await nvda.navigateToWebContent();
     const writes = await open(page, task);
     const listener = new Listener(voiceOf(nvda));

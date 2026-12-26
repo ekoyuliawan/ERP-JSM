@@ -12,7 +12,14 @@ export default withGuidepup({
   // Each key waits for NVDA to finish speaking, over a second of it.
   timeout: 10 * 60 * 1000,
   reporter: [['list'], ['html', { open: 'never' }]],
-  use: { baseURL: 'http://localhost:4173', trace: 'retain-on-failure' },
+  use: {
+    baseURL: 'http://localhost:4173',
+    trace: 'retain-on-failure',
+    // A browser in Indonesian, as the staff's: in another language Chrome offers to translate the
+    // application, and NVDA reads the offer out.
+    locale: 'id-ID',
+    launchOptions: { args: ['--lang=id'] },
+  },
   webServer: {
     command: 'npx vite preview --port 4173 --strictPort',
     url: 'http://localhost:4173',
