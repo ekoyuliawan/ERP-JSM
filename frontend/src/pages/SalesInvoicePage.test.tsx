@@ -547,7 +547,7 @@ describe('Detail Faktur Penjualan', () => {
       const voidStep = trailStep(cycle.voidedLabel);
       expect(voidStep).toHaveTextContent(`${cycle.voidReasonShownLabel}: Salah harga`);
       expect(voidStep).toHaveTextContent(formatDateTime('2026-04-02T02:00:00Z'));
-      expect(voidStep).toHaveTextContent(admin.email);
+      expect(voidStep).toHaveTextContent(admin.name);
       const reversal = screen.getByRole('region', { name: cycle.reversalTitle });
       const ledger = new URL(
         within(reversal)

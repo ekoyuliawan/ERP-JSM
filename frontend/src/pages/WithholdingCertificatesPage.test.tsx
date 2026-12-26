@@ -771,7 +771,7 @@ describe('Bukti Potong belum diterima diekspor dan dicetak', () => {
       text.reportTitle,
       'Per 15 April 2026',
       '(Dinyatakan dalam Rupiah)',
-      `Dicetak 16 April 2026 14:30 oleh ${withholdingCertificateReader.email}`,
+      `Dicetak 16 April 2026 14:30 oleh ${withholdingCertificateReader.name}`,
     ]);
     const lines = screen
       .getAllByRole('row')
