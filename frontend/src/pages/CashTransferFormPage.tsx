@@ -203,6 +203,12 @@ const cashTransferForm: DocumentFormDeclaration<
     current.fee_account,
     current.fee_cost_center,
   ],
+  focusFirstEmpty: [
+    'source_cash_account_id',
+    'destination_cash_account_id',
+    'document_date',
+    'amount',
+  ],
   Header: TransferHeader,
   framed: { Total: TransferTotal },
   Totals: TransferFlows,

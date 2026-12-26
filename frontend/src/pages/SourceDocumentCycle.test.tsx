@@ -32,6 +32,7 @@ import {
   openingReceivable,
   salesInvoice,
 } from '../test/documents';
+import { reconnectAndSettle } from '../test/reconnect';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 
@@ -212,7 +213,23 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
       await screen.findByRole('heading', { name: text.detailTitle(fixtures.draft().draft_code) }),
     ).toBeInTheDocument();
     expect(screen.queryByText(text.loadFailed)).not.toBeInTheDocument();
-    expect(screen.getByRole('main')).toHaveFocus();
+    expect(
+      screen.getByRole('heading', { name: text.detailTitle(fixtures.draft().draft_code) }),
+    ).toHaveFocus();
+  });
+
+  it('memfokuskan judul bernomor sesudah dokumennya dimuat', async () => {
+    server.use(
+      signedInAs(admin),
+      serve(api, () => fixtures.posted()),
+    );
+    renderApp(`${page}/${id}`);
+
+    const { number = '' } = fixtures.posted();
+    const heading = await screen.findByRole('heading', { name: text.detailTitle(number) });
+    await waitFor(() => {
+      expect(heading).toHaveFocus();
+    });
   });
 
   it('berjudul tanpa Coba lagi bila dokumennya tidak ditemukan', async () => {
@@ -392,6 +409,66 @@ describe('Siklus Source Document', () => {
   }
   const text = messages.sourceDocument(document.label);
   const { id, draft_code } = fixtures.draft();
+  const heading = () => screen.findByRole('heading', { name: text.detailTitle(draft_code) });
+
+  /** The list with the one Draf on it, and that Draf, held back until `held` when given. */
+  function serveListAndDraft(held?: Promise<void>) {
+    const { trail, lines, ...summary } = manualJournal.draft();
+    server.use(
+      signedInAs(admin),
+      http.get(`${window.location.origin}${api}`, () =>
+        HttpResponse.json({ items: [summary], total: 1 }),
+      ),
+      http.get(`${window.location.origin}${api}/:id`, async () => {
+        await held;
+        return HttpResponse.json(manualJournal.draft());
+      }),
+    );
+  }
+
+  it('memfokuskan judul bernomor dokumen yang dibuka dari daftar dengan Enter', async () => {
+    serveListAndDraft();
+    const user = userEvent.setup();
+    renderApp(page);
+    (await screen.findByRole('link', { name: draft_code })).focus();
+
+    await user.keyboard('{Enter}');
+
+    const title = await heading();
+    await waitFor(() => {
+      expect(title).toHaveFocus();
+    });
+  });
+
+  it('tidak mengambil fokus yang sudah dipindahkan User selagi dokumen dimuat', async () => {
+    const held = deferred();
+    serveListAndDraft(held.promise);
+    renderApp(`${page}/${id}`);
+    const search = await screen.findByRole('button', { name: /^Cari/ });
+    search.focus();
+
+    held.resolve();
+
+    await heading();
+    expect(search).toHaveFocus();
+  });
+
+  it('tidak memfokuskan judul lagi saat dokumennya dimuat ulang', async () => {
+    server.use(
+      signedInAs(admin),
+      serve(api, () => fixtures.draft()),
+    );
+    const { queryClient } = renderApp(`${page}/${id}`);
+    const title = await heading();
+    await waitFor(() => {
+      expect(title).toHaveFocus();
+    });
+    title.blur();
+
+    await reconnectAndSettle(queryClient);
+
+    expect(window.document.body).toHaveFocus();
+  });
 
   it('memuat ulang dokumen yang tadi tidak ditemukan tanpa mengaku gagal dimuat', async () => {
     const held = deferred();

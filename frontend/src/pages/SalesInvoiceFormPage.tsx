@@ -433,6 +433,7 @@ const salesInvoiceForm: DocumentFormDeclaration<
     invoice.customer,
     ...invoice.lines.flatMap((line) => [line.item, line.tax_code, line.cost_center]),
   ],
+  focusFirstEmpty: ['customer_id', 'invoice_date'],
   Header: InvoiceHeader,
   framed: { columns: lineColumns, Aside: InvoiceAside, Total: InvoiceTotal },
   Totals: InvoiceTotals,
