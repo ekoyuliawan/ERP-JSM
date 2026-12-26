@@ -2,6 +2,7 @@ package httpserver_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -93,4 +94,60 @@ func TestAnInvoicesEstimatedPPh23AndTheOneACustomerPaymentOffersLeaveOutWhatPost
 
 	creditNotes.mustVoid(t, w.srv.URL, w.admin, posted.ID, posted.Version, "2026-03-25", "Salah")
 	want("after the void", "240000")
+}
+
+// Rp100 carries DPP 92 and PPN 11. Priced apart, each half carries DPP 46 and PPN 6, a rupiah more PPN than
+// the invoice booked, so the half that cancels the last of the line takes what the first one left.
+func TestTheCreditNoteThatCancelsTheLastOfALineTakesTheDPPAndPPNStillOnIt(t *testing.T) {
+	w := newWorld(t)
+	invoice := w.withTaxInvoice(t, w.postedInvoice(t, "2026-03-10", invoiceLine(w.jasa, "1", "100", &w.ppn)))
+	if invoice.Total != "111" {
+		t.Fatalf("invoice total = %s, want 111 (100 + PPN 11)", invoice.Total)
+	}
+	half := func(noteNumber string) creditNote {
+		return decodeInto[creditNote](t, creditNotes.mustCreate(t, w.srv.URL, w.admin,
+			withBuyerNote(creditNoteBody(invoice, "2026-03-20", "Batal", cancelLine(1, "50")), noteNumber)))
+	}
+	// Both are saved before either is posted, so neither knows yet which one is last.
+	first, second := half("NP-1"), half("NP-2")
+
+	for _, tt := range []struct {
+		draft creditNote
+		want  string
+	}{
+		{first, "46 6 56"},
+		{second, "46 5 55"},
+	} {
+		posted := decodeInto[creditNote](t, creditNotes.mustSubmitAndPost(t, w.srv.URL, w.admin, tt.draft.ID, tt.draft.Version))
+		line := posted.Lines[0]
+		if got := line.DPPAmount + " " + line.PPNAmount + " " + posted.Total; got != tt.want {
+			t.Errorf("%s: DPP PPN Total = %s, want %s", posted.DraftCode, got, tt.want)
+		}
+		if posted.TotalDPP != line.DPPAmount || posted.TotalPPN != line.PPNAmount {
+			t.Errorf("%s: totals DPP %s PPN %s, want those of its line", posted.DraftCode, posted.TotalDPP, posted.TotalPPN)
+		}
+		if want := "2101 DEBIT IDR@1 " + line.PPNAmount + "=" + line.PPNAmount + " - -; "; !strings.Contains(entryLineSummary(posted.Trail.JournalEntry.Lines), want) {
+			t.Errorf("%s: entry lines = %s, want %q among them", posted.DraftCode, entryLineSummary(posted.Trail.JournalEntry.Lines), want)
+		}
+	}
+	if got := w.invoiceSettlement(t, invoice).Outstanding; got != "0" {
+		t.Errorf("outstanding = %s, want 0: two Nota Kredit cancelled all of it", got)
+	}
+}
+
+func TestADraftSavedAfterAPartWasCancelledShowsTheDPPAndPPNStillOnTheLine(t *testing.T) {
+	w := newWorld(t)
+	invoice := w.withTaxInvoice(t, w.postedInvoice(t, "2026-03-10", invoiceLine(w.jasa, "1", "100", &w.ppn)))
+	w.postedNotedCreditNote(t, invoice, "2026-03-20", cancelLine(1, "50"))
+
+	draft := decodeInto[creditNote](t, creditNotes.mustCreate(t, w.srv.URL, w.admin,
+		withBuyerNote(creditNoteBody(invoice, "2026-03-21", "Batal", cancelLine(1, "50")), "NP-2")))
+
+	if draft.TotalDPP != "46" || draft.TotalPPN != "5" || draft.Total != "55" {
+		t.Errorf("DPP PPN Total = %s %s %s, want 46 5 55", draft.TotalDPP, draft.TotalPPN, draft.Total)
+	}
+	lines := w.cancellableLines(t, invoice)
+	if got := lines[0].DPPLeft + " " + lines[0].PPNLeft; got != "46 5" {
+		t.Errorf("DPP and PPN left of the invoice line = %s, want 46 5", got)
+	}
 }

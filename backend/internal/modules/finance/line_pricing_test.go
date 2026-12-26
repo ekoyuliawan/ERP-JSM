@@ -15,8 +15,9 @@ import (
 // taxVectors is api/tax-vectors.json, the worked examples the frontend tax preview is tested
 // against too.
 type taxVectors struct {
-	MinorUnit int `json:"minor_unit"`
-	Rules     map[string]struct {
+	CurrencyCode string `json:"currency_code"`
+	MinorUnit    int    `json:"minor_unit"`
+	Rules        map[string]struct {
 		DPPNumerator   int32           `json:"dpp_numerator"`
 		DPPDenominator int32           `json:"dpp_denominator"`
 		PPNRate        decimal.Decimal `json:"ppn_rate"`
@@ -75,7 +76,7 @@ func (v taxVectors) pricing(t *testing.T, l vectorLine) finance.PricingLine {
 }
 
 func (v taxVectors) currency() finance.Currency {
-	return finance.Currency{Code: "IDR", MinorUnit: v.MinorUnit}
+	return finance.Currency{Code: v.CurrencyCode, MinorUnit: v.MinorUnit}
 }
 
 func TestEachLineIsPricedAsTheSharedTaxVectorsWorkItOut(t *testing.T) {
@@ -116,6 +117,20 @@ func TestADocumentTotalsItsRoundedLinesAsTheSharedTaxVectorsWorkItOut(t *testing
 				t.Errorf("totals of stored lines = %+v, want %+v", got, want)
 			}
 		})
+	}
+}
+
+// Whole-rupiah tax is a rule of the rupiah (PER-11/PJ/2025 Pasal 129), not of the ledger.
+func TestDPPAndPPNInAnotherCurrencyRoundToItsMinorUnit(t *testing.T) {
+	ppn12 := &finance.TaxRule{DPPNumerator: 11, DPPDenominator: 12, PPNRate: decimal.RequireFromString("0.12")}
+
+	priced := finance.PriceLines([]finance.PricingLine{
+		{Quantity: decimal.NewFromInt(1), UnitPrice: decimal.NewFromInt(100001), Tax: ppn12},
+	}, finance.Currency{Code: "USD", MinorUnit: 2})
+
+	got := priced.Lines[0]
+	if !got.DPP.Equal(decimal.RequireFromString("91667.58")) || !got.PPN.Equal(decimal.RequireFromString("11000.11")) {
+		t.Errorf("DPP %s PPN %s, want 91667.58 and 11000.11", got.DPP, got.PPN)
 	}
 }
 

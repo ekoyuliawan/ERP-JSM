@@ -55,19 +55,19 @@ func TestTheInvoiceHeaderTotalsAreWhatItsPostingJournals(t *testing.T) {
 	w := newWorld(t)
 	srv := w.srv
 	admin := w.admin
-	// Each line is rounded on its own: three PPN of 0,0072 are 0,03, where their sum rounds to
-	// 0,02 (api/tax-vectors.json).
+	// Each line is rounded on its own: three PPN of 0,72 are 3, where the PPN of their DPP 18 is
+	// 2 (api/tax-vectors.json).
 	submitted := submittedInvoiceOf(t, srv.URL, admin, w, "2026-03-10",
 		invoiceLine(w.jasa, "1", "100001", &w.ppn),
-		invoiceLine(w.jasa, "1", "0.06", &w.ppn),
-		invoiceLine(w.jasa, "1", "0.06", &w.ppn),
-		invoiceLine(w.jasa, "1", "0.06", &w.ppn),
+		invoiceLine(w.jasa, "1", "6", &w.ppn),
+		invoiceLine(w.jasa, "1", "6", &w.ppn),
+		invoiceLine(w.jasa, "1", "6", &w.ppn),
 	)
 
 	posted := decodeInto[submittedInvoice](t, salesInvoices.mustTransition(t, srv.URL, admin, "post", submitted.ID, submitted.Version))
 
-	if posted.Subtotal != "100001.18" || posted.TotalDPP != "91667.76" || posted.TotalPPN != "11000.14" || posted.Total != "111001.32" {
-		t.Errorf("header totals = %s %s %s %s, want 100001.18 91667.76 11000.14 111001.32",
+	if posted.Subtotal != "100019" || posted.TotalDPP != "91686" || posted.TotalPPN != "11003" || posted.Total != "111022" {
+		t.Errorf("header totals = %s %s %s %s, want 100019 91686 11003 111022",
 			posted.Subtotal, posted.TotalDPP, posted.TotalPPN, posted.Total)
 	}
 	var receivable, outputVAT string

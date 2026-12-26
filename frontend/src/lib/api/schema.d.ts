@@ -2940,7 +2940,7 @@ export interface components {
       /** @description `version` dari Pusat Biaya yang sedang diubah */
       version: number;
     };
-    /** @description Kode Pajak (GLOSSARY: Tax Code). DPP Nilai Lain = nilai baris × `dpp_numerator` ÷ `dpp_denominator`; PPN = DPP × `ppn_rate`; keduanya dibulatkan half-up ke minor unit (ADR 0011). Rasio dan tarif tidak berubah setelah dibuat. */
+    /** @description Kode Pajak (GLOSSARY: Tax Code). DPP Nilai Lain = nilai baris × `dpp_numerator` ÷ `dpp_denominator`; PPN = DPP × `ppn_rate`. DPP, PPN, dan perkiraan PPh 23 dibulatkan half-up per baris ke rupiah penuh, atau ke minor unit untuk mata uang lain (ADR 0022). Rasio dan tarif tidak berubah setelah dibuat. */
     TaxCode: {
       /** Format: uuid */
       id: string;
@@ -4126,6 +4126,10 @@ export interface components {
       amount: components['schemas']['Decimal4'];
       /** @description Σ Nilai dibatalkan Nota Kredit POSTED atas baris ini; sisa yang dapat dibatalkan adalah `amount` dikurangi ini */
       cancelled: components['schemas']['Decimal4'];
+      /** @description DPP Nilai Lain baris faktur dikurangi yang sudah dibalik Nota Kredit POSTED. Nota Kredit yang membatalkan seluruh sisa baris mengambilnya utuh, dan yang membatalkan sebagian tidak melebihinya */
+      dpp_left: components['schemas']['Decimal4'];
+      /** @description PPN baris faktur dikurangi yang sudah dibalik Nota Kredit POSTED, dengan aturan yang sama seperti `dpp_left` */
+      ppn_left: components['schemas']['Decimal4'];
       revenue_account: components['schemas']['AccountRef'];
       cost_center?: components['schemas']['CostCenterRef'];
     };

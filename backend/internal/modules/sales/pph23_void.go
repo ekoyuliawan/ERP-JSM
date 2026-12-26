@@ -22,8 +22,8 @@ type voidedDocument struct {
 // its Void leaves enough PPh 23 withheld on the invoice. A Koreksi PPh 23 is fixed at Posting from what was withheld and
 // what stayed of the invoice then, and voiding a payment or an older Credit Note moves both under it: what is withheld
 // and not corrected may then not fall below the smaller of all that is withheld and the Estimated PPh 23 of what stays,
-// both without voided. A shortfall of up to one minor unit a line of the invoice is only the rounding of
-// parts cancelled apart. One Void is let through though it leaves too little: that of a payment that drew the Kredit
+// both without voided. A shortfall of up to one rupiah (one minor unit in another currency) a line of the invoice is only
+// the rounding of parts cancelled apart. One Void is let through though it leaves too little: that of a payment that drew the Kredit
 // Pelanggan of the only Credit Note that corrected PPh 23 on the invoice (voidedBeforeItsCreditNote). The caller holds the invoice
 // locked.
 func creditNotesBlockingVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, fin finance.Service, invoiceID uuid.UUID, currencyCode string, voided voidedDocument) ([]string, error) {
@@ -45,7 +45,7 @@ func creditNotesBlockingVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, f
 	if err != nil {
 		return nil, err
 	}
-	rounding := decimal.New(int64(len(invoiceLines)), -int32(currency.MinorUnit)) //nolint:gosec // ISO 4217 minor units are 0-4.
+	rounding := decimal.New(int64(len(invoiceLines)), -currency.TaxDecimals())
 	if decimal.Min(figures.Withheld, estimate).Sub(figures.WithheldLeft).LessThanOrEqual(rounding) {
 		return nil, nil
 	}

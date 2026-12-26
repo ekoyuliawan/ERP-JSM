@@ -17,8 +17,8 @@ type PricingLine struct {
 	Tax *TaxRule
 }
 
-// PricedLine is a line's amount, DPP Nilai Lain and PPN, each rounded once to the currency's
-// minor unit, with the PPh 23 its Customer may withhold. A stored line is read back as one to
+// PricedLine is a line's amount, rounded once to the currency's minor unit, and its DPP Nilai Lain
+// and PPN, each rounded once to its TaxDecimals, with the PPh 23 its Customer may withhold. A stored line is read back as one to
 // total it.
 type PricedLine struct {
 	Amount decimal.Decimal
@@ -58,10 +58,10 @@ func (p PricedLines) LineViolations(i int) []core.FieldError {
 	return p.byLine[i]
 }
 
-// PriceLines prices each line in currency: Amount is Quantity × UnitPrice, DPP Nilai Lain is
-// Amount × the Tax Code's fraction, and PPN is DPP × its rate, each rounded half-up once
-// (ADR 0011), as in Coretax. PPh23 is Amount × the Tax Code's PPh 23 rate, rounded once too.
-// Totals sum the rounded lines, never round a sum.
+// PriceLines prices each line in currency: Amount is Quantity × UnitPrice rounded to the minor
+// unit, DPP Nilai Lain is Amount × the Tax Code's fraction (ADR 0011), and PPN is that DPP × its
+// rate, both rounded half-up once to the currency's TaxDecimals. PPh23 is Amount × the Tax Code's
+// PPh 23 rate, rounded once too. Totals sum the rounded lines, never round a sum.
 func PriceLines(lines []PricingLine, currency Currency) PricedLines {
 	minorUnit := int32(currency.MinorUnit) //nolint:gosec // ISO 4217 minor units are 0 to 4.
 	out := PricedLines{Lines: make([]PricedLine, 0, len(lines)), byLine: make([][]core.FieldError, len(lines))}
@@ -79,7 +79,7 @@ func PriceLines(lines []PricingLine, currency Currency) PricedLines {
 			violations = append(violations, core.FieldError{Field: at("unit_price"), Message: "Jumlah baris (kuantitas × harga satuan) terlalu besar"})
 		}
 		if l.Tax != nil {
-			priced.DPP, priced.PPN = l.Tax.apply(priced.Amount, minorUnit)
+			priced.DPP, priced.PPN = l.Tax.apply(priced.Amount, currency.TaxDecimals())
 			priced.PPh23 = l.Tax.EstimatePPh23(priced.Amount, currency)
 		}
 		out.Lines = append(out.Lines, priced)
@@ -88,6 +88,19 @@ func PriceLines(lines []PricingLine, currency Currency) PricedLines {
 	}
 	out.Totals = TotalsOf(out.Lines)
 	return out
+}
+
+// Reversing is p as what reverses part of a booked line that still carries dppLeft and ppnLeft: never more DPP
+// Nilai Lain or PPN than those, and all of both when p is the last part, so that parts rounded one by one add up
+// to exactly what the line booked.
+func (p PricedLine) Reversing(dppLeft, ppnLeft decimal.Decimal, last bool) PricedLine {
+	dppLeft, ppnLeft = decimal.Max(dppLeft, decimal.Zero), decimal.Max(ppnLeft, decimal.Zero)
+	if last {
+		p.DPP, p.PPN = dppLeft, ppnLeft
+		return p
+	}
+	p.DPP, p.PPN = decimal.Min(p.DPP, dppLeft), decimal.Min(p.PPN, ppnLeft)
+	return p
 }
 
 // TotalsOf sums lines, priced now or read back as stored, into the totals of their document.
@@ -105,14 +118,14 @@ func TotalsOf(lines []PricedLine) DocumentTotals {
 
 // apply works out the DPP Nilai Lain and PPN of a line worth amount. The fraction multiplies
 // before it divides, so DPP 11/12 is exact before its one rounding (ADR 0011).
-func (r TaxRule) apply(amount decimal.Decimal, minorUnit int32) (dpp, ppn decimal.Decimal) {
-	dpp = amount.Mul(decimal.NewFromInt32(r.DPPNumerator)).DivRound(decimal.NewFromInt32(r.DPPDenominator), minorUnit)
-	return dpp, dpp.Mul(r.PPNRate).Round(minorUnit)
+func (r TaxRule) apply(amount decimal.Decimal, decimals int32) (dpp, ppn decimal.Decimal) {
+	dpp = amount.Mul(decimal.NewFromInt32(r.DPPNumerator)).DivRound(decimal.NewFromInt32(r.DPPDenominator), decimals)
+	return dpp, dpp.Mul(r.PPNRate).Round(decimals)
 }
 
 // EstimatePPh23 is the PPh 23 a Customer may withhold from a line worth amount: amount × the
-// PPh 23 rate, rounded half-up once. It is worked out on the line's value alone, never on its DPP
+// PPh 23 rate, rounded half-up once to the currency's TaxDecimals. It is worked out on the line's value alone, never on its DPP
 // Nilai Lain or its PPN, which a Customer does not withhold on.
 func (r TaxRule) EstimatePPh23(amount decimal.Decimal, currency Currency) decimal.Decimal {
-	return amount.Mul(r.PPh23Rate).Round(int32(currency.MinorUnit)) //nolint:gosec // ISO 4217 minor units are 0 to 4.
+	return amount.Mul(r.PPh23Rate).Round(currency.TaxDecimals())
 }

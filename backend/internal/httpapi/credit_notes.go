@@ -120,7 +120,7 @@ func (s *Server) ListCancellableLines(ctx context.Context, request gen.ListCance
 	return gen.ListCancellableLines200JSONResponse{Items: mapSlice(lines, func(l sales.CancellableLine) gen.CancellableLine {
 		line := gen.CancellableLine{
 			InvoiceLineNo: int(l.InvoiceLineNo), Item: gen.ItemRef{Id: l.Item.ID, Code: l.Item.Code, Name: l.Item.Name},
-			Description: l.Description, Amount: l.Amount, Cancelled: l.Cancelled, RevenueAccount: toAccountRef(l.RevenueAccount),
+			Description: l.Description, Amount: l.Amount, Cancelled: l.Cancelled, DppLeft: l.DPPLeft, PpnLeft: l.PPNLeft, RevenueAccount: toAccountRef(l.RevenueAccount),
 		}
 		if l.TaxCode != nil {
 			line.TaxCode = &gen.InvoiceTaxCode{

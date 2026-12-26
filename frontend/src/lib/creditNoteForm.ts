@@ -190,7 +190,7 @@ export function pph23Correction(remainingEstimate: string, withheldLeft: string)
 export function remainingEstimatedPph23(
   invoiceLines: readonly CancellableLine[],
   lines: readonly CreditNoteLineValues[],
-  minorUnit: number,
+  currency: Currency,
 ): string {
   const estimates = invoiceLines.map((invoiceLine) => {
     const typed = lines
@@ -201,7 +201,7 @@ export function remainingEstimatedPph23(
       '1',
       isPositive(stays) ? stays : NOTHING,
       invoiceLine.tax_code === undefined ? null : taxRuleOf(invoiceLine.tax_code),
-      minorUnit,
+      currency,
     );
     return priced.pph23;
   });
@@ -264,31 +264,47 @@ export function linesForInvoiceLines(
 
 /**
  * What the server will price a Nilai dibatalkan at: the amount, with the DPP Nilai Lain and PPN of
- * the invoice line's Tax Code; null while the invoice line or the amount is not known.
+ * the invoice line's Tax Code, never more than what is left of those of the line, and all that is
+ * left when the amount is the last of the line's value (finance PricedLine.Reversing), so the parts
+ * add up to what the invoice booked. Null while the invoice line or the amount is not known.
  */
 export function pricedLine(
   invoiceLine: CancellableLine | undefined,
   line: CreditNoteLineValues,
-  minorUnit: number,
+  currency: Currency,
 ): PricedLine | null {
-  return invoiceLine === undefined
-    ? null
-    : previewLine(
-        '1',
-        line.amount,
-        invoiceLine.tax_code === undefined ? null : taxRuleOf(invoiceLine.tax_code),
-        minorUnit,
-      );
+  if (invoiceLine === undefined) {
+    return null;
+  }
+  const priced = previewLine(
+    '1',
+    line.amount,
+    invoiceLine.tax_code === undefined ? null : taxRuleOf(invoiceLine.tax_code),
+    currency,
+  );
+  if (priced === null) {
+    return null;
+  }
+  const last = compareAmounts(priced.amount, leftOf(invoiceLine)) === 0;
+  const reversed = (part: string, left: string) => {
+    const most = isPositive(left) ? left : NOTHING;
+    return last || compareAmounts(part, most) > 0 ? most : part;
+  };
+  return {
+    ...priced,
+    dpp: reversed(priced.dpp, invoiceLine.dpp_left),
+    ppn: reversed(priced.ppn, invoiceLine.ppn_left),
+  };
 }
 
 /** The totals of the lines typed so far; a line not yet priced counts as nothing. */
 export function creditNoteTotals(
   invoiceLines: readonly CancellableLine[],
   lines: readonly CreditNoteLineValues[],
-  minorUnit: number,
+  currency: Currency,
 ): DocumentTotals {
   return documentTotals(
-    lines.map((line) => pricedLine(invoiceLineOf(invoiceLines, line), line, minorUnit)),
+    lines.map((line) => pricedLine(invoiceLineOf(invoiceLines, line), line, currency)),
   );
 }
 

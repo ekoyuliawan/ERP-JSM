@@ -15,4 +15,4 @@ _Diriset 26 Desember 2026 untuk spec Pembelian. Halaman DDTC dan Ortax adalah su
 
 - PMK 141/PMK.03/2015 masih menjadi rujukan artikel DDTC tahun 2026, tetapi status resminya di JDIH tidak terbaca. **[belum terkonfirmasi]**
 - Apakah pembulatan Pasal 129 berlaku per baris atau pada total Faktur Pajak. **[belum terkonfirmasi]**
-- ADR 0011 menyebut Coretax memakai dua desimal per baris. Itu berselisih dengan Pasal 129 dan menyangkut Faktur Penjualan yang sudah ada, sehingga dicatat sebagai issue tersendiri.
+- Sisi penjualan mengikuti Pasal 129 sejak ADR 0022 (#437).

@@ -46,12 +46,12 @@ func TestAWithholdingCustomersInvoiceShowsTheEstimatedPPh23WithoutChangingWhatIt
 	posted := decodeInto[submittedInvoice](t, salesInvoices.mustTransition(t, srv.URL, admin, "post", submitted.ID, submitted.Version))
 
 	for name, got := range map[string]salesInvoice{"draft": draft, "submitted": submitted.salesInvoice, "posted": posted.salesInvoice} {
-		if estimateOf(t, got) != "242000.02" {
-			t.Errorf("%s estimated_pph23 = %s, want 242000.02", name, estimateOf(t, got))
+		if estimateOf(t, got) != "242000" {
+			t.Errorf("%s estimated_pph23 = %s, want 242000", name, estimateOf(t, got))
 		}
 	}
-	if posted.Subtotal != "12350001" || posted.TotalPPN != "1331000.11" || posted.Total != "13681001.11" {
-		t.Errorf("posted subtotal, PPN, total = %s %s %s, want 12350001 1331000.11 13681001.11: the estimate takes nothing off", posted.Subtotal, posted.TotalPPN, posted.Total)
+	if posted.Subtotal != "12350001" || posted.TotalPPN != "1331000" || posted.Total != "13681001" {
+		t.Errorf("posted subtotal, PPN, total = %s %s %s, want 12350001 1331000 13681001: the estimate takes nothing off", posted.Subtotal, posted.TotalPPN, posted.Total)
 	}
 	var receivable string
 	for _, l := range posted.Trail.JournalEntry.Lines {

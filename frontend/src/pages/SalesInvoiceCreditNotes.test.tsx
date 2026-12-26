@@ -173,6 +173,8 @@ const taxedLine: CancellableLine = {
   tax_code: { ...ppn12, dpp_numerator: 11, dpp_denominator: 12, ppn_rate: '0.12', pph23_rate: '0' },
   amount: '12000000',
   cancelled: '2000000',
+  dpp_left: '9166667',
+  ppn_left: '1100000',
   revenue_account: revenue,
   cost_center: bpo,
 };
@@ -182,6 +184,8 @@ const plainLine: CancellableLine = {
   description: 'Biaya administrasi',
   amount: '1000000',
   cancelled: '0',
+  dpp_left: '0',
+  ppn_left: '0',
   revenue_account: revenue,
 };
 
@@ -270,7 +274,12 @@ describe('Form Nota Kredit yang dibuka dari Faktur Penjualan', () => {
     await screen.findByRole('heading', { name: invoiceCycle.detailTitle('INV/2026/03/0001') });
     server.use(
       http.get('/api/v1/credit-notes/invoice-lines', ({ response }) =>
-        response(200).json({ items: [{ ...taxedLine, cancelled: '7000000' }, plainLine] }),
+        response(200).json({
+          items: [
+            { ...taxedLine, cancelled: '7000000', dpp_left: '4583333', ppn_left: '550000' },
+            plainLine,
+          ],
+        }),
       ),
     );
     await router.navigate({

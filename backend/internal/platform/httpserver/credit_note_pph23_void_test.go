@@ -99,27 +99,26 @@ func TestAnOlderCreditNoteOverAFullyWithheldInvoiceIsVoided(t *testing.T) {
 	}
 }
 
-// 2% of 4.50 is 0.09, but of each half, 2.25, rounds up to 0.05: without the older Nota Kredit, the newer leaves 0.04
-// on each line for a half estimated at 0.05. That is rounding, one minor unit a line, not a correction that became too
-// large.
+// 2% of 450 is 9, but of each half, 225, rounds up to 5: without the older Nota Kredit, the newer leaves 4 on each
+// line for a half estimated at 5. That is rounding, one rupiah a line, not a correction that became too large.
 func TestAnOlderCreditNoteIsVoidedWhenOnlyRoundingLeavesLessThanEstimated(t *testing.T) {
 	w := newWorld(t)
 	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
 	markWithholder(t, w, true)
-	line := invoiceLine(w.jasa, "1", "4.50", &w.ppn)
+	line := invoiceLine(w.jasa, "1", "450", &w.ppn)
 	invoice := w.withTaxInvoice(t, w.postedInvoice(t, "2026-03-10", line, line))
-	w.postedPayment(t, bank, invoice, "2026-03-15", "9.82", "0.18")
-	halves := []map[string]any{cancelLine(1, "2.25"), cancelLine(2, "2.25")}
+	w.postedPayment(t, bank, invoice, "2026-03-15", "982", "18")
+	halves := []map[string]any{cancelLine(1, "225"), cancelLine(2, "225")}
 	first := w.postedNotedCreditNote(t, invoice, "2026-03-20", halves...)
 	second := w.postedNotedCreditNote(t, invoice, "2026-03-21", halves...)
-	if valueOf(first.PPh23Correction) != "0.08" || valueOf(second.PPh23Correction) != "0.1" {
-		t.Fatalf("corrections %s and %s, want 0.08 and 0.1", valueOf(first.PPh23Correction), valueOf(second.PPh23Correction))
+	if valueOf(first.PPh23Correction) != "8" || valueOf(second.PPh23Correction) != "10" {
+		t.Fatalf("corrections %s and %s, want 8 and 10", valueOf(first.PPh23Correction), valueOf(second.PPh23Correction))
 	}
 
 	creditNotes.mustVoid(t, w.srv.URL, w.admin, first.ID, first.Version, "2026-03-30", "Salah")
 
-	if got := w.certificates(t, url.Values{}); len(got) != 1 || got[0].Amount != "0.08" {
-		t.Errorf("certificates = %s, want one of 0.08", summaries(got))
+	if got := w.certificates(t, url.Values{}); len(got) != 1 || got[0].Amount != "8" {
+		t.Errorf("certificates = %s, want one of 8", summaries(got))
 	}
 }
 

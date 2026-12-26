@@ -170,11 +170,11 @@ describe('Form Faktur Penjualan', () => {
     await user.type(field(text.quantityLabel, 2), '3');
     await user.type(field(text.unitPriceLabel, 2), '33333,335');
 
-    // 100.001 × 11/12 = 91.667,58 DPP and 11.000,11 PPN; the reimbursement bears none.
+    // 100.001 × 11/12 = 91.667,58, so DPP 91.668 and PPN 11.000 in whole rupiah; the reimbursement bears none.
     expect(total(text.subtotalLabel)).toBe('200.001,01');
-    expect(total(text.totalDppLabel)).toBe('91.667,58');
-    expect(total(text.totalPpnLabel)).toBe('11.000,11');
-    expect(total(text.totalLabel)).toBe('211.001,12');
+    expect(total(text.totalDppLabel)).toBe('91.668,00');
+    expect(total(text.totalPpnLabel)).toBe('11.000,00');
+    expect(total(text.totalLabel)).toBe('211.001,01');
     expectSilentOutputs();
 
     await user.click(screen.getByRole('button', { name: shared.save }));
@@ -217,14 +217,14 @@ describe('Form Faktur Penjualan', () => {
     await user.type(field(text.quantityLabel, 1), '1');
     await user.type(field(text.unitPriceLabel, 1), '100001');
 
-    expect(total(text.totalLabel)).toBe('111.001,11');
+    expect(total(text.totalLabel)).toBe('111.001,00');
     expect(screen.queryByLabelText(text.estimatedPph23Label)).not.toBeInTheDocument();
 
     await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
 
     // 2% of the line's 100.001, never of its DPP; Total is what it was.
-    expect(total(text.estimatedPph23Label)).toBe('2.000,02');
-    expect(total(text.totalLabel)).toBe('111.001,11');
+    expect(total(text.estimatedPph23Label)).toBe('2.000,00');
+    expect(total(text.totalLabel)).toBe('111.001,00');
     expect(screen.getByText(text.estimatedPph23Help)).toBeInTheDocument();
     expectSilentOutputs();
 

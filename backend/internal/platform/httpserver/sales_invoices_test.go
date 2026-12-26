@@ -145,15 +145,15 @@ func TestEveryLineIsTaxedOnItsOwnAndAReimbursementBearsNoPPN(t *testing.T) {
 
 	// Spec #54 worked examples: 100.001 → DPP 91.667,58 PPN 11.000,11; 1.000.000.000 →
 	// DPP 916.666.666,67 PPN 110.000.000,00. A line with no Kode Pajak has DPP and PPN 0.
-	wantLines := "JASA 1 Orang 100001 = 100001 PPN12 91667.58 11000.11 4101 -; " +
-		"JASA 1 Orang 1000000000 = 1000000000 PPN12 916666666.67 110000000 4101 -; " +
+	wantLines := "JASA 1 Orang 100001 = 100001 PPN12 91668 11000 4101 -; " +
+		"JASA 1 Orang 1000000000 = 1000000000 PPN12 916666667 110000000 4101 -; " +
 		"REIMB 3 Paket 33333.335 = 100000.01 - 0 0 4102 -; "
 	if got := invoiceLineSummary(created.Lines); got != wantLines {
 		t.Errorf("lines = %s\nwant %s", got, wantLines)
 	}
-	if created.Subtotal != "1000200001.01" || created.TotalDPP != "916758334.25" ||
-		created.TotalPPN != "110011000.11" || created.Total != "1110211001.12" {
-		t.Errorf("totals = %s %s %s %s, want 1000200001.01 916758334.25 110011000.11 1110211001.12",
+	if created.Subtotal != "1000200001.01" || created.TotalDPP != "916758335" ||
+		created.TotalPPN != "110011000" || created.Total != "1110211001.01" {
+		t.Errorf("totals = %s %s %s %s, want 1000200001.01 916758335 110011000 1110211001.01",
 			created.Subtotal, created.TotalDPP, created.TotalPPN, created.Total)
 	}
 }

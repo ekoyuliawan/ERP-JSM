@@ -37,6 +37,7 @@ import type {
   SalesInvoice,
   SalesInvoiceFormOptions,
   SalesInvoiceInput,
+  Currency,
 } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
 import { formatDate, today } from '../lib/dates';
@@ -306,7 +307,7 @@ function CostCenterCell({ form, options, idPrefix, index }: LineCellProps) {
 function AmountCell({ form, options, saved, currency, index }: LineCellProps) {
   const catalog = useCatalog(options, saved);
   const line = useWatch({ control: form.control, name: lineAt(index) });
-  const preview = previewOf(line, catalog, currency.minor_unit);
+  const preview = previewOf(line, catalog, currency);
   return (
     <ReadValue aria-label={inLine(text.amountLabel, index + 1)}>
       {preview !== null && <Amount shown={formatAmount(preview.amount, currency.minor_unit)} />}
@@ -362,24 +363,24 @@ const lineColumns: readonly LineColumn<LineCellProps>[] = [
 ];
 
 /** The lines of the form as the server will work them out, recomputed as the User types. */
-function usePreview(control: Control<SalesInvoiceValues>, catalog: Catalog, minorUnit: number) {
+function usePreview(control: Control<SalesInvoiceValues>, catalog: Catalog, currency: Currency) {
   const lines = useWatch({ control, name: 'lines' });
-  return documentTotals(lines.map((line) => previewOf(line, catalog, minorUnit)));
+  return documentTotals(lines.map((line) => previewOf(line, catalog, currency)));
 }
 
-function previewOf(line: SalesInvoiceLineValues, catalog: Catalog, minorUnit: number) {
+function previewOf(line: SalesInvoiceLineValues, catalog: Catalog, currency: Currency) {
   return previewLine(
     line.quantity,
     line.unit_price,
     catalog.rules.get(line.tax_code_id) ?? null,
-    minorUnit,
+    currency,
   );
 }
 
 function InvoiceTotals({ form, options, saved, currency }: PartProps) {
   const catalog = useCatalog(options, saved);
   const customerId = useWatch({ control: form.control, name: 'customer_id' });
-  const totals = usePreview(form.control, catalog, currency.minor_unit);
+  const totals = usePreview(form.control, catalog, currency);
   const rows = [
     { id: 'sales-invoice-subtotal', label: text.subtotalLabel, amount: totals.subtotal },
     { id: 'sales-invoice-total-dpp', label: text.totalDppLabel, amount: totals.totalDpp },
@@ -400,7 +401,7 @@ function InvoiceTotals({ form, options, saved, currency }: PartProps) {
 
 /** The invoice's Total, in the bar; the saved invoice shows the server's own number. */
 function InvoiceTotal({ form, options, saved, currency }: PartProps) {
-  const totals = usePreview(form.control, useCatalog(options, saved), currency.minor_unit);
+  const totals = usePreview(form.control, useCatalog(options, saved), currency);
   return (
     <TotalFigure
       id="sales-invoice-total"

@@ -218,7 +218,7 @@ function useCancelledLine({ form, currency, index }: LineCellProps) {
   const invoiceLines = useInvoiceLines(invoiceId).data ?? [];
   const line = useWatch({ control, name: lineAt(index) });
   const chosen = invoiceLineOf(invoiceLines, line);
-  return { line, invoiceLines, chosen, priced: pricedLine(chosen, line, currency.minor_unit) };
+  return { line, invoiceLines, chosen, priced: pricedLine(chosen, line, currency) };
 }
 
 /** The invoice line of a line: chosen among those with something left, then shown. */
@@ -391,7 +391,7 @@ function usePreviewTotals({ form, currency }: PartProps) {
   return {
     lines,
     invoiceLines,
-    totals: creditNoteTotals(invoiceLines, lines, currency.minor_unit),
+    totals: creditNoteTotals(invoiceLines, lines, currency),
   };
 }
 
@@ -433,7 +433,7 @@ function PreviewSummary(props: PartProps) {
     invoice === undefined
       ? '0'
       : pph23Correction(
-          remainingEstimatedPph23(invoiceLines, lines, currency.minor_unit),
+          remainingEstimatedPph23(invoiceLines, lines, currency),
           invoice.pph23_withheld_left,
         );
   const allocation =

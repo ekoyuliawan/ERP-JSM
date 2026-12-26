@@ -153,25 +153,25 @@ func TestACreditNoteCorrectsNoMorePPh23ThanWasWithheldAndNotYetCorrectedStarting
 }
 
 // Two Nota Kredit each cancelling half of the one line cancel all of it, and between them correct all the PPh 23 the
-// Customer withheld, though each half alone rounds down: 2% of 2.20 is 0.044, so 0.04, but 2% of 4.40 is 0.088, so 0.09.
+// Customer withheld, though each half alone rounds down: 2% of 220 is 4.4, so 4, but 2% of 440 is 8.8, so 9.
 func TestTwoCreditNotesCancellingAWholeLineInHalvesCorrectExactlyWhatTheCustomerWithheld(t *testing.T) {
 	w := newWorld(t)
 	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
 	markWithholder(t, w, true)
-	invoice := w.withTaxInvoice(t, w.postedInvoice(t, "2026-03-10", invoiceLine(w.jasa, "1", "4.40", &w.ppn)))
+	invoice := w.withTaxInvoice(t, w.postedInvoice(t, "2026-03-10", invoiceLine(w.jasa, "1", "440", &w.ppn)))
 	payment := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,
-		paymentBody(w.sinar, bank, "2026-03-15", "1", withPPh23(invoiceAllocation(invoice, "1"), "0.09"))))
+		paymentBody(w.sinar, bank, "2026-03-15", "1", withPPh23(invoiceAllocation(invoice, "1"), "9"))))
 	customerPayments.mustSubmitAndPost(t, w.srv.URL, w.admin, payment.ID, payment.Version)
 
-	one := w.postedPPh23CreditNote(t, invoice, "2026-03-20", "2.20")
-	two := w.postedPPh23CreditNote(t, invoice, "2026-03-21", "2.20")
+	one := w.postedPPh23CreditNote(t, invoice, "2026-03-20", "220")
+	two := w.postedPPh23CreditNote(t, invoice, "2026-03-21", "220")
 
-	// What stays of the line after the first, 2.20, is estimated at 0.04, so 0.05 of the 0.09 withheld is above it.
-	if valueOf(one.PPh23Correction) != "0.05" || valueOf(two.PPh23Correction) != "0.04" {
-		t.Errorf("corrections %s and %s, want 0.05 and 0.04: 0.09 in all, as the invoice's whole line estimates", valueOf(one.PPh23Correction), valueOf(two.PPh23Correction))
+	// What stays of the line after the first, 220, is estimated at 4, so 5 of the 9 withheld is above it.
+	if valueOf(one.PPh23Correction) != "5" || valueOf(two.PPh23Correction) != "4" {
+		t.Errorf("corrections %s and %s, want 5 and 4: 9 in all, as the invoice's whole line estimates", valueOf(one.PPh23Correction), valueOf(two.PPh23Correction))
 	}
 	if got := w.certificates(t, url.Values{}); len(got) != 1 || got[0].Amount != "0" {
-		t.Errorf("certificates = %s, want the one of 0.09 corrected down to exactly 0", summaries(got))
+		t.Errorf("certificates = %s, want the one of 9 corrected down to exactly 0", summaries(got))
 	}
 }
 

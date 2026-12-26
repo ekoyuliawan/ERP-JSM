@@ -1,4 +1,4 @@
-import type { InvoiceTaxCode } from './api/client';
+import type { Currency, InvoiceTaxCode } from './api/client';
 import {
   decimalOfUnits,
   divideHalfUp,
@@ -12,8 +12,8 @@ import {
 /**
  * The price of a document line, worked out the way the server does (finance PriceLines,
  * ADR 0011) so a form shows the numbers that will be saved: Jumlah = quantity × unit price,
- * DPP Nilai Lain = Jumlah × numerator / denominator, PPN = DPP × rate, each rounded half-up once
- * to the currency's minor unit. Totals sum the rounded lines. The PPh 23 a Customer may withhold
+ * rounded to the currency's minor unit, DPP Nilai Lain = Jumlah × numerator / denominator and
+ * PPN = DPP × rate, each rounded half-up once to taxDecimals. Totals sum the rounded lines. The PPh 23 a Customer may withhold
  * is estimated on Jumlah alone (never on DPP or PPN) and rounded per line too. api/tax-vectors.json
  * holds the worked examples both sides are tested against.
  */
@@ -35,6 +35,15 @@ export function taxRuleOf(taxCode: InvoiceTaxCode): TaxRule {
     ppnRate: taxCode.ppn_rate,
     pph23Rate: taxCode.pph23_rate,
   };
+}
+
+/**
+ * How many decimals DPP Nilai Lain, PPN and PPh 23 hold, as the server's Currency.TaxDecimals: none
+ * in rupiah, which Faktur Pajak and Bukti Potong round to whole rupiah, and the minor unit in any
+ * other currency (ADR 0022).
+ */
+function taxDecimals(currency: Currency): number {
+  return currency.code === 'IDR' ? 0 : currency.minor_unit;
 }
 
 export interface PricedLine {
@@ -59,26 +68,32 @@ export function priceLine(
   quantity: string,
   unitPrice: string,
   rule: TaxRule | null,
-  minorUnit: number,
+  currency: Currency,
 ): PricedLine {
+  const minorUnit = currency.minor_unit;
+  const decimals = taxDecimals(currency);
   const amount = roundScaled(multiplyScaled(scaledOf(quantity), scaledOf(unitPrice)), minorUnit);
   if (rule === null) {
     return { amount: decimalOfUnits(amount, minorUnit), dpp: '0', ppn: '0', pph23: '0' };
   }
-  const dpp = divideHalfUp(amount * BigInt(rule.dppNumerator), BigInt(rule.dppDenominator));
+  // Amount × numerator / denominator, in units of the tax, divided once.
+  const dpp = divideHalfUp(
+    amount * BigInt(rule.dppNumerator) * 10n ** BigInt(decimals),
+    BigInt(rule.dppDenominator) * 10n ** BigInt(minorUnit),
+  );
   const ppn = roundScaled(
-    multiplyScaled({ units: dpp, scale: minorUnit }, scaledOf(rule.ppnRate)),
-    minorUnit,
+    multiplyScaled({ units: dpp, scale: decimals }, scaledOf(rule.ppnRate)),
+    decimals,
   );
   const pph23 = roundScaled(
     multiplyScaled({ units: amount, scale: minorUnit }, scaledOf(rule.pph23Rate)),
-    minorUnit,
+    decimals,
   );
   return {
     amount: decimalOfUnits(amount, minorUnit),
-    dpp: decimalOfUnits(dpp, minorUnit),
-    ppn: decimalOfUnits(ppn, minorUnit),
-    pph23: decimalOfUnits(pph23, minorUnit),
+    dpp: decimalOfUnits(dpp, decimals),
+    ppn: decimalOfUnits(ppn, decimals),
+    pph23: decimalOfUnits(pph23, decimals),
   };
 }
 
@@ -90,11 +105,11 @@ export function previewLine(
   quantity: string,
   unitPrice: string,
   rule: TaxRule | null,
-  minorUnit: number,
+  currency: Currency,
 ): PricedLine | null {
   const q = parseAmount(quantity);
   const p = parseAmount(unitPrice);
-  return q === null || p === null ? null : priceLine(q, p, rule, minorUnit);
+  return q === null || p === null ? null : priceLine(q, p, rule, currency);
 }
 
 /** Σ of the lines worked out so far; a line still being typed (null) counts as nothing. */

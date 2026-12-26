@@ -16,7 +16,7 @@ type pph23Line struct {
 }
 
 // estimatedPPh23Of is the Estimated PPh 23 of lines: each line's value that no POSTED Credit Note cancelled
-// (Amount − Cancelled) at the PPh 23 rate of its Tax Code, rounded to the currency's minor unit line by line,
+// (Amount − Cancelled) at the PPh 23 rate of its Tax Code, rounded to the currency's TaxDecimals line by line,
 // then added. The Sales Invoice and the Customer Payment both read the estimate from here, so what the invoice
 // shows is what the payment fills in.
 func estimatedPPh23Of(lines []pph23Line, currency finance.Currency) decimal.Decimal {

@@ -357,6 +357,16 @@ type Currency struct {
 	MinorUnit int
 }
 
+// TaxDecimals is how many decimals a document's DPP Nilai Lain, PPN and PPh 23 hold: none in rupiah, which
+// Faktur Pajak and Bukti Potong round to whole rupiah, half up (PER-11/PJ/2025 Pasal 129), and the minor unit
+// in any other currency (ADR 0022).
+func (c Currency) TaxDecimals() int32 {
+	if c.Code == "IDR" {
+		return 0
+	}
+	return int32(c.MinorUnit) //nolint:gosec // ISO 4217 minor units are 0 to 4.
+}
+
 // DocumentCurrency is the currency a Source Document is written in, with its rate to the Base
 // Currency.
 type DocumentCurrency struct {
