@@ -333,13 +333,9 @@ DELETE FROM core_roles WHERE id = @id;
 
 -- name: ListUsers :many
 SELECT u.id, u.email, u.name, u.is_active, u.version, u.updated_at,
-       editor.id AS updated_by_id, editor.email AS updated_by_email, editor.name AS updated_by_name,
-       latest.created_at AS last_login_at
+       editor.id AS updated_by_id, editor.email AS updated_by_email, editor.name AS updated_by_name
 FROM core_users u
 LEFT JOIN core_users editor ON editor.id = u.updated_by_user_id
-LEFT JOIN core_sessions latest ON latest.token_hash = (
-    SELECT s.token_hash FROM core_sessions s WHERE s.user_id = u.id ORDER BY s.created_at DESC LIMIT 1
-)
 WHERE (sqlc.narg(is_active)::boolean IS NULL OR u.is_active = sqlc.narg(is_active))
   -- strpos, not LIKE: what is searched for is text, not a pattern.
   AND (strpos(lower(u.name), lower(@search::text)) > 0 OR strpos(lower(u.email), lower(@search::text)) > 0)
@@ -354,14 +350,17 @@ WHERE (sqlc.narg(is_active)::boolean IS NULL OR is_active = sqlc.narg(is_active)
 
 -- name: GetUser :one
 SELECT u.id, u.email, u.name, u.is_active, u.version, u.updated_at,
-       editor.id AS updated_by_id, editor.email AS updated_by_email, editor.name AS updated_by_name,
-       latest.created_at AS last_login_at
+       editor.id AS updated_by_id, editor.email AS updated_by_email, editor.name AS updated_by_name
 FROM core_users u
 LEFT JOIN core_users editor ON editor.id = u.updated_by_user_id
-LEFT JOIN core_sessions latest ON latest.token_hash = (
-    SELECT s.token_hash FROM core_sessions s WHERE s.user_id = u.id ORDER BY s.created_at DESC LIMIT 1
-)
 WHERE u.id = @id;
+
+-- name: ListLastLogins :many
+-- When each of the Users last logged in; none for one who never did.
+SELECT user_id, max(created_at)::timestamptz AS last_login_at
+FROM core_sessions
+WHERE user_id = ANY(@user_ids::uuid[])
+GROUP BY user_id;
 
 -- name: ListRolesOfUsers :many
 SELECT ur.user_id, r.id, r.name, r.is_system

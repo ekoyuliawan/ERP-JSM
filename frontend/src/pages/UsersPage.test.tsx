@@ -266,6 +266,89 @@ describe('Tambah User', () => {
     expect(await passwordDialog()).toBeInTheDocument();
   });
 
+  it('tidak ditinggalkan selama disimpan, dengan isian tidak bisa dibuang', async () => {
+    const gate = deferred();
+    const { user, dialog, router } = await openAdd(
+      http.post('/api/v1/users', async ({ response }) => {
+        await gate.promise;
+        return response(201).json(
+          { ...budi, temporary_password: temporaryPassword },
+          { headers: { 'Cache-Control': 'no-store' } },
+        );
+      }),
+    );
+    await fillBudi(user, dialog);
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    await waitFor(() => {
+      expect(within(dialog).getByRole('button', { name: text.cancel })).toBeDisabled();
+    });
+
+    leave(router, '/settings/roles');
+    gate.resolve();
+
+    expect(await passwordDialog()).toBeInTheDocument();
+    expect(screen.queryByText(messages.unsavedChanges.title)).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/settings/users');
+  });
+
+  it('melupakan Role pilihan yang sudah dihapus', async () => {
+    const sent: CreateUserRequest[] = [];
+    const { user, dialog } = await openAdd(
+      http.post('/api/v1/users', async ({ request, response }) => {
+        sent.push(await request.json());
+        server.use(
+          http.get('/api/v1/roles', ({ response: ok }) =>
+            ok(200).json({ items: roles.slice(0, 1) }),
+          ),
+        );
+        return response.untyped(
+          HttpResponse.json(
+            {
+              type: 'about:blank',
+              title: 'Unprocessable Entity',
+              status: 422,
+              code: 'VALIDATION_FAILED',
+              errors: [{ field: 'role_ids', message: 'ada Role yang tidak ada' }],
+            },
+            { status: 422, headers: { 'Content-Type': 'application/problem+json' } },
+          ),
+        );
+      }),
+    );
+    await fillBudi(user, dialog);
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    await waitFor(() => {
+      expect(
+        within(dialog).queryByRole('checkbox', { name: salesRole.name }),
+      ).not.toBeInTheDocument();
+    });
+
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Administrator' }));
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    await waitFor(() => {
+      expect(sent.at(-1)?.role_ids).toEqual([administratorRole.id]);
+    });
+  });
+
+  it('menandai Role yang sedang dimuat', async () => {
+    const gate = deferred();
+    const { user } = await open(
+      http.get('/api/v1/roles', async ({ response }) => {
+        await gate.promise;
+        return response(200).json({ items: roles });
+      }),
+    );
+    await user.click(addButton());
+    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+    expect(dialog.querySelector('.ant-spin')).not.toBeNull();
+
+    gate.resolve();
+
+    await within(dialog).findByRole('checkbox', { name: salesRole.name });
+    expect(dialog.querySelector('.ant-spin')).toBeNull();
+  });
+
   it('bertanya sebelum membuang isian yang sudah diketik', async () => {
     const { user, dialog } = await openAdd();
     await fillBudi(user, dialog);
@@ -296,6 +379,29 @@ describe('Dialog Password sementara', () => {
     await waitFor(() => {
       expect(within(secretDialog).getByRole('button', { name: secret.copy })).toHaveFocus();
     });
+  });
+
+  it('menampilkan passwordnya tanpa menunggu daftar dimuat ulang', async () => {
+    const reload = deferred();
+    const { user, dialog } = await openAdd(
+      http.post('/api/v1/users', ({ response }) => {
+        server.use(
+          http.get('/api/v1/users', async ({ response: ok }) => {
+            await reload.promise;
+            return ok(200).json({ items: [rina, joko, budi], total: 3 });
+          }),
+        );
+        return response(201).json(
+          { ...budi, temporary_password: temporaryPassword },
+          { headers: { 'Cache-Control': 'no-store' } },
+        );
+      }),
+    );
+    await fillBudi(user, dialog);
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await passwordDialog()).toBeInTheDocument();
+    reload.resolve();
   });
 
   it('menyalin passwordnya, dan mengatakannya bila gagal', async () => {

@@ -1,3 +1,4 @@
+import { useBlocker } from '@tanstack/react-router';
 import { Button, Checkbox, Flex, Form, Input, theme } from 'antd';
 import { type ComponentType, type ReactNode, useCallback } from 'react';
 import {
@@ -156,9 +157,12 @@ export function MasterRecordDialog<
     },
     [firstField, setFocus],
   );
-  const unsaved = useUnsavedChanges(form.formState.isDirty);
-  const title = record === undefined ? text.addTitle : text.editTitle(record.code ?? record.name);
   const busy = master.AfterCreate !== undefined && create.isPending;
+  const unsaved = useUnsavedChanges(form.formState.isDirty && !busy);
+  // Nor is the page left under it then, by Back or by closing the tab: there is nothing to discard
+  // while the server may already have saved.
+  useBlocker({ shouldBlockFn: () => busy, enableBeforeUnload: busy });
+  const title = record === undefined ? text.addTitle : text.editTitle(record.code ?? record.name);
 
   const save = async (values: Values) => {
     try {

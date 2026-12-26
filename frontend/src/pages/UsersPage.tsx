@@ -37,10 +37,7 @@ function UserFields({ form: { control } }: MasterFieldsProps<User, UserValues>) 
         name="role_ids"
         label={text.rolesLabel}
         extra={text.rolesHelp}
-        options={(roles.data?.items ?? []).map((role) => ({
-          value: role.id,
-          label: roleName(role),
-        }))}
+        options={roles.data?.items.map((role) => ({ value: role.id, label: roleName(role) }))}
         source={{ query: roles, failedMessage: text.rolesFailed }}
       />
     </>

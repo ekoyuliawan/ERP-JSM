@@ -1,9 +1,15 @@
-import { Checkbox, Flex, Form, theme } from 'antd';
-import { type Control, Controller, type FieldPathByValue, type FieldValues } from 'react-hook-form';
+import { Checkbox, Flex, Form, Spin, theme } from 'antd';
+import {
+  type Control,
+  type FieldPathByValue,
+  type FieldValues,
+  useController,
+} from 'react-hook-form';
 
 import styles from './CheckboxGroupField.module.css';
 import type { FailableQuery } from './LoadedContent';
 import { LoadFailed } from './LoadFailed';
+import { useDropUnoffered } from '../hooks/useDropUnoffered';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 
@@ -17,7 +23,8 @@ interface CheckboxGroupFieldProps<
   label: string;
   /** Makes the ids unique on the page, e.g. the form's subject. */
   idPrefix: string;
-  options: { value: string; label: string }[];
+  /** None while they are still to be loaded. */
+  options: { value: string; label: string }[] | undefined;
   extra: string;
   /** Where the options come from, and what says they did not. */
   source: { query: FailableQuery; failedMessage: string };
@@ -54,59 +61,54 @@ export function CheckboxGroupField<
   source,
 }: CheckboxGroupFieldProps<Values, Name>) {
   const { token } = theme.useToken();
+  const { field, fieldState } = useController({ name, control });
+  const chosen: string[] = field.value;
+  useDropUnoffered(chosen, options, field.onChange);
+  const help = fieldState.error?.message;
   const helpId = `${idPrefix}-${name}-help`;
   const extraId = `${idPrefix}-${name}-extra`;
   return (
-    <Controller
-      name={name}
-      control={control}
-      render={({ field, fieldState }) => {
-        const help = fieldState.error?.message;
-        const chosen: string[] = field.value;
-        return (
-          <Form.Item
-            label={label}
-            required
-            extra={
-              <>
-                <span id={extraId}>{extra}</span>
-                <OptionsFailed query={source.query} message={source.failedMessage} />
-              </>
-            }
-            validateStatus={help === undefined ? '' : 'error'}
-            help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
+    <Form.Item
+      label={label}
+      required
+      extra={
+        <>
+          <span id={extraId}>{extra}</span>
+          <OptionsFailed query={source.query} message={source.failedMessage} />
+        </>
+      }
+      validateStatus={help === undefined ? '' : 'error'}
+      help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
+    >
+      <Flex
+        vertical
+        gap={token.marginXXS}
+        role="group"
+        aria-label={label}
+        aria-describedby={help === undefined ? extraId : `${extraId} ${helpId}`}
+      >
+        {options === undefined && source.query.error === null && <Spin size="small" />}
+        {options?.map((option, index) => (
+          <Checkbox
+            key={option.value}
+            className={styles.option ?? ''}
+            // A failed save focuses the first choice.
+            {...(index === 0 ? { ref: field.ref } : {})}
+            checked={chosen.includes(option.value)}
+            aria-invalid={help !== undefined}
+            onChange={(event) => {
+              field.onChange(
+                event.target.checked
+                  ? [...chosen, option.value]
+                  : chosen.filter((value) => value !== option.value),
+              );
+            }}
+            onBlur={field.onBlur}
           >
-            <Flex
-              vertical
-              gap={token.marginXXS}
-              role="group"
-              aria-label={label}
-              aria-describedby={help === undefined ? extraId : `${extraId} ${helpId}`}
-            >
-              {options.map((option, index) => (
-                <Checkbox
-                  key={option.value}
-                  className={styles.option ?? ''}
-                  // A failed save focuses the first choice.
-                  {...(index === 0 ? { ref: field.ref } : {})}
-                  checked={chosen.includes(option.value)}
-                  aria-invalid={help !== undefined}
-                  onChange={(event) => {
-                    field.onChange(
-                      event.target.checked
-                        ? [...chosen, option.value]
-                        : chosen.filter((value) => value !== option.value),
-                    );
-                  }}
-                  onBlur={field.onBlur}
-                >
-                  {option.label}
-                </Checkbox>
-              ))}
-            </Flex>
-          </Form.Item>
-        );
-      }}
-    />
+            {option.label}
+          </Checkbox>
+        ))}
+      </Flex>
+    </Form.Item>
   );
 }

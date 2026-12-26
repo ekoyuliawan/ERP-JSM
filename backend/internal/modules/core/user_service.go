@@ -38,7 +38,7 @@ func (s *service) Users(ctx context.Context, filter UserFilter, page Page) (User
 		for _, row := range rows {
 			result.Items = append(result.Items, toUserAccount(store.GetUserRow(row)))
 		}
-		return addRoles(ctx, q, result.Items)
+		return addDetails(ctx, q, result.Items)
 	})
 	if err != nil {
 		return UserPage{}, fmt.Errorf("read user page: %w", err)
@@ -55,6 +55,10 @@ func (s *service) CreateUser(ctx context.Context, by uuid.UUID, in NewUser) (Cre
 	password, err := newTemporaryPassword()
 	if err != nil {
 		return CreatedUser{}, err
+	}
+	// The policy every password of a User passes (ADR 0006).
+	if problem := passwordProblem(password, in.Email, in.Name); problem != "" {
+		return CreatedUser{}, fmt.Errorf("temporary password %s", problem)
 	}
 	// Hashed before the transaction: argon2id takes long enough to matter while a row is locked.
 	hash, err := hashPassword(password)
@@ -129,14 +133,14 @@ func readUser(ctx context.Context, q *store.Queries, id uuid.UUID) (UserAccount,
 		return UserAccount{}, fmt.Errorf("get user: %w", err)
 	}
 	users := []UserAccount{toUserAccount(row)}
-	if err := addRoles(ctx, q, users); err != nil {
+	if err := addDetails(ctx, q, users); err != nil {
 		return UserAccount{}, err
 	}
 	return users[0], nil
 }
 
-// addRoles gives each of users the Roles they hold, ordered by name.
-func addRoles(ctx context.Context, q *store.Queries, users []UserAccount) error {
+// addDetails gives each of users the Roles they hold, ordered by name, and their last login.
+func addDetails(ctx context.Context, q *store.Queries, users []UserAccount) error {
 	ids := make([]uuid.UUID, 0, len(users))
 	at := make(map[uuid.UUID]int, len(users))
 	for i, u := range users {
@@ -151,18 +155,24 @@ func addRoles(ctx context.Context, q *store.Queries, users []UserAccount) error 
 		i := at[row.UserID]
 		users[i].Roles = append(users[i].Roles, UserRole{ID: row.ID, Name: row.Name, IsSystem: row.IsSystem})
 	}
+	logins, err := q.ListLastLogins(ctx, ids)
+	if err != nil {
+		return fmt.Errorf("list last logins: %w", err)
+	}
+	for _, login := range logins {
+		users[at[login.UserID]].LastLoginAt = &login.LastLoginAt
+	}
 	return nil
 }
 
 func toUserAccount(row store.GetUserRow) UserAccount {
 	account := UserAccount{
-		ID:          row.ID,
-		Email:       row.Email,
-		Name:        row.Name,
-		IsActive:    row.IsActive,
-		LastLoginAt: row.LastLoginAt,
-		Version:     row.Version,
-		UpdatedAt:   row.UpdatedAt,
+		ID:        row.ID,
+		Email:     row.Email,
+		Name:      row.Name,
+		IsActive:  row.IsActive,
+		Version:   row.Version,
+		UpdatedAt: row.UpdatedAt,
 	}
 	if row.UpdatedByID != nil && row.UpdatedByEmail != nil && row.UpdatedByName != nil {
 		account.UpdatedBy = &UserRef{ID: *row.UpdatedByID, Email: *row.UpdatedByEmail, Name: *row.UpdatedByName}

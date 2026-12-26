@@ -326,13 +326,9 @@ func (q *Queries) GetRole(ctx context.Context, id uuid.UUID) (GetRoleRow, error)
 
 const getUser = `-- name: GetUser :one
 SELECT u.id, u.email, u.name, u.is_active, u.version, u.updated_at,
-       editor.id AS updated_by_id, editor.email AS updated_by_email, editor.name AS updated_by_name,
-       latest.created_at AS last_login_at
+       editor.id AS updated_by_id, editor.email AS updated_by_email, editor.name AS updated_by_name
 FROM core_users u
 LEFT JOIN core_users editor ON editor.id = u.updated_by_user_id
-LEFT JOIN core_sessions latest ON latest.token_hash = (
-    SELECT s.token_hash FROM core_sessions s WHERE s.user_id = u.id ORDER BY s.created_at DESC LIMIT 1
-)
 WHERE u.id = $1
 `
 
@@ -346,7 +342,6 @@ type GetUserRow struct {
 	UpdatedByID    *uuid.UUID
 	UpdatedByEmail *string
 	UpdatedByName  *string
-	LastLoginAt    *time.Time
 }
 
 func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (GetUserRow, error) {
@@ -362,7 +357,6 @@ func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (GetUserRow, error)
 		&i.UpdatedByID,
 		&i.UpdatedByEmail,
 		&i.UpdatedByName,
-		&i.LastLoginAt,
 	)
 	return i, err
 }
@@ -947,6 +941,39 @@ func (q *Queries) ListItems(ctx context.Context, arg ListItemsParams) ([]ListIte
 	return items, nil
 }
 
+const listLastLogins = `-- name: ListLastLogins :many
+SELECT user_id, max(created_at)::timestamptz AS last_login_at
+FROM core_sessions
+WHERE user_id = ANY($1::uuid[])
+GROUP BY user_id
+`
+
+type ListLastLoginsRow struct {
+	UserID      uuid.UUID
+	LastLoginAt time.Time
+}
+
+// When each of the Users last logged in; none for one who never did.
+func (q *Queries) ListLastLogins(ctx context.Context, userIds []uuid.UUID) ([]ListLastLoginsRow, error) {
+	rows, err := q.db.Query(ctx, listLastLogins, userIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListLastLoginsRow
+	for rows.Next() {
+		var i ListLastLoginsRow
+		if err := rows.Scan(&i.UserID, &i.LastLoginAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPermissionCodes = `-- name: ListPermissionCodes :many
 SELECT code FROM core_permissions
 `
@@ -1123,13 +1150,9 @@ func (q *Queries) ListUserRefs(ctx context.Context, ids []uuid.UUID) ([]ListUser
 
 const listUsers = `-- name: ListUsers :many
 SELECT u.id, u.email, u.name, u.is_active, u.version, u.updated_at,
-       editor.id AS updated_by_id, editor.email AS updated_by_email, editor.name AS updated_by_name,
-       latest.created_at AS last_login_at
+       editor.id AS updated_by_id, editor.email AS updated_by_email, editor.name AS updated_by_name
 FROM core_users u
 LEFT JOIN core_users editor ON editor.id = u.updated_by_user_id
-LEFT JOIN core_sessions latest ON latest.token_hash = (
-    SELECT s.token_hash FROM core_sessions s WHERE s.user_id = u.id ORDER BY s.created_at DESC LIMIT 1
-)
 WHERE ($1::boolean IS NULL OR u.is_active = $1)
   -- strpos, not LIKE: what is searched for is text, not a pattern.
   AND (strpos(lower(u.name), lower($2::text)) > 0 OR strpos(lower(u.email), lower($2::text)) > 0)
@@ -1154,7 +1177,6 @@ type ListUsersRow struct {
 	UpdatedByID    *uuid.UUID
 	UpdatedByEmail *string
 	UpdatedByName  *string
-	LastLoginAt    *time.Time
 }
 
 func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error) {
@@ -1181,7 +1203,6 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 			&i.UpdatedByID,
 			&i.UpdatedByEmail,
 			&i.UpdatedByName,
-			&i.LastLoginAt,
 		); err != nil {
 			return nil, err
 		}
