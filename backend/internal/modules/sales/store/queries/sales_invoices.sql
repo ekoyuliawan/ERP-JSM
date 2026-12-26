@@ -90,7 +90,9 @@ WHERE id = @id AND version = @version AND status = 'DRAFT';
 
 -- name: ListSalesInvoices :many
 SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer_code, c.name AS customer_name,
-       i.invoice_date, i.due_date, i.currency_code, i.total, i.tax_invoice_number
+       i.invoice_date, i.due_date, i.currency_code, i.total, i.tax_invoice_number,
+       -- The same rule as tax_invoice_recorded = false below.
+       (i.tax_invoice_number IS NULL AND i.status = 'POSTED' AND i.total_ppn > 0)::boolean AS awaiting_tax_invoice
 FROM sls_sales_invoices i
 JOIN sls_customers c ON c.id = i.customer_id
 WHERE (sqlc.narg(customer_id)::uuid IS NULL OR i.customer_id = sqlc.narg(customer_id)::uuid)

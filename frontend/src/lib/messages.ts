@@ -1192,6 +1192,7 @@ export const messages = {
     taxInvoiceNumberInvalid: 'Nomor Faktur Pajak harus 17 angka tanpa pemisah',
     taxInvoiceDateRequired: 'Tanggal Faktur Pajak wajib diisi',
     taxInvoiceColumn: 'Faktur Pajak',
+    taxInvoiceAwaiting: 'Belum dicatat',
     taxInvoiceMissingLabel: 'Faktur Pajak belum dicatat',
     saveTaxInvoice: 'Simpan',
     cancelTaxInvoice: 'Batal',

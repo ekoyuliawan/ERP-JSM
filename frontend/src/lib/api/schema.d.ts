@@ -3224,6 +3224,8 @@ export interface components {
       total: components['schemas']['Decimal4'];
       /** @description Nomor Faktur Pajak yang tercatat; tidak ada bila belum dicatat */
       tax_invoice_number?: string;
+      /** @description `true` bila faktur menunggu Faktur Pajak: POSTED, ber-PPN, dan belum dicatat; aturan yang sama dengan filter `tax_invoice_recorded=false` */
+      awaiting_tax_invoice: boolean;
     };
     SalesInvoicePage: {
       items: components['schemas']['SalesInvoiceSummary'][];

@@ -1,6 +1,7 @@
 package httpserver_test
 
 import (
+	"maps"
 	"net/http"
 	"net/url"
 	"testing"
@@ -175,6 +176,52 @@ func TestTheInvoiceListFiltersPostedInvoicesWhoseTaxInvoiceIsNotRecordedYet(t *t
 	}
 	if all := listSalesInvoices(t, srv.URL, admin, ""); len(all.Items) != 2 {
 		t.Errorf("unfiltered list holds %d invoices, want 2", len(all.Items))
+	}
+}
+
+func TestTheInvoiceListMarksTheSameInvoicesAsAwaitingATaxInvoiceAsItsFilterKeeps(t *testing.T) {
+	w := newWorld(t)
+	srv, admin := w.srv, w.admin
+	// draft creates an invoice of 1.000.000 of services, with PPN when a tax code is given.
+	draft := func(tax *taxCode) salesInvoice {
+		body := w.invoiceBody("2026-03-10", "2026-04-09", invoiceLine(w.jasa, "1", "1000000", tax))
+		return decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, body))
+	}
+	submit := func(i salesInvoice) salesInvoice {
+		return decodeInto[salesInvoice](t, salesInvoices.mustTransition(t, srv.URL, admin, "submit", i.ID, i.Version))
+	}
+	post := func(tax *taxCode) salesInvoice {
+		i := submit(draft(tax))
+		return decodeInto[salesInvoice](t, salesInvoices.mustTransition(t, srv.URL, admin, "post", i.ID, i.Version))
+	}
+	waiting := post(&w.ppn)
+	recorded := post(&w.ppn)
+	mustRecordTaxInvoice(t, srv.URL, admin, recorded.ID, taxInvoiceNumber, "2026-03-12")
+	noPPN := post(nil)
+	voided := post(&w.ppn)
+	salesInvoices.mustVoid(t, srv.URL, admin, voided.ID, voided.Version, "2026-03-31", "Salah tagih")
+	drafted := draft(&w.ppn)
+	submitted := submit(draft(&w.ppn))
+
+	all := listSalesInvoices(t, srv.URL, admin, "")
+	got := map[string]bool{}
+	for _, row := range all.Items {
+		if row.AwaitingTaxInvoice == nil {
+			t.Fatalf("row %s has no awaiting_tax_invoice", row.ID)
+		}
+		got[row.ID] = *row.AwaitingTaxInvoice
+	}
+	want := map[string]bool{
+		waiting.ID: true, recorded.ID: false, noPPN.ID: false,
+		voided.ID: false, drafted.ID: false, submitted.ID: false,
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("awaiting = %v, want %v", got, want)
+	}
+	missing := listSalesInvoices(t, srv.URL, admin, "?"+url.Values{"tax_invoice_recorded": {"false"}}.Encode())
+	if len(missing.Items) != 1 || missing.Items[0].ID != waiting.ID ||
+		missing.Items[0].AwaitingTaxInvoice == nil || !*missing.Items[0].AwaitingTaxInvoice {
+		t.Errorf("not recorded = %+v, want only %s, marked", missing.Items, waiting.ID)
 	}
 }
 
