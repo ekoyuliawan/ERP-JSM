@@ -1,7 +1,9 @@
 import os from 'node:os';
 
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
+
+import { relatedTestsOnly } from './guardrails/related-tests-only.ts';
 
 // The proxy forwards the browser's Origin unchanged, so in development the backend must run
 // with ERP_APP_ORIGIN=http://localhost:5173 to accept login and other state-changing requests.
@@ -29,6 +31,7 @@ export default defineConfig({
     },
   },
   test: {
+    reporters: [...configDefaults.reporters, relatedTestsOnly],
     projects: [
       {
         test: {

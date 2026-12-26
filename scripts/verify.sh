@@ -7,7 +7,8 @@
 # they took 5 to 11 minutes a ticket, and of 21 runs three crashed and none found broken code.
 # `backend` and `frontend` run one side, `backend-static`, `backend-tests [http|rest]`,
 # `frontend-static` and `frontend-tests [i/n]` a part of it, as CI's jobs do; `generated` and
-# `gate` run alone too. With no argument everything runs here, for a day without CI: the
+# `gate` run alone too. With no argument everything runs here, for a day without CI (in a
+# cloud thread with FULL_SUITE=1, or Vitest refuses): the
 # backend tests before the frontend tests, because side by side the race-enabled ones starve
 # Vitest's page tests. Each stage prints how long it took.
 set -euo pipefail
