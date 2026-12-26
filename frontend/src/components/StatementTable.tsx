@@ -144,12 +144,12 @@ export function StatementTable({
   const indented = (by: number, content: React.ReactNode) => (
     <div style={{ paddingLeft: by }}>{content}</div>
   );
-  // On paper as before: only an Akun is indented, under the Report Line it belongs to.
+  // On paper only an Akun is indented, under the Report Line it belongs to.
   const printedName = (row: TableRow) =>
     row.account === undefined ? (
-      strong(row, row.label)
+      <ReportName>{strong(row, row.label)}</ReportName>
     ) : (
-      <span style={{ paddingLeft: token.marginLG }}>{accountName(row)}</span>
+      indented(token.marginLG, <ReportName>{accountName(row)}</ReportName>)
     );
   // On screen a section heads its lines, which are indented under it, and their Akun further.
   const screenName = (row: TableRow) => {

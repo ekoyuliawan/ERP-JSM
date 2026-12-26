@@ -4,6 +4,7 @@ import { Table, theme } from 'antd';
 import { BankReconciliationLoader } from '../components/BankReconciliationLoader';
 import { FigureList } from '../components/FigureList';
 import { LoadFailed, type LoadFailure } from '../components/LoadFailed';
+import { wholeClass } from '../components/pageTable';
 import { PrintedLoading, PrintedNotice, PrintedPage } from '../components/PrintedPage';
 import { reconciliationLineColumns } from '../components/reconciliationLineColumns';
 import { usePageSubject } from '../hooks/usePageSubject';
@@ -95,7 +96,7 @@ function PrintedReconciliation({ reconciliation, company }: PrintedReconciliatio
           aria-label={text.inTransitTitle}
           rowKey="id"
           size="small"
-          columns={reconciliationLineColumns(format)}
+          columns={reconciliationLineColumns(format, wholeClass)}
           dataSource={inTransit}
           pagination={false}
           locale={{ emptyText: text.noInTransit }}

@@ -1,7 +1,7 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { Table, type TableColumnsType, theme } from 'antd';
 
-import { PrintedPage } from '../components/PrintedPage';
+import { PrintedName, PrintedPage } from '../components/PrintedPage';
 import {
   CompanyLetterhead,
   PrintedSourceDocument,
@@ -29,7 +29,9 @@ function lineColumns(minorUnit: number): TableColumnsType<CreditNoteLine> {
     {
       title: text.invoiceLineLabel,
       key: 'invoice-line',
-      render: (_, line) => `${String(line.invoice_line_no)}. ${line.description}`,
+      render: (_, line) => (
+        <PrintedName>{`${String(line.invoice_line_no)}. ${line.description}`}</PrintedName>
+      ),
     },
     ...creditNoteAmountColumns(text, (amount) => formatAmount(amount, minorUnit)),
   ];

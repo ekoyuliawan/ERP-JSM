@@ -6,7 +6,7 @@ import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { terbilangRupiah } from '../lib/terbilang';
 import type { CashMovement, Counterparty } from './CashMovementDetail';
-import { PrintedPage } from './PrintedPage';
+import { PrintedName, PrintedPage } from './PrintedPage';
 import {
   CompanyLetterhead,
   SignatureRow,
@@ -44,14 +44,20 @@ function lineColumns(
     {
       title: text.accountLabel,
       key: 'account',
-      render: (_, { account }) => messages.documentForm.refLabel(account.code, account.name),
+      render: (_, { account }) => (
+        <PrintedName>{messages.documentForm.refLabel(account.code, account.name)}</PrintedName>
+      ),
     },
     {
       title: text.costCenterLabel,
       key: 'cost-center',
       render: (_, { cost_center }) => cost_center?.code ?? '',
     },
-    { title: text.descriptionLabel, dataIndex: 'description', key: 'description' },
+    {
+      title: text.descriptionLabel,
+      key: 'description',
+      render: (_, { description }) => <PrintedName>{description}</PrintedName>,
+    },
     {
       title: text.debitLabel,
       key: 'debit',
