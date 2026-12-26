@@ -29,8 +29,9 @@ export function PrintedPage({ orientation, children }: PrintedPageProps) {
         font-size: 9pt;
       }
     }
-    /* What is there to be clicked, such as Coba lagi, stays off the paper. */
-    @media print { .printed-report-controls, .printed-report button { display: none !important; } }
+    @media print { .printed-report-controls { display: none !important; } }
+    /* Nor is anything else there to be clicked, such as Coba lagi. */
+    @media print { .printed-report button { display: none !important; } }
     @media print {
       /* A row stays whole on one page, and the Total closes the table once, not every page. */
       .printed-report tr { break-inside: avoid; }
