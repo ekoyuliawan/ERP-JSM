@@ -276,3 +276,56 @@ SELECT id, code, name, item_type, unit, is_active
 FROM core_items
 WHERE is_active
 ORDER BY lower(code);
+
+-- name: ListRoles :many
+SELECT r.id, r.name, r.is_system, r.version, r.updated_at,
+       u.id AS updated_by_id, u.email AS updated_by_email, u.name AS updated_by_name,
+       (SELECT count(*) FROM core_user_roles ur WHERE ur.role_id = r.id) AS user_count
+FROM core_roles r
+LEFT JOIN core_users u ON u.id = r.updated_by_user_id
+-- Case-insensitive, like the uniqueness of names.
+ORDER BY lower(r.name), r.id;
+
+-- name: GetRole :one
+SELECT r.id, r.name, r.is_system, r.version, r.updated_at,
+       u.id AS updated_by_id, u.email AS updated_by_email, u.name AS updated_by_name,
+       (SELECT count(*) FROM core_user_roles ur WHERE ur.role_id = r.id) AS user_count
+FROM core_roles r
+LEFT JOIN core_users u ON u.id = r.updated_by_user_id
+WHERE r.id = @id;
+
+-- name: ListRolePermissions :many
+SELECT permission_code FROM core_role_permissions
+WHERE role_id = @role_id
+ORDER BY permission_code;
+
+-- name: ListPermissionCodes :many
+SELECT code FROM core_permissions;
+
+-- name: InsertRole :one
+INSERT INTO core_roles (name, updated_at, updated_by_user_id) VALUES (@name, @updated_at, @updated_by_user_id)
+RETURNING id;
+
+-- name: LockRole :one
+-- FOR UPDATE also holds off a User being given the Role, whose foreign key locks it.
+SELECT is_system, version FROM core_roles
+WHERE id = @id
+FOR UPDATE;
+
+-- name: UpdateRole :exec
+UPDATE core_roles
+SET name = @name, version = version + 1, updated_at = @updated_at, updated_by_user_id = @updated_by_user_id
+WHERE id = @id;
+
+-- name: CountUsersOfRole :one
+SELECT count(*) FROM core_user_roles WHERE role_id = @role_id;
+
+-- name: GrantPermissions :exec
+INSERT INTO core_role_permissions (role_id, permission_code)
+SELECT @role_id, unnest(@permission_codes::text[]);
+
+-- name: RevokeRolePermissions :exec
+DELETE FROM core_role_permissions WHERE role_id = @role_id;
+
+-- name: DeleteRole :exec
+DELETE FROM core_roles WHERE id = @id;

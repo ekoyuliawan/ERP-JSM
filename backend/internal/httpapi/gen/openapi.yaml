@@ -319,6 +319,150 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/roles:
+    get:
+      operationId: listRoles
+      summary: Semua Role beserta jumlah User yang memakainya, diurutkan menurut nama
+      x-required-permission: role.read
+      responses:
+        "200":
+          description: Semua Role, termasuk Role sistem `ADMINISTRATOR`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+    post:
+      operationId: createRole
+      summary: Membuat Role baru
+      x-required-permission: role.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRoleRequest"
+      responses:
+        "201":
+          description: Role yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDetail"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/roles/{roleId}:
+    get:
+      operationId: getRole
+      summary: Satu Role beserta izinnya
+      x-required-permission: role.read
+      parameters:
+        - name: roleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Role beserta izinnya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDetail"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: updateRole
+      summary: Mengubah nama dan izin Role, dengan optimistic locking
+      description: >
+        Role `ADMINISTRATOR` tidak dapat diubah. Setiap izin membutuhkan `read` resource-nya
+        (`faktur_pajak.update` membutuhkan `sales_invoice.read`), dan izin atas User dan Role hanya
+        milik `ADMINISTRATOR` (ADR 0020); pelanggarannya dijawab 422 pada `permissions`. Berlaku
+        pada permintaan berikutnya dari setiap User yang memakai Role itu.
+      x-required-permission: role.update
+      parameters:
+        - name: roleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRoleRequest"
+      responses:
+        "200":
+          description: Role setelah diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDetail"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      operationId: deleteRole
+      summary: Menghapus Role yang tidak dipakai User mana pun, dengan optimistic locking
+      description: >
+        Ditolak 422 pada `role` bila Role masih diberikan kepada User, juga yang nonaktif, atau
+        bila Role itu `ADMINISTRATOR`.
+      x-required-permission: role.update
+      parameters:
+        - name: roleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: version
+          in: query
+          required: true
+          description: "`version` dari Role yang sedang dihapus"
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Role sudah dihapus
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/cost-centers:
     get:
       operationId: listCostCenters
@@ -5249,6 +5393,12 @@ components:
         - cash_transfer.post
         - cash_transfer.void
         - faktur_pajak.update
+        - role.create
+        - role.read
+        - role.update
+        - user.create
+        - user.read
+        - user.update
       x-enum-varnames:
         - PermissionCompanySettingsRead
         - PermissionCompanySettingsUpdate
@@ -5330,6 +5480,12 @@ components:
         - PermissionCashTransferPost
         - PermissionCashTransferVoid
         - PermissionFakturPajakUpdate
+        - PermissionRoleCreate
+        - PermissionRoleRead
+        - PermissionRoleUpdate
+        - PermissionUserCreate
+        - PermissionUserRead
+        - PermissionUserUpdate
     AccountType:
       description: >
         Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
@@ -5641,6 +5797,97 @@ components:
             - $ref: "#/components/schemas/ReportLineCode"
         version:
           description: "`version` dari Akun yang sedang diubah"
+          type: integer
+    Role:
+      type: object
+      additionalProperties: false
+      required: [id, name, is_system, user_count, version, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          description: Nama unik tanpa membedakan huruf besar/kecil
+          type: string
+        is_system:
+          description: Role `ADMINISTRATOR`, yang memiliki semua izin dan tidak dapat diubah atau dihapus
+          type: boolean
+        user_count:
+          description: Jumlah User yang memakai Role ini, termasuk yang nonaktif
+          type: integer
+          format: int64
+        version:
+          description: Penanda optimistic locking; wajib dikirim kembali saat mengubah
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          description: Tidak ada bila terakhir ditulis Provisioning atau migrasi
+          allOf:
+            - $ref: "#/components/schemas/UserRef"
+    RoleDetail:
+      type: object
+      additionalProperties: false
+      required: [id, name, is_system, user_count, version, updated_at, permissions]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        is_system:
+          type: boolean
+        user_count:
+          type: integer
+          format: int64
+        version:
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          allOf:
+            - $ref: "#/components/schemas/UserRef"
+        permissions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Permission"
+    RoleList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Role"
+    CreateRoleRequest:
+      type: object
+      additionalProperties: false
+      required: [name, permissions]
+      properties:
+        name:
+          description: Paling banyak 100 karakter
+          type: string
+        permissions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Permission"
+    UpdateRoleRequest:
+      type: object
+      additionalProperties: false
+      required: [name, permissions, version]
+      properties:
+        name:
+          description: Paling banyak 100 karakter
+          type: string
+        permissions:
+          description: Seluruh izin Role setelah diubah
+          type: array
+          items:
+            $ref: "#/components/schemas/Permission"
+        version:
           type: integer
     CostCenter:
       type: object

@@ -85,7 +85,7 @@ func TestATaxInvoiceIsRecordedOnAPostedInvoiceAndReplacedWithoutJournallingOrCha
 func TestRecordingATaxInvoiceNeedsItsOwnPermission(t *testing.T) {
 	w := newWorld(t)
 	srv, admin := w.srv, w.admin
-	grantUser(t, w.Pool, "akuntan@jsm.co.id", map[string][]string{"Akuntan": {"sales_invoice.read", "sales_invoice.create", "sales_invoice.post"}})
+	grantUser(t, w.Pool, "akuntan@jsm.co.id", map[string][]string{"Akuntan Uji": {"sales_invoice.read", "sales_invoice.create", "sales_invoice.post"}})
 	grantUser(t, w.Pool, "pajak@jsm.co.id", map[string][]string{"Staf Pajak": {"sales_invoice.read", "faktur_pajak.update"}})
 	posted := postedServices(t, srv.URL, admin, w)
 

@@ -43,9 +43,17 @@ func provision(t *testing.T, pool *pgxpool.Pool, args []string, password string)
 func countRows(t *testing.T, pool *pgxpool.Pool) map[string]int {
 	t.Helper()
 	counts := map[string]int{}
-	for _, table := range []string{"core_company_settings", "core_roles", "core_role_permissions", "core_users", "core_user_roles"} {
+	// Only what Provisioning writes: the migrations bring Roles of their own.
+	for table, query := range map[string]string{
+		"core_company_settings": "SELECT count(*) FROM core_company_settings",
+		"core_roles":            "SELECT count(*) FROM core_roles WHERE is_system",
+		"core_role_permissions": `SELECT count(*) FROM core_role_permissions rp
+			JOIN core_roles r ON r.id = rp.role_id WHERE r.is_system`,
+		"core_users":      "SELECT count(*) FROM core_users",
+		"core_user_roles": "SELECT count(*) FROM core_user_roles",
+	} {
 		var n int
-		if err := pool.QueryRow(context.Background(), "SELECT count(*) FROM "+table).Scan(&n); err != nil {
+		if err := pool.QueryRow(context.Background(), query).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
 		counts[table] = n

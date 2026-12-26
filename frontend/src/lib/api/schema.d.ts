@@ -193,6 +193,49 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/roles': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Semua Role beserta jumlah User yang memakainya, diurutkan menurut nama */
+    get: operations['listRoles'];
+    put?: never;
+    /** Membuat Role baru */
+    post: operations['createRole'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/roles/{roleId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Satu Role beserta izinnya */
+    get: operations['getRole'];
+    /**
+     * Mengubah nama dan izin Role, dengan optimistic locking
+     * @description Role `ADMINISTRATOR` tidak dapat diubah. Setiap izin membutuhkan `read` resource-nya (`faktur_pajak.update` membutuhkan `sales_invoice.read`), dan izin atas User dan Role hanya milik `ADMINISTRATOR` (ADR 0020); pelanggarannya dijawab 422 pada `permissions`. Berlaku pada permintaan berikutnya dari setiap User yang memakai Role itu.
+     */
+    put: operations['updateRole'];
+    post?: never;
+    /**
+     * Menghapus Role yang tidak dipakai User mana pun, dengan optimistic locking
+     * @description Ditolak 422 pada `role` bila Role masih diberikan kepada User, juga yang nonaktif, atau bila Role itu `ADMINISTRATOR`.
+     */
+    delete: operations['deleteRole'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/cost-centers': {
     parameters: {
       query?: never;
@@ -2493,7 +2536,13 @@ export interface components {
       | 'cash_transfer.submit'
       | 'cash_transfer.post'
       | 'cash_transfer.void'
-      | 'faktur_pajak.update';
+      | 'faktur_pajak.update'
+      | 'role.create'
+      | 'role.read'
+      | 'role.update'
+      | 'user.create'
+      | 'user.read'
+      | 'user.update';
     /**
      * @description Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
      * @enum {string}
@@ -2666,6 +2715,53 @@ export interface components {
       /** @description Harus sesuai `account_type`; ditolak untuk Akun Header. Wajib untuk Akun Detail, kecuali Akun Detail lama yang memang belum dipetakan tetap boleh tanpa Pos. */
       report_line?: components['schemas']['ReportLineCode'];
       /** @description `version` dari Akun yang sedang diubah */
+      version: number;
+    };
+    Role: {
+      /** Format: uuid */
+      id: string;
+      /** @description Nama unik tanpa membedakan huruf besar/kecil */
+      name: string;
+      /** @description Role `ADMINISTRATOR`, yang memiliki semua izin dan tidak dapat diubah atau dihapus */
+      is_system: boolean;
+      /**
+       * Format: int64
+       * @description Jumlah User yang memakai Role ini, termasuk yang nonaktif
+       */
+      user_count: number;
+      /** @description Penanda optimistic locking; wajib dikirim kembali saat mengubah */
+      version: number;
+      /** Format: date-time */
+      updated_at: string;
+      /** @description Tidak ada bila terakhir ditulis Provisioning atau migrasi */
+      updated_by?: components['schemas']['UserRef'];
+    };
+    RoleDetail: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      is_system: boolean;
+      /** Format: int64 */
+      user_count: number;
+      version: number;
+      /** Format: date-time */
+      updated_at: string;
+      updated_by?: components['schemas']['UserRef'];
+      permissions: components['schemas']['Permission'][];
+    };
+    RoleList: {
+      items: components['schemas']['Role'][];
+    };
+    CreateRoleRequest: {
+      /** @description Paling banyak 100 karakter */
+      name: string;
+      permissions: components['schemas']['Permission'][];
+    };
+    UpdateRoleRequest: {
+      /** @description Paling banyak 100 karakter */
+      name: string;
+      /** @description Seluruh izin Role setelah diubah */
+      permissions: components['schemas']['Permission'][];
       version: number;
     };
     CostCenter: {
@@ -5486,6 +5582,143 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  listRoles: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Semua Role, termasuk Role sistem `ADMINISTRATOR` */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RoleList'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  createRole: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateRoleRequest'];
+      };
+    };
+    responses: {
+      /** @description Role yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RoleDetail'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getRole: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        roleId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Role beserta izinnya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RoleDetail'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  updateRole: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        roleId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateRoleRequest'];
+      };
+    };
+    responses: {
+      /** @description Role setelah diubah */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RoleDetail'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  deleteRole: {
+    parameters: {
+      query: {
+        /** @description `version` dari Role yang sedang dihapus */
+        version: number;
+      };
+      header?: never;
+      path: {
+        roleId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Role sudah dihapus */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
       422: components['responses']['ValidationFailed'];
     };
   };

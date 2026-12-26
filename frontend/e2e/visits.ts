@@ -31,6 +31,7 @@ import * as ownPages from './fixtures/ownPages.ts';
 import { bankAccount, reconciliation, unreceived } from './fixtures/records.ts';
 import { reconciliationAnswers } from './fixtures/reconciliation.ts';
 import * as reportData from './fixtures/reports.ts';
+import * as roleData from './fixtures/roles.ts';
 import { responses } from './fixtures/responses.ts';
 
 type Schemas = components['schemas'];
@@ -323,6 +324,31 @@ export const visits: Visit[] = [
     path: '/',
     instead: { '/api/v1/me': everything },
     worst: worstOf({ ...responses, '/api/v1/me': everything }),
+    checkedWorst: true,
+  },
+  {
+    route: '/settings/roles',
+    path: '/settings/roles',
+    instead: { '/api/v1/me': roleData.manager, '/api/v1/roles': roleData.list },
+    worst: { '/api/v1/me': roleData.manager, '/api/v1/roles': roleData.worstList },
+    checkedWorst: true,
+  },
+  {
+    route: '/settings/roles/new',
+    path: '/settings/roles/new',
+    instead: { '/api/v1/me': roleData.manager },
+  },
+  {
+    route: '/settings/roles/$roleId',
+    path: `/settings/roles/${roleData.sales.id}`,
+    instead: {
+      '/api/v1/me': roleData.manager,
+      [`/api/v1/roles/${roleData.sales.id}`]: roleData.sales,
+    },
+    worst: {
+      '/api/v1/me': roleData.manager,
+      [`/api/v1/roles/${roleData.sales.id}`]: roleData.worstRole,
+    },
     checkedWorst: true,
   },
   { route: '/settings/health', path: '/settings/health' },

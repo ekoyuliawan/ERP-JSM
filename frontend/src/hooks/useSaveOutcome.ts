@@ -8,7 +8,22 @@ declare module '@tanstack/react-router' {
   interface HistoryState {
     /** Set by the form that leads to a document's page, which says it once. */
     saveOutcome?: SaveOutcome | undefined;
+    /** Said once by the page a save or a removal led to, in its own words. */
+    notice?: string | undefined;
   }
+}
+
+/** The notice the page that led here left, taken out of the history entry once read. */
+export function useArrivalNotice(): string | undefined {
+  const { history } = useRouter();
+  const [notice] = useState(() => history.location.state.notice);
+  useEffect(() => {
+    const { href, state } = history.location;
+    if (state.notice !== undefined) {
+      history.replace(href, { ...state, notice: undefined });
+    }
+  }, [history]);
+  return notice;
 }
 
 /**

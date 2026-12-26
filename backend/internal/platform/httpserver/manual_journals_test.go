@@ -240,7 +240,7 @@ func TestTheListIsPagedLatestDateFirstAndFiltersByStatusAndDate(t *testing.T) {
 func TestEditingADraftReplacesItsHeaderAndEveryLineWithTheCurrentVersion(t *testing.T) {
 	c := newWorld(t)
 	pool := c.Pool
-	grantUser(t, pool, "akuntan@jsm.co.id", map[string][]string{"Akuntan": {"manual_journal.create", "manual_journal.read"}})
+	grantUser(t, pool, "akuntan@jsm.co.id", map[string][]string{"Akuntan Uji": {"manual_journal.create", "manual_journal.read"}})
 	srv := c.srv
 	admin := c.admin
 	draft := decodeInto[manualJournal](t, manualJournals.mustCreate(t, srv.URL, admin, journalBody("2026-03-31", "Gaji",

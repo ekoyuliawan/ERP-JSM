@@ -93,6 +93,12 @@ export const everyPermission = [
   'withholding_certificate.read',
   'withholding_certificate.update',
   'faktur_pajak.update',
+  'role.create',
+  'role.read',
+  'role.update',
+  'user.create',
+  'user.read',
+  'user.update',
 ] satisfies Permission[];
 
 /** `true` while everyPermission lists every member of All, otherwise the members it leaves out. */

@@ -332,7 +332,7 @@ func TestTheGeneralLedgerOffersEveryLeafAndCostCenterToFilterBy(t *testing.T) {
 
 func TestReportsNeedJournalEntryRead(t *testing.T) {
 	w := newWorld(t)
-	grantUser(t, w.Pool, "akuntan@jsm.co.id", map[string][]string{"Akuntan": {"manual_journal.read", "account.read"}})
+	grantUser(t, w.Pool, "akuntan@jsm.co.id", map[string][]string{"Akuntan Uji": {"manual_journal.read", "account.read"}})
 	srv := w.srv
 	accountant := loginAs(t, srv.URL, "akuntan@jsm.co.id")
 
