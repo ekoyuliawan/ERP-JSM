@@ -1,8 +1,8 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { Alert, Button, Flex, theme } from 'antd';
-import { type CSSProperties, type ReactNode, useCallback, useState } from 'react';
+import { type CSSProperties, type ReactNode, useState } from 'react';
 
-import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
+import { useKeepFocusInPage, useKeepFocusOnMessage } from '../hooks/useKeepFocusInPage';
 import { PermissionDeniedError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
 
@@ -87,16 +87,4 @@ function useDenied(queries: readonly Retriable[]): ReadonlySet<Retriable['refetc
     setSeen(denied);
   }
   return denied;
-}
-
-/** A ref for Coba lagi: should it leave while its message stays, the message takes the focus. */
-function useKeepFocusOnMessage() {
-  return useCallback((button: HTMLElement | null) => {
-    const message = button?.closest<HTMLElement>('[data-load-failed]');
-    return () => {
-      if (button?.contains(document.activeElement)) {
-        message?.focus({ preventScroll: true });
-      }
-    };
-  }, []);
 }

@@ -22,3 +22,15 @@ export function useKeepFocusInPage(toId?: string) {
     [toId],
   );
 }
+
+/** A ref for Coba lagi: should it leave while its message stays, the message takes the focus. */
+export function useKeepFocusOnMessage() {
+  return useCallback((button: HTMLElement | null) => {
+    const message = button?.closest<HTMLElement>('[data-load-failed]');
+    return () => {
+      if (button?.contains(document.activeElement)) {
+        message?.focus({ preventScroll: true });
+      }
+    };
+  }, []);
+}

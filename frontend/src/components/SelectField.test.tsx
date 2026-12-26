@@ -123,7 +123,7 @@ describe('SelectField', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByTitle(held.label)).toBeInTheDocument();
 
-    // TanStack Query loads it again on its own when the window is focused.
+    // A load this component did not ask for; this test's client runs one when the window is focused.
     focusManager.setFocused(false);
     focusManager.setFocused(true);
     await waitFor(() => {
