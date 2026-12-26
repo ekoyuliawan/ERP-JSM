@@ -1,0 +1,495 @@
+/// <reference lib="dom" />
+// The detail of a Source Document.
+// What these checks are for, and what answers them: browser.ts.
+import AxeBuilder from '@axe-core/playwright';
+import { type Page, expect, test } from '@playwright/test';
+
+import { messages } from '../src/lib/messages.ts';
+import { answer, clippedText, onScreen, openAt, pageOverflow, widths, wcag } from './browser.ts';
+import { type Schemas, me, posted, user } from './fixtures.ts';
+import { note, others, waiting } from './fixtures/documents.ts';
+import { long, unposted, worst, worstUnposted } from './fixtures/invoices.ts';
+
+// The detail of a Source Document: its head in the frame, its sheet, and the column beside it.
+// Faktur Penjualan is the first document drawn this way.
+test.describe('detail dokumen', () => {
+  const cycle = messages.sourceDocument(messages.salesInvoices.title);
+  const title = (page: Page) => page.getByRole('heading', { level: 1 });
+  // Also a cashier, so the head carries Buat Penerimaan: the most it ever holds.
+  const cashier = {
+    '/api/v1/me': { ...me, permissions: [...me.permissions, 'customer_payment.create'] },
+  };
+  const openInvoice = async (page: Page, invoice: Schemas['SalesInvoice'], width: number) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openAt(page, `/sales/invoices/${invoice.id}`, title(page), cashier);
+  };
+  /** The number and every button of the head: the menu's own entries stand above it. */
+  const headParts = (page: Page) => [
+    title(page),
+    page.getByRole('button', { name: cycle.moreActions }),
+    page.getByRole('button', { name: messages.salesInvoices.recordTaxInvoice }),
+    page.getByRole('link', { name: messages.reports.print }),
+    page.getByRole('link', { name: messages.customerPayments.createFromInvoice }),
+  ];
+  /** Opens Aksi lain by mouse, and waits for the menu to stop moving. */
+  const openMenu = async (page: Page) => {
+    await page.getByRole('button', { name: cycle.moreActions }).click();
+    await expect(page.locator('.ant-dropdown')).not.toHaveClass(/-(appear|enter)/);
+  };
+  for (const width of widths) {
+    test(`lolos axe WCAG A/AA pada ${String(width)}px`, async ({ page }) => {
+      await openInvoice(page, posted, width);
+
+      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+    });
+
+    // Posted without its Faktur Pajak, which has the most buttons.
+    test(`nomor dan semua tombol terbaca utuh pada ${String(width)}px`, async ({ page }) => {
+      await openInvoice(page, posted, width);
+
+      for (const part of headParts(page)) {
+        await onScreen(part);
+      }
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await clippedText(page)).toEqual([]);
+    });
+
+    test(`kepala dan judul kolom tetap terlihat saat 60 baris digulir pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openInvoice(page, long, width);
+      await page.getByRole('cell', { name: '50', exact: true }).scrollIntoViewIfNeeded();
+
+      for (const part of headParts(page)) {
+        await onScreen(part);
+      }
+      await expect(
+        page.getByRole('group', { name: messages.settlement.outstandingLabel }),
+      ).toBeInViewport({ ratio: 1 });
+      const column = page.getByRole('columnheader', {
+        name: messages.salesInvoices.amountLabel,
+        exact: true,
+      });
+      await expect(column).toBeInViewport({ ratio: 1 });
+      // Under the head, not behind it.
+      const head = await title(page).locator('xpath=ancestor::header').boundingBox();
+      const below = await column.boundingBox();
+      expect(below?.y ?? 0).toBeGreaterThanOrEqual((head?.y ?? 0) + (head?.height ?? 0) - 1);
+    });
+
+    test(`data terburuk tidak meluap ke samping pada ${String(width)}px`, async ({ page }) => {
+      await openInvoice(page, worst, width);
+
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      await onScreen(page.getByRole('link', { name: messages.reports.print }));
+      // A name with no space turns to the next line instead of pushing the columns out of sight.
+      await expect(
+        page.getByRole('columnheader', { name: messages.salesInvoices.quantityLabel }),
+      ).toBeInViewport({ ratio: 1 });
+      expect(
+        await page.getByRole('complementary').evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(1);
+    });
+
+    const askToPost = async (page: Page) => {
+      await page.getByRole('button', { name: cycle.post, exact: true }).click();
+      const question = page.getByRole('tooltip');
+      await expect(question).toBeVisible();
+      await expect(page.locator('.ant-popover')).not.toHaveClass(/-(appear|enter)/);
+      return question;
+    };
+
+    test(`"Perlu diperiksa" dan konfirmasi Posting lolos axe dan terbaca utuh pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openInvoice(page, unposted, width);
+      await expect(page.getByRole('region', { name: messages.documentChecks.title })).toBeVisible();
+      await onScreen(await askToPost(page));
+
+      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await clippedText(page)).toEqual([]);
+    });
+
+    test(`konfirmasi Posting untuk data terburuk tetap utuh pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openInvoice(page, worstUnposted, width);
+      await onScreen(await askToPost(page));
+
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test('nomor di "Perlu diperiksa" membawa ke barisnya, di bawah judul kolom, dan menandainya', async ({
+    page,
+  }) => {
+    await openInvoice(page, unposted, 1200);
+    const row = page
+      .getByRole('row')
+      .filter({ has: page.getByRole('cell', { name: '50', exact: true }) });
+    const background = () =>
+      row
+        .getByRole('cell')
+        .first()
+        .evaluate((cell) => getComputedStyle(cell).backgroundColor);
+    const plain = await background();
+
+    await page.getByRole('button', { name: messages.documentChecks.line(50) }).click();
+
+    await expect(row).toBeFocused();
+    await expect(row).toBeInViewport({ ratio: 1 });
+    // Under the column titles, which stay under the page's head.
+    const column = await page
+      .getByRole('columnheader', { name: messages.salesInvoices.amountLabel, exact: true })
+      .boundingBox();
+    expect((await row.boundingBox())?.y ?? 0).toBeGreaterThanOrEqual(
+      (column?.y ?? 0) + (column?.height ?? 0) - 1,
+    );
+    await expect.poll(background).not.toBe(plain);
+    expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+  });
+
+  test('menu Aksi lain lolos axe WCAG A/AA, juga saat Void ditunjuk', async ({ page }) => {
+    await openInvoice(page, posted, 1200);
+    await openMenu(page);
+    await expect(page.getByRole('menuitem', { name: cycle.void })).toBeVisible();
+
+    const menu = () => new AxeBuilder({ page }).include('.ant-dropdown').withTags(wcag).analyze();
+    expect((await menu()).violations).toEqual([]);
+
+    // Its background fades in.
+    const item = page.getByRole('menuitem', { name: cycle.void });
+    await item.hover();
+    await item.evaluate((node) =>
+      Promise.all(node.getAnimations().map((animation) => animation.finished)),
+    );
+    expect((await menu()).violations).toEqual([]);
+  });
+
+  test('alasan Posting ditolak tampil walau halaman sedang digulir jauh', async ({ page }) => {
+    await openInvoice(page, unposted, 1200);
+    await page.route('**/post', (route) =>
+      route.fulfill({
+        status: 422,
+        json: {
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'FISCAL_PERIOD_CLOSED',
+          errors: [{ field: 'invoice_date', message: 'Periode Fiskal sudah ditutup' }],
+        },
+      }),
+    );
+    await page.getByRole('cell', { name: '50', exact: true }).scrollIntoViewIfNeeded();
+
+    await page.getByRole('button', { name: cycle.post, exact: true }).click();
+    await page.getByRole('button', { name: cycle.confirmPost }).click();
+
+    const reason = page.getByRole('alert').filter({ hasText: 'Periode Fiskal sudah ditutup' });
+    await expect(reason).toBeInViewport({ ratio: 1 });
+    // Under the head, not behind it.
+    const head = await title(page).locator('xpath=ancestor::header').boundingBox();
+    const below = await reason.boundingBox();
+    expect(below?.y ?? 0).toBeGreaterThanOrEqual((head?.y ?? 0) + (head?.height ?? 0) - 1);
+  });
+
+  // The column of the names must not be what is squeezed between the columns of figures, and
+  // making room for it must not push a figure out of sight.
+  test('baris muat di lembar pada 1200px dengan kolom Barang/Jasa paling sempit 200px', async ({
+    page,
+  }) => {
+    await openInvoice(page, posted, 1200);
+    const head = page.getByRole('columnheader', { name: messages.salesInvoices.itemLabel });
+    expect((await head.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(200);
+    const hidden = await head.evaluate((cell) => {
+      const scroller = cell.closest('table')?.parentElement;
+      return scroller ? scroller.scrollWidth - scroller.clientWidth : undefined;
+    });
+    expect(hidden).toBe(0);
+  });
+
+  // jsdom opens no tab and draws no edge, so how these links behave is held here (#315).
+  test.describe('aksi yang membuka halaman lain', () => {
+    const at = (path: string) => (url: URL) => url.pathname + url.search === path;
+    const invoicePage = at(`/sales/invoices/${posted.id}`);
+    const creditNote = {
+      name: messages.creditNotes.create,
+      form: at(`/sales/credit-notes/new?sales_invoice_id=${posted.id}`),
+    };
+    const copy = {
+      name: messages.salesInvoices.copy,
+      form: at(`/sales/invoices/new?copy_of=${posted.id}`),
+    };
+    const entries = (page: Page) => page.evaluate(() => history.length);
+    const item = (page: Page, name: string) => page.getByRole('menuitem', { name });
+    const creator = { ...me, permissions: [...me.permissions, 'credit_note.create'] };
+    const opened = async (page: Page) => {
+      const instead = {
+        '/api/v1/me': creator,
+        [`/api/v1/sales-invoices/${posted.id}`]: posted,
+      };
+      // A new tab asks the API too, and a page route answers only its own tab.
+      await answer(page.context(), instead);
+      await page.setViewportSize({ width: 1200, height: 800 });
+      await openAt(page, `/sales/invoices/${posted.id}`, title(page), instead);
+    };
+    /** `act` opens `form` in a tab of its own, and this one stays on the invoice. */
+    async function opensTab(page: Page, form: (url: URL) => boolean, act: () => Promise<unknown>) {
+      const [tab] = await Promise.all([page.context().waitForEvent('page'), act()]);
+      await expect(tab).toHaveURL(form);
+      expect(invoicePage(new URL(page.url()))).toBe(true);
+      await tab.close();
+    }
+    /** `act` opens `form` here, one history entry further, and no menu is left open. */
+    async function opensHere(page: Page, form: (url: URL) => boolean, act: () => Promise<unknown>) {
+      const before = await entries(page);
+      await act();
+      await expect(page).toHaveURL(form);
+      await expect(page.getByRole('menu')).toBeHidden();
+      expect(await entries(page)).toBe(before + 1);
+    }
+
+    for (const { name, form } of [creditNote, copy]) {
+      test(`${name}: klik di tepi butirnya membuka form di tab yang sama`, async ({ page }) => {
+        await opened(page);
+        await openMenu(page);
+
+        await opensHere(page, form, () => item(page, name).click({ position: { x: 2, y: 2 } }));
+      });
+
+      test(`${name}: Ctrl+klik dan klik tengah membuka tab baru`, async ({ page }) => {
+        await opened(page);
+
+        await openMenu(page);
+        await opensTab(page, form, () => item(page, name).click({ modifiers: ['ControlOrMeta'] }));
+        await page.keyboard.press('Escape');
+        await openMenu(page);
+        await opensTab(page, form, () => item(page, name).click({ button: 'middle' }));
+      });
+    }
+
+    /**
+     * Enter opens `form` here, with the key itself cancelled: no browser then also clicks the link,
+     * or the button the focus goes back to. Chromium hides a second trip to the same address, so
+     * the history alone would not show one.
+     */
+    async function entersOnce(page: Page, form: (url: URL) => boolean) {
+      await page.evaluate(() => {
+        window.addEventListener('keydown', (event) => {
+          document.body.dataset.cancelled = String(event.defaultPrevented);
+        });
+      });
+      await opensHere(page, form, () => page.keyboard.press('Enter'));
+      expect(await page.evaluate(() => document.body.dataset.cancelled)).toBe('true');
+    }
+
+    /** Opens the menu by keyboard, which leaves the focus on the first item itself. */
+    const openByKeyboard = async (page: Page) => {
+      await page.getByRole('button', { name: cycle.moreActions }).press('Enter');
+      await expect(item(page, creditNote.name)).toBeFocused();
+    };
+
+    test('Enter pada butir yang berfokus saat menu dibuka membuka form sekali', async ({
+      page,
+    }) => {
+      await opened(page);
+      await openByKeyboard(page);
+
+      await entersOnce(page, creditNote.form);
+    });
+
+    test('Enter pada tautan yang dicapai tombol panah membuka form sekali', async ({ page }) => {
+      await opened(page);
+      await openByKeyboard(page);
+      await page.keyboard.press('ArrowDown');
+      const link = item(page, copy.name).getByRole('link');
+      await expect(link).toBeFocused();
+      // The focus ring stays around the whole item, not around the words of its link.
+      await expect(link).toHaveCSS('outline-style', 'none');
+      const ring = await link.evaluate((el) => {
+        const { outlineStyle, width } = getComputedStyle(el, '::after');
+        return { outlineStyle, width: parseFloat(width) };
+      });
+      expect(ring.outlineStyle).toBe('solid');
+      expect(ring.width).toBeCloseTo((await item(page, copy.name).boundingBox())?.width ?? 0, 0);
+
+      await entersOnce(page, copy.form);
+    });
+
+    test('Ctrl+Enter pada tautan membuka tab baru', async ({ page }) => {
+      await opened(page);
+      await openByKeyboard(page);
+      await page.keyboard.press('ArrowDown');
+      await expect(item(page, copy.name).getByRole('link')).toBeFocused();
+
+      await opensTab(page, copy.form, () => page.keyboard.press('ControlOrMeta+Enter'));
+      await expect(page.getByRole('button', { name: cycle.moreActions })).toBeFocused();
+    });
+
+    test('Ctrl+Enter pada butir yang berfokus saat menu dibuka membuka tab baru', async ({
+      page,
+    }) => {
+      await opened(page);
+      await openByKeyboard(page);
+
+      await opensTab(page, creditNote.form, () => page.keyboard.press('ControlOrMeta+Enter'));
+    });
+
+    test('jalan keluar di dialog Void yang tertahan juga tautan', async ({ page }) => {
+      await opened(page);
+      await openMenu(page);
+      await item(page, cycle.void).click();
+      const way = page.getByRole('dialog').getByRole('link', { name: creditNote.name });
+
+      await opensTab(page, creditNote.form, () => way.click({ modifiers: ['ControlOrMeta'] }));
+      await opensTab(page, creditNote.form, () => way.click({ button: 'middle' }));
+      await opensHere(page, creditNote.form, () => way.click());
+    });
+  });
+
+  test('fokus kembali ke Aksi lain setelah dialog Void ditutup', async ({ page }) => {
+    await openInvoice(page, posted, 1200);
+    const more = page.getByRole('button', { name: cycle.moreActions });
+
+    await more.click();
+    await page.getByRole('menuitem', { name: cycle.void }).click();
+    const dialog = page.getByRole('dialog');
+    // Escape reaches the dialog only once it has finished appearing and taken the focus.
+    await expect(dialog).not.toHaveClass(/ant-zoom-appear/);
+    await expect(dialog.locator(':focus')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+
+    await expect(dialog).toBeHidden();
+    await expect(more).toBeFocused();
+  });
+
+  test('fokus kembali ke Aksi lain setelah dialog Faktur Pajak ditutup', async ({ page }) => {
+    const recorded: Schemas['SalesInvoice'] = {
+      ...posted,
+      tax_invoice: {
+        number: '04002600000012345',
+        date: '2026-03-12',
+        recorded_at: '2026-03-12T03:00:00Z',
+        recorded_by: user,
+      },
+    };
+    await openInvoice(page, posted, 1200);
+    await answer(page, { [`/api/v1/sales-invoices/${posted.id}`]: recorded });
+    await page.reload();
+
+    await openMenu(page);
+    await page.getByRole('menuitem', { name: messages.salesInvoices.recordTaxInvoice }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).not.toHaveClass(/ant-zoom-appear/);
+    await expect(dialog.locator(':focus')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('button', { name: cycle.moreActions })).toBeFocused();
+  });
+
+  test('tampil seperti gambar acuan', async ({ page }) => {
+    await openInvoice(page, posted, 1200);
+    await expect(page).toHaveScreenshot('detail.png', { animations: 'disabled', fullPage: true });
+  });
+});
+
+// The other Sales documents, those of Kas & Bank, and Jurnal Umum, drawn the same way.
+test.describe('detail dokumen lain', () => {
+  const cycle = messages.sourceDocument('');
+  const title = (page: Page) => page.getByRole('heading', { level: 1 });
+  const openOther = async (page: Page, path: string, width: number) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openAt(page, path, title(page));
+  };
+
+  for (const { path, print } of others) {
+    const kind = path.split('/')[2] ?? path;
+    for (const width of widths) {
+      test(`${kind} lolos axe WCAG A/AA pada ${String(width)}px`, async ({ page }) => {
+        await openOther(page, path, width);
+
+        expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+      });
+
+      test(`${kind}: nomor dan semua tombol terbaca utuh pada ${String(width)}px`, async ({
+        page,
+      }) => {
+        await openOther(page, path, width);
+
+        const parts = [
+          title(page),
+          page.getByRole('button', { name: cycle.moreActions }),
+          ...(print ? [page.getByRole('link', { name: messages.reports.print })] : []),
+        ];
+        for (const part of parts) {
+          await expect(part).toBeInViewport({ ratio: 1 });
+          expect(await part.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(
+            1,
+          );
+        }
+        expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+        expect(await clippedText(page)).toEqual([]);
+        // A title wider than its column runs under the next one.
+        const cut = await page
+          .locator('th')
+          .evaluateAll((cells) =>
+            cells
+              .filter((cell) => cell.scrollWidth > cell.clientWidth)
+              .map((cell) => cell.textContent),
+          );
+        expect(cut).toEqual([]);
+      });
+    }
+  }
+
+  for (const { path } of waiting) {
+    const kind = path.split('/')[2] ?? path;
+    for (const width of widths) {
+      test(`${kind} Diajukan: judul dan tombolnya terbaca utuh pada ${String(width)}px`, async ({
+        page,
+      }) => {
+        await openOther(page, path, width);
+
+        for (const part of [
+          title(page),
+          page.getByRole('button', { name: cycle.post, exact: true }),
+          page.getByRole('button', { name: cycle.returnToDraft }),
+        ]) {
+          await expect(part).toBeInViewport({ ratio: 1 });
+          expect(await part.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(
+            1,
+          );
+        }
+        expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+        expect(await clippedText(page)).toEqual([]);
+      });
+    }
+  }
+
+  // #238: a table that scrolls sideways has no link in every row to carry the keyboard into it.
+  test('tabel baris yang lebar bisa difokus dan digulir dengan papan ketik', async ({ page }) => {
+    // A Faktur with the longest names and amounts, whose columns cannot fit.
+    await openOther(page, `/sales/invoices/${worst.id}`, 1200);
+    const lines = page.getByRole('group', { name: messages.documentForm.linesTitle });
+    await expect(lines).toHaveCount(1);
+    const scrolled = () => lines.evaluate((el) => el.scrollLeft);
+    expect(await scrolled()).toBe(0);
+
+    await lines.focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+
+    await expect.poll(scrolled).toBeGreaterThan(0);
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test('tabel baris yang muat tidak menambah perhentian Tab', async ({ page }) => {
+    await openOther(page, `/sales/credit-notes/${note.id}`, 1440);
+
+    await expect(page.getByRole('group', { name: messages.documentForm.linesTitle })).toHaveCount(
+      0,
+    );
+  });
+});

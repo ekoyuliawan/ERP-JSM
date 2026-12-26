@@ -1,6 +1,6 @@
-// Every route of the router with the answers that open it: what `setiap halaman` of pages.spec.ts
+// Every route of the router with the answers that open it: what `setiap halaman` of pages-frame.spec.ts
 // checks and what `npm run shoot` photographs. A new route gets its entry here; the last test of
-// pages.spec.ts holds the list to src/router.tsx.
+// pages-frame.spec.ts holds the list to src/router.tsx.
 import type { components } from '../src/lib/api/schema.d.ts';
 import { worstOf } from './browser.ts';
 import {

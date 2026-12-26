@@ -1,0 +1,573 @@
+/// <reference lib="dom" />
+// The frame and what every page shares: login, contrast, motion, the dialogs a key opens, and
+// the sweep of every route.
+// What these checks are for, and what answers them: browser.ts.
+import { readFileSync } from 'node:fs';
+
+import AxeBuilder from '@axe-core/playwright';
+import { type Locator, type Page, expect, test } from '@playwright/test';
+
+import { messages } from '../src/lib/messages.ts';
+import {
+  answerHealth,
+  brokenFigures,
+  clippedText,
+  faintPlaceholders,
+  moving,
+  open,
+  openAt,
+  pageOverflow,
+  printInArial,
+  busy,
+  widths,
+  wcag,
+} from './browser.ts';
+import { me, posted, submitted, user } from './fixtures.ts';
+import { visits } from './visits.ts';
+import * as reportData from './fixtures/reports.ts';
+
+test.describe('halaman login', () => {
+  const submit = (page: Page) => page.getByRole('button', { name: messages.auth.submit });
+  const openLogin = (page: Page) => openAt(page, '/login', submit(page));
+
+  for (const width of widths) {
+    test(`lolos axe WCAG A/AA pada ${String(width)}px, juga saat menampilkan kesalahan isian`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openLogin(page);
+      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+
+      await submit(page).click();
+      await expect(page.getByText(messages.auth.passwordRequired)).toBeVisible();
+      // The message still fades in for a frame or two, which reads as a fainter colour.
+      await expect(async () => {
+        expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+      }).toPass({ timeout: 5000 });
+    });
+
+    test(`tidak meluap ke samping dan teksnya utuh pada ${String(width)}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openLogin(page);
+
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await clippedText(page)).toEqual([]);
+    });
+  }
+
+  test('huruf dilayani aplikasi sendiri, tanpa permintaan ke server lain', async ({
+    page,
+    baseURL,
+  }) => {
+    const requests: string[] = [];
+    page.on('request', (request) => requests.push(request.url()));
+    await openLogin(page);
+
+    const origin = new URL(baseURL ?? '').origin;
+    expect(requests.filter((url) => !url.startsWith(origin) && !url.startsWith('data:'))).toEqual(
+      [],
+    );
+    const loaded = await page.evaluate(() =>
+      [...document.fonts].filter((face) => face.status === 'loaded').map((face) => face.family),
+    );
+    expect(new Set(loaded)).toEqual(new Set(['Source Sans 3 Variable', 'Source Serif 4 Variable']));
+  });
+
+  test('memutar ikon tombol yang sedang memproses', async ({ page }) => {
+    // The other checks run with reduced motion, which stops every animation.
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await open(page, '/login');
+    await page.route('**/api/v1/auth/login', () => undefined);
+    await page.getByLabel(messages.auth.emailLabel).fill(user.email);
+    await page.getByLabel(messages.auth.passwordLabel, { exact: true }).fill('kata-sandi-uji');
+    await submit(page).click();
+    const spinner = page.locator('form').getByRole('img', { name: messages.busy });
+    await expect(spinner).toBeVisible();
+
+    await expect
+      .poll(() => spinner.evaluate((icon) => getComputedStyle(icon).animationName))
+      .not.toBe('none');
+  });
+
+  test('tidak beranimasi saat perangkat meminta kurangi gerak', async ({ page }) => {
+    await open(page, '/login');
+    // A login that never answers keeps the button's spinner on screen.
+    await page.route('**/api/v1/auth/login', () => undefined);
+    await page.getByLabel(messages.auth.emailLabel).fill(user.email);
+    await page.getByLabel(messages.auth.passwordLabel, { exact: true }).fill('kata-sandi-uji');
+    await submit(page).click();
+    await expect(page.locator('form').getByRole('img', { name: messages.busy })).toBeVisible();
+
+    expect(await moving(page)).toEqual([]);
+  });
+
+  test('tampil seperti gambar acuan', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await openLogin(page);
+    await expect(page).toHaveScreenshot('login.png', { animations: 'disabled' });
+  });
+});
+
+// A dialog is what moves most: it must stand still and still open and close.
+test('dialog tetap terbuka dan tertutup saat perangkat meminta kurangi gerak', async ({ page }) => {
+  await open(page, '/sales/customers');
+  await page.getByRole('button', { name: messages.customers.add }).click();
+  const dialog = page.getByRole('dialog', { name: messages.customers.addTitle });
+  await expect(dialog).toBeVisible();
+  expect(await moving(page)).toEqual([]);
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
+// A popup is placed by measuring it, which a transition on every element gets wrong: it then stays
+// far outside the window.
+test('pilihan dan kalender muncul di dalam jendela saat perangkat meminta kurangi gerak', async ({
+  page,
+}) => {
+  await open(page, '/sales/invoices');
+
+  await page.getByRole('combobox', { name: messages.statusFilter.label }).click();
+  await expect(page.locator('.ant-select-dropdown')).toBeInViewport();
+  await page.keyboard.press('Escape');
+
+  await page.getByLabel(messages.salesInvoices.invoiceDateFromLabel).click();
+  await expect(page.locator('.ant-picker-dropdown')).toBeInViewport();
+});
+
+// Leaving the input accepts what was typed and turns the calendar to it, so a click on the
+// calendar must not leave it.
+test('hari yang diklik di kalender menang atas ketikan yang belum diterima', async ({ page }) => {
+  await open(page, '/sales/invoices');
+  const from = page.getByLabel(messages.salesInvoices.invoiceDateFromLabel);
+
+  await from.click();
+  await from.pressSequentially('5/8/2026');
+  await page.getByTitle('2026-04-20').click();
+
+  await expect(from).toHaveValue('20 Apr 2026');
+});
+
+// The text and background pairs of #239, each on a page that shows them. Only contrast is held
+// here: the rest of axe and the layout checks join with the ticket that finishes each kind of page.
+test.describe('kontras teks', () => {
+  const pages = [
+    ['daftar', '/sales/invoices', messages.documentStatus.VOIDED],
+    ['detail', `/sales/invoices/${posted.id}`, messages.settlement.status.PARTIAL],
+    ['form', '/sales/invoices/new', messages.documentForm.save],
+    ['master', '/sales/customers', messages.customers.inactive],
+    [
+      'Bukti Potong',
+      '/sales/withholding-certificates',
+      messages.withholdingCertificates.statuses.PENDING,
+    ],
+  ] as const;
+
+  for (const [kind, path, shown] of pages) {
+    test(`${kind} lolos kontras axe`, async ({ page }) => {
+      await openAt(page, path, page.getByText(shown, { exact: true }).first());
+
+      const results = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
+      expect(results.violations).toEqual([]);
+      expect(await faintPlaceholders(page)).toEqual([]);
+    });
+  }
+});
+
+// The frame every page behind a Session shares: the menu across the top and the way back up. Seen
+// here on a detail page, which shows all of it.
+test.describe('kerangka halaman', () => {
+  const nav = messages.nav;
+  const modules = [nav.sales, nav.cashAndBank, nav.finance, nav.reports, nav.settings];
+  const menu = (page: Page) => page.getByRole('navigation', { name: nav.menu });
+  const openDetail = (page: Page) =>
+    openAt(page, `/sales/invoices/${posted.id}`, page.getByRole('heading', { level: 1 }));
+
+  /** The frame's own text and controls that fall outside the window. */
+  function outside(part: Locator) {
+    return part.locator('a, button, span').evaluateAll((elements) =>
+      elements
+        .filter((element) => {
+          const box = element.getBoundingClientRect();
+          return (
+            box.left < 0 ||
+            box.right > document.documentElement.clientWidth ||
+            element.scrollWidth > element.clientWidth + 1
+          );
+        })
+        // An inline box has no width of its own to run past.
+        .filter((element) => getComputedStyle(element).display !== 'inline')
+        .map((element) => element.textContent),
+    );
+  }
+
+  for (const width of widths) {
+    test(`semua entri menu terjangkau dan utuh pada ${String(width)}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openDetail(page);
+
+      await expect(menu(page).getByRole('link', { name: nav.home })).toBeInViewport({ ratio: 1 });
+      for (const module of modules) {
+        await menu(page).getByRole('button', { name: module }).click();
+        const panel = menu(page).getByRole('group', { name: module });
+        await expect(panel).toBeInViewport({ ratio: 1 });
+        expect(await outside(panel)).toEqual([]);
+      }
+      expect(await outside(page.getByRole('banner'))).toEqual([]);
+      // The menu and what stands at its right share one row.
+      const middle = async (part: Locator) => {
+        const box = await part.boundingBox();
+        return (box?.y ?? 0) + (box?.height ?? 0) / 2;
+      };
+      const home = await middle(menu(page).getByRole('link', { name: nav.home }));
+      const account = await middle(page.getByRole('button', { name: user.email }));
+      expect(Math.abs(account - home)).toBeLessThan(5);
+    });
+
+    test(`menu dan remah roti lolos axe WCAG A/AA pada ${String(width)}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openDetail(page);
+      await menu(page).getByRole('button', { name: nav.sales }).click();
+      await expect(menu(page).getByRole('group', { name: nav.sales })).toBeVisible();
+
+      const results = await new AxeBuilder({ page })
+        .include('header')
+        .include(`nav[aria-label="${nav.breadcrumb}"]`)
+        .withTags(wcag)
+        .analyze();
+      expect(results.violations).toEqual([]);
+      expect(await moving(page)).toEqual([]);
+    });
+  }
+
+  test('di bawah 1024px menu ada di balik satu tombol', async ({ page }) => {
+    await page.setViewportSize({ width: 1023, height: 800 });
+    await openDetail(page);
+
+    await expect(menu(page).getByRole('button')).toHaveText([nav.menuButton]);
+    await menu(page).getByRole('button').click();
+    const drawer = page.getByRole('dialog');
+    for (const module of modules) {
+      await expect(drawer.getByRole('heading', { name: module })).toBeVisible();
+    }
+    // The drawer is drawn outside the frame: its entries carry the menu's own look all the same.
+    const home = drawer
+      .getByRole('navigation', { name: nav.menu })
+      .getByRole('link', { name: nav.home });
+    // A flex item of the column it is in: unstyled, it would be an inline link.
+    await expect(home).toHaveCSS('display', 'flex');
+    expect(
+      (await new AxeBuilder({ page }).include('.ant-drawer').withTags(wcag).analyze()).violations,
+    ).toEqual([]);
+  });
+
+  test('tautan lewati ke isi muncul saat difokus dan menuju isi', async ({ page }) => {
+    // A list opens with nothing in focus; a document's page starts from its title.
+    await openAt(page, '/sales/invoices', page.getByRole('table'));
+    const skip = page.getByRole('link', { name: nav.skip });
+    await expect(skip).not.toBeInViewport();
+
+    await page.keyboard.press('Tab');
+    await expect(skip).toBeFocused();
+    await expect(skip).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Enter');
+
+    await expect(page.getByRole('main')).toBeFocused();
+  });
+
+  test('menu lain redup, yang sedang dibuka dan inisial User berwarna kuningan', async ({
+    page,
+  }) => {
+    await openDetail(page);
+    const brass = 'rgb(220, 189, 132)';
+
+    await expect(menu(page).getByRole('button', { name: nav.sales })).toHaveCSS('color', brass);
+    await expect(menu(page).getByRole('link', { name: nav.home })).toHaveCSS(
+      'color',
+      'rgb(196, 187, 177)',
+    );
+    await expect(page.getByRole('button', { name: user.email }).locator('.ant-avatar')).toHaveCSS(
+      'background-color',
+      brass,
+    );
+  });
+
+  test('tampil seperti gambar acuan', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await openDetail(page);
+    // Only the frame: the content under it is redrawn by the tickets of each kind of page.
+    const content = await page.getByRole('main').boundingBox();
+    await expect(page).toHaveScreenshot('kerangka.png', {
+      animations: 'disabled',
+      clip: { x: 0, y: 0, width: 1200, height: content?.y ?? 0 },
+    });
+
+    await menu(page).getByRole('button', { name: nav.sales }).click();
+    await expect(menu(page).getByRole('group', { name: nav.sales })).toHaveScreenshot(
+      'menu-penjualan.png',
+      { animations: 'disabled' },
+    );
+  });
+});
+
+// The two dialogs a key opens. Where the focus goes back to is only read here: a closing
+// animation never ends in the page tests.
+test.describe('pencarian dan daftar pintasan', () => {
+  const search = (page: Page) => page.getByRole('combobox', { name: messages.search.title });
+  const list = (page: Page) => page.getByRole('dialog', { name: messages.shortcuts.title });
+  const openList = (page: Page) =>
+    openAt(page, '/sales/customers', page.getByRole('cell', { name: 'SINAR', exact: true }));
+
+  for (const width of widths) {
+    test(`lolos axe WCAG A/AA dan utuh pada ${String(width)}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openList(page);
+      const violations = async () =>
+        (await new AxeBuilder({ page }).include('[role="dialog"]').withTags(wcag).analyze())
+          .violations;
+
+      await page.keyboard.press('Control+k');
+      await expect(search(page)).toBeFocused();
+      expect(await violations()).toEqual([]);
+      expect(await clippedText(page)).toEqual([]);
+      await page.keyboard.press('Escape');
+
+      await page.keyboard.press('?');
+      await expect(list(page)).toBeVisible();
+      expect(await violations()).toEqual([]);
+      expect(await clippedText(page)).toEqual([]);
+    });
+  }
+
+  test('pencarian terbuka di atas dialog, dan fokus kembali ke isian asalnya', async ({ page }) => {
+    await openList(page);
+    await page.getByRole('button', { name: messages.customers.add }).click();
+    const name = page
+      .getByRole('dialog', { name: messages.customers.addTitle })
+      .getByLabel(messages.customers.nameLabel, { exact: true });
+    await name.fill('PT Baru');
+
+    await page.keyboard.press('Control+k');
+    await expect(search(page)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(name).toBeFocused();
+
+    // Leaving the changed dialog asks first; staying gives the field its focus back.
+    await page.keyboard.press('Control+k');
+    await search(page).fill(messages.nav.salesInvoices);
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: messages.unsavedChanges.stay }).click();
+
+    await expect(name).toBeFocused();
+    await expect(name).toHaveValue('PT Baru');
+    await expect(page).toHaveURL(/\/sales\/customers$/);
+  });
+
+  test('pencarian menutupi konfirmasi Posting yang sedang terbuka', async ({ page }) => {
+    await openAt(page, `/sales/invoices/${submitted.id}`, page.getByRole('heading', { level: 1 }));
+    await page
+      .getByRole('button', {
+        name: messages.sourceDocument(messages.salesInvoices.title).post,
+        exact: true,
+      })
+      .click();
+    const question = page.getByRole('tooltip');
+    await expect(question).toBeVisible();
+    const confirm = question.getByRole('button').last();
+    const covered = () =>
+      confirm.evaluate((button) => {
+        const box = button.getBoundingClientRect();
+        const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return !button.contains(top);
+      });
+    // The popup is placed a frame after it shows.
+    await expect.poll(covered).toBe(false);
+
+    await page.keyboard.press('Control+k');
+    await expect(search(page)).toBeFocused();
+
+    await expect.poll(covered).toBe(true);
+  });
+
+  test('daftar pintasan dibuka dari menu User dan fokus kembali ke tombolnya', async ({ page }) => {
+    await openList(page);
+    const account = page.getByRole('button', { name: user.email });
+
+    await account.click();
+    await page.getByRole('menuitem', { name: messages.shortcuts.title }).click();
+    await expect(list(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await expect(list(page)).toBeHidden();
+    await expect(account).toBeFocused();
+  });
+
+  test('daftar pintasan dari tombol bantuan mengembalikan fokus ke tombolnya', async ({ page }) => {
+    await openList(page);
+    const help = page.getByRole('button', { name: messages.shortcuts.title });
+
+    await help.click();
+    await expect(list(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await expect(list(page)).toBeHidden();
+    await expect(help).toBeFocused();
+  });
+
+  test('halaman yang dipilih terbuka dengan fokus di isinya', async ({ page }) => {
+    await openList(page);
+
+    await page.keyboard.press('Control+k');
+    await search(page).fill(messages.nav.salesInvoices);
+    await page.keyboard.press('Enter');
+
+    await expect(page).toHaveURL(/\/sales\/invoices$/);
+    await expect(page.getByRole('main')).toBeFocused();
+  });
+});
+
+test.describe('nama User 100 karakter tanpa spasi', () => {
+  const name = 'W'.repeat(100);
+  const by = { ...user, name };
+  const instead = {
+    '/api/v1/me': { ...me, name },
+    [`/api/v1/sales-invoices/${posted.id}`]: {
+      ...posted,
+      trail: { ...posted.trail, created_by: by, updated_by: by, posted_by: by },
+    },
+  };
+
+  for (const width of [1200, 1024]) {
+    test(`tidak melebarkan menu akun dan Jejak Dokumen pada lebar ${String(width)}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openAt(
+        page,
+        `/sales/invoices/${posted.id}`,
+        page.getByRole('heading', { level: 1 }),
+        instead,
+      );
+      await expect(page.getByText(name).first()).toBeVisible();
+      expect(await pageOverflow(page)).toBe(0);
+
+      await page.getByRole('button', { name }).click();
+
+      await expect(page.getByRole('menu')).toBeVisible();
+      await expect(page.getByRole('menu').getByText(me.email)).toBeVisible();
+      expect(await clippedText(page)).toEqual([]);
+    });
+  }
+
+  test('turun baris di kop cetakan', async ({ page }) => {
+    await open(page, '/print/finance/trial-balance', {
+      ...reportData.answers,
+      '/api/v1/me': { ...reportData.answers['/api/v1/me'], name },
+    });
+    await expect(page.getByText(name)).toBeVisible();
+    expect(await pageOverflow(page)).toBe(0);
+  });
+});
+
+// Every page of the application, not one per kind (#288): axe, and no sideways scroll, at both
+// desktop widths. Lists, details and edit forms hold the worst data; a print holds ordinary data,
+// since paper has one width. The pages and their answers are in visits.ts, and the last test holds
+// that list to the router.
+test.describe('setiap halaman', () => {
+  for (const { route, path, instead, worst, checkedWorst } of visits) {
+    test(`${route} lolos axe dan tidak bergulir ke samping`, async ({ page }) => {
+      const unanswered: string[] = [];
+      page.on('response', (response) => {
+        if (response.status() === 500) {
+          unanswered.push(response.url());
+        }
+      });
+      await answerHealth(page);
+      await page.setViewportSize({ width: widths[0] ?? 1200, height: 800 });
+      await open(page, path, checkedWorst ? worst : instead);
+      if (route.startsWith('/print/')) {
+        await printInArial(page);
+      }
+      const loaded =
+        route === '/login'
+          ? page.getByRole('button', { name: messages.auth.submit })
+          : page.getByRole('heading', { level: 1 }).first();
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 800 });
+        await expect(loaded).toBeVisible();
+        await expect(page.locator(busy)).toHaveCount(0);
+        await page.evaluate(() => document.fonts.ready);
+        // The page is what it shows when loaded, not why it could not be.
+        await expect(page.locator('.ant-alert-error, .ant-result')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: messages.retry })).toHaveCount(0);
+
+        expect
+          .soft(
+            (await new AxeBuilder({ page }).withTags(wcag).analyze()).violations.map(
+              ({ id, nodes }) => `${id}: ${nodes.map((node) => node.target.join(' ')).join(', ')}`,
+            ),
+            `axe pada ${String(width)}px`,
+          )
+          .toEqual([]);
+        expect
+          .soft(await pageOverflow(page), `meluap pada ${String(width)}px`)
+          .toBeLessThanOrEqual(0);
+      }
+      expect(unanswered).toEqual([]);
+    });
+  }
+
+  // A4 less the side margins of PrintedPage's @page rule, in CSS pixels.
+  const paper = { portrait: 703, landscape: 1032 };
+  for (const { route, path, worst } of visits.filter((visit) =>
+    visit.route.startsWith('/print/'),
+  )) {
+    test(`${route} dengan data terburuk muat di kertas`, async ({ page }) => {
+      expect(worst).toBeDefined();
+      await page.setViewportSize({ width: paper.landscape, height: 800 });
+      await open(page, path, worst);
+      await expect(page.locator('td').first()).toBeVisible();
+      await expect(page.locator(busy)).toHaveCount(0);
+      await printInArial(page);
+      await page.emulateMedia({ media: 'print' });
+      const landscape = (await page.locator('style').allTextContents()).some((css) =>
+        css.includes('size: A4 landscape'),
+      );
+      const width = landscape ? paper.landscape : paper.portrait;
+      await page.setViewportSize({ width, height: 800 });
+
+      // Six columns of 13 digits leave Umur Piutang no name to turn: the browser shrinks the page
+      // to the paper, which it does whole while the page is only a little too wide.
+      const spare = route === '/print/sales/receivables-aging' ? width * 0.15 : 0;
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(spare);
+      expect(await brokenFigures(page)).toEqual([]);
+    });
+  }
+
+  // With no fixture for what it prints, its load fails: a report, then a Source Document.
+  for (const path of [
+    '/print/finance/trial-balance',
+    '/print/sales/invoices/0190f1d2-0000-7000-8000-000000000999',
+  ]) {
+    test(`Coba lagi di ${path} yang gagal tidak ikut tercetak`, async ({ page }) => {
+      await open(page, path, {
+        '/api/v1/me': { ...me, permissions: [...me.permissions, 'journal_entry.read'] },
+      });
+      const retry = page.getByRole('button', { name: messages.retry });
+      await expect(retry).toBeVisible();
+
+      await page.emulateMedia({ media: 'print' });
+
+      await expect(retry).toBeHidden();
+    });
+  }
+
+  test('daftar halaman di atas sama dengan rute aplikasi', () => {
+    const router = readFileSync(new URL('../src/router.tsx', import.meta.url), 'utf8');
+    const routes = [...router.matchAll(/getParentRoute: \(\) => (\w+),\s+path: '([^']+)'/g)]
+      .map(([, parent, path]) => (parent === 'printRoute' ? `/print${path}` : path))
+      .filter((path) => path !== '/print');
+
+    expect([...new Set(visits.map(({ route }) => route))].sort()).toEqual(routes.sort());
+  });
+});

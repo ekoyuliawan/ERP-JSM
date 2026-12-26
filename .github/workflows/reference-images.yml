@@ -35,12 +35,12 @@ jobs:
         run: |
           npx vite preview --port 4173 --strictPort &
           timeout 60 bash -c 'until curl -sf http://localhost:4173/ >/dev/null; do sleep 1; done'
-          npx playwright test pages.spec.ts --grep "gambar acuan" --update-snapshots=changed
+          npx playwright test --grep "gambar acuan" --update-snapshots=changed
         env:
           E2E_BASE_URL: http://localhost:4173
       - name: Images that differ from the branch
-        run: git status --short e2e/pages.spec.ts-snapshots
+        run: git status --short e2e/reference-images
       - uses: actions/upload-artifact@v7
         with:
           name: reference-images
-          path: frontend/e2e/pages.spec.ts-snapshots
+          path: frontend/e2e/reference-images
