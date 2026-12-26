@@ -775,6 +775,31 @@ describe('Reset password', () => {
     expect(router.state.location.pathname).toBe('/settings/users');
   });
 
+  it('masih bisa mencari selama reset berjalan, dan tidak merebut fokus bila ditolak', async () => {
+    const gate = deferred();
+    const { user, router } = await open(
+      http.post('/api/v1/users/{userId}/reset-password', async ({ response }) => {
+        await gate.promise;
+        return response.untyped(refused(409, 'VERSION_CONFLICT'));
+      }),
+    );
+    await user.click(resetButton(rina));
+    const asked = await question(text.resetTitle(rina.name));
+    await user.click(within(asked).getByRole('button', { name: text.resetConfirm }));
+
+    const search = screen.getByRole('searchbox', { name: text.searchLabel });
+    await user.type(search, 'rin{Enter}');
+    await waitFor(() => {
+      expect(router.state.location.search).toMatchObject({ q: 'rin' });
+    });
+    const status = screen.getByRole('combobox', { name: messages.statusFilter.label });
+    status.focus();
+    gate.resolve();
+
+    expect(await screen.findByText(text.resetConflict)).toBeInTheDocument();
+    expect(status).toHaveFocus();
+  });
+
   it('menyebut sebab penolakan di halaman dan memindahkan fokus ke sana', async () => {
     const { user } = await open(
       http.post('/api/v1/users/{userId}/reset-password', ({ response }) =>
@@ -785,7 +810,7 @@ describe('Reset password', () => {
     const asked = await question(text.resetTitle(rina.name));
     await user.click(within(asked).getByRole('button', { name: text.resetConfirm }));
 
-    const message = await screen.findByText(text.conflict);
+    const message = await screen.findByText(text.resetConflict);
     await waitFor(() => {
       expect(message.closest('[tabindex="-1"]')).toHaveFocus();
     });

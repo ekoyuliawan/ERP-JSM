@@ -52,7 +52,8 @@ export interface MasterDialogText {
 }
 
 export interface AfterSaveProps<Added> {
-  added: Added;
+  /** What was added, or what a change revealed. */
+  revealed: Added;
   /** The button that opened the dialog that saved it, for the focus to go back to. */
   opener: HTMLElement;
   onClose: () => void;

@@ -14,6 +14,7 @@ import { SaveErrors } from '../components/SaveErrors';
 import { SuccessAnnouncement } from '../components/SuccessMessage';
 import { TemporaryPasswordDialog } from '../components/TemporaryPasswordDialog';
 import { TextField } from '../components/TextField';
+import { useActionFocus } from '../hooks/useActionFocus';
 import { useMe } from '../hooks/useAuth';
 import { useRoles } from '../hooks/useRoles';
 import { type PasswordReset, userApi, useResetUserPassword, useUsers } from '../hooks/useUsers';
@@ -86,12 +87,12 @@ function UserFields({ form: { control }, record }: MasterFieldsProps<User, UserV
   );
 }
 
-function AfterSave({ added, opener, onClose }: AfterSaveProps<UserWithTemporaryPassword>) {
+function AfterSave({ revealed, opener, onClose }: AfterSaveProps<UserWithTemporaryPassword>) {
   return (
     <TemporaryPasswordDialog
-      name={added.name}
-      email={added.email}
-      password={added.temporary_password}
+      name={revealed.name}
+      email={revealed.email}
+      password={revealed.temporary_password}
       opener={opener}
       onClose={onClose}
     />
@@ -160,11 +161,17 @@ export function UsersPage() {
   const me = useMe();
   const reset = useResetUserPassword();
   const [resetName, setResetName] = useState<string>();
-  // The new password is only in the answer: the page is not left before it is shown.
-  useBlocker({ shouldBlockFn: () => reset.isPending, enableBeforeUnload: reset.isPending });
+  const { sentFrom, mayFocus } = useActionFocus();
+  // The new password is only in the answer: the page is not left before it is shown. Its own
+  // search and filters may change meanwhile.
+  useBlocker({
+    shouldBlockFn: ({ current, next }) => reset.isPending && current.pathname !== next.pathname,
+    enableBeforeUnload: reset.isPending,
+  });
 
   const send = (request: PasswordReset) => {
     setResetName(undefined);
+    sentFrom(request.opener);
     return reset.mutateAsync(request);
   };
   const rowActions = (user: User) =>
@@ -200,8 +207,9 @@ export function UsersPage() {
             <SaveErrors
               error={reset.error}
               fields={[]}
-              conflictMessage={text.conflict}
+              conflictMessage={text.resetConflict}
               failedMessage={text.resetFailed}
+              mayFocus={mayFocus}
             />
             <SuccessAnnouncement
               message={resetName === undefined ? undefined : text.resetDone(resetName)}

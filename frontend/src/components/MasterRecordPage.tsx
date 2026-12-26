@@ -122,7 +122,7 @@ export function MasterRecordPage<
 type Dialog<Record> = { mode: 'create' } | { mode: 'edit'; record: Record };
 
 /** What a save revealed and is still being shown, with the button that opened it. */
-interface JustAdded<Added> {
+interface Revealed<Added> {
   record: Added;
   opener: HTMLElement;
 }
@@ -145,7 +145,7 @@ function MasterRecordList<
   const scrollRegion = useScrollRegion(text.title);
   const [dialog, setDialog] = useState<Dialog<Record> | null>(null);
   const [saved, setSaved] = useState(false);
-  const [added, setAdded] = useState<JustAdded<Added> | null>(null);
+  const [revealed, setRevealed] = useState<Revealed<Added> | null>(null);
   // Where the focus goes back once what a save revealed has been shown.
   const openedBy = useRef<HTMLElement | null>(null);
 
@@ -266,19 +266,19 @@ function MasterRecordList<
               record !== undefined &&
               openedBy.current !== null
             ) {
-              setAdded({ record, opener: openedBy.current });
+              setRevealed({ record, opener: openedBy.current });
             } else {
               setSaved(true);
             }
           }}
         />
       )}
-      {added !== null && master.AfterSave !== undefined && (
+      {revealed !== null && master.AfterSave !== undefined && (
         <master.AfterSave
-          added={added.record}
-          opener={added.opener}
+          revealed={revealed.record}
+          opener={revealed.opener}
           onClose={() => {
-            setAdded(null);
+            setRevealed(null);
             setSaved(true);
           }}
         />

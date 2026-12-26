@@ -108,6 +108,8 @@ export const messages = {
       'User ini langsung keluar dari semua perangkat dan harus login dengan Password sementara yang baru.',
     resetConfirm: 'Reset',
     resetDone: (name: string) => `Password ${name} sudah di-reset.`,
+    resetConflict:
+      'User ini sudah diubah orang lain. Daftar sudah dimuat ulang; periksa lalu reset lagi.',
     resetFailed: 'Password gagal di-reset. Coba lagi beberapa saat lagi.',
   },
   temporaryPassword: {

@@ -385,8 +385,8 @@ VALUES (@email, @name, @password_hash, @now, true, @now, @by::uuid)
 RETURNING id;
 
 -- name: LockAdministratorRole :one
--- Every change to a User takes this lock before the User's, so two Administrators cannot each
--- count the other as the one who remains (ADR 0020).
+-- A change that can take an Administrator away (UpdateUser) takes this lock before the User's, so
+-- two Administrators cannot each count the other as the one who remains (ADR 0020).
 SELECT id FROM core_roles
 WHERE is_system
 FOR UPDATE;

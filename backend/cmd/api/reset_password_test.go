@@ -81,10 +81,13 @@ func TestResetPasswordRefusesAnUnknownEmailAnInactiveUserAndNoEmail(t *testing.T
 		args []string
 		want string
 	}{
-		"unknown email": {[]string{"--email", "lain@jsm.co.id"}, `tidak ada User dengan email "lain@jsm.co.id"`},
-		"inactive User": {[]string{"--email", "admin@jsm.co.id"}, "nonaktif"},
-		"no email":      {nil, "--email"},
-		"stray words":   {[]string{"--email", "admin@jsm.co.id", "sekarang"}, "sekarang"},
+		"unknown email": {[]string{"--email", "lain@jsm.co.id"}, `reset-password: tidak ada User dengan email "lain@jsm.co.id"`},
+		"inactive User": {
+			[]string{"--email", "admin@jsm.co.id"},
+			"reset-password: Password User nonaktif tidak bisa di-reset. Aktifkan kembali User itu.",
+		},
+		"no email":    {nil, "--email"},
+		"stray words": {[]string{"--email", "admin@jsm.co.id", "sekarang"}, "sekarang"},
 	} {
 		out, err := resetByCommand(t, pool, tc.args...)
 		if err == nil || !strings.Contains(err.Error(), tc.want) {

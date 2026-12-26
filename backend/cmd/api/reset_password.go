@@ -32,6 +32,13 @@ func runResetPassword(ctx context.Context, pool *pgxpool.Pool, args []string, st
 	}
 
 	reset, err := core.New(pool, time.Now).ResetPasswordByEmail(ctx, *email)
+	// Whoever types the command reads why it was refused, without the layers it came through.
+	if refused, ok := errors.AsType[*core.ValidationError](err); ok {
+		return errors.New("reset-password: " + refused.Fields[0].Message)
+	}
+	if unknown, ok := errors.AsType[*core.NotFoundError](err); ok {
+		return fmt.Errorf("reset-password: %w", unknown)
+	}
 	if err != nil {
 		return fmt.Errorf("reset-password: %w", err)
 	}
