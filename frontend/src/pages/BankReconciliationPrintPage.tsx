@@ -1,10 +1,10 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Flex, Spin, Table, theme } from 'antd';
+import { Table, theme } from 'antd';
 
 import { BankReconciliationLoader } from '../components/BankReconciliationLoader';
 import { FigureList } from '../components/FigureList';
 import { LoadFailed, type LoadFailure } from '../components/LoadFailed';
-import { PrintedNotice, PrintedPage } from '../components/PrintedPage';
+import { PrintedLoading, PrintedNotice, PrintedPage } from '../components/PrintedPage';
 import { reconciliationLineColumns } from '../components/reconciliationLineColumns';
 import { usePageSubject } from '../hooks/usePageSubject';
 import type { BankReconciliation, BankReconciliationLine, Me } from '../lib/api/client';
@@ -27,13 +27,7 @@ export function BankReconciliationPrintPage() {
       id={bankReconciliationId}
       // The print stands alone without the shell, so it has no title to keep.
       fallback={(failure) =>
-        failure === undefined ? (
-          <Flex justify="center">
-            <Spin />
-          </Flex>
-        ) : (
-          failed(failure)
-        )
+        failure === undefined ? <PrintedLoading title={text.printTitle} /> : failed(failure)
       }
     >
       {(reconciliation, me, reloadFailure) =>

@@ -68,7 +68,9 @@ describe('Laporan Rekonsiliasi Bank', () => {
     );
     renderApp(`/print/cash-bank/reconciliations/${reconciliation.id}`);
 
-    expect(await screen.findByRole('heading', { name: text.printTitle })).toBeInTheDocument();
+    // The heading also stands while it loads; only the loaded print has the button.
+    expect(await screen.findByRole('button', { name: messages.reports.print })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: text.printTitle })).toBeInTheDocument();
     expect(screen.getByText(text.printAccount('KAS', 'Kas Kecil'))).toBeInTheDocument();
     expect(screen.getByText('PT Jaya Sentosa Makmur')).toBeInTheDocument();
     expect(screen.getByText('31 Maret 2026', { exact: false })).toBeInTheDocument();
@@ -97,7 +99,7 @@ describe('Laporan Rekonsiliasi Bank', () => {
       ),
     );
     const { queryClient } = renderApp(`/print/cash-bank/reconciliations/${reconciliation.id}`);
-    await screen.findByRole('heading', { name: text.printTitle });
+    await screen.findByRole('button', { name: messages.reports.print });
 
     server.use(
       http.get('/api/v1/bank-reconciliations/{bankReconciliationId}', ({ response }) =>

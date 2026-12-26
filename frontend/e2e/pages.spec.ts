@@ -4673,8 +4673,9 @@ test.describe('isian salah yang berfokus', () => {
 });
 
 // Every page of the application, not one per kind (#288): axe, and no sideways scroll, at both
-// desktop widths, with the worst data each can hold. Descriptions above with their own fixtures
-// add their pages to `visits`; the rest are here. The last test holds the list to the router.
+// desktop widths. Lists, details and edit forms hold the worst data; a print holds ordinary data,
+// since paper has one width. Descriptions above with their own fixtures add their pages to
+// `visits`; the rest are here. The last test holds the list to the router.
 test.describe('setiap halaman', () => {
   const everything: Schemas['Me'] = {
     ...me,
@@ -4829,12 +4830,12 @@ test.describe('setiap halaman', () => {
   ];
   for (const { at, api, param, document } of documents) {
     const detail = `${at}/$${param}`;
-    const posted_ = {
+    const postedOne = {
       ...worstOf(document),
       id: document.id,
       status: 'POSTED',
     };
-    const instead = { '/api/v1/me': everything, [`/api/v1/${api}/${document.id}`]: posted_ };
+    const instead = { '/api/v1/me': everything, [`/api/v1/${api}/${document.id}`]: postedOne };
     const draftOf = worstDraftOf(api, document);
     own.push(
       {
@@ -4845,7 +4846,7 @@ test.describe('setiap halaman', () => {
           [`/api/v1/${api}`]: worstOf(responses[`/api/v1/${api}`]),
         },
       },
-      { route: `${at}/new`, path: `${at}/new`, instead: formAnswers },
+      { route: `${at}/new`, path: `${at}/new`, instead: worstOf(formAnswers) },
       { route: detail, path: `${at}/${document.id}`, instead },
       { route: `${detail}/edit`, path: `${at}/${draftOf.id}/edit`, instead: draftOf.instead },
     );
@@ -4881,6 +4882,9 @@ test.describe('setiap halaman', () => {
         await expect(loaded).toBeVisible();
         await expect(page.locator('.ant-spin-spinning')).toHaveCount(0);
         await page.evaluate(() => document.fonts.ready);
+        // The page is what it shows when loaded, not why it could not be.
+        await expect(page.locator('.ant-alert-error, .ant-result')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: messages.retry })).toHaveCount(0);
 
         expect
           .soft(
@@ -4897,6 +4901,19 @@ test.describe('setiap halaman', () => {
       expect(unanswered).toEqual([]);
     });
   }
+
+  test('Coba lagi di halaman cetak yang gagal tidak ikut tercetak', async ({ page }) => {
+    // With no fixture for the report, its load fails.
+    await open(page, '/print/finance/trial-balance', {
+      '/api/v1/me': { ...me, permissions: [...me.permissions, 'journal_entry.read'] },
+    });
+    const retry = page.getByRole('button', { name: messages.retry });
+    await expect(retry).toBeVisible();
+
+    await page.emulateMedia({ media: 'print' });
+
+    await expect(retry).toBeHidden();
+  });
 
   test('daftar halaman di atas sama dengan rute aplikasi', () => {
     const router = readFileSync(new URL('../src/router.tsx', import.meta.url), 'utf8');

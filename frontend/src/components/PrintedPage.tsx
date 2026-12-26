@@ -1,5 +1,5 @@
 import { PrinterIcon } from '@phosphor-icons/react/dist/csr/Printer';
-import { Button, ConfigProvider, Flex, theme } from 'antd';
+import { Button, ConfigProvider, Flex, Spin, theme } from 'antd';
 import type { ReactNode } from 'react';
 
 import { messages } from '../lib/messages';
@@ -29,7 +29,8 @@ export function PrintedPage({ orientation, children }: PrintedPageProps) {
         font-size: 9pt;
       }
     }
-    @media print { .printed-report-controls { display: none !important; } }
+    /* What is there to be clicked, such as Coba lagi, stays off the paper. */
+    @media print { .printed-report-controls, .printed-report button { display: none !important; } }
     @media print {
       /* A row stays whole on one page, and the Total closes the table once, not every page. */
       .printed-report tr { break-inside: avoid; }
@@ -81,5 +82,16 @@ export function PrintedNotice({ title, children }: { title: string; children: Re
       <h1 style={{ fontSize: token.fontSizeHeading4, marginTop: 0 }}>{title}</h1>
       {children}
     </div>
+  );
+}
+
+/** What stands for a print still being loaded: its heading over the spinner. */
+export function PrintedLoading({ title }: { title: string }) {
+  return (
+    <PrintedNotice title={title}>
+      <Flex justify="center">
+        <Spin />
+      </Flex>
+    </PrintedNotice>
   );
 }

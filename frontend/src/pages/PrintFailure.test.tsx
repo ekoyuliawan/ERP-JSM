@@ -1,10 +1,11 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { HttpResponse } from 'msw';
+import { delay, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import { messages } from '../lib/messages';
 import { admin, signedInAs } from '../test/auth';
+import { salesInvoice } from '../test/documents';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -122,5 +123,69 @@ describe('Halaman cetak yang gagal dimuat', () => {
 
     await screen.findByText(messages.printLoadFailed);
     expect(requests).toBeGreaterThan(before);
+  });
+
+  // The voucher prints, which share one loader, and the reconciliation's, which has its own.
+  it.each(documents.slice(0, 6))('$path berjudul selagi memuat', async (page) => {
+    server.use(
+      signedInAs(admin),
+      http.get(page.api, async ({ response }) => {
+        await delay('infinite');
+        return response.untyped(failed());
+      }),
+    );
+    renderApp(page.path);
+
+    expect(await screen.findByRole('heading', { level: 1, name: page.title })).toBeInTheDocument();
+  });
+
+  it('berjudul selagi sesi dibaca', async () => {
+    server.use(
+      http.get('/api/v1/me', async ({ response }) => {
+        await delay('infinite');
+        return response.untyped(failed());
+      }),
+    );
+    renderApp('/print/finance/trial-balance');
+
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+  });
+
+  it('tidak menawarkan Coba lagi untuk dokumen yang tidak ada', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response.untyped(new HttpResponse(null, { status: 404 })),
+      ),
+    );
+    renderApp(`/print/sales/invoices/${id}`);
+
+    expect(await screen.findByText(messages.salesInvoicePrint.notFound)).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: messages.salesInvoicePrint.title }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: messages.retry })).not.toBeInTheDocument();
+  });
+
+  it('mencetak sesudah Coba lagi berhasil, dengan fokus tetap di isi halaman', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response.untyped(failed()),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/print/sales/invoices/${id}`);
+    const retry = await screen.findByRole('button', { name: messages.retry });
+
+    server.use(
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(200).json(salesInvoice.posted()),
+      ),
+    );
+    await user.click(retry);
+
+    expect(await screen.findByRole('button', { name: messages.reports.print })).toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveFocus();
   });
 });

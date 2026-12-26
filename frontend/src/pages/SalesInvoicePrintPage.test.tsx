@@ -34,7 +34,9 @@ function serving(invoice: SalesInvoice) {
 async function openPrint(invoice: SalesInvoice) {
   server.use(signedInAs(salesInvoiceReader), serving(invoice));
   renderApp(`/print/sales/invoices/${invoiceId}`);
-  return screen.findByRole('heading', { name: text.title });
+  // The heading also stands while it loads; only the loaded print has the button.
+  await screen.findByRole('button', { name: messages.reports.print });
+  return screen.getByRole('heading', { name: text.title });
 }
 
 /** The value next to a label in the invoice's heading block. */

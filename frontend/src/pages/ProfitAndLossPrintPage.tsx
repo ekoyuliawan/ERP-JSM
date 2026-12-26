@@ -38,6 +38,17 @@ function ProfitAndLossPrint() {
     return <Forbidden />;
   }
   const data = rangeValid ? report.data : undefined;
+  const table = (loading: boolean) => (
+    <StatementTable
+      title={text.profitAndLossTitle}
+      printed
+      rows={data?.rows ?? []}
+      minorUnit={data?.currency.minor_unit ?? 0}
+      amountTitle={data === undefined ? '' : formatRange(data)}
+      comparativeTitle={data?.comparative == null ? undefined : formatRange(data.comparative)}
+      loading={loading}
+    />
+  );
   return (
     <PrintedReport
       title={text.profitAndLossTitle}
@@ -49,30 +60,10 @@ function ProfitAndLossPrint() {
       {!rangeValid && <Alert type="warning" showIcon title={text.invalidRange} />}
       {rangeValid ? (
         <LoadedContent message={text.loadFailed} query={report}>
-          {(loading) => (
-            <StatementTable
-              title={text.profitAndLossTitle}
-              printed
-              rows={data?.rows ?? []}
-              minorUnit={data?.currency.minor_unit ?? 0}
-              amountTitle={data === undefined ? '' : formatRange(data)}
-              comparativeTitle={
-                data?.comparative == null ? undefined : formatRange(data.comparative)
-              }
-              loading={loading}
-            />
-          )}
+          {table}
         </LoadedContent>
       ) : (
-        <StatementTable
-          title={text.profitAndLossTitle}
-          printed
-          rows={data?.rows ?? []}
-          minorUnit={data?.currency.minor_unit ?? 0}
-          amountTitle={data === undefined ? '' : formatRange(data)}
-          comparativeTitle={data?.comparative == null ? undefined : formatRange(data.comparative)}
-          loading={report.isFetching}
-        />
+        table(report.isFetching)
       )}
     </PrintedReport>
   );

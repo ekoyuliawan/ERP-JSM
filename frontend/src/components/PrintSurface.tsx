@@ -7,7 +7,7 @@ import { messages } from '../lib/messages';
 import { findPage, navModules } from '../lib/navigation';
 import { LoadFailed } from './LoadFailed';
 import { PageTitle } from './PageTitle';
-import { PrintedNotice } from './PrintedPage';
+import { PrintedLoading, PrintedNotice } from './PrintedPage';
 
 /**
  * Printed pages keep AntD's own look, not the application's theme: what fits on a sheet, and
@@ -19,23 +19,23 @@ export function PrintSurface() {
     select: (state) => state.location.pathname.replace(/^\/print/, ''),
   });
   const label = findPage(navModules, printed)?.page.label;
+  const title = label ?? messages.reports.print;
   // Every print reads the Session first, and shows nothing without it.
   const me = useMe();
-  const failed = useLoadFailure(me) !== null && me.data === undefined;
+  const failed = useLoadFailure(me) !== null;
+  const waiting = failed ? (
+    <PrintedNotice title={title}>
+      <LoadFailed message={messages.printLoadFailed} retry={[me]} />
+    </PrintedNotice>
+  ) : (
+    <PrintedLoading title={title} />
+  );
   return (
     <ConfigProvider theme={{ inherit: false }} variant="outlined">
       <App>
         <PageTitle name={label}>
           {/* Where the focus lands when a Coba lagi that held it is gone. */}
-          <main tabIndex={-1}>
-            {failed ? (
-              <PrintedNotice title={label ?? messages.reports.print}>
-                <LoadFailed message={messages.printLoadFailed} retry={[me]} />
-              </PrintedNotice>
-            ) : (
-              <Outlet />
-            )}
-          </main>
+          <main tabIndex={-1}>{me.data === undefined ? waiting : <Outlet />}</main>
         </PageTitle>
       </App>
     </ConfigProvider>

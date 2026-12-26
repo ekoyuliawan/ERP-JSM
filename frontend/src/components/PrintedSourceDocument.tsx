@@ -1,4 +1,4 @@
-import { Alert, Flex, Spin, theme } from 'antd';
+import { Alert, Flex, theme } from 'antd';
 import type { ReactNode } from 'react';
 
 import { useMe } from '../hooks/useAuth';
@@ -19,7 +19,7 @@ import {
 import type { CycleDocument } from './SourceDocumentPage';
 import { Forbidden } from './Forbidden';
 import { LoadFailed } from './LoadFailed';
-import { PrintedNotice } from './PrintedPage';
+import { PrintedLoading, PrintedNotice } from './PrintedPage';
 import { RequirePermission } from './RequirePermission';
 
 /** What the print of a document says when it cannot be printed. */
@@ -75,11 +75,7 @@ function LoadedDocument<Document extends CycleDocument>({
     );
   }
   if (query.data === undefined || me.data === undefined) {
-    return (
-      <Flex justify="center">
-        <Spin />
-      </Flex>
-    );
+    return <PrintedLoading title={text.title} />;
   }
   if (!isPrintable(query.data)) {
     return <Alert type="warning" showIcon title={text.notPrintable} />;

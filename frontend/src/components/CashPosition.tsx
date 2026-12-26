@@ -1,4 +1,3 @@
-import { ProhibitIcon } from '@phosphor-icons/react/dist/csr/Prohibit';
 import { Link } from '@tanstack/react-router';
 import { Spin, Typography } from 'antd';
 import { useId } from 'react';
@@ -8,10 +7,10 @@ import type { CashAccount } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { formatAmount, sumAmounts } from '../lib/money';
 import { generalLedgerSearchDefaults } from '../lib/reportSearch';
+import { ActiveStatus } from './ActiveStatus';
 import { Amount } from './Amount';
 import styles from './Home.module.css';
 import { LoadedContent } from './LoadedContent';
-import { StatusLabel } from './StatusLabel';
 
 const text = messages.home;
 
@@ -74,9 +73,7 @@ export function CashPosition({ ledger }: { ledger: boolean }) {
                         {!each.is_active && (
                           <>
                             {' '}
-                            <StatusLabel Icon={ProhibitIcon} tone="voided">
-                              {text.inactive}
-                            </StatusLabel>
+                            <ActiveStatus active={false} text={messages.cashAccounts} />
                           </>
                         )}
                       </span>
