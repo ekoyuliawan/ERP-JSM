@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, getRouteApi } from '@tanstack/react-router';
 import { Alert, Col, Flex, Select, Typography, theme } from 'antd';
-import { useState } from 'react';
+import { createContext, useContext, useMemo, useState } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 
 import { Amount } from '../components/Amount';
@@ -13,6 +13,7 @@ import {
   DocumentFormPage,
 } from '../components/DocumentFormPage';
 import { Forbidden } from '../components/Forbidden';
+import { FoldedHelp } from '../components/FoldedHelp';
 import { FormField } from '../components/FormField';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { HeaderFields } from '../components/HeaderFields';
@@ -25,6 +26,7 @@ import { Loading, Unavailable } from '../components/Unavailable';
 import { useCustomerCredit } from '../hooks/useCustomerCredit';
 import { customerPaymentFormApi, useOpenInvoices } from '../hooks/useCustomerPayments';
 import { useLoadFailure } from '../hooks/useLoadFailure';
+import { useFollowingCash } from '../hooks/useFollowingCash';
 import { useDocumentFormOptions, useSourceDocument } from '../hooks/useSourceDocument';
 import type {
   CustomerPayment,
@@ -36,7 +38,6 @@ import {
   allocatedCash,
   cashDifference,
   chosenLine,
-  creditUsedOf,
   creditUsedTotal,
   customerPaymentFields,
   customerPaymentFrom,
@@ -47,12 +48,14 @@ import {
   discountTotal,
   emptyLine,
   expectedDeductions,
+  followingCash,
+  leftAfterDeductions,
   linesForOpenInvoices,
   newCustomerPaymentValues,
   withheldOf,
   withheldTotal,
 } from '../lib/customerPaymentForm';
-import { PermissionDeniedError } from '../lib/api/errors';
+import { NotFoundError, PermissionDeniedError } from '../lib/api/errors';
 import { formatDate, isDate, today } from '../lib/dates';
 import { lineAt, linePath, moneyHeaderControl } from '../lib/documentForm';
 import { messages } from '../lib/messages';
@@ -81,6 +84,36 @@ type PartProps = DocumentPartProps<
   CustomerPaymentValues
 >;
 
+/**
+ * On a form opened from a Faktur Penjualan, the invoice whose line's Tunai still follows the Tunai
+ * diterima: none once the User types that Tunai or a second line comes in.
+ */
+const CashFollows = createContext<{ invoiceId: string | undefined; stop: () => void }>({
+  invoiceId: undefined,
+  stop: () => undefined,
+});
+
+/** Fills in the Tunai of the line while it is the only one and still follows; draws nothing. */
+function FollowingCash({ form, currency }: PartProps) {
+  const { invoiceId, stop } = useContext(CashFollows);
+  const { control } = form;
+  const customerId = useWatch({ control, name: 'customer_id' });
+  const date = useWatch({ control, name: 'document_date' });
+  const received = useWatch({ control, name: 'cash_received' });
+  const lines = useWatch({ control, name: 'lines' });
+  const open = useOpenInvoices(customerId, date);
+  const [line, ...others] = lines;
+  const invoice = open.data?.find(({ id }) => id === invoiceId);
+  useFollowingCash(
+    form,
+    line !== undefined && others.length === 0 && invoice?.id === line.invoice_id
+      ? followingCash(invoice.outstanding, line, received, currency.minor_unit)
+      : undefined,
+    stop,
+  );
+  return null;
+}
+
 /** Fills the lines with the invoices the Pelanggan has open on the date, in due-date order. */
 function LoadOpenInvoices({ form, currency, onLinesReplaced }: PartProps) {
   const { control, getValues, setValue } = form;
@@ -91,9 +124,7 @@ function LoadOpenInvoices({ form, currency, onLinesReplaced }: PartProps) {
     <LoadLines
       helpId="customer-payment-load-help"
       label={text.loadOpenInvoices}
-      help={
-        customerId === '' || !isDate(date) ? text.chooseCustomerAndDate : text.loadOpenInvoicesHelp
-      }
+      help={customerId === '' || !isDate(date) ? text.chooseCustomerAndDate : undefined}
       query={open}
       failedText={text.openInvoicesFailed}
       emptyText={text.noOpenInvoices}
@@ -111,7 +142,9 @@ function LoadOpenInvoices({ form, currency, onLinesReplaced }: PartProps) {
           });
         }
       }}
-    />
+    >
+      <FoldedHelp label={text.linesHelpToggle} help={[text.linesHelp, text.loadOpenInvoicesHelp]} />
+    </LoadLines>
   );
 }
 
@@ -166,11 +199,11 @@ function DocumentHeader(props: PartProps) {
               format={(amount) => formatAmount(amount, currency.minor_unit)}
             />
           }
-          notesSpan={24}
+          notesSpan={6}
         />
       </HeaderFields>
-      <Typography.Paragraph type="secondary">{text.linesHelp}</Typography.Paragraph>
       <LoadOpenInvoices {...props} />
+      <FollowingCash {...props} />
     </>
   );
 }
@@ -297,6 +330,7 @@ function AmountCell({
   label: string;
   required?: boolean;
 }) {
+  const { stop } = useContext(CashFollows);
   return (
     <NumberInput
       control={form.control}
@@ -308,14 +342,9 @@ function AmountCell({
       width="100%"
       format={(amount) => formatAmount(amount, currency.minor_unit)}
       // An empty potongan counts as none; its column is too narrow to repeat its name.
-      {...(name !== 'cash' && { placeholder: '0' })}
+      {...(name === 'cash' ? { onTyped: stop } : { placeholder: '0' })}
     />
   );
-}
-
-/** What is left of the invoice once this row's Tunai and deductions settle their part. */
-function remainingAfter(outstanding: string, cash: string, deductions: readonly string[]): string {
-  return deductions.reduce(subtractAmounts, subtractAmounts(outstanding, parseAmount(cash) ?? '0'));
 }
 
 function RemainingCell(props: LineCellProps) {
@@ -323,11 +352,10 @@ function RemainingCell(props: LineCellProps) {
   if (invoice === undefined) {
     return null;
   }
-  const remaining = remainingAfter(invoice.outstanding, line.cash, [
-    discountOf(line),
-    withheldOf(line),
-    creditUsedOf(line),
-  ]);
+  const remaining = subtractAmounts(
+    leftAfterDeductions(invoice.outstanding, line),
+    parseAmount(line.cash) ?? '0',
+  );
   const shown = formatAmount(remaining, props.currency.minor_unit);
   return (
     <output
@@ -523,6 +551,7 @@ const customerPaymentForm: DocumentFormDeclaration<
   toInput: customerPaymentInput,
   emptyLine,
   held: (document) => [document.customer, document.cash_account],
+  focusFirstEmpty: ['customer_id', 'cash_account_id', 'document_date', 'cash_received'],
   Header: DocumentHeader,
   framed: { columns: lineColumns, Note: LineWarnings, Total: DocumentTotal },
   Totals: DocumentSummary,
@@ -566,6 +595,17 @@ function NewCustomerPaymentFrom({ invoiceId }: { invoiceId: string }) {
   const open = useOpenInvoices(source.data?.customer.id ?? '', day);
   const sourceError = useLoadFailure(source);
   const openError = useLoadFailure(open);
+  const [follows, setFollows] = useState(true);
+  const cashFollows = useMemo(
+    () => ({
+      invoiceId: follows ? invoiceId : undefined,
+      stop: () => {
+        setFollows(false);
+      },
+    }),
+    [follows, invoiceId],
+  );
+  const openedFrom = { to: salesInvoices.routes.detail(invoiceId), backLabel: text.backToSource };
   // Kept from the moment the form opens: a load that fails or changes afterwards says nothing.
   const [prefill, setPrefill] = useState<ReturnType<typeof customerPaymentFrom>>();
   if (prefill === undefined) {
@@ -585,14 +625,22 @@ function NewCustomerPaymentFrom({ invoiceId }: { invoiceId: string }) {
           ? { message: text.openInvoicesFailed, retry: [open] }
           : undefined;
     if (failure !== undefined) {
+      // An invoice that is gone has no page to go back to.
+      const back =
+        lost instanceof NotFoundError
+          ? {
+              to: customerPayments.routes.list,
+              backLabel: cycleText(customerPayments).backToList,
+            }
+          : openedFrom;
       return (
         <Unavailable
           title={text.newTitle}
           framed
           message={failure.message}
           retry={failure.retry}
-          back={{ to: customerPayments.routes.list.to }}
-          backLabel={cycleText(customerPayments).backToList}
+          back={back.to}
+          backLabel={back.backLabel}
         />
       );
     }
@@ -613,13 +661,18 @@ function NewCustomerPaymentFrom({ invoiceId }: { invoiceId: string }) {
   }
   // Without the choices, the form itself says they failed to load and offers to try again.
   return (
-    <DocumentFormPage
-      form={{
-        ...customerPaymentForm,
-        ...(prefill !== undefined && { defaults: () => prefill.values }),
-        notice: prefill !== undefined && <SourceNotice invoiceId={invoiceId} {...prefill.notice} />,
-      }}
-    />
+    <CashFollows value={cashFollows}>
+      <DocumentFormPage
+        form={{
+          ...customerPaymentForm,
+          ...(prefill !== undefined && { defaults: () => prefill.values }),
+          openedFrom,
+          notice: prefill !== undefined && (
+            <SourceNotice invoiceId={invoiceId} {...prefill.notice} />
+          ),
+        }}
+      />
+    </CashFollows>
   );
 }
 

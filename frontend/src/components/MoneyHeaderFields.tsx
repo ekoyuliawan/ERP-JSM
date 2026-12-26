@@ -12,8 +12,11 @@ interface MoneyHeaderFieldsProps {
   text: { dateLabel: string; referenceLabel: string; notesLabel: string };
   /** The one field beside the date: the Nominal, or who the money went to or came from. */
   beside: ReactNode;
-  /** The width of Catatan: half beside Referensi, or a row of its own. */
-  notesSpan: 12 | 24;
+  /**
+   * The width of Catatan: half beside Referensi, a row of its own, or 6 to share the date's row
+   * with Referensi, which lifts what is under the header.
+   */
+  notesSpan: 6 | 12 | 24;
 }
 
 /**
@@ -40,7 +43,7 @@ export function MoneyHeaderFields({
         />
       </Col>
       <Col span={6}>{beside}</Col>
-      <Col span={12}>
+      <Col span={notesSpan === 6 ? 6 : 12}>
         <TextField
           control={control}
           idPrefix={idPrefix}

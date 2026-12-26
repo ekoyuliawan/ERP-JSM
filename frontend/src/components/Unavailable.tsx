@@ -1,7 +1,8 @@
-import { Link, type RegisteredRouter, type ValidateLinkOptions } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { Card, Flex, Spin, theme } from 'antd';
 import type { ReactNode } from 'react';
 
+import type { Destination } from '../lib/sourceDocuments';
 import { LoadFailed, type Retriable } from './LoadFailed';
 import { Page } from './Page';
 
@@ -43,10 +44,7 @@ export function Loading({ title, framed = false }: { title: string; framed?: boo
   );
 }
 
-interface UnavailableProps<
-  TRouter extends RegisteredRouter = RegisteredRouter,
-  TOptions = unknown,
-> {
+interface UnavailableProps {
   title: string;
   framed?: boolean;
   /** Why the page cannot be shown. */
@@ -54,14 +52,11 @@ interface UnavailableProps<
   /** The queries Coba lagi loads again; none when loading again cannot help. */
   retry?: readonly Retriable[];
   /** Where the User goes back to, e.g. `{ to: '/sales/invoices' }`. */
-  back: ValidateLinkOptions<TRouter, TOptions>;
+  back: Destination;
   backLabel: string;
 }
 
-/** Why a document's page cannot be shown, with the way back to its list. */
-export function Unavailable<TRouter extends RegisteredRouter, TOptions>(
-  props: UnavailableProps<TRouter, TOptions>,
-): ReactNode;
+/** Why a document's page cannot be shown, with the way back to where it came from. */
 export function Unavailable({
   title,
   framed = false,

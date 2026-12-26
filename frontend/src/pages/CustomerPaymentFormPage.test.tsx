@@ -815,6 +815,36 @@ describe('Form Penerimaan Pelanggan', () => {
     expect(await screen.findByText(text.noOpenInvoices)).toBeInTheDocument();
   });
 
+  it('melipat keterangan panjang tentang baris, yang dibuka dan ditutup lewat papan ketik', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices());
+    const user = await openNew();
+    const toggle = screen.getByRole('button', { name: text.linesHelpToggle });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByText(text.linesHelp)).not.toBeVisible();
+    expect(screen.getByText(text.loadOpenInvoicesHelp)).not.toBeVisible();
+
+    toggle.focus();
+    await user.keyboard('{Enter}');
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(text.linesHelp)).toBeVisible();
+    expect(screen.getByText(text.loadOpenInvoicesHelp)).toBeVisible();
+    await user.keyboard(' ');
+    expect(screen.getByText(text.linesHelp)).not.toBeVisible();
+  });
+
+  it('membuka form baru dengan fokus di Pelanggan, dan Batal menuju daftar', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices());
+
+    await openNew();
+
+    expect(screen.getByRole('combobox', { name: text.customerLabel })).toHaveFocus();
+    expect(screen.getByRole('link', { name: cycle.cancel })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^\/sales\/customer-payments(\?|$)/),
+    );
+  });
+
   it('menolak form yang belum lengkap tanpa memanggil server', async () => {
     let posts = 0;
     server.use(

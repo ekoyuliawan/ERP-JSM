@@ -3325,6 +3325,30 @@ test.describe('form Penerimaan Pelanggan dan Nota Kredit', () => {
     });
   }
 
+  test('form dari faktur menampilkan baris pertamanya tanpa menggulir pada 1200 × 800', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await openAt(
+      page,
+      `/sales/customer-payments/new?sales_invoice_id=${posted.id}`,
+      page.getByText(shared.save, { exact: true }),
+      {
+        ...instead,
+        [`/api/v1/sales-invoices/${posted.id}`]: posted,
+        '/api/v1/customer-payments/open-invoices': {
+          items: [{ ...open[0], id: posted.id, number: posted.number }],
+        },
+      },
+    );
+    await expect(rows(page)).toHaveCount(1);
+    // The bar lies over the foot of the window: a row under it is not seen either.
+    const row = await rows(page).first().boundingBox();
+    const under = await bar(page).boundingBox();
+    expect((row?.y ?? 0) + (row?.height ?? 0)).toBeLessThanOrEqual(under?.y ?? 0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
   for (const [kind, path] of forms) {
     for (const width of widths) {
       test(`${kind} lolos axe, tidak bergulir ke samping, dan bilahnya terlihat pada ${String(width)}px`, async ({

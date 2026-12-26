@@ -1,5 +1,6 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { Button, Flex, Typography, theme } from 'antd';
+import type { ReactNode } from 'react';
 
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { LoadFailed } from './LoadFailed';
@@ -8,12 +9,15 @@ interface LoadLinesProps<Item> {
   /** The id of the help text that describes the button. */
   helpId: string;
   label: string;
-  help: string;
+  /** Said beside the button, which it describes; none when nothing needs saying there. */
+  help?: string | undefined;
   /** What the lines are filled from. */
   query: UseQueryResult<Item[]>;
   failedText: string;
   emptyText: string;
   onLoad: (items: Item[]) => void;
+  /** Stands beside the button too, e.g. the folded help about the lines. */
+  children?: ReactNode;
 }
 
 /**
@@ -29,6 +33,7 @@ export function LoadLines<Item>({
   failedText,
   emptyText,
   onLoad,
+  children,
 }: LoadLinesProps<Item>) {
   const { token } = theme.useToken();
   const failed = useLoadFailure(query) !== null;
@@ -37,7 +42,7 @@ export function LoadLines<Item>({
     <Flex vertical gap={token.marginXXS} style={{ marginBottom: token.margin }}>
       <Flex gap={token.marginXS} align="center" wrap>
         <Button
-          aria-describedby={helpId}
+          aria-describedby={help === undefined ? undefined : helpId}
           disabled={data === undefined || isFetching}
           onClick={() => {
             if (data !== undefined) {
@@ -47,9 +52,12 @@ export function LoadLines<Item>({
         >
           {label}
         </Button>
-        <Typography.Text id={helpId} type="secondary">
-          {help}
-        </Typography.Text>
+        {help !== undefined && (
+          <Typography.Text id={helpId} type="secondary">
+            {help}
+          </Typography.Text>
+        )}
+        {children}
       </Flex>
       {failed && <LoadFailed message={failedText} retry={[query]} />}
       {!failed && data?.length === 0 && (

@@ -1319,8 +1319,9 @@ export const messages = {
     create: 'Buat Penerimaan Pelanggan',
     createFromInvoice: 'Buat Penerimaan',
     sourceFilled: (number: string, amount: string) =>
-      `Dibuka dari Faktur Penjualan ${number}: yang harus diterima sesudah potongan ${amount}. Ketik Tunai yang diterima.`,
+      `Dibuka dari Faktur Penjualan ${number}: yang harus diterima sesudah potongan ${amount}. Ketik Tunai diterima.`,
     openSource: 'Lihat Faktur Penjualan',
+    backToSource: 'Kembali ke Faktur Penjualan',
     sourceNotFound:
       'Faktur Penjualan yang akan diterima tidak ditemukan. Bila masih Draf, mungkin sudah dihapus.',
     sourceLoadFailed:
@@ -1381,6 +1382,7 @@ export const messages = {
     creditExceeds: (available: string) =>
       `Kredit dipakai melebihi Kredit Pelanggan tersedia ${available}; Ajukan akan menolaknya.`,
     creditFailed: 'Kredit Pelanggan gagal dimuat. Coba lagi beberapa saat lagi.',
+    linesHelpToggle: 'Cara mengisi baris',
     linesHelp:
       'Satu baris untuk setiap faktur yang dilunasi. Tunai diterima tidak boleh kurang dari jumlah Tunai semua baris; kelebihannya menjadi Kredit Pelanggan. PPh 23 dipotong terisi dari sisa perkiraan faktur; ubah bila angka yang dipotong Pelanggan berbeda. Diskon pelunasan terisi bila tanggal penerimaan masih dalam batas hari diskon Termin pembayaran faktur; ubah atau kosongkan bila Pelanggan tidak berhak. Kredit dipakai diambil dari Kredit Pelanggan tersedia, dari penerimaan tertua lebih dulu; hanya penerimaan bertanggal sama atau lebih awal dari tanggal penerimaan ini yang bisa dipakai.',
     loadOpenInvoices: 'Muat faktur terbuka',
