@@ -51,7 +51,16 @@ async function changePassword(body: ChangePasswordRequest): Promise<void> {
 }
 
 export function useChangePassword() {
-  return useMutation({ mutationFn: changePassword });
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: changePassword,
+    // The password a User chose ends their Temporary Password; /me says so without another read.
+    onSuccess: () => {
+      queryClient.setQueryData<Me>(queryKeys.me.all, (me) =>
+        me === undefined ? undefined : { ...me, must_change_password: false },
+      );
+    },
+  });
 }
 
 export function useLogout() {

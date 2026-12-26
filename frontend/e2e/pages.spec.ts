@@ -62,6 +62,7 @@ import * as ownPages from './fixtures/ownPages.ts';
 import * as masterData from './fixtures/masters.ts';
 import * as reportData from './fixtures/reports.ts';
 import * as roleData from './fixtures/roles.ts';
+import * as userData from './fixtures/users.ts';
 import { reconciliationAnswers } from './fixtures/reconciliation.ts';
 
 const widths = [1200, 1024];
@@ -321,6 +322,71 @@ test('kepala kolom tabel izin tetap terlihat saat baris terbawah dicentang', asy
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
   const column = page.getByRole('columnheader', { name: messages.roles.actions.void, exact: true });
   await expect(column).toBeInViewport({ ratio: 1 });
+});
+
+// What the User page only shows after an action (#394): the dialog that adds a User, the
+// Temporary Password it answers with, and the change that password forces, with the longest name
+// and email.
+test.describe('tambah User dan Password sementara', () => {
+  const answers = {
+    '/api/v1/me': userData.manager,
+    '/api/v1/users': userData.list,
+    '/api/v1/roles': roleData.worstList,
+  };
+
+  const holds = async (page: Page) => {
+    await expect(page.locator(busy)).toHaveCount(0);
+    // A dialog and its messages still fade in for a frame or two, which reads as fainter.
+    await expect(async () => {
+      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+    }).toPass({ timeout: 5000 });
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    expect(await clippedText(page)).toEqual([]);
+  };
+
+  for (const width of widths) {
+    test(`dialog tambah dan Password sementara utuh pada ${String(width)}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openAt(page, '/settings/users', page.getByRole('heading', { level: 1 }), answers);
+      await page.route('**/api/v1/users', (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({ status: 201, json: userData.added })
+          : route.fallback(),
+      );
+      await page.getByRole('button', { name: messages.users.add }).click();
+      const adding = page.getByRole('dialog', { name: messages.users.addTitle });
+      await expect(adding.getByLabel(messages.users.nameLabel)).toBeFocused();
+      await adding.getByRole('button', { name: messages.users.submit }).click();
+      await expect(adding.getByText(messages.users.rolesRequired)).toBeVisible();
+      await holds(page);
+
+      await adding.getByLabel(messages.users.nameLabel).fill(userData.added.name);
+      await adding.getByLabel(messages.users.emailLabel).fill(userData.added.email);
+      await adding.getByRole('checkbox').first().check();
+      await adding.getByRole('button', { name: messages.users.submit }).click();
+      const secret = page.getByRole('dialog', { name: messages.temporaryPassword.title });
+      await expect(
+        secret.getByRole('button', { name: messages.temporaryPassword.copy }),
+      ).toBeFocused();
+      await holds(page);
+
+      await page.keyboard.press('Escape');
+      await expect(secret).toBeVisible();
+      await secret.getByRole('button', { name: messages.temporaryPassword.done }).click();
+      await expect(secret).toBeHidden();
+      await expect(page.getByRole('button', { name: messages.users.add })).toBeFocused();
+    });
+
+    test(`halaman wajib ganti password utuh pada ${String(width)}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openAt(page, '/settings/users', page.getByRole('heading', { level: 1 }), {
+        '/api/v1/me': { ...userData.manager, must_change_password: true },
+      });
+      await expect(page.getByLabel(messages.password.current, { exact: true })).toBeFocused();
+
+      await holds(page);
+    });
+  }
 });
 
 // The list of a Source Document: its title and Buat in the frame, then its filters and table on

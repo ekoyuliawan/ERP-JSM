@@ -25,6 +25,7 @@ export const me: Schemas['Me'] = {
   ...user,
   fiscal_year_start_month: 1,
   uses_cost_centers: true,
+  must_change_password: false,
   company: {
     legal_name: 'PT Jaya Sentosa Makmur',
     npwp: '0123456789012345',

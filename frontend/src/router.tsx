@@ -80,6 +80,7 @@ import { PaymentTermsPage } from './pages/PaymentTermsPage';
 import { EditRolePage, NewRolePage } from './pages/RoleFormPage';
 import { RolesPage } from './pages/RolesPage';
 import { TaxCodesPage } from './pages/TaxCodesPage';
+import { UsersPage } from './pages/UsersPage';
 import { FiscalYearsPage } from './pages/FiscalYearsPage';
 import { GeneralLedgerPage } from './pages/GeneralLedgerPage';
 import { HealthPage } from './pages/HealthPage';
@@ -169,6 +170,14 @@ const companySettingsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/settings/company',
   component: CompanySettingsPage,
+});
+
+const usersRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/settings/users',
+  validateSearch: statusAndTextSearchSchema,
+  search: { middlewares: [stripSearchParams(statusAndTextSearchDefaults)] },
+  component: UsersPage,
 });
 
 const rolesRoute = createRoute({
@@ -659,6 +668,7 @@ const routeTree = rootRoute.addChildren([
   shellRoute.addChildren([
     indexRoute,
     companySettingsRoute,
+    usersRoute,
     rolesRoute,
     newRoleRoute,
     roleRoute,

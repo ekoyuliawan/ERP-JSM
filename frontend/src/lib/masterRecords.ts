@@ -1,7 +1,13 @@
 import type { Control } from 'react-hook-form';
 
-/** The form values of every master: its code and status beside its own fields. */
+/** The form values of every master: its status, and its code if it has one, beside its own fields. */
 export interface MasterValues {
+  code?: string;
+  is_active: boolean;
+}
+
+/** The two fields the module binds itself. */
+interface SharedValues {
   code: string;
   is_active: boolean;
 }
@@ -13,8 +19,8 @@ export interface MasterValues {
  */
 export function codeAndStatusControl<Values extends MasterValues>(
   control: Control<Values>,
-): Control<MasterValues> {
-  return control as unknown as Control<MasterValues>;
+): Control<SharedValues> {
+  return control as unknown as Control<SharedValues>;
 }
 
 /**

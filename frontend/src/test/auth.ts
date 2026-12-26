@@ -119,6 +119,7 @@ export const admin: Me = {
   company,
   permissions: everyPermission,
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const accountMappingReader: Me = {
@@ -129,6 +130,7 @@ export const accountMappingReader: Me = {
   company,
   permissions: ['account_mapping.read'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const reportReader: Me = {
@@ -139,6 +141,7 @@ export const reportReader: Me = {
   company,
   permissions: ['journal_entry.read'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const settingsReader: Me = {
@@ -149,6 +152,7 @@ export const settingsReader: Me = {
   company,
   permissions: ['company_settings.read'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const accountReader: Me = {
@@ -159,6 +163,7 @@ export const accountReader: Me = {
   company,
   permissions: ['account.read'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const costCenterReader: Me = {
@@ -169,6 +174,7 @@ export const costCenterReader: Me = {
   company,
   permissions: ['cost_center.read'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const taxCodeReader: Me = {
@@ -179,6 +185,7 @@ export const taxCodeReader: Me = {
   company,
   permissions: ['tax_code.read'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const paymentTermReader: Me = {
@@ -189,6 +196,7 @@ export const paymentTermReader: Me = {
   company,
   permissions: ['payment_term.read'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 /** Reads the Bukti Potong but cannot record or cancel their receipt. */
@@ -200,6 +208,7 @@ export const withholdingCertificateReader: Me = {
   company,
   permissions: ['withholding_certificate.read'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const cashAccountReader: Me = {
@@ -210,6 +219,7 @@ export const cashAccountReader: Me = {
   company,
   permissions: ['cash_account.read'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const bankReconciliationReader: Me = {
@@ -220,6 +230,7 @@ export const bankReconciliationReader: Me = {
   company,
   permissions: ['bank_reconciliation.read'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const customerReader: Me = {
@@ -230,6 +241,7 @@ export const customerReader: Me = {
   company,
   permissions: ['customer.read'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const fiscalPeriodReader: Me = {
@@ -240,6 +252,7 @@ export const fiscalPeriodReader: Me = {
   company,
   permissions: ['fiscal_period.read'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const manualJournalReader: Me = {
@@ -250,6 +263,7 @@ export const manualJournalReader: Me = {
   company,
   permissions: ['manual_journal.read'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const manualJournalSubmitter: Me = {
@@ -260,6 +274,7 @@ export const manualJournalSubmitter: Me = {
   company,
   permissions: ['manual_journal.read', 'manual_journal.create', 'manual_journal.submit'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const manualJournalReviewer: Me = {
@@ -270,6 +285,7 @@ export const manualJournalReviewer: Me = {
   company,
   permissions: ['manual_journal.read', 'manual_journal.post'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const warehouseStaff: Me = {
@@ -280,6 +296,7 @@ export const warehouseStaff: Me = {
   company,
   permissions: [],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export function signedInAs(me: Me) {
@@ -311,6 +328,7 @@ export const financialReportReader: Me = {
   company,
   permissions: ['financial_report.read'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const itemReader: Me = {
@@ -321,6 +339,7 @@ export const itemReader: Me = {
   company,
   permissions: ['item.read'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const salesInvoiceReader: Me = {
@@ -331,6 +350,7 @@ export const salesInvoiceReader: Me = {
   company,
   permissions: ['sales_invoice.read'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const openingReceivableReader: Me = {
@@ -341,6 +361,7 @@ export const openingReceivableReader: Me = {
   company,
   permissions: ['opening_receivable.read'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const creditNoteReader: Me = {
@@ -351,6 +372,7 @@ export const creditNoteReader: Me = {
   company,
   permissions: ['credit_note.read'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const customerPaymentReader: Me = {
@@ -361,6 +383,7 @@ export const customerPaymentReader: Me = {
   company,
   permissions: ['customer_payment.read'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const customerRefundReader: Me = {
@@ -371,6 +394,7 @@ export const customerRefundReader: Me = {
   company,
   permissions: ['customer_refund.read'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const cashDisbursementReader: Me = {
@@ -381,6 +405,7 @@ export const cashDisbursementReader: Me = {
   company,
   permissions: ['cash_disbursement.read'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const cashReceiptReader: Me = {
@@ -391,6 +416,7 @@ export const cashReceiptReader: Me = {
   company,
   permissions: ['cash_receipt.read'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const cashTransferReader: Me = {
@@ -401,6 +427,7 @@ export const cashTransferReader: Me = {
   company,
   permissions: ['cash_transfer.read'],
   uses_cost_centers: true,
+  must_change_password: false,
 };
 
 export const permissionDenied = {

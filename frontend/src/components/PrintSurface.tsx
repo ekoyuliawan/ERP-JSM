@@ -3,9 +3,11 @@ import { App, ConfigProvider } from 'antd';
 
 import { useMe } from '../hooks/useAuth';
 import { useLoadFailure } from '../hooks/useLoadFailure';
+import { useSignOut } from '../hooks/useSignOut';
 import { UnauthenticatedError } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { findPage, navModules } from '../lib/navigation';
+import { ForcedPasswordChange } from './ForcedPasswordChange';
 import { LoadFailed } from './LoadFailed';
 import { PageTitle } from './PageTitle';
 import { PrintedLoading, PrintedNotice } from './PrintedPage';
@@ -24,6 +26,7 @@ export function PrintSurface() {
   // Every print reads the Session first, and shows nothing without it.
   const me = useMe();
   const failure = useLoadFailure(me);
+  const signOut = useSignOut();
   // A lost Session is not a failure to show: the User is on the way to /login.
   const failed = failure !== null && !(failure instanceof UnauthenticatedError);
   const waiting = failed ? (
@@ -33,6 +36,9 @@ export function PrintSurface() {
   ) : (
     <PrintedLoading title={title} />
   );
+  if (me.data?.must_change_password === true) {
+    return <ForcedPasswordChange onLogout={signOut} />;
+  }
   return (
     <ConfigProvider theme={{ inherit: false }} variant="outlined">
       <App>

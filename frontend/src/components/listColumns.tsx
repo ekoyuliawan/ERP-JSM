@@ -22,7 +22,7 @@ export function codeColumn(title: string) {
   return {
     title,
     key: 'code',
-    render: (_: unknown, row: { code: string }) => (
+    render: (_: unknown, row: { code?: string }) => (
       <span className={`${codeClass} ${styles.text ?? ''}`}>{row.code}</span>
     ),
   };

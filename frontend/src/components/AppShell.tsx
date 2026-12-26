@@ -17,11 +17,12 @@ import {
 } from 'antd';
 import { type MouseEvent, useRef, useState } from 'react';
 
-import { useLogout, useMe } from '../hooks/useAuth';
+import { useMe } from '../hooks/useAuth';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useScreenShortcutLists } from '../hooks/useScreenShortcuts';
 import { useShortcutKeys } from '../hooks/useShortcutKeys';
+import { useSignOut } from '../hooks/useSignOut';
 import { UnauthenticatedError } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { findPage, homePage, modulesFor, navModules } from '../lib/navigation';
@@ -32,6 +33,7 @@ import { DrawerMenu, TopMenu } from './AppMenu';
 import styles from './AppShell.module.css';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
 import { CommandSearch } from './CommandSearch';
+import { ForcedPasswordChange } from './ForcedPasswordChange';
 import { LoadFailed } from './LoadFailed';
 import { Page } from './Page';
 import { PageTitle } from './PageTitle';
@@ -43,7 +45,7 @@ const contentId = 'isi';
 
 export function AppShell() {
   const me = useMe();
-  const logout = useLogout();
+  const handleLogout = useSignOut();
   const navigate = useNavigate();
   const router = useRouter();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
@@ -59,7 +61,9 @@ export function AppShell() {
   const failure = useLoadFailure(me);
   // Without the User there is nothing to search or list: a key pressed then must not open a
   // dialog over the failure, nor once the Session is read after all.
-  const signedIn = me.data !== undefined;
+  // Nor over the change of a Temporary Password, which stands in for the whole application.
+  const forced = me.data?.must_change_password === true;
+  const signedIn = me.data !== undefined && !forced;
   useShortcutKeys({
     search: () => {
       setSearching(signedIn);
@@ -78,14 +82,10 @@ export function AppShell() {
     );
   }
 
-  const handleLogout = () => {
-    logout.mutate(undefined, {
-      onSuccess: () => {
-        // No question about unsaved input: the Session it would be saved with has ended.
-        void navigate({ to: '/login', ignoreBlocker: true });
-      },
-    });
-  };
+  if (forced) {
+    return <ForcedPasswordChange onLogout={handleLogout} />;
+  }
+
   const focusContent = () => {
     content.current?.focus({ preventScroll: true });
   };
