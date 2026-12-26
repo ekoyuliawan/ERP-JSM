@@ -50,7 +50,7 @@ function rowsOf(report: ReceivablesAging): AgingRow[] {
 
 const columnCount = ageGroups.length + 5;
 
-function columns(minorUnit: number): TableColumnsType<AgingRow> {
+function columns(minorUnit: number, printed: boolean): TableColumnsType<AgingRow> {
   const money = (amount: string) => formatStatementAmount(amount, minorUnit);
   // A Customer's heading runs across the table; the other columns of its row give way.
   const cell = (row: AgingRow) => ({ colSpan: row.kind === 'customer' ? 0 : 1 });
@@ -71,7 +71,12 @@ function columns(minorUnit: number): TableColumnsType<AgingRow> {
               </ReportName>
             );
           case 'invoice':
-            return row.invoice.number;
+            // The number of an old invoice is free text.
+            return printed && row.invoice.kind === 'OPENING_RECEIVABLE' ? (
+              <ReportName>{row.invoice.number}</ReportName>
+            ) : (
+              row.invoice.number
+            );
           case 'credit':
             return text.creditLabel;
           case 'total':
@@ -142,7 +147,11 @@ interface ReceivablesAgingTableProps {
  * Umur Piutang: each Customer's open invoices by age, its Kredit Pelanggan as a deduction, and the
  * Customer's total, then the total of every Customer, which is the balance of Piutang Usaha.
  */
-export function ReceivablesAgingTable({ data, loading, printed }: ReceivablesAgingTableProps) {
+export function ReceivablesAgingTable({
+  data,
+  loading,
+  printed = false,
+}: ReceivablesAgingTableProps) {
   const minorUnit = data?.currency.minor_unit ?? 0;
   const money = (amount: string) => formatStatementAmount(amount, minorUnit);
   return (
@@ -151,7 +160,7 @@ export function ReceivablesAgingTable({ data, loading, printed }: ReceivablesAgi
       printed={printed}
       rowKey="key"
       paper={{ bordered: true, size: 'small' }}
-      columns={columns(minorUnit)}
+      columns={columns(minorUnit, printed)}
       dataSource={data === undefined ? undefined : rowsOf(data)}
       loading={loading}
       locale={{ emptyText: text.empty }}

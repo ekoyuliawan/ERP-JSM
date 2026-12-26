@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 
 import { messages } from '../lib/messages';
 import { contentTheme } from '../theme';
+import { nameClass } from './pageTable';
 
 const text = messages.reports;
 
@@ -20,6 +21,12 @@ interface PrintedPageProps {
 export function PrintedPage({ orientation, children }: PrintedPageProps) {
   const { token } = theme.useToken();
   const page = `
+    /* Paper does not scroll, and a browser shrinks a page only so far before it cuts the columns
+       at the right. So text turns to the next line wherever it must; figures, dates and numbers
+       stay whole. */
+    .printed-report { overflow-wrap: break-word; }
+    .printed-report dd { overflow-wrap: anywhere; }
+    .printed-report .${nameClass} { min-width: 12ch; overflow-wrap: anywhere; }
     @page {
       size: A4 ${orientation};
       margin: 15mm 12mm 18mm;
@@ -73,6 +80,11 @@ export function PrintedPage({ orientation, children }: PrintedPageProps) {
       </ConfigProvider>
     </div>
   );
+}
+
+/** A name or free text in a printed table, which leaves the figures beside it their room. */
+export function PrintedName({ children }: { children: ReactNode }) {
+  return <div className={nameClass}>{children}</div>;
 }
 
 /** What stands for a print that cannot be shown: its heading, then why. */

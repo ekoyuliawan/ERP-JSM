@@ -2,7 +2,7 @@ import { getRouteApi } from '@tanstack/react-router';
 import { Flex, Table, type TableColumnsType, theme } from 'antd';
 import type { ReactNode } from 'react';
 
-import { PrintedPage } from '../components/PrintedPage';
+import { PrintedName, PrintedPage } from '../components/PrintedPage';
 import {
   CompanyLetterhead,
   PrintedSourceDocument,
@@ -36,9 +36,13 @@ function lineColumns(minorUnit: number): TableColumnsType<SalesInvoiceLine> {
     {
       title: text.itemLabel,
       key: 'item',
-      render: (_, { item }) => text.itemRef(item.code, item.name),
+      render: (_, { item }) => <PrintedName>{text.itemRef(item.code, item.name)}</PrintedName>,
     },
-    { title: text.descriptionLabel, dataIndex: 'description', key: 'description' },
+    {
+      title: text.descriptionLabel,
+      key: 'description',
+      render: (_, { description }) => <PrintedName>{description}</PrintedName>,
+    },
     {
       title: text.quantityLabel,
       key: 'quantity',
@@ -71,7 +75,7 @@ interface PrintedSectionProps {
 function PrintedSection({ id, title, children }: PrintedSectionProps) {
   const { token } = theme.useToken();
   return (
-    <section aria-labelledby={id} style={{ marginTop: token.marginLG }}>
+    <section aria-labelledby={id} style={{ marginTop: token.marginLG, maxWidth: '100%' }}>
       <h2
         id={id}
         style={{ fontSize: token.fontSize, fontWeight: token.fontWeightStrong, margin: 0 }}
@@ -128,7 +132,7 @@ function PrintedInvoice({ invoice, company }: PrintedInvoiceProps) {
     <PrintedPage orientation="portrait">
       <CompanyLetterhead company={company} />
       <Flex justify="space-between" align="start" gap={token.marginLG}>
-        <div>
+        <div style={{ flexShrink: 0 }}>
           <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.title}</h1>
           {invoice.status === 'VOIDED' && <VoidedStamp>{text.voided}</VoidedStamp>}
         </div>
