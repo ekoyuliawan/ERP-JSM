@@ -245,6 +245,9 @@ function TransitionFailure({
   if (error instanceof VersionConflictError) {
     return rejection(text.conflict);
   }
+  if (error instanceof PermissionDeniedError) {
+    return <Alert type="error" showIcon style={style} title={messages.noPermission} />;
+  }
   return <Alert type="error" showIcon style={style} title={text.changeFailed} />;
 }
 

@@ -16,7 +16,7 @@ import {
   openingReceivables,
   salesInvoices,
 } from '../lib/sourceDocuments';
-import { admin, signedInAs } from '../test/auth';
+import { admin, permissionDenied, revocablePermissions, signedInAs, without } from '../test/auth';
 import { approveByKeyboard, askByKeyboard } from '../test/confirm';
 import { chooseAction, confirmPosting } from '../test/cycle';
 import { deferred } from '../test/deferred';
@@ -924,5 +924,53 @@ describe('Aksi dokumen yang ditolak', () => {
     answered.resolve();
 
     await expectFocusedMessage(text.postRejected);
+  });
+});
+
+describe('Aksi dokumen yang Izinnya dicabut', () => {
+  const text = messages.sourceDocument(salesInvoices.label);
+  const api = '/api/v1/sales-invoices';
+  const { id } = salesInvoice.draft();
+
+  it('menjelaskan Posting yang ditolak dan menghilangkan tombolnya', async () => {
+    const me = revocablePermissions(admin, () => without(admin, 'sales_invoice.post'));
+    server.use(
+      me.handler,
+      serve(api, () => salesInvoice.submitted()),
+      http.post(`${window.location.origin}${api}/:id/post`, () => {
+        me.revoke();
+        return HttpResponse.json(permissionDenied, { status: 403 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/invoices/${id}`);
+
+    await confirmPosting(user);
+
+    await expectFocusedMessage(messages.noPermission);
+    expect(screen.queryByText(text.postFailed)).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('button', { name: (name) => name.endsWith(text.post) }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  it('menjelaskan Hapus Draf yang ditolak', async () => {
+    server.use(
+      signedInAs(admin),
+      serve(api, () => salesInvoice.draft()),
+      http.delete(`${window.location.origin}${api}/:id`, () =>
+        HttpResponse.json(permissionDenied, { status: 403 }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/invoices/${id}`);
+
+    await user.click(await screen.findByRole('button', { name: text.delete }));
+    await user.click(await screen.findByRole('button', { name: text.confirmDelete }));
+
+    await expectFocusedMessage(messages.noPermission);
+    expect(screen.queryByText(text.deleteFailed)).not.toBeInTheDocument();
   });
 });
