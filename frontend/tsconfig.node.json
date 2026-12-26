@@ -20,7 +20,7 @@
     "vite.config.ts",
     "playwright.config.ts",
     "playwright.nvda.config.ts",
-    "guardrails/*.test.ts",
+    "guardrails/*.ts",
     "e2e/**/*.ts"
   ]
 }

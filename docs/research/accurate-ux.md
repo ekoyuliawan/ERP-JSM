@@ -627,7 +627,7 @@ Semua jurnal yang tersisa di demo (23 nomor), dibaca lewat Rincian Jurnal:
 
 ## Checklist paritas
 
-Kemampuan Accurate yang harus ada (atau sengaja diganti) sebelum ERP-JSM layak dipakai untuk siklus penjualan, pembelian, kas, dan stok. Status per 26 Des 2026, sesudah Antarmuka F2 tahap 1 (spec #262). Baris `Belum` adalah calon Slice berikutnya.
+Kemampuan Accurate yang harus ada (atau sengaja diganti) sebelum ERP-JSM layak dipakai untuk siklus penjualan, pembelian, kas, dan stok. Status per 26 Des 2026, sesudah Kelola User dan Role (spec #390). Baris `Belum` adalah calon Slice berikutnya.
 
 | Kemampuan | Putusan | ERP-JSM sekarang | Slice |
 | --- | --- | --- | --- |
@@ -662,7 +662,7 @@ Kemampuan Accurate yang harus ada (atau sengaja diganti) sebelum ERP-JSM layak d
 | Syarat pembayaran dan jatuh tempo otomatis | Adopsi (Payment Term) | Ada (#145); di form jatuh tempo selalu mengikuti Termin (#329) | selesai |
 | Piutang awal per faktur lama | Adaptasi (Opening Receivable) | Ada (Saldo Awal Piutang) | selesai |
 | Prasyarat Void terlihat sebelum aksi | Lampaui | Ada untuk Faktur Penjualan (dialog menyebut dokumen penghalang); dokumen lain ditolak server | dokumen lain: belum dijadwalkan |
-| Pengguna dan Akses Grup | belum dinilai | User, Role, dan Permission ada; layar mengelolanya dan ganti password belum | #390 |
+| Pengguna dan Akses Grup | Adaptasi (hanya Administrator, ADR 0020) | Ada: Role dengan tabel izin (#393), User dan Password sementara (#394, #395), ganti password sendiri (#392) | selesai |
 | Kode transaksi Faktur Pajak dari Tax Code | Lampaui | Belum (nomor Faktur Pajak dicatat manual) | belum dijadwalkan |
 | Kode objek PPh 23 di Kode Pajak | Adopsi | Belum | belum dijadwalkan |
 | Batas kredit dan umur piutang Pelanggan | Adopsi | Belum | belum dijadwalkan |

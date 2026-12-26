@@ -270,7 +270,10 @@ describe('menu di bawah 1024px', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    expect(screen.getByRole('main')).toHaveFocus();
+    // The menu stops being a dialog when it starts to close, and hands on the focus once closed.
+    await waitFor(() => {
+      expect(screen.getByRole('main')).toHaveFocus();
+    });
   });
 
   it('tertutup saat halaman dibuka lewat pencarian di atasnya', async () => {
@@ -289,7 +292,9 @@ describe('menu di bawah 1024px', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    expect(screen.getByRole('main')).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.getByRole('main')).toHaveFocus();
+    });
   });
 
   it('bertanya pada form yang sudah diubah, dan pertanyaannya memegang fokus', async () => {
