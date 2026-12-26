@@ -17,6 +17,8 @@ interface Visit {
   route: string;
   path: string;
   instead?: Record<string, unknown>;
+  /** For a print: the answers that crowd its paper most. */
+  worst?: Record<string, unknown>;
 }
 /** Filled by the descriptions that hold their own fixtures. */
 const visits: Visit[] = [];
@@ -969,6 +971,37 @@ async function open(page: Page, path: string, instead: Record<string, unknown> =
   await page.goto(path);
 }
 
+/**
+ * Draws a print in Arial, or in Liberation Sans, which is as wide. A print takes the font of the
+ * device it is opened on (Segoe UI on Windows, which is narrower), so without this its measures
+ * would be those of the machine that runs the checks (#364).
+ */
+async function printInArial(page: Page) {
+  await page.addStyleTag({
+    content: ".printed-report * { font-family: Arial, 'Liberation Sans' !important; }",
+  });
+}
+
+/** The figures and document numbers that stand on more than one line. */
+function brokenFigures(page: Page) {
+  return page.evaluate(() => {
+    const broken: string[] = [];
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const text = (texts.currentNode.textContent ?? '').trim();
+      if (!/^\(?[\d.]+,\d+\)?$|^[A-Z]+(\/[A-Z\d]+)+$/.test(text)) {
+        continue;
+      }
+      const range = document.createRange();
+      range.selectNodeContents(texts.currentNode);
+      if (new Set([...range.getClientRects()].map(({ bottom }) => Math.round(bottom))).size > 1) {
+        broken.push(text);
+      }
+    }
+    return broken;
+  });
+}
+
 /** How far the window scrolls sideways. */
 function pageOverflow(page: Page) {
   return page.evaluate(
@@ -1281,6 +1314,7 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
       route: '/print/cash-bank/reconciliations/$bankReconciliationId',
       path: `/print/cash-bank/reconciliations/${reconciliation.id}`,
       instead,
+      worst: worstOf(instead),
     },
   );
 
@@ -3514,6 +3548,17 @@ test.describe('laporan', () => {
     totals: { buckets, credit: big, balance: big },
   };
 
+  /** The number of an old invoice is typed by hand, so it can be as long as a name. */
+  const agingWithOldInvoice: Schemas['ReceivablesAging'] = {
+    ...receivablesAging,
+    customers: receivablesAging.customers.map((each) => ({
+      ...each,
+      invoices: each.invoices.map((invoice, index) =>
+        index === 0 ? { ...invoice, kind: 'OPENING_RECEIVABLE', number: unbroken } : invoice,
+      ),
+    })),
+  };
+
   const answers = {
     '/api/v1/me': { ...me, permissions: [...me.permissions, 'journal_entry.read'] },
     '/api/v1/reports/general-ledger/options': {
@@ -3580,7 +3625,12 @@ test.describe('laporan', () => {
     const route = path.split('?')[0] ?? path;
     visits.push({ route, path, instead: answers });
     if (print) {
-      visits.push({ route: `/print${route}`, path: `/print${path}`, instead: ordinary });
+      visits.push({
+        route: `/print${route}`,
+        path: `/print${path}`,
+        instead: ordinary,
+        worst: { ...answers, '/api/v1/reports/receivables-aging': agingWithOldInvoice },
+      });
     }
   }
 
@@ -4845,6 +4895,21 @@ test.describe('setiap halaman', () => {
     'cashDisbursementId',
   ];
 
+  const worstAging = {
+    count: 60,
+    total: huge,
+    age_0_30: huge,
+    age_31_60: huge,
+    age_61_90: huge,
+    age_over_90: huge,
+  };
+  const worstCertificates = {
+    '/api/v1/reports/unreceived-withholding-certificates': {
+      ...unreceived,
+      rows: [{ customer: { ...customer, name: unbroken }, aging: worstAging }],
+      totals: worstAging,
+    },
+  };
   const own: Visit[] = [
     { route: '/login', path: '/login' },
     { route: '/', path: '/', instead: worstOf({ ...responses, '/api/v1/me': everything }) },
@@ -4852,6 +4917,7 @@ test.describe('setiap halaman', () => {
     {
       route: '/print/sales/unreceived-withholding-certificates',
       path: '/print/sales/unreceived-withholding-certificates',
+      worst: worstCertificates,
     },
   ];
   for (const { at, api, param, document } of documents) {
@@ -4881,6 +4947,10 @@ test.describe('setiap halaman', () => {
         route: `/print${detail}`,
         path: `/print${at}/${document.id}`,
         instead: { [`/api/v1/${api}/${document.id}`]: { ...document, status: 'POSTED' } },
+        worst: {
+          '/api/v1/me': { ...everything, company: worstOf(everything.company) },
+          [`/api/v1/${api}/${document.id}`]: postedOne,
+        },
       });
     }
   }
@@ -4899,6 +4969,9 @@ test.describe('setiap halaman', () => {
       );
       await page.setViewportSize({ width: widths[0] ?? 1200, height: 800 });
       await open(page, path, instead);
+      if (route.startsWith('/print/')) {
+        await printInArial(page);
+      }
       const loaded =
         route === '/login'
           ? page.getByRole('button', { name: messages.auth.submit })
@@ -4925,6 +4998,31 @@ test.describe('setiap halaman', () => {
           .toBeLessThanOrEqual(0);
       }
       expect(unanswered).toEqual([]);
+    });
+  }
+
+  // A4 less the side margins of PrintedPage's @page rule, in CSS pixels.
+  const paper = { portrait: 703, landscape: 1032 };
+  for (const { route, path, worst } of every.filter((visit) => visit.route.startsWith('/print/'))) {
+    test(`${route} dengan data terburuk muat di kertas`, async ({ page }) => {
+      expect(worst).toBeDefined();
+      await page.setViewportSize({ width: paper.landscape, height: 800 });
+      await open(page, path, worst);
+      await expect(page.locator('td').first()).toBeVisible();
+      await expect(page.locator('.ant-spin-spinning')).toHaveCount(0);
+      await printInArial(page);
+      await page.emulateMedia({ media: 'print' });
+      const landscape = (await page.locator('style').allTextContents()).some((css) =>
+        css.includes('size: A4 landscape'),
+      );
+      const width = landscape ? paper.landscape : paper.portrait;
+      await page.setViewportSize({ width, height: 800 });
+
+      // Six columns of 13 digits leave Umur Piutang no name to turn: the browser shrinks the page
+      // to the paper, which it does whole while the page is only a little too wide.
+      const spare = route === '/print/sales/receivables-aging' ? width * 0.15 : 0;
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(spare);
+      expect(await brokenFigures(page)).toEqual([]);
     });
   }
 
