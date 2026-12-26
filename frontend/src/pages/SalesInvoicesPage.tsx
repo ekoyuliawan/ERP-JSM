@@ -73,7 +73,7 @@ const salesInvoiceList: DocumentListDeclaration<SalesInvoiceSummary, SalesInvoic
       key: 'tax-invoice',
       render: (_, invoice) =>
         invoice.awaiting_tax_invoice ? (
-          <Typography.Text type="secondary">{text.taxInvoiceAwaiting}</Typography.Text>
+          <Typography.Text type="secondary">{text.taxInvoiceMissing}</Typography.Text>
         ) : (
           (invoice.tax_invoice_number ?? '')
         ),

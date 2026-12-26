@@ -192,9 +192,9 @@ describe('Daftar Faktur Penjualan', () => {
       posted('0190f1d2-0000-7000-8000-00000000f005', 'INV/2026/03/0005', false),
     ]);
 
-    expect(within(row('INV/2026/03/0004')).getByText(text.taxInvoiceAwaiting)).toBeInTheDocument();
+    expect(within(row('INV/2026/03/0004')).getByText(text.taxInvoiceMissing)).toBeInTheDocument();
     expect(
-      within(row('INV/2026/03/0005')).queryByText(text.taxInvoiceAwaiting),
+      within(row('INV/2026/03/0005')).queryByText(text.taxInvoiceMissing),
     ).not.toBeInTheDocument();
   });
 
