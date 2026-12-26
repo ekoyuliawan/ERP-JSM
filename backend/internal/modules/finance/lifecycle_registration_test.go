@@ -43,10 +43,22 @@ func noReceivables(context.Context, pgx.Tx, time.Time) ([]finance.CustomerReceiv
 }
 
 func TestFinanceIsNotAssembledWithoutTheReceivableSubledgerOfAnotherModule(t *testing.T) {
-	_, err := finance.New(nil, nil, time.Now, nil)
+	_, err := finance.New(nil, nil, time.Now, nil, noTermReferenced)
 
 	if err == nil || !strings.Contains(err.Error(), "missing receivable subledger") {
 		t.Errorf("err = %v, want a refusal for a missing receivable subledger", err)
+	}
+}
+
+func noTermReferenced(context.Context, pgx.Tx, uuid.UUID) (bool, error) {
+	return false, nil
+}
+
+func TestFinanceIsNotAssembledWithoutTheCheckOfPaymentTermReferences(t *testing.T) {
+	_, err := finance.New(nil, nil, time.Now, noReceivables, nil)
+
+	if err == nil || !strings.Contains(err.Error(), "missing the check of Payment Term references") {
+		t.Errorf("err = %v, want a refusal for a missing check of Payment Term references", err)
 	}
 }
 
@@ -123,7 +135,7 @@ func TestSourceDocumentsRegisterOnlyWholeAndOncePerType(t *testing.T) {
 			for _, d := range tc.documents {
 				adapters = append(adapters, adapter(d))
 			}
-			_, err := finance.New(nil, nil, time.Now, noReceivables, adapters...)
+			_, err := finance.New(nil, nil, time.Now, noReceivables, noTermReferenced, adapters...)
 			switch {
 			case tc.refusal == "" && err != nil:
 				t.Errorf("refused: %v", err)

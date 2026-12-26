@@ -3262,7 +3262,7 @@ type PaymentInvoiceRef struct {
 	Number string      `json:"number"`
 }
 
-// PaymentTerm Master Termin pembayaran. Tidak pernah dihapus, hanya dinonaktifkan; angkanya tidak berubah selama dirujuk Pelanggan atau Faktur Penjualan yang diajukan.
+// PaymentTerm Master Termin pembayaran. Tidak pernah dihapus, hanya dinonaktifkan; angkanya tidak berubah selama sudah dipakai, yaitu dirujuk Pelanggan atau Faktur Penjualan yang diajukan.
 type PaymentTerm struct {
 	DiscountDays *int `json:"discount_days,omitempty"`
 
@@ -4299,7 +4299,7 @@ type UpdateOpeningReceivableRequest struct {
 	Version int `json:"version"`
 }
 
-// UpdatePaymentTermRequest Net hari dan diskon yang berbeda dari yang tersimpan ditolak (422) selama Termin dirujuk Pelanggan atau faktur; nama dan status tetap dapat diubah.
+// UpdatePaymentTermRequest Net hari dan diskon yang berbeda dari yang tersimpan ditolak (422) selama Termin sudah dipakai; nama dan status tetap dapat diubah.
 type UpdatePaymentTermRequest struct {
 	// DiscountDays 0 sampai `net_days`; wajib bersama `discount_percent`, atau keduanya kosong
 	DiscountDays *int `json:"discount_days,omitempty"`
@@ -5799,7 +5799,7 @@ type ServerInterface interface {
 	// CreatePaymentTerm Membuat Termin pembayaran baru yang langsung aktif
 	// (POST /api/v1/payment-terms)
 	CreatePaymentTerm(w http.ResponseWriter, r *http.Request)
-	// UpdatePaymentTerm Mengubah Termin pembayaran dengan optimistic locking; Net hari dan diskonnya tidak dapat diubah selama dirujuk Pelanggan atau faktur
+	// UpdatePaymentTerm Mengubah Termin pembayaran dengan optimistic locking; Net hari dan diskonnya tidak dapat diubah selama Termin sudah dipakai
 	// (PUT /api/v1/payment-terms/{paymentTermId})
 	UpdatePaymentTerm(w http.ResponseWriter, r *http.Request, paymentTermId openapi_types.UUID)
 	// ListReportLines Katalog tetap Pos Laporan (SAK EP) dalam urutan tampilan
@@ -6707,7 +6707,7 @@ func (_ Unimplemented) CreatePaymentTerm(w http.ResponseWriter, r *http.Request)
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// UpdatePaymentTerm Mengubah Termin pembayaran dengan optimistic locking; Net hari dan diskonnya tidak dapat diubah selama dirujuk Pelanggan atau faktur
+// UpdatePaymentTerm Mengubah Termin pembayaran dengan optimistic locking; Net hari dan diskonnya tidak dapat diubah selama Termin sudah dipakai
 // (PUT /api/v1/payment-terms/{paymentTermId})
 func (_ Unimplemented) UpdatePaymentTerm(w http.ResponseWriter, r *http.Request, paymentTermId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -29696,7 +29696,7 @@ type StrictServerInterface interface {
 	// CreatePaymentTerm Membuat Termin pembayaran baru yang langsung aktif
 	// (POST /api/v1/payment-terms)
 	CreatePaymentTerm(ctx context.Context, request CreatePaymentTermRequestObject) (CreatePaymentTermResponseObject, error)
-	// UpdatePaymentTerm Mengubah Termin pembayaran dengan optimistic locking; Net hari dan diskonnya tidak dapat diubah selama dirujuk Pelanggan atau faktur
+	// UpdatePaymentTerm Mengubah Termin pembayaran dengan optimistic locking; Net hari dan diskonnya tidak dapat diubah selama Termin sudah dipakai
 	// (PUT /api/v1/payment-terms/{paymentTermId})
 	UpdatePaymentTerm(ctx context.Context, request UpdatePaymentTermRequestObject) (UpdatePaymentTermResponseObject, error)
 	// ListReportLines Katalog tetap Pos Laporan (SAK EP) dalam urutan tampilan

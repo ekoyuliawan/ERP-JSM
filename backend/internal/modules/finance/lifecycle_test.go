@@ -167,7 +167,7 @@ func (f *fakeDocument) checkVoid() func(context.Context, pgx.Tx, uuid.UUID, fina
 // lifecycleWith is finance on b's database with doc registered beside the Manual Journal.
 func lifecycleWith(t *testing.T, b books, doc *fakeDocument) finance.Service {
 	t.Helper()
-	ledger, err := finance.New(b.Pool, b.Core, time.Now, noReceivables, adapter(doc.registration(b)))
+	ledger, err := finance.New(b.Pool, b.Core, time.Now, noReceivables, noTermReferenced, adapter(doc.registration(b)))
 	if err != nil {
 		t.Fatalf("register the fake document: %v", err)
 	}
@@ -322,7 +322,7 @@ func TestAControlAccountRefusalNamesTheDocumentsRegisteredForIt(t *testing.T) {
 	doc := &fakeDocument{id: uuid.New(), status: finance.DocumentDraft, version: 1, journal: &collection}
 	poster := (&fakeDocument{controls: []finance.AccountMappingCode{finance.AccountMappingARTrade}}).registration(b)
 	poster.Type, poster.Label = "TEST_RECEIVABLE", "Piutang Uji"
-	ledger, err := finance.New(b.Pool, b.Core, time.Now, noReceivables, adapter(doc.registration(b)), adapter(poster))
+	ledger, err := finance.New(b.Pool, b.Core, time.Now, noReceivables, noTermReferenced, adapter(doc.registration(b)), adapter(poster))
 	if err != nil {
 		t.Fatalf("register the test documents: %v", err)
 	}

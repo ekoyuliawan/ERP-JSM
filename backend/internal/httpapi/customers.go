@@ -103,3 +103,15 @@ func toCustomer(c sales.Customer) gen.Customer {
 		UpdatedBy:      *toUserRef(c.UpdatedBy),
 	}
 }
+
+func (s *Server) GetCustomerFormOptions(ctx context.Context, _ gen.GetCustomerFormOptionsRequestObject) (gen.GetCustomerFormOptionsResponseObject, error) {
+	options, err := s.sales.CustomerFormOptions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	terms := make([]gen.PaymentTermRef, 0, len(options.PaymentTerms))
+	for _, term := range options.PaymentTerms {
+		terms = append(terms, toPaymentTermRef(term))
+	}
+	return gen.GetCustomerFormOptions200JSONResponse{PaymentTerms: terms}, nil
+}

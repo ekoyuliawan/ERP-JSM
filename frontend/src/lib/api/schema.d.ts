@@ -619,7 +619,7 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
-    /** Mengubah Termin pembayaran dengan optimistic locking; Net hari dan diskonnya tidak dapat diubah selama dirujuk Pelanggan atau faktur */
+    /** Mengubah Termin pembayaran dengan optimistic locking; Net hari dan diskonnya tidak dapat diubah selama Termin sudah dipakai */
     put: operations['updatePaymentTerm'];
     post?: never;
     delete?: never;
@@ -3234,7 +3234,7 @@ export interface components {
       /** @description Batas hari diskon sejak tanggal faktur; ada bila dan hanya bila ada diskon */
       discount_days?: number;
     };
-    /** @description Master Termin pembayaran. Tidak pernah dihapus, hanya dinonaktifkan; angkanya tidak berubah selama dirujuk Pelanggan atau Faktur Penjualan yang diajukan. */
+    /** @description Master Termin pembayaran. Tidak pernah dihapus, hanya dinonaktifkan; angkanya tidak berubah selama sudah dipakai, yaitu dirujuk Pelanggan atau Faktur Penjualan yang diajukan. */
     PaymentTerm: {
       /** Format: uuid */
       id: string;
@@ -3265,7 +3265,7 @@ export interface components {
       /** @description 0 sampai `net_days`; wajib bersama `discount_percent`, atau keduanya kosong */
       discount_days?: number;
     };
-    /** @description Net hari dan diskon yang berbeda dari yang tersimpan ditolak (422) selama Termin dirujuk Pelanggan atau faktur; nama dan status tetap dapat diubah. */
+    /** @description Net hari dan diskon yang berbeda dari yang tersimpan ditolak (422) selama Termin sudah dipakai; nama dan status tetap dapat diubah. */
     UpdatePaymentTermRequest: components['schemas']['PaymentTermFields'] & {
       is_active: boolean;
       /** @description `version` dari Termin yang sedang diubah */

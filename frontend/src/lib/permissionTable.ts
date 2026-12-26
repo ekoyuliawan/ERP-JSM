@@ -96,7 +96,6 @@ export const permissionGroups = [
         sourceDocument,
       ),
       row(nav.customers, ['customer.read', 'customer.create', 'customer.update']),
-      row(nav.paymentTerms, ['payment_term.read', 'payment_term.create', 'payment_term.update']),
       row(nav.items, ['item.read', 'item.create', 'item.update']),
     ],
   },
@@ -166,6 +165,7 @@ export const permissionGroups = [
       row(nav.chartOfAccounts, ['account.read', 'account.create', 'account.update']),
       row(nav.costCenters, ['cost_center.read', 'cost_center.create', 'cost_center.update']),
       row(nav.taxCodes, ['tax_code.read', 'tax_code.create', 'tax_code.update']),
+      row(nav.paymentTerms, ['payment_term.read', 'payment_term.create', 'payment_term.update']),
       row(nav.fiscalYears, ['fiscal_period.read', 'fiscal_period.create', 'fiscal_period.update'], {
         note: text.fiscalYearNote,
       }),

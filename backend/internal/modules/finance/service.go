@@ -18,6 +18,8 @@ type service struct {
 	now  func() time.Time
 	// receivables answers what each Customer owes net, to reclassify AR_TRADE in the Neraca.
 	receivables ReceivableSubledger
+	// termReferenced answers whether another module holds a Payment Term.
+	termReferenced PaymentTermReferenced
 	// documents are the registered Source Documents: those of finance first, then those of the
 	// other modules in the order New was given them.
 	documents []SourceDocument
@@ -29,13 +31,20 @@ type service struct {
 // Period does not close while one is SUBMITTED in it. Finance registers its own (Manual Journal,
 // Cash Disbursement, Cash Receipt, Cash Transfer). A document lacking a part, or a type registered twice, is an
 // error. receivables is the subledger of AR_TRADE, owned by the module that has Customers (ADR 0016): the
-// Neraca asks it inside its snapshot, and it is an error to lack one.
-func New(pool *pgxpool.Pool, coreService core.Service, now func() time.Time, receivables ReceivableSubledger, adapters ...DocumentAdapter) (Service, error) {
+// Neraca asks it inside its snapshot, and it is an error to lack one. termReferenced says whether
+// another module holds a Payment Term, whose numbers are then fixed; it is an error to lack it too.
+func New(
+	pool *pgxpool.Pool, coreService core.Service, now func() time.Time, receivables ReceivableSubledger,
+	termReferenced PaymentTermReferenced, adapters ...DocumentAdapter,
+) (Service, error) {
 	if receivables == nil {
 		return nil, errors.New("assemble finance: missing receivable subledger")
 	}
+	if termReferenced == nil {
+		return nil, errors.New("assemble finance: missing the check of Payment Term references")
+	}
 	q := store.New(pool)
-	s := &service{pool: pool, q: q, core: coreService, now: now, receivables: receivables}
+	s := &service{pool: pool, q: q, core: coreService, now: now, receivables: receivables, termReferenced: termReferenced}
 	documents := []SourceDocument{
 		manualJournalDocument(q), cashMovementDocument(s, cashDisbursementKind), cashMovementDocument(s, cashReceiptKind),
 		cashTransferDocument(s),

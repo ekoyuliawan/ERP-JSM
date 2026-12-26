@@ -253,6 +253,12 @@ func TestAPaymentTermKeepsItsNumbersOnceACustomerRefersToIt(t *testing.T) {
 		if got := res.invalidFields(t); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: invalid fields = %v, want %v", name, got, tc.want)
 		}
+		// Whoever refers to it, Customer today and Vendor later, the message names neither.
+		for _, field := range tc.want {
+			if got := res.fieldMessage(t, field); got != "tidak dapat diubah: sudah dipakai, buat Termin pembayaran baru" {
+				t.Errorf("%s: message of %s = %q", name, field, got)
+			}
+		}
 	}
 	// The same numbers in another spelling are no change, and the name and status still change.
 	res := updatePaymentTerm(t, in, in.admin, twoTen.ID, same(map[string]any{"name": "2/10 n/30", "discount_percent": "2.000000", "is_active": false}))

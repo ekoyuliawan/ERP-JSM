@@ -81,12 +81,6 @@ export const navModules: readonly NavModule[] = [
       ),
       documentPage(openingReceivables, nav.openingReceivables, messages.openingReceivables.create),
       page('master', nav.customers, linkOptions({ to: '/sales/customers' }), 'customer.read'),
-      page(
-        'master',
-        nav.paymentTerms,
-        linkOptions({ to: '/sales/payment-terms' }),
-        'payment_term.read',
-      ),
       page('master', nav.items, linkOptions({ to: '/sales/items' }), 'item.read'),
     ],
   },
@@ -122,6 +116,12 @@ export const navModules: readonly NavModule[] = [
         'cost_center.read',
       ),
       page('master', nav.taxCodes, linkOptions({ to: '/finance/tax-codes' }), 'tax_code.read'),
+      page(
+        'master',
+        nav.paymentTerms,
+        linkOptions({ to: '/sales/payment-terms' }),
+        'payment_term.read',
+      ),
       page(
         'master',
         nav.fiscalYears,

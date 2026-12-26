@@ -175,7 +175,7 @@ type World struct {
 	// PPN is Kode Pajak PPN12: DPP Nilai Lain 11/12, PPN 12%, PPh 23 2%.
 	PPN finance.TaxCode
 	// Net30 is the Payment Term "Net 30": due 30 days after the invoice date, no discount.
-	Net30 sales.PaymentTerm
+	Net30 finance.PaymentTerm
 	// Customer is SINAR, PT Sinar Jaya, on Net30.
 	Customer sales.Customer
 	// Item is JASA, sold per Orang to Revenue with PPN by default.
@@ -226,8 +226,8 @@ func New(t *testing.T, opts ...Option) World {
 	}); err != nil {
 		t.Fatalf("create tax code PPN12: %v", err)
 	}
-	if w.Net30, err = in.Sales.CreatePaymentTerm(ctx, in.By(), sales.NewPaymentTerm{
-		PaymentTermFields: sales.PaymentTermFields{Name: "Net 30", NetDays: 30},
+	if w.Net30, err = in.Finance.CreatePaymentTerm(ctx, in.By(), finance.NewPaymentTerm{
+		PaymentTermFields: finance.PaymentTermFields{Name: "Net 30", NetDays: 30},
 	}); err != nil {
 		t.Fatalf("create payment term Net 30: %v", err)
 	}

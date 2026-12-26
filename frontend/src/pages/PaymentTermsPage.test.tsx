@@ -99,12 +99,12 @@ describe('Termin pembayaran', () => {
     expect(within(dialog).queryByText(messages.masterRecords.codeLater)).not.toBeInTheDocument();
   });
 
-  it('menampilkan Net dan diskon pelunasan di menu Penjualan', async () => {
+  it('menampilkan Net dan diskon pelunasan di menu Keuangan', async () => {
     const { queries } = await openPaymentTermsAs();
 
-    expect(await menuEntry(messages.nav.sales, messages.nav.paymentTerms)).toBeInTheDocument();
+    expect(await menuEntry(messages.nav.finance, messages.nav.paymentTerms)).toBeInTheDocument();
     expect(
-      within(await findMainMenu()).getByRole('button', { name: messages.nav.sales }),
+      within(await findMainMenu()).getByRole('button', { name: messages.nav.finance }),
     ).toBeInTheDocument();
     const thirty = within(row('Net 30'));
     expect(thirty.getByText(text.net(30))).toBeInTheDocument();
@@ -141,7 +141,9 @@ describe('Termin pembayaran', () => {
     renderApp('/sales/payment-terms');
 
     expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
-    expect(await menuEntry(messages.nav.sales, messages.nav.paymentTerms)).not.toBeInTheDocument();
+    expect(
+      await menuEntry(messages.nav.finance, messages.nav.paymentTerms),
+    ).not.toBeInTheDocument();
   });
 
   it('hanya menampilkan tombol tambah dan ubah kepada pemegang Permission-nya', async () => {
