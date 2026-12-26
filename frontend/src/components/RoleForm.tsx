@@ -148,6 +148,7 @@ export function RoleForm({ role, onReload, reloading = false, children }: RoleFo
         />
         <FormBar
           errorCount={Object.keys(formState.errors).length}
+          submitCount={formState.submitCount}
           hints={null}
           total={
             <Controller
