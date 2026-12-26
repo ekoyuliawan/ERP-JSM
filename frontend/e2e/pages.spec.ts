@@ -383,9 +383,6 @@ test.describe('tambah User dan Password sementara', () => {
       page,
     }) => {
       const [own, other] = userData.list.items;
-      if (own === undefined || other === undefined) {
-        throw new Error('the list needs two Users');
-      }
       await page.setViewportSize({ width, height: 800 });
       await openAt(page, '/settings/users', page.getByRole('heading', { level: 1 }), {
         ...answers,
