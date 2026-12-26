@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 
+import { noteNavigationFocus } from './hooks/useFocusFirstEmpty';
 import { createAppQueryClient } from './lib/queryClient';
 import { type AppRouter, createAppRouter } from './router';
 
@@ -35,5 +36,6 @@ export function createAppRuntime({ retry, staleTime }: AppRuntimeOptions = {}): 
   };
   const queryClient = createAppQueryClient({ retry, staleTime, onUnauthenticated });
   const router = createAppRouter(queryClient);
+  router.subscribe('onBeforeNavigate', noteNavigationFocus);
   return { queryClient, router };
 }
