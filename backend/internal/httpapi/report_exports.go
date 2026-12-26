@@ -27,7 +27,7 @@ func (s *Server) newReportHeader(ctx context.Context, title, period string, cost
 	}
 	return reportHeader{
 		company: company, title: title, period: period, costCenter: costCenter,
-		printedAt: time.Now(), printedBy: user.Email,
+		printedAt: time.Now(), printedBy: user.Name,
 	}, nil
 }
 

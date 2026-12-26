@@ -28,6 +28,7 @@ func runProvision(ctx context.Context, pool *pgxpool.Pool, args []string, stdin 
 	flags.StringVar(&in.NITKU, "nitku", "", "NITKU, 22 digit (opsional)")
 	flags.StringVar(&in.BaseCurrencyCode, "base-currency", "", "kode ISO 4217 Base Currency, misal IDR")
 	flags.StringVar(&in.AdminEmail, "admin-email", "", "email administrator pertama")
+	flags.StringVar(&in.AdminName, "admin-name", "", "nama administrator pertama (opsional, tanpa ini sama dengan email)")
 	if err := flags.Parse(args); err != nil {
 		return fmt.Errorf("provision: %w", err)
 	}

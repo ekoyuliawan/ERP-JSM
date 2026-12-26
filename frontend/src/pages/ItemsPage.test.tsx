@@ -29,7 +29,7 @@ function item(fields: Partial<Item> & Pick<Item, 'id' | 'code' | 'name'>): Item 
     is_active: true,
     version: 1,
     updated_at: '2026-12-01T03:00:00Z',
-    updated_by: { id: admin.id, email: admin.email },
+    updated_by: { id: admin.id, email: admin.email, name: admin.name },
     ...fields,
   };
 }

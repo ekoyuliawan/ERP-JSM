@@ -57,6 +57,17 @@
   font-weight: var(--ant-font-weight-strong);
 }
 
+/* A name or email with no space turns to the next line instead of widening the menu. */
+.account {
+  max-width: var(--ant-list-text-width);
+  overflow-wrap: anywhere;
+}
+
+.accountName {
+  color: var(--ant-color-text);
+  font-weight: var(--ant-font-weight-strong);
+}
+
 .caret {
   font-size: var(--ant-font-size-sm);
 }

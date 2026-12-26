@@ -70,6 +70,7 @@ const reviewer: Me = {
   ...salesInvoiceReader,
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e34',
   email: 'pemeriksa@jsm.co.id',
+  name: 'Pemeriksa JSM',
   permissions: ['sales_invoice.read', 'sales_invoice.post'],
 };
 

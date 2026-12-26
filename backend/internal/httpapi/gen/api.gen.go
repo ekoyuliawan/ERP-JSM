@@ -3039,6 +3039,7 @@ type Me struct {
 	// FiscalYearStartMonth Bulan pertama Tahun Fiskal perusahaan (1-12), agar laporan dapat memulai rentang bawaannya dari awal Tahun Fiskal berjalan tanpa izin Pengaturan Perusahaan
 	FiscalYearStartMonth int                `json:"fiscal_year_start_month"`
 	Id                   openapi_types.UUID `json:"id"`
+	Name                 string             `json:"name"`
 
 	// Permissions Permission efektif, gabungan seluruh Role milik User
 	Permissions []Permission `json:"permissions"`
@@ -4263,6 +4264,9 @@ type UpdateTaxCodeRequest struct {
 type UserRef struct {
 	Email string             `json:"email"`
 	Id    openapi_types.UUID `json:"id"`
+
+	// Name Nama User saat ini, yang tampil di layar, cetakan, dan ekspor
+	Name string `json:"name"`
 }
 
 // WithholdingCertificate PPh 23 yang dipotong Pelanggan atas satu faktur dalam satu Penerimaan Pelanggan

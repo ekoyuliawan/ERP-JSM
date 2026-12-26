@@ -674,7 +674,7 @@ describe('Detail Jurnal Umum', () => {
       await screen.findByText(messages.documentStatus.SUBMITTED, statusLabel),
     ).toBeInTheDocument();
     expect(submits).toEqual([{ version: 3 }]);
-    expect(trailStep(cycle.submittedLabel)).toHaveTextContent('akuntan@jsm.co.id');
+    expect(trailStep(cycle.submittedLabel)).toHaveTextContent('Akuntan JSM');
     // A submitted journal is no longer edited; its submitter may still take it back.
     expect(screen.queryByRole('button', { name: cycle.submit })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: cycle.edit })).not.toBeInTheDocument();
@@ -789,7 +789,7 @@ describe('Detail Jurnal Umum', () => {
     ).toBeInTheDocument();
     expect(posts).toEqual([{ version: 4 }]);
     expect(screen.getByText(messages.documentStatus.POSTED, statusLabel)).toBeInTheDocument();
-    expect(trailStep(cycle.postedLabel)).toHaveTextContent('pemeriksa@jsm.co.id');
+    expect(trailStep(cycle.postedLabel)).toHaveTextContent('Pemeriksa JSM');
     const entry = screen.getByRole('region', { name: cycle.journalEntryTitle });
     const salaryRow = within(entry).getByText(shared.refLabel('6101', 'Beban Gaji')).closest('li');
     const cashRow = within(entry).getByText(shared.refLabel('1101', 'Kas')).closest('li');

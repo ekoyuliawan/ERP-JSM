@@ -19,7 +19,7 @@ const settings: CompanySettings = {
   fiscal_year_start_month_locked: false,
   version: 3,
   updated_at: '2026-12-01T02:00:00Z',
-  updated_by: { id: admin.id, email: admin.email },
+  updated_by: { id: admin.id, email: admin.email, name: admin.name },
 };
 
 const companySettings = http.get('/api/v1/company-settings', ({ response }) =>
@@ -40,7 +40,7 @@ describe('Pengaturan Perusahaan', () => {
     server.use(signedInAs(warehouseStaff), healthy);
     renderApp('/');
 
-    expect(await screen.findByRole('button', { name: warehouseStaff.email })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: warehouseStaff.name })).toBeInTheDocument();
     expect(
       await menuEntry(messages.nav.settings, messages.nav.companySettings),
     ).not.toBeInTheDocument();
@@ -93,6 +93,13 @@ describe('Pengaturan Perusahaan', () => {
     expect(await screen.findByDisplayValue(settings.legal_name)).toBeInTheDocument();
   });
 
+  it('menyebut nama User yang terakhir mengubah', async () => {
+    server.use(signedInAs(settingsReader), companySettings);
+    renderApp('/settings/company');
+
+    expect(await screen.findByText(new RegExp(`oleh ${admin.name}$`))).toBeInTheDocument();
+  });
+
   it('navigasi langsung tanpa company_settings.read menampilkan 403', async () => {
     server.use(signedInAs(warehouseStaff));
     renderApp('/settings/company');
@@ -126,7 +133,7 @@ describe('Pengaturan Perusahaan', () => {
       expect(field).toBeDisabled();
     }
     expect(within(form).queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.getByText(admin.email, { exact: false })).toBeInTheDocument();
+    expect(screen.getByText(admin.name, { exact: false })).toBeInTheDocument();
   });
 
   it('Base Currency tampil read-only dengan keterangannya', async () => {

@@ -247,7 +247,7 @@ export const messages = {
     // Under the title, as Indonesian financial statements name their currency.
     printCurrency: (code: string) => `(Dinyatakan dalam ${code === 'IDR' ? 'Rupiah' : code})`,
     printCostCenter: (code: string, name: string) => `Pusat Biaya ${code} ${name}`,
-    printedBy: (at: string, email: string) => `Dicetak ${at} oleh ${email}`,
+    printedBy: (at: string, name: string) => `Dicetak ${at} oleh ${name}`,
     // CSS content of the margin box under each printed page.
     printPageNumber: '"Halaman " counter(page) " dari " counter(pages)',
     trialBalanceTitle: 'Neraca Saldo',
@@ -339,7 +339,7 @@ export const messages = {
     legalNameRequired: 'Nama legal wajib diisi',
     npwpInvalid: 'NPWP harus 16 digit angka',
     nitkuInvalid: 'NITKU harus 22 digit angka atau dikosongkan',
-    updatedBy: (at: string, email: string) => `Terakhir diubah ${at} oleh ${email}`,
+    updatedBy: (at: string, name: string) => `Terakhir diubah ${at} oleh ${name}`,
     provisionedAt: (at: string) => `Ditetapkan saat Provisioning, ${at}`,
   },
   accountMappings: {
@@ -605,7 +605,7 @@ export const messages = {
     reopened: 'Rekonsiliasi Bank dibuka kembali.',
     saveFailed: 'Rekonsiliasi Bank gagal disimpan. Coba lagi beberapa saat lagi.',
     unsaved: 'Ada perubahan yang belum disimpan.',
-    completedBy: (email: string, at: string) => `Diselesaikan oleh ${email} pada ${at}.`,
+    completedBy: (name: string, at: string) => `Diselesaikan oleh ${name} pada ${at}.`,
     inTransitTitle: 'Mutasi dalam perjalanan',
     noInTransit: 'Tidak ada mutasi dalam perjalanan.',
     printTitle: 'Laporan Rekonsiliasi Bank',
@@ -794,8 +794,8 @@ export const messages = {
     confirmReopen: 'Ya, buka kembali',
     closedDone: (period: string) => `Periode Fiskal ${period} ditutup.`,
     reopenedDone: (period: string) => `Periode Fiskal ${period} dibuka kembali.`,
-    closedBy: (at: string, email: string) => `Ditutup ${at} oleh ${email}`,
-    reopenedBy: (at: string, email: string) => `Dibuka kembali ${at} oleh ${email}`,
+    closedBy: (at: string, name: string) => `Ditutup ${at} oleh ${name}`,
+    reopenedBy: (at: string, name: string) => `Dibuka kembali ${at} oleh ${name}`,
     closeOutOfOrder:
       'Hanya Periode Fiskal Terbuka yang paling awal yang dapat ditutup. Daftar sudah dimuat ulang.',
     reopenOutOfOrder:
@@ -1186,7 +1186,7 @@ export const messages = {
     taxInvoiceNumberLabel: 'Nomor Faktur Pajak',
     taxInvoiceDateLabel: 'Tanggal Faktur Pajak',
     taxInvoiceRecordedLabel: 'Faktur Pajak dicatat',
-    taxInvoiceRecordedBy: (at: string, email: string) => `${at} oleh ${email}`,
+    taxInvoiceRecordedBy: (at: string, name: string) => `${at} oleh ${name}`,
     taxInvoiceNumberRequired: 'Nomor Faktur Pajak wajib diisi',
     taxInvoiceNumberInvalid: 'Nomor Faktur Pajak harus 17 angka tanpa pemisah',
     taxInvoiceDateRequired: 'Tanggal Faktur Pajak wajib diisi',

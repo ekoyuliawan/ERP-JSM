@@ -26,6 +26,7 @@ const (
 	LegalName     = "PT Jaya Sentosa Makmur"
 	CompanyNPWP   = "0123456789012345"
 	AdminEmail    = "admin@jsm.co.id"
+	AdminName     = "Administrator JSM"
 	AdminPassword = "kata-sandi-admin-yang-panjang"
 )
 
@@ -84,7 +85,7 @@ func Provisioned(t *testing.T, opts ...Option) Instance {
 	}
 	if err := modules.Core.Provision(ctx, core.ProvisionInput{
 		LegalName: LegalName, NPWP: CompanyNPWP, BaseCurrencyCode: "IDR",
-		AdminEmail: AdminEmail, AdminPassword: AdminPassword,
+		AdminEmail: AdminEmail, AdminName: AdminName, AdminPassword: AdminPassword,
 	}); err != nil {
 		t.Fatalf("provision: %v", err)
 	}

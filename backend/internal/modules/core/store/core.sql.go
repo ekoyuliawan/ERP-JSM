@@ -112,7 +112,7 @@ func (q *Queries) GetBaseCurrencyCode(ctx context.Context) (string, error) {
 const getCompanySettings = `-- name: GetCompanySettings :one
 SELECT cs.legal_name, cs.npwp, cs.nitku, cs.address, cs.payment_instructions, cs.base_currency_code,
        cs.fiscal_year_start_month, cs.fiscal_year_start_month_locked, cs.version, cs.updated_at,
-       u.id AS updated_by_id, u.email AS updated_by_email
+       u.id AS updated_by_id, u.email AS updated_by_email, u.name AS updated_by_name
 FROM core_company_settings cs
 LEFT JOIN core_users u ON u.id = cs.updated_by_user_id
 `
@@ -130,6 +130,7 @@ type GetCompanySettingsRow struct {
 	UpdatedAt                  time.Time
 	UpdatedByID                *uuid.UUID
 	UpdatedByEmail             *string
+	UpdatedByName              *string
 }
 
 func (q *Queries) GetCompanySettings(ctx context.Context) (GetCompanySettingsRow, error) {
@@ -148,13 +149,14 @@ func (q *Queries) GetCompanySettings(ctx context.Context) (GetCompanySettingsRow
 		&i.UpdatedAt,
 		&i.UpdatedByID,
 		&i.UpdatedByEmail,
+		&i.UpdatedByName,
 	)
 	return i, err
 }
 
 const getCostCenter = `-- name: GetCostCenter :one
 SELECT cc.id, cc.code, cc.name, cc.is_active, cc.version, cc.updated_at,
-       u.id AS updated_by_id, u.email AS updated_by_email
+       u.id AS updated_by_id, u.email AS updated_by_email, u.name AS updated_by_name
 FROM core_cost_centers cc
 JOIN core_users u ON u.id = cc.updated_by_user_id
 WHERE cc.id = $1
@@ -169,6 +171,7 @@ type GetCostCenterRow struct {
 	UpdatedAt      time.Time
 	UpdatedByID    uuid.UUID
 	UpdatedByEmail string
+	UpdatedByName  string
 }
 
 func (q *Queries) GetCostCenter(ctx context.Context, id uuid.UUID) (GetCostCenterRow, error) {
@@ -183,13 +186,14 @@ func (q *Queries) GetCostCenter(ctx context.Context, id uuid.UUID) (GetCostCente
 		&i.UpdatedAt,
 		&i.UpdatedByID,
 		&i.UpdatedByEmail,
+		&i.UpdatedByName,
 	)
 	return i, err
 }
 
 const getItem = `-- name: GetItem :one
 SELECT i.id, i.code, i.name, i.item_type, i.unit, i.is_active, i.version, i.updated_at,
-       u.id AS updated_by_id, u.email AS updated_by_email
+       u.id AS updated_by_id, u.email AS updated_by_email, u.name AS updated_by_name
 FROM core_items i
 JOIN core_users u ON u.id = i.updated_by_user_id
 WHERE i.id = $1
@@ -206,6 +210,7 @@ type GetItemRow struct {
 	UpdatedAt      time.Time
 	UpdatedByID    uuid.UUID
 	UpdatedByEmail string
+	UpdatedByName  string
 }
 
 func (q *Queries) GetItem(ctx context.Context, id uuid.UUID) (GetItemRow, error) {
@@ -222,6 +227,7 @@ func (q *Queries) GetItem(ctx context.Context, id uuid.UUID) (GetItemRow, error)
 		&i.UpdatedAt,
 		&i.UpdatedByID,
 		&i.UpdatedByEmail,
+		&i.UpdatedByName,
 	)
 	return i, err
 }
@@ -349,19 +355,25 @@ func (q *Queries) InsertSystemRole(ctx context.Context, name string) (uuid.UUID,
 }
 
 const insertUser = `-- name: InsertUser :one
-INSERT INTO core_users (email, password_hash, created_at)
-VALUES ($1, $2, $3)
+INSERT INTO core_users (email, name, password_hash, created_at)
+VALUES ($1, $2, $3, $4)
 RETURNING id
 `
 
 type InsertUserParams struct {
 	Email        string
+	Name         string
 	PasswordHash string
 	CreatedAt    time.Time
 }
 
 func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, insertUser, arg.Email, arg.PasswordHash, arg.CreatedAt)
+	row := q.db.QueryRow(ctx, insertUser,
+		arg.Email,
+		arg.Name,
+		arg.PasswordHash,
+		arg.CreatedAt,
+	)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
@@ -527,7 +539,7 @@ func (q *Queries) ListCostCenterRefs(ctx context.Context, ids []uuid.UUID) ([]Li
 
 const listCostCenters = `-- name: ListCostCenters :many
 SELECT cc.id, cc.code, cc.name, cc.is_active, cc.version, cc.updated_at,
-       u.id AS updated_by_id, u.email AS updated_by_email
+       u.id AS updated_by_id, u.email AS updated_by_email, u.name AS updated_by_name
 FROM core_cost_centers cc
 JOIN core_users u ON u.id = cc.updated_by_user_id
 WHERE $1::boolean IS NULL OR cc.is_active = $1
@@ -550,6 +562,7 @@ type ListCostCentersRow struct {
 	UpdatedAt      time.Time
 	UpdatedByID    uuid.UUID
 	UpdatedByEmail string
+	UpdatedByName  string
 }
 
 // Case-insensitive, like the uniqueness of codes.
@@ -571,6 +584,7 @@ func (q *Queries) ListCostCenters(ctx context.Context, arg ListCostCentersParams
 			&i.UpdatedAt,
 			&i.UpdatedByID,
 			&i.UpdatedByEmail,
+			&i.UpdatedByName,
 		); err != nil {
 			return nil, err
 		}
@@ -654,7 +668,7 @@ func (q *Queries) ListItemRefs(ctx context.Context, ids []uuid.UUID) ([]ListItem
 
 const listItems = `-- name: ListItems :many
 SELECT i.id, i.code, i.name, i.item_type, i.unit, i.is_active, i.version, i.updated_at,
-       u.id AS updated_by_id, u.email AS updated_by_email
+       u.id AS updated_by_id, u.email AS updated_by_email, u.name AS updated_by_name
 FROM core_items i
 JOIN core_users u ON u.id = i.updated_by_user_id
 WHERE ($1::boolean IS NULL OR i.is_active = $1)
@@ -683,6 +697,7 @@ type ListItemsRow struct {
 	UpdatedAt      time.Time
 	UpdatedByID    uuid.UUID
 	UpdatedByEmail string
+	UpdatedByName  string
 }
 
 // Case-insensitive, like the uniqueness of codes.
@@ -711,6 +726,7 @@ func (q *Queries) ListItems(ctx context.Context, arg ListItemsParams) ([]ListIte
 			&i.UpdatedAt,
 			&i.UpdatedByID,
 			&i.UpdatedByEmail,
+			&i.UpdatedByName,
 		); err != nil {
 			return nil, err
 		}
@@ -723,7 +739,7 @@ func (q *Queries) ListItems(ctx context.Context, arg ListItemsParams) ([]ListIte
 }
 
 const listUserRefs = `-- name: ListUserRefs :many
-SELECT id, email
+SELECT id, email, name
 FROM core_users
 WHERE id = ANY($1::uuid[])
 `
@@ -731,6 +747,7 @@ WHERE id = ANY($1::uuid[])
 type ListUserRefsRow struct {
 	ID    uuid.UUID
 	Email string
+	Name  string
 }
 
 func (q *Queries) ListUserRefs(ctx context.Context, ids []uuid.UUID) ([]ListUserRefsRow, error) {
@@ -742,7 +759,7 @@ func (q *Queries) ListUserRefs(ctx context.Context, ids []uuid.UUID) ([]ListUser
 	var items []ListUserRefsRow
 	for rows.Next() {
 		var i ListUserRefsRow
-		if err := rows.Scan(&i.ID, &i.Email); err != nil {
+		if err := rows.Scan(&i.ID, &i.Email, &i.Name); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -923,7 +940,7 @@ func (q *Queries) LockItemRefs(ctx context.Context, ids []uuid.UUID) ([]LockItem
 }
 
 const lockUserForLogin = `-- name: LockUserForLogin :one
-SELECT id, email, password_hash, is_active, locked_until FROM core_users
+SELECT id, email, name, password_hash, is_active, locked_until FROM core_users
 WHERE lower(email) = lower($1)
 FOR UPDATE
 `
@@ -931,6 +948,7 @@ FOR UPDATE
 type LockUserForLoginRow struct {
 	ID           uuid.UUID
 	Email        string
+	Name         string
 	PasswordHash string
 	IsActive     bool
 	LockedUntil  *time.Time
@@ -942,6 +960,7 @@ func (q *Queries) LockUserForLogin(ctx context.Context, email string) (LockUserF
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
+		&i.Name,
 		&i.PasswordHash,
 		&i.IsActive,
 		&i.LockedUntil,
@@ -1042,7 +1061,7 @@ WHERE u.id = s.user_id
   AND s.expires_at > $1
   AND s.last_activity_at >= $3::timestamptz
   AND u.is_active
-RETURNING u.id, u.email
+RETURNING u.id, u.email, u.name
 `
 
 type TouchSessionParams struct {
@@ -1054,6 +1073,7 @@ type TouchSessionParams struct {
 type TouchSessionRow struct {
 	ID    uuid.UUID
 	Email string
+	Name  string
 }
 
 // Validates a Session and slides its idle limit in one statement: only a Session that is
@@ -1061,7 +1081,7 @@ type TouchSessionRow struct {
 func (q *Queries) TouchSession(ctx context.Context, arg TouchSessionParams) (TouchSessionRow, error) {
 	row := q.db.QueryRow(ctx, touchSession, arg.Now, arg.TokenHash, arg.IdleCutoff)
 	var i TouchSessionRow
-	err := row.Scan(&i.ID, &i.Email)
+	err := row.Scan(&i.ID, &i.Email, &i.Name)
 	return i, err
 }
 

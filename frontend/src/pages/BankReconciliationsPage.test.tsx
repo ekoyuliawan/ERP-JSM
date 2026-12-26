@@ -38,7 +38,7 @@ const march: BankReconciliationSummary = {
   statement_date: '2026-03-31',
   statement_balance: '1000000',
   status: 'COMPLETED',
-  completed_by: { id: admin.id, email: admin.email },
+  completed_by: { id: admin.id, email: admin.email, name: admin.name },
   completed_at: '2026-12-02T03:00:00Z',
   version: 3,
 };
@@ -97,7 +97,7 @@ describe('Daftar Rekonsiliasi Bank', () => {
     expect(done.getByText('KAS')).toBeInTheDocument();
     expect(done.getByText('1.000.000,00')).toBeInTheDocument();
     expect(done.getByText(text.status.COMPLETED)).toBeInTheDocument();
-    expect(done.getByText(admin.email)).toBeInTheDocument();
+    expect(done.getByText(admin.name)).toBeInTheDocument();
     expect(done.getByRole('link', { name: text.openLabel('KAS', '31 Mar 2026') })).toHaveAttribute(
       'href',
       `/cash-bank/reconciliations/${march.id}`,
@@ -179,7 +179,7 @@ describe('Daftar Rekonsiliasi Bank', () => {
           lines: [],
           currency: { code: 'IDR', minor_unit: 2 },
           updated_at: '2026-12-01T03:00:00Z',
-          updated_by: { id: admin.id, email: admin.email },
+          updated_by: { id: admin.id, email: admin.email, name: admin.name },
         });
       }),
       http.get('/api/v1/bank-reconciliations/{bankReconciliationId}', ({ response }) =>
@@ -192,7 +192,7 @@ describe('Daftar Rekonsiliasi Bank', () => {
           lines: [],
           currency: { code: 'IDR', minor_unit: 2 },
           updated_at: '2026-12-01T03:00:00Z',
-          updated_by: { id: admin.id, email: admin.email },
+          updated_by: { id: admin.id, email: admin.email, name: admin.name },
         }),
       ),
     );
@@ -434,7 +434,7 @@ describe('Daftar Rekonsiliasi Bank', () => {
           lines: [],
           currency: { code: 'IDR', minor_unit: 2 },
           updated_at: '2026-12-01T03:00:00Z',
-          updated_by: { id: admin.id, email: admin.email },
+          updated_by: { id: admin.id, email: admin.email, name: admin.name },
         });
       }),
     );

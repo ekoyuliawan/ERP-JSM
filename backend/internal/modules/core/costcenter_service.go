@@ -202,6 +202,6 @@ func toCostCenter(row store.GetCostCenterRow) CostCenter {
 		IsActive:  row.IsActive,
 		Version:   row.Version,
 		UpdatedAt: row.UpdatedAt,
-		UpdatedBy: UserRef{ID: row.UpdatedByID, Email: row.UpdatedByEmail},
+		UpdatedBy: UserRef{ID: row.UpdatedByID, Email: row.UpdatedByEmail, Name: row.UpdatedByName},
 	}
 }

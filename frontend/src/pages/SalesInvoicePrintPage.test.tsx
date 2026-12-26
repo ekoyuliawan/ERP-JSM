@@ -173,7 +173,7 @@ describe('Cetak Faktur Penjualan', () => {
           number: '04002600000012345',
           date: '2026-03-12',
           recorded_at: '2026-03-12T03:00:00Z',
-          recorded_by: { id: admin.id, email: admin.email },
+          recorded_by: { id: admin.id, email: admin.email, name: admin.name },
         },
       }),
     );

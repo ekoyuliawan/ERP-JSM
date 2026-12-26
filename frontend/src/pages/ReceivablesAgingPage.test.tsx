@@ -275,7 +275,7 @@ describe('Umur Piutang tercetak', () => {
       text.title,
       'Per 31 Maret 2027',
       '(Dinyatakan dalam Rupiah)',
-      `Dicetak 2 April 2027 14:30 oleh ${customerPaymentReader.email}`,
+      `Dicetak 2 April 2027 14:30 oleh ${customerPaymentReader.name}`,
     ]);
     expect(tableLines()).toContain(
       `${messages.reports.totalLabel} |  |  |  | 100.000,00 | 500.000,00 | 0,00 | 0,00 | 0,00 | 350.000,00`,

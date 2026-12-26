@@ -4180,7 +4180,8 @@ test.describe('halaman berpola sendiri', () => {
   const period = (month: number): Schemas['FiscalPeriod'] => {
     const two = String(month).padStart(2, '0');
     const last = String(new Date(Date.UTC(2026, month, 0)).getUTCDate());
-    const by = { id: user.id, email: 'administrator.keuangan.pusat@jayasentosamakmur.co.id' };
+    const email = 'administrator.keuangan.pusat@jayasentosamakmur.co.id';
+    const by = { id: user.id, email, name: email };
     return {
       id: `0190f1d2-0000-7000-8000-000000f9${two}00`,
       start_date: `2026-${two}-01`,
@@ -4517,6 +4518,40 @@ test.describe('isian salah yang berfokus', () => {
 // desktop widths. Lists, details and edit forms hold the worst data; a print holds ordinary data,
 // since paper has one width. Descriptions above with their own fixtures add their pages to
 // `visits`; the rest are here. The last test holds the list to the router.
+test.describe('nama User 100 karakter tanpa spasi', () => {
+  const name = 'W'.repeat(100);
+  const by = { ...user, name };
+  const instead = {
+    '/api/v1/me': { ...me, name },
+    [`/api/v1/sales-invoices/${posted.id}`]: {
+      ...posted,
+      trail: { ...posted.trail, created_by: by, updated_by: by, posted_by: by },
+    },
+  };
+
+  for (const width of [1200, 1024]) {
+    test(`tidak melebarkan menu akun dan Jejak Dokumen pada lebar ${String(width)}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openAt(
+        page,
+        `/sales/invoices/${posted.id}`,
+        page.getByRole('heading', { level: 1 }),
+        instead,
+      );
+      await expect(page.getByText(name).first()).toBeVisible();
+      expect(await pageOverflow(page)).toBe(0);
+
+      await page.getByRole('button', { name }).click();
+
+      await expect(page.getByRole('menu')).toBeVisible();
+      await expect(page.getByRole('menu').getByText(me.email)).toBeVisible();
+      expect(await clippedText(page)).toEqual([]);
+    });
+  }
+});
+
 test.describe('setiap halaman', () => {
   const everything: Schemas['Me'] = {
     ...me,

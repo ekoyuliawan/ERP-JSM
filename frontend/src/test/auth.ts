@@ -108,6 +108,7 @@ export const everyPermissionListed: EveryPermissionListed = true;
 export const admin: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e1f',
   email: 'admin@jsm.co.id',
+  name: 'Siti Rahma',
   fiscal_year_start_month: 1,
   company,
   permissions: everyPermission,
@@ -117,6 +118,7 @@ export const admin: Me = {
 export const accountMappingReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e29',
   email: 'auditor.mapping@jsm.co.id',
+  name: 'Auditor Mapping JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['account_mapping.read'],
@@ -126,6 +128,7 @@ export const accountMappingReader: Me = {
 export const reportReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e28',
   email: 'pembaca@jsm.co.id',
+  name: 'Pembaca JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['journal_entry.read'],
@@ -135,6 +138,7 @@ export const reportReader: Me = {
 export const settingsReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e20',
   email: 'keuangan@jsm.co.id',
+  name: 'Keuangan JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['company_settings.read'],
@@ -144,6 +148,7 @@ export const settingsReader: Me = {
 export const accountReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e22',
   email: 'auditor@jsm.co.id',
+  name: 'Auditor JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['account.read'],
@@ -153,6 +158,7 @@ export const accountReader: Me = {
 export const costCenterReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e23',
   email: 'controller@jsm.co.id',
+  name: 'Controller JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['cost_center.read'],
@@ -162,6 +168,7 @@ export const costCenterReader: Me = {
 export const taxCodeReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e30',
   email: 'pajak@jsm.co.id',
+  name: 'Pajak JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['tax_code.read'],
@@ -171,6 +178,7 @@ export const taxCodeReader: Me = {
 export const paymentTermReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e3f',
   email: 'termin@jsm.co.id',
+  name: 'Termin JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['payment_term.read'],
@@ -181,6 +189,7 @@ export const paymentTermReader: Me = {
 export const withholdingCertificateReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e5c',
   email: 'pajak.baca@jsm.co.id',
+  name: 'Pajak Baca JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['withholding_certificate.read'],
@@ -190,6 +199,7 @@ export const withholdingCertificateReader: Me = {
 export const cashAccountReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e31',
   email: 'kas@jsm.co.id',
+  name: 'Kas JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['cash_account.read'],
@@ -199,6 +209,7 @@ export const cashAccountReader: Me = {
 export const bankReconciliationReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e32',
   email: 'auditor.bank@jsm.co.id',
+  name: 'Auditor Bank JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['bank_reconciliation.read'],
@@ -208,6 +219,7 @@ export const bankReconciliationReader: Me = {
 export const customerReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e31',
   email: 'penjualan@jsm.co.id',
+  name: 'Penjualan JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['customer.read'],
@@ -217,6 +229,7 @@ export const customerReader: Me = {
 export const fiscalPeriodReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e24',
   email: 'auditor.pajak@jsm.co.id',
+  name: 'Auditor Pajak JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['fiscal_period.read'],
@@ -226,6 +239,7 @@ export const fiscalPeriodReader: Me = {
 export const manualJournalReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e25',
   email: 'reviewer@jsm.co.id',
+  name: 'Reviewer JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['manual_journal.read'],
@@ -235,6 +249,7 @@ export const manualJournalReader: Me = {
 export const manualJournalSubmitter: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e26',
   email: 'akuntan@jsm.co.id',
+  name: 'Akuntan JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['manual_journal.read', 'manual_journal.create', 'manual_journal.submit'],
@@ -244,6 +259,7 @@ export const manualJournalSubmitter: Me = {
 export const manualJournalReviewer: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e27',
   email: 'pemeriksa@jsm.co.id',
+  name: 'Pemeriksa JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['manual_journal.read', 'manual_journal.post'],
@@ -253,6 +269,7 @@ export const manualJournalReviewer: Me = {
 export const warehouseStaff: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e21',
   email: 'gudang@jsm.co.id',
+  name: 'Gudang JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: [],
@@ -283,6 +300,7 @@ export const healthy = http.get('/healthz', ({ response }) =>
 export const financialReportReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e30',
   email: 'direktur@jsm.co.id',
+  name: 'Direktur JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['financial_report.read'],
@@ -292,6 +310,7 @@ export const financialReportReader: Me = {
 export const itemReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e32',
   email: 'katalog@jsm.co.id',
+  name: 'Katalog JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['item.read'],
@@ -301,6 +320,7 @@ export const itemReader: Me = {
 export const salesInvoiceReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e33',
   email: 'piutang@jsm.co.id',
+  name: 'Piutang JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['sales_invoice.read'],
@@ -310,6 +330,7 @@ export const salesInvoiceReader: Me = {
 export const openingReceivableReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e35',
   email: 'saldo.awal@jsm.co.id',
+  name: 'Saldo Awal JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['opening_receivable.read'],
@@ -319,6 +340,7 @@ export const openingReceivableReader: Me = {
 export const creditNoteReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e3c',
   email: 'nota.kredit@jsm.co.id',
+  name: 'Nota Kredit JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['credit_note.read'],
@@ -328,6 +350,7 @@ export const creditNoteReader: Me = {
 export const customerPaymentReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e3b',
   email: 'penerimaan@jsm.co.id',
+  name: 'Penerimaan JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['customer_payment.read'],
@@ -337,6 +360,7 @@ export const customerPaymentReader: Me = {
 export const customerRefundReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e3c',
   email: 'pengembalian@jsm.co.id',
+  name: 'Pengembalian JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['customer_refund.read'],
@@ -346,6 +370,7 @@ export const customerRefundReader: Me = {
 export const cashDisbursementReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e36',
   email: 'kas.keluar@jsm.co.id',
+  name: 'Kas Keluar JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['cash_disbursement.read'],
@@ -355,6 +380,7 @@ export const cashDisbursementReader: Me = {
 export const cashReceiptReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e37',
   email: 'kas.masuk@jsm.co.id',
+  name: 'Kas Masuk JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['cash_receipt.read'],
@@ -364,6 +390,7 @@ export const cashReceiptReader: Me = {
 export const cashTransferReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e3a',
   email: 'transfer.kas@jsm.co.id',
+  name: 'Transfer Kas JSM',
   fiscal_year_start_month: 1,
   company,
   permissions: ['cash_transfer.read'],
