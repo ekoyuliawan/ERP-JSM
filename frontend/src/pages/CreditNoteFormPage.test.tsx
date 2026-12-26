@@ -313,6 +313,8 @@ describe('Form Nota Kredit', () => {
       text.dppLabel,
       text.ppnLabel,
     ]);
+    // The head and one row per line: the rows kept for the warnings are not rows of the table.
+    expect(within(grid).getAllByRole('row')).toHaveLength(3);
     const chosen = screen.getByLabelText(shared.inLine(text.invoiceLineLabel, 1));
     expect(chosen).toHaveTextContent(text.invoiceLineText(1, 'Jasa Outsourcing Maret'));
     expect(chosen).toHaveAttribute('title', text.invoiceLineText(1, 'Jasa Outsourcing Maret'));
@@ -328,6 +330,7 @@ describe('Form Nota Kredit', () => {
       'role',
       'status',
     );
+    expect(within(grid).getAllByRole('row')).toHaveLength(3);
   });
 
   it('tidak menawarkan baris faktur yang baru dipilih di baris kosong lain', async () => {
