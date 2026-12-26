@@ -30,15 +30,19 @@ const noOutputElement = {
 
 const useConfirmButton =
   'Konfirmasi lewat ConfirmButton (src/components), yang menaruh fokus di Batal dan mengembalikannya (coding-standards.md §3).';
+const useSelectInput =
+  'Pilihan lewat SelectInput (src/components), yang menyebut nilai terpilihnya kepada pembaca layar (coding-standards.md §3).';
 // The tests gate (scripts/check-tests.mjs) takes every file under src/test as test support,
 // which needs no test of its own; production code importing it would slip past the gate.
 const restrictedImports = {
   paths: [
     { name: 'axios', message: useApiClient },
     { name: 'antd', importNames: ['Popconfirm'], message: useConfirmButton },
+    { name: 'antd', importNames: ['Select'], message: useSelectInput },
   ],
   patterns: [
     { regex: '^antd/(es|lib)/popconfirm(/|$)', message: useConfirmButton },
+    { regex: '^antd/(es|lib)/select(/|$)', message: useSelectInput },
     {
       regex: '^@ant-design/icons(/|$)',
       message:
@@ -57,6 +61,14 @@ const productionImports = {
     },
   ],
 };
+
+/** What the one module that wraps a restricted AntD component may import. */
+function productionImportsBut(allowed) {
+  return {
+    paths: productionImports.paths.filter(({ message }) => message !== allowed),
+    patterns: productionImports.patterns.filter(({ message }) => message !== allowed),
+  };
+}
 
 const pageImports = {
   ...productionImports,
@@ -171,17 +183,12 @@ export default defineConfig(
   // The one module that asks with a Popconfirm.
   {
     files: ['**/src/components/ConfirmButton.tsx'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: productionImports.paths.filter(({ message }) => message !== useConfirmButton),
-          patterns: productionImports.patterns.filter(
-            ({ message }) => message !== useConfirmButton,
-          ),
-        },
-      ],
-    },
+    rules: { 'no-restricted-imports': ['error', productionImportsBut(useConfirmButton)] },
+  },
+  // The one module that draws AntD's Select.
+  {
+    files: ['**/src/components/SelectInput.tsx'],
+    rules: { 'no-restricted-imports': ['error', productionImportsBut(useSelectInput)] },
   },
   {
     files: uiFiles,

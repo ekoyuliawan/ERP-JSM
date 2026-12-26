@@ -252,7 +252,9 @@ describe('Form Kas Masuk', () => {
     await waitFor(() => {
       expect(
         screen.getByRole('combobox', { name: shared.inLine(text.accountLabel, 1) }),
-      ).toHaveAccessibleDescription('Akun 1201 Piutang Usaha adalah Akun kontrol');
+      ).toHaveAccessibleDescription(
+        '4101 — Pendapatan Jasa Akun 1201 Piutang Usaha adalah Akun kontrol',
+      );
     });
   });
 

@@ -7,6 +7,7 @@ import type { TaxCode } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, permissionDenied, revocablePermissions, signedInAs, without } from '../test/auth';
 import { deferred } from '../test/deferred';
+import { resultAnnouncement } from '../test/resultCount';
 import { openModule, visit } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
@@ -173,7 +174,9 @@ describe('Fokus dialog master', () => {
       ),
     );
     // On the page before the save: a region that arrives with its words is not read out.
-    const announcement = screen.getByRole('status');
+    const announcement = screen
+      .getAllByRole('status')
+      .find((region) => region !== resultAnnouncement());
     expect(announcement).toBeEmptyDOMElement();
     await user.click(edit());
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN12') });
@@ -253,6 +256,33 @@ describe('Halaman master yang sedang atau gagal dimuat', () => {
     expect(await screen.findByText(text.empty)).toBeInTheDocument();
   });
 
+  it('mengumumkan jumlah hasil sesudah dimuat, dan tidak selama memuat atau saat gagal', async () => {
+    const held = deferred();
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/tax-codes', async ({ response }) => {
+        await held.promise;
+        return response(200).json({ items: [ppn12], total: 1 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/finance/tax-codes');
+    await screen.findByRole('heading', { name: text.title });
+    const region = resultAnnouncement();
+    expect(region).toBeEmptyDOMElement();
+
+    held.resolve();
+    await waitFor(() => {
+      expect(region).toHaveTextContent(text.total(1));
+    });
+
+    server.use(broken);
+    await user.click(screen.getByRole('combobox', { name: messages.statusFilter.label }));
+    await user.click(await screen.findByTitle(messages.statusFilter.active));
+    expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
+    expect(region).toBeEmptyDOMElement();
+  });
+
   it('tidak mengaku kosong selama peramban offline', async () => {
     server.use(signedInAs(admin), serveList([]));
     const user = userEvent.setup();
@@ -314,6 +344,8 @@ describe('Halaman master yang sedang atau gagal dimuat', () => {
     expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: messages.retry })).toBeInTheDocument();
     expect(within(row('PPN12')).getByText(ppn12.name)).toBeInTheDocument();
+    // The rows left on screen are the old ones: their number is not said as this load's.
+    expect(resultAnnouncement()).toBeEmptyDOMElement();
   });
 
   it('menahan dialog yang terbuka bila muat ulang di latarnya gagal', async () => {

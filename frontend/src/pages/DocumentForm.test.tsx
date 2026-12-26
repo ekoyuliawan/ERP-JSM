@@ -679,7 +679,9 @@ describe.each(cases)(
       await waitFor(() => {
         expect(costCenter).toHaveFocus();
       });
-      expect(costCenter).toHaveAccessibleDescription('Pusat Biaya BPO sudah nonaktif');
+      expect(costCenter).toHaveAccessibleDescription(
+        'BPO — Business Process Pusat Biaya BPO sudah nonaktif',
+      );
       expect(screen.getByText('paling banyak 500 baris')).toBeInTheDocument();
     });
 

@@ -1,0 +1,10 @@
+/* Heard, not seen: the table and its pagination show the same on screen. */
+.hidden {
+  position: absolute;
+  overflow: hidden;
+  width: var(--ant-line-width);
+  height: var(--ant-line-width);
+  clip-path: inset(50%);
+  opacity: 0;
+  white-space: nowrap;
+}

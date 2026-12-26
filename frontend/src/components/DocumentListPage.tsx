@@ -1,6 +1,6 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
-import { Alert, Form, Select, Table, theme, type TableColumnsType } from 'antd';
+import { Alert, Form, Table, theme, type TableColumnsType } from 'antd';
 import { type ComponentType, type MouseEvent, useState } from 'react';
 
 import { useMe } from '../hooks/useAuth';
@@ -37,6 +37,8 @@ import { tableContent } from './LoadOutline';
 import { NoData, Page } from './Page';
 import { codeClass, mutedRowClass, pageTableLook } from './pageTable';
 import { RequirePermission } from './RequirePermission';
+import { ResultAnnouncement } from './ResultAnnouncement';
+import { SelectInput } from './SelectInput';
 
 const text = messages.documentForm;
 
@@ -237,7 +239,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
       <FilterRow>
         {Filters !== undefined && <Filters search={search} onSearch={onSearch} />}
         <Form.Item label={cycle.statusLabel} htmlFor={statusId}>
-          <Select
+          <SelectInput
             id={statusId}
             aria-label={cycle.statusLabel}
             className={filterStyles.status ?? ''}
@@ -311,6 +313,11 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
           />
         )}
       </ListContent>
+      <ResultAnnouncement
+        query={query}
+        total={list.text.total}
+        empty={filtered ? list.text.emptyFiltered : list.text.empty}
+      />
     </Page>
   );
 }

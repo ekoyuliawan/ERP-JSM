@@ -347,7 +347,7 @@ describe('Form Jurnal Umum', () => {
     await waitFor(() => {
       expect(
         screen.getByRole('combobox', { name: shared.inLine(text.accountLabel, 2) }),
-      ).toHaveAccessibleDescription('Akun tidak ditemukan');
+      ).toHaveAccessibleDescription('4101 — Pendapatan Jasa Akun tidak ditemukan');
     });
     expect(field(text.memoLabel, 1)).toHaveAccessibleDescription('paling banyak 500 karakter');
   });
@@ -465,7 +465,7 @@ describe('Form Jurnal Umum', () => {
       expect(
         screen.getByRole('combobox', { name: shared.inLine(text.accountLabel, 2) }),
       ).toHaveAccessibleDescription(
-        'Akun 4101 adalah akun kontrol Piutang Usaha; hanya Faktur Penjualan yang dapat mempostingnya',
+        '4101 — Pendapatan Jasa Akun 4101 adalah akun kontrol Piutang Usaha; hanya Faktur Penjualan yang dapat mempostingnya',
       );
     });
   });

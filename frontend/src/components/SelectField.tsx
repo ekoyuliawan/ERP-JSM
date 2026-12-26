@@ -1,10 +1,11 @@
-import { Form, Select, theme } from 'antd';
+import { Form, theme } from 'antd';
 import { type Control, Controller, type FieldPathByValue, type FieldValues } from 'react-hook-form';
 
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { LoadFailed } from './LoadFailed';
 import type { FailableQuery } from './LoadedContent';
+import { SelectInput } from './SelectInput';
 
 export interface SelectOption {
   value: string;
@@ -109,7 +110,7 @@ export function SelectField<
             validateStatus={help === undefined ? '' : 'error'}
             help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
           >
-            <Select
+            <SelectInput
               ref={field.ref}
               id={id}
               placeholder={placeholder}

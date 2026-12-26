@@ -316,7 +316,7 @@ describe('Pengaturan Perusahaan: mengubah', () => {
     await waitFor(() => {
       expect(month).toHaveFocus();
     });
-    expect(month).toHaveAccessibleDescription('Bulan ditolak');
+    expect(month).toHaveAccessibleDescription('Januari Bulan ditolak');
     expect(month).toHaveAttribute('aria-invalid', 'true');
   });
 
@@ -594,7 +594,7 @@ describe('Pengaturan Perusahaan: mengubah', () => {
 
     const month = await screen.findByRole('combobox', { name: text.fiscalYearStartMonthLabel });
     expect(month).toBeDisabled();
-    expect(month).toHaveAccessibleDescription(text.fiscalYearStartMonthLocked);
+    expect(month).toHaveAccessibleDescription(`April ${text.fiscalYearStartMonthLocked}`);
     expect(screen.getByTitle('April')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: text.submit }));
 

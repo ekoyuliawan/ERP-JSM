@@ -277,7 +277,9 @@ describe('Form Kas Keluar', () => {
     await waitFor(() => {
       expect(
         screen.getByRole('combobox', { name: shared.inLine(text.accountLabel, 1) }),
-      ).toHaveAccessibleDescription('Akun 1201 Piutang Usaha adalah Akun kontrol');
+      ).toHaveAccessibleDescription(
+        '6201 — Beban Sewa Akun 1201 Piutang Usaha adalah Akun kontrol',
+      );
     });
   });
 

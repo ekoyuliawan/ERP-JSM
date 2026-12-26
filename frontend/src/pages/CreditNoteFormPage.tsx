@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Col, Select, Typography } from 'antd';
+import { Col, Typography } from 'antd';
 import { useWatch } from 'react-hook-form';
 
 import { DateField, NumberInput } from '../components/DocumentFormFields';
@@ -53,6 +53,7 @@ import {
   subtractAmounts,
 } from '../lib/money';
 import { creditNotes, documentPermission } from '../lib/sourceDocuments';
+import { SelectInput } from '../components/SelectInput';
 
 const text = messages.creditNotes;
 const editRoute = getRouteApi('/shell/sales/credit-notes/$creditNoteId/edit');
@@ -131,7 +132,7 @@ function DocumentHeader(props: PartProps) {
             required
           >
             {(field, describedBy) => (
-              <Select
+              <SelectInput
                 ref={field.ref}
                 id="credit-note-invoice"
                 placeholder={text.chooseInvoice}
@@ -248,9 +249,10 @@ function InvoiceLineCell(props: LineCellProps) {
     >
       {(field, describedBy) =>
         line.invoice_line_no === '' ? (
-          <Select
+          <SelectInput
             ref={field.ref}
             aria-label={label}
+            value={null}
             placeholder={text.chooseInvoiceLine}
             style={{ width: '100%' }}
             popupMatchSelectWidth={false}

@@ -2,7 +2,7 @@ import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowC
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock';
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Button, Form, Select, Table, Typography, theme, type TableColumnsType } from 'antd';
+import { Alert, Button, Form, Table, Typography, theme, type TableColumnsType } from 'antd';
 import { useState } from 'react';
 
 import { ConfirmButton } from '../components/ConfirmButton';
@@ -41,6 +41,7 @@ import {
   withholdingCertificatePageSize,
   withholdingCertificateStatusFilters,
 } from '../lib/withholdingCertificateSearch';
+import { SelectInput } from '../components/SelectInput';
 
 const text = messages.withholdingCertificates;
 const { refLabel } = messages.documentForm;
@@ -217,7 +218,7 @@ function WithholdingCertificates() {
       <Page title={text.title} {...(canUpdate && { actions })}>
         <FilterRow>
           <Form.Item label={text.customerLabel} htmlFor={`${idPrefix}-customer-filter`}>
-            <Select
+            <SelectInput
               id={`${idPrefix}-customer-filter`}
               aria-label={text.customerLabel}
               style={{ minWidth: 240 }}
@@ -236,7 +237,7 @@ function WithholdingCertificates() {
             />
           </Form.Item>
           <Form.Item label={text.statusLabel} htmlFor={`${idPrefix}-status-filter`}>
-            <Select
+            <SelectInput
               id={`${idPrefix}-status-filter`}
               aria-label={text.statusLabel}
               style={{ minWidth: 200 }}

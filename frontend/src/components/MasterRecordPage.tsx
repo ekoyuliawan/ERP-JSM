@@ -29,6 +29,7 @@ import { tableContent } from './LoadOutline';
 import { NoData, Page } from './Page';
 import { mutedRowClass, pageTableLook, rowActionClass } from './pageTable';
 import { RequirePermission } from './RequirePermission';
+import { ResultAnnouncement } from './ResultAnnouncement';
 import { StatusFilter } from './StatusFilter';
 import { SuccessAnnouncement } from './SuccessMessage';
 
@@ -223,6 +224,11 @@ function MasterRecordList<
           </div>
         )}
       </ListContent>
+      <ResultAnnouncement
+        query={query}
+        total={text.total}
+        empty={filtered ? text.emptyFiltered : text.empty}
+      />
       {dialog !== null && (
         <MasterRecordDialog
           key={dialog.mode === 'edit' ? dialog.record.id : 'new'}
