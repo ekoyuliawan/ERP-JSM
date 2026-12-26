@@ -1,6 +1,6 @@
 // What every page shows while it loads, when it failed, and when there is nothing (#375), held at
 // the shared components through the pages that stand on them.
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
