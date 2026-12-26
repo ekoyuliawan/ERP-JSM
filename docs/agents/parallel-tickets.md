@@ -10,7 +10,7 @@ Two tickets run side by side only when they edit no common hand-written file; ge
 - change the same module's lifecycle, Posting or the same `Service` file;
 - change the same GLOSSARY entry or ADR decision.
 
-A collision is named in the recommendation with the shared files, and the second ticket waits for the first PR to merge. Two PRs that still conflict are merged one at a time: squash-merge the first, let the second's Auto-fix merge `origin/main`, then merge it once its checks are green again.
+A collision is named in the recommendation with the shared files, and the second ticket waits for the first PR to merge. Two PRs that still conflict are merged one at a time: squash-merge the first, let the second's session merge `origin/main`, then merge it once its checks are green again.
 
 ## Merging `origin/main`
 
