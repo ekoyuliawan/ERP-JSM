@@ -72,6 +72,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/me/password': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Mengganti password sendiri; semua Session lain milik User itu dicabut */
+    put: operations['changeMyPassword'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/company-settings': {
     parameters: {
       query?: never;
@@ -4503,6 +4520,10 @@ export interface components {
       email: string;
       password: string;
     };
+    ChangePasswordRequest: {
+      current_password: string;
+      new_password: string;
+    };
     Me: {
       /** Format: uuid */
       id: string;
@@ -5206,6 +5227,39 @@ export interface operations {
         };
       };
       401: components['responses']['Unauthenticated'];
+    };
+  };
+  changeMyPassword: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ChangePasswordRequest'];
+      };
+    };
+    responses: {
+      /** @description Password diganti; Session ini tetap berlaku */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      /** @description `VALIDATION_FAILED` pada `current_password` (salah, atau terkunci 15 menit setelah 5 kali salah, dihitung bersama login) atau `new_password` (kebijakan password) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
     };
   };
   getCompanySettings: {

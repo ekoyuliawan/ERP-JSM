@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { api, type LoginRequest, type Me } from '../lib/api/client';
+import { api, type ChangePasswordRequest, type LoginRequest, type Me } from '../lib/api/client';
 import { unwrap, unwrapEmpty } from '../lib/api/errors';
 import { queryKeys } from '../lib/queryKeys';
 
@@ -44,6 +44,14 @@ export function useLogin() {
 
 async function logout(): Promise<void> {
   unwrapEmpty(await api.POST('/api/v1/auth/logout'), 'logout');
+}
+
+async function changePassword(body: ChangePasswordRequest): Promise<void> {
+  unwrapEmpty(await api.PUT('/api/v1/me/password', { body }), 'ganti password');
+}
+
+export function useChangePassword() {
+  return useMutation({ mutationFn: changePassword });
 }
 
 export function useLogout() {

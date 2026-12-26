@@ -5,6 +5,7 @@ import type { components, paths } from './schema';
 export type Health = components['schemas']['Health'];
 export type Me = components['schemas']['Me'];
 export type LoginRequest = components['schemas']['LoginRequest'];
+export type ChangePasswordRequest = components['schemas']['ChangePasswordRequest'];
 export type Permission = components['schemas']['Permission'];
 export type CompanySettings = components['schemas']['CompanySettings'];
 export type UpdateCompanySettingsRequest = components['schemas']['UpdateCompanySettingsRequest'];

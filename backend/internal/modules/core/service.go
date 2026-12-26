@@ -11,7 +11,6 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -29,8 +28,6 @@ const (
 	maxLoginFailures  = 5
 	lockoutDuration   = 15 * time.Minute
 	sessionTokenBytes = 32
-	passwordMinChars  = 12
-	passwordMaxChars  = 128
 
 	companySettingsPrimaryKey = "core_company_settings_pkey"
 	// maxPaymentInstructions matches the column CHECK: room for several bank accounts.
@@ -138,8 +135,8 @@ func validateProvisionInput(in ProvisionInput) error {
 		add("admin_email", "harus alamat email yang valid")
 	}
 	fields = AppendTooLong(fields, "admin_name", in.AdminName, MaxShortText)
-	if n := utf8.RuneCountInString(in.AdminPassword); n < passwordMinChars || n > passwordMaxChars {
-		add("admin_password", fmt.Sprintf("harus %d–%d karakter", passwordMinChars, passwordMaxChars))
+	if problem := passwordProblem(in.AdminPassword, in.AdminEmail, in.AdminName); problem != "" {
+		add("admin_password", problem)
 	}
 	if len(fields) > 0 {
 		return &ValidationError{Fields: fields}
@@ -205,21 +202,16 @@ func (s *service) attemptLogin(ctx context.Context, q *store.Queries, email, pas
 		return LoginResult{}, false, fmt.Errorf("verify password of user %s: %w", user.ID, err)
 	}
 	if !ok {
-		err := q.RecordFailedLogin(ctx, store.RecordFailedLoginParams{
-			ID:          user.ID,
-			MaxFailures: maxLoginFailures,
-			LockedUntil: now.Add(lockoutDuration),
-		})
-		if err != nil {
-			return LoginResult{}, false, fmt.Errorf("record failed login: %w", err)
+		if err := recordFailedPassword(ctx, q, user.ID, now); err != nil {
+			return LoginResult{}, false, err
 		}
 		return LoginResult{}, true, nil
 	}
 	if !user.IsActive {
 		return LoginResult{}, true, nil
 	}
-	if err := q.RecordSuccessfulLogin(ctx, user.ID); err != nil {
-		return LoginResult{}, false, fmt.Errorf("record successful login: %w", err)
+	if err := q.ResetFailedLogins(ctx, user.ID); err != nil {
+		return LoginResult{}, false, fmt.Errorf("reset failed logins: %w", err)
 	}
 	permissions, err := effectivePermissions(ctx, q, user.ID)
 	if err != nil {
@@ -245,6 +237,98 @@ func (s *service) attemptLogin(ctx context.Context, q *store.Queries, email, pas
 		ExpiresAt: expiresAt,
 		User:      User{ID: user.ID, Email: user.Email, Name: user.Name, Permissions: permissions},
 	}, false, nil
+}
+
+// recordFailedPassword counts a wrong password, at login or at a change of password alike.
+func recordFailedPassword(ctx context.Context, q *store.Queries, userID uuid.UUID, now time.Time) error {
+	err := q.RecordFailedLogin(ctx, store.RecordFailedLoginParams{
+		ID:          userID,
+		MaxFailures: maxLoginFailures,
+		LockedUntil: now.Add(lockoutDuration),
+	})
+	if err != nil {
+		return fmt.Errorf("record failed login: %w", err)
+	}
+	return nil
+}
+
+// ChangePassword holds the row lock Login holds, so guesses at the current password are
+// checked one after another and count towards the same lock.
+func (s *service) ChangePassword(ctx context.Context, change PasswordChange) error {
+	var refused *ValidationError
+	// A refused change still commits, because a wrong current password must stay counted.
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var err error
+		refused, err = s.attemptPasswordChange(ctx, s.q.WithTx(tx), change)
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("change password of user %s: %w", change.UserID, err)
+	}
+	if refused != nil {
+		return refused
+	}
+	return nil
+}
+
+func (s *service) attemptPasswordChange(ctx context.Context, q *store.Queries, change PasswordChange) (*ValidationError, error) {
+	refuse := func(field, message string) (*ValidationError, error) {
+		return &ValidationError{Fields: []FieldError{{Field: field, Message: message}}}, nil
+	}
+	user, err := q.LockUserForPasswordChange(ctx, change.UserID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrUnauthenticated
+	}
+	if err != nil {
+		return nil, fmt.Errorf("lock user: %w", err)
+	}
+	// Asked under the lock: a change made meanwhile from another Session has ended this one.
+	kept := hashToken(change.Session)
+	live, err := q.IsSessionLive(ctx, kept)
+	if err != nil {
+		return nil, fmt.Errorf("find session: %w", err)
+	}
+	if !live || !user.IsActive {
+		return nil, ErrUnauthenticated
+	}
+	now := s.now()
+	if user.LockedUntil != nil && now.Before(*user.LockedUntil) {
+		return refuse("current_password", fmt.Sprintf(
+			"terlalu sering salah, coba lagi setelah %d menit", int(lockoutDuration.Minutes())))
+	}
+	ok, err := verifyPassword(change.Current, user.PasswordHash)
+	if err != nil {
+		return nil, fmt.Errorf("verify password: %w", err)
+	}
+	if !ok {
+		if err := recordFailedPassword(ctx, q, change.UserID, now); err != nil {
+			return nil, err
+		}
+		return refuse("current_password", "password lama salah")
+	}
+	if err := q.ResetFailedLogins(ctx, change.UserID); err != nil {
+		return nil, fmt.Errorf("reset failed logins: %w", err)
+	}
+	if problem := passwordProblem(change.New, user.Email, user.Name); problem != "" {
+		return refuse("new_password", problem)
+	}
+	if change.New == change.Current {
+		return refuse("new_password", "harus berbeda dari password lama")
+	}
+	hash, err := hashPassword(change.New)
+	if err != nil {
+		return nil, err
+	}
+	if err := q.SetUserPassword(ctx, store.SetUserPasswordParams{ID: change.UserID, PasswordHash: hash}); err != nil {
+		return nil, fmt.Errorf("save password: %w", err)
+	}
+	err = q.RevokeOtherSessionsOfUser(ctx, store.RevokeOtherSessionsOfUserParams{
+		UserID: change.UserID, KeptTokenHash: kept, Now: now,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("revoke other sessions: %w", err)
+	}
+	return nil, nil
 }
 
 // spendDummyHash costs the same time as a real password check, for login attempts that

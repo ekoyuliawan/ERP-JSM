@@ -171,6 +171,9 @@ func TestProvisionValidatesInput(t *testing.T) {
 		{"legal name is required", provisionArgs("--legal-name", " "), adminPassword, "legal_name"},
 		{"password needs 12 characters", provisionArgs(), "sebelas-kar", "admin_password"},
 		{"password allows at most 128 characters", provisionArgs(), strings.Repeat("a", 129), "admin_password"},
+		{"password must not be a common one", provisionArgs(), "PasswordPassword", "admin_password"},
+		{"password must not be the email", provisionArgs(), "Admin@JSM.co.id", "admin_password"},
+		{"password must not be the name", provisionArgs("--admin-name", "Siti Aminah Lubis"), "siti aminah lubis", "admin_password"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

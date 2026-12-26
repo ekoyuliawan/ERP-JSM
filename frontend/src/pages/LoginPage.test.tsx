@@ -84,6 +84,12 @@ describe('halaman login', () => {
     expect(screen.getByLabelText(messages.auth.passwordLabel)).toBeRequired();
   });
 
+  it('menyebut siapa yang dihubungi bila lupa password', async () => {
+    renderApp('/login');
+
+    expect(await screen.findByText(messages.auth.forgotPassword)).toBeInTheDocument();
+  });
+
   it('memvalidasi email sebelum mengirim', async () => {
     renderApp('/login');
 

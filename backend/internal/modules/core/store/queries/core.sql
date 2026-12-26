@@ -33,9 +33,23 @@ UPDATE core_users SET
                               ELSE locked_until END
 WHERE id = @id;
 
--- name: RecordSuccessfulLogin :exec
+-- name: ResetFailedLogins :exec
 UPDATE core_users SET failed_login_count = 0, locked_until = NULL
 WHERE id = @id;
+
+-- name: LockUserForPasswordChange :one
+SELECT email, name, password_hash, is_active, locked_until FROM core_users
+WHERE id = @id
+FOR UPDATE;
+
+-- name: SetUserPassword :exec
+UPDATE core_users SET password_hash = @password_hash
+WHERE id = @id;
+
+-- name: IsSessionLive :one
+SELECT EXISTS (
+    SELECT 1 FROM core_sessions WHERE token_hash = @token_hash AND revoked_at IS NULL
+);
 
 -- name: InsertSession :exec
 INSERT INTO core_sessions (token_hash, user_id, created_at, last_activity_at, expires_at)
@@ -61,6 +75,10 @@ UPDATE core_users SET is_active = false WHERE id = @id;
 -- name: RevokeAllSessionsOfUser :exec
 UPDATE core_sessions SET revoked_at = @now::timestamptz
 WHERE user_id = @user_id AND revoked_at IS NULL;
+
+-- name: RevokeOtherSessionsOfUser :exec
+UPDATE core_sessions SET revoked_at = @now::timestamptz
+WHERE user_id = @user_id AND token_hash <> @kept_token_hash AND revoked_at IS NULL;
 
 -- name: RevokeSession :exec
 UPDATE core_sessions SET revoked_at = @now::timestamptz

@@ -379,6 +379,19 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) (uuid.UU
 	return id, err
 }
 
+const isSessionLive = `-- name: IsSessionLive :one
+SELECT EXISTS (
+    SELECT 1 FROM core_sessions WHERE token_hash = $1 AND revoked_at IS NULL
+)
+`
+
+func (q *Queries) IsSessionLive(ctx context.Context, tokenHash []byte) (bool, error) {
+	row := q.db.QueryRow(ctx, isSessionLive, tokenHash)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const listActiveCostCenterRefs = `-- name: ListActiveCostCenterRefs :many
 SELECT id, code, name, is_active
 FROM core_cost_centers
@@ -968,6 +981,33 @@ func (q *Queries) LockUserForLogin(ctx context.Context, email string) (LockUserF
 	return i, err
 }
 
+const lockUserForPasswordChange = `-- name: LockUserForPasswordChange :one
+SELECT email, name, password_hash, is_active, locked_until FROM core_users
+WHERE id = $1
+FOR UPDATE
+`
+
+type LockUserForPasswordChangeRow struct {
+	Email        string
+	Name         string
+	PasswordHash string
+	IsActive     bool
+	LockedUntil  *time.Time
+}
+
+func (q *Queries) LockUserForPasswordChange(ctx context.Context, id uuid.UUID) (LockUserForPasswordChangeRow, error) {
+	row := q.db.QueryRow(ctx, lockUserForPasswordChange, id)
+	var i LockUserForPasswordChangeRow
+	err := row.Scan(
+		&i.Email,
+		&i.Name,
+		&i.PasswordHash,
+		&i.IsActive,
+		&i.LockedUntil,
+	)
+	return i, err
+}
+
 const nextDocumentSequenceValue = `-- name: NextDocumentSequenceValue :one
 INSERT INTO core_document_sequence_counters (document_type, scope_key, period_key, last_value)
 VALUES ($1, $2, $3, 1)
@@ -1011,13 +1051,13 @@ func (q *Queries) RecordFailedLogin(ctx context.Context, arg RecordFailedLoginPa
 	return err
 }
 
-const recordSuccessfulLogin = `-- name: RecordSuccessfulLogin :exec
+const resetFailedLogins = `-- name: ResetFailedLogins :exec
 UPDATE core_users SET failed_login_count = 0, locked_until = NULL
 WHERE id = $1
 `
 
-func (q *Queries) RecordSuccessfulLogin(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, recordSuccessfulLogin, id)
+func (q *Queries) ResetFailedLogins(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, resetFailedLogins, id)
 	return err
 }
 
@@ -1036,6 +1076,22 @@ func (q *Queries) RevokeAllSessionsOfUser(ctx context.Context, arg RevokeAllSess
 	return err
 }
 
+const revokeOtherSessionsOfUser = `-- name: RevokeOtherSessionsOfUser :exec
+UPDATE core_sessions SET revoked_at = $1::timestamptz
+WHERE user_id = $2 AND token_hash <> $3 AND revoked_at IS NULL
+`
+
+type RevokeOtherSessionsOfUserParams struct {
+	Now           time.Time
+	UserID        uuid.UUID
+	KeptTokenHash []byte
+}
+
+func (q *Queries) RevokeOtherSessionsOfUser(ctx context.Context, arg RevokeOtherSessionsOfUserParams) error {
+	_, err := q.db.Exec(ctx, revokeOtherSessionsOfUser, arg.Now, arg.UserID, arg.KeptTokenHash)
+	return err
+}
+
 const revokeSession = `-- name: RevokeSession :exec
 UPDATE core_sessions SET revoked_at = $1::timestamptz
 WHERE token_hash = $2 AND revoked_at IS NULL
@@ -1048,6 +1104,21 @@ type RevokeSessionParams struct {
 
 func (q *Queries) RevokeSession(ctx context.Context, arg RevokeSessionParams) error {
 	_, err := q.db.Exec(ctx, revokeSession, arg.Now, arg.TokenHash)
+	return err
+}
+
+const setUserPassword = `-- name: SetUserPassword :exec
+UPDATE core_users SET password_hash = $1
+WHERE id = $2
+`
+
+type SetUserPasswordParams struct {
+	PasswordHash string
+	ID           uuid.UUID
+}
+
+func (q *Queries) SetUserPassword(ctx context.Context, arg SetUserPasswordParams) error {
+	_, err := q.db.Exec(ctx, setUserPassword, arg.PasswordHash, arg.ID)
 	return err
 }
 

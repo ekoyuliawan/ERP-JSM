@@ -21,6 +21,10 @@ type Service interface {
 	// Authenticate resolves a Session token to its User, or fails with ErrUnauthenticated.
 	Authenticate(ctx context.Context, token SessionToken) (User, error)
 	Logout(ctx context.Context, token SessionToken) error
+	// ChangePassword gives a User the password they chose and ends every Session of theirs but
+	// the one they chose it from. A wrong current password counts towards the lock of Login.
+	// A refusal is a *ValidationError on current_password or new_password.
+	ChangePassword(ctx context.Context, change PasswordChange) error
 	// DeactivateUser blocks a User from logging in and ends every Session they hold, at once.
 	DeactivateUser(ctx context.Context, userID uuid.UUID) error
 	CompanySettings(ctx context.Context) (CompanySettings, error)
@@ -154,6 +158,14 @@ type CompanySettings struct {
 	UpdatedAt time.Time
 	// UpdatedBy is nil while the settings are as Provisioning wrote them.
 	UpdatedBy *UserRef
+}
+
+// PasswordChange is a signed-in User replacing their own password from Session.
+type PasswordChange struct {
+	UserID  uuid.UUID
+	Session SessionToken
+	Current string
+	New     string
 }
 
 // SessionToken is the secret a browser presents in its cookie. Only its hash is stored.

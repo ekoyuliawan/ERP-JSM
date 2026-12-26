@@ -128,6 +128,24 @@ func (s *Server) GetMe(ctx context.Context, _ gen.GetMeRequestObject) (gen.GetMe
 	return gen.GetMe200JSONResponse(me), nil
 }
 
+func (s *Server) ChangeMyPassword(ctx context.Context, request gen.ChangeMyPasswordRequestObject) (gen.ChangeMyPasswordResponseObject, error) {
+	current, ok := sessionFrom(ctx)
+	if !ok {
+		return nil, errNoSession
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	err := s.core.ChangePassword(ctx, core.PasswordChange{
+		UserID: current.user.ID, Session: current.token,
+		Current: request.Body.CurrentPassword, New: request.Body.NewPassword,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return gen.ChangeMyPassword204Response{}, nil
+}
+
 // sessionCookie is HttpOnly so scripts cannot read the token and SameSite=Strict so other
 // sites cannot send it (ADR 0006). maxAge -1 deletes the cookie.
 func (s *Server) sessionCookie(value string, expires time.Time, maxAge int) string {

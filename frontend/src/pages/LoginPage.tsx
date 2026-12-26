@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { Alert, Button, Form, Input, theme } from 'antd';
+import { Alert, Button, Flex, Form, Input, theme, Typography } from 'antd';
 import { Controller, useForm } from 'react-hook-form';
 
 import { FailureMessage } from '../components/FailureMessage';
@@ -97,6 +97,9 @@ export function LoginPage() {
           {messages.auth.submit}
         </Button>
       </Form>
+      <Flex justify="center" style={{ marginTop: token.margin }}>
+        <Typography.Text type="secondary">{messages.auth.forgotPassword}</Typography.Text>
+      </Flex>
     </SignInFrame>
   );
 }

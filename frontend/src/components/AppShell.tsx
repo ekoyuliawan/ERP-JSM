@@ -1,3 +1,4 @@
+import { KeyIcon } from '@phosphor-icons/react/dist/csr/Key';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
 import { QuestionIcon } from '@phosphor-icons/react/dist/csr/Question';
 import { SignOutIcon } from '@phosphor-icons/react/dist/csr/SignOut';
@@ -29,6 +30,7 @@ import type { Destination } from '../lib/sourceDocuments';
 import { frameTheme, instantTheme } from '../theme';
 import { DrawerMenu, TopMenu } from './AppMenu';
 import styles from './AppShell.module.css';
+import { ChangePasswordDialog } from './ChangePasswordDialog';
 import { CommandSearch } from './CommandSearch';
 import { LoadFailed } from './LoadFailed';
 import { Page } from './Page';
@@ -50,6 +52,7 @@ export function AppShell() {
   const userButton = useRef<HTMLButtonElement>(null);
   const [searching, setSearching] = useState(false);
   const [listing, setListing] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
   const [screenShortcuts, addScreenShortcuts] = useScreenShortcutLists();
   // Counts the pages opened from the search: the menu starts over with each.
   const [openedBySearch, setOpenedBySearch] = useState(0);
@@ -211,6 +214,15 @@ export function AppShell() {
                                 },
                               },
                               {
+                                key: 'password',
+                                icon: <KeyIcon aria-hidden />,
+                                label: messages.password.title,
+                                onClick: () => {
+                                  userButton.current?.focus();
+                                  setChangingPassword(true);
+                                },
+                              },
+                              {
                                 key: 'logout',
                                 icon: <SignOutIcon aria-hidden />,
                                 label: messages.auth.logout,
@@ -261,6 +273,13 @@ export function AppShell() {
             )}
           </ScreenShortcutsContext>
         </Layout.Content>
+        {changingPassword && (
+          <ChangePasswordDialog
+            onClose={() => {
+              setChangingPassword(false);
+            }}
+          />
+        )}
         <ConfigProvider theme={instantTheme}>
           <CommandSearch
             open={searching}
