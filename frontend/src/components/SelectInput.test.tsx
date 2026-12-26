@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { messages } from '../lib/messages';
 import { SelectInput } from './SelectInput';
 
 const options = [
@@ -27,6 +28,8 @@ describe('SelectInput', () => {
     render(status(null));
 
     expect(combobox()).toHaveAccessibleDescription('Semua');
+    expect(screen.getByText('Semua')).toBeInTheDocument();
+    expect(screen.queryByText(messages.unknownChoice)).not.toBeInTheDocument();
   });
 
   // "Akun" in the empty "Akun baris 1" would be heard as an Akun already chosen.
@@ -56,9 +59,25 @@ describe('SelectInput', () => {
     expect(combobox()).toHaveAttribute('aria-invalid', 'true');
   });
 
-  it('tidak menyebut apa pun untuk nilai yang pilihannya belum ada', () => {
-    render(status('0190f1d2-0000-7000-8000-000000000001'));
+  it('tidak menampilkan id mentah untuk nilai yang pilihannya belum ada, lalu labelnya saat datang', () => {
+    const id = '0190f1d2-0000-7000-8000-000000000001';
+    const select = (choices: typeof options) => (
+      <SelectInput aria-label="Status" value={id} placeholder="Semua" options={choices} />
+    );
+    const { container, rerender } = render(select([]));
 
-    expect(combobox()).not.toHaveAccessibleDescription();
+    for (const choices of [[], options]) {
+      rerender(select(choices));
+      expect(screen.getByText(messages.unknownChoice)).toBeInTheDocument();
+      expect(screen.getByTitle(messages.unknownChoice)).toBeInTheDocument();
+      expect(screen.queryByText(id)).not.toBeInTheDocument();
+      expect(screen.queryByTitle(id)).not.toBeInTheDocument();
+      expect(combobox()).toHaveAccessibleDescription(messages.unknownChoice);
+    }
+
+    rerender(select([{ value: id, label: 'PT Sinar Jaya' }]));
+    expect(screen.getByTitle('PT Sinar Jaya')).toBeInTheDocument();
+    expect(container).not.toHaveTextContent(messages.unknownChoice);
+    expect(combobox()).toHaveAccessibleDescription('PT Sinar Jaya');
   });
 });

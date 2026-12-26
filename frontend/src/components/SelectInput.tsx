@@ -1,6 +1,8 @@
 import { Select } from 'antd';
 import { type ComponentProps, useId } from 'react';
 
+import { messages } from '../lib/messages';
+
 export interface SelectChoice<Value> {
   value: Value;
   label: string;
@@ -27,9 +29,13 @@ interface SelectInputProps<Value> extends Omit<
  * label wrapped to carry an id makes AntD announce the raw value, such as an id, instead. They
  * are the alt of a hidden image, which describes the input without being on the page a second
  * time as text or as the label of anything.
+ *
+ * A value that is not among the options, such as an id from the URL that is still loading or names
+ * nothing, is written as unknown: AntD would write the value itself.
  */
 export function SelectInput<Value extends string | number = string>({
   'aria-describedby': describedBy,
+  labelRender,
   ...props
 }: SelectInputProps<Value>) {
   const { value, options, placeholder } = props;
@@ -41,7 +47,7 @@ export function SelectInput<Value extends string | number = string>({
   const said =
     value === null || value === undefined
       ? empty
-      : options.find((option) => option.value === value)?.label;
+      : (options.find((option) => option.value === value)?.label ?? messages.unknownChoice);
   const ids = [said === undefined ? undefined : valueId, describedBy].filter(Boolean).join(' ');
   return (
     <>
@@ -50,6 +56,14 @@ export function SelectInput<Value extends string | number = string>({
         // Null, not undefined, which would leave AntD to hold the choice itself.
         value={value ?? null}
         aria-describedby={ids === '' ? undefined : ids}
+        // Text, not an element, for the reason above.
+        labelRender={
+          labelRender ??
+          ((chosen) =>
+            options.some((option) => option.value === chosen.value)
+              ? chosen.label
+              : messages.unknownChoice)
+        }
       />
       {said !== undefined && <img id={valueId} hidden alt={said} />}
     </>

@@ -11,6 +11,7 @@ import { deferred } from '../test/deferred';
 import { menuEntry, pagesWithoutData } from '../test/menu';
 import { reconnectAndSettle } from '../test/reconnect';
 import { renderApp } from '../test/renderApp';
+import { resultAnnouncement } from '../test/resultCount';
 import { expectRequired } from '../test/required';
 import { http, server } from '../test/server';
 import { answer, expectNoQuestion, leave, unsavedQuestion } from '../test/unsavedChanges';
@@ -139,6 +140,38 @@ describe('Daftar Rekonsiliasi Bank', () => {
     await waitFor(() => {
       expect(queries.at(-1)?.get('cash_account_id')).toBe(kas.id);
     });
+  });
+
+  it('mengumumkan jumlah hasil sesudah disaring, juga bila nol', async () => {
+    const { user } = await openListAs();
+    const region = resultAnnouncement();
+    await waitFor(() => {
+      expect(region).toHaveTextContent(text.total(2));
+    });
+    server.use(
+      http.get('/api/v1/bank-reconciliations', ({ request, response }) => {
+        const items =
+          new URL(request.url).searchParams.get('cash_account_id') === kas.id ? [march] : [];
+        return response(200).json({
+          items,
+          total: items.length,
+          currency: { code: 'IDR', minor_unit: 2 },
+        });
+      }),
+    );
+
+    await user.click(screen.getByLabelText(text.cashAccountLabel));
+    await user.click(await screen.findByText('KAS - Kas Kecil'));
+    await waitFor(() => {
+      expect(region).toHaveTextContent(text.total(1));
+    });
+
+    await user.click(screen.getByLabelText(text.cashAccountLabel));
+    await user.click(await screen.findByText('BCA - Bank BCA Operasional'));
+    await waitFor(() => {
+      expect(region).toHaveTextContent(text.emptyFiltered);
+    });
+    expect(resultAnnouncement()).toBe(region);
   });
 
   it('tidak tampil bagi User tanpa bank_reconciliation.read, dan hanya membaca bagi pemegang .read saja', async () => {
