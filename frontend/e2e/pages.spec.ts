@@ -7,10 +7,25 @@ import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, type Route, expect, test } from '@playwright/test';
 
-import type { components } from '../src/lib/api/schema.d.ts';
 import { messages } from '../src/lib/messages.ts';
-
-type Schemas = components['schemas'];
+import {
+  type Schemas,
+  account,
+  customer,
+  draft,
+  draftLines,
+  formOptions,
+  idr,
+  line,
+  longName,
+  me,
+  posted,
+  settlement,
+  submitted,
+  summaries,
+  today,
+  user,
+} from './fixtures.ts';
 
 /** A route of the router, opened by `setiap halaman` at the end of this file with these answers. */
 interface Visit {
@@ -25,185 +40,6 @@ const visits: Visit[] = [];
 
 const widths = [1200, 1024];
 const wcag = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
-const today = new Date('2026-04-15T03:00:00Z');
-
-const idr: Schemas['Currency'] = { code: 'IDR', minor_unit: 2 };
-const customer: Schemas['CustomerRef'] = {
-  id: '0190f1d2-0000-7000-8000-0000000c0001',
-  code: 'SINAR',
-  name: 'PT Sinar Jaya',
-};
-const user = { id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e1f', email: 'admin@jsm.co.id' };
-const account = (code: string, name: string) => ({
-  id: `0190f1d2-0000-7000-8000-0000000a${code}`,
-  code,
-  name,
-});
-
-const me: Schemas['Me'] = {
-  ...user,
-  fiscal_year_start_month: 1,
-  uses_cost_centers: true,
-  company: {
-    legal_name: 'PT Jaya Sentosa Makmur',
-    npwp: '0123456789012345',
-    address: 'Jl. Industri No. 7, Bekasi',
-  },
-  permissions: [
-    'company_settings.read',
-    'account.read',
-    'cash_account.read',
-    'financial_report.read',
-    'customer.read',
-    'customer.create',
-    'customer.update',
-    'sales_invoice.read',
-    'sales_invoice.create',
-    'sales_invoice.post',
-    'sales_invoice.void',
-    'opening_receivable.read',
-    'opening_receivable.post',
-    'opening_receivable.void',
-    'customer_payment.read',
-    'customer_payment.post',
-    'customer_payment.void',
-    'credit_note.read',
-    'credit_note.post',
-    'credit_note.void',
-    'customer_refund.read',
-    'customer_refund.post',
-    'customer_refund.void',
-    'cash_receipt.read',
-    'cash_receipt.post',
-    'cash_receipt.void',
-    'cash_disbursement.read',
-    'cash_disbursement.post',
-    'cash_disbursement.void',
-    'cash_transfer.read',
-    'cash_transfer.post',
-    'cash_transfer.void',
-    'manual_journal.read',
-    'manual_journal.post',
-    'manual_journal.void',
-    'withholding_certificate.read',
-    'withholding_certificate.update',
-    'faktur_pajak.update',
-  ],
-};
-
-const longName =
-  'PT Sinar Jaya Abadi Makmur Sentosa Cabang Kawasan Industri Jababeka Tahap Dua Bekasi Timur';
-
-const summaries: Schemas['SalesInvoiceSummary'][] = (
-  ['DRAFT', 'SUBMITTED', 'POSTED', 'VOIDED'] as const
-).map((status, index) => ({
-  id: `0190f1d2-0000-7000-8000-00000000f00${String(index + 1)}`,
-  draft_code: `DRAFT-000${String(index + 1)}`,
-  ...(status === 'POSTED' || status === 'VOIDED'
-    ? { number: `INV/2026/03/000${String(index + 1)}` }
-    : {}),
-  status,
-  // One name as long as they come, which must turn to a second line.
-  customer: index === 0 ? { ...customer, name: longName } : customer,
-  invoice_date: '2026-03-10',
-  due_date: '2026-04-09',
-  currency: idr,
-  total: '13320000',
-  awaiting_tax_invoice: status === 'POSTED',
-}));
-
-const line: Schemas['SalesInvoiceLine'] = {
-  line_no: 1,
-  item: { id: '0190f1d2-0000-7000-8000-0000000b0001', code: 'JASA', name: 'Jasa Outsourcing' },
-  description: 'Jasa Outsourcing Maret',
-  quantity: '1',
-  unit: 'Orang',
-  unit_price: '12000000',
-  amount: '12000000',
-  tax_code: {
-    id: '0190f1d2-0000-7000-8000-0000000d0012',
-    code: 'PPN12',
-    name: 'PPN 12%',
-    is_active: true,
-  },
-  dpp_amount: '11000000',
-  ppn_amount: '1320000',
-  revenue_account: account('4101', 'Pendapatan Jasa'),
-  cancelled: '0',
-};
-
-const settlement: Schemas['Settlement'] = {
-  outstanding: '3320000',
-  status: 'PARTIAL',
-  payments: [
-    {
-      customer_payment_id: '0190f1d2-0000-7000-8000-0000000f0001',
-      number: 'PAY/2026/03/0001',
-      document_date: '2026-03-20',
-      settled: '10000000',
-    },
-  ],
-  credit_notes: [],
-};
-
-const posted: Schemas['SalesInvoice'] = {
-  id: '0190f1d2-0000-7000-8000-00000000f003',
-  draft_code: 'DRAFT-0003',
-  number: 'INV/2026/03/0003',
-  status: 'POSTED',
-  customer,
-  invoice_date: '2026-03-10',
-  due_date: '2026-04-09',
-  currency: idr,
-  exchange_rate: '1',
-  lines: [line],
-  subtotal: '12000000',
-  total_dpp: '11000000',
-  total_ppn: '1320000',
-  total: '13320000',
-  settlement,
-  version: 3,
-  trail: {
-    created_at: '2026-03-10T02:00:00Z',
-    created_by: user,
-    updated_at: '2026-03-12T02:00:00Z',
-    updated_by: user,
-    submitted_at: '2026-03-11T02:00:00Z',
-    submitted_by: user,
-    posted_at: '2026-03-12T02:00:00Z',
-    posted_by: user,
-    journal_entry: {
-      id: '0190f1d2-0000-7000-8000-00000000e001',
-      entry_date: '2026-03-10',
-      entry_kind: 'ORIGINAL',
-      source_type: 'SALES_INVOICE',
-      source_number: 'INV/2026/03/0003',
-      description: 'Faktur Penjualan INV/2026/03/0003 - PT Sinar Jaya',
-      lines: (
-        [
-          ['DEBIT', '1201', 'Piutang Usaha', '13320000'],
-          ['CREDIT', '4101', 'Pendapatan Jasa', '12000000'],
-          ['CREDIT', '2101', 'PPN Keluaran', '1320000'],
-        ] as const
-      ).map(([side, code, name, amount]) => ({
-        account: account(code, name),
-        side,
-        currency_code: 'IDR',
-        exchange_rate: '1',
-        amount_tx: amount,
-        amount_base: amount,
-      })),
-    },
-  },
-};
-
-/** The same Faktur before its Posting, for the confirmation that asks. */
-const submitted: Schemas['SalesInvoice'] = {
-  ...posted,
-  id: '0190f1d2-0000-7000-8000-00000000f002',
-  draft_code: 'DRAFT-0002',
-  status: 'SUBMITTED',
-};
 
 /** More lines than a window holds, for what stays on screen while they scroll. */
 const long: Schemas['SalesInvoice'] = {
@@ -263,54 +99,6 @@ const worstUnposted: Schemas['SalesInvoice'] = {
   status: 'SUBMITTED',
 };
 
-const costCenterRef = {
-  id: '0190f1d2-0000-7000-8000-0000000e0001',
-  code: 'OPS-JKT',
-  name: 'Operasional Jakarta',
-};
-
-// What a Draf of Faktur Penjualan is edited with: names as long as a real one gets on a line.
-const soldAs = [
-  ['SATPAM', 'Jasa Satuan Pengamanan', 'Jasa pengamanan gudang Cakung, Desember 2026', 'Orang'],
-  ['BERSIH', 'Jasa Kebersihan Gedung', 'Jasa kebersihan kantor dan gudang, Desember 2026', 'Orang'],
-  ['SUPIR', 'Jasa Pengemudi Operasional', 'Pengemudi antar kota, Desember 2026', 'Orang'],
-  ['SERAGAM', 'Seragam Lapangan Lengkap', 'Seragam lapangan petugas baru', 'Set'],
-] as const;
-const priced = [
-  ['12', '5850000', '70200000'],
-  ['8', '4650000', '37200000'],
-  ['7', '6200000', '43400000'],
-  ['25', '385000', '9625000'],
-] as const;
-
-const draftLines: Schemas['SalesInvoiceLine'][] = soldAs.map(
-  ([code, name, description, unit], index) => {
-    const [quantity, unit_price, amount] = priced[index] ?? priced[0];
-    return {
-      ...line,
-      line_no: index + 1,
-      item: { id: `0190f1d2-0000-7000-8000-0000000b000${String(index + 1)}`, code, name },
-      description,
-      unit,
-      quantity,
-      unit_price,
-      amount,
-      cost_center: costCenterRef,
-    };
-  },
-);
-
-const draft: Schemas['SalesInvoice'] = {
-  ...posted,
-  id: '0190f1d2-0000-7000-8000-00000000f011',
-  draft_code: 'DRAFT-0011',
-  number: undefined,
-  status: 'DRAFT',
-  customer_reference: 'PO-SJ/2026/1204',
-  lines: draftLines,
-  settlement: undefined,
-};
-
 /** `draft` with 60 lines. */
 const longDraft: Schemas['SalesInvoice'] = {
   ...draft,
@@ -335,31 +123,6 @@ const worstDraft: Schemas['SalesInvoice'] = {
     quantity: '1',
     unit_price: huge,
   })),
-};
-
-const formOptions: Schemas['SalesInvoiceFormOptions'] = {
-  currency: idr,
-  customers: [
-    {
-      ...customer,
-      billing_address: 'Jl. Raya Cakung Cilincing Kav. 14, Jakarta Utara 14140',
-      payment_term: { id: '0190f1d2-0000-7000-8000-0000000f1001', name: 'Net 30', net_days: 30 },
-      withholds_pph23: false,
-    },
-  ],
-  items: draftLines.map(({ item, unit }) => ({ ...item, unit })),
-  tax_codes: [
-    {
-      id: '0190f1d2-0000-7000-8000-0000000d0012',
-      code: 'PPN12',
-      name: 'PPN 12%',
-      dpp_numerator: 11,
-      dpp_denominator: 12,
-      ppn_rate: '0.12',
-      pph23_rate: '0.02',
-    },
-  ],
-  cost_centers: [costCenterRef],
 };
 
 const customers: Schemas['CustomerPage'] = {

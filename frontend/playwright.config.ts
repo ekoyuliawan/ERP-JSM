@@ -10,6 +10,8 @@ const cloud = process.env.CLAUDE_CODE_REMOTE === 'true';
 
 export default defineConfig({
   testDir: 'e2e',
+  // The NVDA tasks need Windows and their own config (playwright.nvda.config.ts).
+  testIgnore: 'nvda/**',
   forbidOnly: true,
   retries: 0,
   // The reference images are made on the CI runner: fonts render differently elsewhere, so only

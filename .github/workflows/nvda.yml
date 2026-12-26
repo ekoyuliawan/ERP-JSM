@@ -1,0 +1,47 @@
+name: NVDA
+
+# The tasks of #289 done by NVDA on Windows (#372), with everything it says kept as an artifact.
+# A trial beside ci.yml: branch protection does not require it. The pull_request trigger is held to
+# the files that are this test's own.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/nvda.yml
+      - frontend/playwright.nvda.config.ts
+      - frontend/e2e/nvda/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nvda-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tasks:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      # NVDA reads a browser with a window, so not the headless shell alone.
+      - run: npx playwright install chromium
+      # Pinned here, not in package.json: it brings ffmpeg and 40 packages that no other job needs. It
+      # reads the version of NVDA from the project's @guidepup/guidepup.
+      - run: npx --yes @guidepup/setup@0.30.0 install nvda
+      - run: npx vite build
+      - run: npx playwright test --config playwright.nvda.config.ts
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: nvda-transcripts
+          path: frontend/test-results

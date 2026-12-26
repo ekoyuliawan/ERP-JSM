@@ -1,0 +1,300 @@
+/// <reference lib="dom" />
+// The three tasks of #289, done with the keyboard alone while everything the screen reader says is
+// written down. After a page is opened nothing here clicks or fills through a locator: a locator
+// only tells where the focus has arrived and whether the task is done.
+import { type Locator, type Page, type Route, expect } from '@playwright/test';
+
+import { messages } from '../../src/lib/messages.ts';
+import {
+  type Schemas,
+  customer,
+  draft,
+  draftLines,
+  formOptions,
+  me,
+  posted,
+  submitted,
+  summaries,
+  today,
+} from '../fixtures.ts';
+
+const invoices = messages.salesInvoices;
+const form = messages.documentForm;
+const cycle = messages.sourceDocument(invoices.title);
+
+/** The keys of the screen reader under test. Each one resolves with what it said to it. */
+export interface Voice {
+  press: (key: string) => Promise<string>;
+  type: (text: string) => Promise<string>;
+  /** Asks what has the focus, as NVDA+Tab does. */
+  reportFocus: () => Promise<string>;
+}
+
+interface Entry {
+  did: string;
+  said: string;
+}
+
+/** Words alone, so that a check does not hang on the punctuation a screen reader leaves out. */
+function words(text: string) {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+/** Presses the keys of one task and keeps what was said to each. */
+export class Listener {
+  readonly entries: Entry[] = [];
+  readonly #voice: Voice;
+
+  constructor(voice: Voice) {
+    this.#voice = voice;
+  }
+
+  async press(key: string) {
+    return this.#keep(key, await this.#voice.press(key));
+  }
+
+  async type(text: string) {
+    return this.#keep(`ketik "${text}"`, await this.#voice.type(text));
+  }
+
+  async reportFocus() {
+    return this.#keep('NVDA+Tab', await this.#voice.reportFocus());
+  }
+
+  /** Presses Tab until `target` has the focus, and resolves with what was said on arriving. */
+  async tabTo(target: Locator) {
+    for (let presses = 0; presses < 60; presses += 1) {
+      const said = await this.press('Tab');
+      if (await target.evaluateAll((all) => all.some((each) => each === document.activeElement))) {
+        return said;
+      }
+    }
+    throw new Error(`Tab tidak pernah sampai di ${String(target)}`);
+  }
+
+  /** Holds `said` to the words of `expected`, and lets the task go on when they are missing. */
+  heard(said: string, expected: string) {
+    expect.soft(words(said), `terucap "${expected}"`).toContain(words(expected));
+  }
+
+  transcript(task: string) {
+    const cell = (text: string) => text.replaceAll('|', '\\|').replaceAll('\n', ' ');
+    return [
+      `## ${task}`,
+      '',
+      '| # | Tombol | Yang diucapkan NVDA |',
+      '| --- | --- | --- |',
+      ...this.entries.map(
+        ({ did, said }, index) => `| ${String(index + 1)} | ${cell(did)} | ${cell(said)} |`,
+      ),
+      '',
+    ].join('\n');
+  }
+
+  #keep(did: string, said: string) {
+    this.entries.push({ did, said });
+    return said;
+  }
+}
+
+/** Who writes, submits and posts, as the staff who do all three tasks. */
+const writer: Schemas['Me'] = {
+  ...me,
+  permissions: [...me.permissions, 'sales_invoice.submit'],
+};
+
+const { created_at, created_by, updated_at, updated_by } = posted.trail;
+const { submitted_at, submitted_by } = posted.trail;
+
+/** What a Diajukan Faktur has yet: the shared fixture keeps the number and Journal of `posted`. */
+const unposted = {
+  status: 'SUBMITTED' as const,
+  number: undefined,
+  settlement: undefined,
+  trail: { created_at, created_by, updated_at, updated_by, submitted_at, submitted_by },
+};
+
+/** The Draf the second task saves, with its three lines, once it is Diajukan. */
+const created: Schemas['SalesInvoice'] = {
+  ...draft,
+  ...unposted,
+  lines: draftLines.slice(0, 3),
+};
+
+/** The Faktur of the third task before its Posting. */
+const waiting: Schemas['SalesInvoice'] = { ...submitted, ...unposted };
+
+/** The Faktur of the third task, before and after its Posting. */
+const postedNow: Schemas['SalesInvoice'] = {
+  ...posted,
+  id: submitted.id,
+  draft_code: submitted.draft_code,
+  number: 'INV/2026/03/0002',
+};
+
+/**
+ * Answers the API as far as the three tasks need it, with the list narrowed by its Status filter
+ * and a Posting that stays. Returns the writes it was sent.
+ */
+async function serve(page: Page) {
+  const writes: string[] = [];
+  let isPosted = false;
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    async (route: Route) => {
+      const url = new URL(route.request().url());
+      const method = route.request().method();
+      const call = `${method} ${url.pathname.replace('/api/v1/', '')}`;
+      if (method !== 'GET') {
+        writes.push(call);
+      }
+      if (call === `POST sales-invoices/${submitted.id}/post`) {
+        isPosted = true;
+      }
+      const status = url.searchParams.get('status');
+      const listed = summaries.filter((each) => status === null || each.status === status);
+      const target = isPosted ? postedNow : waiting;
+      const answers: Record<string, unknown> = {
+        'GET me': writer,
+        'GET sales-invoices': { items: listed, total: listed.length },
+        'GET sales-invoices/filter-options': { customers: [customer] },
+        'GET sales-invoices/form-options': formOptions,
+        'POST sales-invoices': draft,
+        [`POST sales-invoices/${draft.id}/submit`]: created,
+        [`GET sales-invoices/${draft.id}`]: created,
+        [`GET sales-invoices/${submitted.id}`]: target,
+        [`POST sales-invoices/${submitted.id}/post`]: postedNow,
+      };
+      const body = answers[call];
+      if (body === undefined) {
+        await route.fulfill({ status: 500, body: `no fixture for ${call}` });
+        return;
+      }
+      await route.fulfill({ json: body });
+    },
+  );
+  return writes;
+}
+
+export interface Task {
+  name: string;
+  path: string;
+  /** On screen once the page is ready for the keyboard. */
+  ready: (page: Page) => Locator;
+  run: (page: Page, listener: Listener, writes: readonly string[]) => Promise<void>;
+}
+
+/** Opens the page of `task` with its answers in place, which is the last thing done without keys. */
+export async function open(page: Page, task: Task) {
+  await page.clock.setFixedTime(today);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const writes = await serve(page);
+  await page.goto(task.path);
+  await expect(task.ready(page)).toBeVisible();
+  return writes;
+}
+
+const findInvoice: Task = {
+  name: 'Mencari faktur lewat filter',
+  path: '/sales/invoices',
+  ready: (page) => page.getByRole('table'),
+  run: async (page, listener) => {
+    await listener.reportFocus();
+    const status = page.getByRole('combobox', { name: cycle.statusLabel });
+    listener.heard(await listener.tabTo(status), cycle.statusLabel);
+    await listener.press('ArrowDown');
+    await listener.press('ArrowDown');
+    listener.heard(await listener.press('ArrowDown'), messages.documentStatus.SUBMITTED);
+    await listener.press('Enter');
+
+    const found = page.getByRole('link', { name: submitted.draft_code });
+    await expect(found).toBeVisible();
+    await expect(page.getByRole('link', { name: 'DRAFT-0001' })).toHaveCount(0);
+    listener.heard(await listener.tabTo(found), submitted.draft_code);
+    await listener.press('Enter');
+
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(submitted.draft_code);
+    await listener.reportFocus();
+  },
+};
+
+const createInvoice: Task = {
+  name: 'Membuat faktur tiga baris',
+  path: '/sales/invoices/new',
+  ready: (page) => page.getByText(form.save, { exact: true }),
+  run: async (page, listener, writes) => {
+    const field = (label: string, line: number) => form.inLine(label, line);
+    // The page opens with nothing in focus. Arriving at the first isian by Tab also takes NVDA to
+    // focus mode, where letters are typed.
+    await listener.reportFocus();
+    const buyer = page.getByRole('combobox', { name: invoices.customerLabel });
+    listener.heard(await listener.tabTo(buyer), invoices.customerLabel);
+    await listener.type(customer.name);
+    listener.heard(await listener.press('Enter'), invoices.invoiceDateLabel);
+    listener.heard(await listener.press('Enter'), invoices.customerReferenceLabel);
+    listener.heard(await listener.press('Enter'), invoices.notesLabel);
+    let arrived = await listener.press('Enter');
+
+    for (const [index, sold] of formOptions.items.slice(0, 3).entries()) {
+      const line = index + 1;
+      listener.heard(arrived, field(invoices.itemLabel, line));
+      await listener.type(sold.name);
+      listener.heard(await listener.press('Tab'), field(invoices.descriptionLabel, line));
+      listener.heard(await listener.press('Enter'), field(invoices.quantityLabel, line));
+      // The third line is left without its Kuantitas, for the message that says so.
+      if (line < 3) {
+        await listener.type(String(line));
+      }
+      listener.heard(await listener.press('Enter'), field(invoices.unitPriceLabel, line));
+      await listener.type('1000000');
+      listener.heard(await listener.press('Enter'), field(invoices.taxCodeLabel, line));
+      listener.heard(await listener.press('Enter'), field(invoices.costCenterLabel, line));
+      if (line < 3) {
+        arrived = await listener.press('Enter');
+      }
+    }
+
+    const refused = await listener.press('Control+Enter');
+    const quantity = page.getByRole('textbox', { name: field(invoices.quantityLabel, 3) });
+    await expect(quantity).toBeFocused();
+    expect(writes).toEqual([]);
+    listener.heard(refused, field(invoices.quantityLabel, 3));
+    listener.heard(refused, invoices.quantityRequired);
+
+    await listener.type('3');
+    await listener.press('Control+Enter');
+
+    await expect(page).toHaveURL(new RegExp(`/sales/invoices/${draft.id}$`));
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(draft.draft_code);
+    expect(writes).toEqual(['POST sales-invoices', `POST sales-invoices/${draft.id}/submit`]);
+    await listener.reportFocus();
+  },
+};
+
+const postInvoice: Task = {
+  name: 'Memposting faktur Diajukan',
+  path: `/sales/invoices/${submitted.id}`,
+  ready: (page) => page.getByRole('button', { name: cycle.post, exact: true }),
+  run: async (page, listener, writes) => {
+    await listener.reportFocus();
+    const post = page.getByRole('button', { name: cycle.post, exact: true });
+    listener.heard(await listener.tabTo(post), cycle.post);
+    const asked = await listener.press('Enter');
+    await expect(page.getByRole('button', { name: cycle.cancel, exact: true })).toBeFocused();
+    listener.heard(asked, cycle.postConfirm(submitted.draft_code));
+
+    const confirm = page.getByRole('button', { name: cycle.confirmPost });
+    listener.heard(await listener.tabTo(confirm), cycle.confirmPost);
+    const done = await listener.press('Enter');
+
+    const success = cycle.posted(postedNow.number ?? '');
+    await expect(page.getByRole('status').filter({ hasText: success })).toBeVisible();
+    expect(writes).toEqual([`POST sales-invoices/${submitted.id}/post`]);
+    listener.heard(done, success);
+  },
+};
+
+export const tasks = [findInvoice, createInvoice, postInvoice];
