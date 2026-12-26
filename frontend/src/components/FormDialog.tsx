@@ -9,6 +9,11 @@ interface FormDialogProps {
   title: string;
   /** From useUnsavedChanges, told whether the input has changed. */
   unsaved: UnsavedChanges;
+  /**
+   * Set while a save runs that only the dialog tells the outcome of: it then stays, however it
+   * is asked to close.
+   */
+  busy?: boolean;
   onClose: () => void;
   /** `close` is what Batal does: like Escape and the close button, it asks before input is lost. */
   children: (close: () => void) => ReactNode;
@@ -18,10 +23,12 @@ interface FormDialogProps {
  * A dialog holding input, taken away by whoever opened it: however it is closed, and on leaving
  * the page under it, changed input is asked about first.
  */
-export function FormDialog({ title, unsaved, onClose, children }: FormDialogProps) {
+export function FormDialog({ title, unsaved, busy = false, onClose, children }: FormDialogProps) {
   useReturnFocus();
   const close = () => {
-    unsaved.guard(onClose);
+    if (!busy) {
+      unsaved.guard(onClose);
+    }
   };
   return (
     <>

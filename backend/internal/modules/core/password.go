@@ -3,11 +3,13 @@ package core
 import (
 	"crypto/rand"
 	"crypto/subtle"
+	_ "embed" // the list of common passwords
 	"encoding/base64"
 	"errors"
 	"fmt"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"golang.org/x/crypto/argon2"
 )
@@ -22,7 +24,41 @@ const (
 	argonKeyLen    = 32
 )
 
+const (
+	passwordMinChars = 12
+	passwordMaxChars = 128
+)
+
 var errMalformedHash = errors.New("malformed argon2id hash")
+
+// common_passwords.md names the list's source and licence.
+//
+//go:embed common_passwords.txt
+var commonPasswordList string
+
+var commonPasswords = sync.OnceValue(func() map[string]struct{} {
+	listed := map[string]struct{}{}
+	for password := range strings.Lines(commonPasswordList) {
+		listed[strings.TrimSuffix(password, "\n")] = struct{}{}
+	}
+	return listed
+})
+
+// passwordProblem says why password may not become the password of the User with email and
+// name, or "" when it may. Every password a person chooses is judged here (ADR 0020), the whole
+// of it regardless of case.
+func passwordProblem(password, email, name string) string {
+	if n := utf8.RuneCountInString(password); n < passwordMinChars || n > passwordMaxChars {
+		return fmt.Sprintf("harus %d–%d karakter", passwordMinChars, passwordMaxChars)
+	}
+	if strings.EqualFold(password, email) || strings.EqualFold(password, name) {
+		return "tidak boleh sama dengan email atau nama"
+	}
+	if _, listed := commonPasswords()[strings.ToLower(password)]; listed {
+		return "terlalu umum dipakai"
+	}
+	return ""
+}
 
 func hashPassword(password string) (string, error) {
 	salt := make([]byte, argonSaltLen)
