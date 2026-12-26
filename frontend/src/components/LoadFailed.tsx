@@ -25,7 +25,7 @@ interface LoadFailedProps {
 }
 
 /**
- * A failed load: why, and inside that message Coba lagi, which stays on screen, busy, while it
+ * A failed load: why, and in the same box Coba lagi, which stays on screen, busy, while it
  * loads again. A query refused for lack of permission is not asked again; when all of them were,
  * the permission message stands in for the caller's.
  */
@@ -58,10 +58,13 @@ export function LoadFailed({ message, retry = [], children, style }: LoadFailedP
   );
   return (
     <div ref={keepFocus} style={style} tabIndex={-1} data-load-failed>
+      {/* A live region is read out whole, so only the sentence is one: a busy Coba lagi beside it
+          would have all of it said again. */}
       <Alert
         type="error"
         showIcon
-        title={allDenied ? messages.noPermission : message}
+        role="none"
+        title={<span role="alert">{allDenied ? messages.noPermission : message}</span>}
         action={actions}
       />
     </div>
