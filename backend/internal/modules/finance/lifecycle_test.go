@@ -481,3 +481,27 @@ func TestAVoidCheckIsRefusedTogetherWithTheReversalsOwnRefusal(t *testing.T) {
 		})
 	}
 }
+
+// Only the documents of payables post to Utang Usaha, and none is built yet, so a fake one stands
+// for them here.
+func TestTheAPTradeMappingLocksOnceItsAccountHasJournalEntryLines(t *testing.T) {
+	ctx := context.Background()
+	b := newBooks(t)
+	bill := b.salaryJournal()
+	bill.Lines[1].AccountID = b.Payables.ID
+	doc := &fakeDocument{id: uuid.New(), status: finance.DocumentSubmitted, version: 2, journal: &bill, controls: []finance.AccountMappingCode{finance.AccountMappingAPTrade}}
+	ledger := lifecycleWith(t, b, doc)
+	if err := ledger.PostDocument(ctx, b.By(), doc.ref()); err != nil {
+		t.Fatalf("post to Utang Usaha: %v", err)
+	}
+	other := b.Leaf(t, "2002", "Utang Usaha Lain", finance.AccountTypeLiability, "TRADE_PAYABLES")
+
+	_, err := ledger.MapAccount(ctx, b.By(), finance.AccountMappingAPTrade, other.ID, 1)
+
+	if _, locked := errors.AsType[*finance.AccountMappingLockedError](err); !locked {
+		t.Fatalf("move a used AP_TRADE: %v, want it locked", err)
+	}
+	if want := "pemetaan Utang Usaha terkunci"; !strings.Contains(err.Error(), want) {
+		t.Errorf("error = %q, want it to say %q", err, want)
+	}
+}

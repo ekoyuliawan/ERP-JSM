@@ -115,13 +115,13 @@ function AccountMappingsContent() {
           reloading={query.isFetching}
           onReload={() => void reload(failure, mutation.variables.code)}
         />
-      ) : failure instanceof AccountMappingLockedError ? (
+      ) : failure instanceof AccountMappingLockedError && mutation.variables !== undefined ? (
         <FailureMessage failure={failure}>
           <Alert
             type="error"
             showIcon
             style={{ marginBottom: token.marginMD }}
-            title={text.lockedError}
+            title={text.lockedError(codeText[mutation.variables.code].label)}
           />
         </FailureMessage>
       ) : (
@@ -203,7 +203,7 @@ function MappingView({ mapping }: { mapping: AccountMapping }) {
   const { label, hint } = codeText[mapping.code];
   return (
     <Form layout="vertical" aria-label={label}>
-      <Form.Item label={label} extra={mapping.locked ? text.lockedHint : hint}>
+      <Form.Item label={label} extra={mapping.locked ? text.lockedHint(label) : hint}>
         {mapping.account === null ? (
           <Unmapped mapping={mapping} />
         ) : (

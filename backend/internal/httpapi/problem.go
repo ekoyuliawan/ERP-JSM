@@ -96,6 +96,7 @@ func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
 		missing  *finance.AccountMappingMissingError
 		mismatch *finance.ReceivableSubledgerMismatchError
 		notFound *core.NotFoundError
+		locked   *finance.AccountMappingLockedError
 	)
 	switch {
 	case errors.Is(err, core.ErrUnauthenticated):
@@ -114,8 +115,8 @@ func writeErrorProblem(w http.ResponseWriter, r *http.Request, err error) {
 		WriteProblem(w, http.StatusConflict, gen.ErrorCodeVersionConflict, core.ErrVersionConflict.Error())
 	case errors.As(err, &notFound):
 		WriteProblem(w, http.StatusNotFound, gen.ErrorCodeNotFound, notFound.Error())
-	case errors.Is(err, finance.ErrAccountMappingLocked):
-		WriteProblem(w, http.StatusConflict, gen.ErrorCodeAccountMappingLocked, finance.ErrAccountMappingLocked.Error())
+	case errors.As(err, &locked):
+		WriteProblem(w, http.StatusConflict, gen.ErrorCodeAccountMappingLocked, locked.Error())
 	case errors.Is(err, finance.ErrAccountMapped):
 		WriteProblem(w, http.StatusConflict, gen.ErrorCodeAccountMapped, finance.ErrAccountMapped.Error())
 	case errors.Is(err, finance.ErrJournalEntryAlreadyReversed):

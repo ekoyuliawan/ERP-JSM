@@ -20,9 +20,12 @@ import (
 
 // Defines values for AccountMappingCode.
 const (
+	AccountMappingCodeApTrade              AccountMappingCode = "AP_TRADE"
 	AccountMappingCodeArTrade              AccountMappingCode = "AR_TRADE"
 	AccountMappingCodeOpeningBalanceEquity AccountMappingCode = "OPENING_BALANCE_EQUITY"
+	AccountMappingCodePpH23Payable         AccountMappingCode = "PPH23_PAYABLE"
 	AccountMappingCodePpH23Prepaid         AccountMappingCode = "PPH23_PREPAID"
+	AccountMappingCodePpnIn                AccountMappingCode = "PPN_IN"
 	AccountMappingCodePpnOut               AccountMappingCode = "PPN_OUT"
 	AccountMappingCodeRetainedEarnings     AccountMappingCode = "RETAINED_EARNINGS"
 	AccountMappingCodeSalesDiscount        AccountMappingCode = "SALES_DISCOUNT"
@@ -31,11 +34,17 @@ const (
 // Valid indicates whether the value is a known member of the AccountMappingCode enum.
 func (e AccountMappingCode) Valid() bool {
 	switch e {
+	case AccountMappingCodeApTrade:
+		return true
 	case AccountMappingCodeArTrade:
 		return true
 	case AccountMappingCodeOpeningBalanceEquity:
 		return true
+	case AccountMappingCodePpH23Payable:
+		return true
 	case AccountMappingCodePpH23Prepaid:
+		return true
+	case AccountMappingCodePpnIn:
 		return true
 	case AccountMappingCodePpnOut:
 		return true
@@ -1052,17 +1061,17 @@ type AccountMapping struct {
 	// Candidates Akun yang sah dipilih untuk kode ini sekarang, diurutkan menurut kode
 	Candidates []AccountRef `json:"candidates"`
 
-	// Code Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan. `SALES_DISCOUNT` (Diskon Penjualan) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya, sesuai Pos Laporan pilihan klien; ia didebit oleh Diskon pelunasan pada Penerimaan Pelanggan, tanpa koreksi PPN.
+	// Code Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan. `SALES_DISCOUNT` (Diskon Penjualan) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya, sesuai Pos Laporan pilihan klien; ia didebit oleh Diskon pelunasan pada Penerimaan Pelanggan, tanpa koreksi PPN. `AP_TRADE` (Utang Usaha) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya; ia akun kontrol seperti `AR_TRADE` (ADR 0021). `PPN_IN` (PPN Masukan) menerima Akun Detail aktif bertipe ASSET, dan `PPH23_PAYABLE` (Utang PPh 23) bertipe LIABILITY, keduanya tanpa kewajiban Pusat Biaya. Akun yang dipetakan ke akun kontrol tidak dapat dipakai pemetaan lain.
 	Code AccountMappingCode `json:"code"`
 
-	// Locked true bila pemetaan tidak dapat diganti lagi: `AR_TRADE` yang Akunnya sudah memiliki baris Entri Jurnal (ADR 0013)
+	// Locked true bila pemetaan tidak dapat diganti lagi: akun kontrol (`AR_TRADE`, `AP_TRADE`) yang Akunnya sudah memiliki baris Entri Jurnal (ADR 0013)
 	Locked bool `json:"locked"`
 
 	// Version 0 selama belum dipetakan; kirim kembali saat mengubah
 	Version int `json:"version"`
 }
 
-// AccountMappingCode Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan. `SALES_DISCOUNT` (Diskon Penjualan) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya, sesuai Pos Laporan pilihan klien; ia didebit oleh Diskon pelunasan pada Penerimaan Pelanggan, tanpa koreksi PPN.
+// AccountMappingCode Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan. `SALES_DISCOUNT` (Diskon Penjualan) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya, sesuai Pos Laporan pilihan klien; ia didebit oleh Diskon pelunasan pada Penerimaan Pelanggan, tanpa koreksi PPN. `AP_TRADE` (Utang Usaha) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya; ia akun kontrol seperti `AR_TRADE` (ADR 0021). `PPN_IN` (PPN Masukan) menerima Akun Detail aktif bertipe ASSET, dan `PPH23_PAYABLE` (Utang PPh 23) bertipe LIABILITY, keduanya tanpa kewajiban Pusat Biaya. Akun yang dipetakan ke akun kontrol tidak dapat dipakai pemetaan lain.
 type AccountMappingCode string
 
 // AccountMappingList defines model for AccountMappingList.

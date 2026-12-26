@@ -247,7 +247,7 @@ func registerDocuments(documents []SourceDocument) ([]SourceDocument, error) {
 			}
 		}
 		for _, code := range d.ControlAccounts {
-			if demand, ok := demandOf(code); !ok || !demand.isControlAccount {
+			if demand, ok := demandOf(code); !ok || !demand.isControlAccount() {
 				return nil, fmt.Errorf("register source document %q: %s is not a control account", d.Type, code)
 			}
 		}
