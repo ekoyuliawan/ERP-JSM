@@ -1,12 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { QueryClient } from '@tanstack/react-query';
 import { HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { CreateUserRequest, Role, User } from '../lib/api/client';
+import type { CreateUserRequest, Role, UpdateUserRequest, User } from '../lib/api/client';
 import { formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { admin, signedInAs, warehouseStaff } from '../test/auth';
+import { approveByKeyboard } from '../test/confirm';
 import { deferred } from '../test/deferred';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
@@ -161,7 +163,16 @@ describe('Daftar User', () => {
     expect(within(inactive).getByText(text.inactive)).toBeInTheDocument();
     expect(within(inactive).getByText(text.neverLoggedIn)).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Kode' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Ubah/ })).not.toBeInTheDocument();
+  });
+
+  it('tidak menawarkan Ubah maupun Reset password tanpa user.update', async () => {
+    server.use(signedInAs({ ...admin, permissions: ['user.read'] }), serveUsers(), serveRoles);
+    renderApp('/settings/users');
+    await screen.findByText(rina.email);
+
+    expect(
+      screen.queryByRole('button', { name: /^(Ubah|Reset password)/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('mencari atas nama dan email dan menyaring status', async () => {
@@ -461,5 +472,323 @@ describe('Dialog Password sementara', () => {
       ]);
       expect(kept).not.toContain(temporaryPassword);
     });
+  });
+});
+
+const owner: User = {
+  id: admin.id,
+  name: admin.name,
+  email: admin.email,
+  roles: [administratorRole],
+  is_active: true,
+  version: 4,
+  updated_at: '2026-12-01T03:00:00Z',
+};
+
+/** Answers a change with the User as sent, and a Temporary Password if `reactivated`. */
+function changed(user: User, sent: UpdateUserRequest[], reactivated = false) {
+  return http.put('/api/v1/users/{userId}', async ({ request, response }) => {
+    const body = await request.json();
+    sent.push(body);
+    return response(200).json(
+      {
+        ...user,
+        name: body.name,
+        is_active: body.is_active,
+        version: user.version + 1,
+        ...(reactivated ? { temporary_password: temporaryPassword } : {}),
+      },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
+  });
+}
+
+function refused(status: 409 | 422, code: string, errors?: { field: string; message: string }[]) {
+  return HttpResponse.json(
+    { type: 'about:blank', title: 'Refused', status, code, errors },
+    { status, headers: { 'Content-Type': 'application/problem+json' } },
+  );
+}
+
+const editButton = (user: User) =>
+  screen.getByRole('button', { name: messages.masterRecords.editRow(user.name) });
+const resetButton = (user: User) => screen.getByRole('button', { name: text.resetRow(user.name) });
+const queryResetButton = (user: User) =>
+  screen.queryByRole('button', { name: text.resetRow(user.name) });
+
+async function openEdit(target: User, ...handlers: Parameters<typeof server.use>) {
+  const opened = await open(...handlers);
+  await opened.user.click(editButton(target));
+  const dialog = await screen.findByRole('dialog', { name: text.editTitle(target.name) });
+  await within(dialog).findByRole('checkbox', { name: salesRole.name });
+  return { ...opened, dialog };
+}
+
+const activeBox = (dialog: HTMLElement) =>
+  within(dialog).getByRole('checkbox', { name: text.activeLabel });
+const save = (dialog: HTMLElement) => within(dialog).getByRole('button', { name: text.submit });
+
+/** The open question of a confirmation. */
+async function question(title: string) {
+  const found = (await screen.findByText(title)).closest<HTMLElement>('[role="tooltip"]');
+  if (found === null) {
+    throw new Error(`no question ${title}`);
+  }
+  return found;
+}
+
+function cached(queryClient: QueryClient) {
+  return JSON.stringify([
+    queryClient
+      .getMutationCache()
+      .getAll()
+      .map((mutation) => mutation.state),
+    queryClient
+      .getQueryCache()
+      .getAll()
+      .map((query) => query.state.data),
+  ]);
+}
+
+describe('Ubah User', () => {
+  it('mengirim nama, email, Role, dan status dengan versi yang dibuka', async () => {
+    const sent: UpdateUserRequest[] = [];
+    const { user, dialog } = await openEdit(rina, changed(rina, sent));
+    expect(within(dialog).getByLabelText(text.updatedLabel)).toHaveTextContent(
+      `oleh ${admin.name}`,
+    );
+    expect(within(dialog).getByLabelText(text.emailLabel)).toHaveValue(rina.email);
+    expect(within(dialog).getByRole('checkbox', { name: 'Administrator' })).toBeChecked();
+    expect(activeBox(dialog)).toBeChecked();
+    const name = within(dialog).getByLabelText(text.nameLabel);
+    await waitFor(() => {
+      expect(name).toHaveFocus();
+    });
+
+    await user.clear(name);
+    await user.type(name, 'Rina W.');
+    await user.click(save(dialog));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent).toEqual([
+      {
+        name: 'Rina W.',
+        email: rina.email,
+        role_ids: [administratorRole.id, salesRole.id],
+        is_active: true,
+        version: 2,
+      },
+    ]);
+    expect(editButton(rina)).toHaveFocus();
+    expect(screen.queryByText(secret.onlyOnce)).not.toBeInTheDocument();
+  });
+
+  it('tidak membuang Role yang dipegang tetapi belum ada di daftar pilihan', async () => {
+    const sent: UpdateUserRequest[] = [];
+    // The list of Roles read before another Administrator made the one Rina now holds.
+    const { user } = await open(changed(rina, sent));
+    server.use(
+      http.get('/api/v1/roles', ({ response }) => response(200).json({ items: roles.slice(0, 1) })),
+    );
+    await user.click(editButton(rina));
+    const dialog = await screen.findByRole('dialog', { name: text.editTitle(rina.name) });
+    expect(await within(dialog).findByRole('checkbox', { name: salesRole.name })).toBeChecked();
+
+    await user.click(save(dialog));
+
+    await screen.findByText(text.saved);
+    expect(sent.at(-1)?.role_ids).toEqual([administratorRole.id, salesRole.id]);
+  });
+
+  it('bertanya dulu sebelum menonaktifkan, dan menyebut bahwa User langsung keluar', async () => {
+    const sent: UpdateUserRequest[] = [];
+    const { user, dialog } = await openEdit(rina, changed(rina, sent));
+    await user.click(activeBox(dialog));
+
+    // Enter in a field does not go around the question.
+    await user.type(within(dialog).getByLabelText(text.nameLabel), '{Enter}');
+    expect(screen.queryByText(text.deactivateTitle(rina.name))).not.toBeInTheDocument();
+    await user.click(save(dialog));
+    const asked = await question(text.deactivateTitle(rina.name));
+    expect(within(asked).getByText(text.deactivateHelp)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(within(asked).getByRole('button', { name: text.cancel })).toHaveFocus();
+    });
+    expect(sent).toEqual([]);
+
+    await approveByKeyboard(user);
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent.map((body) => body.is_active)).toEqual([false]);
+  });
+
+  it('mengaktifkan kembali lalu menampilkan Password sementara, sekali', async () => {
+    const sent: UpdateUserRequest[] = [];
+    const { user, dialog, queryClient } = await openEdit(joko, changed(joko, sent, true));
+    expect(activeBox(dialog)).toHaveAccessibleDescription(text.reactivateHelp);
+
+    await user.click(activeBox(dialog));
+    await user.click(save(dialog));
+    const secretDialog = await passwordDialog();
+
+    expect(within(secretDialog).getByText(joko.email)).toBeInTheDocument();
+    expect(sent.map((body) => body.is_active)).toEqual([true]);
+    await user.click(within(secretDialog).getByRole('button', { name: secret.done }));
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(editButton(joko)).toHaveFocus();
+    await waitFor(() => {
+      expect(cached(queryClient)).not.toContain(temporaryPassword);
+    });
+  });
+
+  it('menaruh penolakan server atas status di kotak Aktif', async () => {
+    const { user, dialog } = await openEdit(
+      rina,
+      http.put('/api/v1/users/{userId}', ({ response }) =>
+        response.untyped(
+          refused(422, 'VALIDATION_FAILED', [
+            { field: 'is_active', message: 'Harus ada minimal satu Administrator aktif.' },
+          ]),
+        ),
+      ),
+    );
+    await user.click(activeBox(dialog));
+    await user.click(save(dialog));
+    await question(text.deactivateTitle(rina.name));
+    await waitFor(() => {
+      expect(screen.getAllByRole('button', { name: text.cancel })).toContain(
+        document.activeElement,
+      );
+    });
+    await approveByKeyboard(user);
+
+    expect(
+      await within(dialog).findByText('Harus ada minimal satu Administrator aktif.'),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(activeBox(dialog)).toHaveFocus();
+    });
+  });
+
+  it('mematikan menonaktifkan dan Role Administrator pada akun sendiri, dengan sebabnya', async () => {
+    const { user } = await open(serveUsers([owner, rina]));
+    await user.click(editButton(owner));
+    const dialog = await screen.findByRole('dialog', { name: text.editTitle(owner.name) });
+    const administrator = await within(dialog).findByRole('checkbox', { name: 'Administrator' });
+
+    expect(activeBox(dialog)).toBeDisabled();
+    expect(activeBox(dialog)).toHaveAccessibleDescription(text.activeSelf);
+    expect(administrator).toBeDisabled();
+    expect(administrator).toBeChecked();
+    expect(administrator).toHaveAccessibleDescription(text.adminRoleSelf);
+    expect(within(dialog).getByText(text.ownPasswordHint)).toBeInTheDocument();
+    expect(within(dialog).getByRole('checkbox', { name: salesRole.name })).toBeEnabled();
+  });
+
+  it('tidak mematikan apa pun pada akun orang lain', async () => {
+    const { dialog } = await openEdit(rina);
+
+    expect(activeBox(dialog)).toBeEnabled();
+    expect(within(dialog).getByRole('checkbox', { name: 'Administrator' })).toBeEnabled();
+    expect(within(dialog).queryByText(text.ownPasswordHint)).not.toBeInTheDocument();
+  });
+
+  it('membaca ulang akun yang sedang login sesudah akunnya sendiri diubah', async () => {
+    const sent: UpdateUserRequest[] = [];
+    const { user } = await open(serveUsers([owner, rina]), changed(owner, sent));
+    await user.click(editButton(owner));
+    const dialog = await screen.findByRole('dialog', { name: text.editTitle(owner.name) });
+    await within(dialog).findByRole('checkbox', { name: salesRole.name });
+    server.use(signedInAs({ ...admin, name: 'Pemilik' }));
+
+    const name = within(dialog).getByLabelText(text.nameLabel);
+    await user.clear(name);
+    await user.type(name, 'Pemilik');
+    await user.click(save(dialog));
+
+    expect(await screen.findByRole('button', { name: /Pemilik/ })).toBeInTheDocument();
+  });
+});
+
+describe('Reset password', () => {
+  function reset(sent: { version: number }[] = []) {
+    return http.post('/api/v1/users/{userId}/reset-password', async ({ request, response }) => {
+      sent.push(await request.json());
+      return response(200).json(
+        { ...rina, version: 3, temporary_password: temporaryPassword },
+        { headers: { 'Cache-Control': 'no-store' } },
+      );
+    });
+  }
+
+  it('ditawarkan hanya untuk User aktif selain diri sendiri', async () => {
+    await open(serveUsers([owner, rina, joko]));
+
+    expect(resetButton(rina)).toBeInTheDocument();
+    expect(queryResetButton(joko)).not.toBeInTheDocument();
+    expect(queryResetButton(owner)).not.toBeInTheDocument();
+  });
+
+  it('bertanya dulu, lalu menampilkan Password sementara sekali', async () => {
+    const sent: { version: number }[] = [];
+    const { user, queryClient } = await open(reset(sent));
+
+    await user.click(resetButton(rina));
+    const asked = await question(text.resetTitle(rina.name));
+    expect(within(asked).getByText(text.resetHelp)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(within(asked).getByRole('button', { name: text.cancel })).toHaveFocus();
+    });
+    expect(sent).toEqual([]);
+    await approveByKeyboard(user);
+    const secretDialog = await passwordDialog();
+
+    expect(sent).toEqual([{ version: 2 }]);
+    expect(within(secretDialog).getByText(rina.email)).toBeInTheDocument();
+    await user.click(within(secretDialog).getByRole('button', { name: secret.done }));
+    expect(await screen.findByText(text.resetDone(rina.name))).toBeInTheDocument();
+    expect(resetButton(rina)).toHaveFocus();
+    await waitFor(() => {
+      expect(cached(queryClient)).not.toContain(temporaryPassword);
+    });
+  });
+
+  it('tidak ditinggalkan selama berjalan, agar passwordnya tidak hilang', async () => {
+    const gate = deferred();
+    const { user, router } = await open(
+      http.post('/api/v1/users/{userId}/reset-password', async ({ response }) => {
+        await gate.promise;
+        return response(200).json(
+          { ...rina, temporary_password: temporaryPassword },
+          { headers: { 'Cache-Control': 'no-store' } },
+        );
+      }),
+    );
+    await user.click(resetButton(rina));
+    const asked = await question(text.resetTitle(rina.name));
+    await user.click(within(asked).getByRole('button', { name: text.resetConfirm }));
+
+    leave(router, '/settings/roles');
+    gate.resolve();
+
+    expect(await passwordDialog()).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/settings/users');
+  });
+
+  it('menyebut sebab penolakan di halaman dan memindahkan fokus ke sana', async () => {
+    const { user } = await open(
+      http.post('/api/v1/users/{userId}/reset-password', ({ response }) =>
+        response.untyped(refused(409, 'VERSION_CONFLICT')),
+      ),
+    );
+    await user.click(resetButton(rina));
+    const asked = await question(text.resetTitle(rina.name));
+    await user.click(within(asked).getByRole('button', { name: text.resetConfirm }));
+
+    const message = await screen.findByText(text.conflict);
+    await waitFor(() => {
+      expect(message.closest('[tabindex="-1"]')).toHaveFocus();
+    });
+    expect(screen.queryByText(secret.onlyOnce)).not.toBeInTheDocument();
   });
 });

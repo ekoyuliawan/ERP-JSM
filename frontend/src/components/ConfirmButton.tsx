@@ -7,7 +7,7 @@ import { questionIcon } from './noticeIcons';
 
 interface ConfirmButtonProps extends Pick<
   ButtonProps,
-  'children' | 'className' | 'danger' | 'disabled' | 'size' | 'type'
+  'aria-label' | 'children' | 'className' | 'danger' | 'disabled' | 'size' | 'type'
 > {
   /** The question, and what saying yes to it does. */
   title: string;

@@ -70,8 +70,6 @@ WHERE u.id = s.user_id
   AND u.is_active
 RETURNING u.id, u.email, u.name, u.must_change_password;
 
--- name: DeactivateUser :execrows
-UPDATE core_users SET is_active = false WHERE id = @id;
 
 -- name: RevokeAllSessionsOfUser :exec
 UPDATE core_sessions SET revoked_at = @now::timestamptz
@@ -385,3 +383,54 @@ SELECT @user_id, unnest(@role_ids::uuid[]);
 INSERT INTO core_users (email, name, password_hash, created_at, must_change_password, updated_at, updated_by_user_id)
 VALUES (@email, @name, @password_hash, @now, true, @now, @by::uuid)
 RETURNING id;
+
+-- name: LockAdministratorRole :one
+-- Every change to a User takes this lock before the User's, so two Administrators cannot each
+-- count the other as the one who remains (ADR 0020).
+SELECT id FROM core_roles
+WHERE is_system
+FOR UPDATE;
+
+-- name: LockUser :one
+-- NO KEY UPDATE, not FOR UPDATE: a change that records who made it locks the key of that User,
+-- and two Users changing each other must not wait on one another.
+SELECT id, email, name, is_active, version FROM core_users
+WHERE id = @id
+FOR NO KEY UPDATE;
+
+-- name: LockUserByEmail :one
+SELECT id, email, name, is_active, version FROM core_users
+WHERE lower(email) = lower(@email)
+FOR NO KEY UPDATE;
+
+-- name: CountOtherActiveHolders :one
+SELECT count(*)
+FROM core_user_roles ur
+JOIN core_users u ON u.id = ur.user_id
+WHERE ur.role_id = @role_id AND u.is_active AND u.id <> @user_id;
+
+-- name: HoldsRole :one
+SELECT EXISTS (
+    SELECT 1 FROM core_user_roles WHERE user_id = @user_id AND role_id = @role_id
+);
+
+-- name: UpdateUser :exec
+UPDATE core_users
+SET email = @email, name = @name, is_active = @is_active, version = version + 1,
+    updated_at = @updated_at, updated_by_user_id = @updated_by_user_id
+WHERE id = @id;
+
+-- name: TouchUser :exec
+-- A change that writes no other field of the User, such as a reset of their password.
+UPDATE core_users
+SET version = version + 1, updated_at = @updated_at, updated_by_user_id = @updated_by_user_id
+WHERE id = @id;
+
+-- name: SetTemporaryPassword :exec
+-- Also lifts the lock of too many wrong passwords.
+UPDATE core_users
+SET password_hash = @password_hash, must_change_password = true, failed_login_count = 0, locked_until = NULL
+WHERE id = @id;
+
+-- name: RemoveRolesOfUser :exec
+DELETE FROM core_user_roles WHERE user_id = @user_id;

@@ -43,22 +43,83 @@ func (s *Server) CreateUser(ctx context.Context, request gen.CreateUserRequestOb
 	if err != nil {
 		return nil, err
 	}
-	u := toUser(created.UserAccount)
 	return gen.CreateUser201JSONResponse{
-		Body: gen.UserWithTemporaryPassword{
-			Id:                u.Id,
-			Email:             u.Email,
-			Name:              u.Name,
-			Roles:             u.Roles,
-			IsActive:          u.IsActive,
-			LastLoginAt:       u.LastLoginAt,
-			Version:           u.Version,
-			UpdatedAt:         u.UpdatedAt,
-			UpdatedBy:         u.UpdatedBy,
-			TemporaryPassword: created.TemporaryPassword,
-		},
+		Body:    toUserWithTemporaryPassword(created),
 		Headers: gen.CreateUser201ResponseHeaders{CacheControl: "no-store"},
 	}, nil
+}
+
+func (s *Server) UpdateUser(ctx context.Context, request gen.UpdateUserRequestObject) (gen.UpdateUserResponseObject, error) {
+	current, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	updated, err := s.core.UpdateUser(ctx, current.ID, request.UserId, core.UserChange{
+		Name:     request.Body.Name,
+		Email:    request.Body.Email,
+		RoleIDs:  request.Body.RoleIds,
+		IsActive: request.Body.IsActive,
+		Version:  request.Body.Version,
+	})
+	if err != nil {
+		return nil, err
+	}
+	u := toUser(updated.UserAccount)
+	body := gen.UpdatedUser{
+		Id:          u.Id,
+		Email:       u.Email,
+		Name:        u.Name,
+		Roles:       u.Roles,
+		IsActive:    u.IsActive,
+		LastLoginAt: u.LastLoginAt,
+		Version:     u.Version,
+		UpdatedAt:   u.UpdatedAt,
+		UpdatedBy:   u.UpdatedBy,
+	}
+	if updated.TemporaryPassword != "" {
+		body.TemporaryPassword = &updated.TemporaryPassword
+	}
+	return gen.UpdateUser200JSONResponse{
+		Body:    body,
+		Headers: gen.UpdateUser200ResponseHeaders{CacheControl: "no-store"},
+	}, nil
+}
+
+func (s *Server) ResetUserPassword(ctx context.Context, request gen.ResetUserPasswordRequestObject) (gen.ResetUserPasswordResponseObject, error) {
+	current, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	reset, err := s.core.ResetPassword(ctx, current.ID, request.UserId, request.Body.Version)
+	if err != nil {
+		return nil, err
+	}
+	return gen.ResetUserPassword200JSONResponse{
+		Body:    toUserWithTemporaryPassword(reset),
+		Headers: gen.ResetUserPassword200ResponseHeaders{CacheControl: "no-store"},
+	}, nil
+}
+
+func toUserWithTemporaryPassword(issued core.UserWithTemporaryPassword) gen.UserWithTemporaryPassword {
+	u := toUser(issued.UserAccount)
+	return gen.UserWithTemporaryPassword{
+		Id:                u.Id,
+		Email:             u.Email,
+		Name:              u.Name,
+		Roles:             u.Roles,
+		IsActive:          u.IsActive,
+		LastLoginAt:       u.LastLoginAt,
+		Version:           u.Version,
+		UpdatedAt:         u.UpdatedAt,
+		UpdatedBy:         u.UpdatedBy,
+		TemporaryPassword: issued.TemporaryPassword,
+	}
 }
 
 func toUser(u core.UserAccount) gen.User {

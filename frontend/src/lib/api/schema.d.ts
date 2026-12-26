@@ -214,6 +214,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/users/{userId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Mengubah, menonaktifkan, atau mengaktifkan kembali User, dengan optimistic locking
+     * @description Aturan isiannya sama dengan menambah User. Mengubah email tidak memutus Session. Menonaktifkan mencabut semua Session User itu seketika. Mengaktifkan kembali membuat Password sementara baru yang hanya dijawabkan di sini, dan membuka kunci login. Ditolak 422 bila User menonaktifkan dirinya atau melepas Role `ADMINISTRATOR` dari dirinya, dan bila sesudahnya tidak ada Administrator aktif (ADR 0020).
+     */
+    put: operations['updateUser'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/users/{userId}/reset-password': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Membuat Password sementara baru untuk User lain
+     * @description User itu wajib menggantinya, kunci loginnya terbuka, dan semua Session-nya dicabut. Ditolak 422 pada `user` untuk User nonaktif dan untuk diri sendiri (ADR 0020).
+     */
+    post: operations['resetUserPassword'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/roles': {
     parameters: {
       query?: never;
@@ -2823,6 +2863,37 @@ export interface components {
       email: string;
       /** @description Paling sedikit satu Role */
       role_ids: string[];
+    };
+    UpdateUserRequest: {
+      /** @description Paling banyak 100 karakter */
+      name: string;
+      /** @description Unik tanpa membedakan huruf besar/kecil, juga terhadap User nonaktif */
+      email: string;
+      /** @description Paling sedikit satu Role */
+      role_ids: string[];
+      is_active: boolean;
+      /** @description `version` dari User yang sedang diubah */
+      version: number;
+    };
+    ResetUserPasswordRequest: {
+      /** @description `version` dari User yang passwordnya di-reset */
+      version: number;
+    };
+    UpdatedUser: {
+      /** Format: uuid */
+      id: string;
+      email: string;
+      name: string;
+      roles: components['schemas']['UserRole'][];
+      is_active: boolean;
+      /** Format: date-time */
+      last_login_at?: string;
+      version: number;
+      /** Format: date-time */
+      updated_at: string;
+      updated_by?: components['schemas']['UserRef'];
+      /** @description Hanya ada bila User diaktifkan kembali; ditampilkan sekali */
+      temporary_password?: string;
     };
     UserWithTemporaryPassword: {
       /** Format: uuid */
@@ -5724,6 +5795,74 @@ export interface operations {
       400: components['responses']['InvalidRequest'];
       401: components['responses']['Unauthenticated'];
       403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  updateUser: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        userId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateUserRequest'];
+      };
+    };
+    responses: {
+      /** @description User setelah diubah; `temporary_password` hanya ada bila diaktifkan kembali */
+      200: {
+        headers: {
+          /** @description Selalu `no-store`, agar Password sementara tidak disimpan di mana pun */
+          'Cache-Control': string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UpdatedUser'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  resetUserPassword: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        userId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ResetUserPasswordRequest'];
+      };
+    };
+    responses: {
+      /** @description User beserta Password sementaranya */
+      200: {
+        headers: {
+          /** @description Selalu `no-store`, agar Password sementara tidak disimpan di mana pun */
+          'Cache-Control': string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UserWithTemporaryPassword'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
       422: components['responses']['ValidationFailed'];
     };
   };

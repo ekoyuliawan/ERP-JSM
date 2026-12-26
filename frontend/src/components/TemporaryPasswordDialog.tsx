@@ -15,7 +15,7 @@ interface TemporaryPasswordDialogProps {
   email: string;
   password: string;
   /** Gets the focus back: what asked for the password, which its dialog outlived. */
-  opener: HTMLElement;
+  opener: HTMLElement | null;
   onClose: () => void;
 }
 
@@ -31,7 +31,7 @@ export function TemporaryPasswordDialog({
   onClose,
 }: TemporaryPasswordDialogProps) {
   const { token } = theme.useToken();
-  useReturnFocus(opener);
+  useReturnFocus(opener ?? undefined);
   useBlocker({ shouldBlockFn: () => true, enableBeforeUnload: true });
   const copyButton = useFocusOnMount();
   const [copy, setCopy] = useState<string>();

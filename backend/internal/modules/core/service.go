@@ -519,24 +519,6 @@ func (s *service) Logout(ctx context.Context, token SessionToken) error {
 	return nil
 }
 
-func (s *service) DeactivateUser(ctx context.Context, userID uuid.UUID) error {
-	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		q := s.q.WithTx(tx)
-		updated, err := q.DeactivateUser(ctx, userID)
-		if err != nil {
-			return fmt.Errorf("deactivate user %s: %w", userID, err)
-		}
-		if updated == 0 {
-			return fmt.Errorf("deactivate user %s: %w", userID, ErrUserNotFound)
-		}
-		err = q.RevokeAllSessionsOfUser(ctx, store.RevokeAllSessionsOfUserParams{UserID: userID, Now: s.now()})
-		if err != nil {
-			return fmt.Errorf("revoke sessions of user %s: %w", userID, err)
-		}
-		return nil
-	})
-}
-
 func newSessionToken() (SessionToken, error) {
 	raw := make([]byte, sessionTokenBytes)
 	if _, err := rand.Read(raw); err != nil {

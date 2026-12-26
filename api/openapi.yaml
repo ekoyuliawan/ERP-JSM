@@ -386,6 +386,101 @@ paths:
           $ref: "#/components/responses/PermissionDenied"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/users/{userId}:
+    put:
+      operationId: updateUser
+      summary: Mengubah, menonaktifkan, atau mengaktifkan kembali User, dengan optimistic locking
+      description: >
+        Aturan isiannya sama dengan menambah User. Mengubah email tidak memutus Session.
+        Menonaktifkan mencabut semua Session User itu seketika. Mengaktifkan kembali membuat
+        Password sementara baru yang hanya dijawabkan di sini, dan membuka kunci login. Ditolak
+        422 bila User menonaktifkan dirinya atau melepas Role `ADMINISTRATOR` dari dirinya, dan
+        bila sesudahnya tidak ada Administrator aktif (ADR 0020).
+      x-required-permission: user.update
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserRequest"
+      responses:
+        "200":
+          description: User setelah diubah; `temporary_password` hanya ada bila diaktifkan kembali
+          headers:
+            Cache-Control:
+              required: true
+              description: Selalu `no-store`, agar Password sementara tidak disimpan di mana pun
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdatedUser"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/users/{userId}/reset-password:
+    post:
+      operationId: resetUserPassword
+      summary: Membuat Password sementara baru untuk User lain
+      description: >
+        User itu wajib menggantinya, kunci loginnya terbuka, dan semua Session-nya dicabut. Ditolak
+        422 pada `user` untuk User nonaktif dan untuk diri sendiri (ADR 0020).
+      x-required-permission: user.update
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetUserPasswordRequest"
+      responses:
+        "200":
+          description: User beserta Password sementaranya
+          headers:
+            Cache-Control:
+              required: true
+              description: Selalu `no-store`, agar Password sementara tidak disimpan di mana pun
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserWithTemporaryPassword"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/roles:
     get:
       operationId: listRoles
@@ -6030,6 +6125,68 @@ components:
           items:
             type: string
             format: uuid
+    UpdateUserRequest:
+      type: object
+      additionalProperties: false
+      required: [name, email, role_ids, is_active, version]
+      properties:
+        name:
+          description: Paling banyak 100 karakter
+          type: string
+        email:
+          description: Unik tanpa membedakan huruf besar/kecil, juga terhadap User nonaktif
+          type: string
+        role_ids:
+          description: Paling sedikit satu Role
+          type: array
+          items:
+            type: string
+            format: uuid
+        is_active:
+          type: boolean
+        version:
+          description: "`version` dari User yang sedang diubah"
+          type: integer
+    ResetUserPasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          description: "`version` dari User yang passwordnya di-reset"
+          type: integer
+    UpdatedUser:
+      type: object
+      additionalProperties: false
+      required: [id, email, name, roles, is_active, version, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        name:
+          type: string
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserRole"
+        is_active:
+          type: boolean
+        last_login_at:
+          type: string
+          format: date-time
+        version:
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          allOf:
+            - $ref: "#/components/schemas/UserRef"
+        temporary_password:
+          description: Hanya ada bila User diaktifkan kembali; ditampilkan sekali
+          type: string
     UserWithTemporaryPassword:
       type: object
       additionalProperties: false

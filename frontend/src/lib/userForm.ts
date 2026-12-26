@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { CreateUserRequest } from './api/client';
+import type { CreateUserRequest, UpdateUserRequest, User } from './api/client';
 import { documentText } from './documentForm';
 import { messages } from './messages';
 
@@ -17,12 +17,25 @@ export const userSchema = z.object({
 export type UserValues = z.infer<typeof userSchema>;
 
 /** In the order on screen. */
-export const userFields = ['name', 'email', 'role_ids'] as const;
+export const userFields = ['name', 'email', 'role_ids', 'is_active'] as const;
 
-export function userDefaults(): UserValues {
-  return { name: '', email: '', role_ids: [], is_active: true };
+export function userDefaults(user: User | undefined): UserValues {
+  if (user === undefined) {
+    return { name: '', email: '', role_ids: [], is_active: true };
+  }
+  const { name, email, roles, is_active } = user;
+  return { name, email, role_ids: roles.map(({ id }) => id), is_active };
 }
 
 export function createUserRequest({ name, email, role_ids }: UserValues): CreateUserRequest {
   return { name, email, role_ids };
+}
+
+export function updateUserRequest({
+  name,
+  email,
+  role_ids,
+  is_active,
+}: UserValues): Omit<UpdateUserRequest, 'version'> {
+  return { name, email, role_ids, is_active };
 }
