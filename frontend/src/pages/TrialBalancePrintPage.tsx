@@ -38,13 +38,12 @@ function TrialBalancePrint() {
       currencyCode={rangeValid ? report.data?.currency.code : undefined}
       orientation="landscape"
     >
-      {!rangeValid && <Alert type="warning" showIcon title={text.invalidRange} />}
       {rangeValid ? (
         <LoadedContent message={text.loadFailed} query={report}>
           {(loading) => <TrialBalanceTable printed data={report.data} loading={loading} />}
         </LoadedContent>
       ) : (
-        <TrialBalanceTable printed data={undefined} loading={report.isFetching} />
+        <Alert type="warning" showIcon title={text.invalidRange} />
       )}
     </PrintedReport>
   );
