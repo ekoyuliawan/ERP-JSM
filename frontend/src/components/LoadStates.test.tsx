@@ -182,7 +182,7 @@ describe('gagal', () => {
     expect(box(alert)).toContainElement(screen.getByRole('link', { name: cycle.backToList }));
   });
 
-  it('hanya membacakan kalimat gagalnya, juga selagi Coba lagi sibuk', async () => {
+  it('hanya membacakan kalimat gagalnya, tidak selagi Coba lagi sibuk, dan lagi bila gagal lagi', async () => {
     const held = deferred();
     let requests = 0;
     server.use(
@@ -199,7 +199,7 @@ describe('gagal', () => {
     const user = userEvent.setup();
     renderApp('/sales/invoices');
     const regions = () => screen.getAllByRole('alert').map((region) => region.innerHTML);
-    await screen.findByRole('alert');
+    const first = await screen.findByRole('alert');
     const before = regions();
     expect(screen.getByRole('alert')).toHaveTextContent(new RegExp(`^${cycle.loadFailed}$`));
 
@@ -207,11 +207,15 @@ describe('gagal', () => {
 
     expect(retryButton()).toHaveClass('ant-btn-loading');
     expect(regions()).toEqual(before);
+    expect(screen.getByRole('alert')).toBe(first);
     held.resolve();
     await waitFor(() => {
       expect(retryButton()).not.toHaveClass('ant-btn-loading');
     });
+    // A screen reader says what comes into a live region, so the same sentence comes in anew.
+    expect(first).not.toBeInTheDocument();
     expect(regions()).toEqual(before);
+    expect(retryButton()).toHaveFocus();
   });
 });
 
