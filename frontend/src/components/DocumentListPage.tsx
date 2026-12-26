@@ -33,7 +33,7 @@ import { DocumentStatusLabel } from './DocumentStatusLabel';
 import { FilterRow } from './FilterRow';
 import { Forbidden } from './Forbidden';
 import { ListContent } from './ListContent';
-import { tableContent } from './Outline';
+import { tableContent } from './LoadOutline';
 import { NoData, Page } from './Page';
 import { codeClass, mutedRowClass, pageTableLook } from './pageTable';
 import { RequirePermission } from './RequirePermission';

@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { Spin, Typography } from 'antd';
+import { Typography } from 'antd';
 import { useId } from 'react';
 
 import { useEveryCashAccount } from '../hooks/useCashAccounts';
@@ -10,7 +10,7 @@ import { generalLedgerSearchDefaults } from '../lib/reportSearch';
 import { ActiveStatus } from './ActiveStatus';
 import { Amount } from './Amount';
 import styles from './Home.module.css';
-import { LoadedContent } from './LoadedContent';
+import { LoadedData } from './LoadedContent';
 
 const text = messages.home;
 
@@ -32,12 +32,8 @@ export function CashPosition({ ledger }: { ledger: boolean }) {
       <h2 id={id} className={styles.cashTitle}>
         {text.cash}
       </h2>
-      <LoadedContent message={text.cashLoadFailed} query={query}>
-        {() => {
-          if (query.data === undefined) {
-            return <Spin />;
-          }
-          const { items, currency } = query.data;
+      <LoadedData message={text.cashLoadFailed} query={query}>
+        {({ items, currency }) => {
           const accounts = items.filter(counts);
           if (accounts.length === 0) {
             return (
@@ -85,7 +81,7 @@ export function CashPosition({ ledger }: { ledger: boolean }) {
             </div>
           );
         }}
-      </LoadedContent>
+      </LoadedData>
     </section>
   );
 }

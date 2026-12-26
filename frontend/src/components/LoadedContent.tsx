@@ -1,10 +1,11 @@
-import { Skeleton, theme } from 'antd';
+import { theme } from 'antd';
 import type { ReactNode } from 'react';
 
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { hasOwnData } from '../lib/queryState';
 import { LoadFailed, type Retriable } from './LoadFailed';
+import { ContentOutline } from './LoadOutline';
 
 /** A query that can fail and be asked again. */
 export type FailableQuery = Parameters<typeof useLoadFailure>[0] & Retriable;
@@ -54,7 +55,7 @@ export function LoadedData<Data>({
 }) {
   return (
     <LoadedContent message={message} query={query}>
-      {() => (query.data === undefined ? <Skeleton active /> : children(query.data))}
+      {() => (query.data === undefined ? <ContentOutline /> : children(query.data))}
     </LoadedContent>
   );
 }

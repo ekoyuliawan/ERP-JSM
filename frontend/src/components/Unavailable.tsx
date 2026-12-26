@@ -1,9 +1,10 @@
 import { Link } from '@tanstack/react-router';
-import { Card, Skeleton, theme } from 'antd';
+import { Card, theme } from 'antd';
 import type { ReactNode } from 'react';
 
 import type { Destination } from '../lib/sourceDocuments';
 import { LoadFailed, type Retriable } from './LoadFailed';
+import { ContentOutline } from './LoadOutline';
 import { Page } from './Page';
 
 /**
@@ -37,7 +38,7 @@ function TitledCard({
 export function Loading({ title, framed = false }: { title: string; framed?: boolean }) {
   return (
     <TitledCard title={title} framed={framed}>
-      <Skeleton active />
+      <ContentOutline />
     </TitledCard>
   );
 }

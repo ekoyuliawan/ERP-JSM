@@ -14,7 +14,7 @@ interface AppProps {
 }
 
 /** What AntD draws where one of its components has nothing and was given no words for it. */
-const emptyState = () => <NoData />;
+const emptyState = (componentName?: string) => <NoData small={componentName !== 'Table'} />;
 
 export function App({ runtime }: AppProps) {
   return (

@@ -33,7 +33,7 @@ import {
   type MasterForm,
   MasterRecordDialog,
 } from '../components/MasterRecordDialog';
-import { tableContent } from '../components/Outline';
+import { tableContent } from '../components/LoadOutline';
 import { NoData, Page } from '../components/Page';
 import { codeClass, mutedRowClass, pageTableLook, rowActionClass } from '../components/pageTable';
 import { RequirePermission } from '../components/RequirePermission';

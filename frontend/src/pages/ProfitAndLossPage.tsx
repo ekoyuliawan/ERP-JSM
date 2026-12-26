@@ -105,7 +105,7 @@ function ProfitAndLossContent() {
                 title={text.profitAndLossTitle}
                 rows={data?.rows}
                 minorUnit={minorUnit}
-                amountTitle={data === undefined ? '' : formatRange(data)}
+                amountTitle={formatRange(data ?? range)}
                 comparativeTitle={
                   data?.comparative == null ? undefined : formatRange(data.comparative)
                 }

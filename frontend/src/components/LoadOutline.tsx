@@ -3,6 +3,15 @@ import { Flex, Skeleton, theme } from 'antd';
 /** How many rows stand for a table's before they arrive. */
 const outlineRows = 5;
 
+/** What stands for a page's content, other than a table, while it first loads. */
+export function ContentOutline() {
+  return (
+    <div aria-busy="true">
+      <Skeleton active />
+    </div>
+  );
+}
+
 /** Bars where a table's rows are about to be, so the page holds still when they arrive. */
 function OutlineRows() {
   const { token } = theme.useToken();

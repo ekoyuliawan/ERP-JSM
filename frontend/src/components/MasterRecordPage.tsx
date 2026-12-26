@@ -25,7 +25,7 @@ import {
   type MasterRecord,
   MasterRecordDialog,
 } from './MasterRecordDialog';
-import { tableContent } from './Outline';
+import { tableContent } from './LoadOutline';
 import { NoData, Page } from './Page';
 import { mutedRowClass, pageTableLook, rowActionClass } from './pageTable';
 import { RequirePermission } from './RequirePermission';

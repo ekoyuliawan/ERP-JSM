@@ -78,7 +78,7 @@ function BalanceSheetContent() {
             title={text.balanceSheetTitle}
             rows={data?.rows}
             minorUnit={data?.currency.minor_unit ?? 0}
-            amountTitle={data === undefined ? '' : formatDate(data.as_of)}
+            amountTitle={formatDate(data?.as_of ?? query.as_of)}
             comparativeTitle={
               data?.comparative_as_of == null ? undefined : formatDate(data.comparative_as_of)
             }

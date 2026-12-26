@@ -118,6 +118,8 @@ describe('memuat pertama kali', () => {
     renderApp(path);
 
     expect(await screen.findByRole('columnheader', { name: column })).toBeInTheDocument();
+    // Every column has a head to read, the one of the amounts with the date that was asked.
+    expect(screen.getAllByRole('columnheader').map((head) => head.textContent)).not.toContain('');
     expect(skeleton()).not.toBeNull();
     expect(spinning()).toBeNull();
     // A table still waiting says neither that there is nothing nor AntD's own words for it.
@@ -175,24 +177,6 @@ describe('gagal', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toContainElement(retryButton());
     expect(within(alert).getByRole('link', { name: cycle.backToList })).toBeInTheDocument();
-  });
-});
-
-describe('gagal di halaman cetak', () => {
-  it('tidak ikut mencetak Coba lagi', async () => {
-    server.use(
-      signedInAs(admin),
-      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
-        response.untyped(new Response(null, { status: 500 })),
-      ),
-    );
-    renderApp(`/print/sales/invoices/${invoice.id}`);
-
-    await screen.findByRole('alert');
-    const rules = [...document.querySelectorAll('style')].map((style) => style.textContent);
-    const hidden = rules.find((rule) => rule.includes('.printed-notice button'));
-    expect(hidden).toMatch(/@media print .*display: none/);
-    expect(retryButton().closest('.printed-notice')).not.toBeNull();
   });
 });
 

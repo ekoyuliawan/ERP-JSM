@@ -7,7 +7,7 @@ import { BankReconciliationStatusLabel } from '../components/BankReconciliationS
 import { FilterRow } from '../components/FilterRow';
 import { Forbidden } from '../components/Forbidden';
 import { ListContent } from '../components/ListContent';
-import { tableContent } from '../components/Outline';
+import { tableContent } from '../components/LoadOutline';
 import { NoData, Page } from '../components/Page';
 import { codeClass, pageTableLook, wholeClass } from '../components/pageTable';
 import { RequirePermission } from '../components/RequirePermission';

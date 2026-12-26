@@ -1,7 +1,7 @@
 import { Table, type TableProps } from 'antd';
 
 import { useScrollRegion } from '../hooks/useScrollRegion';
-import { tableContent } from './Outline';
+import { tableContent } from './LoadOutline';
 import { NoData } from './Page';
 import { nameClass, pageTableLook, shortNameClass } from './pageTable';
 

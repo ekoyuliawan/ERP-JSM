@@ -10,7 +10,7 @@ import { DateFilter } from '../components/DateFilter';
 import { FilterRow } from '../components/FilterRow';
 import { Forbidden } from '../components/Forbidden';
 import { ListContent } from '../components/ListContent';
-import { tableContent } from '../components/Outline';
+import { tableContent } from '../components/LoadOutline';
 import { NoData, Page } from '../components/Page';
 import { nameClass, pageTableLook, wholeClass } from '../components/pageTable';
 import { ReceiveWithholdingCertificatesDialog } from '../components/ReceiveWithholdingCertificatesDialog';

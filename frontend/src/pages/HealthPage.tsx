@@ -1,6 +1,6 @@
-import { Alert, Descriptions, Flex, Spin, Tag } from 'antd';
+import { Alert, Descriptions, Flex, Tag } from 'antd';
 
-import { LoadedContent } from '../components/LoadedContent';
+import { LoadedData } from '../components/LoadedContent';
 import { Page } from '../components/Page';
 import { useHealth } from '../hooks/useHealth';
 import type { Health } from '../lib/api/client';
@@ -44,9 +44,9 @@ export function HealthPage() {
   const health = useHealth();
   return (
     <Page title={messages.health.title}>
-      <LoadedContent message={messages.health.unreachable} query={health}>
-        {() => (health.data === undefined ? <Spin /> : <Status {...health.data} />)}
-      </LoadedContent>
+      <LoadedData message={messages.health.unreachable} query={health}>
+        {(data) => <Status {...data} />}
+      </LoadedData>
     </Page>
   );
 }
