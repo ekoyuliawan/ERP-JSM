@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Button, Form, Input, Select, Typography } from 'antd';
+import { Button, Form, Input, Typography } from 'antd';
 import { useState } from 'react';
 import { type Control, Controller, useForm } from 'react-hook-form';
 
@@ -30,6 +30,7 @@ import { messages } from '../lib/messages';
 import { monthOptions } from '../lib/months';
 import { can } from '../lib/permissions';
 import { placeServerErrors } from '../lib/serverErrors';
+import { SelectInput } from '../components/SelectInput';
 
 const text = messages.companySettings;
 
@@ -251,7 +252,7 @@ function FiscalYearStartMonthField({ control, locked }: FiscalYearStartMonthFiel
             help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
             extra={locked ? <span id={hintId}>{text.fiscalYearStartMonthLocked}</span> : undefined}
           >
-            <Select
+            <SelectInput
               ref={field.ref}
               id={id}
               value={field.value}

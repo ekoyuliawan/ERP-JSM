@@ -1,4 +1,4 @@
-import { Form, Select } from 'antd';
+import { Form } from 'antd';
 
 import { type DocumentSearch, type TextFilter, filterChange } from '../lib/documentSearch';
 import { messages } from '../lib/messages';
@@ -6,6 +6,7 @@ import { filterPopupWidth } from '../theme';
 
 import styles from './FilterRow.module.css';
 import type { DocumentFiltersProps } from './DocumentListPage';
+import { SelectInput } from './SelectInput';
 
 /** A filter of a document list that narrows it to one saved record, such as a Pelanggan. */
 export interface RefFilter<Search> {
@@ -27,7 +28,7 @@ export function RefFilterSelect<Search extends DocumentSearch>({
 }: DocumentFiltersProps<Search> & { filter: RefFilter<Search> }) {
   return (
     <Form.Item label={filter.label} htmlFor={filter.id}>
-      <Select
+      <SelectInput
         id={filter.id}
         aria-label={filter.label}
         className={styles.ref ?? ''}

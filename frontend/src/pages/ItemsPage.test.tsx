@@ -216,7 +216,9 @@ describe('Barang & Jasa', () => {
     });
     expect(
       within(dialog).getByRole('combobox', { name: text.revenueAccountLabel }),
-    ).toHaveAccessibleDescription(text.revenueAccountRequired);
+    ).toHaveAccessibleDescription(
+      `${text.revenueAccountPlaceholder} ${text.revenueAccountRequired}`,
+    );
     expect(requests).toBe(0);
   });
 
@@ -247,7 +249,9 @@ describe('Barang & Jasa', () => {
     await waitFor(() => {
       expect(
         within(dialog).getByRole('combobox', { name: text.revenueAccountLabel }),
-      ).toHaveAccessibleDescription('harus Akun Detail aktif bertipe Pendapatan');
+      ).toHaveAccessibleDescription(
+        '4102 - Pendapatan Fee harus Akun Detail aktif bertipe Pendapatan',
+      );
     });
   });
 
@@ -352,8 +356,12 @@ describe('Barang & Jasa saat pilihan Akun Pendapatan dan Kode Pajak gagal dimuat
   }
 
   it.each([
-    { field: 'revenue_account_id', label: text.revenueAccountLabel },
-    { field: 'default_tax_code_id', label: text.defaultTaxCodeLabel },
+    {
+      field: 'revenue_account_id',
+      label: text.revenueAccountLabel,
+      chosen: '4101 - Pendapatan Jasa',
+    },
+    { field: 'default_tax_code_id', label: text.defaultTaxCodeLabel, chosen: 'PPN12 - PPN 12%' },
   ])('menampilkan penolakan server atas $label di isiannya dan memfokuskannya', async (refusal) => {
     server.use(
       http.put('/api/v1/items/{itemId}', ({ response }) =>
@@ -372,7 +380,7 @@ describe('Barang & Jasa saat pilihan Akun Pendapatan dan Kode Pajak gagal dimuat
 
     const input = within(dialog).getByRole('combobox', { name: refusal.label });
     await waitFor(() => {
-      expect(input).toHaveAccessibleDescription('sudah dinonaktifkan');
+      expect(input).toHaveAccessibleDescription(`${refusal.chosen} sudah dinonaktifkan`);
     });
     expect(input).toHaveFocus();
   });

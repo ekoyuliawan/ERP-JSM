@@ -348,7 +348,7 @@ describe('Form Pengembalian Dana Pelanggan', () => {
     await waitFor(() => {
       expect(
         screen.getByRole('combobox', { name: text.cashAccountLabel }),
-      ).toHaveAccessibleDescription('Rekening Kas/Bank BCA tidak aktif');
+      ).toHaveAccessibleDescription('BCA — Bank BCA Operasional Rekening Kas/Bank BCA tidak aktif');
     });
   });
 

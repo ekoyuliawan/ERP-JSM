@@ -229,6 +229,8 @@ export const messages = {
     lastMonth: 'Bulan lalu',
   },
   statusFilter: { label: 'Status', all: 'Semua', active: 'Aktif', inactive: 'Nonaktif' },
+  /** Written for a chosen value that is not among its field's options, never the raw id. */
+  unknownChoice: 'Pilihan belum dikenal',
   masterRecords: {
     // Names the row for a screen reader; the button reads Ubah.
     editRow: (name: string) => `Ubah ${name}`,

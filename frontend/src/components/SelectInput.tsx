@@ -1,0 +1,71 @@
+import { Select } from 'antd';
+import { type ComponentProps, useId } from 'react';
+
+import { messages } from '../lib/messages';
+
+export interface SelectChoice<Value> {
+  value: Value;
+  label: string;
+}
+
+interface SelectInputProps<Value> extends Omit<
+  ComponentProps<typeof Select<Value>>,
+  'defaultValue' | 'mode' | 'onChange' | 'options' | 'placeholder' | 'value'
+> {
+  /** Always given, so what is said follows what is shown; null or undefined while none is chosen. */
+  value: Value | null | undefined;
+  options: SelectChoice<Value>[];
+  placeholder?: string | undefined;
+  /** What it takes is read from the value and options, not from here. */
+  onChange?: (value: NoInfer<Value>) => void;
+}
+
+/**
+ * The Ant Design Select that says what it holds. AntD draws the chosen label, or the placeholder,
+ * beside an input that stays empty and is not tied to it, so a screen reader hears no value. Here
+ * the same words describe the input, ahead of the caller's own description such as its error.
+ *
+ * They are written apart from what AntD draws: its box for the value holds the input too, and a
+ * label wrapped to carry an id makes AntD announce the raw value, such as an id, instead. They
+ * are the alt of a hidden image, which describes the input without being on the page a second
+ * time as text or as the label of anything.
+ *
+ * A value that is not among the options, such as an id from the URL that is still loading or names
+ * nothing, is written as unknown: AntD would write the value itself.
+ */
+export function SelectInput<Value extends string | number = string>({
+  'aria-describedby': describedBy,
+  labelRender,
+  ...props
+}: SelectInputProps<Value>) {
+  const { value, options, placeholder } = props;
+  const valueId = useId();
+  // A placeholder that only repeats the name, such as "Akun" in "Akun baris 1", would be heard as
+  // a choice already made.
+  const repeated = placeholder !== undefined && props['aria-label']?.startsWith(placeholder);
+  const empty = repeated === true ? undefined : placeholder;
+  const said =
+    value === null || value === undefined
+      ? empty
+      : (options.find((option) => option.value === value)?.label ?? messages.unknownChoice);
+  const ids = [said === undefined ? undefined : valueId, describedBy].filter(Boolean).join(' ');
+  return (
+    <>
+      <Select<Value>
+        {...props}
+        // Null, not undefined, which would leave AntD to hold the choice itself.
+        value={value ?? null}
+        aria-describedby={ids === '' ? undefined : ids}
+        // Text, not an element, for the reason above.
+        labelRender={
+          labelRender ??
+          ((chosen) =>
+            options.some((option) => option.value === chosen.value)
+              ? chosen.label
+              : messages.unknownChoice)
+        }
+      />
+      {said !== undefined && <img id={valueId} hidden alt={said} />}
+    </>
+  );
+}

@@ -1,6 +1,6 @@
 import { Link, getRouteApi } from '@tanstack/react-router';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
-import { Button, Form, Select, Table, type TableColumnsType } from 'antd';
+import { Button, Form, Table, type TableColumnsType } from 'antd';
 import { useState } from 'react';
 
 import { BankReconciliationStatusLabel } from '../components/BankReconciliationStatusLabel';
@@ -11,6 +11,7 @@ import { tableContent } from '../components/LoadOutline';
 import { NoData, Page } from '../components/Page';
 import { codeClass, nameClass, pageTableLook, wholeClass } from '../components/pageTable';
 import { RequirePermission } from '../components/RequirePermission';
+import { ResultAnnouncement } from '../components/ResultAnnouncement';
 import { StartBankReconciliationDialog } from '../components/StartBankReconciliationDialog';
 import { useMe } from '../hooks/useAuth';
 import {
@@ -24,6 +25,7 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { can } from '../lib/permissions';
+import { SelectInput } from '../components/SelectInput';
 
 const text = messages.bankReconciliations;
 const route = getRouteApi('/shell/cash-bank/reconciliations');
@@ -99,6 +101,7 @@ function BankReconciliationList() {
   }
   const filtered = search.cash_account_id !== undefined;
   const minorUnit = query.data?.currency.minor_unit ?? 0;
+  const emptyText = filtered ? text.emptyFiltered : text.empty;
   return (
     <Page
       title={text.title}
@@ -118,7 +121,7 @@ function BankReconciliationList() {
     >
       <FilterRow>
         <Form.Item label={text.cashAccountLabel} htmlFor="bank-reconciliation-filter">
-          <Select
+          <SelectInput
             id="bank-reconciliation-filter"
             aria-label={text.cashAccountLabel}
             allowClear
@@ -138,10 +141,7 @@ function BankReconciliationList() {
       <ListContent message={text.loadFailed} query={query}>
         {(shown) => (
           <Table<BankReconciliationSummary>
-            {...tableContent(
-              shown,
-              <NoData filtered={filtered}>{filtered ? text.emptyFiltered : text.empty}</NoData>,
-            )}
+            {...tableContent(shown, <NoData filtered={filtered}>{emptyText}</NoData>)}
             rowKey="id"
             columns={columns(minorUnit)}
             scroll={{ x: 'max-content' }}
@@ -159,6 +159,7 @@ function BankReconciliationList() {
           />
         )}
       </ListContent>
+      <ResultAnnouncement query={query} total={text.total} empty={emptyText} />
       {starting && (
         <StartBankReconciliationDialog
           onClose={() => {

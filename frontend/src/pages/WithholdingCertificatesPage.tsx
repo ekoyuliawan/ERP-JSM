@@ -2,7 +2,7 @@ import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowC
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock';
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Button, Form, Select, Table, Typography, theme, type TableColumnsType } from 'antd';
+import { Alert, Button, Form, Table, Typography, theme, type TableColumnsType } from 'antd';
 import { useState } from 'react';
 
 import { ConfirmButton } from '../components/ConfirmButton';
@@ -15,6 +15,7 @@ import { NoData, Page } from '../components/Page';
 import { nameClass, pageTableLook, wholeClass } from '../components/pageTable';
 import { ReceiveWithholdingCertificatesDialog } from '../components/ReceiveWithholdingCertificatesDialog';
 import { RequirePermission } from '../components/RequirePermission';
+import { ResultAnnouncement } from '../components/ResultAnnouncement';
 import { SaveErrors } from '../components/SaveErrors';
 import { StatusLabel } from '../components/StatusLabel';
 import { SuccessMessage } from '../components/SuccessMessage';
@@ -41,6 +42,7 @@ import {
   withholdingCertificatePageSize,
   withholdingCertificateStatusFilters,
 } from '../lib/withholdingCertificateSearch';
+import { SelectInput } from '../components/SelectInput';
 
 const text = messages.withholdingCertificates;
 const { refLabel } = messages.documentForm;
@@ -170,6 +172,8 @@ function WithholdingCertificates() {
   const chosen = (query.data?.items ?? []).filter(({ id }) => selected.includes(id));
   const anyWaiting = chosen.some(({ status }) => status === 'CORRECTION_PENDING');
   const allWaiting = chosen.every(({ status }) => status === 'CORRECTION_PENDING');
+  const filtered = isWithholdingFiltered(search);
+  const emptyText = filtered ? text.emptyFiltered : text.empty;
   const idPrefix = 'withholding-certificate';
 
   const actions = (
@@ -217,7 +221,7 @@ function WithholdingCertificates() {
       <Page title={text.title} {...(canUpdate && { actions })}>
         <FilterRow>
           <Form.Item label={text.customerLabel} htmlFor={`${idPrefix}-customer-filter`}>
-            <Select
+            <SelectInput
               id={`${idPrefix}-customer-filter`}
               aria-label={text.customerLabel}
               style={{ minWidth: 240 }}
@@ -236,7 +240,7 @@ function WithholdingCertificates() {
             />
           </Form.Item>
           <Form.Item label={text.statusLabel} htmlFor={`${idPrefix}-status-filter`}>
-            <Select
+            <SelectInput
               id={`${idPrefix}-status-filter`}
               aria-label={text.statusLabel}
               style={{ minWidth: 200 }}
@@ -284,12 +288,7 @@ function WithholdingCertificates() {
           {(shown) => (
             <div ref={scrollRegion}>
               <Table<WithholdingCertificate>
-                {...tableContent(
-                  shown,
-                  <NoData filtered={isWithholdingFiltered(search)}>
-                    {isWithholdingFiltered(search) ? text.emptyFiltered : text.empty}
-                  </NoData>,
-                )}
+                {...tableContent(shown, <NoData filtered={filtered}>{emptyText}</NoData>)}
                 rowKey="id"
                 columns={columns(query.data?.currency.minor_unit ?? 0)}
                 // Its eight columns turn their heads to a second line before the table scrolls.
@@ -330,6 +329,7 @@ function WithholdingCertificates() {
             </div>
           )}
         </ListContent>
+        <ResultAnnouncement query={query} total={text.total} empty={emptyText} />
         <UnreceivedWithholdingCertificatesReport
           asOf={reportAsOf(search, new Date())}
           aboveLoaded={!query.isPending}

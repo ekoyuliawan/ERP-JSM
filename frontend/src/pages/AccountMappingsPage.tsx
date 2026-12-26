@@ -1,6 +1,6 @@
 import { LockSimpleIcon } from '@phosphor-icons/react/dist/csr/LockSimple';
 import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
-import { Alert, Button, Flex, Form, Select, Typography, theme } from 'antd';
+import { Alert, Button, Flex, Form, Typography, theme } from 'antd';
 import { useState } from 'react';
 
 import { Forbidden } from '../components/Forbidden';
@@ -25,6 +25,7 @@ import {
 } from '../lib/api/errors';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
+import { SelectInput } from '../components/SelectInput';
 
 const text = messages.accountMappings;
 const codeText: Record<AccountMappingCode, { label: string; hint: string }> = text.codes;
@@ -251,7 +252,7 @@ function MappingEditor({ mapping, chosen, onChoose, saving, onSave }: MappingEdi
         }
       >
         <Flex gap="small">
-          <Select
+          <SelectInput
             id={id}
             style={{ minWidth: 320 }}
             placeholder={text.placeholder}
